@@ -31,6 +31,7 @@ export function LibrarySection({
 	getItemProps,
 	placeItem,
 	prepareItemContent,
+	isDropTarget,
 }: {
 	source: LibrarySource
 	library: TLLibrary
@@ -39,6 +40,8 @@ export function LibrarySection({
 	getItemProps(itemId: TLLibraryItemId): ButtonHTMLAttributes<HTMLButtonElement>
 	placeItem(itemId: TLLibraryItemId): void
 	prepareItemContent?: PrepareItemContent
+	/** Whether shapes dragged on the canvas would be saved to it if released now. */
+	isDropTarget?: boolean
 }) {
 	const editor = useEditor()
 	const { LibrarySectionHeader = DefaultLibrarySectionHeader, LibraryMenu = DefaultLibraryMenu } =
@@ -143,6 +146,8 @@ export function LibrarySection({
 		<section
 			ref={setRef}
 			className="tlui-libraries-section"
+			data-library-id={libraryId}
+			data-drop-target={isDropTarget || undefined}
 			style={depth > 0 ? ({ '--tlui-libraries-section-depth': depth } as CSSProperties) : undefined}
 			{...headerPress}
 			onPointerDown={(e) => {

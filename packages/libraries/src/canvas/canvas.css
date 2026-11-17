@@ -285,6 +285,21 @@
 	margin-inline-start: calc(var(--tlui-libraries-section-depth, 0) * 12px);
 }
 
+.tlui-libraries-section[data-drop-target] {
+	background: var(--tl-color-muted-2);
+}
+
+/* Over the sticky header, which paints above the section's own outline. */
+.tlui-libraries-section[data-drop-target]::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	z-index: 2;
+	outline: 2px solid var(--tl-color-selected);
+	outline-offset: -2px;
+	pointer-events: none;
+}
+
 /* The name folds the section, with the chevron straight after it. */
 .tlui-libraries-panel__toggle {
 	align-items: center;
