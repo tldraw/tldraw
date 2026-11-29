@@ -580,7 +580,7 @@ export interface TLSocketRoomOptions<R extends UnknownRecord, SessionMeta> {
     onSessionConnected?: (room: TLSocketRoom<R, SessionMeta>, args: {
         meta: SessionMeta;
         sessionId: string;
-    }) => void;
+    }) => Promise<void> | void;
     // (undocumented)
     onSessionRemoved?: (room: TLSocketRoom<R, SessionMeta>, args: {
         meta: SessionMeta;

@@ -1036,6 +1036,22 @@ describe('23. Connect handshake (HS)', () => {
 		expect(sentBeforeEmit).toEqual([['connect']])
 	})
 
+	it('[HS7] logs a throwing session_connected listener without rejecting the session', () => {
+		const log = { warn: vi.fn(), error: vi.fn() }
+		const { room } = makeRoom({ log })
+		const error = new Error('listener failed')
+		room.events.on('session_connected', () => {
+			throw error
+		})
+
+		const socket = connectSession(room, 's1', { clear: false })
+
+		expect(log.error).toHaveBeenCalledWith('session_connected listener threw', error)
+		expect(socket.close).not.toHaveBeenCalled()
+		expect(room.sessions.get('s1')?.state).toBe(RoomSessionState.Connected)
+		expect(sentMessages(socket).map((m) => m.type)).toEqual(['connect'])
+	})
+
 	it('[HS7] does not emit session_connected for a rejected connect request', () => {
 		const { room } = makeRoom()
 		const connected = vi.fn()

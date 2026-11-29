@@ -1167,10 +1167,16 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 			this._unsafe_sendMessage(session.sessionId, msg)
 			// sending to a socket that has already closed cancels the session instead
 			if (this.sessions.get(session.sessionId)?.state === RoomSessionState.Connected) {
-				this.events.emit('session_connected', {
-					sessionId: session.sessionId,
-					meta: session.meta,
-				})
+				// the client already has its connect reply; a listener's throw reaching handleMessage
+				// would reject the session and send it into a reconnect loop
+				try {
+					this.events.emit('session_connected', {
+						sessionId: session.sessionId,
+						meta: session.meta,
+					})
+				} catch (e) {
+					this.log?.error?.('session_connected listener threw', e)
+				}
 			}
 		}
 

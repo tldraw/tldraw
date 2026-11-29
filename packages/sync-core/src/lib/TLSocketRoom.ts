@@ -112,8 +112,12 @@ export interface TLSocketRoomOptions<R extends UnknownRecord, SessionMeta> {
 	 * request, so the callback fires again for each reconnect, including under the same session
 	 * id. It does not fire when the connect request is rejected (for example, on a protocol or
 	 * schema mismatch), nor for sessions restored with {@link TLSocketRoom.handleSocketResume},
-	 * which skip the handshake. Errors thrown by the callback are logged and do not affect the
-	 * session.
+	 * which skip the handshake.
+	 *
+	 * The callback may be async, for example to look up permissions before sending them. A message
+	 * sent after an `await` is delivered only if the session is still connected by then. Errors
+	 * thrown by the callback, and rejections of the promise it returns, are logged to `log.error`
+	 * (or `console.error` when the logger has no `error`) and do not affect the session.
 	 *
 	 * @example
 	 * ```ts
@@ -128,7 +132,7 @@ export interface TLSocketRoomOptions<R extends UnknownRecord, SessionMeta> {
 	onSessionConnected?: (
 		room: TLSocketRoom<R, SessionMeta>,
 		args: { sessionId: string; meta: SessionMeta }
-	) => void
+	) => void | Promise<void>
 	// a callback that is called when a client is disconnected
 	// eslint-disable-next-line tldraw/method-signature-style
 	onSessionRemoved?: (
@@ -317,12 +321,19 @@ export class TLSocketRoom<R extends UnknownRecord = UnknownRecord, SessionMeta =
 		})
 		this.storage = storage
 		this.room.events.on('session_connected', (args) => {
-			if (!this.opts.onSessionConnected) return
-			// the room emits this mid-handshake, where a throw would reject the session
+			const { onSessionConnected } = this.opts
+			if (!onSessionConnected) return
+			// an async callback that rejects would otherwise be an unhandled rejection, which
+			// crashes Node by default; without a log.error the failure would leave no trace
+			const logError = (e: unknown) => {
+				if (this.log?.error) this.log.error('onSessionConnected threw', e)
+				else console.error('onSessionConnected threw', e)
+			}
 			try {
-				this.opts.onSessionConnected(this, { sessionId: args.sessionId, meta: args.meta })
+				const result = onSessionConnected(this, { sessionId: args.sessionId, meta: args.meta })
+				if (result) Promise.resolve(result).catch(logError)
 			} catch (e) {
-				this.log?.error?.('onSessionConnected threw', e)
+				logError(e)
 			}
 		})
 		this.room.events.on('session_removed', (args) => {

@@ -1107,10 +1107,13 @@ describe('28. TLSocketRoom (SR)', () => {
 		it('[SR16] fires once after the connect reply with the session id and meta', () => {
 			const meta: TestSessionMeta = { userId: 'user-1', userName: 'Alice' }
 			const socket = createMockSocket()
+			// recorded rather than asserted inside: the room catches and logs the callback's throws
+			const stateWhenCalled: { sent: string[]; isConnected: boolean }[] = []
 			const onSessionConnected = vi.fn((room: TLSocketRoom<any, TestSessionMeta>) => {
-				// the connect reply has already gone out, and the session reports as connected
-				expect(sentTypes(socket)).toEqual(['connect'])
-				expect(room.getSessions()[0].isConnected).toBe(true)
+				stateWhenCalled.push({
+					sent: sentTypes(socket),
+					isConnected: room.getSessions()[0].isConnected,
+				})
 			})
 			const room = new TLSocketRoom<any, TestSessionMeta>({ onSessionConnected })
 
@@ -1120,6 +1123,7 @@ describe('28. TLSocketRoom (SR)', () => {
 			sendConnect(room, 's1')
 			expect(onSessionConnected).toHaveBeenCalledTimes(1)
 			expect(onSessionConnected).toHaveBeenCalledWith(room, { sessionId: 's1', meta })
+			expect(stateWhenCalled).toEqual([{ sent: ['connect'], isConnected: true }])
 
 			// later messages don't fire it again
 			room.handleSocketMessage('s1', JSON.stringify({ type: 'ping' }))
@@ -1210,6 +1214,74 @@ describe('28. TLSocketRoom (SR)', () => {
 			expect(log.error).toHaveBeenCalledWith('onSessionConnected threw', error)
 			expect(socket.close).not.toHaveBeenCalled()
 			expect(room.getSessions()).toMatchObject([{ sessionId: 's1', isConnected: true }])
+		})
+
+		it('[SR16] delivers a custom message sent after an await in an async callback', async () => {
+			const room = new TLSocketRoom({
+				onSessionConnected: async (room, { sessionId }) => {
+					await Promise.resolve()
+					room.sendCustomMessage(sessionId, 'later')
+				},
+			})
+			const socket = createMockSocket()
+			connectSession(room, 's1', socket)
+			await flushAsync()
+
+			expect(sentTypes(socket)).toEqual(['connect', 'custom'])
+		})
+
+		it('[SR16] logs a rejection from an async callback and keeps the session connected', async () => {
+			const error = new Error('lookup failed')
+			const log = { warn: vi.fn(), error: vi.fn() }
+			const unhandled = vi.fn()
+			process.on('unhandledRejection', unhandled)
+			try {
+				const room = new TLSocketRoom({
+					log,
+					onSessionConnected: async () => {
+						await Promise.resolve()
+						throw error
+					},
+				})
+				const socket = createMockSocket()
+				connectSession(room, 's1', socket)
+				await flushAsync()
+
+				expect(log.error).toHaveBeenCalledWith('onSessionConnected threw', error)
+				expect(unhandled).not.toHaveBeenCalled()
+				expect(socket.close).not.toHaveBeenCalled()
+				expect(room.getSessions()).toMatchObject([{ sessionId: 's1', isConnected: true }])
+			} finally {
+				process.off('unhandledRejection', unhandled)
+			}
+		})
+
+		it('[SR16] falls back to console.error when the logger has no error method', async () => {
+			const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+			try {
+				const syncError = new Error('sync')
+				const asyncError = new Error('async')
+				const syncRoom = new TLSocketRoom({
+					log: undefined,
+					onSessionConnected: () => {
+						throw syncError
+					},
+				})
+				const asyncRoom = new TLSocketRoom({
+					log: { warn: vi.fn() },
+					onSessionConnected: () => Promise.reject(asyncError),
+				})
+				connectSession(syncRoom, 's1', createMockSocket())
+				connectSession(asyncRoom, 's1', createMockSocket())
+				await flushAsync()
+
+				expect(consoleSpy.mock.calls).toEqual([
+					['onSessionConnected threw', syncError],
+					['onSessionConnected threw', asyncError],
+				])
+			} finally {
+				consoleSpy.mockRestore()
+			}
 		})
 	})
 
