@@ -362,7 +362,6 @@ export interface TLRejection {
 export type TLOnBeforeCommit<R extends UnknownRecord = TLRecord> = (
 	diff: RecordsDiff<R>,
 	context: {
-		sessionId: string
 		userId: string | null
 		get(id: string): R | undefined
 	}
