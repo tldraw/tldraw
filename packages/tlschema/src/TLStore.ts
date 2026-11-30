@@ -348,21 +348,14 @@ export interface TLStoreProps {
  *
  * @public
  */
-export interface TLCheckRejection {
+export interface TLRejection {
 	reason: string
 }
 
 /**
- * What a check returns. Nothing, `null` or `true` allows. `false` or a {@link TLCheckRejection}
- * rejects.
- *
- * @public
- */
-export type TLCheckResult = void | null | boolean | TLCheckRejection
-
-/**
  * A diff check. It gets every document change of one operation in the editor, or of one push in
  * the room, and allows or rejects all of them. `get` reads a record as it was before the change.
+ * Return nothing, `null` or `true` to allow, and `false` or a {@link TLRejection} to reject.
  *
  * @public
  */
@@ -373,7 +366,7 @@ export type TLOnBeforeCommit<R extends UnknownRecord = TLRecord> = (
 		userId: string | null
 		get(id: string): R | undefined
 	}
-) => TLCheckResult
+) => void | null | boolean | TLRejection
 
 /**
  * The main tldraw store type, representing a reactive database of tldraw records

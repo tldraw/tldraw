@@ -17,11 +17,11 @@ import { StoreSchema } from '@tldraw/store';
 import { StoreSnapshot } from '@tldraw/store';
 import { SynchronousStorage } from '@tldraw/store';
 import { ThrottledFunction } from '@tldraw/utils';
-import { TLCheckRejection } from '@tldraw/tlschema';
 import { TLDocument } from 'tldraw';
 import { TLOnBeforeCommit } from '@tldraw/tlschema';
 import { TLPage } from 'tldraw';
 import { TLRecord } from '@tldraw/tlschema';
+import { TLRejection } from '@tldraw/tlschema';
 import { TLStoreSnapshot } from '@tldraw/tlschema';
 import { UnknownRecord } from '@tldraw/store';
 
@@ -599,7 +599,7 @@ export interface TLSocketRoomOptions<R extends UnknownRecord, SessionMeta> {
 
 // @internal
 export type TLSocketServerSentDataEvent<R extends UnknownRecord> = {
-    rejection?: TLCheckRejection;
+    rejection?: TLRejection;
     action: 'commit' | 'discard' | {
         rebaseWithDiff: NetworkDiff<R>;
     };
@@ -666,7 +666,7 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
         }): void;
         onCustomMessageReceived?: TLCustomMessageHandler;
         onLoad(self: TLSyncClient<R, S>): void;
-        onPushRejected?(rejection: TLCheckRejection): void;
+        onPushRejected?(rejection: TLRejection): void;
         onSyncError(reason: string): void;
         presence: Signal<null | R>;
         presenceMode?: Signal<TLPresenceMode>;

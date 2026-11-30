@@ -7,7 +7,7 @@ import {
 	reverseRecordsDiff,
 	squashRecordDiffsMutable,
 } from '@tldraw/store'
-import { TLCheckRejection } from '@tldraw/tlschema'
+import { TLRejection } from '@tldraw/tlschema'
 import {
 	FpsScheduler,
 	exhaustiveSwitchError,
@@ -462,7 +462,7 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 
 	private readonly onCustomMessageReceived?: TLCustomMessageHandler
 
-	private readonly onPushRejected?: (rejection: TLCheckRejection) => void
+	private readonly onPushRejected?: (rejection: TLRejection) => void
 
 	private isDebugging = false
 	private debug(...args: any[]) {
@@ -502,7 +502,7 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 		onLoad(self: TLSyncClient<R, S>): void
 		onSyncError(reason: string): void
 		onCustomMessageReceived?: TLCustomMessageHandler
-		onPushRejected?(rejection: TLCheckRejection): void
+		onPushRejected?(rejection: TLRejection): void
 		onAfterConnect?(
 			self: TLSyncClient<R, S>,
 			details: { isReadonly: boolean; objectAccess: TLObjectStoreAccess }
@@ -984,7 +984,7 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 
 		const diffs = this.incomingDiffBuffer
 		this.incomingDiffBuffer = []
-		const rejections: TLCheckRejection[] = []
+		const rejections: TLRejection[] = []
 
 		try {
 			this.store.mergeRemoteChanges(() => {
