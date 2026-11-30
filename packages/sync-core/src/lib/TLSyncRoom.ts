@@ -393,7 +393,6 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 		let result: ReturnType<TLOnBeforeCommit<R>>
 		try {
 			result = this.onBeforeCommit!(diff, {
-				sessionId: session.sessionId,
 				userId: session.userId,
 				get,
 			})

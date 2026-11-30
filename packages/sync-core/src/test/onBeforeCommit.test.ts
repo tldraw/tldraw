@@ -100,14 +100,14 @@ describe('onBeforeCommit in the room', () => {
 		expect(rejections).toEqual([{ reason: 'not yours' }])
 	})
 
-	it('passes the session, the user, and get reads storage before the push', () => {
+	it('passes the user, and get reads storage before the push', () => {
 		const seen: unknown[] = []
-		const { store, flush } = setup((diff, { sessionId, userId, get }) => {
-			seen.push({ sessionId, userId, before: get(aliceDoc.id)?.text })
+		const { store, flush } = setup((diff, { userId, get }) => {
+			seen.push({ userId, before: get(aliceDoc.id)?.text })
 		}, 'alice')
 		store.put([{ ...aliceDoc, text: 'new' }])
 		flush()
-		expect(seen).toEqual([{ sessionId: 'session-1', userId: 'alice', before: '' }])
+		expect(seen).toEqual([{ userId: 'alice', before: '' }])
 	})
 
 	it('rejects with reason error when the check throws', () => {

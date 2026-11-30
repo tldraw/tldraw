@@ -1677,7 +1677,6 @@ export interface TLNoteShapeProps {
 // @public
 export type TLOnBeforeCommit<R extends UnknownRecord = TLRecord> = (diff: RecordsDiff<R>, context: {
     get(id: string): R | undefined;
-    sessionId: string;
     userId: null | string;
 }) => boolean | null | TLRejection | void;
 
