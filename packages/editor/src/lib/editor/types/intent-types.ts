@@ -1,13 +1,13 @@
 import { TLCreateShapePartial, TLPage, TLShape } from '@tldraw/tlschema'
 
 /**
- * The capabilities that the UI asks about before it offers an action, with the data each one can
- * carry. The data is the minimum a check needs, and a caller can leave it out, so a check must
+ * The intents that the UI asks about before it offers an action, with the data each one can
+ * carry. The data is the minimum a handler needs, and a caller can leave it out, so a handler must
  * work without it. Add your own with `declare module '@tldraw/editor'`.
  *
  * @public
  */
-export interface TLCapabilities {
+export interface TLIntents {
 	/** Create shapes. A partial can hold only a type, for example from a toolbar tool. */
 	'create-shapes': { shapes: TLCreateShapePartial[] }
 	'edit-shapes': { shapes: TLShape[] }
@@ -18,4 +18,4 @@ export interface TLCapabilities {
 }
 
 /** @public */
-export type TLCapability = keyof TLCapabilities
+export type TLIntent = keyof TLIntents

@@ -333,7 +333,7 @@ export interface TLStoreProps {
 	 */
 	onMount(editor: unknown): void | (() => void)
 	/** The diff check that an editor runs on each operation in this store. */
-	checkDiff?: TLCheckDiff
+	onBeforeCommit?: TLOnBeforeCommit
 	/** Optional collaboration configuration for multiplayer features */
 	collaboration?: {
 		/** Signal indicating online/offline collaboration status */
@@ -344,7 +344,7 @@ export interface TLStoreProps {
 }
 
 /**
- * Why a check rejected a change or a capability.
+ * Why a check rejected a change or an intent.
  *
  * @public
  */
@@ -366,7 +366,7 @@ export type TLCheckResult = void | null | boolean | TLCheckRejection
  *
  * @public
  */
-export type TLCheckDiff<R extends UnknownRecord = TLRecord> = (
+export type TLOnBeforeCommit<R extends UnknownRecord = TLRecord> = (
 	diff: RecordsDiff<R>,
 	context: {
 		sessionId: string

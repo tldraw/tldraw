@@ -58,15 +58,15 @@ export const PageItemSubmenu = track(function PageItemSubmenu({
 	const canDuplicatePage = useValue(
 		'can duplicate page',
 		() =>
-			!editor.checkCapability('create-page') &&
-			!editor.checkCapability('create-shapes', { shapes: getPageShapes(editor, item.id) }),
+			editor.can('create-page') &&
+			editor.can('create-shapes', { shapes: getPageShapes(editor, item.id) }),
 		[editor, item.id]
 	)
 	const canEditPage = useValue(
 		'can edit page',
 		() => {
 			const page = editor.getPage(item.id as TLPageId)
-			return !!page && !editor.checkCapability('edit-page', { page })
+			return !!page && editor.can('edit-page', { page })
 		},
 		[editor, item.id]
 	)
@@ -76,8 +76,8 @@ export const PageItemSubmenu = track(function PageItemSubmenu({
 			const page = editor.getPage(item.id as TLPageId)
 			return (
 				!!page &&
-				!editor.checkCapability('delete-page', { page }) &&
-				!editor.checkCapability('delete-shapes', { shapes: getPageShapes(editor, item.id) })
+				editor.can('delete-page', { page }) &&
+				editor.can('delete-shapes', { shapes: getPageShapes(editor, item.id) })
 			)
 		},
 		[editor, item.id]

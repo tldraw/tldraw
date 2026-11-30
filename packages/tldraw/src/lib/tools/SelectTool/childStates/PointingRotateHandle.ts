@@ -44,8 +44,7 @@ export class PointingRotateHandle extends StateNode {
 	}
 
 	private startRotating() {
-		if (this.editor.checkCapability('edit-shapes', { shapes: this.editor.getSelectedShapes() }))
-			return
+		if (!this.editor.can('edit-shapes', { shapes: this.editor.getSelectedShapes() })) return
 		this.parent.transition('rotating', this.info)
 	}
 
