@@ -84,14 +84,10 @@ export async function preloadTranslation(
 	locale: TLUiTranslation['locale'],
 	assetUrls?: TLUiAssetUrlOverrides
 ): Promise<void> {
-	try {
-		await fetchTranslation(locale, {
-			...defaultUiAssetUrls.translations,
-			...assetUrls?.translations,
-		})
-	} catch {
-		// Already forgotten by `fetchTranslation`, so the UI's own attempt retries it.
-	}
+	await fetchTranslation(locale, {
+		...defaultUiAssetUrls.translations,
+		...assetUrls?.translations,
+	})
 }
 
 /** @internal */
@@ -116,7 +112,11 @@ export function fetchTranslation(
 			() => pendingTranslations.delete(url)
 		)
 	}
-	return pending
+	// Never rejects: the provider awaits this from an effect with no handler (#10922).
+	return pending.catch((error) => {
+		console.warn(`Could not load translations for locale ${locale}.`, error)
+		return EN_TRANSLATION
+	})
 }
 
 async function loadTranslation(

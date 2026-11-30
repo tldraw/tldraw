@@ -6,8 +6,8 @@ kill_timeout = "__KILL_TIMEOUT"
 image = "registry.hub.docker.com/rocicorp/zero:__ZERO_VERSION"
 
 # Do not add [http_service] or [[services]] to this app. The replication-manager
-# serves Zero's unauthenticated change-streamer protocol on port 4849 and must
-# only be reachable over Fly's private network from view-syncers.
+# serves Zero's change-streamer protocol on port 4849 and must only be reachable
+# over Fly's private network from view-syncers.
 
 [checks]
   [checks.keepalive]
@@ -38,9 +38,12 @@ ZERO_NUM_SYNC_WORKERS = "0"
 ZERO_UPSTREAM_MAX_CONNS = "__RM_UPSTREAM_MAX_CONNS"
 ZERO_CVR_MAX_CONNS = "__RM_CVR_MAX_CONNS"
 ZERO_LITESTREAM_BACKUP_URL = "s3://__ZERO_R2_BUCKET_NAME/__BACKUP_PATH"
-ZERO_LITESTREAM_BACKUP_USING_V5 = "false"
+ZERO_LITESTREAM_BACKUP_USING_V5 = "__BACKUP_V5"
+__RMV2_ENV
 ZERO_LITESTREAM_ENDPOINT = "__ZERO_R2_ENDPOINT"
-ZERO_LOG_LEVEL = "warn"
+# info, not warn: the backup gate only reports at info ("awaiting initial backup", "initial backup
+# confirmed"), and on 2026-11-10 we had to infer it from R2.
+ZERO_LOG_LEVEL = "info"
 OTEL_TRACES_EXPORTER = "none"
 DO_NOT_TRACK = "1"
 OTEL_NODE_RESOURCE_DETECTORS = "env,host,os"

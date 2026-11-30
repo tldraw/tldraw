@@ -1,7 +1,7 @@
 /// <reference no-default-lib="true"/>
 /// <reference types="@cloudflare/workers-types" />
 import { mustGetQuery } from '@rocicorp/zero'
-import { PushProcessor, handleQueryRequest } from '@rocicorp/zero/server'
+import { getMutation, handleMutateRequest, handleQueryRequest } from '@rocicorp/zero/server'
 import { zeroPostgresJS } from '@rocicorp/zero/server/adapters/postgresjs'
 import {
 	FILE_PREFIX,
@@ -38,6 +38,7 @@ import { getSocialPreview } from './routes/getSocialPreview'
 import { joinExistingRoom } from './routes/joinExistingRoom'
 import { submitFeedback } from './routes/submitFeedback'
 import { acceptInvite } from './routes/tla/acceptInvite'
+import { copyLibrary } from './routes/tla/copyLibrary'
 import { createFiles } from './routes/tla/createFiles'
 import { forwardRoomRequest } from './routes/tla/forwardRoomRequest'
 import { getBoardThumbnail } from './routes/tla/getBoardThumbnail'
@@ -46,6 +47,7 @@ import { getOgImage } from './routes/tla/getOgImage'
 import { getPublishedFile } from './routes/tla/getPublishedFile'
 import { getThumbnailSnapshot } from './routes/tla/getThumbnailSnapshot'
 import { handleInitUser } from './routes/tla/initUser'
+import { addLibraryItems, getLibraryItemContent } from './routes/tla/libraryItems'
 import {
 	ROOT_MCP_SERVER_PATH,
 	ROOT_MCP_SERVER_PROTECTED_RESOURCE_METADATA_PATH,
@@ -56,12 +58,14 @@ import {
 	mcpCorsPreflight,
 	withMcpCors,
 } from './routes/tla/mcpAuth'
+import { MCP_IMAGE_UPLOAD_ROUTE, uploadMcpImage } from './routes/tla/mcpImages'
 import { mcpServer } from './routes/tla/mcpServer'
 import {
 	MCP_SERVER_CARD_PATH,
 	MCP_SERVER_CARD_WELL_KNOWN_PATH,
 	getMcpServerCard,
 } from './routes/tla/mcpServerCard'
+import { postTabRenderReply } from './routes/tla/mcpTabRender'
 import { handleOgImageRenderMessage } from './routes/tla/ogImageQueue'
 import { putThumbnailRenderResult } from './routes/tla/putThumbnailRenderResult'
 import { upload } from './routes/tla/uploads'
@@ -69,7 +73,7 @@ import { verifyVersionChainRoute } from './routes/verifyVersionChain'
 import { testRoutes } from './testRoutes'
 import { Environment, OgImageRenderQueueMessage, QueueMessage, isDebugLogging } from './types'
 import { getFileEffectProcessor, getLogger } from './utils/durableObjects'
-import { getFeatureFlags } from './utils/featureFlags'
+import { getFeatureFlags, isFeatureFlagEnabledForUser } from './utils/featureFlags'
 import { getAuth, getZeroAuth, getMcpTokenAuth } from './utils/tla/getAuth'
 import { hasWriteAccessToFile } from './utils/tla/hasWriteAccessToFile'
 import { createMcpMutators } from './utils/tla/mcpMutators'
@@ -169,6 +173,7 @@ const router = createRouter<Environment>()
 	.post('/unfurl', extractBookmarkMetadata)
 	.post(`/${ROOM_PREFIX}/:roomId/restore`, forwardRoomRequest)
 	.post(`/app/file/:roomId/restore`, forwardRoomRequest)
+	.post('/app/file/:roomId/tab-render/:jobId', postTabRenderReply)
 	.post('/app/:userId/init', handleInitUser)
 	.post('/app/tldr', createFiles)
 	// Dev/preview only. Wakes the outbox processor: local workerd doesn't fire persisted alarms
@@ -197,6 +202,10 @@ const router = createRouter<Environment>()
 		})
 	})
 	.post('/app/uploads/:objectName', upload)
+	.put(MCP_IMAGE_UPLOAD_ROUTE, uploadMcpImage)
+	.post('/app/libraries/:libraryId/items', addLibraryItems)
+	.post('/app/libraries/:libraryId/copy', copyLibrary)
+	.get('/app/library-items/:itemId/content', getLibraryItemContent)
 	.get('/app/invite/:token', getInviteInfo)
 	.post('/app/invite/:token/accept', acceptInvite)
 	.all('/app/__test__/*', testRoutes.fetch)
@@ -240,16 +249,26 @@ const router = createRouter<Environment>()
 		if (!auth) {
 			return Response.json({ error: 'Unauthorized' }, { status: 401 })
 		}
-		// (db, mutatorContext, logLevel): mutators close over userId, so no context.
-		const processor = new PushProcessor(
-			zeroPostgresJS(schema, getPostgresConnection(env).connectionString),
-			undefined,
-			'debug'
-		)
-		const result = await processor.process(
-			auth.mcp ? createMcpMutators(auth.userId) : createMutators(auth.userId),
-			req
-		)
+		// Mutators close over userId. `userID` is what zero-cache checks the client's claim against.
+		const mutators = auth.mcp
+			? createMcpMutators(auth.userId)
+			: createMutators(auth.userId, {
+					// Read without the stale value: the mutators consult a flag only to admit a change.
+					isFeatureEnabled: (flag) =>
+						isFeatureFlagEnabledForUser(env, flag, auth.userId, { staleOnError: false }),
+				})
+		const result = await handleMutateRequest({
+			dbProvider: zeroPostgresJS(schema, getPostgresConnection(env).connectionString),
+			handler: (transact) =>
+				transact((tx, name, args) =>
+					// getMutator takes defineMutators registries and ignores `|` names; ours are plain defs.
+					// eslint-disable-next-line @typescript-eslint/no-deprecated
+					getMutation(mutators, name)(tx, args, undefined)
+				),
+			request: req,
+			userID: auth.userId,
+			logLevel: 'debug',
+		})
 		// Wake the outbox consumer without blocking the response: a poke failure must not 500 a
 		// mutation that already committed, and the singleton DO shouldn't sit on the hot path.
 		ctx.waitUntil(
@@ -283,10 +302,7 @@ const router = createRouter<Environment>()
 	.get('/app/zero/schema', async (req, env) => {
 		const auth = await getMcpTokenAuth(req, env)
 		if (!auth.ok) {
-			return Response.json(
-				{ error: 'Unauthorized' },
-				{ status: auth.reason === 'not_allowlisted' ? 403 : 401 }
-			)
+			return Response.json({ error: 'Unauthorized' }, { status: 401 })
 		}
 		if (!env.ZERO_SERVER) {
 			return Response.json({ error: 'Zero is not deployed here' }, { status: 503 })
@@ -295,9 +311,9 @@ const router = createRouter<Environment>()
 	})
 	.all('*', notFound)
 
-// The MCP host (`mcp.tldraw.com`) serves MCP servers and nothing else, one per path. A router of its
-// own rather than routes on the main one, so no API route is reachable through the host and no
-// server's path can collide with one.
+// The MCP host (`mcp.tldraw.com`) serves MCP servers, one per path, and the landing page around them.
+// A router of its own rather than routes on the main one, so no API route is reachable through the
+// host and no server's path can collide with one.
 const mcpHostRouter = createRouter<Environment>()
 	.options(ROOT_MCP_SERVER_PATH, mcpCorsPreflight)
 	.options(ROOT_MCP_SERVER_PROTECTED_RESOURCE_METADATA_PATH, mcpCorsPreflight)
@@ -305,7 +321,16 @@ const mcpHostRouter = createRouter<Environment>()
 	.get(ROOT_MCP_SERVER_PROTECTED_RESOURCE_METADATA_PATH, (req, env) =>
 		withMcpCors(getMcpProtectedResourceMetadata(req, env))
 	)
-	.all('*', notFound)
+	// Discovery paths the host doesn't serve keep this worker's JSON 404, whatever the site does with
+	// an unknown path.
+	.all('/.well-known/*', notFound)
+	// Everything else is the landing page, a static-assets worker reached through the MCP_WEB service
+	// binding, so the page shares the host without any route of its own. Read-only methods only;
+	// unbound environments keep the 404.
+	.all('*', (req, env) => {
+		if (!env.MCP_WEB || (req.method !== 'GET' && req.method !== 'HEAD')) return notFound()
+		return env.MCP_WEB.fetch(req)
+	})
 
 export default class Worker extends WorkerEntrypoint<Environment> {
 	override async fetch(request: Request): Promise<Response> {

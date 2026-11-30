@@ -4,16 +4,9 @@ import {
 	useCommentingEnabled,
 	useCommentsSidebarOpen,
 } from '@tldraw/commenting'
-import {
-	PUBLISH_PREFIX,
-	READ_ONLY_LEGACY_PREFIX,
-	READ_ONLY_PREFIX,
-	ROOM_PREFIX,
-	SNAPSHOT_PREFIX,
-} from '@tldraw/dotcom-shared'
 import classNames from 'classnames'
 import { useCallback, useRef } from 'react'
-import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import {
 	defineMessages,
 	F,
@@ -27,10 +20,12 @@ import {
 import { routes } from '../../../routeDefs'
 import { useMaybeApp } from '../../hooks/useAppState'
 import { useCurrentFileId } from '../../hooks/useCurrentFileId'
-import { useIsCommentingEnabled } from '../../hooks/useIsCommentingEnabled'
+import { useIsCommentingEnabledForUser } from '../../hooks/useIsCommentingEnabledForUser'
+import { useGetFileName, useRoomInfo } from '../../hooks/useRoomInfo'
 import { useTldrawAppUiEvents } from '../../utils/app-ui-events'
 import { TlaSignInDialog } from '../dialogs/TlaSignInDialog'
 import { TlaCtaButton } from '../TlaCtaButton/TlaCtaButton'
+import { FILE_HEADER_SHARE_SOURCE } from '../TlaFileShareMenu/openShareMenu'
 import { TlaFileShareMenu } from '../TlaFileShareMenu/TlaFileShareMenu'
 import { TlaIcon } from '../TlaIcon/TlaIcon'
 import styles from './top.module.css'
@@ -94,14 +89,14 @@ export function TlaEditorTopRightPanel({
 	return (
 		<div ref={ref} className={styles.topRightPanel}>
 			<PeopleMenu />
-			{/* Only file editors mount the comments sidebar (see CommentsOnCanvas); in legacy and
-			    published contexts the button would toggle state nothing reads. */}
+			{/* Only file editors mount the comments sidebar (see TlaEditor); in legacy and published
+			    contexts this button would toggle state nothing reads. */}
 			{context !== 'legacy' && context !== 'published-file' && <CommentsSidebarButton />}
 			{context === 'legacy' && <LegacyImportButton />}
 			{context !== 'legacy' && (
 				<TlaFileShareMenu
 					fileId={fileId!}
-					source="file-header"
+					source={FILE_HEADER_SHARE_SOURCE}
 					context={context}
 					onOpenChange={closeSidebarOnShareOpen}
 				>
@@ -129,7 +124,7 @@ function CommentsSidebarButton() {
 	const editor = useEditor()
 	const trackEvent = useTldrawAppUiEvents()
 	const commentingEnabled = useCommentingEnabled()
-	const commentingEnabledForUser = useIsCommentingEnabled()
+	const commentingEnabledForUser = useIsCommentingEnabledForUser()
 	const open = useCommentsSidebarOpen()
 	const label = msg(commentsMessages.comments)
 
@@ -138,7 +133,7 @@ function CommentsSidebarButton() {
 	return (
 		<TldrawUiButton
 			type="icon"
-			className={styles.commentsSidebarButton}
+			className={styles.topRightIconButton}
 			data-testid="tla-comments-button"
 			aria-pressed={open}
 			tooltip={label}
@@ -151,47 +146,6 @@ function CommentsSidebarButton() {
 			<TlaIcon icon="comment" />
 		</TldrawUiButton>
 	)
-}
-
-export function useGetFileName() {
-	const editor = useEditor()
-	const msg = useTranslation()
-	const defaultPageName = msg('page-menu.new-page-initial-name')
-
-	const documentName = editor.getDocumentSettings().name
-	if (documentName?.length > 0) return documentName
-
-	const firstPageName = editor.getPages()[0].name
-	if (
-		firstPageName.length > 0 &&
-		!firstPageName.startsWith('Page 1') &&
-		!firstPageName.startsWith(defaultPageName)
-	)
-		return firstPageName
-	return ''
-}
-
-function usePrefix() {
-	const location = useLocation()
-	const roomPrefix = location.pathname.split('/')[1]
-	switch (roomPrefix) {
-		case ROOM_PREFIX:
-		case READ_ONLY_PREFIX:
-		case READ_ONLY_LEGACY_PREFIX:
-		case SNAPSHOT_PREFIX:
-		case PUBLISH_PREFIX:
-			return roomPrefix
-	}
-	return null
-}
-
-export function useRoomInfo() {
-	// Legacy routes name the param roomId; the publish route (/p/:fileSlug) names it fileSlug.
-	const { roomId, fileSlug } = useParams()
-	const id = roomId ?? fileSlug
-	const prefix = usePrefix()
-	if (!id || !prefix) return null
-	return { prefix, id }
 }
 
 function LegacyImportButton() {

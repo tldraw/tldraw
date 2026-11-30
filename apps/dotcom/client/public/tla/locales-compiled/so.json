@@ -139,6 +139,12 @@
       "value": "Soo dir jawaab celin"
     }
   ],
+  "0e4a10d921": [
+    {
+      "type": 0,
+      "value": "Calaamadee dhammaan ogeysiisyada sidii la akhriyay"
+    }
+  ],
   "1063e38cb5": [
     {
       "type": 0,
@@ -163,6 +169,12 @@
       "value": "Furaha faylka"
     }
   ],
+  "13cad4c2e8": [
+    {
+      "type": 0,
+      "value": "Goobtan shaqada waxay gaartay tirada ugu badan ee maktabadaha. Tirtir maktabadaha duugga ah kahor intaadan abuurin kuwo cusub."
+    }
+  ],
   "13ddd375ad": [
     {
       "type": 0,
@@ -175,10 +187,28 @@
       "value": "Ikhtiyaarada ogeysiiska"
     }
   ],
+  "15bf4fead9": [
+    {
+      "type": 0,
+      "value": "Beddel goobta shaqada"
+    }
+  ],
   "181b90f889": [
     {
       "type": 0,
       "value": "Samee fayl"
+    }
+  ],
+  "1914dedd04": [
+    {
+      "type": 0,
+      "value": "Anigaa sameeyay"
+    }
+  ],
+  "1a7222b4e5": [
+    {
+      "type": 0,
+      "value": "U guur"
     }
   ],
   "1da2e8106b": [
@@ -197,6 +227,12 @@
     {
       "type": 0,
       "value": "Goobta shaqadu waa inay ugu yaraan hal milkiile haysataa. Marka hore qof kale ka dhig mulkiile."
+    }
+  ],
+  "20746febc9": [
+    {
+      "type": 0,
+      "value": "Kaydkayga"
     }
   ],
   "21f66c9c00": [
@@ -231,26 +267,26 @@
       "value": "Ku saabsan tldraw"
     }
   ],
-  "2755e3ab39": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "author"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
+  "26111f65cc": [
     {
       "type": 0,
-      "value": " ayaa faallo ka bixiyay guddigaaga"
+      "value": "Maktabaddan waxay gaartay tirada ugu badan ee walxaha. Tirtir walxaha duugga ah kahor intaadan ku darin kuwo cusub."
     }
   ],
   "28b2464e1f": [
     {
       "type": 0,
       "value": "Ma soo gudbin karin jawaab celin"
+    }
+  ],
+  "2944edaa8d": [
+    {
+      "type": 0,
+      "value": "Magaca "
+    },
+    {
+      "type": 1,
+      "value": "name"
     }
   ],
   "299cb00a7a": [
@@ -295,6 +331,16 @@
       "value": "Dib u soo celi xiriirka casuumaadda"
     }
   ],
+  "2f42560ef5": [
+    {
+      "type": 1,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " (adiga)"
+    }
+  ],
   "31246941ad": [
     {
       "type": 0,
@@ -313,10 +359,22 @@
       "value": "Ku laabo tldraw"
     }
   ],
+  "32811caa8c": [
+    {
+      "type": 0,
+      "value": "Faylka nuqulka ah"
+    }
+  ],
   "335defdafe": [
     {
       "type": 0,
       "value": "Fadlan isku day inaad dib u cusbooneysiiso bogga"
+    }
+  ],
+  "34082694d2": [
+    {
+      "type": 0,
+      "value": "Magaca faylka"
     }
   ],
   "344a7f427f": [
@@ -335,6 +393,12 @@
     {
       "type": 0,
       "value": "Ka saar xubinta"
+    }
+  ],
+  "398f51738e": [
+    {
+      "type": 0,
+      "value": "Soo gal si aad u aqbasho martiqaadkan."
     }
   ],
   "3bc7d6ea2f": [
@@ -373,10 +437,22 @@
       "value": "Mawduuca midabka"
     }
   ],
+  "4236087d6b": [
+    {
+      "type": 0,
+      "value": "Liiska maktabadda"
+    }
+  ],
   "42e53c47c1": [
     {
       "type": 0,
       "value": "La xidhiidh mulkiilaha si aad u codsato gelitaanka"
+    }
+  ],
+  "42ff290cc4": [
+    {
+      "type": 0,
+      "value": "Ficillada…"
     }
   ],
   "44db318ee5": [
@@ -411,6 +487,12 @@
       "value": "Waad ku mahadsan tahay inaad naga caawisay horumarinta tldraw!"
     }
   ],
+  "4630b65bb2": [
+    {
+      "type": 0,
+      "value": "U wareeji faylka"
+    }
+  ],
   "46de2de6bb": [
     {
       "type": 0,
@@ -429,10 +511,54 @@
       "value": "Gal gal"
     }
   ],
+  "4970317944": [
+    {
+      "type": 0,
+      "value": "Shay"
+    }
+  ],
+  "49800157c1": [
+    {
+      "type": 0,
+      "value": "Wax laga beddelay "
+    },
+    {
+      "type": 1,
+      "value": "time"
+    }
+  ],
   "49ee308734": [
     {
       "type": 0,
       "value": "Magaca"
+    }
+  ],
+  "4a8165368a": [
+    {
+      "type": 0,
+      "value": "Nuqul ka samee xiriirka la daabacay"
+    }
+  ],
+  "4a95fa0c08": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "author"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " ayaa faallo ka bixiyay"
+    }
+  ],
+  "4c4a28e97a": [
+    {
+      "type": 0,
+      "value": "Faylkan"
     }
   ],
   "4d0d3ddec9": [
@@ -469,6 +595,18 @@
     {
       "type": 0,
       "value": "Liiska bogga"
+    }
+  ],
+  "517f5f3544": [
+    {
+      "type": 0,
+      "value": "Faylal halkan weli ma jiraan."
+    }
+  ],
+  "536b51486d": [
+    {
+      "type": 0,
+      "value": "Dhoofinta…"
     }
   ],
   "53770fd374": [
@@ -523,6 +661,12 @@
       "value": "Samee goob shaqo"
     }
   ],
+  "5653ebed2e": [
+    {
+      "type": 0,
+      "value": "Tag faylka"
+    }
+  ],
   "5677e381d2": [
     {
       "type": 0,
@@ -533,6 +677,12 @@
     {
       "type": 0,
       "value": "Siyaasada gaarka ah"
+    }
+  ],
+  "56cabd57d5": [
+    {
+      "type": 0,
+      "value": "Faylasha la kaydiyay ayaa halkan ka soo muuqan doona."
     }
   ],
   "5a95a425f7": [
@@ -551,22 +701,6 @@
     {
       "type": 0,
       "value": "Goobta shaqadayda"
-    }
-  ],
-  "5bffeebf03": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "author"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " ayaa ka falceliyay faalladaada"
     }
   ],
   "5d04a002ea": [
@@ -590,7 +724,7 @@
   "5fb63579fc": [
     {
       "type": 0,
-      "value": "Nuqul"
+      "value": "Koobi"
     }
   ],
   "608e9d366e": [
@@ -611,33 +745,10 @@
       "value": "Ka dib"
     }
   ],
-  "61fb03fd7b": [
+  "623cddd380": [
     {
-      "offset": 0,
-      "options": {
-        "one": {
-          "value": [
-            {
-              "type": 0,
-              "value": "Qof ayaa ka jawaabay faalladaada"
-            }
-          ]
-        },
-        "other": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " dadku waxay ka jawaabeen faalladaada"
-            }
-          ]
-        }
-      },
-      "pluralType": "cardinal",
-      "type": 6,
-      "value": "count"
+      "type": 0,
+      "value": "Dhawaanahan"
     }
   ],
   "625fd29749": [
@@ -670,10 +781,80 @@
       "value": "Nooc cusub oo tldraw ah ayaa diyaar ah. Fadlan dib u soo deji bogga si aad u sii waddo."
     }
   ],
+  "67ed6ddb7d": [
+    {
+      "type": 0,
+      "value": "Wax laga beddelay"
+    }
+  ],
   "681e10aecb": [
     {
       "type": 0,
       "value": "Faylka cusub"
+    }
+  ],
+  "68240daa8f": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "a"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": ", "
+    },
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "b"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " iyo "
+    },
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " kale"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " kale"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": " ayaa ka falceliyay"
     }
   ],
   "6832ac5936": [
@@ -688,10 +869,55 @@
       "value": "Tirtir goobta shaqada"
     }
   ],
+  "697c59072d": [
+    {
+      "type": 0,
+      "value": "Soo gal si aad u kaydiso"
+    }
+  ],
+  "69ce6a28fb": [
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "Qof ayaa ka jawaabay"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " dadku way ka jawaabeen"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    }
+  ],
   "6a26f54883": [
     {
       "type": 0,
       "value": "Caawin"
+    }
+  ],
+  "6b71e0ebcb": [
+    {
+      "type": 0,
+      "value": "/ "
+    },
+    {
+      "type": 1,
+      "value": "name"
     }
   ],
   "6dc0836c1b": [
@@ -704,6 +930,12 @@
     {
       "type": 0,
       "value": "Raac tillaabooyinkan si aad gacanta ugu soo dejiso waxa ku jira:"
+    }
+  ],
+  "6ea5359e01": [
+    {
+      "type": 0,
+      "value": "Shiraac"
     }
   ],
   "70a6facb9d": [
@@ -728,6 +960,12 @@
     {
       "type": 0,
       "value": "Fadlan dib u soo deji bogga"
+    }
+  ],
+  "747ee44424": [
+    {
+      "type": 0,
+      "value": "Keydi macluumaadka sida fayl .tldr ah: dooro 'Keydso nuqul' liiska bidix ee sare."
     }
   ],
   "74ff4bad28": [
@@ -772,6 +1010,12 @@
       "value": "Fadlan dib u soo deji"
     }
   ],
+  "76ec4e4ed9": [
+    {
+      "type": 0,
+      "value": "Nuqul ka samee xiriirka faylka"
+    }
+  ],
   "777f9e90cf": [
     {
       "type": 0,
@@ -784,6 +1028,12 @@
       "value": "Faylka ciyaartoy badan oo tldraw aan la garanayn hadda waa akhrin-kaliya. Si aad u sii waddo tafatirka, fadlan soo gal oo koobi ka geli faylashaada."
     }
   ],
+  "7897a855d3": [
+    {
+      "type": 0,
+      "value": "Weli maktabado ma jiraan."
+    }
+  ],
   "78e9815992": [
     {
       "type": 0,
@@ -794,6 +1044,12 @@
     {
       "type": 0,
       "value": "Ku soo gudbi arrin GitHub"
+    }
+  ],
+  "797c5be9a7": [
+    {
+      "type": 0,
+      "value": "· Hadda waxaa saaran looxan"
     }
   ],
   "7a1920d611": [
@@ -820,10 +1076,22 @@
       "value": "Fur tldraw"
     }
   ],
+  "7c10d4771a": [
+    {
+      "type": 0,
+      "value": "Soo gal si aad wax uga beddesho dejimaha bogga"
+    }
+  ],
   "7cb5f8b4a5": [
     {
       "type": 0,
       "value": "Iska ilow"
+    }
+  ],
+  "7d69b3cb4c": [
+    {
+      "type": 0,
+      "value": "La kaydiyay"
     }
   ],
   "7daeced9ff": [
@@ -928,10 +1196,66 @@
       "value": "Magaca beddelo faylka"
     }
   ],
+  "8718bcf921": [
+    {
+      "type": 0,
+      "value": "Goobta shaqada ee aan cinwaan lahayn"
+    }
+  ],
   "87fdb09de6": [
     {
       "type": 0,
       "value": "Waxaad horey xubin uga ahayd goobta shaqadan"
+    }
+  ],
+  "887479cb61": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "author"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " iyo "
+    },
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " kale"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " kale"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": " ayaa ka falceliyay"
     }
   ],
   "88bf6ab42c": [
@@ -946,10 +1270,22 @@
       "value": "Hubi iimaylkaga koodka xaqiijinta"
     }
   ],
+  "8cf04a9734": [
+    {
+      "type": 0,
+      "value": "Bogga Hore"
+    }
+  ],
   "8eb2c00e96": [
     {
       "type": 0,
       "value": "kula wadaagay"
+    }
+  ],
+  "8f7f4c1ce7": [
+    {
+      "type": 0,
+      "value": "Ku saabsan"
     }
   ],
   "8ff3d0a705": [
@@ -990,6 +1326,18 @@
       "value": "? Ficilkan lama celin karo."
     }
   ],
+  "91f3a2c0e4": [
+    {
+      "type": 0,
+      "value": "Faylasha"
+    }
+  ],
+  "930390d222": [
+    {
+      "type": 0,
+      "value": "Xiriirinta casuumaadda la koobiyay"
+    }
+  ],
   "95aacd4d4a": [
     {
       "type": 0,
@@ -1008,10 +1356,32 @@
       "value": "Bishan"
     }
   ],
+  "9643c97d49": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "author"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " ayaa ka falceliyay"
+    }
+  ],
   "985a4b720f": [
     {
       "type": 0,
       "value": "Shuruudaha Isticmaalka"
+    }
+  ],
+  "987453f3dd": [
+    {
+      "type": 0,
+      "value": "Tijaabi server-ka MCP"
     }
   ],
   "9914a0ce04": [
@@ -1024,6 +1394,12 @@
     {
       "type": 0,
       "value": "Nadiifi raadinta"
+    }
+  ],
+  "9ac3b80777": [
+    {
+      "type": 0,
+      "value": "Faylka aan la keydin"
     }
   ],
   "9b33f5c63c": [
@@ -1058,6 +1434,38 @@
       "value": "Waxaad u muuqataa inaad offline tahay. Hubi xiriirkaaga oo isku day mar kale."
     }
   ],
+  "9c48785253": [
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " shay"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " shay"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    }
+  ],
   "9ccb565b86": [
     {
       "type": 0,
@@ -1068,6 +1476,60 @@
     {
       "type": 0,
       "value": "Daabac faylkan"
+    }
+  ],
+  "9d102330ee": [
+    {
+      "type": 0,
+      "value": "Ma tirtiraa "
+    },
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "name"
+        }
+      ],
+      "type": 8,
+      "value": "strong"
+    },
+    {
+      "type": 0,
+      "value": " iyo "
+    },
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " shay"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " shay"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": " ku jira?"
     }
   ],
   "9e076f5885": [
@@ -1134,12 +1596,6 @@
       "value": "count"
     }
   ],
-  "a0da245992": [
-    {
-      "type": 0,
-      "value": "U dhoofi waxa ku jira sidii faylka .tldr: Dooro 'Download' menu-ka sare ee bidix."
-    }
-  ],
   "a104439641": [
     {
       "type": 0,
@@ -1176,6 +1632,12 @@
       "value": "Siyaasadda kukiyada"
     }
   ],
+  "a4bef6414b": [
+    {
+      "type": 0,
+      "value": "Beddel dhinaca faallooyinka"
+    }
+  ],
   "a4d3b161ce": [
     {
       "type": 0,
@@ -1206,6 +1668,12 @@
       "value": "Faylku wuu weynaaday"
     }
   ],
+  "a8c92ffd87": [
+    {
+      "type": 0,
+      "value": "Tirtir maktabadda"
+    }
+  ],
   "a9ded1e5ce": [
     {
       "type": 0,
@@ -1228,6 +1696,18 @@
     {
       "type": 0,
       "value": "Xadka faylka waa la gaarey"
+    }
+  ],
+  "ac863f346e": [
+    {
+      "type": 0,
+      "value": "Abka"
+    }
+  ],
+  "aeb428554a": [
+    {
+      "type": 0,
+      "value": "Maktabadaha"
     }
   ],
   "af3dc88931": [
@@ -1282,10 +1762,22 @@
       "value": "Faylku wuu buuxaa"
     }
   ],
+  "b3205c1e45": [
+    {
+      "type": 0,
+      "value": "Fur guddiga ogeysiisyada"
+    }
+  ],
   "b357b524e7": [
     {
       "type": 0,
       "value": "Ciwaanka iimaylka"
+    }
+  ],
+  "b3d7c37eb8": [
+    {
+      "type": 0,
+      "value": "Aragtida shabaqyada"
     }
   ],
   "b48becc771": [
@@ -1382,6 +1874,18 @@
       "value": "ownerName"
     }
   ],
+  "bd8aac2696": [
+    {
+      "type": 0,
+      "value": "Faylka hadda jira"
+    }
+  ],
+  "bf9c7b5670": [
+    {
+      "type": 0,
+      "value": "Raadi…"
+    }
+  ],
   "c17466812d": [
     {
       "type": 0,
@@ -1470,6 +1974,18 @@
       "value": "Iska dhaaf"
     }
   ],
+  "cb5feb1b73": [
+    {
+      "type": 0,
+      "value": "Midab"
+    }
+  ],
+  "cce99c598c": [
+    {
+      "type": 0,
+      "value": "Astaamaha Guud"
+    }
+  ],
   "cceaefbc20": [
     {
       "type": 0,
@@ -1494,54 +2010,16 @@
       "value": "Wax badan ka baro daabacaadda"
     }
   ],
-  "d0e3556476": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "author"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
+  "d0834fcec6": [
     {
       "type": 0,
-      "value": " iyo "
-    },
-    {
-      "offset": 0,
-      "options": {
-        "one": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " qof kale"
-            }
-          ]
-        },
-        "other": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " dad kale"
-            }
-          ]
-        }
-      },
-      "pluralType": "cardinal",
-      "type": 6,
-      "value": "count"
-    },
+      "value": "Doorbidyada"
+    }
+  ],
+  "d28d6bbc42": [
     {
       "type": 0,
-      "value": " ayaa ka falceliyay faalladaada"
+      "value": "Faylka ka fur daabicida"
     }
   ],
   "d3d2e61733": [
@@ -1560,6 +2038,12 @@
     {
       "type": 0,
       "value": "Beddel dhinaca bar"
+    }
+  ],
+  "d5e92609cf": [
+    {
+      "type": 0,
+      "value": "Goobaha Shaqada"
     }
   ],
   "d638a3344b": [
@@ -1635,13 +2119,19 @@
   "dfdb78a4e4": [
     {
       "type": 0,
-      "value": "Calaamadaha cilladaha abka"
+      "value": "Calamada khaladaadka abka"
     }
   ],
   "e0aa021e21": [
     {
       "type": 0,
       "value": "Hagaag"
+    }
+  ],
+  "e1cbe6f097": [
+    {
+      "type": 0,
+      "value": "Maktabadda lama beddeli karin"
     }
   ],
   "e2198d6228": [
@@ -1662,40 +2152,16 @@
       "value": "Shuruudaha adeegga"
     }
   ],
-  "e65b2dcb6f": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "a"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " iyo "
-    },
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "b"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " ayaa ka falceliyay faalladaada"
-    }
-  ],
   "e81c4e4f2b": [
     {
       "type": 0,
       "value": "ama"
+    }
+  ],
+  "ea13ecec38": [
+    {
+      "type": 0,
+      "value": "Taariikhda faylka"
     }
   ],
   "ea4788705e": [
@@ -1726,6 +2192,12 @@
     {
       "type": 0,
       "value": "Liiska xisaabta"
+    }
+  ],
+  "ed6241a422": [
+    {
+      "type": 0,
+      "value": "Ma jiraan faylal la mid ah raadintaada."
     }
   ],
   "ed75712b0e": [
@@ -1768,6 +2240,12 @@
       "value": "la doortay"
     }
   ],
+  "f07e75296c": [
+    {
+      "type": 0,
+      "value": "Aniga ayaa ila wadaagay"
+    }
+  ],
   "f09b16bc5f": [
     {
       "type": 0,
@@ -1778,6 +2256,18 @@
     {
       "type": 0,
       "value": "Dejinta isticmaalaha"
+    }
+  ],
+  "f129f24bec": [
+    {
+      "type": 0,
+      "value": "· Kuma jirto wax fayl ah"
+    }
+  ],
+  "f13001876b": [
+    {
+      "type": 0,
+      "value": "Aragtida liiska"
     }
   ],
   "f2569594b2": [
@@ -1792,68 +2282,10 @@
       "value": "Tirtir"
     }
   ],
-  "f476ba8646": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "a"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
+  "f408fa5fbd": [
     {
       "type": 0,
-      "value": ", "
-    },
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "b"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " iyo "
-    },
-    {
-      "offset": 0,
-      "options": {
-        "one": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " qof kale"
-            }
-          ]
-        },
-        "other": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " dad kale"
-            }
-          ]
-        }
-      },
-      "pluralType": "cardinal",
-      "type": 6,
-      "value": "count"
-    },
-    {
-      "type": 0,
-      "value": " ayaa ka falceliyay faalladaada"
+      "value": "Xiriiriyahan martiqaadku waa mid aan sax ahayn ama wuu dhacay."
     }
   ],
   "f4f70727dc": [
@@ -1910,6 +2342,12 @@
       "value": "Xiriirinta la guuriyay"
     }
   ],
+  "feebd72b89": [
+    {
+      "type": 0,
+      "value": "Maktabadaha dadweynaha"
+    }
+  ],
   "ff2fefd3c6": [
     {
       "type": 0,
@@ -1928,6 +2366,42 @@
     {
       "type": 0,
       "value": "Samee akoon bilaash ah si aad u kaydiso faylashaada oo aad ula wadaagto asxaabtaada."
+    }
+  ],
+  "ffad261a48": [
+    {
+      "type": 0,
+      "value": "Khalad ayaa ka jira aqbalidda martiqaadka"
+    }
+  ],
+  "ffba7e098c": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "a"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " iyo "
+    },
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "b"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " ayaa ka falceliyay"
     }
   ],
   "ffcd73e997": [

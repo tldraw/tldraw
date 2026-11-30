@@ -794,6 +794,7 @@ export const defaultTldrawOptions: {
     readonly text: {};
     readonly textShadowLod: 0.35;
     readonly tooltipDelayMs: 700;
+    readonly trustedLinkProtocols: readonly ["http:", "https:", "mailto:", "claude:", "codex:", "cursor:", "discord:", "figma:", "jetbrains:", "linear:", "notion:", "obsidian:", "slack:", "spotify:", "vscode:", "windsurf:", "zed:"];
     readonly uiCoarseDragDistanceSquared: 625;
     readonly uiDragDistanceSquared: 16;
     readonly zoomToFitPadding: 128;
@@ -1412,6 +1413,8 @@ export class Editor extends EventEmitter<TLEventMap> {
         hitInside?: boolean;
         margin?: number;
     }): TLShape[];
+    // @internal
+    getShapesInReadingOrder(shapes: TLShape[]): TLShape[];
     getShapesPageBounds(shapeIds: TLShapeId[]): Box | null;
     // @internal (undocumented)
     getShapesRotatedPageBounds(shapeIds: TLShapeId[]): Box | undefined;
@@ -2154,6 +2157,8 @@ export class GroupShapeUtil extends ShapeUtil<TLGroupShape> {
     // (undocumented)
     getIndicatorPath(shape: TLGroupShape): Path2D;
     // (undocumented)
+    getShapeName(): string;
+    // (undocumented)
     hideSelectionBoundsFg(shape: TLGroupShape): boolean;
     // (undocumented)
     static migrations: TLPropsMigrations;
@@ -2451,7 +2456,7 @@ export function kickoutOccludedShapes(editor: Editor, shapeIds: TLShapeId[], opt
 export const LICENSE_TIMEOUT = 5000;
 
 // @internal
-export type LicenseFeatureName = 'collaboration' | 'commenting';
+export type LicenseFeatureName = 'collaboration' | 'commenting' | 'libraries';
 
 // @internal (undocumented)
 export type LicenseFromKeyResult = InvalidLicenseKeyResult | ValidLicenseKeyResult;
@@ -3956,6 +3961,7 @@ export interface TldrawOptions {
     readonly textShadowLod: number;
     // (undocumented)
     readonly tooltipDelayMs: number;
+    readonly trustedLinkProtocols: readonly string[];
     // (undocumented)
     readonly uiCoarseDragDistanceSquared: number;
     // (undocumented)
@@ -4159,6 +4165,10 @@ export type TLEventInfo = TLCancelEventInfo | TLClickEventInfo | TLCompleteEvent
 export interface TLEventMap {
     // (undocumented)
     'before-event': [TLEventInfo];
+    // (undocumented)
+    'confirm-open-link': [{
+        url: string;
+    }];
     // (undocumented)
     'created-shapes': [TLRecord[]];
     // (undocumented)
@@ -5335,6 +5345,8 @@ export interface ValidLicenseKeyResult {
     isEvaluationLicenseExpired: boolean;
     // (undocumented)
     isInternalLicense: boolean;
+    // (undocumented)
+    isLibrariesEnabled: boolean;
     // (undocumented)
     isLicensedWithWatermark: boolean;
     // (undocumented)
