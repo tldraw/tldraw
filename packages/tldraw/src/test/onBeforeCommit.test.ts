@@ -134,17 +134,17 @@ describe('onBeforeCommit in the editor', () => {
 	})
 })
 
-describe('intent handlers', () => {
-	it('allows an intent with no handler', () => {
+describe('permission handlers', () => {
+	it('allows a permission with no handler', () => {
 		const editor = new TestEditor()
 		expect(editor.can('create-shapes')).toBe(true)
 	})
 
 	it('asks the registered handlers, and any rejection rejects', () => {
 		const editor = new TestEditor()
-		const removeA = editor.registerIntentHandler('delete-shapes', () => true)
-		const removeB = editor.registerIntentHandler('delete-shapes', () => ({ reason: 'b' }))
-		const removeC = editor.registerIntentHandler('delete-shapes', () => false)
+		const removeA = editor.registerPermissionHandler('delete-shapes', () => true)
+		const removeB = editor.registerPermissionHandler('delete-shapes', () => ({ reason: 'b' }))
+		const removeC = editor.registerPermissionHandler('delete-shapes', () => false)
 		expect(editor.can('delete-shapes')).toBe(false)
 		expect(editor.can('edit-shapes')).toBe(true)
 
@@ -158,7 +158,7 @@ describe('intent handlers', () => {
 	it('passes the data to the handlers, which also run without it', () => {
 		const editor = new TestEditor()
 		const seen: unknown[] = []
-		editor.registerIntentHandler('create-shapes', (data) => {
+		editor.registerPermissionHandler('create-shapes', (data) => {
 			seen.push(data)
 			return !data?.shapes.some((shape) => shape.type === 'arrow')
 		})
@@ -172,7 +172,7 @@ describe('intent handlers', () => {
 		])
 	})
 
-	it('allows no intent in a readonly editor', () => {
+	it('allows no permission in a readonly editor', () => {
 		const editor = new TestEditor()
 		editor.updateInstanceState({ isReadonly: true })
 		expect(editor.can('create-shapes')).toBe(false)
@@ -181,11 +181,11 @@ describe('intent handlers', () => {
 	it('is reactive', () => {
 		const editor = new TestEditor()
 		let latest = true
-		const stop = react('intent', () => {
+		const stop = react('permission', () => {
 			latest = editor.can('edit-shapes')
 		})
 
-		const remove = editor.registerIntentHandler(
+		const remove = editor.registerPermissionHandler(
 			'edit-shapes',
 			() => editor.getSelectedShapeIds().length <= 1
 		)
