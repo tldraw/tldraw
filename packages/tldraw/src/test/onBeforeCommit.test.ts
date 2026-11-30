@@ -124,13 +124,12 @@ describe('onBeforeCommit in the editor', () => {
 		expect(rejected).toEqual([])
 	})
 
-	it('passes the session and the current user', () => {
-		const contexts: { sessionId: string; userId: string | null }[] = []
-		const { editor } = setup((_diff, { sessionId, userId }) => {
-			contexts.push({ sessionId, userId })
+	it('passes the current user', () => {
+		const contexts: { userId: string | null }[] = []
+		const { editor } = setup((_diff, { userId }) => {
+			contexts.push({ userId })
 		})
 		editor.createShapes([{ id: ids.a, type: 'geo' }])
-		expect(contexts[0].sessionId).toEqual(expect.any(String))
 		expect(contexts[0]).toHaveProperty('userId')
 	})
 })
