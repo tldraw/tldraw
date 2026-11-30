@@ -9,7 +9,7 @@ export class Idle extends StateNode {
 			return
 		}
 		const shapes = [{ type: this.parent.shapeType }] as TLCreateShapePartial[]
-		if (this.editor.checkCapability('create-shapes', { shapes })) {
+		if (!this.editor.can('create-shapes', { shapes })) {
 			return
 		}
 

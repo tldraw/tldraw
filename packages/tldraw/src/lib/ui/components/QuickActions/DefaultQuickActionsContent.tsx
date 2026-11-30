@@ -44,21 +44,10 @@ function CommentQuickAction() {
 		() => editor.getCurrentToolId() === 'comment',
 		[editor]
 	)
-	const cannotComment = useValue(
-		'cannot comment',
-		() => !!editor.checkCapability('create-comment'),
-		[editor]
-	)
 
 	if (!commentingEnabled) return null
 
-	return (
-		<TldrawUiMenuToolItem
-			toolId="comment"
-			isSelected={isCommentToolSelected}
-			disabled={cannotComment}
-		/>
-	)
+	return <TldrawUiMenuToolItem toolId="comment" isSelected={isCommentToolSelected} />
 }
 
 function UndoRedoGroup() {

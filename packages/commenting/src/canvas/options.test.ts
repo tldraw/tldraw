@@ -3,7 +3,7 @@ import {
 	createCommentThread,
 	toRichText,
 	type Editor,
-	type TLCapability,
+	type TLIntent,
 	type TLPageId,
 } from 'tldraw'
 import { describe, expect, it, vi } from 'vitest'
@@ -68,12 +68,11 @@ describe('CommentTool.configure', () => {
 
 // A minimal editor stub: getCommentingOptions reads the comment tool's `options` off
 // getStateDescendant, and commitCommentMutation forwards to run().
-function stubEditor(options: CommentingOptions, rejected: TLCapability[] = []) {
+function stubEditor(options: CommentingOptions, rejected: TLIntent[] = []) {
 	const runCalls: Array<{ history: unknown }> = []
 	const editor = {
 		getStateDescendant: () => ({ options }),
-		checkCapability: (capability: TLCapability) =>
-			rejected.includes(capability) ? { reason: 'no' } : null,
+		can: (intent: TLIntent) => !rejected.includes(intent),
 		run: (fn: () => void, opts: { history: unknown }) => {
 			runCalls.push(opts)
 			fn()
@@ -132,13 +131,6 @@ describe('getCanComment', () => {
 			{ editor, currentUserId: 'alice' },
 			{ editor, currentUserId: 'bob' },
 		])
-	})
-
-	it('denies when the editor rejects create-comment, whatever the callback says', () => {
-		const { editor } = stubEditor({ ...defaultCommentingOptions, canComment: () => true }, [
-			'create-comment',
-		])
-		expect(getCanComment(editor, 'alice')).toBe(false)
 	})
 
 	it('lets the callback fully replace the signed-in default', () => {
@@ -243,7 +235,7 @@ describe('getCanModifyComment', () => {
 		expect(getCanModifyComment(editor, 'bob', { action: 'delete-comment', comment })).toBe(false)
 	})
 
-	it('denies when the editor rejects the matching capability', () => {
+	it('denies when the editor rejects the matching intent', () => {
 		const comment = makeComment('alice')
 		const thread = makeThread('alice')
 		const noEdit = stubEditor(defaultCommentingOptions, ['edit-comment']).editor
@@ -254,19 +246,26 @@ describe('getCanModifyComment', () => {
 		expect(getCanModifyComment(noDelete, 'alice', { action: 'delete-comment', comment })).toBe(
 			false
 		)
-		expect(getCanModifyComment(noDelete, 'alice', { action: 'delete-thread', thread })).toBe(false)
+		expect(getCanModifyComment(noDelete, 'alice', { action: 'delete-thread', thread })).toBe(true)
+		const noDeleteThread = stubEditor(defaultCommentingOptions, ['delete-comment-thread']).editor
+		expect(getCanModifyComment(noDeleteThread, 'alice', { action: 'delete-thread', thread })).toBe(
+			false
+		)
 	})
 
-	it('passes the comment to the capability check', () => {
+	it('passes the comment or thread to the intent handlers', () => {
 		const comment = makeComment('alice')
+		const thread = makeThread('alice')
 		const { editor } = stubEditor(defaultCommentingOptions)
-		const checkCapability = vi.fn(() => null)
-		Object.assign(editor, { checkCapability })
+		const can = vi.fn(() => true)
+		Object.assign(editor, { can })
 		getCanModifyComment(editor, 'alice', { action: 'edit-comment', comment })
 		getCanModifyComment(editor, 'alice', { action: 'delete-comment', comment })
-		expect(checkCapability.mock.calls).toEqual([
+		getCanModifyComment(editor, 'alice', { action: 'delete-thread', thread })
+		expect(can.mock.calls).toEqual([
 			['edit-comment', { comment }],
 			['delete-comment', { comment }],
+			['delete-comment-thread', { thread }],
 		])
 	})
 

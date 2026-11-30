@@ -4,7 +4,7 @@ import {
 	CustomRecordInfo,
 	SchemaPropsInfo,
 	TLAssetStore,
-	TLCheckDiff,
+	TLOnBeforeCommit,
 	TLRecord,
 	TLStore,
 	TLStoreProps,
@@ -59,7 +59,7 @@ export interface TLStoreBaseOptions {
 	 * Your diff check. The editor runs it on the document changes of each operation, and reverts
 	 * an operation that it rejects.
 	 */
-	checkDiff?: TLCheckDiff
+	onBeforeCommit?: TLOnBeforeCommit
 }
 
 /** @public */
@@ -159,7 +159,7 @@ export function createTLStore({
 	onMount,
 	collaboration,
 	themes,
-	checkDiff,
+	onBeforeCommit,
 	...rest
 }: TLStoreOptions = {}): TLStore {
 	const resolvedThemes = resolveThemes(themes)
@@ -192,7 +192,7 @@ export function createTLStore({
 				return onMount?.(editor)
 			},
 			collaboration,
-			checkDiff,
+			onBeforeCommit,
 		},
 	})
 

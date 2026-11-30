@@ -1108,13 +1108,6 @@ export type TLCameraId = RecordId<TLCamera>;
 export type TLCanvasUiColor = SetValue<typeof TL_CANVAS_UI_COLOR_TYPES>;
 
 // @public
-export type TLCheckDiff<R extends UnknownRecord = TLRecord> = (diff: RecordsDiff<R>, context: {
-    get(id: string): R | undefined;
-    sessionId: string;
-    userId: null | string;
-}) => TLCheckResult;
-
-// @public
 export interface TLCheckRejection {
     // (undocumented)
     reason: string;
@@ -1691,6 +1684,13 @@ export interface TLNoteShapeProps {
 }
 
 // @public
+export type TLOnBeforeCommit<R extends UnknownRecord = TLRecord> = (diff: RecordsDiff<R>, context: {
+    get(id: string): R | undefined;
+    sessionId: string;
+    userId: null | string;
+}) => TLCheckResult;
+
+// @public
 export type TLOpacityType = number;
 
 // @public
@@ -1806,12 +1806,12 @@ export type TLStore = Store<TLRecord, TLStoreProps>;
 // @public
 export interface TLStoreProps {
     assets: Required<TLAssetStore>;
-    checkDiff?: TLCheckDiff;
     collaboration?: {
         mode?: null | Signal<'readonly' | 'readwrite'>;
         status: null | Signal<'offline' | 'online'>;
     };
     defaultName: string;
+    onBeforeCommit?: TLOnBeforeCommit;
     onMount(editor: unknown): (() => void) | void;
     users: Required<TLUserStore>;
 }

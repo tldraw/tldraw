@@ -744,11 +744,8 @@ async function copyOrCutSelection(
 	operation: 'copy' | 'cut',
 	source: TLClipboardWriteInfo['source']
 ) {
-	// The native Cmd+X doesn't go through the cut action and its capabilities
-	if (
-		operation === 'cut' &&
-		editor.checkCapability('delete-shapes', { shapes: editor.getSelectedShapes() })
-	) {
+	// The native Cmd+X doesn't go through the cut action and its intent checks
+	if (operation === 'cut' && !editor.can('delete-shapes', { shapes: editor.getSelectedShapes() })) {
 		return false
 	}
 	const didCopy = await handleNativeOrMenuCopy(editor, { operation, source })
@@ -911,7 +908,7 @@ export function useNativeClipboardEvents() {
 				if (text?.trim()) {
 					preventDefault(e)
 					// Skips putExternalContent, which checks create-shapes
-					if (editor.checkCapability('create-shapes')) return
+					if (!editor.can('create-shapes')) return
 					const point = editor.user.getIsPasteAtCursorMode()
 						? editor.inputs.getCurrentPagePoint()
 						: editor.getViewportPageBounds().center

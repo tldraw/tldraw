@@ -8,7 +8,7 @@ import {
 	StoreSchema,
 	UnknownRecord,
 } from '@tldraw/store'
-import { TLCheckDiff, TLCheckRejection, TLCheckResult } from '@tldraw/tlschema'
+import { TLOnBeforeCommit, TLCheckRejection, TLCheckResult } from '@tldraw/tlschema'
 import {
 	assert,
 	assertExists,
@@ -357,7 +357,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 	private onPresenceChange?(): void
 	private onCommittedChanges?(args: { diff: TLSyncForwardDiff<R>; documentClock: number }): void
 	private readonly authorizeRecord?: TLRecordAuthorizers<R, SessionMeta>
-	private readonly checkDiff?: TLCheckDiff<R>
+	private readonly onBeforeCommit?: TLOnBeforeCommit<R>
 	private readonly sessionIdleTimeout: number
 
 	/**
@@ -385,16 +385,20 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 	}
 
 	// Fails closed, like `authorizerFor`: a check that throws rejects the push.
-	private runCheckDiff(
+	private runOnBeforeCommit(
 		session: RoomSession<R, SessionMeta>,
 		diff: RecordsDiff<R>,
 		get: (id: string) => R | undefined
 	): TLCheckRejection | null {
 		let result: TLCheckResult
 		try {
-			result = this.checkDiff!(diff, { sessionId: session.sessionId, userId: session.userId, get })
+			result = this.onBeforeCommit!(diff, {
+				sessionId: session.sessionId,
+				userId: session.userId,
+				get,
+			})
 		} catch (e) {
-			this.log?.error?.('checkDiff threw; rejecting the push', e)
+			this.log?.error?.('onBeforeCommit threw; rejecting the push', e)
 			return { reason: 'error' }
 		}
 		if (result === undefined || result === null || result === true) {
@@ -428,8 +432,8 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 		 * create, rewrite. See {@link TLRecordAuthorizers}.
 		 */
 		authorizeRecord?: TLRecordAuthorizers<R, SessionMeta>
-		/** The diff check that each client push must pass. See {@link TLSocketRoomOptions.checkDiff}. */
-		checkDiff?: TLCheckDiff<R>
+		/** The diff check that each client push must pass. See {@link TLSocketRoomOptions.onBeforeCommit}. */
+		onBeforeCommit?: TLOnBeforeCommit<R>
 		storage: TLSyncStorage<R>
 		clientTimeout?: number
 	}) {
@@ -438,7 +442,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 		this.onPresenceChange = opts.onPresenceChange
 		this.onCommittedChanges = opts.onCommittedChanges
 		this.authorizeRecord = opts.authorizeRecord
-		this.checkDiff = opts.checkDiff
+		this.onBeforeCommit = opts.onBeforeCommit
 		this.storage = opts.storage
 		this.sessionIdleTimeout = opts.clientTimeout ?? SESSION_IDLE_TIMEOUT
 
@@ -1633,8 +1637,8 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 						}
 					}
 					// the whole push is staged and nothing has been written
-					if (session && this.checkDiff && !isRecordsDiffEmpty(staged.diff)) {
-						rejection = this.runCheckDiff(
+					if (session && this.onBeforeCommit && !isRecordsDiffEmpty(staged.diff)) {
+						rejection = this.runOnBeforeCommit(
 							session,
 							staged.diff,
 							(id) => txn.get(id) as R | undefined

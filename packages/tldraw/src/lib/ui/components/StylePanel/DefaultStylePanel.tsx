@@ -36,7 +36,7 @@ export const DefaultStylePanel = memo(function DefaultStylePanel({
 		'cannot edit selection',
 		() => {
 			const shapes = editor.getSelectedShapes()
-			return shapes.length > 0 && !!editor.checkCapability('edit-shapes', { shapes })
+			return shapes.length > 0 && !editor.can('edit-shapes', { shapes })
 		},
 		[editor]
 	)
