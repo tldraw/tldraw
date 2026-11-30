@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
 	Editor,
 	inlineBase64AssetStore,
-	TLCheckDiff,
+	TLOnBeforeCommit,
 	TLComponents,
 	Tldraw,
 	TLRecord,
@@ -21,7 +21,7 @@ function canChange(shape: TLShape, user: string) {
 }
 
 // [1]
-function makeCheckDiff(user: string): TLCheckDiff {
+function makeOnBeforeCommit(user: string): TLOnBeforeCommit {
 	return (diff) => {
 		for (const [from] of Object.values(diff.updated)) {
 			if (from.typeName === 'shape' && !canChange(from, user)) {
@@ -48,13 +48,10 @@ function registerChecks(editor: Editor, user: string) {
 
 	function canChangeShapes(data?: { shapes: TLShape[] }) {
 		const shapes = data?.shapes ?? editor.getSelectedShapes()
-		if (!shapes.every((shape) => canChange(shape, user))) {
-			return { reason: 'You can only change your own shapes' }
-		}
-		return null
+		return shapes.every((shape) => canChange(shape, user))
 	}
-	editor.registerCapabilityCheck('edit-shapes', canChangeShapes)
-	editor.registerCapabilityCheck('delete-shapes', canChangeShapes)
+	editor.registerIntentHandler('edit-shapes', canChangeShapes)
+	editor.registerIntentHandler('delete-shapes', canChangeShapes)
 }
 
 // Two editors on one page: only the one that you click gets keyboard shortcuts.
@@ -71,8 +68,8 @@ function UserEditor({ user }: { user: string }) {
 	const [editor, setEditor] = useState<Editor | null>(null)
 	// useSync reconnects when connect changes
 	const connect = useCallback(() => connectToRoom(), [])
-	const checkDiff = useMemo(() => makeCheckDiff(user), [user])
-	const store = useSync({ connect, checkDiff, assets: inlineBase64AssetStore })
+	const onBeforeCommit = useMemo(() => makeOnBeforeCommit(user), [user])
+	const store = useSync({ connect, onBeforeCommit, assets: inlineBase64AssetStore })
 	return (
 		<div className="permissions-column" onPointerDownCapture={() => editor && focusEditor(editor)}>
 			<div className="permissions-status">
@@ -96,13 +93,12 @@ function UserEditor({ user }: { user: string }) {
 
 function Status({ editor }: { editor: Editor }) {
 	// [3]
-	const status = useValue(
-		'status',
-		() =>
-			editor.checkCapability('edit-shapes', { shapes: editor.getSelectedShapes() })?.reason ?? '',
+	const canEdit = useValue(
+		'can edit',
+		() => editor.can('edit-shapes', { shapes: editor.getSelectedShapes() }),
 		[editor]
 	)
-	return <span>{status}</span>
+	return <span>{canEdit ? '' : 'You can only change your own shapes'}</span>
 }
 
 // Renders nothing: it is in the UI only to show a toast when the editor rejects a change.
@@ -188,20 +184,20 @@ function connectToRoom(): TLPersistentClientSocket {
 
 /*
 [1]
-The diff check gets every document change of one operation. `from` is the record before the
+`onBeforeCommit` gets every document change of one operation. `from` is the record before the
 change, so a user cannot take a shape over by changing its owner. It runs only on this editor's
 own changes, not on changes that sync in from the other user. Return nothing to allow.
 
 [2]
 A side effect stamps the owner on each shape that this user creates. Side effects also run for
 changes that sync in, so check the source. The default UI passes the shapes that an action
-changes. A caller can leave the data out, so the checks fall back to the selection.
+changes. A caller can leave the data out, so the handlers fall back to the selection.
 
 [3]
-`checkCapability` is reactive. It returns `null` when allowed, or the rejection.
+`editor.can` is reactive. It returns `true` when every handler allows the intent.
 
 [4]
 The two editors sync through a room that runs in the browser, so that you can see both users at
-once. The room has no `checkDiff`, so it stores what each client sends. Your app decides who the
+once. The room has no `onBeforeCommit`, so it stores what each client sends. Your app decides who the
 user is; here each editor gets a fixed user.
 */
