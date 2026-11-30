@@ -23,7 +23,11 @@ export interface LibrariesComponents {
 	 * {@link LibrariesPanelHeader}.
 	 */
 	LibrariesPanelHeader?: ComponentType<LibrariesPanelHeaderProps> | null
-	/** Shown in place of the libraries when there are none. Replaces the default {@link NoLibraries} message. */
+	/**
+	 * Shown in place of the libraries when there are none, for a source that doesn't place its
+	 * libraries. A source that does shows its empty "This file" instead. Replaces the default
+	 * {@link NoLibraries} message.
+	 */
 	NoLibraries?: ComponentType | null
 	/**
 	 * A library's header: its name, which folds the library shut, and its ⋯ menu, passed as `menu`

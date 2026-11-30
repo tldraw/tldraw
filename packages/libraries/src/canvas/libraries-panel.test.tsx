@@ -552,6 +552,12 @@ it('searches only the libraries the source says may match, and says at once when
 	await vi.waitFor(() => expect(source.requested).toEqual([stars.library.id, shapes.library.id]))
 })
 
+it('shows only the empty "This file" message for a board with no libraries', async () => {
+	const container = await renderPanel((editor) => new BoardLibrarySource(editor))
+	await vi.waitFor(() => expect(container.textContent).toContain('No libraries added yet.'))
+	expect(container.textContent).not.toContain('No libraries yet.')
+})
+
 describe('a board with a library of its own', () => {
 	const boardSource = (editor: Editor) =>
 		new BoardLibrarySource(editor, { documentLibrary: { name: 'This file' } })

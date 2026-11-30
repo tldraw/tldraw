@@ -280,7 +280,7 @@ function LibrariesPanelContent({
 				onScroll={() => editor.menus.clearOpenMenus()}
 			>
 				<NearViewProvider root={sectionsElement}>
-					{libraries.length === 0 && NoLibraries && <NoLibraries />}
+					{libraries.length === 0 && !sections && NoLibraries && <NoLibraries />}
 					{renderLists()}
 				</NearViewProvider>
 			</div>
