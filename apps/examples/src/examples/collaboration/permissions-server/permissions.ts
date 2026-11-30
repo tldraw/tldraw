@@ -5,8 +5,8 @@ import {
 	type TLCommentReaction,
 	type TLCommentThread,
 	type TLOnBeforeCommit,
-	type TLCheckResult,
 	type TLRecord,
+	type TLRejection,
 } from 'tldraw'
 
 // A classroom. The teacher can change everything. A student can change shapes only on the page
@@ -56,7 +56,7 @@ function withoutPlacement(record: TLRecord) {
 	return rest
 }
 
-function checkCommentUpdate(from: TLRecord, to: TLRecord, userId: string): TLCheckResult {
+function checkCommentUpdate(from: TLRecord, to: TLRecord, userId: string): TLRejection | null {
 	if (getCommentOwner(from) === userId) {
 		return null
 	}
@@ -69,7 +69,7 @@ function checkCommentUpdate(from: TLRecord, to: TLRecord, userId: string): TLChe
 export function onBeforeCommit(
 	diff: RecordsDiff<TLRecord>,
 	{ userId, get }: Parameters<TLOnBeforeCommit>[1]
-): TLCheckResult {
+): TLRejection | null {
 	if (!userId) {
 		return { reason: 'Sign in to edit' }
 	}
