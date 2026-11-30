@@ -909,7 +909,7 @@ export class Editor extends EventEmitter<TLEventMap> {
         considerAllShapes?: boolean;
     }): this;
     bringToFront(shapes: TLShape[] | TLShapeId[]): this;
-    can<I extends TLIntent>(intent: I, data?: TLIntents[I]): boolean;
+    can<P extends TLPermission>(permission: P, data?: TLPermissions[P]): boolean;
     // (undocumented)
     canBindShapes({ fromShape, toShape, binding, }: {
         binding: {
@@ -1561,7 +1561,7 @@ export class Editor extends EventEmitter<TLEventMap> {
     registerExternalContentHandler<T extends TLExternalContent<E>['type'], E>(type: T, handler: ((info: T extends TLExternalContent<E>['type'] ? Extract<TLExternalContent<E>, {
         type: T;
     }> : TLExternalContent<E>) => void) | null): this;
-    registerIntentHandler<I extends TLIntent>(intent: I, handler: (data?: TLIntents[I]) => boolean | null | TLRejection | void): () => void;
+    registerPermissionHandler<P extends TLPermission>(permission: P, handler: (data?: TLPermissions[P]) => boolean | null | TLRejection | void): () => void;
     // @internal
     _releaseAltKey(): void;
     // @internal
@@ -4414,34 +4414,6 @@ export type TLIndicatorPath = {
     path: Path2D;
 } | Path2D;
 
-// @public (undocumented)
-export type TLIntent = keyof TLIntents;
-
-// @public
-export interface TLIntents {
-    // (undocumented)
-    'create-page': null;
-    'create-shapes': {
-        shapes: TLCreateShapePartial[];
-    };
-    // (undocumented)
-    'delete-page': {
-        page: TLPage;
-    };
-    // (undocumented)
-    'delete-shapes': {
-        shapes: TLShape[];
-    };
-    // (undocumented)
-    'edit-page': {
-        page: TLPage;
-    };
-    // (undocumented)
-    'edit-shapes': {
-        shapes: TLShape[];
-    };
-}
-
 // @public
 export interface TLInteractionEndPerfEvent extends TLPerfFrameTimeStats {
     name: string;
@@ -4647,6 +4619,34 @@ export interface TLPerfLongAnimationFrameScript {
     duration: number;
     invoker: string;
     sourceURL: string;
+}
+
+// @public (undocumented)
+export type TLPermission = keyof TLPermissions;
+
+// @public
+export interface TLPermissions {
+    // (undocumented)
+    'create-page': null;
+    'create-shapes': {
+        shapes: TLCreateShapePartial[];
+    };
+    // (undocumented)
+    'delete-page': {
+        page: TLPage;
+    };
+    // (undocumented)
+    'delete-shapes': {
+        shapes: TLShape[];
+    };
+    // (undocumented)
+    'edit-page': {
+        page: TLPage;
+    };
+    // (undocumented)
+    'edit-shapes': {
+        shapes: TLShape[];
+    };
 }
 
 // @public (undocumented)
