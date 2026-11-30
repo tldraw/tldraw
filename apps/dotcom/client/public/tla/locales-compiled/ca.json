@@ -2,7 +2,7 @@
   "0095a9fa74": [
     {
       "type": 0,
-      "value": "Exporta"
+      "value": "Exportació"
     }
   ],
   "00b177e080": [
@@ -90,7 +90,7 @@
   "08331c1710": [
     {
       "type": 0,
-      "value": "S'ha superat el límit de tarifa; torna-ho a provar més tard."
+      "value": "S'ha superat el límit de sol·licituds; torna-ho a provar més tard."
     }
   ],
   "08bd40c754": [
@@ -112,7 +112,7 @@
   "0a91f7fa87": [
     {
       "type": 0,
-      "value": "Aquest fitxer ha arribat al límit de mida i és possible que els canvis ja no es puguin desar. Elimineu part del contingut o comenceu un fitxer nou."
+      "value": "Aquest fitxer ha arribat al límit de mida i és possible que els canvis ja no es desin. Elimina contingut o comença un fitxer nou."
     }
   ],
   "0b27918290": [
@@ -124,7 +124,7 @@
   "0b9a4cde72": [
     {
       "type": 0,
-      "value": "Menú Fitxer"
+      "value": "Menú del fitxer"
     }
   ],
   "0c4383617a": [
@@ -136,7 +136,13 @@
   "0d1f2bb523": [
     {
       "type": 0,
-      "value": "Enviar comentaris"
+      "value": "Envia comentaris"
+    }
+  ],
+  "0e4a10d921": [
+    {
+      "type": 0,
+      "value": "Marca totes les notificacions com a llegides"
     }
   ],
   "1063e38cb5": [
@@ -160,7 +166,13 @@
   "12a6766ba1": [
     {
       "type": 0,
-      "value": "Desfixar fitxer"
+      "value": "Deixa de fixar el fitxer"
+    }
+  ],
+  "13cad4c2e8": [
+    {
+      "type": 0,
+      "value": "Aquest espai de treball ha arribat al nombre màxim de biblioteques. Suprimeix biblioteques antigues abans de crear-ne de noves."
     }
   ],
   "13ddd375ad": [
@@ -175,10 +187,28 @@
       "value": "Opcions de notificació"
     }
   ],
+  "15bf4fead9": [
+    {
+      "type": 0,
+      "value": "Canvia l'espai de treball"
+    }
+  ],
   "181b90f889": [
     {
       "type": 0,
       "value": "Crea un fitxer"
+    }
+  ],
+  "1914dedd04": [
+    {
+      "type": 0,
+      "value": "Creat per mi"
+    }
+  ],
+  "1a7222b4e5": [
+    {
+      "type": 0,
+      "value": "Mou a"
     }
   ],
   "1da2e8106b": [
@@ -197,6 +227,12 @@
     {
       "type": 0,
       "value": "Un espai de treball ha de tenir com a mínim un propietari. Primer, fes que algú altre sigui el propietari."
+    }
+  ],
+  "20746febc9": [
+    {
+      "type": 0,
+      "value": "La meva col·lecció"
     }
   ],
   "21f66c9c00": [
@@ -228,29 +264,29 @@
   "250ddea65c": [
     {
       "type": 0,
-      "value": "Sobre tldraw"
+      "value": "Quant a tldraw"
     }
   ],
-  "2755e3ab39": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "author"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
+  "26111f65cc": [
     {
       "type": 0,
-      "value": " ha comentat al teu tauler"
+      "value": "Aquesta biblioteca ha arribat al nombre màxim d'elements. Suprimeix elements antics abans d'afegir-ne de nous."
     }
   ],
   "28b2464e1f": [
     {
       "type": 0,
       "value": "No s'han pogut enviar comentaris"
+    }
+  ],
+  "2944edaa8d": [
+    {
+      "type": 0,
+      "value": "En nom de "
+    },
+    {
+      "type": 1,
+      "value": "name"
     }
   ],
   "299cb00a7a": [
@@ -295,6 +331,16 @@
       "value": "Regenera l'enllaç d'invitació"
     }
   ],
+  "2f42560ef5": [
+    {
+      "type": 1,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " (tu)"
+    }
+  ],
   "31246941ad": [
     {
       "type": 0,
@@ -304,7 +350,7 @@
   "31418ce4ad": [
     {
       "type": 0,
-      "value": "i18n: Ressaltar que falta"
+      "value": "i18n: Ressalta els que falten"
     }
   ],
   "324a0f3182": [
@@ -313,10 +359,22 @@
       "value": "Torna a tldraw"
     }
   ],
+  "32811caa8c": [
+    {
+      "type": 0,
+      "value": "Duplica el fitxer"
+    }
+  ],
   "335defdafe": [
     {
       "type": 0,
       "value": "Si us plau, prova d'actualitzar la pàgina."
+    }
+  ],
+  "34082694d2": [
+    {
+      "type": 0,
+      "value": "Nom del fitxer"
     }
   ],
   "344a7f427f": [
@@ -335,6 +393,12 @@
     {
       "type": 0,
       "value": "Eliminar membre"
+    }
+  ],
+  "398f51738e": [
+    {
+      "type": 0,
+      "value": "Inicia la sessió per acceptar aquesta invitació."
     }
   ],
   "3bc7d6ea2f": [
@@ -373,10 +437,22 @@
       "value": "Tema de color"
     }
   ],
+  "4236087d6b": [
+    {
+      "type": 0,
+      "value": "Menú de la biblioteca"
+    }
+  ],
   "42e53c47c1": [
     {
       "type": 0,
       "value": "Contacta amb el propietari per sol·licitar accés."
+    }
+  ],
+  "42ff290cc4": [
+    {
+      "type": 0,
+      "value": "Accions…"
     }
   ],
   "44db318ee5": [
@@ -411,6 +487,12 @@
       "value": "Gràcies per ajudar-nos a millorar tldraw!"
     }
   ],
+  "4630b65bb2": [
+    {
+      "type": 0,
+      "value": "Mou el fitxer a"
+    }
+  ],
   "46de2de6bb": [
     {
       "type": 0,
@@ -426,13 +508,57 @@
   "47f493a590": [
     {
       "type": 0,
-      "value": "Fitxer fixat"
+      "value": "Fixa el fitxer"
+    }
+  ],
+  "4970317944": [
+    {
+      "type": 0,
+      "value": "Objecte"
+    }
+  ],
+  "49800157c1": [
+    {
+      "type": 0,
+      "value": "Editat "
+    },
+    {
+      "type": 1,
+      "value": "time"
     }
   ],
   "49ee308734": [
     {
       "type": 0,
       "value": "Nom"
+    }
+  ],
+  "4a8165368a": [
+    {
+      "type": 0,
+      "value": "Copia l'enllaç publicat"
+    }
+  ],
+  "4a95fa0c08": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "author"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " ha comentat"
+    }
+  ],
+  "4c4a28e97a": [
+    {
+      "type": 0,
+      "value": "Aquest fitxer"
     }
   ],
   "4d0d3ddec9": [
@@ -471,10 +597,22 @@
       "value": "Menú de pàgina"
     }
   ],
+  "517f5f3544": [
+    {
+      "type": 0,
+      "value": "Encara no hi ha fitxers aquí."
+    }
+  ],
+  "536b51486d": [
+    {
+      "type": 0,
+      "value": "Exporta…"
+    }
+  ],
   "53770fd374": [
     {
       "type": 0,
-      "value": "No llegit"
+      "value": "No llegides"
     }
   ],
   "542248f0ba": [
@@ -523,6 +661,12 @@
       "value": "Crea un espai de treball"
     }
   ],
+  "5653ebed2e": [
+    {
+      "type": 0,
+      "value": "Anar al fitxer"
+    }
+  ],
   "5677e381d2": [
     {
       "type": 0,
@@ -535,6 +679,12 @@
       "value": "Política de privadesa"
     }
   ],
+  "56cabd57d5": [
+    {
+      "type": 0,
+      "value": "Els fitxers arxivats apareixeran aquí."
+    }
+  ],
   "5a95a425f7": [
     {
       "type": 0,
@@ -544,29 +694,13 @@
   "5bec508475": [
     {
       "type": 0,
-      "value": "S'ha detectat un navegador antic. Actualitzeu el navegador per utilitzar aquesta aplicació."
+      "value": "S'ha detectat un navegador antic. Actualitza el navegador per utilitzar aquesta aplicació."
     }
   ],
   "5bff3c9c88": [
     {
       "type": 0,
       "value": "El meu espai de treball"
-    }
-  ],
-  "5bffeebf03": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "author"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " ha reaccionat al teu comentari"
     }
   ],
   "5d04a002ea": [
@@ -584,19 +718,19 @@
   "5f3c333678": [
     {
       "type": 0,
-      "value": "S'ha enviat comentaris"
+      "value": "Comentaris enviats"
     }
   ],
   "5fb63579fc": [
     {
       "type": 0,
-      "value": "Còpia"
+      "value": "Copia"
     }
   ],
   "608e9d366e": [
     {
       "type": 0,
-      "value": "Ja esteu tots al dia."
+      "value": "Ja ho tens tot al dia."
     }
   ],
   "60a68c29d6": [
@@ -611,39 +745,16 @@
       "value": "Més tard"
     }
   ],
-  "61fb03fd7b": [
+  "623cddd380": [
     {
-      "offset": 0,
-      "options": {
-        "one": {
-          "value": [
-            {
-              "type": 0,
-              "value": "Algú ha reaccionat al teu comentari"
-            }
-          ]
-        },
-        "other": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " persones han reaccionat al teu comentari"
-            }
-          ]
-        }
-      },
-      "pluralType": "cardinal",
-      "type": 6,
-      "value": "count"
+      "type": 0,
+      "value": "Recents"
     }
   ],
   "625fd29749": [
     {
       "type": 0,
-      "value": "Més vell"
+      "value": "Més antics"
     }
   ],
   "639bae9ac6": [
@@ -670,16 +781,86 @@
       "value": "Hi ha disponible una nova versió de tldraw. Torneu a carregar la pàgina per continuar."
     }
   ],
+  "67ed6ddb7d": [
+    {
+      "type": 0,
+      "value": "Editat"
+    }
+  ],
   "681e10aecb": [
     {
       "type": 0,
       "value": "Fitxer nou"
     }
   ],
+  "68240daa8f": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "a"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": ", "
+    },
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "b"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " i "
+    },
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " altre"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " altres"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": " han reaccionat"
+    }
+  ],
   "6832ac5936": [
     {
       "type": 0,
-      "value": "Introdueix la teva adreça electrònica"
+      "value": "Introdueix el teu correu electrònic"
     }
   ],
   "694f82ed9d": [
@@ -688,10 +869,55 @@
       "value": "Suprimeix l'espai de treball"
     }
   ],
+  "697c59072d": [
+    {
+      "type": 0,
+      "value": "Inicia la sessió per desar"
+    }
+  ],
+  "69ce6a28fb": [
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "Algú va reaccionar"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " persones han reaccionat"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    }
+  ],
   "6a26f54883": [
     {
       "type": 0,
       "value": "Ajuda"
+    }
+  ],
+  "6b71e0ebcb": [
+    {
+      "type": 0,
+      "value": "/ "
+    },
+    {
+      "type": 1,
+      "value": "name"
     }
   ],
   "6dc0836c1b": [
@@ -706,6 +932,12 @@
       "value": "Seguiu aquests passos per importar el contingut manualment:"
     }
   ],
+  "6ea5359e01": [
+    {
+      "type": 0,
+      "value": "Lona"
+    }
+  ],
   "70a6facb9d": [
     {
       "type": 0,
@@ -715,7 +947,7 @@
   "71a29b007b": [
     {
       "type": 0,
-      "value": "Tens algun error, problema o idea per a tldraw? Fes-nos-ho saber!"
+      "value": "Tens un error, un problema o una idea per a tldraw? Fes-nos-ho saber!"
     }
   ],
   "73ab799383": [
@@ -728,6 +960,12 @@
     {
       "type": 0,
       "value": "Torneu a carregar la pàgina"
+    }
+  ],
+  "747ee44424": [
+    {
+      "type": 0,
+      "value": "Desa el contingut com a fitxer .tldr: selecciona «Desar una còpia» al menú de dalt a l'esquerra."
     }
   ],
   "74ff4bad28": [
@@ -772,6 +1010,12 @@
       "value": "Torneu a carregar"
     }
   ],
+  "76ec4e4ed9": [
+    {
+      "type": 0,
+      "value": "Copia l'enllaç del fitxer"
+    }
+  ],
   "777f9e90cf": [
     {
       "type": 0,
@@ -784,6 +1028,12 @@
       "value": "Aquest fitxer multijugador anònim de tldraw ara és de només lectura. Per continuar editant-lo, inicia la sessió i copia'l als teus fitxers."
     }
   ],
+  "7897a855d3": [
+    {
+      "type": 0,
+      "value": "Encara no hi ha cap biblioteca."
+    }
+  ],
   "78e9815992": [
     {
       "type": 0,
@@ -793,7 +1043,13 @@
   "797799f35e": [
     {
       "type": 0,
-      "value": "Envieu un problema a GitHub"
+      "value": "Envia una incidència a GitHub"
+    }
+  ],
+  "797c5be9a7": [
+    {
+      "type": 0,
+      "value": "· En aquest fòrum ara"
     }
   ],
   "7a1920d611": [
@@ -820,16 +1076,28 @@
       "value": "Obre tldraw"
     }
   ],
+  "7c10d4771a": [
+    {
+      "type": 0,
+      "value": "Inicia la sessió per editar la configuració del perfil"
+    }
+  ],
   "7cb5f8b4a5": [
     {
       "type": 0,
-      "value": "Oblida't"
+      "value": "Oblida"
+    }
+  ],
+  "7d69b3cb4c": [
+    {
+      "type": 0,
+      "value": "Arxivat"
     }
   ],
   "7daeced9ff": [
     {
       "type": 0,
-      "value": "Publicar els canvis"
+      "value": "Publica els canvis"
     }
   ],
   "7fcdcc6455": [
@@ -887,7 +1155,7 @@
   "81666c6e4a": [
     {
       "type": 0,
-      "value": "Esteu segur que voleu oblidar "
+      "value": "Segur que vols oblidar "
     },
     {
       "children": [
@@ -928,10 +1196,66 @@
       "value": "Canvia el nom del fitxer"
     }
   ],
+  "8718bcf921": [
+    {
+      "type": 0,
+      "value": "Espai de treball sense títol"
+    }
+  ],
   "87fdb09de6": [
     {
       "type": 0,
       "value": "Ja ets membre d'aquest espai de treball"
+    }
+  ],
+  "887479cb61": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "author"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " i "
+    },
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " altre"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " altres"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": " han reaccionat"
     }
   ],
   "88bf6ab42c": [
@@ -946,16 +1270,28 @@
       "value": "Revisa el teu correu electrònic per obtenir un codi de verificació."
     }
   ],
+  "8cf04a9734": [
+    {
+      "type": 0,
+      "value": "Inici"
+    }
+  ],
   "8eb2c00e96": [
     {
       "type": 0,
       "value": "Compartit amb tu"
     }
   ],
+  "8f7f4c1ce7": [
+    {
+      "type": 0,
+      "value": "Sobre"
+    }
+  ],
   "8ff3d0a705": [
     {
       "type": 0,
-      "value": "Tarifa limitada"
+      "value": "Límit de sol·licituds assolit"
     }
   ],
   "902b0d55fd": [
@@ -990,6 +1326,18 @@
       "value": "? Aquesta acció no es pot desfer."
     }
   ],
+  "91f3a2c0e4": [
+    {
+      "type": 0,
+      "value": "Fitxers"
+    }
+  ],
+  "930390d222": [
+    {
+      "type": 0,
+      "value": "Enllaç d'invitació copiat"
+    }
+  ],
   "95aacd4d4a": [
     {
       "type": 0,
@@ -999,7 +1347,7 @@
   "95d2109dc8": [
     {
       "type": 0,
-      "value": "Compilar amb el SDK de tldraw"
+      "value": "Crea amb l'SDK de tldraw"
     }
   ],
   "96165d6df5": [
@@ -1008,22 +1356,50 @@
       "value": "Aquest mes"
     }
   ],
+  "9643c97d49": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "author"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " ha reaccionat"
+    }
+  ],
   "985a4b720f": [
     {
       "type": 0,
       "value": "Condicions d'ús"
     }
   ],
+  "987453f3dd": [
+    {
+      "type": 0,
+      "value": "Prova el servidor MCP"
+    }
+  ],
   "9914a0ce04": [
     {
       "type": 0,
-      "value": "Llum"
+      "value": "Clar"
     }
   ],
   "9983381c21": [
     {
       "type": 0,
       "value": "Esborra la cerca"
+    }
+  ],
+  "9ac3b80777": [
+    {
+      "type": 0,
+      "value": "Fitxer no desat"
     }
   ],
   "9b33f5c63c": [
@@ -1035,7 +1411,7 @@
       "children": [
         {
           "type": 0,
-          "value": "Torna a enviar"
+          "value": "Torna a enviar-lo"
         }
       ],
       "type": 8,
@@ -1058,16 +1434,110 @@
       "value": "Sembla que no tens connexió. Comprova la connexió i torna-ho a provar."
     }
   ],
+  "9c48785253": [
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " element"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " elements"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    }
+  ],
   "9ccb565b86": [
     {
       "type": 0,
-      "value": "Tenim problemes per connectar-nos al nostre servei d'autenticació. Això sol ser temporal. Si us plau, proveu d'actualitzar la pàgina."
+      "value": "Tenim problemes per connectar amb el nostre servei d'autenticació. Normalment és temporal. Prova d'actualitzar la pàgina."
     }
   ],
   "9ceb927baa": [
     {
       "type": 0,
       "value": "Publica aquest fitxer"
+    }
+  ],
+  "9d102330ee": [
+    {
+      "type": 0,
+      "value": "Vols suprimir "
+    },
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "name"
+        }
+      ],
+      "type": 8,
+      "value": "strong"
+    },
+    {
+      "type": 0,
+      "value": " i "
+    },
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "el seu "
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " element"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "els seus "
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " elements"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": "?"
     }
   ],
   "9e076f5885": [
@@ -1079,7 +1549,7 @@
   "9e93c98d88": [
     {
       "type": 0,
-      "value": "Desactivar"
+      "value": "Rebutja"
     }
   ],
   "a078644c42": [
@@ -1134,16 +1604,10 @@
       "value": "count"
     }
   ],
-  "a0da245992": [
-    {
-      "type": 0,
-      "value": "Exporteu el contingut com a fitxer .tldr: seleccioneu \"Descarrega\" al menú superior esquerre."
-    }
-  ],
   "a104439641": [
     {
       "type": 0,
-      "value": "Encoixinat"
+      "value": "Marge interior"
     }
   ],
   "a18366b217": [
@@ -1155,13 +1619,13 @@
   "a1c915578c": [
     {
       "type": 0,
-      "value": "El fitxer que busqueu no existeix."
+      "value": "El fitxer que cerques no existeix."
     }
   ],
   "a239905023": [
     {
       "type": 0,
-      "value": "Exportar imatge"
+      "value": "Exporta la imatge"
     }
   ],
   "a274f4d467": [
@@ -1174,6 +1638,12 @@
     {
       "type": 0,
       "value": "Política de cookies"
+    }
+  ],
+  "a4bef6414b": [
+    {
+      "type": 0,
+      "value": "Obre/tanca la barra lateral de comentaris"
     }
   ],
   "a4d3b161ce": [
@@ -1206,6 +1676,12 @@
       "value": "El fitxer s'està fent gran"
     }
   ],
+  "a8c92ffd87": [
+    {
+      "type": 0,
+      "value": "Suprimeix la biblioteca"
+    }
+  ],
   "a9ded1e5ce": [
     {
       "type": 0,
@@ -1228,6 +1704,18 @@
     {
       "type": 0,
       "value": "S'ha arribat al límit de fitxers"
+    }
+  ],
+  "ac863f346e": [
+    {
+      "type": 0,
+      "value": "Aplicació"
+    }
+  ],
+  "aeb428554a": [
+    {
+      "type": 0,
+      "value": "Biblioteques"
     }
   ],
   "af3dc88931": [
@@ -1267,7 +1755,7 @@
   "b1c94ca2fb": [
     {
       "type": 0,
-      "value": "Tot"
+      "value": "Totes"
     }
   ],
   "b2326c3a34": [
@@ -1282,10 +1770,22 @@
       "value": "El fitxer està ple"
     }
   ],
+  "b3205c1e45": [
+    {
+      "type": 0,
+      "value": "Obre el tauler de notificacions"
+    }
+  ],
   "b357b524e7": [
     {
       "type": 0,
       "value": "Adreça electrònica"
+    }
+  ],
+  "b3d7c37eb8": [
+    {
+      "type": 0,
+      "value": "Vista de quadrícula"
     }
   ],
   "b48becc771": [
@@ -1303,13 +1803,13 @@
   "b6f4a2ec63": [
     {
       "type": 0,
-      "value": "propietari"
+      "value": "Propietari"
     }
   ],
   "b74dbb40c5": [
     {
       "type": 0,
-      "value": "Arrossegueu el fitxer a la barra lateral d'aquesta pàgina. O seleccioneu l'opció \"Importa fitxer\" al menú Fitxer a la part superior esquerra."
+      "value": "Arrossegueu el fitxer a la barra lateral d'aquesta pàgina. O bé seleccioneu l'opció «Importa el fitxer» del menú «Fitxer» a la part superior esquerra."
     }
   ],
   "b758336699": [
@@ -1338,7 +1838,7 @@
           "value": [
             {
               "type": 0,
-              "value": "S'està penjant el fitxer .tldr..."
+              "value": "S'està penjant el fitxer .tldr…"
             }
           ]
         },
@@ -1362,7 +1862,7 @@
             },
             {
               "type": 0,
-              "value": " fitxers .tldr..."
+              "value": " fitxers .tldr…"
             }
           ]
         }
@@ -1380,6 +1880,18 @@
     {
       "type": 1,
       "value": "ownerName"
+    }
+  ],
+  "bd8aac2696": [
+    {
+      "type": 0,
+      "value": "Fitxer actual"
+    }
+  ],
+  "bf9c7b5670": [
+    {
+      "type": 0,
+      "value": "Cerca…"
     }
   ],
   "c17466812d": [
@@ -1449,7 +1961,7 @@
   "c6a00f137b": [
     {
       "type": 0,
-      "value": "Convidar"
+      "value": "Convida"
     }
   ],
   "c6f16003f2": [
@@ -1468,6 +1980,18 @@
     {
       "type": 0,
       "value": "Ignora"
+    }
+  ],
+  "cb5feb1b73": [
+    {
+      "type": 0,
+      "value": "Color"
+    }
+  ],
+  "cce99c598c": [
+    {
+      "type": 0,
+      "value": "Perfil"
     }
   ],
   "cceaefbc20": [
@@ -1494,60 +2018,22 @@
       "value": "Més informació sobre la publicació."
     }
   ],
-  "d0e3556476": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "author"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
+  "d0834fcec6": [
     {
       "type": 0,
-      "value": " i "
-    },
-    {
-      "offset": 0,
-      "options": {
-        "one": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " persona més"
-            }
-          ]
-        },
-        "other": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " persones més"
-            }
-          ]
-        }
-      },
-      "pluralType": "cardinal",
-      "type": 6,
-      "value": "count"
-    },
+      "value": "Preferències"
+    }
+  ],
+  "d28d6bbc42": [
     {
       "type": 0,
-      "value": " han reaccionat al teu comentari"
+      "value": "Anul·la la publicació del fitxer"
     }
   ],
   "d3d2e61733": [
     {
       "type": 0,
-      "value": "Tancar"
+      "value": "Tanca"
     }
   ],
   "d46632fe1f": [
@@ -1559,7 +2045,13 @@
   "d4bbf74f3e": [
     {
       "type": 0,
-      "value": "Canvia la barra lateral"
+      "value": "Mostra/amaga la barra lateral"
+    }
+  ],
+  "d5e92609cf": [
+    {
+      "type": 0,
+      "value": "Espais de treball"
     }
   ],
   "d638a3344b": [
@@ -1623,25 +2115,31 @@
   "dbbebf3c03": [
     {
       "type": 0,
-      "value": "Només convidar"
+      "value": "Només amb invitació"
     }
   ],
   "dbf9b24193": [
     {
       "type": 0,
-      "value": "Sortir de l'espai de treball"
+      "value": "Surt de l'espai de treball"
     }
   ],
   "dfdb78a4e4": [
     {
       "type": 0,
-      "value": "Senyals de depuració d'aplicacions"
+      "value": "Indicadors de depuració de l'aplicació"
     }
   ],
   "e0aa021e21": [
     {
       "type": 0,
       "value": "D'acord"
+    }
+  ],
+  "e1cbe6f097": [
+    {
+      "type": 0,
+      "value": "No s'ha pogut canviar la biblioteca"
     }
   ],
   "e2198d6228": [
@@ -1662,40 +2160,16 @@
       "value": "Condicions del servei"
     }
   ],
-  "e65b2dcb6f": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "a"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " i "
-    },
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "b"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " han reaccionat al teu comentari"
-    }
-  ],
   "e81c4e4f2b": [
     {
       "type": 0,
       "value": "o"
+    }
+  ],
+  "ea13ecec38": [
+    {
+      "type": 0,
+      "value": "Historial del fitxer"
     }
   ],
   "ea4788705e": [
@@ -1707,7 +2181,7 @@
   "eb1e2b0542": [
     {
       "type": 0,
-      "value": "Demana'n un de nou al propietari de l'espai de treball."
+      "value": "Demaneu-ne un de nou al propietari de l'espai de treball."
     }
   ],
   "ebfe9ce86e": [
@@ -1728,10 +2202,16 @@
       "value": "Menú del compte"
     }
   ],
+  "ed6241a422": [
+    {
+      "type": 0,
+      "value": "No hi ha fitxers que coincideixin amb la teva cerca."
+    }
+  ],
   "ed75712b0e": [
     {
       "type": 0,
-      "value": "Duplicat"
+      "value": "Duplica"
     }
   ],
   "ede55d955f": [
@@ -1743,7 +2223,7 @@
       "children": [
         {
           "type": 0,
-          "value": "política de cookies"
+          "value": "política de galetes"
         }
       ],
       "type": 8,
@@ -1772,6 +2252,12 @@
       "value": "seleccionat"
     }
   ],
+  "f07e75296c": [
+    {
+      "type": 0,
+      "value": "Compartit amb mi"
+    }
+  ],
   "f09b16bc5f": [
     {
       "type": 0,
@@ -1782,6 +2268,18 @@
     {
       "type": 0,
       "value": "Configuració de l'usuari"
+    }
+  ],
+  "f129f24bec": [
+    {
+      "type": 0,
+      "value": "· No és en cap fitxer"
+    }
+  ],
+  "f13001876b": [
+    {
+      "type": 0,
+      "value": "Vista de llista"
     }
   ],
   "f2569594b2": [
@@ -1796,68 +2294,10 @@
       "value": "Suprimeix"
     }
   ],
-  "f476ba8646": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "a"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
+  "f408fa5fbd": [
     {
       "type": 0,
-      "value": ", "
-    },
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "b"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " i "
-    },
-    {
-      "offset": 0,
-      "options": {
-        "one": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " persona més"
-            }
-          ]
-        },
-        "other": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " persones més"
-            }
-          ]
-        }
-      },
-      "pluralType": "cardinal",
-      "type": 6,
-      "value": "count"
-    },
-    {
-      "type": 0,
-      "value": " han reaccionat al teu comentari"
+      "value": "Aquest enllaç d'invitació no és vàlid o ha caducat."
     }
   ],
   "f4f70727dc": [
@@ -1899,7 +2339,7 @@
   "fb15c53f22": [
     {
       "type": 0,
-      "value": "Visor"
+      "value": "Lector"
     }
   ],
   "fc9d47046b": [
@@ -1912,6 +2352,12 @@
     {
       "type": 0,
       "value": "Enllaç copiat"
+    }
+  ],
+  "feebd72b89": [
+    {
+      "type": 0,
+      "value": "Biblioteques públiques"
     }
   ],
   "ff2fefd3c6": [
@@ -1932,6 +2378,42 @@
     {
       "type": 0,
       "value": "Crea un compte gratuït per desar els teus fitxers i dibuixar amb tldraw amb els teus companys d'equip."
+    }
+  ],
+  "ffad261a48": [
+    {
+      "type": 0,
+      "value": "S'ha produït un error en acceptar la invitació"
+    }
+  ],
+  "ffba7e098c": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "a"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " i "
+    },
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "b"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " han reaccionat"
     }
   ],
   "ffcd73e997": [

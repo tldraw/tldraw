@@ -1,6 +1,5 @@
 import { MutatorResultErrorDetails, QueryResultType, TypedView, Zero } from '@rocicorp/zero'
 import { captureException } from '@sentry/react'
-import type { CollectionSource } from '@tldraw/collections'
 import {
 	AcceptInviteResponseBody,
 	CreateFilesResponseBody,
@@ -9,6 +8,7 @@ import {
 	MAX_NUMBER_OF_FILES,
 	ROOM_PREFIX,
 	Snapshot,
+	TlaApiErrorCode,
 	TlaFile,
 	WELCOME_CREATE_SOURCE,
 	TlaFileState,
@@ -67,10 +67,11 @@ import {
 import { routes } from '../../routeDefs'
 import { trackEvent } from '../../utils/analytics'
 import { ZERO_SERVER } from '../../utils/config'
+import { fileDocumentRecords } from '../../utils/fileSchemaRecords'
 import { getFirstLoadId, markFirstLoad } from '../../utils/firstLoad'
 import { multiplayerAssetStore } from '../../utils/multiplayerAssetStore'
 import { getScratchPersistenceKey } from '../../utils/scratch-persistence-key'
-import { createCollectionsSource } from '../components/TlaCollections/collectionsSource'
+import { TldrawAppLibrariesSource } from '../components/TlaLibraries/librariesSource'
 import { mergeCommentFeeds } from '../components/TlaSidebar/components/commentNotifications'
 import { TLAppUiContextType, TLAppUiEventSource } from '../utils/app-ui-events'
 import { copyTextToClipboard } from '../utils/copy'
@@ -207,8 +208,11 @@ export class TldrawApp {
 	/** The signed-in account's email, for the load report gate. */
 	readonly email: string | null
 	readonly isLoadRumEnabled: boolean
-	/** Null when the `collections` flag is off for this user. */
-	readonly collections: CollectionSource | null
+	/** Null when the `libraries` flag is off for this user. */
+	readonly libraries: TldrawAppLibrariesSource | null
+	/** Empty until {@link startLibraries}. */
+	private readonly libraryRows$: Atom<QueryResultType<typeof queries.libraries>>
+	private readonly librariesLoaded$ = atom('libraries loaded', false)
 
 	private readonly abortController = new AbortController()
 	readonly disposables: (() => void)[] = [() => this.abortController.abort(), () => this.z.close()]
@@ -231,6 +235,14 @@ export class TldrawApp {
 
 	/** Feed a materialized Zero view into an atom for its lifetime, batched like every other signal. */
 	private bindQuery<TReturn>(val$: Atom<TReturn>, view: TypedView<TReturn>) {
+		this.feedQuery(val$, view)
+		this.disposables.push(() => {
+			view.destroy()
+		})
+	}
+
+	/** {@link bindQuery}'s feed alone, for a view whose owner destroys it. */
+	private feedQuery<TReturn>(val$: Atom<TReturn>, view: TypedView<TReturn>) {
 		let reportedError = false
 		view.addListener((res, resultType, error) => {
 			// a failed query just leaves its signal empty, which looks like no data rather than broken.
@@ -253,9 +265,6 @@ export class TldrawApp {
 				this.changesFlushed?.resolve(undefined)
 				this.changesFlushed = null
 			})
-		})
-		this.disposables.push(() => {
-			view.destroy()
 		})
 	}
 
@@ -297,12 +306,14 @@ export class TldrawApp {
 		this.getToken = getToken
 		this.email = email ?? null
 		this.isLoadRumEnabled = flags.load_rum?.enabled ?? false
-		if (flags.collections?.enabled) {
-			const collections = createCollectionsSource()
-			this.collections = collections
-			this.disposables.push(() => collections.dispose())
+		this.libraryRows$ = atom('library rows signal', [], { isEqual })
+		if (flags.libraries?.enabled) {
+			// Annotated: inferred, its type would depend on TldrawApp's own and make them circular.
+			const libraries: TldrawAppLibrariesSource = new TldrawAppLibrariesSource(this, getToken)
+			this.libraries = libraries
+			this.disposables.push(() => libraries.dispose())
 		} else {
-			this.collections = null
+			this.libraries = null
 		}
 		// Exposed as __test__triggerClientTooOld below so e2e can exercise the real recovery UI
 		// without a live schema/protocol mismatch against zero-cache.
@@ -449,6 +460,84 @@ export class TldrawApp {
 			this.reactions$,
 			this.materializeQuery<QueryResultType<typeof queries.reactions>>(queries.reactions())
 		)
+	}
+
+	/**
+	 * Subscribe the libraries of the user's workspaces, when the `libraries` flag is on. Like
+	 * {@link startNotificationFeeds}, once {@link preload} has resolved.
+	 */
+	startLibraries() {
+		const { libraries } = this
+		if (!libraries) return
+		const view = this.materializeQuery<QueryResultType<typeof queries.libraries>>(
+			queries.libraries()
+		)
+		this.bindQuery(this.libraryRows$, view)
+		view.addListener((_rows, resultType) => {
+			if (resultType !== 'complete' || this.librariesLoaded$.get()) return
+			// After bindQuery's flush, so the rows are in place before anyone reads them as loaded.
+			void this.changesFlushed?.then(() => {
+				this.librariesLoaded$.set(true)
+				libraries.ensureDefaultLibrary()
+			})
+		})
+	}
+
+	/** Whether the libraries query has synced, so an empty list means there are none. */
+	areLibrariesLoaded() {
+		return this.librariesLoaded$.get()
+	}
+
+	/** The libraries of every workspace the user is in, with their items. */
+	getLibraryRows(): QueryResultType<typeof queries.libraries> {
+		return this.libraryRows$.get()
+	}
+
+	/**
+	 * The libraries a file shows, with their items, until `stop` is called: those added to it and
+	 * the user's default (see `queries.fileLibraries`).
+	 */
+	watchFileLibraries(fileId: string) {
+		const rows$ = atom<QueryResultType<typeof queries.fileLibraries>>(
+			`file libraries ${fileId}`,
+			[],
+			{ isEqual }
+		)
+		const view = this.materializeQuery<QueryResultType<typeof queries.fileLibraries>>(
+			queries.fileLibraries({ fileId })
+		)
+		this.feedQuery(rows$, view)
+		return {
+			rows: rows$ as Signal<QueryResultType<typeof queries.fileLibraries>>,
+			stop: () => view.destroy(),
+		}
+	}
+
+	/**
+	 * One library's items, until `stop` is called (see `queries.libraryItems`). `loaded` turns true
+	 * once the query has synced, so an empty list means the library has none.
+	 */
+	watchLibraryItems(libraryId: string) {
+		const row$ = atom<QueryResultType<typeof queries.libraryItems>>(
+			`library items ${libraryId}`,
+			undefined,
+			{ isEqual }
+		)
+		const loaded$ = atom(`library items loaded ${libraryId}`, false)
+		const view = this.materializeQuery<QueryResultType<typeof queries.libraryItems>>(
+			queries.libraryItems({ libraryId })
+		)
+		this.feedQuery(row$, view)
+		view.addListener((_row, resultType) => {
+			if (resultType !== 'complete' || loaded$.get()) return
+			// After feedQuery's flush, so the items are in place before anyone reads them as loaded.
+			void this.changesFlushed?.then(() => loaded$.set(true))
+		})
+		return {
+			items: computed(`library item rows ${libraryId}`, () => row$.get()?.items ?? []),
+			loaded: loaded$ as Signal<boolean>,
+			stop: () => view.destroy(),
+		}
 	}
 
 	/**
@@ -647,6 +736,14 @@ export class TldrawApp {
 			defaultMessage:
 				'You have reached the maximum number of files. You need to delete old files before creating new ones.',
 		},
+		max_libraries_reached: {
+			defaultMessage:
+				'This workspace has reached the maximum number of libraries. Delete old libraries before creating new ones.',
+		},
+		max_library_items_reached: {
+			defaultMessage:
+				'This library has reached the maximum number of items. Delete old items before adding new ones.',
+		},
 		uploadingTldrFiles: {
 			defaultMessage:
 				'{total, plural, one {Uploading .tldr file…} other {Uploading {uploaded} of {total} .tldr files…}}',
@@ -657,6 +754,13 @@ export class TldrawApp {
 			// one" isn't a reason to skip it.
 			defaultMessage: '{total, plural, one {Added # .tldr file.} other {Added # .tldr files.}}',
 		},
+		copied_invite_link: { defaultMessage: 'Copied invite link' },
+		// toast title
+		accept_invite_error_title: { defaultMessage: 'Error accepting invite' },
+		// toast descriptions
+		accept_invite_unauthorized: { defaultMessage: 'Sign in to accept this invite.' },
+		accept_invite_not_found: { defaultMessage: 'This invite link is invalid or has expired.' },
+		accept_invite_try_again: { defaultMessage: 'Please try again.' },
 	})
 
 	getMessage(id: keyof typeof this.messages) {
@@ -1101,13 +1205,35 @@ export class TldrawApp {
 		})
 	}
 
+	@computed
+	getFilesById(): Map<string, TlaFile | null> {
+		const files = new Map<string, TlaFile | null>()
+		for (const membership of this.getWorkspaceMemberships()) {
+			for (const groupFile of membership.groupFiles) {
+				if (!files.has(groupFile.fileId)) files.set(groupFile.fileId, groupFile.file ?? null)
+			}
+		}
+		return files
+	}
+
+	@computed({ isEqual })
+	getSearchableFiles(): Array<{ fileId: string; workspaceId: string }> {
+		const seen = new Set<string>()
+		const files: Array<{ fileId: string; workspaceId: string }> = []
+		for (const membership of this.getWorkspaceMemberships()) {
+			for (const groupFile of membership.groupFiles) {
+				if (!groupFile.file || seen.has(groupFile.fileId)) continue
+				if (!this.isFileListedInWorkspace(membership.groupId, groupFile.file)) continue
+				seen.add(groupFile.fileId)
+				files.push({ fileId: groupFile.fileId, workspaceId: membership.groupId })
+			}
+		}
+		return files
+	}
+
 	getFile(fileId?: string): TlaFile | null {
 		if (!fileId) return null
-		for (const membership of this.getWorkspaceMemberships()) {
-			const groupFile = membership.groupFiles.find((gf) => gf.fileId === fileId)
-			if (groupFile) return groupFile.file ?? null
-		}
-		return null
+		return this.getFilesById().get(fileId) ?? null
 	}
 
 	canUpdateFile(fileId: string): boolean {
@@ -1253,6 +1379,7 @@ export class TldrawApp {
 		try {
 			await app.preload(opts.signal)
 			app.startNotificationFeeds()
+			app.startLibraries()
 		} catch (e) {
 			// Don't leave the half-built app's Zero connection and timers running behind the
 			// error page the caller shows for this.
@@ -1424,7 +1551,7 @@ export class TldrawApp {
 	) {
 		const json = await file.text()
 		const parseFileResult = parseTldrawJsonFile({
-			schema: createTLSchema(),
+			schema: createTLSchema({ records: fileDocumentRecords }),
 			json,
 		})
 
@@ -1480,7 +1607,7 @@ export class TldrawApp {
 		}
 		const response = (await res.json()) as CreateFilesResponseBody
 		if (response.error) {
-			throw Error(response.message)
+			throw Error(response.code)
 		}
 		const fileId = response.slugs[0]
 		// `||` not `??`: File.name is never nullish, so the document-name fallback was unreachable
@@ -1504,23 +1631,42 @@ export class TldrawApp {
 		searchQuery: '',
 	})
 
-	/** Returns false when there is no invite link to copy yet (e.g. right after creation). */
-	copyWorkspaceInvite(workspaceId: string, showToast = true): boolean {
+	private getCopyableInviteSecret(workspaceId: string) {
 		// The home workspace can't be invited to.
-		if (workspaceId === this.getHomeWorkspaceId()) return false
+		if (workspaceId === this.getHomeWorkspaceId()) return undefined
 		const group = this.getWorkspaceMembership(workspaceId)?.group
-		if (!group?.inviteSecret) return false
+		// A new workspace has no invite secret until the server confirms it.
+		if (!group?.inviteSecret) return undefined
+		// Missing column on older cached rows means enabled.
+		if (!(group.inviteLinkEnabled ?? true)) return undefined
+		return group.inviteSecret
+	}
 
-		copyTextToClipboard(routes.tlaInvite(group.inviteSecret, { asUrl: true }))
+	canCopyWorkspaceInvite(workspaceId: string) {
+		return !!this.getCopyableInviteSecret(workspaceId)
+	}
+
+	/** Returns false when there is no invite link to copy (none yet, or disabled). */
+	copyWorkspaceInvite(
+		workspaceId: string,
+		{
+			showToast = true,
+			source = 'sidebar',
+		}: { showToast?: boolean; source?: TLAppUiEventSource } = {}
+	): boolean {
+		const inviteSecret = this.getCopyableInviteSecret(workspaceId)
+		if (!inviteSecret) return false
+
+		copyTextToClipboard(routes.tlaInvite(inviteSecret, { asUrl: true }))
 
 		if (showToast) {
 			this.toasts?.addToast({
 				id: 'copied-invite-link',
-				title: 'Copied invite link',
+				title: this.msg(this.messages.copied_invite_link),
 			})
 		}
 
-		this.trackEvent('copy-share-link', { source: 'sidebar' })
+		this.trackEvent('copy-share-link', { source })
 		return true
 	}
 
@@ -1534,10 +1680,17 @@ export class TldrawApp {
 		const payload = (await response.json().catch(() => null)) as AcceptInviteResponseBody | null
 
 		if (!payload || payload.error || !response.ok) {
+			const code = payload?.error ? payload.code : undefined
+			const errorMessages: Partial<Record<TlaApiErrorCode, TLI18nMessage>> = {
+				unauthorized: this.messages.accept_invite_unauthorized,
+				invite_not_found: this.messages.accept_invite_not_found,
+			}
 			this.toasts?.addToast({
 				severity: 'error',
-				title: 'Error accepting invite',
-				description: payload?.message ?? 'Please try again.',
+				title: this.msg(this.messages.accept_invite_error_title),
+				description: this.msg(
+					(code && errorMessages[code]) ?? this.messages.accept_invite_try_again
+				),
 			})
 			this.navigate(routes.tlaRoot())
 			return
@@ -1551,8 +1704,8 @@ export class TldrawApp {
 			if (attempts++ > 100) {
 				this.toasts?.addToast({
 					severity: 'error',
-					title: 'Error accepting invite',
-					description: 'Please try again.',
+					title: this.msg(this.messages.accept_invite_error_title),
+					description: this.msg(this.messages.accept_invite_try_again),
 				})
 				this.navigate(routes.tlaRoot())
 				return

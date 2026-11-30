@@ -2,8 +2,8 @@ import { createClerkClient, SessionAuthObject, verifyToken } from '@clerk/backen
 import { can } from '@tldraw/dotcom-shared'
 import { IRequest, StatusError } from 'itty-router'
 import { createPostgresConnectionPool } from '../../postgres'
+import { ensureMcpUserRows } from '../../routes/tla/initUser'
 import { Environment } from '../../types'
-import { canUseMcpServer } from '../featureFlags'
 import { getRole } from './getRole'
 
 export async function requireAuth(request: IRequest, env: Environment): Promise<SignedInAuth> {
@@ -22,19 +22,24 @@ export function getClerkClient(env: Environment) {
 	})
 }
 
-function getAuthorizedParties(env: Environment): string[] {
-	const parties = ['https://tldraw.com', 'https://www.tldraw.com', 'https://staging.tldraw.com']
-	// Only include localhost in non-production environments
-	if (env.TLDRAW_ENV !== 'production') {
-		parties.push('http://localhost:3000')
+function getAuthorizedParties(env: Environment): string[] | undefined {
+	switch (env.TLDRAW_ENV) {
+		case 'development':
+			// Local dev is also opened from phones and tablets via the machine's network address, which
+			// the worker can't know. Only Clerk's dev instance signs these tokens, so the check adds nothing.
+			return undefined
+		case 'staging':
+			return ['https://staging.tldraw.com']
+		case 'preview': {
+			// A missing or empty list disables Clerk's check, so a preview without its name must throw.
+			if (!env.WORKER_NAME) throw new Error('WORKER_NAME is required on previews')
+			// WORKER_NAME is like "pr-7731-tldraw-multiplayer"
+			const previewId = env.WORKER_NAME.replace(/-tldraw-multiplayer$/, '')
+			return [`https://${previewId}-preview-deploy.tldraw.com`]
+		}
+		default:
+			return ['https://tldraw.com', 'https://www.tldraw.com']
 	}
-	// For preview envs, add the preview domain
-	// WORKER_NAME is like "pr-7731-tldraw-multiplayer"
-	if (env.TLDRAW_ENV === 'preview' && env.WORKER_NAME) {
-		const previewId = env.WORKER_NAME.replace(/-tldraw-multiplayer$/, '')
-		parties.push(`https://${previewId}-preview-deploy.tldraw.com`)
-	}
-	return parties
 }
 
 export async function getAuth(request: IRequest, env: Environment): Promise<SignedInAuth | null> {
@@ -164,17 +169,23 @@ export type SignedInAuth = Extract<SessionAuthObject, { isAuthenticated: true }>
 
 /**
  * Why an access token was refused, as a closed vocabulary, so a caller can tell "presented nothing"
- * from "presented something bad" from "signed in and still not allowed" — three refusals that call
- * for entirely different answers, and that the MCP endpoint reports separately during the rollout.
+ * from "presented something bad" — refusals that call for different answers.
  */
-export type McpTokenRefusal = OAuthAccessTokenRefusal | 'not_allowlisted'
+export type McpTokenRefusal = OAuthAccessTokenRefusal
 
-export type McpTokenAuth = { ok: true; userId: string } | { ok: false; reason: McpTokenRefusal }
+/**
+ * `clientId` is the OAuth client the token was issued to, e.g. Claude's or ChatGPT's metadata URL.
+ * Clerk only issues tokens to clients we approved, so unlike anything in the request body it is not
+ * the model's to choose.
+ */
+export type McpTokenAuth =
+	| { ok: true; userId: string; clientId: string | null }
+	| { ok: false; reason: McpTokenRefusal }
 
 export type OAuthAccessTokenRefusal = 'no_token' | 'invalid_token' | 'unconfigured'
 
 export type OAuthAccessTokenAuth =
-	| { ok: true; userId: string }
+	| { ok: true; userId: string; clientId: string | null }
 	| { ok: false; reason: OAuthAccessTokenRefusal }
 
 export interface McpTokenOptions {
@@ -287,13 +298,13 @@ export async function verifyOAuthAccessToken(
 		return { ok: false, reason: 'invalid_token' }
 	}
 
-	return { ok: true, userId: state.toAuth().userId }
+	const auth = state.toAuth()
+	return { ok: true, userId: auth.userId, clientId: auth.clientId || null }
 }
 
 /**
- * {@link verifyOAuthAccessToken}, for a user `canUseMcpServer` admits: one the `mcp_server_access`
- * flag names, or a `@tldraw.com` account. That check also creates the user's rows when they have
- * none, so an account that signed up on the consent screen has a workspace by the time it is let in.
+ * {@link verifyOAuthAccessToken}, then the user's rows when they have none, so an account that signed
+ * up on the consent screen has a workspace by the time it is let in.
  */
 export async function getMcpTokenAuth(
 	request: IRequest,
@@ -302,9 +313,7 @@ export async function getMcpTokenAuth(
 ): Promise<McpTokenAuth> {
 	const result = await verifyOAuthAccessToken(request, env, options)
 	if (!result.ok) return result
-	if (!(await canUseMcpServer(env, result.userId))) {
-		return { ok: false, reason: 'not_allowlisted' }
-	}
+	await ensureMcpUserRows(env, result.userId)
 	return result
 }
 
@@ -364,9 +373,11 @@ function getSubprotocolToken(request: IRequest): string | null {
  * columns. Deliberately not a licence to cache it: it is safe only for a caller re-applying the gate
  * microseconds later inside one function, which is exactly where `loadBoardSnapshot` already accepts
  * one and where the render page's own read deliberately does not.
+ *
+ * `name` rides along for get_board_info, which would otherwise dial again for it.
  */
 export type ReadAccessToFile =
-	| { ok: true; file: { id: string; shared: boolean; isDeleted: boolean } }
+	| { ok: true; file: { id: string; name: string; shared: boolean; isDeleted: boolean } }
 	| { ok: false }
 
 export async function hasReadAccessToFile(
@@ -379,14 +390,14 @@ export async function hasReadAccessToFile(
 	try {
 		const file = await db
 			.selectFrom('file')
-			.select(['id', 'owningGroupId', 'shared', 'isDeleted'])
+			.select(['id', 'name', 'owningGroupId', 'shared', 'isDeleted'])
 			.where('id', '=', fileId)
 			.executeTakeFirst()
 
 		if (!file || file.isDeleted) return { ok: false }
 		const granted = {
 			ok: true,
-			file: { id: file.id, shared: file.shared, isDeleted: false },
+			file: { id: file.id, name: file.name, shared: file.shared, isDeleted: false },
 		} as const
 		if (file.owningGroupId) {
 			const role = await getRole(db, userId, file.owningGroupId)

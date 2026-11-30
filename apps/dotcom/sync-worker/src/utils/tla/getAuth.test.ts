@@ -12,11 +12,12 @@ vi.mock('@clerk/backend', () => ({
 	// Called through, not referenced: the factory is hoisted above the `const`.
 	verifyToken: (...args: unknown[]) => verifyToken(...args),
 }))
-vi.mock('../featureFlags', () => ({ canUseMcpServer: vi.fn() }))
+vi.mock('../../routes/tla/initUser', () => ({ ensureMcpUserRows: vi.fn() }))
 
 // Import after the mocks are registered.
-import { canUseMcpServer } from '../featureFlags'
+import { ensureMcpUserRows } from '../../routes/tla/initUser'
 import {
+	getAuth,
 	getMcpTokenAuth,
 	getZeroAuth,
 	isOAuthAccessToken,
@@ -84,6 +85,47 @@ describe('requireAdminAccessToRequest', () => {
 	})
 })
 
+describe('getAuth origin check', () => {
+	beforeEach(() => authenticateRequest.mockReset())
+
+	async function authorizedPartiesFor(extra: Record<string, string>) {
+		signedInAs('user_1')
+		await getAuth(request, { ...env, ...extra })
+		return authenticateRequest.mock.calls[0][1].authorizedParties
+	}
+
+	it('skips the check in development, where devices reach the worker by LAN address', async () => {
+		expect(await authorizedPartiesFor({ TLDRAW_ENV: 'development' })).toBeUndefined()
+	})
+
+	it('only accepts the production domains in production', async () => {
+		expect(await authorizedPartiesFor({ TLDRAW_ENV: 'production' })).toEqual([
+			'https://tldraw.com',
+			'https://www.tldraw.com',
+		])
+	})
+
+	it('only accepts the staging domain on staging', async () => {
+		expect(await authorizedPartiesFor({ TLDRAW_ENV: 'staging' })).toEqual([
+			'https://staging.tldraw.com',
+		])
+	})
+
+	it('only accepts the preview domain on previews', async () => {
+		expect(
+			await authorizedPartiesFor({
+				TLDRAW_ENV: 'preview',
+				WORKER_NAME: 'pr-123-tldraw-multiplayer',
+			})
+		).toEqual(['https://pr-123-preview-deploy.tldraw.com'])
+	})
+
+	it('refuses to run a preview without its name rather than skip the check', async () => {
+		signedInAs('user_1')
+		await expect(getAuth(request, { ...env, TLDRAW_ENV: 'preview' })).rejects.toThrow('WORKER_NAME')
+	})
+})
+
 describe('getMcpTokenAuth', () => {
 	function requestWith(headers: Record<string, string>, query = '') {
 		return {
@@ -94,7 +136,7 @@ describe('getMcpTokenAuth', () => {
 
 	beforeEach(() => {
 		authenticateRequest.mockReset()
-		vi.mocked(canUseMcpServer).mockReset()
+		vi.mocked(ensureMcpUserRows).mockReset()
 	})
 
 	it('answers no_token when nothing is presented', async () => {
@@ -109,7 +151,6 @@ describe('getMcpTokenAuth', () => {
 	// tldraw.com website credential cannot drive an agent-facing endpoint.
 	it('asks Clerk for an OAuth token specifically, and passes only the token along', async () => {
 		signedInAs('user_1')
-		vi.mocked(canUseMcpServer).mockResolvedValue(true)
 
 		await getMcpTokenAuth(requestWith({ authorization: 'bearer  tok ', cookie: 'session=x' }), env)
 
@@ -143,23 +184,13 @@ describe('getMcpTokenAuth', () => {
 		expect(authenticateRequest).not.toHaveBeenCalled()
 	})
 
-	it('answers not_allowlisted for a verified user canUseMcpServer refuses', async () => {
+	it('answers with the user when the token verifies, and ensures their rows', async () => {
 		signedInAs('user_1')
-		vi.mocked(canUseMcpServer).mockResolvedValue(false)
 
 		await expect(
 			getMcpTokenAuth(requestWith({ authorization: 'Bearer tok' }), env)
-		).resolves.toEqual({ ok: false, reason: 'not_allowlisted' })
-	})
-
-	it('answers with the user when the token verifies and canUseMcpServer admits them', async () => {
-		signedInAs('user_1')
-		vi.mocked(canUseMcpServer).mockResolvedValue(true)
-
-		await expect(
-			getMcpTokenAuth(requestWith({ authorization: 'Bearer tok' }), env)
-		).resolves.toEqual({ ok: true, userId: 'user_1' })
-		expect(canUseMcpServer).toHaveBeenCalledWith(env, 'user_1')
+		).resolves.toEqual({ ok: true, userId: 'user_1', clientId: null })
+		expect(ensureMcpUserRows).toHaveBeenCalledWith(env, 'user_1')
 	})
 
 	// The one header a browser lets a client set on a handshake, and how the MCP token reaches the
@@ -167,13 +198,12 @@ describe('getMcpTokenAuth', () => {
 	// same check, not a weaker one.
 	it('takes the token from the subprotocol when the caller opts in', async () => {
 		signedInAs('user_1')
-		vi.mocked(canUseMcpServer).mockResolvedValue(true)
 
 		await expect(
 			getMcpTokenAuth(requestWith({ 'sec-websocket-protocol': 'tldraw.bearer, tok' }), env, {
 				allowSubprotocolToken: true,
 			})
-		).resolves.toEqual({ ok: true, userId: 'user_1' })
+		).resolves.toEqual({ ok: true, userId: 'user_1', clientId: null })
 		expect(authenticateRequest.mock.calls[0][0].headers.get('authorization')).toBe('Bearer tok')
 	})
 
@@ -205,7 +235,6 @@ describe('getMcpTokenAuth', () => {
 	// dashes included, and nothing here should be mangling them.
 	it('keeps a JWT intact through the subprotocol', async () => {
 		signedInAs('user_1')
-		vi.mocked(canUseMcpServer).mockResolvedValue(true)
 		const jwt = 'eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ1c2VyXzEifQ.sig-with_chars'
 
 		await getMcpTokenAuth(requestWith({ 'sec-websocket-protocol': `tldraw.bearer, ${jwt}` }), env, {
@@ -219,13 +248,12 @@ describe('getMcpTokenAuth', () => {
 	// `useSync` opens the socket with no protocols. Same check as the header, opted into per route.
 	it('takes the token from ?accessToken= when the caller opts in', async () => {
 		signedInAs('user_1')
-		vi.mocked(canUseMcpServer).mockResolvedValue(true)
 
 		await expect(
 			getMcpTokenAuth(requestWith({}, '?accessToken=tok&sessionId=s'), env, {
 				allowQueryToken: true,
 			})
-		).resolves.toEqual({ ok: true, userId: 'user_1' })
+		).resolves.toEqual({ ok: true, userId: 'user_1', clientId: null })
 		expect(authenticateRequest.mock.calls[0][0].headers.get('authorization')).toBe('Bearer tok')
 	})
 
@@ -239,7 +267,6 @@ describe('getMcpTokenAuth', () => {
 
 	it('prefers the authorization header when a request carries both', async () => {
 		signedInAs('user_1')
-		vi.mocked(canUseMcpServer).mockResolvedValue(true)
 
 		await getMcpTokenAuth(
 			requestWith({
@@ -289,14 +316,13 @@ describe('getZeroAuth', () => {
 	beforeEach(() => {
 		authenticateRequest.mockReset()
 		verifyToken.mockReset()
-		vi.mocked(canUseMcpServer).mockReset()
+		vi.mocked(ensureMcpUserRows).mockReset()
 	})
 
 	// The plugin's user: an agent's software holding an OAuth token, for whom the template token
-	// never existed. Verified the way every other MCP-token route verifies it, flag check included.
+	// never existed. Verified the way every other MCP-token route verifies it.
 	it('admits an OAuth access token through the MCP check, and says so', async () => {
 		signedInAs('user_1')
-		vi.mocked(canUseMcpServer).mockResolvedValue(true)
 
 		await expect(getZeroAuth(request(accessToken), env)).resolves.toEqual({
 			userId: 'user_1',
@@ -306,9 +332,12 @@ describe('getZeroAuth', () => {
 		expect(verifyToken).not.toHaveBeenCalled()
 	})
 
-	it('refuses an OAuth access token the flag does not admit, with no session fallback', async () => {
-		signedInAs('user_1')
-		vi.mocked(canUseMcpServer).mockResolvedValue(false)
+	it('refuses an OAuth access token Clerk does not verify, with no session fallback', async () => {
+		authenticateRequest.mockResolvedValue({
+			isAuthenticated: false,
+			reason: 'token-invalid',
+			message: 'bad token',
+		})
 
 		await expect(getZeroAuth(request(accessToken), env)).resolves.toBeNull()
 		// Only the OAuth check ran: getAuth would have been a second authenticateRequest.

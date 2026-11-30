@@ -12,34 +12,11 @@ import styles from './admin.module.css'
 
 const FLAG_TYPE_ORDER: FeatureFlagValue['type'][] = ['boolean', 'percentage', 'allowlist']
 
-// Flags whose name title-cased does not say what they do. `Mcp Server Enabled` reads like a
-// capability toggle; it is the switch that takes the whole server down, and somebody reaching for it
-// under pressure should not have to infer that.
-const FLAG_LABELS: Record<string, string> = {
-	mcp_server_access: 'MCP server access',
-}
-
-// Access a flag grants on top of whatever the panel is showing. Kept per flag rather than written
-// into AllowlistFlag: the staff bypass belongs to `canUseMcpServer`, not to allowlists in general,
-// and a second allowlist flag inheriting this sentence would be the panel stating an access rule
-// that does not hold for it.
-const FLAG_IMPLICIT_ACCESS: Record<string, string> = {
-	mcp_server_access: '@tldraw.com accounts have access either way.',
-}
-
-// Rendered above the rest rather than interleaved alphabetically with commenting and version
-// chains: this is the one flag that decides whether an outside caller can drive the product at all,
-// and it is the one an operator comes to this page to find.
-const MCP_FLAGS = ['mcp_server_access']
-
 function flagLabel(flagName: string) {
-	return (
-		FLAG_LABELS[flagName] ??
-		flagName
-			.split('_')
-			.map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-			.join(' ')
-	)
+	return flagName
+		.split('_')
+		.map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+		.join(' ')
 }
 
 export function FlagsSection() {
@@ -107,7 +84,9 @@ function FeatureFlags() {
 				// stores resolved { userId, email } entries, and the response carries them back.
 				const { success: _success, flag: _flag, ...stored } = await res.json()
 				setFlags((prev) => ({ ...prev, [flag]: { ...prev[flag], ...stored } }))
-				if (update.percentage !== undefined) {
+				if (update.percentage !== undefined && flags[flag]?.type === 'allowlist') {
+					setSuccessMessage(`${flag} set to the user list plus ${update.percentage}% of users`)
+				} else if (update.percentage !== undefined) {
 					setSuccessMessage(
 						update.percentage === 0
 							? `${flag} disabled (0%)`
@@ -132,7 +111,7 @@ function FeatureFlags() {
 				setIsSaving(false)
 			}
 		},
-		[setSuccessMessage]
+		[flags, setSuccessMessage]
 	)
 
 	const renderFlag = (flagName: string, flagValue: FeatureFlagValue) => {
@@ -167,7 +146,6 @@ function FeatureFlags() {
 					label={label}
 					flagValue={flagValue}
 					isSaving={isSaving}
-					implicitAccess={FLAG_IMPLICIT_ACCESS[flagName]}
 					onSetAllowEveryone={(allowEveryone) => {
 						if (
 							!window.confirm(
@@ -179,6 +157,14 @@ function FeatureFlags() {
 							return
 						}
 						saveFlag(flagName, { allowEveryone })
+					}}
+					onSavePercentage={(pct) => {
+						if (
+							!window.confirm(`Set "${flagName}" to the user list plus ${pct}% of everyone else?`)
+						) {
+							return
+						}
+						saveFlag(flagName, { percentage: pct })
 					}}
 					onSaveEmails={(emails) => {
 						if (
@@ -244,19 +230,16 @@ function FeatureFlags() {
 			</p>
 			<p className={styles.featureFlagsDescription}>
 				Boolean flags toggle on/off for everyone. Percentage flags roll out to X% of users
-				(evaluated server-side per userId). Allowlist flags are on only for the people named, which
-				is the one thing a percentage cannot do — it picks its own subset. Their lists are edited as
-				emails and stored as user ids.
+				(evaluated server-side per userId). Allowlist flags are on for the people named, which a
+				percentage cannot do — it picks its own subset — plus their own percentage of everyone else,
+				bucketed the same way. Their lists are edited as emails and stored as user ids.
 			</p>
 
 			{isLoading ? (
 				<p>Loading flags...</p>
 			) : (
 				<div className={styles.featureFlagsContainer}>
-					{MCP_FLAGS.filter((name) => flags[name]).map((name) => renderFlag(name, flags[name]))}
-					{MCP_FLAGS.some((name) => flags[name]) && <hr className={styles.featureFlagsDivider} />}
 					{Object.entries(flags)
-						.filter(([name]) => !MCP_FLAGS.includes(name))
 						.sort(([a], [b]) => {
 							// Grouped by type — boolean, then percentage, then allowlist — and alphabetical
 							// within a group. Ranked rather than compared pairwise so the ordering stays a
@@ -281,16 +264,16 @@ function AllowlistFlag({
 	label,
 	flagValue,
 	isSaving,
-	implicitAccess,
 	onSaveEmails,
+	onSavePercentage,
 	onSetAllowEveryone,
 }: {
 	flagName: string
 	label: string
 	flagValue: AllowlistFeatureFlag
 	isSaving: boolean
-	implicitAccess: string | undefined
 	onSaveEmails(emails: string[]): void
+	onSavePercentage(percentage: number): void
 	onSetAllowEveryone(allowEveryone: boolean): void
 }) {
 	const currentEmails = (flagValue.users ?? []).map((entry) => entry.email)
@@ -328,8 +311,7 @@ function AllowlistFlag({
 					<strong>{label}</strong>
 				</span>
 				{/* No master toggle: an empty list already admits nobody, so an "off" beside it would be
-				    a second way to say the same thing — and on mcp_server_access it could not say it at
-				    all, since the staff bypass never consults this flag. The mode is the whole control. */}
+				    a second way to say the same thing. The mode is the whole control. */}
 				<div
 					role="radiogroup"
 					aria-label={`${label} mode`}
@@ -357,8 +339,17 @@ function AllowlistFlag({
 							<span>{mode.label}</span>
 						</label>
 					))}
-					{implicitAccess && <span style={{ opacity: 0.7 }}>{implicitAccess}</span>}
 				</div>
+				<span className={flagValue.allowEveryone === true ? styles.featureFlagDisabled : ''}>
+					Plus
+				</span>
+				<PercentageInput
+					label={`${label} percentage of everyone else`}
+					value={flagValue.percentage ?? 0}
+					disabled={flagValue.allowEveryone === true}
+					isSaving={isSaving}
+					onSave={onSavePercentage}
+				/>
 				<span className={flagValue.allowEveryone === true ? styles.featureFlagDisabled : ''}>
 					{currentEmails.length} user(s)
 				</span>
@@ -422,13 +413,6 @@ function PercentageFlag({
 	onToggle(enabled: boolean): void
 	onSavePercentage(percentage: number): void
 }) {
-	const currentPct = flagValue.percentage
-	const [pct, setPct] = useState(currentPct)
-
-	useEffect(() => {
-		setPct(currentPct)
-	}, [currentPct])
-
 	return (
 		<div className={styles.featureFlagItem}>
 			<div className={styles.featureFlagLabel}>
@@ -448,29 +432,62 @@ function PercentageFlag({
 						<strong>{label}</strong>
 					</span>
 				</label>
-				<input
-					type="text"
-					value={pct}
-					onChange={(e) => {
-						const n = Number(e.target.value)
-						if (!Number.isNaN(n)) setPct(Math.max(0, Math.min(100, n)))
-					}}
-					disabled={isSaving || !flagValue.enabled}
-					className={styles.searchInput}
-					style={{ width: 60 }}
+				<PercentageInput
+					label={`${label} percentage`}
+					value={flagValue.percentage}
+					disabled={!flagValue.enabled}
+					isSaving={isSaving}
+					onSave={onSavePercentage}
 				/>
-				<span className={!flagValue.enabled ? styles.featureFlagDisabled : ''}>%</span>
-				<AdminButton
-					onClick={() => onSavePercentage(pct)}
-					variant="primary"
-					disabled={isSaving || !flagValue.enabled || pct === currentPct}
-				>
-					Save
-				</AdminButton>
 			</div>
 			{flagValue.description && (
 				<span className={styles.featureFlagsDescription}>{flagValue.description}</span>
 			)}
 		</div>
+	)
+}
+
+function PercentageInput({
+	label,
+	value,
+	disabled,
+	isSaving,
+	onSave,
+}: {
+	label: string
+	value: number
+	disabled: boolean
+	isSaving: boolean
+	onSave(percentage: number): void
+}) {
+	const [pct, setPct] = useState(value)
+
+	useEffect(() => {
+		setPct(value)
+	}, [value])
+
+	return (
+		<>
+			<input
+				type="text"
+				value={pct}
+				onChange={(e) => {
+					const n = Number(e.target.value)
+					if (!Number.isNaN(n)) setPct(Math.max(0, Math.min(100, Math.round(n))))
+				}}
+				disabled={isSaving || disabled}
+				aria-label={label}
+				className={styles.searchInput}
+				style={{ width: 60, flex: 'none' }}
+			/>
+			<span className={disabled ? styles.featureFlagDisabled : ''}>%</span>
+			<AdminButton
+				onClick={() => onSave(pct)}
+				variant="primary"
+				disabled={isSaving || disabled || pct === value}
+			>
+				Save
+			</AdminButton>
+		</>
 	)
 }

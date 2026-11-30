@@ -1,4 +1,5 @@
 import { Role, TlaFile, TlaUser } from '@tldraw/dotcom-shared'
+import type { TLLibraryErrorReason } from '@tldraw/libraries'
 import { createContext, useContext } from 'react'
 import { trackEvent } from '../../utils/analytics'
 import { TldrawAppSessionState } from './local-session-state'
@@ -24,9 +25,48 @@ export type TLAppUiEventSource =
 	| 'cookie-settings'
 	| 'dialog'
 	| 'workspace-settings'
+	| 'command-palette'
+	| 'libraries'
+
+/** @public */
+export type TLAppLibraryAction =
+	| 'create-library'
+	| 'add-to-library'
+	| 'rename-library'
+	| 'delete-library'
+	| 'rename-library-item'
+	| 'delete-library-item'
+	| 'move-library-item'
+	| 'add-library-to-file'
+	| 'remove-library-from-file'
+	| 'add-starter-pack'
 
 /** @public */
 export interface TLAppUiEventMap {
+	slurp_skipped: {
+		reason:
+			| 'permission'
+			| 'already_finished'
+			| 'aborted'
+			| 'no_local_data'
+			| 'read_error'
+			| 'restore_error'
+		local_db_exists: boolean | null
+	}
+	slurp_restored: {
+		record_count: number
+		shape_count: number
+		note_count: number
+		asset_count: number
+	}
+	slurp_restore_removed: TLAppUiEventMap['slurp_restored']
+	slurp_finished: {
+		completion: 'client_asset_work'
+		outcome: 'success' | 'failure' | 'aborted'
+		asset_count: number
+		uploaded_count: number
+		failed_count: number
+	}
 	'create-file': null
 	'create-workspace': null
 	'rename-workspace': null
@@ -44,6 +84,7 @@ export interface TLAppUiEventMap {
 	'import-tldr-file': null
 	'change-user-name': null
 	'open-share-menu': null
+	'open-workspace-settings': null
 	'change-share-menu-tab': { tab: TldrawAppSessionState['shareMenuActiveTab'] }
 	'copy-share-link': null
 	'open-share-link': null
@@ -89,6 +130,23 @@ export interface TLAppUiEventMap {
 	'set-comments-filter': {
 		filter: 'onlyCurrentPage' | 'onlyMine' | 'onlyUnread' | 'showResolved'
 		value: boolean
+	}
+	'create-library':
+		| { owner: 'home' | 'workspace' | 'file'; method: 'new' }
+		| { owner: 'home' | 'workspace' | 'file'; method: 'copy'; item_count: number }
+	'add-to-library': { owner: 'home' | 'workspace' | 'file'; item_count: number }
+	'rename-library': null
+	'delete-library': null
+	'rename-library-item': null
+	'delete-library-item': null
+	'move-library-item': null
+	'add-library-to-file': null
+	'remove-library-from-file': null
+	'add-starter-pack': { pack_id: string }
+	'library-error': {
+		action: TLAppLibraryAction
+		method?: 'new' | 'copy'
+		reason: TLLibraryErrorReason
 	}
 }
 

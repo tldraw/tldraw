@@ -50,7 +50,7 @@
   "04a2dd56d6": [
     {
       "type": 0,
-      "value": "Bjud in lagkamrater"
+      "value": "Bjud in teammedlemmar"
     }
   ],
   "05b2656486": [
@@ -102,7 +102,7 @@
   "093ac7483a": [
     {
       "type": 0,
-      "value": "Kan inte öppna filerna "
+      "value": "Det går inte att öppna "
     },
     {
       "type": 1,
@@ -110,7 +110,7 @@
     },
     {
       "type": 0,
-      "value": " ännu"
+      "value": "-filer ännu"
     }
   ],
   "0a91f7fa87": [
@@ -128,7 +128,7 @@
   "0b9a4cde72": [
     {
       "type": 0,
-      "value": "Arkivmenyn"
+      "value": "Filmeny"
     }
   ],
   "0c4383617a": [
@@ -141,6 +141,12 @@
     {
       "type": 0,
       "value": "Skicka feedback"
+    }
+  ],
+  "0e4a10d921": [
+    {
+      "type": 0,
+      "value": "Markera alla aviseringar som lästa"
     }
   ],
   "1063e38cb5": [
@@ -167,6 +173,12 @@
       "value": "Lossa filen"
     }
   ],
+  "13cad4c2e8": [
+    {
+      "type": 0,
+      "value": "Den här arbetsytan har nått maximalt antal bibliotek. Ta bort gamla bibliotek innan du skapar nya."
+    }
+  ],
   "13ddd375ad": [
     {
       "type": 0,
@@ -179,10 +191,28 @@
       "value": "Aviseringsalternativ"
     }
   ],
+  "15bf4fead9": [
+    {
+      "type": 0,
+      "value": "Byt arbetsyta"
+    }
+  ],
   "181b90f889": [
     {
       "type": 0,
       "value": "Skapa fil"
+    }
+  ],
+  "1914dedd04": [
+    {
+      "type": 0,
+      "value": "Skapad av mig"
+    }
+  ],
+  "1a7222b4e5": [
+    {
+      "type": 0,
+      "value": "Flytta till"
     }
   ],
   "1da2e8106b": [
@@ -201,6 +231,12 @@
     {
       "type": 0,
       "value": "En arbetsyta måste ha minst en ägare. Gör först någon annan till ägare."
+    }
+  ],
+  "20746febc9": [
+    {
+      "type": 0,
+      "value": "Min samling"
     }
   ],
   "21f66c9c00": [
@@ -235,26 +271,26 @@
       "value": "Om tldraw"
     }
   ],
-  "2755e3ab39": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "author"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
+  "26111f65cc": [
     {
       "type": 0,
-      "value": " kommenterade på din anslagstavla"
+      "value": "Det här biblioteket har nått maximalt antal objekt. Ta bort gamla objekt innan du lägger till nya."
     }
   ],
   "28b2464e1f": [
     {
       "type": 0,
       "value": "Kunde inte skicka feedback"
+    }
+  ],
+  "2944edaa8d": [
+    {
+      "type": 0,
+      "value": "På uppdrag av "
+    },
+    {
+      "type": 1,
+      "value": "name"
     }
   ],
   "299cb00a7a": [
@@ -266,13 +302,13 @@
   "2a1167f869": [
     {
       "type": 0,
-      "value": "Välkommen till din arbetsplats"
+      "value": "Välkommen till din arbetsyta"
     }
   ],
   "2a37324bb4": [
     {
       "type": 0,
-      "value": "Söka..."
+      "value": "Sök..."
     }
   ],
   "2d3cdcfdd4": [
@@ -299,6 +335,16 @@
       "value": "Återskapa inbjudningslänken"
     }
   ],
+  "2f42560ef5": [
+    {
+      "type": 1,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " (du)"
+    }
+  ],
   "31246941ad": [
     {
       "type": 0,
@@ -308,7 +354,7 @@
   "31418ce4ad": [
     {
       "type": 0,
-      "value": "i18n: Markering saknas"
+      "value": "i18n: Markera saknade"
     }
   ],
   "324a0f3182": [
@@ -317,16 +363,28 @@
       "value": "Tillbaka till tldraw"
     }
   ],
+  "32811caa8c": [
+    {
+      "type": 0,
+      "value": "Duplicera filen"
+    }
+  ],
   "335defdafe": [
     {
       "type": 0,
       "value": "Försök att uppdatera sidan."
     }
   ],
+  "34082694d2": [
+    {
+      "type": 0,
+      "value": "Filnamn"
+    }
+  ],
   "344a7f427f": [
     {
       "type": 0,
-      "value": "Redigeringsverktyg"
+      "value": "Redigerare"
     }
   ],
   "34e34c43ec": [
@@ -339,6 +397,12 @@
     {
       "type": 0,
       "value": "Ta bort medlem"
+    }
+  ],
+  "398f51738e": [
+    {
+      "type": 0,
+      "value": "Logga in för att acceptera den här inbjudan."
     }
   ],
   "3bc7d6ea2f": [
@@ -356,7 +420,7 @@
   "3c5e891bff": [
     {
       "type": 0,
-      "value": "Fastnålad"
+      "value": "Fästa"
     }
   ],
   "3d0238bf16": [
@@ -368,7 +432,7 @@
   "3e2ae04ff0": [
     {
       "type": 0,
-      "value": "Ostödd Mermaid-diagram"
+      "value": "Mermaid-diagrammet stöds inte"
     }
   ],
   "402bf0c47e": [
@@ -377,16 +441,28 @@
       "value": "Färgtema"
     }
   ],
+  "4236087d6b": [
+    {
+      "type": 0,
+      "value": "Biblioteksmeny"
+    }
+  ],
   "42e53c47c1": [
     {
       "type": 0,
       "value": "Kontakta ägaren för att begära åtkomst."
     }
   ],
+  "42ff290cc4": [
+    {
+      "type": 0,
+      "value": "Åtgärder…"
+    }
+  ],
   "44db318ee5": [
     {
       "type": 0,
-      "value": "Få hjälp med Discord"
+      "value": "Få hjälp på Discord"
     }
   ],
   "454aad3b3c": [
@@ -415,6 +491,12 @@
       "value": "Tack för att du hjälper oss att förbättra tldraw!"
     }
   ],
+  "4630b65bb2": [
+    {
+      "type": 0,
+      "value": "Flytta filen till"
+    }
+  ],
   "46de2de6bb": [
     {
       "type": 0,
@@ -433,10 +515,54 @@
       "value": "Fäst fil"
     }
   ],
+  "4970317944": [
+    {
+      "type": 0,
+      "value": "Objekt"
+    }
+  ],
+  "49800157c1": [
+    {
+      "type": 0,
+      "value": "Redigerad "
+    },
+    {
+      "type": 1,
+      "value": "time"
+    }
+  ],
   "49ee308734": [
     {
       "type": 0,
       "value": "Namn"
+    }
+  ],
+  "4a8165368a": [
+    {
+      "type": 0,
+      "value": "Kopiera publicerad länk"
+    }
+  ],
+  "4a95fa0c08": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "author"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " kommenterade"
+    }
+  ],
+  "4c4a28e97a": [
+    {
+      "type": 0,
+      "value": "Den här filen"
     }
   ],
   "4d0d3ddec9": [
@@ -466,19 +592,31 @@
   "51317dcad5": [
     {
       "type": 0,
-      "value": "Detta är din privata arbetsyta. Skapa en ny arbetsyta för att bjuda in lagkamrater."
+      "value": "Det här är din privata arbetsyta. Skapa en ny arbetsyta för att bjuda in teammedlemmar."
     }
   ],
   "517bb809d9": [
     {
       "type": 0,
-      "value": "Sidmenyn"
+      "value": "Sidmeny"
+    }
+  ],
+  "517f5f3544": [
+    {
+      "type": 0,
+      "value": "Inga filer här ännu."
+    }
+  ],
+  "536b51486d": [
+    {
+      "type": 0,
+      "value": "Exportera…"
     }
   ],
   "53770fd374": [
     {
       "type": 0,
-      "value": "Oläst"
+      "value": "Olästa"
     }
   ],
   "542248f0ba": [
@@ -527,6 +665,12 @@
       "value": "Skapa en arbetsyta"
     }
   ],
+  "5653ebed2e": [
+    {
+      "type": 0,
+      "value": "Gå till filen"
+    }
+  ],
   "5677e381d2": [
     {
       "type": 0,
@@ -537,6 +681,12 @@
     {
       "type": 0,
       "value": "Sekretesspolicy"
+    }
+  ],
+  "56cabd57d5": [
+    {
+      "type": 0,
+      "value": "Arkiverade filer kommer att visas här."
     }
   ],
   "5a95a425f7": [
@@ -555,22 +705,6 @@
     {
       "type": 0,
       "value": "Min arbetsyta"
-    }
-  ],
-  "5bffeebf03": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "author"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " reagerade på din kommentar"
     }
   ],
   "5d04a002ea": [
@@ -615,33 +749,10 @@
       "value": "Senare"
     }
   ],
-  "61fb03fd7b": [
+  "623cddd380": [
     {
-      "offset": 0,
-      "options": {
-        "one": {
-          "value": [
-            {
-              "type": 0,
-              "value": "Någon reagerade på din kommentar"
-            }
-          ]
-        },
-        "other": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " personer reagerade på din kommentar"
-            }
-          ]
-        }
-      },
-      "pluralType": "cardinal",
-      "type": 6,
-      "value": "count"
+      "type": 0,
+      "value": "Senaste"
     }
   ],
   "625fd29749": [
@@ -674,10 +785,80 @@
       "value": "En ny version av tldraw är tillgänglig. Ladda om sidan för att fortsätta."
     }
   ],
+  "67ed6ddb7d": [
+    {
+      "type": 0,
+      "value": "Redigerad"
+    }
+  ],
   "681e10aecb": [
     {
       "type": 0,
       "value": "Ny fil"
+    }
+  ],
+  "68240daa8f": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "a"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": ", "
+    },
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "b"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " och "
+    },
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " annan"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " andra"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": " reagerade"
     }
   ],
   "6832ac5936": [
@@ -692,10 +873,55 @@
       "value": "Ta bort arbetsyta"
     }
   ],
+  "697c59072d": [
+    {
+      "type": 0,
+      "value": "Logga in för att spara"
+    }
+  ],
+  "69ce6a28fb": [
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "Någon reagerade"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " personer reagerade"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    }
+  ],
   "6a26f54883": [
     {
       "type": 0,
       "value": "Hjälp"
+    }
+  ],
+  "6b71e0ebcb": [
+    {
+      "type": 0,
+      "value": "/ "
+    },
+    {
+      "type": 1,
+      "value": "name"
     }
   ],
   "6dc0836c1b": [
@@ -708,6 +934,12 @@
     {
       "type": 0,
       "value": "Följ dessa steg för att importera innehållet manuellt:"
+    }
+  ],
+  "6ea5359e01": [
+    {
+      "type": 0,
+      "value": "Duk"
     }
   ],
   "70a6facb9d": [
@@ -732,6 +964,12 @@
     {
       "type": 0,
       "value": "Vänligen ladda om sidan"
+    }
+  ],
+  "747ee44424": [
+    {
+      "type": 0,
+      "value": "Spara innehållet som en .tldr-fil: välj \"Spara en kopia\" i menyn uppe till vänster."
     }
   ],
   "74ff4bad28": [
@@ -776,6 +1014,12 @@
       "value": "Vänligen ladda om"
     }
   ],
+  "76ec4e4ed9": [
+    {
+      "type": 0,
+      "value": "Kopiera fillänk"
+    }
+  ],
   "777f9e90cf": [
     {
       "type": 0,
@@ -788,16 +1032,28 @@
       "value": "Denna anonyma tldraw-multiplayerfil är nu skrivskyddad. För att fortsätta redigera, vänligen logga in och kopiera den till dina filer."
     }
   ],
+  "7897a855d3": [
+    {
+      "type": 0,
+      "value": "Inga bibliotek ännu."
+    }
+  ],
   "78e9815992": [
     {
       "type": 0,
-      "value": "Förstod"
+      "value": "Uppfattat"
     }
   ],
   "797799f35e": [
     {
       "type": 0,
-      "value": "Skicka ett problem på GitHub"
+      "value": "Skicka in ett ärende på GitHub"
+    }
+  ],
+  "797c5be9a7": [
+    {
+      "type": 0,
+      "value": "· På den här tavlan nu"
     }
   ],
   "7a1920d611": [
@@ -824,10 +1080,22 @@
       "value": "Öppna tldraw"
     }
   ],
+  "7c10d4771a": [
+    {
+      "type": 0,
+      "value": "Logga in för att redigera profilinställningar"
+    }
+  ],
   "7cb5f8b4a5": [
     {
       "type": 0,
       "value": "Glöm"
+    }
+  ],
+  "7d69b3cb4c": [
+    {
+      "type": 0,
+      "value": "Arkiverad"
     }
   ],
   "7daeced9ff": [
@@ -932,10 +1200,66 @@
       "value": "Byt namn på filen"
     }
   ],
+  "8718bcf921": [
+    {
+      "type": 0,
+      "value": "Namnlös arbetsyta"
+    }
+  ],
   "87fdb09de6": [
     {
       "type": 0,
       "value": "Du är redan medlem i den här arbetsytan"
+    }
+  ],
+  "887479cb61": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "author"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " och "
+    },
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " annan"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " andra"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": " reagerade"
     }
   ],
   "88bf6ab42c": [
@@ -950,16 +1274,28 @@
       "value": "Kontrollera din e-post för en verifieringskod."
     }
   ],
+  "8cf04a9734": [
+    {
+      "type": 0,
+      "value": "Hem"
+    }
+  ],
   "8eb2c00e96": [
     {
       "type": 0,
       "value": "Delas med dig"
     }
   ],
+  "8f7f4c1ce7": [
+    {
+      "type": 0,
+      "value": "Om"
+    }
+  ],
   "8ff3d0a705": [
     {
       "type": 0,
-      "value": "Begränsad hastighet"
+      "value": "För många förfrågningar"
     }
   ],
   "902b0d55fd": [
@@ -994,6 +1330,18 @@
       "value": "? Den här åtgärden kan inte ångras."
     }
   ],
+  "91f3a2c0e4": [
+    {
+      "type": 0,
+      "value": "Filer"
+    }
+  ],
+  "930390d222": [
+    {
+      "type": 0,
+      "value": "Kopierad inbjudningslänk"
+    }
+  ],
   "95aacd4d4a": [
     {
       "type": 0,
@@ -1012,10 +1360,32 @@
       "value": "Denna månad"
     }
   ],
+  "9643c97d49": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "author"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " reagerade"
+    }
+  ],
   "985a4b720f": [
     {
       "type": 0,
       "value": "Användarvillkor"
+    }
+  ],
+  "987453f3dd": [
+    {
+      "type": 0,
+      "value": "Testa MCP-servern"
     }
   ],
   "9914a0ce04": [
@@ -1028,6 +1398,12 @@
     {
       "type": 0,
       "value": "Rensa sökningen"
+    }
+  ],
+  "9ac3b80777": [
+    {
+      "type": 0,
+      "value": "Osparad fil"
     }
   ],
   "9b33f5c63c": [
@@ -1062,6 +1438,38 @@
       "value": "Du verkar vara offline. Kontrollera din anslutning och försök igen."
     }
   ],
+  "9c48785253": [
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " objekt"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " objekt"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    }
+  ],
   "9ccb565b86": [
     {
       "type": 0,
@@ -1072,6 +1480,68 @@
     {
       "type": 0,
       "value": "Publicera den här filen"
+    }
+  ],
+  "9d102330ee": [
+    {
+      "type": 0,
+      "value": "Ta bort "
+    },
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "name"
+        }
+      ],
+      "type": 8,
+      "value": "strong"
+    },
+    {
+      "type": 0,
+      "value": " och "
+    },
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "dess "
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " objekt"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "dess "
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " objekt"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": "?"
     }
   ],
   "9e076f5885": [
@@ -1128,7 +1598,7 @@
             },
             {
               "type": 0,
-              "value": " oläst"
+              "value": " olästa"
             }
           ]
         }
@@ -1136,12 +1606,6 @@
       "pluralType": "cardinal",
       "type": 6,
       "value": "count"
-    }
-  ],
-  "a0da245992": [
-    {
-      "type": 0,
-      "value": "Exportera innehållet som en .tldr-fil: Välj \"Ladda ner\" i menyn uppe till vänster."
     }
   ],
   "a104439641": [
@@ -1180,10 +1644,16 @@
       "value": "Cookiepolicy"
     }
   ],
+  "a4bef6414b": [
+    {
+      "type": 0,
+      "value": "Visa/dölj sidofältet med kommentarer"
+    }
+  ],
   "a4d3b161ce": [
     {
       "type": 0,
-      "value": "Överlämna"
+      "value": "Skicka"
     }
   ],
   "a52945dbe2": [
@@ -1201,13 +1671,19 @@
   "a768caa988": [
     {
       "type": 0,
-      "value": "Analytics"
+      "value": "Analys"
     }
   ],
   "a8873770ab": [
     {
       "type": 0,
       "value": "Filen blir stor"
+    }
+  ],
+  "a8c92ffd87": [
+    {
+      "type": 0,
+      "value": "Ta bort bibliotek"
     }
   ],
   "a9ded1e5ce": [
@@ -1232,6 +1708,18 @@
     {
       "type": 0,
       "value": "Filgränsen har nåtts"
+    }
+  ],
+  "ac863f346e": [
+    {
+      "type": 0,
+      "value": "App"
+    }
+  ],
+  "aeb428554a": [
+    {
+      "type": 0,
+      "value": "Bibliotek"
     }
   ],
   "af3dc88931": [
@@ -1286,10 +1774,22 @@
       "value": "Filen är full"
     }
   ],
+  "b3205c1e45": [
+    {
+      "type": 0,
+      "value": "Öppna aviseringspanelen"
+    }
+  ],
   "b357b524e7": [
     {
       "type": 0,
       "value": "E-postadress"
+    }
+  ],
+  "b3d7c37eb8": [
+    {
+      "type": 0,
+      "value": "Rutnätsvy"
     }
   ],
   "b48becc771": [
@@ -1313,7 +1813,7 @@
   "b74dbb40c5": [
     {
       "type": 0,
-      "value": "Dra filen till sidofältet på den här sidan. Eller välj alternativet \"Importera fil\" från Arkiv-menyn längst upp till vänster."
+      "value": "Dra filen till sidofältet på den här sidan. Eller välj alternativet \"Importera fil\" i Fil-menyn uppe till vänster."
     }
   ],
   "b758336699": [
@@ -1342,7 +1842,7 @@
           "value": [
             {
               "type": 0,
-              "value": "Laddar upp .tldr-fil..."
+              "value": "Laddar upp .tldr-fil…"
             }
           ]
         },
@@ -1366,7 +1866,7 @@
             },
             {
               "type": 0,
-              "value": " .tldr-filer..."
+              "value": " .tldr-filer…"
             }
           ]
         }
@@ -1384,6 +1884,18 @@
     {
       "type": 1,
       "value": "ownerName"
+    }
+  ],
+  "bd8aac2696": [
+    {
+      "type": 0,
+      "value": "Aktuell fil"
+    }
+  ],
+  "bf9c7b5670": [
+    {
+      "type": 0,
+      "value": "Söka…"
     }
   ],
   "c17466812d": [
@@ -1447,7 +1959,7 @@
   "c4b39a1cc3": [
     {
       "type": 0,
-      "value": "Viktiga cookies"
+      "value": "Nödvändiga cookies"
     }
   ],
   "c6a00f137b": [
@@ -1474,6 +1986,18 @@
       "value": "Avfärda"
     }
   ],
+  "cb5feb1b73": [
+    {
+      "type": 0,
+      "value": "Färg"
+    }
+  ],
+  "cce99c598c": [
+    {
+      "type": 0,
+      "value": "Profil"
+    }
+  ],
   "cceaefbc20": [
     {
       "type": 0,
@@ -1498,54 +2022,16 @@
       "value": "Läs mer om publicering."
     }
   ],
-  "d0e3556476": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "author"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
+  "d0834fcec6": [
     {
       "type": 0,
-      "value": " och "
-    },
-    {
-      "offset": 0,
-      "options": {
-        "one": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " annan"
-            }
-          ]
-        },
-        "other": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " andra"
-            }
-          ]
-        }
-      },
-      "pluralType": "cardinal",
-      "type": 6,
-      "value": "count"
-    },
+      "value": "Inställningar"
+    }
+  ],
+  "d28d6bbc42": [
     {
       "type": 0,
-      "value": " reagerade på din kommentar"
+      "value": "Avpublicera filen"
     }
   ],
   "d3d2e61733": [
@@ -1563,7 +2049,13 @@
   "d4bbf74f3e": [
     {
       "type": 0,
-      "value": "Aktivera sidofältet"
+      "value": "Visa/dölj sidofält"
+    }
+  ],
+  "d5e92609cf": [
+    {
+      "type": 0,
+      "value": "Arbetsytor"
     }
   ],
   "d638a3344b": [
@@ -1627,7 +2119,7 @@
   "dbbebf3c03": [
     {
       "type": 0,
-      "value": "Endast inbjudan"
+      "value": "Endast inbjudna"
     }
   ],
   "dbf9b24193": [
@@ -1639,13 +2131,19 @@
   "dfdb78a4e4": [
     {
       "type": 0,
-      "value": "Appfelsökningsflaggor"
+      "value": "App-felsökningsflaggor"
     }
   ],
   "e0aa021e21": [
     {
       "type": 0,
       "value": "OK"
+    }
+  ],
+  "e1cbe6f097": [
+    {
+      "type": 0,
+      "value": "Det gick inte att ändra biblioteket"
     }
   ],
   "e2198d6228": [
@@ -1666,40 +2164,16 @@
       "value": "Användarvillkor"
     }
   ],
-  "e65b2dcb6f": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "a"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " och "
-    },
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "b"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " har reagerat på din kommentar"
-    }
-  ],
   "e81c4e4f2b": [
     {
       "type": 0,
       "value": "eller"
+    }
+  ],
+  "ea13ecec38": [
+    {
+      "type": 0,
+      "value": "Filhistorik"
     }
   ],
   "ea4788705e": [
@@ -1730,6 +2204,12 @@
     {
       "type": 0,
       "value": "Kontomeny"
+    }
+  ],
+  "ed6241a422": [
+    {
+      "type": 0,
+      "value": "Inga filer matchar din sökning."
     }
   ],
   "ed75712b0e": [
@@ -1776,6 +2256,12 @@
       "value": "vald"
     }
   ],
+  "f07e75296c": [
+    {
+      "type": 0,
+      "value": "Delade med mig"
+    }
+  ],
   "f09b16bc5f": [
     {
       "type": 0,
@@ -1786,6 +2272,18 @@
     {
       "type": 0,
       "value": "Användarinställningar"
+    }
+  ],
+  "f129f24bec": [
+    {
+      "type": 0,
+      "value": "· Inte i någon fil"
+    }
+  ],
+  "f13001876b": [
+    {
+      "type": 0,
+      "value": "Listvy"
     }
   ],
   "f2569594b2": [
@@ -1800,68 +2298,10 @@
       "value": "Radera"
     }
   ],
-  "f476ba8646": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "a"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
+  "f408fa5fbd": [
     {
       "type": 0,
-      "value": ", "
-    },
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "b"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " och "
-    },
-    {
-      "offset": 0,
-      "options": {
-        "one": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " annan"
-            }
-          ]
-        },
-        "other": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " andra"
-            }
-          ]
-        }
-      },
-      "pluralType": "cardinal",
-      "type": 6,
-      "value": "count"
-    },
-    {
-      "type": 0,
-      "value": " reagerade på din kommentar"
+      "value": "Den här inbjudningslänken är ogiltig eller har löpt ut."
     }
   ],
   "f4f70727dc": [
@@ -1907,7 +2347,7 @@
   "fb15c53f22": [
     {
       "type": 0,
-      "value": "Visningsverktyg"
+      "value": "Läsare"
     }
   ],
   "fc9d47046b": [
@@ -1920,6 +2360,12 @@
     {
       "type": 0,
       "value": "Länk kopierad"
+    }
+  ],
+  "feebd72b89": [
+    {
+      "type": 0,
+      "value": "Offentliga bibliotek"
     }
   ],
   "ff2fefd3c6": [
@@ -1939,7 +2385,43 @@
   "ff52811b98": [
     {
       "type": 0,
-      "value": "Skapa ett gratis konto för att spara dina filer och rita med dina lagkamrater med tldraw."
+      "value": "Skapa ett gratis konto för att spara dina filer och rita i tldraw med ditt team."
+    }
+  ],
+  "ffad261a48": [
+    {
+      "type": 0,
+      "value": "Fel vid godkännande av inbjudan"
+    }
+  ],
+  "ffba7e098c": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "a"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " och "
+    },
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "b"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " reagerade"
     }
   ],
   "ffcd73e997": [

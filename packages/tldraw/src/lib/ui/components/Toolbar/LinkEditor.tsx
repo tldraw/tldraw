@@ -1,5 +1,8 @@
-import { defineMessages, openWindow, preventDefault, TiptapEditor, useEditor } from '@tldraw/editor'
+import { defineMessages, preventDefault, TiptapEditor, useEditor } from '@tldraw/editor'
+import classNames from 'classnames'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { normalizeLinkUrl } from '../../../utils/linkUrl'
+import { openLink } from '../../../utils/openLink'
 import { useUiEvents } from '../../context/events'
 import { useTranslation } from '../../hooks/useTranslation/useTranslation'
 import { TldrawUiButton } from '../primitives/Button/TldrawUiButton'
@@ -22,37 +25,12 @@ export interface LinkEditorProps {
 export function LinkEditor({ textEditor, value: initialValue, onClose }: LinkEditorProps) {
 	const editor = useEditor()
 	const [value, setValue] = useState(initialValue)
+	const [isInvalid, setIsInvalid] = useState(false)
 	const msg = useTranslation()
 	const ref = useRef<HTMLInputElement>(null)
 	const trackEvent = useUiEvents()
 	const source = 'rich-text-menu'
-	const linkifiedValue = value.startsWith('http') ? value : `https://${value}`
-
-	const handleLinkComplete = useCallback(
-		(link: string, { refocus = true }: { refocus?: boolean } = {}) => {
-			trackEvent('rich-text', { operation: 'link-edit', source })
-			if (!link.startsWith('http://') && !link.startsWith('https://')) {
-				link = `https://${link}`
-			}
-
-			textEditor.chain().setLink({ href: link }).run()
-			// N.B. We shouldn't focus() on mobile because it causes the
-			// Return key to replace the link with a newline :facepalm:
-			if (editor.getInstanceState().isCoarsePointer) {
-				textEditor.commands.blur()
-			} else if (refocus) {
-				textEditor.commands.focus()
-			}
-			onClose()
-		},
-		[trackEvent, source, textEditor, editor, onClose]
-	)
-
-	const handleVisitLink = () => {
-		trackEvent('rich-text', { operation: 'link-visit', source })
-		openWindow(linkifiedValue, '_blank')
-		onClose()
-	}
+	const normalizedValue = normalizeLinkUrl(value)
 
 	const handleRemoveLink = useCallback(
 		({ refocus = true }: { refocus?: boolean } = {}) => {
@@ -64,6 +42,39 @@ export function LinkEditor({ textEditor, value: initialValue, onClose }: LinkEdi
 		},
 		[trackEvent, source, textEditor, onClose]
 	)
+
+	const handleLinkComplete = useCallback(
+		(link: string, { refocus = true }: { refocus?: boolean } = {}) => {
+			const href = normalizeLinkUrl(link)
+			if (href === null) {
+				setIsInvalid(true)
+				ref.current?.focus()
+				return
+			}
+			if (href === '') {
+				handleRemoveLink({ refocus })
+				return
+			}
+
+			trackEvent('rich-text', { operation: 'link-edit', source })
+			textEditor.chain().setLink({ href }).run()
+			// N.B. We shouldn't focus() on mobile because it causes the
+			// Return key to replace the link with a newline :facepalm:
+			if (editor.getInstanceState().isCoarsePointer) {
+				textEditor.commands.blur()
+			} else if (refocus) {
+				textEditor.commands.focus()
+			}
+			onClose()
+		},
+		[trackEvent, source, textEditor, editor, onClose, handleRemoveLink]
+	)
+
+	const handleVisitLink = () => {
+		trackEvent('rich-text', { operation: 'link-visit', source })
+		if (normalizedValue) openLink(editor, normalizedValue)
+		onClose()
+	}
 
 	useEffect(() => {
 		const doc = editor.getContainerDocument()
@@ -78,10 +89,10 @@ export function LinkEditor({ textEditor, value: initialValue, onClose }: LinkEdi
 				? textEditor.view.posAtCoords({ left: e.clientX, top: e.clientY })?.pos
 				: undefined
 			const refocus = caret === undefined
-			if (value) {
-				handleLinkComplete(value, { refocus })
+			if (normalizedValue === null) {
+				onClose()
 			} else {
-				handleRemoveLink({ refocus })
+				handleLinkComplete(value, { refocus })
 			}
 			if (caret !== undefined) textEditor.commands.setTextSelection(caret)
 		}
@@ -89,7 +100,7 @@ export function LinkEditor({ textEditor, value: initialValue, onClose }: LinkEdi
 		return () => {
 			doc.removeEventListener('pointerdown', handlePointerDown, { capture: true })
 		}
-	}, [editor, textEditor, handleLinkComplete, handleRemoveLink, value])
+	}, [editor, textEditor, handleLinkComplete, onClose, normalizedValue, value])
 
 	useEffect(() => {
 		ref.current?.focus()
@@ -97,16 +108,24 @@ export function LinkEditor({ textEditor, value: initialValue, onClose }: LinkEdi
 
 	useEffect(() => {
 		setValue(initialValue)
+		setIsInvalid(false)
 	}, [initialValue])
+
+	const handleValueChange = useCallback((nextValue: string) => {
+		setValue(nextValue)
+		setIsInvalid(false)
+	}, [])
 
 	return (
 		<>
 			<TldrawUiInput
 				ref={ref}
 				data-testid="rich-text.link-input"
-				className="tlui-rich-text__toolbar-link-input"
+				className={classNames('tlui-rich-text__toolbar-link-input', {
+					'tlui-rich-text__toolbar-link-input--invalid': isInvalid,
+				})}
 				value={value}
-				onValueChange={setValue}
+				onValueChange={handleValueChange}
 				onComplete={handleLinkComplete}
 				onCancel={onClose}
 				placeholder="example.com"
@@ -118,7 +137,7 @@ export function LinkEditor({ textEditor, value: initialValue, onClose }: LinkEdi
 				type="icon"
 				onPointerDown={preventDefault}
 				onClick={handleVisitLink}
-				disabled={!value}
+				disabled={!normalizedValue}
 			>
 				<TldrawUiButtonIcon small icon="external-link" />
 			</TldrawUiButton>
