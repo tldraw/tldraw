@@ -2402,7 +2402,7 @@ export function getGeoTypeDefinition(name: string, customGeoTypes?: Record<strin
 export function getHitShapeOnCanvasPointerDown(editor: Editor, hitLabels?: boolean): TLShape | undefined;
 
 // @public
-export function getLinkOpenPolicy(url: string): TLLinkOpenPolicy;
+export function getLinkOpenPolicy(editor: Editor, url: string): TLLinkOpenPolicy;
 
 // @public (undocumented)
 export function getPointsFromDrawSegment(segment: TLDrawShapeSegment, scaleX: number, scaleY: number, points?: Vec[]): Vec[];

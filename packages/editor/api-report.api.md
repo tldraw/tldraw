@@ -794,6 +794,7 @@ export const defaultTldrawOptions: {
     readonly text: {};
     readonly textShadowLod: 0.35;
     readonly tooltipDelayMs: 700;
+    readonly trustedLinkProtocols: readonly ["http:", "https:", "mailto:", "claude:", "codex:", "cursor:", "discord:", "figma:", "jetbrains:", "linear:", "notion:", "obsidian:", "slack:", "spotify:", "vscode:", "windsurf:", "zed:"];
     readonly uiCoarseDragDistanceSquared: 625;
     readonly uiDragDistanceSquared: 16;
     readonly zoomToFitPadding: 128;
@@ -3953,6 +3954,7 @@ export interface TldrawOptions {
     readonly textShadowLod: number;
     // (undocumented)
     readonly tooltipDelayMs: number;
+    readonly trustedLinkProtocols: readonly string[];
     // (undocumented)
     readonly uiCoarseDragDistanceSquared: number;
     // (undocumented)
