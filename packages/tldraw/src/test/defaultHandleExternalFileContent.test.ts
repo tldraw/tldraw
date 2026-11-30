@@ -205,15 +205,26 @@ describe('createShapesForAssets', () => {
 		expect(editor.getCurrentPageShapes()[0].props).toMatchObject({ w: 180, h: 101.25 })
 	})
 
-	it('can be turned off with the maxNewMediaViewportFraction option', async () => {
+	it("keeps media at its natural size with initialMediaSize: 'natural'", async () => {
 		editor.dispose()
 		editor = new TestEditor({
 			assetUtils: defaultAssetUtils,
-			options: { maxNewMediaViewportFraction: Infinity },
+			options: { initialMediaSize: 'natural' },
 		})
 		await createShapesForAssets(editor, [videoAsset('wide', 1920, 1080)], { x: 0, y: 0 })
 
 		expect(editor.getCurrentPageShapes()[0].props).toMatchObject({ w: 1920, h: 1080 })
+	})
+
+	it('uses a custom fraction of the viewport with initialMediaSize: { maxViewportFraction }', async () => {
+		editor.dispose()
+		editor = new TestEditor({
+			assetUtils: defaultAssetUtils,
+			options: { initialMediaSize: { maxViewportFraction: 0.5 } },
+		})
+		await createShapesForAssets(editor, [videoAsset('wide', 1920, 1080)], { x: 0, y: 0 })
+
+		expect(editor.getCurrentPageShapes()[0].props).toMatchObject({ w: 540, h: 303.75 })
 	})
 })
 

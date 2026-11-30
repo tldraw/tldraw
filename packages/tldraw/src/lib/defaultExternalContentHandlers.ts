@@ -800,13 +800,7 @@ export async function createShapesForAssets(
 	const currentPoint = Vec.From(position)
 	const partials: TLShapePartial[] = []
 
-	// Measured against the viewport at 100% zoom, so zooming out doesn't let media land bigger on
-	// the page, and against the visible area, so zooming in doesn't let it fill the screen.
-	const screenBounds = editor.getViewportScreenBounds()
-	const zoomedInScale = Math.max(1, editor.getZoomLevel())
-	const maxFraction = editor.options.maxNewMediaViewportFraction
-	const maxW = (screenBounds.w * maxFraction) / zoomedInScale
-	const maxH = (screenBounds.h * maxFraction) / zoomedInScale
+	const { maxW, maxH } = getInitialMediaMaxSize(editor)
 
 	for (let i = 0; i < assets.length; i++) {
 		const asset = assets[i]
@@ -853,6 +847,23 @@ export async function createShapesForAssets(
 	})
 
 	return partials.map((p) => p.id)
+}
+
+const FIT_MAX_VIEWPORT_FRACTION = 1 / 3
+
+function getInitialMediaMaxSize(editor: Editor) {
+	const { initialMediaSize } = editor.options
+	if (initialMediaSize === 'natural') return { maxW: Infinity, maxH: Infinity }
+	const fraction =
+		initialMediaSize === 'fit' ? FIT_MAX_VIEWPORT_FRACTION : initialMediaSize.maxViewportFraction
+	// Measured against the viewport at 100% zoom, so zooming out doesn't let media land bigger on
+	// the page, and against the visible area, so zooming in doesn't let it fill the screen.
+	const screenBounds = editor.getViewportScreenBounds()
+	const zoomedInScale = Math.max(1, editor.getZoomLevel())
+	return {
+		maxW: (screenBounds.w * fraction) / zoomedInScale,
+		maxH: (screenBounds.h * fraction) / zoomedInScale,
+	}
 }
 
 /**

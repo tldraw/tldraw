@@ -772,13 +772,13 @@ export const defaultTldrawOptions: {
     }];
     readonly handleRadius: 12;
     readonly hitTestMargin: 4.5;
+    readonly initialMediaSize: 'fit';
     readonly laserDelayMs: 1200;
     readonly laserFadeoutMs: 500;
     readonly longPressDurationMs: 500;
     readonly maxExportDelayMs: 5000;
     readonly maxFilesAtOnce: 100;
     readonly maxFontsToLoadBeforeRender: number;
-    readonly maxNewMediaViewportFraction: number;
     readonly maxPages: 40;
     readonly maxShapesPerPage: 4000;
     readonly multiClickDurationMs: 200;
@@ -3922,6 +3922,9 @@ export interface TldrawOptions {
     readonly handleRadius: number;
     // (undocumented)
     readonly hitTestMargin: number;
+    readonly initialMediaSize: 'fit' | 'natural' | {
+        readonly maxViewportFraction: number;
+    };
     // (undocumented)
     readonly laserDelayMs: number;
     readonly laserFadeoutMs: number;
@@ -3932,7 +3935,6 @@ export interface TldrawOptions {
     // (undocumented)
     readonly maxFilesAtOnce: number;
     readonly maxFontsToLoadBeforeRender: number;
-    readonly maxNewMediaViewportFraction: number;
     // (undocumented)
     readonly maxPages: number;
     // (undocumented)
