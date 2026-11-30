@@ -1,13 +1,15 @@
 import type { ReactNode } from 'react'
-import { defineMessages, useTranslation } from 'tldraw'
+import { defineMessages, useEditor, useTranslation } from 'tldraw'
 import type { TLLibraryOwner } from '../lib/LibrarySource'
 import { LibraryMenu, type LibraryMenuSort } from '../ui/library-menu'
 import { MenuItem, MenuSubmenu } from '../ui/menu-items'
+import { librariesPanelOpen } from './state'
 
 const messages = defineMessages({
 	title: { id: 'libraries.title', defaultMessage: 'Libraries' },
 	createLibrary: { id: 'libraries.panel.create-library', defaultMessage: 'Create library' },
 	addLibrary: { id: 'libraries.panel.add-library', defaultMessage: 'Add library' },
+	close: { id: 'libraries.panel.close', defaultMessage: 'Close' },
 })
 
 /**
@@ -34,7 +36,7 @@ export interface LibrariesPanelHeaderProps {
 
 /**
  * The {@link LibrariesPanel}'s header: its title and a ⋯ menu to sort the items, add a library to
- * the file, create a library and pick the host's own items. The default for
+ * the file, create a library, pick the host's own items and close the panel. The default for
  * {@link LibrariesComponents.LibrariesPanelHeader}.
  * @public @react
  */
@@ -44,20 +46,22 @@ export function LibrariesPanelHeader({
 	create,
 	onBrowse,
 }: LibrariesPanelHeaderProps) {
+	const editor = useEditor()
 	const msg = useTranslation()
-	const hasItems = !!sort || !!create || !!onBrowse || !!menuItems
 
 	return (
 		<header className="tlui-libraries-panel__header">
 			<span className="tlui-libraries-panel__title">{msg(messages.title)}</span>
 			<div className="tlui-libraries-panel__header-actions">
-				{hasItems && (
-					<LibraryMenu id="libraries-panel-menu" sort={sort}>
-						{onBrowse && <MenuItem label={msg(messages.addLibrary)} onClick={onBrowse} />}
-						{create && <CreateLibraryItem create={create} />}
-						{menuItems}
-					</LibraryMenu>
-				)}
+				<LibraryMenu id="libraries-panel-menu" sort={sort}>
+					{onBrowse && <MenuItem label={msg(messages.addLibrary)} onClick={onBrowse} />}
+					{create && <CreateLibraryItem create={create} />}
+					{menuItems}
+					<MenuItem
+						label={msg(messages.close)}
+						onClick={() => librariesPanelOpen.set(editor, false)}
+					/>
+				</LibraryMenu>
 			</div>
 		</header>
 	)

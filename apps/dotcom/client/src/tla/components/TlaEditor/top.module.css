@@ -225,7 +225,17 @@ button.topLeftInputNameWidthSetter {
 	height: 40px;
 	width: 40px;
 	min-width: 40px;
+	color: var(--tl-color-text-3);
+}
+
+.topRightIconButton[aria-pressed='true'] {
 	color: var(--tl-color-text-1);
+}
+
+@media (hover: hover) {
+	.topRightIconButton:hover {
+		color: var(--tl-color-text-1);
+	}
 }
 
 .topRightIconButton + .topRightIconButton {

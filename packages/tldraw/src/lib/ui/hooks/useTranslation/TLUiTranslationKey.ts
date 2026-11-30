@@ -417,6 +417,7 @@ export type TLUiTranslationKey =
 	| 'libraries.moved.title'
 	| 'libraries.new-library-name'
 	| 'libraries.panel.add-library'
+	| 'libraries.panel.close'
 	| 'libraries.panel.create-library'
 	| 'libraries.panel.this-file'
 	| 'libraries.place-error.title'

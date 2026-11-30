@@ -165,7 +165,7 @@ it.each([
 	}
 )
 
-it("offers Sort by, Add library and Create library in the header's menu", async () => {
+it("offers Sort by, Add library, Create library and Close in the header's menu", async () => {
 	const shapes = LibraryRecordType.create({ name: 'Shapes' })
 	const container = await renderPanel(
 		new InMemoryLibrarySource({ initial: { libraries: [shapes], items: [], contents: {} } }),
@@ -176,7 +176,7 @@ it("offers Sort by, Add library and Create library in the header's menu", async 
 		...document.querySelectorAll('.tlui-libraries-menu .tlui-menu__submenu__trigger'),
 	]
 	expect(submenus.map((item) => item.textContent)).toEqual(['Sort by'])
-	expect(items!.map((item) => item.textContent)).toEqual(['Add library', 'Create library'])
+	expect(items!.map((item) => item.textContent)).toEqual(['Add library', 'Create library', 'Close'])
 	act(() => items![0].click())
 	await vi.waitFor(() => expect(document.querySelector('.tlui-libraries-browse')).not.toBeNull())
 })
@@ -193,9 +193,10 @@ it('pins Add libraries below the list, with no link to create a library at its e
 	expect(sections.nextElementSibling!.textContent).toBe('Add libraries')
 })
 
-it('leaves out the header menu and Add libraries for a source that allows neither', async () => {
+it("leaves only Close in the header's menu, and no Add libraries, for a source that allows neither", async () => {
 	const container = await renderPanel(new InMemoryLibrarySource({ can: () => false }))
-	expect(await headerMenuItems(container)).toBeUndefined()
+	const items = await headerMenuItems(container)
+	expect(items!.map((item) => item.textContent)).toEqual(['Close'])
 	expect(container.querySelector('.tlui-libraries-panel__browse-more')).toBeNull()
 	expect(container.querySelector('.tlui-libraries-panel__create')).toBeNull()
 })

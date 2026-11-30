@@ -413,6 +413,7 @@
 	"libraries.moved.title": "Moved",
 	"libraries.new-library-name": "New library",
 	"libraries.panel.add-library": "Add library",
+	"libraries.panel.close": "Close",
 	"libraries.panel.create-library": "Create library",
 	"libraries.panel.this-file": "This file",
 	"libraries.place-error.title": "Couldn't place item",
