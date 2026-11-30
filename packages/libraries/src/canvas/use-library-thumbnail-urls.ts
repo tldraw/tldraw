@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { useAssetUrls, useEditor, useValue, type TLLibraryItemId } from 'tldraw'
+import { useAssetUrls, useEditor, useValue, type TLLibraryItemId, type TLTheme } from 'tldraw'
 import type { LibrarySource, TLLibraryThumbnailContext } from '../lib/LibrarySource'
 import { getThumbnailForColorMode, type TLLibraryItem } from '../lib/schema'
 import {
@@ -136,24 +136,43 @@ export function useLibraryThumbnailUrls(
 	)
 }
 
+interface PreviewUrls {
+	source: LibrarySource
+	theme: TLTheme
+	colorMode: 'light' | 'dark'
+	fonts: string
+	urls: Record<string, string>
+}
+
+const isRenderedFor = (previews: PreviewUrls, context: Omit<PreviewUrls, 'urls'>) =>
+	previews.source === context.source &&
+	previews.theme === context.theme &&
+	previews.colorMode === context.colorMode &&
+	previews.fonts === context.fonts
+
 function useItemPreviewUrls(
 	source: LibrarySource,
 	items: TLLibraryItem[],
 	colorMode: 'light' | 'dark'
 ) {
 	const editor = useEditor()
-	// Kept with their source: another source's item can share an id.
-	const [previews, setPreviews] = useState<{ source: LibrarySource; urls: Record<string, string> }>(
-		() => ({ source, urls: {} })
-	)
-	const latestItems = useRef(items)
-	latestItems.current = items
-	const itemIds = items.map((item) => item.id).join(' ')
 	const theme = useValue('preview theme', () => editor.getCurrentTheme(), [editor])
 	const fontAssetUrls = useAssetUrls().fonts
 	const latestFontAssetUrls = useRef(fontAssetUrls)
 	latestFontAssetUrls.current = fontAssetUrls
 	const fonts = fontAssetUrlsKey(fontAssetUrls)
+	// Kept with what they were rendered for: another source's item can share an id, and a preview
+	// for another theme, colour mode or set of fonts is the wrong one to show.
+	const [previews, setPreviews] = useState<PreviewUrls>(() => ({
+		source,
+		theme,
+		colorMode,
+		fonts,
+		urls: {},
+	}))
+	const latestItems = useRef(items)
+	latestItems.current = items
+	const itemIds = items.map((item) => item.id).join(' ')
 	useEffect(() => {
 		const controller = new AbortController()
 		const { signal } = controller
@@ -167,14 +186,16 @@ function useItemPreviewUrls(
 			}).then((url) => {
 				if (signal.aborted || !url) return
 				setPreviews((previous) => {
-					const urls = previous.source === source ? previous.urls : {}
-					return urls[item.id] === url ? previous : { source, urls: { ...urls, [item.id]: url } }
+					const renderedFor = { source, theme, colorMode, fonts }
+					const urls = isRenderedFor(previous, renderedFor) ? previous.urls : {}
+					if (urls[item.id] === url) return previous
+					return { ...renderedFor, urls: { ...urls, [item.id]: url } }
 				})
 			})
 		}
 		return () => controller.abort()
 	}, [editor, source, itemIds, colorMode, theme, fonts])
-	return previews.source === source ? previews.urls : {}
+	return isRenderedFor(previews, { source, theme, colorMode, fonts }) ? previews.urls : {}
 }
 
 function useTileWidth(container: HTMLElement | null, enabled: boolean) {
