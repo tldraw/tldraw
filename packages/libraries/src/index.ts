@@ -13,6 +13,7 @@ export {
 	type CommandPaletteLibrariesGroupProps,
 } from './canvas/command-palette-libraries-group'
 export { EmptyLibrary, type EmptyLibraryProps } from './canvas/empty-library'
+export { EmptyThisFile, type EmptyThisFileProps } from './canvas/empty-this-file'
 export {
 	type LibrariesComponents,
 	LibrariesComponentsProvider,

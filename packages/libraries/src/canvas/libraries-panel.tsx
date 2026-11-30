@@ -14,7 +14,7 @@ import type { LibrarySource } from '../lib/LibrarySource'
 import { flattenLibraryTree, getLibraryTree } from '../lib/libraryTree'
 import { BrowseLibrariesDialog, type LibraryBrowseGroup } from './browse-libraries-dialog'
 import { BrowseMoreButton } from './browse-more-button'
-import { EmptyThisFile } from './empty-this-file'
+import { EmptyThisFile as DefaultEmptyThisFile } from './empty-this-file'
 import {
 	type LibrariesComponents,
 	LibrariesComponentsProvider,
@@ -127,8 +127,11 @@ function LibrariesPanelContent({
 	getBrowseGroups,
 }: Omit<LibrariesPanelProps, 'components'>) {
 	const editor = useEditor()
-	const { LibrariesPanelHeader = DefaultLibrariesPanelHeader, NoLibraries = DefaultNoLibraries } =
-		useLibrariesComponentOverrides()
+	const {
+		LibrariesPanelHeader = DefaultLibrariesPanelHeader,
+		NoLibraries = DefaultNoLibraries,
+		EmptyThisFile = DefaultEmptyThisFile,
+	} = useLibrariesComponentOverrides()
 	const msg = useTranslation()
 	const { addDialog } = useDialogs()
 	const trackEvent = useUiEvents()
@@ -243,7 +246,7 @@ function LibrariesPanelContent({
 				>
 					{renderSections(sections.document)}
 					{renderSections(sections.thisFile)}
-					{sections.document.length === 0 && sections.thisFile.length === 0 && (
+					{sections.document.length === 0 && sections.thisFile.length === 0 && EmptyThisFile && (
 						<EmptyThisFile offers={offers} />
 					)}
 					{sections.document.length > 0 && offers.length > 0 && (

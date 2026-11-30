@@ -194,6 +194,28 @@ describe('LibrariesPanel components with no libraries', () => {
 		expect(panel.querySelector('.tlui-libraries-panel__title')).toBeNull()
 		expect(panel.querySelector('[data-testid="empty"]')).not.toBeNull()
 	})
+
+	it('replaces the empty "This file" for a source that places its libraries', async () => {
+		const EmptyThisFile = vi.fn(() => <p data-testid="empty-this-file" />)
+		const panel = await renderPanel(
+			{ EmptyThisFile, NoLibraries: () => <p data-testid="no-libraries" /> },
+			undefined,
+			new InMemoryLibrarySource({ id: 'placed', shownInDocument: [] })
+		)
+		expect(panel.querySelector('[data-testid="empty-this-file"]')).not.toBeNull()
+		expect(panel.querySelector('[data-testid="no-libraries"]')).toBeNull()
+		expect(EmptyThisFile).toHaveBeenCalledWith({ offers: [] }, undefined)
+	})
+
+	it('hides the empty "This file" set to null', async () => {
+		const panel = await renderPanel(
+			{ EmptyThisFile: null },
+			undefined,
+			new InMemoryLibrarySource({ id: 'placed', shownInDocument: [] })
+		)
+		expect(panel.querySelector('.tlui-libraries-this-file-empty')).toBeNull()
+		expect(panel.querySelector('[role="group"]')).not.toBeNull()
+	})
 })
 
 describe('LibrariesPanel components with a custom library header', () => {
@@ -405,6 +427,7 @@ describe('useLibrariesComponents', () => {
 			[
 				'AddSelectionTile',
 				'EmptyLibrary',
+				'EmptyThisFile',
 				'ItemMenu',
 				'ItemTile',
 				'LibrarySectionHeader',
