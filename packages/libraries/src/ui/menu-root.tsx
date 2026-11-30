@@ -116,6 +116,7 @@ const MenuButton = forwardRef<HTMLButtonElement, MenuButtonProps>(function MenuB
 		<TldrawUiButton
 			ref={ref}
 			type="icon"
+			className="tlui-libraries-menu-button"
 			tooltip={label}
 			title={label}
 			aria-haspopup="menu"

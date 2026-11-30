@@ -232,7 +232,7 @@ describe('with libraries_anonymous on', () => {
 			[...document.querySelectorAll('.tlui-libraries-menu [role^="menuitem"]')].map(
 				(item) => item.textContent
 			)
-		).toEqual(['Sort by'])
+		).toEqual(['Sort by', 'Close'])
 		expect(panel.querySelector('.tlui-libraries-add-tile')).toBeNull()
 		expect(panel.textContent).not.toContain('This file')
 		expect(panel.textContent).not.toContain('Browse libraries')

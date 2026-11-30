@@ -73,15 +73,16 @@ export interface LibraryMenuProps {
 	/** A "Copy to" submenu of owners. Leave out to hide it. */
 	copy?: LibraryMenuCopy
 	/**
-	 * Items of the host's own, placed before Delete, e.g. {@link LibraryMenuItem}s. The menu doesn't
+	 * Items of the host's own, placed before the last group, e.g. {@link LibraryMenuItem}s. The menu doesn't
 	 * check whether the editor is read-only, so gate any that change the document.
 	 */
 	children?: ReactNode
 }
 
 /**
- * A menu for a library: add it to or remove it from the file, rename it, move it up or down, sort
- * its items, copy it, the host's items, then Delete. Renders nothing when it has no actions.
+ * A menu for a library: add it to the file, rename it, move it up or down, sort its items, copy
+ * it, the host's items, then, in a group of their own, remove it from the file and Delete. Renders
+ * nothing when it has no actions.
  * @public @react
  */
 export function LibraryMenu({
@@ -128,9 +129,6 @@ export function LibraryMenu({
 					{addToDocument && (
 						<MenuItem label={msg(messages.addToDocument)} onClick={addToDocument} />
 					)}
-					{removeFromDocument && (
-						<MenuItem label={msg(messages.removeFromDocument)} onClick={removeFromDocument} />
-					)}
 					{create && <MenuItem label={msg(messages.create)} onClick={create} />}
 					{rename && <MenuItem label={msg(messages.rename)} onClick={rename} />}
 					{moveUp && <MenuItem label={msg(messages.moveUp)} onClick={moveUp} />}
@@ -165,9 +163,12 @@ export function LibraryMenu({
 					)}
 					{children}
 				</TldrawUiDropdownMenuGroup>
-				{remove && (
+				{(removeFromDocument || remove) && (
 					<TldrawUiDropdownMenuGroup>
-						<MenuItem label={msg(messages.delete)} onClick={remove} />
+						{removeFromDocument && (
+							<MenuItem label={msg(messages.removeFromDocument)} onClick={removeFromDocument} />
+						)}
+						{remove && <MenuItem label={msg(messages.delete)} onClick={remove} />}
 					</TldrawUiDropdownMenuGroup>
 				)}
 			</TldrawUiDropdownMenuContent>

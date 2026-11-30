@@ -240,28 +240,21 @@
 	font-weight: 500;
 }
 
-.tlui-libraries-panel__browse-more > .tlui-icon,
-.tlui-libraries-panel
-	> .tlui-libraries-panel__header
-	> .tlui-libraries-panel__header-actions
-	.tlui-icon {
+.tlui-libraries-panel__browse-more > .tlui-icon {
 	color: var(--tl-color-text-3);
 }
 
-.tlui-libraries-panel
-	> .tlui-libraries-panel__header
-	> .tlui-libraries-panel__header-actions
-	.tlui-button[data-state='open']
-	.tlui-icon {
+/* Every menu's ⋯ is muted until it's hovered or its menu is open. */
+.tlui-libraries-menu-button .tlui-icon {
+	color: var(--tl-color-text-3);
+}
+
+.tlui-libraries-menu-button[data-state='open'] .tlui-icon {
 	color: var(--tl-color-text-1);
 }
 
 @media (hover: hover) {
-	.tlui-libraries-panel
-		> .tlui-libraries-panel__header
-		> .tlui-libraries-panel__header-actions
-		.tlui-button:hover
-		.tlui-icon {
+	.tlui-libraries-menu-button:hover .tlui-icon {
 		color: var(--tl-color-text-1);
 	}
 }
