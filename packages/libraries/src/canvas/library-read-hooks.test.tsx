@@ -280,6 +280,28 @@ describe('useLibraryThumbnailUrls', () => {
 		renderItemPreview.mockResolvedValue(null)
 	})
 
+	it("shows an item's name, not the old preview, when a preview for the new colour mode fails", async () => {
+		renderItemPreview.mockReset()
+		renderItemPreview.mockImplementation(async (_editor, _content, options) =>
+			(options as { darkMode: boolean }).darkMode ? null : new Blob(['light'])
+		)
+		URL.createObjectURL = vi.fn(() => 'blob:light')
+		editor.user.updateUserPreferences({ colorScheme: 'light' })
+		const item = makeItem('Bare', 1)
+		const source = makeSource([item])
+		const urls = renderHook(() => useLibraryThumbnailUrls(source, [item]))
+		await vi.waitFor(async () => {
+			await act(async () => {})
+			expect(urls()[item.id]).toBe('blob:light')
+		})
+		act(() => editor.user.updateUserPreferences({ colorScheme: 'dark' }))
+		await vi.waitFor(() => expect(renderItemPreview).toHaveBeenCalledTimes(2))
+		await act(async () => {})
+		expect(urls()[item.id]).toBeUndefined()
+		renderItemPreview.mockReset()
+		renderItemPreview.mockResolvedValue(null)
+	})
+
 	function makeResolvingSource() {
 		const a = makeItem('A', 1)
 		const b = makeItem('B', 2)
