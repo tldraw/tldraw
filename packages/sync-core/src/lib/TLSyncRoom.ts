@@ -8,7 +8,7 @@ import {
 	StoreSchema,
 	UnknownRecord,
 } from '@tldraw/store'
-import { TLOnBeforeCommit, TLCheckRejection, TLCheckResult } from '@tldraw/tlschema'
+import { TLOnBeforeCommit, TLRejection } from '@tldraw/tlschema'
 import {
 	assert,
 	assertExists,
@@ -389,8 +389,8 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 		session: RoomSession<R, SessionMeta>,
 		diff: RecordsDiff<R>,
 		get: (id: string) => R | undefined
-	): TLCheckRejection | null {
-		let result: TLCheckResult
+	): TLRejection | null {
+		let result: ReturnType<TLOnBeforeCommit<R>>
 		try {
 			result = this.onBeforeCommit!(diff, {
 				sessionId: session.sessionId,
@@ -1459,7 +1459,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 
 				const docChanges: ActualChanges = { diffs: null }
 				const presenceChanges: ActualChanges = { diffs: null }
-				let rejection: TLCheckRejection | null = null
+				let rejection: TLRejection | null = null
 
 				if (this.presenceType && session?.presenceId && 'presence' in message && message.presence) {
 					if (!session) throw new Error('session is required for presence pushes')
