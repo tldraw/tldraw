@@ -178,7 +178,7 @@ function LocalTldraw() {
 						}
 					})
 				}}
-				options={{ actionShortcutsLocation: 'toolbar' }}
+				options={{ actionShortcutsLocation: 'toolbar', initialMediaSize: 'fit' }}
 			>
 				<SneakyDarkModeSync />
 				<SneakyDebugModeToast />

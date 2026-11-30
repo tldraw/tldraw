@@ -390,6 +390,7 @@ function TlaEditorInner({ fileSlug, deepLinks, isEmbed = false }: TlaEditorProps
 				options={{
 					actionShortcutsLocation: 'toolbar',
 					deepLinks: deepLinks ? true : undefined,
+					initialMediaSize: 'fit',
 				}}
 				overrides={editorOverrides}
 				getShapeVisibility={getShapeVisibility}

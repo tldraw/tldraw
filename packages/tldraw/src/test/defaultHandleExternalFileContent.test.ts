@@ -1,4 +1,10 @@
-import { MediaHelpers, TLImageShape, TLVideoAsset, createShapeId } from '@tldraw/editor'
+import {
+	MediaHelpers,
+	TLImageShape,
+	TLVideoAsset,
+	TldrawOptions,
+	createShapeId,
+} from '@tldraw/editor'
 import { vi } from 'vitest'
 import { defaultAssetUtils } from '../lib/defaultAssetUtils'
 import {
@@ -166,62 +172,62 @@ describe('createShapesForAssets', () => {
 		expect(editor.getAssets().map((a) => a.id)).toEqual(['asset:good'])
 	})
 
-	// The test viewport is 1080x720, so media is capped at 360x240 at 100% zoom.
-	it('scales media down to a third of the viewport, keeping its aspect ratio', async () => {
-		await createShapesForAssets(
-			editor,
-			[videoAsset('wide', 1920, 1080), videoAsset('tall', 500, 1000)],
-			{ x: 0, y: 0 }
-		)
-
-		expect(editor.getCurrentPageShapes().map((s) => s.props)).toMatchObject([
-			{ assetId: 'asset:wide', w: 360, h: 202.5 },
-			{ assetId: 'asset:tall', w: 120, h: 240 },
-		])
-		// The asset keeps its natural size; only the shape is scaled.
-		expect(editor.getAsset('asset:wide' as TLVideoAsset['id'])!.props).toMatchObject({
-			w: 1920,
-			h: 1080,
-		})
-	})
-
-	it('leaves media that already fits at its natural size', async () => {
-		await createShapesForAssets(editor, [videoAsset('small', 160, 90)], { x: 0, y: 0 })
-
-		expect(editor.getCurrentPageShapes()[0].props).toMatchObject({ w: 160, h: 90 })
-	})
-
-	it('keeps the 100% zoom limit when zoomed out, so media looks smaller on screen', async () => {
-		editor.setCamera({ x: 0, y: 0, z: 0.5 })
-		await createShapesForAssets(editor, [videoAsset('wide', 1920, 1080)], { x: 0, y: 0 })
-
-		expect(editor.getCurrentPageShapes()[0].props).toMatchObject({ w: 360, h: 202.5 })
-	})
-
-	it('shrinks the limit when zoomed in, so media still takes up a third of the screen', async () => {
-		editor.setCamera({ x: 0, y: 0, z: 2 })
-		await createShapesForAssets(editor, [videoAsset('wide', 1920, 1080)], { x: 0, y: 0 })
-
-		expect(editor.getCurrentPageShapes()[0].props).toMatchObject({ w: 180, h: 101.25 })
-	})
-
-	it("keeps media at its natural size with initialMediaSize: 'natural'", async () => {
+	function recreateEditor(initialMediaSize: TldrawOptions['initialMediaSize']) {
 		editor.dispose()
-		editor = new TestEditor({
-			assetUtils: defaultAssetUtils,
-			options: { initialMediaSize: 'natural' },
-		})
+		editor = new TestEditor({ assetUtils: defaultAssetUtils, options: { initialMediaSize } })
+	}
+
+	it('keeps media at its natural size by default', async () => {
 		await createShapesForAssets(editor, [videoAsset('wide', 1920, 1080)], { x: 0, y: 0 })
 
 		expect(editor.getCurrentPageShapes()[0].props).toMatchObject({ w: 1920, h: 1080 })
 	})
 
-	it('uses a custom fraction of the viewport with initialMediaSize: { maxViewportFraction }', async () => {
-		editor.dispose()
-		editor = new TestEditor({
-			assetUtils: defaultAssetUtils,
-			options: { initialMediaSize: { maxViewportFraction: 0.5 } },
+	// The test viewport is 1080x720, so 'fit' caps media at 360x240 at 100% zoom.
+	describe("with initialMediaSize: 'fit'", () => {
+		beforeEach(() => recreateEditor('fit'))
+
+		it('scales media down to a third of the viewport, keeping its aspect ratio', async () => {
+			await createShapesForAssets(
+				editor,
+				[videoAsset('wide', 1920, 1080), videoAsset('tall', 500, 1000)],
+				{ x: 0, y: 0 }
+			)
+
+			expect(editor.getCurrentPageShapes().map((s) => s.props)).toMatchObject([
+				{ assetId: 'asset:wide', w: 360, h: 202.5 },
+				{ assetId: 'asset:tall', w: 120, h: 240 },
+			])
+			// The asset keeps its natural size; only the shape is scaled.
+			expect(editor.getAsset('asset:wide' as TLVideoAsset['id'])!.props).toMatchObject({
+				w: 1920,
+				h: 1080,
+			})
 		})
+
+		it('leaves media that already fits at its natural size', async () => {
+			await createShapesForAssets(editor, [videoAsset('small', 160, 90)], { x: 0, y: 0 })
+
+			expect(editor.getCurrentPageShapes()[0].props).toMatchObject({ w: 160, h: 90 })
+		})
+
+		it('keeps the 100% zoom limit when zoomed out, so media looks smaller on screen', async () => {
+			editor.setCamera({ x: 0, y: 0, z: 0.5 })
+			await createShapesForAssets(editor, [videoAsset('wide', 1920, 1080)], { x: 0, y: 0 })
+
+			expect(editor.getCurrentPageShapes()[0].props).toMatchObject({ w: 360, h: 202.5 })
+		})
+
+		it('shrinks the limit when zoomed in, so media still takes up a third of the screen', async () => {
+			editor.setCamera({ x: 0, y: 0, z: 2 })
+			await createShapesForAssets(editor, [videoAsset('wide', 1920, 1080)], { x: 0, y: 0 })
+
+			expect(editor.getCurrentPageShapes()[0].props).toMatchObject({ w: 180, h: 101.25 })
+		})
+	})
+
+	it('uses a custom fraction of the viewport with initialMediaSize: { maxViewportFraction }', async () => {
+		recreateEditor({ maxViewportFraction: 0.5 })
 		await createShapesForAssets(editor, [videoAsset('wide', 1920, 1080)], { x: 0, y: 0 })
 
 		expect(editor.getCurrentPageShapes()[0].props).toMatchObject({ w: 540, h: 303.75 })

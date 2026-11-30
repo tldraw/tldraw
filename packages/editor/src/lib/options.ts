@@ -68,10 +68,10 @@ export interface TldrawOptions {
 	/**
 	 * How big a dropped or pasted image or video is when it's created.
 	 *
-	 * - `'fit'` (default): media bigger than a third of the viewport is scaled down to fit, keeping
-	 *   its aspect ratio, so it doesn't suddenly cover what collaborators are working on. Media that
-	 *   already fits keeps its natural size.
-	 * - `'natural'`: media is created at its natural pixel size.
+	 * - `'natural'` (default): media is created at its natural pixel size.
+	 * - `'fit'`: media bigger than a third of the viewport is scaled down to fit, keeping its aspect
+	 *   ratio, so it doesn't suddenly cover what collaborators are working on. Media that already
+	 *   fits keeps its natural size.
 	 * - `{ maxViewportFraction }`: like `'fit'`, with your own fraction of the viewport (0 to 1).
 	 *
 	 * The limit is measured against the viewport at 100% zoom, so media dropped while zoomed out
@@ -304,7 +304,7 @@ export interface TldrawOptions {
 export const defaultTldrawOptions = {
 	maxShapesPerPage: 4000,
 	maxFilesAtOnce: 100,
-	initialMediaSize: 'fit',
+	initialMediaSize: 'natural',
 	maxPages: 40,
 	animationMediumMs: 320,
 	followChaseViewportSnap: 2,
