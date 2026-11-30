@@ -772,6 +772,7 @@ export const defaultTldrawOptions: {
     }];
     readonly handleRadius: 12;
     readonly hitTestMargin: 4.5;
+    readonly initialMediaSize: 'fit';
     readonly laserDelayMs: 1200;
     readonly laserFadeoutMs: 500;
     readonly longPressDurationMs: 500;
@@ -3922,6 +3923,9 @@ export interface TldrawOptions {
     readonly handleRadius: number;
     // (undocumented)
     readonly hitTestMargin: number;
+    readonly initialMediaSize: 'fit' | 'natural' | {
+        readonly maxViewportFraction: number;
+    };
     // (undocumented)
     readonly laserDelayMs: number;
     readonly laserFadeoutMs: number;

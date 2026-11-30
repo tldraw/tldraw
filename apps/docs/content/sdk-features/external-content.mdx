@@ -91,7 +91,7 @@ interface TLTextExternalContent extends TLBaseExternalContent {
 
 ### Files
 
-File content represents one or more files dropped onto the canvas. The handler receives an array of `File` objects and validates file types and sizes before creating shapes. The `<Tldraw>` props `maxAssetSize`, `maxImageDimension`, `acceptedImageMimeTypes`, and `acceptedVideoMimeTypes` control those limits, and `editor.options.maxFilesAtOnce` caps the batch.
+File content represents one or more files dropped onto the canvas. The handler receives an array of `File` objects and validates file types and sizes before creating shapes. The `<Tldraw>` props `maxAssetSize`, `maxImageDimension`, `acceptedImageMimeTypes`, and `acceptedVideoMimeTypes` control those limits, and `editor.options.maxFilesAtOnce` caps the batch. By default, new images and videos bigger than a third of the viewport are scaled down to fit, so a large file doesn't cover the canvas when it lands. Set `editor.options.initialMediaSize` to `'natural'` to keep their natural size, or to `{ maxViewportFraction }` to pick your own limit.
 
 ```typescript
 interface TLFilesExternalContent extends TLBaseExternalContent {
