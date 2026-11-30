@@ -50,8 +50,8 @@ function registerChecks(editor: Editor, user: string) {
 		const shapes = data?.shapes ?? editor.getSelectedShapes()
 		return shapes.every((shape) => canChange(shape, user))
 	}
-	editor.registerIntentHandler('edit-shapes', canChangeShapes)
-	editor.registerIntentHandler('delete-shapes', canChangeShapes)
+	editor.registerPermissionHandler('edit-shapes', canChangeShapes)
+	editor.registerPermissionHandler('delete-shapes', canChangeShapes)
 }
 
 // Two editors on one page: only the one that you click gets keyboard shortcuts.
@@ -194,7 +194,7 @@ changes that sync in, so check the source. The default UI passes the shapes that
 changes. A caller can leave the data out, so the handlers fall back to the selection.
 
 [3]
-`editor.can` is reactive. It returns `true` when every handler allows the intent.
+`editor.can` is reactive. It returns `true` when every handler allows the permission.
 
 [4]
 The two editors sync through a room that runs in the browser, so that you can see both users at
