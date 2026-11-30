@@ -11,9 +11,7 @@ export class Idle extends StateNode {
 
 	override onPointerDown(info: TLPointerEventInfo) {
 		const geo = this.editor.getStyleForNextShape(GeoShapeGeoStyle)
-		if (
-			this.editor.checkCapability('create-shapes', { shapes: [{ type: 'geo', props: { geo } }] })
-		) {
+		if (!this.editor.can('create-shapes', { shapes: [{ type: 'geo', props: { geo } }] })) {
 			return
 		}
 		this.parent.transition('pointing', info)

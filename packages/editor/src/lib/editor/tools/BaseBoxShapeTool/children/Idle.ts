@@ -7,7 +7,7 @@ export class Idle extends StateNode {
 
 	override onPointerDown(info: TLPointerEventInfo) {
 		const shapes = [{ type: this.parent.shapeType }] as TLCreateShapePartial[]
-		if (this.editor.checkCapability('create-shapes', { shapes })) {
+		if (!this.editor.can('create-shapes', { shapes })) {
 			return
 		}
 		this.parent.transition('pointing', info)

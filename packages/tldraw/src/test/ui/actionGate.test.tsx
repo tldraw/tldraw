@@ -106,15 +106,13 @@ describe('isActionRunnable', () => {
 		expect(isActionRunnable(editor, action({ readonlyOk: true }))).toBe(true)
 	})
 
-	it('blocks while a capability is rejected', () => {
-		editor.registerCapabilityCheck('delete-shapes', () => false)
-		const edit = (e: Editor) => e.checkCapability('edit-shapes')
-		const editAndDelete = (e: Editor) => edit(e) ?? e.checkCapability('delete-shapes')
-		expect(isActionRunnable(editor, action({ checkCapabilities: edit }))).toBe(true)
-		expect(isActionRunnable(editor, action({ checkCapabilities: editAndDelete }))).toBe(false)
-		expect(
-			isActionRunnable(editor, action({ checkCapabilities: () => null, readonlyOk: true }))
-		).toBe(true)
+	it('blocks while an intent is rejected', () => {
+		editor.registerIntentHandler('delete-shapes', () => false)
+		const edit = (e: Editor) => e.can('edit-shapes')
+		const editAndDelete = (e: Editor) => edit(e) && e.can('delete-shapes')
+		expect(isActionRunnable(editor, action({ can: edit }))).toBe(true)
+		expect(isActionRunnable(editor, action({ can: editAndDelete }))).toBe(false)
+		expect(isActionRunnable(editor, action({ can: () => true, readonlyOk: true }))).toBe(true)
 	})
 
 	it.each(['isAvailable', 'isEnabled'] as const)(
@@ -197,16 +195,16 @@ describe('every action gates itself', () => {
 		expect(onUiEvent).toHaveBeenCalledWith('open-kbd-shortcuts', { source: 'kbd' })
 	})
 
-	// Without this, a new action that writes would skip the capability checks
-	it('asks capabilities on every default action that is not readonlyOk', async () => {
+	// Without this, a new action that writes would skip the intent checks
+	it('asks intents on every default action that is not readonlyOk', async () => {
 		const { actions } = await setup()
 		const undeclared = Object.values(actions())
-			.filter((action) => action.id !== 'custom' && !action.readonlyOk && !action.checkCapabilities)
+			.filter((action) => action.id !== 'custom' && !action.readonlyOk && !action.can)
 			.map((action) => action.id)
 		expect(undeclared).toEqual([])
 	})
 
-	it('keeps the capability check when an override replaces an action', async () => {
+	it('keeps the intent check when an override replaces an action', async () => {
 		const { editor, actions, onUiEvent } = await setup(
 			withCustom((_editor, actions) => {
 				actions['delete'] = { ...actions['delete'], onSelect: customOnSelect }
@@ -214,7 +212,7 @@ describe('every action gates itself', () => {
 			})
 		)
 		act(() => {
-			editor.registerCapabilityCheck('delete-shapes', () => false)
+			editor.registerIntentHandler('delete-shapes', () => false)
 		})
 		const w = watch(editor, onUiEvent)
 		await act(async () => {

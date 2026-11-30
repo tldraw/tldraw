@@ -83,7 +83,8 @@ function CanvasCommentsLayer(props: CommentingContext) {
 	const options = useCommentingOptions()
 	const allThreads = useCommentThreads(editor)
 	const pending = usePendingComment()
-	const canComment = useCanComment(props.currentUserId)
+	const canAddComment = useValue('can add comment', () => editor.can('add-comment'), [editor])
+	const canComment = useCanComment(props.currentUserId) && canAddComment
 	// Nothing renders a pending comment when composing is blocked and there's no fallback slot, and
 	// the dismiss handlers live inside PendingComposer — so clear the atom rather than strand it,
 	// and leave the tool too: it stays active after a placement, so every click would be a

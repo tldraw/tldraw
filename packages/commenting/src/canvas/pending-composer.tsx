@@ -67,7 +67,8 @@ export function PendingComposer({
 }: CommentingContext & { editor: Editor; pending: PendingComment }) {
 	const { components } = useCommentingOptions()
 	const ComposerFallback = components.ComposerFallback
-	const canComment = useCanComment(currentUserId)
+	const canAddComment = useValue('can add comment', () => editor.can('add-comment'), [editor])
+	const canComment = useCanComment(currentUserId) && canAddComment
 	const me = currentUserId ? resolveAuthor(currentUserId) : undefined
 	const isMobile = useIsMobileCommenting()
 	const drag = useDraftDrag(editor, pending)

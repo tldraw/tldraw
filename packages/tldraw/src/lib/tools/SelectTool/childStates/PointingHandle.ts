@@ -110,7 +110,7 @@ export class PointingHandle extends StateNode {
 	private startDraggingHandle() {
 		const { editor } = this
 		const { shape, handle } = this.info
-		if (editor.checkCapability('edit-shapes', { shapes: [shape] })) return
+		if (!editor.can('edit-shapes', { shapes: [shape] })) return
 
 		if (!editor.getShape(shape.id)) {
 			this.parent.transition('idle')

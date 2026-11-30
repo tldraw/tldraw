@@ -412,6 +412,19 @@ export const ThreadView = memo(function ThreadView({
 	// widens that. Still a commenting write, so `canComment` stays the outer gate.
 	const canModifyThread = useCanModifyComment(currentUserId, { action: 'delete-thread', thread })
 	const canDeleteThread = canComment && canModifyThread
+	const intents = useValue(
+		'comment intents',
+		() => ({
+			reply: editor.can('add-comment', { thread }),
+			resolve: editor.can('resolve-comment-thread', { thread }),
+			react: new Set(
+				comments
+					.filter((comment) => editor.can('react-to-comment', { comment }))
+					.map((comment) => comment.id)
+			),
+		}),
+		[editor, thread, comments]
+	)
 	const ComposerFallback = options.components.ComposerFallback
 	// An unsent reply survives closing the thread (saved on every change, keyed by thread id) —
 	// the flip side of dismissing without a discard warning.
@@ -420,7 +433,7 @@ export const ThreadView = memo(function ThreadView({
 	)
 	const [editingId, setEditingId] = useState<string | null>(null)
 	const [editText, setEditText] = useState<TLRichText>(EMPTY_COMMENT)
-	const canReply = canComment && !thread.resolved
+	const canReply = canComment && intents.reply && !thread.resolved
 	const container = useContainer()
 
 	// Clear the reply before the document-level Escape handler closes the thread, so reopening
@@ -615,14 +628,16 @@ export const ThreadView = memo(function ThreadView({
 						comment={comment}
 						// Reacting is a commenting write: without `canComment` the tally renders
 						// read-only (no identity → pills aren't clickable).
-						currentUserId={canComment ? currentUserId : null}
+						currentUserId={canComment && intents.react.has(comment.id) ? currentUserId : null}
 						resolveName={resolveName}
 					/>
 				}
 				actions={
 					canComment && (
 						<>
-							<CommentReactionPicker comment={comment} currentUserId={currentUserId} />
+							{intents.react.has(comment.id) && (
+								<CommentReactionPicker comment={comment} currentUserId={currentUserId} />
+							)}
 							{(permissions?.edit || permissions?.delete) && (
 								<MoreOptionsMenu id={`comment-actions-${comment.id}`} moreFor={comment.id}>
 									<TldrawUiDropdownMenuGroup>
@@ -655,7 +670,7 @@ export const ThreadView = memo(function ThreadView({
 		<>
 			{/* Host verbs — assign, link a ticket — sit ahead of the built-in actions. */}
 			{ThreadActions && <ThreadActions thread={thread} comments={comments} />}
-			{canComment && currentUserId && (
+			{canComment && intents.resolve && currentUserId && (
 				<TldrawUiButton
 					type="icon"
 					tooltip={resolveLabel}
