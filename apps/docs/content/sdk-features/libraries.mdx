@@ -616,16 +616,17 @@ It's called for every item on screen, and again when the item or the context cha
 
 Every piece of the panel is a slot. Pass them through the `components` prop. Leave a slot unset to keep its default, or set it to `null` to hide it.
 
-| Slot                   | Replaces                                                                  |
-| ---------------------- | ------------------------------------------------------------------------- |
-| `LibrariesPanelHeader` | The panel's title and menu.                                               |
-| `NoLibraries`          | What shows when there are no libraries.                                   |
-| `LibrarySectionHeader` | A library's header: its name, which collapses it, and its menu.           |
-| `LibraryMenu`          | A library's menu.                                                         |
-| `EmptyLibrary`         | What shows in a library with no items, when items can't be added to it.   |
-| `ItemTile`             | An item's tile.                                                           |
-| `ItemMenu`             | An item's menu.                                                           |
-| `AddSelectionTile`     | The + tile that saves the selection, shown when the source allows adding. |
+| Slot                   | Replaces                                                                                                                                          |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LibrariesPanelHeader` | The panel's title and menu.                                                                                                                       |
+| `NoLibraries`          | What shows when there are no libraries, for a source that doesn't show libraries per document.                                                    |
+| `NoDocumentLibraries`  | What shows under "This file" when the document shows no libraries, for a source that does. See [Libraries in documents](#Libraries-in-documents). |
+| `LibrarySectionHeader` | A library's header: its name, which collapses it, and its menu.                                                                                   |
+| `LibraryMenu`          | A library's menu.                                                                                                                                 |
+| `EmptyLibrary`         | What shows in a library with no items, when items can't be added to it.                                                                           |
+| `ItemTile`             | An item's tile.                                                                                                                                   |
+| `ItemMenu`             | An item's menu.                                                                                                                                   |
+| `AddSelectionTile`     | The + tile that saves the selection, shown when the source allows adding.                                                                         |
 
 Hiding the header, the + tile, and both menus leaves a gallery that only places items:
 
