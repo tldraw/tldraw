@@ -1,6 +1,6 @@
 import { computed } from '@tldraw/state'
 import { BaseRecord, RecordId, Store, StoreSchema, createRecordType } from '@tldraw/store'
-import { TLOnBeforeCommit, TLCheckRejection } from '@tldraw/tlschema'
+import { TLOnBeforeCommit, TLRejection } from '@tldraw/tlschema'
 import { afterEach, describe, expect, it } from 'vitest'
 import { TLSyncClient } from '../lib/TLSyncClient'
 import { TestServer } from './TestServer'
@@ -38,7 +38,7 @@ function setup(onBeforeCommit: TLOnBeforeCommit<Doc>, userId = 'bob') {
 	server.connect(socketPair, { userId })
 
 	const store = new Store<Doc>({ schema, props: {} })
-	const rejections: TLCheckRejection[] = []
+	const rejections: TLRejection[] = []
 	const client = new TLSyncClient<Doc>({
 		store,
 		socket: socketPair.clientSocket,
