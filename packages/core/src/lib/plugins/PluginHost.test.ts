@@ -140,6 +140,67 @@ describe('plugin setup', () => {
 		editor.dispose()
 		expect(order).toEqual(['b', 'a'])
 	})
+	it('runs every disposer when some of them throw, then throws their errors', () => {
+		const order: string[] = []
+		const plugin = (id: string, fails: boolean): TLPlugin => ({
+			id,
+			setup(ctx) {
+				ctx.onDispose(() => {
+					order.push(id)
+					if (fails) throw Error(`${id} cleanup`)
+				})
+			},
+		})
+		const editor = editorWith(plugin('a', true), plugin('b', false), plugin('c', true))
+		let thrown: unknown
+		try {
+			editor.plugins.dispose()
+		} catch (error) {
+			thrown = error
+		}
+		expect(order).toEqual(['c', 'b', 'a'])
+		expect(thrown).toBeInstanceOf(AggregateError)
+		expect((thrown as AggregateError).errors.map((e: Error) => e.message)).toEqual([
+			'c cleanup',
+			'a cleanup',
+		])
+		// The disposers ran once. A second dispose does nothing.
+		expect(() => editor.plugins.dispose()).not.toThrow()
+		expect(order).toEqual(['c', 'b', 'a'])
+	})
+
+	it('keeps the setup error when the rollback also fails', () => {
+		const disposed: string[] = []
+		let thrown: unknown
+		try {
+			editorWith(
+				{
+					id: 'first',
+					setup(ctx) {
+						ctx.onDispose(() => {
+							throw Error('first cleanup')
+						})
+					},
+				},
+				{
+					id: 'second',
+					setup(ctx) {
+						ctx.onDispose(() => disposed.push('second'))
+						throw Error('second setup')
+					},
+				}
+			)
+		} catch (error) {
+			thrown = error
+		}
+		expect(disposed).toEqual(['second'])
+		expect(thrown).toBeInstanceOf(AggregateError)
+		expect((thrown as AggregateError).message).toContain('second setup')
+		expect((thrown as AggregateError).errors.map((e: Error) => e.message)).toEqual([
+			'second setup',
+			'first cleanup',
+		])
+	})
 })
 
 describe('slots', () => {

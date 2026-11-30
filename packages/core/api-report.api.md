@@ -4878,7 +4878,7 @@ export interface TLPluginContext {
 export class TLPluginHost {
     constructor(editor: Editor, plugins: readonly TLPlugin[], editorOptions: Readonly<TLEditorOptions>);
     chain<In, Out>(slot: TLSlot<TLChainHandler<In, Out>>, input: In, terminal: (input: In) => Out): Out;
-    // @internal (undocumented)
+    // @internal
     dispose(): void;
     // @internal
     facade<T, S extends object>(capability: TLCapability<T>, select: (capability: T) => S): S;

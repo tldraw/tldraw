@@ -69,7 +69,14 @@ export class TLPluginHost {
 		} catch (error) {
 			// Undo the plugins that did set up, so that nothing they started (a frame loop, DOM
 			// listeners) outlives an editor that failed to construct.
-			this.dispose()
+			const cleanupErrors = this.runDisposers()
+			if (cleanupErrors.length) {
+				throw new AggregateError(
+					[error, ...cleanupErrors],
+					`A plugin failed to set up (${error instanceof Error ? error.message : String(error)}), and the cleanup of the plugins before it also failed.`,
+					{ cause: error }
+				)
+			}
 			throw error
 		}
 	}
@@ -153,10 +160,30 @@ export class TLPluginHost {
 		return run(0, input)
 	}
 
-	/** @internal */
+	/**
+	 * Run every disposer. A disposer that throws does not stop the others: the errors are thrown
+	 * after all disposers ran.
+	 *
+	 * @internal
+	 */
 	dispose() {
-		for (let i = this.disposers.length - 1; i >= 0; i--) this.disposers[i]()
-		this.disposers.length = 0
+		const errors = this.runDisposers()
+		if (errors.length === 1) throw errors[0]
+		if (errors.length > 1) throw new AggregateError(errors, 'Plugin disposers failed.')
+	}
+
+	private runDisposers(): unknown[] {
+		const errors: unknown[] = []
+		// Take the list first, so that a second dispose (for example from a disposer) runs nothing.
+		const disposers = this.disposers.splice(0)
+		for (let i = disposers.length - 1; i >= 0; i--) {
+			try {
+				disposers[i]()
+			} catch (error) {
+				errors.push(error)
+			}
+		}
+		return errors
 	}
 
 	private createContext(plugin: TLPlugin): TLPluginContext {
