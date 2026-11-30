@@ -4,7 +4,7 @@ import {
 	type TLComment,
 	type TLCommentReaction,
 	type TLCommentThread,
-	type TLCheckDiff,
+	type TLOnBeforeCommit,
 	type TLCheckResult,
 	type TLRecord,
 } from 'tldraw'
@@ -66,9 +66,9 @@ function checkCommentUpdate(from: TLRecord, to: TLRecord, userId: string): TLChe
 	return { reason: 'You can only change your own comments' }
 }
 
-export function checkDiff(
+export function onBeforeCommit(
 	diff: RecordsDiff<TLRecord>,
-	{ userId, get }: Parameters<TLCheckDiff>[1]
+	{ userId, get }: Parameters<TLOnBeforeCommit>[1]
 ): TLCheckResult {
 	if (!userId) {
 		return { reason: 'Sign in to edit' }

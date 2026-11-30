@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { join } from 'path'
 import { NodeSqliteWrapper, SQLiteSyncStorage, TLSocketRoom } from '@tldraw/sync-core'
 import type { TLRecord } from 'tldraw'
-import { checkDiff } from './permissions'
+import { onBeforeCommit } from './permissions'
 
 // For this example we're saving data to a SQLite database on the local filesystem
 const DIR = './.rooms'
@@ -33,7 +33,7 @@ export function makeOrLoadRoom(roomId: string): TLSocketRoom<any, void> {
 
 	const room = new TLSocketRoom<TLRecord, void>({
 		storage,
-		checkDiff,
+		onBeforeCommit,
 		onSessionRemoved(room, args) {
 			console.log('client disconnected', args.sessionId, roomId)
 			if (args.numSessionsRemaining === 0) {

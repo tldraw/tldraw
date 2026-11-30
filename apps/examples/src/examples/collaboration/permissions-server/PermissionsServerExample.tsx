@@ -10,7 +10,7 @@ import {
 	uniqueId,
 } from 'tldraw'
 import 'tldraw/tldraw.css'
-import { checkDiff } from './permissions'
+import { onBeforeCommit } from './permissions'
 import './permissions-server.css'
 
 // [1]
@@ -21,7 +21,7 @@ const samPage = PageRecordType.create({
 	index: 'a2' as IndexKey,
 })
 storage.transaction((txn) => txn.set(samPage.id, samPage))
-const room = new TLSocketRoom<TLRecord, void>({ storage, checkDiff })
+const room = new TLSocketRoom<TLRecord, void>({ storage, onBeforeCommit })
 
 // [2]
 function connectToRoom(userId: string): TLPersistentClientSocket {
@@ -136,12 +136,12 @@ export default function PermissionsServerExample() {
 /*
 [1]
 The room is the server. Here it runs in the browser so that the example needs no server. In your
-app, create it on your server with the same options. `checkDiff` in `permissions.ts` is the same
+app, create it on your server with the same options. `onBeforeCommit` in `permissions.ts` is the same
 function as in `templates/simple-server-example`.
 
 [2]
 A socket pair in memory, in place of a WebSocket. Your server passes the user it authenticated as
-`userId` to `handleSocketConnect`, and `checkDiff` gets it.
+`userId` to `handleSocketConnect`, and `onBeforeCommit` gets it.
 
 [3]
 When the room rejects a push, the client reverts it and the editor emits `'rejected'`.

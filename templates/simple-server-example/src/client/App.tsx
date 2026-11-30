@@ -65,7 +65,7 @@ function Controls({ user, setUser }: { user: string; setUser(user: string): void
 	const editor = useEditor()
 	const [status, setStatus] = useState('Your changes sync to the server')
 
-	// The server reverts a change that its checkDiff rejects, and tells us why.
+	// The server reverts a change that its onBeforeCommit rejects, and tells us why.
 	useEffect(() => {
 		function onRejected({ reason }: { reason: string }) {
 			setStatus(`Rejected: ${reason}`)
