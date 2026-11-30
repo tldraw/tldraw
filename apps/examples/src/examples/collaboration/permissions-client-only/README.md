@@ -2,7 +2,7 @@
 title: Permissions on the client only
 component: ./PermissionsClientOnlyExample.tsx
 priority: 20
-keywords: [permissions, permissions, onBeforeCommit, owner, read only]
+keywords: [permissions, onBeforeCommit, owner, read only]
 ---
 
 Let each user change only the shapes they created, with `onBeforeCommit` and permission handlers on the client.
