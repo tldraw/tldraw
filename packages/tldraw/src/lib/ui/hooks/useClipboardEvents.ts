@@ -744,7 +744,7 @@ async function copyOrCutSelection(
 	operation: 'copy' | 'cut',
 	source: TLClipboardWriteInfo['source']
 ) {
-	// The native Cmd+X doesn't go through the cut action and its intent checks
+	// The native Cmd+X doesn't go through the cut action and its permission checks
 	if (operation === 'cut' && !editor.can('delete-shapes', { shapes: editor.getSelectedShapes() })) {
 		return false
 	}
