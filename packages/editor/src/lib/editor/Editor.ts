@@ -110,7 +110,6 @@ import {
 	loadSnapshot,
 } from '../config/TLEditorSnapshot'
 import { TLI18nAdapter, defaultI18n } from '../config/TLI18n'
-import { TAB_ID } from '../config/TLSessionStateSnapshot'
 import {
 	DEFAULT_ANIMATION_OPTIONS,
 	DEFAULT_CAMERA_OPTIONS,
@@ -1015,7 +1014,6 @@ export class Editor extends EventEmitter<TLEventMap> {
 					const user = this.store.props.users.currentUser.__unsafe__getWithoutCapture()
 					const rejection = runCheck(() =>
 						onBeforeCommit(diff, {
-							sessionId: TAB_ID,
 							userId: user ? UserRecordType.parseId(user.id) : null,
 							get: (id) => getRecordBeforeDiff(this.store, diff, id),
 						})
