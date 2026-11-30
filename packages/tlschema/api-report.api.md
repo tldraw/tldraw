@@ -1108,15 +1108,6 @@ export type TLCameraId = RecordId<TLCamera>;
 export type TLCanvasUiColor = SetValue<typeof TL_CANVAS_UI_COLOR_TYPES>;
 
 // @public
-export interface TLCheckRejection {
-    // (undocumented)
-    reason: string;
-}
-
-// @public
-export type TLCheckResult = boolean | null | TLCheckRejection | void;
-
-// @public
 export interface TLComment extends BaseRecord<'comment', TLCommentId> {
     authorId: string;
     body: TLRichText;
@@ -1688,7 +1679,7 @@ export type TLOnBeforeCommit<R extends UnknownRecord = TLRecord> = (diff: Record
     get(id: string): R | undefined;
     sessionId: string;
     userId: null | string;
-}) => TLCheckResult;
+}) => boolean | null | TLRejection | void;
 
 // @public
 export type TLOpacityType = number;
@@ -1749,6 +1740,12 @@ export interface TLPropsMigrations {
 
 // @public
 export type TLRecord = TLCustomRecord | TLDefaultRecord;
+
+// @public
+export interface TLRejection {
+    // (undocumented)
+    reason: string;
+}
 
 // @public
 export interface TLRemovedDefaultThemeColors {

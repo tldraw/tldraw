@@ -30,8 +30,7 @@ import {
 	TLBindingId,
 	TLBindingUpdate,
 	TLCamera,
-	TLCheckRejection,
-	TLCheckResult,
+	TLRejection,
 	TLCreateShapePartial,
 	TLCursor,
 	TLCursorType,
@@ -1029,7 +1028,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 
 	private readonly _intentHandlers = atom(
 		'intent handlers',
-		new Map<TLIntent, ((data?: any) => TLCheckResult)[]>()
+		new Map<TLIntent, ((data?: any) => void | null | boolean | TLRejection)[]>()
 	)
 
 	/**
@@ -1054,7 +1053,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 */
 	registerIntentHandler<I extends TLIntent>(
 		intent: I,
-		handler: (data?: TLIntents[I]) => TLCheckResult
+		handler: (data?: TLIntents[I]) => void | null | boolean | TLRejection
 	): () => void {
 		this._intentHandlers.update((handlers) => {
 			const next = new Map(handlers)
@@ -11920,8 +11919,8 @@ function getCameraFitXFitY(editor: Editor, cameraOptions: TLCameraOptions) {
 	return { zx, zy }
 }
 
-function runCheck(check: () => TLCheckResult): TLCheckRejection | null {
-	let result: TLCheckResult
+function runCheck(check: () => void | null | boolean | TLRejection): TLRejection | null {
+	let result: ReturnType<typeof check>
 	try {
 		result = check()
 	} catch (error) {
