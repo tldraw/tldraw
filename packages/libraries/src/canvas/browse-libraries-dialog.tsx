@@ -14,6 +14,7 @@ import {
 	defineMessages,
 	TldrawUiButton,
 	TldrawUiButtonIcon,
+	TldrawUiButtonLabel,
 	TldrawUiDialogBody,
 	TldrawUiDialogCloseButton,
 	TldrawUiDialogFooter,
@@ -322,6 +323,7 @@ function BrowseLibraries({
 			<BrowseHeader
 				title={msg(messages.title)}
 				onBack={sheetBack}
+				labelsBack={!!sheetBack}
 				menu={
 					createAndShow && (
 						<LibraryMenu id="libraries-browse-menu">
@@ -367,12 +369,18 @@ function BrowseLibraries({
 function BrowseHeader({
 	title,
 	onBack,
+	labelsBack,
 	menu,
 	rename,
 	onStartRename,
 }: {
 	title: string
 	onBack?(): void
+	/**
+	 * Spells out "Back" on the Back button and hides the title, which is still there for screen
+	 * readers. For the list of libraries in the sheet, where going back matters more than its name.
+	 */
+	labelsBack?: boolean
 	menu?: ReactNode
 	rename?: { onComplete(name: string): void; onCancel(): void }
 	/** Makes the title a button that starts renaming. */
@@ -387,11 +395,17 @@ function BrowseHeader({
 		if (inSheet && backRef.current) backRef.current.focus()
 	}, [inSheet])
 	return (
-		<TldrawUiDialogHeader className="tlui-libraries-browse__header">
+		<TldrawUiDialogHeader
+			className={
+				labelsBack && onBack
+					? 'tlui-libraries-browse__header tlui-libraries-browse__header--labels-back'
+					: 'tlui-libraries-browse__header'
+			}
+		>
 			{onBack && (
 				<TldrawUiButton
 					ref={backRef}
-					type="icon"
+					type={labelsBack ? 'normal' : 'icon'}
 					className="tlui-libraries-browse__back"
 					onClick={onBack}
 					onTouchEnd={(e) => {
@@ -399,10 +413,11 @@ function BrowseHeader({
 						e.preventDefault()
 						onBack()
 					}}
-					tooltip={msg(messages.back)}
-					title={msg(messages.back)}
+					tooltip={labelsBack ? undefined : msg(messages.back)}
+					title={labelsBack ? undefined : msg(messages.back)}
 				>
 					<TldrawUiButtonIcon icon={dir === 'rtl' ? 'chevron-right' : 'chevron-left'} small />
+					{labelsBack && <TldrawUiButtonLabel>{msg(messages.back)}</TldrawUiButtonLabel>}
 				</TldrawUiButton>
 			)}
 			{rename ? (

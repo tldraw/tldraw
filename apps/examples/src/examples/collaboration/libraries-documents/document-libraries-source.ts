@@ -19,11 +19,14 @@ import { atom, type Atom, computed } from 'tldraw'
  * ones.
  */
 export class DocumentLibrariesSource implements LibrarySource {
+	// In the document's order: a library moves among the added ones.
 	private readonly added: Atom<ReadonlySet<TLLibraryId>>
 
-	private readonly shown = computed('document libraries', () =>
-		this.libraries.getLibraries().filter((library) => this.getLibraryPlacement(library.id))
-	)
+	private readonly shown = computed('document libraries', () => {
+		const libraries = this.libraries.getLibraries()
+		const added = this.getAddedIds().flatMap((id) => libraries.find((l) => l.id === id) ?? [])
+		return [...libraries.filter((library) => library.id === this.defaultLibraryId), ...added]
+	})
 
 	constructor(
 		readonly id: string,
@@ -62,6 +65,18 @@ export class DocumentLibrariesSource implements LibrarySource {
 		})
 	}
 
+	async moveLibraryInDocument(libraryId: TLLibraryId, direction: 'up' | 'down') {
+		this.assertCan(direction === 'up' ? 'moveLibraryUp' : 'moveLibraryDown', libraryId)
+		this.added.update((added) => {
+			const order = [...added].filter((id) => id !== this.defaultLibraryId)
+			const from = order.indexOf(libraryId)
+			const to = direction === 'up' ? from - 1 : from + 1
+			order[from] = order[to]
+			order[to] = libraryId
+			return new Set(added.has(this.defaultLibraryId) ? [this.defaultLibraryId, ...order] : order)
+		})
+	}
+
 	can(action: TLLibraryAction, target?: TLLibraryTarget) {
 		const libraryId = typeof target === 'string' ? target : undefined
 		switch (action) {
@@ -69,6 +84,13 @@ export class DocumentLibrariesSource implements LibrarySource {
 				return this.getAvailableLibraries().some((library) => library.id === libraryId)
 			case 'removeLibraryFromDocument':
 				return libraryId !== undefined && this.getLibraryPlacement(libraryId) === 'added'
+			case 'moveLibraryUp':
+			case 'moveLibraryDown': {
+				const added = this.getAddedIds()
+				const index = libraryId === undefined ? -1 : added.indexOf(libraryId)
+				if (index === -1) return false
+				return action === 'moveLibraryUp' ? index > 0 : index < added.length - 1
+			}
 			case 'deleteLibrary':
 			case 'renameLibrary':
 				return libraryId !== this.defaultLibraryId && this.libraries.can(action, target)
@@ -123,6 +145,10 @@ export class DocumentLibrariesSource implements LibrarySource {
 
 	moveItem(itemId: TLLibraryItemId, toLibraryId: TLLibraryId) {
 		return this.libraries.moveItem(itemId, toLibraryId)
+	}
+
+	private getAddedIds() {
+		return [...this.added.get()].filter((id) => id !== this.defaultLibraryId)
 	}
 
 	private assertCan(action: TLLibraryAction, libraryId: TLLibraryId) {

@@ -39,6 +39,7 @@ export type TLAppLibraryAction =
 	| 'move-library-item'
 	| 'add-library-to-file'
 	| 'remove-library-from-file'
+	| 'reorder-file-libraries'
 	| 'add-starter-pack'
 
 /** @public */
@@ -142,6 +143,7 @@ export interface TLAppUiEventMap {
 	'move-library-item': null
 	'add-library-to-file': null
 	'remove-library-from-file': null
+	'reorder-file-libraries': null
 	'add-starter-pack': { pack_id: string }
 	'library-error': {
 		action: TLAppLibraryAction

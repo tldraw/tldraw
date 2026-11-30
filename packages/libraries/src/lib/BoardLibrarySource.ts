@@ -47,6 +47,7 @@ import { trackItemsStoring } from './whenItemsStored'
 
 const UPLOAD_CONCURRENCY = 4
 
+/** @public */
 export interface BoardLibrarySourceOptions {
 	id?: string
 	/**
@@ -88,6 +89,7 @@ const DOCUMENT_LIBRARY_ID = LibraryRecordType.createId('document')
  *
  * With the `documentLibrary` option, the document has one library of its own, which anyone who
  * can change the document can save to, rather than any number of libraries.
+ * @public
  */
 export class BoardLibrarySource implements LibrarySource {
 	readonly id: string
@@ -225,6 +227,7 @@ export class BoardLibrarySource implements LibrarySource {
 		if (this.editor.getIsReadonly()) return false
 		// Its libraries are housed in the document, so they are never added to it or removed from it.
 		if (action === 'addLibraryToDocument' || action === 'removeLibraryFromDocument') return false
+		if (action === 'moveLibraryUp' || action === 'moveLibraryDown') return false
 		if (action === 'createLibrary' && this.documentLibraryName !== undefined) return false
 		if (libraryId === undefined) return true
 		if (this.isDocumentLibrary(libraryId)) {

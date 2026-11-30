@@ -20,7 +20,6 @@ import {
 	useLibrariesComponentOverrides,
 } from './libraries-components'
 import { LibrariesPanelHeader as DefaultLibrariesPanelHeader } from './libraries-panel-header'
-import { LibrariesSearch } from './libraries-search'
 import { LibrariesSheet } from './libraries-sheet'
 import { LibrarySection } from './library-section'
 import { useLibrariesEnabled } from './license'
@@ -269,12 +268,11 @@ function LibrariesPanelContent({
 					sort={libraries.length > 0 ? sort : undefined}
 					create={create}
 					onBrowse={canBrowse ? browse : undefined}
-				/>
-			)}
-			{libraries.length > 0 && (
-				<LibrariesSearch
-					label={msg(messages.search)}
-					placeholder={msg(messages.searchPlaceholder)}
+					search={
+						libraries.length > 0
+							? { label: msg(messages.search), placeholder: msg(messages.searchPlaceholder) }
+							: undefined
+					}
 				/>
 			)}
 			<div

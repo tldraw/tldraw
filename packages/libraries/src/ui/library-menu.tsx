@@ -20,6 +20,8 @@ const messages = defineMessages({
 		id: 'libraries.library-menu.remove-from-document',
 		defaultMessage: 'Remove from file',
 	},
+	moveUp: { id: 'libraries.library-menu.move-up', defaultMessage: 'Move up' },
+	moveDown: { id: 'libraries.library-menu.move-down', defaultMessage: 'Move down' },
 	sort: { id: 'libraries.library-menu.sort', defaultMessage: 'Sort by' },
 	reverse: { id: 'libraries.library-menu.reverse', defaultMessage: 'Reverse order' },
 	copy: { id: 'libraries.library-menu.copy', defaultMessage: 'Copy to' },
@@ -62,20 +64,25 @@ export interface LibraryMenuProps {
 	onAddToDocument?(): void
 	/** Stops showing the library in the document, without deleting it. */
 	onRemoveFromDocument?(): void
+	/** Moves the library one place up among the document's libraries. */
+	onMoveUp?(): void
+	/** Moves the library one place down among the document's libraries. */
+	onMoveDown?(): void
 	/** A "Sort by" submenu. Leave out to hide it. */
 	sort?: LibraryMenuSort
 	/** A "Copy to" submenu of owners. Leave out to hide it. */
 	copy?: LibraryMenuCopy
 	/**
-	 * Items of the host's own, placed before Delete, e.g. {@link LibraryMenuItem}s. The menu doesn't
+	 * Items of the host's own, placed before the last group, e.g. {@link LibraryMenuItem}s. The menu doesn't
 	 * check whether the editor is read-only, so gate any that change the document.
 	 */
 	children?: ReactNode
 }
 
 /**
- * A menu for a library: add it to or remove it from the file, rename it, sort its items, copy it,
- * the host's items, then Delete. Renders nothing when it has no actions.
+ * A menu for a library: add it to the file, rename it, move it up or down, sort its items, copy
+ * it, the host's items, then, in a group of their own, remove it from the file and Delete. Renders
+ * nothing when it has no actions.
  * @public @react
  */
 export function LibraryMenu({
@@ -86,6 +93,8 @@ export function LibraryMenu({
 	onDelete: remove,
 	onAddToDocument: addToDocument,
 	onRemoveFromDocument: removeFromDocument,
+	onMoveUp: moveUp,
+	onMoveDown: moveDown,
 	sort,
 	copy: copyTo,
 	children,
@@ -97,6 +106,8 @@ export function LibraryMenu({
 		!remove &&
 		!addToDocument &&
 		!removeFromDocument &&
+		!moveUp &&
+		!moveDown &&
 		!sort &&
 		!copyTo &&
 		!children
@@ -118,11 +129,10 @@ export function LibraryMenu({
 					{addToDocument && (
 						<MenuItem label={msg(messages.addToDocument)} onClick={addToDocument} />
 					)}
-					{removeFromDocument && (
-						<MenuItem label={msg(messages.removeFromDocument)} onClick={removeFromDocument} />
-					)}
 					{create && <MenuItem label={msg(messages.create)} onClick={create} />}
 					{rename && <MenuItem label={msg(messages.rename)} onClick={rename} />}
+					{moveUp && <MenuItem label={msg(messages.moveUp)} onClick={moveUp} />}
+					{moveDown && <MenuItem label={msg(messages.moveDown)} onClick={moveDown} />}
 					{sort && (
 						<MenuSubmenu id={`${id}-sort`} label={msg(messages.sort)}>
 							{sort.options.map((option) => (
@@ -153,9 +163,12 @@ export function LibraryMenu({
 					)}
 					{children}
 				</TldrawUiDropdownMenuGroup>
-				{remove && (
+				{(removeFromDocument || remove) && (
 					<TldrawUiDropdownMenuGroup>
-						<MenuItem label={msg(messages.delete)} onClick={remove} />
+						{removeFromDocument && (
+							<MenuItem label={msg(messages.removeFromDocument)} onClick={removeFromDocument} />
+						)}
+						{remove && <MenuItem label={msg(messages.delete)} onClick={remove} />}
 					</TldrawUiDropdownMenuGroup>
 				)}
 			</TldrawUiDropdownMenuContent>
