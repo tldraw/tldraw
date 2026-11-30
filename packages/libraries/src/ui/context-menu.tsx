@@ -68,6 +68,12 @@ export function openContextMenu(
 	editor.menus.addOpenMenu(menuId)
 }
 
+/** Whether a menu was last asked to open at a point, as a right-click does. */
+export function hasContextMenuPoint(menuId: string) {
+	const anchor = anchors.get(menuId)
+	return !!anchor && !!anchor.point
+}
+
 /** Forgets what {@link openContextMenu} kept for a menu, such as the element that opened it. */
 export function forgetContextMenu(menuId: string) {
 	anchors.delete(menuId)

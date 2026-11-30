@@ -168,6 +168,8 @@ export class CompositeLibrarySource implements LibrarySource {
     readonly loadItems?: (libraryId: TLLibraryId) => void;
     readonly mayHaveItemsMatching?: (libraryId: TLLibraryId, query: string) => boolean;
     readonly moveItem?: (itemId: TLLibraryItemId, toLibraryId: TLLibraryId) => Promise<TLLibraryItemId>;
+    readonly moveLibraryInDocument?: (libraryId: TLLibraryId, direction: 'down' | 'up') => Promise<void>;
+    readonly removeDeletesLibrary?: (libraryId: TLLibraryId) => boolean;
     readonly removeLibraryFromDocument?: (libraryId: TLLibraryId) => Promise<void>;
     // (undocumented)
     renameLibrary(libraryId: TLLibraryId, name: string): Promise<void>;
@@ -265,6 +267,8 @@ export class InMemoryLibrarySource implements LibrarySource {
     readonly id: string;
     // (undocumented)
     moveItem(itemId: TLLibraryItemId, toLibraryId: TLLibraryId): Promise<TLLibraryItemId>;
+    // (undocumented)
+    readonly moveLibraryInDocument?: (libraryId: TLLibraryId, direction: 'down' | 'up') => Promise<void>;
     // (undocumented)
     readonly removeLibraryFromDocument?: (libraryId: TLLibraryId) => Promise<void>;
     // (undocumented)
@@ -439,7 +443,7 @@ export function LibrariesToolbarButton(): JSX.Element | null;
 // @public (undocumented)
 export interface LibraryActions {
     isRenaming: boolean;
-    menuActions: Pick<LibraryMenuProps, 'copy' | 'onDelete' | 'onRemoveFromDocument' | 'onRename'>;
+    menuActions: Pick<LibraryMenuProps, 'copy' | 'onDelete' | 'onMoveDown' | 'onMoveUp' | 'onRemoveFromDocument' | 'onRename'>;
     // (undocumented)
     onRenameCancel(): void;
     onRenameComplete(name: string): void;
@@ -537,7 +541,7 @@ export interface LibraryItemsOptions {
 }
 
 // @public
-export function LibraryMenu({ id, trigger, onCreate: create, onRename: rename, onDelete: remove, onAddToDocument: addToDocument, onRemoveFromDocument: removeFromDocument, sort, copy: copyTo, children, }: LibraryMenuProps): JSX.Element | null;
+export function LibraryMenu({ id, trigger, onCreate: create, onRename: rename, onDelete: remove, onAddToDocument: addToDocument, onRemoveFromDocument: removeFromDocument, onMoveUp: moveUp, onMoveDown: moveDown, sort, copy: copyTo, children, }: LibraryMenuProps): JSX.Element | null;
 
 // @public (undocumented)
 export interface LibraryMenuCopy {
@@ -574,6 +578,8 @@ export interface LibraryMenuProps {
     onCreate?(): void;
     // (undocumented)
     onDelete?(): void;
+    onMoveDown?(): void;
+    onMoveUp?(): void;
     onRemoveFromDocument?(): void;
     // (undocumented)
     onRename?(): void;
@@ -701,6 +707,8 @@ export interface LibrarySource {
     loadItems?(libraryId: TLLibraryId): void;
     mayHaveItemsMatching?(libraryId: TLLibraryId, query: string): boolean;
     moveItem?(itemId: TLLibraryItemId, toLibraryId: TLLibraryId): Promise<TLLibraryItemId>;
+    moveLibraryInDocument?(libraryId: TLLibraryId, direction: 'down' | 'up'): Promise<void>;
+    removeDeletesLibrary?(libraryId: TLLibraryId): boolean;
     removeLibraryFromDocument?(libraryId: TLLibraryId): Promise<void>;
     // (undocumented)
     renameLibrary(libraryId: TLLibraryId, name: string): Promise<void>;
@@ -799,7 +807,7 @@ export interface TLLibrariesUiEventMap {
 export { TLLibrary }
 
 // @public
-export type TLLibraryAction = 'addItem' | 'addLibraryToDocument' | 'createLibrary' | 'deleteItem' | 'deleteLibrary' | 'removeLibraryFromDocument' | 'renameLibrary' | 'updateItem';
+export type TLLibraryAction = 'addItem' | 'addLibraryToDocument' | 'createLibrary' | 'deleteItem' | 'deleteLibrary' | 'moveLibraryDown' | 'moveLibraryUp' | 'removeLibraryFromDocument' | 'renameLibrary' | 'updateItem';
 
 // @public
 export type TLLibraryErrorReason = 'failed' | 'not-found' | 'rejected' | 'too-new';

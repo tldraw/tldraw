@@ -190,8 +190,19 @@ export function createFakeLibrariesBackend({
 				return change(() =>
 					fileLibraries.update((all) => [
 						...all,
-						{ fileId, libraryId, addedBy: userId, addedAt: Date.now() },
+						{ fileId, libraryId, addedBy: userId, addedAt: Date.now(), sortIndex: null },
 					])
+				)
+			},
+			reorder: ({ fileId, libraryIds }: any) => {
+				if (readOnlyFiles.has(fileId)) return rejected()
+				return change(() =>
+					fileLibraries.update((all) =>
+						all.map((fl) => {
+							const sortIndex = fl.fileId === fileId ? libraryIds.indexOf(fl.libraryId) : -1
+							return sortIndex === -1 ? fl : { ...fl, sortIndex }
+						})
+					)
 				)
 			},
 			remove: ({ fileId, libraryId, deleteIfDisposable }: any) => {

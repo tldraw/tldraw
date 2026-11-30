@@ -4,6 +4,7 @@ import {
 	type SyntheticEvent,
 	useCallback,
 	useEffect,
+	useLayoutEffect,
 	useRef,
 	useState,
 } from 'react'
@@ -77,6 +78,53 @@ export function LibrarySection({
 		if (!collapsed && nearView && source.loadItems) source.loadItems(libraryId)
 	}, [source, libraryId, collapsed, nearView])
 
+	// Marks the section while its header is stuck over its items, which shows the header's menu
+	// button. A 1px sentinel at the section's top has left the scroller's top edge by then; the
+	// header can't be watched itself, as the first one rests where it sticks.
+	const top = useRef<HTMLDivElement | null>(null)
+	useEffect(() => {
+		const section = ref.current
+		const scroller = section && section.closest('.tlui-libraries-sections')
+		if (!section || !scroller || !top.current || typeof IntersectionObserver === 'undefined') return
+		const observer = new IntersectionObserver(
+			(entries) => {
+				const entry = entries[entries.length - 1]
+				const stuck =
+					!entry.isIntersecting &&
+					!!entry.rootBounds &&
+					entry.boundingClientRect.bottom <= entry.rootBounds.top
+				section.toggleAttribute('data-stuck', stuck)
+			},
+			{ root: scroller }
+		)
+		observer.observe(top.current)
+		return () => observer.disconnect()
+	}, [])
+
+	// Where the section was when it was last moved up or down, until it has moved: the panel then
+	// scrolls by as much, so it stays under the pointer rather than jumping away with its menu.
+	const topBeforeMove = useRef<number | null>(null)
+	useLayoutEffect(() => {
+		const el = ref.current
+		if (!el || topBeforeMove.current === null) return
+		const moved = el.getBoundingClientRect().top - topBeforeMove.current
+		if (moved === 0) return
+		topBeforeMove.current = null
+		const scroller = el.closest('.tlui-libraries-sections')
+		if (scroller) scroller.scrollTop += moved
+		// The scroll stops short at either end of the list, which can leave the section out of view.
+		const header = el.firstElementChild ?? el
+		if (header.scrollIntoView) header.scrollIntoView({ block: 'nearest' })
+	})
+	const keepingPlace = (move: (() => void) | undefined) =>
+		move &&
+		(() => {
+			if (ref.current) topBeforeMove.current = ref.current.getBoundingClientRect().top
+			// A move that fails, or changes nothing, mustn't leave a later layout change scrolling the panel.
+			editor.timers.setTimeout(() => (topBeforeMove.current = null), 1000)
+			move()
+		})
+
 	const { ordering, reversed } = useItemOrdering(source)
 	const menuId = `libraries-library-menu-${libraryId}`
 	const isFixedLibrary = useValue(
@@ -123,7 +171,14 @@ export function LibrarySection({
 					onToggleCollapsed={() => setCollapsed(!collapsed)}
 					menu={
 						hasMenu && (
-							<LibraryMenu source={source} library={library} id={menuId} {...menuActions} />
+							<LibraryMenu
+								source={source}
+								library={library}
+								id={menuId}
+								{...menuActions}
+								onMoveUp={keepingPlace(menuActions.onMoveUp)}
+								onMoveDown={keepingPlace(menuActions.onMoveDown)}
+							/>
 						)
 					}
 					isRenaming={isRenaming}
@@ -143,6 +198,7 @@ export function LibrarySection({
 					prepareItemContent={prepareItemContent}
 				/>
 			)}
+			<div ref={top} className="tlui-libraries-section__top" aria-hidden />
 		</section>
 	)
 }

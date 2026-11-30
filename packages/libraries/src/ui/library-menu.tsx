@@ -20,6 +20,8 @@ const messages = defineMessages({
 		id: 'libraries.library-menu.remove-from-document',
 		defaultMessage: 'Remove from file',
 	},
+	moveUp: { id: 'libraries.library-menu.move-up', defaultMessage: 'Move up' },
+	moveDown: { id: 'libraries.library-menu.move-down', defaultMessage: 'Move down' },
 	sort: { id: 'libraries.library-menu.sort', defaultMessage: 'Sort by' },
 	reverse: { id: 'libraries.library-menu.reverse', defaultMessage: 'Reverse order' },
 	copy: { id: 'libraries.library-menu.copy', defaultMessage: 'Copy to' },
@@ -62,6 +64,10 @@ export interface LibraryMenuProps {
 	onAddToDocument?(): void
 	/** Stops showing the library in the document, without deleting it. */
 	onRemoveFromDocument?(): void
+	/** Moves the library one place up among the document's libraries. */
+	onMoveUp?(): void
+	/** Moves the library one place down among the document's libraries. */
+	onMoveDown?(): void
 	/** A "Sort by" submenu. Leave out to hide it. */
 	sort?: LibraryMenuSort
 	/** A "Copy to" submenu of owners. Leave out to hide it. */
@@ -74,8 +80,8 @@ export interface LibraryMenuProps {
 }
 
 /**
- * A menu for a library: add it to or remove it from the file, rename it, sort its items, copy it,
- * the host's items, then Delete. Renders nothing when it has no actions.
+ * A menu for a library: add it to or remove it from the file, rename it, move it up or down, sort
+ * its items, copy it, the host's items, then Delete. Renders nothing when it has no actions.
  * @public @react
  */
 export function LibraryMenu({
@@ -86,6 +92,8 @@ export function LibraryMenu({
 	onDelete: remove,
 	onAddToDocument: addToDocument,
 	onRemoveFromDocument: removeFromDocument,
+	onMoveUp: moveUp,
+	onMoveDown: moveDown,
 	sort,
 	copy: copyTo,
 	children,
@@ -97,6 +105,8 @@ export function LibraryMenu({
 		!remove &&
 		!addToDocument &&
 		!removeFromDocument &&
+		!moveUp &&
+		!moveDown &&
 		!sort &&
 		!copyTo &&
 		!children
@@ -123,6 +133,8 @@ export function LibraryMenu({
 					)}
 					{create && <MenuItem label={msg(messages.create)} onClick={create} />}
 					{rename && <MenuItem label={msg(messages.rename)} onClick={rename} />}
+					{moveUp && <MenuItem label={msg(messages.moveUp)} onClick={moveUp} />}
+					{moveDown && <MenuItem label={msg(messages.moveDown)} onClick={moveDown} />}
 					{sort && (
 						<MenuSubmenu id={`${id}-sort`} label={msg(messages.sort)}>
 							{sort.options.map((option) => (

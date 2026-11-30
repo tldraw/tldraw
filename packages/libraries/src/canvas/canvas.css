@@ -146,6 +146,8 @@
 	gap: 4px;
 	padding: 2px;
 	border-bottom: 1px solid var(--tl-color-divider);
+	position: relative;
+	/* background-color: var(--tl-color-panel); */
 }
 
 /* 40px, its buttons flush to the panel's edges, like the page menu's rows. */
@@ -195,7 +197,6 @@
 	flex-shrink: 0;
 	width: 12px;
 	height: 12px;
-	transition: transform 120ms ease-out;
 }
 
 [aria-expanded='false'] > .tlui-libraries-chevron {
@@ -210,7 +211,16 @@
 
 .tlui-libraries-sections {
 	overflow-y: auto;
-	padding-top: 12px;
+	scrollbar-width: none;
+	/* padding-top: 6px; */
+}
+
+.tlui-libraries-sections > .tlui-libraries-section:nth-of-type(1) > .tlui-libraries-panel__header {
+	padding-top: 6px;
+}
+
+.tlui-libraries-sections::-webkit-scrollbar {
+	display: none;
 }
 
 .tlui-libraries-panel__footer {
@@ -238,9 +248,27 @@
 	color: var(--tl-color-text-3);
 }
 
+.tlui-libraries-panel
+	> .tlui-libraries-panel__header
+	> .tlui-libraries-panel__header-actions
+	.tlui-button[data-state='open']
+	.tlui-icon {
+	color: var(--tl-color-text-1);
+}
+
+@media (hover: hover) {
+	.tlui-libraries-panel
+		> .tlui-libraries-panel__header
+		> .tlui-libraries-panel__header-actions
+		.tlui-button:hover
+		.tlui-icon {
+		color: var(--tl-color-text-1);
+	}
+}
+
 .tlui-libraries-sections .tlui-libraries-grid {
 	overflow: visible;
-	padding: 4px 12px 12px;
+	padding: 4px 12px 6px;
 }
 
 /* Stays at the top of the list while its own items scroll under it, until the next section's header
@@ -256,6 +284,7 @@
 
 /* A library inside others, listed after the library it's in. */
 .tlui-libraries-section {
+	position: relative;
 	margin-inline-start: calc(var(--tlui-libraries-section-depth, 0) * 12px);
 }
 
@@ -272,6 +301,17 @@
 	font-weight: 500;
 	text-align: left;
 	cursor: pointer;
+	position: relative;
+}
+
+.tlui-libraries-panel__toggle::after {
+	content: '';
+	position: absolute;
+	inset: -6px -4px -4px -4px;
+	background-color: var(--tl-color-panel);
+	pointer-events: none;
+	border-radius: 0px 0px 9px 0px;
+	z-index: -1;
 }
 
 .tlui-libraries-panel__toggle:focus-visible {
@@ -504,8 +544,18 @@
 	color: var(--tl-color-danger);
 }
 
-/* A section header's ⋯ shows while the header is hovered or focused, or its menu is open. Touch has
-   no hover, so there it always shows. */
+/* Watched to tell when the section's header is stuck: see LibrarySection. */
+.tlui-libraries-section__top {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 1px;
+	height: 1px;
+	pointer-events: none;
+}
+
+/* A section header's ⋯ shows while the header is hovered, focused or stuck over its items, or its
+   menu is open. Touch has no hover, so there it always shows. */
 @media (hover: hover) {
 	.tlui-libraries-section > .tlui-libraries-panel__header > .tlui-libraries-panel__header-actions {
 		opacity: 0;
@@ -514,11 +564,31 @@
 	.tlui-libraries-section
 		> .tlui-libraries-panel__header:is(:hover, :has(:focus-visible))
 		> .tlui-libraries-panel__header-actions,
+	.tlui-libraries-section[data-stuck]
+		> .tlui-libraries-panel__header
+		> .tlui-libraries-panel__header-actions,
 	.tlui-libraries-section
 		> .tlui-libraries-panel__header
 		> .tlui-libraries-panel__header-actions:has([data-state='open']) {
 		opacity: 1;
 	}
+}
+
+/* The ⋯'s own opaque backing, like the name's, as items scroll under the header. */
+.tlui-libraries-section > .tlui-libraries-panel__header > .tlui-libraries-panel__header-actions {
+	position: relative;
+}
+
+.tlui-libraries-section
+	> .tlui-libraries-panel__header
+	> .tlui-libraries-panel__header-actions:not(:empty)::before {
+	content: '';
+	position: absolute;
+	inset: -2px -2px 0 0;
+	background-color: var(--tl-color-panel);
+	pointer-events: none;
+	border-radius: 0 0 0 9px;
+	z-index: -1;
 }
 
 .tlui-libraries-panel__header-actions {
@@ -688,7 +758,6 @@
 	line-height: 40px;
 	font-size: 12px;
 	font-weight: 500;
-	color: var(--tl-color-text-3);
 }
 
 .tlui-libraries-browse__rows + .tlui-libraries-browse__group {
@@ -710,7 +779,8 @@
 	.tlui-libraries-browse__row:hover:not(
 			:has(.tlui-libraries-browse__action:not([aria-disabled='true']):hover)
 		) {
-		background: var(--tl-color-muted-2);
+		/* background: var(--tl-color-muted-2); */
+		box-shadow: inset 1px solid var(--tl-color-selected);
 	}
 }
 
@@ -991,11 +1061,11 @@
 	flex-shrink: 0;
 	display: flex;
 	align-items: center;
-	height: 32px;
-	margin: 2px 12px 6px;
+	height: 36px;
+	margin: 2px 4px 6px;
 	padding-left: 8px;
 	border-radius: var(--tl-radius-2);
-	background: var(--tl-color-muted-2);
+	/* background: var(--tl-color-muted-2); */
 }
 
 .tlui-libraries-panel__header:has(+ .tlui-libraries-search) {
@@ -1048,7 +1118,7 @@
 }
 
 .tlui-libraries-panel__suggested {
-	padding: 0 12px 12px;
+	padding: 6px 12px 12px;
 }
 
 .tlui-libraries-this-file-empty__text {
@@ -1060,11 +1130,14 @@
 .tlui-libraries-offers {
 	display: flex;
 	flex-direction: column;
-	gap: 8px;
+	gap: 4px;
 }
 
 .tlui-libraries-offers__heading {
 	margin: 0;
+	height: 40px;
+	display: flex;
+	align-items: center;
 	padding: 0 4px;
 	font-size: inherit;
 	font-weight: 500;

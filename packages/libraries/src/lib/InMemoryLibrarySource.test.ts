@@ -632,6 +632,36 @@ describe('InMemoryLibrarySource shown in a document', () => {
 		expect(source.getItems(pack).map((item) => item.name)).toEqual(['Card'])
 	})
 
+	it('moves a library up and down among those in the document, never past the default', async () => {
+		const source = setUp()
+		await source.addLibraryToDocument!(pack)
+		await source.addLibraryToDocument!(kit)
+		expect(names(source.getLibraries())).toEqual(['Prefabs', 'Kit', 'My stash', 'Board'])
+		expect(source.can('moveLibraryUp', pack)).toBe(false)
+		expect(source.can('moveLibraryDown', board)).toBe(false)
+		expect(source.can('moveLibraryUp', mine)).toBe(false)
+		expect(source.can('moveLibraryDown', mine)).toBe(false)
+		await expect(source.moveLibraryInDocument!(pack, 'up')).rejects.toThrow(LibraryPermissionError)
+		await expect(source.moveLibraryInDocument!(mine, 'down')).rejects.toThrow(
+			LibraryPermissionError
+		)
+
+		await source.moveLibraryInDocument!(board, 'up')
+		expect(names(source.getLibraries()).filter((name) => name !== 'My stash')).toEqual([
+			'Prefabs',
+			'Board',
+			'Kit',
+		])
+		await source.moveLibraryInDocument!(pack, 'down')
+		expect(names(source.getLibraries()).filter((name) => name !== 'My stash')).toEqual([
+			'Board',
+			'Prefabs',
+			'Kit',
+		])
+		expect(source.can('moveLibraryUp', board)).toBe(false)
+		expect(source.can('moveLibraryDown', kit)).toBe(false)
+	})
+
 	it('removes only added libraries', async () => {
 		const source = setUp()
 		expect(source.can('removeLibraryFromDocument', board)).toBe(false)
@@ -692,6 +722,8 @@ describe('InMemoryLibrarySource shown in a document', () => {
 		expect(source.getLibraryPlacement).toBeUndefined()
 		expect(source.addLibraryToDocument).toBeUndefined()
 		expect(source.removeLibraryFromDocument).toBeUndefined()
+		expect(source.moveLibraryInDocument).toBeUndefined()
+		expect(source.can('moveLibraryUp', pack)).toBe(false)
 		expect(source.can('addLibraryToDocument', pack)).toBe(false)
 	})
 })

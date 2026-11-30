@@ -227,6 +227,7 @@ export class BoardLibrarySource implements LibrarySource {
 		if (this.editor.getIsReadonly()) return false
 		// Its libraries are housed in the document, so they are never added to it or removed from it.
 		if (action === 'addLibraryToDocument' || action === 'removeLibraryFromDocument') return false
+		if (action === 'moveLibraryUp' || action === 'moveLibraryDown') return false
 		if (action === 'createLibrary' && this.documentLibraryName !== undefined) return false
 		if (libraryId === undefined) return true
 		if (this.isDocumentLibrary(libraryId)) {

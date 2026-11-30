@@ -51,8 +51,8 @@ export interface InMemoryLibrarySourceOptions {
 	 * The libraries the document shows, and why. Give it for a source where libraries are added to
 	 * a document: the starting libraries left out of it are available to add, and new libraries
 	 * are added. Name only libraries at the top level: the libraries inside one are shown with it. Leave it out and every library is shown, and the source has no
-	 * `getAvailableLibraries`, `getLibraryPlacement`, `addLibraryToDocument` or
-	 * `removeLibraryFromDocument`.
+	 * `getAvailableLibraries`, `getLibraryPlacement`, `addLibraryToDocument`,
+	 * `removeLibraryFromDocument` or `moveLibraryInDocument`.
 	 */
 	shownInDocument?: { libraryId: TLLibraryId; placement: TLLibraryPlacement }[]
 	/**
@@ -102,6 +102,10 @@ export class InMemoryLibrarySource implements LibrarySource {
 	readonly getAvailableLibraries?: () => TLLibrary[]
 	readonly addLibraryToDocument?: (libraryId: TLLibraryId) => Promise<void>
 	readonly removeLibraryFromDocument?: (libraryId: TLLibraryId) => Promise<void>
+	readonly moveLibraryInDocument?: (
+		libraryId: TLLibraryId,
+		direction: 'up' | 'down'
+	) => Promise<void>
 	private readonly owners: TLLibraryOwner[]
 	private readonly defaultOwnerId: string | undefined
 	private readonly allows: (action: TLLibraryAction, target?: TLLibraryTarget) => boolean
@@ -111,12 +115,37 @@ export class InMemoryLibrarySource implements LibrarySource {
 	private readonly rootIds = computed('in-memory library roots', () =>
 		getRootLibraryIds(this.libraries.get())
 	)
+	// The top-level libraries moved in the document, in their order. Until one moves, and for any
+	// library not in it, the order is the store's.
+	private readonly documentOrder = atom<readonly TLLibraryId[]>('in-memory library order', [])
 	private readonly shownLibraries = computed('in-memory shown libraries', () => {
 		const placements = this.placements?.get()
 		const all = this.libraries.get()
 		if (!placements) return all
 		const roots = this.rootIds.get()
-		return all.filter((library) => placements.has(roots.get(library.id) ?? library.id))
+		const shown = all.filter((library) => placements.has(roots.get(library.id) ?? library.id))
+		const order = this.documentOrder.get()
+		if (order.length === 0) return shown
+		const rank = (library: TLLibrary) => {
+			const index = order.indexOf(roots.get(library.id) ?? library.id)
+			return index === -1 ? order.length : index
+		}
+		return shown
+			.map((library) => ({ library, rank: rank(library) }))
+			.sort((a, b) => a.rank - b.rank)
+			.map(({ library }) => library)
+	})
+	// The top-level libraries that move among each other: the default and the document's own stay first.
+	private readonly movableIds = computed('in-memory movable libraries', () => {
+		const placements = this.placements?.get()
+		if (!placements) return []
+		return this.shownLibraries
+			.get()
+			.filter((library) => {
+				const placement = placements.get(library.id)
+				return placement === 'added' || placement === 'housed'
+			})
+			.map((library) => library.id)
 	})
 	private readonly itemsByLibrary = new Map<TLLibraryId, Computed<TLLibraryItem[]>>()
 	private readonly contents = new Map<TLLibraryItemId, TLLibraryItemContent>()
@@ -210,6 +239,16 @@ export class InMemoryLibrarySource implements LibrarySource {
 					return rest
 				})
 			}
+			this.moveLibraryInDocument = async (libraryId, direction) => {
+				this.getLibrary(libraryId)
+				this.assertCan(direction === 'up' ? 'moveLibraryUp' : 'moveLibraryDown', libraryId)
+				const order = [...this.movableIds.get()]
+				const from = order.indexOf(libraryId)
+				const to = direction === 'up' ? from - 1 : from + 1
+				order[from] = order[to]
+				order[to] = libraryId
+				this.documentOrder.set(order)
+			}
 		}
 	}
 
@@ -249,6 +288,13 @@ export class InMemoryLibrarySource implements LibrarySource {
 			const placement = this.placements.get().get(target)
 			const fits = action === 'addLibraryToDocument' ? !placement : placement === 'added'
 			if (!fits) return false
+		}
+		if (action === 'moveLibraryUp' || action === 'moveLibraryDown') {
+			if (typeof target !== 'string') return false
+			const movable = this.movableIds.get()
+			const index = movable.indexOf(target)
+			if (index === -1) return false
+			if (action === 'moveLibraryUp' ? index === 0 : index === movable.length - 1) return false
 		}
 		if (typeof target === 'object' && this.getLibraryOwners().length > 0) {
 			if (!this.hasOwner(target.ownerId)) return false

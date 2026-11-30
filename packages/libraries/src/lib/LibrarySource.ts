@@ -19,6 +19,8 @@ export type TLLibraryAction =
 	| 'deleteItem'
 	| 'addLibraryToDocument'
 	| 'removeLibraryFromDocument'
+	| 'moveLibraryUp'
+	| 'moveLibraryDown'
 
 /**
  * What {@link LibrarySource.can} answers for: a library, by its id, or an owner, by
@@ -332,6 +334,20 @@ export interface LibrarySource {
 	 * document is deleted instead, and the user's default is always shown.
 	 */
 	removeLibraryFromDocument?(libraryId: TLLibraryId): Promise<void>
+	/**
+	 * Whether removing a library from this document is offered as deleting it, because the source
+	 * deletes it too rather than keeping it to add again, e.g. a library with no items. Reactive,
+	 * like the other getters. Optional: without it, removing is never offered as deleting.
+	 */
+	removeDeletesLibrary?(libraryId: TLLibraryId): boolean
+	/**
+	 * Moves a library one place up or down among the libraries listed with it in this document,
+	 * for everyone who opens it, swapping it with the nearest one that can move too. Only a library
+	 * at the top level moves, with everything inside it, and never past the user's default or the
+	 * document's own library, which stay first. Ask {@link LibrarySource.can} with
+	 * `'moveLibraryUp'` or `'moveLibraryDown'` whether it has anywhere to go.
+	 */
+	moveLibraryInDocument?(libraryId: TLLibraryId, direction: 'up' | 'down'): Promise<void>
 }
 
 /**

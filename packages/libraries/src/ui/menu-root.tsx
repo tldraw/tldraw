@@ -15,10 +15,11 @@ import {
 	TldrawUiDropdownMenuTrigger,
 	useMenuIsOpen,
 } from 'tldraw'
-import { ContextMenuAnchor, forgetContextMenu } from './context-menu'
+import { ContextMenuAnchor, forgetContextMenu, hasContextMenuPoint } from './context-menu'
 
 /**
- * A library or item menu, opened from a ⋯ button or, with `trigger` `'none'`, only by its id.
+ * A library or item menu, opened from a ⋯ button or, with `trigger` `'none'`, only by its id. Opened
+ * at a point, as on a right-click, it shows there even when it has a button.
  *
  * The Radix menu is mounted only while it's open. A mounted Radix menu sets state after every
  * render, so one left mounted in a section re-rendered by each change of a burst passes React's
@@ -68,11 +69,13 @@ export function MenuRoot({
 				onPointerDown={(e) => {
 					if (e.button !== 0 || e.ctrlKey) return
 					e.preventDefault()
+					forgetContextMenu(id)
 					setOpen(true)
 				}}
 				onKeyDown={(e) => {
 					if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'ArrowDown') return
 					e.preventDefault()
+					forgetContextMenu(id)
 					setOpen(true)
 				}}
 			/>
@@ -83,6 +86,12 @@ export function MenuRoot({
 		<TldrawUiDropdownMenuRoot id={id}>
 			{trigger === 'none' ? (
 				<ContextMenuAnchor menuId={id} />
+			) : hasContextMenuPoint(id) ? (
+				// Opened by a right-click: at the pointer, not from the button.
+				<>
+					<MenuButton ref={button} label={label} />
+					<ContextMenuAnchor menuId={id} />
+				</>
 			) : (
 				<TldrawUiDropdownMenuTrigger>
 					<MenuButton ref={button} label={label} />
