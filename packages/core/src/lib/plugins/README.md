@@ -23,7 +23,7 @@ A plugin (`definePlugin`) can:
 - **provide a capability** (`defineCapability<T>`): a typed service, for example `textMeasurementCapability`. Exactly one plugin provides each capability. Several plugins can implement the same capability, for example DOM and approximate text measurement.
 - **require** or **optionally use** capabilities. The host sets up providers first. A missing provider, a duplicate id, two providers of one capability, a dependency cycle, and an undeclared `ctx.get` all throw when the editor is created.
 - **contribute to a slot** (`defineSlot<T>`): an extension point. The plugin that owns a behavior owns its slot. Other plugins contribute to it, with `before` and `after` constraints on other plugin ids. The owner runs the contributions as a `pipe` (transform a value) or a `chain` (first handler that does not call `next` wins). Slots are reactive, so a computed that reads one updates when contributions change.
-- run cleanup with `ctx.onDispose`. Disposers run in reverse setup order. A disposer that throws does not stop the others.
+- run cleanup with `ctx.onDispose`. Disposers run in reverse setup order. A disposer that throws does not stop the others. `ctx.signal` aborts after the disposers ran; pass it to `addEventListener`, `fetch` and async work.
 
 Public APIs stay on the editor or as free functions over it. The host does not merge plugin APIs into the editor type.
 

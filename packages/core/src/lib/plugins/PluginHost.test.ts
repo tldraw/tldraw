@@ -169,6 +169,44 @@ describe('plugin setup', () => {
 		expect(order).toEqual(['c', 'b', 'a'])
 	})
 
+	it('aborts the plugin signal after the disposers ran', () => {
+		const events: string[] = []
+		let signal: AbortSignal | undefined
+		const editor = editorWith({
+			id: 'listener',
+			setup(ctx) {
+				signal = ctx.signal
+				ctx.signal.addEventListener('abort', () => events.push('abort'))
+				ctx.onDispose(() => events.push(`dispose, aborted: ${ctx.signal.aborted}`))
+			},
+		})
+		expect(signal!.aborted).toBe(false)
+		editor.dispose()
+		expect(events).toEqual(['dispose, aborted: false', 'abort'])
+		expect(signal!.aborted).toBe(true)
+	})
+
+	it('aborts the plugin signal when a later plugin fails to set up', () => {
+		let signal: AbortSignal | undefined
+		expect(() =>
+			editorWith(
+				{
+					id: 'first',
+					setup(ctx) {
+						signal = ctx.signal
+					},
+				},
+				{
+					id: 'broken',
+					setup() {
+						throw Error('broken setup')
+					},
+				}
+			)
+		).toThrow('broken setup')
+		expect(signal!.aborted).toBe(true)
+	})
+
 	it('keeps the setup error when the rollback also fails', () => {
 		const disposed: string[] = []
 		let thrown: unknown

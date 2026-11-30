@@ -4872,6 +4872,7 @@ export interface TLPluginContext {
     getOptional<T>(capability: TLCapability<T>): T | undefined;
     onDispose(dispose: () => void): void;
     provide<T>(capability: TLCapability<T>, implementation: T): void;
+    readonly signal: AbortSignal;
 }
 
 // @public

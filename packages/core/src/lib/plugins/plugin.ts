@@ -109,6 +109,16 @@ export interface TLPluginContext {
 	contribute<T>(slot: TLSlot<T>, value: T, order?: TLContributionOrder): () => void
 	/** Run a function when the editor is disposed. Disposers run in reverse install order. */
 	onDispose(dispose: () => void): void
+	/**
+	 * Aborted when the editor is disposed, after all disposers ran. Pass it to APIs that take an
+	 * `AbortSignal`, such as `addEventListener` and `fetch`, and check it after async work.
+	 *
+	 * @example
+	 * ```ts
+	 * window.addEventListener('resize', onResize, { signal: ctx.signal })
+	 * ```
+	 */
+	readonly signal: AbortSignal
 }
 
 /**

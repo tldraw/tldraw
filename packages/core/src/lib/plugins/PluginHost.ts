@@ -28,6 +28,7 @@ export class TLPluginHost {
 	private readonly capabilities = new Map<string, unknown>()
 	private readonly slots = new Map<string, Atom<readonly Contribution[]>>()
 	private readonly disposers: (() => void)[] = []
+	private readonly abortController = new AbortController()
 	// Slots are read on hot paths (rendering, snapping), so `list` reuses one values array per
 	// contribution list.
 	private readonly valuesCache = new WeakMap<readonly Contribution[], readonly unknown[]>()
@@ -161,8 +162,8 @@ export class TLPluginHost {
 	}
 
 	/**
-	 * Run every disposer. A disposer that throws does not stop the others: the errors are thrown
-	 * after all disposers ran.
+	 * Run every disposer, then abort the plugins' signal. A disposer that throws does not stop
+	 * the others: the errors are thrown after all disposers ran.
 	 *
 	 * @internal
 	 */
@@ -183,6 +184,8 @@ export class TLPluginHost {
 				errors.push(error)
 			}
 		}
+		// Abort after the disposers, so that a disposer can still use APIs that take the signal.
+		this.abortController.abort()
 		return errors
 	}
 
@@ -222,6 +225,7 @@ export class TLPluginHost {
 			onDispose: (dispose) => {
 				this.disposers.push(dispose)
 			},
+			signal: this.abortController.signal,
 		}
 	}
 
