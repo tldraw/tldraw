@@ -9,14 +9,14 @@ import { renderTldrawComponentWithEditor } from '../testutils/renderTldrawCompon
 
 const id = createShapeId('a')
 
-describe('the default actions ask intents', () => {
+describe('the default actions ask permissions', () => {
 	function ActionCapturer({ onCapture }: { onCapture(actions: TLUiActionsContextType): void }) {
 		const actions = useActions()
 		useEffect(() => onCapture(actions), [actions, onCapture])
 		return null
 	}
 
-	it('disables delete, duplicate and align by intent', async () => {
+	it('disables delete, duplicate and align by permission', async () => {
 		let actions: TLUiActionsContextType = {}
 		const { editor } = await renderTldrawComponentWithEditor(
 			(onMount) => (
@@ -46,12 +46,12 @@ describe('the default actions ask intents', () => {
 		])
 
 		const seen: unknown[] = []
-		editor.registerIntentHandler('delete-shapes', (data) => {
+		editor.registerPermissionHandler('delete-shapes', (data) => {
 			seen.push(data)
 			return false
 		})
-		editor.registerIntentHandler('create-shapes', () => false)
-		editor.registerIntentHandler('edit-shapes', () => false)
+		editor.registerPermissionHandler('create-shapes', () => false)
+		editor.registerPermissionHandler('edit-shapes', () => false)
 		expect([isEnabled('delete'), isEnabled('duplicate'), isEnabled('align-left')]).toEqual([
 			false,
 			false,
@@ -61,8 +61,8 @@ describe('the default actions ask intents', () => {
 	})
 })
 
-describe('the default tools ask intents', () => {
-	it('disables a toolbar tool, and its shortcut does nothing, while an intent is rejected', async () => {
+describe('the default tools ask permissions', () => {
+	it('disables a toolbar tool, and its shortcut does nothing, while a permission is rejected', async () => {
 		const { editor } = await renderTldrawComponentWithEditor(
 			(onMount) => <Tldraw onMount={onMount} />,
 			{
@@ -83,7 +83,7 @@ describe('the default tools ask intents', () => {
 		editor.setCurrentTool('select')
 
 		act(() => {
-			editor.registerIntentHandler('create-shapes', () => false)
+			editor.registerPermissionHandler('create-shapes', () => false)
 		})
 		expect(drawButton().disabled).toBe(true)
 		expect(
@@ -102,7 +102,7 @@ describe('the default tools ask intents', () => {
 			}
 		)
 		act(() => {
-			editor.registerIntentHandler('create-shapes', (data) =>
+			editor.registerPermissionHandler('create-shapes', (data) =>
 				data?.shapes.every((shape) => shape.type !== 'geo' || shape.props?.geo !== 'rectangle')
 			)
 		})
@@ -118,7 +118,7 @@ describe('the default tools ask intents', () => {
 				waitForPatterns: false,
 			}
 		)
-		editor.registerIntentHandler('create-shapes', () => false)
+		editor.registerPermissionHandler('create-shapes', () => false)
 		onDragFromToolbarToCreateShape(editor, editor.inputs as any, {
 			createShape: (shapeId) => editor.createShape({ id: shapeId, type: 'geo' }),
 		})

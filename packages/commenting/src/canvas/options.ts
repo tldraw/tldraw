@@ -294,7 +294,7 @@ function permits(option: string, check: () => boolean): boolean {
 /**
  * Whether the viewer may participate in commenting, per {@link CommentingOptions.canComment}
  * (defaulting to `currentUserId != null` when unset). A callback that throws denies. Each act also
- * asks its own intent, such as `add-comment` or `react-to-comment`.
+ * asks its own permission, such as `add-comment` or `react-to-comment`.
  *
  * This is a plain, untracked read — in React, use {@link useCanComment} instead.
  *
@@ -340,7 +340,7 @@ export function defaultCanModifyComment(ctx: CommentModificationContext): boolea
 /**
  * Whether the viewer may make a given write against a given record, per
  * {@link CommentingOptions.canModifyComment} (defaulting to {@link defaultCanModifyComment} when
- * unset). Where this is false the affordance isn't rendered. The editor's intent for the write
+ * unset). Where this is false the affordance isn't rendered. The editor's permission for the write
  * (`edit-comment`, `delete-comment` or `delete-comment-thread`) must also be allowed.
  *
  * This is the per-record rule alone: the built-in UI additionally requires
