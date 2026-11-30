@@ -59,10 +59,9 @@ import { TLBindingId } from '@tldraw/tlschema';
 import { TLBindingUpdate } from '@tldraw/tlschema';
 import { TLBookmarkAsset } from '@tldraw/tlschema';
 import { TLCamera } from '@tldraw/tlschema';
-import { TLCheckDiff } from '@tldraw/tlschema';
-import { TLCheckRejection } from '@tldraw/tlschema';
 import { TLCheckResult } from '@tldraw/tlschema';
 import { TLComment } from '@tldraw/tlschema';
+import { TLCommentThread } from '@tldraw/tlschema';
 import { TLCreateShapePartial } from '@tldraw/tlschema';
 import { TLCursor } from '@tldraw/tlschema';
 import { TLCursorType } from '@tldraw/tlschema';
@@ -78,6 +77,7 @@ import { TLImageAsset } from '@tldraw/tlschema';
 import { TLInstance } from '@tldraw/tlschema';
 import { TLInstancePageState } from '@tldraw/tlschema';
 import { TLInstancePresence } from '@tldraw/tlschema';
+import { TLOnBeforeCommit } from '@tldraw/tlschema';
 import { TLOpacityType } from '@tldraw/tlschema';
 import { TLPage } from '@tldraw/tlschema';
 import { TLPageId } from '@tldraw/tlschema';
@@ -592,7 +592,7 @@ export function createTLCurrentUser(opts?: {
 export function createTLSchemaFromUtils(opts: TLStoreSchemaOptions): StoreSchema<TLRecord, TLStoreProps>;
 
 // @public
-export function createTLStore({ initialData, defaultName, id, assets, users, onMount, collaboration, themes, checkDiff, ...rest }?: TLStoreOptions): TLStore;
+export function createTLStore({ initialData, defaultName, id, assets, users, onMount, collaboration, themes, onBeforeCommit, ...rest }?: TLStoreOptions): TLStore;
 
 // @public (undocumented)
 export class CubicBezier2d extends Polyline2d {
@@ -911,6 +911,7 @@ export class Editor extends EventEmitter<TLEventMap> {
         considerAllShapes?: boolean;
     }): this;
     bringToFront(shapes: TLShape[] | TLShapeId[]): this;
+    can<I extends TLIntent>(intent: I, data?: TLIntents[I]): boolean;
     // (undocumented)
     canBindShapes({ fromShape, toShape, binding, }: {
         binding: {
@@ -934,7 +935,6 @@ export class Editor extends EventEmitter<TLEventMap> {
     // @internal (undocumented)
     capturedPointerId: null | number;
     centerOnPoint(point: VecLike, opts?: TLCameraMoveOptions): this;
-    checkCapability<C extends TLCapability>(capability: C, data?: TLCapabilities[C]): null | TLCheckRejection;
     // (undocumented)
     clearHistory(): this;
     // @internal
@@ -1556,7 +1556,6 @@ export class Editor extends EventEmitter<TLEventMap> {
         force?: boolean;
     }): Promise<void>;
     redo(): this;
-    registerCapabilityCheck<C extends TLCapability>(capability: C, handler: (data?: TLCapabilities[C]) => TLCheckResult): () => void;
     registerDeepLinkListener(opts?: TLDeepLinkOptions): () => void;
     registerExternalAssetHandler<T extends TLExternalAsset['type']>(type: T, handler: ((info: TLExternalAsset & {
         type: T;
@@ -1564,6 +1563,7 @@ export class Editor extends EventEmitter<TLEventMap> {
     registerExternalContentHandler<T extends TLExternalContent<E>['type'], E>(type: T, handler: ((info: T extends TLExternalContent<E>['type'] ? Extract<TLExternalContent<E>, {
         type: T;
     }> : TLExternalContent<E>) => void) | null): this;
+    registerIntentHandler<I extends TLIntent>(intent: I, handler: (data?: TLIntents[I]) => TLCheckResult): () => void;
     // @internal
     _releaseAltKey(): void;
     // @internal
@@ -3626,44 +3626,6 @@ export interface TLCanvasComponentProps {
     className?: string;
 }
 
-// @public
-export interface TLCapabilities {
-    // (undocumented)
-    'create-comment': null;
-    // (undocumented)
-    'create-page': null;
-    'create-shapes': {
-        shapes: TLCreateShapePartial[];
-    };
-    // (undocumented)
-    'delete-comment': {
-        comment: TLComment;
-    };
-    // (undocumented)
-    'delete-page': {
-        page: TLPage;
-    };
-    // (undocumented)
-    'delete-shapes': {
-        shapes: TLShape[];
-    };
-    // (undocumented)
-    'edit-comment': {
-        comment: TLComment;
-    };
-    // (undocumented)
-    'edit-page': {
-        page: TLPage;
-    };
-    // (undocumented)
-    'edit-shapes': {
-        shapes: TLShape[];
-    };
-}
-
-// @public (undocumented)
-export type TLCapability = keyof TLCapabilities;
-
 // @public (undocumented)
 export type TLClickEvent = (info: TLClickEventInfo) => void;
 
@@ -4454,6 +4416,56 @@ export type TLIndicatorPath = {
     path: Path2D;
 } | Path2D;
 
+// @public (undocumented)
+export type TLIntent = keyof TLIntents;
+
+// @public
+export interface TLIntents {
+    'add-comment': {
+        thread?: TLCommentThread;
+    };
+    // (undocumented)
+    'create-page': null;
+    'create-shapes': {
+        shapes: TLCreateShapePartial[];
+    };
+    // (undocumented)
+    'delete-comment': {
+        comment: TLComment;
+    };
+    // (undocumented)
+    'delete-comment-thread': {
+        thread: TLCommentThread;
+    };
+    // (undocumented)
+    'delete-page': {
+        page: TLPage;
+    };
+    // (undocumented)
+    'delete-shapes': {
+        shapes: TLShape[];
+    };
+    // (undocumented)
+    'edit-comment': {
+        comment: TLComment;
+    };
+    // (undocumented)
+    'edit-page': {
+        page: TLPage;
+    };
+    // (undocumented)
+    'edit-shapes': {
+        shapes: TLShape[];
+    };
+    // (undocumented)
+    'react-to-comment': {
+        comment: TLComment;
+    };
+    'resolve-comment-thread': {
+        thread: TLCommentThread;
+    };
+}
+
 // @public
 export interface TLInteractionEndPerfEvent extends TLPerfFrameTimeStats {
     name: string;
@@ -4900,9 +4912,9 @@ export interface TLStateNodeConstructor {
 // @public (undocumented)
 export interface TLStoreBaseOptions {
     assets?: TLAssetStore;
-    checkDiff?: TLCheckDiff;
     defaultName?: string;
     initialData?: SerializedStore<TLRecord>;
+    onBeforeCommit?: TLOnBeforeCommit;
     onMount?(editor: Editor): (() => void) | void;
     snapshot?: Partial<TLEditorSnapshot> | TLStoreSnapshot;
     themes?: Partial<TLThemes>;

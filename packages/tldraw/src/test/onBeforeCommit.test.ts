@@ -1,4 +1,4 @@
-import { atom, createShapeId, react, TLCheckDiff, TLShape } from '@tldraw/editor'
+import { atom, createShapeId, react, TLOnBeforeCommit, TLShape } from '@tldraw/editor'
 import { TestEditor } from './TestEditor'
 
 const ids = {
@@ -6,14 +6,14 @@ const ids = {
 	b: createShapeId('b'),
 }
 
-function setup(checkDiff: TLCheckDiff) {
-	const editor = new TestEditor({}, { checkDiff })
+function setup(onBeforeCommit: TLOnBeforeCommit) {
+	const editor = new TestEditor({}, { onBeforeCommit })
 	const rejected: { reason: string; source: string }[] = []
 	editor.on('rejected', (event) => rejected.push(event))
 	return { editor, rejected }
 }
 
-describe('checkDiff in the editor', () => {
+describe('onBeforeCommit in the editor', () => {
 	it('reverts a rejected operation as a whole and emits rejected', async () => {
 		const { editor, rejected } = setup((diff) => {
 			if (ids.b in diff.added) {
@@ -135,39 +135,37 @@ describe('checkDiff in the editor', () => {
 	})
 })
 
-describe('capability checks', () => {
-	it('allows a capability with no check', () => {
+describe('intent handlers', () => {
+	it('allows an intent with no handler', () => {
 		const editor = new TestEditor()
-		expect(editor.checkCapability('create-shapes')).toBeNull()
+		expect(editor.can('create-shapes')).toBe(true)
 	})
 
-	it('asks the registered checks, and the first rejection wins', () => {
+	it('asks the registered handlers, and any rejection rejects', () => {
 		const editor = new TestEditor()
-		const removeA = editor.registerCapabilityCheck('delete-shapes', () => true)
-		const removeB = editor.registerCapabilityCheck('delete-shapes', () => ({ reason: 'b' }))
-		editor.registerCapabilityCheck('delete-shapes', () => ({ reason: 'c' }))
-		expect(editor.checkCapability('delete-shapes')).toEqual({ reason: 'b' })
-		expect(editor.checkCapability('edit-shapes')).toBeNull()
+		const removeA = editor.registerIntentHandler('delete-shapes', () => true)
+		const removeB = editor.registerIntentHandler('delete-shapes', () => ({ reason: 'b' }))
+		const removeC = editor.registerIntentHandler('delete-shapes', () => false)
+		expect(editor.can('delete-shapes')).toBe(false)
+		expect(editor.can('edit-shapes')).toBe(true)
 
 		removeB()
-		expect(editor.checkCapability('delete-shapes')).toEqual({ reason: 'c' })
+		expect(editor.can('delete-shapes')).toBe(false)
+		removeC()
+		expect(editor.can('delete-shapes')).toBe(true)
 		removeA()
 	})
 
-	it('passes the data to the checks, which also run without it', () => {
+	it('passes the data to the handlers, which also run without it', () => {
 		const editor = new TestEditor()
 		const seen: unknown[] = []
-		editor.registerCapabilityCheck('create-shapes', (data) => {
+		editor.registerIntentHandler('create-shapes', (data) => {
 			seen.push(data)
-			if (data?.shapes.some((shape) => shape.type === 'arrow')) {
-				return { reason: 'no arrows' }
-			}
+			return !data?.shapes.some((shape) => shape.type === 'arrow')
 		})
-		expect(editor.checkCapability('create-shapes', { shapes: [{ type: 'geo' }] })).toBeNull()
-		expect(editor.checkCapability('create-shapes', { shapes: [{ type: 'arrow' }] })).toEqual({
-			reason: 'no arrows',
-		})
-		expect(editor.checkCapability('create-shapes')).toBeNull()
+		expect(editor.can('create-shapes', { shapes: [{ type: 'geo' }] })).toBe(true)
+		expect(editor.can('create-shapes', { shapes: [{ type: 'arrow' }] })).toBe(false)
+		expect(editor.can('create-shapes')).toBe(true)
 		expect(seen).toEqual([
 			{ shapes: [{ type: 'geo' }] },
 			{ shapes: [{ type: 'arrow' }] },
@@ -175,35 +173,34 @@ describe('capability checks', () => {
 		])
 	})
 
-	it('rejects the shape and page capabilities in a readonly editor', () => {
+	it('allows none of the shape and page intents in a readonly editor', () => {
 		const editor = new TestEditor()
 		editor.updateInstanceState({ isReadonly: true })
-		expect(editor.checkCapability('create-shapes')).toEqual({ reason: 'readonly' })
-		expect(editor.checkCapability('delete-page')).toEqual({ reason: 'readonly' })
-		expect(editor.checkCapability('create-comment')).toBeNull()
+		expect(editor.can('create-shapes')).toBe(false)
+		expect(editor.can('delete-page')).toBe(false)
+		expect(editor.can('add-comment')).toBe(true)
 	})
 
 	it('is reactive', () => {
 		const editor = new TestEditor()
-		let latest: string | null = null
-		const stop = react('capability', () => {
-			latest = editor.checkCapability('edit-shapes')?.reason ?? null
+		let latest = true
+		const stop = react('intent', () => {
+			latest = editor.can('edit-shapes')
 		})
 
-		const remove = editor.registerCapabilityCheck('edit-shapes', () => {
-			if (editor.getSelectedShapeIds().length > 1) {
-				return { reason: 'one at a time' }
-			}
-		})
+		const remove = editor.registerIntentHandler(
+			'edit-shapes',
+			() => editor.getSelectedShapeIds().length <= 1
+		)
 		editor.createShapes([
 			{ id: ids.a, type: 'geo' },
 			{ id: ids.b, type: 'geo' },
 		])
 		editor.select(ids.a, ids.b)
-		expect(latest).toBe('one at a time')
+		expect(latest).toBe(false)
 
 		remove()
-		expect(latest).toBe(null)
+		expect(latest).toBe(true)
 		stop()
 	})
 })

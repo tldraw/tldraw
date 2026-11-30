@@ -217,13 +217,10 @@ describe('commentToolOverrides', () => {
 		expect(pendingComment.get(editor)).toBeNull()
 	})
 
-	it('does nothing while the editor rejects create-comment', () => {
-		editor.setCurrentTool('select')
-		editor.registerCapabilityCheck('create-comment', () => false)
-		getCommentTool().onSelect('kbd')
-		getCommentTool().onSelect('context-menu')
-		expect(editor.getCurrentToolId()).toBe('select')
-		expect(pendingComment.get(editor)).toBeNull()
+	it('is disabled while the editor rejects add-comment', () => {
+		expect(getCommentTool().can?.(editor)).toBe(true)
+		editor.registerIntentHandler('add-comment', () => false)
+		expect(getCommentTool().can?.(editor)).toBe(false)
 	})
 })
 

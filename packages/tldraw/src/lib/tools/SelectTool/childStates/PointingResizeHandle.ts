@@ -65,8 +65,7 @@ export class PointingResizeHandle extends StateNode {
 	}
 
 	private startResizing() {
-		if (this.editor.checkCapability('edit-shapes', { shapes: this.editor.getSelectedShapes() }))
-			return
+		if (!this.editor.can('edit-shapes', { shapes: this.editor.getSelectedShapes() })) return
 		this.parent.transition('resizing', this.info)
 	}
 

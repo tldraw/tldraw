@@ -366,7 +366,7 @@ export {
 	type TLAssetContext,
 	type TLAssetStore,
 	type TLSerializedStore,
-	type TLCheckDiff,
+	type TLOnBeforeCommit,
 	type TLCheckRejection,
 	type TLCheckResult,
 	type TLStore,

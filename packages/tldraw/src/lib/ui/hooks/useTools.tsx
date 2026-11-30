@@ -1,6 +1,5 @@
 import {
 	createShapeId,
-	TLCheckRejection,
 	TLShape,
 	defineMessages,
 	Editor,
@@ -88,10 +87,10 @@ export interface TLUiToolItem<
 	kbd?: string
 	readonlyOk?: boolean
 	/**
-	 * Ask the capabilities the tool needs, with {@link @tldraw/editor#Editor.checkCapability}.
-	 * While it returns a rejection, the toolbar disables the tool and its shortcut does nothing.
+	 * Whether the user can use the tool, asked with {@link @tldraw/editor#Editor.can}. While it
+	 * returns `false`, the toolbar disables the tool and its shortcut does nothing.
 	 */
-	checkCapabilities?(editor: Editor): TLCheckRejection | null
+	can?(editor: Editor): boolean
 	meta?: {
 		[key: string]: any
 	}
@@ -99,11 +98,11 @@ export interface TLUiToolItem<
 
 /** @internal */
 export function isToolEnabled(editor: Editor, tool: TLUiToolItem) {
-	return !tool.checkCapabilities?.(editor)
+	return tool.can?.(editor) ?? true
 }
 
 function createOf(type: TLShape['type']) {
-	return (editor: Editor) => editor.checkCapability('create-shapes', { shapes: [{ type }] })
+	return (editor: Editor) => editor.can('create-shapes', { shapes: [{ type }] })
 }
 
 /** @public */
@@ -184,7 +183,7 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 				label: messages.toolEraser.id,
 				icon: 'tool-eraser',
 				kbd: 'e',
-				checkCapabilities: (editor) => editor.checkCapability('delete-shapes'),
+				can: (editor) => editor.can('delete-shapes'),
 				onSelect(source) {
 					editor.setCurrentTool('eraser')
 					onToolSelect(source, this)
@@ -195,7 +194,7 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 				label: messages.toolDraw.id,
 				icon: 'tool-pencil',
 				kbd: 'd,b,x',
-				checkCapabilities: createOf('draw'),
+				can: createOf('draw'),
 				onSelect(source) {
 					editor.setCurrentTool('draw')
 					onToolSelect(source, this)
@@ -212,8 +211,8 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 				},
 				kbd: geo === 'rectangle' ? 'r' : geo === 'ellipse' ? 'o' : undefined,
 				icon: ('geo-' + geo) as TLUiIconType,
-				checkCapabilities: (editor: Editor) =>
-					editor.checkCapability('create-shapes', { shapes: [{ type: 'geo', props: { geo } }] }),
+				can: (editor: Editor) =>
+					editor.can('create-shapes', { shapes: [{ type: 'geo', props: { geo } }] }),
 				onSelect(source: TLUiEventSource) {
 					editor.run(() => {
 						editor.setStyleForNextShapes(GeoShapeGeoStyle, geo)
@@ -239,7 +238,7 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 				label: messages.toolArrow.id,
 				icon: 'tool-arrow',
 				kbd: 'a',
-				checkCapabilities: createOf('arrow'),
+				can: createOf('arrow'),
 				onSelect(source) {
 					editor.setCurrentTool('arrow')
 					onToolSelect(source, this)
@@ -262,7 +261,7 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 				label: messages.toolLine.id,
 				icon: 'tool-line',
 				kbd: 'l',
-				checkCapabilities: createOf('line'),
+				can: createOf('line'),
 				onSelect(source) {
 					editor.setCurrentTool('line')
 					onToolSelect(source, this)
@@ -293,7 +292,7 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 				label: messages.toolFrame.id,
 				icon: 'tool-frame',
 				kbd: 'f',
-				checkCapabilities: createOf('frame'),
+				can: createOf('frame'),
 				onSelect(source) {
 					editor.setCurrentTool('frame')
 					onToolSelect(source, this)
@@ -316,7 +315,7 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 				label: messages.toolText.id,
 				icon: 'tool-text',
 				kbd: 't',
-				checkCapabilities: createOf('text'),
+				can: createOf('text'),
 				onSelect(source) {
 					editor.setCurrentTool('text')
 					onToolSelect(source, this)
@@ -342,7 +341,7 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 				label: messages.toolMedia.id,
 				icon: 'tool-media',
 				kbd: 'cmd+u,ctrl+u',
-				checkCapabilities: (editor) => editor.checkCapability('create-shapes'),
+				can: (editor) => editor.can('create-shapes'),
 				onSelect(source) {
 					helpers.insertMedia()
 					onToolSelect(source, this, 'media')
@@ -353,7 +352,7 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 				label: messages.toolNote.id,
 				icon: 'tool-note',
 				kbd: 'n',
-				checkCapabilities: createOf('note'),
+				can: createOf('note'),
 				onSelect(source) {
 					editor.setCurrentTool('note')
 					onToolSelect(source, this)
@@ -384,7 +383,7 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 				id: 'embed',
 				label: messages.toolEmbed.id,
 				icon: 'dot',
-				checkCapabilities: createOf('embed'),
+				can: createOf('embed'),
 				onSelect(source) {
 					helpers.addDialog({ component: EmbedDialog })
 					onToolSelect(source, this)
@@ -396,7 +395,7 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 				icon: 'tool-highlight',
 				// TODO: pick a better shortcut
 				kbd: 'shift+d',
-				checkCapabilities: createOf('highlight'),
+				can: createOf('highlight'),
 				onSelect(source) {
 					editor.setCurrentTool('highlight')
 					onToolSelect(source, this)
@@ -482,7 +481,7 @@ export function onDragFromToolbarToCreateShape(
 		return
 	}
 	// Checked after the create, because the shape's type and props aren't known before it
-	if (editor.checkCapability('create-shapes', { shapes: [shape] })) {
+	if (!editor.can('create-shapes', { shapes: [shape] })) {
 		editor.bailToMark(stoppingPoint)
 		editor.setCurrentTool('select.idle')
 		return

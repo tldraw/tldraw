@@ -17,9 +17,9 @@ import { StoreSchema } from '@tldraw/store';
 import { StoreSnapshot } from '@tldraw/store';
 import { SynchronousStorage } from '@tldraw/store';
 import { ThrottledFunction } from '@tldraw/utils';
-import { TLCheckDiff } from '@tldraw/tlschema';
 import { TLCheckRejection } from '@tldraw/tlschema';
 import { TLDocument } from 'tldraw';
+import { TLOnBeforeCommit } from '@tldraw/tlschema';
 import { TLPage } from 'tldraw';
 import { TLRecord } from '@tldraw/tlschema';
 import { TLStoreSnapshot } from '@tldraw/tlschema';
@@ -554,7 +554,6 @@ export class TLSocketRoom<R extends UnknownRecord = UnknownRecord, SessionMeta =
 export interface TLSocketRoomOptions<R extends UnknownRecord, SessionMeta> {
     // @deprecated
     authorizeRecord?: TLRecordAuthorizers<R, SessionMeta>;
-    checkDiff?: TLCheckDiff<R>;
     // (undocumented)
     clientTimeout?: number;
     // @deprecated (undocumented)
@@ -569,6 +568,7 @@ export interface TLSocketRoomOptions<R extends UnknownRecord, SessionMeta> {
         sessionId: string;
         stringified: string;
     }) => void;
+    onBeforeCommit?: TLOnBeforeCommit<R>;
     // (undocumented)
     onBeforeSendMessage?: (args: {
         message: TLSocketServerSentEvent<R>;
@@ -731,7 +731,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
         }): void;
         authorizeRecord?: TLRecordAuthorizers<R, SessionMeta>;
         objectTypes?: readonly string[];
-        checkDiff?: TLCheckDiff<R>;
+        onBeforeCommit?: TLOnBeforeCommit<R>;
         clientTimeout?: number;
         log?: TLSyncLog;
         onPresenceChange?(): void;

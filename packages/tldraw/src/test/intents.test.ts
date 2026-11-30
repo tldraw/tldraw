@@ -9,10 +9,10 @@ function setupEditor() {
 	return editor
 }
 
-describe('the default tools ask capabilities', () => {
+describe('the default tools ask intents', () => {
 	it('does not draw without create-shapes', () => {
 		const editor = setupEditor()
-		editor.registerCapabilityCheck('create-shapes', () => false)
+		editor.registerIntentHandler('create-shapes', () => false)
 		editor.setCurrentTool('geo')
 		editor.pointerDown(300, 300).pointerMove(400, 400).pointerUp()
 		expect(editor.getCurrentPageShapeIds().size).toBe(1)
@@ -21,7 +21,7 @@ describe('the default tools ask capabilities', () => {
 	it("passes the tool's shape type to create-shapes", () => {
 		const editor = setupEditor()
 		const seen: unknown[] = []
-		editor.registerCapabilityCheck('create-shapes', (data) => {
+		editor.registerIntentHandler('create-shapes', (data) => {
 			seen.push(data)
 			return data?.shapes[0].type !== 'geo'
 		})
@@ -39,7 +39,7 @@ describe('the default tools ask capabilities', () => {
 		const editor = setupEditor()
 		const other = createShapeId('b')
 		editor.createShapes([{ id: other, type: 'geo', x: 200, y: 0, props: { w: 100, h: 100 } }])
-		editor.registerCapabilityCheck('edit-shapes', (data) =>
+		editor.registerIntentHandler('edit-shapes', (data) =>
 			data?.shapes.every((shape) => shape.id !== id)
 		)
 		editor.pointerDown(50, 50, id).pointerMove(150, 150).pointerUp()
@@ -50,7 +50,7 @@ describe('the default tools ask capabilities', () => {
 
 	it('selects but does not drag, nudge or edit without edit-shapes', () => {
 		const editor = setupEditor()
-		editor.registerCapabilityCheck('edit-shapes', () => false)
+		editor.registerIntentHandler('edit-shapes', () => false)
 		editor.pointerDown(50, 50, id).pointerMove(150, 150).pointerUp()
 		expect(editor.getSelectedShapeIds()).toEqual([id])
 		expect(editor.getShape(id)!.x).toBe(0)
@@ -63,7 +63,7 @@ describe('the default tools ask capabilities', () => {
 
 	it('does not run double click handlers without edit-shapes', () => {
 		const editor = setupEditor()
-		editor.registerCapabilityCheck('edit-shapes', () => false)
+		editor.registerIntentHandler('edit-shapes', () => false)
 		editor.doubleClick(50, 50, id, { altKey: true })
 		expect(editor.getShape(id)!.props).toMatchObject({ geo: 'rectangle' })
 
@@ -89,7 +89,7 @@ describe('the default tools ask capabilities', () => {
 				props: { richText: toRichText('label'), start: { x: 0, y: 0 }, end: { x: 200, y: 0 } },
 			},
 		])
-		editor.registerCapabilityCheck('edit-shapes', () => false)
+		editor.registerIntentHandler('edit-shapes', () => false)
 		const before = editor.getShape(arrowId)!.props
 		const shape = editor.getShape(arrowId)!
 		editor.pointerDown(200, 300, { target: 'shape', shape }).pointerMove(220, 320)
@@ -102,14 +102,14 @@ describe('the default tools ask capabilities', () => {
 		const editor = setupEditor()
 		const handler = vi.fn()
 		editor.registerExternalContentHandler('text', handler)
-		editor.registerCapabilityCheck('edit-shapes', () => false)
+		editor.registerIntentHandler('edit-shapes', () => false)
 		await editor.replaceExternalContent({ type: 'text', text: 'hi' })
 		expect(handler).not.toHaveBeenCalled()
 	})
 
 	it('does not erase without delete-shapes', () => {
 		const editor = setupEditor()
-		editor.registerCapabilityCheck('delete-shapes', () => false)
+		editor.registerIntentHandler('delete-shapes', () => false)
 		editor.setCurrentTool('eraser')
 		editor.pointerDown(0, 50).pointerUp()
 		expect(editor.getShape(id)).toBeDefined()
@@ -119,7 +119,7 @@ describe('the default tools ask capabilities', () => {
 		const editor = setupEditor()
 		const other = createShapeId('b')
 		editor.createShapes([{ id: other, type: 'geo', x: 200, y: 0, props: { w: 100, h: 100 } }])
-		editor.registerCapabilityCheck('delete-shapes', (data) =>
+		editor.registerIntentHandler('delete-shapes', (data) =>
 			data?.shapes.every((shape) => shape.id !== id)
 		)
 		editor.setCurrentTool('eraser')
@@ -130,7 +130,7 @@ describe('the default tools ask capabilities', () => {
 
 	it('does not erase with an accel-click in the draw tool without delete-shapes', () => {
 		const editor = setupEditor()
-		editor.registerCapabilityCheck('delete-shapes', () => false)
+		editor.registerIntentHandler('delete-shapes', () => false)
 		editor.setCurrentTool('draw')
 		editor
 			.pointerDown(0, 50, undefined, { ctrlKey: true })
@@ -140,7 +140,7 @@ describe('the default tools ask capabilities', () => {
 
 	it('does not take external content without create-shapes', async () => {
 		const editor = setupEditor()
-		editor.registerCapabilityCheck('create-shapes', () => false)
+		editor.registerIntentHandler('create-shapes', () => false)
 		await editor.putExternalContent({ type: 'text', text: 'hello' })
 		expect(editor.getCurrentPageShapeIds().size).toBe(1)
 	})

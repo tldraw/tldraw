@@ -193,12 +193,12 @@ import {
 } from './shapes/ShapeUtil'
 import { RootState } from './tools/RootState'
 import { StateNode, TLStateNodeConstructor } from './tools/StateNode'
-import { TLCapabilities, TLCapability } from './types/capability-types'
 import { TLContent } from './types/clipboard-types'
 import { TLEventMap } from './types/emit-types'
 import { TLEventInfo, TLPointerEventInfo } from './types/event-types'
 import { TLExternalAsset, TLExternalContent } from './types/external-content'
 import { TLHistoryBatchOptions } from './types/history-types'
+import { TLIntents, TLIntent } from './types/intent-types'
 import {
 	OptionalKeys,
 	RequiredKeys,
@@ -359,7 +359,7 @@ const AXIS = {
 } as const
 
 // A readonly editor can't change these. Commenting in a readonly editor is allowed.
-const DOCUMENT_CAPABILITIES: ReadonlySet<TLCapability> = new Set<TLCapability>([
+const DOCUMENT_INTENTS: ReadonlySet<TLIntent> = new Set<TLIntent>([
 	'create-shapes',
 	'edit-shapes',
 	'delete-shapes',
@@ -1005,8 +1005,8 @@ export class Editor extends EventEmitter<TLEventMap> {
 			})
 		)
 
-		const { checkDiff } = this.store.props
-		if (checkDiff) {
+		const { onBeforeCommit } = this.store.props
+		if (onBeforeCommit) {
 			this.disposables.add(
 				this.store.onBeforeCommit((changes, rollback) => {
 					const diff = this.store.filterChangesByScope(changes, 'document')
@@ -1015,7 +1015,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 					}
 					const user = this.store.props.users.currentUser.__unsafe__getWithoutCapture()
 					const rejection = runCheck(() =>
-						checkDiff(diff, {
+						onBeforeCommit(diff, {
 							sessionId: TAB_ID,
 							userId: user ? UserRecordType.parseId(user.id) : null,
 							get: (id) => getRecordBeforeDiff(this.store, diff, id),
@@ -1037,51 +1037,48 @@ export class Editor extends EventEmitter<TLEventMap> {
 		}
 	}
 
-	private readonly _capabilityChecks = atom(
-		'capability checks',
-		new Map<TLCapability, ((data?: any) => TLCheckResult)[]>()
+	private readonly _intentHandlers = atom(
+		'intent handlers',
+		new Map<TLIntent, ((data?: any) => TLCheckResult)[]>()
 	)
 
 	/**
-	 * Register a check for a capability. The default UI asks it, through
-	 * {@link Editor.checkCapability}, before it offers an action. It is advisory and never stops
-	 * a write: the diff check does that. If more than one check is registered for a capability,
-	 * the first rejection wins.
+	 * Register a handler for an intent. The default UI asks it, through {@link Editor.can}, before
+	 * it offers an action. It is advisory and never stops a write: `onBeforeCommit` does that. If
+	 * more than one handler is registered for an intent, all of them must allow it.
 	 *
 	 * @example
 	 * ```ts
-	 * editor.registerCapabilityCheck('delete-shapes', (data) => {
+	 * editor.registerIntentHandler('delete-shapes', (data) => {
 	 *   const shapes = data?.shapes ?? editor.getSelectedShapes()
-	 *   if (shapes.some((shape) => shape.meta.owner !== myUserId)) {
-	 *     return { reason: 'You can only delete your own shapes' }
-	 *   }
+	 *   return shapes.every((shape) => shape.meta.owner === myUserId)
 	 * })
 	 * ```
 	 *
-	 * @param capability - The capability to check.
+	 * @param intent - The intent to handle.
 	 * @param handler - Gets the data the caller passed, if any. Returns nothing, `null` or `true` to
 	 * allow, and `false` or a rejection to reject.
-	 * @returns A function that removes the check.
+	 * @returns A function that removes the handler.
 	 *
 	 * @public
 	 */
-	registerCapabilityCheck<C extends TLCapability>(
-		capability: C,
-		handler: (data?: TLCapabilities[C]) => TLCheckResult
+	registerIntentHandler<I extends TLIntent>(
+		intent: I,
+		handler: (data?: TLIntents[I]) => TLCheckResult
 	): () => void {
-		this._capabilityChecks.update((checks) => {
-			const next = new Map(checks)
-			next.set(capability, [...(checks.get(capability) ?? []), handler])
+		this._intentHandlers.update((handlers) => {
+			const next = new Map(handlers)
+			next.set(intent, [...(handlers.get(intent) ?? []), handler])
 			return next
 		})
 		return () => {
-			this._capabilityChecks.update((checks) => {
-				const next = new Map(checks)
-				const handlers = (checks.get(capability) ?? []).filter((h) => h !== handler)
-				if (handlers.length) {
-					next.set(capability, handlers)
+			this._intentHandlers.update((handlers) => {
+				const next = new Map(handlers)
+				const remaining = (handlers.get(intent) ?? []).filter((h) => h !== handler)
+				if (remaining.length) {
+					next.set(intent, remaining)
 				} else {
-					next.delete(capability)
+					next.delete(intent)
 				}
 				return next
 			})
@@ -1089,37 +1086,32 @@ export class Editor extends EventEmitter<TLEventMap> {
 	}
 
 	/**
-	 * Ask the checks registered for a capability. A readonly editor rejects
-	 * the shape and page capabilities. Other capabilities, such as the ones that commenting adds,
-	 * follow only their checks. A capability with no registered check is allowed. Reactive.
+	 * Ask the handlers registered for an intent whether the user can do it. A readonly editor can
+	 * do none of the shape and page intents. Other intents, such as the ones that commenting adds,
+	 * follow only their handlers. An intent with no registered handler is allowed. Reactive.
 	 *
 	 * @example
 	 * ```ts
-	 * const rejection = editor.checkCapability('create-shapes', {
+	 * const canDrawRectangles = editor.can('create-shapes', {
 	 *   shapes: [{ type: 'geo', props: { geo: 'rectangle' } }],
 	 * })
 	 * ```
 	 *
-	 * @param capability - The capability to check.
+	 * @param intent - The intent to ask about.
 	 * @param data - What the action works on. Leave it out when it isn't known yet.
-	 * @returns `null` if allowed, or the rejection.
 	 *
 	 * @public
 	 */
-	checkCapability<C extends TLCapability>(
-		capability: C,
-		data?: TLCapabilities[C]
-	): TLCheckRejection | null {
-		if (this.getIsReadonly() && DOCUMENT_CAPABILITIES.has(capability)) {
-			return { reason: 'readonly' }
+	can<I extends TLIntent>(intent: I, data?: TLIntents[I]): boolean {
+		if (this.getIsReadonly() && DOCUMENT_INTENTS.has(intent)) {
+			return false
 		}
-		for (const handler of this._capabilityChecks.get().get(capability) ?? EMPTY_ARRAY) {
-			const rejection = runCheck(() => handler(data))
-			if (rejection) {
-				return rejection
+		for (const handler of this._intentHandlers.get().get(intent) ?? EMPTY_ARRAY) {
+			if (runCheck(() => handler(data))) {
+				return false
 			}
 		}
-		return null
+		return true
 	}
 
 	private readonly _getShapeVisibility?: TLEditorOptions['getShapeVisibility']
@@ -2973,10 +2965,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 		const _info: TLEditStartInfo = info ?? { type: 'unknown' }
 		if (!util.canEdit(_shape, _info)) return false // shape is not editable
 		// includes readonly
-		if (
-			this.checkCapability('edit-shapes', { shapes: [_shape] }) &&
-			!util.canEditInReadonly(_shape)
-		)
+		if (!this.can('edit-shapes', { shapes: [_shape] }) && !util.canEditInReadonly(_shape))
 			return false
 		if (this.isShapeOrAncestorLocked(_shape) && !util.canEditWhileLocked(_shape)) return false // locked and no exception. Note here: we're not distinguishing between a locked shape and a shape that is the descendant of a locked shape.
 		return true // shape is editable
@@ -9743,7 +9732,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 		opts = {} as { force?: boolean }
 	): Promise<void> {
 		// includes readonly. Without this, an upload could start before the diff check sees a record.
-		if (!opts.force && this.checkCapability('create-shapes')) return
+		if (!opts.force && !this.can('create-shapes')) return
 
 		return this.externalContentHandlers[info.type]?.(info as any)
 	}
@@ -9759,10 +9748,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 		opts = {} as { force?: boolean }
 	): Promise<void> {
 		const shape = 'shapeId' in info && info.shapeId ? this.getShape(info.shapeId) : undefined
-		if (
-			!opts.force &&
-			this.checkCapability('edit-shapes', shape ? { shapes: [shape] } : undefined)
-		) {
+		if (!opts.force && !this.can('edit-shapes', shape ? { shapes: [shape] } : undefined)) {
 			return
 		}
 		return this.externalContentHandlers[info.type]?.(info as any)
