@@ -44,6 +44,19 @@ export function useLibraryThumbnailUrls(
 	items: TLLibraryItem[],
 	options?: LibraryThumbnailUrlsOptions
 ): Record<TLLibraryItemId, string | undefined> {
+	return useThumbnailUrls(source, items, options)
+}
+
+/**
+ * {@link useLibraryThumbnailUrls}, rendering previews only for the items in `previewIds` when it's
+ * given, such as those whose tiles have come near the view.
+ */
+export function useThumbnailUrls(
+	source: LibrarySource,
+	items: TLLibraryItem[],
+	options?: LibraryThumbnailUrlsOptions,
+	previewIds?: ReadonlySet<TLLibraryItemId>
+): Record<TLLibraryItemId, string | undefined> {
 	const editor = useEditor()
 	const colorMode = useValue('thumbnail colour mode', () => editor.getColorMode(), [editor])
 	const dpr = useValue('thumbnail dpr', () => editor.getInstanceState().devicePixelRatio, [editor])
@@ -120,8 +133,10 @@ export function useLibraryThumbnailUrls(
 		[resolved]
 	)
 
-	const withoutThumbnail = items.filter((item) =>
-		source.resolveThumbnail ? resolved[item.id] === null : !item.thumbnail
+	const withoutThumbnail = items.filter(
+		(item) =>
+			(source.resolveThumbnail ? resolved[item.id] === null : !item.thumbnail) &&
+			(!previewIds || previewIds.has(item.id))
 	)
 	const previews = useItemPreviewUrls(source, withoutThumbnail, colorMode)
 

@@ -438,6 +438,50 @@ it("loads an unfolded library once it scrolls near the panel's view, with one ob
 	}
 })
 
+it("renders a preview only for an item whose tile has come near the panel's view", async () => {
+	const observed = new Map<Element, (entries: Partial<IntersectionObserverEntry>[]) => void>()
+	vi.stubGlobal(
+		'IntersectionObserver',
+		class {
+			constructor(private callback: (entries: Partial<IntersectionObserverEntry>[]) => void) {}
+			observe(element: Element) {
+				observed.set(element, this.callback)
+			}
+			unobserve(element: Element) {
+				observed.delete(element)
+			}
+			disconnect() {}
+		}
+	)
+	try {
+		const { library, items } = makeLibrary('Shapes', ['Box', 'Star', 'Cloud'])
+		const source = makeSource(InMemoryLibrarySource, [{ library, items }])
+		const loaded: string[] = []
+		const getItemContent = source.getItemContent.bind(source)
+		source.getItemContent = (id) => {
+			loaded.push(id)
+			return getItemContent(id)
+		}
+		const container = await renderPanel(source)
+		const scrollNear = (element: Element) =>
+			act(() => observed.get(element)!([{ isIntersecting: true, target: element }]))
+		const section = container.querySelector('.tlui-libraries-section')!
+		await vi.waitFor(() => expect(observed.has(section)).toBe(true))
+		scrollNear(section)
+		await vi.waitFor(() =>
+			expect(container.querySelectorAll('.tlui-libraries-grid > li')).toHaveLength(4)
+		)
+		const tiles = container.querySelectorAll('.tlui-libraries-grid > li')
+		await new Promise((resolve) => setTimeout(resolve, 50))
+		expect(loaded).toEqual([])
+
+		scrollNear(tiles[1])
+		await vi.waitFor(() => expect(loaded).toEqual([items[1].id]))
+	} finally {
+		vi.unstubAllGlobals()
+	}
+})
+
 it('loads every library for a search, and says it is still searching until a match arrives', async () => {
 	const open = makeLibrary('Open', ['Box'])
 	const folded = makeLibrary('Folded', ['Star'])
