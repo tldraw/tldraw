@@ -911,7 +911,7 @@ export class Editor extends EventEmitter<TLEventMap> {
         considerAllShapes?: boolean;
     }): this;
     bringToFront(shapes: TLShape[] | TLShapeId[]): this;
-    can<I extends TLIntent>(intent: I, data?: TLIntents[I]): boolean;
+    can<P extends TLPermission>(permission: P, data?: TLPermissions[P]): boolean;
     // (undocumented)
     canBindShapes({ fromShape, toShape, binding, }: {
         binding: {
@@ -1563,7 +1563,7 @@ export class Editor extends EventEmitter<TLEventMap> {
     registerExternalContentHandler<T extends TLExternalContent<E>['type'], E>(type: T, handler: ((info: T extends TLExternalContent<E>['type'] ? Extract<TLExternalContent<E>, {
         type: T;
     }> : TLExternalContent<E>) => void) | null): this;
-    registerIntentHandler<I extends TLIntent>(intent: I, handler: (data?: TLIntents[I]) => boolean | null | TLRejection | void): () => void;
+    registerPermissionHandler<P extends TLPermission>(permission: P, handler: (data?: TLPermissions[P]) => boolean | null | TLRejection | void): () => void;
     // @internal
     _releaseAltKey(): void;
     // @internal
@@ -4416,56 +4416,6 @@ export type TLIndicatorPath = {
     path: Path2D;
 } | Path2D;
 
-// @public (undocumented)
-export type TLIntent = keyof TLIntents;
-
-// @public
-export interface TLIntents {
-    'add-comment': {
-        thread?: TLCommentThread;
-    };
-    // (undocumented)
-    'create-page': null;
-    'create-shapes': {
-        shapes: TLCreateShapePartial[];
-    };
-    // (undocumented)
-    'delete-comment': {
-        comment: TLComment;
-    };
-    // (undocumented)
-    'delete-comment-thread': {
-        thread: TLCommentThread;
-    };
-    // (undocumented)
-    'delete-page': {
-        page: TLPage;
-    };
-    // (undocumented)
-    'delete-shapes': {
-        shapes: TLShape[];
-    };
-    // (undocumented)
-    'edit-comment': {
-        comment: TLComment;
-    };
-    // (undocumented)
-    'edit-page': {
-        page: TLPage;
-    };
-    // (undocumented)
-    'edit-shapes': {
-        shapes: TLShape[];
-    };
-    // (undocumented)
-    'react-to-comment': {
-        comment: TLComment;
-    };
-    'resolve-comment-thread': {
-        thread: TLCommentThread;
-    };
-}
-
 // @public
 export interface TLInteractionEndPerfEvent extends TLPerfFrameTimeStats {
     name: string;
@@ -4671,6 +4621,56 @@ export interface TLPerfLongAnimationFrameScript {
     duration: number;
     invoker: string;
     sourceURL: string;
+}
+
+// @public (undocumented)
+export type TLPermission = keyof TLPermissions;
+
+// @public
+export interface TLPermissions {
+    'add-comment': {
+        thread?: TLCommentThread;
+    };
+    // (undocumented)
+    'create-page': null;
+    'create-shapes': {
+        shapes: TLCreateShapePartial[];
+    };
+    // (undocumented)
+    'delete-comment': {
+        comment: TLComment;
+    };
+    // (undocumented)
+    'delete-comment-thread': {
+        thread: TLCommentThread;
+    };
+    // (undocumented)
+    'delete-page': {
+        page: TLPage;
+    };
+    // (undocumented)
+    'delete-shapes': {
+        shapes: TLShape[];
+    };
+    // (undocumented)
+    'edit-comment': {
+        comment: TLComment;
+    };
+    // (undocumented)
+    'edit-page': {
+        page: TLPage;
+    };
+    // (undocumented)
+    'edit-shapes': {
+        shapes: TLShape[];
+    };
+    // (undocumented)
+    'react-to-comment': {
+        comment: TLComment;
+    };
+    'resolve-comment-thread': {
+        thread: TLCommentThread;
+    };
 }
 
 // @public (undocumented)

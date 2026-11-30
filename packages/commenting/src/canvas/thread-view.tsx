@@ -412,8 +412,8 @@ export const ThreadView = memo(function ThreadView({
 	// widens that. Still a commenting write, so `canComment` stays the outer gate.
 	const canModifyThread = useCanModifyComment(currentUserId, { action: 'delete-thread', thread })
 	const canDeleteThread = canComment && canModifyThread
-	const intents = useValue(
-		'comment intents',
+	const allowed = useValue(
+		'allowed comment actions',
 		() => ({
 			reply: editor.can('add-comment', { thread }),
 			resolve: editor.can('resolve-comment-thread', { thread }),
@@ -433,7 +433,7 @@ export const ThreadView = memo(function ThreadView({
 	)
 	const [editingId, setEditingId] = useState<string | null>(null)
 	const [editText, setEditText] = useState<TLRichText>(EMPTY_COMMENT)
-	const canReply = canComment && intents.reply && !thread.resolved
+	const canReply = canComment && allowed.reply && !thread.resolved
 	const container = useContainer()
 
 	// Clear the reply before the document-level Escape handler closes the thread, so reopening
@@ -628,14 +628,14 @@ export const ThreadView = memo(function ThreadView({
 						comment={comment}
 						// Reacting is a commenting write: without `canComment` the tally renders
 						// read-only (no identity → pills aren't clickable).
-						currentUserId={canComment && intents.react.has(comment.id) ? currentUserId : null}
+						currentUserId={canComment && allowed.react.has(comment.id) ? currentUserId : null}
 						resolveName={resolveName}
 					/>
 				}
 				actions={
 					canComment && (
 						<>
-							{intents.react.has(comment.id) && (
+							{allowed.react.has(comment.id) && (
 								<CommentReactionPicker comment={comment} currentUserId={currentUserId} />
 							)}
 							{(permissions?.edit || permissions?.delete) && (
@@ -670,7 +670,7 @@ export const ThreadView = memo(function ThreadView({
 		<>
 			{/* Host verbs — assign, link a ticket — sit ahead of the built-in actions. */}
 			{ThreadActions && <ThreadActions thread={thread} comments={comments} />}
-			{canComment && intents.resolve && currentUserId && (
+			{canComment && allowed.resolve && currentUserId && (
 				<TldrawUiButton
 					type="icon"
 					tooltip={resolveLabel}

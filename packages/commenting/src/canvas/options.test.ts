@@ -3,7 +3,7 @@ import {
 	createCommentThread,
 	toRichText,
 	type Editor,
-	type TLIntent,
+	type TLPermission,
 	type TLPageId,
 } from 'tldraw'
 import { describe, expect, it, vi } from 'vitest'
@@ -68,11 +68,11 @@ describe('CommentTool.configure', () => {
 
 // A minimal editor stub: getCommentingOptions reads the comment tool's `options` off
 // getStateDescendant, and commitCommentMutation forwards to run().
-function stubEditor(options: CommentingOptions, rejected: TLIntent[] = []) {
+function stubEditor(options: CommentingOptions, rejected: TLPermission[] = []) {
 	const runCalls: Array<{ history: unknown }> = []
 	const editor = {
 		getStateDescendant: () => ({ options }),
-		can: (intent: TLIntent) => !rejected.includes(intent),
+		can: (permission: TLPermission) => !rejected.includes(permission),
 		run: (fn: () => void, opts: { history: unknown }) => {
 			runCalls.push(opts)
 			fn()
@@ -235,7 +235,7 @@ describe('getCanModifyComment', () => {
 		expect(getCanModifyComment(editor, 'bob', { action: 'delete-comment', comment })).toBe(false)
 	})
 
-	it('denies when the editor rejects the matching intent', () => {
+	it('denies when the editor rejects the matching permission', () => {
 		const comment = makeComment('alice')
 		const thread = makeThread('alice')
 		const noEdit = stubEditor(defaultCommentingOptions, ['edit-comment']).editor
@@ -253,7 +253,7 @@ describe('getCanModifyComment', () => {
 		)
 	})
 
-	it('passes the comment or thread to the intent handlers', () => {
+	it('passes the comment or thread to the permission handlers', () => {
 		const comment = makeComment('alice')
 		const thread = makeThread('alice')
 		const { editor } = stubEditor(defaultCommentingOptions)
