@@ -7,7 +7,7 @@ const messages = defineMessages({
 })
 
 /** @public */
-export interface EmptyThisFileProps {
+export interface NoDocumentLibrariesProps {
 	/**
 	 * Libraries from the panel's browse groups to offer adding straight away, such as starter
 	 * packs. Empty when there are none left to add.
@@ -17,10 +17,10 @@ export interface EmptyThisFileProps {
 
 /**
  * A "No libraries added yet." message, with a few libraries to add. The default for
- * {@link LibrariesComponents.EmptyThisFile}.
+ * {@link LibrariesComponents.NoDocumentLibraries}.
  * @public @react
  */
-export function EmptyThisFile({ offers }: EmptyThisFileProps) {
+export function NoDocumentLibraries({ offers }: NoDocumentLibrariesProps) {
 	const msg = useTranslation()
 	return (
 		<div className="tlui-libraries-this-file-empty">

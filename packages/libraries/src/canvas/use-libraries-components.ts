@@ -4,10 +4,10 @@ import { ItemTile } from '../ui/item-tile'
 import { LibraryMenu } from '../ui/library-menu'
 import { AddSelectionTile } from './add-selection-tile'
 import { EmptyLibrary } from './empty-library'
-import { EmptyThisFile } from './empty-this-file'
 import { type LibrariesComponents, useLibrariesComponentOverrides } from './libraries-components'
 import { LibrariesPanelHeader } from './libraries-panel-header'
 import { LibrarySectionHeader } from './library-section-header'
+import { NoDocumentLibraries } from './no-document-libraries'
 import { NoLibraries } from './no-libraries'
 
 /**
@@ -21,7 +21,7 @@ export function useLibrariesComponents(): Required<LibrariesComponents> {
 		() => ({
 			LibrariesPanelHeader,
 			NoLibraries,
-			EmptyThisFile,
+			NoDocumentLibraries,
 			LibrarySectionHeader,
 			LibraryMenu,
 			EmptyLibrary,

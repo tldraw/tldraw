@@ -7,9 +7,9 @@ import type { ItemTileProps } from '../ui/item-tile'
 import type { LibraryMenuProps } from '../ui/library-menu'
 import type { AddSelectionTileProps } from './add-selection-tile'
 import type { EmptyLibraryProps } from './empty-library'
-import type { EmptyThisFileProps } from './empty-this-file'
 import type { LibrariesPanelHeaderProps } from './libraries-panel-header'
 import type { LibrarySectionHeaderProps } from './library-section-header'
+import type { NoDocumentLibrariesProps } from './no-document-libraries'
 
 /**
  * Component overrides for the {@link LibrariesPanel}. Each slot replaces a built-in piece: leave a
@@ -26,16 +26,16 @@ export interface LibrariesComponents {
 	LibrariesPanelHeader?: ComponentType<LibrariesPanelHeaderProps> | null
 	/**
 	 * Shown in place of the libraries when there are none, for a source that doesn't place its
-	 * libraries. A source that does shows `EmptyThisFile` instead. Replaces the default
+	 * libraries. A source that does shows `NoDocumentLibraries` instead. Replaces the default
 	 * {@link NoLibraries} message.
 	 */
 	NoLibraries?: ComponentType | null
 	/**
 	 * Shown in "This file" when the document has no libraries, for a source that places its
 	 * libraries (see {@link LibrarySource.getLibraryPlacement}). Replaces the default
-	 * {@link EmptyThisFile} message and its suggested libraries.
+	 * {@link NoDocumentLibraries} message and its suggested libraries.
 	 */
-	EmptyThisFile?: ComponentType<EmptyThisFileProps> | null
+	NoDocumentLibraries?: ComponentType<NoDocumentLibrariesProps> | null
 	/**
 	 * A library's header: its name, which folds the library shut, and its ⋯ menu, passed as `menu`
 	 * from the `LibraryMenu` slot. Replaces the default {@link LibrarySectionHeader}. An override

@@ -196,20 +196,20 @@ describe('LibrariesPanel components with no libraries', () => {
 	})
 
 	it('replaces the empty "This file" for a source that places its libraries', async () => {
-		const EmptyThisFile = vi.fn(() => <p data-testid="empty-this-file" />)
+		const NoDocumentLibraries = vi.fn(() => <p data-testid="no-document-libraries" />)
 		const panel = await renderPanel(
-			{ EmptyThisFile, NoLibraries: () => <p data-testid="no-libraries" /> },
+			{ NoDocumentLibraries, NoLibraries: () => <p data-testid="no-libraries" /> },
 			undefined,
 			new InMemoryLibrarySource({ id: 'placed', shownInDocument: [] })
 		)
-		expect(panel.querySelector('[data-testid="empty-this-file"]')).not.toBeNull()
+		expect(panel.querySelector('[data-testid="no-document-libraries"]')).not.toBeNull()
 		expect(panel.querySelector('[data-testid="no-libraries"]')).toBeNull()
-		expect(EmptyThisFile).toHaveBeenCalledWith({ offers: [] }, undefined)
+		expect(NoDocumentLibraries).toHaveBeenCalledWith({ offers: [] }, undefined)
 	})
 
 	it('hides the empty "This file" set to null', async () => {
 		const panel = await renderPanel(
-			{ EmptyThisFile: null },
+			{ NoDocumentLibraries: null },
 			undefined,
 			new InMemoryLibrarySource({ id: 'placed', shownInDocument: [] })
 		)
@@ -427,7 +427,7 @@ describe('useLibrariesComponents', () => {
 			[
 				'AddSelectionTile',
 				'EmptyLibrary',
-				'EmptyThisFile',
+				'NoDocumentLibraries',
 				'ItemMenu',
 				'ItemTile',
 				'LibrarySectionHeader',
