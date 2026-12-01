@@ -15,7 +15,7 @@ function setup(onBeforeCommit: TLOnBeforeCommit) {
 
 describe('onBeforeCommit in the editor', () => {
 	it('reverts a rejected operation as a whole and emits rejected', async () => {
-		const { editor, rejected } = setup((diff) => {
+		const { editor, rejected } = setup(({ diff }) => {
 			if (ids.b in diff.added) {
 				return { reason: 'no b' }
 			}
@@ -86,7 +86,7 @@ describe('onBeforeCommit in the editor', () => {
 	it('only gets document changes, and get reads the state before the operation', () => {
 		const before: (TLShape | undefined)[] = []
 		const typeNames = new Set<string>()
-		const { editor } = setup((diff, { get }) => {
+		const { editor } = setup(({ diff, get }) => {
 			for (const record of Object.values(diff.updated)) {
 				typeNames.add(record[1].typeName)
 			}
@@ -126,7 +126,7 @@ describe('onBeforeCommit in the editor', () => {
 
 	it('passes the current user', () => {
 		const contexts: { userId: string | null }[] = []
-		const { editor } = setup((_diff, { userId }) => {
+		const { editor } = setup(({ userId }) => {
 			contexts.push({ userId })
 		})
 		editor.createShapes([{ id: ids.a, type: 'geo' }])

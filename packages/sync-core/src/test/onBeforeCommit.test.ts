@@ -64,7 +64,7 @@ function setup(onBeforeCommit: TLOnBeforeCommit<Doc>, userId = 'bob') {
 }
 
 // only the owner may change a doc
-const ownerOnly: TLOnBeforeCommit<Doc> = (diff, { userId, get }) => {
+const ownerOnly: TLOnBeforeCommit<Doc> = ({ diff, userId, get }) => {
 	for (const [from] of Object.values(diff.updated)) {
 		if (from.owner !== userId) {
 			return { reason: 'not yours' }
@@ -102,7 +102,7 @@ describe('onBeforeCommit in the room', () => {
 
 	it('passes the user, and get reads storage before the push', () => {
 		const seen: unknown[] = []
-		const { store, flush } = setup((diff, { userId, get }) => {
+		const { store, flush } = setup(({ userId, get }) => {
 			seen.push({ userId, before: get(aliceDoc.id)?.text })
 		}, 'alice')
 		store.put([{ ...aliceDoc, text: 'new' }])
