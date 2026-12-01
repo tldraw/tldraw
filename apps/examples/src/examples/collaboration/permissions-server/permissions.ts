@@ -1,6 +1,5 @@
 import {
 	isEqual,
-	type RecordsDiff,
 	type TLComment,
 	type TLCommentReaction,
 	type TLCommentThread,
@@ -66,10 +65,11 @@ function checkCommentUpdate(from: TLRecord, to: TLRecord, userId: string): TLRej
 	return { reason: 'You can only change your own comments' }
 }
 
-export function onBeforeCommit(
-	diff: RecordsDiff<TLRecord>,
-	{ userId, get }: Parameters<TLOnBeforeCommit>[1]
-): TLRejection | null {
+export function onBeforeCommit({
+	diff,
+	userId,
+	get,
+}: Parameters<TLOnBeforeCommit>[0]): TLRejection | null {
 	if (!userId) {
 		return { reason: 'Sign in to edit' }
 	}

@@ -22,7 +22,7 @@ function canChange(shape: TLShape, user: string) {
 
 // [1]
 function makeOnBeforeCommit(user: string): TLOnBeforeCommit {
-	return (diff) => {
+	return ({ diff }) => {
 		for (const [from] of Object.values(diff.updated)) {
 			if (from.typeName === 'shape' && !canChange(from, user)) {
 				return { reason: `This shape belongs to ${from.meta.owner}` }
