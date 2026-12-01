@@ -448,9 +448,18 @@ export const DefaultPageMenu = memo(function DefaultPageMenu() {
 			e.preventDefault()
 			e.stopPropagation()
 
-			closePageItemSubmenus(index)
-			pageItemContextMenuPoint.set({ editor, index, x: e.clientX, y: e.clientY })
-			editor.menus.addOpenMenu(`page item submenu ${index}`)
+			// From the keyboard there's no pointer, so the menu opens from the item's button.
+			const fromPointer = e.button === 2 || e.buttons !== 0
+			const point = fromPointer ? { editor, index, x: e.clientX, y: e.clientY } : null
+			const open = () => {
+				closePageItemSubmenus(index)
+				pageItemContextMenuPoint.set(point)
+				editor.menus.addOpenMenu(`page item submenu ${index}`)
+			}
+			// macOS fires contextmenu on press. Opening then puts the menu under the pointer, and
+			// releasing the button selects whichever item it lands on.
+			if (e.buttons === 0) open()
+			else window.addEventListener('pointerup', open, { once: true })
 		},
 		[closePageItemSubmenus, editor]
 	)
