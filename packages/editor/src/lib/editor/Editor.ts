@@ -1015,7 +1015,8 @@ export class Editor extends EventEmitter<TLEventMap> {
 					const user = this.store.props.users.currentUser.__unsafe__getWithoutCapture()
 					const rejection = getRejection(
 						() =>
-							onBeforeCommit(diff, {
+							onBeforeCommit({
+								diff,
 								userId: user ? UserRecordType.parseId(user.id) : null,
 								get: (id) => getRecordBeforeDiff(this.store, diff, id),
 							}),
