@@ -9,7 +9,7 @@ const ids = {
 function setup(onBeforeCommit: TLOnBeforeCommit) {
 	const editor = new TestEditor({}, { onBeforeCommit })
 	const rejected: { reason: string; source: string }[] = []
-	editor.on('rejected', (event) => rejected.push(event))
+	editor.on('commit-rejected', (event) => rejected.push(event))
 	return { editor, rejected }
 }
 
@@ -36,7 +36,7 @@ describe('onBeforeCommit in the editor', () => {
 	it('keeps what a rejected listener changes', async () => {
 		const { editor } = setup(() => false)
 		const lastReason = atom<string | null>('last reason', null)
-		editor.on('rejected', ({ reason }) => lastReason.set(reason))
+		editor.on('commit-rejected', ({ reason }) => lastReason.set(reason))
 
 		editor.createShapes([{ id: ids.a, type: 'geo' }])
 		await Promise.resolve()

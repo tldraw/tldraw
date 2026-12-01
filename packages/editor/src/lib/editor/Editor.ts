@@ -1015,7 +1015,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 							if (this.isDisposed) {
 								return
 							}
-							this.emit('rejected', { reason: rejection.reason, source: 'local' })
+							this.emit('commit-rejected', { reason: rejection.reason, source: 'local' })
 						})
 					}
 				})
