@@ -388,21 +388,13 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 	private runOnBeforeCommit(
 		session: RoomSession<R, SessionMeta>,
 		diff: RecordsDiff<R>,
-		getBefore: (id: string) => R | undefined
+		get: (id: string) => R | undefined
 	): TLRejection | null {
 		let result: ReturnType<TLOnBeforeCommit<R>>
 		try {
 			result = this.onBeforeCommit!(diff, {
 				userId: session.userId,
-				getBefore,
-				// nothing is written yet, so the storage reads as before
-				getAfter: (id) => {
-					const key = id as R['id']
-					if (key in diff.removed) return undefined
-					if (key in diff.added) return diff.added[key]
-					if (key in diff.updated) return diff.updated[key][1]
-					return getBefore(id)
-				},
+				get,
 			})
 		} catch (e) {
 			this.log?.error?.('onBeforeCommit threw; rejecting the push', e)

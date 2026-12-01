@@ -1004,9 +1004,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 					const rejection = getRejection(() =>
 						onBeforeCommit(diff, {
 							userId: user ? UserRecordType.parseId(user.id) : null,
-							// the store already holds the changes, so it reads as after
-							getBefore: (id) => getRecordBeforeDiff(this.store, diff, id),
-							getAfter: (id) => this.store.unsafeGetWithoutCapture(id as TLRecord['id']),
+							get: (id) => getRecordBeforeDiff(this.store, diff, id),
 						})
 					)
 					if (rejection) {

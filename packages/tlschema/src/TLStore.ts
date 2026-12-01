@@ -354,9 +354,7 @@ export interface TLRejection {
 
 /**
  * A diff check. It gets every document change of one operation in the editor, or of one push in
- * the room, and allows or rejects all of them. `getBefore` reads a record as it was before the
- * change, and `getAfter` reads it as the change would leave it. Both return `undefined` for a
- * record that does not exist at that point.
+ * the room, and allows or rejects all of them. `get` reads a record as it was before the change.
  * Return nothing, `null` or `true` to allow, and `false` or a {@link TLRejection} to reject.
  *
  * @public
@@ -365,8 +363,7 @@ export type TLOnBeforeCommit<R extends UnknownRecord = TLRecord> = (
 	diff: RecordsDiff<R>,
 	context: {
 		userId: string | null
-		getBefore(id: string): R | undefined
-		getAfter(id: string): R | undefined
+		get(id: string): R | undefined
 	}
 ) => void | null | boolean | TLRejection
 

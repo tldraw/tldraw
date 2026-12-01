@@ -64,14 +64,14 @@ function setup(onBeforeCommit: TLOnBeforeCommit<Doc>, userId = 'bob') {
 }
 
 // only the owner may change a doc
-const ownerOnly: TLOnBeforeCommit<Doc> = (diff, { userId, getBefore }) => {
+const ownerOnly: TLOnBeforeCommit<Doc> = (diff, { userId, get }) => {
 	for (const [from] of Object.values(diff.updated)) {
 		if (from.owner !== userId) {
 			return { reason: 'not yours' }
 		}
 	}
 	for (const doc of Object.values(diff.removed)) {
-		if (getBefore(doc.id)?.owner !== userId) {
+		if (get(doc.id)?.owner !== userId) {
 			return { reason: 'not yours' }
 		}
 	}
@@ -100,19 +100,14 @@ describe('onBeforeCommit in the room', () => {
 		expect(rejections).toEqual([{ reason: 'not yours' }])
 	})
 
-	it('passes the user, and reads records before and after the push', () => {
+	it('passes the user, and get reads storage before the push', () => {
 		const seen: unknown[] = []
-		const bobDoc = DocType.create({ id: DocType.createId('bob'), owner: 'bob', text: 'hi' })
-		const { store, flush } = setup((diff, { userId, getBefore, getAfter }) => {
-			seen.push({
-				userId,
-				alice: [getBefore(aliceDoc.id)?.text, getAfter(aliceDoc.id)?.text],
-				bob: [getBefore(bobDoc.id)?.text, getAfter(bobDoc.id)?.text],
-			})
+		const { store, flush } = setup((diff, { userId, get }) => {
+			seen.push({ userId, before: get(aliceDoc.id)?.text })
 		}, 'alice')
-		store.put([{ ...aliceDoc, text: 'new' }, bobDoc])
+		store.put([{ ...aliceDoc, text: 'new' }])
 		flush()
-		expect(seen).toEqual([{ userId: 'alice', alice: ['', 'new'], bob: [undefined, 'hi'] }])
+		expect(seen).toEqual([{ userId: 'alice', before: '' }])
 	})
 
 	it('rejects with reason error when the check throws', () => {
