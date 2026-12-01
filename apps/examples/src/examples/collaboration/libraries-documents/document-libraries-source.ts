@@ -77,21 +77,6 @@ export class DocumentLibrariesSource implements LibrarySource {
 		})
 	}
 
-	async moveLibraryInDocumentTo(
-		libraryId: TLLibraryId,
-		{ before }: { before: TLLibraryId | null }
-	) {
-		const order = this.getAddedIds().filter((id) => id !== libraryId)
-		const to = before === null ? order.length : order.indexOf(before)
-		if (order.length === this.getAddedIds().length || to === -1) {
-			throw new LibraryPermissionError('moveLibraryUp', libraryId)
-		}
-		order.splice(to, 0, libraryId)
-		this.added.update((added) =>
-			added.has(this.defaultLibraryId) ? new Set([this.defaultLibraryId, ...order]) : new Set(order)
-		)
-	}
-
 	can(action: TLLibraryAction, target?: TLLibraryTarget) {
 		const libraryId = typeof target === 'string' ? target : undefined
 		switch (action) {

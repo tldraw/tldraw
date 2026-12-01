@@ -109,11 +109,6 @@ export class CompositeLibrarySource implements LibrarySource {
 		libraryId: TLLibraryId,
 		direction: 'up' | 'down'
 	) => Promise<void>
-	/** Present when any part has it. A library moves among its own part's libraries only. */
-	readonly moveLibraryInDocumentTo?: (
-		libraryId: TLLibraryId,
-		position: { before: TLLibraryId | null }
-	) => Promise<void>
 	private readonly parts: Part[]
 	private readonly defaultOwnerId: string | undefined
 
@@ -256,18 +251,6 @@ export class CompositeLibrarySource implements LibrarySource {
 					)
 				}
 				return source.moveLibraryInDocument(libraryId, direction)
-			}
-		}
-		if (this.parts.some((part) => part.source.moveLibraryInDocumentTo)) {
-			this.moveLibraryInDocumentTo = async (libraryId, position) => {
-				const { source } = this.getLibraryPart(libraryId)
-				// A library moves only among those of its own source.
-				const { before } = position
-				const fits = before === null || this.getLibraryPart(before).source === source
-				if (!source.moveLibraryInDocumentTo || !fits) {
-					throw new LibraryPermissionError('moveLibraryUp', libraryId)
-				}
-				return source.moveLibraryInDocumentTo(libraryId, position)
 			}
 		}
 	}

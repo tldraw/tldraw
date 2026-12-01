@@ -153,7 +153,6 @@
 	padding: 2px;
 	border-bottom: 1px solid var(--tl-color-divider);
 	position: relative;
-	/* background-color: var(--tl-color-panel); */
 }
 
 /* 40px, its buttons flush to the panel's edges, like the page menu's rows. */
@@ -218,7 +217,6 @@
 .tlui-libraries-sections {
 	overflow-y: auto;
 	scrollbar-width: none;
-	/* padding-top: 6px; */
 }
 
 .tlui-libraries-sections > .tlui-libraries-section:nth-of-type(1) > .tlui-libraries-panel__header {
@@ -283,50 +281,6 @@
 	border-bottom: none;
 	box-sizing: border-box;
 	min-height: 40px;
-}
-
-/* While a library is dragged into a new order, every library folds to its header, and the others
-   slide out of its way: see useLibraryReorder. */
-.tlui-libraries-sections[data-reordering] {
-	cursor: grabbing;
-	user-select: none;
-}
-
-.tlui-libraries-sections[data-reordering] .tlui-libraries-section {
-	pointer-events: none;
-	transition: transform 0.08s ease-out;
-}
-
-.tlui-libraries-sections[data-reordering]
-	.tlui-libraries-section
-	> :not(.tlui-libraries-panel__header) {
-	display: none;
-}
-
-.tlui-libraries-sections[data-reordering] .tlui-libraries-section[data-reorder-dragging] {
-	z-index: 2;
-	transition: none;
-}
-
-/* Opaque, as it passes over the other libraries' names. Flat, like a page dragged in the page
-   menu. */
-.tlui-libraries-section[data-reorder-dragging] > .tlui-libraries-panel__header {
-	background: linear-gradient(var(--tl-color-panel), var(--tl-color-panel)) center /
-		calc(100% - 2px) 100% no-repeat;
-}
-
-/* As the page menu hides its rows' menu buttons mid-drag. */
-.tlui-libraries-sections[data-reordering]
-	.tlui-libraries-section
-	> .tlui-libraries-panel__header
-	> .tlui-libraries-panel__header-actions {
-	opacity: 0;
-}
-
-@media (prefers-reduced-motion: reduce) {
-	.tlui-libraries-sections[data-reordering] .tlui-libraries-section {
-		transition: none;
-	}
 }
 
 /* A library inside others, listed after the library it's in. */
@@ -720,11 +674,6 @@
 	}
 }
 
-/* A dragged library keeps the look of the hover that started the drag: nothing in the list takes
-   the pointer while one is dragged. */
-.tlui-libraries-section[data-reorder-dragging]
-	> .tlui-libraries-panel__header
-	> .tlui-libraries-panel__toggle,
 .tlui-libraries-section
 	> .tlui-libraries-panel__header:has(.tlui-libraries-menu-anchor[data-state='open'])
 	> .tlui-libraries-panel__toggle {

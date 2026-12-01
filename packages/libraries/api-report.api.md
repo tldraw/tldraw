@@ -169,9 +169,6 @@ export class CompositeLibrarySource implements LibrarySource {
     readonly mayHaveItemsMatching?: (libraryId: TLLibraryId, query: string) => boolean;
     readonly moveItem?: (itemId: TLLibraryItemId, toLibraryId: TLLibraryId) => Promise<TLLibraryItemId>;
     readonly moveLibraryInDocument?: (libraryId: TLLibraryId, direction: 'down' | 'up') => Promise<void>;
-    readonly moveLibraryInDocumentTo?: (libraryId: TLLibraryId, position: {
-        before: null | TLLibraryId;
-    }) => Promise<void>;
     readonly removeDeletesLibrary?: (libraryId: TLLibraryId) => boolean;
     readonly removeLibraryFromDocument?: (libraryId: TLLibraryId) => Promise<void>;
     // (undocumented)
@@ -272,10 +269,6 @@ export class InMemoryLibrarySource implements LibrarySource {
     moveItem(itemId: TLLibraryItemId, toLibraryId: TLLibraryId): Promise<TLLibraryItemId>;
     // (undocumented)
     readonly moveLibraryInDocument?: (libraryId: TLLibraryId, direction: 'down' | 'up') => Promise<void>;
-    // (undocumented)
-    readonly moveLibraryInDocumentTo?: (libraryId: TLLibraryId, position: {
-        before: null | TLLibraryId;
-    }) => Promise<void>;
     // (undocumented)
     readonly removeLibraryFromDocument?: (libraryId: TLLibraryId) => Promise<void>;
     // (undocumented)
@@ -720,9 +713,6 @@ export interface LibrarySource {
     mayHaveItemsMatching?(libraryId: TLLibraryId, query: string): boolean;
     moveItem?(itemId: TLLibraryItemId, toLibraryId: TLLibraryId): Promise<TLLibraryItemId>;
     moveLibraryInDocument?(libraryId: TLLibraryId, direction: 'down' | 'up'): Promise<void>;
-    moveLibraryInDocumentTo?(libraryId: TLLibraryId, position: {
-        before: null | TLLibraryId;
-    }): Promise<void>;
     removeDeletesLibrary?(libraryId: TLLibraryId): boolean;
     removeLibraryFromDocument?(libraryId: TLLibraryId): Promise<void>;
     // (undocumented)

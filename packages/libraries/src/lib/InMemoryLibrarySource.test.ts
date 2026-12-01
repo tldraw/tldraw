@@ -662,27 +662,6 @@ describe('InMemoryLibrarySource shown in a document', () => {
 		expect(source.can('moveLibraryDown', kit)).toBe(false)
 	})
 
-	it('moves a library to before another, or to the end, among those that move', async () => {
-		const source = setUp()
-		await source.addLibraryToDocument!(pack)
-		await source.addLibraryToDocument!(kit)
-		const moving = () => names(source.getLibraries()).filter((name) => name !== 'My stash')
-		expect(moving()).toEqual(['Prefabs', 'Kit', 'Board'])
-
-		await source.moveLibraryInDocumentTo!(board, { before: pack })
-		expect(moving()).toEqual(['Board', 'Prefabs', 'Kit'])
-		expect(names(source.getLibraries())).toEqual(['My stash', 'Board', 'Prefabs', 'Kit'])
-		await source.moveLibraryInDocumentTo!(board, { before: null })
-		expect(moving()).toEqual(['Prefabs', 'Kit', 'Board'])
-
-		await expect(source.moveLibraryInDocumentTo!(mine, { before: pack })).rejects.toThrow(
-			LibraryPermissionError
-		)
-		await expect(source.moveLibraryInDocumentTo!(pack, { before: mine })).rejects.toThrow(
-			LibraryPermissionError
-		)
-	})
-
 	it('removes only added libraries', async () => {
 		const source = setUp()
 		expect(source.can('removeLibraryFromDocument', board)).toBe(false)

@@ -48,7 +48,6 @@ export class TrackedLibrarySource implements LibrarySource {
 	readonly removeLibraryFromDocument?: LibrarySource['removeLibraryFromDocument']
 	readonly removeDeletesLibrary?: LibrarySource['removeDeletesLibrary']
 	readonly moveLibraryInDocument?: LibrarySource['moveLibraryInDocument']
-	readonly moveLibraryInDocumentTo?: LibrarySource['moveLibraryInDocumentTo']
 	private readonly fileId: string | undefined
 	private readonly eventSource: TLAppUiEventSource
 
@@ -155,16 +154,6 @@ export class TrackedLibrarySource implements LibrarySource {
 				await this.watch(
 					{ action: 'reorder-file-libraries' },
 					moveLibraryInDocument(libraryId, direction)
-				)
-				this.track('reorder-file-libraries')
-			}
-		}
-		if (source.moveLibraryInDocumentTo) {
-			const moveLibraryInDocumentTo = source.moveLibraryInDocumentTo.bind(source)
-			this.moveLibraryInDocumentTo = async (libraryId, position) => {
-				await this.watch(
-					{ action: 'reorder-file-libraries' },
-					moveLibraryInDocumentTo(libraryId, position)
 				)
 				this.track('reorder-file-libraries')
 			}

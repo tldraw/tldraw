@@ -422,7 +422,7 @@ it("loads an unfolded library once it scrolls near the panel's view, with one ob
 				private callback: (entries: Partial<IntersectionObserverEntry>[]) => void,
 				options?: IntersectionObserverInit
 			) {
-				// The sections' own observers, for their stuck headers, have no margin.
+				// The observer for the sections' stuck headers has no margin.
 				this.near = !!options && !!options.rootMargin
 				if (this.near) roots.push(options && options.root)
 			}

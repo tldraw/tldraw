@@ -16,7 +16,7 @@ import { useLibrariesComponentOverrides } from './libraries-components'
 import { LibraryItems } from './library-items'
 import { LibrarySectionHeader as DefaultLibrarySectionHeader } from './library-section-header'
 import { useLongPress } from './long-press'
-import { useHasBeenNearView } from './near-view'
+import { useHasBeenNearView, useStuckMarker } from './near-view'
 import type { PrepareItemContent } from './save-shapes'
 import { activeLibraryId, collapsedLibraryIds } from './state'
 import { useItemOrdering } from './use-item-ordering'
@@ -82,28 +82,12 @@ export function LibrarySection({
 	// button. A 1px sentinel at the section's top has left the scroller's top edge by then; the
 	// header can't be watched itself, as the first one rests where it sticks.
 	const top = useRef<HTMLDivElement | null>(null)
-	useEffect(() => {
-		const section = ref.current
-		const scroller = section && section.closest('.tlui-libraries-sections')
-		if (!section || !scroller || !top.current || typeof IntersectionObserver === 'undefined') return
-		const observer = new IntersectionObserver(
-			(entries) => {
-				const entry = entries[entries.length - 1]
-				const stuck =
-					!entry.isIntersecting &&
-					!!entry.rootBounds &&
-					entry.boundingClientRect.bottom <= entry.rootBounds.top
-				section.toggleAttribute('data-stuck', stuck)
-			},
-			{ root: scroller }
-		)
-		observer.observe(top.current)
-		return () => observer.disconnect()
-	}, [])
+	useStuckMarker(element, top)
 
 	// Where the section was when it was last moved up or down, until it has moved: the panel then
 	// scrolls by as much, so it stays under the pointer rather than jumping away with its menu.
 	const topBeforeMove = useRef<number | null>(null)
+	const forgetTop = useRef<number | undefined>(undefined)
 	useLayoutEffect(() => {
 		const el = ref.current
 		if (!el || topBeforeMove.current === null) return
@@ -121,7 +105,9 @@ export function LibrarySection({
 		(() => {
 			if (ref.current) topBeforeMove.current = ref.current.getBoundingClientRect().top
 			// A move that fails, or changes nothing, mustn't leave a later layout change scrolling the panel.
-			editor.timers.setTimeout(() => (topBeforeMove.current = null), 1000)
+			// The last move's timer is dropped, or it would end this one's wait early.
+			clearTimeout(forgetTop.current)
+			forgetTop.current = editor.timers.setTimeout(() => (topBeforeMove.current = null), 1000)
 			move()
 		})
 
@@ -151,7 +137,6 @@ export function LibrarySection({
 		<section
 			ref={setRef}
 			className="tlui-libraries-section"
-			data-library-id={libraryId}
 			style={depth > 0 ? ({ '--tlui-libraries-section-depth': depth } as CSSProperties) : undefined}
 			{...headerPress}
 			onPointerDown={(e) => {

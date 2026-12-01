@@ -95,30 +95,6 @@ describe('TldrawAppFileLibrariesSource', () => {
 		expect(source.can('moveLibraryUp', kit.id)).toBe(false)
 	})
 
-	it('moves a library to before another, or to the end, among those added to the file', async () => {
-		const { backend, libraries, source } = setUp()
-		libraries.ensureDefaultLibrary()
-		const kit = await libraries.createLibrary('Kit', { ownerId: 'acme' })
-		const icons = await libraries.createLibrary('Icons', { ownerId: 'acme' })
-		const notes = await libraries.createLibrary('Notes', { ownerId: 'acme' })
-		for (const library of [kit, icons, notes]) await source.addLibraryToDocument(library.id)
-		const added = () => names(source.getLibraries()).filter((name) => name !== 'My stash')
-
-		await source.moveLibraryInDocumentTo(notes.id, { before: kit.id })
-		expect(added()).toEqual(['Notes', 'Kit', 'Icons'])
-		await source.moveLibraryInDocumentTo(notes.id, { before: null })
-		expect(added()).toEqual(['Kit', 'Icons', 'Notes'])
-
-		const [mine] = source.getLibraries()
-		await expect(source.moveLibraryInDocumentTo(mine.id, { before: kit.id })).rejects.toThrow(
-			LibraryPermissionError
-		)
-		backend.readOnlyFiles.add('file-a')
-		await expect(source.moveLibraryInDocumentTo(kit.id, { before: null })).rejects.toThrow(
-			LibraryPermissionError
-		)
-	})
-
 	it("never moves the user's default, even once it's added to the file", async () => {
 		const { backend, libraries, source } = setUp()
 		libraries.ensureDefaultLibrary()

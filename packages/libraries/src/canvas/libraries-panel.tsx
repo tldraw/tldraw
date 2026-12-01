@@ -38,7 +38,6 @@ import { useIsPhone } from './use-is-phone'
 import { useLibraryItemDrag } from './use-item-drag'
 import { useItemOrdering } from './use-item-ordering'
 import { useLibraries } from './use-libraries'
-import { useLibraryReorder } from './use-library-reorder'
 import { usePlaceItem } from './use-place-item'
 
 const messages = defineMessages({
@@ -159,7 +158,6 @@ function LibrariesPanelContent({
 	if (browsing && (!open || !isPhone)) setBrowsing(false)
 	const browseMoreRef = useRef<HTMLButtonElement>(null)
 	const [sectionsElement, setSectionsElement] = useState<HTMLDivElement | null>(null)
-	useLibraryReorder(source, sectionsElement)
 	const backFromBrowse = useRef(false)
 	useLayoutEffect(() => {
 		if (browsing || !backFromBrowse.current) return

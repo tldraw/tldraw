@@ -348,16 +348,6 @@ export interface LibrarySource {
 	 * `'moveLibraryUp'` or `'moveLibraryDown'` whether it has anywhere to go.
 	 */
 	moveLibraryInDocument?(libraryId: TLLibraryId, direction: 'up' | 'down'): Promise<void>
-	/**
-	 * Moves a library to just before another among the libraries that move in this document, or
-	 * to their end with `before` null, as {@link LibrarySource.moveLibraryInDocument} does one
-	 * place at a time. Both must be libraries that can move up or down. Optional: without it the
-	 * panel's libraries can't be dragged into a new order.
-	 */
-	moveLibraryInDocumentTo?(
-		libraryId: TLLibraryId,
-		position: { before: TLLibraryId | null }
-	): Promise<void>
 }
 
 /**
