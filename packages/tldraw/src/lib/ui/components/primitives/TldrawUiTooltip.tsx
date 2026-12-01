@@ -48,6 +48,7 @@ interface TooltipData {
 type TooltipState =
 	| { name: 'idle' }
 	| { name: 'pointer_down' }
+	| { name: 'waiting_to_show'; tooltip: TooltipData; timeoutId: number }
 	| { name: 'showing'; tooltip: TooltipData }
 	| { name: 'waiting_to_hide'; tooltip: TooltipData; timeoutId: number }
 
@@ -55,9 +56,16 @@ type TooltipState =
 type TooltipEvent =
 	| { type: 'pointer_down' }
 	| { type: 'pointer_up' }
-	| { type: 'show'; tooltip: TooltipData }
+	| { type: 'show'; tooltip: TooltipData; editor: Editor | null }
 	| { type: 'hide'; tooltipId: string; editor: Editor | null; instant: boolean }
 	| { type: 'hide_all' }
+
+function setTooltipTimeout(editor: Editor | null, handler: () => void, ms: number): number {
+	if (editor) return editor.timers.setTimeout(handler, ms)
+	// Tooltips also render outside of an editor, where there are no editor timers to use.
+	// eslint-disable-next-line no-restricted-globals
+	return setTimeout(handler, ms) as unknown as number
+}
 
 // Singleton tooltip manager using explicit state machine
 class TooltipManager {
@@ -73,9 +81,7 @@ class TooltipManager {
 		switch (event.type) {
 			case 'pointer_down': {
 				// Transition to pointer_down from any state
-				if (currentState.name === 'waiting_to_hide') {
-					clearTimeout(currentState.timeoutId)
-				}
+				this.clearPendingTimeout(currentState)
 				this.state.set({ name: 'pointer_down' })
 				break
 			}
@@ -94,18 +100,42 @@ class TooltipManager {
 					return
 				}
 
-				// Clear any existing timeout if transitioning from waiting_to_hide
-				if (currentState.name === 'waiting_to_hide') {
-					clearTimeout(currentState.timeoutId)
+				this.clearPendingTimeout(currentState)
+
+				const { tooltip, editor } = event
+
+				// A tooltip that is already up hands over to the next one without the delay.
+				const isTooltipUp =
+					currentState.name === 'showing' || currentState.name === 'waiting_to_hide'
+				if (isTooltipUp || tooltip.delayDuration <= 0) {
+					this.state.set({ name: 'showing', tooltip })
+					break
 				}
 
-				// Transition to showing state
-				this.state.set({ name: 'showing', tooltip: event.tooltip })
+				const timeoutId = setTooltipTimeout(
+					editor,
+					() => {
+						const state = this.state.get()
+						if (state.name === 'waiting_to_show' && state.tooltip.id === tooltip.id) {
+							this.state.set({ name: 'showing', tooltip })
+						}
+					},
+					tooltip.delayDuration
+				)
+				this.state.set({ name: 'waiting_to_show', tooltip, timeoutId })
 				break
 			}
 
 			case 'hide': {
 				const { tooltipId, editor, instant } = event
+
+				// Leaving before the tooltip appears cancels it. Lingering, as a visible tooltip
+				// does, would let it appear after the pointer had gone.
+				if (currentState.name === 'waiting_to_show' && currentState.tooltip.id === tooltipId) {
+					clearTimeout(currentState.timeoutId)
+					this.state.set({ name: 'idle' })
+					break
+				}
 
 				// Only hide if the tooltip matches
 				if (currentState.name === 'showing' && currentState.tooltip.id === tooltipId) {
@@ -139,9 +169,7 @@ class TooltipManager {
 			}
 
 			case 'hide_all': {
-				if (currentState.name === 'waiting_to_hide') {
-					clearTimeout(currentState.timeoutId)
-				}
+				this.clearPendingTimeout(currentState)
 				// Preserve pointer_down state if that's the current state
 				if (currentState.name === 'pointer_down') {
 					return
@@ -149,6 +177,12 @@ class TooltipManager {
 				this.state.set({ name: 'idle' })
 				break
 			}
+		}
+	}
+
+	private clearPendingTimeout(state: TooltipState) {
+		if (state.name === 'waiting_to_show' || state.name === 'waiting_to_hide') {
+			clearTimeout(state.timeoutId)
 		}
 	}
 
@@ -179,7 +213,7 @@ export interface TldrawUiTooltipProviderProps {
 /** @public @react */
 export function TldrawUiTooltipProvider({ children }: TldrawUiTooltipProviderProps) {
 	return (
-		<_Tooltip.Provider skipDelayDuration={700}>
+		<_Tooltip.Provider>
 			<TooltipSingletonContext.Provider value={true}>
 				{children}
 				<TooltipSingleton />
@@ -192,7 +226,6 @@ export function TldrawUiTooltipProvider({ children }: TldrawUiTooltipProviderPro
 function TooltipSingleton() {
 	const [isOpen, setIsOpen] = useState(false)
 	const triggerRef = useRef<HTMLDivElement>(null)
-	const isFirstShowRef = useRef(true)
 	const editor = useMaybeEditor()
 	const dir = useDirection()
 
@@ -256,8 +289,6 @@ function TooltipSingleton() {
 
 	// Update open state and trigger position
 	useEffect(() => {
-		// eslint-disable-next-line no-restricted-globals
-		let timer: ReturnType<typeof setTimeout> | null = null
 		if (currentTooltip && triggerRef.current) {
 			// Position the invisible trigger element over the active element
 			const activeRect = currentTooltip.targetElement.getBoundingClientRect()
@@ -276,28 +307,9 @@ function TooltipSingleton() {
 			trigger.style.pointerEvents = 'none'
 			trigger.style.zIndex = '9999'
 
-			// Handle delay for first show
-			if (isFirstShowRef.current) {
-				// eslint-disable-next-line no-restricted-globals
-				timer = setTimeout(() => {
-					setIsOpen(true)
-					isFirstShowRef.current = false
-				}, currentTooltip.delayDuration)
-			} else {
-				// Subsequent tooltips show immediately
-				setIsOpen(true)
-			}
+			setIsOpen(true)
 		} else {
-			// Hide tooltip immediately
 			setIsOpen(false)
-			// Reset first show state after tooltip is hidden
-			isFirstShowRef.current = true
-		}
-
-		return () => {
-			if (timer !== null) {
-				clearTimeout(timer)
-			}
 		}
 	}, [currentTooltip])
 
@@ -373,7 +385,7 @@ export const TldrawUiTooltip = forwardRef<HTMLButtonElement, TldrawUiTooltipProp
 
 		const delayDurationToUse = enhancedA11yMode
 			? 0
-			: (delayDuration ?? (editor?.options.tooltipDelayMs || DEFAULT_TOOLTIP_DELAY_MS))
+			: (delayDuration ?? editor?.options.tooltipDelayMs ?? DEFAULT_TOOLTIP_DELAY_MS)
 
 		// Fallback to old behavior if no provider
 		if (!hasProvider || enhancedA11yMode) {
@@ -413,6 +425,7 @@ export const TldrawUiTooltip = forwardRef<HTMLButtonElement, TldrawUiTooltipProp
 		const show = (targetElement: HTMLElement) => {
 			tooltipManager.handleEvent({
 				type: 'show',
+				editor,
 				tooltip: {
 					id: tooltipId.current,
 					content,
