@@ -310,7 +310,6 @@ export interface ArrowShapeOptions extends ShapeOptionsWithDisplayValues<TLArrow
     readonly pointingPreciseTimeout: number;
     shouldBeExact(editor: Editor, isPrecise: boolean): boolean;
     shouldIgnoreTargets(editor: Editor): boolean;
-    readonly showTextOutline: boolean;
 }
 
 // @public (undocumented)
@@ -2145,8 +2144,6 @@ export function FrameToolbarItem(): JSX.Element;
 // @public (undocumented)
 export interface GeoShapeOptions extends ShapeOptionsWithDisplayValues<TLGeoShape, GeoShapeUtilDisplayValues> {
     customGeoTypes?: Record<string, GeoTypeDefinition>;
-    // (undocumented)
-    showTextOutline: boolean;
 }
 
 // @public (undocumented)
@@ -3269,7 +3266,7 @@ export interface PathBuilderToDOpts {
 export const PlainTextArea: React_3.ForwardRefExoticComponent<TextAreaProps & React_3.RefAttributes<HTMLTextAreaElement>>;
 
 // @public
-export const PlainTextLabel: React_3.MemoExoticComponent<({ shapeId, type, text: plaintext, labelColor, fontFamily, fontSize, lineHeight, textAlign, verticalAlign, wrap, isSelected, padding, onKeyDown: handleKeyDownCustom, classNamePrefix, style, textWidth, textHeight, showTextOutline, }: PlainTextLabelProps) => JSX.Element | null>;
+export const PlainTextLabel: React_3.MemoExoticComponent<({ shapeId, type, text: plaintext, labelColor, fontFamily, fontSize, lineHeight, textAlign, verticalAlign, wrap, isSelected, padding, onKeyDown: handleKeyDownCustom, classNamePrefix, style, textWidth, textHeight, }: PlainTextLabelProps) => JSX.Element | null>;
 
 // @public (undocumented)
 export interface PlainTextLabelProps {
@@ -3293,8 +3290,6 @@ export interface PlainTextLabelProps {
     padding?: number;
     // (undocumented)
     shapeId: TLShapeId;
-    // (undocumented)
-    showTextOutline?: boolean;
     // (undocumented)
     style?: React_3.CSSProperties;
     // (undocumented)
@@ -3405,7 +3400,7 @@ export function RhombusToolbarItem(): JSX.Element;
 export const RichTextArea: React_3.ForwardRefExoticComponent<TextAreaProps & React_3.RefAttributes<HTMLDivElement>>;
 
 // @public
-export const RichTextLabel: React_3.MemoExoticComponent<({ shapeId, type, richText, labelColor, fontFamily, checkboxStyle, fontSize, lineHeight, textAlign, verticalAlign, wrap, isSelected, padding, onKeyDown: handleKeyDownCustom, classNamePrefix, style, textWidth, textHeight, hasCustomTabBehavior, showTextOutline, }: RichTextLabelProps) => JSX.Element | null>;
+export const RichTextLabel: React_3.MemoExoticComponent<({ shapeId, type, richText, labelColor, fontFamily, checkboxStyle, fontSize, lineHeight, textAlign, verticalAlign, wrap, isSelected, padding, onKeyDown: handleKeyDownCustom, classNamePrefix, style, textWidth, textHeight, hasCustomTabBehavior, }: RichTextLabelProps) => JSX.Element | null>;
 
 // @public (undocumented)
 export interface RichTextLabelProps {
@@ -3435,8 +3430,6 @@ export interface RichTextLabelProps {
     // (undocumented)
     shapeId: TLShapeId;
     // (undocumented)
-    showTextOutline?: boolean;
-    // (undocumented)
     style?: React_3.CSSProperties;
     // (undocumented)
     textAlign: 'center' | 'end' | 'start';
@@ -3455,7 +3448,7 @@ export interface RichTextLabelProps {
 }
 
 // @public
-export function RichTextSVG({ bounds, richText, fontSize, fontFamily, checkboxStyle, lineHeight, textAlign, verticalAlign, wrap, labelColor, padding, showTextOutline, }: RichTextSVGProps): JSX.Element;
+export function RichTextSVG({ bounds, richText, fontSize, fontFamily, checkboxStyle, lineHeight, textAlign, verticalAlign, wrap, labelColor, padding, }: RichTextSVGProps): JSX.Element;
 
 // @public (undocumented)
 export interface RichTextSVGProps {
@@ -3474,8 +3467,6 @@ export interface RichTextSVGProps {
     padding: number;
     // (undocumented)
     richText: TLRichText_2;
-    // (undocumented)
-    showTextOutline?: boolean;
     // (undocumented)
     textAlign: 'center' | 'end' | 'start';
     // (undocumented)
@@ -3912,7 +3903,6 @@ export interface TextAreaProps {
 // @public (undocumented)
 export interface TextShapeOptions extends ShapeOptionsWithDisplayValues<TLTextShape, TextShapeUtilDisplayValues> {
     extraArrowHorizontalPadding: number;
-    showTextOutline: boolean;
 }
 
 // @public (undocumented)
