@@ -1,9 +1,10 @@
-import { act, fireEvent, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { vi } from 'vitest'
 import { Tldraw } from '../../lib/Tldraw'
 import {
 	hideAllTooltips,
 	TldrawUiTooltip,
+	TldrawUiTooltipProvider,
 } from '../../lib/ui/components/primitives/TldrawUiTooltip'
 import { renderTldrawComponentWithEditor } from '../testutils/renderTldrawComponent'
 
@@ -120,10 +121,65 @@ describe('tooltip timing', () => {
 		expect(isShowing('Tip A')).toBe(false)
 	})
 
+	it('does not show a tooltip that was hidden with hideAllTooltips during the delay', async () => {
+		await setup()
+		enter('a')
+		wait(DELAY - 100)
+		act(() => hideAllTooltips())
+		wait(DELAY)
+		expect(isShowing('Tip A')).toBe(false)
+	})
+
+	it('does not leave cancelled delays tracked by the editor', async () => {
+		const { editor } = await setup()
+		const clearTimeoutSpy = vi.spyOn(editor.timers, 'clearTimeout')
+		enter('a')
+		wait(DELAY - 100)
+		leave('a')
+		expect(clearTimeoutSpy).toHaveBeenCalledTimes(1)
+	})
+
 	it('shows tooltips at once when the tooltipDelayMs option is 0', async () => {
 		await setup({ tooltipDelayMs: 0 })
 		enter('a')
 		wait(0)
 		expect(isShowing('Tip A')).toBe(true)
+	})
+})
+
+describe('tooltip timing outside of an editor', () => {
+	function setupWithoutEditor() {
+		render(
+			<TldrawUiTooltipProvider>
+				<TldrawUiTooltip content="Tip A" delayDuration={DELAY}>
+					<button data-testid="a">a</button>
+				</TldrawUiTooltip>
+				<TldrawUiTooltip content="Tip B" delayDuration={DELAY}>
+					<button data-testid="b">b</button>
+				</TldrawUiTooltip>
+			</TldrawUiTooltipProvider>
+		)
+		vi.useFakeTimers()
+	}
+
+	it('never shows a tooltip the pointer left before the delay was up', () => {
+		setupWithoutEditor()
+		enter('a')
+		wait(DELAY - 150)
+		leave('a')
+		wait(DELAY + LINGER)
+		expect(isShowing('Tip A')).toBe(false)
+	})
+
+	it('swaps to a neighbouring tooltip without the delay', () => {
+		setupWithoutEditor()
+		enter('a')
+		wait(DELAY)
+		expect(isShowing('Tip A')).toBe(true)
+		// One pointer move from a to b, as the browser reports it.
+		fireEvent.mouseOut(screen.getByTestId('a'), { relatedTarget: screen.getByTestId('b') })
+		fireEvent.mouseOver(screen.getByTestId('b'), { relatedTarget: screen.getByTestId('a') })
+		wait(0)
+		expect(isShowing('Tip B')).toBe(true)
 	})
 })

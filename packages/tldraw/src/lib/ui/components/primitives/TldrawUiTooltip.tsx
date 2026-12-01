@@ -48,9 +48,9 @@ interface TooltipData {
 type TooltipState =
 	| { name: 'idle' }
 	| { name: 'pointer_down' }
-	| { name: 'waiting_to_show'; tooltip: TooltipData; timeoutId: number }
+	| { name: 'waiting_to_show'; tooltip: TooltipData; cancel(): void }
 	| { name: 'showing'; tooltip: TooltipData }
-	| { name: 'waiting_to_hide'; tooltip: TooltipData; timeoutId: number }
+	| { name: 'waiting_to_hide'; tooltip: TooltipData; cancel(): void }
 
 // State machine events
 type TooltipEvent =
@@ -60,11 +60,17 @@ type TooltipEvent =
 	| { type: 'hide'; tooltipId: string; editor: Editor | null; instant: boolean }
 	| { type: 'hide_all' }
 
-function setTooltipTimeout(editor: Editor | null, handler: () => void, ms: number): number {
-	if (editor) return editor.timers.setTimeout(handler, ms)
+/** Returns a function that cancels the timeout. */
+function setTooltipTimeout(editor: Editor | null, handler: () => void, ms: number) {
+	if (editor) {
+		const id = editor.timers.setTimeout(handler, ms)
+		// The global clearTimeout would leave the id tracked for the life of the editor.
+		return () => editor.timers.clearTimeout(id)
+	}
 	// Tooltips also render outside of an editor, where there are no editor timers to use.
 	// eslint-disable-next-line no-restricted-globals
-	return setTimeout(handler, ms) as unknown as number
+	const id = setTimeout(handler, ms)
+	return () => clearTimeout(id)
 }
 
 // Singleton tooltip manager using explicit state machine
@@ -105,14 +111,13 @@ class TooltipManager {
 				const { tooltip, editor } = event
 
 				// A tooltip that is already up hands over to the next one without the delay.
-				const isTooltipUp =
-					currentState.name === 'showing' || currentState.name === 'waiting_to_hide'
+				const isTooltipUp = this.getCurrentTooltipData() !== null
 				if (isTooltipUp || tooltip.delayDuration <= 0) {
 					this.state.set({ name: 'showing', tooltip })
 					break
 				}
 
-				const timeoutId = setTooltipTimeout(
+				const cancel = setTooltipTimeout(
 					editor,
 					() => {
 						const state = this.state.get()
@@ -122,7 +127,7 @@ class TooltipManager {
 					},
 					tooltip.delayDuration
 				)
-				this.state.set({ name: 'waiting_to_show', tooltip, timeoutId })
+				this.state.set({ name: 'waiting_to_show', tooltip, cancel })
 				break
 			}
 
@@ -132,25 +137,29 @@ class TooltipManager {
 				// Leaving before the tooltip appears cancels it. Lingering, as a visible tooltip
 				// does, would let it appear after the pointer had gone.
 				if (currentState.name === 'waiting_to_show' && currentState.tooltip.id === tooltipId) {
-					clearTimeout(currentState.timeoutId)
+					currentState.cancel()
 					this.state.set({ name: 'idle' })
 					break
 				}
 
 				// Only hide if the tooltip matches
 				if (currentState.name === 'showing' && currentState.tooltip.id === tooltipId) {
-					if (editor && !instant) {
+					if (!instant) {
 						// Transition to waiting_to_hide state
-						const timeoutId = editor.timers.setTimeout(() => {
-							const state = this.state.get()
-							if (state.name === 'waiting_to_hide' && state.tooltip.id === tooltipId) {
-								this.state.set({ name: 'idle' })
-							}
-						}, 300)
+						const cancel = setTooltipTimeout(
+							editor,
+							() => {
+								const state = this.state.get()
+								if (state.name === 'waiting_to_hide' && state.tooltip.id === tooltipId) {
+									this.state.set({ name: 'idle' })
+								}
+							},
+							300
+						)
 						this.state.set({
 							name: 'waiting_to_hide',
 							tooltip: currentState.tooltip,
-							timeoutId,
+							cancel,
 						})
 					} else {
 						this.state.set({ name: 'idle' })
@@ -161,7 +170,7 @@ class TooltipManager {
 				) {
 					// Already waiting to hide, make it instant if requested
 					if (instant) {
-						clearTimeout(currentState.timeoutId)
+						currentState.cancel()
 						this.state.set({ name: 'idle' })
 					}
 				}
@@ -182,7 +191,7 @@ class TooltipManager {
 
 	private clearPendingTimeout(state: TooltipState) {
 		if (state.name === 'waiting_to_show' || state.name === 'waiting_to_hide') {
-			clearTimeout(state.timeoutId)
+			state.cancel()
 		}
 	}
 
