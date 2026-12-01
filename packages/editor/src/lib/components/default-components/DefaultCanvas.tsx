@@ -64,34 +64,6 @@ export function DefaultCanvas({ className }: TLCanvasComponentProps) {
 		[editor]
 	)
 
-	const rMemoizedStuff = useRef({ lodDisableTextOutline: false, canUpdateTextOutline: true })
-
-	useQuickReactor(
-		'set text outline',
-		function setTextOutline() {
-			if (rMemoizedStuff.current.canUpdateTextOutline) {
-				if (tlenv.isSafari) {
-					// We don't allow text outlines on safari for performance reasons
-					container.style.setProperty('--tl-text-outline', 'none')
-					rMemoizedStuff.current.canUpdateTextOutline = false // will prevent this check in the future
-				} else {
-					const efficientZoom = editor.getEfficientZoomLevel()
-					// If we're zoomed way out, and have this option enabled, then we hide text outline
-					const lodDisableTextOutline = efficientZoom < editor.options.textShadowLod
-					// Skip the style update if the property is the same as it was before
-					if (lodDisableTextOutline !== rMemoizedStuff.current.lodDisableTextOutline) {
-						container.style.setProperty(
-							'--tl-text-outline',
-							lodDisableTextOutline ? 'none' : `var(--tl-text-outline-reference)`
-						)
-					}
-					rMemoizedStuff.current.lodDisableTextOutline = lodDisableTextOutline
-				}
-			}
-		},
-		[editor, container]
-	)
-
 	useQuickReactor(
 		'position layers',
 		function positionLayersWhenCameraMoves() {

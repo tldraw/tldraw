@@ -1,5 +1,4 @@
 import { Box, ExtractShapeByProps, TLShapeId, resolveLineHeightPx } from '@tldraw/editor'
-import classNames from 'classnames'
 import React from 'react'
 import { PlainTextArea } from '../text/PlainTextArea'
 import { isLegacyAlign } from './legacyProps'
@@ -26,7 +25,6 @@ export interface PlainTextLabelProps {
 	textWidth?: number
 	textHeight?: number
 	padding?: number
-	showTextOutline?: boolean
 }
 
 /**
@@ -54,7 +52,6 @@ export const PlainTextLabel = React.memo(function PlainTextLabel({
 	style,
 	textWidth,
 	textHeight,
-	showTextOutline = true,
 }: PlainTextLabelProps) {
 	const { rInput, isEmpty, isEditing, isReadyForEditing, ...editableTextRest } =
 		useEditablePlainText(shapeId, type, plaintext)
@@ -113,13 +110,7 @@ export const PlainTextLabel = React.memo(function PlainTextLabel({
 					height: textHeight ? Math.ceil(textHeight) : undefined,
 				}}
 			>
-				<div
-					className={classNames(
-						`${cssPrefix} tl-text tl-text-content`,
-						showTextOutline ? 'tl-text__outline' : 'tl-text__no-outline'
-					)}
-					dir="auto"
-				>
+				<div className={`${cssPrefix} tl-text tl-text-content`} dir="auto">
 					{finalPlainText.split('\n').map((lineOfText, index) => (
 						<div key={index} dir="auto">
 							{lineOfText}

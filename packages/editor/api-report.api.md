@@ -792,7 +792,6 @@ export const defaultTldrawOptions: {
     readonly spacebarPanning: true;
     readonly temporaryAssetPreviewLifetimeMs: 180000;
     readonly text: {};
-    readonly textShadowLod: 0.35;
     readonly tooltipDelayMs: 700;
     readonly trustedLinkProtocols: readonly ["http:", "https:", "mailto:", "claude:", "codex:", "cursor:", "discord:", "figma:", "jetbrains:", "linear:", "notion:", "obsidian:", "slack:", "spotify:", "vscode:", "windsurf:", "zed:"];
     readonly uiCoarseDragDistanceSquared: 625;
@@ -3957,8 +3956,6 @@ export interface TldrawOptions {
     readonly spacebarPanning: boolean;
     readonly temporaryAssetPreviewLifetimeMs: number;
     readonly text: TLTextOptions;
-    // (undocumented)
-    readonly textShadowLod: number;
     // (undocumented)
     readonly tooltipDelayMs: number;
     readonly trustedLinkProtocols: readonly string[];

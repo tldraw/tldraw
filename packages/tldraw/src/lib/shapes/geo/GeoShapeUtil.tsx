@@ -132,7 +132,6 @@ export interface GeoShapeOptions extends ShapeOptionsWithDisplayValues<
 	TLGeoShape,
 	GeoShapeUtilDisplayValues
 > {
-	showTextOutline: boolean
 	/**
 	 * A map of custom geo type definitions. Each key becomes a new value for
 	 * {@link @tldraw/editor#GeoShapeGeoStyle} that can be used in the style panel
@@ -193,7 +192,6 @@ export class GeoShapeUtil extends BaseBoxShapeUtil<TLGeoShape> {
 	}
 
 	override options: GeoShapeOptions = {
-		showTextOutline: true,
 		getDefaultDisplayValues(_editor, shape, theme, colorMode): GeoShapeUtilDisplayValues {
 			const { color, size, labelColor, fill, align, verticalAlign, font } = shape.props
 			const colors = theme.colors[colorMode]
@@ -433,7 +431,6 @@ export class GeoShapeUtil extends BaseBoxShapeUtil<TLGeoShape> {
 							isSelected={isOnlySelected}
 							labelColor={dv.labelColor}
 							wrap
-							showTextOutline={this.options.showTextOutline}
 							style={
 								shape.props.scale !== 1
 									? {
@@ -499,7 +496,6 @@ export class GeoShapeUtil extends BaseBoxShapeUtil<TLGeoShape> {
 					verticalAlign={dv.labelVerticalAlign}
 					labelColor={dv.labelColor}
 					padding={dv.labelPadding}
-					showTextOutline={this.options.showTextOutline}
 					bounds={bounds}
 					richText={richText}
 				/>

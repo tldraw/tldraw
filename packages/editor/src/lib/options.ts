@@ -95,7 +95,6 @@ export interface TldrawOptions {
 	readonly coarseHandleRadius: number
 	readonly handleRadius: number
 	readonly longPressDurationMs: number
-	readonly textShadowLod: number
 	readonly adjacentShapeMargin: number
 	readonly flattenImageBoundsExpand: number
 	readonly flattenImageBoundsPadding: number
@@ -338,7 +337,6 @@ export const defaultTldrawOptions = {
 	coarseHandleRadius: 20,
 	handleRadius: 12,
 	longPressDurationMs: 500,
-	textShadowLod: 0.35,
 	adjacentShapeMargin: 10,
 	flattenImageBoundsExpand: 64,
 	flattenImageBoundsPadding: 16,
