@@ -1,6 +1,13 @@
-import { createComment, createCommentThread, TLPageId, toRichText } from '@tldraw/tlschema'
+import {
+	createComment,
+	createCommentThread,
+	TLComment,
+	TLPageId,
+	TLShape,
+	toRichText,
+} from '@tldraw/tlschema'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { checkFileRecords } from './authorizeFileRecord'
+import { authorizeFileRecord, checkFileRecords } from './authorizeFileRecord'
 import { TLFileDurableObject } from './TLFileDurableObject'
 
 vi.mock('cloudflare:workers', () => ({ DurableObject: class {} }))
@@ -39,10 +46,12 @@ async function harness(saved = new Map<string, unknown>()) {
 		maybeAssociateFileAssets: vi.fn(),
 	})
 	const { options } = await object.getRoom()
+	const auth = options.authorizeRecord as typeof authorizeFileRecord
 	const check = options.onBeforeCommit as typeof checkFileRecords
 	points.length = 0
 	return {
 		object,
+		auth,
 		check,
 		points,
 		warnings,
@@ -51,76 +60,112 @@ async function harness(saved = new Map<string, unknown>()) {
 		},
 	}
 }
-function point(reason: string, count = 1) {
+const session = {
+	sessionId: 'secret-session',
+	isReadonly: false,
+	meta: { userId: 'alice', storeId: 'secret-store' },
+}
+const note = (userId: string) =>
+	({
+		id: 'shape:secret',
+		typeName: 'shape',
+		type: 'note',
+		props: { textLastEditedBy: userId },
+	}) as TLShape
+
+function point(type: string, operation: string, shapeType: string, count = 1) {
 	return {
-		blobs: ['record_vetoed', 'test-worker', 'push', 'reject', reason],
+		blobs: ['record_vetoed', 'test-worker', type, operation, shapeType],
 		indexes: ['durable-object-id'],
 		doubles: [count],
 	}
 }
-
-const pageId = 'page:test' as TLPageId
-const thread = createCommentThread({ pageId, anchor: { type: 'page' }, createdBy: 'alice' })
-const comment = createComment({
-	pageId,
-	threadId: thread.id,
-	authorId: 'alice',
-	body: toRichText('Hello'),
-})
-const context = { userId: 'alice', get: () => undefined }
-// A client hard-delete of a thread, which the comment check rejects.
-const rejectedDiff = { added: {}, updated: {}, removed: { [thread.id]: thread } }
-const reason = checkFileRecords(rejectedDiff, context)!.reason
 
 afterEach(() => {
 	vi.useRealTimers()
 	vi.restoreAllMocks()
 })
 
-describe('file room rejected push telemetry', () => {
-	it('counts rejections by reason, indexed by room, and warns once', async () => {
+describe('file room record veto telemetry', () => {
+	it('indexes every create/update/delete veto by room with bounded record dimensions', async () => {
 		vi.useFakeTimers()
+		vi.spyOn(authorizeFileRecord, 'shape').mockReturnValueOnce(null).mockReturnValueOnce(null)
 		const h = await harness()
-		expect(h.check(rejectedDiff, context)).toEqual({ reason })
-		expect(h.check(rejectedDiff, context)).toEqual({ reason })
+		const { auth } = h
+		expect(auth.shape({ session, type: 'create', prev: null, next: note('bob') })).toBeNull()
+		expect(auth.shape({ session, type: 'create', prev: null, next: note('bob') })).toBeNull()
+		expect(
+			auth.shape({ session, type: 'update', prev: note('alice'), next: note('bob') })
+		).toBeNull()
+		const thread = createCommentThread({
+			pageId: 'page:test' as TLPageId,
+			anchor: { type: 'page' },
+			createdBy: 'alice',
+		})
+		const rejection = h.check(
+			{ added: {}, updated: {}, removed: { [thread.id]: thread } },
+			{ userId: 'alice', get: () => undefined }
+		)
+		expect(rejection).not.toBeNull()
 		expect(h.points).toEqual([])
 		await h.flush()
-		expect(h.points).toEqual([point(reason, 2)])
+		expect(h.points).toEqual([
+			point('shape', 'create', 'note', 2),
+			point('shape', 'update', 'note'),
+			point('push', 'reject', (rejection as { reason: string }).reason),
+		])
 		expect(h.warnings).toEqual([
 			{
 				durableObjectId: 'durable-object-id',
 				slug: 'file-id',
-				typeName: 'push',
-				operation: 'reject',
-				shapeType: reason,
+				typeName: 'shape',
+				operation: 'create',
+				shapeType: 'note',
 			},
 			{ message: 'File record vetoed', level: 'warning' },
 		])
 	})
-
-	it('batches a thousand rejections and resets the queue for the next push', async () => {
+	it('batches a thousand vetoes after authorization and resets the queue for the next push', async () => {
 		vi.useFakeTimers()
 		const h = await harness()
+		const { auth } = h
 		const waitUntil = vi.spyOn(h.object.state, 'waitUntil')
-		for (let i = 0; i < 1000; i++) h.check(rejectedDiff, context)
+		for (let i = 0; i < 1000; i++) {
+			expect(
+				auth.shape({ session, type: 'update', prev: note('alice'), next: note('bob') })
+			).toBeNull()
+		}
+		expect(h.points).toEqual([])
 		expect(waitUntil).toHaveBeenCalledTimes(1)
 		await h.flush()
-		expect(h.points).toEqual([point(reason, 1000)])
-		h.check(rejectedDiff, context)
+		expect(h.points).toEqual([point('shape', 'update', 'note', 1000)])
+		auth.shape({ session, type: 'update', prev: note('alice'), next: note('bob') })
 		await h.flush()
-		expect(h.points).toEqual([point(reason, 1000), point(reason)])
+		expect(h.points).toHaveLength(2)
+		expect(h.points[1]).toEqual(point('shape', 'update', 'note'))
+		expect(h.warnings).toHaveLength(2)
 	})
 
-	it('schedules nothing for an allowed push', async () => {
+	it('preserves allowed creates, updates, and deletes without scheduling telemetry', async () => {
 		vi.useFakeTimers()
 		const h = await harness()
+		const { auth } = h
 		const waitUntil = vi.spyOn(h.object.state, 'waitUntil')
-		expect(
-			h.check({ added: { [comment.id]: comment }, updated: {}, removed: {} }, context)
-		).toBeNull()
+		const read = vi.spyOn(h.object.storage, 'get')
+		const write = vi.spyOn(h.object.storage, 'put')
+		const capture = vi.spyOn(h.object.sentry, 'captureMessage')
+		const next = note('alice')
+		for (let i = 0; i < 1000; i++) {
+			expect(auth.shape({ session, type: 'create', prev: null, next })).toBe(next)
+			expect(auth.shape({ session, type: 'update', prev: next, next })).toBe(next)
+			expect(auth.shape({ session, type: 'delete', prev: next, next: null })).toBe(next)
+		}
 		await h.flush()
 		expect(h.points).toEqual([])
 		expect(waitUntil).not.toHaveBeenCalled()
+		expect(read).not.toHaveBeenCalled()
+		expect(write).not.toHaveBeenCalled()
+		expect(capture).not.toHaveBeenCalled()
 	})
 
 	it('retains the warning cooldown across hibernation and permits a later boot warning', async () => {
@@ -133,24 +178,83 @@ describe('file room rejected push telemetry', () => {
 		]) {
 			vi.setSystemTime(new Date('2026-01-01T00:00:00Z').getTime() + minutes * 60_000)
 			const h = await harness(saved)
-			h.check(rejectedDiff, context)
+			const { auth } = h
+			auth.shape({ session, type: 'update', prev: note('alice'), next: note('bob') })
 			await h.flush()
 			expect(h.warnings).toHaveLength(expected)
 		}
 	})
-
-	it('keeps the rejection when analytics, storage, or Sentry fail', async () => {
+	it('keeps vetoes when analytics, storage, or Sentry fail', async () => {
 		vi.useFakeTimers()
 		for (const dependency of ['analytics', 'storage', 'sentry']) {
 			const h = await harness()
+			const { auth } = h
 			const fail = () => {
 				throw new Error('telemetry unavailable')
 			}
+			const writeDataPoint = h.object.measure.writeDataPoint
 			if (dependency === 'analytics') h.object.measure.writeDataPoint = fail
 			if (dependency === 'storage') h.object.storage.put = fail
 			if (dependency === 'sentry') h.object.sentry.captureMessage = fail
-			expect(h.check(rejectedDiff, context)).toEqual({ reason })
+			expect(
+				auth.shape({ session, type: 'update', prev: note('alice'), next: note('bob') })
+			).toBeNull()
 			await expect(h.flush()).resolves.toBeUndefined()
+			if (dependency === 'analytics') {
+				h.object.measure.writeDataPoint = writeDataPoint
+				auth.shape({ session, type: 'update', prev: note('alice'), next: note('bob') })
+				await h.flush()
+				expect(h.points).toEqual([point('shape', 'update', 'note')])
+			}
 		}
+	})
+
+	it('bounds unvalidated shape types without including the client record type name', async () => {
+		vi.useFakeTimers()
+		vi.spyOn(authorizeFileRecord, 'shape').mockReturnValue(null)
+		const h = await harness()
+		const { auth } = h
+		const next = {
+			...note('bob'),
+			type: 'secret-client-content',
+			typeName: 'secret-type-name',
+		} as unknown as TLShape
+		expect(auth.shape({ session, type: 'create', prev: null, next })).toBeNull()
+		expect(h.points).toEqual([])
+		await h.flush()
+		expect(h.points).toEqual([point('shape', 'create', 'unknown')])
+		expect(h.warnings[0]).toEqual({
+			durableObjectId: 'durable-object-id',
+			slug: 'file-id',
+			typeName: 'shape',
+			operation: 'create',
+			shapeType: 'unknown',
+		})
+	})
+
+	it('preserves allowed pushes and policy exceptions without telemetry', async () => {
+		vi.useFakeTimers()
+		const comment = createComment({
+			pageId: 'page:test' as TLPageId,
+			threadId: 'comment-thread:test' as TLComment['threadId'],
+			authorId: 'alice',
+			body: toRichText('Hello'),
+		})
+		vi.spyOn(authorizeFileRecord, 'shape').mockImplementation(() => {
+			throw new Error('policy failed')
+		})
+		const h = await harness()
+		expect(
+			h.check(
+				{ added: { [comment.id]: comment }, updated: {}, removed: {} },
+				{ userId: 'alice', get: () => undefined }
+			)
+		).toBeNull()
+		expect(() => h.auth.shape({ session, type: 'create', prev: null, next: note('bob') })).toThrow(
+			'policy failed'
+		)
+		await h.flush()
+		expect(h.points).toEqual([])
+		expect(h.warnings).toEqual([])
 	})
 })

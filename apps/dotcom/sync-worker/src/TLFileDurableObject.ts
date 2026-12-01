@@ -25,6 +25,7 @@ import {
 	type Role,
 	type RoomOpenMode,
 } from '@tldraw/dotcom-shared'
+import { UnknownRecord } from '@tldraw/store'
 import {
 	DEFAULT_INITIAL_SNAPSHOT,
 	DurableObjectSqliteSyncWrapper,
@@ -50,6 +51,7 @@ import {
 	TLRecord,
 	commentSchemaRecords,
 	createTLSchema,
+	defaultShapeSchemas,
 	isCommentId,
 	isCommentReactionId,
 	isCommentThreadId,
@@ -59,6 +61,7 @@ import {
 	assert,
 	assertExists,
 	exhaustiveSwitchError,
+	objectMapEntries,
 	retry,
 	sleep,
 } from '@tldraw/utils'
@@ -70,10 +73,9 @@ import PQueue from 'p-queue'
 import { collectAssetAssociationChanges } from './assetAssociation'
 import {
 	SessionMeta,
+	authorizeFileRecord,
 	checkFileRecords,
 	getFileRoomAccess,
-	getNotesToRestamp,
-	restampNotes,
 } from './authorizeFileRecord'
 import {
 	CommentLoadResult,
@@ -419,6 +421,30 @@ export class TLFileDurableObject extends DurableObject {
 		}
 	}
 
+	private observeRecordAuthorizers(
+		authorizers: typeof authorizeFileRecord
+	): typeof authorizeFileRecord {
+		return Object.fromEntries(
+			objectMapEntries(authorizers).map(([typeName, authorize]) => {
+				if (!authorize) return [typeName, undefined]
+				return [
+					typeName,
+					(args: Parameters<typeof authorize>[0]) => {
+						const result = authorize(args as never)
+						if (result === null) {
+							try {
+								this.recordVeto(typeName, args.type, args.type === 'delete' ? args.prev : args.next)
+							} catch {
+								// Failed telemetry must never change authorization.
+							}
+						}
+						return result
+					},
+				]
+			})
+		) as typeof authorizeFileRecord
+	}
+
 	getRoom() {
 		if (!this._documentInfo) {
 			throw new Error('documentInfo must be present when accessing room')
@@ -506,17 +532,14 @@ export class TLFileDurableObject extends DurableObject {
 						// Record object-lane (comment) changes in the durable outbox as soon as they
 						// commit and push them to Postgres (not on the throttled R2 persist) so Zero
 						// replicates them to the app-level view quickly.
-						onCommittedChanges: ({ diff, userId }) => {
+						onCommittedChanges: ({ diff }) => {
 							this.enqueueCommentChanges(diff)
-							try {
-								restampNotes(storage, getNotesToRestamp(diff, userId), userId)
-							} catch (e) {
-								this.reportError(e)
-							}
 						},
 						// Guard attribution with the session's authenticated identity so a client can't
 						// post or edit in someone else's name.
 						onBeforeCommit: this.observeCommitCheck(checkFileRecords) as TLOnBeforeCommit<TLRecord>,
+						// eslint-disable-next-line @typescript-eslint/no-deprecated
+						authorizeRecord: this.observeRecordAuthorizers(authorizeFileRecord),
 					})
 
 					// Sessions that survived hibernation. Collected before the event so room_start can
@@ -1486,9 +1509,27 @@ export class TLFileDurableObject extends DurableObject {
 		}
 	}
 
+	private recordVeto(
+		typeName: keyof typeof authorizeFileRecord,
+		operation: 'create' | 'update' | 'delete',
+		record: UnknownRecord
+	) {
+		const shape = record as UnknownRecord & { type?: unknown }
+		const shapeType =
+			typeName !== 'shape'
+				? ''
+				: typeof shape.type === 'string' && Object.hasOwn(defaultShapeSchemas, shape.type)
+					? shape.type
+					: 'unknown'
+		this.countVeto(`${typeName}|${operation}|${shapeType}`)
+	}
+
 	/** A push that `checkFileRecords` rejected, counted under its reason. */
 	private recordRejection(reason: string) {
-		const key = `push|reject|${reason}`
+		this.countVeto(`push|reject|${reason}`)
+	}
+
+	private countVeto(key: string) {
 		if (this.recordVetoCounts) {
 			this.recordVetoCounts.set(key, (this.recordVetoCounts.get(key) ?? 0) + 1)
 			return

@@ -12,7 +12,6 @@ import {
 	TLComment,
 	TLCommentThread,
 	TLNoteShape,
-	TLOnBeforeCommit,
 	TLPageId,
 	TLRecord,
 	TLShape,
@@ -23,14 +22,20 @@ import {
 	toRichText,
 } from '@tldraw/tlschema'
 import { describe, expect, it, vi } from 'vitest'
-import {
-	SessionMeta,
-	checkFileRecords,
-	getNotesToRestamp,
-	restampNotes,
-} from './authorizeFileRecord'
+import { SessionMeta, authorizeFileRecord, checkFileRecords } from './authorizeFileRecord'
 
 const pageId = 'page:test' as TLPageId
+
+function session(
+	userId: string | null,
+	isReadonly = false
+): {
+	sessionId: string
+	isReadonly: boolean
+	meta: SessionMeta
+} {
+	return { sessionId: 's1', isReadonly, meta: { storeId: 'store', userId } }
+}
 
 function check(
 	userId: string | null,
@@ -125,191 +130,201 @@ describe('checkFileRecords', () => {
 	})
 })
 
-describe('note attribution', () => {
-	function makeNote(textLastEditedBy: string | null): TLNoteShape {
-		return {
-			id: createShapeId('note1'),
-			typeName: 'shape',
-			type: 'note',
-			x: 0,
-			y: 0,
-			rotation: 0,
-			index: 'a1' as TLNoteShape['index'],
-			parentId: 'page:test' as TLNoteShape['parentId'],
-			isLocked: false,
-			opacity: 1,
-			meta: {},
-			props: {
-				color: 'black',
-				richText: toRichText('hello'),
-				size: 'm',
-				font: 'draw',
-				align: 'middle',
-				verticalAlign: 'middle',
-				labelColor: 'black',
-				growY: 0,
-				fontSizeAdjustment: 1,
-				url: '',
-				scale: 1,
-				textLastEditedBy,
-			},
+describe('authorizeFileRecord', () => {
+	describe('shape', () => {
+		const authorize = authorizeFileRecord.shape!
+
+		function makeNote(textLastEditedBy: string | null): TLNoteShape {
+			return {
+				id: createShapeId('note1'),
+				typeName: 'shape',
+				type: 'note',
+				x: 0,
+				y: 0,
+				rotation: 0,
+				index: 'a1' as TLNoteShape['index'],
+				parentId: 'page:test' as TLNoteShape['parentId'],
+				isLocked: false,
+				opacity: 1,
+				meta: {},
+				props: {
+					color: 'black',
+					richText: toRichText('hello'),
+					size: 'm',
+					font: 'draw',
+					align: 'middle',
+					verticalAlign: 'middle',
+					labelColor: 'black',
+					growY: 0,
+					fontSizeAdjustment: 1,
+					url: '',
+					scale: 1,
+					textLastEditedBy,
+				},
+			}
 		}
-	}
 
-	function makeGeo(): TLShape {
-		const note = makeNote(null)
-		const { textLastEditedBy: _, ...props } = note.props
-		return { ...note, id: createShapeId('geo1'), type: 'geo', props } as unknown as TLShape
-	}
+		function makeGeo(): TLShape {
+			const note = makeNote(null)
+			const { textLastEditedBy: _, ...props } = note.props
+			return { ...note, id: createShapeId('geo1'), type: 'geo', props } as unknown as TLShape
+		}
 
-	function updateNote(userId: string | null, prev: TLShape, next: TLShape) {
-		return checkFileRecords(
-			{ added: {}, updated: { [prev.id]: [prev, next] }, removed: {} },
-			{ userId, get: () => undefined }
-		)
-	}
-
-	const restampIds = (userId: string | null, ...created: TLShape[]) =>
-		getNotesToRestamp(
-			{ puts: Object.fromEntries(created.map((r) => [r.id, r])), deletes: [] },
-			userId
-		)
-
-	it('re-stamps a create with foreign attribution instead of rejecting imported notes', () => {
-		const note = makeNote('real-alice')
-		expect(
-			checkFileRecords(
-				{ added: { [note.id]: note }, updated: {}, removed: {} },
-				{ userId: 'real-bob', get: () => undefined }
+		it('re-stamps a create with foreign attribution instead of dropping imported notes', () => {
+			const next = makeNote('real-alice')
+			expect(authorize({ session: session('real-bob'), type: 'create', prev: null, next })).toEqual(
+				{ ...next, props: { ...next.props, textLastEditedBy: 'real-bob' } }
 			)
-		).toBeNull()
-		expect(restampIds('real-bob', note)).toEqual([note.id])
-		// an anonymous session clears it
-		expect(restampIds(null, note)).toEqual([note.id])
-	})
-
-	it('leaves a create attributed to the user, or with no attribution', () => {
-		expect(restampIds('real-bob', makeNote('real-bob'), makeNote(null), makeGeo())).toEqual([])
-		expect(restampIds(null, makeNote(null))).toEqual([])
-	})
-
-	it('does not re-stamp updates', () => {
-		const prev = makeNote('real-alice')
-		expect(
-			getNotesToRestamp({ puts: { [prev.id]: [prev, { ...prev, x: 1 }] }, deletes: [] }, 'real-bob')
-		).toEqual([])
-	})
-
-	it('skips a note changed or deleted since the push', () => {
-		const room = new TLSocketRoom<TLRecord, SessionMeta>({ schema: createTLSchema() })
-		try {
-			const note = makeNote('real-alice')
-			restampNotes(room.storage, [note.id], 'real-bob')
-			expect(room.storage.transaction((txn) => txn.get(note.id)).result).toBeUndefined()
-		} finally {
-			room.close()
-		}
-	})
-
-	it('keeps local notes, re-stamped, when a signed-in session pushes a slurped snapshot', async () => {
-		const schema = createTLSchema()
-		const document = DocumentRecordType.create({
-			id: TLDOCUMENT_ID,
-			meta: { slurpFinished: true },
+			expect(next.props.textLastEditedBy).toBe('real-alice')
 		})
-		const page = PageRecordType.create({
-			id: pageId,
-			name: 'Page',
-			index: 'a1' as TLNoteShape['index'],
+
+		it('allows a create attributed to the session user', () => {
+			const next = makeNote('real-bob')
+			expect(authorize({ session: session('real-bob'), type: 'create', prev: null, next })).toBe(
+				next
+			)
 		})
-		const note = makeNote('browser-generated-user-id')
-		const room: TLSocketRoom<TLRecord, SessionMeta> = new TLSocketRoom<TLRecord, SessionMeta>({
-			schema,
-			onBeforeCommit: checkFileRecords as TLOnBeforeCommit<TLRecord>,
-			onCommittedChanges: ({ diff, userId }) =>
-				restampNotes(room.storage, getNotesToRestamp(diff, userId), userId),
+
+		it('allows a create with no attribution (empty or anonymous note)', () => {
+			const next = makeNote(null)
+			expect(authorize({ session: session('real-bob'), type: 'create', prev: null, next })).toBe(
+				next
+			)
+			expect(authorize({ session: session(null), type: 'create', prev: null, next })).toBe(next)
 		})
-		const socket: WebSocketMinimal = {
-			send: vi.fn(),
-			close: vi.fn(),
-			readyState: 1,
-			addEventListener: vi.fn(),
-			removeEventListener: vi.fn(),
-		}
-		try {
-			room.handleSocketConnect({
-				sessionId: 's1',
-				socket,
-				meta: { userId: 'real-bob', storeId: 'store' },
-				userId: 'real-bob',
+
+		it('clears foreign attribution when an anonymous session creates a note', () => {
+			const next = makeNote('real-alice')
+			expect(authorize({ session: session(null), type: 'create', prev: null, next })).toEqual({
+				...next,
+				props: { ...next.props, textLastEditedBy: null },
 			})
-			room.handleSocketMessage(
-				's1',
-				JSON.stringify({
-					type: 'connect',
-					connectRequestId: 'connect',
-					lastServerClock: 0,
-					protocolVersion: getTlsyncProtocolVersion(),
-					schema: schema.serialize(),
-				})
-			)
-			room.handleSocketMessage(
-				's1',
-				JSON.stringify({
-					type: 'push',
-					clientClock: 0,
-					diff: Object.fromEntries(
-						[document, page, note].map((r) => [r.id, [RecordOpType.Put, r]])
-					),
-				})
-			)
-			await Promise.resolve()
-			const [storedDocument, storedNote] = room.storage.transaction((txn) => [
-				txn.get(document.id),
-				txn.get(note.id),
-			]).result
-			expect(storedDocument).toEqual(document)
-			expect(storedNote).toEqual({
-				...note,
-				props: { ...note.props, textLastEditedBy: 'real-bob' },
+		})
+
+		it('keeps local notes when a signed-in session pushes a slurped snapshot', () => {
+			const schema = createTLSchema()
+			const document = DocumentRecordType.create({
+				id: TLDOCUMENT_ID,
+				meta: { slurpFinished: true },
 			})
-		} finally {
-			room.close()
-		}
-	})
+			const page = PageRecordType.create({
+				id: pageId,
+				name: 'Page',
+				index: 'a1' as TLNoteShape['index'],
+			})
+			const note = makeNote('browser-generated-user-id')
+			const room = new TLSocketRoom<TLRecord, SessionMeta>({
+				schema,
+				authorizeRecord: authorizeFileRecord,
+			})
+			const socket: WebSocketMinimal = {
+				send: vi.fn(),
+				close: vi.fn(),
+				readyState: 1,
+				addEventListener: vi.fn(),
+				removeEventListener: vi.fn(),
+			}
+			try {
+				room.handleSocketConnect({
+					sessionId: 's1',
+					socket,
+					meta: { userId: 'real-bob', storeId: 'store' },
+				})
+				room.handleSocketMessage(
+					's1',
+					JSON.stringify({
+						type: 'connect',
+						connectRequestId: 'connect',
+						lastServerClock: 0,
+						protocolVersion: getTlsyncProtocolVersion(),
+						schema: schema.serialize(),
+					})
+				)
+				room.handleSocketMessage(
+					's1',
+					JSON.stringify({
+						type: 'push',
+						clientClock: 0,
+						diff: Object.fromEntries(
+							[document, page, note].map((r) => [r.id, [RecordOpType.Put, r]])
+						),
+					})
+				)
+				const [storedDocument, storedNote] = room.storage.transaction((txn) => [
+					txn.get(document.id),
+					txn.get(note.id),
+				]).result
+				expect(storedDocument).toEqual(document)
+				expect(storedNote).toEqual({
+					...note,
+					props: { ...note.props, textLastEditedBy: 'real-bob' },
+				})
+			} finally {
+				room.close()
+			}
+		})
 
-	it('allows updates that do not touch attribution, from any user', () => {
-		const prev = makeNote('real-alice')
-		const next = { ...prev, x: 100 }
-		expect(updateNote('real-bob', prev, next)).toBeNull()
-		expect(updateNote(null, prev, next)).toBeNull()
-	})
+		it('allows updates that do not touch attribution, from any user', () => {
+			const prev = makeNote('real-alice')
+			const next = { ...prev, x: 100 }
+			expect(authorize({ session: session('real-bob'), type: 'update', prev, next })).toBe(next)
+			expect(authorize({ session: session(null), type: 'update', prev, next })).toBe(next)
+		})
 
-	it('allows changing attribution to the user, or clearing it', () => {
-		const prev = makeNote('real-alice')
-		const set = (by: string | null) => ({ ...prev, props: { ...prev.props, textLastEditedBy: by } })
-		expect(updateNote('real-bob', prev, set('real-bob'))).toBeNull()
-		expect(updateNote('real-bob', prev, set(null))).toBeNull()
-		expect(updateNote(null, prev, set(null))).toBeNull()
-	})
+		it('allows changing attribution to the session user', () => {
+			const prev = makeNote('real-alice')
+			const next = { ...prev, props: { ...prev.props, textLastEditedBy: 'real-bob' } }
+			expect(authorize({ session: session('real-bob'), type: 'update', prev, next })).toBe(next)
+		})
 
-	it('rejects changing attribution to someone else', () => {
-		const prev = makeNote('real-bob')
-		const next = { ...prev, props: { ...prev.props, textLastEditedBy: 'real-alice' } }
-		expect(updateNote('real-bob', prev, next)).not.toBeNull()
-		const anon = makeNote(null)
-		expect(
-			updateNote(null, anon, { ...anon, props: { ...anon.props, textLastEditedBy: 'real-alice' } })
-		).not.toBeNull()
-	})
+		it('allows clearing attribution to null (text emptied, or anonymous edit)', () => {
+			const prev = makeNote('real-alice')
+			const next = { ...prev, props: { ...prev.props, textLastEditedBy: null } }
+			expect(authorize({ session: session('real-bob'), type: 'update', prev, next })).toBe(next)
+			expect(authorize({ session: session(null), type: 'update', prev, next })).toBe(next)
+		})
 
-	it('rejects smuggling attribution in via a shape-type change', () => {
-		const prev = makeGeo()
-		expect(updateNote('real-bob', prev, { ...makeNote('real-alice'), id: prev.id })).not.toBeNull()
-	})
+		it('vetoes changing attribution to someone else', () => {
+			const prev = makeNote('real-bob')
+			const next = { ...prev, props: { ...prev.props, textLastEditedBy: 'real-alice' } }
+			expect(authorize({ session: session('real-bob'), type: 'update', prev, next })).toBeNull()
+		})
 
-	it('ignores non-note shapes', () => {
-		const prev = makeGeo()
-		expect(updateNote(null, prev, { ...prev, x: 50 })).toBeNull()
+		it('vetoes an anonymous session setting any non-null attribution', () => {
+			const prev = makeNote(null)
+			const next = { ...prev, props: { ...prev.props, textLastEditedBy: 'real-alice' } }
+			expect(authorize({ session: session(null), type: 'update', prev, next })).toBeNull()
+		})
+
+		it('vetoes smuggling attribution in via a shape-type change', () => {
+			const prev = makeGeo()
+			const next = { ...makeNote('real-alice'), id: prev.id }
+			expect(authorize({ session: session('real-bob'), type: 'update', prev, next })).toBeNull()
+		})
+
+		it('ignores non-note shapes', () => {
+			const prev = makeGeo()
+			const next = { ...prev, x: 50 }
+			expect(authorize({ session: session(null), type: 'update', prev, next })).toBe(next)
+			// creates of non-note shapes carry no attribution to enforce, so they pass through
+			expect(authorize({ session: session(null), type: 'create', prev: null, next: prev })).toBe(
+				prev
+			)
+		})
+
+		it('allows deletes', () => {
+			const prev = makeNote('real-alice')
+			expect(authorize({ session: session('real-bob'), type: 'delete', prev, next: null })).toBe(
+				prev
+			)
+		})
+
+		it('allows a legal note update from a canvas read-only session (gated at the protocol level, not here)', () => {
+			const prev = makeNote('real-alice')
+			const next = { ...prev, x: 100 }
+			expect(authorize({ session: session('real-bob', true), type: 'update', prev, next })).toBe(
+				next
+			)
+		})
 	})
 })
