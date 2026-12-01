@@ -21,9 +21,11 @@ describe('getLinkOpenPolicy', () => {
 	})
 
 	it('still accepts the 5.6.2 getLinkOpenPolicy(url) call, using the default trusted protocols', () => {
+		/* oxlint-disable typescript/no-deprecated -- covers the deprecated 5.6.2 signature */
 		expect(getLinkOpenPolicy('https://tldraw.com')).toBe('open')
 		expect(getLinkOpenPolicy('chatgpt://chat/123')).toBe('confirm')
 		expect(getLinkOpenPolicy('javascript:alert(1)')).toBe('block')
+		/* oxlint-enable typescript/no-deprecated */
 	})
 
 	it.each(['chatgpt://chat/123', 'ChatGPT://chat/123', 'tel:5551234', 'some-new-app://thing'])(

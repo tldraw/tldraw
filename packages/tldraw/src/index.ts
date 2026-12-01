@@ -844,6 +844,8 @@ export {
 	setDefaultEditorAssetUrls,
 	type TLEditorAssetUrls,
 } from './lib/utils/static-assets/assetUrls'
+// getLinkOpenPolicy(url) is deprecated; getLinkOpenPolicy(editor, url) is not.
+// oxlint-disable-next-line typescript/no-deprecated
 export { getLinkOpenPolicy, openLink, type TLLinkOpenPolicy } from './lib/utils/openLink'
 export { sanitizeSvg } from './lib/utils/svg/sanitizeSvg'
 export {

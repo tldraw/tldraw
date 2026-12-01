@@ -27,7 +27,10 @@ export function getLinkOpenPolicy(editor: Editor, url: string): TLLinkOpenPolicy
  * @public
  */
 export function getLinkOpenPolicy(url: string): TLLinkOpenPolicy
-export function getLinkOpenPolicy(editorOrUrl: Editor | string, maybeUrl?: string): TLLinkOpenPolicy {
+export function getLinkOpenPolicy(
+	editorOrUrl: Editor | string,
+	maybeUrl?: string
+): TLLinkOpenPolicy {
 	// 5.6.2 shipped getLinkOpenPolicy(url); keep that signature working within 5.6.x.
 	const isLegacyCall = typeof editorOrUrl === 'string'
 	const url = isLegacyCall ? editorOrUrl : (maybeUrl ?? '')
@@ -37,9 +40,7 @@ export function getLinkOpenPolicy(editorOrUrl: Editor | string, maybeUrl?: strin
 	if (!url || !T.linkUrl.isValid(url)) return 'block'
 	if (url.startsWith('/') || url.startsWith('./')) return 'open'
 	const protocol = new URL(url).protocol
-	return trusted.some((p) => normalizeProtocol(p) === protocol)
-		? 'open'
-		: 'confirm'
+	return trusted.some((p) => normalizeProtocol(p) === protocol) ? 'open' : 'confirm'
 }
 
 // `URL.protocol` is lowercase with a trailing colon; accept `'VSCode'` or `'vscode'` too.
