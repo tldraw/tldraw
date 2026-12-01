@@ -619,7 +619,7 @@ describe('InMemoryLibrarySource shown in a document', () => {
 		expect(source.can('addLibraryToDocument', pack)).toBe(true)
 		expect(source.can('removeLibraryFromDocument', pack)).toBe(false)
 		await source.addLibraryToDocument!(pack)
-		expect(names(source.getLibraries())).toEqual(['Prefabs', 'My stash', 'Board'])
+		expect(names(source.getLibraries())).toEqual(['My stash', 'Prefabs', 'Board'])
 		expect(names(source.getAvailableLibraries!())).toEqual(['Kit'])
 		expect(source.getLibraryPlacement!(pack)).toBe('added')
 		expect(source.can('addLibraryToDocument', pack)).toBe(false)
@@ -636,7 +636,7 @@ describe('InMemoryLibrarySource shown in a document', () => {
 		const source = setUp()
 		await source.addLibraryToDocument!(pack)
 		await source.addLibraryToDocument!(kit)
-		expect(names(source.getLibraries())).toEqual(['Prefabs', 'Kit', 'My stash', 'Board'])
+		expect(names(source.getLibraries())).toEqual(['My stash', 'Prefabs', 'Kit', 'Board'])
 		expect(source.can('moveLibraryUp', pack)).toBe(false)
 		expect(source.can('moveLibraryDown', board)).toBe(false)
 		expect(source.can('moveLibraryUp', mine)).toBe(false)
@@ -671,6 +671,7 @@ describe('InMemoryLibrarySource shown in a document', () => {
 
 		await source.moveLibraryInDocumentTo!(board, { before: pack })
 		expect(moving()).toEqual(['Board', 'Prefabs', 'Kit'])
+		expect(names(source.getLibraries())).toEqual(['My stash', 'Board', 'Prefabs', 'Kit'])
 		await source.moveLibraryInDocumentTo!(board, { before: null })
 		expect(moving()).toEqual(['Prefabs', 'Kit', 'Board'])
 
@@ -723,7 +724,7 @@ describe('InMemoryLibrarySource shown in a document', () => {
 		stop()
 		expect(seen).toEqual([
 			['My stash', 'Board'],
-			['Kit', 'My stash', 'Board'],
+			['My stash', 'Kit', 'Board'],
 		])
 	})
 

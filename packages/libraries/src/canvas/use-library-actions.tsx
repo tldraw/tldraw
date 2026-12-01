@@ -178,10 +178,12 @@ export function useLibraryActions(source: LibrarySource, library: TLLibrary): Li
 		}).then(
 			(copy) => {
 				activeLibraryId.set(editor, copy.id)
-				addToast({
-					title: msg(messages.copiedTitle),
-					description: owner && msg(messages.copiedDescription, { name: owner.name }),
-				})
+				// "Copied to …" says it all, so the title is only for when the owner's name is missing.
+				addToast(
+					owner
+						? { description: msg(messages.copiedDescription, { name: owner.name }) }
+						: { title: msg(messages.copiedTitle) }
+				)
 			},
 			(error) => {
 				const tooNew = getContentTooNewToast(error, msg)

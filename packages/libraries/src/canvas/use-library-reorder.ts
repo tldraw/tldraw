@@ -10,6 +10,8 @@ const messages = defineMessages({
 })
 
 const DRAG_SLOP_SQUARED = 5 * 5
+/** How long a dropped library rests in its new place before the list unfolds around it. */
+const DROP_PAUSE_MS = 0
 
 /** A library that moves, with the libraries inside it, which follow it in the list. */
 interface Unit {
@@ -47,6 +49,8 @@ export function useLibraryReorder(source: LibrarySource, scroller: HTMLElement |
 
 		let pressed: { id: TLLibraryId; x: number; y: number; grabY: number } | null = null
 		let drag: { units: Unit[]; from: number; to: number; grabY: number } | null = null
+		// Ends the pause after a drop, when one is under way.
+		let settle: (() => void) | null = null
 
 		const getUnits = () => {
 			const units: Unit[] = []
@@ -100,9 +104,14 @@ export function useLibraryReorder(source: LibrarySource, scroller: HTMLElement |
 				last.top + last.height - dragged.height
 			)
 			shift(dragged, y - dragged.top)
-			const center = y + dragged.height / 2
 			const others = units.filter((unit) => unit !== dragged)
-			const to = others.filter((unit) => unit.top + unit.height / 2 < center).length
+			// A library gives way once the dragged one's leading edge passes its middle. Comparing
+			// middles instead would never move one to the end: the clamp above stops the dragged
+			// library's middle at the last one's.
+			const to = others.filter((unit, index) => {
+				const leadingEdge = index < from ? y : y + dragged.height
+				return unit.top + unit.height / 2 < leadingEdge
+			}).length
 			drag.to = to
 			others.forEach((unit, index) => {
 				if (index < from && index >= to) shift(unit, dragged.height)
@@ -111,20 +120,28 @@ export function useLibraryReorder(source: LibrarySource, scroller: HTMLElement |
 			})
 		}
 
-		const stop = () => {
-			if (drag) {
-				for (const unit of drag.units) {
-					shift(unit, 0)
-					for (const el of unit.elements) el.removeAttribute('data-reorder-dragging')
-				}
-				scroller.removeAttribute('data-reordering')
-			}
+		const release = () => {
 			pressed = null
-			drag = null
 			window.removeEventListener('pointermove', onPointerMove)
 			window.removeEventListener('pointerup', onPointerUp)
 			window.removeEventListener('pointercancel', stop)
 			window.removeEventListener('keydown', onKeyDown, true)
+		}
+
+		const unfold = () => {
+			if (!drag) return
+			for (const unit of drag.units) {
+				shift(unit, 0)
+				for (const el of unit.elements) el.removeAttribute('data-reorder-dragging')
+			}
+			scroller.removeAttribute('data-reordering')
+			drag = null
+		}
+
+		const stop = () => {
+			if (settle) settle()
+			unfold()
+			release()
 		}
 
 		const onPointerMove = (e: PointerEvent) => {
@@ -140,8 +157,11 @@ export function useLibraryReorder(source: LibrarySource, scroller: HTMLElement |
 
 		const onPointerUp = () => {
 			const dropped = drag
-			stop()
-			if (!dropped) return
+			if (!dropped) {
+				stop()
+				return
+			}
+			release()
 			// The release would otherwise click the header it started on, folding the library.
 			const swallow = (e: MouseEvent) => e.stopPropagation()
 			window.addEventListener('click', swallow, { capture: true, once: true })
@@ -149,16 +169,30 @@ export function useLibraryReorder(source: LibrarySource, scroller: HTMLElement |
 
 			const { units, from, to } = dropped
 			const dragged = units[from]
-			if (to !== from) {
-				const others = units.filter((unit) => unit !== dragged)
-				const before = to < others.length ? others[to].id : null
-				moveTo(dragged.id, { before }).catch(() => showError.current())
+			const others = units.filter((unit) => unit !== dragged)
+			// Into the gap the others have left for it, where it rests until the list unfolds.
+			let slotTop = dragged.top
+			if (to < from) slotTop = others[to].top
+			else if (to > from) slotTop = others[to - 1].top + others[to - 1].height - dragged.height
+			shift(dragged, slotTop - dragged.top)
+
+			const finish = () => {
+				settle = null
+				unfold()
+				if (to !== from) {
+					const before = to < others.length ? others[to].id : null
+					moveTo(dragged.id, { before }).catch(() => showError.current())
+				}
+				// Unfolding the list again can leave the library dropped out of view.
+				editor.timers.requestAnimationFrame(() => {
+					const header = dragged.elements[0].firstElementChild
+					if (header && header.scrollIntoView) header.scrollIntoView({ block: 'nearest' })
+				})
 			}
-			// Unfolding the list again can leave the library dropped out of view.
-			editor.timers.requestAnimationFrame(() => {
-				const header = dragged.elements[0].firstElementChild
-				if (header && header.scrollIntoView) header.scrollIntoView({ block: 'nearest' })
-			})
+			settle = finish
+			editor.timers.setTimeout(() => {
+				if (settle === finish) finish()
+			}, DROP_PAUSE_MS)
 		}
 
 		// Escape puts the library back, and closes nothing else.

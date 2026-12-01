@@ -566,7 +566,7 @@ describe('CompositeLibrarySource shown in a document', () => {
 
 		await source.addLibraryToDocument!(kit)
 		expect(workspaces.getLibraryPlacement!(kit)).toBe('added')
-		expect(source.getLibraries().map((c) => c.name)).toEqual(['Kit', 'My stash', 'Wireframing'])
+		expect(source.getLibraries().map((c) => c.name)).toEqual(['My stash', 'Kit', 'Wireframing'])
 		expect(source.getAvailableLibraries!()).toEqual([])
 
 		await source.removeLibraryFromDocument!(kit)

@@ -409,7 +409,7 @@ export function LibrariesPanel({ components, ...props }: LibrariesPanelProps): J
 export function LibrariesPanelButton(): JSX.Element | null;
 
 // @public
-export function LibrariesPanelHeader({ menuItems, sort, create, onBrowse, }: LibrariesPanelHeaderProps): JSX.Element;
+export function LibrariesPanelHeader({ menuItems, sort, create, onBrowse, search, }: LibrariesPanelHeaderProps): JSX.Element;
 
 // @public
 export interface LibrariesPanelHeaderCreate {
@@ -423,6 +423,10 @@ export interface LibrariesPanelHeaderProps {
     create?: LibrariesPanelHeaderCreate;
     menuItems?: ReactNode;
     onBrowse?(): void;
+    search?: {
+        label: string;
+        placeholder: string;
+    };
     sort?: LibraryMenuSort;
 }
 

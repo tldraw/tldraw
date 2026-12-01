@@ -73,8 +73,9 @@ export function useSaveSelectionToLibrary(
 					return
 				}
 				const library = source.getLibraries().find(({ id }) => id === libraryId)
+				// "Added to …" says it all, so the title is only for when the library's name is missing.
 				addToast({
-					title: msg(messages.savedTitle),
+					title: library ? undefined : msg(messages.savedTitle),
 					description: library ? msg(messages.savedDescription, { name: library.name }) : undefined,
 					actions: [
 						{

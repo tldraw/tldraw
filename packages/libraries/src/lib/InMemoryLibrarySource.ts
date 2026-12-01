@@ -129,9 +129,14 @@ export class InMemoryLibrarySource implements LibrarySource {
 		const roots = this.rootIds.get()
 		const shown = all.filter((library) => placements.has(roots.get(library.id) ?? library.id))
 		const order = this.documentOrder.get()
-		if (order.length === 0) return shown
+		// The default, then the document's own, then the rest: `documentOrder` only holds the rest,
+		// so without this a move would list them after every library moved.
 		const rank = (library: TLLibrary) => {
-			const index = order.indexOf(roots.get(library.id) ?? library.id)
+			const rootId = roots.get(library.id) ?? library.id
+			const placement = placements.get(rootId)
+			if (placement === 'default') return -2
+			if (placement === 'document') return -1
+			const index = order.indexOf(rootId)
 			return index === -1 ? order.length : index
 		}
 		return shown
