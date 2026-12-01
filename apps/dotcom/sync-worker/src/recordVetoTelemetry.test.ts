@@ -7,7 +7,7 @@ import {
 	toRichText,
 } from '@tldraw/tlschema'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { authorizeFileRecord } from './authorizeFileRecord'
+import { authorizeFileRecord, checkFileRecords } from './authorizeFileRecord'
 import { TLFileDurableObject } from './TLFileDurableObject'
 
 vi.mock('cloudflare:workers', () => ({ DurableObject: class {} }))
@@ -45,11 +45,14 @@ async function harness(saved = new Map<string, unknown>()) {
 		getStorage: async () => ({}),
 		maybeAssociateFileAssets: vi.fn(),
 	})
-	const auth = (await object.getRoom()).options.authorizeRecord as typeof authorizeFileRecord
+	const { options } = await object.getRoom()
+	const auth = options.authorizeRecord as typeof authorizeFileRecord
+	const check = options.onBeforeCommit as typeof checkFileRecords
 	points.length = 0
 	return {
 		object,
 		auth,
+		check,
 		points,
 		warnings,
 		flush: async () => {
@@ -99,15 +102,17 @@ describe('file room record veto telemetry', () => {
 			anchor: { type: 'page' },
 			createdBy: 'alice',
 		})
-		expect(
-			auth['comment-thread']!({ session, type: 'delete', prev: thread, next: null })
-		).toBeNull()
+		const rejection = h.check(
+			{ added: {}, updated: {}, removed: { [thread.id]: thread } },
+			{ userId: 'alice', get: () => undefined }
+		)
+		expect(rejection).not.toBeNull()
 		expect(h.points).toEqual([])
 		await h.flush()
 		expect(h.points).toEqual([
 			point('shape', 'create', 'note', 2),
 			point('shape', 'update', 'note'),
-			point('comment-thread', 'delete', ''),
+			point('push', 'reject', (rejection as { reason: string }).reason),
 		])
 		expect(h.warnings).toEqual([
 			{
@@ -227,34 +232,29 @@ describe('file room record veto telemetry', () => {
 		})
 	})
 
-	it('preserves canonicalized results, missing authorizers, and policy exceptions', async () => {
+	it('preserves allowed pushes and policy exceptions without telemetry', async () => {
 		vi.useFakeTimers()
 		const comment = createComment({
 			pageId: 'page:test' as TLPageId,
 			threadId: 'comment-thread:test' as TLComment['threadId'],
-			authorId: 'bob',
+			authorId: 'alice',
 			body: toRichText('Hello'),
 		})
 		vi.spyOn(authorizeFileRecord, 'shape').mockImplementation(() => {
 			throw new Error('policy failed')
 		})
-		const original = authorizeFileRecord['comment-reaction']
-		try {
-			authorizeFileRecord['comment-reaction'] = undefined
-			const h = await harness()
-			expect(h.auth['comment-reaction']).toBeUndefined()
-			expect(h.auth.comment!({ session, type: 'create', prev: null, next: comment })).toEqual({
-				...comment,
-				authorId: 'alice',
-			})
-			expect(() =>
-				h.auth.shape({ session, type: 'create', prev: null, next: note('bob') })
-			).toThrow('policy failed')
-			await h.flush()
-			expect(h.points).toEqual([])
-			expect(h.warnings).toEqual([])
-		} finally {
-			authorizeFileRecord['comment-reaction'] = original
-		}
+		const h = await harness()
+		expect(
+			h.check(
+				{ added: { [comment.id]: comment }, updated: {}, removed: {} },
+				{ userId: 'alice', get: () => undefined }
+			)
+		).toBeNull()
+		expect(() => h.auth.shape({ session, type: 'create', prev: null, next: note('bob') })).toThrow(
+			'policy failed'
+		)
+		await h.flush()
+		expect(h.points).toEqual([])
+		expect(h.warnings).toEqual([])
 	})
 })

@@ -1,3 +1,4 @@
+import { RecordsDiff } from '@tldraw/store'
 import {
 	RecordOpType,
 	TLSocketRoom,
@@ -9,6 +10,7 @@ import {
 	PageRecordType,
 	TLDOCUMENT_ID,
 	TLComment,
+	TLCommentThread,
 	TLNoteShape,
 	TLPageId,
 	TLRecord,
@@ -20,7 +22,7 @@ import {
 	toRichText,
 } from '@tldraw/tlschema'
 import { describe, expect, it, vi } from 'vitest'
-import { SessionMeta, authorizeFileRecord } from './authorizeFileRecord'
+import { SessionMeta, authorizeFileRecord, checkFileRecords } from './authorizeFileRecord'
 
 const pageId = 'page:test' as TLPageId
 
@@ -35,63 +37,52 @@ function session(
 	return { sessionId: 's1', isReadonly, meta: { storeId: 'store', userId } }
 }
 
-describe('authorizeFileRecord', () => {
-	// The comment/thread policy itself is tested in @tldraw/sync-collaboration; these two only
-	// verify the factory is wired in with getUserId mapped to session.meta.userId.
-	describe('comment authorizer wiring', () => {
+function check(
+	userId: string | null,
+	changes: {
+		added?: TLComment[] | TLCommentThread[]
+		updated?: [TLComment, TLComment][]
+		removed?: TLCommentThread[]
+	}
+) {
+	const byId = <T extends { id: string }>(records: T[] = []) =>
+		Object.fromEntries(records.map((r) => [r.id, r]))
+	return checkFileRecords(
+		{
+			added: byId(changes.added as TLComment[]),
+			updated: Object.fromEntries((changes.updated ?? []).map(([a, b]) => [a.id, [a, b]])),
+			removed: byId(changes.removed),
+		} as RecordsDiff<TLComment | TLCommentThread>,
+		{ userId, get: () => undefined }
+	)
+}
+
+describe('checkFileRecords', () => {
+	// The comment/thread policy itself is tested in @tldraw/sync-collaboration; these only verify
+	// the check is wired in with the pushing user.
+	describe('comment check wiring', () => {
 		const thread = createCommentThread({
 			pageId,
 			anchor: { type: 'page' },
 			createdBy: 'real-bob',
 		})
+		const comment = (authorId: string) =>
+			createComment({ threadId: thread.id, pageId, authorId, body: toRichText('hi') })
 
-		it('stamps authorId from the session user id', () => {
-			const next = createComment({
-				threadId: thread.id,
-				pageId,
-				authorId: 'client-claims-alice',
-				body: toRichText('hi'),
-			})
-			const result = authorizeFileRecord.comment!({
-				session: session('real-bob'),
-				type: 'create',
-				prev: null,
-				next,
-			}) as TLComment
-			expect(result.authorId).toBe('real-bob')
+		it('allows a comment attributed to the pushing user', () => {
+			expect(check('real-bob', { added: [comment('real-bob')] })).toBeNull()
 		})
 
-		it('vetoes thread hard-deletes (deletion is soft)', () => {
-			expect(
-				authorizeFileRecord['comment-thread']!({
-					session: session('real-bob'),
-					type: 'delete',
-					prev: thread,
-					next: null,
-				})
-			).toBeNull()
+		it('rejects a comment attributed to someone else', () => {
+			expect(check('real-bob', { added: [comment('client-claims-alice')] })).not.toBeNull()
 		})
 
-		it('vetoes a comment create from a canvas read-only session', () => {
-			const next = createComment({
-				threadId: thread.id,
-				pageId,
-				authorId: 'real-bob',
-				body: toRichText('hi'),
-			})
-			expect(
-				authorizeFileRecord.comment!({
-					session: session('real-bob', true),
-					type: 'create',
-					prev: null,
-					next,
-				})
-			).toBeNull()
+		it('rejects thread hard-deletes (deletion is soft)', () => {
+			expect(check('real-bob', { removed: [thread] })).not.toBeNull()
 		})
 	})
 
 	describe('agent byline', () => {
-		const authorize = authorizeFileRecord.comment!
 		const thread = createCommentThread({ pageId, anchor: { type: 'page' }, createdBy: 'bob' })
 		const agent = { id: 'agent-1', name: 'Claude', client: 'claude' }
 		const plain = createComment({
@@ -107,56 +98,39 @@ describe('authorizeFileRecord', () => {
 			meta,
 		})
 
-		it('vetoes a client create that badges a comment as an agent', () => {
-			expect(
-				authorize({ session: session('bob'), type: 'create', prev: null, next: badged })
-			).toBeNull()
+		it('rejects a client create that badges a comment as an agent', () => {
+			expect(check('bob', { added: [badged] })).not.toBeNull()
 		})
 
-		it('vetoes a client update that adds the badge', () => {
-			expect(
-				authorize({
-					session: session('bob'),
-					type: 'update',
-					prev: plain,
-					next: edit(plain, { mcpAgent: agent }),
-				})
-			).toBeNull()
+		it('rejects a client update that adds the badge', () => {
+			expect(check('bob', { updated: [[plain, edit(plain, { mcpAgent: agent })]] })).not.toBeNull()
 		})
 
-		it('vetoes a client update that changes the badge', () => {
+		it('rejects a client update that changes the badge', () => {
 			expect(
-				authorize({
-					session: session('bob'),
-					type: 'update',
-					prev: badged,
-					next: edit(badged, { mcpAgent: { ...agent, name: 'Someone else' } }),
+				check('bob', {
+					updated: [[badged, edit(badged, { mcpAgent: { ...agent, name: 'Someone else' } })]],
 				})
-			).toBeNull()
+			).not.toBeNull()
 		})
 
 		it('allows an update that keeps the badge unchanged', () => {
-			const next = edit(badged, { mcpAgent: { ...agent } })
-			expect(authorize({ session: session('bob'), type: 'update', prev: badged, next })).toEqual(
-				next
-			)
+			expect(
+				check('bob', { updated: [[badged, edit(badged, { mcpAgent: { ...agent } })]] })
+			).toBeNull()
 		})
 
 		it('allows an update that drops the badge', () => {
-			const next = edit(badged, {})
-			expect(authorize({ session: session('bob'), type: 'update', prev: badged, next })).toEqual(
-				next
-			)
+			expect(check('bob', { updated: [[badged, edit(badged, {})]] })).toBeNull()
 		})
 
 		it('allows a create with other meta', () => {
-			const next = { ...plain, meta: { other: 1 } }
-			expect(
-				authorize({ session: session('bob'), type: 'create', prev: null, next })
-			).not.toBeNull()
+			expect(check('bob', { added: [{ ...plain, meta: { other: 1 } }] })).toBeNull()
 		})
 	})
+})
 
+describe('authorizeFileRecord', () => {
 	describe('shape', () => {
 		const authorize = authorizeFileRecord.shape!
 
