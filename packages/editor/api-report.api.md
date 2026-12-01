@@ -4170,6 +4170,11 @@ export interface TLEventMap {
     // (undocumented)
     'before-event': [TLEventInfo];
     // (undocumented)
+    'commit-rejected': [{
+        reason: string;
+        source: 'local' | 'server';
+    }];
+    // (undocumented)
     'confirm-open-link': [{
         url: string;
     }];
@@ -4217,11 +4222,6 @@ export interface TLEventMap {
     frame: [number];
     // (undocumented)
     mount: [];
-    // (undocumented)
-    rejected: [{
-        reason: string;
-        source: 'local' | 'server';
-    }];
     // (undocumented)
     resize: [BoxModel];
     // (undocumented)
