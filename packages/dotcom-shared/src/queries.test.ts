@@ -420,8 +420,20 @@ describe('libraryItems query, through a file', () => {
 			{ id: 'i_unshared', libraryId: 'c_unshared', createdAt: 1 },
 		],
 		file_library: [
-			{ fileId: 'f_shared', libraryId: 'c_shared', addedBy: 'user_other', addedAt: 1 },
-			{ fileId: 'f_x', libraryId: 'c_unshared', addedBy: 'user_other', addedAt: 1 },
+			{
+				fileId: 'f_shared',
+				libraryId: 'c_shared',
+				addedBy: 'user_other',
+				addedAt: 1,
+				sortIndex: null,
+			},
+			{
+				fileId: 'f_x',
+				libraryId: 'c_unshared',
+				addedBy: 'user_other',
+				addedAt: 1,
+				sortIndex: null,
+			},
 		],
 	})
 

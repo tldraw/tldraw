@@ -540,6 +540,30 @@ export function createMutators(userId: string, options: MutatorOptions = {}) {
 				})
 			},
 			/**
+			 * Orders the libraries added to a file the user can edit, as `libraryIds` lists them. A
+			 * library added since the client listed them isn't in the list, and keeps its place after
+			 * the rest; ids of libraries the file doesn't have are ignored.
+			 */
+			reorder: async (tx: Tx, { fileId, libraryIds }: { fileId: string; libraryIds: string[] }) => {
+				await assertLibrariesEnabled(tx, options)
+				const file = await tx.run(zql.file.where('id', '=', fileId).one())
+				await assertUserCanUpdateFile(tx, userId, file!)
+				assert(
+					Array.isArray(libraryIds) && libraryIds.every((id) => typeof id === 'string'),
+					ZErrorCode.bad_request
+				)
+				const added = await tx.run(zql.file_library.where('fileId', '=', fileId))
+				const current = new Map(added.map((row) => [row.libraryId, row.sortIndex]))
+				let sortIndex = 0
+				for (const libraryId of new Set(libraryIds)) {
+					if (!current.has(libraryId)) continue
+					if (current.get(libraryId) !== sortIndex) {
+						await tx.mutate.file_library.update({ fileId, libraryId, sortIndex })
+					}
+					sortIndex++
+				}
+			},
+			/**
 			 * Removes a library from a file. With `deleteIfDisposable`, also deletes the library if
 			 * that loses nothing and the user may delete it (see canDeleteDisposableLibrary); otherwise
 			 * only the link goes.

@@ -165,7 +165,7 @@ it.each([
 	}
 )
 
-it("offers Sort by, Add library and Create library in the header's menu", async () => {
+it("offers Sort by, Add library, Create library and Close in the header's menu", async () => {
 	const shapes = LibraryRecordType.create({ name: 'Shapes' })
 	const container = await renderPanel(
 		new InMemoryLibrarySource({ initial: { libraries: [shapes], items: [], contents: {} } }),
@@ -176,7 +176,7 @@ it("offers Sort by, Add library and Create library in the header's menu", async 
 		...document.querySelectorAll('.tlui-libraries-menu .tlui-menu__submenu__trigger'),
 	]
 	expect(submenus.map((item) => item.textContent)).toEqual(['Sort by'])
-	expect(items!.map((item) => item.textContent)).toEqual(['Add library', 'Create library'])
+	expect(items!.map((item) => item.textContent)).toEqual(['Add library', 'Create library', 'Close'])
 	act(() => items![0].click())
 	await vi.waitFor(() => expect(document.querySelector('.tlui-libraries-browse')).not.toBeNull())
 })
@@ -193,9 +193,10 @@ it('pins Add libraries below the list, with no link to create a library at its e
 	expect(sections.nextElementSibling!.textContent).toBe('Add libraries')
 })
 
-it('leaves out the header menu and Add libraries for a source that allows neither', async () => {
+it("leaves only Close in the header's menu, and no Add libraries, for a source that allows neither", async () => {
 	const container = await renderPanel(new InMemoryLibrarySource({ can: () => false }))
-	expect(await headerMenuItems(container)).toBeUndefined()
+	const items = await headerMenuItems(container)
+	expect(items!.map((item) => item.textContent)).toEqual(['Close'])
 	expect(container.querySelector('.tlui-libraries-panel__browse-more')).toBeNull()
 	expect(container.querySelector('.tlui-libraries-panel__create')).toBeNull()
 })
@@ -421,10 +422,13 @@ it("loads an unfolded library once it scrolls near the panel's view, with one ob
 				private callback: (entries: Partial<IntersectionObserverEntry>[]) => void,
 				options?: IntersectionObserverInit
 			) {
-				roots.push(options && options.root)
+				// The observer for the sections' stuck headers has no margin.
+				this.near = !!options && !!options.rootMargin
+				if (this.near) roots.push(options && options.root)
 			}
+			private near: boolean
 			observe(element: Element) {
-				observed.set(element, this.callback)
+				if (this.near) observed.set(element, this.callback)
 			}
 			unobserve(element: Element) {
 				observed.delete(element)
@@ -668,6 +672,81 @@ const makeShapesSource = (placement?: 'added') => {
 		shownInDocument: placement ? [{ libraryId: library.id, placement }] : undefined,
 	})
 }
+
+describe("a library's place in the document, from its ⋮", () => {
+	const setUp = (removeDeletes = false) => {
+		const stash = makeLibrary('My stash', [])
+		const icons = makeLibrary('Icons', ['Star'])
+		const empty = makeLibrary('Empty', [])
+		const items = [...icons.items]
+		const source = new InMemoryLibrarySource({
+			initial: {
+				libraries: [icons.library, empty.library, stash.library],
+				items,
+				contents: Object.fromEntries(items.map((item) => [item.id, emptyContent])),
+			},
+			shownInDocument: [
+				{ libraryId: stash.library.id, placement: 'default' },
+				{ libraryId: icons.library.id, placement: 'added' },
+				{ libraryId: empty.library.id, placement: 'added' },
+			],
+		})
+		if (removeDeletes) {
+			Object.assign(source, {
+				removeDeletesLibrary: (id: TLLibraryId) => source.getItems(id).length === 0,
+			})
+		}
+		return source
+	}
+	const sectionNames = (container: Element) =>
+		[...container.querySelectorAll('.tlui-libraries-panel__toggle')].map((el) => el.textContent)
+	const section = (container: Element, name: string) =>
+		[...container.querySelectorAll('.tlui-libraries-section')].find(
+			(el) => el.querySelector('.tlui-libraries-panel__toggle')!.textContent === name
+		)!
+	const menuLabels = async (container: Element, name: string) => {
+		openMenu(section(container, name).querySelector('[aria-label="Library options"]')!)
+		return vi.waitFor(() => {
+			const labels = [...document.querySelectorAll('.tlui-libraries-menu__item')].map(
+				(el) => el.textContent
+			)
+			expect(labels.length).toBeGreaterThan(0)
+			return labels
+		})
+	}
+
+	it('moves a library down and up, offering only the ways it can go', async () => {
+		const container = await renderPanel(setUp())
+		expect(sectionNames(container)).toEqual(['My stash', 'Icons', 'Empty'])
+		const labels = await menuLabels(container, 'Icons')
+		expect(labels).toContain('Move down')
+		expect(labels).not.toContain('Move up')
+		await choose('Move down')
+		await vi.waitFor(() => expect(sectionNames(container)).toEqual(['My stash', 'Empty', 'Icons']))
+
+		const moved = await menuLabels(container, 'Icons')
+		expect(moved).toContain('Move up')
+		expect(moved).not.toContain('Move down')
+		await choose('Move up')
+		await vi.waitFor(() => expect(sectionNames(container)).toEqual(['My stash', 'Icons', 'Empty']))
+	})
+
+	it('offers Delete in place of Remove from file where removing deletes the library', async () => {
+		const container = await renderPanel(setUp(true))
+		const kept = await menuLabels(container, 'Icons')
+		expect(kept).toContain('Remove from file')
+		expect(kept).not.toContain('Delete')
+		act(() => panelEditor!.menus.clearOpenMenus())
+
+		const deleted = await menuLabels(container, 'Empty')
+		expect(deleted).toContain('Delete')
+		expect(deleted).not.toContain('Remove from file')
+		await choose('Delete')
+		await vi.waitFor(() =>
+			expect(document.querySelector('.tlui-dialog__body')!.textContent).toBe('Delete “Empty”?')
+		)
+	})
+})
 
 describe('renaming from a ⋮', () => {
 	it.each([

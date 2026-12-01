@@ -34,6 +34,8 @@ import { rowId, toLibrary, toLibraryItem, type TldrawAppLibrariesSource } from '
  * file add or remove them, and only members of a library's workspace change it. A library created
  * or copied here is added to the file.
  */
+type FileLibraryRow = QueryResultType<typeof queries.fileLibraries>[number]
+
 export class TldrawAppFileLibrariesSource implements LibrarySource {
 	readonly id: string
 	private readonly watch: ReturnType<TldrawApp['watchFileLibraries']>
@@ -46,11 +48,34 @@ export class TldrawAppFileLibrariesSource implements LibrarySource {
 		() => new Map(this.libraries.getLibraries().map((library) => [library.id, library]))
 	)
 
+	// As the file orders them: those someone has reordered, then the rest as the query lists them.
+	private readonly orderedRows$ = computed('file library rows in order', () => {
+		const rank = (row: FileLibraryRow) => row.fileLibraries[0]?.sortIndex ?? Infinity
+		return this.watch.rows
+			.get()
+			.map((row) => ({ row, rank: rank(row) }))
+			.sort((a, b) => (a.rank === b.rank ? 0 : a.rank - b.rank))
+			.map(({ row }) => row)
+	})
+
+	// The libraries added to the file, in order, and whether each moves among the others here: the
+	// user's own default doesn't, as it is listed first for them however the file orders it.
+	private readonly addedRows$ = computed('rows of libraries added to the file', () => {
+		const shown = this.shown$.get()
+		return this.orderedRows$
+			.get()
+			.filter((row) => row.fileLibraries.length > 0)
+			.map((row) => {
+				const id = LibraryRecordType.createId(row.id)
+				return { id, movable: shown.get(id)?.placement === 'added' }
+			})
+	})
+
 	private readonly shown$ = computed('file libraries', () => {
 		const workspaceLibraries = this.workspaceLibraries$.get()
 		const homeId = this.app.getHomeWorkspaceId()
 		const shown = new Map<TLLibraryId, { library: TLLibrary; placement: TLLibraryPlacement }>()
-		for (const row of this.watch.rows.get()) {
+		for (const row of this.orderedRows$.get()) {
 			const id = LibraryRecordType.createId(row.id)
 			shown.set(id, {
 				library:
@@ -70,9 +95,14 @@ export class TldrawAppFileLibrariesSource implements LibrarySource {
 		this.app.getFile(this.fileId)?.owningGroupId ?? this.app.getHomeWorkspaceId(),
 	])
 
-	private readonly libraries$ = computed('file libraries list', () =>
-		[...this.shown$.get().values()].map(({ library }) => library)
-	)
+	// The user's default first, wherever the file's order has it.
+	private readonly libraries$ = computed('file libraries list', () => {
+		const shown = [...this.shown$.get().values()]
+		return [
+			...shown.filter(({ placement }) => placement === 'default'),
+			...shown.filter(({ placement }) => placement !== 'default'),
+		].map(({ library }) => library)
+	})
 
 	// The rows of libraries added to the file from workspaces the user isn't a member of, which
 	// only the file's query has: their item counts and first items.
@@ -180,6 +210,13 @@ export class TldrawAppFileLibrariesSource implements LibrarySource {
 					this.app.canUpdateFile(this.fileId) &&
 					this.getLibraryPlacement(target) === 'added'
 				)
+			case 'moveLibraryUp':
+			case 'moveLibraryDown':
+				return (
+					typeof target === 'string' &&
+					this.app.canUpdateFile(this.fileId) &&
+					this.getMovedOrder(target, action === 'moveLibraryUp' ? 'up' : 'down') !== undefined
+				)
 			case 'createLibrary':
 				return this.app.canUpdateFile(this.fileId) && this.libraries.can(action, target)
 			default:
@@ -230,6 +267,42 @@ export class TldrawAppFileLibrariesSource implements LibrarySource {
 			}),
 			deleteIfDisposable ? 'delete-library' : 'remove-library-from-file'
 		)
+	}
+
+	/** Whether removing the library is offered as deleting it: when it has no items to keep. */
+	removeDeletesLibrary(libraryId: TLLibraryId) {
+		return this.getItemCount(libraryId) === 0 && this.deletesOnRemove(libraryId)
+	}
+
+	async moveLibraryInDocument(libraryId: TLLibraryId, direction: 'up' | 'down') {
+		const action = direction === 'up' ? 'moveLibraryUp' : 'moveLibraryDown'
+		const order = this.can(action, libraryId) ? this.getMovedOrder(libraryId, direction) : undefined
+		if (!order) throw new LibraryPermissionError(action, libraryId)
+		await this.libraries.apply(
+			this.app.z.mutate.file_library.reorder({
+				fileId: this.fileId,
+				libraryIds: order.map((id) => rowId(id)),
+			}),
+			'reorder-file-libraries'
+		)
+	}
+
+	/**
+	 * The file's libraries in order with one moved past the nearest library that moves here, or
+	 * undefined if there's none that way.
+	 */
+	private getMovedOrder(libraryId: TLLibraryId, direction: 'up' | 'down') {
+		const added = this.addedRows$.get()
+		const from = added.findIndex((row) => row.id === libraryId)
+		if (from === -1 || !added[from].movable) return undefined
+		const step = direction === 'up' ? -1 : 1
+		let to = from + step
+		while (added[to] && !added[to].movable) to += step
+		if (!added[to]) return undefined
+		const order = added.map((row) => row.id)
+		order.splice(from, 1)
+		order.splice(to, 0, libraryId)
+		return order
 	}
 
 	async createLibrary(name: string, options?: TLNewLibraryOptions) {

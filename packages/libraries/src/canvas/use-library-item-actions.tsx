@@ -110,8 +110,10 @@ export function useLibraryItemActions(
 		},
 		[addToast]
 	)
+	// "Moved to …" and "Copied to …" say it all, so callers give a title only when the library's
+	// name is missing.
 	const showDone = useCallback(
-		(title: string, description: string | undefined, toLibraryId: TLLibraryId) => {
+		(title: string | undefined, description: string | undefined, toLibraryId: TLLibraryId) => {
 			addToast({
 				title,
 				description,
@@ -136,7 +138,7 @@ export function useLibraryItemActions(
 			return source.moveItem(itemId, toLibraryId).then(
 				(movedId) => {
 					showDone(
-						msg(messages.movedTitle),
+						target ? undefined : msg(messages.movedTitle),
 						target ? msg(messages.movedDescription, { name: target.name }) : undefined,
 						toLibraryId
 					)
@@ -160,7 +162,7 @@ export function useLibraryItemActions(
 			}).then(
 				() =>
 					showDone(
-						msg(messages.copiedTitle),
+						target ? undefined : msg(messages.copiedTitle),
 						target ? msg(messages.copiedDescription, { name: target.name }) : undefined,
 						toLibraryId
 					),

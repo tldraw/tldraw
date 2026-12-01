@@ -99,6 +99,16 @@ export class CompositeLibrarySource implements LibrarySource {
 	readonly getItemDetails?: (item: TLLibraryItem) => TLLibraryItemDetails
 	/** Present when any part has it. */
 	readonly removeLibraryFromDocument?: (libraryId: TLLibraryId) => Promise<void>
+	/** Present when any part has it. A part without it never deletes on removing. */
+	readonly removeDeletesLibrary?: (libraryId: TLLibraryId) => boolean
+	/**
+	 * Present when any part has it. A library moves among its own part's libraries, so never past
+	 * another part's.
+	 */
+	readonly moveLibraryInDocument?: (
+		libraryId: TLLibraryId,
+		direction: 'up' | 'down'
+	) => Promise<void>
 	private readonly parts: Part[]
 	private readonly defaultOwnerId: string | undefined
 
@@ -223,6 +233,24 @@ export class CompositeLibrarySource implements LibrarySource {
 					throw new LibraryPermissionError('removeLibraryFromDocument', libraryId)
 				}
 				return source.removeLibraryFromDocument(libraryId)
+			}
+		}
+		if (this.parts.some((part) => part.source.removeDeletesLibrary)) {
+			this.removeDeletesLibrary = (libraryId) => {
+				const source = this.partByLibrary$.get().get(libraryId)?.source
+				return source?.removeDeletesLibrary ? source.removeDeletesLibrary(libraryId) : false
+			}
+		}
+		if (this.parts.some((part) => part.source.moveLibraryInDocument)) {
+			this.moveLibraryInDocument = async (libraryId, direction) => {
+				const { source } = this.getLibraryPart(libraryId)
+				if (!source.moveLibraryInDocument) {
+					throw new LibraryPermissionError(
+						direction === 'up' ? 'moveLibraryUp' : 'moveLibraryDown',
+						libraryId
+					)
+				}
+				return source.moveLibraryInDocument(libraryId, direction)
 			}
 		}
 	}

@@ -275,6 +275,9 @@ export const file_library = table('file_library')
 		libraryId: string(),
 		addedBy: string(),
 		addedAt: number(),
+		// where it comes among the file's libraries once they've been reordered; libraries without
+		// one come after those with
+		sortIndex: number().optional(),
 	})
 	.primaryKey('fileId', 'libraryId')
 
