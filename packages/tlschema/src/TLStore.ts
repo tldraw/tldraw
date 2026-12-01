@@ -359,13 +359,11 @@ export interface TLRejection {
  *
  * @public
  */
-export type TLOnBeforeCommit<R extends UnknownRecord = TLRecord> = (
-	diff: RecordsDiff<R>,
-	context: {
-		userId: string | null
-		get(id: string): R | undefined
-	}
-) => void | null | boolean | TLRejection
+export type TLOnBeforeCommit<R extends UnknownRecord = TLRecord> = (commit: {
+	diff: RecordsDiff<R>
+	userId: string | null
+	get(id: string): R | undefined
+}) => void | null | boolean | TLRejection
 
 /**
  * Runs a {@link TLOnBeforeCommit} check and maps its result to a rejection, or `null` to allow.
