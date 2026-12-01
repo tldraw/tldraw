@@ -214,8 +214,8 @@
 	padding-left: 8px;
 }
 
-/* Switches sit at the trailing edge, so the label keeps the standard menu inset. */
-.tlui-button__toggle {
+/* The check sits at the trailing edge, so the label keeps the standard menu inset. */
+.tlui-button__checkbox--trailing {
 	padding-left: 12px;
 }
 
@@ -2509,7 +2509,7 @@ tldraw? probably.
 }
 
 /* Pulls the check into the inset, like .tlui-button__checkbox. */
-.tlui-command-palette__item[aria-checked] {
+.tlui-command-palette__item[data-leading-check] {
 	padding-inline-start: var(--tl-space-3);
 }
 

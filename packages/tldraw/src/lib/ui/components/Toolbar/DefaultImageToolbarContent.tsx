@@ -232,6 +232,7 @@ export const DefaultImageToolbarContent = track(function DefaultImageToolbarCont
 								key={aspectRatio}
 								onSelect={() => handleAspectRatioChange(aspectRatio as ASPECT_RATIO_OPTION)}
 								checked={isImageAspectRatioChecked(image, aspectRatio)}
+								radio
 								title={msg(aspectRatioMessages[aspectRatio as ASPECT_RATIO_OPTION])}
 							>
 								<TldrawUiButtonLabel>

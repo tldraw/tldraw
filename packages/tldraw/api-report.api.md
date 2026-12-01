@@ -4357,7 +4357,7 @@ export function TldrawUiDialogsProvider({ context, children }: TLUiDialogsProvid
 export function TldrawUiDialogTitle({ className, children, style }: TLUiDialogTitleProps): JSX.Element;
 
 // @public (undocumented)
-export function TldrawUiDropdownMenuCheckboxItem({ children, onSelect, ...rest }: TLUiDropdownMenuCheckboxItemProps): JSX.Element;
+export function TldrawUiDropdownMenuCheckboxItem({ children, onSelect, radio, ...rest }: TLUiDropdownMenuCheckboxItemProps): JSX.Element;
 
 // @public (undocumented)
 export function TldrawUiDropdownMenuContent({ className, side, align, sideOffset, alignOffset, collisionPadding, onCloseAutoFocus, children, }: TLUiDropdownMenuContentProps): JSX.Element;
@@ -4411,7 +4411,7 @@ export function TldrawUiMenuActionCheckboxItem({ actionId, whenDisabled, disable
 export function TldrawUiMenuActionItem({ actionId, whenDisabled, disabled, ...rest }: TLUiMenuActionItemProps): JSX.Element | null;
 
 // @public (undocumented)
-export function TldrawUiMenuCheckboxItem<TranslationKey extends string = string, IconType extends string = string>({ id, kbd, label, lang, readonlyOk, onSelect, toggle, disabled, checked, }: TLUiMenuCheckboxItemProps<TranslationKey, IconType>): JSX.Element | null;
+export function TldrawUiMenuCheckboxItem<TranslationKey extends string = string, IconType extends string = string>({ id, kbd, label, lang, readonlyOk, onSelect, toggle, radio, disabled, checked, }: TLUiMenuCheckboxItemProps<TranslationKey, IconType>): JSX.Element | null;
 
 // @public (undocumented)
 export function TldrawUiMenuContextProvider({ type, sourceId, children, }: TLUiMenuContextProviderProps): JSX.Element;
@@ -5056,6 +5056,7 @@ export interface TLUiDropdownMenuCheckboxItemProps {
     disabled?: boolean;
     // (undocumented)
     onSelect?(e: Event): void;
+    radio?: boolean;
     // (undocumented)
     title: string;
 }
@@ -5555,7 +5556,7 @@ export interface TLUiMainMenuProps {
 export type TLUiMenuActionCheckboxItemProps = {
     whenDisabled?: 'disable' | 'hide';
     actionId?: string;
-} & Pick<TLUiMenuCheckboxItemProps, 'checked' | 'disabled' | 'toggle'>;
+} & Pick<TLUiMenuCheckboxItemProps, 'checked' | 'disabled' | 'radio' | 'toggle'>;
 
 // @public (undocumented)
 export type TLUiMenuActionItemProps = {
@@ -5583,6 +5584,7 @@ export interface TLUiMenuCheckboxItemProps<TranslationKey extends string = strin
     lang?: string;
     // (undocumented)
     onSelect(source: TLUiEventSource): Promise<void> | void;
+    radio?: boolean;
     // (undocumented)
     readonlyOk?: boolean;
     // (undocumented)

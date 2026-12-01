@@ -244,6 +244,11 @@ export interface TLUiDropdownMenuCheckboxItemProps {
 	onSelect?(e: Event): void
 	disabled?: boolean
 	title: string
+	/**
+	 * Whether the item is one of a set of mutually exclusive options. Its checkmark leads the
+	 * row; an independent checkbox's checkmark trails it.
+	 */
+	radio?: boolean
 	children: ReactNode
 }
 
@@ -251,27 +256,37 @@ export interface TLUiDropdownMenuCheckboxItemProps {
 export function TldrawUiDropdownMenuCheckboxItem({
 	children,
 	onSelect,
+	radio = false,
 	...rest
 }: TLUiDropdownMenuCheckboxItemProps) {
 	const msg = useTranslation()
 	const dir = useDirection()
 
+	const indicator = (
+		<div className="tlui-button__checkbox__indicator">
+			<_DropdownMenu.ItemIndicator dir={dir}>
+				<TldrawUiIcon label={msg(messages.uiChecked)} icon="check" small />
+			</_DropdownMenu.ItemIndicator>
+		</div>
+	)
+
 	return (
 		<_DropdownMenu.CheckboxItem
 			dir={dir}
-			className="tlui-button tlui-button__menu tlui-button__checkbox"
+			className={
+				radio
+					? 'tlui-button tlui-button__menu tlui-button__checkbox'
+					: 'tlui-button tlui-button__menu tlui-button__checkbox tlui-button__checkbox--trailing'
+			}
 			onSelect={(e) => {
 				onSelect?.(e)
 				preventDefault(e)
 			}}
 			{...rest}
 		>
-			<div className="tlui-button__checkbox__indicator">
-				<_DropdownMenu.ItemIndicator dir={dir}>
-					<TldrawUiIcon label={msg(messages.uiChecked)} icon="check" small />
-				</_DropdownMenu.ItemIndicator>
-			</div>
+			{radio && indicator}
 			{children}
+			{!radio && indicator}
 		</_DropdownMenu.CheckboxItem>
 	)
 }

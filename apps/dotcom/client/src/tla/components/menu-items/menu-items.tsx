@@ -128,6 +128,7 @@ function ThemeMenuGroup() {
 					key={colorScheme}
 					label={label}
 					checked={colorScheme === currentColorScheme}
+					radio
 					readonlyOk
 					onSelect={() => {
 						editor.user.updateUserPreferences({ colorScheme })
@@ -229,6 +230,7 @@ export function UIThemeCommandPaletteSubmenu() {
 					id={`ui-theme-${choice.id}`}
 					label={choice.label}
 					checked={choice.checked}
+					radio
 					readonlyOk
 					onSelect={() => choice.select('command-palette')}
 				/>

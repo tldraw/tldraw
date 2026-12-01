@@ -52,6 +52,7 @@ export function CommandPaletteImageGroup() {
 						id={`aspect-ratio-${aspectRatio}`}
 						label={aspectRatioMessages[aspectRatio].id}
 						checked={isImageAspectRatioChecked(image, aspectRatio)}
+						radio
 						onSelect={() => applyImageAspectRatio(editor, image, aspectRatio)}
 					/>
 				))}

@@ -130,6 +130,7 @@ export function LibraryMenu({
 									key={option.id}
 									label={msg(option.label)}
 									checked={option.id === sort.value}
+									radio
 									onSelect={() => sort.onValueChange(option.id)}
 								/>
 							))}

@@ -98,14 +98,21 @@ export function MenuItem({
 export function MenuCheckboxItem({
 	label,
 	checked,
+	radio,
 	onSelect,
 }: {
 	label: string
 	checked: boolean
+	radio?: boolean
 	onSelect(): void
 }) {
 	return (
-		<TldrawUiDropdownMenuCheckboxItem title={label} checked={checked} onSelect={onSelect}>
+		<TldrawUiDropdownMenuCheckboxItem
+			title={label}
+			checked={checked}
+			radio={radio}
+			onSelect={onSelect}
+		>
 			<span className="tlui-button__label">{label}</span>
 		</TldrawUiDropdownMenuCheckboxItem>
 	)

@@ -339,6 +339,7 @@ export function FileItems({
 									id={`${idPrefix}${target.itemId}`}
 									readonlyOk
 									checked={target.workspaceId === fileWorkspaceId}
+									radio
 									onSelect={() => handleMoveToWorkspace(target.workspaceId)}
 								/>
 							))}

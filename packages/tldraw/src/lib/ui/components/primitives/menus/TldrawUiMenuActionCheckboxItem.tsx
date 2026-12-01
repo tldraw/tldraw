@@ -11,7 +11,7 @@ export type TLUiMenuActionCheckboxItemProps = {
 	actionId?: string
 	/** What to do when the item is disabled, by `disabled` or the action's `isEnabled`. Defaults to `'disable'`. */
 	whenDisabled?: 'hide' | 'disable'
-} & Pick<TLUiMenuCheckboxItemProps, 'disabled' | 'checked' | 'toggle'>
+} & Pick<TLUiMenuCheckboxItemProps, 'disabled' | 'checked' | 'toggle' | 'radio'>
 
 /** @public @react */
 export function TldrawUiMenuActionCheckboxItem({

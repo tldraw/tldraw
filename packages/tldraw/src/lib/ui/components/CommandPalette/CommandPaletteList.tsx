@@ -100,8 +100,8 @@ function CommandPaletteRowView({
 	}, [isActive, rScrollToActive])
 
 	const mark = getMark(row)
-	// Like menu checkbox items, only checkable rows lead with a check. Decorative: the row's
-	// aria-checked carries the state.
+	// Like menu checkbox items: a checkbox's check trails the row, a radio option's or a selected
+	// item's leads it. Decorative: the row's aria-checked carries the state.
 	const checkSlot = mark !== undefined && (
 		<TldrawUiIcon icon={mark ? 'check' : 'none'} small label="" aria-hidden="true" />
 	)
@@ -134,6 +134,7 @@ function CommandPaletteRowView({
 	}
 
 	const { entry } = row
+	const isTrailingCheck = entry.checked !== undefined && !entry.radio
 	return (
 		<div
 			ref={rRow}
@@ -141,6 +142,7 @@ function CommandPaletteRowView({
 			role="option"
 			aria-selected={isActive}
 			aria-checked={mark}
+			data-leading-check={(mark !== undefined && !isTrailingCheck) || undefined}
 			aria-disabled={entry.disabled || undefined}
 			data-highlighted={isActive || undefined}
 			data-testid={`command-palette.${row.recent ? 'recent' : 'item'}.${entry.id}`}
@@ -151,12 +153,17 @@ function CommandPaletteRowView({
 			onClick={onRun}
 		>
 			<span className="tlui-command-palette__row">
-				{row.icon ? <TldrawUiIcon aria-hidden="true" label="" icon={row.icon} small /> : checkSlot}
+				{row.icon ? (
+					<TldrawUiIcon aria-hidden="true" label="" icon={row.icon} small />
+				) : (
+					!isTrailingCheck && checkSlot
+				)}
 				<span className="tlui-command-palette__label">
 					{row.label}
 					{row.detail && <span className="tlui-command-palette__detail">{row.detail}</span>}
 				</span>
 				{entry.kbd && <TldrawUiKbd>{entry.kbd}</TldrawUiKbd>}
+				{isTrailingCheck && checkSlot}
 			</span>
 		</div>
 	)

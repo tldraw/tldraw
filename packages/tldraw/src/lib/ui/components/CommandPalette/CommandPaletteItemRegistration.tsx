@@ -15,6 +15,8 @@ export interface CommandPaletteItemRegistrationProps {
 	disabled?: boolean
 	/** Shows a check mark, or an empty slot when false. */
 	checked?: boolean
+	/** One of a set of exclusive options: the check leads the row instead of trailing it. */
+	radio?: boolean
 	/** Like `checked`, for menu items; `checked` wins when both are set. */
 	isSelected?: boolean
 	/** Muted text after the label. Searched too. */
@@ -46,7 +48,7 @@ export function CommandPaletteItemRegistration(props: CommandPaletteItemRegistra
 	// No deps: re-register every render so label and checked state stay current.
 	useLayoutEffect(() => {
 		rProps.current = props
-		const { id, kbd, disabled, checked, isSelected, detail, prompt } = props
+		const { id, kbd, disabled, checked, radio, isSelected, detail, prompt } = props
 		// Prefixed here so rows, recents and search matching all see the same label.
 		const label = submenu ? `${submenu.label}: ${props.label}` : props.label
 		store.set(token, {
@@ -54,6 +56,7 @@ export function CommandPaletteItemRegistration(props: CommandPaletteItemRegistra
 			kbd,
 			disabled,
 			checked,
+			radio,
 			isSelected,
 			detail,
 			prompt: prompt && {

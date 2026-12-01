@@ -27,6 +27,7 @@ export function LanguageMenu() {
 						title={locale}
 						label={label}
 						checked={locale === currentLanguage}
+						radio
 						readonlyOk
 						onSelect={(source) => {
 							editor.user.updateUserPreferences({ locale })

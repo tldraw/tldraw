@@ -86,7 +86,7 @@ export function ToggleLockMenuItem() {
 
 /** @public @react */
 export function ToggleTransparentBgMenuItem() {
-	return <TldrawUiMenuActionCheckboxItem actionId="toggle-transparent" toggle />
+	return <TldrawUiMenuActionCheckboxItem actionId="toggle-transparent" />
 }
 
 /** @public @react */

@@ -34,6 +34,7 @@ export interface CommandPaletteEntry {
 	/** Search lists it greyed out, after enabled matches; browsing leaves it out. */
 	disabled?: boolean
 	checked?: boolean
+	radio?: boolean
 	isSelected?: boolean
 	/** Muted text after the label, e.g. the workspace a file is in. Also in `path`, for search. */
 	detail?: string
@@ -72,6 +73,7 @@ const entryFieldEquals: {
 	kbd: same,
 	disabled: same,
 	checked: same,
+	radio: same,
 	isSelected: same,
 	detail: same,
 	pinned: same,

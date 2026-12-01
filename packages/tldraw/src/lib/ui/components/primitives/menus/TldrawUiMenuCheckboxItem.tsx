@@ -29,6 +29,11 @@ export interface TLUiMenuCheckboxItemProps<
 	readonlyOk?: boolean
 	onSelect(source: TLUiEventSource): Promise<void> | void
 	toggle?: boolean
+	/**
+	 * Whether the item is one of a set of mutually exclusive options, like a language. Its
+	 * checkmark leads the row; an independent checkbox's checkmark trails it.
+	 */
+	radio?: boolean
 	checked?: boolean
 	disabled?: boolean
 }
@@ -45,6 +50,7 @@ export function TldrawUiMenuCheckboxItem<
 	readonlyOk,
 	onSelect,
 	toggle = false,
+	radio = false,
 	disabled = false,
 	checked = false,
 }: TLUiMenuCheckboxItemProps<TranslationKey, IconType>) {
@@ -67,23 +73,23 @@ export function TldrawUiMenuCheckboxItem<
 		/>
 	)
 
-	// Checkmarks lead the row; switches trail it, like a settings row.
+	const isLeading = radio && !toggle
 	const content = (
 		<>
-			{!toggle && indicator}
+			{isLeading && indicator}
 			{labelStr && (
 				<span className="tlui-button__label" draggable={false}>
 					{labelStr}
 				</span>
 			)}
 			{kbd && <TldrawUiKbd>{kbd}</TldrawUiKbd>}
-			{toggle && indicator}
+			{!isLeading && indicator}
 		</>
 	)
 
-	const className = toggle
-		? 'tlui-button tlui-button__menu tlui-button__checkbox tlui-button__toggle'
-		: 'tlui-button tlui-button__menu tlui-button__checkbox'
+	const className = isLeading
+		? 'tlui-button tlui-button__menu tlui-button__checkbox'
+		: 'tlui-button tlui-button__menu tlui-button__checkbox tlui-button__checkbox--trailing'
 
 	const handleSelect = (e: Event) => {
 		onSelect(sourceId)
@@ -129,6 +135,7 @@ export function TldrawUiMenuCheckboxItem<
 					kbd={kbd}
 					disabled={disabled}
 					checked={checked}
+					radio={radio}
 					onSelect={onSelect}
 				/>
 			)

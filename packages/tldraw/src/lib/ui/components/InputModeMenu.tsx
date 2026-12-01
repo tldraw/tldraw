@@ -53,6 +53,7 @@ export function InputModeMenu() {
 							key={mode}
 							label={getLabel(mode)}
 							checked={inputMode === preference}
+							radio
 							readonlyOk
 							onSelect={(source) => {
 								trackEvent('input-mode', { source, value: mode })

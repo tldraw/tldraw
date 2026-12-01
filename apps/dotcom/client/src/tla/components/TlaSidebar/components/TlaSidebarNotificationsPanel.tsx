@@ -101,6 +101,7 @@ function NotificationsOverflowMenu({
 							id="filter-all"
 							label={msg(messages.filterAll)}
 							checked={filter === 'all'}
+							radio
 							onSelect={() => onFilterChange('all')}
 							readonlyOk
 						/>
@@ -108,6 +109,7 @@ function NotificationsOverflowMenu({
 							id="filter-unread"
 							label={msg(messages.filterUnread)}
 							checked={filter === 'unread'}
+							radio
 							onSelect={() => onFilterChange('unread')}
 							readonlyOk
 						/>

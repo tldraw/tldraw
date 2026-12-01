@@ -78,6 +78,7 @@ function CommandPaletteStylePicker({ picker }: { picker: StylePicker }) {
 					id={`style-${id}-${value}`}
 					label={picker.labelFor(value)}
 					checked={current.type === 'shared' && current.value === value}
+					radio
 					onSelect={() => picker.onSelect(value)}
 				/>
 			))}

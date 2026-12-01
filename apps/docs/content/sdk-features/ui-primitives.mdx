@@ -208,6 +208,8 @@ The props are:
 />
 ```
 
+The checkmark sits at the end of the row. For a set of mutually exclusive options, such as a list of languages, pass `radio` to put the checkmark at the start instead.
+
 The `onSelect` callback receives a `source` parameter, a [TLUiEventSource](?) such as `'main-menu'` or `'context-menu'`, taken from the surrounding menu context. Ignore it if you don't need to tell sources apart.
 
 To put an existing action or tool in a menu, use [TldrawUiMenuActionItem](?) or [TldrawUiMenuToolItem](?) with the action or tool id; they fill in the label, icon, and shortcut for you.

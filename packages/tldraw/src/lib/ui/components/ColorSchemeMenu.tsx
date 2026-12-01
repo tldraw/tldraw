@@ -38,6 +38,7 @@ export function ColorSchemeMenu() {
 						key={colorScheme}
 						label={label}
 						checked={colorScheme === currentColorScheme}
+						radio
 						readonlyOk
 						onSelect={(source) => {
 							editor.user.updateUserPreferences({ colorScheme })
