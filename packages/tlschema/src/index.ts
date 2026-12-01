@@ -363,6 +363,7 @@ export {
 } from './styles/TLVerticalAlignStyle'
 export {
 	createCachedUserResolve,
+	getRejection,
 	type TLAssetContext,
 	type TLAssetStore,
 	type TLSerializedStore,
