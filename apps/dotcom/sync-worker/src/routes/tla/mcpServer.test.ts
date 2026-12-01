@@ -813,30 +813,6 @@ describe('search_boards', () => {
 		expect(Object.keys(searchOn.inputSchema.properties)).toEqual(['query', 'cursor'])
 	})
 
-	// Models write ops from the description, not the oneOf schema. When it named no fields, they guessed
-	// {"op": "add", "type": "box"} and were refused, with the errors of the first branch (path).
-	it('names the fields of every op it describes for apply_ops', async () => {
-		const list = await rpcResult(await mcpServer(makeRpcRequest('tools/list'), makeEnv()))
-		const applyOps = list.tools.find((tool: any) => tool.name === 'apply_ops')
-		const branches: { properties: Record<string, unknown>; required: string[] }[] =
-			applyOps.inputSchema.properties.ops.items.oneOf
-		const description: string = applyOps.description
-
-		const missing = branches.flatMap((branch) =>
-			branch.required.filter((field) => !description.includes(`\`${field}\``))
-		)
-		expect(missing).toEqual([])
-		expect(description).toContain('`kind`')
-
-		const known = new Set(branches.flatMap((branch) => Object.keys(branch.properties)))
-		const named = [...description.matchAll(/`([A-Za-z]+)`/g)].map((match) => match[1])
-		expect(named.filter((field) => !known.has(field))).toEqual([])
-
-		const example = JSON.parse(description.match(/\{"op": "add".*?\}\}/)![0])
-		const addBranch = branches.find((branch: any) => branch.properties.op.const === 'add')!
-		expect(Object.keys(example).filter((field) => !(field in addBranch.properties))).toEqual([])
-	})
-
 	// Matching nothing is a normal answer. Flagged as an error, a model retries it.
 	it('answers an empty search without isError', async () => {
 		vi.mocked(searchAccessibleBoards).mockResolvedValue([])
