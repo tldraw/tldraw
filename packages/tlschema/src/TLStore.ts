@@ -368,6 +368,33 @@ export type TLOnBeforeCommit<R extends UnknownRecord = TLRecord> = (
 ) => void | null | boolean | TLRejection
 
 /**
+ * Runs a {@link TLOnBeforeCommit} check and maps its result to a rejection, or `null` to allow.
+ * The editor and the room both use this, so the two sides read a result the same way. A check
+ * that throws rejects with reason `error`: it fails closed.
+ *
+ * @internal
+ */
+export function getRejection(
+	check: () => ReturnType<TLOnBeforeCommit<any>>,
+	onError: (error: unknown) => void
+): TLRejection | null {
+	let result: ReturnType<typeof check>
+	try {
+		result = check()
+	} catch (error) {
+		onError(error)
+		return { reason: 'error' }
+	}
+	if (result === undefined || result === null || result === true) {
+		return null
+	}
+	if (result === false) {
+		return { reason: 'rejected' }
+	}
+	return result
+}
+
+/**
  * The main tldraw store type, representing a reactive database of tldraw records
  * with associated store properties. This is the central data structure that holds
  * all shapes, assets, pages, and user state.
