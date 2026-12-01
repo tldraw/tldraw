@@ -1615,7 +1615,8 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 						// Fails closed, like `authorizerFor`: a check that throws rejects the push.
 						rejection = getRejection(
 							() =>
-								this.onBeforeCommit!(staged.diff, {
+								this.onBeforeCommit!({
+									diff: staged.diff,
 									userId: session.userId,
 									get: (id) => txn.get(id) as R | undefined,
 								}),
