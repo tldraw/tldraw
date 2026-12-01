@@ -46,6 +46,7 @@ import {
 	TLPageId,
 	TLParentId,
 	TLRecord,
+	TLRejection,
 	TLShape,
 	TLShapeId,
 	TLShapePartial,
@@ -1106,7 +1107,12 @@ export class Editor extends EventEmitter<TLEventMap> {
 			return false
 		}
 		for (const handler of this._permissionHandlers.get().get(permission) ?? EMPTY_ARRAY) {
-			if (getRejection(() => handler(data))) {
+			if (
+				getRejection(
+					() => handler(data),
+					(error) => console.error(error)
+				)
+			) {
 				return false
 			}
 		}
