@@ -131,6 +131,8 @@ const WatermarkInner = memo(function WatermarkInner({
 						? 'Build infinite canvas applications with the tldraw SDK. Learn more at https://tldraw.dev.'
 						: undefined
 				}
+				// The button has no text, so without a title it would have no accessible name.
+				aria-label="Made with tldraw. Learn more at https://tldraw.dev."
 				onClick={() => {
 					runtime.openWindow(url, '_blank')
 				}}

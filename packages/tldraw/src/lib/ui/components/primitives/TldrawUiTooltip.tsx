@@ -192,7 +192,7 @@ export function TldrawUiShowTooltipsProvider({
 }
 
 /**
- * Whether the user wants tooltips. When false, {@link TldrawUiTooltip} renders nothing, and
+ * Whether the user wants tooltips. When false, {@link TldrawUiTooltip} renders only its children, and
  * custom UI should also leave the native `title` attribute off its elements.
  *
  * @public

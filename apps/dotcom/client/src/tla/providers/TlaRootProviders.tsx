@@ -236,16 +236,16 @@ function InsideOfContainerContext({ children }: { children: ReactNode }) {
 					components={components}
 					onUiEvent={handleAppLevelUiEvent}
 				>
-					<PutI18nInApp />
 					<TldrawUiShowTooltipsProvider showTooltips={showTooltips}>
+						<PutI18nInApp />
 						<_Tooltip.Provider>{children}</_Tooltip.Provider>
+						<DefaultDialogs />
+						<DefaultToasts />
+						<DefaultA11yAnnouncer />
+						<PutToastsInApp />
+						<WorkspaceInviteHandler />
+						{currentEditor && <TlaCookieConsent />}
 					</TldrawUiShowTooltipsProvider>
-					<DefaultDialogs />
-					<DefaultToasts />
-					<DefaultA11yAnnouncer />
-					<PutToastsInApp />
-					<WorkspaceInviteHandler />
-					{currentEditor && <TlaCookieConsent />}
 				</TldrawUiContextProvider>
 			</TldrawUiA11yProvider>
 		</EditorContext.Provider>
