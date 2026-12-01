@@ -1093,7 +1093,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 			return false
 		}
 		for (const handler of this._permissionHandlers.get().get(permission) ?? EMPTY_ARRAY) {
-			if (runCheck(() => handler(data))) {
+			if (getRejection(() => handler(data))) {
 				return false
 			}
 		}
