@@ -106,6 +106,10 @@ export class InMemoryLibrarySource implements LibrarySource {
 		libraryId: TLLibraryId,
 		direction: 'up' | 'down'
 	) => Promise<void>
+	readonly moveLibraryInDocumentTo?: (
+		libraryId: TLLibraryId,
+		position: { before: TLLibraryId | null }
+	) => Promise<void>
 	private readonly owners: TLLibraryOwner[]
 	private readonly defaultOwnerId: string | undefined
 	private readonly allows: (action: TLLibraryAction, target?: TLLibraryTarget) => boolean
@@ -247,6 +251,18 @@ export class InMemoryLibrarySource implements LibrarySource {
 				const to = direction === 'up' ? from - 1 : from + 1
 				order[from] = order[to]
 				order[to] = libraryId
+				this.documentOrder.set(order)
+			}
+			this.moveLibraryInDocumentTo = async (libraryId, { before }) => {
+				this.getLibrary(libraryId)
+				const movable = this.movableIds.get()
+				const order = movable.filter((id) => id !== libraryId)
+				const to = before === null ? order.length : order.indexOf(before)
+				const moves = movable.includes(libraryId) && order.length > 0 && to !== -1
+				if (!moves || !this.allows('moveLibraryUp', libraryId)) {
+					throw new LibraryPermissionError('moveLibraryUp', libraryId)
+				}
+				order.splice(to, 0, libraryId)
 				this.documentOrder.set(order)
 			}
 		}

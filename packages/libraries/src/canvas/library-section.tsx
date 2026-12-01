@@ -151,6 +151,7 @@ export function LibrarySection({
 		<section
 			ref={setRef}
 			className="tlui-libraries-section"
+			data-library-id={libraryId}
 			style={depth > 0 ? ({ '--tlui-libraries-section-depth': depth } as CSSProperties) : undefined}
 			{...headerPress}
 			onPointerDown={(e) => {

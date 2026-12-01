@@ -275,6 +275,42 @@
 	min-height: 40px;
 }
 
+/* While a library is dragged into a new order, every library folds to its header, and the others
+   slide out of its way: see useLibraryReorder. */
+.tlui-libraries-sections[data-reordering] {
+	cursor: grabbing;
+	user-select: none;
+}
+
+.tlui-libraries-sections[data-reordering] .tlui-libraries-section {
+	pointer-events: none;
+	transition: transform 150ms ease-out;
+}
+
+.tlui-libraries-sections[data-reordering]
+	.tlui-libraries-section
+	> :not(.tlui-libraries-panel__header) {
+	display: none;
+}
+
+.tlui-libraries-sections[data-reordering] .tlui-libraries-section[data-reorder-dragging] {
+	z-index: 2;
+	transition: none;
+}
+
+/* Opaque, as it passes over the other libraries' names. */
+.tlui-libraries-section[data-reorder-dragging] > .tlui-libraries-panel__header {
+	background: var(--tl-color-panel);
+	border-radius: var(--tl-radius-2);
+	box-shadow: var(--tl-shadow-1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.tlui-libraries-sections[data-reordering] .tlui-libraries-section {
+		transition: none;
+	}
+}
+
 /* A library inside others, listed after the library it's in. */
 .tlui-libraries-section {
 	position: relative;

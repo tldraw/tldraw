@@ -282,6 +282,28 @@ export class TldrawAppFileLibrariesSource implements LibrarySource {
 		)
 	}
 
+	async moveLibraryInDocumentTo(
+		libraryId: TLLibraryId,
+		{ before }: { before: TLLibraryId | null }
+	) {
+		const added = this.addedRows$.get()
+		const moves = (id: TLLibraryId) => added.some((row) => row.id === id && row.movable)
+		const allowed =
+			this.app.canUpdateFile(this.fileId) && moves(libraryId) && (before === null || moves(before))
+		if (!allowed) throw new LibraryPermissionError('moveLibraryUp', libraryId)
+		const order = added.map((row) => row.id).filter((id) => id !== libraryId)
+		// The end is after the last library that moves, which the user's default may follow.
+		const to = before === null ? order.findLastIndex((id) => moves(id)) + 1 : order.indexOf(before)
+		order.splice(to, 0, libraryId)
+		await this.libraries.apply(
+			this.app.z.mutate.file_library.reorder({
+				fileId: this.fileId,
+				libraryIds: order.map((id) => rowId(id)),
+			}),
+			'reorder-file-libraries'
+		)
+	}
+
 	/**
 	 * The file's libraries in order with one moved past the nearest library that moves here, or
 	 * undefined if there's none that way.
