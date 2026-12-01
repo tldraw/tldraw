@@ -4,7 +4,6 @@
 
 ```ts
 
-import type { RecordsDiff } from '@tldraw/store';
 import { TLComment } from '@tldraw/tlschema';
 import { TLCommentThread } from '@tldraw/tlschema';
 import { TLOnBeforeCommit } from '@tldraw/tlschema';
@@ -35,7 +34,7 @@ export type CommentModificationContext = {
 } & CommentModification;
 
 // @public
-export function createCommentCheck<R extends UnknownRecord = UnknownRecord>(opts?: CommentCheckOptions): (diff: RecordsDiff<R>, context: Parameters<TLOnBeforeCommit<R>>[1]) => null | TLRejection;
+export function createCommentCheck<R extends UnknownRecord = UnknownRecord>(opts?: CommentCheckOptions): (commit: Parameters<TLOnBeforeCommit<R>>[0]) => null | TLRejection;
 
 // (No @packageDocumentation comment for this package)
 

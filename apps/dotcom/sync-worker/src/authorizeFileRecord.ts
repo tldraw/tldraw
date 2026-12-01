@@ -1,5 +1,4 @@
 import { MCP_AGENT_COMMENT_META_KEY, Role, TlaFile, can } from '@tldraw/dotcom-shared'
-import { RecordsDiff } from '@tldraw/store'
 import { createCommentCheck } from '@tldraw/sync-collaboration'
 import { TLRecordAuthorizer, TLRecordAuthorizers } from '@tldraw/sync-core'
 import {
@@ -80,10 +79,10 @@ function checkAgentMeta(prev: TLComment | null, next: TLComment): TLRejection | 
  * agent's. A rejection rejects the whole push.
  */
 export function checkFileRecords(
-	diff: RecordsDiff<FileRecord>,
-	context: Parameters<TLOnBeforeCommit<FileRecord>>[1]
+	commit: Parameters<TLOnBeforeCommit<FileRecord>>[0]
 ): TLRejection | null {
-	const rejection = checkComments(diff, context)
+	const { diff } = commit
+	const rejection = checkComments(commit)
 	if (rejection) return rejection
 	for (const record of Object.values(diff.added)) {
 		if (record.typeName !== 'comment') continue

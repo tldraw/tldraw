@@ -113,16 +113,17 @@ export function planMcpComment({
 	})
 
 	// The same check a client push gets, so an agent can comment exactly where its user could.
-	const rejection = checkFileRecords(
-		{
+	const rejection = checkFileRecords({
+		diff: {
 			added: Object.fromEntries(
 				(newThread ? [thread, comment] : [comment]).map((record) => [record.id, record])
 			),
 			updated: {},
 			removed: {},
 		},
-		{ userId, get: (id) => room.get(id) as TLRecord | undefined }
-	)
+		userId,
+		get: (id) => room.get(id) as TLRecord | undefined,
+	})
 	if (rejection) return { ok: false, reason: 'comment_forbidden' }
 	// How tldraw.com tells an agent's comment from its user's, and which agent: the comment is the
 	// user's own, so nothing else distinguishes it. Stamped after the check, which refuses it from
