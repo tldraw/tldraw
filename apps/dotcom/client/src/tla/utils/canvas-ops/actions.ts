@@ -347,8 +347,12 @@ function applyAction(
 				]
 				props.scale = (current.scale as number) * Math.max(0.01, Math.min(...ratios))
 			}
-			if (action.text !== undefined && 'richText' in current) {
-				props.richText = toRichText(action.text)
+			// A frame's label is its plain-text name. Skipping text a shape cannot hold would still stamp
+			// agentEdit and report the rename as done.
+			if (action.text !== undefined) {
+				if ('richText' in current) props.richText = toRichText(action.text)
+				else if (shape.type === 'frame') props.name = action.text
+				else throw new Error('This shape cannot contain a text label')
 			}
 			if (action.color !== undefined && 'color' in current) {
 				props.color = action.color
