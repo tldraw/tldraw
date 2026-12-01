@@ -4718,6 +4718,7 @@ export interface TLUiA11yContextType {
 
 // @public (undocumented)
 export interface TLUiActionItem<TransationKey extends string = string, IconType extends string = string> {
+    can?(editor: Editor): boolean;
     // (undocumented)
     checkbox?: boolean;
     commandPalette?: {
@@ -5970,6 +5971,7 @@ export interface TLUiToolbarToggleItemProps extends React_3.HTMLAttributes<HTMLB
 
 // @public (undocumented)
 export interface TLUiToolItem<TranslationKey extends string = string, IconType extends string = string> {
+    can?(editor: Editor): boolean;
     // (undocumented)
     icon: IconType | TLUiIconJsx;
     // (undocumented)

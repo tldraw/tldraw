@@ -1,6 +1,6 @@
 import { computed } from '@tldraw/state'
 import { BaseRecord, RecordId, Store, StoreSchema, createRecordType } from '@tldraw/store'
-import { TLCheckDiff, TLCheckRejection } from '@tldraw/tlschema'
+import { TLOnBeforeCommit, TLRejection } from '@tldraw/tlschema'
 import { afterEach, describe, expect, it } from 'vitest'
 import { TLSyncClient } from '../lib/TLSyncClient'
 import { TestServer } from './TestServer'
@@ -23,7 +23,7 @@ afterEach(() => {
 
 const aliceDoc = DocType.create({ id: DocType.createId('alice'), owner: 'alice', text: '' })
 
-function setup(checkDiff: TLCheckDiff<Doc>, userId = 'bob') {
+function setup(onBeforeCommit: TLOnBeforeCommit<Doc>, userId = 'bob') {
 	const server = new TestServer<Doc>(
 		schema,
 		{
@@ -32,13 +32,13 @@ function setup(checkDiff: TLCheckDiff<Doc>, userId = 'bob') {
 			documentClock: 0,
 			schema: schema.serialize(),
 		},
-		{ checkDiff }
+		{ onBeforeCommit }
 	)
 	const socketPair = new TestSocketPair<Doc>('session-1', server)
 	server.connect(socketPair, { userId })
 
 	const store = new Store<Doc>({ schema, props: {} })
-	const rejections: TLCheckRejection[] = []
+	const rejections: TLRejection[] = []
 	const client = new TLSyncClient<Doc>({
 		store,
 		socket: socketPair.clientSocket,
@@ -64,7 +64,7 @@ function setup(checkDiff: TLCheckDiff<Doc>, userId = 'bob') {
 }
 
 // only the owner may change a doc
-const ownerOnly: TLCheckDiff<Doc> = (diff, { userId, get }) => {
+const ownerOnly: TLOnBeforeCommit<Doc> = ({ diff, userId, get }) => {
 	for (const [from] of Object.values(diff.updated)) {
 		if (from.owner !== userId) {
 			return { reason: 'not yours' }
@@ -78,7 +78,7 @@ const ownerOnly: TLCheckDiff<Doc> = (diff, { userId, get }) => {
 	return null
 }
 
-describe('checkDiff in the room', () => {
+describe('onBeforeCommit in the room', () => {
 	it('stores an allowed push', () => {
 		const { server, store, flush } = setup(ownerOnly)
 		const bobDoc = DocType.create({ id: DocType.createId('bob'), owner: 'bob', text: 'hi' })
@@ -100,14 +100,14 @@ describe('checkDiff in the room', () => {
 		expect(rejections).toEqual([{ reason: 'not yours' }])
 	})
 
-	it('passes the session, the user, and get reads storage before the push', () => {
+	it('passes the user, and get reads storage before the push', () => {
 		const seen: unknown[] = []
-		const { store, flush } = setup((diff, { sessionId, userId, get }) => {
-			seen.push({ sessionId, userId, before: get(aliceDoc.id)?.text })
+		const { store, flush } = setup(({ userId, get }) => {
+			seen.push({ userId, before: get(aliceDoc.id)?.text })
 		}, 'alice')
 		store.put([{ ...aliceDoc, text: 'new' }])
 		flush()
-		expect(seen).toEqual([{ sessionId: 'session-1', userId: 'alice', before: '' }])
+		expect(seen).toEqual([{ userId: 'alice', before: '' }])
 	})
 
 	it('rejects with reason error when the check throws', () => {

@@ -529,6 +529,9 @@ export function getDefaultUserPresence(store: TLStore, user: TLUser): {
 } | null;
 
 // @internal
+export function getRejection(check: () => ReturnType<TLOnBeforeCommit<any>>, onError: (error: unknown) => void): null | TLRejection;
+
+// @internal
 export function getShapePropKeysByStyle(props: Record<string, T.Validatable<any>>): Map<StyleProp<unknown>, string>;
 
 // @public
@@ -1108,22 +1111,6 @@ export type TLCameraId = RecordId<TLCamera>;
 export type TLCanvasUiColor = SetValue<typeof TL_CANVAS_UI_COLOR_TYPES>;
 
 // @public
-export type TLCheckDiff<R extends UnknownRecord = TLRecord> = (diff: RecordsDiff<R>, context: {
-    get(id: string): R | undefined;
-    sessionId: string;
-    userId: null | string;
-}) => TLCheckResult;
-
-// @public
-export interface TLCheckRejection {
-    // (undocumented)
-    reason: string;
-}
-
-// @public
-export type TLCheckResult = boolean | null | TLCheckRejection | void;
-
-// @public
 export interface TLComment extends BaseRecord<'comment', TLCommentId> {
     authorId: string;
     body: TLRichText;
@@ -1691,6 +1678,13 @@ export interface TLNoteShapeProps {
 }
 
 // @public
+export type TLOnBeforeCommit<R extends UnknownRecord = TLRecord> = (commit: {
+    diff: RecordsDiff<R>;
+    get(id: string): R | undefined;
+    userId: null | string;
+}) => boolean | null | TLRejection | void;
+
+// @public
 export type TLOpacityType = number;
 
 // @public
@@ -1751,6 +1745,12 @@ export interface TLPropsMigrations {
 export type TLRecord = TLCustomRecord | TLDefaultRecord;
 
 // @public
+export interface TLRejection {
+    // (undocumented)
+    reason: string;
+}
+
+// @public
 export interface TLRemovedDefaultThemeColors {
 }
 
@@ -1806,12 +1806,12 @@ export type TLStore = Store<TLRecord, TLStoreProps>;
 // @public
 export interface TLStoreProps {
     assets: Required<TLAssetStore>;
-    checkDiff?: TLCheckDiff;
     collaboration?: {
         mode?: null | Signal<'readonly' | 'readwrite'>;
         status: null | Signal<'offline' | 'online'>;
     };
     defaultName: string;
+    onBeforeCommit?: TLOnBeforeCommit;
     onMount(editor: unknown): (() => void) | void;
     users: Required<TLUserStore>;
 }

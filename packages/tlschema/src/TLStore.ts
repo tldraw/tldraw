@@ -333,7 +333,7 @@ export interface TLStoreProps {
 	 */
 	onMount(editor: unknown): void | (() => void)
 	/** The diff check that an editor runs on each operation in this store. */
-	checkDiff?: TLCheckDiff
+	onBeforeCommit?: TLOnBeforeCommit
 	/** Optional collaboration configuration for multiplayer features */
 	collaboration?: {
 		/** Signal indicating online/offline collaboration status */
@@ -344,36 +344,53 @@ export interface TLStoreProps {
 }
 
 /**
- * Why a check rejected a change or a capability.
+ * Why a check rejected a change or a permission.
  *
  * @public
  */
-export interface TLCheckRejection {
+export interface TLRejection {
 	reason: string
 }
 
 /**
- * What a check returns. Nothing, `null` or `true` allows. `false` or a {@link TLCheckRejection}
- * rejects.
- *
- * @public
- */
-export type TLCheckResult = void | null | boolean | TLCheckRejection
-
-/**
  * A diff check. It gets every document change of one operation in the editor, or of one push in
  * the room, and allows or rejects all of them. `get` reads a record as it was before the change.
+ * Return nothing, `null` or `true` to allow, and `false` or a {@link TLRejection} to reject.
  *
  * @public
  */
-export type TLCheckDiff<R extends UnknownRecord = TLRecord> = (
-	diff: RecordsDiff<R>,
-	context: {
-		sessionId: string
-		userId: string | null
-		get(id: string): R | undefined
+export type TLOnBeforeCommit<R extends UnknownRecord = TLRecord> = (commit: {
+	diff: RecordsDiff<R>
+	userId: string | null
+	get(id: string): R | undefined
+}) => void | null | boolean | TLRejection
+
+/**
+ * Runs a {@link TLOnBeforeCommit} check and maps its result to a rejection, or `null` to allow.
+ * The editor and the room both use this, so the two sides read a result the same way. A check
+ * that throws rejects with reason `error`: it fails closed.
+ *
+ * @internal
+ */
+export function getRejection(
+	check: () => ReturnType<TLOnBeforeCommit<any>>,
+	onError: (error: unknown) => void
+): TLRejection | null {
+	let result: ReturnType<typeof check>
+	try {
+		result = check()
+	} catch (error) {
+		onError(error)
+		return { reason: 'error' }
 	}
-) => TLCheckResult
+	if (result === undefined || result === null || result === true) {
+		return null
+	}
+	if (result === false) {
+		return { reason: 'rejected' }
+	}
+	return result
+}
 
 /**
  * The main tldraw store type, representing a reactive database of tldraw records

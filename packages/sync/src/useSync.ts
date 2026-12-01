@@ -17,7 +17,7 @@ import {
 	TAB_ID,
 	TLAssetStore,
 	TLPresenceStateInfo,
-	TLCheckDiff,
+	TLOnBeforeCommit,
 	TLRecord,
 	TLStore,
 	TLStoreSchemaOptions,
@@ -213,7 +213,7 @@ export function useSync(opts: UseSyncOptions & TLStoreSchemaOptions): RemoteTLSt
 		getUserPresence: _getUserPresence,
 		onCustomMessageReceived: _onCustomMessageReceived,
 		themes,
-		checkDiff: _checkDiff,
+		onBeforeCommit: _onBeforeCommit,
 		...schemaOpts
 	} = opts
 
@@ -232,10 +232,10 @@ export function useSync(opts: UseSyncOptions & TLStoreSchemaOptions): RemoteTLSt
 	)
 	const onCustomMessageReceived = useEvent(_onCustomMessageReceived ?? defaultCustomMessageHandler)
 	// stable, so that a new function on each render does not reconnect
-	const stableCheckDiff: TLCheckDiff = useEvent((...args: Parameters<TLCheckDiff>) =>
-		_checkDiff!(...args)
+	const stableOnBeforeCommit: TLOnBeforeCommit = useEvent((...args: Parameters<TLOnBeforeCommit>) =>
+		_onBeforeCommit!(...args)
 	)
-	const checkDiff = _checkDiff ? stableCheckDiff : undefined
+	const onBeforeCommit = _onBeforeCommit ? stableOnBeforeCommit : undefined
 
 	useEffect(() => {
 		const storeId = uniqueId()
@@ -322,7 +322,7 @@ export function useSync(opts: UseSyncOptions & TLStoreSchemaOptions): RemoteTLSt
 			schema,
 			assets,
 			users,
-			checkDiff,
+			onBeforeCommit,
 			onMount(editor) {
 				mountedEditor = editor
 				onMount?.(editor)
@@ -393,7 +393,7 @@ export function useSync(opts: UseSyncOptions & TLStoreSchemaOptions): RemoteTLSt
 			},
 			onCustomMessageReceived,
 			onPushRejected({ reason }) {
-				mountedEditor?.emit('rejected', { reason, source: 'server' })
+				mountedEditor?.emit('commit-rejected', { reason, source: 'server' })
 			},
 			presence,
 			presenceMode,
@@ -417,7 +417,7 @@ export function useSync(opts: UseSyncOptions & TLStoreSchemaOptions): RemoteTLSt
 		uri,
 		getUserPresence,
 		onCustomMessageReceived,
-		checkDiff,
+		onBeforeCommit,
 	])
 
 	return useValue<RemoteTLStoreWithStatus>(
@@ -529,9 +529,9 @@ export interface UseSyncOptionsBase {
 
 	/**
 	 * Your diff check. The editor runs it on each operation, and the room runs its own on each
-	 * push. When the room rejects a push, the editor emits `'rejected'` with `source: 'server'`.
+	 * push. When the room rejects a push, the editor emits `'commit-rejected'` with `source: 'server'`.
 	 */
-	checkDiff?: TLCheckDiff
+	onBeforeCommit?: TLOnBeforeCommit
 
 	/** @internal */
 	onMount?(editor: Editor): void

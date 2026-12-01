@@ -1,5 +1,6 @@
 import {
 	defineMessages,
+	Editor,
 	PageRecordType,
 	TLPageId,
 	track,
@@ -32,6 +33,10 @@ const messages = defineMessages({
 	pageMenuSubmenuRename: { id: 'page-menu.submenu.rename', defaultMessage: 'Rename' },
 	pageMenuSubmenuTitle: { id: 'page-menu.submenu.title', defaultMessage: 'Menu' },
 })
+function getPageShapes(editor: Editor, pageId: string) {
+	return [...editor.getPageShapeIds(pageId as TLPageId)].map((id) => editor.getShape(id)!)
+}
+
 /** @public */
 export interface PageItemSubmenuProps {
 	index: number
@@ -49,15 +54,34 @@ export const PageItemSubmenu = track(function PageItemSubmenu({
 	const editor = useEditor()
 	const msg = useTranslation()
 	const trackEvent = useUiEvents()
-	const canCreatePage = useValue('can create page', () => !editor.checkCapability('create-page'), [
-		editor,
-	])
-	const canEditPage = useValue('can edit page', () => !editor.checkCapability('edit-page'), [
-		editor,
-	])
-	const canDeletePage = useValue('can delete page', () => !editor.checkCapability('delete-page'), [
-		editor,
-	])
+	// A page's shapes are created and deleted with it
+	const canDuplicatePage = useValue(
+		'can duplicate page',
+		() =>
+			editor.can('create-page') &&
+			editor.can('create-shapes', { shapes: getPageShapes(editor, item.id) }),
+		[editor, item.id]
+	)
+	const canEditPage = useValue(
+		'can edit page',
+		() => {
+			const page = editor.getPage(item.id as TLPageId)
+			return !!page && editor.can('edit-page', { page })
+		},
+		[editor, item.id]
+	)
+	const canDeletePage = useValue(
+		'can delete page',
+		() => {
+			const page = editor.getPage(item.id as TLPageId)
+			return (
+				!!page &&
+				editor.can('delete-page', { page }) &&
+				editor.can('delete-shapes', { shapes: getPageShapes(editor, item.id) })
+			)
+		},
+		[editor, item.id]
+	)
 
 	const onDuplicate = useCallback(() => {
 		editor.markHistoryStoppingPoint('creating page')
@@ -107,7 +131,7 @@ export const PageItemSubmenu = track(function PageItemSubmenu({
 							id="duplicate"
 							label={messages.pageMenuSubmenuDuplicatePage.id}
 							onSelect={onDuplicate}
-							disabled={!canCreatePage || listSize >= editor.options.maxPages}
+							disabled={!canDuplicatePage || listSize >= editor.options.maxPages}
 						/>
 						{index > 0 && (
 							<TldrawUiMenuItem

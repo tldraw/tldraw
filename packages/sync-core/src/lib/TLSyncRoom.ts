@@ -8,12 +8,13 @@ import {
 	StoreSchema,
 	UnknownRecord,
 } from '@tldraw/store'
-import { TLCheckDiff, TLCheckRejection, TLCheckResult } from '@tldraw/tlschema'
+import { getRejection, TLOnBeforeCommit, TLRejection } from '@tldraw/tlschema'
 import {
 	assert,
 	assertExists,
 	exhaustiveSwitchError,
 	getOwnProperty,
+	hasOwnProperty,
 	isEqual,
 	isNativeStructuredClone,
 	objectMapEntriesIterable,
@@ -356,7 +357,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 	private onPresenceChange?(): void
 	private onCommittedChanges?(args: { diff: TLSyncForwardDiff<R>; documentClock: number }): void
 	private readonly authorizeRecord?: TLRecordAuthorizers<R, SessionMeta>
-	private readonly checkDiff?: TLCheckDiff<R>
+	private readonly onBeforeCommit?: TLOnBeforeCommit<R>
 	private readonly sessionIdleTimeout: number
 
 	/**
@@ -383,28 +384,6 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 		}
 	}
 
-	// Fails closed, like `authorizerFor`: a check that throws rejects the push.
-	private runCheckDiff(
-		session: RoomSession<R, SessionMeta>,
-		diff: RecordsDiff<R>,
-		get: (id: string) => R | undefined
-	): TLCheckRejection | null {
-		let result: TLCheckResult
-		try {
-			result = this.checkDiff!(diff, { sessionId: session.sessionId, userId: session.userId, get })
-		} catch (e) {
-			this.log?.error?.('checkDiff threw; rejecting the push', e)
-			return { reason: 'error' }
-		}
-		if (result === undefined || result === null || result === true) {
-			return null
-		}
-		if (result === false) {
-			return { reason: 'rejected' }
-		}
-		return result
-	}
-
 	constructor(opts: {
 		log?: TLSyncLog
 		schema: StoreSchema<R, any>
@@ -427,8 +406,8 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 		 * create, rewrite. See {@link TLRecordAuthorizers}.
 		 */
 		authorizeRecord?: TLRecordAuthorizers<R, SessionMeta>
-		/** The diff check that each client push must pass. See {@link TLSocketRoomOptions.checkDiff}. */
-		checkDiff?: TLCheckDiff<R>
+		/** The diff check that each client push must pass. See {@link TLSocketRoomOptions.onBeforeCommit}. */
+		onBeforeCommit?: TLOnBeforeCommit<R>
 		storage: TLSyncStorage<R>
 		clientTimeout?: number
 	}) {
@@ -437,7 +416,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 		this.onPresenceChange = opts.onPresenceChange
 		this.onCommittedChanges = opts.onCommittedChanges
 		this.authorizeRecord = opts.authorizeRecord
-		this.checkDiff = opts.checkDiff
+		this.onBeforeCommit = opts.onBeforeCommit
 		this.storage = opts.storage
 		this.sessionIdleTimeout = opts.clientTimeout ?? SESSION_IDLE_TIMEOUT
 
@@ -1429,15 +1408,16 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 			const { added, updated, removed } = staged.diff
 			for (const _id of ids) {
 				const id = _id as R['id']
-				if (added[id]) {
+				// Ids come from the push, so a lookup must not reach Object.prototype (e.g. "constructor").
+				if (hasOwnProperty(added, id)) {
 					// set automatically clears tombstones if they exist
 					storage.set(id, added[id])
 					propagateOp(changes, id, [RecordOpType.Put, added[id]], undefined, undefined)
-				} else if (updated[id]) {
+				} else if (hasOwnProperty(updated, id)) {
 					const [from, to] = updated[id]
 					storage.set(id, to)
 					propagateOp(changes, id, [RecordOpType.Patch, staged.patches.get(id)!], from, to)
-				} else if (removed[id]) {
+				} else if (hasOwnProperty(removed, id)) {
 					// delete automatically creates tombstones
 					storage.delete(id)
 					propagateOp(changes, id, [RecordOpType.Remove], removed[id], undefined)
@@ -1453,7 +1433,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 
 				const docChanges: ActualChanges = { diffs: null }
 				const presenceChanges: ActualChanges = { diffs: null }
-				let rejection: TLCheckRejection | null = null
+				let rejection: TLRejection | null = null
 
 				if (this.presenceType && session?.presenceId && 'presence' in message && message.presence) {
 					if (!session) throw new Error('session is required for presence pushes')
@@ -1631,11 +1611,16 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 						}
 					}
 					// the whole push is staged and nothing has been written
-					if (session && this.checkDiff && !isRecordsDiffEmpty(staged.diff)) {
-						rejection = this.runCheckDiff(
-							session,
-							staged.diff,
-							(id) => txn.get(id) as R | undefined
+					if (session && this.onBeforeCommit && !isRecordsDiffEmpty(staged.diff)) {
+						// Fails closed, like `authorizerFor`: a check that throws rejects the push.
+						rejection = getRejection(
+							() =>
+								this.onBeforeCommit!({
+									diff: staged.diff,
+									userId: session.userId,
+									get: (id) => txn.get(id) as R | undefined,
+								}),
+							(e) => this.log?.error?.('onBeforeCommit threw; rejecting the push', e)
 						)
 					}
 					if (!rejection) {

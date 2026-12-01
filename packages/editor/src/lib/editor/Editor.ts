@@ -30,8 +30,6 @@ import {
 	TLBindingId,
 	TLBindingUpdate,
 	TLCamera,
-	TLCheckRejection,
-	TLCheckResult,
 	TLCreateShapePartial,
 	TLCursor,
 	TLCursorType,
@@ -48,6 +46,7 @@ import {
 	TLPageId,
 	TLParentId,
 	TLRecord,
+	TLRejection,
 	TLShape,
 	TLShapeId,
 	TLShapePartial,
@@ -63,6 +62,7 @@ import {
 	createBindingId,
 	createShapeId,
 	createUserId,
+	getRejection,
 	getShapePropKeysByStyle,
 	isPageId,
 	isShapeId,
@@ -111,7 +111,6 @@ import {
 	loadSnapshot,
 } from '../config/TLEditorSnapshot'
 import { TLI18nAdapter, defaultI18n } from '../config/TLI18n'
-import { TAB_ID } from '../config/TLSessionStateSnapshot'
 import {
 	DEFAULT_ANIMATION_OPTIONS,
 	DEFAULT_CAMERA_OPTIONS,
@@ -193,7 +192,6 @@ import {
 } from './shapes/ShapeUtil'
 import { RootState } from './tools/RootState'
 import { StateNode, TLStateNodeConstructor } from './tools/StateNode'
-import { TLCapability } from './types/capability-types'
 import { TLContent } from './types/clipboard-types'
 import { TLEventMap } from './types/emit-types'
 import { TLEventInfo, TLPointerEventInfo } from './types/event-types'
@@ -210,6 +208,7 @@ import {
 	TLSvgExportOptions,
 	TLUpdatePointerOptions,
 } from './types/misc-types'
+import { TLPermissions, TLPermission } from './types/permission-types'
 import { TLAdjacentDirection, TLResizeHandle } from './types/selection-types'
 
 /** @public */
@@ -995,8 +994,8 @@ export class Editor extends EventEmitter<TLEventMap> {
 			})
 		)
 
-		const { checkDiff } = this.store.props
-		if (checkDiff) {
+		const { onBeforeCommit } = this.store.props
+		if (onBeforeCommit) {
 			this.disposables.add(
 				this.store.onBeforeCommit((changes, rollback) => {
 					const diff = this.store.filterChangesByScope(changes, 'document')
@@ -1004,63 +1003,73 @@ export class Editor extends EventEmitter<TLEventMap> {
 						return
 					}
 					const user = this.store.props.users.currentUser.__unsafe__getWithoutCapture()
-					const rejection = runCheck(() =>
-						checkDiff(diff, {
-							sessionId: TAB_ID,
-							userId: user ? UserRecordType.parseId(user.id) : null,
-							get: (id) => getRecordBeforeDiff(this.store, diff, id),
-						})
+					const rejection = getRejection(
+						() =>
+							onBeforeCommit({
+								diff,
+								userId: user ? UserRecordType.parseId(user.id) : null,
+								get: (id) => getRecordBeforeDiff(this.store, diff, id),
+							}),
+						(error) => console.error(error)
 					)
 					if (rejection) {
 						rollback()
-						this.emit('rejected', { reason: rejection.reason, source: 'local' })
+						// Emitted after the rollback: a listener runs inside this operation, so what it
+						// changed, for example a toast, would be rolled back too.
+						queueMicrotask(() => {
+							if (this.isDisposed) {
+								return
+							}
+							this.emit('commit-rejected', { reason: rejection.reason, source: 'local' })
+						})
 					}
 				})
 			)
 		}
 	}
 
-	private readonly _capabilityChecks = atom(
-		'capability checks',
-		new Map<TLCapability, (() => TLCheckResult)[]>()
+	private readonly _permissionHandlers = atom(
+		'permission handlers',
+		new Map<TLPermission, ((data?: any) => void | null | boolean | TLRejection)[]>()
 	)
 
 	/**
-	 * Register a check for a capability. The default UI asks it, through
-	 * {@link Editor.checkCapability}, before it offers an action. It is advisory and never stops
-	 * a write: the diff check does that. If more than one check is registered for a capability,
-	 * the first rejection wins.
+	 * Register a handler for a permission. The default UI asks it, through {@link Editor.can}, before
+	 * it offers an action. It is advisory and never stops a write: `onBeforeCommit` does that. If
+	 * more than one handler is registered for a permission, all of them must allow it.
 	 *
 	 * @example
 	 * ```ts
-	 * editor.registerCapabilityCheck('create-shape', () => {
-	 *   if (!myPages.has(editor.getCurrentPageId())) {
-	 *     return { reason: 'This page is read only' }
-	 *   }
+	 * editor.registerPermissionHandler('delete-shapes', (data) => {
+	 *   const shapes = data?.shapes ?? editor.getSelectedShapes()
+	 *   return shapes.every((shape) => shape.meta.owner === myUserId)
 	 * })
 	 * ```
 	 *
-	 * @param capability - The capability to check.
-	 * @param handler - Returns nothing, `null` or `true` to allow, and `false` or a rejection to
-	 * reject.
-	 * @returns A function that removes the check.
+	 * @param permission - The permission to handle.
+	 * @param handler - Gets the data the caller passed, if any. Returns nothing, `null` or `true` to
+	 * allow, and `false` or a rejection to reject.
+	 * @returns A function that removes the handler.
 	 *
 	 * @public
 	 */
-	registerCapabilityCheck(capability: TLCapability, handler: () => TLCheckResult): () => void {
-		this._capabilityChecks.update((checks) => {
-			const next = new Map(checks)
-			next.set(capability, [...(checks.get(capability) ?? []), handler])
+	registerPermissionHandler<P extends TLPermission>(
+		permission: P,
+		handler: (data?: TLPermissions[P]) => void | null | boolean | TLRejection
+	): () => void {
+		this._permissionHandlers.update((handlers) => {
+			const next = new Map(handlers)
+			next.set(permission, [...(handlers.get(permission) ?? []), handler])
 			return next
 		})
 		return () => {
-			this._capabilityChecks.update((checks) => {
-				const next = new Map(checks)
-				const handlers = (checks.get(capability) ?? []).filter((h) => h !== handler)
-				if (handlers.length) {
-					next.set(capability, handlers)
+			this._permissionHandlers.update((handlers) => {
+				const next = new Map(handlers)
+				const remaining = (handlers.get(permission) ?? []).filter((h) => h !== handler)
+				if (remaining.length) {
+					next.set(permission, remaining)
 				} else {
-					next.delete(capability)
+					next.delete(permission)
 				}
 				return next
 			})
@@ -1068,25 +1077,36 @@ export class Editor extends EventEmitter<TLEventMap> {
 	}
 
 	/**
-	 * Ask the checks registered for a capability. A readonly editor rejects every capability. A
-	 * capability with no registered check is allowed. Reactive.
+	 * Ask the handlers registered for a permission whether the user can do it. A readonly editor can
+	 * do no permission. A permission with no registered handler is allowed. Reactive.
 	 *
-	 * @param capability - The capability to check.
-	 * @returns `null` if allowed, or the rejection.
+	 * @example
+	 * ```ts
+	 * const canDrawRectangles = editor.can('create-shapes', {
+	 *   shapes: [{ type: 'geo', props: { geo: 'rectangle' } }],
+	 * })
+	 * ```
+	 *
+	 * @param permission - The permission to ask about.
+	 * @param data - What the action works on. Leave it out when it isn't known yet.
 	 *
 	 * @public
 	 */
-	checkCapability(capability: TLCapability): TLCheckRejection | null {
+	can<P extends TLPermission>(permission: P, data?: TLPermissions[P]): boolean {
 		if (this.getIsReadonly()) {
-			return { reason: 'readonly' }
+			return false
 		}
-		for (const handler of this._capabilityChecks.get().get(capability) ?? EMPTY_ARRAY) {
-			const rejection = runCheck(handler)
-			if (rejection) {
-				return rejection
+		for (const handler of this._permissionHandlers.get().get(permission) ?? EMPTY_ARRAY) {
+			if (
+				getRejection(
+					() => handler(data),
+					(error) => console.error(error)
+				)
+			) {
+				return false
 			}
 		}
-		return null
+		return true
 	}
 
 	private readonly _getShapeVisibility?: TLEditorOptions['getShapeVisibility']
@@ -2940,7 +2960,8 @@ export class Editor extends EventEmitter<TLEventMap> {
 		const _info: TLEditStartInfo = info ?? { type: 'unknown' }
 		if (!util.canEdit(_shape, _info)) return false // shape is not editable
 		// includes readonly
-		if (this.checkCapability('edit-shape') && !util.canEditInReadonly(_shape)) return false
+		if (!this.can('edit-shapes', { shapes: [_shape] }) && !util.canEditInReadonly(_shape))
+			return false
 		if (this.isShapeOrAncestorLocked(_shape) && !util.canEditWhileLocked(_shape)) return false // locked and no exception. Note here: we're not distinguishing between a locked shape and a shape that is the descendant of a locked shape.
 		return true // shape is editable
 	}
@@ -9706,7 +9727,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 		opts = {} as { force?: boolean }
 	): Promise<void> {
 		// includes readonly. Without this, an upload could start before the diff check sees a record.
-		if (!opts.force && this.checkCapability('create-shape')) return
+		if (!opts.force && !this.can('create-shapes')) return
 
 		return this.externalContentHandlers[info.type]?.(info as any)
 	}
@@ -9721,7 +9742,10 @@ export class Editor extends EventEmitter<TLEventMap> {
 		info: TLExternalContent<E>,
 		opts = {} as { force?: boolean }
 	): Promise<void> {
-		if (!opts.force && this.getIsReadonly()) return
+		const shape = 'shapeId' in info && info.shapeId ? this.getShape(info.shapeId) : undefined
+		if (!opts.force && !this.can('edit-shapes', shape ? { shapes: [shape] } : undefined)) {
+			return
+		}
 		return this.externalContentHandlers[info.type]?.(info as any)
 	}
 
@@ -11900,23 +11924,6 @@ function getCameraFitXFitY(editor: Editor, cameraOptions: TLCameraOptions) {
 	const zx = (vsb.w - px * 2) / bounds.w
 	const zy = (vsb.h - py * 2) / bounds.h
 	return { zx, zy }
-}
-
-function runCheck(check: () => TLCheckResult): TLCheckRejection | null {
-	let result: TLCheckResult
-	try {
-		result = check()
-	} catch (error) {
-		console.error(error)
-		return { reason: 'error' }
-	}
-	if (result === undefined || result === null || result === true) {
-		return null
-	}
-	if (result === false) {
-		return { reason: 'rejected' }
-	}
-	return result
 }
 
 function getRecordBeforeDiff(
