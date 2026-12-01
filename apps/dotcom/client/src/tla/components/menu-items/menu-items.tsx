@@ -16,6 +16,7 @@ import {
 	useCommandPaletteActiveItemId,
 	useDirection,
 	useMaybeEditor,
+	useShowTooltips,
 	useTranslation,
 	useUiEvents,
 	useValue,
@@ -156,12 +157,13 @@ function UIThemeMenuCheckboxItem({
 }) {
 	const dir = useDirection()
 	const msg = useTranslation()
+	const showTooltips = useShowTooltips()
 
 	return (
 		<_DropdownMenu.CheckboxItem
 			dir={dir}
 			className="tlui-button tlui-button__menu tlui-button__checkbox"
-			title={label}
+			title={showTooltips ? label : undefined}
 			checked={checked}
 			onPointerEnter={(e) => {
 				if (e.pointerType !== 'touch') onPreview()

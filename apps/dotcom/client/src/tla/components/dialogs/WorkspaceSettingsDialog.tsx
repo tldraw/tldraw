@@ -561,7 +561,7 @@ export function WorkspaceSettingsDialog({ workspaceId, onClose }: WorkspaceSetti
 												<F {...messages.leaveWorkspace} />
 											</button>
 										) : (
-											<TldrawUiTooltip content={<F {...messages.mustKeepOwner} />}>
+											<TldrawUiTooltip content={<F {...messages.mustKeepOwner} />} informative>
 												<button type="button" className={styles.inlineButton} disabled>
 													<F {...messages.leaveWorkspace} />
 												</button>

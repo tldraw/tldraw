@@ -6,6 +6,7 @@ import { useCollaborationStatus } from '../../hooks/useCollaborationStatus'
 import { useMenuIsOpen } from '../../hooks/useMenuIsOpen'
 import { useDirection, useTranslation } from '../../hooks/useTranslation/useTranslation'
 import { OfflineIndicator } from '../OfflineIndicator/OfflineIndicator'
+import { useShowTooltips } from '../primitives/TldrawUiTooltip'
 import { DefaultPeopleMenuContent } from './DefaultPeopleMenuContent'
 
 const messages = defineMessages({
@@ -21,6 +22,7 @@ export interface DefaultPeopleMenuProps {
 export function DefaultPeopleMenu({ children }: DefaultPeopleMenuProps) {
 	const msg = useTranslation()
 	const dir = useDirection()
+	const showTooltips = useShowTooltips()
 
 	const container = useContainer()
 	const editor = useEditor()
@@ -48,7 +50,12 @@ export function DefaultPeopleMenu({ children }: DefaultPeopleMenuProps) {
 	return (
 		<_Popover.Root onOpenChange={onOpenChange} open={isOpen}>
 			<_Popover.Trigger dir={dir} asChild>
-				<button className="tlui-people-menu__avatars-button" title={msg(messages.peopleMenuTitle)}>
+				<button
+					className="tlui-people-menu__avatars-button"
+					title={showTooltips ? msg(messages.peopleMenuTitle) : undefined}
+					// Without the title, the avatars alone give the button no name.
+					aria-label={showTooltips ? undefined : msg(messages.peopleMenuTitle)}
+				>
 					{PeopleMenuFacePile ? (
 						<PeopleMenuFacePile userColor={userColor} userIds={userIds} userName={userName} />
 					) : null}

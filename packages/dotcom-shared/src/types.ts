@@ -397,6 +397,7 @@ export const UserPreferencesKeys = [
 	'enhancedA11yMode',
 	'inputMode',
 	'isZoomDirectionInverted',
+	'showTooltips',
 	'name',
 	'color',
 ] as const satisfies Array<keyof TlaUser>
