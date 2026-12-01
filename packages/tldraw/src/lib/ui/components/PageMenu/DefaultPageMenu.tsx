@@ -23,7 +23,7 @@ import {
 	TldrawUiPopoverContent,
 	TldrawUiPopoverTrigger,
 } from '../primitives/TldrawUiPopover'
-import { onMovePage } from './edit-pages-shared'
+import { onMovePage, pageItemContextMenuPoint } from './edit-pages-shared'
 import { PageItemInput } from './PageItemInput'
 import { PageItemSubmenu } from './PageItemSubmenu'
 
@@ -449,6 +449,7 @@ export const DefaultPageMenu = memo(function DefaultPageMenu() {
 			e.stopPropagation()
 
 			closePageItemSubmenus(index)
+			pageItemContextMenuPoint.set({ editor, index, x: e.clientX, y: e.clientY })
 			editor.menus.addOpenMenu(`page item submenu ${index}`)
 		},
 		[closePageItemSubmenus, editor]
