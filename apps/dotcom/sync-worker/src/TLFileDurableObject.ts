@@ -5,7 +5,7 @@ import { SupabaseClient } from '@supabase/supabase-js'
 import {
 	DB,
 	FILE_PREFIX,
-	FileCapability,
+	FileRole,
 	LOCAL_FILE_PREFIX,
 	PUBLISH_PREFIX,
 	READ_ONLY_LEGACY_PREFIX,
@@ -21,7 +21,10 @@ import {
 	TlaFile,
 	WELCOME_CREATE_SOURCE,
 	can,
-	getFileCapabilities,
+	canInFile,
+	checkFileCommit,
+	getFilePermissions,
+	getFileRole,
 	type FeatureFlagValue,
 	type McpAgentClient,
 	type Role,
@@ -72,12 +75,7 @@ import { IRequest, Router, StatusError } from 'itty-router'
 import { Kysely, PostgresDialect } from 'kysely'
 import PQueue from 'p-queue'
 import { collectAssetAssociationChanges } from './assetAssociation'
-import {
-	SessionMeta,
-	authorizeFileRecord,
-	checkFileDiff,
-	getFileRoomAccess,
-} from './authorizeFileRecord'
+import { SessionMeta, authorizeFileRecord } from './authorizeFileRecord'
 import {
 	CommentLoadResult,
 	findEmptiedCommentThreads,
@@ -464,7 +462,6 @@ export class TLFileDurableObject extends DurableObject {
 						},
 						onSessionRemoved: async (room, args) => {
 							this._pendingFirstLoadEchoes.delete(args.sessionId)
-							this.sessionCapabilities.delete(args.sessionId)
 							this.logEvent({
 								type: 'client',
 								name: 'leave',
@@ -506,16 +503,6 @@ export class TLFileDurableObject extends DurableObject {
 								messageLength: stringified.length,
 							})
 							if (message.type === 'connect') {
-								// Deferred: the room drops a custom message to a session still connecting.
-								const capabilities = this.sessionCapabilities.get(sessionId) ?? []
-								setTimeout(
-									() =>
-										room.sendCustomMessage(sessionId, {
-											type: 'file_capabilities',
-											capabilities,
-										} satisfies TLCustomServerEvent),
-									0
-								)
 								const pending = this._pendingFirstLoadEchoes.get(sessionId)
 								if (pending) {
 									this._pendingFirstLoadEchoes.delete(sessionId)
@@ -540,9 +527,8 @@ export class TLFileDurableObject extends DurableObject {
 						// Guard attribution with the session's authenticated identity so a client can't
 						// post or edit in someone else's name.
 						authorizeRecord: this.observeRecordAuthorizers(authorizeFileRecord),
-						// The enforcement: a push is judged by the capabilities its session holds.
-						checkDiff: (diff, { sessionId, userId }) =>
-							checkFileDiff(diff, this.sessionCapabilities.get(sessionId) ?? [], userId),
+						// The enforcement: a push is judged by the permissions its session was granted.
+						onBeforeCommit: checkFileCommit,
 					})
 
 					// Sessions that survived hibernation. Collected before the event so room_start can
@@ -553,7 +539,6 @@ export class TLFileDurableObject extends DurableObject {
 						socket: WebSocket
 						snapshot: SessionStateSnapshot
 						meta: SessionMeta
-						isReadonly: boolean
 					}[] = []
 					for (const ws of this.state.getWebSockets()) {
 						const attachment = ws.deserializeAttachment() as SocketAttachment | null
@@ -564,7 +549,6 @@ export class TLFileDurableObject extends DurableObject {
 								socket: ws,
 								snapshot: attachment.snapshot,
 								meta: attachment.meta,
-								isReadonly: attachment.isReadonly,
 							})
 						}
 					}
@@ -572,11 +556,6 @@ export class TLFileDurableObject extends DurableObject {
 					this.logEvent({ type: 'room', name: 'room_start', resumedSockets: resumes.length })
 
 					for (const resume of resumes) {
-						// Before the resume; otherwise its first push is judged with no capabilities.
-						this.sessionCapabilities.set(
-							resume.sessionId,
-							getFileCapabilities(resume.isReadonly ? 'read' : 'write')
-						)
 						room.handleSocketResume(resume)
 						this.sessionIdToWs.set(resume.sessionId, resume.socket)
 					}
@@ -621,8 +600,6 @@ export class TLFileDurableObject extends DurableObject {
 	private readonly log: Logger
 	/** Map sessionId → ws so onSessionSnapshot can serialize to the right socket. */
 	private readonly sessionIdToWs = new Map<string, WebSocket>()
-	/** Map sessionId → capabilities, because the room's `checkDiff` is synchronous. */
-	private readonly sessionCapabilities = new Map<string, readonly FileCapability[]>()
 
 	/**
 	 * Only legacy (non-app) rooms ever read from supabase, so don't construct the client until one
@@ -1155,6 +1132,7 @@ export class TLFileDurableObject extends DurableObject {
 		// 500 with the accepted server socket leaked in the hibernation set, so catch broadly and
 		// close it instead.
 		let auth: { userId: string } | null
+		let fileRole: FileRole | null = null
 		let isWebsiteSession = false
 		try {
 			if (this.documentInfo.deleted) {
@@ -1225,11 +1203,11 @@ export class TLFileDurableObject extends DurableObject {
 					rateLimitTimer.report('on_request_rate_limit', loadIdBlobs)
 					marks.mark('rate_limit')
 
-					const access = getFileRoomAccess(file, role)
-					if (access === 'none') {
+					fileRole = getFileRole(file, role)
+					if (!fileRole) {
 						return closeSocket(TLSyncErrorCloseEventReason.FORBIDDEN)
 					}
-					if (access === 'read') {
+					if (!canInFile(fileRole, 'edit-shapes')) {
 						openMode = ROOM_OPEN_MODE.READ_ONLY
 					}
 				} else {
@@ -1256,7 +1234,7 @@ export class TLFileDurableObject extends DurableObject {
 			const isReadonly = openMode === ROOM_OPEN_MODE.READ_ONLY
 			// Only authenticated users can write comments — authors are stored in Postgres with a
 			// foreign key to the user table, so an anonymous author can't be represented. Tier
-			// gating (view-only sessions) happens in `checkFileDiff`.
+			// gating (view-only sessions) happens in `checkFileCommit`.
 			const objectAccess: TLObjectStoreAccess = auth?.userId ? 'write' : 'read'
 			const attachment: SocketAttachment = {
 				sessionId,
@@ -1284,17 +1262,16 @@ export class TLFileDurableObject extends DurableObject {
 			}
 
 			// all good
-			// Before the connect; otherwise its first push is judged with no capabilities.
-			this.sessionCapabilities.set(sessionId, getFileCapabilities(isReadonly ? 'read' : 'write'))
-			// App files don't set `isReadonly`: everyone joins with write access and `checkDiff` judges.
+			// App files don't set `isReadonly`: everyone joins with write access and `checkFileCommit` judges.
 			room.handleSocketConnect({
 				sessionId,
 				socket: serverWebSocket,
 				meta,
 				userId: meta.userId,
-				// Legacy rooms keep the bit; otherwise their client, which has no capabilities, offers editing.
+				// Legacy rooms keep the bit; otherwise their client, which is sent no permissions, offers editing.
 				isReadonly: isReadonly && !this.documentInfo.isApp,
 				objectAccess,
+				permissions: this.documentInfo.isApp ? getFilePermissions(fileRole) : undefined,
 			})
 			// Mapped here and on resume, never from webSocketMessage: a superseded socket for the same
 			// session id can still deliver messages, and would steal the session's snapshot writes.
@@ -3395,10 +3372,9 @@ export class TLFileDurableObject extends DurableObject {
 		// if the app file record updated, it might mean that the sharing state was updated
 		// in which case we should kick people out or change their permissions
 		//
-		// Only `edit` links grant guests canvas write; anything else fails closed. A tier change
-		// swaps the whole capability set on reconnect, so comparing canvas write alone covers
-		// comments too.
-		const roomIsReadOnlyForGuests = file.shared && file.sharedLinkType !== 'edit'
+		// A role change swaps the whole permission set on reconnect, so comparing canvas write alone
+		// covers comments too.
+		const guestsCanEdit = canInFile(getFileRole(file, null), 'edit-shapes')
 
 		for (const session of room.getSessions()) {
 			if (file.isDeleted) {
@@ -3415,10 +3391,7 @@ export class TLFileDurableObject extends DurableObject {
 				if (!(await canAccessFiles())) {
 					room.closeSession(session.sessionId, TLSyncErrorCloseEventReason.FORBIDDEN)
 				}
-			} else if (
-				!this.sessionCapabilities.get(session.sessionId)?.includes('edit-shape') !==
-				roomIsReadOnlyForGuests
-			) {
+			} else if (!!session.permissions?.includes('edit-shapes') !== guestsCanEdit) {
 				if (!(await canAccessFiles())) {
 					// not passing a reason means they will try to reconnect
 					room.closeSession(session.sessionId)
@@ -3562,7 +3535,7 @@ export class TLFileDurableObject extends DurableObject {
 	/** The same rule `onRequest` applies when it decides whether a socket is read-only. */
 	private async canWriteToFile(userId: string) {
 		const access = await this.getAppFileRecordWithRole(userId)
-		return !!access && getFileRoomAccess(access.file, access.role) === 'write'
+		return !!access && canInFile(getFileRole(access.file, access.role), 'edit-shapes')
 	}
 
 	/**
@@ -3687,7 +3660,7 @@ export class TLFileDurableObject extends DurableObject {
 
 	/**
 	 * Posts a comment from the MCP server as `userId` (see `planMcpComment`), gated by the same
-	 * `getFileRoomAccess` rule as a socket connect. That check runs before a never-opened object's
+	 * `getFileRole` rule as a socket connect. That check runs before a never-opened object's
 	 * documentInfo is initialized, so an id the caller cannot see leaves nothing behind.
 	 *
 	 * Mentions in `text` are checked after that gate (see `resolveCommentMentions`): which ids pass
@@ -3746,11 +3719,11 @@ export class TLFileDurableObject extends DurableObject {
 		if (isTestFile(file.id) && !(await canAccessTestProductionFile(this.env, { userId }))) {
 			return { ok: false, reason: 'not_found' }
 		}
-		const access = getFileRoomAccess(file, role)
-		if (access === 'none') return { ok: false, reason: 'not_found' }
+		const fileRole = getFileRole(file, role)
+		if (!fileRole) return { ok: false, reason: 'not_found' }
 		// planMcpComment refuses this too, but by then the agent would be registered on a board it
 		// can't comment on.
-		if (access === 'read') return { ok: false, reason: 'comment_forbidden' }
+		if (!canInFile(fileRole, 'comment')) return { ok: false, reason: 'comment_forbidden' }
 
 		const resolved = await resolveCommentMentions(this.db, { fileId: file.id, userId, text })
 		if (!resolved.ok) return resolved

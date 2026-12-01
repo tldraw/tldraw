@@ -314,6 +314,7 @@ export function useSync(opts: UseSyncOptions & TLStoreSchemaOptions): RemoteTLSt
 		})
 
 		const syncMode = atom('sync mode', 'readwrite' as 'readonly' | 'readwrite')
+		const permissions = atom<readonly string[] | null>('sync permissions', null)
 
 		let mountedEditor: Editor | null = null
 
@@ -333,6 +334,7 @@ export function useSync(opts: UseSyncOptions & TLStoreSchemaOptions): RemoteTLSt
 			collaboration: {
 				status: collaborationStatusSignal,
 				mode: syncMode,
+				permissions,
 			},
 		})
 
@@ -374,7 +376,7 @@ export function useSync(opts: UseSyncOptions & TLStoreSchemaOptions): RemoteTLSt
 				setState({ error: new TLRemoteSyncError(reason) })
 				socket.close()
 			},
-			onAfterConnect(_, { isReadonly, objectAccess }) {
+			onAfterConnect(_, { isReadonly, objectAccess, permissions: granted }) {
 				// Object-lane (comment) write access is decided per session by the server and can
 				// change on reconnect (e.g. when the file's share tier changes), so surface it on
 				// the returned status for consumers that gate comment UI. This fires before the
@@ -382,6 +384,7 @@ export function useSync(opts: UseSyncOptions & TLStoreSchemaOptions): RemoteTLSt
 				setState((prev) => ({ ...prev, objectAccess }))
 				transact(() => {
 					syncMode.set(isReadonly ? 'readonly' : 'readwrite')
+					permissions.set(granted)
 					// if the server crashes and loses all data it can return an empty document
 					// when it comes back up. This is a safety check to make sure that if something like
 					// that happens, it won't render the app broken and require a restart. The user will

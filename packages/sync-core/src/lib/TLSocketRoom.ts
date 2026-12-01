@@ -82,6 +82,8 @@ export interface SessionStateSnapshot {
 	 * before this field existed resume cleanly (they fail closed to 'read').
 	 */
 	objectAccess?: TLObjectStoreAccess
+	/** The permissions the app granted the session. Optional, like `objectAccess`. */
+	permissions?: readonly string[] | null
 	presenceId: string | null
 	presenceRecord: UnknownRecord | null
 	requiresLegacyRejection: boolean
@@ -341,6 +343,8 @@ export class TLSocketRoom<R extends UnknownRecord = UnknownRecord, SessionMeta =
 	 *     Independent of isReadonly, so a session can be allowed to write objects (e.g. comments)
 	 *     without being allowed to edit the document.
 	 *   - userId - The signed-in user, for `onBeforeCommit` (defaults to null)
+	 *   - permissions - What you grant this session. The room sends them to the client and hands
+	 *     them to `onBeforeCommit`; it doesn't read them itself.
 	 *   - meta - Additional session metadata (required if SessionMeta is not void)
 	 *
 	 * @example
@@ -370,6 +374,7 @@ export class TLSocketRoom<R extends UnknownRecord = UnknownRecord, SessionMeta =
 			userId?: string | null
 			isReadonly?: boolean
 			objectAccess?: TLObjectStoreAccess
+			permissions?: readonly string[]
 		} & (SessionMeta extends void ? object : { meta: SessionMeta })
 	) {
 		const { sessionId, socket, userId = null, isReadonly = false, objectAccess = 'write' } = opts
@@ -395,6 +400,7 @@ export class TLSocketRoom<R extends UnknownRecord = UnknownRecord, SessionMeta =
 			userId,
 			isReadonly,
 			objectAccess,
+			permissions: opts.permissions,
 			socket: new ServerSocketAdapter({
 				ws: socket,
 				onBeforeSendMessage: this.opts.onBeforeSendMessage
@@ -650,6 +656,7 @@ export class TLSocketRoom<R extends UnknownRecord = UnknownRecord, SessionMeta =
 			// snapshots persisted before this field existed fail closed — those sessions predate
 			// the record types gated by objectAccess, so they have nothing to write anyway
 			objectAccess: snapshot.objectAccess ?? 'read',
+			permissions: snapshot.permissions ?? null,
 			serializedSchema: snapshot.serializedSchema,
 			presenceId: snapshot.presenceId,
 			presenceRecord: snapshot.presenceRecord,
@@ -706,6 +713,7 @@ export class TLSocketRoom<R extends UnknownRecord = UnknownRecord, SessionMeta =
 			serializedSchema: session.serializedSchema,
 			isReadonly: session.isReadonly,
 			objectAccess: session.objectAccess,
+			permissions: session.permissions,
 			presenceId: session.presenceId,
 			presenceRecord,
 			requiresLegacyRejection: session.requiresLegacyRejection,
@@ -783,6 +791,7 @@ export class TLSocketRoom<R extends UnknownRecord = UnknownRecord, SessionMeta =
 		isConnected: boolean
 		isReadonly: boolean
 		objectAccess: TLObjectStoreAccess
+		permissions: readonly string[] | null
 		meta: SessionMeta
 	}> {
 		return [...this.room.sessions.values()].map((session) => {
@@ -791,6 +800,7 @@ export class TLSocketRoom<R extends UnknownRecord = UnknownRecord, SessionMeta =
 				isConnected: session.state === RoomSessionState.Connected,
 				isReadonly: session.isReadonly,
 				objectAccess: session.objectAccess,
+				permissions: session.permissions,
 				meta: session.meta,
 			}
 		})

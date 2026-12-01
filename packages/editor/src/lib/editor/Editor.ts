@@ -1008,6 +1008,9 @@ export class Editor extends EventEmitter<TLEventMap> {
 							onBeforeCommit({
 								diff,
 								userId: user ? UserRecordType.parseId(user.id) : null,
+								permissions:
+									this.store.props.collaboration?.permissions?.__unsafe__getWithoutCapture() ??
+									null,
 								get: (id) => getRecordBeforeDiff(this.store, diff, id),
 							}),
 						(error) => console.error(error)

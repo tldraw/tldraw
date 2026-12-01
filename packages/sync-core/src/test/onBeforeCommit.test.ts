@@ -23,7 +23,11 @@ afterEach(() => {
 
 const aliceDoc = DocType.create({ id: DocType.createId('alice'), owner: 'alice', text: '' })
 
-function setup(onBeforeCommit: TLOnBeforeCommit<Doc>, userId = 'bob') {
+function setup(
+	onBeforeCommit: TLOnBeforeCommit<Doc>,
+	userId = 'bob',
+	permissions?: readonly string[]
+) {
 	const server = new TestServer<Doc>(
 		schema,
 		{
@@ -35,10 +39,11 @@ function setup(onBeforeCommit: TLOnBeforeCommit<Doc>, userId = 'bob') {
 		{ onBeforeCommit }
 	)
 	const socketPair = new TestSocketPair<Doc>('session-1', server)
-	server.connect(socketPair, { userId })
+	server.connect(socketPair, { userId, permissions })
 
 	const store = new Store<Doc>({ schema, props: {} })
 	const rejections: TLRejection[] = []
+	const connects: (readonly string[] | null)[] = []
 	const client = new TLSyncClient<Doc>({
 		store,
 		socket: socketPair.clientSocket,
@@ -48,6 +53,7 @@ function setup(onBeforeCommit: TLOnBeforeCommit<Doc>, userId = 'bob') {
 			throw new Error(`unexpected sync error: ${reason}`)
 		},
 		onPushRejected: (rejection) => rejections.push(rejection),
+		onAfterConnect: (_, details) => connects.push(details.permissions),
 	})
 	disposables.push(() => client.close())
 
@@ -60,7 +66,7 @@ function setup(onBeforeCommit: TLOnBeforeCommit<Doc>, userId = 'bob') {
 		}
 	}
 	flush()
-	return { server, store, rejections, flush }
+	return { server, store, rejections, connects, flush }
 }
 
 // only the owner may change a doc
@@ -118,5 +124,26 @@ describe('onBeforeCommit in the room', () => {
 		flush()
 		expect(server.storage.documents.get(aliceDoc.id)?.state).toEqual(aliceDoc)
 		expect(rejections).toEqual([{ reason: 'error' }])
+	})
+})
+
+describe('session permissions', () => {
+	const needsEdit: TLOnBeforeCommit<Doc> = ({ permissions }) =>
+		permissions?.includes('edit') ?? false
+
+	it('sends the client what the app granted, and hands it to the check', () => {
+		const { store, rejections, connects, flush } = setup(needsEdit, 'bob', ['edit'])
+		expect(connects).toEqual([['edit']])
+		store.update(aliceDoc.id, (doc) => ({ ...doc, text: 'hi' }))
+		flush()
+		expect(rejections).toEqual([])
+	})
+
+	it('is null on both sides when the app names none', () => {
+		const { store, rejections, connects, flush } = setup(needsEdit)
+		expect(connects).toEqual([null])
+		store.update(aliceDoc.id, (doc) => ({ ...doc, text: 'hi' }))
+		flush()
+		expect(rejections).toEqual([{ reason: 'rejected' }])
 	})
 })

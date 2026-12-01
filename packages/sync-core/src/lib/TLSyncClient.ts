@@ -454,10 +454,15 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 	 *   - isReadonly - Whether the connection is in read-only mode
 	 *   - objectAccess - Write access for object-store lane record types (defaults to 'write'
 	 *     when the server doesn't send it, e.g. older servers or rooms with no object lane)
+	 *   - permissions - The permissions the app granted this session, or null if it named none
 	 */
 	private readonly onAfterConnect?: (
 		self: this,
-		details: { isReadonly: boolean; objectAccess: TLObjectStoreAccess }
+		details: {
+			isReadonly: boolean
+			objectAccess: TLObjectStoreAccess
+			permissions: readonly string[] | null
+		}
 	) => void
 
 	private readonly onCustomMessageReceived?: TLCustomMessageHandler
@@ -505,7 +510,11 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 		onPushRejected?(rejection: TLRejection): void
 		onAfterConnect?(
 			self: TLSyncClient<R, S>,
-			details: { isReadonly: boolean; objectAccess: TLObjectStoreAccess }
+			details: {
+				isReadonly: boolean
+				objectAccess: TLObjectStoreAccess
+				permissions: readonly string[] | null
+			}
 		): void
 		didCancel?(): boolean
 	}) {
@@ -823,6 +832,7 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 			this.onAfterConnect?.(this, {
 				isReadonly: event.isReadonly,
 				objectAccess: event.objectAccess ?? 'write',
+				permissions: event.permissions ?? null,
 			})
 		})
 

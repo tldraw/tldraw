@@ -27,7 +27,12 @@ export class TestServer<R extends UnknownRecord, P = unknown> {
 
 	connect(
 		socketPair: TestSocketPair<R>,
-		opts?: { isReadonly?: boolean; objectAccess?: TLObjectStoreAccess; userId?: string }
+		opts?: {
+			isReadonly?: boolean
+			objectAccess?: TLObjectStoreAccess
+			userId?: string
+			permissions?: readonly string[]
+		}
 	): void {
 		this.room.handleNewSession({
 			sessionId: socketPair.id,
@@ -36,6 +41,7 @@ export class TestServer<R extends UnknownRecord, P = unknown> {
 			userId: opts?.userId,
 			isReadonly: opts?.isReadonly ?? false,
 			objectAccess: opts?.objectAccess,
+			permissions: opts?.permissions,
 		})
 
 		socketPair.clientSocket.connectionStatus = 'online'

@@ -277,6 +277,7 @@ export interface RoomSessionBase<R extends UnknownRecord, Meta> {
     isReadonly: boolean;
     meta: Meta;
     objectAccess: TLObjectStoreAccess;
+    permissions: null | readonly string[];
     presenceId: null | string;
     requiresLegacyRejection: boolean;
     sessionId: string;
@@ -321,6 +322,7 @@ export interface SessionStateSnapshot {
     // (undocumented)
     isReadonly: boolean;
     objectAccess?: TLObjectStoreAccess;
+    permissions?: null | readonly string[];
     // (undocumented)
     presenceId: null | string;
     // (undocumented)
@@ -515,6 +517,7 @@ export class TLSocketRoom<R extends UnknownRecord = UnknownRecord, SessionMeta =
         isReadonly: boolean;
         meta: SessionMeta;
         objectAccess: TLObjectStoreAccess;
+        permissions: null | readonly string[];
         sessionId: string;
     }>;
     getSessionSnapshot(sessionId: string): null | SessionStateSnapshot;
@@ -522,6 +525,7 @@ export class TLSocketRoom<R extends UnknownRecord = UnknownRecord, SessionMeta =
     handleSocketConnect(opts: {
         isReadonly?: boolean;
         objectAccess?: TLObjectStoreAccess;
+        permissions?: readonly string[];
         sessionId: string;
         socket: WebSocketMinimal;
         userId?: null | string;
@@ -614,6 +618,7 @@ export type TLSocketServerSentDataEvent<R extends UnknownRecord> = {
 
 // @internal
 export type TLSocketServerSentEvent<R extends UnknownRecord> = {
+    permissions?: readonly string[];
     objectAccess?: TLObjectStoreAccess;
     connectRequestId: string;
     diff: NetworkDiff<R>;
@@ -663,6 +668,7 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
         onAfterConnect?(self: TLSyncClient<R, S>, details: {
             isReadonly: boolean;
             objectAccess: TLObjectStoreAccess;
+            permissions: null | readonly string[];
         }): void;
         onCustomMessageReceived?: TLCustomMessageHandler;
         onLoad(self: TLSyncClient<R, S>): void;
@@ -758,6 +764,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
         isReadonly: boolean;
         meta: SessionMeta;
         objectAccess?: TLObjectStoreAccess;
+        permissions?: null | readonly string[];
         sessionId: string;
         socket: TLRoomSocket<R>;
         userId?: null | string;
@@ -766,6 +773,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
         isReadonly: boolean;
         meta: SessionMeta;
         objectAccess?: TLObjectStoreAccess;
+        permissions?: null | readonly string[];
         presenceId: null | string;
         presenceRecord: null | UnknownRecord;
         requiresLegacyRejection: boolean;

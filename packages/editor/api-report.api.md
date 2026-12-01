@@ -4904,6 +4904,7 @@ export type TLStoreEventInfo = HistoryEntry<TLRecord>;
 export type TLStoreOptions = TLStoreBaseOptions & {
     collaboration?: {
         mode?: null | Signal<'readonly' | 'readwrite'>;
+        permissions?: null | Signal<null | readonly string[]>;
         status: null | Signal<'offline' | 'online'>;
     };
     id?: string;

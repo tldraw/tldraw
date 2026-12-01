@@ -340,6 +340,8 @@ export interface TLStoreProps {
 		status: Signal<'online' | 'offline'> | null
 		/** Signal indicating collaboration mode permissions */
 		mode?: Signal<'readonly' | 'readwrite'> | null
+		/** Signal of the permissions the room granted this session, or null if it named none */
+		permissions?: Signal<readonly string[] | null> | null
 	}
 }
 
@@ -355,6 +357,7 @@ export interface TLRejection {
 /**
  * A diff check. It gets every document change of one operation in the editor, or of one push in
  * the room, and allows or rejects all of them. `get` reads a record as it was before the change.
+ * `permissions` is what the room granted the session, or `null` if it named none.
  * Return nothing, `null` or `true` to allow, and `false` or a {@link TLRejection} to reject.
  *
  * @public
@@ -362,6 +365,7 @@ export interface TLRejection {
 export type TLOnBeforeCommit<R extends UnknownRecord = TLRecord> = (commit: {
 	diff: RecordsDiff<R>
 	userId: string | null
+	permissions: readonly string[] | null
 	get(id: string): R | undefined
 }) => void | null | boolean | TLRejection
 
