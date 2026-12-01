@@ -9,7 +9,7 @@ Let a sync room reject changes, with `onBeforeCommit` on the server.
 
 ---
 
-The room runs `onBeforeCommit` on each push. It sees which user sent the push and the state before the push. If it rejects, the room stores nothing, and the client reverts the whole push and emits `'rejected'`.
+The room runs `onBeforeCommit` on each push. It sees which user sent the push and the state before the push. If it rejects, the room stores nothing, and the client reverts the whole push and emits `'commit-rejected'`.
 
 In this example, the room runs in the browser, so that you can try it without a server. In your app, the same `TLSocketRoom` options go on your server. See `templates/simple-server-example` for a Node server.
 

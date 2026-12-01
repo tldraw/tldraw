@@ -70,9 +70,9 @@ function Controls({ user, setUser }: { user: string; setUser(user: string): void
 		function onRejected({ reason }: { reason: string }) {
 			setStatus(`Rejected: ${reason}`)
 		}
-		editor.on('rejected', onRejected)
+		editor.on('commit-rejected', onRejected)
 		return () => {
-			editor.off('rejected', onRejected)
+			editor.off('commit-rejected', onRejected)
 		}
 	}, [editor])
 

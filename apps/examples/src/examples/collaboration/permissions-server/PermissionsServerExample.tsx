@@ -115,9 +115,9 @@ function Status({ editor }: { editor: Editor }) {
 		function onRejected({ reason }: { reason: string }) {
 			setStatus(`Rejected: ${reason}`)
 		}
-		editor.on('rejected', onRejected)
+		editor.on('commit-rejected', onRejected)
 		return () => {
-			editor.off('rejected', onRejected)
+			editor.off('commit-rejected', onRejected)
 		}
 	}, [editor])
 
@@ -144,5 +144,5 @@ A socket pair in memory, in place of a WebSocket. Your server passes the user it
 `userId` to `handleSocketConnect`, and `onBeforeCommit` gets it.
 
 [3]
-When the room rejects a push, the client reverts it and the editor emits `'rejected'`.
+When the room rejects a push, the client reverts it and the editor emits `'commit-rejected'`.
 */
