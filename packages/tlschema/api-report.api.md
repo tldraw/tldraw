@@ -529,6 +529,9 @@ export function getDefaultUserPresence(store: TLStore, user: TLUser): {
 } | null;
 
 // @internal
+export function getRejection(check: () => ReturnType<TLOnBeforeCommit<any>>, onError: (error: unknown) => void): null | TLRejection;
+
+// @internal
 export function getShapePropKeysByStyle(props: Record<string, T.Validatable<any>>): Map<StyleProp<unknown>, string>;
 
 // @public
