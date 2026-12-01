@@ -47,10 +47,30 @@ import { usePrefersReducedMotion } from '../shared/usePrefersReducedMotion'
 import { TRANSPARENT_IMAGE_MIMETYPES, getAlphaData, preloadAlphaData } from './ImageAlphaCache'
 import { ImageEllipse2d, ImageRectangle2d } from './ImageAlphaGeometry'
 
+function isRemoteSrc(src: string) {
+	return (
+		src.startsWith('blob:') || src.startsWith('http') || src.startsWith('/') || src.startsWith('./')
+	)
+}
+
 async function getDataURIFromURL(url: string): Promise<string> {
 	const response = await fetch(url)
+	// An error response would embed as a broken image that draws nothing, and the export cache
+	// would then hand that blank back for every later export of the asset.
+	if (!response.ok) throw new Error(`Could not fetch image (${response.status}): ${url}`)
 	const blob = await response.blob()
 	return FileHelpers.blobToDataUrl(blob)
+}
+
+// The asset store may resolve to a different URL than the asset's own, such as a resized copy from
+// an image CDN. When that fails, the original still draws the image rather than leaving a blank.
+async function getExportDataURI(src: string, originalSrc: string | null): Promise<string> {
+	try {
+		return await getDataURIFromURL(src)
+	} catch (error) {
+		if (!originalSrc || originalSrc === src || !isRemoteSrc(originalSrc)) throw error
+		return await getDataURIFromURL(originalSrc)
+	}
 }
 
 const imageSvgExportCache = new WeakCache<TLAsset, Promise<string | null>>()
@@ -248,14 +268,9 @@ export class ImageShapeUtil extends BaseBoxShapeUtil<TLImageShape> {
 		const promise = imageSvgExportCache.get(asset, async () => {
 			let src = await ctx.resolveAssetUrl(asset.id, w)
 			if (!src) return null
-			if (
-				src.startsWith('blob:') ||
-				src.startsWith('http') ||
-				src.startsWith('/') ||
-				src.startsWith('./')
-			) {
+			if (isRemoteSrc(src)) {
 				// If it's a remote image, we need to fetch it and convert it to a data URI
-				src = (await getDataURIFromURL(src)) || ''
+				src = await getExportDataURI(src, asset.props.src)
 			}
 
 			// If it's animated then we need to get the first frame
