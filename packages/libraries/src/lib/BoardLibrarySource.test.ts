@@ -804,6 +804,63 @@ describe('BoardLibrarySource', () => {
 		})
 	})
 
+	it('lists items by their index, whatever order the store holds them in', async () => {
+		const editor = makeEditor()
+		const source = new BoardLibrarySource(editor)
+		const library = await source.createLibrary('A')
+		const content = contentOf(editor, [addImage(editor)])
+		const first = await added(source.addItem(library.id, { name: 'first', content }))
+		const [second, third] = await added(
+			source.addItems(library.id, [
+				{ name: 'second', content },
+				{ name: 'third', content },
+			])
+		)
+		const records = allOfType(editor, 'library-item') as unknown as TLLibraryItemRecord[]
+		const indices = [first, second, third].map(
+			(item) => records.find((record) => record.id === item.id)!.index
+		)
+		expect(indices).toEqual([...indices].sort())
+		expect(new Set(indices).size).toBe(3)
+
+		// As after a reload, when the store's records come back in an order of its own.
+		editor.store.mergeRemoteChanges(() => {
+			editor.store.remove(records.map((record) => record.id) as unknown as TLRecord['id'][])
+			editor.store.put([...records].reverse() as unknown as TLRecord[])
+		})
+		expect(source.getItems(library.id).map((item) => item.name)).toEqual([
+			'first',
+			'second',
+			'third',
+		])
+	})
+
+	it('orders items that share an index by when they were saved', async () => {
+		const editor = makeEditor()
+		const source = new BoardLibrarySource(editor)
+		const library = await source.createLibrary('A')
+		const item = (name: string, createdAt: number) =>
+			({
+				...LibraryItemRecordType.create({ libraryId: library.id, name, createdAt }),
+				index: 'a1',
+			}) as unknown as TLRecord
+		editor.store.put([item('newer', 20), item('older', 10)])
+		expect(source.getItems(library.id).map((i) => i.name)).toEqual(['older', 'newer'])
+	})
+
+	it('puts an item moved to a library after the items already there', async () => {
+		const editor = makeEditor()
+		const source = new BoardLibrarySource(editor)
+		const a = await source.createLibrary('A')
+		const b = await source.createLibrary('B')
+		const content = contentOf(editor, [addImage(editor)])
+		const moved = await added(source.addItem(a.id, { name: 'moved', content }))
+		await added(source.addItem(b.id, { name: 'there', content }))
+		await added(source.addItem(b.id, { name: 'also there', content }))
+		await source.moveItem(moved.id, b.id)
+		expect(source.getItems(b.id).map((item) => item.name)).toEqual(['there', 'also there', 'moved'])
+	})
+
 	it('moves items between its libraries', async () => {
 		const editor = makeEditor()
 		const source = new BoardLibrarySource(editor)

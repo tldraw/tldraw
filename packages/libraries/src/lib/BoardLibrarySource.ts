@@ -16,7 +16,7 @@ import {
 	type TLLibraryThumbnail,
 	type TLRecord,
 } from '@tldraw/tlschema'
-import { structuredClone } from '@tldraw/utils'
+import { getIndicesAbove, structuredClone, type IndexKey } from '@tldraw/utils'
 import { getAssetInfo, type TLI18nMessage, type TLUiToastsContextType } from 'tldraw'
 import {
 	LibraryNotFoundError,
@@ -148,8 +148,9 @@ export class BoardLibrarySource implements LibrarySource {
 		let items = this.itemsByLibrary.get(libraryId)
 		if (!items) {
 			const records = this.query('library-item', () => ({ libraryId: { eq: libraryId } }))
+			// The store lists records in no order that survives a reload or matches another client's.
 			items = computed(`board library items ${libraryId}`, () =>
-				records.get().map((record) => this.toListedItem(record))
+				[...records.get()].sort(compareItemRecords).map((record) => this.toListedItem(record))
 			)
 			this.itemsByLibrary.set(libraryId, items)
 		}
@@ -314,11 +315,13 @@ export class BoardLibrarySource implements LibrarySource {
 		// Checked again after reading the images, which the library may not have outlived.
 		this.getLibrary(libraryId)
 		this.assertCan('addItem', libraryId)
+		const indices = getIndicesAbove(this.getHighestItemIndex(libraryId), prepared.length)
 		const records = prepared.map(({ newItem, assets, rest, newAssets, thumbnail }, index) => {
 			const item: TLLibraryItemRecord = {
 				id: LibraryItemRecordType.createId(),
 				typeName: 'library-item',
 				libraryId,
+				index: indices[index],
 				...(newItem.name === undefined ? {} : { name: newItem.name }),
 				...(thumbnail ? { thumbnail: mapThumbnail(thumbnail, ({ asset }) => asset.id) } : {}),
 				createdAt: now + index,
@@ -374,7 +377,8 @@ export class BoardLibrarySource implements LibrarySource {
 		this.assertCan('deleteItem', item.libraryId)
 		this.assertCan('addItem', toLibraryId)
 		if (item.libraryId === toLibraryId) return itemId
-		this.write([...this.unstoredLibrary(toLibraryId), { ...item, libraryId: toLibraryId }])
+		const [index] = getIndicesAbove(this.getHighestItemIndex(toLibraryId), 1)
+		this.write([...this.unstoredLibrary(toLibraryId), { ...item, libraryId: toLibraryId, index }])
 		return itemId
 	}
 
@@ -449,7 +453,7 @@ export class BoardLibrarySource implements LibrarySource {
 	}
 
 	private toListedItem(record: TLLibraryItemRecord): TLLibraryItem {
-		const { thumbnail, ...rest } = record
+		const { thumbnail, index: _index, ...rest } = record
 		if (!thumbnail) return rest
 		const urls = mapThumbnail(thumbnail, (id) => this.getThumbnailUrl(id))
 		const resolved = listThumbnail(urls).every((url) => url !== undefined)
@@ -541,6 +545,16 @@ export class BoardLibrarySource implements LibrarySource {
 		return [this.getLibrary(libraryId)]
 	}
 
+	private getHighestItemIndex(libraryId: TLLibraryId): IndexKey | undefined {
+		let highest: IndexKey | undefined
+		for (const { index } of this.query('library-item', () => ({
+			libraryId: { eq: libraryId },
+		})).get()) {
+			if (highest === undefined || index > highest) highest = index
+		}
+		return highest
+	}
+
 	private getItem(itemId: TLLibraryItemId) {
 		const item = this.get<TLLibraryItemRecord>(itemId)
 		if (!item) throw new LibraryNotFoundError(itemId)
@@ -570,6 +584,11 @@ function listThumbnail<Src>(thumbnail: TLLibraryThumbnail<Src>): Src[] {
 	const light = getThumbnailForColorMode(thumbnail, 'light')
 	const dark = getThumbnailForColorMode(thumbnail, 'dark')
 	return light === dark ? [light] : [light, dark]
+}
+
+function compareItemRecords(a: TLLibraryItemRecord, b: TLLibraryItemRecord) {
+	if (a.index !== b.index) return a.index < b.index ? -1 : 1
+	return (a.createdAt ?? 0) - (b.createdAt ?? 0) || (a.id < b.id ? -1 : 1)
 }
 
 function getThumbnailAssetIds(item: TLLibraryItemRecord): TLAssetId[] {

@@ -616,7 +616,7 @@ describe('a board with a library of its own', () => {
 			const item = LibraryItemRecordType.create({ libraryId: own.id, name: 'Box' })
 			editor.store.put([
 				{ ...own, typeName: 'library' },
-				item,
+				{ ...item, index: 'a1' },
 				LibraryItemContentRecordType.create({
 					id: createLibraryItemContentId(item.id),
 					itemId: item.id,

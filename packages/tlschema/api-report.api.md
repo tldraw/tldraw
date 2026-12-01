@@ -1718,6 +1718,7 @@ export type TLLibraryItemId = RecordId<TLLibraryItemRecord>;
 // @public
 export interface TLLibraryItemRecord extends BaseRecord<'library-item', TLLibraryItemId> {
     createdAt?: number;
+    index: IndexKey;
     // (undocumented)
     libraryId: TLLibraryId;
     // (undocumented)

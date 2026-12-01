@@ -1,6 +1,7 @@
 import {
 	MAX_LIBRARY_ITEMS_PER_REQUEST,
 	MAX_LIBRARY_ITEMS_REQUEST_BYTES,
+	MAX_LIBRARY_ITEM_UPLOADS_PER_REQUEST,
 	MAX_LIBRARY_META_LENGTH,
 	MAX_NUMBER_OF_LIBRARY_ITEMS,
 	ZErrorCode,
@@ -549,7 +550,7 @@ describe('addLibraryItems', () => {
 			'items that are too large together',
 			Array.from({ length: 3 }, (_, i) => ({
 				id: `item_${String(i).padStart(16, '0')}`,
-				content: JSON.stringify({ ...CONTENT, padding: 'x'.repeat(4_000_000) }),
+				content: JSON.stringify({ ...CONTENT, padding: 'x'.repeat(3_400_000) }),
 			})),
 		],
 	])('refuses %s with 413, storing nothing', async (_, items) => {
@@ -569,6 +570,32 @@ describe('addLibraryItems', () => {
 		const response = await addLibraryItems(request, makeEnv())
 		expect(response.status).toBe(413)
 		expect(formData).not.toHaveBeenCalled()
+		expect(fake.queries).toEqual([])
+	})
+
+	it('refuses a request sent without a content-length once it passes the limit', async () => {
+		const fake = mockPool(adding(libraryAccess(W, 'member')))
+		const chunk = new Uint8Array(1_000_000)
+		let sent = 0
+		const body = new ReadableStream<Uint8Array>({
+			pull(controller) {
+				sent += chunk.byteLength
+				controller.enqueue(chunk)
+			},
+		})
+		const request = Object.assign(
+			new Request(`https://sync.tldraw.xyz/app/libraries/${LIBRARY_ID}/items`, {
+				method: 'POST',
+				headers: { 'content-type': 'multipart/form-data; boundary=x' },
+				body,
+				duplex: 'half',
+			} as RequestInit),
+			{ params: { libraryId: LIBRARY_ID } }
+		) as any
+		const response = await addLibraryItems(request, makeEnv())
+		expect(response.status).toBe(413)
+		// It stopped reading rather than buffering whatever was sent.
+		expect(sent).toBeLessThan(MAX_LIBRARY_ITEMS_REQUEST_BYTES * 2)
 		expect(fake.queries).toEqual([])
 	})
 
@@ -833,6 +860,44 @@ describe('addLibraryItems, with uploaded images in the content', () => {
 			const r2 = object.bucket === 'rooms' ? env.ROOMS : env.UPLOADS
 			expect(await r2.head(object.objectName)).not.toBeNull()
 		}
+	})
+
+	it('copies an upload once for all the assets that point at it', async () => {
+		const fake = mockPool(adding(libraryAccess(W, 'member')))
+		const env = makeEnv()
+		await env.UPLOADS.put('abc123-png', new Uint8Array([1, 2, 3]))
+		const assets = ['asset:a', 'asset:b', 'asset:c'].map((id) =>
+			image('https://content.test/abc123-png', 'file-a', id)
+		)
+
+		const response = await addLibraryItems(addRequest([{ content: withAssets(assets) }]), env)
+
+		expect(response.status).toBe(200)
+		const copies = (await uploadNames(env)).filter((name: string) => name !== 'abc123-png')
+		expect(copies).toHaveLength(1)
+		const { key, content: stored } = await storedContent(env, fake)
+		expect(stored.content.assets.map((asset: any) => asset.props.src)).toEqual(
+			assets.map(() => `https://content.test/${copies[0]}`)
+		)
+		expect(objectRows(fake)).toEqual([
+			[ITEM_ID, 'rooms', key],
+			[ITEM_ID, 'uploads', copies[0]],
+		])
+	})
+
+	it('refuses items that refer to more uploads than one request may copy, storing nothing', async () => {
+		const fake = mockPool(adding(libraryAccess(W, 'member')))
+		const env = makeEnv()
+		const assets = Array.from({ length: MAX_LIBRARY_ITEM_UPLOADS_PER_REQUEST + 1 }, (_, i) =>
+			image(`https://content.test/upload${i}-png`, 'file-a', `asset:${i}`)
+		)
+
+		const response = await addLibraryItems(addRequest([{ content: withAssets(assets) }]), env)
+
+		expect(response.status).toBe(413)
+		expect((await env.ROOMS.list()).objects).toEqual([])
+		expect(await uploadNames(env)).toEqual([])
+		expect(objectRows(fake)).toEqual([])
 	})
 
 	it('leaves an asset whose upload is missing, or that is not an upload, as it was', async () => {

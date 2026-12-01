@@ -4,6 +4,7 @@ import {
 	isRole,
 	MAX_LIBRARY_ITEMS_PER_REQUEST,
 	MAX_LIBRARY_ITEMS_REQUEST_BYTES,
+	MAX_LIBRARY_ITEM_UPLOADS_PER_REQUEST,
 	MAX_LIBRARY_META_LENGTH,
 	MAX_LIBRARY_NAME_LENGTH,
 	MAX_NUMBER_OF_LIBRARY_ITEMS,
@@ -15,7 +16,12 @@ import { IRequest } from 'itty-router'
 import { Kysely, sql } from 'kysely'
 import { AssetToReplace } from '../../assetAssociation'
 import { LibraryItemObject, queueLibraryObjectDeletes } from '../../libraryEffects'
-import { copyItemAssets, planItemAssetCopies, StoredItemContent } from '../../libraryItemAssets'
+import {
+	copyItemAssets,
+	getCopyObjectNames,
+	planItemAssetCopies,
+	StoredItemContent,
+} from '../../libraryItemAssets'
 import {
 	countLibraryItems,
 	getLibraryAccess,
@@ -40,6 +46,7 @@ import {
 import { createPostgresConnectionPool } from '../../postgres'
 import { Environment } from '../../types'
 import { canUseLibraries } from '../../utils/featureFlags'
+import { readCapped } from '../../utils/readCapped'
 import { requireAuth } from '../../utils/tla/getAuth'
 
 export interface AddLibraryItemsResponseBody {
@@ -110,6 +117,29 @@ function parseJson(text: string): { value: unknown } | null {
 	} catch {
 		return null
 	}
+}
+
+/**
+ * The request's form, or the response refusing it. Reading a form holds all of it in memory, so a
+ * body over `maxBytes` is refused first: by its content-length, or, for a body sent without one,
+ * by reading no further than the limit.
+ */
+async function readForm(request: IRequest, maxBytes: number): Promise<FormData | Response> {
+	const length = request.headers.get('content-length')
+	let form: FormData | null
+	if (length !== null && Number.isFinite(Number(length))) {
+		if (Number(length) > maxBytes) return tooLarge('The items are too large')
+		form = await request.formData().catch(() => null)
+	} else {
+		const bytes = await readCapped(request.body, maxBytes)
+		if (!bytes) return tooLarge('The items are too large')
+		form = await new Response(bytes.buffer as ArrayBuffer, {
+			headers: { 'content-type': request.headers.get('content-type') ?? '' },
+		})
+			.formData()
+			.catch(() => null)
+	}
+	return form ?? badRequest('Expected form data')
 }
 
 interface NewItem {
@@ -191,7 +221,8 @@ async function readItems(form: FormData): Promise<NewItem[] | Response> {
  * `darkThumbnail:<id>` (optional, and only with `thumbnail:<id>`, which is then the light one of
  * the pair) and `meta:<id>` (optional, a JSON object of at most MAX_LIBRARY_META_LENGTH
  * characters). At most MAX_LIBRARY_ITEMS_PER_REQUEST items, of at most
- * MAX_LIBRARY_ITEMS_REQUEST_BYTES of content and thumbnails together.
+ * MAX_LIBRARY_ITEMS_REQUEST_BYTES of content and thumbnails together, referring to at most
+ * MAX_LIBRARY_ITEM_UPLOADS_PER_REQUEST uploads between them.
  *
  * Adding items changes a starter pack's copy, so the library's `meta` loses the pack's `packId`
  * (see clearPackId in the mutators), unless `fillsPackCopy` is `true`: the items are the pack's
@@ -202,14 +233,8 @@ export async function addLibraryItems(request: IRequest, env: Environment) {
 	if (!(await canUseLibraries(env, auth.userId))) return notFound()
 	const libraryId = request.params.libraryId
 	if (!libraryId) return badRequest('Library id is required')
-	// Refused before the form is read, which holds all of it in memory.
-	const length = Number(request.headers.get('content-length'))
-	if (length > MAX_LIBRARY_ITEMS_REQUEST_BYTES + FORM_OVERHEAD_BYTES) {
-		return tooLarge('The items are too large')
-	}
-
-	const form = await request.formData().catch(() => null)
-	if (!form) return badRequest('Expected form data')
+	const form = await readForm(request, MAX_LIBRARY_ITEMS_REQUEST_BYTES + FORM_OVERHEAD_BYTES)
+	if (form instanceof Response) return form
 	const items = await readItems(form)
 	if (items instanceof Response) return items
 
@@ -239,6 +264,10 @@ export async function addLibraryItems(request: IRequest, env: Environment) {
 		}
 
 		const planned = items.map((item) => planItemObjects(env, item))
+		const copyCount = planned.reduce((n, p) => n + getCopyObjectNames(p.assetCopies).length, 0)
+		if (copyCount > MAX_LIBRARY_ITEM_UPLOADS_PER_REQUEST) {
+			return tooLarge('The items refer to too many uploads')
+		}
 		const objectsByItem = planned.map(plannedObjects)
 		// Queued before anything is stored, so what this stores is deleted if it fails or is stopped
 		// before the rows below name it.
@@ -355,7 +384,7 @@ function plannedObjects(planned: PlannedItemObjects): LibraryItemObject[] {
 	return [
 		{ bucket: 'rooms', objectName: planned.contentKey },
 		...[
-			...planned.assetCopies.map((copy) => copy.newObjectName),
+			...getCopyObjectNames(planned.assetCopies),
 			...[planned.light, planned.dark].flatMap((upload) => (upload ? [upload.objectName] : [])),
 		].map((objectName) => ({ bucket: 'uploads' as const, objectName })),
 	]

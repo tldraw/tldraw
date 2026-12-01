@@ -58,7 +58,11 @@ export function useLongPress(enabled: boolean): (onLongPress: () => void) => Pre
 				onPointerUp: cancel,
 				onPointerCancel: cancel,
 				onTouchEnd(e: TouchEvent<HTMLElement>) {
-					if (fired && e.cancelable) e.preventDefault()
+					if (!fired || !e.cancelable) return
+					e.preventDefault()
+					// No click follows a prevented touchend to clear this, and left set it would swallow
+					// the next tap on anything else these props cover.
+					fired = false
 				},
 				onClickCapture(e: MouseEvent<HTMLElement>) {
 					if (!fired) return

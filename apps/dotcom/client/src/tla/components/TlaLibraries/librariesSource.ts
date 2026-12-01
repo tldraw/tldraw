@@ -5,6 +5,7 @@ import {
 	libraryName,
 	MAX_LIBRARY_ITEMS_PER_REQUEST,
 	MAX_LIBRARY_ITEMS_REQUEST_BYTES,
+	MAX_LIBRARY_ITEM_UPLOADS_PER_REQUEST,
 	MAX_LIBRARY_NAME_LENGTH,
 	type TlaLibrary,
 	type TlaLibraryItem,
@@ -79,6 +80,8 @@ interface NewItem {
 	contentJson: string
 	/** Its content and thumbnails, as counted against what one request may add. */
 	bytes: number
+	/** The files its assets point at, as counted against what one request may refer to. */
+	uploads: number
 	/** Object URLs of its thumbnails, listed while it's stored and after. */
 	thumbnail: TLLibraryThumbnail | undefined
 	pending: PendingItem
@@ -150,18 +153,22 @@ const getThumbnailBytes = (thumbnail: TLLibraryThumbnail<Blob> | undefined) => {
 function splitIntoRequests(items: NewItem[]): NewItem[][] {
 	const requests: NewItem[][] = []
 	let bytes = 0
+	let uploads = 0
 	for (const item of items) {
 		const last = requests.at(-1)
 		if (
 			last &&
 			last.length < MAX_LIBRARY_ITEMS_PER_REQUEST &&
-			bytes + item.bytes <= MAX_LIBRARY_ITEMS_REQUEST_BYTES
+			bytes + item.bytes <= MAX_LIBRARY_ITEMS_REQUEST_BYTES &&
+			uploads + item.uploads <= MAX_LIBRARY_ITEM_UPLOADS_PER_REQUEST
 		) {
 			last.push(item)
 			bytes += item.bytes
+			uploads += item.uploads
 		} else {
 			requests.push([item])
 			bytes = item.bytes
+			uploads = item.uploads
 		}
 	}
 	return requests
@@ -671,6 +678,7 @@ export class TldrawAppLibrariesSource implements LibrarySource {
 			newItem,
 			contentJson,
 			bytes: new Blob([contentJson]).size + getThumbnailBytes(newItem.thumbnail),
+			uploads: new Set(newItem.content.content.assets.map((asset) => asset.props.src)).size,
 			thumbnail,
 			pending: {
 				item: LibraryItemRecordType.create({

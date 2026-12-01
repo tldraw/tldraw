@@ -19,6 +19,12 @@ export const LIBRARY_PREVIEW_ITEM_COUNT = 6
  * items. Enough for one item of the largest content and thumbnails the worker accepts.
  */
 export const MAX_LIBRARY_ITEMS_REQUEST_BYTES = 10_000_000
+/**
+ * How many uploaded files, such as images, the items of one request to the sync worker may refer
+ * to between them. The worker copies each one for its item, and a request can only make so many
+ * R2 calls.
+ */
+export const MAX_LIBRARY_ITEM_UPLOADS_PER_REQUEST = 200
 
 export const ROOM_SIZE_LIMIT_MB = 25
 

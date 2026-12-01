@@ -1,3 +1,4 @@
+import { IndexKey } from '@tldraw/utils'
 import { describe, expect, it } from 'vitest'
 import { createTLSchema } from '../createTLSchema'
 import { AssetRecordType } from './TLAsset'
@@ -66,6 +67,7 @@ describe('libraryItemRecordValidator', () => {
 		id: itemId,
 		typeName: 'library-item',
 		libraryId,
+		index: 'a1' as IndexKey,
 		name: 'Card',
 		thumbnail: {
 			light: AssetRecordType.createId('light'),
@@ -155,6 +157,18 @@ describe('schema registration', () => {
 		expect(types['library']?.scope).toBe('document')
 		expect(types['library-item']?.scope).toBe('document')
 		expect(types['library-item-content']?.scope).toBe('document')
+	})
+
+	it('gives an item saved before items had an index one, and takes it off for a schema without', () => {
+		const before = { id: itemId, typeName: 'library-item', libraryId, version: 1, meta: {} }
+		const older = {
+			...schema.serialize(),
+			sequences: { ...schema.serialize().sequences, 'com.tldraw.library-item': 1 },
+		}
+		const up = schema.migratePersistedRecord(before as any, older, 'up')
+		expect(up).toEqual({ type: 'success', value: { ...before, index: 'a1' } })
+		const down = schema.migratePersistedRecord({ ...before, index: 'a5' } as any, older, 'down')
+		expect(down).toEqual({ type: 'success', value: before })
 	})
 
 	it("can't send library records to a schema that predates them", () => {

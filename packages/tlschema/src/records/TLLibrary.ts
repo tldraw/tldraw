@@ -5,7 +5,7 @@ import {
 	RecordId,
 	SerializedSchema,
 } from '@tldraw/store'
-import { JsonObject } from '@tldraw/utils'
+import { IndexKey, JsonObject } from '@tldraw/utils'
 import { T } from '@tldraw/validate'
 import { idValidator } from '../misc/id-validator'
 import { TLAssetId } from './TLAsset'
@@ -64,6 +64,11 @@ export type TLLibraryItemId = RecordId<TLLibraryItemRecord>
  */
 export interface TLLibraryItemRecord extends BaseRecord<'library-item', TLLibraryItemId> {
 	libraryId: TLLibraryId
+	/**
+	 * Where the item comes among its library's items, lowest first. Items that share an index, as
+	 * those saved before items had one do, come in the order they were saved, then by id.
+	 */
+	index: IndexKey
 	/** Left out when nobody has named the item. When present it is never blank. */
 	name?: string
 	/** Left out when the item has no thumbnail. */
@@ -152,6 +157,7 @@ export const libraryItemRecordValidator: T.Validator<TLLibraryItemRecord> = T.ob
 	id: idValidator<TLLibraryItemId>('library-item'),
 	typeName: T.literal('library-item'),
 	libraryId: idValidator<TLLibraryId>('library'),
+	index: T.indexKey,
 	name: nonEmptyString.optional(),
 	thumbnail: T.or(
 		assetIdValidator,
@@ -196,6 +202,26 @@ function createLibraryGuardMigrations(typeName: TLLibraryRecord['typeName']) {
 	})
 }
 
+const libraryItemMigrations = createRecordMigrationSequence({
+	sequenceId: 'com.tldraw.library-item',
+	recordType: 'library-item',
+	retroactive: true,
+	sequence: [
+		{ id: 'com.tldraw.library-item/1', up: (record) => record },
+		{
+			// A record can't see its library's other items, so every item saved before items had
+			// an index gets the same one, and those keep the order they were saved in.
+			id: 'com.tldraw.library-item/2',
+			up: (record: any) => {
+				record.index = 'a1'
+			},
+			down: (record: any) => {
+				delete record.index
+			},
+		},
+	],
+})
+
 /**
  * The record type for libraries. A library source uses it to create libraries and their ids.
  *
@@ -233,7 +259,7 @@ export const librarySchemaRecords = {
 	'library-item': {
 		scope: 'document',
 		validator: libraryItemRecordValidator,
-		migrations: createLibraryGuardMigrations('library-item'),
+		migrations: libraryItemMigrations,
 		createDefaultProperties: () => ({ version: 1, meta: {} }),
 	},
 	'library-item-content': {

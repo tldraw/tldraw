@@ -219,7 +219,7 @@ export function useLibraryItemDrag(
 				load(itemId)
 			},
 			onPointerDown(e: PointerEvent<HTMLButtonElement>) {
-				if (e.button !== 0) return
+				if (e.button !== 0 || editor.getIsReadonly()) return
 				const region = getDragRegion(e.currentTarget)
 				state = {
 					name: 'pointing',
@@ -245,6 +245,12 @@ export function useLibraryItemDrag(
 				if ((e as any).isSpecialRedispatchedEvent) return
 				e.currentTarget.releasePointerCapture(e.pointerId)
 				stopPointing()
+				if (state.name === 'pointing') {
+					// A touch that moved makes no click to end the press, and content still loading
+					// would otherwise start a drag once it arrives, with no pointer down.
+					state = { name: 'idle' }
+					return
+				}
 				if (state.name !== 'dragging') return
 				editor.dispatch({
 					type: 'pointer',
