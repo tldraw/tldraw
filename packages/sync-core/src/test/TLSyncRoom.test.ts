@@ -188,7 +188,7 @@ function makeRoom(
 		clientTimeout?: number
 		log?: { warn?: Mock; error?: Mock }
 		onPresenceChange?(): void
-		onCommittedChanges?(args: { diff: any; documentClock: number }): void
+		onCommittedChanges?(args: { diff: any; documentClock: number; userId: string | null }): void
 	} = {}
 ) {
 	const storage = new InMemorySyncStorage<TLRecord>({
@@ -215,6 +215,7 @@ function connectSession(
 		lastServerClock?: number
 		schema?: SerializedSchema
 		clear?: boolean
+		userId?: string | null
 	} = {}
 ): MockSocket {
 	const socket = makeSocket()
@@ -222,6 +223,7 @@ function connectSession(
 		sessionId,
 		socket,
 		meta: undefined,
+		userId: opts.userId,
 		isReadonly: opts.isReadonly ?? false,
 	})
 	room.handleMessage(sessionId, {
@@ -658,7 +660,7 @@ describe('22. Room construction (RC)', () => {
 	it('fires onCommittedChanges once with the committed document diff after a push', async () => {
 		const onCommittedChanges = vi.fn()
 		const { room } = makeRoom({ onCommittedChanges })
-		connectSession(room, 'session-a')
+		connectSession(room, 'session-a', { userId: 'alice' })
 
 		const newPage = makePage('committed_page', 'Committed Page')
 		room.handleMessage('session-a', {
@@ -676,6 +678,7 @@ describe('22. Room construction (RC)', () => {
 		const arg = onCommittedChanges.mock.calls[0][0]
 		expect(arg.diff.puts[newPage.id]).toBeTruthy()
 		expect(typeof arg.documentClock).toBe('number')
+		expect(arg.userId).toBe('alice')
 	})
 
 	it('[RC4] handles multiple rapid external changes', async () => {

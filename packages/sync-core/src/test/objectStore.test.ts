@@ -83,7 +83,7 @@ function makeRoom(
 	opts: {
 		snapshot?: RoomSnapshot
 		objectTypes?: readonly string[]
-		onCommittedChanges?(args: { diff: any; documentClock: number }): void
+		onCommittedChanges?(args: { diff: any; documentClock: number; userId: string | null }): void
 		authorizeRecord?: {
 			[typeName: string]: (args: {
 				session: { sessionId: string; isReadonly: boolean; meta: any }

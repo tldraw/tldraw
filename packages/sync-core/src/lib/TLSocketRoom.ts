@@ -141,9 +141,17 @@ export interface TLSocketRoomOptions<R extends UnknownRecord, SessionMeta> {
 	 * Only fires for client pushes. Server-initiated changes — `updateStore`, `loadSnapshot`, or
 	 * writing to the storage directly — do not trigger it, so anything mirroring room state through
 	 * this callback must handle those paths itself.
+	 *
+	 * `userId` is the user of the session that pushed (see {@link TLSocketRoom.handleSocketConnect}),
+	 * so a host can follow up on a push in that user's name — e.g. correct a field with
+	 * `updateStore` that `onBeforeCommit` can only allow or reject.
 	 */
 	// eslint-disable-next-line tldraw/method-signature-style
-	onCommittedChanges?: (args: { diff: TLSyncForwardDiff<R>; documentClock: number }) => void
+	onCommittedChanges?: (args: {
+		diff: TLSyncForwardDiff<R>
+		documentClock: number
+		userId: string | null
+	}) => void
 	/**
 	 * Record type names to serve through the object-store lane instead of the document lane.
 	 * Each must be a document-scoped type registered in the schema. Object-lane writes are gated

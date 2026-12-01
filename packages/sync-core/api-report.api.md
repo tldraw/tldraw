@@ -579,6 +579,7 @@ export interface TLSocketRoomOptions<R extends UnknownRecord, SessionMeta> {
     onCommittedChanges?: (args: {
         diff: TLSyncForwardDiff<R>;
         documentClock: number;
+        userId: null | string;
     }) => void;
     // @deprecated (undocumented)
     onDataChange?(): void;
@@ -728,6 +729,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
         onCommittedChanges?(args: {
             diff: TLSyncForwardDiff<R>;
             documentClock: number;
+            userId: null | string;
         }): void;
         authorizeRecord?: TLRecordAuthorizers<R, SessionMeta>;
         objectTypes?: readonly string[];
