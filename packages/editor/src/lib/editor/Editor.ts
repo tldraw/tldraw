@@ -623,12 +623,15 @@ export class Editor extends EventEmitter<TLEventMap> {
 				const shape = this.getShape(id)
 				if (shape && !this.store.has(shape.parentId)) addWithDescendants(id)
 			}
-			// put it back where it was, never onto another page
+			// put it back where it was, never onto another page; drop it if that parent is gone too
 			const restored: TLShape[] = []
 			for (const [id, before] of userMovedShapes) {
 				const shape = this.getShape(id)
 				if (!shape || removeIds.has(id) || this.store.has(shape.parentId)) continue
-				if (!this.store.has(before.parentId)) continue
+				if (!this.store.has(before.parentId)) {
+					addWithDescendants(id)
+					continue
+				}
 				const { parentId, index, x, y, rotation } = before
 				restored.push({ ...shape, parentId, index, x, y, rotation })
 			}

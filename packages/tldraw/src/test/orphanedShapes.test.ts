@@ -162,6 +162,19 @@ describe('replaying history into a deleted parent', () => {
 		expect(editor.getShape(shapeId)?.parentId).toBe(pageId)
 	})
 
+	it('drops a shape when undo would move it into a deleted frame and the frame it left is gone too', () => {
+		const otherFrameId = createShapeId('other')
+		createFrame()
+		editor.createShape({ id: shapeId, type: 'geo', parentId: frameId })
+		editor.markHistoryStoppingPoint()
+		editor.createShape({ id: otherFrameId, type: 'frame', x: 500, props: { w: 400, h: 400 } })
+		editor.reparentShapes([shapeId], otherFrameId)
+		removeAsPeer(frameId)
+		editor.undo()
+		expect(editor.store.has(shapeId)).toBe(false)
+		expect(getOrphanIds()).toEqual([])
+	})
+
 	it('still restores a shape whose parent exists', () => {
 		createFrame()
 		editor.createShape({ id: shapeId, type: 'geo', parentId: frameId })
