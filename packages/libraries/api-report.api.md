@@ -389,6 +389,7 @@ export interface LibrariesComponents {
         source: LibrarySource;
     }> | null;
     LibrarySectionHeader?: ComponentType<LibrarySectionHeaderProps> | null;
+    NoDocumentLibraries?: ComponentType<NoDocumentLibrariesProps> | null;
     NoLibraries?: ComponentType | null;
 }
 
@@ -741,6 +742,14 @@ export type LibraryThumbnailUrlsOptions = {
 
 // @public
 export function mapThumbnail<A, B>(thumbnail: TLLibraryThumbnail<A>, convert: (src: A) => B): TLLibraryThumbnail<B>;
+
+// @public
+export function NoDocumentLibraries({ offers }: NoDocumentLibrariesProps): JSX.Element;
+
+// @public (undocumented)
+export interface NoDocumentLibrariesProps {
+    offers: LibraryBrowseEntry[];
+}
 
 // @public
 export function NoLibraries(): JSX.Element;

@@ -246,7 +246,11 @@
 	font-weight: 500;
 }
 
-.tlui-libraries-panel__browse-more > .tlui-icon {
+.tlui-libraries-panel__browse-more > .tlui-icon,
+.tlui-libraries-panel
+	> .tlui-libraries-panel__header
+	> .tlui-libraries-panel__header-actions
+	.tlui-icon {
 	color: var(--tl-color-text-3);
 }
 

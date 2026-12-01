@@ -14,7 +14,6 @@ import type { LibrarySource } from '../lib/LibrarySource'
 import { flattenLibraryTree, getLibraryTree } from '../lib/libraryTree'
 import { BrowseLibrariesDialog, type LibraryBrowseGroup } from './browse-libraries-dialog'
 import { BrowseMoreButton } from './browse-more-button'
-import { EmptyThisFile } from './empty-this-file'
 import {
 	type LibrariesComponents,
 	LibrariesComponentsProvider,
@@ -25,6 +24,7 @@ import { LibrariesSheet } from './libraries-sheet'
 import { LibrarySection } from './library-section'
 import { useLibrariesEnabled } from './license'
 import { NearViewProvider } from './near-view'
+import { NoDocumentLibraries as DefaultNoDocumentLibraries } from './no-document-libraries'
 import { NoLibraries as DefaultNoLibraries } from './no-libraries'
 import { normalizeQuery } from './panel-search'
 import { getEmptyThisFileOffers, getPanelSections } from './panel-sections'
@@ -127,8 +127,11 @@ function LibrariesPanelContent({
 	getBrowseGroups,
 }: Omit<LibrariesPanelProps, 'components'>) {
 	const editor = useEditor()
-	const { LibrariesPanelHeader = DefaultLibrariesPanelHeader, NoLibraries = DefaultNoLibraries } =
-		useLibrariesComponentOverrides()
+	const {
+		LibrariesPanelHeader = DefaultLibrariesPanelHeader,
+		NoLibraries = DefaultNoLibraries,
+		NoDocumentLibraries = DefaultNoDocumentLibraries,
+	} = useLibrariesComponentOverrides()
 	const msg = useTranslation()
 	const { addDialog } = useDialogs()
 	const trackEvent = useUiEvents()
@@ -244,9 +247,9 @@ function LibrariesPanelContent({
 				>
 					{renderSections(sections.document)}
 					{renderSections(sections.thisFile)}
-					{sections.document.length === 0 && sections.thisFile.length === 0 && (
-						<EmptyThisFile offers={offers} />
-					)}
+					{sections.document.length === 0 &&
+						sections.thisFile.length === 0 &&
+						NoDocumentLibraries && <NoDocumentLibraries offers={offers} />}
 					{sections.document.length > 0 && offers.length > 0 && (
 						<div className="tlui-libraries-panel__suggested">
 							<SuggestedLibraries offers={offers} />
