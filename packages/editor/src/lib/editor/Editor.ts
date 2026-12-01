@@ -1002,7 +1002,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 						return
 					}
 					const user = this.store.props.users.currentUser.__unsafe__getWithoutCapture()
-					const rejection = runCheck(() =>
+					const rejection = getRejection(() =>
 						onBeforeCommit(diff, {
 							userId: user ? UserRecordType.parseId(user.id) : null,
 							get: (id) => getRecordBeforeDiff(this.store, diff, id),
@@ -1016,7 +1016,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 							if (this.isDisposed) {
 								return
 							}
-							this.emit('rejected', { reason: rejection.reason, source: 'local' })
+							this.emit('commit-rejected', { reason: rejection.reason, source: 'local' })
 						})
 					}
 				})
@@ -11911,7 +11911,7 @@ function getCameraFitXFitY(editor: Editor, cameraOptions: TLCameraOptions) {
 	return { zx, zy }
 }
 
-function runCheck(check: () => void | null | boolean | TLRejection): TLRejection | null {
+function getRejection(check: () => void | null | boolean | TLRejection): TLRejection | null {
 	let result: ReturnType<typeof check>
 	try {
 		result = check()
