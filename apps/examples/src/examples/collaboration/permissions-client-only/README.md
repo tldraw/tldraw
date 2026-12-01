@@ -9,7 +9,7 @@ Let each user change only the shapes they created, with `onBeforeCommit` and per
 
 ---
 
-`onBeforeCommit` runs on every operation. It rejects an operation that changes or deletes a shape that another user owns, and the editor reverts the whole operation and emits `'rejected'`.
+`onBeforeCommit` runs on every operation. It rejects an operation that changes or deletes a shape that another user owns, and the editor reverts the whole operation and emits `'commit-rejected'`.
 
 The permission handlers tell the UI what the user can do before they try. Select a shape that another user owns: the default UI shows no handles, disables the style panel and the delete action, and does not start a drag. The default UI passes the shapes it acts on to `editor.can('edit-shapes', { shapes })`, so each shape gets its own answer, and the eraser skips shapes that another user owns.
 

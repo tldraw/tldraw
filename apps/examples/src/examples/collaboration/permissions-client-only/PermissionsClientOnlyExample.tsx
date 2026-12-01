@@ -111,9 +111,9 @@ function RejectionToasts() {
 		function onRejected({ reason }: { reason: string }) {
 			addToast({ title: reason, severity: 'warning' })
 		}
-		editor.on('rejected', onRejected)
+		editor.on('commit-rejected', onRejected)
 		return () => {
-			editor.off('rejected', onRejected)
+			editor.off('commit-rejected', onRejected)
 		}
 	}, [editor, addToast])
 	return null
