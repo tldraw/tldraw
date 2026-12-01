@@ -93,11 +93,12 @@ Changes apply immediately, save to localStorage, and broadcast to other tabs.
 
 ### Visual preferences
 
-| Preference         | Getter                | Type                            | Default                                        | Description                          |
-| ------------------ | --------------------- | ------------------------------- | ---------------------------------------------- | ------------------------------------ |
-| `colorScheme`      | `getIsDarkMode`       | `'light' \| 'dark' \| 'system'` | `'light'`                                      | Theme mode                           |
-| `animationSpeed`   | `getAnimationSpeed`   | `number`                        | `1`, or `0` if the user prefers reduced motion | Multiplier for animation durations   |
-| `enhancedA11yMode` | `getEnhancedA11yMode` | `boolean`                       | `false`                                        | Additional UI labels and visual aids |
+| Preference         | Getter                | Type                            | Default                                        | Description                                                 |
+| ------------------ | --------------------- | ------------------------------- | ---------------------------------------------- | ----------------------------------------------------------- |
+| `colorScheme`      | `getIsDarkMode`       | `'light' \| 'dark' \| 'system'` | `'light'`                                      | Theme mode                                                  |
+| `animationSpeed`   | `getAnimationSpeed`   | `number`                        | `1`, or `0` if the user prefers reduced motion | Multiplier for animation durations                          |
+| `enhancedA11yMode` | `getEnhancedA11yMode` | `boolean`                       | `false`                                        | Additional UI labels and visual aids                        |
+| `showTooltips`     | `getShowTooltips`     | `boolean`                       | `true`                                         | Show tooltips and native `title` hints when hovering the UI |
 
 ### Interaction preferences
 

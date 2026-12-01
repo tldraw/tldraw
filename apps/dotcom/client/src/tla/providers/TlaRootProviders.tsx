@@ -12,12 +12,14 @@ import {
 	defineMessages,
 	EditorContext,
 	fetch,
+	getUserPreferences,
 	react,
 	RTL_LANGUAGES,
 	runtime,
 	setRuntimeOverrides,
 	TldrawUiA11yProvider,
 	TldrawUiContextProvider,
+	TldrawUiShowTooltipsProvider,
 	tlenvReactive,
 	TLUiEventHandler,
 	useDialogs,
@@ -218,6 +220,13 @@ function InsideOfContainerContext({ children }: { children: ReactNode }) {
 		// todo, implement handling ui events at the application layer
 	}, [])
 	const currentEditor = useValue('editor', () => globalEditor.get(), [])
+	// The sidebar and dialogs also render while no editor is mounted to read the preference from.
+	const app = useMaybeApp()
+	const showTooltips = useValue(
+		'showTooltips',
+		() => (app ? app.tlUser.userPreferences.get() : getUserPreferences()).showTooltips ?? true,
+		[app]
+	)
 
 	return (
 		<EditorContext.Provider value={currentEditor}>
@@ -228,7 +237,9 @@ function InsideOfContainerContext({ children }: { children: ReactNode }) {
 					onUiEvent={handleAppLevelUiEvent}
 				>
 					<PutI18nInApp />
-					<_Tooltip.Provider>{children}</_Tooltip.Provider>
+					<TldrawUiShowTooltipsProvider showTooltips={showTooltips}>
+						<_Tooltip.Provider>{children}</_Tooltip.Provider>
+					</TldrawUiShowTooltipsProvider>
 					<DefaultDialogs />
 					<DefaultToasts />
 					<DefaultA11yAnnouncer />

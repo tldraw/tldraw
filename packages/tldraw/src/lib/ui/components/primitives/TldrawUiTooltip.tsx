@@ -168,6 +168,44 @@ export function hideAllTooltips() {
 	tooltipManager.hideAllTooltips()
 }
 
+const ShowTooltipsContext = createContext<boolean>(true)
+
+/** @public */
+export interface TldrawUiShowTooltipsProviderProps {
+	showTooltips: boolean
+	children: React.ReactNode
+}
+
+/**
+ * Sets whether tooltips show for UI rendered outside of an editor, where there is no
+ * `showTooltips` user preference to read. Inside an editor, the user's preference wins.
+ *
+ * @public @react
+ */
+export function TldrawUiShowTooltipsProvider({
+	showTooltips,
+	children,
+}: TldrawUiShowTooltipsProviderProps) {
+	return (
+		<ShowTooltipsContext.Provider value={showTooltips}>{children}</ShowTooltipsContext.Provider>
+	)
+}
+
+/**
+ * Whether the user wants tooltips. When false, {@link TldrawUiTooltip} renders nothing, and
+ * custom UI should also leave the native `title` attribute off its elements.
+ *
+ * @public
+ */
+export function useShowTooltips(): boolean {
+	const editor = useMaybeEditor()
+	const fallback = useContext(ShowTooltipsContext)
+	return useValue('showTooltips', () => editor?.user.getShowTooltips() ?? fallback, [
+		editor,
+		fallback,
+	])
+}
+
 // Context for the tooltip singleton
 const TooltipSingletonContext = createContext<boolean>(false)
 
@@ -343,6 +381,7 @@ export const TldrawUiTooltip = forwardRef<HTMLButtonElement, TldrawUiTooltipProp
 		const dir = useDirection()
 		const tooltipId = useRef<string>(uniqueId())
 		const hasProvider = useContext(TooltipSingletonContext)
+		const showTooltips = useShowTooltips()
 		const enhancedA11yMode = useValue(
 			'enhancedA11yMode',
 			() => editor?.user.getEnhancedA11yMode(),
@@ -364,10 +403,9 @@ export const TldrawUiTooltip = forwardRef<HTMLButtonElement, TldrawUiTooltipProp
 					})
 				}
 			}
-		}, [editor, hasProvider])
+		}, [editor, hasProvider, showTooltips])
 
-		// Don't show tooltip if disabled, no content, or enhanced accessibility mode is disabled
-		if (disabled || !content) {
+		if (disabled || !content || !showTooltips) {
 			return <>{children}</>
 		}
 

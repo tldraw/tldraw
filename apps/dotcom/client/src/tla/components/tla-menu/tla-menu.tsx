@@ -14,6 +14,7 @@ import {
 	TldrawUiIcon,
 	TldrawUiTooltip,
 	useContainer,
+	useShowTooltips,
 	useTranslation,
 } from 'tldraw'
 import { TlaIcon } from '../TlaIcon/TlaIcon'
@@ -44,8 +45,12 @@ export function TlaMenuControl({
 	title?: string
 	className?: string
 }) {
+	const showTooltips = useShowTooltips()
 	return (
-		<div className={classNames('tla-control', styles.menuControlRow, className)} title={title}>
+		<div
+			className={classNames('tla-control', styles.menuControlRow, className)}
+			title={showTooltips ? title : undefined}
+		>
 			{children}
 		</div>
 	)

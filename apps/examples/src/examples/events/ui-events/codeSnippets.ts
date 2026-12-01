@@ -45,6 +45,7 @@ const USER_PREF_TOGGLES: Record<string, string> = {
 	'toggle-paste-at-cursor': 'isPasteAtCursorMode',
 	'toggle-keyboard-shortcuts': 'areKeyboardShortcutsEnabled',
 	'toggle-invert-zoom': 'isZoomDirectionInverted',
+	'toggle-tooltips': 'showTooltips',
 	'toggle-reduce-motion': 'animationSpeed',
 	'toggle-edge-scrolling': 'edgeScrollSpeed',
 }

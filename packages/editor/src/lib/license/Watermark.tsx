@@ -44,6 +44,7 @@ const UnlicensedWatermark = memo(function UnlicensedWatermark({
 	isMobile: boolean
 }) {
 	const editor = useEditor()
+	const showTooltips = useValue('showTooltips', () => editor.user.getShowTooltips(), [editor])
 	const events = useCanvasEvents()
 	const ref = useRef<HTMLDivElement>(null)
 	usePassThroughWheelEvents(ref)
@@ -68,7 +69,11 @@ const UnlicensedWatermark = memo(function UnlicensedWatermark({
 					editor.markEventAsHandled(e)
 					preventDefault(e)
 				}}
-				title="The tldraw SDK requires a license key to work in production. You can get a free 100-day trial license at tldraw.dev/pricing."
+				title={
+					showTooltips
+						? 'The tldraw SDK requires a license key to work in production. You can get a free 100-day trial license at tldraw.dev/pricing.'
+						: undefined
+				}
 				onClick={() => {
 					runtime.openWindow(url, '_blank', true)
 				}} // allow referrer
@@ -87,6 +92,7 @@ const WatermarkInner = memo(function WatermarkInner({
 	isUnlicensed: boolean
 }) {
 	const editor = useEditor()
+	const showTooltips = useValue('showTooltips', () => editor.user.getShowTooltips(), [editor])
 	const isDebugMode = useValue('debug mode', () => editor.getInstanceState().isDebugMode, [editor])
 	const isMobile = useValue('is mobile', () => editor.getViewportScreenBounds().width < 700, [
 		editor,
@@ -120,7 +126,11 @@ const WatermarkInner = memo(function WatermarkInner({
 					editor.markEventAsHandled(e)
 					preventDefault(e)
 				}}
-				title="Build infinite canvas applications with the tldraw SDK. Learn more at https://tldraw.dev."
+				title={
+					showTooltips
+						? 'Build infinite canvas applications with the tldraw SDK. Learn more at https://tldraw.dev.'
+						: undefined
+				}
 				onClick={() => {
 					runtime.openWindow(url, '_blank')
 				}}
