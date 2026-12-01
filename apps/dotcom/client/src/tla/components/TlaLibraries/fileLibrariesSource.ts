@@ -95,9 +95,14 @@ export class TldrawAppFileLibrariesSource implements LibrarySource {
 		this.app.getFile(this.fileId)?.owningGroupId ?? this.app.getHomeWorkspaceId(),
 	])
 
-	private readonly libraries$ = computed('file libraries list', () =>
-		[...this.shown$.get().values()].map(({ library }) => library)
-	)
+	// The user's default first, wherever the file's order has it.
+	private readonly libraries$ = computed('file libraries list', () => {
+		const shown = [...this.shown$.get().values()]
+		return [
+			...shown.filter(({ placement }) => placement === 'default'),
+			...shown.filter(({ placement }) => placement !== 'default'),
+		].map(({ library }) => library)
+	})
 
 	// The rows of libraries added to the file from workspaces the user isn't a member of, which
 	// only the file's query has: their item counts and first items.
@@ -289,7 +294,9 @@ export class TldrawAppFileLibrariesSource implements LibrarySource {
 		const added = this.addedRows$.get()
 		const moves = (id: TLLibraryId) => added.some((row) => row.id === id && row.movable)
 		const allowed =
-			this.app.canUpdateFile(this.fileId) && moves(libraryId) && (before === null || moves(before))
+			this.app.canUpdateFile(this.fileId) &&
+			moves(libraryId) &&
+			(before === null || (before !== libraryId && moves(before)))
 		if (!allowed) throw new LibraryPermissionError('moveLibraryUp', libraryId)
 		const order = added.map((row) => row.id).filter((id) => id !== libraryId)
 		// The end is after the last library that moves, which the user's default may follow.
