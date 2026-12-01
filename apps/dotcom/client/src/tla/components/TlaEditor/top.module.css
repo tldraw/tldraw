@@ -215,6 +215,11 @@ button.topLeftInputNameWidthSetter {
 	opacity: 1;
 }
 
+/* On a phone the libraries are a modal sheet over everything, so their button shows no open state. */
+:global(.tl-container:has(.tlui-libraries-sheet)) .librariesButton[aria-pressed='true']::after {
+	background: none;
+}
+
 /* ------------------- Top right ------------------ */
 
 /* Sit the panel toggles on a canvas-coloured chip like the other top-right canvas buttons, so

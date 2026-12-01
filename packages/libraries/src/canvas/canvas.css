@@ -50,6 +50,12 @@
 	z-index: calc(var(--tl-layer-menus) - 1);
 	background-color: var(--tl-color-overlay);
 	animation: tl-fade-in 0.12s ease-out;
+	transition: opacity ease-out;
+}
+
+/* Fades out with the closing sheet, which sets how long it takes. */
+.tlui-libraries-sheet__overlay[data-closing] {
+	opacity: 0;
 }
 
 .tlui-libraries-panel.tlui-libraries-sheet {
@@ -752,6 +758,21 @@
 	padding-inline-start: 0;
 }
 
+/* With "Back" spelt out there's no title to read, only one for screen readers; the menu keeps to
+   the far end. */
+.tlui-libraries-browse__header--labels-back > .tlui-libraries-browse__back {
+	margin-inline-end: auto;
+}
+
+.tlui-libraries-browse__header--labels-back > .tlui-dialog__header__title {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
 .tlui-libraries-browse__title-rename {
 	all: unset;
 	max-width: 100%;
@@ -823,6 +844,12 @@
 
 .tlui-libraries-browse .tlui-libraries-browse__rows {
 	gap: 12px;
+}
+
+/* The first outlined row sits as far below the header as it does from the sides: 6px here on the
+   body's own 6px. */
+.tlui-libraries-browse > div > .tlui-libraries-browse__rows:first-child {
+	padding-top: 6px;
 }
 
 .tlui-libraries-browse__group-label {
