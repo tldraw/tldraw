@@ -8,7 +8,7 @@ import {
 	StoreSchema,
 	UnknownRecord,
 } from '@tldraw/store'
-import { TLOnBeforeCommit, TLRejection } from '@tldraw/tlschema'
+import { getRejection, TLOnBeforeCommit, TLRejection } from '@tldraw/tlschema'
 import {
 	assert,
 	assertExists,
@@ -382,31 +382,6 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 				return null
 			}
 		}
-	}
-
-	// Fails closed, like `authorizerFor`: a check that throws rejects the push.
-	private runOnBeforeCommit(
-		session: RoomSession<R, SessionMeta>,
-		diff: RecordsDiff<R>,
-		get: (id: string) => R | undefined
-	): TLRejection | null {
-		let result: ReturnType<TLOnBeforeCommit<R>>
-		try {
-			result = this.onBeforeCommit!(diff, {
-				userId: session.userId,
-				get,
-			})
-		} catch (e) {
-			this.log?.error?.('onBeforeCommit threw; rejecting the push', e)
-			return { reason: 'error' }
-		}
-		if (result === undefined || result === null || result === true) {
-			return null
-		}
-		if (result === false) {
-			return { reason: 'rejected' }
-		}
-		return result
 	}
 
 	constructor(opts: {
@@ -1637,10 +1612,14 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 					}
 					// the whole push is staged and nothing has been written
 					if (session && this.onBeforeCommit && !isRecordsDiffEmpty(staged.diff)) {
-						rejection = this.runOnBeforeCommit(
-							session,
-							staged.diff,
-							(id) => txn.get(id) as R | undefined
+						// Fails closed, like `authorizerFor`: a check that throws rejects the push.
+						rejection = getRejection(
+							() =>
+								this.onBeforeCommit!(staged.diff, {
+									userId: session.userId,
+									get: (id) => txn.get(id) as R | undefined,
+								}),
+							(e) => this.log?.error?.('onBeforeCommit threw; rejecting the push', e)
 						)
 					}
 					if (!rejection) {

@@ -30,7 +30,6 @@ import {
 	TLBindingId,
 	TLBindingUpdate,
 	TLCamera,
-	TLRejection,
 	TLCreateShapePartial,
 	TLCursor,
 	TLCursorType,
@@ -62,6 +61,7 @@ import {
 	createBindingId,
 	createShapeId,
 	createUserId,
+	getRejection,
 	getShapePropKeysByStyle,
 	isPageId,
 	isShapeId,
@@ -1001,11 +1001,13 @@ export class Editor extends EventEmitter<TLEventMap> {
 						return
 					}
 					const user = this.store.props.users.currentUser.__unsafe__getWithoutCapture()
-					const rejection = getRejection(() =>
-						onBeforeCommit(diff, {
-							userId: user ? UserRecordType.parseId(user.id) : null,
-							get: (id) => getRecordBeforeDiff(this.store, diff, id),
-						})
+					const rejection = getRejection(
+						() =>
+							onBeforeCommit(diff, {
+								userId: user ? UserRecordType.parseId(user.id) : null,
+								get: (id) => getRecordBeforeDiff(this.store, diff, id),
+							}),
+						(error) => console.error(error)
 					)
 					if (rejection) {
 						rollback()
@@ -11832,23 +11834,6 @@ function getCameraFitXFitY(editor: Editor, cameraOptions: TLCameraOptions) {
 	const zx = (vsb.w - px * 2) / bounds.w
 	const zy = (vsb.h - py * 2) / bounds.h
 	return { zx, zy }
-}
-
-function getRejection(check: () => void | null | boolean | TLRejection): TLRejection | null {
-	let result: ReturnType<typeof check>
-	try {
-		result = check()
-	} catch (error) {
-		console.error(error)
-		return { reason: 'error' }
-	}
-	if (result === undefined || result === null || result === true) {
-		return null
-	}
-	if (result === false) {
-		return { reason: 'rejected' }
-	}
-	return result
 }
 
 function getRecordBeforeDiff(
