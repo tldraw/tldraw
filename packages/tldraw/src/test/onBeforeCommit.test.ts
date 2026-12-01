@@ -83,22 +83,29 @@ describe('onBeforeCommit in the editor', () => {
 		expect(rejected.map((r) => r.reason)).toEqual(['rejected', 'error'])
 	})
 
-	it('only gets document changes, and get reads the state before the operation', () => {
-		const before: (TLShape | undefined)[] = []
+	it('only gets document changes, and reads records before and after the operation', () => {
+		const seen: unknown[] = []
 		const typeNames = new Set<string>()
-		const { editor } = setup((diff, { get }) => {
+		const { editor } = setup((diff, { getBefore, getAfter }) => {
 			for (const record of Object.values(diff.updated)) {
 				typeNames.add(record[1].typeName)
 			}
 			if (ids.a in diff.updated) {
-				before.push(get(ids.a) as TLShape | undefined)
+				const x = (record: unknown) => (record as TLShape | undefined)?.x
+				seen.push({
+					a: [x(getBefore(ids.a)), x(getAfter(ids.a))],
+					b: [x(getBefore(ids.b)), x(getAfter(ids.b))],
+				})
 			}
 		})
 		editor.createShapes([{ id: ids.a, type: 'geo', x: 0 }])
 		editor.select(ids.a)
-		editor.updateShape({ id: ids.a, type: 'geo', x: 100 })
+		editor.run(() => {
+			editor.updateShape({ id: ids.a, type: 'geo', x: 100 })
+			editor.createShapes([{ id: ids.b, type: 'geo', x: 50 }])
+		})
 
-		expect(before.map((shape) => shape?.x)).toEqual([0])
+		expect(seen).toEqual([{ a: [0, 100], b: [undefined, 50] }])
 		expect(typeNames.has('instance_page_state')).toBe(false)
 	})
 
