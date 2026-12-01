@@ -102,10 +102,11 @@ describe('file room record veto telemetry', () => {
 			anchor: { type: 'page' },
 			createdBy: 'alice',
 		})
-		const rejection = h.check(
-			{ added: {}, updated: {}, removed: { [thread.id]: thread } },
-			{ userId: 'alice', get: () => undefined }
-		)
+		const rejection = h.check({
+			diff: { added: {}, updated: {}, removed: { [thread.id]: thread } },
+			userId: 'alice',
+			get: () => undefined,
+		})
 		expect(rejection).not.toBeNull()
 		expect(h.points).toEqual([])
 		await h.flush()
@@ -245,10 +246,11 @@ describe('file room record veto telemetry', () => {
 		})
 		const h = await harness()
 		expect(
-			h.check(
-				{ added: { [comment.id]: comment }, updated: {}, removed: {} },
-				{ userId: 'alice', get: () => undefined }
-			)
+			h.check({
+				diff: { added: { [comment.id]: comment }, updated: {}, removed: {} },
+				userId: 'alice',
+				get: () => undefined,
+			})
 		).toBeNull()
 		expect(() => h.auth.shape({ session, type: 'create', prev: null, next: note('bob') })).toThrow(
 			'policy failed'

@@ -47,14 +47,15 @@ function check(
 ) {
 	const byId = <T extends { id: string }>(records: T[] = []) =>
 		Object.fromEntries(records.map((r) => [r.id, r]))
-	return checkFileRecords(
-		{
+	return checkFileRecords({
+		diff: {
 			added: byId(changes.added as TLComment[]),
 			updated: Object.fromEntries((changes.updated ?? []).map(([a, b]) => [a.id, [a, b]])),
 			removed: byId(changes.removed),
 		} as RecordsDiff<TLComment | TLCommentThread>,
-		{ userId, get: () => undefined }
-	)
+		userId,
+		get: () => undefined,
+	})
 }
 
 describe('checkFileRecords', () => {
