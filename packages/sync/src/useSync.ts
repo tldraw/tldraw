@@ -393,7 +393,7 @@ export function useSync(opts: UseSyncOptions & TLStoreSchemaOptions): RemoteTLSt
 			},
 			onCustomMessageReceived,
 			onPushRejected({ reason }) {
-				mountedEditor?.emit('rejected', { reason, source: 'server' })
+				mountedEditor?.emit('commit-rejected', { reason, source: 'server' })
 			},
 			presence,
 			presenceMode,
@@ -529,7 +529,7 @@ export interface UseSyncOptionsBase {
 
 	/**
 	 * Your diff check. The editor runs it on each operation, and the room runs its own on each
-	 * push. When the room rejects a push, the editor emits `'rejected'` with `source: 'server'`.
+	 * push. When the room rejects a push, the editor emits `'commit-rejected'` with `source: 'server'`.
 	 */
 	onBeforeCommit?: TLOnBeforeCommit
 
