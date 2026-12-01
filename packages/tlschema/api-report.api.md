@@ -14,6 +14,7 @@ import { MigrationId } from '@tldraw/store';
 import { MigrationSequence } from '@tldraw/store';
 import { RecordId } from '@tldraw/store';
 import { RecordScope } from '@tldraw/store';
+import { RecordsDiff } from '@tldraw/store';
 import { RecordType } from '@tldraw/store';
 import { SerializedStore } from '@tldraw/store';
 import { Signal } from '@tldraw/state';
@@ -1674,6 +1675,12 @@ export interface TLNoteShapeProps {
 }
 
 // @public
+export type TLOnBeforeCommit<R extends UnknownRecord = TLRecord> = (diff: RecordsDiff<R>, context: {
+    get(id: string): R | undefined;
+    userId: null | string;
+}) => boolean | null | TLRejection | void;
+
+// @public
 export type TLOpacityType = number;
 
 // @public
@@ -1732,6 +1739,12 @@ export interface TLPropsMigrations {
 
 // @public
 export type TLRecord = TLCustomRecord | TLDefaultRecord;
+
+// @public
+export interface TLRejection {
+    // (undocumented)
+    reason: string;
+}
 
 // @public
 export interface TLRemovedDefaultThemeColors {
@@ -1794,6 +1807,7 @@ export interface TLStoreProps {
         status: null | Signal<'offline' | 'online'>;
     };
     defaultName: string;
+    onBeforeCommit?: TLOnBeforeCommit;
     onMount(editor: unknown): (() => void) | void;
     users: Required<TLUserStore>;
 }

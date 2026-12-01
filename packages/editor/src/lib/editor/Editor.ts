@@ -12,6 +12,7 @@ import {
 	RecordType,
 	StoreSideEffects,
 	StoreSnapshot,
+	RecordsDiff,
 	UnknownRecord,
 	reverseRecordsDiff,
 } from '@tldraw/store'
@@ -29,6 +30,7 @@ import {
 	TLBindingId,
 	TLBindingUpdate,
 	TLCamera,
+	TLRejection,
 	TLCreateShapePartial,
 	TLCursor,
 	TLCursorType,
@@ -989,6 +991,36 @@ export class Editor extends EventEmitter<TLEventMap> {
 				}
 			})
 		)
+
+		const { onBeforeCommit } = this.store.props
+		if (onBeforeCommit) {
+			this.disposables.add(
+				this.store.onBeforeCommit((changes, rollback) => {
+					const diff = this.store.filterChangesByScope(changes, 'document')
+					if (!diff) {
+						return
+					}
+					const user = this.store.props.users.currentUser.__unsafe__getWithoutCapture()
+					const rejection = runCheck(() =>
+						onBeforeCommit(diff, {
+							userId: user ? UserRecordType.parseId(user.id) : null,
+							get: (id) => getRecordBeforeDiff(this.store, diff, id),
+						})
+					)
+					if (rejection) {
+						rollback()
+						// Emitted after the rollback: a listener runs inside this operation, so what it
+						// changed, for example a toast, would be rolled back too.
+						queueMicrotask(() => {
+							if (this.isDisposed) {
+								return
+							}
+							this.emit('rejected', { reason: rejection.reason, source: 'local' })
+						})
+					}
+				})
+			)
+		}
 	}
 
 	private readonly _getShapeVisibility?: TLEditorOptions['getShapeVisibility']
@@ -11800,4 +11832,39 @@ function getCameraFitXFitY(editor: Editor, cameraOptions: TLCameraOptions) {
 	const zx = (vsb.w - px * 2) / bounds.w
 	const zy = (vsb.h - py * 2) / bounds.h
 	return { zx, zy }
+}
+
+function runCheck(check: () => void | null | boolean | TLRejection): TLRejection | null {
+	let result: ReturnType<typeof check>
+	try {
+		result = check()
+	} catch (error) {
+		console.error(error)
+		return { reason: 'error' }
+	}
+	if (result === undefined || result === null || result === true) {
+		return null
+	}
+	if (result === false) {
+		return { reason: 'rejected' }
+	}
+	return result
+}
+
+function getRecordBeforeDiff(
+	store: TLStore,
+	diff: RecordsDiff<TLRecord>,
+	id: string
+): TLRecord | undefined {
+	const key = id as TLRecord['id']
+	if (key in diff.added) {
+		return undefined
+	}
+	if (key in diff.updated) {
+		return diff.updated[key][0]
+	}
+	if (key in diff.removed) {
+		return diff.removed[key]
+	}
+	return store.unsafeGetWithoutCapture(key)
 }

@@ -366,6 +366,8 @@ export {
 	type TLAssetContext,
 	type TLAssetStore,
 	type TLSerializedStore,
+	type TLOnBeforeCommit,
+	type TLRejection,
 	type TLStore,
 	type TLStoreProps,
 	type TLStoreSchema,
