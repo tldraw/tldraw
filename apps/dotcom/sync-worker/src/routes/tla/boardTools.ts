@@ -2647,6 +2647,8 @@ Each op is an object whose \`op\` names it, with only the fields its schema list
 - path: a polyline or curve through page \`points\`. \`closed\`: true makes a fillable outline.
 - duplicate: copy a \`subject\` shape to \`at\`.
 
+Style fields on add, place and restyle: \`color\`, \`fill\`, \`dash\`, \`size\`, \`font\` (draw, sans, serif or mono), and \`textAlign\` / \`verticalAlign\` (start, middle or end) to position a label in its shape, e.g. both start for the top-left. A shape keeps its alignment unless they are given.
+
 Refer to shapes by id, {text}, {description}, {selected: true} or {created: "last" | index}. Give new shapes short ids so later ops can refer to them.
 
 Put a card's words in the box's own text, not in labels laid over it. Keep shapes from overlapping unless one sits inside another. Change only what the request asks for.`,

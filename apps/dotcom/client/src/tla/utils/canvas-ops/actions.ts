@@ -225,6 +225,8 @@ function applyAction(
 					richText: toRichText(action.text),
 					color: action.color ?? 'black',
 					size: action.size ?? 'm',
+					...(action.font ? { font: action.font } : {}),
+					...(action.textAlign ? { textAlign: action.textAlign } : {}),
 					autoSize: true,
 				},
 			})
@@ -247,7 +249,9 @@ function applyAction(
 					fill: action.fill ?? 'none',
 					dash: action.dash ?? 'draw',
 					size: action.size ?? 'm',
-					...(action.align ? { align: action.align } : {}),
+					...(action.font ? { font: action.font } : {}),
+					...(action.textAlign || action.align ? { align: action.textAlign ?? action.align } : {}),
+					...(action.verticalAlign ? { verticalAlign: action.verticalAlign } : {}),
 					richText: toRichText(action.text ?? ''),
 				},
 			})
@@ -265,6 +269,9 @@ function applyAction(
 				props: {
 					richText: toRichText(action.text),
 					color: action.color ?? 'yellow',
+					...(action.font ? { font: action.font } : {}),
+					...(action.textAlign ? { align: action.textAlign } : {}),
+					...(action.verticalAlign ? { verticalAlign: action.verticalAlign } : {}),
 				},
 			})
 			created(id)
@@ -360,6 +367,15 @@ function applyAction(
 			if (action.fill !== undefined && 'fill' in current) props.fill = action.fill
 			if (action.dash !== undefined && 'dash' in current) props.dash = action.dash
 			if (action.size !== undefined && 'size' in current) props.size = action.size
+			if (action.font !== undefined && 'font' in current) props.font = action.font
+			// Text shapes call it textAlign; geo shapes and notes call it align.
+			if (action.textAlign !== undefined) {
+				if ('textAlign' in current) props.textAlign = action.textAlign
+				else if ('align' in current) props.align = action.textAlign
+			}
+			if (action.verticalAlign !== undefined && 'verticalAlign' in current) {
+				props.verticalAlign = action.verticalAlign
+			}
 			if (Object.keys(props).length) partial.props = props as never
 			// Lines and strokes have no w/h props: their shape utils scale the points instead. Applied
 			// now rather than through `partial`, so x and y in the same action land after it.

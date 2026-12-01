@@ -582,6 +582,8 @@ function materialise(
 				y: at.y,
 				color: subject.color,
 				size: subject.size,
+				font: subject.font,
+				textAlign: subject.textAlign,
 			})
 			break
 		case 'note':
@@ -592,6 +594,9 @@ function materialise(
 				x: at.x,
 				y: at.y,
 				color: subject.color,
+				font: subject.font,
+				textAlign: subject.textAlign,
+				verticalAlign: subject.verticalAlign,
 			})
 			if (subject.w !== undefined || subject.h !== undefined || subject.size !== undefined) {
 				ctx.apply({
@@ -617,7 +622,7 @@ function materialise(
 			const size = subject.size ?? 'm'
 			// Size new boxes from a real measurement of their label so words do not wrap; ellipses need
 			// extra room because the label must fit inside the inscribed area.
-			const measured = text ? measureLabel(ctx.editor, text, size) : { w: 0, h: 0 }
+			const measured = text ? measureLabel(ctx.editor, text, size, subject.font) : { w: 0, h: 0 }
 			const roomFactor = geo === 'ellipse' ? 1.35 : 1
 			const w =
 				subject.w ?? Math.max(120, Math.ceil(measured.w * roomFactor) + 2 * LABEL_PADDING + 8)
@@ -636,6 +641,9 @@ function materialise(
 				dash: subject.dash,
 				size,
 				align,
+				font: subject.font,
+				textAlign: subject.textAlign,
+				verticalAlign: subject.verticalAlign,
 			})
 			break
 		}
@@ -666,6 +674,7 @@ function inheritStyle(
 		fill?: NewSubject['fill']
 		dash?: NewSubject['dash']
 		size?: CanvasSize
+		font?: NewSubject['font']
 		w?: number
 		h?: number
 		geo?: string
@@ -679,6 +688,10 @@ function inheritStyle(
 	if (spec.color === undefined && p.color) {
 		spec.color = p.color
 		notes.push(`color ${p.color}`)
+	}
+	if (spec.font === undefined && p.font) {
+		spec.font = p.font
+		if (p.font !== 'draw') notes.push(`font ${p.font}`)
 	}
 	if (target.type === 'geo') {
 		if (spec.fill === undefined && p.fill) {
@@ -695,7 +708,7 @@ function inheritStyle(
 				kind === 'box' ? 'rectangle' : kind === 'ellipse' ? 'ellipse' : (spec.geo ?? 'rectangle')
 			const roomFactor = geo === 'ellipse' ? 1.35 : 1
 			const needed = spec.text
-				? Math.ceil(measureLabel(editor, spec.text, spec.size ?? 'm').w * roomFactor) +
+				? Math.ceil(measureLabel(editor, spec.text, spec.size ?? 'm', spec.font).w * roomFactor) +
 					2 * LABEL_PADDING +
 					8
 				: 0
@@ -894,6 +907,9 @@ function applyOp(ctx: OpContext, op: CanvasOp, index: number): OpResult {
 				fill: op.fill,
 				dash: op.dash,
 				size: op.size,
+				font: op.font,
+				textAlign: op.textAlign,
+				verticalAlign: op.verticalAlign,
 			}
 			if (op.at || !op.target) {
 				const pos = op.at ? { x: op.at.x, y: op.at.y } : { x: 100, y: 100 }
@@ -940,7 +956,10 @@ function applyOp(ctx: OpContext, op: CanvasOp, index: number): OpResult {
 				op.color !== undefined ||
 				op.fill !== undefined ||
 				op.dash !== undefined ||
-				op.size !== undefined
+				op.size !== undefined ||
+				op.font !== undefined ||
+				op.textAlign !== undefined ||
+				op.verticalAlign !== undefined
 			) {
 				ctx.apply({
 					type: 'update_shape',
@@ -952,6 +971,9 @@ function applyOp(ctx: OpContext, op: CanvasOp, index: number): OpResult {
 					fill: op.fill,
 					dash: op.dash,
 					size: op.size,
+					font: op.font,
+					textAlign: op.textAlign,
+					verticalAlign: op.verticalAlign,
 				})
 			}
 			if (op.at) {
@@ -1187,11 +1209,11 @@ function applyOp(ctx: OpContext, op: CanvasOp, index: number): OpResult {
 		}
 		case 'restyle': {
 			const ids = resolveRefList(editor, op.targets, ctx.refs)
-			let like: { color?: string; fill?: string; dash?: string; size?: string } = {}
+			let like: { color?: string; fill?: string; dash?: string; size?: string; font?: string } = {}
 			if (op.like) {
 				const ref = editor.getShape(resolveRef(editor, op.like, ctx.refs))!
 				const p = ref.props as typeof like
-				like = { color: p.color, fill: p.fill, dash: p.dash, size: p.size }
+				like = { color: p.color, fill: p.fill, dash: p.dash, size: p.size, font: p.font }
 			}
 			for (const id of ids) {
 				ctx.apply({
@@ -1201,6 +1223,9 @@ function applyOp(ctx: OpContext, op: CanvasOp, index: number): OpResult {
 					fill: (op.fill ?? like.fill) as never,
 					dash: (op.dash ?? like.dash) as never,
 					size: (op.size ?? like.size) as never,
+					font: (op.font ?? like.font) as never,
+					textAlign: op.textAlign,
+					verticalAlign: op.verticalAlign,
 				})
 			}
 			return ok(ids, `restyled ${ids.length} shape(s)`)

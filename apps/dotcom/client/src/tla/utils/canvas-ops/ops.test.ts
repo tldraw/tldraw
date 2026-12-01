@@ -514,6 +514,44 @@ describe('rename, restyle, remove, untangle, resize', () => {
 		expect(editor.getShape<TLGeoShape>(id('api'))!.props.color).toBe('green')
 	})
 
+	it('sets font and text alignment on add, place, and restyle', () => {
+		const result = applyOps(editor, [
+			{ op: 'add', kind: 'box', id: 'tag', text: '!manifest', at: { x: 0, y: 0 }, font: 'mono' },
+			{
+				op: 'add',
+				kind: 'box',
+				id: 'group',
+				text: 'Tags',
+				at: { x: 0, y: 200 },
+				w: 400,
+				h: 300,
+				textAlign: 'start',
+				verticalAlign: 'start',
+			},
+			{ op: 'add', kind: 'label', id: 'caption', text: 'dev', at: { x: 0, y: 600 }, font: 'serif' },
+			{ op: 'add', kind: 'note', id: 'memo', text: 'todo', at: { x: 600, y: 0 }, textAlign: 'end' },
+			{ op: 'place', subject: 'caption', textAlign: 'end' },
+			{ op: 'restyle', targets: ['memo'], font: 'sans', verticalAlign: 'end' },
+		])
+		expect(result.errors).toEqual([])
+		const props = (s: string) => editor.getShape(id(s))!.props as Record<string, unknown>
+		expect(props('tag')).toMatchObject({ font: 'mono', align: 'middle', verticalAlign: 'middle' })
+		expect(props('group')).toMatchObject({ font: 'draw', align: 'start', verticalAlign: 'start' })
+		expect(props('caption')).toMatchObject({ font: 'serif', textAlign: 'end' })
+		expect(props('memo')).toMatchObject({ font: 'sans', align: 'end', verticalAlign: 'end' })
+	})
+
+	it('a new box beside a box takes its font, and restyle like copies it', () => {
+		applyOps(editor, [
+			{ op: 'add', kind: 'box', id: 'a', text: 'dev', at: { x: 0, y: 0 }, font: 'mono' },
+			{ op: 'add', kind: 'box', id: 'b', text: 'prod', relation: 'right_of', target: 'a' },
+			{ op: 'add', kind: 'box', id: 'c', text: 'test', at: { x: 0, y: 400 } },
+			{ op: 'restyle', targets: ['c'], like: 'a' },
+		])
+		expect(editor.getShape<TLGeoShape>(id('b'))!.props.font).toBe('mono')
+		expect(editor.getShape<TLGeoShape>(id('c'))!.props.font).toBe('mono')
+	})
+
 	// The editor skips a locked shape without a word, which would otherwise read as done.
 	it('reports an op on a locked shape as an error', () => {
 		seedDiagram()
