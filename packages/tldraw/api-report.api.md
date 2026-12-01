@@ -4527,6 +4527,7 @@ export interface TldrawUiTooltipProps {
     delayDuration?: number;
     // (undocumented)
     disabled?: boolean;
+    informative?: boolean;
     // (undocumented)
     showOnMobile?: boolean;
     // (undocumented)

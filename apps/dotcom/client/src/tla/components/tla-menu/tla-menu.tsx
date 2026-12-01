@@ -73,7 +73,7 @@ export function TlaMenuControlInfoTooltip({
 
 	return (
 		<div className={styles.menuInfoTriggerContainer}>
-			<TldrawUiTooltip content={children} showOnMobile={showOnMobile} delayDuration={0}>
+			<TldrawUiTooltip content={children} showOnMobile={showOnMobile} delayDuration={0} informative>
 				{href ? (
 					<a
 						onClick={onClick}
@@ -218,7 +218,7 @@ export function TlaMenuSelect<T extends string>({
 										)
 										if (!action.tooltip) return item
 										return (
-											<TldrawUiTooltip key={action.id} content={action.tooltip}>
+											<TldrawUiTooltip key={action.id} content={action.tooltip} informative>
 												{item}
 											</TldrawUiTooltip>
 										)

@@ -32,6 +32,11 @@ export interface TldrawUiTooltipProps {
 	disabled?: boolean
 	showOnMobile?: boolean
 	delayDuration?: number
+	/**
+	 * Set this when the tooltip holds information the user can't get anywhere else, rather than
+	 * naming a control. The tooltip then shows even when the user has turned tooltips off.
+	 */
+	informative?: boolean
 }
 
 interface TooltipData {
@@ -374,6 +379,7 @@ export const TldrawUiTooltip = forwardRef<HTMLButtonElement, TldrawUiTooltipProp
 			disabled = false,
 			showOnMobile = false,
 			delayDuration,
+			informative = false,
 		},
 		ref
 	) => {
@@ -381,7 +387,8 @@ export const TldrawUiTooltip = forwardRef<HTMLButtonElement, TldrawUiTooltipProp
 		const dir = useDirection()
 		const tooltipId = useRef<string>(uniqueId())
 		const hasProvider = useContext(TooltipSingletonContext)
-		const showTooltips = useShowTooltips()
+		const showTooltipsPreference = useShowTooltips()
+		const showTooltips = informative || showTooltipsPreference
 		const enhancedA11yMode = useValue(
 			'enhancedA11yMode',
 			() => editor?.user.getEnhancedA11yMode(),

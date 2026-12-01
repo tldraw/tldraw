@@ -12,6 +12,9 @@ async function setup() {
 				<TldrawUiTooltip content="Tip text" delayDuration={0}>
 					<button data-testid="with-tooltip">hover me</button>
 				</TldrawUiTooltip>
+				<TldrawUiTooltip content="Info text" delayDuration={0} informative>
+					<button data-testid="informative">info</button>
+				</TldrawUiTooltip>
 				<TldrawUiButton type="icon" title="Button title" data-testid="with-title">
 					x
 				</TldrawUiButton>
@@ -61,6 +64,14 @@ describe('the showTooltips preference', () => {
 
 		act(() => editor.user.updateUserPreferences({ showTooltips: false }))
 		await waitFor(() => expect(screen.queryAllByText('Tip text')).toEqual([]))
+	})
+
+	it('still shows informative tooltips when turned off', async () => {
+		const { editor } = await setup()
+		act(() => editor.user.updateUserPreferences({ showTooltips: false }))
+
+		fireEvent.mouseEnter(screen.getByTestId('informative'))
+		await waitFor(() => expect(screen.queryAllByText('Info text').length).toBeGreaterThan(0))
 	})
 
 	it('leaves no native title anywhere in the default UI when turned off', async () => {
