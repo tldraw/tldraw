@@ -1,7 +1,7 @@
-import { Editor, openWindow, T } from '@tldraw/editor'
+import { defaultTldrawOptions, Editor, openWindow, T } from '@tldraw/editor'
 
 /**
- * How {@link openLink} treats a link. See {@link getLinkOpenPolicy}.
+ * How {@link openLink} treats a link. See `getLinkOpenPolicy`.
  *
  * @public
  */
@@ -20,11 +20,24 @@ export type TLLinkOpenPolicy = 'open' | 'confirm' | 'block'
  *
  * @public
  */
-export function getLinkOpenPolicy(editor: Editor, url: string): TLLinkOpenPolicy {
+export function getLinkOpenPolicy(editor: Editor, url: string): TLLinkOpenPolicy
+/**
+ * @deprecated Pass the editor so its `trustedLinkProtocols` option is used. Without it, the
+ * default trusted protocols apply.
+ * @public
+ */
+export function getLinkOpenPolicy(url: string): TLLinkOpenPolicy
+export function getLinkOpenPolicy(editorOrUrl: Editor | string, maybeUrl?: string): TLLinkOpenPolicy {
+	// 5.6.2 shipped getLinkOpenPolicy(url); keep that signature working within 5.6.x.
+	const isLegacyCall = typeof editorOrUrl === 'string'
+	const url = isLegacyCall ? editorOrUrl : (maybeUrl ?? '')
+	const trusted = isLegacyCall
+		? defaultTldrawOptions.trustedLinkProtocols
+		: editorOrUrl.options.trustedLinkProtocols
 	if (!url || !T.linkUrl.isValid(url)) return 'block'
 	if (url.startsWith('/') || url.startsWith('./')) return 'open'
 	const protocol = new URL(url).protocol
-	return editor.options.trustedLinkProtocols.some((p) => normalizeProtocol(p) === protocol)
+	return trusted.some((p) => normalizeProtocol(p) === protocol)
 		? 'open'
 		: 'confirm'
 }
@@ -36,7 +49,7 @@ function normalizeProtocol(protocol: string) {
 }
 
 /**
- * Open a user-provided link in a new window, following {@link getLinkOpenPolicy}. Links that need
+ * Open a user-provided link in a new window, following `getLinkOpenPolicy`. Links that need
  * confirming emit a `confirm-open-link` event, which the default UI answers with a dialog. With no
  * listener for that event (for example with `hideUi`), those links are not opened. To handle them
  * yourself, add a listener that asks the user and calls `openWindow(url, '_blank')` if they agree.

@@ -20,6 +20,12 @@ describe('getLinkOpenPolicy', () => {
 		expect(getLinkOpenPolicy(editor, url)).toBe('open')
 	})
 
+	it('still accepts the 5.6.2 getLinkOpenPolicy(url) call, using the default trusted protocols', () => {
+		expect(getLinkOpenPolicy('https://tldraw.com')).toBe('open')
+		expect(getLinkOpenPolicy('chatgpt://chat/123')).toBe('confirm')
+		expect(getLinkOpenPolicy('javascript:alert(1)')).toBe('block')
+	})
+
 	it.each(['chatgpt://chat/123', 'ChatGPT://chat/123', 'tel:5551234', 'some-new-app://thing'])(
 		'asks before opening an unknown app link: %j',
 		(url) => {
