@@ -406,8 +406,8 @@ export class TLFileDurableObject extends DurableObject {
 	private recordVetoCounts?: Map<string, number>
 
 	private observeCommitCheck(check: typeof checkFileRecords): typeof checkFileRecords {
-		return (diff, context) => {
-			const rejection = check(diff, context)
+		return (commit) => {
+			const rejection = check(commit)
 			if (rejection) {
 				try {
 					this.recordRejection((rejection as { reason: string }).reason)

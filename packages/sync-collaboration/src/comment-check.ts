@@ -1,4 +1,4 @@
-import type { RecordsDiff, UnknownRecord } from '@tldraw/store'
+import type { UnknownRecord } from '@tldraw/store'
 import {
 	createCommentReactionId,
 	type TLComment,
@@ -109,7 +109,7 @@ const COMMENT_TYPES = new Set(['comment', 'comment-thread', 'comment-reaction'])
  *
  * new TLSocketRoom<TLRecord | TLComment | TLCommentThread | TLCommentReaction>({
  * 	objectTypes: ['comment', 'comment-thread', 'comment-reaction'],
- * 	onBeforeCommit: (diff, context) => checkComments(diff, context) ?? myCheck(diff, context),
+ * 	onBeforeCommit: (commit) => checkComments(commit) ?? myCheck(commit),
  * })
  * ```
  *
@@ -117,7 +117,7 @@ const COMMENT_TYPES = new Set(['comment', 'comment-thread', 'comment-reaction'])
  */
 export function createCommentCheck<R extends UnknownRecord = UnknownRecord>(
 	opts: CommentCheckOptions = {}
-): (diff: RecordsDiff<R>, context: Parameters<TLOnBeforeCommit<R>>[1]) => TLRejection | null {
+): (commit: Parameters<TLOnBeforeCommit<R>>[0]) => TLRejection | null {
 	const {
 		canModifyComment = ({ userId, ownerId }: CommentModificationContext) => userId === ownerId,
 	} = opts
@@ -266,7 +266,7 @@ export function createCommentCheck<R extends UnknownRecord = UnknownRecord>(
 		}
 	}
 
-	return (diff, { userId }) => {
+	return ({ diff, userId }) => {
 		const changes: [UnknownRecord | null, UnknownRecord | null][] = [
 			...Object.values<R>(diff.added).map((next): [null, R] => [null, next]),
 			...Object.values<[R, R]>(diff.updated),

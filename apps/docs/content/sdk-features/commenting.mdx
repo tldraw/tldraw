@@ -669,7 +669,7 @@ The client stamps authorship, and the check rejects a push whose stamp isn't the
 
 This is the same question the client's [`canModifyComment`](#who-can-edit-and-delete) answers, and the server's answer is the one that counts: the client's only decides which affordances the UI offers. Widen the two together. A moderator offered a delete the server then rejects sees the comment disappear and come back.
 
-Who may comment at all is the session's `objectAccess`. To keep read-only viewers from posting, connect them with `objectAccess: 'read'`. To combine the comment rules with your own, call the check from yours: with `const checkComments = createCommentCheck()`, pass `onBeforeCommit: (diff, context) => checkComments(diff, context) ?? myCheck(diff, context)`.
+Who may comment at all is the session's `objectAccess`. To keep read-only viewers from posting, connect them with `objectAccess: 'read'`. To combine the comment rules with your own, call the check from yours: with `const checkComments = createCommentCheck()`, pass `onBeforeCommit: (commit) => checkComments(commit) ?? myCheck(commit)`.
 
 ## Building your own comments UI
 

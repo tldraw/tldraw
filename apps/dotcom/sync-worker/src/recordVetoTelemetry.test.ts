@@ -69,8 +69,8 @@ const comment = createComment({
 })
 const context = { userId: 'alice', get: () => undefined }
 // A client hard-delete of a thread, which the comment check rejects.
-const rejectedDiff = { added: {}, updated: {}, removed: { [thread.id]: thread } }
-const reason = checkFileRecords(rejectedDiff, context)!.reason
+const rejected = { ...context, diff: { added: {}, updated: {}, removed: { [thread.id]: thread } } }
+const reason = checkFileRecords(rejected)!.reason
 
 afterEach(() => {
 	vi.useRealTimers()
@@ -81,8 +81,8 @@ describe('file room rejected push telemetry', () => {
 	it('counts rejections by reason, indexed by room, and warns once', async () => {
 		vi.useFakeTimers()
 		const h = await harness()
-		expect(h.check(rejectedDiff, context)).toEqual({ reason })
-		expect(h.check(rejectedDiff, context)).toEqual({ reason })
+		expect(h.check(rejected)).toEqual({ reason })
+		expect(h.check(rejected)).toEqual({ reason })
 		expect(h.points).toEqual([])
 		await h.flush()
 		expect(h.points).toEqual([point(reason, 2)])
@@ -102,11 +102,11 @@ describe('file room rejected push telemetry', () => {
 		vi.useFakeTimers()
 		const h = await harness()
 		const waitUntil = vi.spyOn(h.object.state, 'waitUntil')
-		for (let i = 0; i < 1000; i++) h.check(rejectedDiff, context)
+		for (let i = 0; i < 1000; i++) h.check(rejected)
 		expect(waitUntil).toHaveBeenCalledTimes(1)
 		await h.flush()
 		expect(h.points).toEqual([point(reason, 1000)])
-		h.check(rejectedDiff, context)
+		h.check(rejected)
 		await h.flush()
 		expect(h.points).toEqual([point(reason, 1000), point(reason)])
 	})
@@ -116,7 +116,7 @@ describe('file room rejected push telemetry', () => {
 		const h = await harness()
 		const waitUntil = vi.spyOn(h.object.state, 'waitUntil')
 		expect(
-			h.check({ added: { [comment.id]: comment }, updated: {}, removed: {} }, context)
+			h.check({ ...context, diff: { added: { [comment.id]: comment }, updated: {}, removed: {} } })
 		).toBeNull()
 		await h.flush()
 		expect(h.points).toEqual([])
@@ -133,7 +133,7 @@ describe('file room rejected push telemetry', () => {
 		]) {
 			vi.setSystemTime(new Date('2026-01-01T00:00:00Z').getTime() + minutes * 60_000)
 			const h = await harness(saved)
-			h.check(rejectedDiff, context)
+			h.check(rejected)
 			await h.flush()
 			expect(h.warnings).toHaveLength(expected)
 		}
@@ -149,7 +149,7 @@ describe('file room rejected push telemetry', () => {
 			if (dependency === 'analytics') h.object.measure.writeDataPoint = fail
 			if (dependency === 'storage') h.object.storage.put = fail
 			if (dependency === 'sentry') h.object.sentry.captureMessage = fail
-			expect(h.check(rejectedDiff, context)).toEqual({ reason })
+			expect(h.check(rejected)).toEqual({ reason })
 			await expect(h.flush()).resolves.toBeUndefined()
 		}
 	})

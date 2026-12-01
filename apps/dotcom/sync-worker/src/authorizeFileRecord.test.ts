@@ -42,14 +42,15 @@ function check(
 ) {
 	const byId = <T extends { id: string }>(records: T[] = []) =>
 		Object.fromEntries(records.map((r) => [r.id, r]))
-	return checkFileRecords(
-		{
+	return checkFileRecords({
+		diff: {
 			added: byId(changes.added as TLComment[]),
 			updated: Object.fromEntries((changes.updated ?? []).map(([a, b]) => [a.id, [a, b]])),
 			removed: byId(changes.removed),
 		} as RecordsDiff<TLComment | TLCommentThread>,
-		{ userId, get: () => undefined }
-	)
+		userId,
+		get: () => undefined,
+	})
 }
 
 describe('checkFileRecords', () => {
@@ -163,10 +164,11 @@ describe('note attribution', () => {
 	}
 
 	function updateNote(userId: string | null, prev: TLShape, next: TLShape) {
-		return checkFileRecords(
-			{ added: {}, updated: { [prev.id]: [prev, next] }, removed: {} },
-			{ userId, get: () => undefined }
-		)
+		return checkFileRecords({
+			diff: { added: {}, updated: { [prev.id]: [prev, next] }, removed: {} },
+			userId,
+			get: () => undefined,
+		})
 	}
 
 	const restampIds = (userId: string | null, ...created: TLShape[]) =>
@@ -178,10 +180,11 @@ describe('note attribution', () => {
 	it('re-stamps a create with foreign attribution instead of rejecting imported notes', () => {
 		const note = makeNote('real-alice')
 		expect(
-			checkFileRecords(
-				{ added: { [note.id]: note }, updated: {}, removed: {} },
-				{ userId: 'real-bob', get: () => undefined }
-			)
+			checkFileRecords({
+				diff: { added: { [note.id]: note }, updated: {}, removed: {} },
+				userId: 'real-bob',
+				get: () => undefined,
+			})
 		).toBeNull()
 		expect(restampIds('real-bob', note)).toEqual([note.id])
 		// an anonymous session clears it
