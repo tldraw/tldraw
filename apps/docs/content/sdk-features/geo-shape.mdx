@@ -191,28 +191,6 @@ When tool lock is enabled (via the toolbar or `editor.updateInstanceState({ isTo
 | `flipX`         | `boolean`                       | Mirror the shape horizontally                               |
 | `flipY`         | `boolean`                       | Mirror the shape vertically                                 |
 
-## Configuration options
-
-Configure [GeoShapeUtil](?) to adjust rendering behavior:
-
-| Option            | Type      | Default | Description                                                                                      |
-| ----------------- | --------- | ------- | ------------------------------------------------------------------------------------------------ |
-| `showTextOutline` | `boolean` | `true`  | Whether to show a text outline (using the canvas background color) to improve label readability. |
-
-```tsx
-import { GeoShapeUtil } from 'tldraw'
-
-const ConfiguredGeoUtil = GeoShapeUtil.configure({
-	showTextOutline: false,
-})
-```
-
-Pass the configured utility to the `shapeUtils` prop:
-
-```tsx
-<Tldraw shapeUtils={[ConfiguredGeoUtil]} />
-```
-
 ## Custom geo types
 
 Register custom geo types via `customGeoTypes` to add new forms without forking [GeoShapeUtil](?). Custom types inherit all standard geo behavior (labels, fill/dash/color styling, resizing, SVG export, and hyperlinks) and provide their own path geometry, snap behavior, creation size, and style panel icon.

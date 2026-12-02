@@ -1,4 +1,5 @@
 import {
+	atom,
 	Editor,
 	getIndexAbove,
 	getIndexBelow,
@@ -7,6 +8,17 @@ import {
 	TLPageId,
 } from '@tldraw/editor'
 import { TLUiEventContextType } from '../../context/events'
+
+/**
+ * Where a page item's menu was asked to open by a right-click, in client coordinates. The menu
+ * then opens there rather than from the item's ⋯ button.
+ */
+export const pageItemContextMenuPoint = atom<{
+	editor: Editor
+	index: number
+	x: number
+	y: number
+} | null>('page item context menu point', null)
 
 export function onMovePage(
 	editor: Editor,

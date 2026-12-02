@@ -1,4 +1,11 @@
-import { type ButtonHTMLAttributes, useCallback, useMemo } from 'react'
+import {
+	type ButtonHTMLAttributes,
+	type ReactNode,
+	useCallback,
+	useLayoutEffect,
+	useMemo,
+	useState,
+} from 'react'
 import {
 	defineMessages,
 	useDialogs,
@@ -22,11 +29,12 @@ import { ItemDetailsDialog } from './item-details-dialog'
 import type { TLLibraryItemOrdering } from './item-order'
 import { useLibrariesComponentOverrides } from './libraries-components'
 import { useLongPress, withHandlers } from './long-press'
+import { useHasBeenNearView } from './near-view'
 import type { PrepareItemContent } from './save-shapes'
 import { useLibraryCan } from './use-library-can'
 import { useLibraryItemActions } from './use-library-item-actions'
 import { useLibraryItems } from './use-library-items'
-import { useLibraryThumbnailUrls } from './use-library-thumbnail-urls'
+import { useThumbnailUrls } from './use-library-thumbnail-urls'
 import { useSaveSelectionToLibrary } from './use-save-selection-to-library'
 
 const messages = defineMessages({
@@ -75,7 +83,13 @@ export function LibraryItems({
 		() => (itemFilter ? listed.filter(itemFilter) : listed),
 		[listed, itemFilter]
 	)
-	const thumbnailUrls = useLibraryThumbnailUrls(source, items, { container })
+	const [nearItemIds, setNearItemIds] = useState<ReadonlySet<TLLibraryItemId>>(() => new Set())
+	const markNear = useCallback(
+		(itemId: TLLibraryItemId) =>
+			setNearItemIds((ids) => (ids.has(itemId) ? ids : new Set(ids).add(itemId))),
+		[]
+	)
+	const thumbnailUrls = useThumbnailUrls(source, items, { container }, nearItemIds)
 	const canAdd = useLibraryCan(source, 'addItem', libraryId) && !itemFilter
 	const canDelete = useLibraryCan(source, 'deleteItem', libraryId)
 	const { move, copy, requestDelete, moveTargets, copyTargets } = useLibraryItemActions(
@@ -129,7 +143,7 @@ export function LibraryItems({
 			<ItemGrid>
 				{ItemTile &&
 					items.map((item) => (
-						<ItemGridTile key={item.id}>
+						<NearViewTile key={item.id} itemId={item.id} onNear={markNear}>
 							<ItemTile
 								item={item}
 								name={item.name}
@@ -164,10 +178,27 @@ export function LibraryItems({
 									)
 								}
 							/>
-						</ItemGridTile>
+						</NearViewTile>
 					))}
 				{addSelectionTile && <ItemGridTile>{addSelectionTile}</ItemGridTile>}
 			</ItemGrid>
 		</>
 	)
+}
+
+function NearViewTile({
+	itemId,
+	onNear,
+	children,
+}: {
+	itemId: TLLibraryItemId
+	onNear(itemId: TLLibraryItemId): void
+	children: ReactNode
+}) {
+	const [element, setElement] = useState<HTMLLIElement | null>(null)
+	const near = useHasBeenNearView(element)
+	useLayoutEffect(() => {
+		if (near) onNear(itemId)
+	}, [near, itemId, onNear])
+	return <li ref={setElement}>{children}</li>
 }

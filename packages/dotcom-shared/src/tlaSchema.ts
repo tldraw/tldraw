@@ -43,6 +43,7 @@ export const user = table('user')
 		inputMode: string().optional(),
 		enhancedA11yMode: boolean().optional(),
 		isZoomDirectionInverted: boolean().optional(),
+		showTooltips: boolean().optional(),
 		allowAnalyticsCookie: boolean().optional(),
 	})
 	.primaryKey('id')

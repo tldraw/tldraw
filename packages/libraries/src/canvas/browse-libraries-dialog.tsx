@@ -23,6 +23,7 @@ import {
 	useDialogs,
 	useDirection,
 	useEditor,
+	useShowTooltips,
 	useToasts,
 	useTranslation,
 	useValue,
@@ -379,6 +380,7 @@ function BrowseHeader({
 }) {
 	const msg = useTranslation()
 	const dir = useDirection()
+	const showTooltips = useShowTooltips()
 	const inSheet = useContext(SheetBackContext) !== undefined
 	const backRef = useRef<HTMLButtonElement>(null)
 	useLayoutEffect(() => {
@@ -416,7 +418,7 @@ function BrowseHeader({
 						<button
 							type="button"
 							className="tlui-libraries-browse__title-rename"
-							title={msg(messages.renameLibrary)}
+							title={showTooltips ? msg(messages.renameLibrary) : undefined}
 							onDoubleClick={onStartRename}
 						>
 							{title}

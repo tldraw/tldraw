@@ -144,17 +144,6 @@
 	/* checkboxes, for fonts whose theme entry doesn't draw its own */
 	--tl-checkbox-box: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect x='6.2' y='27.2' width='66' height='66' rx='14.4' fill='none' stroke='%23000' stroke-width='8.3'/%3E%3C/svg%3E");
 	--tl-checkbox-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M24.13 62.63L33.11 73.14L56.02 46.3' fill='none' stroke='%23000' stroke-width='8.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-	/* text outline */
-	--tl-text-outline-a: calc(min(0.5, 1 / var(--tl-zoom)) * 2px);
-	--tl-text-outline-b: calc(min(0.5, 1 / var(--tl-zoom)) * -2px);
-	--tl-text-outline-reference:
-		0 var(--tl-text-outline-b) 0 var(--tl-color-background),
-		0 var(--tl-text-outline-a) 0 var(--tl-color-background),
-		var(--tl-text-outline-b) var(--tl-text-outline-b) 0 var(--tl-color-background),
-		var(--tl-text-outline-a) var(--tl-text-outline-b) 0 var(--tl-color-background),
-		var(--tl-text-outline-a) var(--tl-text-outline-a) 0 var(--tl-color-background),
-		var(--tl-text-outline-b) var(--tl-text-outline-a) 0 var(--tl-color-background);
-	--tl-text-outline: var(--tl-text-outline-reference);
 	/* own properties */
 	position: relative;
 	inset: 0px;
@@ -196,7 +185,6 @@
 	--tl-color-text-1: hsl(0, 0%, 18%);
 	--tl-color-text-3: hsl(204, 4%, 45%);
 	--tl-color-text-disabled: hsl(204, 4%, 55%);
-	--tl-color-text-shadow: hsl(0, 0%, 100%);
 	--tl-color-text-highlight: hsl(52, 100%, 50%);
 	--tl-color-text-highlight-p3: color(display-p3 0.972 0.8205 0.05);
 	/* Named */
@@ -251,7 +239,6 @@
 	--tl-color-text-1: hsl(0, 0%, 85%);
 	--tl-color-text-3: hsl(204, 4%, 75%);
 	--tl-color-text-disabled: hsl(204, 4%, 50%);
-	--tl-color-text-shadow: hsl(210, 13%, 18%);
 	--tl-color-text-highlight: hsl(52, 100%, 41%);
 	--tl-color-text-highlight-p3: color(display-p3 0.8078 0.6225 0.0312);
 	/* Named */
@@ -497,7 +484,6 @@ input,
 	overflow: hidden;
 	text-overflow: ellipsis;
 	font-size: 12px;
-	text-shadow: var(--tl-text-outline);
 	color: var(--tl-color-selected-contrast);
 }
 
@@ -692,7 +678,6 @@ input,
 .tl-text-input:not(:has(.ProseMirror-hideselection))::selection {
 	background: var(--tl-color-selected);
 	color: var(--tl-color-selected-contrast);
-	text-shadow: none;
 }
 
 /* Text label */
@@ -1018,14 +1003,9 @@ input,
 	border-radius: 2px;
 }
 
-.tl-theme__light .tl-rich-text mark {
-	text-shadow: none;
-}
-
 .tl-theme__dark .tl-rich-text mark {
 	background-color: var(--tl-color-text-highlight);
 	color: currentColor;
-	text-shadow: none;
 }
 
 @supports (color: color(display-p3 1 1 1)) {
@@ -1038,14 +1018,6 @@ input,
 
 .tl-text-wrapper[data-isediting='true'] .tl-rich-text {
 	display: block;
-}
-
-.tl-text__outline {
-	text-shadow: var(--tl-text-outline);
-}
-
-.tl-text__no-outline {
-	text-shadow: none;
 }
 
 /* --------------------- Loading -------------------- */

@@ -46,7 +46,7 @@ export function TlaCommentByline({
 		name = (
 			<span className={`tlui-cmt-author ${styles.agentAuthor}`}>
 				<span className={styles.agentName}>{agent.name}</span>
-				<TldrawUiTooltip content={msg(messages.onBehalfOf, { name: author.name })}>
+				<TldrawUiTooltip content={msg(messages.onBehalfOf, { name: author.name })} informative>
 					<span className={styles.owner}>
 						<F defaultMessage="/ {name}" values={{ name: author.name }} />
 					</span>
@@ -62,7 +62,7 @@ export function TlaCommentByline({
 		<div className={`tlui-cmt-head ${styles.head}`}>
 			{avatar}
 			{name}
-			<TldrawUiTooltip content={formatFullDateTime(date, locale)}>
+			<TldrawUiTooltip content={formatFullDateTime(date, locale)} informative>
 				<span className={`tlui-cmt-time ${styles.time}`}>
 					{formatRelativeTime(date, locale)}
 					{edited && (

@@ -447,6 +447,11 @@ export function ToggleKeyboardShortcutsItem() {
 }
 
 /** @public @react */
+export function ToggleTooltipsItem() {
+	return <TldrawUiMenuActionCheckboxItem actionId="toggle-tooltips" />
+}
+
+/** @public @react */
 export function ToggleEnhancedA11yModeItem() {
 	return <TldrawUiMenuActionCheckboxItem actionId="enhanced-a11y-mode" />
 }

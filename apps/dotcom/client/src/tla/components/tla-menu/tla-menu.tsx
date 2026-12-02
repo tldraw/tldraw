@@ -14,6 +14,7 @@ import {
 	TldrawUiIcon,
 	TldrawUiTooltip,
 	useContainer,
+	useShowTooltips,
 	useTranslation,
 } from 'tldraw'
 import { TlaIcon } from '../TlaIcon/TlaIcon'
@@ -44,8 +45,12 @@ export function TlaMenuControl({
 	title?: string
 	className?: string
 }) {
+	const showTooltips = useShowTooltips()
 	return (
-		<div className={classNames('tla-control', styles.menuControlRow, className)} title={title}>
+		<div
+			className={classNames('tla-control', styles.menuControlRow, className)}
+			title={showTooltips ? title : undefined}
+		>
 			{children}
 		</div>
 	)
@@ -68,7 +73,7 @@ export function TlaMenuControlInfoTooltip({
 
 	return (
 		<div className={styles.menuInfoTriggerContainer}>
-			<TldrawUiTooltip content={children} showOnMobile={showOnMobile} delayDuration={0}>
+			<TldrawUiTooltip content={children} showOnMobile={showOnMobile} delayDuration={0} informative>
 				{href ? (
 					<a
 						onClick={onClick}
@@ -213,7 +218,7 @@ export function TlaMenuSelect<T extends string>({
 										)
 										if (!action.tooltip) return item
 										return (
-											<TldrawUiTooltip key={action.id} content={action.tooltip}>
+											<TldrawUiTooltip key={action.id} content={action.tooltip} informative>
 												{item}
 											</TldrawUiTooltip>
 										)

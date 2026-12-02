@@ -1,6 +1,6 @@
 import classnames from 'classnames'
 import * as React from 'react'
-import { TldrawUiTooltip } from '../TldrawUiTooltip'
+import { TldrawUiTooltip, useShowTooltips } from '../TldrawUiTooltip'
 
 /** @public */
 export interface TLUiButtonProps extends React.HTMLAttributes<HTMLButtonElement> {
@@ -25,6 +25,7 @@ const namedClassNamesSoThatICanGrepForThis = {
 /** @public @react */
 export const TldrawUiButton = React.forwardRef<HTMLButtonElement, TLUiButtonProps>(
 	function TldrawUiButton({ children, type, htmlButtonType, isActive, tooltip, ...props }, ref) {
+		const showTooltips = useShowTooltips()
 		const button = (
 			<button
 				ref={ref}
@@ -39,7 +40,7 @@ export const TldrawUiButton = React.forwardRef<HTMLButtonElement, TLUiButtonProp
 				)}
 				aria-label={props['aria-label'] ?? props.title}
 				// The tooltip takes care of this.
-				title={tooltip ? undefined : props.title}
+				title={tooltip || !showTooltips ? undefined : props.title}
 			>
 				{children}
 			</button>

@@ -49,6 +49,7 @@ export {
 	type SaveSelectionToLibrary,
 	useSaveSelectionToLibrary,
 } from './canvas/use-save-selection-to-library'
+export { NoDocumentLibraries, type NoDocumentLibrariesProps } from './canvas/no-document-libraries'
 export { NoLibraries } from './canvas/no-libraries'
 export {
 	defaultPlaceLibraryItem,

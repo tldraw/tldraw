@@ -6,8 +6,21 @@ const messages = defineMessages({
 	empty: { id: 'libraries.this-file.empty', defaultMessage: 'No libraries added yet.' },
 })
 
-/** "This file" with no libraries, and a few to add straight away. */
-export function EmptyThisFile({ offers }: { offers: LibraryBrowseEntry[] }) {
+/** @public */
+export interface NoDocumentLibrariesProps {
+	/**
+	 * Libraries from the panel's browse groups to offer adding straight away, such as starter
+	 * packs. Empty when there are none left to add.
+	 */
+	offers: LibraryBrowseEntry[]
+}
+
+/**
+ * A "No libraries added yet." message, with a few libraries to add. The default for
+ * {@link LibrariesComponents.NoDocumentLibraries}.
+ * @public @react
+ */
+export function NoDocumentLibraries({ offers }: NoDocumentLibrariesProps) {
 	const msg = useTranslation()
 	return (
 		<div className="tlui-libraries-this-file-empty">

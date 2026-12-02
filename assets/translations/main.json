@@ -133,6 +133,8 @@
 	"action.toggle-snap-mode.menu": "Always snap",
 	"action.toggle-tool-lock": "Toggle tool lock",
 	"action.toggle-tool-lock.menu": "Tool lock",
+	"action.toggle-tooltips": "Toggle tooltips",
+	"action.toggle-tooltips.menu": "Show tooltips",
 	"action.toggle-trackpad": "Trackpad",
 	"action.toggle-transparent": "Toggle transparent background",
 	"action.toggle-transparent.context-menu": "Transparent",

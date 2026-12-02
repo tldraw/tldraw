@@ -47,6 +47,7 @@ function makeUser(overrides: Partial<TlaUser> & { id: string }): TlaUser {
 		inputMode: null,
 		enhancedA11yMode: null,
 		isZoomDirectionInverted: null,
+		showTooltips: null,
 		allowAnalyticsCookie: null,
 		...overrides,
 	}
