@@ -1,10 +1,7 @@
 import type { TLLibrary, TLLibraryId } from '@tldraw/tlschema'
 import { LibraryNestingError, LibraryNotFoundError } from './LibrarySource'
 
-/**
- * A library and the libraries inside it, as {@link getLibraryTree} arranges them.
- * @public
- */
+/** A library and the libraries inside it, as {@link getLibraryTree} arranges them. */
 export interface TLLibraryTreeNode {
 	library: TLLibrary
 	/** 0 at the top level. */

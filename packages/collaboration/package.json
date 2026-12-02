@@ -56,7 +56,6 @@
 	},
 	"dependencies": {
 		"@tldraw/commenting": "workspace:*",
-		"@tldraw/libraries": "workspace:*",
 		"@tldraw/utils": "workspace:*"
 	}
 }
