@@ -103,6 +103,18 @@ async function renderPanel(
 	return container
 }
 
+it("opens the header's menu from a click with no press before it, as a screen reader sends", async () => {
+	const container = await renderPanel()
+	act(() =>
+		container
+			.querySelector<HTMLButtonElement>(
+				'.tlui-libraries-panel > header [aria-label="Library options"]'
+			)!
+			.click()
+	)
+	await vi.waitFor(() => expect(document.querySelector('.tlui-libraries-menu')).not.toBeNull())
+})
+
 const headerMenuItems = async (container: HTMLElement) => {
 	const trigger = container.querySelector<HTMLButtonElement>(
 		'.tlui-libraries-panel > header [aria-label="Library options"]'

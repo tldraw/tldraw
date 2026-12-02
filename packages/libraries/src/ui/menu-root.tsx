@@ -1,6 +1,7 @@
 import {
 	forwardRef,
 	type KeyboardEvent,
+	type MouseEvent,
 	type PointerEvent,
 	type ReactNode,
 	useEffect,
@@ -82,6 +83,9 @@ export function MenuRoot({
 					e.preventDefault()
 					open()
 				}}
+				// For a click with no press before it, as from a screen reader or `click()`. A press
+				// has already opened the menu, which replaces this button before its click.
+				onClick={open}
 			/>
 		)
 	}
@@ -110,6 +114,7 @@ interface MenuButtonProps {
 	label: string
 	onPointerDown?(e: PointerEvent<HTMLButtonElement>): void
 	onKeyDown?(e: KeyboardEvent<HTMLButtonElement>): void
+	onClick?(e: MouseEvent<HTMLButtonElement>): void
 }
 
 const MenuButton = forwardRef<HTMLButtonElement, MenuButtonProps>(function MenuButton(
