@@ -14,6 +14,7 @@ import {
 	TldrawUiIcon,
 	TldrawUiTooltip,
 	useContainer,
+	useShowTooltips,
 	useTranslation,
 } from 'tldraw'
 import { TlaIcon } from '../TlaIcon/TlaIcon'
@@ -44,8 +45,12 @@ export function TlaMenuControl({
 	title?: string
 	className?: string
 }) {
+	const showTooltips = useShowTooltips()
 	return (
-		<div className={classNames('tla-control', styles.menuControlRow, className)} title={title}>
+		<div
+			className={classNames('tla-control', styles.menuControlRow, className)}
+			title={showTooltips ? title : undefined}
+		>
 			{children}
 		</div>
 	)
@@ -68,7 +73,7 @@ export function TlaMenuControlInfoTooltip({
 
 	return (
 		<div className={styles.menuInfoTriggerContainer}>
-			<TldrawUiTooltip content={children} showOnMobile={showOnMobile} delayDuration={0}>
+			<TldrawUiTooltip content={children} showOnMobile={showOnMobile} delayDuration={0} informative>
 				{href ? (
 					<a
 						onClick={onClick}
@@ -95,8 +100,7 @@ export function TlaMenuControlLabel({
 	htmlFor,
 }: {
 	children: ReactNode
-	// Omit when the control can't take an id (a radio group, an SDK input); name it with aria-label instead.
-	htmlFor?: string
+	htmlFor: string
 }) {
 	return (
 		<label className={classNames(styles.menuLabel, 'tla-text_ui__medium')} htmlFor={htmlFor}>
@@ -122,7 +126,6 @@ export function TlaMenuSelect<T extends string>({
 	onChange,
 	options,
 	actions,
-	onHighlight,
 	'data-testid': dataTestId,
 }: {
 	id: string
@@ -142,8 +145,6 @@ export function TlaMenuSelect<T extends string>({
 		// Shown on hover when the action is disabled (e.g. why it can't be used).
 		tooltip?: ReactNode
 	}[]
-	// Fires as options are hovered or arrowed through, and with null when the list closes.
-	onHighlight?(value: T | null): void
 	'data-testid'?: string
 }) {
 	const container = useContainer()
@@ -161,13 +162,7 @@ export function TlaMenuSelect<T extends string>({
 
 	return (
 		<div className={styles.menuSelectWrapper}>
-			<_Select.Root
-				value={value}
-				onValueChange={handleChange}
-				onOpenChange={(open) => {
-					if (!open) onHighlight?.(null)
-				}}
-			>
+			<_Select.Root value={value} onValueChange={handleChange}>
 				<_Select.Trigger
 					id={id}
 					className={styles.menuSelectTrigger}
@@ -185,9 +180,6 @@ export function TlaMenuSelect<T extends string>({
 				<_Select.Portal container={container}>
 					<_Select.Content
 						className={styles.menuSelectContent}
-						// Radix moves focus to the list (not an item) when the pointer leaves an item, so
-						// item focus alone would leave the last hovered option highlighted.
-						onPointerLeave={() => onHighlight?.(null)}
 						position="popper"
 						side="bottom"
 						align="end"
@@ -200,7 +192,6 @@ export function TlaMenuSelect<T extends string>({
 									className={styles.menuSelectOption}
 									value={option.value}
 									disabled={option.disabled}
-									onFocus={() => onHighlight?.(option.value)}
 								>
 									<_Select.ItemIndicator>
 										<TlaIcon icon="check" />
@@ -227,7 +218,7 @@ export function TlaMenuSelect<T extends string>({
 										)
 										if (!action.tooltip) return item
 										return (
-											<TldrawUiTooltip key={action.id} content={action.tooltip}>
+											<TldrawUiTooltip key={action.id} content={action.tooltip} informative>
 												{item}
 											</TldrawUiTooltip>
 										)

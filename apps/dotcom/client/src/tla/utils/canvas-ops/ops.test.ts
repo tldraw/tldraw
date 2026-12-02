@@ -487,6 +487,27 @@ describe('rename, restyle, remove, untangle, resize', () => {
 		)
 	})
 
+	it('rename sets a frame’s name', () => {
+		editor.createShape({
+			id: id('frame'),
+			type: 'frame',
+			x: 0,
+			y: 0,
+			props: { w: 300, h: 200, name: '你好' },
+		})
+		const result = applyOps(editor, [{ op: 'rename', target: 'frame', text: 'Backlog' }])
+		expect(result.errors).toEqual([])
+		expect(editor.getShape(id('frame'))!.props).toMatchObject({ name: 'Backlog' })
+	})
+
+	it('rename reports an error for a shape that cannot hold a label', () => {
+		editor.createShape({ id: id('line'), type: 'line', x: 0, y: 0 })
+		const before = editor.getShape(id('line'))
+		const result = applyOps(editor, [{ op: 'rename', target: 'line', text: 'Label' }])
+		expect(result.errors).toEqual([expect.stringContaining('cannot contain a text label')])
+		expect(editor.getShape(id('line'))).toEqual(before)
+	})
+
 	it('restyles a shape like another', () => {
 		seedDiagram()
 		applyOps(editor, [{ op: 'restyle', targets: ['api'], like: 'db' }])

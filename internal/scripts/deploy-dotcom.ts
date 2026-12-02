@@ -665,7 +665,6 @@ async function deployTlsyncWorker({ dryRun }: { dryRun: boolean }) {
 						// Staging opts in through its own wrangler.toml vars block; production stays on the
 						// export until the trial is judged. Injected here because previews have no such block.
 						THUMBNAIL_RENDER_LIVE_CAPTURE: 'true',
-						THUMBNAIL_RENDER_PUSH: 'true',
 						// Previews advertise and verify against their own public URL like every other
 						// deployed environment — the Host-derived fallback in getMcpResourceUrl is for
 						// local dev and tests only. Injected here because previews have no wrangler.toml
@@ -714,9 +713,7 @@ async function deployImageResizeWorker({ dryRun }: { dryRun: boolean }) {
 
 async function deployRenderWorker({ dryRun }: { dryRun: boolean }) {
 	// Deployed to dev, staging and production. Not to previews: they stay on the local render path (no
-	// RENDER_WORKER binding injected), so the worker is validated on staging rather than per-PR. The
-	// call site stays gated on THUMBNAIL_RENDER_VIA_WORKER, which production leaves unset (off), so a
-	// prod deploy ships the worker but routes nothing to it yet.
+	// RENDER_WORKER binding injected), so the worker is validated on staging rather than per-PR.
 	if (previewId) {
 		nicelog('skipping render-worker deploy for previews')
 		return
@@ -727,8 +724,16 @@ async function deployRenderWorker({ dryRun }: { dryRun: boolean }) {
 		dryRun,
 		env: env.TLDRAW_ENV,
 		vars: {
+			// The sync worker's Sentry project: this worker only renders on its behalf, and its events are
+			// told apart by environment (the worker name).
+			SENTRY_DSN: env.WORKER_SENTRY_DSN,
 			TLDRAW_ENV: env.TLDRAW_ENV,
 			WORKER_NAME: workerId,
+		},
+		sentry: {
+			project: 'tldraw-sync',
+			authToken: env.SENTRY_AUTH_TOKEN,
+			environment: workerId,
 		},
 	})
 }
@@ -841,7 +846,9 @@ async function deployFlyAppIfChanged({
 		: deployed.reason === 'stamped'
 			? deployed.hash.slice(0, 12)
 			: `no stamp: ${deployed.reason}`
-	nicelog(`${appName}: deploying (${from} -> ${hash.slice(0, 12)}${forced ? ', forced' : ''})`)
+	const deployingMessage = `${appName}: deploying (${from} -> ${hash.slice(0, 12)}${forced ? ', forced' : ''})`
+	nicelog(deployingMessage)
+	await discord.message(deployingMessage)
 	const stampedConfig = stampDeployInputHash(inputs.config, hash)
 	fs.writeFileSync(path.join(zeroCacheFolder, configFile), stampedConfig, 'utf-8')
 	if (inputs.dockerfile) {
@@ -853,6 +860,7 @@ async function deployFlyAppIfChanged({
 	}
 	if (inputs.secrets) await stageZeroFlySecrets(appName, inputs.secrets)
 	await deploy(stampedConfig)
+	await discord.message(`${appName}: fly deploy complete`)
 }
 
 async function deployZeroViaFlyIo() {

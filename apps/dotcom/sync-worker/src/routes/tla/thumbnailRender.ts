@@ -21,7 +21,6 @@ import {
 	ThumbnailBoardKind,
 	ThumbnailBoardRef,
 	ThumbnailRenderSurface,
-	envFlagWord,
 } from '../../types'
 import { writeDataPoint } from '../../utils/analytics'
 import { arrayBufferToBase64, base64ToArrayBuffer } from '../../utils/base64'
@@ -199,8 +198,8 @@ async function mintRecordedRenderToken(env: Environment, job: ThumbnailRenderJob
 
 /**
  * How a session's page gets its records. `push` sends them in the screenshot request, so the page
- * never fetches. `pull` leaves the page to fetch them with its token: push is off, the caller had no
- * snapshot, or the job is an error the snapshot route reports.
+ * never fetches. `pull` leaves the page to fetch them with its token: the caller had no snapshot, or
+ * the job is an error the snapshot route reports.
  */
 type RenderTransport =
 	| { kind: 'pull'; pushChars: number }
@@ -208,12 +207,11 @@ type RenderTransport =
 
 const PULL: RenderTransport = { kind: 'pull', pushChars: 0 }
 
-async function renderTransportFor(
-	env: Environment,
+function renderTransportFor(
 	snapshot: RoomSnapshot | undefined,
 	job: ThumbnailRenderJob
-): Promise<RenderTransport> {
-	if (!snapshot || !(await isPushRolledOutFor(env, job))) return PULL
+): RenderTransport {
+	if (!snapshot) return PULL
 	// Built by the snapshot route's own function, so a pushed render and a fetched one cannot differ.
 	const body = thumbnailSnapshotBodyFor(snapshot, job)
 	if (body.error) return PULL
@@ -224,19 +222,11 @@ async function renderTransportFor(
 	return { kind: 'push', pushChars: script.length, script }
 }
 
-// The OG percentage is bucketed per board, not per render: otherwise a board's retries would flip
-// between transports.
-async function isPushRolledOutFor(env: Environment, job: ThumbnailRenderJob) {
-	if (envFlagWord(env.THUMBNAIL_RENDER_PUSH) === 'true') return true
-	if (job.surface === 'mcp') {
-		return evaluateFlagForUser(
-			await getFeatureFlagValue(env, 'mcp_render_push'),
-			'mcp_render_push',
-			null
-		)
-	}
-	const flag = await getFeatureFlagValue(env, 'thumbnail_render_push')
-	return evaluateFlagForUser(flag, 'thumbnail_render_push', `${job.kind}/${job.slug}`)
+// Bucketed per board: a board whose retries moved between the two render paths would be compared
+// against itself rather than against the other path.
+async function isRenderWorkerRolledOutFor(env: Environment, job: ThumbnailRenderJob) {
+	const flag = await getFeatureFlagValue(env, 'thumbnail_render_worker')
+	return evaluateFlagForUser(flag, 'thumbnail_render_worker', `${job.kind}/${job.slug}`)
 }
 
 // OG and thumbnail renders only, where the volume and the Browser Run spend are; MCP is left out so a
@@ -340,13 +330,13 @@ export async function captureThumbnailScreenshot(
 		exp: Date.now() + THUMBNAIL_RENDER_TOKEN_TTL_MS,
 	}
 
-	// Flag-gated hand-off to the private render worker (apps/dotcom/render-worker). Off by default;
-	// when on and bound it renders instead of the local path below. Push-only, so it needs the
-	// snapshot the caller read — without one there is nothing to push, so fall through to the local
-	// path. The worker writes browser_run_session and reports detail to its own Sentry; a failure
+	// Hand-off to the private render worker (apps/dotcom/render-worker), for the boards its flag has
+	// rolled out to, where it is bound; it renders instead of the local path below. Push-only, so it
+	// needs the snapshot the caller read — without one there is nothing to push, so fall through to
+	// the local path. The worker writes browser_run_session and reports detail to its own Sentry; a failure
 	// returns as a bounded reason, re-thrown as RenderWorkerError so this function's callers keep the
 	// same throw/catch and request-level telemetry. See the render worker's api.ts.
-	if (envFlagWord(env.THUMBNAIL_RENDER_VIA_WORKER) === 'true' && env.RENDER_WORKER && snapshot) {
+	if (env.RENDER_WORKER && snapshot && (await isRenderWorkerRolledOutFor(env, job))) {
 		const body = thumbnailSnapshotBodyFor(snapshot, job)
 		// The same page/shape re-check the snapshot route does; with no pull path, a vanished page or
 		// shape fails the render rather than falling back to a fetch.
@@ -386,7 +376,7 @@ export async function captureThumbnailScreenshot(
 					reason: telemetry.reason,
 					capture,
 				},
-				transport: await renderTransportFor(env, snapshot, job),
+				transport: renderTransportFor(snapshot, job),
 				content,
 				pageReached: (since) => wasRenderTokenServedSince(env, job, token, since),
 			}
