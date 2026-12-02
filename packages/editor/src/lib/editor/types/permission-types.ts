@@ -40,4 +40,4 @@ export const pagePermissions = [
  *
  * @public
  */
-export const defaultPermissions = [...shapePermissions, ...pagePermissions] as const
+export const allPermissions = [...shapePermissions, ...pagePermissions] as const

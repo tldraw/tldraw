@@ -110,6 +110,9 @@ import { VecModel } from '@tldraw/tlschema';
 export function activeElementShouldCaptureKeys(includeButtonsAndMenus?: boolean, doc?: Document): boolean;
 
 // @public
+export const allPermissions: readonly ["create-shapes", "edit-shapes", "delete-shapes", "create-page", "edit-page", "delete-page"];
+
+// @public
 export function angleDistance(fromAngle: number, toAngle: number, direction: number): number;
 
 // @internal (undocumented)
@@ -713,9 +716,6 @@ export function DefaultGrid({ x, y, z, size }: TLGridProps): JSX.Element;
 
 // @public
 export function defaultI18n(): TLI18n;
-
-// @public
-export const defaultPermissions: readonly ["create-shapes", "edit-shapes", "delete-shapes", "create-page", "edit-page", "delete-page"];
 
 // @public (undocumented)
 export const DefaultShapeWrapper: ForwardRefExoticComponent<TLShapeWrapperProps & RefAttributes<HTMLDivElement>>;
