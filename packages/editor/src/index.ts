@@ -219,8 +219,8 @@ export { maybeSnapToGrid } from './lib/editor/tools/BaseBoxShapeTool/children/Po
 export { StateNode, type TLStateNodeConstructor } from './lib/editor/tools/StateNode'
 export { type TLContent } from './lib/editor/types/clipboard-types'
 export {
+	allPermissions,
 	commentPermissions,
-	defaultPermissions,
 	pagePermissions,
 	shapePermissions,
 	type TLPermission,
