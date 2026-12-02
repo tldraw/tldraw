@@ -13,7 +13,7 @@ import { writeDataPoint } from '../../utils/analytics'
 import { base64ToArrayBuffer } from '../../utils/base64'
 import { getPublicOrigin } from '../../utils/getPublicOrigin'
 import { sha256 } from '../../utils/hash'
-import { hasReadAccessToFile } from '../../utils/tla/getAuth'
+import { getAdminEmail, hasReadAccessToFile } from '../../utils/tla/getAuth'
 import {
 	APPLY_OPS_TOOL_NAME,
 	BOARD_EMPTY_MESSAGE,
@@ -1104,8 +1104,16 @@ async function callSendFeedbackTool(
 		if (refusal) return refusal
 
 		const userAgent = request.headers.get('user-agent')
+		// A Clerk outage must not lose the report, so a failed lookup counts as not an admin.
+		const adminEmail = await getAdminEmail(env, userId).catch((error) => {
+			// eslint-disable-next-line no-console
+			console.error('MCP feedback: admin lookup failed', error)
+			return null
+		})
 		await sendMcpFeedback(env, input, {
 			userId,
+			isAdmin: adminEmail !== null,
+			adminEmail,
 			agentClient: getMcpAgentClient(clientId),
 			clientId,
 			userAgent,

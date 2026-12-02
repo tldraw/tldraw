@@ -18,7 +18,7 @@ import {
 } from '../../config'
 import { TabRenderOutcome } from '../../tabRenderBroker'
 import { Environment } from '../../types'
-import { hasReadAccessToFile } from '../../utils/tla/getAuth'
+import { getAdminEmail, hasReadAccessToFile } from '../../utils/tla/getAuth'
 import {
 	CLUSTER_INFO_MAX_IDS,
 	COMMENT_QUEUED_NOTE,
@@ -73,7 +73,10 @@ vi.mock('./getSharedFile', async (importOriginal) => ({
 
 // The board access check is a Postgres read. Mocked here so these tests stay about what the tools do
 // with the answer; the check's own logic and the auth layer's are covered in getAuth and mcpAuth.
-vi.mock('../../utils/tla/getAuth', () => ({ hasReadAccessToFile: vi.fn() }))
+vi.mock('../../utils/tla/getAuth', () => ({
+	hasReadAccessToFile: vi.fn(),
+	getAdminEmail: vi.fn(async () => null),
+}))
 
 // The check hands back the row it read, so the resolution re-applies the gate to it rather than
 // dialling Postgres for the same row again. The granted row is derived from the id asked about, so it
@@ -1493,6 +1496,7 @@ describe('send_feedback', () => {
 						{ name: 'Agent', value: 'Claude Code, Claude Opus 5.5', inline: true },
 						{ name: 'Client', value: 'claude', inline: true },
 						{ name: 'User', value: '`user_1234wxyz`' },
+						{ name: 'isAdmin', value: 'false', inline: true },
 						{
 							name: 'Client id',
 							value: '`https://claude.ai/oauth/claude-code-client-metadata`',
@@ -1523,9 +1527,37 @@ describe('send_feedback', () => {
 			['Agent', 'Not given'],
 			['Client', 'Unrecognised'],
 			['User', '`user_default`'],
+			['isAdmin', 'false'],
 			['Client id', 'None'],
 			['User-Agent', 'None'],
 		])
+	})
+
+	it('marks an admin and names their email', async () => {
+		const fetchMock = stubDiscord()
+		vi.mocked(getAdminEmail).mockResolvedValueOnce('admin@tldraw.com')
+		const env = makeEnv({ DISCORD_MCP_FEEDBACK_WEBHOOK_URL: WEBHOOK })
+		await callTool('send_feedback', { message: 'Broken' }, env, 'user_admin')
+		expect(getAdminEmail).toHaveBeenCalledWith(env, 'user_admin')
+		const fields = postedPayload(fetchMock).embeds[0].fields
+		expect(fields.map((field: any) => [field.name, field.value]).slice(4, 7)).toEqual([
+			['User', '`user_admin`'],
+			['isAdmin', 'true'],
+			['Email', '`admin@tldraw.com`'],
+		])
+	})
+
+	it('still sends the report when the admin lookup fails', async () => {
+		const fetchMock = stubDiscord()
+		const reported = vi.spyOn(console, 'error').mockImplementation(() => {})
+		vi.mocked(getAdminEmail).mockRejectedValueOnce(new Error('Clerk is down'))
+		const env = makeEnv({ DISCORD_MCP_FEEDBACK_WEBHOOK_URL: WEBHOOK })
+		const result = await callTool('send_feedback', { message: 'Broken' }, env)
+		reported.mockRestore()
+		expect(JSON.parse(result.content[0].text)).toEqual({ sent: true, type: 'bug' })
+		const fields = postedPayload(fetchMock).embeds[0].fields
+		expect(fields.find((field: any) => field.name === 'isAdmin').value).toBe('false')
+		expect(fields.some((field: any) => field.name === 'Email')).toBe(false)
 	})
 
 	it('tells a call proxied by the Codex app from a direct one by its User-Agent', async () => {
