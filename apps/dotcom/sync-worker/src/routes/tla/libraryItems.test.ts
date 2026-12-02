@@ -44,7 +44,7 @@ const adding = (access: unknown, ids = [ITEM_ID]) => [
 	ids.map((id) => ({ id })),
 ]
 
-function mockPool(resultSets: unknown[][]) {
+function mockPool(resultSets: (unknown[] | Error)[]) {
 	const fake = createFakeKysely(resultSets)
 	vi.mocked(createPostgresConnectionPool).mockReturnValue(fake.db)
 	return fake
@@ -600,6 +600,56 @@ describe('addLibraryItems', () => {
 		expect(fake.queries).toEqual([])
 	})
 
+	it.each(['', '-1', '12'])(
+		'refuses a request past the limit whose content-length is %j',
+		async (contentLength) => {
+			const fake = mockPool(adding(libraryAccess(W, 'member')))
+			const chunk = new Uint8Array(1_000_000)
+			let sent = 0
+			const body = new ReadableStream<Uint8Array>({
+				pull(controller) {
+					sent += chunk.byteLength
+					controller.enqueue(chunk)
+				},
+			})
+			const request = Object.assign(
+				new Request(`https://sync.tldraw.xyz/app/libraries/${LIBRARY_ID}/items`, {
+					method: 'POST',
+					headers: { 'content-type': 'multipart/form-data; boundary=x' },
+					body,
+					duplex: 'half',
+				} as RequestInit),
+				{ params: { libraryId: LIBRARY_ID } }
+			) as any
+			request.headers.set('content-length', contentLength)
+			const response = await addLibraryItems(request, makeEnv())
+			expect(response.status).toBe(413)
+			expect(sent).toBeLessThan(MAX_LIBRARY_ITEMS_REQUEST_BYTES * 2)
+			expect(fake.queries).toEqual([])
+		}
+	)
+
+	it('answers 400 when the request stops arriving part way through', async () => {
+		const fake = mockPool(adding(libraryAccess(W, 'member')))
+		const body = new ReadableStream<Uint8Array>({
+			pull(controller) {
+				controller.error(new Error('client disconnected'))
+			},
+		})
+		const request = Object.assign(
+			new Request(`https://sync.tldraw.xyz/app/libraries/${LIBRARY_ID}/items`, {
+				method: 'POST',
+				headers: { 'content-type': 'multipart/form-data; boundary=x' },
+				body,
+				duplex: 'half',
+			} as RequestInit),
+			{ params: { libraryId: LIBRARY_ID } }
+		) as any
+		const response = await addLibraryItems(request, makeEnv())
+		expect(response.status).toBe(400)
+		expect(fake.queries).toEqual([])
+	})
+
 	it('refuses an id that names an existing item, before queueing or storing anything', async () => {
 		const fake = mockPool([[libraryAccess(W, 'member')], [{ id: ITEM_ID }]])
 		const env = makeEnv()
@@ -629,8 +679,38 @@ describe('addLibraryItems', () => {
 		expect(await response.json()).toEqual({ items: [{ id: ITEM_ID, createdAt: 1000, thumbnail }] })
 		expect(await uploadNames(env)).toEqual([])
 		const added = fake.queries.at(-1)!
-		expect(added.parameters).toEqual(expect.arrayContaining([ITEM_ID, ME]))
+		expect(added.parameters).toEqual(expect.arrayContaining([ITEM_ID, LIBRARY_ID, ME]))
 		expect(fake.queries.some((q) => /^insert/i.test(q.sql))).toBe(false)
+	})
+
+	it('refuses an id I gave an item in another library, rather than answering with that item', async () => {
+		// the id is taken, but by no item of mine in this library
+		const fake = mockPool([[libraryAccess(W, 'member')], [{ id: ITEM_ID }], []])
+		const response = await addLibraryItems(addRequest([valid()]), makeEnv())
+		expect(response.status).toBe(409)
+		const added = fake.queries.at(-1)!
+		expect(added.sql).toContain('"libraryId" = ')
+		expect(added.parameters).toContain(LIBRARY_ID)
+	})
+
+	it('answers 404, inserting no row, when the library is deleted while its items are stored', async () => {
+		const deleted = Object.assign(new Error('violates foreign key constraint'), {
+			code: '23503',
+			constraint: 'library_item_library_id_fkey',
+		})
+		const fake = mockPool([[libraryAccess(W, 'member')], [], [], [], [], [], [], deleted])
+		const env = makeEnv()
+		const response = await addLibraryItems(addRequest([valid()]), env)
+		expect(response.status).toBe(404)
+		expect(fake.queries.at(-1)!.sql).toBe('rollback')
+		await drainQueued(env, queuedObjects(fake), [])
+		expect(await storedObjects(env)).toEqual([])
+	})
+
+	it('rethrows a foreign key failure that is not the library going', async () => {
+		const failure = Object.assign(new Error('boom'), { code: '23503', constraint: 'other_fkey' })
+		mockPool([[libraryAccess(W, 'member')], [], [], [], [], [], [], failure])
+		await expect(addLibraryItems(addRequest([valid()]), makeEnv())).rejects.toBe(failure)
 	})
 
 	it('refuses a retry when one of its ids is an item someone else added', async () => {

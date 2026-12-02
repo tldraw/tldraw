@@ -13,6 +13,7 @@ import {
 	getLibraryAccess,
 	getWorkspaceRole,
 	isClientPickedId,
+	isForeignKeyViolation,
 	limitReached,
 } from '../../libraryStorage'
 import { LibraryItemInsertRow, toThumbnailColumn } from '../../libraryThumbnails'
@@ -174,6 +175,11 @@ export async function copyLibrary(request: IRequest, env: Environment) {
 			})
 		} catch (error) {
 			if (error instanceof IdTakenError) return conflict()
+			// The destination was deleted after the caller's role in it was read: the answer a retry
+			// gets.
+			if (isForeignKeyViolation(error, 'library_owning_group_id_fkey')) {
+				return Response.json({ error: 'Forbidden' }, { status: 403 })
+			}
 			throw error
 		}
 		if (refused) return limitReached(refused)

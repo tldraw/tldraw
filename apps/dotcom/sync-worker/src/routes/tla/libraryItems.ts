@@ -28,6 +28,7 @@ import {
 	getLibraryItemAccess,
 	isAnyItemIdTaken,
 	isClientPickedId,
+	isForeignKeyViolation,
 	limitReached,
 	MAX_LIBRARY_ITEM_CONTENT_BYTES,
 	newLibraryItemContentKey,
@@ -123,24 +124,26 @@ function parseJson(text: string): { value: unknown } | null {
 
 /**
  * The request's form, or the response refusing it. Reading a form holds all of it in memory, so a
- * body over `maxBytes` is refused first: by its content-length, or, for a body sent without one,
- * by reading no further than the limit.
+ * body over `maxBytes` is refused first: by its content-length, to answer before reading, and
+ * always by reading no further than the limit, as the header can be missing, empty or wrong.
  */
 async function readForm(request: IRequest, maxBytes: number): Promise<FormData | Response> {
-	const length = request.headers.get('content-length')
-	let form: FormData | null
-	if (length !== null && Number.isFinite(Number(length))) {
-		if (Number(length) > maxBytes) return tooLarge('The items are too large')
-		form = await request.formData().catch(() => null)
-	} else {
-		const bytes = await readCapped(request.body, maxBytes)
-		if (!bytes) return tooLarge('The items are too large')
-		form = await new Response(bytes.buffer as ArrayBuffer, {
-			headers: { 'content-type': request.headers.get('content-type') ?? '' },
-		})
-			.formData()
-			.catch(() => null)
+	if (Number(request.headers.get('content-length')) > maxBytes) {
+		return tooLarge('The items are too large')
 	}
+	let bytes: Uint8Array | null
+	try {
+		bytes = await readCapped(request.body, maxBytes)
+	} catch {
+		// The client went away, or the body's stream failed, part way through.
+		return badRequest('The request could not be read')
+	}
+	if (!bytes) return tooLarge('The items are too large')
+	const form = await new Response(bytes.buffer as ArrayBuffer, {
+		headers: { 'content-type': request.headers.get('content-type') ?? '' },
+	})
+		.formData()
+		.catch(() => null)
 	return form ?? badRequest('Expected form data')
 }
 
@@ -208,9 +211,9 @@ async function readItems(form: FormData): Promise<NewItem[] | Response> {
  * and a library_item_object row for each object each item stored. Every object is named, and
  * queued for deletion (see queueLibraryObjectDeletes), before any is stored, so a failed or stopped
  * request leaves nothing behind once the processor has drained it. Items are stored a few at a
- * time; each row's createdAt is a step later than the one before, since items are listed by it. A
- * library holds at most MAX_NUMBER_OF_LIBRARY_ITEMS items; adding past that answers 409 and adds
- * none of them.
+ * time; each row's index comes after the one before, and after every item the library had, since
+ * items are listed by it. A library holds at most MAX_NUMBER_OF_LIBRARY_ITEMS items; adding past
+ * that answers 409 and adds none of them.
  *
  * The client picks each item's id, as it does a file's, so it can list the items under those ids
  * while this runs. Ids that are taken are refused with 409 before anything is stored, unless every
@@ -253,7 +256,7 @@ export async function addLibraryItems(request: IRequest, env: Environment) {
 
 		const ids = items.map((item) => item.id)
 		if (await isAnyItemIdTaken(db, ids)) {
-			const added = await getAddedItems(db, auth.userId, ids)
+			const added = await getAddedItems(db, auth.userId, libraryId, ids)
 			return added ? Response.json(added) : conflict()
 		}
 
@@ -332,6 +335,8 @@ export async function addLibraryItems(request: IRequest, env: Environment) {
 			})
 		} catch (error) {
 			if (error instanceof IdTakenError) return conflict()
+			// The library was deleted after its access was read.
+			if (isForeignKeyViolation(error, 'library_item_library_id_fkey')) return notFound()
 			throw error
 		}
 		if (refused) return refused
@@ -351,17 +356,20 @@ export async function addLibraryItems(request: IRequest, env: Environment) {
 
 /**
  * The answer to a request that already added these items, when it's retried after its answer was
- * lost: every id is an item this user added. Null if any isn't.
+ * lost: every id is an item this user added to this library. Null if any isn't: an id the user gave
+ * an item in another library is taken, not a retry.
  */
 async function getAddedItems(
 	db: Kysely<DB>,
 	userId: string,
+	libraryId: string,
 	ids: string[]
 ): Promise<AddLibraryItemsResponseBody | null> {
 	const rows = await db
 		.selectFrom('library_item')
 		.select(['id', 'index', 'createdAt', 'thumbnail'])
 		.where('id', 'in', ids)
+		.where('libraryId', '=', libraryId)
 		.where('createdBy', '=', userId)
 		.execute()
 	const byId = new Map(rows.map((row) => [row.id, row]))

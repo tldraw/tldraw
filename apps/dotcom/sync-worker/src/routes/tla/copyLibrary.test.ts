@@ -61,7 +61,7 @@ function makeEnv() {
 	} as unknown as Environment
 }
 
-function mockPool(resultSets: unknown[][]) {
+function mockPool(resultSets: (unknown[] | Error)[]) {
 	const fake = createFakeKysely(resultSets)
 	vi.mocked(createPostgresConnectionPool).mockReturnValue(fake.db)
 	return fake
@@ -322,6 +322,17 @@ describe('copyLibrary', () => {
 		expect(response.status).toBe(409)
 		expect(await response.json()).toEqual({ error: ZErrorCode.max_library_items_reached })
 		expect(fake.queries).toEqual([])
+	})
+
+	it('answers 403 and rolls back when the destination is deleted meanwhile', async () => {
+		const deleted = Object.assign(new Error('violates foreign key constraint'), {
+			code: '23503',
+			constraint: 'library_owning_group_id_fkey',
+		})
+		const fake = mockPool([[access('member')], [{ role: 'member' }], ...destination(), [], deleted])
+		const response = await copyLibrary(request(V), makeEnv())
+		expect(response.status).toBe(403)
+		expect(fake.queries.at(-1)!.sql).toBe('rollback')
 	})
 
 	it("answers 404 when I'm not a member of the library's workspace", async () => {
