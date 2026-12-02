@@ -13,7 +13,7 @@ import { writeDataPoint } from '../../utils/analytics'
 import { base64ToArrayBuffer } from '../../utils/base64'
 import { getPublicOrigin } from '../../utils/getPublicOrigin'
 import { sha256 } from '../../utils/hash'
-import { hasReadAccessToFile } from '../../utils/tla/getAuth'
+import { getAdminEmail, hasReadAccessToFile } from '../../utils/tla/getAuth'
 import {
 	APPLY_OPS_TOOL_NAME,
 	BOARD_EMPTY_MESSAGE,
@@ -190,6 +190,35 @@ function tabRateLimitKey(userId: string) {
 
 function feedbackRateLimitKey(userId: string) {
 	return `feedback:${userId}`
+}
+
+// Clerk's getUser has no timeout of its own, and the report waits on this lookup.
+const FEEDBACK_ADMIN_LOOKUP_TIMEOUT_MS = 2_000
+
+/** A Clerk outage or a slow Clerk must not hold or lose the report, so either gives `isAdmin: null`. */
+async function lookUpFeedbackAdmin(
+	env: Environment,
+	userId: string
+): Promise<{ isAdmin: boolean | null; adminEmail: string | null }> {
+	let timer: ReturnType<typeof setTimeout> | undefined
+	const timedOut = new Promise<'timed_out'>((resolve) => {
+		timer = setTimeout(() => resolve('timed_out'), FEEDBACK_ADMIN_LOOKUP_TIMEOUT_MS)
+	})
+	try {
+		const result = await Promise.race([getAdminEmail(env, userId), timedOut])
+		if (result === 'timed_out') {
+			// eslint-disable-next-line no-console
+			console.error('MCP feedback: admin lookup timed out')
+			return { isAdmin: null, adminEmail: null }
+		}
+		return { isAdmin: result !== null, adminEmail: result }
+	} catch (error) {
+		// eslint-disable-next-line no-console
+		console.error('MCP feedback: admin lookup failed', error)
+		return { isAdmin: null, adminEmail: null }
+	} finally {
+		clearTimeout(timer)
+	}
 }
 
 async function isRateLimited(
@@ -1106,6 +1135,7 @@ async function callSendFeedbackTool(
 		const userAgent = request.headers.get('user-agent')
 		await sendMcpFeedback(env, input, {
 			userId,
+			...(await lookUpFeedbackAdmin(env, userId)),
 			agentClient: getMcpAgentClient(clientId),
 			clientId,
 			userAgent,
