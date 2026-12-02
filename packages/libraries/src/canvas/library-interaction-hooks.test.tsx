@@ -273,6 +273,26 @@ describe('useLibraryItemDrag', () => {
 		expect(getItemContent).toHaveBeenCalledTimes(1)
 	})
 
+	it("ignores a second touch's press, move and cancel during a drag", async () => {
+		const { source, box } = await makeSource()
+		const tile = renderTile(source, box.id)
+		const touch = (type: string, x: number, y: number, pointerId: number) =>
+			Object.assign(pointer(type, x, y), { pointerId })
+		await act(async () => tile.dispatchEvent(touch('pointerdown', 10, 10, 1)))
+		await flush()
+		await act(async () => tile.dispatchEvent(touch('pointermove', 100, 100, 1)))
+		expect(editor.isIn('select.translating')).toBe(true)
+		await act(async () => {
+			tile.dispatchEvent(touch('pointerdown', 20, 20, 2))
+			tile.dispatchEvent(touch('pointermove', 200, 200, 2))
+			tile.dispatchEvent(touch('pointercancel', 200, 200, 2))
+		})
+		expect(editor.isIn('select.translating')).toBe(true)
+		await act(async () => tile.dispatchEvent(touch('pointerup', 100, 100, 1)))
+		expect(editor.isIn('select.idle')).toBe(true)
+		expect(editor.getCurrentPageShapes()).toHaveLength(1)
+	})
+
 	it('starts no drag in an editor that became read-only while the content loaded', async () => {
 		const { source, box } = await makeSource()
 		const tile = renderTile(source, box.id)

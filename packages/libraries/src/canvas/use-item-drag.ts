@@ -291,6 +291,15 @@ export function useLibraryItemDrag(
 			},
 			onPointerDown(e: PointerEvent<HTMLButtonElement>) {
 				if (e.button !== 0 || editor.getIsReadonly()) return
+				// A second touch would otherwise take over the first one's press or drag, leaving the
+				// drag with no pointer to end it.
+				if (
+					(state.name === 'pointing' || state.name === 'dragging') &&
+					state.pointerId !== e.pointerId
+				) {
+					return
+				}
+				stopPointing()
 				const region = getDragRegion(e.currentTarget)
 				state = {
 					name: 'pointing',
@@ -306,6 +315,7 @@ export function useLibraryItemDrag(
 			onPointerMove(e: PointerEvent<HTMLButtonElement>) {
 				if ((e as any).isSpecialRedispatchedEvent) return
 				if (state.name !== 'pointing' || state.itemId !== itemId) return
+				if (state.pointerId !== e.pointerId) return
 				if (latest.current.isPhone) return
 				if (isPastDragDistance(e, state.screenSpaceStart)) {
 					state.region.classList.add('tlui-libraries-dragging')
@@ -318,7 +328,10 @@ export function useLibraryItemDrag(
 				// A press that was ignored (a right-click, a read-only editor) captured nothing, and
 				// releasing a pointer that isn't captured can throw.
 				if (state.name === 'idle' || state.pointerId !== e.pointerId) return
-				e.currentTarget.releasePointerCapture(e.pointerId)
+				const tile = e.currentTarget
+				if (!tile.hasPointerCapture || tile.hasPointerCapture(e.pointerId)) {
+					tile.releasePointerCapture(e.pointerId)
+				}
 				stopPointing()
 				const ended = state.name
 				// A touch that moved makes no click to end the press, and content still loading
@@ -326,7 +339,7 @@ export function useLibraryItemDrag(
 				state = { name: 'idle' }
 				if (ended === 'pointing') return
 				swallowNextClick()
-				if (ended !== 'dragging') return
+				if (ended !== 'dragging' || editor.isDisposed) return
 				editor.dispatch({
 					type: 'pointer',
 					target: 'canvas',
@@ -334,7 +347,8 @@ export function useLibraryItemDrag(
 					...getPointerInfo(editor, e),
 				})
 			},
-			onPointerCancel() {
+			onPointerCancel(e: PointerEvent<HTMLButtonElement>) {
+				if (state.name === 'idle' || state.pointerId !== e.pointerId) return
 				stopPointing()
 				if (state.name === 'dragging') editor.cancel()
 				state = { name: 'idle' }
