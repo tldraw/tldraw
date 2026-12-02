@@ -298,27 +298,6 @@ export interface InMemoryLibrarySourceOptions {
 export function ItemGrid({ children }: ItemGridProps): JSX.Element;
 
 // @public (undocumented)
-export interface ItemGridItem<Id extends string = string> {
-    accessibleLabel: string;
-    // (undocumented)
-    id: Id;
-    name?: string;
-    // (undocumented)
-    thumbnailUrl?: string;
-}
-
-// @public
-export function ItemGridItems<Id extends string>({ items, getItemProps, renderItemMenu, }: ItemGridItemsProps<Id>): JSX.Element;
-
-// @public (undocumented)
-export interface ItemGridItemsProps<Id extends string = string> {
-    getItemProps(id: Id): ButtonHTMLAttributes<HTMLButtonElement>;
-    // (undocumented)
-    items: ItemGridItem<Id>[];
-    renderItemMenu?(item: ItemGridItem<Id>): ReactNode;
-}
-
-// @public (undocumented)
 export interface ItemGridProps {
     children: ReactNode;
 }
@@ -566,7 +545,7 @@ export interface LibraryItemsOptions {
 }
 
 // @public
-export function LibraryMenu({ id, trigger, onCreate: create, onRename: rename, onDelete: remove, onAddToDocument: addToDocument, onRemoveFromDocument: removeFromDocument, onMoveUp: moveUp, onMoveDown: moveDown, sort, copy: copyTo, children, }: LibraryMenuProps): JSX.Element | null;
+export function LibraryMenu({ id, trigger, onRename: rename, onDelete: remove, onAddToDocument: addToDocument, onRemoveFromDocument: removeFromDocument, onMoveUp: moveUp, onMoveDown: moveDown, sort, copy: copyTo, children, }: LibraryMenuProps): JSX.Element | null;
 
 // @public (undocumented)
 export interface LibraryMenuCopy {
@@ -576,16 +555,13 @@ export interface LibraryMenuCopy {
 }
 
 // @public
-export function LibraryMenuItem({ buttonRef, label, detail, danger, noClose, holdFocus, onClick, }: LibraryMenuItemProps): JSX.Element;
+export function LibraryMenuItem({ buttonRef, label, detail, noClose, onClick }: LibraryMenuItemProps): JSX.Element;
 
 // @public (undocumented)
 export interface LibraryMenuItemProps {
     // (undocumented)
     buttonRef?: RefObject<HTMLButtonElement | null>;
-    // (undocumented)
-    danger?: boolean;
     detail?: string;
-    holdFocus?: boolean;
     // (undocumented)
     label: string;
     // (undocumented)
@@ -600,13 +576,11 @@ export interface LibraryMenuProps {
     copy?: LibraryMenuCopy;
     id: string;
     onAddToDocument?(): void;
-    onCreate?(): void;
     // (undocumented)
     onDelete?(): void;
     onMoveDown?(): void;
     onMoveUp?(): void;
     onRemoveFromDocument?(): void;
-    // (undocumented)
     onRename?(): void;
     sort?: LibraryMenuSort;
     trigger?: 'button' | 'none';

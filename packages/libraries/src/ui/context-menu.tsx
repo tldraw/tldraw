@@ -5,7 +5,7 @@ import {
 	useLayoutEffect,
 	useRef,
 } from 'react'
-import { type Editor, TldrawUiDropdownMenuTrigger, type VecModel } from 'tldraw'
+import { type Editor, TldrawUiDropdownMenuTrigger, useMaybeEditor, type VecModel } from 'tldraw'
 
 interface Anchor {
 	/** Left out until the menu first opens and mounts its anchor; `opener` and `point` wait for it. */
@@ -14,7 +14,19 @@ interface Anchor {
 	point?: VecModel
 }
 
-const anchors = new Map<string, Anchor>()
+// Per editor, as menu ids are: two editors on a page each have a menu of the same id.
+const anchorsByEditor = new WeakMap<object, Map<string, Anchor>>()
+const noEditor = {}
+
+function getAnchors(editor: Editor | null) {
+	const key = editor ?? noEditor
+	let anchors = anchorsByEditor.get(key)
+	if (!anchors) {
+		anchors = new Map()
+		anchorsByEditor.set(key, anchors)
+	}
+	return anchors
+}
 
 /**
  * The trigger of a menu that has no button of its own: an invisible box over its positioned parent,
@@ -23,6 +35,7 @@ const anchors = new Map<string, Anchor>()
  */
 export function ContextMenuAnchor({ menuId }: { menuId: string }) {
 	const ref = useRef<HTMLSpanElement>(null)
+	const anchors = getAnchors(useMaybeEditor())
 	useLayoutEffect(() => {
 		const element = ref.current
 		if (!element) return
@@ -34,7 +47,7 @@ export function ContextMenuAnchor({ menuId }: { menuId: string }) {
 			const anchor = anchors.get(menuId)
 			if (anchor && anchor.element === element) anchors.delete(menuId)
 		}
-	}, [menuId])
+	}, [anchors, menuId])
 	return (
 		<TldrawUiDropdownMenuTrigger>
 			<span
@@ -60,6 +73,7 @@ export function openContextMenu(
 	menuId: string,
 	{ opener, point }: { opener?: HTMLElement; point?: VecModel } = {}
 ) {
+	const anchors = getAnchors(editor)
 	const anchor = anchors.get(menuId) ?? {}
 	anchor.opener = opener
 	anchor.point = point
@@ -69,14 +83,14 @@ export function openContextMenu(
 }
 
 /** Whether a menu was last asked to open at a point, as a right-click does. */
-export function hasContextMenuPoint(menuId: string) {
-	const anchor = anchors.get(menuId)
+export function hasContextMenuPoint(editor: Editor | null, menuId: string) {
+	const anchor = getAnchors(editor).get(menuId)
 	return !!anchor && !!anchor.point
 }
 
 /** Forgets what {@link openContextMenu} kept for a menu, such as the element that opened it. */
-export function forgetContextMenu(menuId: string) {
-	anchors.delete(menuId)
+export function forgetContextMenu(editor: Editor | null, menuId: string) {
+	getAnchors(editor).delete(menuId)
 }
 
 function placeAnchor(element: HTMLElement, point: VecModel | undefined) {
@@ -117,8 +131,23 @@ export function getContextMenuHandlers(open: (opener: HTMLElement, point?: VecMo
 			const point = fromPointer ? { x: e.clientX, y: e.clientY } : undefined
 			// macOS fires contextmenu on press. Opening then puts the menu under the pointer, and
 			// releasing the button selects whichever item it lands on.
-			if (e.buttons === 0) open(opener, point)
-			else window.addEventListener('pointerup', () => open(opener, point), { once: true })
+			if (e.buttons === 0) {
+				open(opener, point)
+				return
+			}
+			// Dropped when the press is cancelled, or its target has gone by the time it's released:
+			// a listener left waiting would open the menu on some later, unrelated release.
+			const pending = new AbortController()
+			const { signal } = pending
+			window.addEventListener(
+				'pointerup',
+				() => {
+					pending.abort()
+					if (opener.isConnected) open(opener, point)
+				},
+				{ signal }
+			)
+			window.addEventListener('pointercancel', () => pending.abort(), { signal })
 		},
 		onKeyDown(e: KeyboardEvent<HTMLElement>) {
 			if (e.key !== 'ContextMenu' && !(e.shiftKey && e.key === 'F10')) return
