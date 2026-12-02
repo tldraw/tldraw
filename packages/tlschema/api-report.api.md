@@ -1681,6 +1681,7 @@ export interface TLNoteShapeProps {
 export type TLOnBeforeCommit<R extends UnknownRecord = TLRecord> = (commit: {
     diff: RecordsDiff<R>;
     get(id: string): R | undefined;
+    permissions: null | readonly string[];
     userId: null | string;
 }) => boolean | null | TLRejection | void;
 
@@ -1809,6 +1810,7 @@ export interface TLStoreProps {
     collaboration?: {
         mode?: null | Signal<'readonly' | 'readwrite'>;
         status: null | Signal<'offline' | 'online'>;
+        permissions?: null | Signal<null | readonly string[]>;
     };
     defaultName: string;
     onBeforeCommit?: TLOnBeforeCommit;

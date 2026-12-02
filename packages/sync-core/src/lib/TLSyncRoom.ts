@@ -638,6 +638,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 			userId: session.userId,
 			isReadonly: session.isReadonly,
 			objectAccess: session.objectAccess,
+			permissions: session.permissions,
 			requiresLegacyRejection: session.requiresLegacyRejection,
 			supportsStringAppend: session.supportsStringAppend,
 		})
@@ -754,8 +755,9 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 		userId?: string | null
 		isReadonly: boolean
 		objectAccess?: TLObjectStoreAccess
+		permissions?: readonly string[] | null
 	}) {
-		const { sessionId, socket, meta, userId = null, isReadonly, objectAccess } = opts
+		const { sessionId, socket, meta, userId = null, isReadonly, objectAccess, permissions } = opts
 		// a connect racing close() would otherwise create a session nothing ever prunes
 		if (this._isClosed) {
 			socket.close()
@@ -773,6 +775,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 			userId,
 			isReadonly: isReadonly ?? false,
 			objectAccess: objectAccess ?? 'write',
+			permissions: permissions ?? null,
 			// this gets set later during handleConnectMessage
 			requiresLegacyRejection: false,
 			supportsStringAppend: true,
@@ -794,6 +797,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 		userId?: string | null
 		isReadonly: boolean
 		objectAccess?: TLObjectStoreAccess
+		permissions?: readonly string[] | null
 		serializedSchema: SerializedSchema
 		presenceId: string | null
 		presenceRecord: UnknownRecord | null
@@ -807,6 +811,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 			userId = null,
 			isReadonly,
 			objectAccess,
+			permissions,
 			serializedSchema,
 			presenceId,
 			presenceRecord,
@@ -836,6 +841,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 			userId,
 			isReadonly,
 			objectAccess: objectAccess ?? 'write',
+			permissions: permissions ?? null,
 			requiresLegacyRejection,
 			supportsStringAppend,
 		})
@@ -1176,6 +1182,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 				userId: session.userId,
 				isReadonly: session.isReadonly,
 				objectAccess: session.objectAccess,
+				permissions: session.permissions,
 				requiresLegacyRejection: session.requiresLegacyRejection,
 			})
 			this._unsafe_sendMessage(session.sessionId, msg)
@@ -1227,6 +1234,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 				diff: { ...presenceDiff.value, ...docDiff },
 				isReadonly: session.isReadonly,
 				objectAccess: session.objectAccess,
+				...(session.permissions ? { permissions: session.permissions } : null),
 			} satisfies Extract<TLSocketServerSentEvent<R>, { type: 'connect' }>
 		}) // no id needed because this only reads, no writes.
 
@@ -1618,6 +1626,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 								this.onBeforeCommit!({
 									diff: staged.diff,
 									userId: session.userId,
+									permissions: session.permissions,
 									get: (id) => txn.get(id) as R | undefined,
 								}),
 							(e) => this.log?.error?.('onBeforeCommit threw; rejecting the push', e)

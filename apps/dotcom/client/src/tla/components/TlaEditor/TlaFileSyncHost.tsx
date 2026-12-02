@@ -1,4 +1,4 @@
-import { TAB_RENDER_PARAM, TLCustomServerEvent } from '@tldraw/dotcom-shared'
+import { TAB_RENDER_PARAM, TLCustomServerEvent, checkFileCommit } from '@tldraw/dotcom-shared'
 import { useSync } from '@tldraw/sync'
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
@@ -94,6 +94,8 @@ export function TlaFileSyncHost({ fileSlug, children }: { fileSlug: string; chil
 		// Register the opt-in `comment` record type so comment records sync through the file room.
 		// Must match the server schema (see fileSyncSchema in TLFileDurableObject).
 		records: commentSchemaRecords,
+		// The room enforces; this copy saves a round trip for edits that skip the UI.
+		onBeforeCommit: checkFileCommit,
 		onCustomMessageReceived: useCallback(
 			(message: TLCustomServerEvent) => {
 				if (message.type === 'first_load_server') {

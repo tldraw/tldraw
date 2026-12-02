@@ -1,4 +1,4 @@
-import { DB, can } from '@tldraw/dotcom-shared'
+import { DB, canInFile, getFileRole } from '@tldraw/dotcom-shared'
 import { Kysely } from 'kysely'
 import { getRole } from './getRole'
 
@@ -19,9 +19,9 @@ export async function hasWriteAccessToFile(
 		.select(['owningGroupId', 'shared', 'sharedLinkType', 'isDeleted'])
 		.executeTakeFirst()
 	if (!file || file.isDeleted) return false
-	if (file.shared && file.sharedLinkType === 'edit') return true
-	if (userId && file.owningGroupId) {
-		return can(await getRole(db, userId, file.owningGroupId), 'accessFiles')
-	}
-	return false
+	// Guests first; otherwise an edit link costs a role lookup.
+	if (canInFile(getFileRole(file, null), 'edit-shapes')) return true
+	if (!userId || !file.owningGroupId) return false
+	const role = await getRole(db, userId, file.owningGroupId)
+	return canInFile(getFileRole(file, role), 'edit-shapes')
 }

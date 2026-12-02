@@ -541,6 +541,7 @@ describe('TLSyncClient', () => {
 			expect(onAfterConnect).toHaveBeenCalledWith(client, {
 				isReadonly: false,
 				objectAccess: 'write',
+				permissions: null,
 			})
 
 			// reconnect as readonly
@@ -550,6 +551,7 @@ describe('TLSyncClient', () => {
 			expect(onAfterConnect).toHaveBeenLastCalledWith(client, {
 				isReadonly: true,
 				objectAccess: 'write',
+				permissions: null,
 			})
 		})
 

@@ -82,6 +82,7 @@ export type TLStoreOptions = TLStoreBaseOptions & {
 	collaboration?: {
 		status: Signal<'online' | 'offline'> | null
 		mode?: Signal<'readonly' | 'readwrite'> | null
+		permissions?: Signal<readonly string[] | null> | null
 	}
 } & TLStoreSchemaOptions
 

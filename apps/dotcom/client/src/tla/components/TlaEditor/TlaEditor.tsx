@@ -1,5 +1,6 @@
 import { captureException } from '@sentry/react'
 import { CommentTool, commentToolOverrides } from '@tldraw/commenting'
+import { filePermissions } from '@tldraw/dotcom-shared'
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import {
 	createDebugValue,
@@ -83,10 +84,10 @@ const messages = defineMessages({
 
 // Composing needs a signed-in author and an editable canvas. Signed-out visitors on an
 // editable canvas get a sign-in prompt where the composers would be; view-only sessions
-// read threads without composers (the server rejects their writes in the authorizers).
+// read threads without composers (the server rejects their writes in its diff check).
 const tlaCommentTools = [
 	CommentTool.configure({
-		canComment: ({ editor, currentUserId }) => currentUserId !== null && !editor.getIsReadonly(),
+		canComment: ({ editor, currentUserId }) => currentUserId !== null && editor.can('comment'),
 		components: {
 			ComposerFallback: SignInToComment,
 			CommentByline: TlaCommentByline,
@@ -192,6 +193,15 @@ function TlaEditorInner({ fileSlug, deepLinks, isEmbed = false }: TlaEditorProps
 
 			// Register the external asset handler
 			editor.registerExternalAssetHandler('url', createAssetFromUrl)
+
+			// The default UI disables what the room did not grant. A room that names nothing grants all.
+			const granted = editor.store.props.collaboration?.permissions
+			for (const permission of filePermissions) {
+				editor.registerPermissionHandler(
+					permission,
+					() => granted?.get()?.includes(permission) ?? true
+				)
+			}
 
 			if (!app) {
 				setIsReady()
@@ -418,7 +428,7 @@ function CustomDebugMenu() {
 	const app = useMaybeApp()
 	const openAndTrack = useOpenUrlAndTrack('unknown')
 	const editor = useEditor()
-	const isReadOnly = useValue('isReadOnly', () => editor.getIsReadonly(), [editor])
+	const isReadOnly = useValue('isReadOnly', () => !editor.can('edit-shapes'), [editor])
 	const msg = useTranslation()
 	return (
 		<DefaultDebugMenu>

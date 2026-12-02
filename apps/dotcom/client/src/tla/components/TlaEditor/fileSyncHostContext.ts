@@ -27,3 +27,10 @@ export const FileEditorRefContext = createContext<RefObject<Editor | null> | nul
 export function useFileEditorRef() {
 	return assertExists(useContext(FileEditorRefContext), 'TlaFileSyncHost is missing above')
 }
+
+declare module 'tldraw' {
+	interface TLPermissions {
+		comment: null
+		'manage-file': null
+	}
+}

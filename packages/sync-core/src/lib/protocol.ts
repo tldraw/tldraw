@@ -126,6 +126,11 @@ export type TLSocketServerSentEvent<R extends UnknownRecord> =
 			 * older clients ignore it — no protocol version bump needed.
 			 */
 			objectAccess?: TLObjectStoreAccess
+			/**
+			 * The permissions the app granted this session, for the client's UI and its own diff
+			 * check. Optional and additive, like `objectAccess`.
+			 */
+			permissions?: readonly string[]
 	  }
 	| {
 			type: 'incompatibility_error'
