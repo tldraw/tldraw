@@ -181,9 +181,8 @@ export function createFakeLibrariesBackend({
 		},
 		file_library: {
 			add: ({ fileId, libraryId }: any) => {
-				if (readOnlyFiles.has(fileId) || !rows.get().some((row) => row.id === libraryId)) {
-					return rejected()
-				}
+				const row = rows.get().find((r) => r.id === libraryId)
+				if (readOnlyFiles.has(fileId) || !row || row.isDefault) return rejected()
 				if (fileLibraries.get().some((fl) => fl.fileId === fileId && fl.libraryId === libraryId)) {
 					return change(() => {})
 				}
