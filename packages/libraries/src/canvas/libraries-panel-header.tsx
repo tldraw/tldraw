@@ -134,7 +134,14 @@ export function LibrariesPanelHeader({
 }
 
 /** "Create library", or a submenu of who it can be created for when there's a choice. */
-export function CreateLibraryItem({ create }: { create: LibrariesPanelHeaderCreate }) {
+export function CreateLibraryItem({
+	id = 'libraries-panel-menu-create',
+	create,
+}: {
+	/** The submenu's id, unique among the menus on screen: Browse has this item too. */
+	id?: string
+	create: LibrariesPanelHeaderCreate
+}) {
 	const msg = useTranslation()
 	const label = msg(messages.createLibrary)
 
@@ -143,7 +150,7 @@ export function CreateLibraryItem({ create }: { create: LibrariesPanelHeaderCrea
 	}
 
 	return (
-		<MenuSubmenu id="libraries-panel-menu-create" label={label}>
+		<MenuSubmenu id={id} label={label}>
 			{create.owners.map((owner) => (
 				<MenuItem key={owner.id} label={owner.name} onClick={() => create.onCreate(owner.id)} />
 			))}

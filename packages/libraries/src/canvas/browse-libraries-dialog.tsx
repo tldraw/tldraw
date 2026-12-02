@@ -327,7 +327,7 @@ function BrowseLibraries({
 				menu={
 					createAndShow && (
 						<LibraryMenu id="libraries-browse-menu">
-							<CreateLibraryItem create={createAndShow} />
+							<CreateLibraryItem id="libraries-browse-menu-create" create={createAndShow} />
 						</LibraryMenu>
 					)
 				}
