@@ -88,16 +88,9 @@ test.describe('text export ink', () => {
 				return isFinite(minX) ? maxX - minX + 1 : 0
 			}
 
-			const util = ed.getShapeUtil('text')
-			const prevOutline = util.options.showTextOutline
-			util.options.showTextOutline = false
-			try {
-				const autoInkWidth = await inkWidth('shape:exAuto')
-				const wideInkWidth = await inkWidth('shape:exWide')
-				return { autoInkWidth, wideInkWidth }
-			} finally {
-				util.options.showTextOutline = prevOutline
-			}
+			const autoInkWidth = await inkWidth('shape:exAuto')
+			const wideInkWidth = await inkWidth('shape:exWide')
+			return { autoInkWidth, wideInkWidth }
 		})
 
 		// The wide box can't clip, so its export shows the full glyph ink. The autosize export must

@@ -1,3 +1,5 @@
+import { getBatchKeyMetaEntry } from '@tldraw/dotcom-shared'
+import { applyObjectDiff, diffRecord } from '@tldraw/sync-core'
 import {
 	Box,
 	createShapeId,
@@ -110,6 +112,39 @@ function seedDiagram() {
 		{ type: 'create_note', id: 'n1', text: 'todo', x: 900, y: 500 },
 	])
 }
+
+// The file object reads a batch key from the document to tell whether an unconfirmed batch landed.
+describe('batch keys', () => {
+	const keyed = { userId: 'u1', batchKey: 'k1' }
+	const hasKey = (tab: Editor, userId: string, batchKey: string) =>
+		Object.hasOwn(tab.getDocumentSettings().meta, getBatchKeyMetaEntry(userId, batchKey))
+
+	it('records the key with the batch, and keeps it when the batch is undone', () => {
+		applyOps(editor, [{ op: 'add', kind: 'box', text: 'A', at: { x: 0, y: 0 } }], keyed)
+		expect(hasKey(editor, 'u1', 'k1')).toBe(true)
+
+		editor.undo()
+		expect(hasKey(editor, 'u1', 'k1')).toBe(true)
+	})
+
+	// Two tabs record keys at once and the server applies both pushes to its copy of the document.
+	it("keeps both tabs' keys when they record at the same time", () => {
+		const other = createTestEditor()
+		const base = editor.getDocumentSettings()
+		runBatch(editor, keyed, () => {})
+		runBatch(other, { userId: 'u2', batchKey: 'k2' }, () => {})
+
+		let server = base
+		for (const tab of [editor, other]) {
+			server = applyObjectDiff(server, diffRecord(base, tab.getDocumentSettings())!)
+		}
+		editor.store.mergeRemoteChanges(() => editor.store.put([server]))
+
+		expect(hasKey(editor, 'u1', 'k1')).toBe(true)
+		expect(hasKey(editor, 'u2', 'k2')).toBe(true)
+		other.dispose()
+	})
+})
 
 describe('references', () => {
 	it('resolves ids, text, descriptions, and the selection', () => {
@@ -450,6 +485,27 @@ describe('rename, restyle, remove, untangle, resize', () => {
 		expect(result.results[0].adjusted).toMatch(
 			/^styled like api \(.*200x100\); grew from 200x100 to \d+x\d+ to fit its text/
 		)
+	})
+
+	it('rename sets a frame’s name', () => {
+		editor.createShape({
+			id: id('frame'),
+			type: 'frame',
+			x: 0,
+			y: 0,
+			props: { w: 300, h: 200, name: '你好' },
+		})
+		const result = applyOps(editor, [{ op: 'rename', target: 'frame', text: 'Backlog' }])
+		expect(result.errors).toEqual([])
+		expect(editor.getShape(id('frame'))!.props).toMatchObject({ name: 'Backlog' })
+	})
+
+	it('rename reports an error for a shape that cannot hold a label', () => {
+		editor.createShape({ id: id('line'), type: 'line', x: 0, y: 0 })
+		const before = editor.getShape(id('line'))
+		const result = applyOps(editor, [{ op: 'rename', target: 'line', text: 'Label' }])
+		expect(result.errors).toEqual([expect.stringContaining('cannot contain a text label')])
+		expect(editor.getShape(id('line'))).toEqual(before)
 	})
 
 	it('restyles a shape like another', () => {

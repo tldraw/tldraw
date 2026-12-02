@@ -11,6 +11,7 @@ keywords:
   - v5.6
   - v5.6.0
   - v5.6.1
+  - v5.6.2
   - translations
   - i18n
   - icu
@@ -100,3 +101,10 @@ Existing translations overridden by ID through `overrides.translations` continue
 - Allow app links into apps such as VS Code, Cursor, Slack and Figma in shape links and bookmarks. ([#10899](https://github.com/tldraw/tldraw/pull/10899))
 
 [View release on GitHub](https://github.com/tldraw/tldraw/releases/tag/v5.6.1)
+
+### v5.6.2
+
+- Ask before opening a link into an app tldraw doesn't recognize. ([#11594](https://github.com/tldraw/tldraw/pull/11594))
+- Block more link schemes with known exploits, such as `smb:` and `ms-word:`. Existing links that use them are cleared. ([#11594](https://github.com/tldraw/tldraw/pull/11594))
+
+[View release on GitHub](https://github.com/tldraw/tldraw/releases/tag/v5.6.2)

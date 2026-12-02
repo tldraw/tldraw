@@ -12,6 +12,7 @@ import {
 	TldrawUiPopoverTrigger,
 } from '../primitives/TldrawUiPopover'
 import { TldrawUiToolbar, TldrawUiToolbarButton } from '../primitives/TldrawUiToolbar'
+import { useShowTooltips } from '../primitives/TldrawUiTooltip'
 import { useStylePanelContext } from './StylePanelContext'
 
 /** @public */
@@ -34,9 +35,13 @@ function StylePanelDoubleDropdownPickerInner<T extends string>(
 	props: StylePanelDoubleDropdownPickerProps<T>
 ) {
 	const msg = useTranslation()
+	const showTooltips = useShowTooltips()
 	return (
 		<div className="tlui-style-panel__double-select-picker">
-			<div title={msg(props.label)} className="tlui-style-panel__double-select-picker-label">
+			<div
+				title={showTooltips ? msg(props.label) : undefined}
+				className="tlui-style-panel__double-select-picker-label"
+			>
 				{msg(props.label)}
 			</div>
 			<TldrawUiToolbar orientation="horizontal" label={msg(props.label)}>
