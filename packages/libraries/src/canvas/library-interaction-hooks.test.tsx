@@ -374,6 +374,24 @@ describe('useSaveSelectionToLibrary', () => {
 		await flush()
 		expect(source.getLibraries()).toHaveLength(3)
 	})
+
+	it('deletes the new library again when the selection could not be saved to it', async () => {
+		const { source } = await makeSource()
+		const id = createShapeId()
+		editor.createShapes([{ id, type: 'geo', x: 0, y: 0, props: { w: 10, h: 10 } }])
+		editor.select(id)
+		editor.toImage = async () => {
+			throw new Error('export failed')
+		}
+		const save = renderHook(() => ({
+			toasts: useToasts().toasts,
+			...useSaveSelectionToLibrary(source),
+		}))
+		act(() => save().saveToNewLibrary())
+		await flush()
+		expect(source.getLibraries()).toHaveLength(3)
+		expect(save().toasts.get()).toMatchObject([{ title: "Couldn't save to library" }])
+	})
 })
 
 describe('useLibraryItemActions', () => {

@@ -47,7 +47,8 @@ export interface SaveSelectionToLibrary {
 /**
  * Functions that save the current selection to a library, as the panel's + tile and
  * {@link AddToLibraryMenuItem} do. Both do nothing without a selection. Failures show a toast;
- * the source reports one saving the item after it was listed.
+ * the source reports one saving the item after it was listed. A new library the selection
+ * couldn't be saved to is deleted again, where the source allows it.
  * @public
  */
 export function useSaveSelectionToLibrary(
@@ -97,18 +98,25 @@ export function useSaveSelectionToLibrary(
 			msg(messages.newLibraryName),
 			source.getLibraries().map((library) => library.name)
 		)
-		const showNewLibraryError = () =>
-			addToast({
-				title: msg(messages.newLibraryErrorTitle),
-				severity: 'error',
-			})
-		createNewLibrary(source, name)
-			.then(async (library) => {
-				await saveShapesToLibrary(editor, source, library.id, shapeIds, { prepareItemContent })
-				showLibrary(editor, library.id)
-				renamingLibraryId.set(editor, library.id)
-			})
-			.catch(showNewLibraryError)
+		const showError = (title: string) => addToast({ title, severity: 'error' })
+		createNewLibrary(source, name).then(
+			(library) =>
+				saveShapesToLibrary(editor, source, library.id, shapeIds, { prepareItemContent }).then(
+					() => {
+						showLibrary(editor, library.id)
+						renamingLibraryId.set(editor, library.id)
+					},
+					() => {
+						showError(msg(saveErrorMessages.saveErrorTitle))
+						// Otherwise each failed try would leave another empty "New library" behind.
+						const isEmpty = source.getItems(library.id).length === 0
+						if (isEmpty && source.can('deleteLibrary', library.id)) {
+							source.deleteLibrary(library.id).catch(() => {})
+						}
+					}
+				),
+			() => showError(msg(messages.newLibraryErrorTitle))
+		)
 	}, [editor, source, prepareItemContent, msg, addToast])
 
 	return { saveSelection, saveToNewLibrary }
