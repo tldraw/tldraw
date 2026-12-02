@@ -161,13 +161,16 @@ async function callFixtureTool(
 	try {
 		switch (name) {
 			case SEARCH_BOARDS_TOOL_NAME: {
-				const { terms, cursor } = parseSearchBoardsInput(args)
+				const { terms, sort, cursor } = parseSearchBoardsInput(args)
 				// The session is the whole "account": every board in it is one the caller owns. Names
 				// come from the snapshot, since a fixture has no `file` row to carry one, and
 				// insertion order stands in for creation order — so ordering and paging behave the
 				// way they do in production without fixtures needing timestamps.
 				const rows = [...boards.entries()]
 					.map(([id, board], index) => ({
+						// No edits happen between fixture calls, so updatedAt is the creation time too and
+						// both sorts give the same order.
+						sortedAt: fixtureTimestamp(index),
 						id,
 						name: getDocumentNameFromSnapshot(board.snapshot) ?? '',
 						// A fixture session is the caller's own account, so every board arrived by being
@@ -187,7 +190,7 @@ async function callFixtureTool(
 					.filter((row) => !terms.length || row.matched > 0)
 					.sort(compareBoardSearchOrder)
 					.filter((row) => !cursor || isAfterBoardSearchCursor(row, cursor))
-				return getBoardSearchResults(rows, terms)
+				return getBoardSearchResults(rows, { terms, sort })
 			}
 			case BOARD_INFO_TOOL_NAME: {
 				const { boardId } = parseBoardInfoInput(args)
