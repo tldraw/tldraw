@@ -539,11 +539,18 @@ export function createMutators(userId: string, options: MutatorOptions = {}) {
 				await tx.mutate.library_item.delete({ id })
 				await clearPackId(tx, libraryId)
 			},
-			/** Gives an item a new index, moving it among its library's items. */
+			/**
+			 * Gives an item a new index, moving it among its library's items. Refuses one another item
+			 * in the library has: no two share one.
+			 */
 			reorder: async (tx: Tx, { id, index }: { id: string; index: string }) => {
 				await assertLibrariesEnabled(tx, options)
 				const { libraryId } = await assertCanManageLibraryItem(tx, userId, id)
 				assert(typeof index === 'string' && isIndexKey(index), ZErrorCode.bad_request)
+				const taken = await tx.run(
+					zql.library_item.where('libraryId', '=', libraryId).where('index', '=', index).one()
+				)
+				assert(!taken || taken.id === id, ZErrorCode.bad_request)
 				await tx.mutate.library_item.update({ id, index, updatedAt: Date.now() })
 				await clearPackId(tx, libraryId)
 			},

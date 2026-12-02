@@ -107,9 +107,56 @@ describeMaybe('library_item index (058)', () => {
 		expect(rows[0].index).toBe('b08')
 	})
 
-	it('takes an item without an index, as a worker deployed before the column adds it', async () => {
+	it('puts an item without an index, as a worker deployed before the column adds it, last', async () => {
 		await addItem('no-index', 'small', 0)
-		expect(await indexes('small')).toContainEqual({ id: 'no-index', index: 'a1' })
+		expect(await indexes('small')).toEqual([
+			{ id: 'small-a', index: 'a1' },
+			{ id: 'small-b', index: 'a2' },
+			{ id: 'no-index', index: 'a2V' },
+		])
+	})
+
+	it('gives each of several items inserted together without an index its own, in order', async () => {
+		await client.query(
+			`INSERT INTO library ("id", "name", "owningGroupId", "createdBy", "createdAt", "updatedAt")
+			 VALUES ('empty', 'empty', 'g1', 'u1', 0, 0)`
+		)
+		await client.query(
+			`INSERT INTO library_item ("id", "libraryId", "contentKey", "createdBy", "createdAt", "updatedAt")
+			 VALUES ('e1', 'empty', 'e1', 'u1', 0, 0), ('e2', 'empty', 'e2', 'u1', 0, 0),
+			        ('e3', 'empty', 'e3', 'u1', 0, 0)`
+		)
+		expect(await indexes('empty')).toEqual([
+			{ id: 'e1', index: 'a1' },
+			{ id: 'e2', index: 'a1V' },
+			{ id: 'e3', index: 'a1VV' },
+		])
+	})
+
+	it('keeps an index an insert gives', async () => {
+		await client.query(
+			`INSERT INTO library_item ("id", "libraryId", "index", "contentKey", "createdBy", "createdAt", "updatedAt")
+			 VALUES ('given', 'big', 'c00', 'given', 'u1', 0, 0)`
+		)
+		expect((await indexes('big')).at(-1)).toEqual({ id: 'given', index: 'c00' })
+	})
+
+	it('puts an item moved without a new index, as a mutator deployed before the column moves it, last', async () => {
+		await client.query(`UPDATE library_item SET "libraryId" = 'small' WHERE "id" = 'big-0'`)
+		expect((await indexes('small')).at(-1)).toEqual({ id: 'big-0', index: 'a2VV' })
+	})
+
+	it('keeps the index a move gives', async () => {
+		await client.query(
+			`UPDATE library_item SET "libraryId" = 'small', "index" = 'a3' WHERE "id" = 'big-1'`
+		)
+		expect((await indexes('small')).at(-1)).toEqual({ id: 'big-1', index: 'a3' })
+	})
+
+	it('refuses an index another item in the library has', async () => {
+		await expect(
+			client.query(`UPDATE library_item SET "index" = 'a1' WHERE "id" = 'small-b'`)
+		).rejects.toThrow(/library_item_library_id_index_idx/)
 	})
 
 	it('replaces the index on "libraryId" alone', async () => {

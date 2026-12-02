@@ -2182,6 +2182,19 @@ describe('libraries', () => {
 			expect(store.library_item[0].index).toBe('a0V')
 		})
 
+		it('refuses an index another item in the library has', async () => {
+			const { store, tx, mutators } = setup({
+				library: [makeLibrary({ id: libraryId, owningGroupId: W })],
+				library_item: [
+					makeItem(itemId, libraryId, { index: 'a1' }),
+					makeItem('item_aaaa000011112222', libraryId, { index: 'a2' }),
+				],
+			})
+			await expectBadRequest(() => mutators.library_item.reorder(tx, { id: itemId, index: 'a2' }))
+			await mutators.library_item.reorder(tx, { id: itemId, index: 'a1' })
+			expect(store.library_item.map((i) => i.index)).toEqual(['a1', 'a2'])
+		})
+
 		it("refuses an index that isn't one, and an item in a workspace I'm not in", async () => {
 			const { store, tx, mutators } = setup({
 				library: [
