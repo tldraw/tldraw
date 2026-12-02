@@ -261,7 +261,20 @@ async function assertWorkspaceHasRoomForLibrary(tx: Tx, owningGroupId: string) {
 	assert(count < MAX_NUMBER_OF_LIBRARIES, ZErrorCode.max_libraries_reached)
 }
 
+// Longer than any key reordering makes: a key grows by about a character each time an item is put
+// between the same two neighbours.
+const MAX_LIBRARY_ITEM_INDEX_LENGTH = 256
+
+/**
+ * Whether the value is an index a library item may be given. validateIndexKey checks a key's shape
+ * but not its characters, and a key with one outside the base-62 digits, such as 'a~', sorts above
+ * every other in its library, where no key can be made above it: nothing could then be added or
+ * moved into that library.
+ */
 function isIndexKey(value: string) {
+	if (value.length > MAX_LIBRARY_ITEM_INDEX_LENGTH || !/^[A-Za-z][0-9A-Za-z]+$/.test(value)) {
+		return false
+	}
 	try {
 		validateIndexKey(value)
 		return true
@@ -455,6 +468,14 @@ export function createMutators(userId: string, options: MutatorOptions = {}) {
 			 */
 			ensureDefault: async (tx: Tx, { id, name }: { id: string; name: string }) => {
 				await assertLibrariesEnabled(tx, options)
+				if (tx.location === 'server') {
+					// Tabs that race each send this. Without the lock both find no default and the second
+					// insert fails library_one_default_per_user_idx; with it the second waits for the
+					// first to commit, then finds its library.
+					await tx.dbTransaction.query(`select 1 from "group" where "id" = $1 for no key update`, [
+						userId,
+					])
+				}
 				const current = await tx.run(
 					zql.library.where('owningGroupId', '=', userId).where('isDefault', '=', true).one()
 				)
@@ -553,6 +574,9 @@ export function createMutators(userId: string, options: MutatorOptions = {}) {
 				const library = await tx.run(zql.library.where('id', '=', libraryId).one())
 				assert(library, ZErrorCode.bad_request)
 				assert(isRole(await getRole(tx, userId, library.owningGroupId)), ZErrorCode.forbidden)
+				// A default library is private to its owner, who sees it on every board without a link;
+				// a link would show it to everyone with access to the file.
+				assert(!library.isDefault, ZErrorCode.forbidden)
 				const existing = await tx.run(
 					zql.file_library.where('fileId', '=', fileId).where('libraryId', '=', libraryId).one()
 				)

@@ -2193,7 +2193,9 @@ describe('libraries', () => {
 					makeItem('item_x000111122223333', otherLibrary),
 				],
 			})
-			for (const index of ['', 'a10', 'nope', 5 as any]) {
+			// 'a~' and 'a1~' have the shape of a key but sort above every key that can be made.
+			const tooLong = 'a' + '1'.repeat(256)
+			for (const index of ['', 'a10', 'nope', 'a~', 'a1~', 'a 1', 'a1é', tooLong, 5 as any]) {
 				await expectBadRequest(() => mutators.library_item.reorder(tx, { id: itemId, index }))
 			}
 			await expectForbidden(() =>
@@ -2298,6 +2300,17 @@ describe('libraries', () => {
 				mutators.file_library.add(tx, { fileId: fileW, libraryId: libraryX })
 			)
 			expect(store.file_library).toHaveLength(1)
+		})
+
+		it("can't add my default library, which would show it to everyone on the file", async () => {
+			const stash = 'coll_home11112222333'
+			const { store, tx, mutators } = setupFiles({
+				library: [makeLibrary({ id: stash, owningGroupId: me, isDefault: true })],
+			})
+			await expectForbidden(() =>
+				mutators.file_library.add(tx, { fileId: fileW, libraryId: stash })
+			)
+			expect(store.file_library).toEqual([])
 		})
 
 		it("rejects a file or library that doesn't exist, or a deleted file", async () => {
