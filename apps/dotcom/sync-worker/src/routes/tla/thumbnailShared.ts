@@ -99,11 +99,14 @@ export class RenderPageError extends Error {
 // so classifyScreenshotFailure returns it unchanged and the call sites need no special casing.
 export class RenderWorkerError extends Error {
 	readonly reason: string
+	/** False for a refusal made here before any RPC, which the worker never saw and cannot report. */
+	readonly reportedByWorker: boolean
 
-	constructor(reason: string) {
+	constructor(reason: string, options?: { reportedByWorker: boolean }) {
 		super(`Render worker failed (${reason})`)
 		this.name = 'RenderWorkerError'
 		this.reason = reason
+		this.reportedByWorker = options?.reportedByWorker ?? false
 	}
 }
 

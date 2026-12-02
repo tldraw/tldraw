@@ -272,6 +272,7 @@ export async function captureThumbnailScreenshot(
 		capture,
 		content,
 		snapshot,
+		lastAttempt,
 	}: {
 		/** Which pipeline is asking. Signed into the job; namespaces the minted-token record. */
 		surface: ThumbnailRenderSurface
@@ -304,6 +305,8 @@ export async function captureThumbnailScreenshot(
 		content?: RenderContentSummary
 		/** The board the caller already read, to push into the page; see renderTransportFor. */
 		snapshot?: RoomSnapshot
+		/** False when the caller will retry a failure; see ScreenshotRequest in the render worker. */
+		lastAttempt?: boolean
 	}
 ): Promise<{ base64: string; durationMs: number }> {
 	const job: ThumbnailRenderJob = {
@@ -355,8 +358,9 @@ export async function captureThumbnailScreenshot(
 				content: content ?? EMPTY_CONTENT_SUMMARY,
 			},
 			shadow: await isHeadlessScreenshotShadowFor(env, job),
+			lastAttempt,
 		})
-		if (!result.ok) throw new RenderWorkerError(result.reason)
+		if (!result.ok) throw new RenderWorkerError(result.reason, { reportedByWorker: true })
 		// Callers read only `base64`; render time now lives on the worker's ledger, not here.
 		return { base64: arrayBufferToBase64(result.png.buffer as ArrayBuffer), durationMs: 0 }
 	}
