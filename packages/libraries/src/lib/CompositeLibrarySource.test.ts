@@ -321,6 +321,34 @@ describe('CompositeLibrarySource', () => {
 		expect(team.getItems(kit.id).map((i) => i.name)).toEqual(['Moon', 'Star'])
 	})
 
+	it("refuses to reorder an item of a part that can't, leaving it where it is", async () => {
+		const fixed = new InMemoryLibrarySource({ id: 'fixed' })
+		const withoutReorderItem: LibrarySource = new Proxy(fixed, {
+			get: (target, key) => {
+				if (key === 'reorderItem') return undefined
+				const value = Reflect.get(target, key)
+				return typeof value === 'function' ? value.bind(target) : value
+			},
+		})
+		const source = new CompositeLibrarySource({
+			parts: [
+				{ owner: personal, source: new InMemoryLibrarySource({ id: 'mine' }) },
+				{ owner: acme, source: withoutReorderItem },
+			],
+		})
+		const kit = await source.createLibrary('Team kit', { ownerId: 'acme' })
+		const [star, moon] = await added(
+			source.addItems(kit.id, [
+				{ name: 'Star', content: content('star') },
+				{ name: 'Moon', content: content('moon') },
+			])
+		)
+		await expect(source.reorderItem!(moon.id, getIndexBelow(star.index))).rejects.toThrow(
+			LibraryPermissionError
+		)
+		expect(source.getItems(kit.id).map((i) => i.name)).toEqual(['Star', 'Moon'])
+	})
+
 	it("keeps an item's meta when moving it between parts", async () => {
 		const { source, team } = setUp()
 		const from = await source.createLibrary('Kit', { ownerId: 'home' })
@@ -619,6 +647,14 @@ describe('CompositeLibrarySource shown in a document', () => {
 		await expect(source.removeLibraryFromDocument!(wireframing)).rejects.toThrow(
 			LibraryPermissionError
 		)
+	})
+
+	it("never offers moving a library of a part that can't move libraries", () => {
+		const permissive = Object.assign(shared(), { can: () => true })
+		const source = new CompositeLibrarySource({ parts: [{ owner: tldraw, source: permissive }] })
+		expect(source.can('renameLibrary', wireframing)).toBe(true)
+		expect(source.can('moveLibraryUp', wireframing)).toBe(false)
+		expect(source.can('moveLibraryDown', wireframing)).toBe(false)
 	})
 
 	it("lists each part's owners for new libraries, a fixed-owner part as its owner", () => {

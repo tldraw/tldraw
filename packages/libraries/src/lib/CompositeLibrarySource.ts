@@ -57,10 +57,7 @@ interface Part extends CompositeLibrarySourcePart {
 /**
  * One source made of several, such as the user's libraries and the ones an app ships. Each
  * read and write goes to the part holding the library or item, and new libraries to the part
- * of the owner they name. Moving a library to another part's owner copies it there, then
- * deletes the original, so it needs the original's part to allow deleting it. Such a move resolves
- * once the copy is listed; the original is deleted once the copy is saved, and stays if saving
- * fails.
+ * of the owner they name.
  * @public
  */
 export class CompositeLibrarySource implements LibrarySource {
@@ -73,7 +70,11 @@ export class CompositeLibrarySource implements LibrarySource {
 		itemId: TLLibraryItemId,
 		toLibraryId: TLLibraryId
 	) => Promise<TLLibraryItemId>
-	/** Present when any part can reorder items. The item's part reorders it. */
+	/**
+	 * Present when any part can reorder items. The item's part reorders it; for an item of a part
+	 * that can't, it rejects with a `LibraryPermissionError`, as nothing says which libraries'
+	 * items can be reordered.
+	 */
 	readonly reorderItem?: (itemId: TLLibraryItemId, index: IndexKey) => Promise<void>
 	/**
 	 * Present when any part has it, listing each part's in order. A part with a fixed owner lists
@@ -169,9 +170,9 @@ export class CompositeLibrarySource implements LibrarySource {
 		}
 		if (this.parts.some((part) => part.source.reorderItem)) {
 			this.reorderItem = async (itemId, index) => {
-				const { source } = this.getItemPart(itemId).part
-				if (!source.reorderItem) throw new Error(`Source ${source.id} can't reorder items`)
-				return source.reorderItem(itemId, index)
+				const { part, item } = this.getItemPart(itemId)
+				if (!part.source.reorderItem) throw new LibraryPermissionError('updateItem', item.libraryId)
+				return part.source.reorderItem(itemId, index)
 			}
 		}
 		if (this.parts.some((part) => part.source.getNewLibraryOwnerIds)) {
@@ -291,7 +292,16 @@ export class CompositeLibrarySource implements LibrarySource {
 	can(action: TLLibraryAction, target?: TLLibraryTarget) {
 		if (target === undefined) return this.getDefaultPart()?.source.can(action) ?? false
 		if (typeof target === 'string') {
-			return this.partByLibrary$.get().get(target)?.source.can(action, target) ?? false
+			const source = this.partByLibrary$.get().get(target)?.source
+			if (!source) return false
+			// A part may say yes to a move it has no way to make.
+			if (
+				(action === 'moveLibraryUp' || action === 'moveLibraryDown') &&
+				!source.moveLibraryInDocument
+			) {
+				return false
+			}
+			return source.can(action, target)
 		}
 		const part = this.findOwnerPart(target.ownerId)
 		if (!part) return false
