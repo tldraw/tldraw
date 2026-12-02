@@ -218,7 +218,13 @@ export { BaseBoxShapeTool } from './lib/editor/tools/BaseBoxShapeTool/BaseBoxSha
 export { maybeSnapToGrid } from './lib/editor/tools/BaseBoxShapeTool/children/Pointing'
 export { StateNode, type TLStateNodeConstructor } from './lib/editor/tools/StateNode'
 export { type TLContent } from './lib/editor/types/clipboard-types'
-export { type TLPermissions, type TLPermission } from './lib/editor/types/permission-types'
+export {
+	defaultPermissions,
+	pagePermissions,
+	shapePermissions,
+	type TLPermission,
+	type TLPermissions,
+} from './lib/editor/types/permission-types'
 export { type TLEventMap, type TLEventMapHandler } from './lib/editor/types/emit-types'
 export {
 	EVENT_NAME_MAP,
