@@ -94,20 +94,26 @@ export function LibrarySection({
 		const moved = el.getBoundingClientRect().top - topBeforeMove.current
 		if (moved === 0) return
 		topBeforeMove.current = null
+		editor.timers.clearTimeout(forgetTop.current)
+		forgetTop.current = undefined
 		const scroller = el.closest('.tlui-libraries-sections')
 		if (scroller) scroller.scrollTop += moved
 		// The scroll stops short at either end of the list, which can leave the section out of view.
 		const header = el.firstElementChild ?? el
 		if (header.scrollIntoView) header.scrollIntoView({ block: 'nearest' })
 	})
+	useEffect(() => () => editor.timers.clearTimeout(forgetTop.current), [editor])
 	const keepingPlace = (move: (() => void) | undefined) =>
 		move &&
 		(() => {
 			if (ref.current) topBeforeMove.current = ref.current.getBoundingClientRect().top
 			// A move that fails, or changes nothing, mustn't leave a later layout change scrolling the panel.
 			// The last move's timer is dropped, or it would end this one's wait early.
-			clearTimeout(forgetTop.current)
-			forgetTop.current = editor.timers.setTimeout(() => (topBeforeMove.current = null), 1000)
+			editor.timers.clearTimeout(forgetTop.current)
+			forgetTop.current = editor.timers.setTimeout(() => {
+				topBeforeMove.current = null
+				forgetTop.current = undefined
+			}, 1000)
 			move()
 		})
 
