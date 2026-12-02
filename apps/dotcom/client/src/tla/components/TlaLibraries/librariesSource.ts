@@ -109,8 +109,9 @@ function settleable<T>() {
 	return { promise, settle }
 }
 
-// How long a stored item's row may take to arrive before it's taken to have been deleted.
-const ITEM_ROW_ARRIVAL_TIMEOUT_MS = 60_000
+// How long the row of a stored item or a copied library may take to arrive before it's taken to
+// have been deleted.
+const ROW_ARRIVAL_TIMEOUT_MS = 60_000
 
 // A row's id is the record id without its type prefix.
 export function rowId(id: TLLibraryId | TLLibraryItemId) {
@@ -227,6 +228,9 @@ export class TldrawAppLibrariesSource implements LibrarySource {
 		'unconfirmed library deletes',
 		new Set()
 	)
+
+	// Stops each reaction and timer still waiting on rows, so none outlives the source.
+	private readonly waits = new Set<() => void>()
 
 	private defaultLibrarySeed: Promise<unknown> | undefined
 
@@ -583,12 +587,13 @@ export class TldrawAppLibrariesSource implements LibrarySource {
 			throw error
 		}
 
-		// The copies stay listed until the copy's own items have synced in their place.
+		// The copies stay listed until the copy's own items have synced in their place, or the copy's
+		// row hasn't arrived in time, as when a collaborator deleted it.
 		this.whenLibraryRowArrives(id)
-			.then(() => this.whenItemsLoaded(library.id))
-			.then(() => {
+			.then((arrived) => arrived && this.whenItemsLoaded(library.id))
+			.then((arrived) => {
 				unlist()
-				arrival.settle(true)
+				arrival.settle(arrived)
 			})
 		return library
 	}
@@ -662,8 +667,12 @@ export class TldrawAppLibrariesSource implements LibrarySource {
 		await this.apply(this.app.z.mutate.library_item.reorder({ id, index }), 'reorder-library-item')
 	}
 
-	/** Stops syncing the libraries' items, and releases the thumbnail URLs made for items added here. */
+	/**
+	 * Stops syncing the libraries' items and waiting on rows, and releases the thumbnail URLs made for
+	 * items added here.
+	 */
 	dispose() {
+		for (const cancel of [...this.waits]) cancel()
 		for (const watch of this.itemWatches.get().values()) watch.stop()
 		this.itemWatches.set(new Map())
 		for (const thumbnail of this.localThumbnails.get().values()) revokeThumbnail(thumbnail)
@@ -753,7 +762,7 @@ export class TldrawAppLibrariesSource implements LibrarySource {
 	/**
 	 * Unlists stored items once their rows arrive, or once their library's row is gone, which is here
 	 * when this starts as storeNewItems waited for it. A library deleted here is only gone once the
-	 * server confirms the delete. An item whose row hasn't arrived after ITEM_ROW_ARRIVAL_TIMEOUT_MS,
+	 * server confirms the delete. An item whose row hasn't arrived after ROW_ARRIVAL_TIMEOUT_MS,
 	 * as when a collaborator deleted it, is unlisted as gone.
 	 */
 	private unlistWhenRowsArrive(libraryId: TLLibraryId, adding: NewItem[]) {
@@ -761,10 +770,7 @@ export class TldrawAppLibrariesSource implements LibrarySource {
 		const awaiting = new Set(adding)
 		const settle = (settled: NewItem[], itemRowIds: ReadonlySet<string>) => {
 			for (const a of settled) awaiting.delete(a)
-			if (awaiting.size === 0) {
-				stop()
-				clearTimeout(timeout)
-			}
+			if (awaiting.size === 0) cancel()
 			const settledIds = new Set(settled.map((a) => a.pending.item.id))
 			this.pendingItems.update((all) => all.filter((p) => !settledIds.has(p.item.id)))
 			const gone = settled.filter((a) => !itemRowIds.has(a.id))
@@ -781,7 +787,13 @@ export class TldrawAppLibrariesSource implements LibrarySource {
 			for (const a of settled) awaiting.delete(a)
 			Promise.resolve().then(() => settle(settled, itemRowIds))
 		})
-		const timeout = setTimeout(() => settle([...awaiting], new Set()), ITEM_ROW_ARRIVAL_TIMEOUT_MS)
+		const timeout = setTimeout(() => settle([...awaiting], new Set()), ROW_ARRIVAL_TIMEOUT_MS)
+		const cancel = () => {
+			stop()
+			clearTimeout(timeout)
+			this.waits.delete(cancel)
+		}
+		this.waits.add(cancel)
 	}
 
 	private releaseLocalThumbnails(itemRowIds: string[]) {
@@ -930,7 +942,11 @@ export class TldrawAppLibrariesSource implements LibrarySource {
 	}
 
 	private whenLibraryRowArrives(id: string) {
-		return this.whenTrue('library row arrives', () => this.hasLibraryRow(id))
+		return this.whenTrue(
+			'library row arrives',
+			() => this.hasLibraryRow(id),
+			ROW_ARRIVAL_TIMEOUT_MS
+		)
 	}
 
 	// The library's synced item rows, empty until its items are asked for.
@@ -950,14 +966,26 @@ export class TldrawAppLibrariesSource implements LibrarySource {
 		return true
 	}
 
-	private whenTrue(name: string, isTrue: () => boolean) {
-		if (isTrue()) return Promise.resolve()
-		return new Promise<void>((resolve) => {
+	// Resolves with true once it is, or with false after `timeoutMs`. Never settles once the source is
+	// thrown away.
+	private whenTrue(name: string, isTrue: () => boolean, timeoutMs?: number) {
+		if (isTrue()) return Promise.resolve(true)
+		return new Promise<boolean>((resolve) => {
+			const settle = (value: boolean) => {
+				cancel()
+				resolve(value)
+			}
 			const stop = react(name, () => {
-				if (!isTrue()) return
-				stop()
-				resolve()
+				if (isTrue()) settle(true)
 			})
+			const timeout =
+				timeoutMs === undefined ? undefined : setTimeout(() => settle(false), timeoutMs)
+			const cancel = () => {
+				stop()
+				clearTimeout(timeout)
+				this.waits.delete(cancel)
+			}
+			this.waits.add(cancel)
 		})
 	}
 

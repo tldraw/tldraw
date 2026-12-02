@@ -727,6 +727,36 @@ describe('TldrawAppLibrariesSource', () => {
 				expect(backend.fetch.mock.calls.at(-1)![0]).toBe(`/api/app/libraries/${rowId(kit.id)}/copy`)
 			})
 
+			it("drops a copy whose row hasn't arrived after a minute, and what waits on it", async () => {
+				const { backend, source } = setUp()
+				const kit = await source.createLibrary('Kit')
+				await added(source.addItem(kit.id, { name: 'Star', content }))
+				vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+				backend.holdWorkerRows()
+				const copy = await source.copyLibrary(kit.id, 'acme')
+				const arriving = source.waitForLibraryRow(copy.id)
+				await vi.advanceTimersByTimeAsync(59_999)
+				expect(source.getLibraries().map((library) => library.id)).toContain(copy.id)
+				await vi.advanceTimersByTimeAsync(1)
+				expect(source.getLibraries().map((library) => library.id)).toEqual([kit.id])
+				expect(source.getItems(copy.id)).toEqual([])
+				expect(await arriving).toBe(false)
+			})
+
+			it('stops waiting for rows when thrown away', async () => {
+				vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+				const { backend, source } = setUp()
+				const kit = await source.createLibrary('Kit')
+				const other = await source.createLibrary('Other')
+				backend.holdWorkerRows()
+				await added(source.addItem(kit.id, { content, thumbnail: png() }))
+				await source.copyLibrary(other.id, 'acme')
+				await vi.advanceTimersByTimeAsync(0)
+				expect(vi.getTimerCount()).toBe(2)
+				source.dispose()
+				expect(vi.getTimerCount()).toBe(0)
+			})
+
 			it('keeps an item whose row arrives in time', async () => {
 				vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
 				const { backend, source } = setUp()
