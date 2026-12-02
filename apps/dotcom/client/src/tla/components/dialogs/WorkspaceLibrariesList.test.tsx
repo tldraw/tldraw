@@ -2,6 +2,7 @@ import {
 	InMemoryLibrarySource,
 	LibraryItemRecordType,
 	LibraryRecordType,
+	type LibrarySource,
 	type TLLibraryItemContent,
 	type TLLibraryThumbnail,
 } from '@tldraw/libraries'
@@ -59,7 +60,13 @@ const content: TLLibraryItemContent = {
 	},
 }
 
-function render(thumbnails: (TLLibraryThumbnail | undefined)[], { fileCount = 1 } = {}) {
+function render(
+	thumbnails: (TLLibraryThumbnail | undefined)[],
+	{
+		fileCount = 1,
+		resolveThumbnail,
+	}: { fileCount?: number; resolveThumbnail?: LibrarySource['resolveThumbnail'] } = {}
+) {
 	const library = LibraryRecordType.create({ name: 'Icons', ownerId: 'workspace' })
 	mocks.libraryRows = [{ id: library.id.slice('library:'.length), isDefault: false, fileCount }]
 	const indexes = getIndices(thumbnails.length)
@@ -75,6 +82,7 @@ function render(thumbnails: (TLLibraryThumbnail | undefined)[], { fileCount = 1 
 		},
 		can: () => false,
 	})
+	if (resolveThumbnail) Object.assign(source, { resolveThumbnail })
 	container = document.createElement('div')
 	document.body.appendChild(container)
 	root = createRoot(container)
@@ -112,6 +120,20 @@ it('shows no more than four thumbnails', () => {
 it("picks each thumbnail's image for the app's colour scheme", () => {
 	mocks.theme = 'dark'
 	expect(renderList([{ light: 'light.png', dark: 'dark.png' }])[0]).toBe('dark.png')
+})
+
+it('asks the source for thumbnails sized for the tiles', () => {
+	render([{ light: 'light.png', dark: 'dark.png' }, undefined], {
+		resolveThumbnail: (item, { colorMode, width }) =>
+			item.thumbnail ? `${colorMode}-${width}.png` : null,
+	})
+	const tiles = [...container.querySelectorAll('[aria-hidden] > span')]
+	expect(tiles.map((tile) => tile.querySelector('img')?.getAttribute('src'))).toEqual([
+		'light-128.png',
+		undefined,
+		undefined,
+		undefined,
+	])
 })
 
 it("notes a library that isn't in any file", () => {
