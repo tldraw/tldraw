@@ -1117,6 +1117,60 @@ describe("items in Browse's library view", () => {
 		expect(dialog.querySelector('[aria-label="Item options"]')).toBeNull()
 		expect(dialog.querySelector('button.tlui-libraries-details__name')).toBeNull()
 	})
+
+	it("fetches a host entry's items once, though the host lists a new entry each time", async () => {
+		const getItems = vi.fn(async () => [{ id: 'star', name: 'Star' }])
+		const source = new InMemoryLibrarySource()
+		const container = await renderPanel(source, () => [
+			{
+				id: 'public',
+				label: 'Public libraries',
+				entries: [
+					{
+						id: 'doodles',
+						name: 'Doodles',
+						itemCount: 1,
+						previews: [],
+						added: false,
+						canAdd: true,
+						add: async () => LibraryRecordType.createId('doodles'),
+						getItems: () => getItems(),
+					},
+				],
+			},
+		])
+		await openBrowse(container)
+		await viewLibrary('Doodles')
+		await browseTile('Star')
+
+		await act(async () => void (await source.createLibrary('Another')))
+		await settle()
+		expect(getItems).toHaveBeenCalledTimes(1)
+	})
+
+	it("doesn't call a source library empty while its items load", async () => {
+		const shapes = makeLibrary('Shapes', ['Box'])
+		const source = new LazySource({
+			initial: {
+				libraries: [shapes.library],
+				items: shapes.items,
+				contents: Object.fromEntries(shapes.items.map((item) => [item.id, emptyContent])),
+			},
+			shownInDocument: [{ libraryId: shapes.library.id, placement: 'added' }],
+		})
+		const container = await renderPanel(source, () => [])
+		await openBrowse(container)
+		await viewLibrary('Shapes')
+		await vi.waitFor(() =>
+			expect(
+				document.querySelector('.tlui-libraries-browse__items[aria-busy="true"]')
+			).not.toBeNull()
+		)
+		expect(document.querySelector('.tlui-libraries-browse__empty--view')).toBeNull()
+
+		act(() => source.finish(shapes.library.id))
+		await browseTile('Box')
+	})
 })
 
 it("treats a host's added entry as the source's library it's added as, with that library's menu and rename", async () => {

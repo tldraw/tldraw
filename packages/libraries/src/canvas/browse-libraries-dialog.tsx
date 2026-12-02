@@ -956,6 +956,11 @@ function SourceLibraryView({
 	useEffect(() => {
 		if (source.loadItems) source.loadItems(libraryId)
 	}, [source, libraryId])
+	const loading = useValue(
+		'library items loading',
+		() => !!source.isLoadingItems && source.isLoadingItems(libraryId),
+		[source, libraryId]
+	)
 	const [element, setElement] = useState<HTMLElement | null>(null)
 	const urls = useLibraryThumbnailUrls(source, items, { container: element })
 	const placement = useSourcePlacement(source, libraryId)
@@ -990,11 +995,15 @@ function SourceLibraryView({
 	return (
 		<LibraryView
 			name={library.name}
-			items={items.map((item) => ({
-				id: item.id,
-				name: item.name,
-				thumbnailUrl: urls[item.id] ?? undefined,
-			}))}
+			items={
+				loading && items.length === 0
+					? undefined
+					: items.map((item) => ({
+							id: item.id,
+							name: item.name,
+							thumbnailUrl: urls[item.id] ?? undefined,
+						}))
+			}
 			itemActions={itemActions}
 			itemsRef={setElement}
 			placement={placement}
@@ -1014,11 +1023,18 @@ function HostLibraryView({ entry, onBack }: { entry: LibraryBrowseEntry; onBack(
 	const colorMode = useValue('color mode', () => editor.getColorMode(), [editor])
 	const placement = useHostPlacement(entry)
 	const [loaded, setLoaded] = useState<LibraryBrowseEntryItem[]>()
-	const getItems = entry.getItems
+	// A host may hand over a new `getItems` each time it lists its groups, so the fetch is keyed on
+	// the library rather than on the function.
+	const getItems = useRef(entry.getItems)
+	useLayoutEffect(() => {
+		getItems.current = entry.getItems
+	})
+	const entryId = entry.id
+	const canGetItems = !!entry.getItems
 	useEffect(() => {
-		if (!getItems) return
+		if (!getItems.current) return
 		let cancelled = false
-		getItems().then(
+		getItems.current().then(
 			(items) => {
 				if (!cancelled) setLoaded(items)
 			},
@@ -1029,7 +1045,7 @@ function HostLibraryView({ entry, onBack }: { entry: LibraryBrowseEntry; onBack(
 		return () => {
 			cancelled = true
 		}
-	}, [getItems, addToast, msg])
+	}, [entryId, canGetItems, addToast, msg])
 	const items = useMemo(
 		() =>
 			loaded &&
