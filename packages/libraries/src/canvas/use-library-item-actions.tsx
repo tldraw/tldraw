@@ -144,13 +144,15 @@ export function useLibraryItemActions(
 					)
 					return movedId
 				},
-				() => {
-					showChangeError(msg(messages.moveErrorTitle))
+				(error) => {
+					const tooNew = getContentTooNewToast(error, msg)
+					if (tooNew) addToast(tooNew)
+					else showChangeError(msg(messages.moveErrorTitle))
 					return undefined
 				}
 			)
 		},
-		[source, moveTargets, msg, showDone, showChangeError]
+		[source, moveTargets, addToast, msg, showDone, showChangeError]
 	)
 	const copy = useCallback(
 		(itemId: TLLibraryItemId, toLibraryId: TLLibraryId) => {
@@ -191,7 +193,10 @@ export function useLibraryItemActions(
 		(itemId: TLLibraryItemId) => {
 			const item = getItem(itemId)
 			if (!item) return
-			const library = source.getLibraries().find((c) => c.id === libraryId)?.name ?? ''
+			// The library may be one that isn't in the document yet, browsed before being added.
+			const available = source.getAvailableLibraries ? source.getAvailableLibraries() : []
+			const library =
+				[...source.getLibraries(), ...available].find((c) => c.id === libraryId)?.name ?? ''
 			addDialog({
 				component: ({ onClose }) => (
 					<ConfirmDeleteDialog

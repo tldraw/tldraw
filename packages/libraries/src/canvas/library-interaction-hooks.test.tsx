@@ -433,6 +433,22 @@ describe('useLibraryItemActions', () => {
 		await flush()
 		expect(source.getItems(shapes.id)).toEqual([])
 	})
+
+	it('names a library that is not in the document yet when deleting from it', async () => {
+		const kit = LibraryRecordType.create({ name: 'Kit' })
+		const source = new InMemoryLibrarySource({
+			initial: { libraries: [shapes, kit], items: [], contents: {} },
+			shownInDocument: [{ libraryId: shapes.id, placement: 'added' }],
+		})
+		const bolt = await source.addItem(kit.id, { name: 'Bolt', content: makeContent() })
+		expect(source.getLibraries().map((l) => l.id)).toEqual([shapes.id])
+		const actions = renderHook(() => ({
+			dialogs: useDialogs().dialogs,
+			...useLibraryItemActions(source, kit.id),
+		}))
+		act(() => actions().requestDelete(bolt.id))
+		expect(renderDialog(actions().dialogs.get()[0])).toContain('Delete “Bolt” from “Kit”?')
+	})
 })
 
 describe('useLibraryActions', () => {
