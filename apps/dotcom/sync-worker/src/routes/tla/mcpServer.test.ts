@@ -711,6 +711,7 @@ describe('search_boards', () => {
 		name: 'Roadmap',
 		// A board the caller made: arrival and creation are the same moment.
 		matched: 0,
+		sortedAt: 1_700_000_000_000,
 		arrivedAt: 1_700_000_000_000,
 		createdAt: 1_700_000_000_000,
 		updatedAt: 1_700_000_500_000,
@@ -723,6 +724,7 @@ describe('search_boards', () => {
 		const result = await callTool('search_boards', { query: 'road' }, makeEnv(), 'user_abc')
 		expect(searchAccessibleBoards).toHaveBeenCalledWith(expect.anything(), 'user_abc', {
 			terms: ['road'],
+			sort: 'updatedAt',
 			cursor: null,
 		})
 		expect(JSON.parse(result.content[0].text)).toMatchObject({
@@ -741,10 +743,33 @@ describe('search_boards', () => {
 	// The cursor a caller hands back must reach the query, or every page is page one.
 	it('passes a decoded cursor through to the query', async () => {
 		vi.mocked(searchAccessibleBoards).mockResolvedValue([])
-		await callTool('search_boards', { cursor: btoa('0:1700000000000:board-9:') })
+		await callTool('search_boards', { cursor: btoa('0:1700000000000:board-9::updatedAt') })
 		expect(searchAccessibleBoards).toHaveBeenCalledWith(expect.anything(), expect.any(String), {
 			terms: [],
-			cursor: { matched: 0, arrivedAt: 1_700_000_000_000, id: 'board-9' },
+			sort: 'updatedAt',
+			cursor: { matched: 0, sortedAt: 1_700_000_000_000, id: 'board-9' },
+		})
+	})
+
+	it('passes the sort through to the query and into the next cursor', async () => {
+		const rows = Array.from({ length: 21 }, (_, i) => ({
+			...ROW,
+			id: `board-${i}`,
+			sortedAt: ROW.arrivedAt - i,
+		}))
+		vi.mocked(searchAccessibleBoards).mockResolvedValue(rows)
+		const first = await callTool('search_boards', { sort: 'addedAt' })
+		expect(searchAccessibleBoards).toHaveBeenLastCalledWith(expect.anything(), expect.any(String), {
+			terms: [],
+			sort: 'addedAt',
+			cursor: null,
+		})
+		const { nextCursor } = JSON.parse(first.content[0].text)
+		await callTool('search_boards', { sort: 'addedAt', cursor: nextCursor })
+		expect(searchAccessibleBoards).toHaveBeenLastCalledWith(expect.anything(), expect.any(String), {
+			terms: [],
+			sort: 'addedAt',
+			cursor: { matched: 0, sortedAt: ROW.arrivedAt - 19, id: 'board-19' },
 		})
 	})
 
@@ -805,12 +830,12 @@ describe('search_boards', () => {
 			)
 		)
 		const search = off.tools.find((tool: any) => tool.name === 'search_boards')
-		expect(Object.keys(search.inputSchema.properties)).toEqual(['cursor'])
+		expect(Object.keys(search.inputSchema.properties)).toEqual(['sort', 'cursor'])
 		expect(search.description).toContain('not available on this deployment')
 
 		const on = await rpcResult(await mcpServer(makeRpcRequest('tools/list'), makeEnv()))
 		const searchOn = on.tools.find((tool: any) => tool.name === 'search_boards')
-		expect(Object.keys(searchOn.inputSchema.properties)).toEqual(['query', 'cursor'])
+		expect(Object.keys(searchOn.inputSchema.properties)).toEqual(['query', 'sort', 'cursor'])
 	})
 
 	// Matching nothing is a normal answer. Flagged as an error, a model retries it.
@@ -833,6 +858,7 @@ describe('search_boards', () => {
 		expect(result.isError).toBeUndefined()
 		expect(searchAccessibleBoards).toHaveBeenCalledWith(expect.anything(), 'user_abc', {
 			terms: [],
+			sort: 'updatedAt',
 			cursor: null,
 		})
 	})
