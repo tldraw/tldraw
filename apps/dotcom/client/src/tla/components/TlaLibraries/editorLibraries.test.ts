@@ -190,6 +190,34 @@ describe('getEditorLibraries', () => {
 		expect(backend.watchFileLibraries).toHaveBeenCalledTimes(1)
 	})
 
+	it("offers no new library to a guest editing a file in a workspace they aren't in, but saves to their own", async () => {
+		const { backend, libraries, source } = setUp()
+		libraries.ensureDefaultLibrary()
+		backend.fileWorkspaces.set(new Map([['file-a', 'elsewhere']]))
+		const offered = source.getNewLibraryOwnerIds?.() ?? []
+		expect(offered).toEqual(['elsewhere'])
+		expect(offered.filter((ownerId) => source.can('createLibrary', { ownerId }))).toEqual([])
+		expect(source.can('createLibrary')).toBe(false)
+		expect(source.can('createLibrary', { ownerId: source.getDefaultOwnerId!()! })).toBe(false)
+		await expect(source.createLibrary('Kit')).rejects.toThrow()
+		const summary = {
+			id: 'doodles',
+			name: 'Doodles',
+			version: 1,
+			itemCount: 1,
+			itemNames: [],
+			previews: [],
+		}
+		const group = getStarterPackBrowseGroup(source, [summary], 'Public', () => {})
+		expect(group.entries[0].canAdd).toBe(false)
+		expect(
+			source
+				.getLibraries()
+				.filter((library) => source.can('addItem', library.id))
+				.map(({ name }) => name)
+		).toEqual(['My stash', 'This file'])
+	})
+
 	it("creates a library in another of the user's workspaces when asked", async () => {
 		const { editor, source } = setUp()
 		const library = await source.createLibrary('Acme kit', { ownerId: 'acme' })
