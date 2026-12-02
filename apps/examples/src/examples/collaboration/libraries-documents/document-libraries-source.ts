@@ -43,7 +43,7 @@ export class DocumentLibrariesSource implements LibrarySource {
 
 	getLibraryPlacement(libraryId: TLLibraryId) {
 		if (libraryId === this.defaultLibraryId) return 'default'
-		return this.added.get().has(libraryId) ? 'added' : undefined
+		return this.getAddedIds().includes(libraryId) ? 'added' : undefined
 	}
 
 	getAvailableLibraries() {
