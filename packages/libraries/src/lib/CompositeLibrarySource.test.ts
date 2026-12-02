@@ -548,6 +548,22 @@ describe('CompositeLibrarySource', () => {
 		expect(withoutMoving.moveItem).toBeUndefined()
 	})
 
+	it("refuses to move an item within a part that can't move items", async () => {
+		const unmovable = Object.assign(new InMemoryLibrarySource({ id: 'unmovable' }), {
+			moveItem: undefined,
+		})
+		const source = new CompositeLibrarySource({
+			parts: [
+				{ owner: personal, source: unmovable },
+				{ owner: acme, source: new InMemoryLibrarySource({ id: 'team' }) },
+			],
+		})
+		const from = await source.createLibrary('Kit', { ownerId: 'home' })
+		const to = await source.createLibrary('Other kit', { ownerId: 'home' })
+		const item = await added(source.addItem(from.id, { name: 'Star', content: content('star') }))
+		await expect(source.moveItem!(item.id, to.id)).rejects.toThrow(LibraryPermissionError)
+	})
+
 	describe('resolveThumbnail', () => {
 		const icons = LibraryRecordType.createId('icons')
 		const star = LibraryItemRecordType.create({
@@ -668,12 +684,14 @@ describe('CompositeLibrarySource shown in a document', () => {
 		)
 	})
 
-	it("never offers moving a library of a part that can't move libraries", () => {
+	it("never offers moving, adding or removing a library through a part that can't", () => {
 		const permissive = Object.assign(shared(), { can: () => true })
 		const source = new CompositeLibrarySource({ parts: [{ owner: tldraw, source: permissive }] })
 		expect(source.can('renameLibrary', wireframing)).toBe(true)
 		expect(source.can('moveLibraryUp', wireframing)).toBe(false)
 		expect(source.can('moveLibraryDown', wireframing)).toBe(false)
+		expect(source.can('addLibraryToDocument', wireframing)).toBe(false)
+		expect(source.can('removeLibraryFromDocument', wireframing)).toBe(false)
 	})
 
 	it("lists each part's owners for new libraries, a fixed-owner part as its owner", () => {

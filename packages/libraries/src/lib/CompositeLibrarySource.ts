@@ -294,13 +294,15 @@ export class CompositeLibrarySource implements LibrarySource {
 		if (typeof target === 'string') {
 			const source = this.partByLibrary$.get().get(target)?.source
 			if (!source) return false
-			// A part may say yes to a move it has no way to make.
+			// A part may say yes to a change it has no way to make.
 			if (
 				(action === 'moveLibraryUp' || action === 'moveLibraryDown') &&
 				!source.moveLibraryInDocument
 			) {
 				return false
 			}
+			if (action === 'addLibraryToDocument' && !source.addLibraryToDocument) return false
+			if (action === 'removeLibraryFromDocument' && !source.removeLibraryFromDocument) return false
 			return source.can(action, target)
 		}
 		const part = this.findOwnerPart(target.ownerId)
@@ -400,7 +402,7 @@ export class CompositeLibrarySource implements LibrarySource {
 		const { part: from, item } = this.getItemPart(itemId)
 		const to = this.getLibraryPart(toLibraryId)
 		if (from === to) {
-			if (!from.source.moveItem) throw new Error(`Source ${from.source.id} can't move items`)
+			if (!from.source.moveItem) throw new LibraryPermissionError('updateItem', item.libraryId)
 			return from.source.moveItem(itemId, toLibraryId)
 		}
 		if (!from.source.can('deleteItem', item.libraryId)) {
