@@ -93,7 +93,6 @@ export {
 	type ItemGridProps,
 	type ItemGridTileProps,
 } from './ui/item-grid'
-export { BoardIcon, type BoardIconProps } from './ui/board-icon'
 export { getItemMenuId, ItemMenu, type ItemMenuProps } from './ui/item-menu'
 export { ItemTile, type ItemTileProps } from './ui/item-tile'
 export {

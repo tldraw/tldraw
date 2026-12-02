@@ -17,7 +17,6 @@ import { LibraryRecordType } from '@tldraw/tlschema';
 import { ReactNode } from 'react';
 import { RecordType } from 'tldraw';
 import { RefObject } from 'react';
-import type { SVGProps } from 'react';
 import type { TLContent } from '@tldraw/editor';
 import { TLContent as TLContent_2 } from 'tldraw';
 import { TLI18nMessage } from 'tldraw';
@@ -30,8 +29,6 @@ import { TLLibraryItemId as TLLibraryItemId_2 } from 'tldraw';
 import { TLLibraryThumbnail } from '@tldraw/tlschema';
 import { TLLibraryThumbnail as TLLibraryThumbnail_2 } from 'tldraw';
 import { TLShapeId } from 'tldraw';
-import type { TLUiIconJsx } from 'tldraw';
-import type { TLUiIconType } from 'tldraw';
 import { TLUiQuickActionsProps } from 'tldraw';
 import { TLUiToastsContextType } from 'tldraw';
 import type { VecLike } from 'tldraw';
@@ -63,13 +60,6 @@ export interface AddToLibraryMenuItemProps {
     prepareItemContent?: PrepareItemContent;
     // (undocumented)
     source: LibrarySource;
-}
-
-// @public
-export function BoardIcon(props: BoardIconProps): JSX.Element;
-
-// @public (undocumented)
-export interface BoardIconProps extends SVGProps<SVGSVGElement> {
 }
 
 // @public
@@ -884,7 +874,6 @@ export interface TLLibraryItemPlacement {
 
 // @public
 export interface TLLibraryOwner {
-    icon?: Exclude<string, TLUiIconType> | TLUiIconJsx | TLUiIconType;
     // (undocumented)
     id: string;
     // (undocumented)

@@ -1,6 +1,5 @@
 import type { TLLibrary, TLLibraryId, TLLibraryItemId, TLLibraryThumbnail } from '@tldraw/tlschema'
 import type { IndexKey, JsonObject } from '@tldraw/utils'
-import type { TLUiIconJsx, TLUiIconType } from 'tldraw'
 import type { TLLibraryItem, TLLibraryItemContent } from './schema'
 
 /**
@@ -51,8 +50,6 @@ export type TLLibraryPlacement = 'housed' | 'added' | 'default' | 'document'
 export interface TLLibraryOwner {
 	id: string
 	name: string
-	/** Shown before the owner's name in the libraries panel's menus. */
-	icon?: TLUiIconType | Exclude<string, TLUiIconType> | TLUiIconJsx
 }
 
 /**
