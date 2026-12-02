@@ -27,10 +27,13 @@ export function ItemTile({
 }: ItemTileProps) {
 	const [loadedUrl, setLoadedUrl] = useState<string>()
 	const [failedUrl, setFailedUrl] = useState<string>()
-	// Without a thumbnail there's nothing to keep showing while the next one loads.
-	if (!thumbnailUrl && (loadedUrl || failedUrl)) {
-		setLoadedUrl(undefined)
+	const [lastUrl, setLastUrl] = useState(thumbnailUrl)
+	if (thumbnailUrl !== lastUrl) {
+		setLastUrl(thumbnailUrl)
+		// A URL that failed before may load now, e.g. once its upload has finished.
 		setFailedUrl(undefined)
+		// Without a thumbnail there's nothing to keep showing while the next one loads.
+		if (!thumbnailUrl) setLoadedUrl(undefined)
 	}
 	const shownUrl = thumbnailUrl && loadedUrl
 	const failed = !!thumbnailUrl && thumbnailUrl === failedUrl
