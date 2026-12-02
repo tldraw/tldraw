@@ -24,6 +24,17 @@ export interface LibrariesPanelHeaderCreate {
 	onCreate(ownerId?: string): void
 }
 
+/**
+ * The labels for the {@link LibrariesPanel}'s search, for its header's button and
+ * {@link LibrariesSearch} field.
+ * @public
+ */
+export interface LibrariesPanelHeaderSearch {
+	/** Names the button and the field. */
+	label: string
+	placeholder: string
+}
+
 /** @public */
 export interface LibrariesPanelHeaderProps {
 	/** The host's items for the panel's ⋯ menu, from {@link LibrariesPanelProps.menuItems}. */
@@ -36,13 +47,10 @@ export interface LibrariesPanelHeaderProps {
 	onBrowse?(): void
 	/**
 	 * For the search button and the field it opens, which filters the panel's items. Left out when
-	 * there are no libraries to search.
+	 * there are no libraries to search. Render a {@link LibrariesSearch} with them, or a field of
+	 * your own that sets {@link librariesSearchQuery}.
 	 */
-	search?: {
-		/** Names the button and the field. */
-		label: string
-		placeholder: string
-	}
+	search?: LibrariesPanelHeaderSearch
 }
 
 /**
@@ -68,6 +76,8 @@ export function LibrariesPanelHeader({
 	)
 	// Opened by the button. A query set some other way shows the field too, without taking focus.
 	const [isOpened, setIsOpened] = useState(false)
+	// Or libraries arriving later would open the field and take focus.
+	if (!search && isOpened) setIsOpened(false)
 	const isSearching = !!search && (isOpened || hasQuery)
 	const searchButton = useRef<HTMLButtonElement>(null)
 	const returnsFocus = useRef(false)
@@ -84,10 +94,8 @@ export function LibrariesPanelHeader({
 					label={search.label}
 					placeholder={search.placeholder}
 					autoFocus={isOpened}
-					onClose={() => {
-						// Only when focus is still in the field: a click elsewhere keeps what it focused.
-						returnsFocus.current =
-							!!document.activeElement && !!document.activeElement.closest('.tlui-libraries-search')
+					onClose={({ returnFocus }) => {
+						returnsFocus.current = returnFocus
 						setIsOpened(false)
 					}}
 				/>

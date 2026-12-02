@@ -26,7 +26,9 @@ export {
 	LibrariesPanelHeader,
 	type LibrariesPanelHeaderCreate,
 	type LibrariesPanelHeaderProps,
+	type LibrariesPanelHeaderSearch,
 } from './canvas/libraries-panel-header'
+export { LibrariesSearch, type LibrariesSearchProps } from './canvas/libraries-search'
 export { LibrariesPanelButton } from './canvas/libraries-panel-button'
 export { LibrariesQuickActions, LibrariesToolbarButton } from './canvas/libraries-quick-actions'
 export {
@@ -69,6 +71,7 @@ export {
 	activeLibraryId,
 	collapsedLibraryIds,
 	librariesPanelOpen,
+	librariesSearchQuery,
 	renamingLibraryId,
 	toggleLibrariesPanel,
 } from './canvas/state'

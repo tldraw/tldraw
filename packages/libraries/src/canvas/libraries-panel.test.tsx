@@ -1296,3 +1296,58 @@ it("opens a library's menu from the keyboard before it has ever been opened", as
 	})
 	await vi.waitFor(() => expect(document.querySelector('.tlui-libraries-menu')).not.toBeNull())
 })
+
+describe('the header search', () => {
+	const searchButton = (container: Element) =>
+		container.querySelector<HTMLButtonElement>('.tlui-libraries-panel__search-button')
+	const openSearch = async (container: Element) => {
+		act(() => searchButton(container)!.click())
+		const input = await findInput(container.querySelector('.tlui-libraries-panel > header')!)
+		await vi.waitFor(() => expect(document.activeElement).toBe(input))
+		return input
+	}
+
+	it('hands focus back to the search button when cleared with the ✕', async () => {
+		const container = await renderPanel(
+			makeSource(InMemoryLibrarySource, [makeLibrary('Shapes', [])])
+		)
+		const input = await openSearch(container)
+		const clear = container.querySelector<HTMLButtonElement>('.tlui-libraries-search__clear')!
+		// As a click on the ✕ does: the empty field blurs towards it, which closes the search.
+		act(() => clear.focus())
+		expect(input.isConnected).toBe(false)
+		await vi.waitFor(() => expect(document.activeElement).toBe(searchButton(container)))
+	})
+
+	it('hands focus back to the search button when the empty field loses focus to nothing', async () => {
+		const container = await renderPanel(
+			makeSource(InMemoryLibrarySource, [makeLibrary('Shapes', [])])
+		)
+		const input = await openSearch(container)
+		act(() => input.blur())
+		await vi.waitFor(() => expect(document.activeElement).toBe(searchButton(container)))
+	})
+
+	it('leaves focus where it went when the empty field loses it to something else', async () => {
+		const container = await renderPanel(
+			makeSource(InMemoryLibrarySource, [makeLibrary('Shapes', [])])
+		)
+		await openSearch(container)
+		const toggle = container.querySelector<HTMLButtonElement>('.tlui-libraries-panel__toggle')!
+		act(() => toggle.focus())
+		await vi.waitFor(() => expect(searchButton(container)).not.toBeNull())
+		expect(document.activeElement).toBe(toggle)
+	})
+
+	it('stays closed when libraries come back after the last one went while it was open', async () => {
+		const shapes = makeLibrary('Shapes', [])
+		const source = makeSource(InMemoryLibrarySource, [shapes])
+		const container = await renderPanel(source)
+		await openSearch(container)
+		await act(() => source.deleteLibrary(shapes.library.id))
+		await vi.waitFor(() => expect(container.querySelector('.tlui-libraries-search')).toBeNull())
+		await act(async () => void (await source.createLibrary('Icons')))
+		await vi.waitFor(() => expect(searchButton(container)).not.toBeNull())
+		expect(container.querySelector('.tlui-libraries-search')).toBeNull()
+	})
+})
