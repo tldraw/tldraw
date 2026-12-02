@@ -5,10 +5,10 @@ author: tldraw
 date: 10/28/2026
 order: 0
 status: published
-last_version: v5.6.1
+last_version: v5.6.2
 ---
 
-So far this release adds a command palette (Cmd/Ctrl+K), task lists in rich text with font-matched checkboxes, lets shapes decide whether they can flip, gates action execution on action predicates across menus and shortcuts, brings multi-comment placement and UI polish to `@tldraw/commenting`, restyles the error screen, improves crop mode, switches sync server templates to `node:sqlite`, and runs agent starter kit actions through tool calls. It also includes bug fixes across text and note shape re-renders, video controls on zoom, arrow binding in locked groups, UI translation loading, icon fallback outside asset providers, `.tldr` asset preservation, media asset handling, frame hit testing, text shape bounds, cursor chat, locked frame shortcuts, screen readers, and the comment composer.
+So far this release adds a command palette (Cmd/Ctrl+K), task lists in rich text with font-matched checkboxes, a "Show tooltips" preference, removes canvas-colored text outlines, lets shapes decide whether they can flip, gates action execution on action predicates across menus and shortcuts, adds `onSessionConnected` to `TLSocketRoom`, brings multi-comment placement and UI polish to `@tldraw/commenting`, restyles the error screen, improves crop mode, switches sync server templates to `node:sqlite`, and runs agent starter kit actions through tool calls. It also includes bug fixes across heading font measurement, tooltip timing, canvas cursors, comment drafts, text and note shape re-renders, video controls on zoom, arrow binding in locked groups, UI translation loading, icon fallback outside asset providers, `.tldr` asset preservation, media asset handling, frame hit testing, text shape bounds, cursor chat, locked frame shortcuts, screen readers, and the comment composer.
 
 ## What's new
 
@@ -22,6 +22,11 @@ You can now write task lists in rich text shapes (text, notes, and shapes with l
 
 ## API changes
 
+- 💥 Remove the `showTextOutline` option from `TextShapeOptions`, `GeoShapeOptions` and `ArrowShapeOptions`. ([#11698](https://github.com/tldraw/tldraw/pull/11698))
+- 💥 Remove the `showTextOutline` prop from `RichTextLabel`, `PlainTextLabel` and `RichTextSVG`. ([#11698](https://github.com/tldraw/tldraw/pull/11698))
+- 💥 Remove the `textShadowLod` editor option. ([#11698](https://github.com/tldraw/tldraw/pull/11698))
+- 💥 Remove the `--tl-text-outline`, `--tl-text-outline-reference`, `--tl-text-outline-a` and `--tl-text-outline-b` CSS variables and the `tl-text__outline` / `tl-text__no-outline` classes. ([#11698](https://github.com/tldraw/tldraw/pull/11698))
+- 💥 Remove the `--tl-color-text-shadow` CSS variable. Tooltips now use `--tl-color-background` for their text color. ([#11698](https://github.com/tldraw/tldraw/pull/11698))
 - 💥 Remove the `val_town` entry from `DEFAULT_EMBED_DEFINITIONS`. Pasting a Val Town link now creates a bookmark instead of an embed shape. ([#11535](https://github.com/tldraw/tldraw/pull/11535))
 - 💥 Remove `embedIcons.val_town` from `@tldraw/assets`. ([#11535](https://github.com/tldraw/tldraw/pull/11535))
 - 💥 Add `ShapeUtil.canFlip(shape)`, which decides whether the flip menu items and shift+H / shift+V act on a single selected shape. It defaults to `false`, so a lone custom shape no longer gets the flip menu items or shortcuts. If your shape changes when flipped (for example it handles negative scale in `onResize`), add `override canFlip() { return true }` to its util. Multi-shape flips are unchanged. ([#11041](https://github.com/tldraw/tldraw/pull/11041))
@@ -50,6 +55,14 @@ You can now write task lists in rich text shapes (text, notes, and shapes with l
 - Add `getFontCheckboxStyle(theme, font)` to convert theme font checkbox definitions to CSS custom properties. ([#11129](https://github.com/tldraw/tldraw/pull/11129))
 - Add an optional `checkboxStyle` prop to `RichTextLabel` and `RichTextSVG`. ([#11129](https://github.com/tldraw/tldraw/pull/11129))
 - Add `checkboxStyle` to `TextShapeUtilDisplayValues`, and `labelCheckboxStyle` to `GeoShapeUtilDisplayValues`, `NoteShapeUtilDisplayValues`, and `ArrowShapeUtilDisplayValues`. ([#11129](https://github.com/tldraw/tldraw/pull/11129))
+- Add `showTooltips` to `TLUserPreferences` and `UserPreferencesManager.getShowTooltips()`. ([#11699](https://github.com/tldraw/tldraw/pull/11699))
+- Add `useShowTooltips()` and `TldrawUiShowTooltipsProvider`. ([#11699](https://github.com/tldraw/tldraw/pull/11699))
+- Add an `informative` prop to `TldrawUiTooltip` for tooltips that should remain visible when tooltips are turned off. ([#11699](https://github.com/tldraw/tldraw/pull/11699))
+- Add `ToggleTooltipsItem`, the `toggle-tooltips` action and UI event, and the `action.toggle-tooltips` / `action.toggle-tooltips.menu` translation keys. ([#11699](https://github.com/tldraw/tldraw/pull/11699))
+- Add the `trustedLinkProtocols` option to `TldrawOptions` to choose which app link protocols open without asking. ([#11686](https://github.com/tldraw/tldraw/pull/11686))
+- Add `onSessionConnected` to `TLSocketRoomOptions`, called once a session completes the connect handshake so the server can immediately send custom messages. ([#11680](https://github.com/tldraw/tldraw/pull/11680))
+- Add `preloadTranslation(locale, assetUrls?)` to load a locale's translations before the UI mounts, and keep translations cached after first load so remounted editors display their language without flashing English. ([#11287](https://github.com/tldraw/tldraw/pull/11287))
+- Add `locale` to `TLUiContextProviderProps` for standalone UI use without an editor. ([#11287](https://github.com/tldraw/tldraw/pull/11287))
 
 ## Improvements
 
@@ -68,6 +81,12 @@ You can now write task lists in rich text shapes (text, notes, and shapes with l
 - Use Node's built-in `node:sqlite` instead of `better-sqlite3` in the Node and socket.io sync server starter templates, removing the need for a native module dependency. ([#11175](https://github.com/tldraw/tldraw/pull/11175))
 - Add task lists to rich text with interactive checkboxes, markdown `[ ]` shortcuts, and checkboxes styled to match the active font. ([#11129](https://github.com/tldraw/tldraw/pull/11129))
 - In `@tldraw/commenting`, comment card actions show on keyboard focus (`:focus-visible`) and leaving an edit via keyboard returns focus to the card's action menu button. ([#11465](https://github.com/tldraw/tldraw/pull/11465))
+- Add a "Show tooltips" preference. Turning it off hides tooltips and native title hints that name controls; informative tooltips that hold extra information still show. ([#11699](https://github.com/tldraw/tldraw/pull/11699))
+- Right-clicking a page in the page menu now opens its menu at the pointer position. ([#11704](https://github.com/tldraw/tldraw/pull/11704))
+- Use checkmarks rather than switches in the comments sidebar's filter menu, matching the preferences menu. ([#11700](https://github.com/tldraw/tldraw/pull/11700))
+- Remove the canvas-colored outline halo around text shapes and shape labels. ([#11698](https://github.com/tldraw/tldraw/pull/11698))
+- Remove unused `react` and `react-dom` peer dependencies from `@tldraw/store`, `@tldraw/tlschema`, and `@tldraw/sync-core`. ([#11681](https://github.com/tldraw/tldraw/pull/11681))
+- Toast icons now use a neutral text color for every severity. ([#11576](https://github.com/tldraw/tldraw/pull/11576))
 
 ## Bug fixes
 
@@ -90,3 +109,8 @@ You can now write task lists in rich text shapes (text, notes, and shapes with l
 - Remove an unused `data-iseditinganything` attribute from `.tlui-layout`, along with the editing-state reactor that set it on iOS and Android. ([#10502](https://github.com/tldraw/tldraw/pull/10502))
 - Fix text and note shapes re-rendering on every selection change, even when their own selected state has not changed. ([#11526](https://github.com/tldraw/tldraw/pull/11526))
 - Fix video controls not appearing or hiding when zooming. ([#11526](https://github.com/tldraw/tldraw/pull/11526))
+- Fix headings in text shapes sometimes wrapping outside their bounds after the page loads due to missing bold font face preloading. ([#11703](https://github.com/tldraw/tldraw/pull/11703))
+- Fix tooltips briefly appearing after the pointer has moved away from a control, and fix `tooltipDelayMs: 0` being ignored. ([#11702](https://github.com/tldraw/tldraw/pull/11702))
+- Fix pressing Escape after posting a comment leaving canvas focus behind, and dismiss unfinished comments or replies with a single Escape press. ([#11549](https://github.com/tldraw/tldraw/pull/11549))
+- Match comments and notifications header dividers and tighten reply composer spacing. ([#11549](https://github.com/tldraw/tldraw/pull/11549))
+- Use the system arrow as the default canvas cursor, so it no longer switches to a different arrow when moving between the canvas and the UI. ([#11254](https://github.com/tldraw/tldraw/pull/11254))
