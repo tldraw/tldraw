@@ -554,6 +554,9 @@ export class CollaboratorsManager {
 }
 
 // @public (undocumented)
+export const commentPermissions: readonly ["add-comment", "react-to-comment", "resolve-comment-thread", "edit-comment", "delete-comment", "delete-comment-thread"];
+
+// @public (undocumented)
 export function ContainerProvider({ container, children }: ContainerProviderProps): JSX.Element;
 
 // @public (undocumented)
@@ -717,7 +720,7 @@ export function DefaultGrid({ x, y, z, size }: TLGridProps): JSX.Element;
 export function defaultI18n(): TLI18n;
 
 // @public
-export const defaultPermissions: readonly ["create-shapes", "edit-shapes", "delete-shapes", "create-page", "edit-page", "delete-page"];
+export const defaultPermissions: readonly ["create-shapes", "edit-shapes", "delete-shapes", "create-page", "edit-page", "delete-page", "add-comment", "react-to-comment", "resolve-comment-thread", "edit-comment", "delete-comment", "delete-comment-thread"];
 
 // @public (undocumented)
 export const DefaultShapeWrapper: ForwardRefExoticComponent<TLShapeWrapperProps & RefAttributes<HTMLDivElement>>;
