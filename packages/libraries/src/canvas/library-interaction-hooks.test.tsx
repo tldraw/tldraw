@@ -452,6 +452,25 @@ describe('useLibraryItemActions', () => {
 })
 
 describe('useLibraryActions', () => {
+	it('asks to delete an empty library without counting its items', async () => {
+		const { source } = await makeSource()
+		const forEmpty = renderHook(() => ({
+			dialogs: useDialogs().dialogs,
+			...useLibraryActions(source, icons),
+		}))
+		act(() => forEmpty().menuActions.onDelete!())
+		expect(renderDialog(forEmpty().dialogs.get()[0])).toContain('Delete “Icons”?')
+
+		const forFull = renderHook(() => ({
+			dialogs: useDialogs().dialogs,
+			...useLibraryActions(source, shapes),
+		}))
+		act(() => forFull().menuActions.onDelete!())
+		expect(renderDialog(forFull().dialogs.get().at(-1)!)).toContain(
+			'Delete “Shapes” and its 1 item?'
+		)
+	})
+
 	it('offers delete for a library inside one added to the document, which stays added', () => {
 		const kit = LibraryRecordType.create({ name: 'Kit' })
 		const inner = LibraryRecordType.create({ name: 'Inner', parentId: kit.id })

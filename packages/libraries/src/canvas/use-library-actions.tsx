@@ -139,10 +139,14 @@ export function useLibraryActions(source: LibrarySource, library: TLLibrary): Li
 			component: ({ onClose }) => (
 				<ConfirmDeleteDialog
 					title={msg(messages.deleteTitle)}
-					body={msg(housed ? messages.deleteHousedBody : messages.deleteBody, {
-						name: library.name,
-						count,
-					})}
+					body={msg(
+						count === 0
+							? messages.deleteEmptyBody
+							: housed
+								? messages.deleteHousedBody
+								: messages.deleteBody,
+						{ name: library.name, count }
+					)}
 					onClose={onClose}
 					onConfirm={() => source.deleteLibrary(libraryId).catch(showError)}
 				/>
