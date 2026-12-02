@@ -400,7 +400,6 @@
 	"libraries.library-error.title": "Couldn't change library",
 	"libraries.library-menu.add-to-document": "Add to file",
 	"libraries.library-menu.copy": "Copy to",
-	"libraries.library-menu.create": "New library",
 	"libraries.library-menu.delete": "Delete",
 	"libraries.library-menu.move-down": "Move down",
 	"libraries.library-menu.move-up": "Move up",

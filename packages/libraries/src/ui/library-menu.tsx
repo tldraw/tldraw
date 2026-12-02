@@ -12,7 +12,6 @@ import { MenuRoot } from './menu-root'
 
 const messages = defineMessages({
 	moreOptions: { id: 'libraries.library-menu.title', defaultMessage: 'Library options' },
-	create: { id: 'libraries.library-menu.create', defaultMessage: 'New library' },
 	rename: { id: 'libraries.library-menu.rename', defaultMessage: 'Rename' },
 	delete: { id: 'libraries.library-menu.delete', defaultMessage: 'Delete' },
 	addToDocument: { id: 'libraries.library-menu.add-to-document', defaultMessage: 'Add to file' },
@@ -57,7 +56,6 @@ export interface LibraryMenuProps {
 	 */
 	trigger?: 'button' | 'none'
 	/** Leave out any action the source doesn't allow; the menu hides it. */
-	onCreate?(): void
 	onRename?(): void
 	onDelete?(): void
 	/** Shows the library in the document. */
@@ -88,7 +86,6 @@ export interface LibraryMenuProps {
 export function LibraryMenu({
 	id,
 	trigger = 'button',
-	onCreate: create,
 	onRename: rename,
 	onDelete: remove,
 	onAddToDocument: addToDocument,
@@ -101,7 +98,6 @@ export function LibraryMenu({
 }: LibraryMenuProps) {
 	const msg = useTranslation()
 	if (
-		!create &&
 		!rename &&
 		!remove &&
 		!addToDocument &&
@@ -129,7 +125,6 @@ export function LibraryMenu({
 					{addToDocument && (
 						<MenuItem label={msg(messages.addToDocument)} onClick={addToDocument} />
 					)}
-					{create && <MenuItem label={msg(messages.create)} onClick={create} />}
 					{rename && <MenuItem label={msg(messages.rename)} onClick={rename} />}
 					{moveUp && <MenuItem label={msg(messages.moveUp)} onClick={moveUp} />}
 					{moveDown && <MenuItem label={msg(messages.moveDown)} onClick={moveDown} />}

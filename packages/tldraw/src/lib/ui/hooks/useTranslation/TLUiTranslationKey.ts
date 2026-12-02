@@ -404,7 +404,6 @@ export type TLUiTranslationKey =
 	| 'libraries.library-error.title'
 	| 'libraries.library-menu.add-to-document'
 	| 'libraries.library-menu.copy'
-	| 'libraries.library-menu.create'
 	| 'libraries.library-menu.delete'
 	| 'libraries.library-menu.move-down'
 	| 'libraries.library-menu.move-up'

@@ -541,10 +541,6 @@
 	color: var(--tl-color-text-3);
 }
 
-.tlui-libraries-menu__item--danger {
-	color: var(--tl-color-danger);
-}
-
 /* Watched to tell when the section's header is stuck: see LibrarySection. */
 .tlui-libraries-section__top {
 	position: absolute;

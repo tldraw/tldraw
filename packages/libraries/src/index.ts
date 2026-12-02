@@ -87,15 +87,7 @@ export {
 	type LibraryMenuProps,
 	type LibraryMenuSort,
 } from './ui/library-menu'
-export {
-	ItemGrid,
-	ItemGridItems,
-	ItemGridTile,
-	type ItemGridItem,
-	type ItemGridItemsProps,
-	type ItemGridProps,
-	type ItemGridTileProps,
-} from './ui/item-grid'
+export { ItemGrid, ItemGridTile, type ItemGridProps, type ItemGridTileProps } from './ui/item-grid'
 export { getItemMenuId, ItemMenu, type ItemMenuProps } from './ui/item-menu'
 export { ItemTile, type ItemTileProps } from './ui/item-tile'
 export {
