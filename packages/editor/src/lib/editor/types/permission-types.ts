@@ -58,7 +58,7 @@ export const commentPermissions = [
  *
  * @public
  */
-export const defaultPermissions = [
+export const allPermissions = [
 	...shapePermissions,
 	...pagePermissions,
 	...commentPermissions,
