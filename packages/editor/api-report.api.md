@@ -714,6 +714,9 @@ export function DefaultGrid({ x, y, z, size }: TLGridProps): JSX.Element;
 // @public
 export function defaultI18n(): TLI18n;
 
+// @public
+export const defaultPermissions: readonly ["create-shapes", "edit-shapes", "delete-shapes", "create-page", "edit-page", "delete-page"];
+
 // @public (undocumented)
 export const DefaultShapeWrapper: ForwardRefExoticComponent<TLShapeWrapperProps & RefAttributes<HTMLDivElement>>;
 
@@ -2775,6 +2778,9 @@ export abstract class OverlayUtil<T extends TLOverlay = TLOverlay> {
     static type: string;
 }
 
+// @public (undocumented)
+export const pagePermissions: readonly ["create-page", "edit-page", "delete-page"];
+
 // @public
 export function parseDeepLinkString(deepLinkString: string): TLDeepLink;
 
@@ -3081,6 +3087,9 @@ export function setRuntimeOverrides(input: Partial<typeof runtime>): void;
 
 // @public (undocumented)
 export function setUserPreferences(user: TLUserPreferences): void;
+
+// @public (undocumented)
+export const shapePermissions: readonly ["create-shapes", "edit-shapes", "delete-shapes"];
 
 // @public (undocumented)
 export abstract class ShapeUtil<Shape extends TLShape = TLShape> {
