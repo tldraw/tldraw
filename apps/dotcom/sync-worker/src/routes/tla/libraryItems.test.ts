@@ -32,9 +32,10 @@ const CONTENT_KEY = 'library-items/content_1111222233334444/content.json'
 const png = () => new Blob([new Uint8Array([1])], { type: 'image/png' })
 
 // The library and the user's role, no item with the ids, its item count, the queued deletes, the
-// library's lock and its count again, then the inserted rows' ids.
+// library's lock and its count again, its highest item index (none), then the inserted rows' ids.
 const adding = (access: unknown, ids = [ITEM_ID]) => [
 	[access],
+	[],
 	[],
 	[],
 	[],
@@ -723,6 +724,28 @@ describe('addLibraryItems', () => {
 		expect(order).toEqual([...order].sort((a, b) => a - b))
 		expect(parameters).toEqual(expect.arrayContaining(['First', 'Second', 'Third']))
 		vi.restoreAllMocks()
+	})
+
+	it("gives added items indexes after the library's highest, under its lock", async () => {
+		const ids = [OTHER_ID, ITEM_ID]
+		const results = adding(libraryAccess(W, 'member'), ids)
+		results[6] = [{ index: 'a5' }]
+		const fake = mockPool(results)
+		const response = await addLibraryItems(addRequest([valid(ids[0]), valid(ids[1])]), makeEnv())
+
+		expect(response.status).toBe(200)
+		const body = (await response.json()) as { items: { id: string; index: string }[] }
+		expect(body.items.map((item) => [item.id, item.index])).toEqual([
+			[ids[0], 'a6'],
+			[ids[1], 'a7'],
+		])
+		const sqls = fake.queries.map((q) => q.sql)
+		const lock = sqls.findIndex((sql) => sql.endsWith('for no key update'))
+		const highest = sqls.findIndex((sql) => sql.includes('max("index")'))
+		expect(lock).toBeGreaterThan(-1)
+		expect(highest).toBeGreaterThan(lock)
+		const insert = fake.queries.find((q) => q.sql.startsWith('insert into "library_item" '))!
+		expect(insert.parameters).toEqual(expect.arrayContaining(['a6', 'a7']))
 	})
 
 	it('stores a few items at a time', async () => {

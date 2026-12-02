@@ -70,8 +70,8 @@ describeMaybe('library_item_object effect_outbox trigger', () => {
 
 	async function addItem(id: string, libraryId: string, objects: [string, string][]) {
 		await client.query(
-			`INSERT INTO library_item ("id", "libraryId", "contentKey", "createdBy", "createdAt", "updatedAt")
-			 VALUES ($1, $2, $3, 'u1', 0, 0)`,
+			`INSERT INTO library_item ("id", "libraryId", "index", "contentKey", "createdBy", "createdAt", "updatedAt")
+			 VALUES ($1, $2, 'a1', $3, 'u1', 0, 0)`,
 			[id, libraryId, objects[0][1]]
 		)
 		for (const [bucket, objectName] of objects) {

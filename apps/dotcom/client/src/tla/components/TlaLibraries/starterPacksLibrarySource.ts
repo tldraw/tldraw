@@ -8,6 +8,7 @@ import {
 	type TLLibraryItemContent,
 	type TLLibraryItemId,
 } from '@tldraw/libraries'
+import { getIndicesAbove } from '@tldraw/utils'
 import { atom, computed } from 'tldraw'
 import { ReadOnlyLibrarySource } from './readOnlyLibrarySource'
 import {
@@ -119,10 +120,12 @@ export class StarterPacksLibrarySource extends ReadOnlyLibrarySource {
 	}
 
 	private listItems(libraryId: TLLibraryId, pack: StarterPackIndex) {
-		const items = pack.items.map((packItem) => {
+		const indexes = getIndicesAbove(null, pack.items.length)
+		const items = pack.items.map((packItem, i) => {
 			const item = LibraryItemRecordType.create({
 				id: LibraryItemRecordType.createId(`starter-pack-${pack.id}-${packItem.id}`),
 				libraryId,
+				index: indexes[i],
 				...(packItem.name === undefined ? {} : { name: packItem.name }),
 				...(packItem.thumbnail === undefined ? {} : { thumbnail: packItem.thumbnail }),
 				...(packItem.meta === undefined ? {} : { meta: packItem.meta }),

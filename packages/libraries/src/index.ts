@@ -140,6 +140,7 @@ export {
 export {
 	LibraryItemContentTooNewError,
 	LibraryItemRecordType,
+	compareLibraryItems,
 	getThumbnailForColorMode,
 	mapThumbnail,
 	parseLibraryItemContent,

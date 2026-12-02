@@ -16,6 +16,7 @@ import {
 	type TLLibraryItemContent,
 	type TLLibraryThumbnailContext,
 } from '@tldraw/libraries'
+import type { IndexKey } from '@tldraw/utils'
 import { react } from 'tldraw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createFakeLibrariesBackend } from './fakeLibrariesBackend'
@@ -1002,6 +1003,7 @@ describe('TldrawAppLibrariesSource', () => {
 		const itemWith = (thumbnail?: string | { light: string; dark: string }) =>
 			LibraryItemRecordType.create({
 				libraryId: LibraryRecordType.createId('kit'),
+				index: 'a1' as IndexKey,
 				...(thumbnail ? { thumbnail } : {}),
 			})
 

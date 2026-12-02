@@ -259,6 +259,8 @@ export const library_item = table('library_item')
 	.columns({
 		id: string(),
 		libraryId: string(),
+		// where it comes among its library's items: a fractional index (IndexKey)
+		index: string(),
 		name: string().optional(),
 		thumbnail: json<TlaLibraryItemThumbnail>().optional(),
 		createdBy: string(),
@@ -276,9 +278,9 @@ export const file_library = table('file_library')
 		libraryId: string(),
 		addedBy: string(),
 		addedAt: number(),
-		// where it comes among the file's libraries once they've been reordered; libraries without
-		// one come after those with
-		sortIndex: number().optional(),
+		// where it comes among the file's libraries once they've been reordered, a fractional index
+		// (IndexKey); libraries without one come after those with
+		sortIndex: string().optional(),
 	})
 	.primaryKey('fileId', 'libraryId')
 

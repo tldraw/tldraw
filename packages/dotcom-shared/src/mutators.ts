@@ -1,7 +1,9 @@
 import { createBuilder, type CustomMutatorDefs, type Transaction } from '@rocicorp/zero'
 import {
 	assert,
+	getIndexAbove,
 	getIndexBelow,
+	getIndicesAbove,
 	IndexKey,
 	type JsonObject,
 	sortByIndex,
@@ -513,7 +515,11 @@ export function createMutators(userId: string, options: MutatorOptions = {}) {
 				if (fromLibraryId === libraryId) return
 				await assertCanManageLibrary(tx, userId, libraryId)
 				await assertLibraryHasRoomForItem(tx, libraryId)
-				await tx.mutate.library_item.update({ id, libraryId, updatedAt: Date.now() })
+				const last = await tx.run(
+					zql.library_item.where('libraryId', '=', libraryId).orderBy('index', 'desc').one()
+				)
+				const index = getIndexAbove(last?.index as IndexKey | undefined)
+				await tx.mutate.library_item.update({ id, libraryId, index, updatedAt: Date.now() })
 				await clearPackId(tx, fromLibraryId)
 				await clearPackId(tx, libraryId)
 			},
@@ -554,14 +560,17 @@ export function createMutators(userId: string, options: MutatorOptions = {}) {
 					ZErrorCode.bad_request
 				)
 				const added = await tx.run(zql.file_library.where('fileId', '=', fileId))
-				const current = new Map(added.map((row) => [row.libraryId, row.sortIndex]))
-				let sortIndex = 0
-				for (const libraryId of new Set(libraryIds)) {
-					if (!current.has(libraryId)) continue
-					if (current.get(libraryId) !== sortIndex) {
-						await tx.mutate.file_library.update({ fileId, libraryId, sortIndex })
-					}
-					sortIndex++
+				const current = new Map(added.map((row) => [row.libraryId, row.sortIndex ?? null]))
+				const ordered = [...new Set(libraryIds)].filter((libraryId) => current.has(libraryId))
+				const keys = ordered.map((libraryId) => current.get(libraryId))
+				if (keys.every((key, i) => key != null && (i === 0 || key > keys[i - 1]!))) return
+				const sortIndexes = getIndicesAbove(null, ordered.length)
+				for (let i = 0; i < ordered.length; i++) {
+					await tx.mutate.file_library.update({
+						fileId,
+						libraryId: ordered[i],
+						sortIndex: sortIndexes[i],
+					})
 				}
 			},
 			/**

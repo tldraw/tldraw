@@ -4,6 +4,7 @@ import {
 	createTLSchema,
 	type TLLibraryId,
 } from '@tldraw/tlschema'
+import type { IndexKey } from '@tldraw/utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { copyItem, copyLibrary } from './copyLibrary'
 import { InMemoryLibrarySource } from './InMemoryLibrarySource'
@@ -175,7 +176,11 @@ describe('copyLibrary', () => {
 
 	it('copies a read-only library', async () => {
 		const pack = LibraryRecordType.create({ name: 'Prefabs', ownerId: 'home' })
-		const item = LibraryItemRecordType.create({ libraryId: pack.id, name: 'Card' })
+		const item = LibraryItemRecordType.create({
+			libraryId: pack.id,
+			index: 'a1' as IndexKey,
+			name: 'Card',
+		})
 		const source = new InMemoryLibrarySource({
 			owners,
 			can: (_, libraryId) => libraryId !== pack.id,

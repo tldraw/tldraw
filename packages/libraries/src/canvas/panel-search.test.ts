@@ -1,11 +1,19 @@
+import { getIndexAbove, ZERO_INDEX_KEY } from '@tldraw/utils'
 import { LibraryRecordType } from 'tldraw'
 import { LibraryItemRecordType, type TLLibraryItem } from '../lib/schema'
 import { searchLibraries } from './panel-search'
 
 const shapes = LibraryRecordType.create({ name: 'Shapes' })
 const wireframes = LibraryRecordType.create({ name: 'Wireframes' })
-const item = (library: { id: TLLibraryItem['libraryId'] }, name?: string) =>
-	LibraryItemRecordType.create({ libraryId: library.id, ...(name ? { name } : {}) })
+let lastIndex = ZERO_INDEX_KEY
+const item = (library: { id: TLLibraryItem['libraryId'] }, name?: string) => {
+	lastIndex = getIndexAbove(lastIndex)
+	return LibraryItemRecordType.create({
+		libraryId: library.id,
+		index: lastIndex,
+		...(name ? { name } : {}),
+	})
+}
 
 const star = item(shapes, 'Star')
 const arrow = item(shapes, 'Arrow')

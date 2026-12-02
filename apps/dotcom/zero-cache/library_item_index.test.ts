@@ -1,0 +1,113 @@
+import { readdirSync, readFileSync } from 'fs'
+import { dirname, join } from 'path'
+import { fileURLToPath } from 'url'
+import pg from 'pg'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+
+// Integration test for migration 058, which gives every library item a fractional index. It runs
+// the migrations before it, adds items, then runs 058 over them, in a throwaway database. Opt-in:
+// set ZERO_CACHE_TEST_POSTGRES_URL (local dev stack:
+// postgres://user:password@localhost:6543/postgres).
+const CONNECTION_STRING = process.env.ZERO_CACHE_TEST_POSTGRES_URL
+
+const MIGRATIONS_DIR = join(dirname(fileURLToPath(import.meta.url)), 'migrations')
+const INDEX_MIGRATION = '058_library_item_index.sql'
+const MIGRATION_FILES = readdirSync(MIGRATIONS_DIR)
+	.filter((f) => f.endsWith('.sql'))
+	.sort()
+
+const dbName = `tldraw_test_library_item_index_${process.pid}`
+
+const describeMaybe = CONNECTION_STRING ? describe : describe.skip
+
+describeMaybe('library_item index (058)', () => {
+	let adminClient: pg.Client
+	let client: pg.Client
+
+	const run = async (filename: string) => {
+		try {
+			await client.query(readFileSync(join(MIGRATIONS_DIR, filename), 'utf8'))
+		} catch (err) {
+			throw new Error(`Migration ${filename} failed: ${(err as Error).message}`)
+		}
+	}
+
+	const addItem = (id: string, libraryId: string, createdAt: number) =>
+		client.query(
+			`INSERT INTO library_item ("id", "libraryId", "contentKey", "createdBy", "createdAt", "updatedAt")
+			 VALUES ($1, $2, $1, 'u1', $3, 0)`,
+			[id, libraryId, createdAt]
+		)
+
+	const indexes = async (libraryId: string) =>
+		(
+			await client.query<{ id: string; index: string }>(
+				`SELECT "id", "index" FROM library_item WHERE "libraryId" = $1 ORDER BY "index"`,
+				[libraryId]
+			)
+		).rows
+
+	beforeAll(async () => {
+		adminClient = new pg.Client({ connectionString: CONNECTION_STRING })
+		await adminClient.connect()
+		await adminClient.query(`DROP DATABASE IF EXISTS "${dbName}"`)
+		await adminClient.query(`CREATE DATABASE "${dbName}"`)
+		const url = new URL(CONNECTION_STRING!)
+		url.pathname = `/${dbName}`
+		client = new pg.Client({ connectionString: url.toString() })
+		await client.connect()
+		for (const filename of MIGRATION_FILES.filter((f) => f < INDEX_MIGRATION)) await run(filename)
+
+		await client.query(
+			`INSERT INTO "user" ("id", "name", "email", "avatar", "color", "exportFormat", "exportTheme",
+			   "exportBackground", "exportPadding", "createdAt", "updatedAt", "flags")
+			 VALUES ('u1', 'u1', 'u1', '', '', 'png', 'auto', false, false, 0, 0, '')`
+		)
+		await client.query(`INSERT INTO "group" ("id", "name") VALUES ('g1', 'g1')`)
+		for (const id of ['big', 'small']) {
+			await client.query(
+				`INSERT INTO library ("id", "name", "owningGroupId", "createdBy", "createdAt", "updatedAt")
+				 VALUES ($1, $1, 'g1', 'u1', 0, 0)`,
+				[id]
+			)
+		}
+		// Past the 62 one-digit keys and into the two-digit ones, added out of order.
+		for (let i = 69; i >= 0; i--) await addItem(`big-${i}`, 'big', 1000 + i)
+		await addItem('small-b', 'small', 5)
+		await addItem('small-a', 'small', 5)
+
+		for (const filename of MIGRATION_FILES.filter((f) => f >= INDEX_MIGRATION)) await run(filename)
+	})
+
+	afterAll(async () => {
+		if (client) await client.end()
+		if (adminClient) {
+			await adminClient.query(`DROP DATABASE IF EXISTS "${dbName}"`)
+			await adminClient.end()
+		}
+	})
+
+	it("indexes each library's items in the order they were saved, from a1", async () => {
+		// Read back in index order, which runs through '9', 'A' and 'a': this order holds only byte
+		// by byte, as clients compare them, and not in a locale's collation.
+		const big = await indexes('big')
+		expect(big.map((row) => row.id)).toEqual(Array.from({ length: 70 }, (_, i) => `big-${i}`))
+		expect(big.slice(0, 2).map((row) => row.index)).toEqual(['a1', 'a2'])
+		expect(big.slice(60, 63).map((row) => row.index)).toEqual(['az', 'b00', 'b01'])
+		expect(await indexes('small')).toEqual([
+			{ id: 'small-a', index: 'a1' },
+			{ id: 'small-b', index: 'a2' },
+		])
+	})
+
+	it("finds a library's highest index, where the worker adds the next item", async () => {
+		const { rows } = await client.query<{ index: string }>(
+			`SELECT max("index") AS "index" FROM library_item WHERE "libraryId" = 'big'`
+		)
+		expect(rows[0].index).toBe('b08')
+	})
+
+	it('refuses an item without an index', async () => {
+		await expect(addItem('no-index', 'small', 0)).rejects.toThrow(/"index"/)
+	})
+})

@@ -9,6 +9,7 @@ import {
 	type TLLibraryItemContent,
 	type TLLibraryItemId,
 } from '@tldraw/libraries'
+import { getIndices } from 'tldraw'
 import { PACKS } from '../../libraries-fixtures/packs'
 
 const { wireframing, diagramming, doodles, tldrawCharacters: characters } = PACKS
@@ -76,11 +77,13 @@ function seed() {
 		})
 		libraries.push(library)
 		const [pack, names] = sample.items
-		for (const name of names) {
+		const indexes = getIndices(names.length)
+		for (const [i, name] of names.entries()) {
 			const packItem = pack.items.find((each) => each.name === name)
 			if (!packItem) throw new Error(`No item called ${name} in ${pack.name}`)
 			const item = LibraryItemRecordType.create({
 				libraryId: library.id,
+				index: indexes[i],
 				name,
 				...(packItem.thumbnail === undefined ? {} : { thumbnail: packItem.thumbnail }),
 			})

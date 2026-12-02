@@ -1,4 +1,5 @@
 import { LibraryPermissionError, LibraryRecordType, type TLLibrary } from '@tldraw/libraries'
+import { getIndexAbove, getIndices, type IndexKey } from '@tldraw/utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createFakeLibrariesBackend } from './fakeLibrariesBackend'
 import { TldrawAppFileLibrariesSource } from './fileLibrariesSource'
@@ -19,6 +20,7 @@ function addStoredItem(backend: ReturnType<typeof createFakeLibrariesBackend>, l
 							{
 								id: `item-${row.items.length}`,
 								libraryId: row.id,
+								index: getIndexAbove(row.items.at(-1)?.index as IndexKey | undefined),
 								name: 'Star',
 								thumbnail: null,
 								createdBy: 'user_me',
@@ -102,12 +104,12 @@ describe('TldrawAppFileLibrariesSource', () => {
 		const icons = await libraries.createLibrary('Icons', { ownerId: 'acme' })
 		const [mine] = source.getLibraries()
 		backend.fileLibraries.set(
-			[kit, mine, icons].map((library, sortIndex) => ({
+			[kit, mine, icons].map((library, i) => ({
 				fileId: 'file-a',
 				libraryId: rowId(library),
 				addedBy: 'x',
 				addedAt: 0,
-				sortIndex,
+				sortIndex: getIndices(3)[i],
 			}))
 		)
 		expect(source.can('moveLibraryUp', mine.id)).toBe(false)
@@ -299,6 +301,7 @@ describe('TldrawAppFileLibrariesSource', () => {
 					{
 						id: 'star',
 						libraryId: 'theirs',
+						index: 'a1',
 						name: 'Star',
 						thumbnail: 'https://content.test/star.png',
 						createdBy: 'someone',

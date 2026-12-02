@@ -165,6 +165,7 @@ export interface LibrarySource {
 	 * A library is listed with everything inside it, and never without the library it is in.
 	 */
 	getLibraries(): TLLibrary[]
+	/** A library's items, in index order (see {@link compareLibraryItems}). */
 	getItems(libraryId: TLLibraryId): TLLibraryItem[]
 	/** Loads an item's content. Kept separate from the listing because content can be large. */
 	getItemContent(itemId: TLLibraryItemId): Promise<TLLibraryItemContent>

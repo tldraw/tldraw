@@ -6,7 +6,7 @@ import {
 	type TLLibraryId,
 	type TLLibraryItemId,
 } from '@tldraw/tlschema'
-import { structuredClone } from '@tldraw/utils'
+import { getIndicesAbove, structuredClone, type IndexKey } from '@tldraw/utils'
 import {
 	LibraryNotFoundError,
 	LibraryPermissionError,
@@ -22,6 +22,7 @@ import {
 import { getLibraryDescendants, getRootLibraryIds, resolveLibraryParent } from './libraryTree'
 import {
 	applyLibraryItemPartial,
+	compareLibraryItems,
 	LibraryItemRecordType,
 	libraryItemValidator,
 	mapThumbnail,
@@ -266,9 +267,12 @@ export class InMemoryLibrarySource implements LibrarySource {
 	getItems(libraryId: TLLibraryId) {
 		let items = this.itemsByLibrary.get(libraryId)
 		if (!items) {
-			items = this.store.query.records('library-item', () => ({
+			const records = this.store.query.records('library-item', () => ({
 				libraryId: { eq: libraryId },
 			}))
+			items = computed(`in-memory library items ${libraryId}`, () =>
+				[...records.get()].sort(compareLibraryItems)
+			)
 			this.itemsByLibrary.set(libraryId, items)
 		}
 		return items.get()
@@ -368,20 +372,19 @@ export class InMemoryLibrarySource implements LibrarySource {
 		return item
 	}
 
-	/**
-	 * Every item is checked before any is added, so if one is refused, none are. Each is a
-	 * millisecond newer than the one before, so ordering by `createdAt` keeps their order.
-	 */
+	/** Every item is checked before any is added, so if one is refused, none are. */
 	async addItems(libraryId: TLLibraryId, newItems: TLNewLibraryItem[]) {
 		this.getLibrary(libraryId)
 		this.assertCan('addItem', libraryId)
 		const now = Date.now()
+		const indices = getIndicesAbove(this.getHighestItemIndex(libraryId), newItems.length)
 		const checked = newItems.map((newItem, index) => ({
 			newItem,
 			content: parseLibraryItemContent(newItem.content),
 			item: libraryItemValidator.validate(
 				LibraryItemRecordType.create({
 					libraryId,
+					index: indices[index],
 					...(newItem.name === undefined ? {} : { name: newItem.name }),
 					...(newItem.meta === undefined ? {} : { meta: structuredClone(newItem.meta) }),
 					createdAt: now + index,
@@ -424,7 +427,8 @@ export class InMemoryLibrarySource implements LibrarySource {
 		this.assertCan('deleteItem', item.libraryId)
 		this.assertCan('addItem', toLibraryId)
 		if (item.libraryId === toLibraryId) return itemId
-		this.store.put([{ ...item, libraryId: toLibraryId }])
+		const [index] = getIndicesAbove(this.getHighestItemIndex(toLibraryId), 1)
+		this.store.put([{ ...item, libraryId: toLibraryId, index }])
 		return itemId
 	}
 
@@ -442,6 +446,10 @@ export class InMemoryLibrarySource implements LibrarySource {
 
 	private hasOwner(ownerId: string) {
 		return this.getLibraryOwners().some((owner) => owner.id === ownerId)
+	}
+
+	private getHighestItemIndex(libraryId: TLLibraryId): IndexKey | undefined {
+		return this.getItems(libraryId).at(-1)?.index
 	}
 
 	private getItem(itemId: TLLibraryItemId) {

@@ -6,6 +6,7 @@ import {
 	type TLLibraryId,
 	type TLLibraryItemId,
 } from '@tldraw/tlschema'
+import type { IndexKey } from '@tldraw/utils'
 import { describe, expect, it, vi } from 'vitest'
 import { CompositeLibrarySource } from './CompositeLibrarySource'
 import { copyLibrary } from './copyLibrary'
@@ -59,8 +60,16 @@ const wireframing = LibraryRecordType.createId('wireframing')
 
 // A read-only part, as a host's shared kits might be.
 const shared = () => {
-	const button = LibraryItemRecordType.create({ libraryId: wireframing, name: 'Button' })
-	const card = LibraryItemRecordType.create({ libraryId: wireframing, name: 'Card' })
+	const button = LibraryItemRecordType.create({
+		libraryId: wireframing,
+		index: 'a1' as IndexKey,
+		name: 'Button',
+	})
+	const card = LibraryItemRecordType.create({
+		libraryId: wireframing,
+		index: 'a2' as IndexKey,
+		name: 'Card',
+	})
 	return new InMemoryLibrarySource({
 		can: () => false,
 		initial: {
@@ -125,7 +134,11 @@ describe('CompositeLibrarySource', () => {
 		const big = await counted.createLibrary('Big')
 		const small = await listed.createLibrary('Small')
 		await added(listed.addItem(small.id, { name: 'One', content: content('one') }))
-		const preview = LibraryItemRecordType.create({ libraryId: big.id, name: 'First' })
+		const preview = LibraryItemRecordType.create({
+			libraryId: big.id,
+			index: 'a1' as IndexKey,
+			name: 'First',
+		})
 		Object.assign(counted, {
 			getItemCount: () => 40,
 			getPreviewItems: () => [preview],
@@ -479,6 +492,7 @@ describe('CompositeLibrarySource', () => {
 		const icons = LibraryRecordType.createId('icons')
 		const star = LibraryItemRecordType.create({
 			libraryId: icons,
+			index: 'a1' as IndexKey,
 			name: 'Star',
 			thumbnail: { light: 'https://x/star-light.png', dark: 'https://x/star-dark.png' },
 		})

@@ -5,6 +5,7 @@ import {
 	type TLLibraryItemContent,
 	type TLLibraryThumbnail,
 } from '@tldraw/libraries'
+import { getIndices } from '@tldraw/utils'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { createTLSchema } from 'tldraw'
@@ -61,8 +62,9 @@ const content: TLLibraryItemContent = {
 function render(thumbnails: (TLLibraryThumbnail | undefined)[], { fileCount = 1 } = {}) {
 	const library = LibraryRecordType.create({ name: 'Icons', ownerId: 'workspace' })
 	mocks.libraryRows = [{ id: library.id.slice('library:'.length), isDefault: false, fileCount }]
-	const items = thumbnails.map((thumbnail) =>
-		LibraryItemRecordType.create({ libraryId: library.id, thumbnail })
+	const indexes = getIndices(thumbnails.length)
+	const items = thumbnails.map((thumbnail, i) =>
+		LibraryItemRecordType.create({ libraryId: library.id, index: indexes[i], thumbnail })
 	)
 	const source = new InMemoryLibrarySource({
 		owners: [{ id: 'workspace', name: 'Workspace' }],

@@ -1,4 +1,5 @@
 import { librarySchemaRecords } from '@tldraw/tlschema'
+import { getIndices, type IndexKey } from '@tldraw/utils'
 import { MediaHelpers } from '@tldraw/utils'
 import { act, useMemo } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
@@ -314,8 +315,9 @@ const emptyContent: TLLibraryItemContent = {
 
 function makeLibrary(name: string, itemNames: string[]) {
 	const library = LibraryRecordType.create({ name })
-	const items = itemNames.map((itemName) =>
-		LibraryItemRecordType.create({ libraryId: library.id, name: itemName })
+	const indices = getIndices(itemNames.length)
+	const items = itemNames.map((itemName, i) =>
+		LibraryItemRecordType.create({ libraryId: library.id, index: indices[i], name: itemName })
 	)
 	return { library, items }
 }
@@ -613,7 +615,11 @@ describe('a board with a library of its own', () => {
 		const container = await renderPanel((editor) => {
 			const source = boardSource(editor)
 			const [own] = source.getLibraries()
-			const item = LibraryItemRecordType.create({ libraryId: own.id, name: 'Box' })
+			const item = LibraryItemRecordType.create({
+				libraryId: own.id,
+				index: 'a1' as IndexKey,
+				name: 'Box',
+			})
 			editor.store.put([
 				{ ...own, typeName: 'library' },
 				{ ...item, index: 'a1' },

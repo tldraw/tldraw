@@ -285,6 +285,10 @@ function createMockTx(
 			const ast = query.ast ?? query
 			// Apply where conditions
 			const rows = applyCondition([...store[ast.table as keyof TableStore]], ast.where)
+			for (const [field, direction] of [...(ast.orderBy ?? [])].reverse()) {
+				const sign = direction === 'desc' ? -1 : 1
+				rows.sort((a, b) => (a[field] === b[field] ? 0 : a[field] < b[field] ? -sign : sign))
+			}
 			// If the query was `.one()`, return first or null
 			return ast.limit === 1 ? (rows[0] ?? null) : rows
 		},
@@ -1755,6 +1759,7 @@ describe('libraries', () => {
 	): TlaLibraryItem => ({
 		id,
 		libraryId: inLibrary,
+		index: 'a1',
 		name: null,
 		thumbnail: null,
 		createdBy: me,
@@ -2029,6 +2034,22 @@ describe('libraries', () => {
 			expect(store.library_item).toEqual([])
 		})
 
+		it('puts a moved item after the items of the library it moves to', async () => {
+			const { store, tx, mutators } = setup({
+				library: [
+					makeLibrary({ id: libraryId, owningGroupId: W }),
+					makeLibrary({ id: otherLibrary, owningGroupId: me }),
+				],
+				library_item: [
+					makeItem(itemId, libraryId, { index: 'a1' }),
+					makeItem('item_aaaa000011112222', otherLibrary, { index: 'a3' }),
+					makeItem('item_bbbb000011112222', otherLibrary, { index: 'a7' }),
+				],
+			})
+			await mutators.library_item.move(tx, { id: itemId, libraryId: otherLibrary })
+			expect(store.library_item[0]).toMatchObject({ libraryId: otherLibrary, index: 'a8' })
+		})
+
 		describe('on a pack copy', () => {
 			const packCopy = (id: string) =>
 				makeLibrary({ id, owningGroupId: W, meta: { packId: 'math', packVersion: 2 } })
@@ -2268,10 +2289,21 @@ describe('libraries', () => {
 				libraryIds: [libraryX, 'nope', libraryX, libraryId],
 			})
 			expect(store.file_library.map((r) => [r.fileId, r.libraryId, r.sortIndex])).toEqual([
-				[fileW, libraryId, 1],
-				[fileW, libraryX, 0],
+				[fileW, libraryId, 'a1'],
+				[fileW, libraryX, 'a0'],
 				[fileShared, libraryId, null],
 			])
+		})
+
+		it('leaves libraries already in the listed order as they are', async () => {
+			const { tx, mutators, mutations } = setupFiles({
+				file_library: [
+					{ fileId: fileW, libraryId, addedBy: me, addedAt: 1, sortIndex: 'a5' },
+					{ fileId: fileW, libraryId: libraryX, addedBy: other, addedAt: 1, sortIndex: 'a2' },
+				],
+			})
+			await mutators.file_library.reorder(tx, { fileId: fileW, libraryIds: [libraryX, libraryId] })
+			expect(mutations.filter((m) => m.op === 'update')).toEqual([])
 		})
 
 		it("can't reorder the libraries of a file I can only view, and rejects a bad list", async () => {

@@ -35,6 +35,7 @@ import { saveErrorMessages } from './saveErrorMessages'
 import {
 	applyLibraryItemPartial,
 	LibraryItemRecordType,
+	compareLibraryItems,
 	CURRENT_ITEM_CONTENT_FORMAT_VERSION,
 	getThumbnailForColorMode,
 	LibraryItemContentTooNewError,
@@ -150,7 +151,7 @@ export class BoardLibrarySource implements LibrarySource {
 			const records = this.query('library-item', () => ({ libraryId: { eq: libraryId } }))
 			// The store lists records in no order that survives a reload or matches another client's.
 			items = computed(`board library items ${libraryId}`, () =>
-				[...records.get()].sort(compareItemRecords).map((record) => this.toListedItem(record))
+				[...records.get()].sort(compareLibraryItems).map((record) => this.toListedItem(record))
 			)
 			this.itemsByLibrary.set(libraryId, items)
 		}
@@ -453,7 +454,7 @@ export class BoardLibrarySource implements LibrarySource {
 	}
 
 	private toListedItem(record: TLLibraryItemRecord): TLLibraryItem {
-		const { thumbnail, index: _index, ...rest } = record
+		const { thumbnail, ...rest } = record
 		if (!thumbnail) return rest
 		const urls = mapThumbnail(thumbnail, (id) => this.getThumbnailUrl(id))
 		const resolved = listThumbnail(urls).every((url) => url !== undefined)
@@ -584,11 +585,6 @@ function listThumbnail<Src>(thumbnail: TLLibraryThumbnail<Src>): Src[] {
 	const light = getThumbnailForColorMode(thumbnail, 'light')
 	const dark = getThumbnailForColorMode(thumbnail, 'dark')
 	return light === dark ? [light] : [light, dark]
-}
-
-function compareItemRecords(a: TLLibraryItemRecord, b: TLLibraryItemRecord) {
-	if (a.index !== b.index) return a.index < b.index ? -1 : 1
-	return (a.createdAt ?? 0) - (b.createdAt ?? 0) || (a.id < b.id ? -1 : 1)
 }
 
 function getThumbnailAssetIds(item: TLLibraryItemRecord): TLAssetId[] {

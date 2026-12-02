@@ -1,5 +1,5 @@
 import { react } from '@tldraw/state'
-import { MediaHelpers } from '@tldraw/utils'
+import { MediaHelpers, type IndexKey } from '@tldraw/utils'
 import {
 	AssetRecordType,
 	librarySchemaRecords,
@@ -694,6 +694,7 @@ describe('BoardLibrarySource', () => {
 			const kit = LibraryRecordType.create({ name: 'Kit' })
 			const star = LibraryItemRecordType.create({
 				libraryId: kit.id,
+				index: 'a1' as IndexKey,
 				name: 'Star',
 				thumbnail: 'data:image/png;base64,iVBORw0KGgo=',
 			})
@@ -841,8 +842,12 @@ describe('BoardLibrarySource', () => {
 		const library = await source.createLibrary('A')
 		const item = (name: string, createdAt: number) =>
 			({
-				...LibraryItemRecordType.create({ libraryId: library.id, name, createdAt }),
-				index: 'a1',
+				...LibraryItemRecordType.create({
+					libraryId: library.id,
+					index: 'a1' as IndexKey,
+					name,
+					createdAt,
+				}),
 			}) as unknown as TLRecord
 		editor.store.put([item('newer', 20), item('older', 10)])
 		expect(source.getItems(library.id).map((i) => i.name)).toEqual(['older', 'newer'])

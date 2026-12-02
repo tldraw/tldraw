@@ -6,7 +6,7 @@ import {
 	type TlaLibraryItem,
 	type TlaLibraryItemThumbnail,
 } from '@tldraw/dotcom-shared'
-import type { JsonObject } from '@tldraw/utils'
+import { getIndicesAbove, type IndexKey, type JsonObject } from '@tldraw/utils'
 import { atom, computed } from 'tldraw'
 import { vi } from 'vitest'
 import type { TldrawApp } from '../../app/TldrawApp'
@@ -196,11 +196,12 @@ export function createFakeLibrariesBackend({
 			},
 			reorder: ({ fileId, libraryIds }: any) => {
 				if (readOnlyFiles.has(fileId)) return rejected()
+				const sortIndexes = getIndicesAbove(null, libraryIds.length)
 				return change(() =>
 					fileLibraries.update((all) =>
 						all.map((fl) => {
-							const sortIndex = fl.fileId === fileId ? libraryIds.indexOf(fl.libraryId) : -1
-							return sortIndex === -1 ? fl : { ...fl, sortIndex }
+							const at = fl.fileId === fileId ? libraryIds.indexOf(fl.libraryId) : -1
+							return at === -1 ? fl : { ...fl, sortIndex: sortIndexes[at] }
 						})
 					)
 				)
@@ -255,7 +256,7 @@ export function createFakeLibrariesBackend({
 							...row,
 							items:
 								row.id === libraryId
-									? [...row.items, { ...item, libraryId }]
+									? [...row.items, { ...item, libraryId, index: indexesAfter(row.items, 1)[0] }]
 									: row.items.filter((i) => i.id !== id),
 						}))
 					)
@@ -266,8 +267,11 @@ export function createFakeLibrariesBackend({
 		},
 	}
 
+	const indexesAfter = (items: TlaLibraryItem[], n: number) =>
+		getIndicesAbove((items.at(-1)?.index ?? null) as IndexKey | null, n)
 	const newItem = (
 		id: string,
+		index: string,
 		libraryId: string,
 		name: string | null,
 		thumbnail: TlaLibraryItemThumbnail | null,
@@ -275,6 +279,7 @@ export function createFakeLibrariesBackend({
 	): TlaLibraryItem => ({
 		id,
 		libraryId,
+		index,
 		name,
 		thumbnail,
 		createdBy: userId,
@@ -295,9 +300,14 @@ export function createFakeLibrariesBackend({
 			const listed: { id: string; name?: string }[] = JSON.parse(form.get('items') as string)
 			const libraryId = match[1]
 			const now = Date.now()
+			const indexes = indexesAfter(
+				rows.get().find((row) => row.id === libraryId)?.items ?? [],
+				listed.length
+			)
 			const items = listed.map(({ id, name }, index) => ({
 				...newItem(
 					id,
+					indexes[index],
 					libraryId,
 					name ?? null,
 					newThumbnail(
@@ -319,7 +329,12 @@ export function createFakeLibrariesBackend({
 			)
 			for (const item of items) contents.set(item.id, form.get(`content:${item.id}`) as string)
 			return Response.json({
-				items: items.map(({ id, createdAt, thumbnail }) => ({ id, createdAt, thumbnail })),
+				items: items.map(({ id, index, createdAt, thumbnail }) => ({
+					id,
+					index,
+					createdAt,
+					thumbnail,
+				})),
 			})
 		}
 		match = url.match(/^\/api\/app\/libraries\/([^/]+)\/copy$/)
@@ -334,6 +349,7 @@ export function createFakeLibrariesBackend({
 				return [
 					newItem(
 						copyId,
+						item.index,
 						id,
 						item.name,
 						newThumbnail(thumbnail !== null, typeof thumbnail === 'object' && thumbnail !== null),

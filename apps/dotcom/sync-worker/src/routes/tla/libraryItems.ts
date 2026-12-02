@@ -11,7 +11,7 @@ import {
 	TlaLibraryItemThumbnail,
 	ZErrorCode,
 } from '@tldraw/dotcom-shared'
-import type { JsonObject } from '@tldraw/utils'
+import { getIndicesAbove, type IndexKey, type JsonObject } from '@tldraw/utils'
 import { IRequest } from 'itty-router'
 import { Kysely, sql } from 'kysely'
 import { AssetToReplace } from '../../assetAssociation'
@@ -53,6 +53,8 @@ export interface AddLibraryItemsResponseBody {
 	/** The items added, in the order the request listed them. */
 	items: {
 		id: string
+		/** Where the item comes in its library: after every item it had. */
+		index: string
 		createdAt: number
 		thumbnail: TlaLibraryItemThumbnail | null
 	}[]
@@ -278,7 +280,7 @@ export async function addLibraryItems(request: IRequest, env: Environment) {
 			items.map((item, index) => () => storeItemObjects(env, r2, item, planned[index]))
 		)
 		const now = Date.now()
-		const rows: LibraryItemInsertRow[] = items.map((item, index) => ({
+		const rows: Omit<LibraryItemInsertRow, 'index'>[] = items.map((item, index) => ({
 			id: item.id,
 			libraryId,
 			name: item.name,
@@ -297,14 +299,22 @@ export async function addLibraryItems(request: IRequest, env: Environment) {
 		})
 
 		let refused: Response | undefined
+		let indexes: IndexKey[] = []
 		try {
 			refused = await db.transaction().execute(async (tx) => {
 				if (wouldOverfill(await countLibraryItems(tx, libraryId, { lock: true }))) {
 					return limitReached(ZErrorCode.max_library_items_reached)
 				}
+				// Under the library's lock, so items added concurrently can't take the same indexes.
+				const last = await tx
+					.selectFrom('library_item')
+					.select((eb) => eb.fn.max('index').as('index'))
+					.where('libraryId', '=', libraryId)
+					.executeTakeFirst()
+				indexes = getIndicesAbove((last?.index ?? null) as IndexKey | null, rows.length)
 				const inserted = await tx
 					.insertInto('library_item')
-					.values(rows)
+					.values(rows.map((row, index) => ({ ...row, index: indexes[index] })))
 					.onConflict((oc) => oc.column('id').doNothing())
 					.returning('id')
 					.execute()
@@ -329,6 +339,7 @@ export async function addLibraryItems(request: IRequest, env: Environment) {
 		return Response.json({
 			items: rows.map((row, index) => ({
 				id: row.id,
+				index: indexes[index],
 				createdAt: row.createdAt,
 				thumbnail: storedItems[index].thumbnail,
 			})),
@@ -349,14 +360,16 @@ async function getAddedItems(
 ): Promise<AddLibraryItemsResponseBody | null> {
 	const rows = await db
 		.selectFrom('library_item')
-		.select(['id', 'createdAt', 'thumbnail'])
+		.select(['id', 'index', 'createdAt', 'thumbnail'])
 		.where('id', 'in', ids)
 		.where('createdBy', '=', userId)
 		.execute()
 	const byId = new Map(rows.map((row) => [row.id, row]))
 	const items = ids.flatMap((id) => {
 		const row = byId.get(id)
-		return row ? [{ id, createdAt: row.createdAt, thumbnail: row.thumbnail ?? null }] : []
+		return row
+			? [{ id, index: row.index, createdAt: row.createdAt, thumbnail: row.thumbnail ?? null }]
+			: []
 	})
 	return items.length === ids.length ? { items } : null
 }

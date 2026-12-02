@@ -1,5 +1,6 @@
 import { react } from '@tldraw/state'
 import { LibraryRecordType, createShapeId, createTLSchema } from '@tldraw/tlschema'
+import type { IndexKey } from '@tldraw/utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { InMemoryLibrarySource } from './InMemoryLibrarySource'
 import {
@@ -25,7 +26,8 @@ const missingLibrary = LibraryRecordType.createId('nope')
 const missingItem = LibraryItemRecordType.createId('nope')
 
 const prefabs = () => LibraryRecordType.create({ id: pack, name: 'Prefabs' })
-const cardItem = () => LibraryItemRecordType.create({ id: card, libraryId: pack, name: 'Card' })
+const cardItem = () =>
+	LibraryItemRecordType.create({ id: card, libraryId: pack, index: 'a1' as IndexKey, name: 'Card' })
 
 const png = () => new Blob(['png'], { type: 'image/png' })
 
@@ -191,6 +193,28 @@ describe('InMemoryLibrarySource', () => {
 		expect(await source.getItemContent(items[2].id)).toEqual(content())
 	})
 
+	it("indexes added items after the library's others, and lists items by index", async () => {
+		const later = LibraryItemRecordType.create({ libraryId: pack, index: 'a5' as IndexKey })
+		const earlier = LibraryItemRecordType.create({ libraryId: pack, index: 'a2' as IndexKey })
+		const source = new InMemoryLibrarySource({
+			initial: {
+				libraries: [prefabs()],
+				items: [later, earlier],
+				contents: { [later.id]: content(), [earlier.id]: content() },
+			},
+		})
+		expect(source.getItems(pack).map((item) => item.index)).toEqual(['a2', 'a5'])
+
+		const items = await added(
+			source.addItems(pack, [
+				{ name: 'One', content: content() },
+				{ name: 'Two', content: content() },
+			])
+		)
+		expect(items.map((item) => item.index)).toEqual(['a6', 'a7'])
+		expect(source.getItems(pack).map((item) => item.index)).toEqual(['a2', 'a5', 'a6', 'a7'])
+	})
+
 	it('adds none of the items when one is refused', async () => {
 		const create = vi.spyOn(URL, 'createObjectURL')
 		const source = new InMemoryLibrarySource()
@@ -255,14 +279,16 @@ describe('InMemoryLibrarySource', () => {
 		await expect(source.getItemContent(item.id)).rejects.toThrow(LibraryNotFoundError)
 	})
 
-	it('moves an item to another library, keeping its id and content', async () => {
+	it('moves an item to the end of another library, keeping its id and content', async () => {
 		const source = new InMemoryLibrarySource()
 		const from = await source.createLibrary('Wireframes')
 		const to = await source.createLibrary('Icons')
 		const item = await added(source.addItem(from.id, { name: 'Card', content: content() }))
+		const there = await added(source.addItem(to.id, { name: 'Icon', content: content() }))
 		await source.moveItem(item.id, to.id)
 		expect(source.getItems(from.id)).toEqual([])
-		expect(source.getItems(to.id).map((i) => i.id)).toEqual([item.id])
+		expect(source.getItems(to.id).map((i) => i.id)).toEqual([there.id, item.id])
+		expect(source.getItems(to.id)[1].index > there.index).toBe(true)
 		expect(await source.getItemContent(item.id)).toEqual(content())
 	})
 

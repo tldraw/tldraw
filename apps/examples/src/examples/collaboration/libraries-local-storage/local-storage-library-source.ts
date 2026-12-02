@@ -1,4 +1,5 @@
 import {
+	compareLibraryItems,
 	LibraryItemRecordType,
 	LibraryNotFoundError,
 	LibraryRecordType,
@@ -14,7 +15,7 @@ import {
 	type TLNewLibraryItem,
 	type TLNewLibraryOptions,
 } from '@tldraw/libraries'
-import { type Atom, atom, FileHelpers } from 'tldraw'
+import { type Atom, atom, FileHelpers, getIndicesAbove, type IndexKey } from 'tldraw'
 
 interface Saved {
 	libraries: TLLibrary[]
@@ -54,7 +55,10 @@ export class LocalStorageLibrarySource implements LibrarySource {
 	}
 
 	getItems(libraryId: TLLibraryId) {
-		return this.saved.get().items.filter((item) => item.libraryId === libraryId)
+		return this.saved
+			.get()
+			.items.filter((item) => item.libraryId === libraryId)
+			.sort(compareLibraryItems)
 	}
 
 	async getItemContent(itemId: TLLibraryItemId) {
@@ -106,6 +110,8 @@ export class LocalStorageLibrarySource implements LibrarySource {
 				const thumbnail = newItem.thumbnail && (await toDataUrls(newItem.thumbnail))
 				const item = LibraryItemRecordType.create({
 					libraryId,
+					// Placeholder: the write below puts the items after the library's others.
+					index: 'a1' as IndexKey,
 					createdAt: now + index,
 					...(newItem.name === undefined ? {} : { name: newItem.name }),
 					...(thumbnail ? { thumbnail } : {}),
@@ -114,15 +120,24 @@ export class LocalStorageLibrarySource implements LibrarySource {
 				return { item, content: parseLibraryItemContent(newItem.content) }
 			})
 		)
-		await this.write((s) => ({
-			...s,
-			items: [...s.items, ...added.map(({ item }) => item)],
-			contents: {
-				...s.contents,
-				...Object.fromEntries(added.map(({ item, content }) => [item.id, content])),
-			},
-		}))
-		return added.map(({ item }) => item)
+		let items: TLLibraryItem[] = []
+		await this.write((s) => {
+			const last = s.items
+				.filter((item) => item.libraryId === libraryId)
+				.sort(compareLibraryItems)
+				.at(-1)
+			const indexes = getIndicesAbove(last?.index, added.length)
+			items = added.map(({ item }, i) => ({ ...item, index: indexes[i] }))
+			return {
+				...s,
+				items: [...s.items, ...items],
+				contents: {
+					...s.contents,
+					...Object.fromEntries(added.map(({ item, content }) => [item.id, content])),
+				},
+			}
+		})
+		return items
 	}
 
 	async updateItem(itemId: TLLibraryItemId, { name, meta }: TLLibraryItemPartial) {

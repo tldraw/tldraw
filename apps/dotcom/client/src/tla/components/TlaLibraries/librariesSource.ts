@@ -13,6 +13,7 @@ import {
 	ZErrorCode,
 } from '@tldraw/dotcom-shared'
 import {
+	compareLibraryItems,
 	LibraryItemRecordType,
 	LibraryNotFoundError,
 	LibraryPermissionError,
@@ -38,7 +39,7 @@ import {
 	type TLNewLibraryItem,
 	type TLNewLibraryOptions,
 } from '@tldraw/libraries'
-import { structuredClone } from '@tldraw/utils'
+import { getIndicesAbove, structuredClone, type IndexKey } from '@tldraw/utils'
 import { atom, computed, defineMessages, fetch, react, transact, uniqueId } from 'tldraw'
 import {
 	getNetworkCompensation,
@@ -58,6 +59,7 @@ const limitCodes: ReadonlySet<string> = new Set([
 ])
 
 interface StoredItem {
+	index: string
 	createdAt: number
 	thumbnail: TlaLibraryItemThumbnail | null
 }
@@ -134,6 +136,7 @@ export function toLibraryItem(item: TlaLibraryItem, localThumbnail?: TLLibraryTh
 	return LibraryItemRecordType.create({
 		id: LibraryItemRecordType.createId(item.id),
 		libraryId: LibraryRecordType.createId(item.libraryId),
+		index: item.index as IndexKey,
 		...(item.name ? { name: item.name } : {}),
 		...(thumbnail ? { thumbnail } : {}),
 		createdAt: item.createdAt,
@@ -283,6 +286,7 @@ export class TldrawAppLibrariesSource implements LibrarySource {
 			if (listed) listed.push(item)
 			else byLibrary.set(libraryRowId, [item])
 		}
+		for (const items of byLibrary.values()) items.sort(compareLibraryItems)
 		return byLibrary
 	})
 
@@ -355,7 +359,9 @@ export class TldrawAppLibrariesSource implements LibrarySource {
 		const previews = (this.libraryRowsById$.get().get(rowId(libraryId))?.items ?? []).map((item) =>
 			toLibraryItem(item, localThumbnails.get(item.id))
 		)
-		return [...previews, ...this.getPendingItems(libraryId)].slice(0, count)
+		return [...previews, ...this.getPendingItems(libraryId)]
+			.sort(compareLibraryItems)
+			.slice(0, count)
 	}
 
 	// Items being added to the library, or copied into it, whose rows haven't arrived.
@@ -598,8 +604,10 @@ export class TldrawAppLibrariesSource implements LibrarySource {
 		}
 		this.loadItems(libraryId)
 		const now = Date.now()
+		// Listed after the library's items until the worker, which decides, answers with its own.
+		const indexes = getIndicesAbove(this.getItems(libraryId).at(-1)?.index, newItems.length)
 		const adding = newItems.map((newItem, index) =>
-			this.listNewItem(libraryId, newItem, now + index)
+			this.listNewItem(libraryId, newItem, now + index, indexes[index])
 		)
 		this.pendingItems.update((all) => [...all, ...adding.map((a) => a.pending)])
 		const items = adding.map((a) => a.pending.item)
@@ -666,7 +674,8 @@ export class TldrawAppLibrariesSource implements LibrarySource {
 	private listNewItem(
 		libraryId: TLLibraryId,
 		newItem: TLNewLibraryItem,
-		createdAt: number
+		createdAt: number,
+		index: IndexKey
 	): NewItem {
 		const id = uniqueId()
 		const contentJson = JSON.stringify(newItem.content)
@@ -684,6 +693,7 @@ export class TldrawAppLibrariesSource implements LibrarySource {
 				item: LibraryItemRecordType.create({
 					id: LibraryItemRecordType.createId(id),
 					libraryId,
+					index,
 					...(newItem.name ? { name: newItem.name } : {}),
 					...(thumbnail ? { thumbnail } : {}),
 					createdAt,
@@ -709,6 +719,7 @@ export class TldrawAppLibrariesSource implements LibrarySource {
 				LibraryItemRecordType.create({
 					id: pending.item.id,
 					libraryId: pending.item.libraryId,
+					index: stored[index].index as IndexKey,
 					...(newItem.name ? { name: newItem.name } : {}),
 					...(listedThumbnail ? { thumbnail: listedThumbnail } : {}),
 					createdAt: stored[index].createdAt,
@@ -859,6 +870,7 @@ export class TldrawAppLibrariesSource implements LibrarySource {
 			item: LibraryItemRecordType.create({
 				id: itemId,
 				libraryId,
+				index: sourceItem.index,
 				...(sourceItem.name === undefined ? {} : { name: sourceItem.name }),
 				...(sourceItem.thumbnail === undefined ? {} : { thumbnail: sourceItem.thumbnail }),
 				createdAt: Date.now(),

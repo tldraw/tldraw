@@ -50,11 +50,16 @@ export class TldrawAppFileLibrariesSource implements LibrarySource {
 
 	// As the file orders them: those someone has reordered, then the rest as the query lists them.
 	private readonly orderedRows$ = computed('file library rows in order', () => {
-		const rank = (row: FileLibraryRow) => row.fileLibraries[0]?.sortIndex ?? Infinity
+		const sortIndex = (row: FileLibraryRow) => row.fileLibraries[0]?.sortIndex ?? null
 		return this.watch.rows
 			.get()
-			.map((row) => ({ row, rank: rank(row) }))
-			.sort((a, b) => (a.rank === b.rank ? 0 : a.rank - b.rank))
+			.map((row) => ({ row, sortIndex: sortIndex(row) }))
+			.sort((a, b) => {
+				if (a.sortIndex === b.sortIndex) return 0
+				if (a.sortIndex === null) return 1
+				if (b.sortIndex === null) return -1
+				return a.sortIndex < b.sortIndex ? -1 : 1
+			})
 			.map(({ row }) => row)
 	})
 

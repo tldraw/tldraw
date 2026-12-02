@@ -73,8 +73,8 @@ async function seed(client: pg.Client) {
 
 const addItem = (client: pg.Client, id: string, libraryId: string) =>
 	client.query(
-		`INSERT INTO library_item ("id", "libraryId", "contentKey", "createdBy", "createdAt", "updatedAt")
-		 VALUES ($1, $2, $1, 'u1', 0, 0)`,
+		`INSERT INTO library_item ("id", "libraryId", "index", "contentKey", "createdBy", "createdAt", "updatedAt")
+		 VALUES ($1, $2, 'a1', $1, 'u1', 0, 0)`,
 		[id, libraryId]
 	)
 

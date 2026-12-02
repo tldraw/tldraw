@@ -35,6 +35,7 @@ const contentKey = (id: string) => `library-items/content_${id}/content.json`
 const item = (id: string, thumbnail: string | { light: string; dark: string } | null) => ({
 	id,
 	libraryId: LIBRARY_ID,
+	index: `a${id.slice(-1)}`,
 	name: `Button ${id}`,
 	thumbnail,
 	contentKey: contentKey(id),
@@ -167,6 +168,14 @@ describe('copyLibrary', () => {
 		expect(params).toContain(newItemId(0))
 		expect(params).not.toContain(newItemId(1))
 		expect(params).not.toContain(contentKey('item_b'))
+	})
+
+	it("keeps each item's index, as the copy is a library of its own", async () => {
+		const fake = mockPool(copying([item('item_a', null), item('item_b', null)]))
+		await copyLibrary(request(V, { itemIds: itemIdsFor(['item_a', 'item_b']) }), makeEnv())
+		expect(insertOf(fake, 'library_item')!.parameters).toEqual(expect.arrayContaining(['aa', 'ab']))
+		const select = fake.queries.find((q) => q.sql.startsWith('select * from "library_item"'))!
+		expect(select.sql).toContain('order by "index", "id"')
 	})
 
 	it('gives the copies increasing createdAt values, in the library order', async () => {

@@ -107,7 +107,7 @@ export async function copyLibrary(request: IRequest, env: Environment) {
 					.selectFrom('library_item')
 					.selectAll()
 					.where('libraryId', '=', libraryId)
-					.orderBy('createdAt')
+					.orderBy('index')
 					.orderBy('id')
 					.forKeyShare()
 					.execute()
@@ -139,11 +139,12 @@ export async function copyLibrary(request: IRequest, env: Environment) {
 				const rows: LibraryItemInsertRow[] = toCopy.map(({ item, newId }, index) => ({
 					id: newId,
 					libraryId: id,
+					// The copy is a new library, so its items keep their indexes, and their order.
+					index: item.index,
 					name: item.name,
 					thumbnail: toThumbnailColumn(item.thumbnail),
 					contentKey: item.contentKey,
 					createdBy: auth.userId,
-					// Items are listed by createdAt, so each copy's is a step later to keep their order.
 					createdAt: now + index,
 					updatedAt: now,
 					meta: item.meta,

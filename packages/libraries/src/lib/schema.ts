@@ -7,7 +7,7 @@ import {
 	type TLLibraryItemId,
 	type TLLibraryThumbnail,
 } from '@tldraw/tlschema'
-import type { JsonObject } from '@tldraw/utils'
+import type { IndexKey, JsonObject } from '@tldraw/utils'
 import { T } from '@tldraw/validate'
 
 function isThumbnailPair<Src>(
@@ -49,6 +49,12 @@ export function mapThumbnail<A, B>(
 export interface TLLibraryItem extends BaseRecord<'library-item', TLLibraryItemId> {
 	libraryId: TLLibraryId
 	/**
+	 * Where the item comes among its library's items, lowest first: a fractional index, as shapes
+	 * and pages have. A source assigns it when the item is added or moved; sort with
+	 * {@link compareLibraryItems}.
+	 */
+	index: IndexKey
+	/**
 	 * Left out when nobody has named the item: adding from the canvas shouldn't force a name.
 	 * The UI decides what to show instead. When present it is never blank.
 	 */
@@ -83,12 +89,26 @@ export const libraryItemValidator: T.Validator<TLLibraryItem> = T.object({
 	id: idValidator<TLLibraryItemId>('library-item'),
 	typeName: T.literal('library-item'),
 	libraryId: idValidator<TLLibraryId>('library'),
+	index: T.indexKey,
 	name: nonEmptyString.optional(),
 	thumbnail: libraryThumbnailValidator.optional(),
 	createdAt: T.number.optional(),
 	version: T.positiveInteger,
 	meta: T.jsonValue as T.ObjectValidator<JsonObject>,
 })
+
+/**
+ * Orders a library's items by index. Items that share one, as items saved before items had an
+ * index can, come in the order they were saved, then by id.
+ * @public
+ */
+export function compareLibraryItems(
+	a: Pick<TLLibraryItem, 'id' | 'index' | 'createdAt'>,
+	b: Pick<TLLibraryItem, 'id' | 'index' | 'createdAt'>
+): number {
+	if (a.index !== b.index) return a.index < b.index ? -1 : 1
+	return (a.createdAt ?? 0) - (b.createdAt ?? 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+}
 
 /** The item with an `updateItem` partial applied: meta merged key by key, as shapes' is. */
 export function applyLibraryItemPartial<T extends TLLibraryItem>(
