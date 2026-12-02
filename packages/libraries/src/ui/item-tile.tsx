@@ -26,8 +26,15 @@ export function ItemTile({
 	menu,
 }: ItemTileProps) {
 	const [loadedUrl, setLoadedUrl] = useState<string>()
+	const [failedUrl, setFailedUrl] = useState<string>()
+	// Without a thumbnail there's nothing to keep showing while the next one loads.
+	if (!thumbnailUrl && (loadedUrl || failedUrl)) {
+		setLoadedUrl(undefined)
+		setFailedUrl(undefined)
+	}
 	const shownUrl = thumbnailUrl && loadedUrl
-	const nextUrl = thumbnailUrl === loadedUrl ? undefined : thumbnailUrl
+	const failed = !!thumbnailUrl && thumbnailUrl === failedUrl
+	const nextUrl = thumbnailUrl === loadedUrl || failed ? undefined : thumbnailUrl
 	return (
 		<div className="tlui-libraries-tile">
 			<TldrawUiTooltip content={name} side="bottom">
@@ -38,7 +45,7 @@ export function ItemTile({
 					{...buttonProps}
 				>
 					<span className="tlui-libraries-tile__thumbnail">
-						{!thumbnailUrl && (
+						{(!thumbnailUrl || (failed && !shownUrl)) && (
 							<span className="tlui-libraries-tile__placeholder">
 								{name ?? <TldrawUiIcon icon="pack" label="" small />}
 							</span>
@@ -56,6 +63,7 @@ export function ItemTile({
 								decoding="async"
 								data-loading={shownUrl ? true : undefined}
 								onLoad={() => setLoadedUrl(nextUrl)}
+								onError={() => setFailedUrl(nextUrl)}
 							/>
 						)}
 					</span>

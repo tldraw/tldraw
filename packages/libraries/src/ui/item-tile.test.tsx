@@ -55,6 +55,14 @@ it('keeps showing the loaded image until the next URL’s image has loaded', () 
 	expect(images()).toEqual([{ src: 'https://uploads.example/star', loading: false }])
 })
 
+it('does not bring back an earlier image once the item has had no thumbnail', () => {
+	renderTile('blob:preview')
+	load('blob:preview')
+	renderTile(undefined)
+	renderTile('https://uploads.example/star')
+	expect(images()).toEqual([{ src: 'https://uploads.example/star', loading: false }])
+})
+
 it('shows no image once the item has no thumbnail', () => {
 	renderTile('blob:preview')
 	load('blob:preview')
@@ -83,4 +91,15 @@ it('shows an icon in place of an unnamed item’s thumbnail', () => {
 it('shows no placeholder once the item has a thumbnail', () => {
 	renderTile('blob:preview')
 	expect(placeholder()).toBeNull()
+})
+
+it('shows the placeholder in place of an image that fails to load', () => {
+	act(() =>
+		root.render(<ItemTile accessibleLabel="Star" thumbnailUrl="https://uploads.example/gone" />)
+	)
+	act(() => {
+		container.querySelector('img')!.dispatchEvent(new Event('error'))
+	})
+	expect(images()).toEqual([])
+	expect(placeholder()?.querySelector('.tlui-icon')).not.toBeNull()
 })
