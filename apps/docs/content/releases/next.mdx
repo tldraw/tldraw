@@ -5,14 +5,14 @@ author: tldraw
 date: 10/28/2026
 order: 0
 status: published
-last_version: v5.6.1
+last_version: v5.6.2
 ---
 
 So far this release adds a command palette (Cmd/Ctrl+K), task lists in rich text with font-matched checkboxes, lets shapes decide whether they can flip, gates action execution on action predicates across menus and shortcuts, brings multi-comment placement and UI polish to `@tldraw/commenting`, restyles the error screen, improves crop mode, switches sync server templates to `node:sqlite`, and runs agent starter kit actions through tool calls. It also includes bug fixes across text and note shape re-renders, video controls on zoom, arrow binding in locked groups, UI translation loading, icon fallback outside asset providers, `.tldr` asset preservation, media asset handling, frame hit testing, text shape bounds, cursor chat, locked frame shortcuts, screen readers, and the comment composer.
 
 ## What's new
 
-### Command palette
+### Command palette ([#11158](https://github.com/tldraw/tldraw/pull/11158))
 
 Press Cmd+K (Ctrl+K on Windows and Linux) to search and run commands: actions, pages, preferences and more. Recently used commands come first. Actions, including your custom ones, are listed automatically; set `commandPalette: false` on internal or shortcut-only actions to leave them out. The palette is a `CommandPalette` component slot built from the same menu items as the other menus, so you place commands by wrapping `DefaultCommandPalette`, the same way you customize the main menu. Cmd/Ctrl+K is now bound by default; pass `components={{ CommandPalette: null }}` to turn the palette and its shortcut off.
 
@@ -58,7 +58,7 @@ You can now write task lists in rich text shapes (text, notes, and shapes with l
 - Cursor chat opens with `/` in any tool, and its menu item shows in any tool. ([#11043](https://github.com/tldraw/tldraw/pull/11043))
 - Exit crop mode when clicking any shape other than the one being cropped, instead of moving the crop to the clicked image. ([#10832](https://github.com/tldraw/tldraw/pull/10832))
 - Stay in the comment tool after placing a comment, allowing multiple comments to be placed in sequence. ([#11496](https://github.com/tldraw/tldraw/pull/11496))
-- Step Escape back one level at a time while commenting: clear active draft or reply text, then close the composer or thread, then return to the select tool. ([#11496](https://github.com/tldraw/tldraw/pull/11496))
+- Step Escape back one level at a time while commenting: discard and close an unfinished comment or reply, then close the thread, then return to the select tool. Escape also works right after posting a comment. ([#11496](https://github.com/tldraw/tldraw/pull/11496)) ([#11549](https://github.com/tldraw/tldraw/pull/11549))
 - Align `@tldraw/commenting` menus, buttons, drags, and list rows with the rest of tldraw: drag an unposted comment by its pin, keep drags under the pointer when the camera scrolls, and collapse comments longer than 10 lines behind a "See more" toggle. ([#11495](https://github.com/tldraw/tldraw/pull/11495))
 - Match the mention picker in `@tldraw/mentions` to other tldraw menus, using standard menu item styling and 20px avatars. ([#11493](https://github.com/tldraw/tldraw/pull/11493))
 - Cap the page menu trigger's width so long page names truncate. ([#11492](https://github.com/tldraw/tldraw/pull/11492))
@@ -67,6 +67,7 @@ You can now write task lists in rich text shapes (text, notes, and shapes with l
 - Add OpenRouter support to the agent and branching-chat starter kits via `OPENROUTER_API_KEY`. ([#11103](https://github.com/tldraw/tldraw/pull/11103))
 - Use Node's built-in `node:sqlite` instead of `better-sqlite3` in the Node and socket.io sync server starter templates, removing the need for a native module dependency. ([#11175](https://github.com/tldraw/tldraw/pull/11175))
 - Add task lists to rich text with interactive checkboxes, markdown `[ ]` shortcuts, and checkboxes styled to match the active font. ([#11129](https://github.com/tldraw/tldraw/pull/11129))
+- Toast icons now use a neutral colour for every severity. To restore the previous colours, target `.tlui-toast__container[data-severity='…'] .tlui-toast__icon` in your CSS. ([#11576](https://github.com/tldraw/tldraw/pull/11576))
 - In `@tldraw/commenting`, comment card actions show on keyboard focus (`:focus-visible`) and leaving an edit via keyboard returns focus to the card's action menu button. ([#11465](https://github.com/tldraw/tldraw/pull/11465))
 
 ## Bug fixes
