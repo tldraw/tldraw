@@ -107,7 +107,18 @@ describeMaybe('library_item index (058)', () => {
 		expect(rows[0].index).toBe('b08')
 	})
 
-	it('refuses an item without an index', async () => {
-		await expect(addItem('no-index', 'small', 0)).rejects.toThrow(/"index"/)
+	it('takes an item without an index, as a worker deployed before the column adds it', async () => {
+		await addItem('no-index', 'small', 0)
+		expect(await indexes('small')).toContainEqual({ id: 'no-index', index: 'a1' })
+	})
+
+	it('replaces the index on "libraryId" alone', async () => {
+		const { rows } = await client.query<{ indexname: string }>(
+			`SELECT indexname FROM pg_indexes WHERE tablename = 'library_item' ORDER BY indexname`
+		)
+		expect(rows.map((row) => row.indexname)).toEqual([
+			'library_item_library_id_index_idx',
+			'library_item_pkey',
+		])
 	})
 })

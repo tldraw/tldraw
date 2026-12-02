@@ -34,6 +34,13 @@ FROM (
 ) AS ordered
 WHERE item."id" = ordered."id";
 
-ALTER TABLE public.library_item ALTER COLUMN "index" SET NOT NULL;
+-- The default is for workers deployed before this column, which add items without an index until
+-- they are replaced: without it their inserts would fail. Such an item goes first in its library,
+-- level with any other at 'a1'.
+ALTER TABLE public.library_item
+	ALTER COLUMN "index" SET DEFAULT 'a1',
+	ALTER COLUMN "index" SET NOT NULL;
 
+-- Serves lookups by "libraryId" alone too, which library_item_library_id_idx (055) was for.
 CREATE INDEX library_item_library_id_index_idx ON public.library_item("libraryId", "index");
+DROP INDEX public.library_item_library_id_idx;
