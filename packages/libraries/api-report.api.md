@@ -416,11 +416,15 @@ export interface LibrariesPanelHeaderProps {
     create?: LibrariesPanelHeaderCreate;
     menuItems?: ReactNode;
     onBrowse?(): void;
-    search?: {
-        label: string;
-        placeholder: string;
-    };
+    search?: LibrariesPanelHeaderSearch;
     sort?: LibraryMenuSort;
+}
+
+// @public
+export interface LibrariesPanelHeaderSearch {
+    label: string;
+    // (undocumented)
+    placeholder: string;
 }
 
 // @public
@@ -440,6 +444,23 @@ export interface LibrariesPanelProps {
 
 // @public
 export function LibrariesQuickActions({ children }: TLUiQuickActionsProps): JSX.Element;
+
+// @public
+export function LibrariesSearch({ label, placeholder, autoFocus, onClose }: LibrariesSearchProps): JSX.Element;
+
+// @public (undocumented)
+export interface LibrariesSearchProps {
+    autoFocus?: boolean;
+    label: string;
+    onClose(info: {
+        returnFocus: boolean;
+    }): void;
+    // (undocumented)
+    placeholder: string;
+}
+
+// @public
+export const librariesSearchQuery: EditorAtom<string>;
 
 // @public
 export function LibrariesToolbarButton(): JSX.Element | null;

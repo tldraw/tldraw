@@ -485,3 +485,50 @@ it('closes on one tap on the scrim after a tap inside it', async () => {
 	touch('click', scrim)
 	expect(librariesPanelOpen.get(editor)).toBe(false)
 })
+
+it('closes an empty search on Escape before the sheet', async () => {
+	const { editor } = await renderPanel({ forceMobile: true })
+	act(() =>
+		document.querySelector<HTMLButtonElement>('.tlui-libraries-panel__search-button')!.click()
+	)
+	const input = await vi.waitFor(() => {
+		const el = document.querySelector<HTMLInputElement>('.tlui-libraries-search input')
+		expect(el).not.toBeNull()
+		return el!
+	})
+	await vi.waitFor(() => expect(document.activeElement).toBe(input))
+	const escape = () =>
+		act(() => {
+			document.activeElement!.dispatchEvent(
+				new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+			)
+		})
+	escape()
+	expect(librariesPanelOpen.get(editor)).toBe(true)
+	await vi.waitFor(() =>
+		expect(document.activeElement).toBe(
+			document.querySelector('.tlui-libraries-panel__search-button')
+		)
+	)
+	escape()
+	expect(librariesPanelOpen.get(editor)).toBe(false)
+})
+
+it('shows the scrim again when the handle is grabbed while the sheet is closing', async () => {
+	// With a height to close from: jsdom's is 0, which closes at once.
+	const ios = mockIosWindow(714)
+	try {
+		const { editor } = await renderPanel({ forceMobile: true })
+		editor.user.updateUserPreferences({ animationSpeed: 1 })
+		const scrim = document.querySelector<HTMLElement>('.tlui-libraries-sheet__overlay')!
+		act(() => {
+			sheet()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+		})
+		expect(scrim.hasAttribute('data-closing')).toBe(true)
+		touch('pointerdown', document.querySelector('button[aria-label="Resize libraries"]')!)
+		expect(scrim.hasAttribute('data-closing')).toBe(false)
+		expect(librariesPanelOpen.get(editor)).toBe(true)
+	} finally {
+		ios.restore()
+	}
+})

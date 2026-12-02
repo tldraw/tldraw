@@ -182,6 +182,8 @@ export function LibrariesSheet({
 		(from: number, to: number, opts: { done?(): void; speed?: number; opening?: boolean } = {}) => {
 			const { done, speed = 0, opening = false } = opts
 			clearSettle()
+			// A close that was interrupted mustn't leave the scrim faded out.
+			if (to !== 0) setClosingMs(undefined)
 			if (editor.user.getAnimationSpeed() === 0 || from === to) {
 				setMotion(undefined)
 				if (done) done()
@@ -233,6 +235,7 @@ export function LibrariesSheet({
 		if (e.button !== 0) return
 		e.currentTarget.setPointerCapture(e.pointerId)
 		clearSettle()
+		setClosingMs(undefined)
 		dragRef.current = {
 			pointerId: e.pointerId,
 			startY: e.clientY,
@@ -333,8 +336,15 @@ export function LibrariesSheet({
 						else editor.getContainer().focus()
 					}}
 					onEscapeKeyDown={(e) => {
+						// A field with something in it clears first, and the panel's search closes first even
+						// when empty, as Escape there hands focus back to the search button.
 						const active = editor.getContainerDocument().activeElement
-						if (active instanceof HTMLInputElement && active.value !== '') e.preventDefault()
+						if (
+							active instanceof HTMLInputElement &&
+							(active.value !== '' || active.closest('.tlui-libraries-search'))
+						) {
+							e.preventDefault()
+						}
 					}}
 					onInteractOutside={(e) => {
 						const target = e.detail.originalEvent.target
