@@ -436,8 +436,13 @@ export class TldrawAppLibrariesSource implements LibrarySource {
 		return this.app.getHomeWorkspaceId()
 	}
 
-	/** What a new default library is called. */
+	/**
+	 * What the default library is listed as, in the user's language, whatever its row is named.
+	 * Reads the locale signal because `msg` doesn't track it: lists computed from this stayed in
+	 * the old language after a switch.
+	 */
 	getDefaultLibraryName() {
+		this.app.locale$.get()
 		return this.app.msg(messages.myStash)
 	}
 

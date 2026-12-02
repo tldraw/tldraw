@@ -17,7 +17,7 @@ import {
 	type TLLibraryThumbnailContext,
 } from '@tldraw/libraries'
 import { getIndexBelow, type IndexKey } from '@tldraw/utils'
-import { react } from 'tldraw'
+import { computed, react } from 'tldraw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createFakeLibrariesBackend } from './fakeLibrariesBackend'
 import { getCopyName, TldrawAppLibrariesSource } from './librariesSource'
@@ -133,6 +133,21 @@ describe('TldrawAppLibrariesSource', () => {
 		const { backend, source } = setUp()
 		await backend.app.z.mutate.library.ensureDefault({ id: 'old-default', name: 'My stuff' }).client
 		expect(source.getLibraries().map((c) => c.name)).toEqual(['My stash'])
+	})
+
+	it("lists the default library in the user's language, following a switch, and can't rename it", async () => {
+		const { backend, source } = setUp()
+		backend.translations.set('fr', { 'My stash': 'Ma réserve' })
+		source.ensureDefaultLibrary()
+		await source.createLibrary('Kit')
+		const names = computed('names', () => source.getLibraries().map((c) => c.name))
+		expect(names.get()).toEqual(['My stash', 'Kit'])
+		backend.locale$.set('fr')
+		expect(names.get()).toEqual(['Ma réserve', 'Kit'])
+		expect(backend.rows.get().find((row) => row.isDefault)?.name).toBe('My stash')
+		const [mine] = source.getLibraries()
+		expect(source.can('renameLibrary', mine.id)).toBe(false)
+		await expect(source.renameLibrary(mine.id, 'Stuff')).rejects.toThrow(LibraryPermissionError)
 	})
 
 	it('gives a default library even when the home workspace has others', async () => {

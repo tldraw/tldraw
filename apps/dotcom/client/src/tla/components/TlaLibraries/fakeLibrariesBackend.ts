@@ -418,6 +418,9 @@ export function createFakeLibrariesBackend({
 	})
 
 	const toasts = { addToast: vi.fn() }
+	// Like the app's, `msg` doesn't track the locale: only `locale$` does.
+	const locale$ = atom('fake app locale', 'en')
+	const translations = new Map<string, Record<string, string>>()
 	const app = {
 		userId,
 		toasts,
@@ -434,7 +437,10 @@ export function createFakeLibrariesBackend({
 			id: fileId,
 			owningGroupId: fileWorkspaces.get().get(fileId) ?? workspaces[0]?.id ?? userId,
 		}),
-		msg: (message: { defaultMessage: string }) => message.defaultMessage,
+		locale$,
+		msg: (message: { defaultMessage: string }) =>
+			translations.get(locale$.__unsafe__getWithoutCapture())?.[message.defaultMessage] ??
+			message.defaultMessage,
 		showMutationRejectionToast,
 		trackEvent,
 	} as unknown as TldrawApp
@@ -447,6 +453,8 @@ export function createFakeLibrariesBackend({
 		readOnlyFiles,
 		librariesLoaded,
 		fileWorkspaces,
+		locale$,
+		translations,
 		watchFileLibraries,
 		watchLibraryItems,
 		holdLibraryItems: () => (itemsHold = createHold()),
