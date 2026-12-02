@@ -52,7 +52,8 @@ function setUp() {
 		getContainer: () => document.body,
 	})
 	editors.push(editor)
-	return { editor, backend, source: getEditorLibraries(app, libraries, editor, 'file-a') }
+	const source = getEditorLibraries(app, libraries, editor, 'file-a')
+	return { editor, backend, libraries, source }
 }
 
 const ofType = (editor: Editor, typeName: string) =>
@@ -176,6 +177,17 @@ describe('getEditorLibraries', () => {
 		editor.dispose()
 		expect(stops).toHaveLength(1)
 		expect(stops[0]).toHaveBeenCalled()
+	})
+
+	it('names "This file" in the language it was last asked for in, over the same file query', () => {
+		const { editor, backend, libraries, source } = setUp()
+		expect(getEditorLibraries(backend.app, libraries, editor, 'file-a')).toBe(source)
+		backend.app.msg = () => 'Ce fichier'
+		const french = getEditorLibraries(backend.app, libraries, editor, 'file-a')
+		expect(french.getLibraries()).toMatchObject([{ name: 'Ce fichier', ownerId: 'file-a' }])
+		expect(french.getLibraryOwners?.()?.at(-1)).toMatchObject({ name: 'Ce fichier' })
+		expect(getEditorLibraries(backend.app, libraries, editor, 'file-a')).toBe(french)
+		expect(backend.watchFileLibraries).toHaveBeenCalledTimes(1)
 	})
 
 	it("creates a library in another of the user's workspaces when asked", async () => {
