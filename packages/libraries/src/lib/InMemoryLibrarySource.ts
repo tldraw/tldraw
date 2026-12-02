@@ -244,6 +244,8 @@ export class InMemoryLibrarySource implements LibrarySource {
 					rest.delete(libraryId)
 					return rest
 				})
+				// Forgotten, so that added again it is listed last rather than where it was.
+				this.documentOrder.update((order) => order.filter((id) => id !== libraryId))
 			}
 			this.moveLibraryInDocument = async (libraryId, direction) => {
 				this.getLibrary(libraryId)
@@ -288,8 +290,10 @@ export class InMemoryLibrarySource implements LibrarySource {
 
 	can(action: TLLibraryAction, target?: TLLibraryTarget) {
 		if (typeof target === 'string' && !this.store.has(target)) return false
-		if (action === 'renameLibrary' && typeof target === 'string' && this.placements) {
-			if (this.placements.get().get(target) === 'default') return false
+		// The user's default and the document's own library are always there, under the same name.
+		if ((action === 'renameLibrary' || action === 'deleteLibrary') && typeof target === 'string') {
+			const placement = this.placements?.get().get(target)
+			if (placement === 'default' || placement === 'document') return false
 		}
 		if (action === 'addLibraryToDocument' || action === 'removeLibraryFromDocument') {
 			if (typeof target !== 'string' || !this.placements) return false

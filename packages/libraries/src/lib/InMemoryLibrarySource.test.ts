@@ -723,12 +723,44 @@ describe('InMemoryLibrarySource shown in a document', () => {
 		await expect(source.addLibraryToDocument!(missingLibrary)).rejects.toThrow(LibraryNotFoundError)
 	})
 
-	it("never renames the user's default library", async () => {
+	it("never renames or deletes the user's default library", async () => {
 		const source = setUp()
 		expect(source.can('renameLibrary', mine)).toBe(false)
+		expect(source.can('deleteLibrary', mine)).toBe(false)
 		expect(source.can('renameLibrary', board)).toBe(true)
+		expect(source.can('deleteLibrary', board)).toBe(true)
 		await expect(source.renameLibrary(mine, 'Everything')).rejects.toThrow(LibraryPermissionError)
+		await expect(source.deleteLibrary(mine)).rejects.toThrow(LibraryPermissionError)
 		expect(names(source.getLibraries())).toContain('My stash')
+	})
+
+	it("never renames or deletes the document's own library", async () => {
+		const own = LibraryRecordType.createId('own')
+		const source = new InMemoryLibrarySource({
+			initial: {
+				libraries: [LibraryRecordType.create({ id: own, name: 'This file' })],
+				items: [],
+				contents: {},
+			},
+			shownInDocument: [{ libraryId: own, placement: 'document' }],
+		})
+		expect(source.can('renameLibrary', own)).toBe(false)
+		expect(source.can('deleteLibrary', own)).toBe(false)
+		expect(source.can('addItem', own)).toBe(true)
+		await expect(source.renameLibrary(own, 'That file')).rejects.toThrow(LibraryPermissionError)
+		await expect(source.deleteLibrary(own)).rejects.toThrow(LibraryPermissionError)
+		expect(names(source.getLibraries())).toEqual(['This file'])
+	})
+
+	it('lists a library removed and added again last, not where it was moved to', async () => {
+		const source = setUp()
+		await source.addLibraryToDocument!(pack)
+		await source.addLibraryToDocument!(kit)
+		await source.moveLibraryInDocument!(board, 'up')
+		expect(names(source.getLibraries())).toEqual(['My stash', 'Prefabs', 'Board', 'Kit'])
+		await source.removeLibraryFromDocument!(pack)
+		await source.addLibraryToDocument!(pack)
+		expect(names(source.getLibraries())).toEqual(['My stash', 'Board', 'Kit', 'Prefabs'])
 	})
 
 	it('asks can before adding or removing', async () => {
