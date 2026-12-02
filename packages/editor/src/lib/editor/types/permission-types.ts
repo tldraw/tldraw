@@ -27,3 +27,39 @@ export interface TLPermissions {
 
 /** @public */
 export type TLPermission = keyof TLPermissions
+
+/** @public */
+export const shapePermissions = [
+	'create-shapes',
+	'edit-shapes',
+	'delete-shapes',
+] as const satisfies readonly TLPermission[]
+
+/** @public */
+export const pagePermissions = [
+	'create-page',
+	'edit-page',
+	'delete-page',
+] as const satisfies readonly TLPermission[]
+
+/** @public */
+export const commentPermissions = [
+	'add-comment',
+	'react-to-comment',
+	'resolve-comment-thread',
+	'edit-comment',
+	'delete-comment',
+	'delete-comment-thread',
+] as const satisfies readonly TLPermission[]
+
+/**
+ * Every built-in permission, to enumerate them. Permissions you add with `declare module` are not
+ * in it.
+ *
+ * @public
+ */
+export const defaultPermissions = [
+	...shapePermissions,
+	...pagePermissions,
+	...commentPermissions,
+] as const
