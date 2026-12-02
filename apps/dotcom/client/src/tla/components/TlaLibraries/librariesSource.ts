@@ -234,6 +234,9 @@ export class TldrawAppLibrariesSource implements LibrarySource {
 
 	// Stops each reaction and timer still waiting on rows, so none outlives the source.
 	private readonly waits = new Set<() => void>()
+	// A request in flight when the source is thrown away would otherwise start waits and watches
+	// that nothing stops.
+	private disposed = false
 
 	private defaultLibrarySeed: Promise<unknown> | undefined
 
@@ -336,7 +339,7 @@ export class TldrawAppLibrariesSource implements LibrarySource {
 	 */
 	loadItems(libraryId: TLLibraryId) {
 		const id = rowId(libraryId)
-		if (this.itemWatches.get().has(id)) return
+		if (this.disposed || this.itemWatches.get().has(id)) return
 		const watch = this.app.watchLibraryItems(id)
 		this.itemWatches.update((all) => new Map(all).set(id, watch))
 	}
@@ -686,6 +689,7 @@ export class TldrawAppLibrariesSource implements LibrarySource {
 	 * items added here.
 	 */
 	dispose() {
+		this.disposed = true
 		for (const cancel of [...this.waits]) cancel()
 		for (const watch of this.itemWatches.get().values()) watch.stop()
 		this.itemWatches.set(new Map())
@@ -780,6 +784,7 @@ export class TldrawAppLibrariesSource implements LibrarySource {
 	 * as when a collaborator deleted it, is unlisted as gone.
 	 */
 	private unlistWhenRowsArrive(libraryId: TLLibraryId, adding: NewItem[]) {
+		if (this.disposed) return
 		const libraryRowId = rowId(libraryId)
 		const awaiting = new Set(adding)
 		const settle = (settled: NewItem[], itemRowIds: ReadonlySet<string>) => {
@@ -985,6 +990,7 @@ export class TldrawAppLibrariesSource implements LibrarySource {
 	private whenTrue(name: string, isTrue: () => boolean, timeoutMs?: number) {
 		if (isTrue()) return Promise.resolve(true)
 		return new Promise<boolean>((resolve) => {
+			if (this.disposed) return
 			const settle = (value: boolean) => {
 				cancel()
 				resolve(value)

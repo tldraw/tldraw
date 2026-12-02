@@ -787,6 +787,18 @@ describe('TldrawAppLibrariesSource', () => {
 				expect(vi.getTimerCount()).toBe(0)
 			})
 
+			it('starts no wait for a copy whose request finishes after it was thrown away', async () => {
+				vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+				const { backend, source } = setUp()
+				const kit = await source.createLibrary('Kit')
+				backend.holdWorkerRows()
+				const copying = source.copyLibrary(kit.id, 'acme')
+				source.dispose()
+				await copying
+				await vi.advanceTimersByTimeAsync(0)
+				expect(vi.getTimerCount()).toBe(0)
+			})
+
 			it('keeps an item whose row arrives in time', async () => {
 				vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
 				const { backend, source } = setUp()
