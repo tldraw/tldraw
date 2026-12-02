@@ -35,6 +35,16 @@ export function useLongPress(enabled: boolean): (onLongPress: () => void) => Pre
 		let start: VecModel | undefined
 		// The element whose long press fired, until the click its release makes has been swallowed.
 		let fired: EventTarget | undefined
+		let firedTimer: number | undefined
+		// A pen's release, or a touch whose touchend can't be prevented, may make no click, and left
+		// set this would swallow a later keyboard press on the element, which is a click too. The
+		// click a release does make follows it in the same task.
+		const forgetFiredSoon = () => {
+			editor.timers.clearTimeout(firedTimer)
+			firedTimer = editor.timers.setTimeout(() => {
+				fired = undefined
+			}, 0)
+		}
 		const cancel = () => {
 			editor.timers.clearTimeout(timer)
 			timer = undefined
@@ -59,14 +69,22 @@ export function useLongPress(enabled: boolean): (onLongPress: () => void) => Pre
 					if (!start) return
 					if (Vec.Dist2(start, { x: e.clientX, y: e.clientY }) > LONG_PRESS_SLOP_SQUARED) cancel()
 				},
-				onPointerUp: cancel,
+				onPointerUp(e: PointerEvent<HTMLElement>) {
+					cancel()
+					// A touch is dealt with on its touchend, which follows.
+					if (fired && e.pointerType !== 'touch') forgetFiredSoon()
+				},
 				onPointerCancel() {
 					cancel()
 					// No click follows a cancelled press.
 					fired = undefined
 				},
 				onTouchEnd(e: TouchEvent<HTMLElement>) {
-					if (fired !== e.currentTarget || !e.cancelable) return
+					if (fired !== e.currentTarget) return
+					if (!e.cancelable) {
+						forgetFiredSoon()
+						return
+					}
 					e.preventDefault()
 					// No click follows a prevented touchend to clear this, and left set it would swallow
 					// the next tap on anything else these props cover.

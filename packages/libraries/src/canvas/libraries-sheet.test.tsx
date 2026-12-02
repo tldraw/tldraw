@@ -218,6 +218,23 @@ it('opens a library’s menu on a long press on its header', async () => {
 	expect(toggle.getAttribute('aria-expanded')).toBe('true')
 })
 
+it('takes a keyboard press after a long press whose touchend could not be prevented', async () => {
+	const { editor } = await renderPanel({ forceMobile: true })
+	const toggle = await vi.waitFor(() => {
+		const el = document.querySelector<HTMLButtonElement>('.tlui-libraries-panel__toggle')
+		expect(el).not.toBeNull()
+		return el!
+	})
+	touch('pointerdown', toggle)
+	await wait(600)
+	expect(editor.menus.isMenuOpen(`libraries-library-menu-${shapes.id}`)).toBe(true)
+	touch('pointerup', toggle)
+	act(() => void toggle.dispatchEvent(new Event('touchend', { bubbles: true, cancelable: false })))
+	await wait(10)
+	act(() => toggle.click())
+	expect(toggle.getAttribute('aria-expanded')).toBe('false')
+})
+
 it('offers moving an item to another library, but not moving a library', async () => {
 	const { editor, box } = await renderPanel({ forceMobile: true, twoLibraries: true })
 	await vi.waitFor(() => expect(tile()).toBeDefined())
