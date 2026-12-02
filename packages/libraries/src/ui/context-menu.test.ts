@@ -49,3 +49,11 @@ it('does not open the menu when its target has gone before the release', () => {
 	release()
 	expect(open).not.toHaveBeenCalled()
 })
+
+it('does not open the menu on a release after the window lost focus mid-press', () => {
+	const open = vi.fn()
+	pressContextMenu(open)
+	window.dispatchEvent(new Event('blur'))
+	release()
+	expect(open).not.toHaveBeenCalled()
+})

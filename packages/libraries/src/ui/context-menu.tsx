@@ -135,11 +135,14 @@ export function getContextMenuHandlers(open: (opener: HTMLElement, point?: VecMo
 				open(opener, point)
 				return
 			}
-			// Dropped when the press is cancelled, or its target has gone by the time it's released:
-			// a listener left waiting would open the menu on some later, unrelated release.
+			// Dropped when the press is cancelled, the window loses focus mid-press (its release may
+			// land elsewhere), or its target has gone by the time it's released: a listener left
+			// waiting would open the menu on some later, unrelated release.
 			const pending = new AbortController()
 			const { signal } = pending
-			window.addEventListener(
+			// The opener's own window, as the editor may be in an iframe or a popout.
+			const win = opener.ownerDocument.defaultView ?? window
+			win.addEventListener(
 				'pointerup',
 				() => {
 					pending.abort()
@@ -147,7 +150,8 @@ export function getContextMenuHandlers(open: (opener: HTMLElement, point?: VecMo
 				},
 				{ signal }
 			)
-			window.addEventListener('pointercancel', () => pending.abort(), { signal })
+			win.addEventListener('pointercancel', () => pending.abort(), { signal })
+			win.addEventListener('blur', () => pending.abort(), { signal })
 		},
 		onKeyDown(e: KeyboardEvent<HTMLElement>) {
 			if (e.key !== 'ContextMenu' && !(e.shiftKey && e.key === 'F10')) return
