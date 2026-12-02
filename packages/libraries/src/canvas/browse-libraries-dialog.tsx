@@ -449,7 +449,7 @@ function BrowseHeader({
 	)
 }
 
-export function useAdd(add: () => Promise<TLLibraryId>) {
+function useAdd(add: () => Promise<TLLibraryId>) {
 	const editor = useEditor()
 	const msg = useTranslation()
 	const { addToast } = useToasts()

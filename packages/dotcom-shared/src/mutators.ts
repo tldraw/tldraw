@@ -547,6 +547,14 @@ export function createMutators(userId: string, options: MutatorOptions = {}) {
 				await assertLibrariesEnabled(tx, options)
 				const { libraryId } = await assertCanManageLibraryItem(tx, userId, id)
 				assert(typeof index === 'string' && isIndexKey(index), ZErrorCode.bad_request)
+				if (tx.location === 'server') {
+					// As when adding or moving items in: without it two writers can both find the index
+					// free and the second fails library_item_library_id_index_idx.
+					await tx.dbTransaction.query(
+						`select 1 from "library" where "id" = $1 for no key update`,
+						[libraryId]
+					)
+				}
 				const taken = await tx.run(
 					zql.library_item.where('libraryId', '=', libraryId).where('index', '=', index).one()
 				)

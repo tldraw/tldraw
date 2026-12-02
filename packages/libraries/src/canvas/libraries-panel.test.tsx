@@ -133,6 +133,13 @@ const headerMenuItems = async (container: HTMLElement) => {
 	]
 }
 
+const openBrowseFromMenu = async (container: HTMLElement) => {
+	const items = await headerMenuItems(container)
+	const add = items!.find((item) => item.textContent === 'Add library')!
+	act(() => add.click())
+	await vi.waitFor(() => expect(document.querySelector('.tlui-libraries-browse')).not.toBeNull())
+}
+
 it.each([
 	['one owner', () => new InMemoryLibrarySource()],
 	[
@@ -194,23 +201,21 @@ it("offers Sort by, Add library, Create library and Close in the header's menu",
 	await vi.waitFor(() => expect(document.querySelector('.tlui-libraries-browse')).not.toBeNull())
 })
 
-it('pins Add libraries below the list, with no link to create a library at its end', async () => {
+it('ends the panel at its list, with no footer button', async () => {
 	const container = await renderPanel(new InMemoryLibrarySource(), () => [])
-	await vi.waitFor(() =>
-		expect(container.querySelector('.tlui-libraries-panel__browse-more')).not.toBeNull()
-	)
-	const sections = container.querySelector('.tlui-libraries-sections')!
+	const sections = await vi.waitFor(() => {
+		const el = container.querySelector('.tlui-libraries-sections')
+		expect(el).not.toBeNull()
+		return el!
+	})
+	expect(sections.nextElementSibling).toBeNull()
 	expect(container.querySelector('.tlui-libraries-panel__create')).toBeNull()
-	expect(sections.querySelector('.tlui-libraries-panel__browse-more')).toBeNull()
-	expect(sections.nextElementSibling!.classList).toContain('tlui-libraries-panel__browse-more')
-	expect(sections.nextElementSibling!.textContent).toBe('Add libraries')
 })
 
-it("leaves only Close in the header's menu, and no Add libraries, for a source that allows neither", async () => {
+it("leaves only Close in the header's menu for a source that allows neither", async () => {
 	const container = await renderPanel(new InMemoryLibrarySource({ can: () => false }))
 	const items = await headerMenuItems(container)
 	expect(items!.map((item) => item.textContent)).toEqual(['Close'])
-	expect(container.querySelector('.tlui-libraries-panel__browse-more')).toBeNull()
 	expect(container.querySelector('.tlui-libraries-panel__create')).toBeNull()
 })
 
@@ -242,10 +247,7 @@ it('removes an added library from the file in Browse, where the user may, so it 
 		can: (action, target) => !(action === 'removeLibraryFromDocument' && target === pinned.id),
 	})
 	const container = await renderPanel(source)
-	act(() =>
-		container.querySelector<HTMLButtonElement>('button.tlui-libraries-panel__browse-more')!.click()
-	)
-	await vi.waitFor(() => expect(document.querySelector('.tlui-libraries-browse')).not.toBeNull())
+	await openBrowseFromMenu(container)
 	expect(actionOf(browseRow('Pinned'))).toBe('Added')
 	expect(actionOf(browseRow('Icons'))).toBe('Add to file')
 
@@ -276,10 +278,7 @@ it("offers Remove from file for a host's added entry only where it gives a way t
 		{ id: 'packs', label: 'Packs', entries: [entry('Kept', false), entry('Doodles', true)] },
 	]
 	const container = await renderPanel(new InMemoryLibrarySource(), () => groups)
-	act(() =>
-		container.querySelector<HTMLButtonElement>('button.tlui-libraries-panel__browse-more')!.click()
-	)
-	await vi.waitFor(() => expect(document.querySelector('.tlui-libraries-browse')).not.toBeNull())
+	await openBrowseFromMenu(container)
 	expect(actionOf(browseRow('Kept'))).toBe('Added')
 	expect(actionOf(browseRow('Doodles'))).toBe('Remove from file')
 	clickAction(browseRow('Doodles'))
@@ -304,10 +303,7 @@ it("lists the host's groups under their labels, each row with up to five tiles o
 		},
 	]
 	const container = await renderPanel(new InMemoryLibrarySource(), () => groups)
-	act(() =>
-		container.querySelector<HTMLButtonElement>('button.tlui-libraries-panel__browse-more')!.click()
-	)
-	await vi.waitFor(() => expect(document.querySelector('.tlui-libraries-browse')).not.toBeNull())
+	await openBrowseFromMenu(container)
 	const group = document.querySelector('.tlui-libraries-browse__group')!
 	expect(group.querySelector('h3')!.textContent).toBe('Public libraries')
 	const tiles = (name: string) =>
@@ -581,23 +577,12 @@ describe('a board with a library of its own', () => {
 		new BoardLibrarySource(editor, { documentLibrary: { name: 'This file' } })
 	const addTile = (container: Element) =>
 		container.querySelector<HTMLButtonElement>('.tlui-libraries-add-tile button')
-	const offer = (id: string) => ({
-		id,
-		name: id,
-		itemCount: 1,
-		previews: [],
-		added: false,
-		canAdd: true,
-		add: async () => LibraryRecordType.createId(id),
-	})
 
-	it('shows "This file" as a library with the + tile, then the suggestions', async () => {
-		const groups = [{ id: 'packs', label: 'Packs', entries: [offer('Doodles')] }]
-		const container = await renderPanel(boardSource, () => groups)
+	it('shows "This file" as a library with the + tile', async () => {
+		const container = await renderPanel(boardSource)
 		await vi.waitFor(() => expect(toggles(container)).toEqual(['This file:true']))
 		expect(addTile(container)).not.toBeNull()
 		expect(container.textContent).not.toContain('No libraries added yet.')
-		expect(container.querySelector('.tlui-libraries-offers')!.textContent).toContain('Doodles')
 	})
 
 	it('saves the selection into the document with the + tile, and shows its tile', async () => {
@@ -824,12 +809,7 @@ describe('renaming from a ⋮', () => {
 
 	it("keeps a library's ⋮ in Browse's library view while its name is edited", async () => {
 		const container = await renderPanel(makeShapesSource('added'), () => [])
-		act(() =>
-			container
-				.querySelector<HTMLButtonElement>('button.tlui-libraries-panel__browse-more')!
-				.click()
-		)
-		await vi.waitFor(() => expect(document.querySelector('.tlui-libraries-browse')).not.toBeNull())
+		await openBrowseFromMenu(container)
 		const view = await vi.waitFor(() => {
 			const el = [
 				...document.querySelectorAll<HTMLButtonElement>('.tlui-libraries-browse__view'),
@@ -999,12 +979,7 @@ describe('item Details after Move to', () => {
 
 describe("items in Browse's library view", () => {
 	const openBrowse = async (container: HTMLElement) => {
-		act(() =>
-			container
-				.querySelector<HTMLButtonElement>('button.tlui-libraries-panel__browse-more')!
-				.click()
-		)
-		await vi.waitFor(() => expect(document.querySelector('.tlui-libraries-browse')).not.toBeNull())
+		await openBrowseFromMenu(container)
 	}
 	const viewLibrary = async (name: string) => {
 		const view = await vi.waitFor(() => {
@@ -1201,10 +1176,7 @@ it("treats a host's added entry as the source's library it's added as, with that
 		},
 	]
 	const container = await renderPanel(source, () => groups)
-	act(() =>
-		container.querySelector<HTMLButtonElement>('button.tlui-libraries-panel__browse-more')!.click()
-	)
-	await vi.waitFor(() => expect(document.querySelector('.tlui-libraries-browse')).not.toBeNull())
+	await openBrowseFromMenu(container)
 	expect(document.querySelectorAll('.tlui-libraries-browse__row')).toHaveLength(1)
 	const row = browseRow('Doodles')
 	await act(async () => {

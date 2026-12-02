@@ -319,19 +319,17 @@ export class TldrawAppFileLibrariesSource implements LibrarySource {
 	}
 
 	async createLibrary(name: string, options: TLNewLibraryOptions = {}) {
-		if (!this.app.canUpdateFile(this.fileId)) throw new LibraryPermissionError('createLibrary')
-		// Without this the user's source would put it in their home workspace, where the file's other
-		// members couldn't change it.
-		const library = await this.libraries.createLibrary(name, {
-			...options,
-			ownerId: options.ownerId ?? this.getDefaultOwnerId(),
-		})
+		// Without the default owner the user's source would put it in their home workspace, where the
+		// file's other members couldn't change it.
+		const ownerId = options.ownerId ?? this.getDefaultOwnerId()
+		if (!this.can('createLibrary', { ownerId })) throw new LibraryPermissionError('createLibrary')
+		const library = await this.libraries.createLibrary(name, { ...options, ownerId })
 		await this.add(library.id)
 		return library
 	}
 
 	async copyLibrary(libraryId: TLLibraryId, ownerId: string, options?: TLCopyLibraryOptions) {
-		if (!this.app.canUpdateFile(this.fileId)) throw new LibraryPermissionError('createLibrary')
+		if (!this.can('createLibrary', { ownerId })) throw new LibraryPermissionError('createLibrary')
 		const copy = await this.libraries.copyLibrary(libraryId, ownerId, options)
 		await this.add(copy.id)
 		return copy

@@ -376,24 +376,36 @@ const sheetName = () =>
 	document.getElementById(sheet()!.getAttribute('aria-labelledby')!)!.textContent
 const backButton = () => sheet()!.querySelector<HTMLButtonElement>('.tlui-libraries-browse__back')!
 
+const menuTrigger = () =>
+	document.querySelector<HTMLButtonElement>(
+		'.tlui-libraries-panel__header [aria-label="Library options"]'
+	)
+
 async function openBrowse() {
-	const addMore = await vi.waitFor(() => {
-		const el = document.querySelector<HTMLButtonElement>('button.tlui-libraries-panel__browse-more')
-		expect(el).not.toBeNull()
-		return el!
+	const trigger = await vi.waitFor(() => {
+		expect(menuTrigger()).not.toBeNull()
+		return menuTrigger()!
 	})
-	act(() => addMore.click())
-	await vi.waitFor(() => expect(browse()).not.toBeNull())
+	act(() => {
+		trigger.dispatchEvent(
+			new MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 })
+		)
+	})
+	const add = await vi.waitFor(() => {
+		const item = [
+			...document.querySelectorAll<HTMLButtonElement>('.tlui-libraries-menu__item'),
+		].find((el) => el.textContent === 'Add library')
+		expect(item).toBeDefined()
+		return item!
+	})
+	act(() => add.click())
+	await vi.waitFor(() => expect(document.querySelector('.tlui-libraries-browse')).not.toBeNull())
 }
 
 it('opens Browse in a centred dialog on a wider screen', async () => {
 	await renderPanel({ forceMobile: false, browsable: true })
-	act(() =>
-		document.querySelector<HTMLButtonElement>('button.tlui-libraries-panel__browse-more')!.click()
-	)
-	await vi.waitFor(() =>
-		expect(document.querySelector('.tlui-dialog__content .tlui-libraries-browse')).not.toBeNull()
-	)
+	await openBrowse()
+	expect(document.querySelector('.tlui-dialog__content .tlui-libraries-browse')).not.toBeNull()
 	expect(document.querySelector('[data-testid="dialog.close"]')).not.toBeNull()
 })
 
@@ -408,16 +420,14 @@ it('shows Browse in place of the libraries on a phone, with Back in place of a â
 	expect(document.activeElement).toBe(backButton())
 })
 
-it('goes back from Browse to the libraries, focusing Add more libraries', async () => {
+it("goes back from Browse to the libraries, focusing the header's menu", async () => {
 	const { editor } = await renderPanel({ forceMobile: true, browsable: true })
 	await openBrowse()
 	act(() => backButton().click())
 	await vi.waitFor(() => expect(browse()).toBeNull())
 	expect(sheetName()).toBe('Libraries')
 	expect(librariesPanelOpen.get(editor)).toBe(true)
-	expect(document.activeElement).toBe(
-		document.querySelector('button.tlui-libraries-panel__browse-more')
-	)
+	expect(document.activeElement).toBe(menuTrigger())
 })
 
 it('goes back from Browse on a tap whose click iOS drops at the screenâ€™s edge', async () => {

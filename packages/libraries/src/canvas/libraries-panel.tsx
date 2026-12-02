@@ -13,7 +13,6 @@ import {
 import type { LibrarySource } from '../lib/LibrarySource'
 import { flattenLibraryTree, getLibraryTree } from '../lib/libraryTree'
 import { BrowseLibrariesDialog, type LibraryBrowseGroup } from './browse-libraries-dialog'
-import { BrowseMoreButton } from './browse-more-button'
 import {
 	type LibrariesComponents,
 	LibrariesComponentsProvider,
@@ -27,12 +26,11 @@ import { NearViewProvider } from './near-view'
 import { NoDocumentLibraries as DefaultNoDocumentLibraries } from './no-document-libraries'
 import { NoLibraries as DefaultNoLibraries } from './no-libraries'
 import { normalizeQuery } from './panel-search'
-import { getEmptyThisFileOffers, getPanelSections } from './panel-sections'
+import { getPanelSections } from './panel-sections'
 import { defaultPlaceLibraryItem, type LibraryItemPlacer } from './place-item'
 import type { PrepareItemContent } from './save-shapes'
 import { SearchResults } from './search-results'
 import { librariesPanelOpen, librariesSearchQuery } from './state'
-import { SuggestedLibraries } from './suggested-libraries'
 import { useLibraryCreate } from './use-create-library'
 import { useIsPhone } from './use-is-phone'
 import { useLibraryItemDrag } from './use-item-drag'
@@ -148,21 +146,24 @@ function LibrariesPanelContent({
 		source,
 		libraries,
 	])
-	const offers = useValue(
-		'empty this file offers',
-		() => getEmptyThisFileOffers(sections, getBrowseGroups ? getBrowseGroups() : []),
-		[sections, getBrowseGroups]
-	)
 	const isPhone = useIsPhone()
 	const [browsing, setBrowsing] = useState(false)
 	if (browsing && (!open || !isPhone)) setBrowsing(false)
-	const browseMoreRef = useRef<HTMLButtonElement>(null)
 	const [sectionsElement, setSectionsElement] = useState<HTMLDivElement | null>(null)
+	const sectionsRef = useRef<HTMLDivElement | null>(null)
+	const sectionsCallbackRef = useCallback((element: HTMLDivElement | null) => {
+		sectionsRef.current = element
+		setSectionsElement(element)
+	}, [])
 	const backFromBrowse = useRef(false)
 	useLayoutEffect(() => {
 		if (browsing || !backFromBrowse.current) return
 		backFromBrowse.current = false
-		if (browseMoreRef.current) browseMoreRef.current.focus()
+		// Browse opens from the header's menu, which unmounts while browsing on a phone: put focus
+		// back on its trigger rather than dropping it on the body.
+		sectionsRef.current?.parentElement
+			?.querySelector<HTMLElement>('.tlui-libraries-panel__header [aria-haspopup="menu"]')
+			?.focus()
 	}, [browsing])
 	const placeAndClose = useMemo<LibraryItemPlacer | undefined>(() => {
 		if (!isPhone) return placeItem
@@ -243,12 +244,7 @@ function LibrariesPanelContent({
 					{renderSections(sections.thisFile)}
 					{sections.document.length === 0 &&
 						sections.thisFile.length === 0 &&
-						NoDocumentLibraries && <NoDocumentLibraries offers={offers} />}
-					{sections.document.length > 0 && offers.length > 0 && (
-						<div className="tlui-libraries-panel__suggested">
-							<SuggestedLibraries offers={offers} />
-						</div>
-					)}
+						NoDocumentLibraries && <NoDocumentLibraries />}
 				</div>
 			</>
 		) : (
@@ -272,7 +268,7 @@ function LibrariesPanelContent({
 				/>
 			)}
 			<div
-				ref={setSectionsElement}
+				ref={sectionsCallbackRef}
 				className="tlui-libraries-sections"
 				onScroll={() => editor.menus.clearOpenMenus()}
 			>
@@ -281,7 +277,6 @@ function LibrariesPanelContent({
 					{renderLists()}
 				</NearViewProvider>
 			</div>
-			{!searching && canBrowse && <BrowseMoreButton ref={browseMoreRef} onBrowse={browse} />}
 		</>
 	)
 

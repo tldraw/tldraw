@@ -221,24 +221,6 @@
 	display: none;
 }
 
-.tlui-libraries-panel__footer {
-	flex-shrink: 0;
-	margin: 0;
-	border-top: 1px solid var(--tl-color-divider);
-	border-radius: 0;
-}
-
-.tlui-libraries-panel__browse-more {
-	padding: 0 12px;
-}
-
-.tlui-libraries-panel__browse-more > .tlui-button__label {
-	flex: 1;
-	text-align: start;
-	font-weight: 500;
-}
-
-.tlui-libraries-panel__browse-more > .tlui-icon,
 .tlui-libraries-panel
 	> .tlui-libraries-panel__header
 	> .tlui-libraries-panel__header-actions
@@ -1197,91 +1179,8 @@
 	padding: 0 12px 12px;
 }
 
-.tlui-libraries-panel__suggested {
-	padding: 6px 12px 12px;
-}
-
 .tlui-libraries-this-file-empty__text {
 	margin: 0;
 	padding: 0 4px;
 	color: var(--tl-color-text-3);
-}
-
-.tlui-libraries-offers {
-	display: flex;
-	flex-direction: column;
-	gap: 4px;
-}
-
-.tlui-libraries-offers__heading {
-	margin: 0;
-	height: 40px;
-	display: flex;
-	align-items: center;
-	padding: 0 4px;
-	font-size: inherit;
-	font-weight: 500;
-	color: var(--tl-color-text-1);
-}
-
-.tlui-libraries-offers__list {
-	display: flex;
-	flex-direction: column;
-	gap: 6px;
-	margin: 0;
-	padding: 0;
-	list-style: none;
-}
-
-.tlui-libraries-offer {
-	display: flex;
-	align-items: center;
-	gap: 12px;
-	padding: 8px 10px 8px 8px;
-	border-radius: var(--tl-radius-3);
-	background: color-mix(in srgb, var(--tl-color-text-0) 3%, transparent);
-}
-
-.tlui-libraries-offer__icon {
-	display: flex;
-	flex-shrink: 0;
-	align-items: center;
-	justify-content: center;
-	width: 40px;
-	height: 40px;
-	border: 1px solid var(--tl-color-divider);
-	border-radius: var(--tl-radius-2);
-	background: var(--tl-color-panel);
-	color: var(--tl-color-text-1);
-}
-
-.tlui-libraries-offer__text {
-	display: flex;
-	flex: 1;
-	flex-direction: column;
-	gap: 2px;
-	min-width: 0;
-}
-
-.tlui-libraries-offer__name {
-	font-weight: 500;
-	color: var(--tl-color-text-1);
-}
-
-.tlui-libraries-offer__detail {
-	color: var(--tl-color-text-3);
-}
-
-.tlui-button.tlui-libraries-offer__add {
-	flex-shrink: 0;
-	height: 32px;
-	padding: 0 12px;
-	border: 1px solid var(--tl-color-divider);
-	border-radius: var(--tl-radius-2);
-	color: var(--tl-color-primary);
-}
-
-.tlui-button.tlui-libraries-offer__add::after {
-	inset: 0;
-	border-radius: inherit;
 }

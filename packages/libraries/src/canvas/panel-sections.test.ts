@@ -1,7 +1,6 @@
 import { LibraryRecordType } from 'tldraw'
 import { InMemoryLibrarySource } from '../lib/InMemoryLibrarySource'
-import type { LibraryBrowseEntry } from './browse-libraries-dialog'
-import { getEmptyThisFileOffers, getPanelSections } from './panel-sections'
+import { getPanelSections } from './panel-sections'
 
 const library = (id: string) =>
 	LibraryRecordType.create({ id: LibraryRecordType.createId(id), name: id })
@@ -33,40 +32,4 @@ it("puts the document's own library, then housed and added ones, under this file
 			defaults: names(sections.defaults),
 		}
 	).toEqual({ document: ['own'], thisFile: ['housed', 'added'], defaults: ['mine'] })
-})
-
-describe('the offers in an empty "This file"', () => {
-	const entry = (id: string, state: Partial<LibraryBrowseEntry> = {}): LibraryBrowseEntry => ({
-		id,
-		name: id,
-		itemCount: 1,
-		previews: [],
-		added: false,
-		canAdd: true,
-		add: async () => LibraryRecordType.createId(id),
-		...state,
-	})
-	const groups = [
-		{ id: 'public', label: 'Public', entries: [entry('added', { added: true }), entry('a')] },
-		{
-			id: 'more',
-			label: 'More',
-			entries: [entry('locked', { canAdd: false }), entry('b'), entry('c'), entry('d')],
-		},
-	]
-	const empty = { thisFile: [], document: [], defaults: [library('mine')] }
-
-	it('offers the first few entries that can still be added', () => {
-		expect(getEmptyThisFileOffers(empty, groups).map((e) => e.id)).toEqual(['a', 'b', 'c'])
-	})
-
-	it("still offers them beside the document's own library", () => {
-		const withOwn = { ...empty, document: [library('own')] }
-		expect(getEmptyThisFileOffers(withOwn, groups).map((e) => e.id)).toEqual(['a', 'b', 'c'])
-	})
-
-	it('offers nothing once "This file" has a library, or without "This file"', () => {
-		expect(getEmptyThisFileOffers({ ...empty, thisFile: [library('kit')] }, groups)).toEqual([])
-		expect(getEmptyThisFileOffers(undefined, groups)).toEqual([])
-	})
 })

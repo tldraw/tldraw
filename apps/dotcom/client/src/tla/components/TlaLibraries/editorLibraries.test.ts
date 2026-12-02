@@ -201,6 +201,9 @@ describe('getEditorLibraries', () => {
 		expect(source.can('createLibrary', { ownerId: source.getDefaultOwnerId!()! })).toBe(false)
 		expect(source.can('createLibrary', { ownerId: 'home' })).toBe(false)
 		await expect(source.createLibrary('Kit')).rejects.toThrow()
+		await expect(source.createLibrary('Kit', { ownerId: 'home' })).rejects.toThrow()
+		const [library] = source.getLibraries()
+		await expect(source.copyLibrary!(library.id, 'home')).rejects.toThrow()
 		const summary = {
 			id: 'doodles',
 			name: 'Doodles',

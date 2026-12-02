@@ -225,7 +225,6 @@ describe('with libraries_anonymous on', () => {
 		expect(sectionNames()).toEqual(['Diagramming', 'Math'])
 		await unfold('Diagramming')
 		expect(panel.querySelector('.tlui-libraries-panel__create')).toBeNull()
-		expect(panel.querySelector('.tlui-libraries-panel__browse-more')).toBeNull()
 		const headerMenu = panel.querySelector(':scope > header [aria-label="Library options"]')!
 		act(() => {
 			headerMenu.dispatchEvent(

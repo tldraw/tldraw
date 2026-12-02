@@ -209,7 +209,7 @@ describe('LibrariesPanel components with no libraries', () => {
 		)
 		expect(panel.querySelector('[data-testid="no-document-libraries"]')).not.toBeNull()
 		expect(panel.querySelector('[data-testid="no-libraries"]')).toBeNull()
-		expect(NoDocumentLibraries).toHaveBeenCalledWith({ offers: [] }, undefined)
+		expect(NoDocumentLibraries).toHaveBeenCalledWith({}, undefined)
 	})
 
 	it('hides the empty "This file" set to null', async () => {

@@ -214,20 +214,24 @@ const libraryItemMigrations = createMigrationSequence({
 			up: (record) => record,
 		},
 		{
-			// Store-scoped because each item's index depends on its library's other items. Items
-			// saved before items had an index keep the order they were listed in: the order they
-			// were saved, then by id. With no down, a session whose schema predates this is
-			// rejected as too old instead of being sent items it would list in a different order.
+			// Storage-scoped because each item's index depends on its library's other items. Not
+			// 'store': this runs on every existing board (it's retroactive), and a store-scoped
+			// migration copies and deep-compares the whole document, which a large board can't
+			// afford in a Durable Object. Items saved before items had an index keep the order they
+			// were listed in: the order they were saved, then by id. With no down, a session whose
+			// schema predates this is rejected as too old instead of being sent items it would list
+			// in a different order.
 			id: 'com.tldraw.library-item/2',
-			scope: 'store',
-			up: (store) => {
+			scope: 'storage',
+			up: (storage) => {
 				const byLibrary = new Map<string, any[]>()
-				for (const record of Object.values(store) as any[]) {
+				for (const record of storage.values() as Iterable<any>) {
 					if (record.typeName !== 'library-item' || record.index !== undefined) continue
 					const items = byLibrary.get(record.libraryId)
 					if (items) items.push(record)
 					else byLibrary.set(record.libraryId, [record])
 				}
+				// Written after iterating: a live iterator (e.g. SQLite) can revisit updated records.
 				for (const items of byLibrary.values()) {
 					items.sort(
 						(a, b) =>
@@ -235,7 +239,7 @@ const libraryItemMigrations = createMigrationSequence({
 					)
 					const indices = getIndices(items.length - 1)
 					items.forEach((item, i) => {
-						item.index = indices[i]
+						storage.set(item.id, { ...item, index: indices[i] })
 					})
 				}
 			},
