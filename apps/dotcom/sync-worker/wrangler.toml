@@ -190,7 +190,7 @@ name = "tldraw-multiplayer"
 workers_dev = false
 
 [env.production.vars]
-HEALTH_CHECK_DB_SIZE_THRESHOLD_GB = "10"
+HEALTH_CHECK_DB_SIZE_THRESHOLD_GB = "15"
 HEALTH_CHECK_CHANGELOG_SIZE_THRESHOLD_MB = "1024"
 HEALTH_CHECK_WAL_SIZE_THRESHOLD_MB = "2048"
 MCP_SCREENSHOT_RENDER_ORIGIN = "https://www.tldraw.com"
