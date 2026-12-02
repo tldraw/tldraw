@@ -47165,10 +47165,6 @@
       "sourceHash": "a530a14d9e79997084dd128921527d06c7ec1e21246db87c7b6e2b6f451149b2",
       "translationHash": "648a74a1b155304a15c834de3c0ad42d396efdc21a21634ea105562657226154"
     },
-    "[\"sdk\",\"ar\",\"libraries.library-menu.create\"]": {
-      "sourceHash": "37af7b3a3fca48d1bec21231b273b75b74667c7783f3b27ea12ffe2a10a581a3",
-      "translationHash": "1f70f3441416a114a35c157a4f34593ced1b71e366b538a8bb304e6a655057a4"
-    },
     "[\"sdk\",\"ar\",\"libraries.library-menu.delete\"]": {
       "sourceHash": "b26de372b4b0eaac60202884a72db98a6be6e9036e785ea867ea01c5f7921098",
       "translationHash": "e3dd0dbc4f6b79d60537af300549598cefdb3f27c1673f8fa333450978980681"
@@ -51029,10 +51025,6 @@
       "sourceHash": "a530a14d9e79997084dd128921527d06c7ec1e21246db87c7b6e2b6f451149b2",
       "translationHash": "8eb49b8d9b5d3c11cc9b387276912234b7d14bce51deba479624bf0fde2130f7"
     },
-    "[\"sdk\",\"ca\",\"libraries.library-menu.create\"]": {
-      "sourceHash": "37af7b3a3fca48d1bec21231b273b75b74667c7783f3b27ea12ffe2a10a581a3",
-      "translationHash": "7ce2422c34daba33d812461f99a723e088a1e2b946e21741b74c5452bf5aa97b"
-    },
     "[\"sdk\",\"ca\",\"libraries.library-menu.delete\"]": {
       "sourceHash": "b26de372b4b0eaac60202884a72db98a6be6e9036e785ea867ea01c5f7921098",
       "translationHash": "aee3096b5cae90759b27790371bf17c7e1357d538374ab02b4f49fe7eb5dc781"
@@ -53453,10 +53445,6 @@
       "sourceHash": "a530a14d9e79997084dd128921527d06c7ec1e21246db87c7b6e2b6f451149b2",
       "translationHash": "0faf582f93c7e047a1e0211588718eb542f0794de4378a953019abcc01f7352c"
     },
-    "[\"sdk\",\"cs\",\"libraries.library-menu.create\"]": {
-      "sourceHash": "37af7b3a3fca48d1bec21231b273b75b74667c7783f3b27ea12ffe2a10a581a3",
-      "translationHash": "c9c13d9407faac44def99aee17d48ba12c49ace34a78e647683ea72e076779d8"
-    },
     "[\"sdk\",\"cs\",\"libraries.library-menu.delete\"]": {
       "sourceHash": "b26de372b4b0eaac60202884a72db98a6be6e9036e785ea867ea01c5f7921098",
       "translationHash": "bcefab6ff1772585dddc4ef462b336828ce02f7d85741a6495955b584f76a16c"
@@ -55864,10 +55852,6 @@
     "[\"sdk\",\"da\",\"libraries.library-menu.copy\"]": {
       "sourceHash": "a530a14d9e79997084dd128921527d06c7ec1e21246db87c7b6e2b6f451149b2",
       "translationHash": "8e182f858f973596f5ba75f5c8761bb56ccd35440b9ac1034379a7157ca5b1f7"
-    },
-    "[\"sdk\",\"da\",\"libraries.library-menu.create\"]": {
-      "sourceHash": "37af7b3a3fca48d1bec21231b273b75b74667c7783f3b27ea12ffe2a10a581a3",
-      "translationHash": "3394975b3f93b3a68d710be5b91fb7ea7c255f0b9a20fdf474f080299aa81544"
     },
     "[\"sdk\",\"da\",\"libraries.library-menu.delete\"]": {
       "sourceHash": "b26de372b4b0eaac60202884a72db98a6be6e9036e785ea867ea01c5f7921098",
@@ -58277,10 +58261,6 @@
       "sourceHash": "a530a14d9e79997084dd128921527d06c7ec1e21246db87c7b6e2b6f451149b2",
       "translationHash": "db7007e1deca7c58a1a53648f5776811db30a5af0ec3dfa2d72c00ec83ed314c"
     },
-    "[\"sdk\",\"de\",\"libraries.library-menu.create\"]": {
-      "sourceHash": "37af7b3a3fca48d1bec21231b273b75b74667c7783f3b27ea12ffe2a10a581a3",
-      "translationHash": "d4af235954305e73160bfadcbf9d736968ca5b54abc3a32c7cbab7f0126a8ab6"
-    },
     "[\"sdk\",\"de\",\"libraries.library-menu.delete\"]": {
       "sourceHash": "b26de372b4b0eaac60202884a72db98a6be6e9036e785ea867ea01c5f7921098",
       "translationHash": "f8457aabde526f9613ee29d99029a2eec5823442b1a2abac950637267fb23f20"
@@ -60648,10 +60628,6 @@
     "[\"sdk\",\"el\",\"libraries.library-menu.copy\"]": {
       "sourceHash": "a530a14d9e79997084dd128921527d06c7ec1e21246db87c7b6e2b6f451149b2",
       "translationHash": "dc549da71dfc92db8543b71720debcf0fb4bb4a5a7eb2a057d7526fb5654c066"
-    },
-    "[\"sdk\",\"el\",\"libraries.library-menu.create\"]": {
-      "sourceHash": "37af7b3a3fca48d1bec21231b273b75b74667c7783f3b27ea12ffe2a10a581a3",
-      "translationHash": "b07126b2da3a9f5854d6f6b0370b2b55f4a3bb86ae46bb22cd4c8e7f2bbbd678"
     },
     "[\"sdk\",\"el\",\"libraries.library-menu.delete\"]": {
       "sourceHash": "b26de372b4b0eaac60202884a72db98a6be6e9036e785ea867ea01c5f7921098",
@@ -63068,10 +63044,6 @@
     "[\"sdk\",\"es\",\"libraries.library-menu.copy\"]": {
       "sourceHash": "a530a14d9e79997084dd128921527d06c7ec1e21246db87c7b6e2b6f451149b2",
       "translationHash": "2f65f3659ed9502b40ba222678500e1cee0bcad5db0501b390e2ecf326601bd6"
-    },
-    "[\"sdk\",\"es\",\"libraries.library-menu.create\"]": {
-      "sourceHash": "37af7b3a3fca48d1bec21231b273b75b74667c7783f3b27ea12ffe2a10a581a3",
-      "translationHash": "617d363516ca21642f4fbd428e441b2e1537fb1841b3b6184f5f7aee684e07a7"
     },
     "[\"sdk\",\"es\",\"libraries.library-menu.delete\"]": {
       "sourceHash": "b26de372b4b0eaac60202884a72db98a6be6e9036e785ea867ea01c5f7921098",
@@ -67485,10 +67457,6 @@
       "sourceHash": "a530a14d9e79997084dd128921527d06c7ec1e21246db87c7b6e2b6f451149b2",
       "translationHash": "e1bc2f6a07001dc2c995753b7ae4d3eee043541ed9d04cd809caf9ab8879099e"
     },
-    "[\"sdk\",\"fi\",\"libraries.library-menu.create\"]": {
-      "sourceHash": "37af7b3a3fca48d1bec21231b273b75b74667c7783f3b27ea12ffe2a10a581a3",
-      "translationHash": "9cfbf6c5bb28e6653659b6e9eddb0956f75b6e9cd8facf161d6dad49dcdae124"
-    },
     "[\"sdk\",\"fi\",\"libraries.library-menu.delete\"]": {
       "sourceHash": "b26de372b4b0eaac60202884a72db98a6be6e9036e785ea867ea01c5f7921098",
       "translationHash": "bef124f0d0127e7dd4e0818184880f22e9584dcb60c28b7ca4323e3654d6327c"
@@ -69913,10 +69881,6 @@
       "sourceHash": "a530a14d9e79997084dd128921527d06c7ec1e21246db87c7b6e2b6f451149b2",
       "translationHash": "aa45a41fa5a5e48b70fb1dd52c196b1ac2090f91e9a3ffc88bc7933732447d4e"
     },
-    "[\"sdk\",\"fr\",\"libraries.library-menu.create\"]": {
-      "sourceHash": "37af7b3a3fca48d1bec21231b273b75b74667c7783f3b27ea12ffe2a10a581a3",
-      "translationHash": "00ff750616d25778f887c64309c0c7e6a6be3af0d3d771070d40140895fbd8c6"
-    },
     "[\"sdk\",\"fr\",\"libraries.library-menu.delete\"]": {
       "sourceHash": "b26de372b4b0eaac60202884a72db98a6be6e9036e785ea867ea01c5f7921098",
       "translationHash": "d918a08819d45d32a138b1b857b6b202040d88175c38e2a7bcd2731d7aa34656"
@@ -72304,10 +72268,6 @@
     "[\"sdk\",\"gl\",\"libraries.library-menu.copy\"]": {
       "sourceHash": "a530a14d9e79997084dd128921527d06c7ec1e21246db87c7b6e2b6f451149b2",
       "translationHash": "8d598184a25f74c043f38a9614cde5536ab337d87b7c6e2a40f97eb00bebc19e"
-    },
-    "[\"sdk\",\"gl\",\"libraries.library-menu.create\"]": {
-      "sourceHash": "37af7b3a3fca48d1bec21231b273b75b74667c7783f3b27ea12ffe2a10a581a3",
-      "translationHash": "0c6e7964df224480d381d4d5a2c1f644f316915099cbfbf027f193d17052e46b"
     },
     "[\"sdk\",\"gl\",\"libraries.library-menu.delete\"]": {
       "sourceHash": "b26de372b4b0eaac60202884a72db98a6be6e9036e785ea867ea01c5f7921098",
@@ -76001,10 +75961,6 @@
       "sourceHash": "a530a14d9e79997084dd128921527d06c7ec1e21246db87c7b6e2b6f451149b2",
       "translationHash": "feed1fc221f3e03bf9271f90822f7cdd044dee29e93cbb9ad2f0795697257b85"
     },
-    "[\"sdk\",\"he\",\"libraries.library-menu.create\"]": {
-      "sourceHash": "37af7b3a3fca48d1bec21231b273b75b74667c7783f3b27ea12ffe2a10a581a3",
-      "translationHash": "6e3cd7038568498cddb387849a2a14a3843efad3ae8178313cc7b376478cc852"
-    },
     "[\"sdk\",\"he\",\"libraries.library-menu.delete\"]": {
       "sourceHash": "b26de372b4b0eaac60202884a72db98a6be6e9036e785ea867ea01c5f7921098",
       "translationHash": "57e6090b9a8587d1eff334b94071787cd6cc5efb899443b0c397a045fed25e70"
@@ -77852,10 +77808,6 @@
     "[\"sdk\",\"hi-in\",\"libraries.library-menu.add-to-document\"]": {
       "sourceHash": "502d3ddc3f72f5f34f4e2a79c5b7fcd72744847d8f2b0f9197a1bbd07a232289",
       "translationHash": "592d9ef440479e6c0c8881481ffc88f04693233b0050f2ec6923ec86bfa66e8a"
-    },
-    "[\"sdk\",\"hi-in\",\"libraries.library-menu.create\"]": {
-      "sourceHash": "37af7b3a3fca48d1bec21231b273b75b74667c7783f3b27ea12ffe2a10a581a3",
-      "translationHash": "6c1519e70305778718e2e702ba2ead6c9fb0df28d91756f8bb971b04e8da8946"
     },
     "[\"sdk\",\"hi-in\",\"libraries.library-menu.delete\"]": {
       "sourceHash": "b26de372b4b0eaac60202884a72db98a6be6e9036e785ea867ea01c5f7921098",
@@ -80024,10 +79976,6 @@
     "[\"sdk\",\"hr\",\"libraries.library-menu.copy\"]": {
       "sourceHash": "a530a14d9e79997084dd128921527d06c7ec1e21246db87c7b6e2b6f451149b2",
       "translationHash": "dee95be24d084f4b0e1ad96a6d74ee90d70d3ce6d91001b6d74de9bd6ad78960"
-    },
-    "[\"sdk\",\"hr\",\"libraries.library-menu.create\"]": {
-      "sourceHash": "37af7b3a3fca48d1bec21231b273b75b74667c7783f3b27ea12ffe2a10a581a3",
-      "translationHash": "b40de52aa9019bdebb7fcbcc5f8484569c1d8c464e391d2becbb35d5a1a62ffe"
     },
     "[\"sdk\",\"hr\",\"libraries.library-menu.delete\"]": {
       "sourceHash": "b26de372b4b0eaac60202884a72db98a6be6e9036e785ea867ea01c5f7921098",
@@ -82393,10 +82341,6 @@
       "sourceHash": "a530a14d9e79997084dd128921527d06c7ec1e21246db87c7b6e2b6f451149b2",
       "translationHash": "4d22731ef06a7039b61c92ebb57219b53dfc55ea67496fc82a0b643a63cd7d24"
     },
-    "[\"sdk\",\"hu\",\"libraries.library-menu.create\"]": {
-      "sourceHash": "37af7b3a3fca48d1bec21231b273b75b74667c7783f3b27ea12ffe2a10a581a3",
-      "translationHash": "8839e709aced7edcbb108feb7d3cd56d89795051a5a15e09e53d5632153be522"
-    },
     "[\"sdk\",\"hu\",\"libraries.library-menu.delete\"]": {
       "sourceHash": "b26de372b4b0eaac60202884a72db98a6be6e9036e785ea867ea01c5f7921098",
       "translationHash": "a787aa5dd549dc988b85f7d3ca4251223e32a582d5549f3f4ae099ff8de60fe1"
@@ -84752,10 +84696,6 @@
     "[\"sdk\",\"id\",\"libraries.library-menu.copy\"]": {
       "sourceHash": "a530a14d9e79997084dd128921527d06c7ec1e21246db87c7b6e2b6f451149b2",
       "translationHash": "f3c40ad0e5a346bc96a33d3d20e6a77a3e56230065a16dfdd930fa42a23e0347"
-    },
-    "[\"sdk\",\"id\",\"libraries.library-menu.create\"]": {
-      "sourceHash": "37af7b3a3fca48d1bec21231b273b75b74667c7783f3b27ea12ffe2a10a581a3",
-      "translationHash": "a085459098386433d51d6f74064aab069b25403cf0308fa412f9feafb31ac7e0"
     },
     "[\"sdk\",\"id\",\"libraries.library-menu.delete\"]": {
       "sourceHash": "b26de372b4b0eaac60202884a72db98a6be6e9036e785ea867ea01c5f7921098",
@@ -87161,10 +87101,6 @@
       "sourceHash": "a530a14d9e79997084dd128921527d06c7ec1e21246db87c7b6e2b6f451149b2",
       "translationHash": "62b52bd4f3f8cb6361ac87ad108124b9d986a8a8df412b4ea5a3c353567a5169"
     },
-    "[\"sdk\",\"it\",\"libraries.library-menu.create\"]": {
-      "sourceHash": "37af7b3a3fca48d1bec21231b273b75b74667c7783f3b27ea12ffe2a10a581a3",
-      "translationHash": "57e352b9bbf3e361d3642f16bbe3b38da31e38f930ea084d047575012df4e0ae"
-    },
     "[\"sdk\",\"it\",\"libraries.library-menu.delete\"]": {
       "sourceHash": "b26de372b4b0eaac60202884a72db98a6be6e9036e785ea867ea01c5f7921098",
       "translationHash": "fd8d5cf783606adcc1878ff6ea06f68d1e32a8b173f2a654f843c37136417196"
@@ -89568,10 +89504,6 @@
     "[\"sdk\",\"ja\",\"libraries.library-menu.copy\"]": {
       "sourceHash": "a530a14d9e79997084dd128921527d06c7ec1e21246db87c7b6e2b6f451149b2",
       "translationHash": "02cc7f0c0e21d26cfc5a18b273778e183c042cc06b6f2120678e1291a8a1877a"
-    },
-    "[\"sdk\",\"ja\",\"libraries.library-menu.create\"]": {
-      "sourceHash": "37af7b3a3fca48d1bec21231b273b75b74667c7783f3b27ea12ffe2a10a581a3",
-      "translationHash": "f55e794725c32be96b469e5cb6170634bc0c931def4e34b65fc77ce4717ec5c5"
     },
     "[\"sdk\",\"ja\",\"libraries.library-menu.delete\"]": {
       "sourceHash": "b26de372b4b0eaac60202884a72db98a6be6e9036e785ea867ea01c5f7921098",
@@ -93652,10 +93584,6 @@
     "[\"sdk\",\"ko-kr\",\"libraries.library-menu.copy\"]": {
       "sourceHash": "a530a14d9e79997084dd128921527d06c7ec1e21246db87c7b6e2b6f451149b2",
       "translationHash": "ace6f9dbba50e0099ee79b9f624277676e3627ae8cdcd90d2d1b4f3ce9ad2aba"
-    },
-    "[\"sdk\",\"ko-kr\",\"libraries.library-menu.create\"]": {
-      "sourceHash": "37af7b3a3fca48d1bec21231b273b75b74667c7783f3b27ea12ffe2a10a581a3",
-      "translationHash": "e8216ef0bc03108a7629a68cf4385c75636f6e401720b90d92a8d08d5d9cdd6e"
     },
     "[\"sdk\",\"ko-kr\",\"libraries.library-menu.delete\"]": {
       "sourceHash": "b26de372b4b0eaac60202884a72db98a6be6e9036e785ea867ea01c5f7921098",
@@ -98525,10 +98453,6 @@
       "sourceHash": "a530a14d9e79997084dd128921527d06c7ec1e21246db87c7b6e2b6f451149b2",
       "translationHash": "f3c40ad0e5a346bc96a33d3d20e6a77a3e56230065a16dfdd930fa42a23e0347"
     },
-    "[\"sdk\",\"ms\",\"libraries.library-menu.create\"]": {
-      "sourceHash": "37af7b3a3fca48d1bec21231b273b75b74667c7783f3b27ea12ffe2a10a581a3",
-      "translationHash": "1f5d2069781f831cae6c8ca20f9576692f58a998dabb11f5670572722ec7a065"
-    },
     "[\"sdk\",\"ms\",\"libraries.library-menu.delete\"]": {
       "sourceHash": "b26de372b4b0eaac60202884a72db98a6be6e9036e785ea867ea01c5f7921098",
       "translationHash": "d14dca56ae0c1ca0d70cbcbea619ea92eb5cdd09028d2bb21ff4381a57e30f17"
@@ -101633,10 +101557,6 @@
       "sourceHash": "a530a14d9e79997084dd128921527d06c7ec1e21246db87c7b6e2b6f451149b2",
       "translationHash": "3d2b123e2ee35551b47f8291d0b8a4f330e9ce5fd26f7f7888d78709186e1966"
     },
-    "[\"sdk\",\"nl\",\"libraries.library-menu.create\"]": {
-      "sourceHash": "37af7b3a3fca48d1bec21231b273b75b74667c7783f3b27ea12ffe2a10a581a3",
-      "translationHash": "55fe24528403f8cd4ffd1b33ae5df9395c4ffb1e9be73217b166a344da4a7df7"
-    },
     "[\"sdk\",\"nl\",\"libraries.library-menu.delete\"]": {
       "sourceHash": "b26de372b4b0eaac60202884a72db98a6be6e9036e785ea867ea01c5f7921098",
       "translationHash": "a53da168e185f8e26bad9f9c47cc5cc2bc8fe07858d1bcd8f746631373ad24b7"
@@ -104028,10 +103948,6 @@
     "[\"sdk\",\"no\",\"libraries.library-menu.copy\"]": {
       "sourceHash": "a530a14d9e79997084dd128921527d06c7ec1e21246db87c7b6e2b6f451149b2",
       "translationHash": "a026e2d6036d8ded59bd304a49334795d637a6d5f7336767cf3c7c660ea51829"
-    },
-    "[\"sdk\",\"no\",\"libraries.library-menu.create\"]": {
-      "sourceHash": "37af7b3a3fca48d1bec21231b273b75b74667c7783f3b27ea12ffe2a10a581a3",
-      "translationHash": "33b13fc3811e9dbdb4615f1c5f21b21d05ce827408c37a087c19109281540e5c"
     },
     "[\"sdk\",\"no\",\"libraries.library-menu.delete\"]": {
       "sourceHash": "b26de372b4b0eaac60202884a72db98a6be6e9036e785ea867ea01c5f7921098",
@@ -107721,10 +107637,6 @@
       "sourceHash": "a530a14d9e79997084dd128921527d06c7ec1e21246db87c7b6e2b6f451149b2",
       "translationHash": "71acf009d6d361f3b82a9f8c747bbbc2d283ee3fd8f07a961e885af02988a09a"
     },
-    "[\"sdk\",\"pl\",\"libraries.library-menu.create\"]": {
-      "sourceHash": "37af7b3a3fca48d1bec21231b273b75b74667c7783f3b27ea12ffe2a10a581a3",
-      "translationHash": "56ad1f530bd1d7d85ae94005ec5720f94add19a229ad717d021c56c32c04e250"
-    },
     "[\"sdk\",\"pl\",\"libraries.library-menu.delete\"]": {
       "sourceHash": "b26de372b4b0eaac60202884a72db98a6be6e9036e785ea867ea01c5f7921098",
       "translationHash": "e7d5db16db4876b754d9754e9a783c2a2371e98186f5c45ce60d326da8e6ba3f"
@@ -110133,10 +110045,6 @@
       "sourceHash": "a530a14d9e79997084dd128921527d06c7ec1e21246db87c7b6e2b6f451149b2",
       "translationHash": "7070c9689fd712902a471b883db6794860ae7f5c0ed355cc33c0471bfc2a6677"
     },
-    "[\"sdk\",\"pt-br\",\"libraries.library-menu.create\"]": {
-      "sourceHash": "37af7b3a3fca48d1bec21231b273b75b74667c7783f3b27ea12ffe2a10a581a3",
-      "translationHash": "0c6e7964df224480d381d4d5a2c1f644f316915099cbfbf027f193d17052e46b"
-    },
     "[\"sdk\",\"pt-br\",\"libraries.library-menu.delete\"]": {
       "sourceHash": "b26de372b4b0eaac60202884a72db98a6be6e9036e785ea867ea01c5f7921098",
       "translationHash": "9036f00b5b52818dd3859dc5c92006f067fd36db7ea1b0d98e401b0426d37835"
@@ -112516,10 +112424,6 @@
     "[\"sdk\",\"pt-pt\",\"libraries.library-menu.copy\"]": {
       "sourceHash": "a530a14d9e79997084dd128921527d06c7ec1e21246db87c7b6e2b6f451149b2",
       "translationHash": "7070c9689fd712902a471b883db6794860ae7f5c0ed355cc33c0471bfc2a6677"
-    },
-    "[\"sdk\",\"pt-pt\",\"libraries.library-menu.create\"]": {
-      "sourceHash": "37af7b3a3fca48d1bec21231b273b75b74667c7783f3b27ea12ffe2a10a581a3",
-      "translationHash": "0c6e7964df224480d381d4d5a2c1f644f316915099cbfbf027f193d17052e46b"
     },
     "[\"sdk\",\"pt-pt\",\"libraries.library-menu.delete\"]": {
       "sourceHash": "b26de372b4b0eaac60202884a72db98a6be6e9036e785ea867ea01c5f7921098",
@@ -114924,10 +114828,6 @@
     "[\"sdk\",\"ro\",\"libraries.library-menu.copy\"]": {
       "sourceHash": "a530a14d9e79997084dd128921527d06c7ec1e21246db87c7b6e2b6f451149b2",
       "translationHash": "be8d8a40c503c50df7ece4d32d1635a679bf83982dbcd170a27395d4581c336b"
-    },
-    "[\"sdk\",\"ro\",\"libraries.library-menu.create\"]": {
-      "sourceHash": "37af7b3a3fca48d1bec21231b273b75b74667c7783f3b27ea12ffe2a10a581a3",
-      "translationHash": "72c17773a30de3a0d985ef51ea20d9f14e5dc27e5564d170ebd89445ee5852ea"
     },
     "[\"sdk\",\"ro\",\"libraries.library-menu.delete\"]": {
       "sourceHash": "b26de372b4b0eaac60202884a72db98a6be6e9036e785ea867ea01c5f7921098",
@@ -117345,10 +117245,6 @@
       "sourceHash": "a530a14d9e79997084dd128921527d06c7ec1e21246db87c7b6e2b6f451149b2",
       "translationHash": "37fec21e93bb2d1ba50e47fc37b1d03d87c88cfe53c2c449d7c8c443bf0cf0d1"
     },
-    "[\"sdk\",\"ru\",\"libraries.library-menu.create\"]": {
-      "sourceHash": "37af7b3a3fca48d1bec21231b273b75b74667c7783f3b27ea12ffe2a10a581a3",
-      "translationHash": "9b8e964a25d7c29ffb6c80d6168fc1602aafdbc339d1a6ba90c814381867aedd"
-    },
     "[\"sdk\",\"ru\",\"libraries.library-menu.delete\"]": {
       "sourceHash": "b26de372b4b0eaac60202884a72db98a6be6e9036e785ea867ea01c5f7921098",
       "translationHash": "d2de0bfebd34e42c2f22d6b61262231f68768aacf202e00611e9322a317874e1"
@@ -119756,10 +119652,6 @@
     "[\"sdk\",\"sl\",\"libraries.library-menu.copy\"]": {
       "sourceHash": "a530a14d9e79997084dd128921527d06c7ec1e21246db87c7b6e2b6f451149b2",
       "translationHash": "eb00f425ab706b22ac14cbb7bee9a3084ed1289f97386fd38ebef4f6a0380167"
-    },
-    "[\"sdk\",\"sl\",\"libraries.library-menu.create\"]": {
-      "sourceHash": "37af7b3a3fca48d1bec21231b273b75b74667c7783f3b27ea12ffe2a10a581a3",
-      "translationHash": "295c9c98fe7af29c842dc1175293ee50e806686f9b8a73305ff358630f95df2a"
     },
     "[\"sdk\",\"sl\",\"libraries.library-menu.delete\"]": {
       "sourceHash": "b26de372b4b0eaac60202884a72db98a6be6e9036e785ea867ea01c5f7921098",
@@ -122204,10 +122096,6 @@
     "[\"sdk\",\"sv\",\"libraries.library-menu.copy\"]": {
       "sourceHash": "a530a14d9e79997084dd128921527d06c7ec1e21246db87c7b6e2b6f451149b2",
       "translationHash": "61e59bcd598f891ba3cdeae709a954a85bc18145fbdd11a4490f11d3bc164b6d"
-    },
-    "[\"sdk\",\"sv\",\"libraries.library-menu.create\"]": {
-      "sourceHash": "37af7b3a3fca48d1bec21231b273b75b74667c7783f3b27ea12ffe2a10a581a3",
-      "translationHash": "33b13fc3811e9dbdb4615f1c5f21b21d05ce827408c37a087c19109281540e5c"
     },
     "[\"sdk\",\"sv\",\"libraries.library-menu.delete\"]": {
       "sourceHash": "b26de372b4b0eaac60202884a72db98a6be6e9036e785ea867ea01c5f7921098",
@@ -126389,10 +126277,6 @@
       "sourceHash": "a530a14d9e79997084dd128921527d06c7ec1e21246db87c7b6e2b6f451149b2",
       "translationHash": "3a0953ffe9894a4ac53176aaf39d7f07956c3232458e05f15a9f9ecdb7e7b6ea"
     },
-    "[\"sdk\",\"th\",\"libraries.library-menu.create\"]": {
-      "sourceHash": "37af7b3a3fca48d1bec21231b273b75b74667c7783f3b27ea12ffe2a10a581a3",
-      "translationHash": "b20ed619f3ca0163f0cffc171e0e9bd364b71c3d20ef3ae5135c57bd2934f6ee"
-    },
     "[\"sdk\",\"th\",\"libraries.library-menu.delete\"]": {
       "sourceHash": "b26de372b4b0eaac60202884a72db98a6be6e9036e785ea867ea01c5f7921098",
       "translationHash": "425e958b1125d0266978e837dd1f18ea41d6e7e76870f32a14c9406adab386b3"
@@ -129929,10 +129813,6 @@
       "sourceHash": "a530a14d9e79997084dd128921527d06c7ec1e21246db87c7b6e2b6f451149b2",
       "translationHash": "eb6c80aba96b0465e9e673aaa238c203f445a70329b07f4fbdddb62bf39231c5"
     },
-    "[\"sdk\",\"tr\",\"libraries.library-menu.create\"]": {
-      "sourceHash": "37af7b3a3fca48d1bec21231b273b75b74667c7783f3b27ea12ffe2a10a581a3",
-      "translationHash": "fa7b430b370624849229051c6bd1a3e96bc21bc4505ad952c4f1dc8bc7ec639f"
-    },
     "[\"sdk\",\"tr\",\"libraries.library-menu.delete\"]": {
       "sourceHash": "b26de372b4b0eaac60202884a72db98a6be6e9036e785ea867ea01c5f7921098",
       "translationHash": "8afde9cbba9e95136a0c29e12562f7a6fae65b101690b117661ac02465509634"
@@ -132324,10 +132204,6 @@
     "[\"sdk\",\"uk\",\"libraries.library-menu.copy\"]": {
       "sourceHash": "a530a14d9e79997084dd128921527d06c7ec1e21246db87c7b6e2b6f451149b2",
       "translationHash": "83ab58e1132f9817bcc5eec5e45e50489201a58479f31789cef2792e0f77a141"
-    },
-    "[\"sdk\",\"uk\",\"libraries.library-menu.create\"]": {
-      "sourceHash": "37af7b3a3fca48d1bec21231b273b75b74667c7783f3b27ea12ffe2a10a581a3",
-      "translationHash": "8ef1b53db2c0db1107d9419f099d4730af7d61570932f683cefc0d94c3b0c051"
     },
     "[\"sdk\",\"uk\",\"libraries.library-menu.delete\"]": {
       "sourceHash": "b26de372b4b0eaac60202884a72db98a6be6e9036e785ea867ea01c5f7921098",
@@ -136289,10 +136165,6 @@
       "sourceHash": "a530a14d9e79997084dd128921527d06c7ec1e21246db87c7b6e2b6f451149b2",
       "translationHash": "96813184ce682567ccfd759f573c169fff8b2ee10fa4c0347416df6b26e7191e"
     },
-    "[\"sdk\",\"vi\",\"libraries.library-menu.create\"]": {
-      "sourceHash": "37af7b3a3fca48d1bec21231b273b75b74667c7783f3b27ea12ffe2a10a581a3",
-      "translationHash": "a71eab88f84869ace602159e7df00aee8429c43bb21ea56a34fe2b991d6f5c72"
-    },
     "[\"sdk\",\"vi\",\"libraries.library-menu.delete\"]": {
       "sourceHash": "b26de372b4b0eaac60202884a72db98a6be6e9036e785ea867ea01c5f7921098",
       "translationHash": "8a0b5322aefb832b5c8adc91c3b2a9b85d5510c07b5353dc782bbc02d2819ed2"
@@ -138616,10 +138488,6 @@
     "[\"sdk\",\"zh-cn\",\"libraries.library-menu.copy\"]": {
       "sourceHash": "a530a14d9e79997084dd128921527d06c7ec1e21246db87c7b6e2b6f451149b2",
       "translationHash": "a198a98561c7422a4e0dc1f0eff6729f37b7502ba4f7bcbe7029047207470737"
-    },
-    "[\"sdk\",\"zh-cn\",\"libraries.library-menu.create\"]": {
-      "sourceHash": "37af7b3a3fca48d1bec21231b273b75b74667c7783f3b27ea12ffe2a10a581a3",
-      "translationHash": "1fde0703e285c8cda605ad9989102956b747a7fde21b0398aa850fefd4a196a1"
     },
     "[\"sdk\",\"zh-cn\",\"libraries.library-menu.delete\"]": {
       "sourceHash": "b26de372b4b0eaac60202884a72db98a6be6e9036e785ea867ea01c5f7921098",
@@ -141028,10 +140896,6 @@
     "[\"sdk\",\"zh-tw\",\"libraries.library-menu.copy\"]": {
       "sourceHash": "a530a14d9e79997084dd128921527d06c7ec1e21246db87c7b6e2b6f451149b2",
       "translationHash": "9bd20571ec5d08232714f810876aa0465a93643db00590258abb5ed3a512c6d3"
-    },
-    "[\"sdk\",\"zh-tw\",\"libraries.library-menu.create\"]": {
-      "sourceHash": "37af7b3a3fca48d1bec21231b273b75b74667c7783f3b27ea12ffe2a10a581a3",
-      "translationHash": "fb3f2414e6f7733bc22049d423faa3f808434c1285a6b5ae2aeacf202ce9b449"
     },
     "[\"sdk\",\"zh-tw\",\"libraries.library-menu.delete\"]": {
       "sourceHash": "b26de372b4b0eaac60202884a72db98a6be6e9036e785ea867ea01c5f7921098",

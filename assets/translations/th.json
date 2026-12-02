@@ -397,7 +397,6 @@
 	"libraries.library-error.title": "ไม่สามารถเปลี่ยนแปลงไลบรารีได้",
 	"libraries.library-menu.add-to-document": "เพิ่มลงในไฟล์",
 	"libraries.library-menu.copy": "คัดลอกไปยัง",
-	"libraries.library-menu.create": "สร้างไลบรารีใหม่",
 	"libraries.library-menu.delete": "ลบ",
 	"libraries.library-menu.remove-from-document": "นำออกจากไฟล์",
 	"libraries.library-menu.rename": "เปลี่ยนชื่อ",

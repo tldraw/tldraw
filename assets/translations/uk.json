@@ -397,7 +397,6 @@
 	"libraries.library-error.title": "Не вдалося змінити бібліотеку",
 	"libraries.library-menu.add-to-document": "Додати до файлу",
 	"libraries.library-menu.copy": "Копіювати до",
-	"libraries.library-menu.create": "Нова бібліотека",
 	"libraries.library-menu.delete": "Видалити",
 	"libraries.library-menu.remove-from-document": "Вилучити з файлу",
 	"libraries.library-menu.rename": "Перейменувати",
