@@ -624,6 +624,44 @@ describe('handleOgImageRenderMessage', () => {
 			})
 		})
 
+		describe('a failure the render worker returns', () => {
+			beforeEach(() => resetFeatureFlagCacheForTests())
+
+			function arrangeFailingWorker() {
+				const screenshot = vi.fn(async () => ({ ok: false, reason: 'browser_failed' }))
+				const env = arrange({
+					RENDER_WORKER: { screenshot },
+					FEATURE_FLAGS: {
+						get: async () => JSON.stringify({ enabled: true, percentage: 100 }),
+					},
+				})
+				const reported = vi.spyOn(console, 'error').mockImplementation(() => {})
+				const queueReports = () =>
+					reported.mock.calls.filter(([prefix]) => prefix === '[thumbnails:og_queue]')
+				return { env, screenshot, queueReports }
+			}
+
+			it('tells the worker a retry follows, so the attempt goes unreported', async () => {
+				const { env, screenshot, queueReports } = arrangeFailingWorker()
+
+				await handleOgImageRenderMessage(env, makeMessage(board, 1))
+
+				expect(screenshot).toHaveBeenCalledWith(expect.objectContaining({ lastAttempt: false }))
+				expect(queueReports()).toEqual([])
+			})
+
+			// The worker holds the detail and reports the give-up; a second report here would file the
+			// job twice.
+			it('leaves the give-up report to the worker', async () => {
+				const { env, screenshot, queueReports } = arrangeFailingWorker()
+
+				await handleOgImageRenderMessage(env, makeMessage(board, OG_MAX_RENDER_ATTEMPTS))
+
+				expect(screenshot).toHaveBeenCalledWith(expect.objectContaining({ lastAttempt: true }))
+				expect(queueReports()).toEqual([])
+			})
+		})
+
 		it('keeps pushing after a pushed capture times out', async () => {
 			vi.spyOn(console, 'error').mockImplementation(() => {})
 			let calls = 0
