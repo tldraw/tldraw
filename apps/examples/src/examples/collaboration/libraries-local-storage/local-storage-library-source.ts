@@ -15,7 +15,7 @@ import {
 	type TLNewLibraryItem,
 	type TLNewLibraryOptions,
 } from '@tldraw/libraries'
-import { type Atom, atom, FileHelpers, getIndicesAbove, type IndexKey } from 'tldraw'
+import { type Atom, atom, FileHelpers, getIndexAbove, getIndicesAbove, type IndexKey } from 'tldraw'
 
 interface Saved {
 	libraries: TLLibrary[]
@@ -30,10 +30,28 @@ const LATENCY_MS = 250
 function load(key: string): Saved {
 	try {
 		const saved = localStorage.getItem(key)
-		return saved ? JSON.parse(saved) : EMPTY
+		return saved ? withIndexes(JSON.parse(saved)) : EMPTY
 	} catch {
 		return EMPTY
 	}
+}
+
+// Items saved before they had an `index` have none, which `compareLibraryItems` can't order. They
+// go after their library's others, in the order they were saved.
+function withIndexes(saved: Saved): Saved {
+	if (saved.items.every((item) => item.index)) return saved
+	const last = new Map<TLLibraryId, IndexKey>()
+	for (const { libraryId, index } of saved.items) {
+		const highest = last.get(libraryId)
+		if (index && (!highest || index > highest)) last.set(libraryId, index)
+	}
+	const items = saved.items.map((item) => {
+		if (item.index) return item
+		const index = getIndexAbove(last.get(item.libraryId))
+		last.set(item.libraryId, index)
+		return { ...item, index }
+	})
+	return { ...saved, items }
 }
 
 /**
