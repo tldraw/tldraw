@@ -190,7 +190,7 @@ describe('getEditorLibraries', () => {
 		expect(backend.watchFileLibraries).toHaveBeenCalledTimes(1)
 	})
 
-	it("offers no new library to a guest editing a file in a workspace they aren't in, but saves to their own", async () => {
+	it("offers no new library, nor a copy into their own workspace, to a guest editing a file in a workspace they aren't in, but saves to their own", async () => {
 		const { backend, libraries, source } = setUp()
 		libraries.ensureDefaultLibrary()
 		backend.fileWorkspaces.set(new Map([['file-a', 'elsewhere']]))
@@ -199,6 +199,7 @@ describe('getEditorLibraries', () => {
 		expect(offered.filter((ownerId) => source.can('createLibrary', { ownerId }))).toEqual([])
 		expect(source.can('createLibrary')).toBe(false)
 		expect(source.can('createLibrary', { ownerId: source.getDefaultOwnerId!()! })).toBe(false)
+		expect(source.can('createLibrary', { ownerId: 'home' })).toBe(false)
 		await expect(source.createLibrary('Kit')).rejects.toThrow()
 		const summary = {
 			id: 'doodles',

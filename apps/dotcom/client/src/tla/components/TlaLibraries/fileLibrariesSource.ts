@@ -222,11 +222,16 @@ export class TldrawAppFileLibrariesSource implements LibrarySource {
 					this.app.canUpdateFile(this.fileId) &&
 					this.getMovedOrder(target, action === 'moveLibraryUp' ? 'up' : 'down') !== undefined
 				)
-			case 'createLibrary':
+			case 'createLibrary': {
+				const defaultTarget = { ownerId: this.getDefaultOwnerId() }
+				// A guest who can't create in the file's workspace gets no new libraries from it, not
+				// even in their own workspaces, e.g. by copying one.
 				return (
 					this.app.canUpdateFile(this.fileId) &&
-					this.libraries.can(action, target ?? { ownerId: this.getDefaultOwnerId() })
+					this.libraries.can(action, defaultTarget) &&
+					this.libraries.can(action, target ?? defaultTarget)
 				)
+			}
 			default:
 				return this.libraries.can(action, target)
 		}
