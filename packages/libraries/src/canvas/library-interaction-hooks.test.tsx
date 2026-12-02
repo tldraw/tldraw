@@ -14,8 +14,11 @@ import {
 	LibraryRecordType,
 	TldrawUiContextProvider,
 	useDialogs,
+	useToasts,
 	type TLLibraryItemId,
+	type TLUiDialog,
 } from 'tldraw'
+import { vi } from 'vitest'
 import { InMemoryLibrarySource } from '../lib/InMemoryLibrarySource'
 import type { TLLibraryItemContent } from '../lib/schema'
 import {
@@ -121,6 +124,20 @@ async function flush() {
 	})
 }
 
+/** Renders a dialog an action opened, and returns its text. */
+function renderDialog(dialog: TLUiDialog) {
+	const Dialog = dialog.component
+	renderHook(
+		() => null,
+		() => (
+			<RadixDialog.Root open>
+				<Dialog onClose={() => {}} />
+			</RadixDialog.Root>
+		)
+	)
+	return container.textContent
+}
+
 describe('useLibraryItemDrag', () => {
 	function renderTile(
 		source: InMemoryLibrarySource,
@@ -199,6 +216,99 @@ describe('useLibraryItemDrag', () => {
 		await act(async () => tile.dispatchEvent(pointer('pointermove', 400, 400)))
 		expect(editor.getCurrentPageShapes()).toHaveLength(1)
 		expect(editor.isIn('select.translating')).toBe(true)
+	})
+
+	it("releases no pointer capture for a press it ignored, like a right-click's", async () => {
+		const { source, box } = await makeSource()
+		const tile = renderTile(source, box.id)
+		const release = vi.spyOn(tile, 'releasePointerCapture')
+		const rightButton = { bubbles: true, clientX: 10, clientY: 10, button: 2 }
+		await act(async () => {
+			tile.dispatchEvent(new MouseEvent('pointerdown', rightButton))
+			tile.dispatchEvent(new MouseEvent('pointerup', rightButton))
+		})
+		expect(release).not.toHaveBeenCalled()
+	})
+
+	it('places on a keyboard press after a drag that ended without a click', async () => {
+		const { source, box } = await makeSource()
+		const tile = renderTile(source, box.id)
+		await act(async () => tile.dispatchEvent(pointer('pointerdown', 10, 10)))
+		await flush()
+		await act(async () => {
+			tile.dispatchEvent(pointer('pointermove', 100, 100))
+			tile.dispatchEvent(pointer('pointerup', 100, 100))
+		})
+		await flush()
+		expect(editor.getCurrentPageShapes()).toHaveLength(1)
+		await act(async () => tile.click())
+		await flush()
+		expect(editor.getCurrentPageShapes()).toHaveLength(2)
+	})
+
+	it('swallows the click that ends a drag', async () => {
+		const { source, box } = await makeSource()
+		const tile = renderTile(source, box.id)
+		await act(async () => tile.dispatchEvent(pointer('pointerdown', 10, 10)))
+		await flush()
+		await act(async () => {
+			tile.dispatchEvent(pointer('pointermove', 100, 100))
+			tile.dispatchEvent(pointer('pointerup', 100, 100))
+			tile.click()
+		})
+		await flush()
+		expect(editor.getCurrentPageShapes()).toHaveLength(1)
+	})
+
+	it("loads an item's content once however often it is hovered and pressed", async () => {
+		const { source, box } = await makeSource()
+		const getItemContent = vi.spyOn(source, 'getItemContent')
+		const tile = renderTile(source, box.id)
+		await act(async () => {
+			tile.dispatchEvent(pointer('pointerover', 10, 10))
+			tile.dispatchEvent(pointer('pointerdown', 10, 10))
+		})
+		await flush()
+		await act(async () => tile.dispatchEvent(pointer('pointerdown', 10, 10)))
+		expect(getItemContent).toHaveBeenCalledTimes(1)
+	})
+
+	it('starts no drag in an editor that became read-only while the content loaded', async () => {
+		const { source, box } = await makeSource()
+		const tile = renderTile(source, box.id)
+		await act(async () => {
+			tile.dispatchEvent(pointer('pointerdown', 10, 10))
+			tile.dispatchEvent(pointer('pointermove', 100, 100))
+			editor.updateInstanceState({ isReadonly: true })
+		})
+		await flush()
+		expect(editor.getCurrentPageShapes()).toHaveLength(0)
+		expect(editor.isIn('select.translating')).toBe(false)
+	})
+
+	it('shows a toast when the content of an item being dragged out fails to load', async () => {
+		const { source, box } = await makeSource()
+		vi.spyOn(source, 'getItemContent').mockRejectedValue(new Error('offline'))
+		const hook = renderHook(
+			() => ({ toasts: useToasts().toasts, getItemProps: useLibraryItemDrag(source) }),
+			({ getItemProps }) => <button className="tile" {...getItemProps(box.id)} />
+		)
+		const tile = container.querySelector<HTMLButtonElement>('.tile')!
+		tile.getBoundingClientRect = () => new DOMRect(0, 0, 50, 50)
+		await act(async () => {
+			tile.dispatchEvent(pointer('pointerdown', 10, 10))
+			tile.dispatchEvent(pointer('pointermove', 100, 100))
+		})
+		await flush()
+		expect(hook().toasts.get()).toMatchObject([{ title: "Couldn't place item" }])
+		expect(editor.getCurrentPageShapes()).toHaveLength(0)
+		// The click that ends the press doesn't try again, to fail with a second toast.
+		await act(async () => {
+			tile.dispatchEvent(pointer('pointerup', 100, 100))
+			tile.click()
+		})
+		await flush()
+		expect(hook().toasts.get()).toHaveLength(1)
 	})
 })
 
@@ -315,15 +425,7 @@ describe('useLibraryItemActions', () => {
 		const dialogs = actions().dialogs.get()
 		expect(dialogs).toHaveLength(1)
 		expect(source.getItems(shapes.id)).toHaveLength(1)
-		const Dialog = dialogs[0].component
-		renderHook(
-			() => null,
-			() => (
-				<RadixDialog.Root open>
-					<Dialog onClose={() => {}} />
-				</RadixDialog.Root>
-			)
-		)
+		renderDialog(dialogs[0])
 		const confirm = [...container.querySelectorAll('button')].find(
 			(b) => b.textContent === 'Delete'
 		)!

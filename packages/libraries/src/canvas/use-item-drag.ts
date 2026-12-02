@@ -6,20 +6,32 @@ import {
 	useRef,
 } from 'react'
 import {
+	defineMessages,
 	getPointerInfo,
 	hideAllTooltips,
 	react,
 	TLLibraryItemId,
 	TLContent,
 	useEditor,
+	useToasts,
+	useTranslation,
 	useUiEvents,
 	Vec,
 	VecModel,
 } from 'tldraw'
 import type { LibrarySource } from '../lib/LibrarySource'
+import { getContentTooNewToast } from './content-too-new-toast'
 import { defaultPlaceLibraryItem, findListedItem, type LibraryItemPlacer } from './place-item'
+import { getLibraryErrorReason } from './ui-events'
 import { useIsPhone } from './use-is-phone'
 import { usePlaceItem } from './use-place-item'
+
+const messages = defineMessages({
+	placeErrorTitle: { id: 'libraries.place-error.title', defaultMessage: "Couldn't place item" },
+})
+
+// Hovering loads each tile's content ahead of a press, so a long list would otherwise keep it all.
+const MAX_LOADED_CONTENTS = 50
 
 /** @public */
 export interface LibraryItemDragOptions {
@@ -41,13 +53,16 @@ type DragState =
 	| { name: 'idle' }
 	| {
 			name: 'pointing'
+			pointerId: number
 			itemId: TLLibraryItemId
 			screenSpaceStart: VecModel
 			region: Element
 			regionRect: DOMRect
 			lastMove?: PointerEvent
 	  }
-	| { name: 'dragging' }
+	| { name: 'dragging'; pointerId: number }
+	// A drag that couldn't start: nothing was placed, so there is nothing to drop on release.
+	| { name: 'failed'; pointerId: number }
 
 /**
  * Props for an item's tile, the button that shows it, so that clicking it places the item in the
@@ -58,11 +73,11 @@ type DragState =
  * {@link LibraryItemDragOptions.getDragRegion}) and moved past the editor's `uiDragDistanceSquared`
  * option (`uiCoarseDragDistanceSquared` for touch and pen), as dragging a tool out of the toolbar
  * does. The item's shapes are then placed under the pointer, selected, and follow it until release.
- * A failed click shows a toast. On touch, the browser cancels a drag in any direction a tile's
- * `touch-action` lets it pan, so give tiles one that leaves the drag-out direction to them: the
- * panel's tiles have `pan-y`, scrolling its list vertically and dragging out sideways. On a phone,
- * below the breakpoint where tldraw's toolbar takes its mobile layout, nothing is dragged out: a
- * press only places the item when it ends as a click.
+ * A click or a drag that fails shows a toast. On touch, the browser cancels a drag in any
+ * direction a tile's `touch-action` lets it pan, so give tiles one that leaves the drag-out
+ * direction to them: the panel's tiles have `pan-y`, scrolling its list vertically and dragging out
+ * sideways. On a phone, below the breakpoint where tldraw's toolbar takes its mobile layout, nothing
+ * is dragged out: a press only places the item when it ends as a click.
  *
  * @example
  * ```tsx
@@ -77,12 +92,14 @@ export function useLibraryItemDrag(
 ): (itemId: TLLibraryItemId) => ButtonHTMLAttributes<HTMLButtonElement> {
 	const editor = useEditor()
 	const trackEvent = useUiEvents()
+	const msg = useTranslation()
+	const { addToast } = useToasts()
 	const placeOnClick = usePlaceItem(source, options.placeItem)
 	const isPhone = useIsPhone()
 	// Read through a ref so that new options each render don't drop a drag in progress.
-	const latest = useRef({ options, trackEvent, isPhone })
+	const latest = useRef({ options, trackEvent, isPhone, msg, addToast })
 	useLayoutEffect(() => {
-		latest.current = { options, trackEvent, isPhone }
+		latest.current = { options, trackEvent, isPhone, msg, addToast }
 	})
 
 	return useMemo(() => {
@@ -95,6 +112,20 @@ export function useLibraryItemDrag(
 		let state: DragState = { name: 'idle' }
 		// Items are never replaced, only deleted and re-added, so loaded content stays valid.
 		const contents = new Map<TLLibraryItemId, TLContent>()
+		const loading = new Set<TLLibraryItemId>()
+		const loadErrors = new Map<TLLibraryItemId, unknown>()
+		// The click that ends a drag follows its pointer up in the same task, but a release outside
+		// the tile doesn't always make one, and left waiting for it this would swallow the next
+		// keyboard press on a tile, which is a click too.
+		let swallowClick = false
+		let swallowClickTimer: number | undefined
+		const swallowNextClick = () => {
+			swallowClick = true
+			editor.timers.clearTimeout(swallowClickTimer)
+			swallowClickTimer = editor.timers.setTimeout(() => {
+				swallowClick = false
+			}, 0)
+		}
 
 		const isPastDragDistance = (e: PointerEvent, screenSpaceStart: VecModel) => {
 			const minDistanceSq =
@@ -191,26 +222,66 @@ export function useLibraryItemDrag(
 			})
 		}
 
+		const showDragError = (error: unknown) => {
+			const { msg, addToast, trackEvent } = latest.current
+			trackEvent('library-error', {
+				source: 'libraries',
+				action: 'place-library-item',
+				reason: getLibraryErrorReason(error),
+			})
+			addToast(
+				getContentTooNewToast(error, msg) ?? {
+					title: msg(messages.placeErrorTitle),
+					severity: 'error',
+				}
+			)
+		}
+
 		const tryStartDrag = (itemId: TLLibraryItemId) => {
 			if (state.name !== 'pointing' || state.itemId !== itemId || !state.lastMove) return
+			const { lastMove, screenSpaceStart, regionRect, pointerId } = state
+			if (!hasLeftRegion(lastMove, screenSpaceStart, regionRect)) return
 			const content = contents.get(itemId)
-			const { lastMove, screenSpaceStart, regionRect } = state
-			if (!content || !hasLeftRegion(lastMove, screenSpaceStart, regionRect)) return
+			if (!content && !loadErrors.has(itemId)) return
 			stopPointing()
-			state = { name: 'dragging' }
+			// The content may arrive after the editor has become read-only or been disposed.
+			if (!content || editor.isDisposed || editor.getIsReadonly()) {
+				state = { name: 'failed', pointerId }
+				if (!content) showDragError(loadErrors.get(itemId))
+				return
+			}
+			state = { name: 'dragging', pointerId }
 			startDrag(lastMove, screenSpaceStart, itemId, content)
 			showMoveCursorWhileTranslating()
 		}
 
 		const load = (itemId: TLLibraryItemId) => {
-			if (contents.has(itemId)) return
+			const loaded = contents.get(itemId)
+			if (loaded) {
+				// Moved to the end, to be the last one dropped.
+				contents.delete(itemId)
+				contents.set(itemId, loaded)
+				return
+			}
+			if (loading.has(itemId)) return
+			loading.add(itemId)
+			loadErrors.delete(itemId)
 			source.getItemContent(itemId).then(
 				({ content }) => {
+					loading.delete(itemId)
 					contents.set(itemId, content)
+					if (contents.size > MAX_LOADED_CONTENTS) {
+						contents.delete(contents.keys().next().value!)
+					}
 					tryStartDrag(itemId)
 				},
-				// A failed load surfaces through placeOnClick if the press ends as a click.
-				() => {}
+				// Shown only once the press becomes a drag: a press that ends as a click reports its
+				// own failure through placeOnClick.
+				(error) => {
+					loading.delete(itemId)
+					loadErrors.set(itemId, error)
+					tryStartDrag(itemId)
+				}
 			)
 		}
 
@@ -223,6 +294,7 @@ export function useLibraryItemDrag(
 				const region = getDragRegion(e.currentTarget)
 				state = {
 					name: 'pointing',
+					pointerId: e.pointerId,
 					itemId,
 					screenSpaceStart: { x: e.clientX, y: e.clientY },
 					region,
@@ -243,15 +315,18 @@ export function useLibraryItemDrag(
 			},
 			onPointerUp(e: PointerEvent<HTMLButtonElement>) {
 				if ((e as any).isSpecialRedispatchedEvent) return
+				// A press that was ignored (a right-click, a read-only editor) captured nothing, and
+				// releasing a pointer that isn't captured can throw.
+				if (state.name === 'idle' || state.pointerId !== e.pointerId) return
 				e.currentTarget.releasePointerCapture(e.pointerId)
 				stopPointing()
-				if (state.name === 'pointing') {
-					// A touch that moved makes no click to end the press, and content still loading
-					// would otherwise start a drag once it arrives, with no pointer down.
-					state = { name: 'idle' }
-					return
-				}
-				if (state.name !== 'dragging') return
+				const ended = state.name
+				// A touch that moved makes no click to end the press, and content still loading
+				// would otherwise start a drag once it arrives, with no pointer down.
+				state = { name: 'idle' }
+				if (ended === 'pointing') return
+				swallowNextClick()
+				if (ended !== 'dragging') return
 				editor.dispatch({
 					type: 'pointer',
 					target: 'canvas',
@@ -265,9 +340,12 @@ export function useLibraryItemDrag(
 				state = { name: 'idle' }
 			},
 			onClick() {
-				const wasDrag = state.name === 'dragging'
 				state = { name: 'idle' }
-				if (!wasDrag) placeOnClick(itemId, 'libraries')
+				if (swallowClick) {
+					swallowClick = false
+					return
+				}
+				placeOnClick(itemId, 'libraries')
 			},
 		})
 	}, [editor, source, placeOnClick])
