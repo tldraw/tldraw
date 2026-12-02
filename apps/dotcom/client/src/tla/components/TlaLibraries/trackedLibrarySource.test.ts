@@ -67,8 +67,8 @@ async function stored(items: TLLibraryItem[]) {
 describe('TrackedLibrarySource', () => {
 	it('reports creating a library with the kind of owner it went to', async () => {
 		const { source, events } = setUp()
+		await source.createLibrary('Secret', { ownerId: 'home' })
 		await source.createLibrary('Secret')
-		await source.createLibrary('Secret', { ownerId: 'acme' })
 		expect(events()).toEqual([
 			['create-library', { source: 'libraries', owner: 'home', method: 'new' }],
 			['create-library', { source: 'libraries', owner: 'workspace', method: 'new' }],
@@ -83,7 +83,7 @@ describe('TrackedLibrarySource', () => {
 		await stored(items)
 		expect(events().at(-1)).toEqual([
 			'add-to-library',
-			{ source: 'libraries', owner: 'home', item_count: 2 },
+			{ source: 'libraries', owner: 'workspace', item_count: 2 },
 		])
 	})
 

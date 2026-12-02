@@ -23,8 +23,8 @@ import { rowId, toLibrary, toLibraryItem, type TldrawAppLibrariesSource } from '
 
 /**
  * The workspace libraries one file shows: those added to it, and the user's default library,
- * shown on every file. The rest of the libraries of the file's workspace and the user's home
- * workspace are available to add, and new libraries are offered in those two.
+ * shown on every file. The rest of the libraries of the file's workspace are available to add, and
+ * new libraries go to that workspace, the only one offered for them.
  *
  * A view over the app's {@link TldrawAppLibrariesSource}, which keeps what every file shares:
  * items being added, libraries being copied, loaded content and thumbnail URLs. This adds the
@@ -223,7 +223,10 @@ export class TldrawAppFileLibrariesSource implements LibrarySource {
 					this.getMovedOrder(target, action === 'moveLibraryUp' ? 'up' : 'down') !== undefined
 				)
 			case 'createLibrary':
-				return this.app.canUpdateFile(this.fileId) && this.libraries.can(action, target)
+				return (
+					this.app.canUpdateFile(this.fileId) &&
+					this.libraries.can(action, target ?? { ownerId: this.getDefaultOwnerId() })
+				)
 			default:
 				return this.libraries.can(action, target)
 		}
@@ -310,9 +313,14 @@ export class TldrawAppFileLibrariesSource implements LibrarySource {
 		return order
 	}
 
-	async createLibrary(name: string, options?: TLNewLibraryOptions) {
+	async createLibrary(name: string, options: TLNewLibraryOptions = {}) {
 		if (!this.app.canUpdateFile(this.fileId)) throw new LibraryPermissionError('createLibrary')
-		const library = await this.libraries.createLibrary(name, options)
+		// Without this the user's source would put it in their home workspace, where the file's other
+		// members couldn't change it.
+		const library = await this.libraries.createLibrary(name, {
+			...options,
+			ownerId: options.ownerId ?? this.getDefaultOwnerId(),
+		})
 		await this.add(library.id)
 		return library
 	}

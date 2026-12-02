@@ -128,23 +128,28 @@ describe('getEditorLibraries', () => {
 		expect(source.can('deleteLibrary', kit.id)).toBe(true)
 	})
 
-	it('creates new libraries in the home workspace by default, and adds them to the file', async () => {
+	it("creates new libraries in the file's workspace by default, and adds them to the file", async () => {
 		const { editor, backend, source } = setUp()
-		expect(source.getDefaultOwnerId?.()).toBe('home')
+		expect(source.getDefaultOwnerId?.()).toBe('acme')
+		expect(source.can('createLibrary')).toBe(true)
 		const library = await source.createLibrary('Team kit')
-		expect(library.ownerId).toBe('home')
+		expect(library.ownerId).toBe('acme')
 		expect(ofType(editor, 'library')).toEqual([])
 		expect(backend.fileLibraries.get()).toMatchObject([{ fileId: 'file-a' }])
+
+		backend.fileWorkspaces.set(new Map([['file-a', 'home']]))
+		expect(source.getDefaultOwnerId?.()).toBe('home')
+		expect((await source.createLibrary('My kit')).ownerId).toBe('home')
 	})
 
 	it("places the board's own library as the document's, others it houses as housed, and workspace ones as added", async () => {
 		const { editor, source } = setUp()
 		const [own] = source.getLibraries()
 		const onBoard = await new BoardLibrarySource(editor).createLibrary('Board kit')
-		const inHome = await source.createLibrary('Team kit')
+		const inWorkspace = await source.createLibrary('Team kit')
 		expect(source.getLibraryPlacement!(own.id)).toBe('document')
 		expect(source.getLibraryPlacement!(onBoard.id)).toBe('housed')
-		expect(source.getLibraryPlacement!(inHome.id)).toBe('added')
+		expect(source.getLibraryPlacement!(inWorkspace.id)).toBe('added')
 	})
 
 	it('lists "This file" read-only once saved to, and not before, for a viewer', async () => {
@@ -180,11 +185,11 @@ describe('getEditorLibraries', () => {
 		expect(ofType(editor, 'library')).toEqual([])
 	})
 
-	it('creates new libraries in the home workspace while the board is read-only', async () => {
+	it("creates new libraries in the file's workspace while the board is read-only", async () => {
 		const { editor, source } = setUp()
 		editor.updateInstanceState({ isReadonly: true })
 		const library = await source.createLibrary('Team kit')
-		expect(library.ownerId).toBe('home')
+		expect(library.ownerId).toBe('acme')
 		expect(ofType(editor, 'library')).toEqual([])
 	})
 

@@ -250,9 +250,10 @@ describe('TldrawAppFileLibrariesSource', () => {
 		await expect(source.removeLibraryFromDocument(mine.id)).rejects.toThrow(LibraryPermissionError)
 	})
 
-	it('adds a library it creates to the file', async () => {
+	it("creates a library in the file's workspace, and adds it to the file", async () => {
 		const { backend, source } = setUp()
 		const kit = await source.createLibrary('Kit')
+		expect(kit.ownerId).toBe('acme')
 		expect(source.getLibraries()).toEqual([kit])
 		expect(source.getLibraryPlacement(kit.id)).toBe('added')
 		expect(backend.fileLibraries.get()).toMatchObject([{ fileId: 'file-a', libraryId: rowId(kit) }])
