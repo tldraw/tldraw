@@ -3,6 +3,7 @@ import {
 	type MouseEvent,
 	type PointerEvent,
 	type TouchEvent,
+	useEffect,
 	useMemo,
 } from 'react'
 import { useEditor, Vec, type VecModel } from 'tldraw'
@@ -24,30 +25,33 @@ type PressProps = Pick<
  * Props that call `onLongPress` when a touch or pen rests on an element without moving, and swallow
  * the click its release would make, and the mouse events a browser makes for a touch, whose press
  * would move focus out of a menu just opened. Mouse presses are left alone: right-click opens the same menus.
- * With `enabled` false, no props.
+ * With `enabled` false, no props. The props may go on several elements: only the one that was
+ * pressed swallows the click.
  */
 export function useLongPress(enabled: boolean): (onLongPress: () => void) => PressProps {
 	const editor = useEditor()
-	return useMemo(() => {
+	const press = useMemo(() => {
 		let timer: number | undefined
 		let start: VecModel | undefined
-		let fired = false
+		// The element whose long press fired, until the click its release makes has been swallowed.
+		let fired: EventTarget | undefined
 		const cancel = () => {
 			editor.timers.clearTimeout(timer)
 			timer = undefined
 			start = undefined
 		}
-		return (onLongPress) => {
+		const getProps = (onLongPress: () => void): PressProps => {
 			if (!enabled) return {}
 			return {
 				onPointerDown(e: PointerEvent<HTMLElement>) {
 					cancel()
-					fired = false
+					fired = undefined
 					if (e.pointerType === 'mouse') return
+					const target = e.currentTarget
 					start = { x: e.clientX, y: e.clientY }
 					timer = editor.timers.setTimeout(() => {
 						cancel()
-						fired = true
+						fired = target
 						onLongPress()
 					}, LONG_PRESS_MS)
 				},
@@ -56,23 +60,31 @@ export function useLongPress(enabled: boolean): (onLongPress: () => void) => Pre
 					if (Vec.Dist2(start, { x: e.clientX, y: e.clientY }) > LONG_PRESS_SLOP_SQUARED) cancel()
 				},
 				onPointerUp: cancel,
-				onPointerCancel: cancel,
+				onPointerCancel() {
+					cancel()
+					// No click follows a cancelled press.
+					fired = undefined
+				},
 				onTouchEnd(e: TouchEvent<HTMLElement>) {
-					if (!fired || !e.cancelable) return
+					if (fired !== e.currentTarget || !e.cancelable) return
 					e.preventDefault()
 					// No click follows a prevented touchend to clear this, and left set it would swallow
 					// the next tap on anything else these props cover.
-					fired = false
+					fired = undefined
 				},
 				onClickCapture(e: MouseEvent<HTMLElement>) {
-					if (!fired) return
-					fired = false
+					if (fired !== e.currentTarget) return
+					fired = undefined
 					e.preventDefault()
 					e.stopPropagation()
 				},
 			}
 		}
+		return { getProps, cancel }
 	}, [editor, enabled])
+	// A press still held when its element unmounts would otherwise fire for something that's gone.
+	useEffect(() => press.cancel, [press])
+	return press.getProps
 }
 
 /** `props` with each of `extra`'s handlers called after the one it already has. */
