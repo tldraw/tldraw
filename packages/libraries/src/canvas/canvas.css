@@ -305,7 +305,13 @@
 	position: relative;
 }
 
-.tlui-libraries-panel__toggle::after {
+/* A search result's library name: not a toggle, but on the same pill over its items. */
+.tlui-libraries-panel__result-title {
+	position: relative;
+}
+
+.tlui-libraries-panel__toggle::after,
+.tlui-libraries-panel__result-title::after {
 	content: '';
 	position: absolute;
 	inset: -6px -4px -4px -4px;
@@ -656,7 +662,8 @@
 
 /* A section header has no background of its own, so items scroll under it; its name sits on an
    opaque pill to stay readable over them. */
-.tlui-libraries-section > .tlui-libraries-panel__header > .tlui-libraries-panel__toggle {
+.tlui-libraries-section > .tlui-libraries-panel__header > .tlui-libraries-panel__toggle,
+.tlui-libraries-section > .tlui-libraries-panel__header > .tlui-libraries-panel__result-title {
 	flex: 0 1 auto;
 	height: 32px;
 	margin-left: 4px;
