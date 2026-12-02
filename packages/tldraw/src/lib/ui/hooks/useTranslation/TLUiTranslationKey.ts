@@ -137,6 +137,8 @@ export type TLUiTranslationKey =
 	| 'action.toggle-snap-mode.menu'
 	| 'action.toggle-tool-lock'
 	| 'action.toggle-tool-lock.menu'
+	| 'action.toggle-tooltips'
+	| 'action.toggle-tooltips.menu'
 	| 'action.toggle-trackpad'
 	| 'action.toggle-transparent'
 	| 'action.toggle-transparent.context-menu'

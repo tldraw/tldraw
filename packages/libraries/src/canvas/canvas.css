@@ -230,7 +230,11 @@
 	font-weight: 500;
 }
 
-.tlui-libraries-panel__browse-more > .tlui-icon {
+.tlui-libraries-panel__browse-more > .tlui-icon,
+.tlui-libraries-panel
+	> .tlui-libraries-panel__header
+	> .tlui-libraries-panel__header-actions
+	.tlui-icon {
 	color: var(--tl-color-text-3);
 }
 
@@ -361,6 +365,19 @@
 	max-width: 80%;
 	max-height: 80%;
 	object-fit: contain;
+}
+
+.tlui-libraries-tile__placeholder {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 3;
+	max-width: 80%;
+	overflow: hidden;
+	overflow-wrap: anywhere;
+	text-align: center;
+	font-size: 11px;
+	line-height: 1.3;
+	color: var(--tl-color-text-3);
 }
 
 /* Still loading, behind the image it replaces; laid out so that lazy loading still starts it. */

@@ -27,7 +27,7 @@ export function Byline({ author, date, edited, renderAvatar }: BylineProps) {
 		<div className="tlui-cmt-head">
 			{renderAvatar ? renderAvatar(author) : <Avatar author={author} />}
 			<span className="tlui-cmt-author">{author.name}</span>
-			<TldrawUiTooltip content={formatFullDateTime(date, locale)}>
+			<TldrawUiTooltip content={formatFullDateTime(date, locale)} informative>
 				<span className="tlui-cmt-time">
 					{formatRelativeTime(date, locale)}
 					{edited && <span className="tlui-cmt-edited"> · edited</span>}

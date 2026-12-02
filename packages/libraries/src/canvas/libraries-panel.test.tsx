@@ -411,6 +411,94 @@ it('asks a source to load the items of unfolded libraries only, and shows none w
 	expect(source.requested).toEqual([open.library.id])
 })
 
+it("loads an unfolded library once it scrolls near the panel's view, with one observer", async () => {
+	const observed = new Map<Element, (entries: Partial<IntersectionObserverEntry>[]) => void>()
+	const roots: (Element | Document | null | undefined)[] = []
+	vi.stubGlobal(
+		'IntersectionObserver',
+		class {
+			constructor(
+				private callback: (entries: Partial<IntersectionObserverEntry>[]) => void,
+				options?: IntersectionObserverInit
+			) {
+				roots.push(options && options.root)
+			}
+			observe(element: Element) {
+				observed.set(element, this.callback)
+			}
+			unobserve(element: Element) {
+				observed.delete(element)
+			}
+			disconnect() {}
+		}
+	)
+	try {
+		const near = makeLibrary('Near', ['Box'])
+		const far = makeLibrary('Far', ['Star'])
+		const source = makeSource(LazySource, [near, far], () => false)
+		const container = await renderPanel(source)
+		await vi.waitFor(() => expect(observed.size).toBe(2))
+		expect(roots).toEqual([container.querySelector('.tlui-libraries-sections')])
+		const [nearSection, farSection] = container.querySelectorAll('.tlui-libraries-section')
+		const scrollNear = (section: Element) =>
+			act(() => observed.get(section)!([{ isIntersecting: true, target: section }]))
+
+		scrollNear(nearSection)
+		await vi.waitFor(() => expect(source.requested).toEqual([near.library.id]))
+		expect(observed.has(nearSection)).toBe(false)
+
+		scrollNear(farSection)
+		await vi.waitFor(() => expect(source.requested).toEqual([near.library.id, far.library.id]))
+		expect(observed.size).toBe(0)
+	} finally {
+		vi.unstubAllGlobals()
+	}
+})
+
+it("renders a preview only for an item whose tile has come near the panel's view", async () => {
+	const observed = new Map<Element, (entries: Partial<IntersectionObserverEntry>[]) => void>()
+	vi.stubGlobal(
+		'IntersectionObserver',
+		class {
+			constructor(private callback: (entries: Partial<IntersectionObserverEntry>[]) => void) {}
+			observe(element: Element) {
+				observed.set(element, this.callback)
+			}
+			unobserve(element: Element) {
+				observed.delete(element)
+			}
+			disconnect() {}
+		}
+	)
+	try {
+		const { library, items } = makeLibrary('Shapes', ['Box', 'Star', 'Cloud'])
+		const source = makeSource(InMemoryLibrarySource, [{ library, items }])
+		const loaded: string[] = []
+		const getItemContent = source.getItemContent.bind(source)
+		source.getItemContent = (id) => {
+			loaded.push(id)
+			return getItemContent(id)
+		}
+		const container = await renderPanel(source)
+		const scrollNear = (element: Element) =>
+			act(() => observed.get(element)!([{ isIntersecting: true, target: element }]))
+		const section = container.querySelector('.tlui-libraries-section')!
+		await vi.waitFor(() => expect(observed.has(section)).toBe(true))
+		scrollNear(section)
+		await vi.waitFor(() =>
+			expect(container.querySelectorAll('.tlui-libraries-grid > li')).toHaveLength(4)
+		)
+		const tiles = container.querySelectorAll('.tlui-libraries-grid > li')
+		await new Promise((resolve) => setTimeout(resolve, 50))
+		expect(loaded).toEqual([])
+
+		scrollNear(tiles[1])
+		await vi.waitFor(() => expect(loaded).toEqual([items[1].id]))
+	} finally {
+		vi.unstubAllGlobals()
+	}
+})
+
 it('loads every library for a search, and says it is still searching until a match arrives', async () => {
 	const open = makeLibrary('Open', ['Box'])
 	const folded = makeLibrary('Folded', ['Star'])
@@ -462,6 +550,12 @@ it('searches only the libraries the source says may match, and says at once when
 
 	act(() => librariesSearchQuery.set(panelEditor!, 'shapes'))
 	await vi.waitFor(() => expect(source.requested).toEqual([stars.library.id, shapes.library.id]))
+})
+
+it('shows only the empty "This file" message for a board with no libraries', async () => {
+	const container = await renderPanel((editor) => new BoardLibrarySource(editor))
+	await vi.waitFor(() => expect(container.textContent).toContain('No libraries added yet.'))
+	expect(container.textContent).not.toContain('No libraries yet.')
 })
 
 describe('a board with a library of its own', () => {

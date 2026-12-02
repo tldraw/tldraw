@@ -1,5 +1,5 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { useEditor, useValue, type TLLibraryItemId } from 'tldraw'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useAssetUrls, useEditor, useValue, type TLLibraryItemId, type TLTheme } from 'tldraw'
 import type { LibrarySource, TLLibraryThumbnailContext } from '../lib/LibrarySource'
 import { getThumbnailForColorMode, type TLLibraryItem } from '../lib/schema'
 import {
@@ -8,6 +8,7 @@ import {
 	getThumbnailContext,
 	stepThumbnailWidth,
 } from '../lib/thumbnail-context'
+import { fontAssetUrlsKey, getItemPreviewUrl } from './item-previews'
 
 interface ThumbnailRequest {
 	source: LibrarySource
@@ -26,8 +27,12 @@ export type LibraryThumbnailUrlsOptions =
 	| { container: HTMLElement | null; width?: never }
 
 /**
- * Each item's thumbnail URL, or undefined for none or while it resolves. Without a
+ * Each item's thumbnail URL, or undefined while it resolves or renders. Without a
  * {@link LibrarySource.resolveThumbnail}, the item's own `thumbnail` for the editor's colour mode.
+ * An item without a thumbnail gets its content rendered as one, a `blob:` URL kept for as long as
+ * the editor, and undefined if its content can't be loaded or has nothing to draw.
+ *
+ * Use it inside `<Tldraw>`: the rendered previews embed fonts from its asset URLs.
  *
  * With one, the source is asked for a URL sized for the tiles, whose width comes from `options`
  * and is rounded up to a power of two. Without a width, or before the container has a tile to
@@ -38,6 +43,19 @@ export function useLibraryThumbnailUrls(
 	source: LibrarySource,
 	items: TLLibraryItem[],
 	options?: LibraryThumbnailUrlsOptions
+): Record<TLLibraryItemId, string | undefined> {
+	return useThumbnailUrls(source, items, options)
+}
+
+/**
+ * {@link useLibraryThumbnailUrls}, rendering previews only for the items in `previewIds` when it's
+ * given, such as those whose tiles have come near the view.
+ */
+export function useThumbnailUrls(
+	source: LibrarySource,
+	items: TLLibraryItem[],
+	options?: LibraryThumbnailUrlsOptions,
+	previewIds?: ReadonlySet<TLLibraryItemId>
 ): Record<TLLibraryItemId, string | undefined> {
 	const editor = useEditor()
 	const colorMode = useValue('thumbnail colour mode', () => editor.getColorMode(), [editor])
@@ -115,13 +133,84 @@ export function useLibraryThumbnailUrls(
 		[resolved]
 	)
 
-	if (source.resolveThumbnail) return resolvedUrls
+	const withoutThumbnail = items.filter(
+		(item) =>
+			(source.resolveThumbnail ? resolved[item.id] === null : !item.thumbnail) &&
+			(!previewIds || previewIds.has(item.id))
+	)
+	const previews = useItemPreviewUrls(source, withoutThumbnail, colorMode)
+
 	return Object.fromEntries(
 		items.map((item) => [
 			item.id,
-			item.thumbnail ? getThumbnailForColorMode(item.thumbnail, colorMode) : undefined,
+			(source.resolveThumbnail
+				? resolvedUrls[item.id]
+				: item.thumbnail && getThumbnailForColorMode(item.thumbnail, colorMode)) ??
+				previews[item.id],
 		])
 	)
+}
+
+interface PreviewUrls {
+	source: LibrarySource
+	theme: TLTheme
+	colorMode: 'light' | 'dark'
+	fonts: string
+	urls: Record<string, string>
+}
+
+const isRenderedFor = (previews: PreviewUrls, context: Omit<PreviewUrls, 'urls'>) =>
+	previews.source === context.source &&
+	previews.theme === context.theme &&
+	previews.colorMode === context.colorMode &&
+	previews.fonts === context.fonts
+
+function useItemPreviewUrls(
+	source: LibrarySource,
+	items: TLLibraryItem[],
+	colorMode: 'light' | 'dark'
+) {
+	const editor = useEditor()
+	const theme = useValue('preview theme', () => editor.getCurrentTheme(), [editor])
+	const fontAssetUrls = useAssetUrls().fonts
+	const latestFontAssetUrls = useRef(fontAssetUrls)
+	latestFontAssetUrls.current = fontAssetUrls
+	const fonts = fontAssetUrlsKey(fontAssetUrls)
+	// Kept with what they were rendered for: another source's item can share an id, and a preview
+	// for another theme, colour mode or set of fonts is the wrong one to show.
+	const [previews, setPreviews] = useState<PreviewUrls>(() => ({
+		source,
+		theme,
+		colorMode,
+		fonts,
+		urls: {},
+	}))
+	const latestItems = useRef(items)
+	latestItems.current = items
+	const itemIds = items.map((item) => item.id).join(' ')
+	useEffect(() => {
+		const controller = new AbortController()
+		const { signal } = controller
+		const darkMode = colorMode === 'dark'
+		for (const item of latestItems.current) {
+			getItemPreviewUrl(editor, source, item, {
+				darkMode,
+				theme,
+				fontAssetUrls: latestFontAssetUrls.current,
+				signal,
+			}).then((url) => {
+				if (signal.aborted || !url) return
+				setPreviews((previous) => {
+					const renderedFor = { source, theme, colorMode, fonts }
+					const urls = isRenderedFor(previous, renderedFor) ? previous.urls : {}
+					if (urls[item.id] === url) return previous
+					return { ...renderedFor, urls: { ...urls, [item.id]: url } }
+				})
+			})
+		}
+		return () => controller.abort()
+	}, [editor, source, itemIds, colorMode, theme, fonts])
+	return isRenderedFor(previews, { source, theme, colorMode, fonts }) ? previews.urls : {}
 }
 
 function useTileWidth(container: HTMLElement | null, enabled: boolean) {

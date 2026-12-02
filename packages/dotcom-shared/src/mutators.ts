@@ -181,6 +181,7 @@ const USER_PREFERENCE_VALIDATORS = {
 	enhancedA11yMode: orNull(isBoolean),
 	inputMode: orNull((value) => value === 'trackpad' || value === 'mouse'),
 	isZoomDirectionInverted: orNull(isBoolean),
+	showTooltips: orNull(isBoolean),
 	// Not null: the column is required.
 	color: isShortString,
 } satisfies Partial<Record<keyof TlaUser, (value: unknown) => boolean>>

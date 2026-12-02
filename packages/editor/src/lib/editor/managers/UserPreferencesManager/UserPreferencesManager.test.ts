@@ -33,6 +33,7 @@ describe('UserPreferencesManager', () => {
 		isPasteAtCursorMode: false,
 		inputMode: null,
 		isZoomDirectionInverted: false,
+		showTooltips: true,
 		...overrides,
 	})
 
@@ -238,6 +239,7 @@ describe('UserPreferencesManager', () => {
 				isDynamicResizeMode: mockUserPreferences.isDynamicSizeMode,
 				inputMode: mockUserPreferences.inputMode,
 				isZoomDirectionInverted: mockUserPreferences.isZoomDirectionInverted,
+				showTooltips: mockUserPreferences.showTooltips,
 			})
 		})
 
@@ -558,6 +560,20 @@ describe('UserPreferencesManager', () => {
 			it('should return true when inverted', () => {
 				userPreferencesAtom.set({ ...mockUserPreferences, isZoomDirectionInverted: true })
 				expect(userPreferencesManager.getIsZoomDirectionInverted()).toBe(true)
+			})
+		})
+
+		describe('getShowTooltips', () => {
+			it('should return true when unset or null', () => {
+				userPreferencesAtom.set({ id: 'test-id' })
+				expect(userPreferencesManager.getShowTooltips()).toBe(true)
+				userPreferencesAtom.set({ ...mockUserPreferences, showTooltips: null })
+				expect(userPreferencesManager.getShowTooltips()).toBe(true)
+			})
+
+			it('should return false when tooltips are turned off', () => {
+				userPreferencesAtom.set({ ...mockUserPreferences, showTooltips: false })
+				expect(userPreferencesManager.getShowTooltips()).toBe(false)
 			})
 		})
 	})

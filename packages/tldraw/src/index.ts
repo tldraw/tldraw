@@ -470,6 +470,7 @@ export {
 	ToggleReduceMotionItem,
 	ToggleSnapModeItem,
 	ToggleToolLockItem,
+	ToggleTooltipsItem,
 	ToggleTransparentBgMenuItem,
 	ToggleWrapModeItem,
 	UngroupMenuItem,
@@ -601,8 +602,11 @@ export {
 } from './lib/ui/components/primitives/TldrawUiToolbar'
 export {
 	hideAllTooltips,
+	TldrawUiShowTooltipsProvider,
 	TldrawUiTooltip,
 	TldrawUiTooltipProvider,
+	useShowTooltips,
+	type TldrawUiShowTooltipsProviderProps,
 	type TldrawUiTooltipProps,
 	type TldrawUiTooltipProviderProps,
 } from './lib/ui/components/primitives/TldrawUiTooltip'
