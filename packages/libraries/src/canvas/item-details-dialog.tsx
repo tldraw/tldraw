@@ -119,7 +119,7 @@ export function ItemDetailsDialog({
 			</TldrawUiDialogHeader>
 			<TldrawUiDialogBody className="tlui-libraries-details">
 				<div ref={setElement}>
-					<span className="tlui-libraries-tile__thumbnail tlui-libraries-details__thumbnail">
+					<span className="tlui-libraries-tile__thumbnail">
 						{thumbnailUrl && <img src={thumbnailUrl} alt="" draggable={false} />}
 					</span>
 				</div>
@@ -195,7 +195,7 @@ export function ReadOnlyItemDetailsDialog({
 			</TldrawUiDialogHeader>
 			<TldrawUiDialogBody className="tlui-libraries-details">
 				<div>
-					<span className="tlui-libraries-tile__thumbnail tlui-libraries-details__thumbnail">
+					<span className="tlui-libraries-tile__thumbnail">
 						{thumbnailUrl && <img src={thumbnailUrl} alt="" draggable={false} />}
 					</span>
 				</div>

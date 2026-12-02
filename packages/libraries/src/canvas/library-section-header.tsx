@@ -14,7 +14,7 @@ export interface LibrarySectionHeaderProps {
 	onToggleCollapsed(): void
 	/**
 	 * The library's menu: the `LibraryMenu` slot, wired to rename, delete, copy and remove the
-	 * library from the file as the source allows. It has no button of its own: it opens on a
+	 * library from the file as the source allows. It opens from its own ⋯ button, and on a
 	 * right-click, a long press on touch, or the context menu key or Shift+F10 on the header, over
 	 * the header, so render it inside the header. It stays while renaming.
 	 */

@@ -584,7 +584,6 @@ describe('a board with a library of its own', () => {
 		const container = await renderPanel(boardSource, () => groups)
 		await vi.waitFor(() => expect(toggles(container)).toEqual(['This file:true']))
 		expect(addTile(container)).not.toBeNull()
-		expect(container.querySelector('.tlui-libraries-panel__group-label')).toBeNull()
 		expect(container.textContent).not.toContain('No libraries added yet.')
 		expect(container.querySelector('.tlui-libraries-offers')!.textContent).toContain('Doodles')
 	})

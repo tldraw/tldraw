@@ -208,12 +208,6 @@
 	transform: rotate(-90deg);
 }
 
-@media (prefers-reduced-motion: reduce) {
-	.tlui-libraries-chevron {
-		transition: none;
-	}
-}
-
 .tlui-libraries-sections {
 	overflow-y: auto;
 	scrollbar-width: none;
@@ -631,7 +625,6 @@
 .tlui-libraries-panel__header .tlui-input__wrapper {
 	flex: 1;
 	min-width: 0;
-	height: 40px;
 }
 
 .tlui-libraries-section > .tlui-libraries-panel__header .tlui-input__wrapper {

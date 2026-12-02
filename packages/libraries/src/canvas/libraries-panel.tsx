@@ -238,11 +238,7 @@ function LibrariesPanelContent({
 		return sections ? (
 			<>
 				{renderSections(sections.defaults)}
-				<div
-					role="group"
-					className="tlui-libraries-panel__group"
-					aria-label={msg(messages.thisFile)}
-				>
+				<div role="group" aria-label={msg(messages.thisFile)}>
 					{renderSections(sections.document)}
 					{renderSections(sections.thisFile)}
 					{sections.document.length === 0 &&
