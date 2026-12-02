@@ -192,6 +192,35 @@ function feedbackRateLimitKey(userId: string) {
 	return `feedback:${userId}`
 }
 
+// Clerk's getUser has no timeout of its own, and the report waits on this lookup.
+const FEEDBACK_ADMIN_LOOKUP_TIMEOUT_MS = 2_000
+
+/** A Clerk outage or a slow Clerk must not hold or lose the report, so either gives `isAdmin: null`. */
+async function lookUpFeedbackAdmin(
+	env: Environment,
+	userId: string
+): Promise<{ isAdmin: boolean | null; adminEmail: string | null }> {
+	let timer: ReturnType<typeof setTimeout> | undefined
+	const timedOut = new Promise<'timed_out'>((resolve) => {
+		timer = setTimeout(() => resolve('timed_out'), FEEDBACK_ADMIN_LOOKUP_TIMEOUT_MS)
+	})
+	try {
+		const result = await Promise.race([getAdminEmail(env, userId), timedOut])
+		if (result === 'timed_out') {
+			// eslint-disable-next-line no-console
+			console.error('MCP feedback: admin lookup timed out')
+			return { isAdmin: null, adminEmail: null }
+		}
+		return { isAdmin: result !== null, adminEmail: result }
+	} catch (error) {
+		// eslint-disable-next-line no-console
+		console.error('MCP feedback: admin lookup failed', error)
+		return { isAdmin: null, adminEmail: null }
+	} finally {
+		clearTimeout(timer)
+	}
+}
+
 async function isRateLimited(
 	limiter: RateLimit | undefined,
 	key: string,
@@ -1104,16 +1133,9 @@ async function callSendFeedbackTool(
 		if (refusal) return refusal
 
 		const userAgent = request.headers.get('user-agent')
-		// A Clerk outage must not lose the report, so a failed lookup counts as not an admin.
-		const adminEmail = await getAdminEmail(env, userId).catch((error) => {
-			// eslint-disable-next-line no-console
-			console.error('MCP feedback: admin lookup failed', error)
-			return null
-		})
 		await sendMcpFeedback(env, input, {
 			userId,
-			isAdmin: adminEmail !== null,
-			adminEmail,
+			...(await lookUpFeedbackAdmin(env, userId)),
 			agentClient: getMcpAgentClient(clientId),
 			clientId,
 			userAgent,

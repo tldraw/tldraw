@@ -1556,8 +1556,29 @@ describe('send_feedback', () => {
 		reported.mockRestore()
 		expect(JSON.parse(result.content[0].text)).toEqual({ sent: true, type: 'bug' })
 		const fields = postedPayload(fetchMock).embeds[0].fields
-		expect(fields.find((field: any) => field.name === 'isAdmin').value).toBe('false')
+		expect(fields.find((field: any) => field.name === 'isAdmin').value).toBe('unknown')
 		expect(fields.some((field: any) => field.name === 'Email')).toBe(false)
+	})
+
+	it('sends the report without waiting more than 2s on a slow admin lookup', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+		const reported = vi.spyOn(console, 'error').mockImplementation(() => {})
+		try {
+			const fetchMock = stubDiscord()
+			vi.mocked(getAdminEmail).mockReturnValueOnce(new Promise(() => {}))
+			const env = makeEnv({ DISCORD_MCP_FEEDBACK_WEBHOOK_URL: WEBHOOK })
+			const pending = callTool('send_feedback', { message: 'Broken' }, env)
+			await vi.advanceTimersByTimeAsync(1_999)
+			expect(fetchMock).not.toHaveBeenCalled()
+			await vi.advanceTimersByTimeAsync(1)
+			const result = await pending
+			expect(JSON.parse(result.content[0].text)).toEqual({ sent: true, type: 'bug' })
+			const fields = postedPayload(fetchMock).embeds[0].fields
+			expect(fields.find((field: any) => field.name === 'isAdmin').value).toBe('unknown')
+		} finally {
+			reported.mockRestore()
+			vi.useRealTimers()
+		}
 	})
 
 	it('tells a call proxied by the Codex app from a direct one by its User-Agent', async () => {
