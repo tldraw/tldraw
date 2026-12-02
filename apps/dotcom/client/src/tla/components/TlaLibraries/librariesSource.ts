@@ -113,6 +113,9 @@ function settleable<T>() {
 // have been deleted.
 const ROW_ARRIVAL_TIMEOUT_MS = 60_000
 
+// The greatest whole-number fractional index, which sorts after any index the worker gives out.
+const LAST_INDEX = `z${'z'.repeat(26)}` as IndexKey
+
 // A row's id is the record id without its type prefix.
 export function rowId(id: TLLibraryId | TLLibraryItemId) {
 	return id.slice(id.indexOf(':') + 1)
@@ -610,7 +613,13 @@ export class TldrawAppLibrariesSource implements LibrarySource {
 		this.loadItems(libraryId)
 		const now = Date.now()
 		// Listed after the library's items until the worker, which decides, answers with its own.
-		const indexes = getIndicesAbove(this.getItems(libraryId).at(-1)?.index, newItems.length)
+		// Until the items have synced the last of them isn't known, and an index above the listed
+		// ones would put the new items first.
+		let lastIndex = this.getItems(libraryId).at(-1)?.index
+		if (!this.areItemsLoaded(libraryId) && (!lastIndex || lastIndex < LAST_INDEX)) {
+			lastIndex = LAST_INDEX
+		}
+		const indexes = getIndicesAbove(lastIndex, newItems.length)
 		const adding = newItems.map((newItem, index) =>
 			this.listNewItem(libraryId, newItem, now + index, indexes[index])
 		)

@@ -421,6 +421,21 @@ describe('TldrawAppLibrariesSource', () => {
 			expect(second.getItemCount(kit.id)).toBe(3)
 		})
 
+		it('lists an item being added after the stored ones, before the items have synced and after', async () => {
+			const { backend, kit, second } = await withStoredItems(2)
+			backend.holdRequests()
+			const hold = backend.holdLibraryItems()
+			second.addItem(kit.id, { name: 'New', content })
+			expect(second.getPreviewItems(kit.id, 4).map((i) => i.name)).toEqual([
+				'Item 0',
+				'Item 1',
+				'New',
+			])
+			hold.release()
+			await vi.waitFor(() => expect(second.getItems(kit.id)).toHaveLength(3))
+			expect(second.getItems(kit.id).map((i) => i.name)).toEqual(['Item 0', 'Item 1', 'New'])
+		})
+
 		it('copies a library whose items it had not asked for, with all of them', async () => {
 			const { kit, second } = await withStoredItems(8)
 			const copy = await second.copyLibrary(kit.id, 'acme')
