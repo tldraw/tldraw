@@ -1,11 +1,5 @@
 import { react } from '@tldraw/state'
-import {
-	MediaHelpers,
-	getIndexAbove,
-	getIndexBelow,
-	getIndexBetween,
-	type IndexKey,
-} from '@tldraw/utils'
+import { MediaHelpers, getIndexAbove, getIndexBetween, type IndexKey } from '@tldraw/utils'
 import {
 	AssetRecordType,
 	librarySchemaRecords,
@@ -858,7 +852,7 @@ describe('BoardLibrarySource', () => {
 		])
 	})
 
-	it('orders items that share an index by when they were saved', async () => {
+	it('orders items that share an index, as concurrent edits could leave them, by when they were saved', async () => {
 		const editor = makeEditor()
 		const source = new BoardLibrarySource(editor)
 		const library = await source.createLibrary('A')
@@ -908,34 +902,6 @@ describe('BoardLibrarySource', () => {
 			LibraryPermissionError
 		)
 		expect(source.getItems(a.id).map((item) => item.name)).toEqual(['first', 'third', 'second'])
-	})
-
-	it('reorders items that share an index, as those saved before items had one do', async () => {
-		const editor = makeEditor()
-		const source = new BoardLibrarySource(editor)
-		const a = await source.createLibrary('A')
-		const content = contentOf(editor, [addImage(editor)])
-		const items = await added(
-			source.addItems(a.id, [
-				{ name: 'first', content },
-				{ name: 'second', content },
-				{ name: 'third', content },
-			])
-		)
-		const shared = 'a1' as IndexKey
-		editor.store.put(
-			allOfType(editor, 'library-item').map((record) => ({ ...record, index: shared })) as any
-		)
-		const listed = () => source.getItems(a.id).map((item) => item.name)
-		expect(listed()).toEqual(['first', 'second', 'third'])
-
-		await source.reorderItem(items[2].id, getIndexBelow(shared))
-		expect(listed()).toEqual(['third', 'first', 'second'])
-		await source.reorderItem(items[0].id, getIndexAbove(shared))
-		expect(listed()).toEqual(['third', 'second', 'first'])
-		// Back among those sharing the index, it is listed by when it was saved.
-		await source.reorderItem(items[2].id, shared)
-		expect(listed()).toEqual(['second', 'third', 'first'])
 	})
 
 	it('moves items between its libraries', async () => {

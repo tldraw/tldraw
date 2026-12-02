@@ -308,6 +308,25 @@ describe('CompositeLibrarySource', () => {
 		await vi.waitFor(() => expect(mine.getItems(from.id)).toEqual([]))
 	})
 
+	it('puts an item moved between parts after the items of the library it joins', async () => {
+		const { source, mine, team } = setUp()
+		const from = await source.createLibrary('Kit', { ownerId: 'home' })
+		const to = await source.createLibrary('Team kit', { ownerId: 'acme' })
+		const item = await added(source.addItem(from.id, { name: 'Star', content: content('star') }))
+		await added(
+			source.addItems!(to.id, [
+				{ name: 'Moon', content: content('moon') },
+				{ name: 'Sun', content: content('sun') },
+			])
+		)
+		await source.moveItem!(item.id, to.id)
+		const listed = team.getItems(to.id)
+		expect(listed.map((i) => i.name)).toEqual(['Moon', 'Sun', 'Star'])
+		const indices = listed.map((i) => i.index)
+		expect(new Set(indices).size).toBe(3)
+		await vi.waitFor(() => expect(mine.getItems(from.id)).toEqual([]))
+	})
+
 	it("reorders an item in its own part's library", async () => {
 		const { source, team } = setUp()
 		const kit = await source.createLibrary('Team kit', { ownerId: 'acme' })

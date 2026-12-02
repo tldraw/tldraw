@@ -1,11 +1,12 @@
 import {
 	BaseRecord,
+	createMigrationSequence,
 	createRecordMigrationSequence,
 	createRecordType,
 	RecordId,
 	SerializedSchema,
 } from '@tldraw/store'
-import { IndexKey, JsonObject } from '@tldraw/utils'
+import { getIndices, IndexKey, JsonObject } from '@tldraw/utils'
 import { T } from '@tldraw/validate'
 import { idValidator } from '../misc/id-validator'
 import { TLAssetId } from './TLAsset'
@@ -65,8 +66,8 @@ export type TLLibraryItemId = RecordId<TLLibraryItemRecord>
 export interface TLLibraryItemRecord extends BaseRecord<'library-item', TLLibraryItemId> {
 	libraryId: TLLibraryId
 	/**
-	 * Where the item comes among its library's items, lowest first. Items that share an index, as
-	 * those saved before items had one do, come in the order they were saved, then by id.
+	 * Where the item comes among its library's items, lowest first. No two items in a library share
+	 * one.
 	 */
 	index: IndexKey
 	/** Left out when nobody has named the item. When present it is never blank. */
@@ -202,21 +203,41 @@ function createLibraryGuardMigrations(typeName: TLLibraryRecord['typeName']) {
 	})
 }
 
-const libraryItemMigrations = createRecordMigrationSequence({
+const libraryItemMigrations = createMigrationSequence({
 	sequenceId: 'com.tldraw.library-item',
-	recordType: 'library-item',
 	retroactive: true,
 	sequence: [
-		{ id: 'com.tldraw.library-item/1', up: (record) => record },
 		{
-			// A record can't see its library's other items, so every item saved before items had
-			// an index gets the same one, and those keep the order they were saved in.
+			id: 'com.tldraw.library-item/1',
+			scope: 'record',
+			filter: (record) => record.typeName === 'library-item',
+			up: (record) => record,
+		},
+		{
+			// Store-scoped because each item's index depends on its library's other items. Items
+			// saved before items had an index keep the order they were listed in: the order they
+			// were saved, then by id. With no down, a session whose schema predates this is
+			// rejected as too old instead of being sent items it would list in a different order.
 			id: 'com.tldraw.library-item/2',
-			up: (record: any) => {
-				record.index = 'a1'
-			},
-			down: (record: any) => {
-				delete record.index
+			scope: 'store',
+			up: (store) => {
+				const byLibrary = new Map<string, any[]>()
+				for (const record of Object.values(store) as any[]) {
+					if (record.typeName !== 'library-item' || record.index !== undefined) continue
+					const items = byLibrary.get(record.libraryId)
+					if (items) items.push(record)
+					else byLibrary.set(record.libraryId, [record])
+				}
+				for (const items of byLibrary.values()) {
+					items.sort(
+						(a, b) =>
+							(a.createdAt ?? 0) - (b.createdAt ?? 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+					)
+					const indices = getIndices(items.length - 1)
+					items.forEach((item, i) => {
+						item.index = indices[i]
+					})
+				}
 			},
 		},
 	],

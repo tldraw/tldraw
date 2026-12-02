@@ -98,8 +98,9 @@ export const libraryItemValidator: T.Validator<TLLibraryItem> = T.object({
 })
 
 /**
- * Orders a library's items by index. Items that share one, as items saved before items had an
- * index can, come in the order they were saved, then by id.
+ * Orders a library's items by index. Sources never give two items in a library the same index; if
+ * two concurrent edits do, those items come in the order they were saved, then by id, so every
+ * client lists them alike.
  * @public
  */
 export function compareLibraryItems(

@@ -159,16 +159,64 @@ describe('schema registration', () => {
 		expect(types['library-item-content']?.scope).toBe('document')
 	})
 
-	it('gives an item saved before items had an index one, and takes it off for a schema without', () => {
-		const before = { id: itemId, typeName: 'library-item', libraryId, version: 1, meta: {} }
+	describe('items saved before items had an index', () => {
 		const older = {
 			...schema.serialize(),
 			sequences: { ...schema.serialize().sequences, 'com.tldraw.library-item': 1 },
 		}
-		const up = schema.migratePersistedRecord(before as any, older, 'up')
-		expect(up).toEqual({ type: 'success', value: { ...before, index: 'a1' } })
-		const down = schema.migratePersistedRecord({ ...before, index: 'a5' } as any, older, 'down')
-		expect(down).toEqual({ type: 'success', value: before })
+		const otherLibraryId = LibraryRecordType.createId('icons')
+		const legacyItem = (id: string, library: typeof libraryId, createdAt?: number) => ({
+			id: `library-item:${id}`,
+			typeName: 'library-item',
+			libraryId: library,
+			...(createdAt === undefined ? {} : { createdAt }),
+			version: 1,
+			meta: {},
+		})
+
+		it("gives each library's items distinct indices, in the order they were saved, then by id", () => {
+			const items = [
+				legacyItem('c', libraryId, 2),
+				legacyItem('b', libraryId, 1),
+				legacyItem('a', libraryId, 2),
+				legacyItem('z', libraryId),
+				legacyItem('x', otherLibraryId, 5),
+			]
+			const result = schema.migrateStoreSnapshot({
+				store: Object.fromEntries(items.map((item) => [item.id, item])) as any,
+				schema: older,
+			})
+			if (result.type !== 'success') throw new Error('migration failed')
+			const indexOf = (id: string) => (result.value as any)[`library-item:${id}`].index
+			expect(['z', 'b', 'a', 'c'].map(indexOf)).toEqual(['a1', 'a2', 'a3', 'a4'])
+			expect(indexOf('x')).toBe('a1')
+		})
+
+		it('runs past the one-digit keys in order', () => {
+			const items = Array.from({ length: 70 }, (_, i) => legacyItem(`i${i}`, libraryId, i))
+			const result = schema.migrateStoreSnapshot({
+				store: Object.fromEntries(items.map((item) => [item.id, item])) as any,
+				schema: older,
+			})
+			if (result.type !== 'success') throw new Error('migration failed')
+			const indices = items.map((item) => (result.value as any)[item.id].index as string)
+			expect(new Set(indices).size).toBe(70)
+			expect([...indices].sort()).toEqual(indices)
+			for (const index of indices)
+				expect(() =>
+					libraryItemRecordValidator.validate({
+						...legacyItem('v', libraryId),
+						index,
+					})
+				).not.toThrow()
+		})
+
+		it("can't be migrated one record at a time, so a session that old is rejected", () => {
+			const up = schema.migratePersistedRecord(legacyItem('a', libraryId) as any, older, 'up')
+			expect(up.type).toBe('error')
+			const item = { ...legacyItem('a', libraryId), index: 'a5' }
+			expect(schema.migratePersistedRecord(item as any, older, 'down').type).toBe('error')
+		})
 	})
 
 	it("can't send library records to a schema that predates them", () => {
