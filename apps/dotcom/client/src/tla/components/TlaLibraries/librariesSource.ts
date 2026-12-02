@@ -657,6 +657,11 @@ export class TldrawAppLibrariesSource implements LibrarySource {
 		return itemId
 	}
 
+	async reorderItem(itemId: TLLibraryItemId, index: IndexKey) {
+		const id = await this.getItemRowId(itemId)
+		await this.apply(this.app.z.mutate.library_item.reorder({ id, index }), 'reorder-library-item')
+	}
+
 	/** Stops syncing the libraries' items, and releases the thumbnail URLs made for items added here. */
 	dispose() {
 		for (const watch of this.itemWatches.get().values()) watch.stop()

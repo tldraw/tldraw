@@ -1804,6 +1804,7 @@ describe('libraries', () => {
 			() => mutators.library.delete(tx, { id: libraryId }),
 			() => mutators.library_item.update(tx, { id: itemId, name: 'x' }),
 			() => mutators.library_item.move(tx, { id: itemId, libraryId: 'coll_cccc11112222dddd' }),
+			() => mutators.library_item.reorder(tx, { id: itemId, index: 'a5' }),
 			() => mutators.library_item.delete(tx, { id: itemId }),
 			() => mutators.library.ensureDefault(tx, { id: 'coll_dddd11112222eeee', name: 'x' }),
 			() => mutators.file_library.add(tx, { fileId: 'file_a', libraryId }),
@@ -2064,6 +2065,10 @@ describe('libraries', () => {
 				],
 				['deleting an item', (m) => m.mutators.library_item.delete(m.tx, { id: itemId })],
 				[
+					'reordering an item',
+					(m) => m.mutators.library_item.reorder(m.tx, { id: itemId, index: 'a5' }),
+				],
+				[
 					'renaming the library',
 					(m) => m.mutators.library.rename(m.tx, { id: libraryId, name: 'x' }),
 				],
@@ -2166,6 +2171,35 @@ describe('libraries', () => {
 				mutators.library_item.move(tx, { id: 'item_x000111122223333', libraryId })
 			)
 			expect(store.library_item.map((i) => i.libraryId)).toEqual([libraryId, otherLibrary])
+		})
+
+		it('reorders an item by giving it a new index', async () => {
+			const { store, tx, mutators } = setup({
+				library: [makeLibrary({ id: libraryId, owningGroupId: W })],
+				library_item: [makeItem(itemId, libraryId, { index: 'a1' })],
+			})
+			await mutators.library_item.reorder(tx, { id: itemId, index: 'a0V' })
+			expect(store.library_item[0].index).toBe('a0V')
+		})
+
+		it("refuses an index that isn't one, and an item in a workspace I'm not in", async () => {
+			const { store, tx, mutators } = setup({
+				library: [
+					makeLibrary({ id: libraryId, owningGroupId: W }),
+					makeLibrary({ id: otherLibrary, owningGroupId: X }),
+				],
+				library_item: [
+					makeItem(itemId, libraryId),
+					makeItem('item_x000111122223333', otherLibrary),
+				],
+			})
+			for (const index of ['', 'a10', 'nope', 5 as any]) {
+				await expectBadRequest(() => mutators.library_item.reorder(tx, { id: itemId, index }))
+			}
+			await expectForbidden(() =>
+				mutators.library_item.reorder(tx, { id: 'item_x000111122223333', index: 'a5' })
+			)
+			expect(store.library_item.map((i) => i.index)).toEqual(['a1', 'a1'])
 		})
 	})
 

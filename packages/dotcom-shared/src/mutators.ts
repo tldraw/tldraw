@@ -6,6 +6,7 @@ import {
 	getIndicesAbove,
 	IndexKey,
 	type JsonObject,
+	validateIndexKey,
 	sortByIndex,
 	sortByMaybeIndex,
 	uniqueId,
@@ -260,6 +261,15 @@ async function assertWorkspaceHasRoomForLibrary(tx: Tx, owningGroupId: string) {
 	assert(count < MAX_NUMBER_OF_LIBRARIES, ZErrorCode.max_libraries_reached)
 }
 
+function isIndexKey(value: string) {
+	try {
+		validateIndexKey(value)
+		return true
+	} catch {
+		return false
+	}
+}
+
 /** Refuses another item in a library that has {@link MAX_NUMBER_OF_LIBRARY_ITEMS}. */
 async function assertLibraryHasRoomForItem(tx: Tx, libraryId: string) {
 	const count =
@@ -506,6 +516,14 @@ export function createMutators(userId: string, options: MutatorOptions = {}) {
 				await assertLibrariesEnabled(tx, options)
 				const { libraryId } = await assertCanManageLibraryItem(tx, userId, id)
 				await tx.mutate.library_item.delete({ id })
+				await clearPackId(tx, libraryId)
+			},
+			/** Gives an item a new index, moving it among its library's items. */
+			reorder: async (tx: Tx, { id, index }: { id: string; index: string }) => {
+				await assertLibrariesEnabled(tx, options)
+				const { libraryId } = await assertCanManageLibraryItem(tx, userId, id)
+				assert(typeof index === 'string' && isIndexKey(index), ZErrorCode.bad_request)
+				await tx.mutate.library_item.update({ id, index, updatedAt: Date.now() })
 				await clearPackId(tx, libraryId)
 			},
 			/** Moves an item to another library, which may belong to another workspace. */

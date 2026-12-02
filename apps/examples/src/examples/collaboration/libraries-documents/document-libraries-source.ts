@@ -10,7 +10,7 @@ import {
 	type TLNewLibraryItem,
 	type TLNewLibraryOptions,
 } from '@tldraw/libraries'
-import { atom, type Atom, computed } from 'tldraw'
+import { atom, type Atom, computed, type IndexKey } from 'tldraw'
 
 /**
  * One document's view of libraries kept elsewhere, such as in workspaces: the libraries added to
@@ -145,6 +145,10 @@ export class DocumentLibrariesSource implements LibrarySource {
 
 	moveItem(itemId: TLLibraryItemId, toLibraryId: TLLibraryId) {
 		return this.libraries.moveItem(itemId, toLibraryId)
+	}
+
+	reorderItem(itemId: TLLibraryItemId, index: IndexKey) {
+		return this.libraries.reorderItem(itemId, index)
 	}
 
 	private getAddedIds() {

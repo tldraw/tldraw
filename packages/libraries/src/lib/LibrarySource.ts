@@ -1,5 +1,5 @@
 import type { TLLibrary, TLLibraryId, TLLibraryItemId, TLLibraryThumbnail } from '@tldraw/tlschema'
-import type { JsonObject } from '@tldraw/utils'
+import type { IndexKey, JsonObject } from '@tldraw/utils'
 import type { TLUiIconJsx, TLUiIconType } from 'tldraw'
 import type { TLLibraryItem, TLLibraryItemContent } from './schema'
 
@@ -271,6 +271,20 @@ export interface LibrarySource {
 	 * the one it joins. Optional: the UI offers "Move to" only for sources that have it.
 	 */
 	moveItem?(itemId: TLLibraryItemId, toLibraryId: TLLibraryId): Promise<TLLibraryItemId>
+	/**
+	 * Gives an item a new index, moving it among its library's items. Work out the index from the
+	 * items it should come between, as for shapes:
+	 *
+	 * ```ts
+	 * const items = source.getItems(libraryId)
+	 * // put `item` between items[2] and items[3]
+	 * await source.reorderItem(item.id, getIndexBetween(items[2].index, items[3]?.index))
+	 * ```
+	 *
+	 * Needs `updateItem` on the item's library. Optional: without it, items stay in the order they
+	 * were added.
+	 */
+	reorderItem?(itemId: TLLibraryItemId, index: IndexKey): Promise<void>
 
 	/**
 	 * Who libraries can belong to, each library naming one in its `ownerId`. Listed in the

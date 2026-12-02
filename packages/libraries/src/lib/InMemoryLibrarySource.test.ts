@@ -1,6 +1,6 @@
 import { react } from '@tldraw/state'
 import { LibraryRecordType, createShapeId, createTLSchema } from '@tldraw/tlschema'
-import type { IndexKey } from '@tldraw/utils'
+import { getIndexBelow, type IndexKey } from '@tldraw/utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { InMemoryLibrarySource } from './InMemoryLibrarySource'
 import {
@@ -213,6 +213,32 @@ describe('InMemoryLibrarySource', () => {
 		)
 		expect(items.map((item) => item.index)).toEqual(['a6', 'a7'])
 		expect(source.getItems(pack).map((item) => item.index)).toEqual(['a2', 'a5', 'a6', 'a7'])
+	})
+
+	it('reorders an item within its library', async () => {
+		const source = new InMemoryLibrarySource()
+		const library = await source.createLibrary('Wireframes')
+		const [button, card] = await added(
+			source.addItems(library.id, [
+				{ name: 'Button', content: content() },
+				{ name: 'Card', content: content() },
+			])
+		)
+		await source.reorderItem(card.id, getIndexBelow(button.index))
+		expect(source.getItems(library.id).map((item) => item.name)).toEqual(['Card', 'Button'])
+		await expect(source.reorderItem(card.id, 'nope' as IndexKey)).rejects.toThrow()
+		await expect(source.reorderItem(missingItem, 'a1' as IndexKey)).rejects.toThrow(
+			LibraryNotFoundError
+		)
+	})
+
+	it("refuses to reorder an item in a library the user can't change", async () => {
+		const source = new InMemoryLibrarySource({
+			initial: { libraries: [prefabs()], items: [cardItem()], contents: { [card]: content() } },
+			can: (action) => action !== 'updateItem',
+		})
+		await expect(source.reorderItem(card, 'a5' as IndexKey)).rejects.toThrow(LibraryPermissionError)
+		expect(source.getItems(pack)[0].index).toBe('a1')
 	})
 
 	it('adds none of the items when one is refused', async () => {

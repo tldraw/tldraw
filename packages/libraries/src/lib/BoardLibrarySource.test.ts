@@ -1,5 +1,5 @@
 import { react } from '@tldraw/state'
-import { MediaHelpers, type IndexKey } from '@tldraw/utils'
+import { MediaHelpers, getIndexAbove, getIndexBetween, type IndexKey } from '@tldraw/utils'
 import {
 	AssetRecordType,
 	librarySchemaRecords,
@@ -864,6 +864,28 @@ describe('BoardLibrarySource', () => {
 		await added(source.addItem(b.id, { name: 'also there', content }))
 		await source.moveItem(moved.id, b.id)
 		expect(source.getItems(b.id).map((item) => item.name)).toEqual(['there', 'also there', 'moved'])
+	})
+
+	it('reorders an item within its library, and refuses while the editor is read-only', async () => {
+		const editor = makeEditor()
+		const source = new BoardLibrarySource(editor)
+		const a = await source.createLibrary('A')
+		const content = contentOf(editor, [addImage(editor)])
+		const [first, second, third] = await added(
+			source.addItems(a.id, [
+				{ name: 'first', content },
+				{ name: 'second', content },
+				{ name: 'third', content },
+			])
+		)
+		await source.reorderItem(third.id, getIndexBetween(first.index, second.index))
+		expect(source.getItems(a.id).map((item) => item.name)).toEqual(['first', 'third', 'second'])
+
+		editor.updateInstanceState({ isReadonly: true })
+		await expect(source.reorderItem(first.id, getIndexAbove(second.index))).rejects.toThrow(
+			LibraryPermissionError
+		)
+		expect(source.getItems(a.id).map((item) => item.name)).toEqual(['first', 'third', 'second'])
 	})
 
 	it('moves items between its libraries', async () => {

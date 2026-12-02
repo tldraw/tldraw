@@ -37,6 +37,7 @@ export type TLAppLibraryAction =
 	| 'rename-library-item'
 	| 'delete-library-item'
 	| 'move-library-item'
+	| 'reorder-library-item'
 	| 'add-library-to-file'
 	| 'remove-library-from-file'
 	| 'reorder-file-libraries'
@@ -141,6 +142,7 @@ export interface TLAppUiEventMap {
 	'rename-library-item': null
 	'delete-library-item': null
 	'move-library-item': null
+	'reorder-library-item': null
 	'add-library-to-file': null
 	'remove-library-from-file': null
 	'reorder-file-libraries': null

@@ -245,6 +245,12 @@ export function createFakeLibrariesBackend({
 					)
 					if (libraryId) clearPackId(libraryId)
 				}),
+			reorder: ({ id, index }: any) =>
+				change(() => {
+					const libraryId = libraryOfItem(id)
+					updateItem(id, (item) => ({ ...item, index }))
+					if (libraryId) clearPackId(libraryId)
+				}),
 			move: ({ id, libraryId }: any) => {
 				const item = rows
 					.get()

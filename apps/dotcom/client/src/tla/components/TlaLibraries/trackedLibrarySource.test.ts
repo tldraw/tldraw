@@ -5,6 +5,7 @@ import {
 	type TLLibraryItem,
 	type TLNewLibraryItem,
 } from '@tldraw/libraries'
+import type { IndexKey } from '@tldraw/utils'
 import {
 	createShapeId,
 	createTLSchema,
@@ -122,6 +123,7 @@ describe('TrackedLibrarySource', () => {
 		await source.renameLibrary(library.id, 'Renamed secret')
 		await source.updateItem(item.id, { name: 'Renamed secret item' })
 		await source.updateItem(item.id, { meta: { category: 'x' } })
+		await source.reorderItem!(item.id, 'a0V' as IndexKey)
 		await source.moveItem!(item.id, other.id)
 		await source.copyLibrary!(other.id, 'acme')
 		await source.deleteItem(item.id)
@@ -129,6 +131,7 @@ describe('TrackedLibrarySource', () => {
 		expect(events().slice(3)).toEqual([
 			['rename-library', { source: 'libraries' }],
 			['rename-library-item', { source: 'libraries' }],
+			['reorder-library-item', { source: 'libraries' }],
 			['move-library-item', { source: 'libraries' }],
 			[
 				'create-library',

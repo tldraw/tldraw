@@ -1,5 +1,6 @@
 import { computed, type Computed } from '@tldraw/state'
 import type { TLLibrary, TLLibraryId, TLLibraryItemId } from '@tldraw/tlschema'
+import type { IndexKey } from '@tldraw/utils'
 import { addItemsToLibrary } from './addItemsToLibrary'
 import { copyLibraryItems, copyItem } from './copyLibrary'
 import {
@@ -72,6 +73,8 @@ export class CompositeLibrarySource implements LibrarySource {
 		itemId: TLLibraryItemId,
 		toLibraryId: TLLibraryId
 	) => Promise<TLLibraryItemId>
+	/** Present when any part can reorder items. The item's part reorders it. */
+	readonly reorderItem?: (itemId: TLLibraryItemId, index: IndexKey) => Promise<void>
 	/**
 	 * Present when any part has it, listing each part's in order. A part with a fixed owner lists
 	 * that owner when its source lists any; a part without it lists none.
@@ -163,6 +166,13 @@ export class CompositeLibrarySource implements LibrarySource {
 		})
 		if (this.parts.some((part) => part.source.moveItem)) {
 			this.moveItem = (itemId, toLibraryId) => this.moveItemBetweenParts(itemId, toLibraryId)
+		}
+		if (this.parts.some((part) => part.source.reorderItem)) {
+			this.reorderItem = async (itemId, index) => {
+				const { source } = this.getItemPart(itemId).part
+				if (!source.reorderItem) throw new Error(`Source ${source.id} can't reorder items`)
+				return source.reorderItem(itemId, index)
+			}
 		}
 		if (this.parts.some((part) => part.source.getNewLibraryOwnerIds)) {
 			this.getNewLibraryOwnerIds = () =>

@@ -17,7 +17,7 @@ import {
 	type TLNewLibraryItem,
 	type TLNewLibraryOptions,
 } from '@tldraw/libraries'
-import { atom, computed } from 'tldraw'
+import { atom, computed, type IndexKey } from 'tldraw'
 import type { TldrawApp } from '../../app/TldrawApp'
 import { rowId, toLibrary, toLibraryItem, type TldrawAppLibrariesSource } from './librariesSource'
 
@@ -350,6 +350,10 @@ export class TldrawAppFileLibrariesSource implements LibrarySource {
 
 	moveItem(itemId: TLLibraryItemId, toLibraryId: TLLibraryId) {
 		return this.libraries.moveItem(itemId, toLibraryId)
+	}
+
+	reorderItem(itemId: TLLibraryItemId, index: IndexKey) {
+		return this.libraries.reorderItem(itemId, index)
 	}
 
 	/** Stops the file's query. */

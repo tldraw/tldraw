@@ -16,7 +16,7 @@ import {
 	type TLLibraryItemContent,
 	type TLLibraryThumbnailContext,
 } from '@tldraw/libraries'
-import type { IndexKey } from '@tldraw/utils'
+import { getIndexBelow, type IndexKey } from '@tldraw/utils'
 import { react } from 'tldraw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createFakeLibrariesBackend } from './fakeLibrariesBackend'
@@ -338,6 +338,19 @@ describe('TldrawAppLibrariesSource', () => {
 		expect(source.getItems(other.id).map((i) => i.name)).toEqual(['Star'])
 		await source.deleteItem(item.id)
 		expect(source.getItems(other.id)).toEqual([])
+	})
+
+	it('reorders items through the mutator, and lists them in their new order', async () => {
+		const { source } = setUp()
+		const kit = await source.createLibrary('Kit')
+		const [star, moon] = await added(
+			source.addItems(kit.id, [
+				{ name: 'Star', content },
+				{ name: 'Moon', content },
+			])
+		)
+		await source.reorderItem(moon.id, getIndexBelow(star.index))
+		expect(source.getItems(kit.id).map((i) => i.name)).toEqual(['Moon', 'Star'])
 	})
 
 	describe("a library's items", () => {

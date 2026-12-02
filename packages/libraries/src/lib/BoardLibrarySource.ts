@@ -383,6 +383,12 @@ export class BoardLibrarySource implements LibrarySource {
 		return itemId
 	}
 
+	async reorderItem(itemId: TLLibraryItemId, index: IndexKey) {
+		const item = this.getItem(itemId)
+		this.assertCan('updateItem', item.libraryId)
+		this.write([{ ...item, index }])
+	}
+
 	// Assets join the document at its current schema, as pasting brings them in.
 	private migrateAssets(assets: TLAsset[], schema: TLLibraryItemContent['content']['schema']) {
 		if (assets.length === 0) return []

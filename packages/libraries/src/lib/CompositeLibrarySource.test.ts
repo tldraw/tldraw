@@ -6,7 +6,7 @@ import {
 	type TLLibraryId,
 	type TLLibraryItemId,
 } from '@tldraw/tlschema'
-import type { IndexKey } from '@tldraw/utils'
+import { getIndexBelow, type IndexKey } from '@tldraw/utils'
 import { describe, expect, it, vi } from 'vitest'
 import { CompositeLibrarySource } from './CompositeLibrarySource'
 import { copyLibrary } from './copyLibrary'
@@ -306,6 +306,19 @@ describe('CompositeLibrarySource', () => {
 		await source.moveItem!(item.id, to.id)
 		expect(team.getItems(to.id).map((i) => i.name)).toEqual(['Star'])
 		await vi.waitFor(() => expect(mine.getItems(from.id)).toEqual([]))
+	})
+
+	it("reorders an item in its own part's library", async () => {
+		const { source, team } = setUp()
+		const kit = await source.createLibrary('Team kit', { ownerId: 'acme' })
+		const [star, moon] = await added(
+			source.addItems!(kit.id, [
+				{ name: 'Star', content: content('star') },
+				{ name: 'Moon', content: content('moon') },
+			])
+		)
+		await source.reorderItem!(moon.id, getIndexBelow(star.index))
+		expect(team.getItems(kit.id).map((i) => i.name)).toEqual(['Moon', 'Star'])
 	})
 
 	it("keeps an item's meta when moving it between parts", async () => {

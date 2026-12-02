@@ -432,6 +432,12 @@ export class InMemoryLibrarySource implements LibrarySource {
 		return itemId
 	}
 
+	async reorderItem(itemId: TLLibraryItemId, index: IndexKey) {
+		const item = this.getItem(itemId)
+		this.assertCan('updateItem', item.libraryId)
+		this.store.put([{ ...item, index }])
+	}
+
 	/** Releases every thumbnail URL this source created. Call it when throwing the source away. */
 	dispose() {
 		for (const urls of this.thumbnailUrls.values()) urls.forEach((url) => URL.revokeObjectURL(url))

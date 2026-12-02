@@ -31,6 +31,7 @@ export class TrackedLibrarySource implements LibrarySource {
 	readonly id: string
 	readonly addItems?: LibrarySource['addItems']
 	readonly moveItem?: LibrarySource['moveItem']
+	readonly reorderItem?: LibrarySource['reorderItem']
 	readonly copyLibrary?: LibrarySource['copyLibrary']
 	readonly getLibraryOwners?: LibrarySource['getLibraryOwners']
 	readonly getDefaultOwnerId?: LibrarySource['getDefaultOwnerId']
@@ -89,6 +90,13 @@ export class TrackedLibrarySource implements LibrarySource {
 				)
 				this.track('move-library-item')
 				return movedId
+			}
+		}
+		if (source.reorderItem) {
+			const reorderItem = source.reorderItem.bind(source)
+			this.reorderItem = async (itemId, index) => {
+				await this.watch({ action: 'reorder-library-item' }, reorderItem(itemId, index))
+				this.track('reorder-library-item')
 			}
 		}
 		if (source.copyLibrary) {
@@ -233,6 +241,7 @@ export class TrackedLibrarySource implements LibrarySource {
 			| 'rename-library-item'
 			| 'delete-library-item'
 			| 'move-library-item'
+			| 'reorder-library-item'
 			| 'add-library-to-file'
 			| 'remove-library-from-file'
 			| 'reorder-file-libraries'
