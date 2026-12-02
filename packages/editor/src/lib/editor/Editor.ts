@@ -12,7 +12,6 @@ import {
 	RecordType,
 	StoreSideEffects,
 	StoreSnapshot,
-	RecordsDiff,
 	UnknownRecord,
 	reverseRecordsDiff,
 } from '@tldraw/store'
@@ -61,6 +60,7 @@ import {
 	createBindingId,
 	createShapeId,
 	createUserId,
+	getRecordsBeforeDiff,
 	getRejection,
 	getShapePropKeysByStyle,
 	isPageId,
@@ -1001,12 +1001,16 @@ export class Editor extends EventEmitter<TLEventMap> {
 						return
 					}
 					const user = this.store.props.users.currentUser.__unsafe__getWithoutCapture()
+					const after = {
+						get: (id: string) => this.store.unsafeGetWithoutCapture(id as TLRecord['id']),
+					}
 					const rejection = getRejection(
 						() =>
 							onBeforeCommit({
 								diff,
 								userId: user ? UserRecordType.parseId(user.id) : null,
-								get: (id) => getRecordBeforeDiff(this.store, diff, id),
+								before: getRecordsBeforeDiff(diff, after),
+								after,
 							}),
 						(error) => console.error(error)
 					)
@@ -11835,22 +11839,4 @@ function getCameraFitXFitY(editor: Editor, cameraOptions: TLCameraOptions) {
 	const zx = (vsb.w - px * 2) / bounds.w
 	const zy = (vsb.h - py * 2) / bounds.h
 	return { zx, zy }
-}
-
-function getRecordBeforeDiff(
-	store: TLStore,
-	diff: RecordsDiff<TLRecord>,
-	id: string
-): TLRecord | undefined {
-	const key = id as TLRecord['id']
-	if (key in diff.added) {
-		return undefined
-	}
-	if (key in diff.updated) {
-		return diff.updated[key][0]
-	}
-	if (key in diff.removed) {
-		return diff.removed[key]
-	}
-	return store.unsafeGetWithoutCapture(key)
 }

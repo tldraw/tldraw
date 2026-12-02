@@ -353,8 +353,18 @@ export interface TLRejection {
 }
 
 /**
+ * Read-only access to the records at one point of a {@link TLOnBeforeCommit} check.
+ *
+ * @public
+ */
+export interface TLRecordReader<R extends UnknownRecord = TLRecord> {
+	get(id: string): R | undefined
+}
+
+/**
  * A diff check. It gets every document change of one operation in the editor, or of one push in
- * the room, and allows or rejects all of them. `get` reads a record as it was before the change.
+ * the room, and allows or rejects all of them. `before` reads a record as it was before the
+ * change, and `after` as it will be if the check allows it.
  * Return nothing, `null` or `true` to allow, and `false` or a {@link TLRejection} to reject.
  *
  * @public
@@ -362,8 +372,50 @@ export interface TLRejection {
 export type TLOnBeforeCommit<R extends UnknownRecord = TLRecord> = (commit: {
 	diff: RecordsDiff<R>
 	userId: string | null
-	get(id: string): R | undefined
+	before: TLRecordReader<R>
+	after: TLRecordReader<R>
 }) => void | null | boolean | TLRejection
+
+/**
+ * The records before a diff, read from the records after it. The editor checks after its
+ * operation is applied, and the room before its push is applied, so each side bridges one way.
+ *
+ * @internal
+ */
+export function getRecordsBeforeDiff<R extends UnknownRecord>(
+	diff: RecordsDiff<R>,
+	after: TLRecordReader<R>
+): TLRecordReader<R> {
+	return {
+		get(id) {
+			const key = id as R['id']
+			if (key in diff.added) return undefined
+			if (key in diff.updated) return diff.updated[key][0]
+			if (key in diff.removed) return diff.removed[key]
+			return after.get(id)
+		},
+	}
+}
+
+/**
+ * The records after a diff, read from the records before it. See {@link getRecordsBeforeDiff}.
+ *
+ * @internal
+ */
+export function getRecordsAfterDiff<R extends UnknownRecord>(
+	diff: RecordsDiff<R>,
+	before: TLRecordReader<R>
+): TLRecordReader<R> {
+	return {
+		get(id) {
+			const key = id as R['id']
+			if (key in diff.added) return diff.added[key]
+			if (key in diff.updated) return diff.updated[key][1]
+			if (key in diff.removed) return undefined
+			return before.get(id)
+		},
+	}
+}
 
 /**
  * Runs a {@link TLOnBeforeCommit} check and maps its result to a rejection, or `null` to allow.

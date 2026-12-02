@@ -8,7 +8,13 @@ import {
 	StoreSchema,
 	UnknownRecord,
 } from '@tldraw/store'
-import { getRejection, TLOnBeforeCommit, TLRejection } from '@tldraw/tlschema'
+import {
+	getRecordsAfterDiff,
+	getRejection,
+	TLOnBeforeCommit,
+	TLRecordReader,
+	TLRejection,
+} from '@tldraw/tlschema'
 import {
 	assert,
 	assertExists,
@@ -1613,12 +1619,14 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 					// the whole push is staged and nothing has been written
 					if (session && this.onBeforeCommit && !isRecordsDiffEmpty(staged.diff)) {
 						// Fails closed, like `authorizerFor`: a check that throws rejects the push.
+						const before: TLRecordReader<R> = { get: (id) => txn.get(id) as R | undefined }
 						rejection = getRejection(
 							() =>
 								this.onBeforeCommit!({
 									diff: staged.diff,
 									userId: session.userId,
-									get: (id) => txn.get(id) as R | undefined,
+									before,
+									after: getRecordsAfterDiff(staged.diff, before),
 								}),
 							(e) => this.log?.error?.('onBeforeCommit threw; rejecting the push', e)
 						)

@@ -529,6 +529,12 @@ export function getDefaultUserPresence(store: TLStore, user: TLUser): {
 } | null;
 
 // @internal
+export function getRecordsAfterDiff<R extends UnknownRecord>(diff: RecordsDiff<R>, before: TLRecordReader<R>): TLRecordReader<R>;
+
+// @internal
+export function getRecordsBeforeDiff<R extends UnknownRecord>(diff: RecordsDiff<R>, after: TLRecordReader<R>): TLRecordReader<R>;
+
+// @internal
 export function getRejection(check: () => ReturnType<TLOnBeforeCommit<any>>, onError: (error: unknown) => void): null | TLRejection;
 
 // @internal
@@ -1679,8 +1685,9 @@ export interface TLNoteShapeProps {
 
 // @public
 export type TLOnBeforeCommit<R extends UnknownRecord = TLRecord> = (commit: {
+    after: TLRecordReader<R>;
+    before: TLRecordReader<R>;
     diff: RecordsDiff<R>;
-    get(id: string): R | undefined;
     userId: null | string;
 }) => boolean | null | TLRejection | void;
 
@@ -1743,6 +1750,12 @@ export interface TLPropsMigrations {
 
 // @public
 export type TLRecord = TLCustomRecord | TLDefaultRecord;
+
+// @public
+export interface TLRecordReader<R extends UnknownRecord = TLRecord> {
+    // (undocumented)
+    get(id: string): R | undefined;
+}
 
 // @public
 export interface TLRejection {
