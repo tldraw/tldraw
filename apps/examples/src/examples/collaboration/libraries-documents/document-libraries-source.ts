@@ -68,7 +68,7 @@ export class DocumentLibrariesSource implements LibrarySource {
 	async moveLibraryInDocument(libraryId: TLLibraryId, direction: 'up' | 'down') {
 		this.assertCan(direction === 'up' ? 'moveLibraryUp' : 'moveLibraryDown', libraryId)
 		this.added.update((added) => {
-			const order = [...added].filter((id) => id !== this.defaultLibraryId)
+			const order = this.getAddedIds()
 			const from = order.indexOf(libraryId)
 			const to = direction === 'up' ? from - 1 : from + 1
 			order[from] = order[to]
@@ -126,9 +126,14 @@ export class DocumentLibrariesSource implements LibrarySource {
 		return this.libraries.renameLibrary(libraryId, name)
 	}
 
-	deleteLibrary(libraryId: TLLibraryId) {
+	async deleteLibrary(libraryId: TLLibraryId) {
 		this.assertCan('deleteLibrary', libraryId)
-		return this.libraries.deleteLibrary(libraryId)
+		await this.libraries.deleteLibrary(libraryId)
+		this.added.update((added) => {
+			const rest = new Set(added)
+			rest.delete(libraryId)
+			return rest
+		})
 	}
 
 	addItem(libraryId: TLLibraryId, item: TLNewLibraryItem) {
@@ -151,8 +156,10 @@ export class DocumentLibrariesSource implements LibrarySource {
 		return this.libraries.reorderItem(itemId, index)
 	}
 
+	// Only those that still exist: another document may have deleted one from the shared source.
 	private getAddedIds() {
-		return [...this.added.get()].filter((id) => id !== this.defaultLibraryId)
+		const existing = new Set(this.libraries.getLibraries().map((library) => library.id))
+		return [...this.added.get()].filter((id) => id !== this.defaultLibraryId && existing.has(id))
 	}
 
 	private assertCan(action: TLLibraryAction, libraryId: TLLibraryId) {
