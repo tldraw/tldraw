@@ -275,8 +275,16 @@ export interface LibrarySource {
 	 * ```ts
 	 * const items = source.getItems(libraryId)
 	 * // put `item` between items[2] and items[3]
-	 * await source.reorderItem(item.id, getIndexBetween(items[2].index, items[3]?.index))
+	 * const below = items[2].index
+	 * const above = items[3]?.index
+	 * if (below !== above) await source.reorderItem(item.id, getIndexBetween(below, above))
 	 * ```
+	 *
+	 * Items can share an index, as those saved in a document before items had one do: they are
+	 * listed in the order they were saved (see {@link compareLibraryItems}). No index lies between
+	 * two the same, and `getIndexBetween` throws for them. To put an item between two such items,
+	 * first give those listed after it that share the index new ones, below the next index that
+	 * differs.
 	 *
 	 * Needs `updateItem` on the item's library. Optional: without it, items stay in the order they
 	 * were added.
