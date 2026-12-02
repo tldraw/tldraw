@@ -138,7 +138,11 @@ export class BoardLibrarySource implements LibrarySource {
 	}
 
 	getLibraryPlacement(libraryId: TLLibraryId): TLLibraryPlacement | undefined {
-		if (this.isDocumentLibrary(libraryId)) return 'document'
+		if (this.isDocumentLibrary(libraryId)) {
+			// Not listed until the document holds it, for a viewer or with `hideUntilSaved`.
+			const listed = this.getLibraries().some((library) => library.id === libraryId)
+			return listed ? 'document' : undefined
+		}
 		return this.get<TLLibrary>(libraryId) ? 'housed' : undefined
 	}
 
@@ -411,9 +415,9 @@ export class BoardLibrarySource implements LibrarySource {
 		name = 'thumbnail'
 	): Promise<TLLibraryThumbnail<PendingImage>> {
 		const prepare = async (blob: Blob, suffix: string) => {
-			const file = new File([blob], `${name}${suffix}.${blob.type.split('/')[1] ?? 'png'}`, {
-				type: blob.type,
-			})
+			// The subtype without a suffix or parameters: `svg` from `image/svg+xml`.
+			const extension = blob.type.split('/')[1]?.split(/[+;]/)[0] || 'png'
+			const file = new File([blob], `${name}${suffix}.${extension}`, { type: blob.type })
 			const asset = await getAssetInfo(this.editor, file, AssetRecordType.createId())
 			if (!asset) throw new Error(`The editor can't store images: it has no util for ${file.type}`)
 			return { asset, file }

@@ -1,5 +1,11 @@
 import { react } from '@tldraw/state'
-import { MediaHelpers, getIndexAbove, getIndexBetween, type IndexKey } from '@tldraw/utils'
+import {
+	MediaHelpers,
+	getIndexAbove,
+	getIndexBelow,
+	getIndexBetween,
+	type IndexKey,
+} from '@tldraw/utils'
 import {
 	AssetRecordType,
 	librarySchemaRecords,
@@ -399,6 +405,22 @@ describe('BoardLibrarySource', () => {
 			(allOfType(editor, 'asset') as TLImageAsset[])
 				.filter((asset) => asset.id !== assetId)
 				.sort((a, b) => isLight(b) - isLight(a))
+
+		it("names an SVG's file .svg, not after the whole of its type", async () => {
+			const editor = makeEditor()
+			const source = new BoardLibrarySource(editor)
+			const library = await source.createLibrary('Icons')
+			await added(
+				source.addItem(library.id, {
+					name: 'Icon',
+					content: contentOf(editor, [addImage(editor)]),
+					thumbnail: new Blob(['<svg/>'], { type: 'image/svg+xml' }),
+				})
+			)
+			expect(thumbnailAssets(editor)).toMatchObject([
+				{ props: { name: 'Icon.svg', mimeType: 'image/svg+xml' } },
+			])
+		})
 
 		it('uploads the images and keeps them as image assets the item names', async () => {
 			const assets = makeAssetStore()
@@ -888,6 +910,34 @@ describe('BoardLibrarySource', () => {
 		expect(source.getItems(a.id).map((item) => item.name)).toEqual(['first', 'third', 'second'])
 	})
 
+	it('reorders items that share an index, as those saved before items had one do', async () => {
+		const editor = makeEditor()
+		const source = new BoardLibrarySource(editor)
+		const a = await source.createLibrary('A')
+		const content = contentOf(editor, [addImage(editor)])
+		const items = await added(
+			source.addItems(a.id, [
+				{ name: 'first', content },
+				{ name: 'second', content },
+				{ name: 'third', content },
+			])
+		)
+		const shared = 'a1' as IndexKey
+		editor.store.put(
+			allOfType(editor, 'library-item').map((record) => ({ ...record, index: shared })) as any
+		)
+		const listed = () => source.getItems(a.id).map((item) => item.name)
+		expect(listed()).toEqual(['first', 'second', 'third'])
+
+		await source.reorderItem(items[2].id, getIndexBelow(shared))
+		expect(listed()).toEqual(['third', 'first', 'second'])
+		await source.reorderItem(items[0].id, getIndexAbove(shared))
+		expect(listed()).toEqual(['third', 'second', 'first'])
+		// Back among those sharing the index, it is listed by when it was saved.
+		await source.reorderItem(items[2].id, shared)
+		expect(listed()).toEqual(['second', 'third', 'first'])
+	})
+
 	it('moves items between its libraries', async () => {
 		const editor = makeEditor()
 		const source = new BoardLibrarySource(editor)
@@ -981,8 +1031,10 @@ describe('BoardLibrarySource', () => {
 				documentLibrary: { name: 'Ce fichier', hideUntilSaved: true },
 			})
 			expect(viewer.getLibraries()).toEqual([])
+			expect(viewer.getLibraryPlacement(own.id)).toBeUndefined()
 			await added(source.addItem(own.id, { content: contentOf(editor, [addImage(editor)]) }))
 			expect(viewer.getLibraries()).toMatchObject([{ id: own.id, name: 'Ce fichier' }])
+			expect(viewer.getLibraryPlacement(own.id)).toBe('document')
 		})
 
 		it("can't be renamed or deleted, and no other library can be created", async () => {
