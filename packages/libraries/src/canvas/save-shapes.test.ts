@@ -1,4 +1,5 @@
 import {
+	Box,
 	Editor,
 	createShapeId,
 	createTLStore,
@@ -8,7 +9,7 @@ import {
 	type TLShapeId,
 } from 'tldraw'
 import { InMemoryLibrarySource } from '../lib/InMemoryLibrarySource'
-import { saveShapesToLibrary } from './save-shapes'
+import { getThumbnailExport, saveShapesToLibrary } from './save-shapes'
 
 const frameId = createShapeId('frame')
 const childId = createShapeId('child')
@@ -119,4 +120,18 @@ it('keeps a tiny item’s canvas to a size a browser can draw', async () => {
 	for (const { renderPixels } of await save([tinyBoxId])) {
 		expect(renderPixels).toBeLessThanOrEqual(4096)
 	}
+})
+
+it('leaves the zoom to the export for shapes with no size and no padding', () => {
+	const unpadded = new Editor({
+		shapeUtils: defaultShapeUtils,
+		bindingUtils: defaultBindingUtils,
+		tools: [],
+		store: createTLStore({ shapeUtils: defaultShapeUtils, bindingUtils: defaultBindingUtils }),
+		getContainer: () => document.body,
+		options: { defaultSvgPadding: 0 },
+	})
+	unpadded.getShapesPageBounds = () => new Box(0, 0, 0, 0)
+	expect(getThumbnailExport(unpadded, [boxId, bigBoxId]).pixelRatio).toBeUndefined()
+	unpadded.dispose()
 })
