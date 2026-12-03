@@ -228,6 +228,13 @@ export type TLServerEvent =
 	  }
 	| {
 			type: 'client'
+			name: 'rejected'
+			instanceId: string
+			// Why the room closed the session: a TLSyncErrorCloseEventReason such as CLIENT_TOO_OLD.
+			reason: string
+	  }
+	| {
+			type: 'client'
 			name: 'rate_limited'
 			userId: string | undefined
 	  }

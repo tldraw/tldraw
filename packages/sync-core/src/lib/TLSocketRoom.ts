@@ -133,11 +133,18 @@ export interface TLSocketRoomOptions<R extends UnknownRecord, SessionMeta> {
 		room: TLSocketRoom<R, SessionMeta>,
 		args: { sessionId: string; meta: SessionMeta }
 	) => void | Promise<void>
-	// a callback that is called when a client is disconnected
+	// a callback that is called when a client is disconnected. `fatalReason` is set when the room
+	// rejected the session (for example 'CLIENT_TOO_OLD' on a schema mismatch), and absent when
+	// the client left or its socket dropped.
 	// eslint-disable-next-line tldraw/method-signature-style
 	onSessionRemoved?: (
 		room: TLSocketRoom<R, SessionMeta>,
-		args: { sessionId: string; numSessionsRemaining: number; meta: SessionMeta }
+		args: {
+			sessionId: string
+			numSessionsRemaining: number
+			meta: SessionMeta
+			fatalReason?: string
+		}
 	) => void
 	// a callback that is called whenever a message is sent
 	// eslint-disable-next-line tldraw/method-signature-style
@@ -344,6 +351,7 @@ export class TLSocketRoom<R extends UnknownRecord = UnknownRecord, SessionMeta =
 					sessionId: args.sessionId,
 					numSessionsRemaining: this.room.sessions.size,
 					meta: args.meta,
+					fatalReason: args.fatalReason,
 				})
 			}
 		})

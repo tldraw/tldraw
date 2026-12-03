@@ -618,6 +618,49 @@ describe('28. TLSocketRoom (SR)', () => {
 				vi.useRealTimers()
 			}
 		})
+
+		it('passes the reason to onSessionRemoved when the room rejects a session', () => {
+			const onSessionRemoved = vi.fn()
+			const room = new TLSocketRoom({ onSessionRemoved })
+			const socket = createMockSocket()
+			room.handleSocketConnect({ sessionId: 'old', socket })
+			room.handleSocketMessage(
+				'old',
+				JSON.stringify({
+					type: 'connect',
+					connectRequestId: 'connect-old',
+					lastServerClock: 0,
+					protocolVersion: getTlsyncProtocolVersion(),
+					schema: null,
+				})
+			)
+
+			expect(onSessionRemoved).toHaveBeenCalledWith(
+				room,
+				expect.objectContaining({
+					sessionId: 'old',
+					fatalReason: TLSyncErrorCloseEventReason.CLIENT_TOO_OLD,
+				})
+			)
+			room.close()
+		})
+
+		it('passes no reason to onSessionRemoved when a client just leaves', () => {
+			vi.useFakeTimers()
+			try {
+				const onSessionRemoved = vi.fn()
+				const room = new TLSocketRoom({ onSessionRemoved })
+				connectSession(room, 'test', createMockSocket())
+				room.handleSocketClose('test')
+				vi.advanceTimersByTime(6200)
+
+				expect(onSessionRemoved).toHaveBeenCalledTimes(1)
+				expect(onSessionRemoved.mock.calls[0][1].fatalReason).toBeUndefined()
+				room.close()
+			} finally {
+				vi.useRealTimers()
+			}
+		})
 	})
 
 	describe('socket error and close handling', () => {

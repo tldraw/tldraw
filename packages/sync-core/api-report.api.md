@@ -583,6 +583,7 @@ export interface TLSocketRoomOptions<R extends UnknownRecord, SessionMeta> {
     }) => Promise<void> | void;
     // (undocumented)
     onSessionRemoved?: (room: TLSocketRoom<R, SessionMeta>, args: {
+        fatalReason?: string;
         meta: SessionMeta;
         numSessionsRemaining: number;
         sessionId: string;
@@ -743,6 +744,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
     sessionId: string;
     }): void;
     session_removed(args: {
+    fatalReason?: string;
     meta: SessionMeta;
     sessionId: string;
     }): void;

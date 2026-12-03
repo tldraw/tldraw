@@ -333,7 +333,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 	readonly events = createNanoEvents<{
 		room_became_empty(): void
 		session_connected(args: { sessionId: string; meta: SessionMeta }): void
-		session_removed(args: { sessionId: string; meta: SessionMeta }): void
+		session_removed(args: { sessionId: string; meta: SessionMeta; fatalReason?: string }): void
 	}>()
 
 	// Storage layer for documents, tombstones, and clocks
@@ -572,7 +572,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 	}
 
 	/** @internal */
-	private removeSession(sessionId: string, fatalReason?: string) {
+	private removeSession(sessionId: string, fatalReason?: string, closeWithReason = true) {
 		const session = this.sessions.get(sessionId)
 		if (!session) {
 			this.log?.warn?.('Tried to remove unknown session')
@@ -583,7 +583,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 		this.clearDebounceTimer(session)
 
 		try {
-			if (fatalReason) {
+			if (fatalReason && closeWithReason) {
 				// the session is already gone, so a throwing close() would leave its socket open
 				session.socket.close(TLSyncErrorCloseEventCode, truncateCloseReason(fatalReason))
 			} else {
@@ -603,7 +603,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 			})
 		}
 
-		this.events.emit('session_removed', { sessionId, meta: session.meta })
+		this.events.emit('session_removed', { sessionId, meta: session.meta, fatalReason })
 		if (this.sessions.size === 0) {
 			this.events.emit('room_became_empty')
 		}
@@ -1035,7 +1035,8 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 			} catch {
 				// noop
 			} finally {
-				this.removeSession(sessionId)
+				// legacy clients were told why in the message above, so their socket closes plainly
+				this.removeSession(sessionId, fatalReason, false)
 			}
 		} else {
 			this.removeSession(sessionId, fatalReason)

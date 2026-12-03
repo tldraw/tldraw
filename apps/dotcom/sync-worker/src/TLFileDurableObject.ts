@@ -465,6 +465,14 @@ export class TLFileDurableObject extends DurableObject {
 								name: 'leave',
 								instanceId: args.sessionId,
 							})
+							if (args.fatalReason) {
+								this.logEvent({
+									type: 'client',
+									name: 'rejected',
+									instanceId: args.sessionId,
+									reason: args.fatalReason,
+								})
+							}
 
 							if (args.numSessionsRemaining > 0) return
 							if (!this._room) return
@@ -1602,6 +1610,8 @@ export class TLFileDurableObject extends DurableObject {
 			case 'client': {
 				if (event.name === 'rate_limited') {
 					this.writeEvent(event.name, { blobs: [event.userId ?? 'anon-user'] })
+				} else if (event.name === 'rejected') {
+					this.writeEvent(event.name, { blobs: [event.instanceId, event.reason] })
 				} else if (event.name === 'enter') {
 					// blob order is positional per event name. '0' covers bundles that predate the
 					// `?v=` connect param (and clients that sent a bogus one): it stays a number, so
