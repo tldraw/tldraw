@@ -12,9 +12,9 @@ export const clickDetectionCapability = defineCapability<ClickManager>('clickDet
  */
 export const clickDetectionPlugin = definePlugin({
 	id: 'clickDetection',
-	provides: [clickDetectionCapability],
+	provides: { clickDetection: clickDetectionCapability },
 	setup(ctx) {
 		const manager = new ClickManager(ctx.editor)
-		ctx.provide(clickDetectionCapability, manager)
+		return { clickDetection: manager }
 	},
 })

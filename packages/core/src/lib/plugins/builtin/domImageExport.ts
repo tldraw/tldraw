@@ -99,9 +99,9 @@ function createDomImageExporter(editor: Editor): TLImageExporter {
  */
 export const domImageExportPlugin = definePlugin({
 	id: 'domImageExport',
-	provides: [imageExportCapability],
+	provides: { imageExport: imageExportCapability },
 	requires: { svgExport: svgExportCapability },
 	setup(ctx) {
-		ctx.provide(imageExportCapability, createDomImageExporter(ctx.editor))
+		return { imageExport: createDomImageExporter(ctx.editor) }
 	},
 })

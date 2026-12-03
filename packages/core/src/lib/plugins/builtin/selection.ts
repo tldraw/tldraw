@@ -14,8 +14,8 @@ export const selectionCapability = defineCapability<SelectionController>('select
  */
 export const selectionPlugin = definePlugin({
 	id: 'selection',
-	provides: [selectionCapability],
+	provides: { selection: selectionCapability },
 	setup(ctx) {
-		ctx.provide(selectionCapability, new SelectionController(ctx.editor))
+		return { selection: new SelectionController(ctx.editor) }
 	},
 })

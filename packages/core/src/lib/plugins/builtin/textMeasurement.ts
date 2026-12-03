@@ -95,9 +95,9 @@ export const textMeasurementCapability = defineCapability<TLTextMeasurer>('textM
 export function approximateTextMeasurementPlugin({ charWidth = 0.6 }: { charWidth?: number } = {}) {
 	return definePlugin({
 		id: 'approximateTextMeasurement',
-		provides: [textMeasurementCapability],
-		setup(ctx) {
-			ctx.provide(textMeasurementCapability, new ApproximateTextMeasurer(charWidth))
+		provides: { textMeasurement: textMeasurementCapability },
+		setup() {
+			return { textMeasurement: new ApproximateTextMeasurer(charWidth) }
 		},
 	})
 }

@@ -14,7 +14,7 @@ export const cameraCapability = defineCapability<CameraController>('camera')
  */
 export const cameraPlugin = definePlugin({
 	id: 'camera',
-	provides: [cameraCapability],
+	provides: { camera: cameraCapability },
 	setup(ctx) {
 		// eslint-disable-next-line @typescript-eslint/no-deprecated
 		const { cameraOptions, options } = ctx.editorOptions
@@ -23,6 +23,6 @@ export const cameraPlugin = definePlugin({
 			...cameraOptions,
 			...options?.camera,
 		})
-		ctx.provide(cameraCapability, camera)
+		return { camera }
 	},
 })

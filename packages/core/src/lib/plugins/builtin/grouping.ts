@@ -12,8 +12,8 @@ export const groupingCapability = defineCapability<ShapeGrouper>('grouping')
  */
 export const groupingPlugin = definePlugin({
 	id: 'grouping',
-	provides: [groupingCapability],
+	provides: { grouping: groupingCapability },
 	setup(ctx) {
-		ctx.provide(groupingCapability, new ShapeGrouper(ctx.editor))
+		return { grouping: new ShapeGrouper(ctx.editor) }
 	},
 })

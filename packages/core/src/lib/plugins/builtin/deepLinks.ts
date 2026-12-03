@@ -13,8 +13,8 @@ export const deepLinksCapability = defineCapability<DeepLinkController>('deepLin
  */
 export const deepLinksPlugin = definePlugin({
 	id: 'deepLinks',
-	provides: [deepLinksCapability],
+	provides: { deepLinks: deepLinksCapability },
 	setup(ctx) {
-		ctx.provide(deepLinksCapability, new DeepLinkController(ctx.editor))
+		return { deepLinks: new DeepLinkController(ctx.editor) }
 	},
 })

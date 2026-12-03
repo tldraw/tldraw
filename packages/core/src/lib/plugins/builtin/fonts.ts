@@ -12,10 +12,10 @@ export const fontsCapability = defineCapability<FontManager>('fonts')
  */
 export const domFontsPlugin = definePlugin({
 	id: 'domFonts',
-	provides: [fontsCapability],
+	provides: { fonts: fontsCapability },
 	setup(ctx) {
 		const manager = new FontManager(ctx.editor, ctx.editorOptions.fontAssetUrls)
-		ctx.provide(fontsCapability, manager)
 		ctx.onDispose(() => manager.dispose())
+		return { fonts: manager }
 	},
 })

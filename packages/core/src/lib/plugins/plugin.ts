@@ -99,8 +99,6 @@ export interface TLPluginContext {
 	 * for example `themes` or `fontAssetUrls`.
 	 */
 	readonly editorOptions: Readonly<TLEditorOptions>
-	/** Provide a capability that the plugin lists in `provides`. */
-	provide<T>(capability: TLCapability<T>, implementation: T): void
 	/** Add a contribution to a slot. Returns a function that removes it. */
 	contribute<T>(slot: TLSlot<T>, value: T, order?: TLContributionOrder): () => void
 	/** Run a function when the editor is disposed. Disposers run in reverse install order. */
@@ -154,6 +152,18 @@ export type TLPluginDependencies<
 }
 
 /**
+ * What a plugin's `setup` returns: the implementation of each capability in `provides`, under
+ * the same name. A plugin that provides nothing returns nothing.
+ *
+ * @public
+ */
+export type TLPluginSetupResult<P extends TLCapabilityMap> = string extends keyof P
+	? unknown
+	: keyof P extends never
+		? void
+		: TLCapabilityServices<P>
+
+/**
  * A unit of editor behavior.
  *
  * Records (shape, binding and tool definitions) are static, because the store schema must be
@@ -164,11 +174,16 @@ export type TLPluginDependencies<
 export interface TLPlugin<
 	R extends TLCapabilityMap = TLCapabilityMap,
 	O extends TLCapabilityMap = TLCapabilityMap,
+	P extends TLCapabilityMap = TLCapabilityMap,
 > {
 	/** A unique id. Contribution ordering and error messages use it. */
 	readonly id: string
-	/** Capabilities that this plugin provides in `setup`. */
-	readonly provides?: readonly TLCapability<any>[]
+	/**
+	 * Capabilities that this plugin provides, by name. `setup` returns an object with the
+	 * implementation of each one under its name. Providers are set up before the plugins that
+	 * use them.
+	 */
+	readonly provides?: P
 	/**
 	 * Capabilities that must be present, by name. Their providers are set up before this plugin,
 	 * and `setup` gets each one under its name.
@@ -185,20 +200,24 @@ export interface TLPlugin<
 	readonly bindingUtils?: readonly TLAnyBindingUtilConstructor[]
 	/** Tools that this plugin adds to the editor's root state. */
 	readonly tools?: readonly TLStateNodeConstructor[]
-	setup?(ctx: TLPluginContext, deps: TLPluginDependencies<R, O>): void
+	setup?(ctx: TLPluginContext, deps: TLPluginDependencies<R, O>): TLPluginSetupResult<P>
 }
 
 /**
  * Define a plugin. This is an identity function that gives type inference: `setup` gets the
- * services of `requires` and `optional` with their types.
+ * services of `requires` and `optional` with their types, and must return the services of
+ * `provides`.
  *
  * @example
  * ```ts
- * const followSelectionPlugin = definePlugin({
- * 	id: 'followSelection',
+ * const clockCapability = defineCapability<{ now(): number }>('clock')
+ *
+ * const clockPlugin = definePlugin({
+ * 	id: 'clock',
+ * 	provides: { clock: clockCapability },
  * 	requires: { camera: cameraCapability },
  * 	setup(ctx, { camera }) {
- * 		// camera is a CameraController
+ * 		return { clock: { now: () => Date.now() } }
  * 	},
  * })
  * ```
@@ -210,6 +229,8 @@ export function definePlugin<
 	R extends TLCapabilityMap = {},
 	// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 	O extends TLCapabilityMap = {},
->(plugin: TLPlugin<R, O>): TLPlugin<R, O> {
+	// eslint-disable-next-line @typescript-eslint/no-empty-object-type
+	P extends TLCapabilityMap = {},
+>(plugin: TLPlugin<R, O, P>): TLPlugin<R, O, P> {
 	return plugin
 }

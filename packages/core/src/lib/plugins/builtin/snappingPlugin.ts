@@ -11,8 +11,8 @@ import { snappingCapability } from './snapping'
  */
 export const snappingPlugin = definePlugin({
 	id: 'snapping',
-	provides: [snappingCapability],
+	provides: { snapping: snappingCapability },
 	setup(ctx) {
-		ctx.provide(snappingCapability, new SnapManager(ctx.editor))
+		return { snapping: new SnapManager(ctx.editor) }
 	},
 })

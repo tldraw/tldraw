@@ -13,8 +13,8 @@ export const shapeTransformsCapability = defineCapability<ShapeTransformer>('sha
  */
 export const shapeTransformsPlugin = definePlugin({
 	id: 'shapeTransforms',
-	provides: [shapeTransformsCapability],
+	provides: { shapeTransforms: shapeTransformsCapability },
 	setup(ctx) {
-		ctx.provide(shapeTransformsCapability, new ShapeTransformer(ctx.editor))
+		return { shapeTransforms: new ShapeTransformer(ctx.editor) }
 	},
 })

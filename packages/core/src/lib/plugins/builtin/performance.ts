@@ -12,10 +12,10 @@ export const performanceCapability = defineCapability<PerformanceManager>('perfo
  */
 export const performancePlugin = definePlugin({
 	id: 'performance',
-	provides: [performanceCapability],
+	provides: { performance: performanceCapability },
 	setup(ctx) {
 		const manager = new PerformanceManager(ctx.editor)
-		ctx.provide(performanceCapability, manager)
 		ctx.onDispose(() => manager.dispose())
+		return { performance: manager }
 	},
 })

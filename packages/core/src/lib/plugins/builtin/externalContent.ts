@@ -65,7 +65,7 @@ export const externalContentSlot = defineSlot<
  */
 export const externalContentPlugin = definePlugin({
 	id: 'externalContent',
-	provides: [externalContentCapability],
+	provides: { externalContent: externalContentCapability },
 	setup(ctx) {
 		const contentHandlers: TLExternalContentHandlers = {
 			text: null,
@@ -79,17 +79,19 @@ export const externalContentPlugin = definePlugin({
 		}
 		const assetHandlers: TLExternalAssetHandlers = { file: null, url: null }
 
-		ctx.provide(externalContentCapability, {
-			contentHandlers,
-			assetHandlers,
-			async putContent(info) {
-				await ctx.editor.plugins.chain(externalContentSlot, info, (i) =>
-					contentHandlers[i.type]?.(i as any)
-				)
+		return {
+			externalContent: {
+				contentHandlers,
+				assetHandlers,
+				async putContent(info) {
+					await ctx.editor.plugins.chain(externalContentSlot, info, (i) =>
+						contentHandlers[i.type]?.(i as any)
+					)
+				},
+				async getAsset(info) {
+					return await assetHandlers[info.type]?.(info as any)
+				},
 			},
-			async getAsset(info) {
-				return await assetHandlers[info.type]?.(info as any)
-			},
-		})
+		}
 	},
 })

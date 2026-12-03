@@ -15,7 +15,7 @@ export const themesCapability = defineCapability<ThemeManager>('themes')
  */
 export const themesPlugin = definePlugin({
 	id: 'themes',
-	provides: [themesCapability],
+	provides: { themes: themesCapability },
 	requires: { userPreferences: userPreferencesCapability },
 	setup(ctx) {
 		const { themes, initialTheme } = ctx.editorOptions
@@ -23,7 +23,7 @@ export const themesPlugin = definePlugin({
 			themes: resolveThemes(themes),
 			initial: initialTheme ?? 'default',
 		})
-		ctx.provide(themesCapability, manager)
 		ctx.onDispose(() => manager.dispose())
+		return { themes: manager }
 	},
 })

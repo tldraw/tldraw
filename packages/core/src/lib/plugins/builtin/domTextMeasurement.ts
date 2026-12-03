@@ -432,10 +432,10 @@ export class DomTextMeasurer extends EditorManager implements TLTextMeasurer {
  */
 export const domTextMeasurementPlugin = definePlugin({
 	id: 'domTextMeasurement',
-	provides: [textMeasurementCapability],
+	provides: { textMeasurement: textMeasurementCapability },
 	setup(ctx) {
 		const measurer = new DomTextMeasurer(ctx.editor)
-		ctx.provide(textMeasurementCapability, measurer)
 		ctx.onDispose(() => measurer.dispose())
+		return { textMeasurement: measurer }
 	},
 })

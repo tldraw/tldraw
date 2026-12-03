@@ -105,10 +105,10 @@ export class DomContainerFocus extends EditorManager implements TLContainerFocus
  */
 export const domFocusPlugin = definePlugin({
 	id: 'domFocus',
-	provides: [containerFocusCapability],
+	provides: { containerFocus: containerFocusCapability },
 	setup(ctx) {
 		const focus = new DomContainerFocus(ctx.editor)
-		ctx.provide(containerFocusCapability, focus)
 		ctx.onDispose(() => focus.dispose())
+		return { containerFocus: focus }
 	},
 })

@@ -13,13 +13,13 @@ export const overlaysCapability = defineCapability<OverlayManager>('overlays')
  */
 export const overlaysPlugin = definePlugin({
 	id: 'overlays',
-	provides: [overlaysCapability],
+	provides: { overlays: overlaysCapability },
 	setup(ctx) {
 		const manager = new OverlayManager(ctx.editor)
 		for (const Util of ctx.editorOptions.overlayUtils ?? []) {
 			manager.registerUtil(new Util(ctx.editor))
 		}
-		ctx.provide(overlaysCapability, manager)
 		ctx.onDispose(() => manager.dispose())
+		return { overlays: manager }
 	},
 })

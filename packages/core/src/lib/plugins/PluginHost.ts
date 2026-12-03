@@ -60,11 +60,17 @@ export class TLPluginHost {
 	setup() {
 		try {
 			for (const plugin of this.plugins) {
-				plugin.setup?.(this.createContext(plugin), this.resolveDependencies(plugin))
-				for (const cap of plugin.provides ?? []) {
-					if (!this.capabilities.has(cap.id)) {
-						throw Error(`Plugin "${plugin.id}" declares that it provides "${cap.id}" but did not.`)
+				const provided = plugin.setup?.(
+					this.createContext(plugin),
+					this.resolveDependencies(plugin)
+				) as Record<string, unknown> | undefined
+				for (const [name, cap] of Object.entries(plugin.provides ?? {})) {
+					if (provided == null || !(name in provided)) {
+						throw Error(
+							`Plugin "${plugin.id}" declares that it provides "${cap.id}" but its setup did not return "${name}".`
+						)
 					}
+					this.capabilities.set(cap.id, provided[name])
 				}
 			}
 		} catch (error) {
@@ -202,14 +208,6 @@ export class TLPluginHost {
 		return {
 			editor: this.editor,
 			editorOptions: this.editorOptions,
-			provide: (cap, impl) => {
-				if (!plugin.provides?.some((c) => c.id === cap.id)) {
-					throw Error(
-						`Plugin "${plugin.id}" provides "${cap.id}" but does not list it in provides.`
-					)
-				}
-				this.capabilities.set(cap.id, impl)
-			},
 			contribute: (slot, value, order) => this.contribute(plugin.id, slot, value, order),
 			onDispose: (dispose) => {
 				this.disposers.push(dispose)
@@ -249,7 +247,7 @@ function sortPlugins(plugins: readonly TLPlugin[]): TLPlugin[] {
 	for (const plugin of plugins) {
 		if (byId.has(plugin.id)) throw Error(`Two plugins have the id "${plugin.id}".`)
 		byId.set(plugin.id, plugin)
-		for (const cap of plugin.provides ?? []) {
+		for (const cap of Object.values(plugin.provides ?? {})) {
 			const other = providerOf.get(cap.id)
 			if (other) {
 				throw Error(

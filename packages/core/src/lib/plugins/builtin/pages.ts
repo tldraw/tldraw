@@ -12,8 +12,8 @@ export const pagesCapability = defineCapability<PageController>('pages')
  */
 export const pagesPlugin = definePlugin({
 	id: 'pages',
-	provides: [pagesCapability],
+	provides: { pages: pagesCapability },
 	setup(ctx) {
-		ctx.provide(pagesCapability, new PageController(ctx.editor))
+		return { pages: new PageController(ctx.editor) }
 	},
 })

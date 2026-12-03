@@ -13,8 +13,8 @@ export const shapeArrangementCapability = defineCapability<ShapeArranger>('shape
  */
 export const shapeArrangementPlugin = definePlugin({
 	id: 'shapeArrangement',
-	provides: [shapeArrangementCapability],
+	provides: { shapeArrangement: shapeArrangementCapability },
 	setup(ctx) {
-		ctx.provide(shapeArrangementCapability, new ShapeArranger(ctx.editor))
+		return { shapeArrangement: new ShapeArranger(ctx.editor) }
 	},
 })

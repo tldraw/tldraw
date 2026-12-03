@@ -12,8 +12,8 @@ export const duplicationCapability = defineCapability<ShapeDuplicator>('duplicat
  */
 export const duplicationPlugin = definePlugin({
 	id: 'duplication',
-	provides: [duplicationCapability],
+	provides: { duplication: duplicationCapability },
 	setup(ctx) {
-		ctx.provide(duplicationCapability, new ShapeDuplicator(ctx.editor))
+		return { duplication: new ShapeDuplicator(ctx.editor) }
 	},
 })

@@ -13,8 +13,8 @@ export const editingCapability = defineCapability<EditingController>('editing')
  */
 export const editingPlugin = definePlugin({
 	id: 'editing',
-	provides: [editingCapability],
+	provides: { editing: editingCapability },
 	setup(ctx) {
-		ctx.provide(editingCapability, new EditingController(ctx.editor))
+		return { editing: new EditingController(ctx.editor) }
 	},
 })

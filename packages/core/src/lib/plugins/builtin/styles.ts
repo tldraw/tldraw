@@ -13,8 +13,8 @@ export const stylesCapability = defineCapability<StyleController>('styles')
  */
 export const stylesPlugin = definePlugin({
 	id: 'styles',
-	provides: [stylesCapability],
+	provides: { styles: stylesCapability },
 	setup(ctx) {
-		ctx.provide(stylesCapability, new StyleController(ctx.editor))
+		return { styles: new StyleController(ctx.editor) }
 	},
 })

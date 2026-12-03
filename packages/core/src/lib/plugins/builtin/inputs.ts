@@ -12,10 +12,10 @@ export const inputsCapability = defineCapability<InputsManager>('inputs')
  */
 export const inputsPlugin = definePlugin({
 	id: 'inputs',
-	provides: [inputsCapability],
+	provides: { inputs: inputsCapability },
 	setup(ctx) {
 		const manager = new InputsManager(ctx.editor)
-		ctx.provide(inputsCapability, manager)
 		ctx.onDispose(() => manager.dispose())
+		return { inputs: manager }
 	},
 })

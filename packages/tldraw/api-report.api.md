@@ -455,7 +455,7 @@ export interface ArrowShapeUtilDisplayValues {
 export const arrowShapeView: TLShapeView<TLArrowShape, ArrowShapeUtil>;
 
 // @public
-export const arrowShapeViewPlugin: TLPlugin<    {}, {}>;
+export const arrowShapeViewPlugin: TLPlugin<    {}, {}, {}>;
 
 // @public
 export interface ArrowTargetState {
@@ -620,7 +620,7 @@ export type BookmarkShapeUtilDisplayValues = object;
 export const bookmarkShapeView: TLShapeView<TLBookmarkShape, BookmarkShapeUtil>;
 
 // @public
-export const bookmarkShapeViewPlugin: TLPlugin<    {}, {}>;
+export const bookmarkShapeViewPlugin: TLPlugin<    {}, {}, {}>;
 
 // @public (undocumented)
 export interface BoxWidthHeight {
@@ -1719,7 +1719,7 @@ export interface DrawShapeUtilDisplayValues {
 export const drawShapeView: TLShapeView<TLDrawShape, DrawShapeUtil>;
 
 // @public
-export const drawShapeViewPlugin: TLPlugin<    {}, {}>;
+export const drawShapeViewPlugin: TLPlugin<    {}, {}, {}>;
 
 // @public (undocumented)
 export function DrawToolbarItem(): JSX.Element;
@@ -1979,7 +1979,7 @@ export interface EmbedShapeUtilDisplayValues {
 export const embedShapeView: TLShapeView<TLEmbedShape, EmbedShapeUtil>;
 
 // @public
-export const embedShapeViewPlugin: TLPlugin<    {}, {}>;
+export const embedShapeViewPlugin: TLPlugin<    {}, {}, {}>;
 
 // @public (undocumented)
 export class EraserTool extends StateNode {
@@ -2183,7 +2183,7 @@ export interface FrameShapeUtilDisplayValues {
 export const frameShapeView: TLShapeView<TLFrameShape, FrameShapeUtil>;
 
 // @public
-export const frameShapeViewPlugin: TLPlugin<    {}, {}>;
+export const frameShapeViewPlugin: TLPlugin<    {}, {}, {}>;
 
 // @public (undocumented)
 export function FrameToolbarItem(): JSX.Element;
@@ -2438,7 +2438,7 @@ export interface GeoShapeUtilDisplayValues {
 export const geoShapeView: TLShapeView<TLGeoShape, GeoShapeUtil>;
 
 // @public
-export const geoShapeViewPlugin: TLPlugin<    {}, {}>;
+export const geoShapeViewPlugin: TLPlugin<    {}, {}, {}>;
 
 // @public
 export interface GeoTypeDefinition {
@@ -2672,7 +2672,7 @@ export interface HighlightShapeUtilDisplayValues {
 export const highlightShapeView: TLShapeView<TLHighlightShape, HighlightShapeUtil>;
 
 // @public
-export const highlightShapeViewPlugin: TLPlugin<    {}, {}>;
+export const highlightShapeViewPlugin: TLPlugin<    {}, {}, {}>;
 
 // @public (undocumented)
 export function HighlightToolbarItem(): JSX.Element;
@@ -2766,7 +2766,7 @@ export interface ImageShapeUtilDisplayValues {
 export const imageShapeView: TLShapeView<TLImageShape, ImageShapeUtil>;
 
 // @public
-export const imageShapeViewPlugin: TLPlugin<    {}, {}>;
+export const imageShapeViewPlugin: TLPlugin<    {}, {}, {}>;
 
 // @public (undocumented)
 export function InputModeMenu(): JSX.Element;
@@ -2949,7 +2949,7 @@ export interface LineShapeUtilDisplayValues {
 export const lineShapeView: TLShapeView<TLLineShape, LineShapeUtil>;
 
 // @public
-export const lineShapeViewPlugin: TLPlugin<    {}, {}>;
+export const lineShapeViewPlugin: TLPlugin<    {}, {}, {}>;
 
 // @public (undocumented)
 export function LineToolbarItem(): JSX.Element;
@@ -3132,7 +3132,7 @@ export interface NoteShapeUtilDisplayValues {
 export const noteShapeView: TLShapeView<TLNoteShape, NoteShapeUtil>;
 
 // @public
-export const noteShapeViewPlugin: TLPlugin<    {}, {}>;
+export const noteShapeViewPlugin: TLPlugin<    {}, {}, {}>;
 
 // @public (undocumented)
 export function NoteToolbarItem(): JSX.Element;
@@ -4118,7 +4118,7 @@ export interface TextShapeUtilDisplayValues {
 export const textShapeView: TLShapeView<TLTextShape, TextShapeUtil>;
 
 // @public
-export const textShapeViewPlugin: TLPlugin<    {}, {}>;
+export const textShapeViewPlugin: TLPlugin<    {}, {}, {}>;
 
 // @public (undocumented)
 export function TextToolbarItem(): JSX.Element;
@@ -7001,7 +7001,7 @@ export interface VideoShapeUtilDisplayValues {
 export const videoShapeView: TLShapeView<TLVideoShape, VideoShapeUtil>;
 
 // @public
-export const videoShapeViewPlugin: TLPlugin<    {}, {}>;
+export const videoShapeViewPlugin: TLPlugin<    {}, {}, {}>;
 
 // @public (undocumented)
 export function ViewSubmenu(): JSX.Element;

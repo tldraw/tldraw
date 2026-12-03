@@ -13,8 +13,8 @@ export const contentTransferCapability = defineCapability<ContentController>('co
  */
 export const contentTransferPlugin = definePlugin({
 	id: 'contentTransfer',
-	provides: [contentTransferCapability],
+	provides: { contentTransfer: contentTransferCapability },
 	setup(ctx) {
-		ctx.provide(contentTransferCapability, new ContentController(ctx.editor))
+		return { contentTransfer: new ContentController(ctx.editor) }
 	},
 })

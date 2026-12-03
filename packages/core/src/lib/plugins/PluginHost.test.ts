@@ -18,9 +18,9 @@ const handlers = defineSlot<TLChainHandler<string, string>>('test.handlers')
 
 const clockPlugin = definePlugin({
 	id: 'clock',
-	provides: [clock],
-	setup(ctx) {
-		ctx.provide(clock, { now: () => 42 })
+	provides: { clock },
+	setup() {
+		return { clock: { now: () => 42 } }
 	},
 })
 
@@ -42,7 +42,7 @@ describe('plugin setup', () => {
 			...clockPlugin,
 			setup(ctx) {
 				order.push('clock')
-				clockPlugin.setup?.(ctx, {})
+				return clockPlugin.setup!(ctx, {})
 			},
 		})
 		editorWith(user, provider)
@@ -72,16 +72,22 @@ describe('plugin setup', () => {
 		const b = defineCapability('b')
 		expect(() =>
 			editorWith(
-				{ id: 'pa', provides: [a], requires: { b } },
-				{ id: 'pb', provides: [b], requires: { a } }
+				{ id: 'pa', provides: { a }, requires: { b } },
+				{ id: 'pb', provides: { b }, requires: { a } }
 			)
 		).toThrow('Plugin dependency cycle: pa -> pb -> pa')
 	})
 
 	it('throws when a plugin declares a capability that it does not provide', () => {
-		expect(() => editorWith({ id: 'liar', provides: [clock] })).toThrow(
-			'Plugin "liar" declares that it provides "test.clock" but did not.'
+		expect(() => editorWith({ id: 'liar', provides: { clock } })).toThrow(
+			'Plugin "liar" declares that it provides "test.clock" but its setup did not return "clock".'
 		)
+		definePlugin({
+			id: 'typedLiar',
+			provides: { clock },
+			// @ts-expect-error setup must return the capabilities in provides
+			setup() {},
+		})
 	})
 
 	it('gives undefined for an optional capability without a provider', () => {

@@ -12,8 +12,8 @@ export const shapeAnimationCapability = defineCapability<ShapeAnimator>('shapeAn
  */
 export const shapeAnimationPlugin = definePlugin({
 	id: 'shapeAnimation',
-	provides: [shapeAnimationCapability],
+	provides: { shapeAnimation: shapeAnimationCapability },
 	setup(ctx) {
-		ctx.provide(shapeAnimationCapability, new ShapeAnimator(ctx.editor))
+		return { shapeAnimation: new ShapeAnimator(ctx.editor) }
 	},
 })

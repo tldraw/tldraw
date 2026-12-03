@@ -43,6 +43,7 @@ export {
 	type TLPlugin,
 	type TLPluginContext,
 	type TLPluginDependencies,
+	type TLPluginSetupResult,
 	type TLSlot,
 } from './lib/plugins/plugin'
 export { TLPluginHost } from './lib/plugins/PluginHost'

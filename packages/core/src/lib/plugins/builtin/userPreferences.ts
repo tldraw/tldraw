@@ -15,14 +15,14 @@ export const userPreferencesCapability = defineCapability<UserPreferencesManager
  */
 export const userPreferencesPlugin = definePlugin({
 	id: 'userPreferences',
-	provides: [userPreferencesCapability],
+	provides: { userPreferences: userPreferencesCapability },
 	setup(ctx) {
 		const { user, colorScheme } = ctx.editorOptions
 		const manager = new UserPreferencesManager(
 			user ?? createTLCurrentUser(),
 			colorScheme ?? 'light'
 		)
-		ctx.provide(userPreferencesCapability, manager)
 		ctx.onDispose(() => manager.dispose())
+		return { userPreferences: manager }
 	},
 })

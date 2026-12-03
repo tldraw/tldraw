@@ -12,9 +12,9 @@ export const edgeScrollCapability = defineCapability<EdgeScrollManager>('edgeScr
  */
 export const edgeScrollPlugin = definePlugin({
 	id: 'edgeScroll',
-	provides: [edgeScrollCapability],
+	provides: { edgeScroll: edgeScrollCapability },
 	setup(ctx) {
 		const manager = new EdgeScrollManager(ctx.editor)
-		ctx.provide(edgeScrollCapability, manager)
+		return { edgeScroll: manager }
 	},
 })

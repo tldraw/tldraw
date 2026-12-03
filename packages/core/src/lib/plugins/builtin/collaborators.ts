@@ -12,9 +12,9 @@ export const collaboratorsCapability = defineCapability<CollaboratorsManager>('c
  */
 export const collaboratorsPlugin = definePlugin({
 	id: 'collaborators',
-	provides: [collaboratorsCapability],
+	provides: { collaborators: collaboratorsCapability },
 	setup(ctx) {
 		const manager = new CollaboratorsManager(ctx.editor)
-		ctx.provide(collaboratorsCapability, manager)
+		return { collaborators: manager }
 	},
 })

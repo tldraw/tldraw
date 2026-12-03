@@ -10,11 +10,13 @@ import { groupShapeViewPlugin } from './groupShapeView'
  */
 export const reactSvgExportPlugin = definePlugin({
 	id: 'react.svgExport',
-	provides: [svgExportCapability],
+	provides: { svgExport: svgExportCapability },
 	setup(ctx) {
-		ctx.provide(svgExportCapability, {
-			exportToSvg: (shapeIds, opts) => exportToSvg(ctx.editor, shapeIds, opts),
-		})
+		return {
+			svgExport: {
+				exportToSvg: (shapeIds, opts) => exportToSvg(ctx.editor, shapeIds, opts),
+			},
+		}
 	},
 })
 

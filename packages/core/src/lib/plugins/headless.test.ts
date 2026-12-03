@@ -206,12 +206,11 @@ describe('a headless editor', () => {
 	it('uses a replacement core plugin', () => {
 		const lockedCameraPlugin = definePlugin({
 			id: 'lockedCamera',
-			provides: [cameraCapability],
+			provides: { camera: cameraCapability },
 			setup(ctx) {
-				ctx.provide(
-					cameraCapability,
-					new CameraController(ctx.editor, { ...DEFAULT_CAMERA_OPTIONS, isLocked: true })
-				)
+				return {
+					camera: new CameraController(ctx.editor, { ...DEFAULT_CAMERA_OPTIONS, isLocked: true }),
+				}
 			},
 		})
 		const editor = createEditor({

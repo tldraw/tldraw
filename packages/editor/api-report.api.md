@@ -31,6 +31,7 @@ import { TLAnyBindingUtilConstructor } from '@tldraw/core';
 import { TLAnyOverlayUtilConstructor } from '@tldraw/core';
 import { TLAnyShapeUtilConstructor } from '@tldraw/core';
 import { TLCameraOptions } from '@tldraw/core';
+import { TLCapability } from '@tldraw/core';
 import { TLCurrentUser } from '@tldraw/core';
 import { TLCursorType } from '@tldraw/tlschema';
 import { TLDeepLinkOptions } from '@tldraw/core';
@@ -51,6 +52,7 @@ import { TLStoreProps } from '@tldraw/tlschema';
 import { TLStoreSchema } from '@tldraw/tlschema';
 import { TLStoreSchemaOptions } from '@tldraw/core';
 import { TLStoreSnapshot } from '@tldraw/tlschema';
+import { TLSvgExporter } from '@tldraw/core';
 import { TLTextOptions } from '@tldraw/core';
 import { TLThemeId } from '@tldraw/tlschema';
 import { TLThemes } from '@tldraw/tlschema';
@@ -183,7 +185,7 @@ export function getPointerInfo(editor: Editor, e: PointerEvent | React_3.Pointer
 export function getSvgPathFromPoints(points: VecLike[], closed?: boolean): string;
 
 // @public
-export const groupShapeViewPlugin: TLPlugin<    {}, {}>;
+export const groupShapeViewPlugin: TLPlugin<    {}, {}, {}>;
 
 // @public
 export function hardReset({ shouldReload }?: {
@@ -282,7 +284,9 @@ export function OptionalErrorBoundary({ children, fallback, ...props }: Omit<TLE
 export const reactRenderingPlugins: readonly TLPlugin[];
 
 // @public
-export const reactSvgExportPlugin: TLPlugin<{}, {}>;
+export const reactSvgExportPlugin: TLPlugin<{}, {}, {
+    svgExport: TLCapability<TLSvgExporter>;
+}>;
 
 // @public (undocumented)
 export function refreshPage(): void;

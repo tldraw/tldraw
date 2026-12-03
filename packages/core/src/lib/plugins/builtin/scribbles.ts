@@ -12,9 +12,9 @@ export const scribblesCapability = defineCapability<ScribbleManager>('scribbles'
  */
 export const scribblesPlugin = definePlugin({
 	id: 'scribbles',
-	provides: [scribblesCapability],
+	provides: { scribbles: scribblesCapability },
 	setup(ctx) {
 		const manager = new ScribbleManager(ctx.editor)
-		ctx.provide(scribblesCapability, manager)
+		return { scribbles: manager }
 	},
 })

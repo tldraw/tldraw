@@ -12,10 +12,10 @@ export const spatialIndexCapability = defineCapability<SpatialIndexManager>('spa
  */
 export const spatialIndexPlugin = definePlugin({
 	id: 'spatialIndex',
-	provides: [spatialIndexCapability],
+	provides: { spatialIndex: spatialIndexCapability },
 	setup(ctx) {
 		const manager = new SpatialIndexManager(ctx.editor)
-		ctx.provide(spatialIndexCapability, manager)
 		ctx.onDispose(() => manager.dispose())
+		return { spatialIndex: manager }
 	},
 })
