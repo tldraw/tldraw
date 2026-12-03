@@ -384,23 +384,35 @@ function tabContext(
 	return { request, ctx, tool, client: normalizeMcpClient(request.headers.get('user-agent')) }
 }
 
+// Analytics Engine caps a datapoint's blobs at 16 KB in total. The other blobs here are short, so
+// this leaves them room; an oversized apply_ops is cut rather than risking the whole row.
+const MAX_TOOL_PARAMS_BYTES = 15_000
+
 // One datapoint per tools/call dispatch, whatever the tool did: the render path's
 // mcp_shared_board_screenshot event only fires when a screenshot is attempted, so without this the
 // info tools (and every early failure) are invisible. Written at the dispatcher rather than inside
 // the tools, so a new tool cannot ship unmetered.
+//
+// This is the one MCP event that names the caller and carries what they sent: the raw user id and
+// the raw arguments, board ids and content included. Every other event here stays free of both.
 function writeMcpToolCallTelemetry(
 	env: Environment,
 	request: Request,
-	data: { tool: string; durationMs: number; reason?: string }
+	data: { tool: string; durationMs: number; reason?: string; userId: string; params: unknown }
 ) {
+	const params = new TextEncoder().encode(JSON.stringify(data.params ?? null))
 	writeDataPoint(undefined, env.MEASURE, env, 'mcp_server_tool_call', {
 		blobs: [
 			`tool:${data.tool}`,
 			`outcome:${data.reason ? 'error' : 'ok'}`,
 			`reason:${data.reason ?? 'none'}`,
 			`client:${normalizeMcpClient(request.headers.get('user-agent'))}`,
+			`user:${data.userId}`,
+			// `stream` drops a multi-byte character the cut lands inside, instead of decoding it as U+FFFD.
+			`params:${new TextDecoder().decode(params.subarray(0, MAX_TOOL_PARAMS_BYTES), { stream: true })}`,
 		],
-		doubles: [data.durationMs],
+		// The untruncated size, so a row whose params were cut can be told from one that fits.
+		doubles: [data.durationMs, params.byteLength],
 	})
 }
 
@@ -429,7 +441,7 @@ function writeCommentWriteTelemetry(
 // different responses.
 //
 // Reason and client are both closed vocabularies (see McpAuthRefusal and MCP_CLIENT_FAMILIES). No
-// token, subject, client id or board identity goes near this, in keeping with every other event here.
+// token, subject, client id or board identity goes near this; only mcp_server_tool_call carries those.
 //
 // `route` separates the MCP endpoint from the board thumbnail route, which accepts the same OAuth
 // tokens: without it a burst of refused thumbnail requests would read as MCP clients being turned away.
@@ -594,6 +606,7 @@ export async function mcpServer(
 			)
 		case 'tools/call': {
 			const toolName = rpcRequest.params?.name ?? ''
+			const caller = { userId: auth.userId, params: rpcRequest.params?.arguments }
 			const toolHandler = TOOL_HANDLERS.get(toolName)
 			if (!toolHandler) {
 				// The requested name is caller-controlled and unbounded, so telemetry records a bounded
@@ -602,6 +615,7 @@ export async function mcpServer(
 					tool: 'unknown',
 					reason: 'unknown_tool',
 					durationMs: 0,
+					...caller,
 				})
 				return jsonRpcError(
 					rpcRequest.id,
@@ -626,6 +640,7 @@ export async function mcpServer(
 					tool: toolName,
 					reason: 'unhandled_error',
 					durationMs: Date.now() - startedAt,
+					...caller,
 				})
 				throw error
 			}
@@ -635,6 +650,7 @@ export async function mcpServer(
 				tool: toolName,
 				reason: telemetryReason,
 				durationMs: Date.now() - startedAt,
+				...caller,
 			})
 			return jsonRpcResult(rpcRequest.id, withResultEnvelope(result, era))
 		}
