@@ -99,10 +99,6 @@ export interface TLPluginContext {
 	 * for example `themes` or `fontAssetUrls`.
 	 */
 	readonly editorOptions: Readonly<TLEditorOptions>
-	/** Get a capability. The plugin must list it in `requires` or `optional`, or provide it. */
-	get<T>(capability: TLCapability<T>): T
-	/** Get a capability that the plugin lists in `optional`, or undefined when no plugin provides it. */
-	getOptional<T>(capability: TLCapability<T>): T | undefined
 	/** Provide a capability that the plugin lists in `provides`. */
 	provide<T>(capability: TLCapability<T>, implementation: T): void
 	/** Add a contribution to a slot. Returns a function that removes it. */
@@ -122,6 +118,42 @@ export interface TLPluginContext {
 }
 
 /**
+ * Capabilities that a plugin uses, by the names that its `setup` receives them under.
+ *
+ * @example
+ * ```ts
+ * requires: { camera: cameraCapability, selection: selectionCapability }
+ * ```
+ *
+ * @public
+ */
+export interface TLCapabilityMap {
+	readonly [name: string]: TLCapability<any>
+}
+
+/**
+ * The services for a {@link TLCapabilityMap}, by name.
+ *
+ * @public
+ */
+export type TLCapabilityServices<M extends TLCapabilityMap> = {
+	readonly [K in keyof M]: M[K] extends TLCapability<infer T> ? T : never
+}
+
+/**
+ * What a plugin's `setup` gets as its second argument: each capability in `requires`, and each
+ * capability in `optional` or undefined when no installed plugin provides it.
+ *
+ * @public
+ */
+export type TLPluginDependencies<
+	R extends TLCapabilityMap,
+	O extends TLCapabilityMap,
+> = TLCapabilityServices<R> & {
+	readonly [K in keyof O]: (O[K] extends TLCapability<infer T> ? T : never) | undefined
+}
+
+/**
  * A unit of editor behavior.
  *
  * Records (shape, binding and tool definitions) are static, because the store schema must be
@@ -129,29 +161,55 @@ export interface TLPluginContext {
  *
  * @public
  */
-export interface TLPlugin {
+export interface TLPlugin<
+	R extends TLCapabilityMap = TLCapabilityMap,
+	O extends TLCapabilityMap = TLCapabilityMap,
+> {
 	/** A unique id. Contribution ordering and error messages use it. */
 	readonly id: string
 	/** Capabilities that this plugin provides in `setup`. */
 	readonly provides?: readonly TLCapability<any>[]
-	/** Capabilities that must be present. Their providers are set up before this plugin. */
-	readonly requires?: readonly TLCapability<any>[]
-	/** Capabilities that this plugin uses when present. Their providers are set up first. */
-	readonly optional?: readonly TLCapability<any>[]
+	/**
+	 * Capabilities that must be present, by name. Their providers are set up before this plugin,
+	 * and `setup` gets each one under its name.
+	 */
+	readonly requires?: R
+	/**
+	 * Capabilities that this plugin uses when present, by name. Their providers are set up
+	 * first. `setup` gets each one under its name, or undefined when no plugin provides it.
+	 */
+	readonly optional?: O
 	/** Shape utils that this plugin adds to the editor and to the store schema. */
 	readonly shapeUtils?: readonly TLAnyShapeUtilConstructor[]
 	/** Binding utils that this plugin adds to the editor and to the store schema. */
 	readonly bindingUtils?: readonly TLAnyBindingUtilConstructor[]
 	/** Tools that this plugin adds to the editor's root state. */
 	readonly tools?: readonly TLStateNodeConstructor[]
-	setup?(ctx: TLPluginContext): void
+	setup?(ctx: TLPluginContext, deps: TLPluginDependencies<R, O>): void
 }
 
 /**
- * Define a plugin. This is an identity function that gives type inference.
+ * Define a plugin. This is an identity function that gives type inference: `setup` gets the
+ * services of `requires` and `optional` with their types.
+ *
+ * @example
+ * ```ts
+ * const followSelectionPlugin = definePlugin({
+ * 	id: 'followSelection',
+ * 	requires: { camera: cameraCapability },
+ * 	setup(ctx, { camera }) {
+ * 		// camera is a CameraController
+ * 	},
+ * })
+ * ```
  *
  * @public
  */
-export function definePlugin<const P extends TLPlugin>(plugin: P): P {
+export function definePlugin<
+	// eslint-disable-next-line @typescript-eslint/no-empty-object-type
+	R extends TLCapabilityMap = {},
+	// eslint-disable-next-line @typescript-eslint/no-empty-object-type
+	O extends TLCapabilityMap = {},
+>(plugin: TLPlugin<R, O>): TLPlugin<R, O> {
 	return plugin
 }

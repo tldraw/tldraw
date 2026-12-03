@@ -16,7 +16,7 @@ export const themesCapability = defineCapability<ThemeManager>('themes')
 export const themesPlugin = definePlugin({
 	id: 'themes',
 	provides: [themesCapability],
-	requires: [userPreferencesCapability],
+	requires: { userPreferences: userPreferencesCapability },
 	setup(ctx) {
 		const { themes, initialTheme } = ctx.editorOptions
 		const manager = new ThemeManager(ctx.editor, {

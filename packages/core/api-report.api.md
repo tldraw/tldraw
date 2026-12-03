@@ -101,10 +101,7 @@ export function activeElementShouldCaptureKeys(includeButtonsAndMenus?: boolean,
 export function angleDistance(fromAngle: number, toAngle: number, direction: number): number;
 
 // @public
-export const animationFrameTickPlugin: {
-    readonly id: "animationFrameTick";
-    readonly setup: (ctx: TLPluginContext) => void;
-};
+export const animationFrameTickPlugin: TLPlugin<    {}, {}>;
 
 // @internal (undocumented)
 export function applyRotationToSnapshotShapes({ delta, editor, snapshot, stage, centerOverride, }: {
@@ -121,11 +118,7 @@ export function approximately(a: number, b: number, precision?: number): boolean
 // @public
 export function approximateTextMeasurementPlugin({ charWidth }?: {
     charWidth?: number;
-}): {
-    readonly id: "approximateTextMeasurement";
-    readonly provides: readonly [TLCapability<TLTextMeasurer>];
-    readonly setup: (ctx: TLPluginContext) => void;
-};
+}): TLPlugin<    {}, {}>;
 
 // @public (undocumented)
 export class Arc2d extends Geometry2d {
@@ -529,11 +522,7 @@ export class CameraController {
 }
 
 // @public
-export const cameraPlugin: {
-    readonly id: "camera";
-    readonly provides: readonly [TLCapability<CameraController>];
-    readonly setup: (ctx: TLPluginContext) => void;
-};
+export const cameraPlugin: TLPlugin<    {}, {}>;
 
 // @public (undocumented)
 export function canonicalizeRotation(a: number): number;
@@ -601,11 +590,7 @@ export function clampToBrowserMaxCanvasSize(width: number, height: number): [num
 export const clickDetectionCapability: TLCapability<ClickManager>;
 
 // @public
-export const clickDetectionPlugin: {
-    readonly id: "clickDetection";
-    readonly provides: readonly [TLCapability<ClickManager>];
-    readonly setup: (ctx: TLPluginContext) => void;
-};
+export const clickDetectionPlugin: TLPlugin<    {}, {}>;
 
 // @public (undocumented)
 export class ClickManager {
@@ -639,11 +624,7 @@ export class CollaboratorsManager {
 }
 
 // @public
-export const collaboratorsPlugin: {
-    readonly id: "collaborators";
-    readonly provides: readonly [TLCapability<CollaboratorsManager>];
-    readonly setup: (ctx: TLPluginContext) => void;
-};
+export const collaboratorsPlugin: TLPlugin<    {}, {}>;
 
 // @public (undocumented)
 export const containerFocusCapability: TLCapability<TLContainerFocus>;
@@ -668,11 +649,7 @@ export class ContentController {
 export const contentTransferCapability: TLCapability<ContentController>;
 
 // @public
-export const contentTransferPlugin: {
-    readonly id: "contentTransfer";
-    readonly provides: readonly [TLCapability<ContentController>];
-    readonly setup: (ctx: TLPluginContext) => void;
-};
+export const contentTransferPlugin: TLPlugin<    {}, {}>;
 
 // @public (undocumented)
 export const coreShapes: readonly [typeof GroupShapeUtil];
@@ -824,11 +801,7 @@ export class DeepLinkController {
 export const deepLinksCapability: TLCapability<DeepLinkController>;
 
 // @public
-export const deepLinksPlugin: {
-    readonly id: "deepLinks";
-    readonly provides: readonly [TLCapability<DeepLinkController>];
-    readonly setup: (ctx: TLPluginContext) => void;
-};
+export const deepLinksPlugin: TLPlugin<    {}, {}>;
 
 // @internal (undocumented)
 export const DEFAULT_ANIMATION_OPTIONS: {
@@ -958,7 +931,7 @@ export function defineMessages<const Messages extends Record<string, TLI18nMessa
 };
 
 // @public
-export function definePlugin<const P extends TLPlugin>(plugin: P): P;
+export function definePlugin<R extends TLCapabilityMap = {}, O extends TLCapabilityMap = {}>(plugin: TLPlugin<R, O>): TLPlugin<R, O>;
 
 // @public
 export function defineSlot<T>(id: string): TLSlot<T>;
@@ -967,43 +940,24 @@ export function defineSlot<T>(id: string): TLSlot<T>;
 export function degreesToRadians(d: number): number;
 
 // @public
-export const domFocusPlugin: {
-    readonly id: "domFocus";
-    readonly provides: readonly [TLCapability<TLContainerFocus>];
-    readonly setup: (ctx: TLPluginContext) => void;
-};
+export const domFocusPlugin: TLPlugin<    {}, {}>;
 
 // @public
-export const domFontsPlugin: {
-    readonly id: "domFonts";
-    readonly provides: readonly [TLCapability<FontManager>];
-    readonly setup: (ctx: TLPluginContext) => void;
-};
+export const domFontsPlugin: TLPlugin<    {}, {}>;
 
 // @public
-export const domImageExportPlugin: {
-    readonly id: "domImageExport";
-    readonly provides: readonly [TLCapability<TLImageExporter>];
-    readonly requires: readonly [TLCapability<TLSvgExporter>];
-    readonly setup: (ctx: TLPluginContext) => void;
-};
+export const domImageExportPlugin: TLPlugin<    {
+svgExport: TLCapability<TLSvgExporter>;
+}, {}>;
 
 // @public
-export const domTextMeasurementPlugin: {
-    readonly id: "domTextMeasurement";
-    readonly provides: readonly [TLCapability<TLTextMeasurer>];
-    readonly setup: (ctx: TLPluginContext) => void;
-};
+export const domTextMeasurementPlugin: TLPlugin<    {}, {}>;
 
 // @public (undocumented)
 export const duplicationCapability: TLCapability<ShapeDuplicator>;
 
 // @public
-export const duplicationPlugin: {
-    readonly id: "duplication";
-    readonly provides: readonly [TLCapability<ShapeDuplicator>];
-    readonly setup: (ctx: TLPluginContext) => void;
-};
+export const duplicationPlugin: TLPlugin<    {}, {}>;
 
 // @public (undocumented)
 export const EASINGS: {
@@ -1060,11 +1014,7 @@ export class EdgeScrollManager {
 }
 
 // @public
-export const edgeScrollPlugin: {
-    readonly id: "edgeScroll";
-    readonly provides: readonly [TLCapability<EdgeScrollManager>];
-    readonly setup: (ctx: TLPluginContext) => void;
-};
+export const edgeScrollPlugin: TLPlugin<    {}, {}>;
 
 // @public (undocumented)
 export const editingCapability: TLCapability<EditingController>;
@@ -1081,11 +1031,7 @@ export class EditingController {
 }
 
 // @public
-export const editingPlugin: {
-    readonly id: "editing";
-    readonly provides: readonly [TLCapability<EditingController>];
-    readonly setup: (ctx: TLPluginContext) => void;
-};
+export const editingPlugin: TLPlugin<    {}, {}>;
 
 // @public (undocumented)
 export class Editor extends EventEmitter<TLEventMap> {
@@ -1993,22 +1939,17 @@ export class EventDispatcher {
 }
 
 // @public
-export const eventDispatchPlugin: {
-    readonly id: "eventDispatch";
-    readonly provides: readonly [TLCapability<EventDispatcher>];
-    readonly requires: readonly [TLCapability<InputsManager>, TLCapability<ClickManager>, TLCapability<CameraController>];
-    readonly setup: (ctx: TLPluginContext) => void;
-};
+export const eventDispatchPlugin: TLPlugin<    {
+camera: TLCapability<CameraController>;
+clickDetection: TLCapability<ClickManager>;
+inputs: TLCapability<InputsManager>;
+}, {}>;
 
 // @public (undocumented)
 export const externalContentCapability: TLCapability<TLExternalContentService>;
 
 // @public
-export const externalContentPlugin: {
-    readonly id: "externalContent";
-    readonly provides: readonly [TLCapability<TLExternalContentService>];
-    readonly setup: (ctx: TLPluginContext) => void;
-};
+export const externalContentPlugin: TLPlugin<    {}, {}>;
 
 // @public
 export const externalContentSlot: TLSlot<TLChainHandler<TLExternalContent<any>, Promise<void> | void>>;
@@ -2306,11 +2247,7 @@ export class Group2d extends Geometry2d {
 export const groupingCapability: TLCapability<ShapeGrouper>;
 
 // @public
-export const groupingPlugin: {
-    readonly id: "grouping";
-    readonly provides: readonly [TLCapability<ShapeGrouper>];
-    readonly setup: (ctx: TLPluginContext) => void;
-};
+export const groupingPlugin: TLPlugin<    {}, {}>;
 
 // @public (undocumented)
 export class GroupShapeUtil extends ShapeUtil<TLGroupShape> {
@@ -2559,11 +2496,7 @@ export class InputsManager extends EditorManager {
 }
 
 // @public
-export const inputsPlugin: {
-    readonly id: "inputs";
-    readonly provides: readonly [TLCapability<InputsManager>];
-    readonly setup: (ctx: TLPluginContext) => void;
-};
+export const inputsPlugin: TLPlugin<    {}, {}>;
 
 // @public
 export function intersectCircleCircle(c1: VecLike, r1: number, c2: VecLike, r2: number): Vec[];
@@ -2847,11 +2780,7 @@ export interface OverlayOptionsWithDisplayValues<Overlay extends TLOverlay, Disp
 export const overlaysCapability: TLCapability<OverlayManager>;
 
 // @public
-export const overlaysPlugin: {
-    readonly id: "overlays";
-    readonly provides: readonly [TLCapability<OverlayManager>];
-    readonly setup: (ctx: TLPluginContext) => void;
-};
+export const overlaysPlugin: TLPlugin<    {}, {}>;
 
 // @public
 export abstract class OverlayUtil<T extends TLOverlay = TLOverlay> {
@@ -2893,11 +2822,7 @@ export class PageController {
 export const pagesCapability: TLCapability<PageController>;
 
 // @public
-export const pagesPlugin: {
-    readonly id: "pages";
-    readonly provides: readonly [TLCapability<PageController>];
-    readonly setup: (ctx: TLPluginContext) => void;
-};
+export const pagesPlugin: TLPlugin<    {}, {}>;
 
 // @public
 export function parseDeepLinkString(deepLinkString: string): TLDeepLink;
@@ -2933,11 +2858,7 @@ export class PerformanceManager extends EditorManager {
 }
 
 // @public
-export const performancePlugin: {
-    readonly id: "performance";
-    readonly provides: readonly [TLCapability<PerformanceManager>];
-    readonly setup: (ctx: TLPluginContext) => void;
-};
+export const performancePlugin: TLPlugin<    {}, {}>;
 
 // @public
 export function perimeterOfEllipse(rx: number, ry: number): number;
@@ -3187,11 +3108,7 @@ export interface ScribbleSessionOptions {
 }
 
 // @public
-export const scribblesPlugin: {
-    readonly id: "scribbles";
-    readonly provides: readonly [TLCapability<ScribbleManager>];
-    readonly setup: (ctx: TLPluginContext) => void;
-};
+export const scribblesPlugin: TLPlugin<    {}, {}>;
 
 // @public (undocumented)
 export const selectionCapability: TLCapability<SelectionController>;
@@ -3240,11 +3157,7 @@ export type SelectionEdge = 'bottom' | 'left' | 'right' | 'top';
 export type SelectionHandle = SelectionCorner | SelectionEdge;
 
 // @public
-export const selectionPlugin: {
-    readonly id: "selection";
-    readonly provides: readonly [TLCapability<SelectionController>];
-    readonly setup: (ctx: TLPluginContext) => void;
-};
+export const selectionPlugin: TLPlugin<    {}, {}>;
 
 // @internal (undocumented)
 export function setDefaultEditorPlugins(create: () => readonly TLPlugin[]): void;
@@ -3262,11 +3175,7 @@ export function setUserPreferences(user: TLUserPreferences): void;
 export const shapeAnimationCapability: TLCapability<ShapeAnimator>;
 
 // @public
-export const shapeAnimationPlugin: {
-    readonly id: "shapeAnimation";
-    readonly provides: readonly [TLCapability<ShapeAnimator>];
-    readonly setup: (ctx: TLPluginContext) => void;
-};
+export const shapeAnimationPlugin: TLPlugin<    {}, {}>;
 
 // @public
 export class ShapeAnimator {
@@ -3281,11 +3190,7 @@ export class ShapeAnimator {
 export const shapeArrangementCapability: TLCapability<ShapeArranger>;
 
 // @public
-export const shapeArrangementPlugin: {
-    readonly id: "shapeArrangement";
-    readonly provides: readonly [TLCapability<ShapeArranger>];
-    readonly setup: (ctx: TLPluginContext) => void;
-};
+export const shapeArrangementPlugin: TLPlugin<    {}, {}>;
 
 // @public
 export class ShapeArranger {
@@ -3343,11 +3248,7 @@ export class ShapeTransformer {
 export const shapeTransformsCapability: TLCapability<ShapeTransformer>;
 
 // @public
-export const shapeTransformsPlugin: {
-    readonly id: "shapeTransforms";
-    readonly provides: readonly [TLCapability<ShapeTransformer>];
-    readonly setup: (ctx: TLPluginContext) => void;
-};
+export const shapeTransformsPlugin: TLPlugin<    {}, {}>;
 
 // @public (undocumented)
 export abstract class ShapeUtil<Shape extends TLShape = TLShape> {
@@ -3520,11 +3421,7 @@ export class SnapManager {
 export const snappingCapability: TLCapability<SnapManager>;
 
 // @public
-export const snappingPlugin: {
-    readonly id: "snapping";
-    readonly provides: readonly [TLCapability<SnapManager>];
-    readonly setup: (ctx: TLPluginContext) => void;
-};
+export const snappingPlugin: TLPlugin<    {}, {}>;
 
 // @internal (undocumented)
 export const spatialIndexCapability: TLCapability<SpatialIndexManager>;
@@ -3546,11 +3443,7 @@ export class SpatialIndexManager {
 }
 
 // @internal
-export const spatialIndexPlugin: {
-    readonly id: "spatialIndex";
-    readonly provides: readonly [TLCapability<SpatialIndexManager>];
-    readonly setup: (ctx: TLPluginContext) => void;
-};
+export const spatialIndexPlugin: TLPlugin<    {}, {}>;
 
 // @public (undocumented)
 export class Stadium2d extends Geometry2d {
@@ -3688,11 +3581,7 @@ export class StyleController {
 export const stylesCapability: TLCapability<StyleController>;
 
 // @public
-export const stylesPlugin: {
-    readonly id: "styles";
-    readonly provides: readonly [TLCapability<StyleController>];
-    readonly setup: (ctx: TLPluginContext) => void;
-};
+export const stylesPlugin: TLPlugin<    {}, {}>;
 
 // @public (undocumented)
 export const svgExportCapability: TLCapability<TLSvgExporter>;
@@ -3744,12 +3633,9 @@ export class ThemeManager {
 export const themesCapability: TLCapability<ThemeManager>;
 
 // @public
-export const themesPlugin: {
-    readonly id: "themes";
-    readonly provides: readonly [TLCapability<ThemeManager>];
-    readonly requires: readonly [TLCapability<UserPreferencesManager>];
-    readonly setup: (ctx: TLPluginContext) => void;
-};
+export const themesPlugin: TLPlugin<    {
+userPreferences: TLCapability<UserPreferencesManager>;
+}, {}>;
 
 // @public
 export type TiptapEditor = Editor_2;
@@ -3893,6 +3779,17 @@ export interface TLCapability<T> {
     // (undocumented)
     readonly id: string;
 }
+
+// @public
+export interface TLCapabilityMap {
+    // (undocumented)
+    readonly [name: string]: TLCapability<any>;
+}
+
+// @public
+export type TLCapabilityServices<M extends TLCapabilityMap> = {
+    readonly [K in keyof M]: M[K] extends TLCapability<infer T> ? T : never;
+};
 
 // @public
 export type TLChainHandler<In, Out> = (input: In, next: (input: In) => Out) => Out;
@@ -4850,14 +4747,14 @@ export type TLPinchEventName = 'pinch_end' | 'pinch_start' | 'pinch';
 export type TLPipe<V, Args extends unknown[] = []> = (value: V, ...args: Args) => V;
 
 // @public
-export interface TLPlugin {
+export interface TLPlugin<R extends TLCapabilityMap = TLCapabilityMap, O extends TLCapabilityMap = TLCapabilityMap> {
     readonly bindingUtils?: readonly TLAnyBindingUtilConstructor[];
     readonly id: string;
-    readonly optional?: readonly TLCapability<any>[];
+    readonly optional?: O;
     readonly provides?: readonly TLCapability<any>[];
-    readonly requires?: readonly TLCapability<any>[];
+    readonly requires?: R;
     // (undocumented)
-    setup?(ctx: TLPluginContext): void;
+    setup?(ctx: TLPluginContext, deps: TLPluginDependencies<R, O>): void;
     readonly shapeUtils?: readonly TLAnyShapeUtilConstructor[];
     readonly tools?: readonly TLStateNodeConstructor[];
 }
@@ -4868,12 +4765,15 @@ export interface TLPluginContext {
     // (undocumented)
     readonly editor: Editor;
     readonly editorOptions: Readonly<TLEditorOptions>;
-    get<T>(capability: TLCapability<T>): T;
-    getOptional<T>(capability: TLCapability<T>): T | undefined;
     onDispose(dispose: () => void): void;
     provide<T>(capability: TLCapability<T>, implementation: T): void;
     readonly signal: AbortSignal;
 }
+
+// @public
+export type TLPluginDependencies<R extends TLCapabilityMap, O extends TLCapabilityMap> = TLCapabilityServices<R> & {
+    readonly [K in keyof O]: (O[K] extends TLCapability<infer T> ? T : never) | undefined;
+};
 
 // @public
 export class TLPluginHost {
@@ -5499,11 +5399,7 @@ export class UserPreferencesManager {
 }
 
 // @public
-export const userPreferencesPlugin: {
-    readonly id: "userPreferences";
-    readonly provides: readonly [TLCapability<UserPreferencesManager>];
-    readonly setup: (ctx: TLPluginContext) => void;
-};
+export const userPreferencesPlugin: TLPlugin<    {}, {}>;
 
 // @public (undocumented)
 export const userTypeValidator: T.Validator<TLUserPreferences>;

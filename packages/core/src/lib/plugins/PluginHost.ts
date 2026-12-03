@@ -60,7 +60,7 @@ export class TLPluginHost {
 	setup() {
 		try {
 			for (const plugin of this.plugins) {
-				plugin.setup?.(this.createContext(plugin))
+				plugin.setup?.(this.createContext(plugin), this.resolveDependencies(plugin))
 				for (const cap of plugin.provides ?? []) {
 					if (!this.capabilities.has(cap.id)) {
 						throw Error(`Plugin "${plugin.id}" declares that it provides "${cap.id}" but did not.`)
@@ -100,8 +100,8 @@ export class TLPluginHost {
 	 * `select(capability)`. Until then, any use of it throws the same error as
 	 * {@link TLPluginHost.get}. So the field works in the setup of any plugin that
 	 * runs after the provider, and in an editor without the provider it fails only when used.
-	 * A plugin should read capabilities with `ctx.get` in setup. A facade that it keeps from
-	 * setup stays a proxy.
+	 * A plugin should take capabilities from the dependencies that its `setup` gets. A facade
+	 * that it keeps from setup stays a proxy.
 	 *
 	 * @internal
 	 */
@@ -189,30 +189,19 @@ export class TLPluginHost {
 		return errors
 	}
 
-	private createContext(plugin: TLPlugin): TLPluginContext {
-		const declared = new Set(
-			[...(plugin.requires ?? []), ...(plugin.optional ?? []), ...(plugin.provides ?? [])].map(
-				(c) => c.id
-			)
-		)
-		const assertDeclared = (cap: TLCapability<any>) => {
-			if (!declared.has(cap.id)) {
-				throw Error(
-					`Plugin "${plugin.id}" uses "${cap.id}" but does not list it in requires, optional or provides.`
-				)
-			}
+	private resolveDependencies(plugin: TLPlugin): Record<string, unknown> {
+		const deps: Record<string, unknown> = {}
+		for (const [name, cap] of Object.entries(plugin.requires ?? {})) deps[name] = this.get(cap)
+		for (const [name, cap] of Object.entries(plugin.optional ?? {})) {
+			deps[name] = this.getOptional(cap)
 		}
+		return deps
+	}
+
+	private createContext(plugin: TLPlugin): TLPluginContext {
 		return {
 			editor: this.editor,
 			editorOptions: this.editorOptions,
-			get: (cap) => {
-				assertDeclared(cap)
-				return this.get(cap)
-			},
-			getOptional: (cap) => {
-				assertDeclared(cap)
-				return this.getOptional(cap)
-			},
 			provide: (cap, impl) => {
 				if (!plugin.provides?.some((c) => c.id === cap.id)) {
 					throw Error(
@@ -280,7 +269,7 @@ function sortPlugins(plugins: readonly TLPlugin[]): TLPlugin[] {
 			throw Error(`Plugin dependency cycle: ${[...path, plugin.id].join(' -> ')}`)
 		}
 		state.set(plugin, 'visiting')
-		for (const cap of plugin.requires ?? []) {
+		for (const cap of Object.values(plugin.requires ?? {})) {
 			const provider = providerOf.get(cap.id)
 			if (!provider) {
 				throw Error(
@@ -289,7 +278,7 @@ function sortPlugins(plugins: readonly TLPlugin[]): TLPlugin[] {
 			}
 			if (provider !== plugin) visit(provider, [...path, plugin.id])
 		}
-		for (const cap of plugin.optional ?? []) {
+		for (const cap of Object.values(plugin.optional ?? {})) {
 			const provider = providerOf.get(cap.id)
 			if (provider && provider !== plugin) visit(provider, [...path, plugin.id])
 		}

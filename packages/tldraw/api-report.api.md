@@ -155,7 +155,6 @@ import { TLOverlay } from '@tldraw/editor';
 import { TLPageId } from '@tldraw/editor';
 import { TLParentId } from '@tldraw/tlschema';
 import { TLPlugin } from '@tldraw/editor';
-import { TLPluginContext } from '@tldraw/editor';
 import { TLPointerEventInfo } from '@tldraw/editor';
 import { TLPropsMigrations } from '@tldraw/tlschema';
 import { TLResizeInfo } from '@tldraw/editor';
@@ -456,10 +455,7 @@ export interface ArrowShapeUtilDisplayValues {
 export const arrowShapeView: TLShapeView<TLArrowShape, ArrowShapeUtil>;
 
 // @public
-export const arrowShapeViewPlugin: {
-    readonly id: "arrowShapeView";
-    readonly setup: (ctx: TLPluginContext) => undefined;
-};
+export const arrowShapeViewPlugin: TLPlugin<    {}, {}>;
 
 // @public
 export interface ArrowTargetState {
@@ -624,10 +620,7 @@ export type BookmarkShapeUtilDisplayValues = object;
 export const bookmarkShapeView: TLShapeView<TLBookmarkShape, BookmarkShapeUtil>;
 
 // @public
-export const bookmarkShapeViewPlugin: {
-    readonly id: "bookmarkShapeView";
-    readonly setup: (ctx: TLPluginContext) => undefined;
-};
+export const bookmarkShapeViewPlugin: TLPlugin<    {}, {}>;
 
 // @public (undocumented)
 export interface BoxWidthHeight {
@@ -1726,10 +1719,7 @@ export interface DrawShapeUtilDisplayValues {
 export const drawShapeView: TLShapeView<TLDrawShape, DrawShapeUtil>;
 
 // @public
-export const drawShapeViewPlugin: {
-    readonly id: "drawShapeView";
-    readonly setup: (ctx: TLPluginContext) => undefined;
-};
+export const drawShapeViewPlugin: TLPlugin<    {}, {}>;
 
 // @public (undocumented)
 export function DrawToolbarItem(): JSX.Element;
@@ -1989,10 +1979,7 @@ export interface EmbedShapeUtilDisplayValues {
 export const embedShapeView: TLShapeView<TLEmbedShape, EmbedShapeUtil>;
 
 // @public
-export const embedShapeViewPlugin: {
-    readonly id: "embedShapeView";
-    readonly setup: (ctx: TLPluginContext) => undefined;
-};
+export const embedShapeViewPlugin: TLPlugin<    {}, {}>;
 
 // @public (undocumented)
 export class EraserTool extends StateNode {
@@ -2196,10 +2183,7 @@ export interface FrameShapeUtilDisplayValues {
 export const frameShapeView: TLShapeView<TLFrameShape, FrameShapeUtil>;
 
 // @public
-export const frameShapeViewPlugin: {
-    readonly id: "frameShapeView";
-    readonly setup: (ctx: TLPluginContext) => undefined;
-};
+export const frameShapeViewPlugin: TLPlugin<    {}, {}>;
 
 // @public (undocumented)
 export function FrameToolbarItem(): JSX.Element;
@@ -2454,10 +2438,7 @@ export interface GeoShapeUtilDisplayValues {
 export const geoShapeView: TLShapeView<TLGeoShape, GeoShapeUtil>;
 
 // @public
-export const geoShapeViewPlugin: {
-    readonly id: "geoShapeView";
-    readonly setup: (ctx: TLPluginContext) => undefined;
-};
+export const geoShapeViewPlugin: TLPlugin<    {}, {}>;
 
 // @public
 export interface GeoTypeDefinition {
@@ -2691,10 +2672,7 @@ export interface HighlightShapeUtilDisplayValues {
 export const highlightShapeView: TLShapeView<TLHighlightShape, HighlightShapeUtil>;
 
 // @public
-export const highlightShapeViewPlugin: {
-    readonly id: "highlightShapeView";
-    readonly setup: (ctx: TLPluginContext) => undefined;
-};
+export const highlightShapeViewPlugin: TLPlugin<    {}, {}>;
 
 // @public (undocumented)
 export function HighlightToolbarItem(): JSX.Element;
@@ -2788,10 +2766,7 @@ export interface ImageShapeUtilDisplayValues {
 export const imageShapeView: TLShapeView<TLImageShape, ImageShapeUtil>;
 
 // @public
-export const imageShapeViewPlugin: {
-    readonly id: "imageShapeView";
-    readonly setup: (ctx: TLPluginContext) => undefined;
-};
+export const imageShapeViewPlugin: TLPlugin<    {}, {}>;
 
 // @public (undocumented)
 export function InputModeMenu(): JSX.Element;
@@ -2974,10 +2949,7 @@ export interface LineShapeUtilDisplayValues {
 export const lineShapeView: TLShapeView<TLLineShape, LineShapeUtil>;
 
 // @public
-export const lineShapeViewPlugin: {
-    readonly id: "lineShapeView";
-    readonly setup: (ctx: TLPluginContext) => undefined;
-};
+export const lineShapeViewPlugin: TLPlugin<    {}, {}>;
 
 // @public (undocumented)
 export function LineToolbarItem(): JSX.Element;
@@ -3160,10 +3132,7 @@ export interface NoteShapeUtilDisplayValues {
 export const noteShapeView: TLShapeView<TLNoteShape, NoteShapeUtil>;
 
 // @public
-export const noteShapeViewPlugin: {
-    readonly id: "noteShapeView";
-    readonly setup: (ctx: TLPluginContext) => undefined;
-};
+export const noteShapeViewPlugin: TLPlugin<    {}, {}>;
 
 // @public (undocumented)
 export function NoteToolbarItem(): JSX.Element;
@@ -4149,10 +4118,7 @@ export interface TextShapeUtilDisplayValues {
 export const textShapeView: TLShapeView<TLTextShape, TextShapeUtil>;
 
 // @public
-export const textShapeViewPlugin: {
-    readonly id: "textShapeView";
-    readonly setup: (ctx: TLPluginContext) => undefined;
-};
+export const textShapeViewPlugin: TLPlugin<    {}, {}>;
 
 // @public (undocumented)
 export function TextToolbarItem(): JSX.Element;
@@ -7035,10 +7001,7 @@ export interface VideoShapeUtilDisplayValues {
 export const videoShapeView: TLShapeView<TLVideoShape, VideoShapeUtil>;
 
 // @public
-export const videoShapeViewPlugin: {
-    readonly id: "videoShapeView";
-    readonly setup: (ctx: TLPluginContext) => undefined;
-};
+export const videoShapeViewPlugin: TLPlugin<    {}, {}>;
 
 // @public (undocumented)
 export function ViewSubmenu(): JSX.Element;

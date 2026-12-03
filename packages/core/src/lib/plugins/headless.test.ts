@@ -298,7 +298,10 @@ describe('a headless editor', () => {
 		let measuredWidth = 0
 		const legacyStylePlugin = definePlugin({
 			id: 'legacyStyle',
-			requires: [externalContentCapability, textMeasurementCapability],
+			requires: {
+				externalContent: externalContentCapability,
+				textMeasurement: textMeasurementCapability,
+			},
 			setup(ctx) {
 				ctx.editor.registerExternalContentHandler('text', (info) => {
 					handled.push(info.text)

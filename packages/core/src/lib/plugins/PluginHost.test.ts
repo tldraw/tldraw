@@ -33,16 +33,16 @@ describe('plugin setup', () => {
 		const order: string[] = []
 		const user = definePlugin({
 			id: 'user',
-			requires: [clock],
-			setup(ctx) {
-				order.push(`user saw ${ctx.get(clock).now()}`)
+			requires: { clock },
+			setup(_ctx, deps) {
+				order.push(`user saw ${deps.clock.now()}`)
 			},
 		})
 		const provider = definePlugin({
 			...clockPlugin,
 			setup(ctx) {
 				order.push('clock')
-				clockPlugin.setup(ctx)
+				clockPlugin.setup?.(ctx, {})
 			},
 		})
 		editorWith(user, provider)
@@ -62,7 +62,7 @@ describe('plugin setup', () => {
 	})
 
 	it('throws when a required capability has no provider', () => {
-		expect(() => editorWith({ id: 'user', requires: [clock] })).toThrow(
+		expect(() => editorWith({ id: 'user', requires: { clock } })).toThrow(
 			'Plugin "user" requires "test.clock", but no installed plugin provides it.'
 		)
 	})
@@ -72,21 +72,10 @@ describe('plugin setup', () => {
 		const b = defineCapability('b')
 		expect(() =>
 			editorWith(
-				{ id: 'pa', provides: [a], requires: [b] },
-				{ id: 'pb', provides: [b], requires: [a] }
+				{ id: 'pa', provides: [a], requires: { b } },
+				{ id: 'pb', provides: [b], requires: { a } }
 			)
 		).toThrow('Plugin dependency cycle: pa -> pb -> pa')
-	})
-
-	it('throws when a plugin uses a capability that it did not declare', () => {
-		expect(() =>
-			editorWith(clockPlugin, {
-				id: 'sneaky',
-				setup(ctx) {
-					ctx.get(clock)
-				},
-			})
-		).toThrow('Plugin "sneaky" uses "test.clock" but does not list it')
 	})
 
 	it('throws when a plugin declares a capability that it does not provide', () => {
@@ -97,14 +86,34 @@ describe('plugin setup', () => {
 
 	it('gives undefined for an optional capability without a provider', () => {
 		let seen: unknown = 'unset'
-		editorWith({
-			id: 'user',
-			optional: [clock],
-			setup(ctx) {
-				seen = ctx.getOptional(clock)
-			},
-		})
+		editorWith(
+			definePlugin({
+				id: 'user',
+				optional: { clock },
+				setup(_ctx, { clock }) {
+					seen = clock
+				},
+			})
+		)
 		expect(seen).toBeUndefined()
+	})
+
+	it('gives setup each dependency under the name the plugin chose', () => {
+		let seen: number[] = []
+		editorWith(
+			clockPlugin,
+			definePlugin({
+				id: 'user',
+				requires: { time: clock },
+				optional: { maybeTime: clock },
+				setup(_ctx, { time, maybeTime }) {
+					// @ts-expect-error an optional dependency can be undefined
+					maybeTime.now()
+					seen = [time.now(), maybeTime?.now() ?? -1]
+				},
+			})
+		)
+		expect(seen).toEqual([42, 42])
 	})
 
 	it('disposes the plugins that set up when a later plugin fails to set up', () => {

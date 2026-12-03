@@ -35,11 +35,14 @@ export {
 	definePlugin,
 	defineSlot,
 	type TLCapability,
+	type TLCapabilityMap,
+	type TLCapabilityServices,
 	type TLChainHandler,
 	type TLContributionOrder,
 	type TLPipe,
 	type TLPlugin,
 	type TLPluginContext,
+	type TLPluginDependencies,
 	type TLSlot,
 } from './lib/plugins/plugin'
 export { TLPluginHost } from './lib/plugins/PluginHost'

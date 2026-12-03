@@ -18,11 +18,12 @@ export const eventDispatchCapability = defineCapability<EventDispatcher>('eventD
 export const eventDispatchPlugin = definePlugin({
 	id: 'eventDispatch',
 	provides: [eventDispatchCapability],
-	requires: [inputsCapability, clickDetectionCapability, cameraCapability],
-	setup(ctx) {
-		ctx.provide(
-			eventDispatchCapability,
-			new EventDispatcher(ctx.editor, ctx.get(clickDetectionCapability))
-		)
+	requires: {
+		inputs: inputsCapability,
+		clickDetection: clickDetectionCapability,
+		camera: cameraCapability,
+	},
+	setup(ctx, { clickDetection }) {
+		ctx.provide(eventDispatchCapability, new EventDispatcher(ctx.editor, clickDetection))
 	},
 })
