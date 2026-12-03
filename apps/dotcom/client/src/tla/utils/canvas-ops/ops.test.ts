@@ -310,16 +310,47 @@ describe('add, place, and label', () => {
 		expect(rect('roof').x).toBeGreaterThan(250)
 	})
 
-	it('centres a fitting label inside an empty shape and omits the arrow', () => {
+	it('centres a fitting label inside an empty shape when no placement is asked for', () => {
 		seed([{ type: 'create_shape', id: 'region', geo: 'rectangle', x: 100, y: 100, w: 300, h: 160 }])
-		const result = applyOps(editor, [
-			{ op: 'label', target: 'region', text: 'North', arrow: true, id: 'north' },
-		])
+		const result = applyOps(editor, [{ op: 'label', target: 'region', text: 'North', id: 'north' }])
 		expect(result.errors).toEqual([])
 		expect(result.results[0].message).toMatch(/centred inside region.*without an arrow/)
 		expect(rect('north').center.x).toBeCloseTo(rect('region').center.x)
 		expect(rect('north').center.y).toBeCloseTo(rect('region').center.y)
 		expect(describeShapes(editor).some((s) => s.type === 'arrow')).toBe(false)
+	})
+
+	it('keeps an explicit side, gap and arrow on an empty shape instead of centring inside it', () => {
+		seed([{ type: 'create_shape', id: 'screen', geo: 'rectangle', x: 100, y: 100, w: 400, h: 300 }])
+		const result = applyOps(editor, [
+			{
+				op: 'label',
+				target: 'screen',
+				text: 'Main screen\nshows the feed',
+				side: 'below',
+				gap: 35,
+				arrow: true,
+				id: 'note',
+			},
+		])
+		expect(result.errors).toEqual([])
+		expect(result.results[0].message).toMatch(/with an arrow/)
+		expect(rect('note').y).toBeCloseTo(rect('screen').maxY + 35)
+		const arrow = describeShapes(editor).find((s) => s.id === 'note-arrow')!
+		expect(editor.getBindingsFromShape(id('note-arrow'), 'arrow').map((b) => b.toId)).toEqual([
+			id('screen'),
+		])
+		expect(arrow.type).toBe('arrow')
+	})
+
+	it('draws the requested arrow to an empty shape instead of centring the label inside it', () => {
+		seed([{ type: 'create_shape', id: 'region', geo: 'rectangle', x: 100, y: 100, w: 300, h: 160 }])
+		const result = applyOps(editor, [
+			{ op: 'label', target: 'region', text: 'North', arrow: true, id: 'north' },
+		])
+		expect(result.errors).toEqual([])
+		expect(rect('north').collides(rect('region'))).toBe(false)
+		expect(describeShapes(editor).some((s) => s.id === 'north-arrow')).toBe(true)
 	})
 })
 
