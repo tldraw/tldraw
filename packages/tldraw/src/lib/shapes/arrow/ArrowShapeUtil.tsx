@@ -165,7 +165,6 @@ export class ArrowShapeUtil extends ShapeUtil<TLArrowShape> {
 		shouldIgnoreTargets(editor: Editor) {
 			return editor.inputs.getCtrlKey()
 		},
-		showTextOutline: true,
 		getDefaultDisplayValues(_editor, shape, theme, colorMode): ArrowShapeUtilDisplayValues {
 			const { color, fill, labelColor, size, font } = shape.props
 			const colors = theme.colors[colorMode]
@@ -885,7 +884,6 @@ export class ArrowShapeUtil extends ShapeUtil<TLArrowShape> {
 						}
 						isSelected={isSelected}
 						padding={0}
-						showTextOutline={this.options.showTextOutline}
 						style={{
 							transform: `translate(${labelPosition.box.center.x}px, ${labelPosition.box.center.y}px)${shape.props.scale !== 1 ? ` scale(${shape.props.scale})` : ''}`,
 						}}
@@ -1042,7 +1040,6 @@ export class ArrowShapeUtil extends ShapeUtil<TLArrowShape> {
 							.box.clone()
 							.expandBy(-dv.labelPadding * shape.props.scale)}
 						padding={0}
-						showTextOutline={this.options.showTextOutline}
 					/>
 				)}
 			</g>

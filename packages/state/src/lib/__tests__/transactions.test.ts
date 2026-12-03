@@ -359,4 +359,38 @@ describe('beforeTransactionCommit (T12)', () => {
 		expect(a.get()).toBe(0)
 		expect(later).toHaveBeenCalledTimes(1)
 	})
+
+	it('runs every abort callback when one throws, then rethrows the first error', () => {
+		const a = atom('', 0)
+		const older = vi.fn()
+		expect(() =>
+			transaction((rollback) => {
+				a.set(1)
+				onTransactionAbort(older)
+				onTransactionAbort(() => {
+					throw new Error('second')
+				})
+				onTransactionAbort(() => {
+					throw new Error('first')
+				})
+				rollback()
+			})
+		).toThrow('first')
+		expect(a.get()).toBe(0)
+		expect(older).toHaveBeenCalledTimes(1)
+	})
+
+	it('keeps the original error when an abort callback also throws', () => {
+		const older = vi.fn()
+		expect(() =>
+			transaction(() => {
+				onTransactionAbort(older)
+				onTransactionAbort(() => {
+					throw new Error('callback')
+				})
+				throw new Error('original')
+			})
+		).toThrow('original')
+		expect(older).toHaveBeenCalledTimes(1)
+	})
 })

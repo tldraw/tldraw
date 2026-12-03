@@ -117,6 +117,24 @@ export {
 } from './records/TLBinding'
 export { CameraRecordType, type TLCamera, type TLCameraId } from './records/TLCamera'
 export {
+	LibraryItemContentRecordType,
+	libraryItemContentValidator,
+	libraryItemRecordValidator,
+	LibraryRecordType,
+	librarySchemaRecords,
+	libraryValidator,
+	createLibraryItemContentId,
+	type TLLibrary,
+	type TLLibraryId,
+	type TLLibraryItemContentRecord,
+	type TLLibraryItemContentRecordId,
+	type TLLibraryItemId,
+	type TLLibraryItemRecord,
+	type TLLibraryRecord,
+	type TLLibraryRecordPropsMap,
+	type TLLibraryThumbnail,
+} from './records/TLLibrary'
+export {
 	commentReactionRecordConfig,
 	commentRecordConfig,
 	commentSchemaRecords,
@@ -363,11 +381,14 @@ export {
 } from './styles/TLVerticalAlignStyle'
 export {
 	createCachedUserResolve,
+	getRecordsAfterDiff,
+	getRecordsBeforeDiff,
 	getRejection,
 	type TLAssetContext,
 	type TLAssetStore,
 	type TLSerializedStore,
 	type TLOnBeforeCommit,
+	type TLRecordReader,
 	type TLRejection,
 	type TLStore,
 	type TLStoreProps,

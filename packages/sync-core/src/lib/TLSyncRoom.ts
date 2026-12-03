@@ -8,7 +8,13 @@ import {
 	StoreSchema,
 	UnknownRecord,
 } from '@tldraw/store'
-import { getRejection, TLOnBeforeCommit, TLRejection } from '@tldraw/tlschema'
+import {
+	getRecordsAfterDiff,
+	getRejection,
+	TLOnBeforeCommit,
+	TLRecordReader,
+	TLRejection,
+} from '@tldraw/tlschema'
 import {
 	assert,
 	assertExists,
@@ -336,6 +342,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 
 	readonly events = createNanoEvents<{
 		room_became_empty(): void
+		session_connected(args: { sessionId: string; meta: SessionMeta }): void
 		session_removed(args: { sessionId: string; meta: SessionMeta }): void
 	}>()
 
@@ -1179,6 +1186,19 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 				requiresLegacyRejection: session.requiresLegacyRejection,
 			})
 			this._unsafe_sendMessage(session.sessionId, msg)
+			// sending to a socket that has already closed cancels the session instead
+			if (this.sessions.get(session.sessionId)?.state === RoomSessionState.Connected) {
+				// the client already has its connect reply; a listener's throw reaching handleMessage
+				// would reject the session and send it into a reconnect loop
+				try {
+					this.events.emit('session_connected', {
+						sessionId: session.sessionId,
+						meta: session.meta,
+					})
+				} catch (e) {
+					this.log?.error?.('session_connected listener threw', e)
+				}
+			}
 		}
 
 		const { documentClock, result } = this.storage.transaction((txn) => {
@@ -1613,12 +1633,14 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 					// the whole push is staged and nothing has been written
 					if (session && this.onBeforeCommit && !isRecordsDiffEmpty(staged.diff)) {
 						// Fails closed, like `authorizerFor`: a check that throws rejects the push.
+						const before: TLRecordReader<R> = { get: (id) => txn.get(id) as R | undefined }
 						rejection = getRejection(
 							() =>
 								this.onBeforeCommit!({
 									diff: staged.diff,
 									userId: session.userId,
-									get: (id) => txn.get(id) as R | undefined,
+									before,
+									after: getRecordsAfterDiff(staged.diff, before),
 								}),
 							(e) => this.log?.error?.('onBeforeCommit threw; rejecting the push', e)
 						)
