@@ -6,6 +6,9 @@
 // Writes dispositions.json, unresolved.json, summary.json and summary.md to --out (a temp
 // directory by default, never inside the repo) and applies the dispositions to the working tree.
 // English must be committed: the generator's snapshot is HEAD.
+//
+// --mode score changes nothing: it back-translates the unverified entries blind, scores each
+// against the English, and writes scores.json, summary.json and summary.md.
 
 import { spawn } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
@@ -17,10 +20,27 @@ import { contextDirectory, plan as contextPlan, record as recordContext } from '
 import { snapshot } from './snapshot.mjs'
 import { read, plan as statePlan } from './translation-state.mjs'
 
-const MODELS = { context: 'sonnet', triage: 'opus', generate: 'sonnet', review: 'opus' }
+const MODELS = {
+	context: 'sonnet',
+	triage: 'opus',
+	generate: 'sonnet',
+	review: 'opus',
+	backtranslate: 'sonnet',
+	score: 'opus',
+}
 // Entries per call. Big enough to amortise each call's fixed cost (system prompt, skill, code
 // reading), small enough that one failed call loses little.
-const ENTRIES_PER_CALL = { context: 30, triage: 120, generate: 120, review: 120 }
+const ENTRIES_PER_CALL = {
+	context: 30,
+	triage: 120,
+	generate: 120,
+	review: 120,
+	backtranslate: 120,
+	score: 120,
+}
+// The back-translator gets no tools: with Read it could look up the English in the repo, and a
+// back-translation that has seen the English tells us nothing.
+const TOOLS = { backtranslate: '' }
 // One call may never spend more than this, whatever budget is left.
 const MAX_CALL_USD = 5
 
@@ -133,6 +153,38 @@ const SCHEMAS = {
 		},
 		required: ['entries'],
 	},
+	backtranslate: {
+		type: 'object',
+		properties: {
+			backTranslations: {
+				type: 'array',
+				items: {
+					type: 'object',
+					properties: { ...entryId, english: { type: 'string' } },
+					required: ['project', 'locale', 'key', 'english'],
+				},
+			},
+		},
+		required: ['backTranslations'],
+	},
+	score: {
+		type: 'object',
+		properties: {
+			scores: {
+				type: 'array',
+				items: {
+					type: 'object',
+					properties: {
+						...entryId,
+						score: { type: 'integer', minimum: 1, maximum: 10 },
+						problem: { type: 'string' },
+					},
+					required: ['project', 'locale', 'key', 'score'],
+				},
+			},
+		},
+		required: ['scores'],
+	},
 }
 
 const PROMPTS = {
@@ -140,6 +192,8 @@ const PROMPTS = {
 	triage: `You are the reviewer. Follow section "4. Review" of skills/translate/SKILL.md. Each message below has existing translations to judge against its English, its context note and the code. For every locale entry decide: "retain" if the existing translation is correct for how the app uses it; "regenerate" if it is wrong (give the reason, which the next reviewer will see); "unresolved" only if the English itself is ambiguous. Set confidence "low" for any language whose software conventions you can't judge well. Propose glossary terms you verified. Return an entry for every locale entry.`,
 	generate: `You are the translator. Follow section "3. Generate, blind" of skills/translate/SKILL.md. This workspace contains no existing translations; do not look for any. Use the code and the context notes to understand each message, then translate it into each listed locale. Return a candidate for every locale entry, with a note when unsure.`,
 	review: `You are the reviewer. Follow section "4. Review" of skills/translate/SKILL.md. Each locale entry below has a candidate from a separate translator, plus the existing translation if there is one and why it was rejected. Check each candidate against the English, the context note, the code and the glossary. Decide "accept" (use the candidate as is), "revise" (give corrected text) or "unresolved". Set confidence "low" for any language whose software conventions you can't judge well. Propose glossary terms you verified. Return an entry for every locale entry.`,
+	backtranslate: `Translate each text below back into English. Each is a UI string from a drawing app, in the locale given; "role" says how the app uses it (an "action" is a button or menu command). You haven't seen the original English and shouldn't guess it: translate what the text actually says, mistakes included, as literally as still reads as English. Keep ICU syntax and placeholders such as {count} as they are. Return a back-translation for every locale entry.`,
+	score: `You are scoring translations that an earlier reviewer marked low confidence. Each locale entry has the translation and a back-translation into English by someone who never saw the original. Using the English, the context note and the code, score how well the translation carries the English as the app uses it, from 1 to 10: 9-10 the meaning, word sense, form (a command stays a command) and placeholders all survive; 7-8 small loss a user wouldn't notice; 4-6 a user could misread it; 1-3 wrong meaning, wrong language or broken placeholders. A back-translation is evidence, not proof: short labels are ambiguous both ways, and a back-translator can smooth over mistakes, so judge the translation itself too where you can read it. For any score under 8, name the problem in one short sentence. Return a score for every locale entry.`,
 }
 
 const idOf = (e) => JSON.stringify([e.project, e.locale, e.key])
@@ -175,13 +229,13 @@ function batchByMessage(entries, size) {
 	return batches
 }
 
-function claudeArgs(model, budget) {
+function claudeArgs(model, budget, tools) {
 	const args = [
 		'-p',
 		'--model',
 		model,
 		'--tools',
-		'Read,Grep,Glob',
+		tools,
 		'--output-format',
 		'json',
 		'--no-session-persistence',
@@ -221,7 +275,11 @@ class Budget {
 function callClaude({ phase, prompt, cwd, budget }) {
 	const allowance = Math.min(MAX_CALL_USD, budget.remaining)
 	if (allowance < 0.05) return Promise.resolve(null)
-	const args = [...claudeArgs(MODELS[phase], allowance), '--json-schema', JSON.stringify(SCHEMAS[phase])]
+	const args = [
+		...claudeArgs(MODELS[phase], allowance, TOOLS[phase] ?? 'Read,Grep,Glob'),
+		'--json-schema',
+		JSON.stringify(SCHEMAS[phase]),
+	]
 	return new Promise((resolvePromise) => {
 		const child = spawn(process.env.CLAUDE_BIN ?? 'claude', args, {
 			cwd,
@@ -266,6 +324,17 @@ async function pool(items, limit, task) {
 
 function promptFor(phase, payload) {
 	return `${PROMPTS[phase]}\n\nInput (JSON):\n${JSON.stringify(payload, null, 1)}\n`
+}
+
+/** Groups locale entries into one item per message: `base(e)` plus `locales: { locale: perLocale(e) }`. */
+function groupByMessage(entries, base, perLocale) {
+	const messages = new Map()
+	for (const e of entries) {
+		const id = messageId(e)
+		if (!messages.has(id)) messages.set(id, { ...base(e), locales: {} })
+		messages.get(id).locales[e.locale] = perLocale(e)
+	}
+	return [...messages.values()]
 }
 
 function loadGlossaries(root, locales) {
@@ -348,11 +417,12 @@ export async function run(
 	root,
 	{ mode, locales, budget: budgetUsd, out, concurrency = 4, limit: maxMessages, log = console.log, validate }
 ) {
-	if (!['incremental', 'full-review'].includes(mode)) {
-		throw new Error(`Unsupported mode "${mode}" (incremental or full-review)`)
+	if (!['incremental', 'full-review', 'score'].includes(mode)) {
+		throw new Error(`Unsupported mode "${mode}" (incremental, full-review or score)`)
 	}
 	mkdirSync(out, { recursive: true })
 	const budget = new Budget(budgetUsd)
+	if (mode === 'score') return score(root, { locales, budget, out, concurrency, maxMessages, log })
 	const state = statePlan(root, locales, { includeCurrent: mode === 'full-review' })
 	// Every unverified entry has had a full review that held it back (low confidence). Incremental
 	// runs leave them out, or each weekly run would pay to review the same ~7,000 again and could
@@ -380,15 +450,7 @@ export async function run(
 		english: e.english,
 		context: notes[e.project][e.key] ?? null,
 	})
-	const group = (entries, perLocale) => {
-		const messages = new Map()
-		for (const e of entries) {
-			const id = messageId(e)
-			if (!messages.has(id)) messages.set(id, { ...messageFor(e), locales: {} })
-			messages.get(id).locales[e.locale] = perLocale(e)
-		}
-		return [...messages.values()]
-	}
+	const group = (entries, perLocale) => groupByMessage(entries, messageFor, perLocale)
 	const glossariesFor = (entries) =>
 		Object.fromEntries(
 			[...new Set(entries.map((e) => e.locale))].filter((l) => glossaries[l]).map((l) => [l, glossaries[l]])
@@ -507,6 +569,145 @@ export async function run(
 	return summary
 }
 
+/**
+ * Scores the unverified entries (those a full review held back as low confidence) without
+ * changing anything. A blind back-translation gives the judge an English reading of each
+ * translation, which it can compare with the English even for languages it can't judge directly.
+ * Context notes aren't written here, so the run leaves the working tree as it was.
+ */
+async function score(root, { locales, budget, out, concurrency, maxMessages, log }) {
+	const state = statePlan(root, locales)
+	const pending = state.entries.filter((e) => e.reason === 'unverified' && e.translation !== null)
+	const keep = maxMessages ? new Set([...new Set(pending.map(messageId))].slice(0, maxMessages)) : null
+	const work = keep ? pending.filter((e) => keep.has(messageId(e))) : pending
+	const summary = { mode: 'score', locales: locales ?? 'all', pending: work.length }
+	if (!work.length) {
+		log('Nothing to score.')
+		writeFileSync(join(out, 'summary.json'), JSON.stringify(summary, null, 2) + '\n')
+		return summary
+	}
+	log(`${work.length} unverified entries to score`)
+	const notes = loadNotes(root)
+
+	const backTranslations = new Map()
+	await pool(batchByMessage(work, ENTRIES_PER_CALL.backtranslate), concurrency, async (batch) => {
+		// Nothing derived from the English: no meaning, no placeholder notes, only how it's used.
+		const payload = {
+			messages: groupByMessage(
+				batch,
+				(e) => ({ project: e.project, key: e.key, role: notes[e.project][e.key]?.role ?? null }),
+				(e) => ({ text: e.translation })
+			),
+		}
+		const output = await callClaude({
+			phase: 'backtranslate',
+			prompt: promptFor('backtranslate', payload),
+			cwd: root,
+			budget,
+		})
+		if (!output) return null
+		for (const b of onlyRequested(output.backTranslations, batch)) backTranslations.set(idOf(b), b.english)
+		return true
+	})
+
+	const toScore = work.filter((e) => backTranslations.has(idOf(e)))
+	log(`score: ${toScore.length} entries ($${budget.spent.toFixed(2)} spent so far)`)
+	const scores = new Map()
+	await pool(batchByMessage(toScore, ENTRIES_PER_CALL.score), concurrency, async (batch) => {
+		const payload = {
+			messages: groupByMessage(
+				batch,
+				(e) => ({ project: e.project, key: e.key, english: e.english, context: notes[e.project][e.key] ?? null }),
+				(e) => ({ translation: e.translation, backTranslation: backTranslations.get(idOf(e)) })
+			),
+		}
+		const output = await callClaude({ phase: 'score', prompt: promptFor('score', payload), cwd: root, budget })
+		if (!output) return null
+		for (const s of onlyRequested(output.scores, batch)) {
+			if (Number.isInteger(s.score) && s.score >= 1 && s.score <= 10) scores.set(idOf(s), s)
+		}
+		return true
+	})
+
+	const rows = work
+		.filter((e) => scores.has(idOf(e)))
+		.map((e) => {
+			const { score: value, problem } = scores.get(idOf(e))
+			return {
+				project: e.project,
+				locale: e.locale,
+				key: e.key,
+				score: value,
+				...(problem ? { problem } : {}),
+				english: e.english,
+				translation: e.translation,
+				backTranslation: backTranslations.get(idOf(e)),
+			}
+		})
+		.sort((a, b) => a.score - b.score || a.locale.localeCompare(b.locale) || a.key.localeCompare(b.key))
+	Object.assign(summary, {
+		scored: rows.length,
+		// A failed call or the budget ran out; scoring again picks them up.
+		unscored: work.length - rows.length,
+		budget: { limit: budget.limit, spent: Number(budget.spent.toFixed(2)), byPhase: budget.byPhase },
+		byLocale: scoresByLocale(rows),
+	})
+	writeFileSync(join(out, 'scores.json'), JSON.stringify(rows, null, 2) + '\n')
+	writeFileSync(join(out, 'summary.json'), JSON.stringify(summary, null, 2) + '\n')
+	writeFileSync(join(out, 'summary.md'), scoreMarkdown(summary, rows))
+	log(JSON.stringify({ ...summary, byLocale: undefined }))
+	return summary
+}
+
+function scoresByLocale(rows) {
+	const byLocale = {}
+	for (const row of rows) (byLocale[row.locale] ??= []).push(row.score)
+	return Object.fromEntries(
+		Object.entries(byLocale).map(([locale, values]) => {
+			const sorted = values.sort((a, b) => a - b)
+			const middle = sorted.length / 2
+			const median = sorted.length % 2 ? sorted[Math.floor(middle)] : (sorted[middle - 1] + sorted[middle]) / 2
+			return [
+				locale,
+				{
+					scored: sorted.length,
+					median,
+					low: sorted.filter((v) => v <= 4).length,
+					middle: sorted.filter((v) => v >= 5 && v <= 7).length,
+					high: sorted.filter((v) => v >= 8).length,
+				},
+			]
+		})
+	)
+}
+
+// The PR body and the job summary both cap their size, so the list of worst entries is too.
+const MAX_LISTED = 300
+
+function scoreMarkdown(summary, rows) {
+	const worst = rows.filter((r) => r.score <= 4)
+	const lines = [
+		`Scored ${summary.scored} of ${summary.pending} unverified entries (${summary.unscored} not reached). Cost: $${summary.budget.spent} of a $${summary.budget.limit} budget.`,
+		'',
+		'| Locale | Scored | Median | 1–4 | 5–7 | 8–10 |',
+		'| --- | --- | --- | --- | --- | --- |',
+		...Object.entries(summary.byLocale)
+			.sort(([a, x], [b, y]) => x.median - y.median || a.localeCompare(b))
+			.map(([locale, c]) => `| ${locale} | ${c.scored} | ${c.median} | ${c.low} | ${c.middle} | ${c.high} |`),
+	]
+	if (worst.length) {
+		lines.push('', `<details><summary>Scored 1–4 (${worst.length})</summary>`, '')
+		for (const r of worst.slice(0, MAX_LISTED)) {
+			lines.push(
+				`- \`${r.project}:${r.locale}:${r.key}\` ${r.score}: "${r.english}" → "${r.translation}" (reads as "${r.backTranslation}"). ${r.problem ?? ''}`
+			)
+		}
+		if (worst.length > MAX_LISTED) lines.push('', `${worst.length - MAX_LISTED} more in scores.json.`)
+		lines.push('', '</details>')
+	}
+	return lines.join('\n') + '\n'
+}
+
 function countByLocale(dispositions) {
 	const counts = {}
 	for (const d of dispositions) {
@@ -559,7 +760,7 @@ function parseArgs(argv) {
 	}
 	if (!options.mode || !(options.budget > 0) || !(options.concurrency > 0)) {
 		throw new Error(
-			'Usage: node skills/translate/scripts/run.mjs --mode incremental|full-review [--locales es,pl] [--budget 25] [--out dir] [--concurrency 4] [--limit n]'
+			'Usage: node skills/translate/scripts/run.mjs --mode incremental|full-review|score [--locales es,pl] [--budget 25] [--out dir] [--concurrency 4] [--limit n]'
 		)
 	}
 	if (options.locales && !options.locales.length) options.locales = undefined

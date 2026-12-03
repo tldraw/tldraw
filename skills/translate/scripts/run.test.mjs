@@ -7,8 +7,9 @@ import { test } from 'node:test'
 import { run } from './run.mjs'
 import { plan } from './translation-state.mjs'
 
-// Stands in for `claude -p`: answers each phase from the input in the prompt, and fails the
-// generate phase if the workspace holds any translation, which is what keeps it blind.
+// Stands in for `claude -p`: answers each phase from the input in the prompt. It fails the
+// generate phase if the workspace holds any translation, and the back-translation phase if it
+// gets tools or any English, which is what keeps each of them blind.
 const FAKE_CLAUDE = `#!/usr/bin/env node
 const { existsSync } = require('node:fs')
 const args = process.argv.slice(2)
@@ -19,7 +20,14 @@ process.stdin.on('data', (d) => (stdin += d)).on('end', () => {
 	const props = schema.properties
 	const each = (fn) => input.messages.flatMap((m) => Object.entries(m.locales).map(([locale, l]) => fn(m, locale, l)))
 	let output
-	if (props.notes) {
+	if (props.backTranslations) {
+		if (args[args.indexOf('--tools') + 1] !== '' || stdin.includes('"english"') || stdin.includes('"meaning"')) process.exit(4)
+		output = { backTranslations: each((m, locale, l) => ({ project: m.project, locale, key: m.key, english: 'back:' + l.text })) }
+	} else if (props.scores) {
+		output = { scores: each((m, locale, l) => locale === 'pl'
+			? { project: m.project, locale, key: m.key, score: 3, problem: 'Reads as a noun' }
+			: { project: m.project, locale, key: m.key, score: 9 }) }
+	} else if (props.notes) {
 		output = { notes: input.map(({ project, key }) => ({ project, key, role: 'action', meaning: 'Does a thing', callSites: ['src/actions.ts'] })) }
 	} else if (props.candidates) {
 		if (existsSync('assets/translations/es.json')) process.exit(3)
@@ -196,4 +204,51 @@ test('incremental runs skip unverified entries and take only missing and changed
 		cut: 'Cortar',
 		paste: 'Paste-es',
 	})
+})
+
+test('score mode back-translates and scores unverified entries without changing anything', async (t) => {
+	const root = fixture(t)
+	const out = join(root, '..', `${root.split('/').pop()}-out`)
+	t.after(() => rmSync(out, { recursive: true, force: true }))
+	process.env.CLAUDE_BIN = join(root, 'bin/claude')
+	t.after(() => delete process.env.CLAUDE_BIN)
+	mkdirSync(join(root, 'internal/i18n/context'), { recursive: true })
+	writeFileSync(
+		join(root, 'internal/i18n/context/sdk.json'),
+		JSON.stringify({ copy: { role: 'action', meaning: 'Copies the selection', callSites: ['src/actions.ts'] } })
+	)
+
+	const summary = await run(root, { mode: 'score', locales: ['es', 'pl'], budget: 1, out, log: () => {} })
+
+	const status = execFileSync('git', ['status', '--porcelain', '--', 'assets', 'apps', 'internal/i18n/translation-state.json'], {
+		cwd: root,
+		encoding: 'utf8',
+	})
+	assert.equal(status, '')
+	const scores = JSON.parse(readFileSync(join(out, 'scores.json'), 'utf8'))
+	assert.deepEqual(scores[0], {
+		project: 'sdk',
+		locale: 'pl',
+		key: 'copy',
+		score: 3,
+		problem: 'Reads as a noun',
+		english: 'Copy',
+		translation: 'Kopiuj',
+		backTranslation: 'back:Kopiuj',
+	})
+	assert.deepEqual(
+		{ pending: summary.pending, scored: summary.scored, unscored: summary.unscored, spent: summary.budget.spent, byLocale: summary.byLocale },
+		{
+			// es copy/cut, pl copy and dotcom es abc; missing entries have nothing to score.
+			pending: 4,
+			scored: 4,
+			unscored: 0,
+			spent: 0.02,
+			byLocale: {
+				pl: { scored: 1, median: 3, low: 1, middle: 0, high: 0 },
+				es: { scored: 3, median: 9, low: 0, middle: 0, high: 3 },
+			},
+		}
+	)
+	assert.match(readFileSync(join(out, 'summary.md'), 'utf8'), /sdk:pl:copy` 3: "Copy" → "Kopiuj"/)
 })

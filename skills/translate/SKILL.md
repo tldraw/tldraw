@@ -12,6 +12,7 @@ Produce a translation PR for the requested locales, or all supported non-English
 | Incremental (default)    | Review missing and changed entries; preserve current translations. Unverified entries (held back by an earlier review) wait for a full review. The weekly workflow runs this mode.                                                                      |
 | Full review              | Judge every current English key against its existing translation and actual app behavior, including previously reviewed entries whose hashes still match. Retain correct text and generate replacements for contextual errors.    |
 | Retranslate from scratch | Generate fresh candidates for every current English key before exposing the generator to existing translations. Independently review all candidates against the code, then compare with the baseline and integrate accepted text. |
+| Score                    | `run.mjs` only. Back-translate each unverified entry blind (no tools, no English), then score it 1–10 against the English and context note. Writes `scores.json` and a per-locale summary; changes no catalog or ledger entry. |
 
 Treat “full review” or “audit existing translations” as full review; “start over,” “fresh translation,” or “retranslate everything” selects retranslation. Never use matching hashes or previous approval as evidence of linguistic correctness in either comprehensive mode. These modes widen what gets reviewed; they are not permission to delete obsolete IDs or metadata.
 
