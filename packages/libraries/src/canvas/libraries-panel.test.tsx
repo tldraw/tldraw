@@ -209,10 +209,11 @@ it('pins Browse libraries below the list, which opens Browse', async () => {
 	)
 	const sections = container.querySelector('.tlui-libraries-sections')!
 	expect(sections.querySelector('.tlui-libraries-panel__browse-more')).toBeNull()
-	const footer = sections.nextElementSibling as HTMLButtonElement
-	expect(footer.classList).toContain('tlui-libraries-panel__browse-more')
-	expect(footer.textContent).toBe('Browse libraries')
-	act(() => footer.click())
+	const footer = sections.nextElementSibling!
+	expect(footer.classList).toContain('tlui-libraries-panel__footer')
+	const button = footer.querySelector<HTMLButtonElement>('.tlui-libraries-panel__browse-more')!
+	expect(button.textContent).toBe('Browse libraries')
+	act(() => button.click())
 	await vi.waitFor(() => expect(document.querySelector('.tlui-libraries-browse')).not.toBeNull())
 })
 

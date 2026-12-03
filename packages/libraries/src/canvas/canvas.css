@@ -217,19 +217,16 @@
 	display: none;
 }
 
+/* Laid out as Browse's footer: a 40px bar with its button at the end, as wide as its label. */
 .tlui-libraries-panel__footer {
 	flex-shrink: 0;
+	display: flex;
+	align-items: center;
 	justify-content: flex-end;
-	gap: 6px;
-	width: 100%;
-	margin: 0;
+	height: 40px;
+	padding: 0 0 0 var(--tl-space-2);
 	border-top: 1px solid var(--tl-color-divider);
-	border-radius: 0;
 	font-weight: 500;
-}
-
-.tlui-libraries-panel__footer > .tlui-button__label {
-	flex-grow: 0;
 }
 
 /* Every icon button is muted until it's hovered or its menu is open. Its icon takes the button's
@@ -663,7 +660,7 @@
 .tlui-libraries-section > .tlui-libraries-panel__header > .tlui-libraries-panel__result-title {
 	flex: 0 1 auto;
 	height: 32px;
-	margin-left: 4px;
+	margin-left: 2px;
 	margin-right: auto;
 	padding: 0 12px;
 	line-height: 32px;
