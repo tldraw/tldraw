@@ -65,7 +65,7 @@ function fmt(r: Rect) {
 const CLEARANCE = 20
 /** The least margin worth having on each side of something squeezed into a gap. */
 const MIN_MARGIN = 8
-/** How far an arrow's tail starts from the edge of its label. */
+/** How far an arrow's tail is assumed to start from the edge of its label when scoring placements. */
 const ARROW_TAIL_GAP = 8
 /** Clear space between two rects that do not overlap (negative when they do). */
 function gapBetween(a: Rect, b: Rect): number {
@@ -732,7 +732,7 @@ function resolveTargetRect(
 	return { rect: rectOf(ctx.editor, id), id }
 }
 
-/** Where an arrow from `from` towards `to` starts: the middle of the facing edge, a small consistent distance clear of it. */
+/** Roughly where an arrow from `from` towards `to` will start, for scoring placements: the middle of the facing edge, a little clear of it. */
 function arrowTail(from: Rect, to: Rect): { x: number; y: number } {
 	const c = center(to)
 	const fc = center(from)
@@ -1057,11 +1057,11 @@ function applyOp(ctx: OpContext, op: CanvasOp, index: number): OpResult {
 			const ids = [labelId]
 			let arrowAdjustment: string | undefined
 			if (wantArrow) {
-				const from = arrowTail(rectOf(editor, labelId), target)
+				// Bound to the label, not a point beside it, so the arrow follows when the label moves.
 				const arrowId = ctx.apply({
 					type: 'create_arrow',
 					id: op.id ? `${op.id}-arrow` : undefined,
-					from,
+					from: { shapeId: fromShapeId(labelId) },
 					to: targetId ? { shapeId: fromShapeId(targetId) } : { x: target.x, y: target.y },
 					color: op.color,
 				})
