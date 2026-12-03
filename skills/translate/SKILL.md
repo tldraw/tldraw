@@ -9,7 +9,7 @@ Produce a translation PR for the requested locales, or all supported non-English
 
 | Mode                     | Scope and behavior                                                                                                                                                                                                                |
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Incremental (default)    | Review missing, unverified or changed entries; preserve current translations. A full update covers all locales without automatically rewriting every string.                                                                      |
+| Incremental (default)    | Review missing and changed entries; preserve current translations. Unverified entries (held back by an earlier review) wait for a full review. The weekly workflow runs this mode.                                                                      |
 | Full review              | Judge every current English key against its existing translation and actual app behavior, including previously reviewed entries whose hashes still match. Retain correct text and generate replacements for contextual errors.    |
 | Retranslate from scratch | Generate fresh candidates for every current English key before exposing the generator to existing translations. Independently review all candidates against the code, then compare with the baseline and integrate accepted text. |
 
@@ -29,6 +29,8 @@ Treat “full review” or “audit existing translations” as full review; “
 | Glossaries                | `internal/i18n/glossary/<locale>.json` ([references/dispositions.md](references/dispositions.md))                          |
 
 English is authored in source descriptors and extracted by `pnpm i18n-extract`; never edit the English catalogs or compiled outputs by hand. Catalogs, the ledger, notes and glossaries are written only by the scripts below, never by an agent editing JSON. `$SCRATCH` below is a task-specific scratch directory.
+
+For incremental and full-review modes, `node skills/translate/scripts/run.mjs --mode <mode> [--locales es,pl] [--budget 25] [--limit n]` runs steps 1–6 unattended, each phase a separate `claude -p` with read-only tools, and stops starting work when the budget is spent. The `i18n translate` workflow runs it and opens a PR. The steps below are what it does, and how to do them by hand or for retranslation.
 
 ## 1. Plan
 
@@ -92,7 +94,7 @@ pnpm i18n-extract && pnpm refresh-assets
 pnpm i18n-validate && pnpm i18n-extract --check
 ```
 
-`apply.mjs` checks the whole file first, then runs every proposed and retained text through `pnpm i18n-validate --entries`. It writes only valid, high-confidence text, in each catalog's format and key order, and records exactly those pairs in the ledger. Unresolved, low-confidence and invalid entries change nothing, lose any earlier approval, and come back on the next run. It touches no key outside the dispositions; check `git diff --stat` shows only catalogs, compiled locales, `packages/assets/translations` and `internal/i18n`. Send held-back entries back for a focused review pass rather than editing JSON. For comprehensive modes, keep a scratch list with a disposition for every selected key and locale.
+`apply.mjs` checks the whole file first, then runs every proposed and retained text through `pnpm i18n-validate --entries`. It writes only valid, high-confidence text, in each catalog's format and key order, and records exactly those pairs in the ledger. Unresolved, low-confidence and invalid entries change nothing, lose any earlier approval, and come back on the next run. It touches no key outside the dispositions; check `git diff --stat` shows only catalogs, compiled locales, `packages/assets/translations` and `internal/i18n`. Send held-back entries back for a focused review pass rather than editing JSON. One exception: a missing translation shows in English, so `run.mjs` writes low-confidence text for missing entries, leaving them unverified. For other cases where an unsure fix beats what ships (text the validator or a known bad string flags), pass `--accept-low` with a dispositions file listing just those entries; it does the same for any entry. For comprehensive modes, keep a scratch list with a disposition for every selected key and locale.
 
 Where practical, look at longer labels in the running UI, including RTL locales. Report checks not performed; syntax validation never proves translation quality.
 

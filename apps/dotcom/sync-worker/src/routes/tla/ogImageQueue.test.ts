@@ -1,5 +1,5 @@
 import { THUMBNAIL_RENDER_TIMEOUT_MS } from '@tldraw/dotcom-shared'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
 	OG_MAX_RENDER_ATTEMPTS,
 	OG_PENDING_MARKER_TTL_MS,
@@ -9,6 +9,7 @@ import {
 	OG_RETRY_DELAY_SECONDS,
 } from '../../config'
 import { OgImageRenderQueueMessage } from '../../types'
+import { hashToPercentage, resetFeatureFlagCacheForTests } from '../../utils/featureFlags'
 import { verifyThumbnailRenderToken } from '../../utils/renderTokens'
 import { getPublishedFileInfo, getPublishedRoomSnapshot } from './getPublishedFile'
 import { getSharedFileInfo, getSharedFileRoomSnapshot } from './getSharedFile'
@@ -576,6 +577,89 @@ describe('handleOgImageRenderMessage', () => {
 			)
 			expect(Object.keys(page.meta)).toEqual(['__proto__'])
 			expect(Object.getPrototypeOf(page.meta)).toBe(Object.prototype)
+		})
+
+		describe('the thumbnail_render_worker rollout', () => {
+			const bucket = hashToPercentage('published/board', 'thumbnail_render_worker')
+
+			beforeEach(() => resetFeatureFlagCacheForTests())
+
+			function arrangeRollout(flag: object | null) {
+				const screenshot = vi.fn(async () => ({ ok: true, png: new Uint8Array([1, 2, 3]) }))
+				const env = arrange({
+					RENDER_WORKER: { screenshot },
+					FEATURE_FLAGS: {
+						get: async (key: string) =>
+							key === 'thumbnail_render_worker' && flag ? JSON.stringify(flag) : null,
+					},
+				})
+				return { env, screenshot }
+			}
+
+			it('hands a board whose bucket is inside the percentage to the render worker', async () => {
+				const { env, screenshot } = arrangeRollout({ enabled: true, percentage: bucket + 1 })
+
+				await handleOgImageRenderMessage(env, makeMessage(board))
+
+				expect(screenshot).toHaveBeenCalledTimes(1)
+				expect(screenshotOf(env)).not.toHaveBeenCalled()
+			})
+
+			it('renders a board whose bucket is outside the percentage locally', async () => {
+				const { env, screenshot } = arrangeRollout({ enabled: true, percentage: bucket })
+
+				await handleOgImageRenderMessage(env, makeMessage(board))
+
+				expect(screenshot).not.toHaveBeenCalled()
+				expect(screenshotOf(env)).toHaveBeenCalledTimes(1)
+			})
+
+			it('renders locally when the flag has never been set', async () => {
+				const { env, screenshot } = arrangeRollout(null)
+
+				await handleOgImageRenderMessage(env, makeMessage(board))
+
+				expect(screenshot).not.toHaveBeenCalled()
+				expect(screenshotOf(env)).toHaveBeenCalledTimes(1)
+			})
+		})
+
+		describe('a failure the render worker returns', () => {
+			beforeEach(() => resetFeatureFlagCacheForTests())
+
+			function arrangeFailingWorker() {
+				const screenshot = vi.fn(async () => ({ ok: false, reason: 'browser_failed' }))
+				const env = arrange({
+					RENDER_WORKER: { screenshot },
+					FEATURE_FLAGS: {
+						get: async () => JSON.stringify({ enabled: true, percentage: 100 }),
+					},
+				})
+				const reported = vi.spyOn(console, 'error').mockImplementation(() => {})
+				const queueReports = () =>
+					reported.mock.calls.filter(([prefix]) => prefix === '[thumbnails:og_queue]')
+				return { env, screenshot, queueReports }
+			}
+
+			it('tells the worker a retry follows, so the attempt goes unreported', async () => {
+				const { env, screenshot, queueReports } = arrangeFailingWorker()
+
+				await handleOgImageRenderMessage(env, makeMessage(board, 1))
+
+				expect(screenshot).toHaveBeenCalledWith(expect.objectContaining({ lastAttempt: false }))
+				expect(queueReports()).toEqual([])
+			})
+
+			// The worker holds the detail and reports the give-up; a second report here would file the
+			// job twice.
+			it('leaves the give-up report to the worker', async () => {
+				const { env, screenshot, queueReports } = arrangeFailingWorker()
+
+				await handleOgImageRenderMessage(env, makeMessage(board, OG_MAX_RENDER_ATTEMPTS))
+
+				expect(screenshot).toHaveBeenCalledWith(expect.objectContaining({ lastAttempt: true }))
+				expect(queueReports()).toEqual([])
+			})
 		})
 
 		it('keeps pushing after a pushed capture times out', async () => {

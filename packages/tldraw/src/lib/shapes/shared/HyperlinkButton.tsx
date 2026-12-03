@@ -1,4 +1,4 @@
-import { useEditor } from '@tldraw/editor'
+import { useEditor, useValue } from '@tldraw/editor'
 import classNames from 'classnames'
 import { PointerEventHandler, useCallback } from 'react'
 import { useEfficientZoomThreshold } from './useEfficientZoomThreshold'
@@ -9,6 +9,7 @@ const LINK_ICON =
 
 export function HyperlinkButton({ url }: { url: string }) {
 	const editor = useEditor()
+	const showTooltips = useValue('showTooltips', () => editor.user.getShowTooltips(), [editor])
 	const hideButton = useEfficientZoomThreshold()
 	const handleOpenLink = useOpenLinkHandler(url)
 	const markAsHandledOnShiftKey = useCallback<PointerEventHandler>(
@@ -29,7 +30,9 @@ export function HyperlinkButton({ url }: { url: string }) {
 			onPointerUp={markAsHandledOnShiftKey}
 			onClick={handleOpenLink}
 			onAuxClick={handleOpenLink}
-			title={url}
+			title={showTooltips ? url : undefined}
+			// Without the title, the icon alone gives the link no name.
+			aria-label={showTooltips ? undefined : url}
 			draggable={false}
 		>
 			<div

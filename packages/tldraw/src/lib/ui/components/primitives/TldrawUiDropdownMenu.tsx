@@ -8,6 +8,7 @@ import { TldrawUiButton } from './Button/TldrawUiButton'
 import { TldrawUiButtonIcon } from './Button/TldrawUiButtonIcon'
 import { TldrawUiButtonLabel } from './Button/TldrawUiButtonLabel'
 import { TldrawUiIcon } from './TldrawUiIcon'
+import { useShowTooltips } from './TldrawUiTooltip'
 
 const messages = defineMessages({
 	uiChecked: { id: 'ui.checked', defaultMessage: 'Checked' },
@@ -251,10 +252,12 @@ export interface TLUiDropdownMenuCheckboxItemProps {
 export function TldrawUiDropdownMenuCheckboxItem({
 	children,
 	onSelect,
+	title,
 	...rest
 }: TLUiDropdownMenuCheckboxItemProps) {
 	const msg = useTranslation()
 	const dir = useDirection()
+	const showTooltips = useShowTooltips()
 
 	return (
 		<_DropdownMenu.CheckboxItem
@@ -264,6 +267,7 @@ export function TldrawUiDropdownMenuCheckboxItem({
 				onSelect?.(e)
 				preventDefault(e)
 			}}
+			title={showTooltips ? title : undefined}
 			{...rest}
 		>
 			<div className="tlui-button__checkbox__indicator">

@@ -792,8 +792,8 @@ export const defaultTldrawOptions: {
     readonly spacebarPanning: true;
     readonly temporaryAssetPreviewLifetimeMs: 180000;
     readonly text: {};
-    readonly textShadowLod: 0.35;
     readonly tooltipDelayMs: 700;
+    readonly trustedLinkProtocols: readonly ["http:", "https:", "mailto:", "claude:", "codex:", "cursor:", "discord:", "figma:", "jetbrains:", "linear:", "notion:", "obsidian:", "slack:", "spotify:", "vscode:", "windsurf:", "zed:"];
     readonly uiCoarseDragDistanceSquared: 625;
     readonly uiDragDistanceSquared: 16;
     readonly zoomToFitPadding: 128;
@@ -815,6 +815,7 @@ export const defaultUserPreferences: Readonly<{
     isZoomDirectionInverted: false;
     locale: "ar" | "bn" | "ca" | "cs" | "da" | "de" | "el" | "en" | "es" | "fa" | "fi" | "fr" | "gl" | "gu-in" | "he" | "hi-in" | "hr" | "hu" | "id" | "it" | "ja" | "km-kh" | "kn" | "ko-kr" | "ml" | "mr" | "ms" | "ne" | "nl" | "no" | "pa" | "pl" | "pt-br" | "pt-pt" | "ro" | "ru" | "sl" | "so" | "sv" | "ta" | "te" | "th" | "tl" | "tr" | "uk" | "ur" | "vi" | "zh-cn" | "zh-tw";
     name: "";
+    showTooltips: true;
 }>;
 
 // @public (undocumented)
@@ -3957,9 +3958,8 @@ export interface TldrawOptions {
     readonly temporaryAssetPreviewLifetimeMs: number;
     readonly text: TLTextOptions;
     // (undocumented)
-    readonly textShadowLod: number;
-    // (undocumented)
     readonly tooltipDelayMs: number;
+    readonly trustedLinkProtocols: readonly string[];
     // (undocumented)
     readonly uiCoarseDragDistanceSquared: number;
     // (undocumented)
@@ -5063,6 +5063,8 @@ export interface TLUserPreferences {
     locale?: null | string;
     // (undocumented)
     name?: null | string;
+    // (undocumented)
+    showTooltips?: boolean | null;
 }
 
 // @public (undocumented)
@@ -5261,6 +5263,8 @@ export class UserPreferencesManager {
     getName(): string;
     getRecordId(): TLUserId;
     // (undocumented)
+    getShowTooltips(): boolean;
+    // (undocumented)
     getUserPreferences(): {
         animationSpeed: number;
         areKeyboardShortcutsEnabled: boolean;
@@ -5276,6 +5280,7 @@ export class UserPreferencesManager {
         isZoomDirectionInverted: boolean;
         locale: string;
         name: string;
+        showTooltips: boolean;
     };
     // (undocumented)
     systemColorScheme: Atom<"dark" | "light", unknown>;

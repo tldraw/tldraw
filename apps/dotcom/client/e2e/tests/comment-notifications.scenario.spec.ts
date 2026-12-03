@@ -227,6 +227,9 @@ test.describe('comment notifications', () => {
 				(fileId) => (window as any).app.deleteOrForgetFile(fileId),
 				posted.fileId
 			)
+			// The room closes with NOT_FOUND and the error screen replaces the page, dropping any
+			// popover opened before it lands, so wait for it before opening the panel.
+			await expect(owner.page.getByRole('heading', { name: 'Not found' })).toBeVisible()
 			await expectNoNotification(owner, doomed)
 		})
 	})

@@ -219,7 +219,7 @@ export function TlaSidebarNotificationsPanel({ onClose }: { onClose(): void }) {
 									<span className={styles.byline}>
 										{n && <ReasonByline notification={n} nameClassName={styles.author} />}
 									</span>
-									<TldrawUiTooltip content={formatFullDateTime(item.date, locale)}>
+									<TldrawUiTooltip content={formatFullDateTime(item.date, locale)} informative>
 										<span className={styles.time}>{formatRelativeTime(item.date)}</span>
 									</TldrawUiTooltip>
 								</div>

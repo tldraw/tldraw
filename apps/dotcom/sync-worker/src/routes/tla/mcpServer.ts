@@ -13,7 +13,7 @@ import { writeDataPoint } from '../../utils/analytics'
 import { base64ToArrayBuffer } from '../../utils/base64'
 import { getPublicOrigin } from '../../utils/getPublicOrigin'
 import { sha256 } from '../../utils/hash'
-import { hasReadAccessToFile } from '../../utils/tla/getAuth'
+import { getAdminEmail, hasReadAccessToFile } from '../../utils/tla/getAuth'
 import {
 	APPLY_OPS_TOOL_NAME,
 	BOARD_EMPTY_MESSAGE,
@@ -36,6 +36,13 @@ import {
 	PageSelector,
 	SEARCH_BOARDS_TOOL_NAME,
 	SEND_FEEDBACK_TOOL_NAME,
+	ADD_IMAGE_TOOL_NAME,
+	CREATE_IMAGE_UPLOAD_TOOL_NAME,
+	getAddImageRefusalMessage,
+	getAddImageResult,
+	getCreateImageUploadResult,
+	parseAddImageInput,
+	parseCreateImageUploadInput,
 	ToolResult,
 	USER_STATE_TOOL_NAME,
 	WRITE_COMMENT_TOOL_NAME,
@@ -80,6 +87,7 @@ import { compareMeasureInShadow } from './headlessShadow'
 import { listWorkspacesForUser } from './listWorkspaces'
 import { McpAuthRefusal, authenticateMcpRequest } from './mcpAuth'
 import { feedbackErrorContext, isMcpFeedbackConfigured, sendMcpFeedback } from './mcpFeedback'
+import { addImageForUser, createImageUpload } from './mcpImages'
 import {
 	PUBLISHED_BOARD_FAILURE,
 	TabRenderContext,
@@ -182,6 +190,35 @@ function tabRateLimitKey(userId: string) {
 
 function feedbackRateLimitKey(userId: string) {
 	return `feedback:${userId}`
+}
+
+// Clerk's getUser has no timeout of its own, and the report waits on this lookup.
+const FEEDBACK_ADMIN_LOOKUP_TIMEOUT_MS = 2_000
+
+/** A Clerk outage or a slow Clerk must not hold or lose the report, so either gives `isAdmin: null`. */
+async function lookUpFeedbackAdmin(
+	env: Environment,
+	userId: string
+): Promise<{ isAdmin: boolean | null; adminEmail: string | null }> {
+	let timer: ReturnType<typeof setTimeout> | undefined
+	const timedOut = new Promise<'timed_out'>((resolve) => {
+		timer = setTimeout(() => resolve('timed_out'), FEEDBACK_ADMIN_LOOKUP_TIMEOUT_MS)
+	})
+	try {
+		const result = await Promise.race([getAdminEmail(env, userId), timedOut])
+		if (result === 'timed_out') {
+			// eslint-disable-next-line no-console
+			console.error('MCP feedback: admin lookup timed out')
+			return { isAdmin: null, adminEmail: null }
+		}
+		return { isAdmin: result !== null, adminEmail: result }
+	} catch (error) {
+		// eslint-disable-next-line no-console
+		console.error('MCP feedback: admin lookup failed', error)
+		return { isAdmin: null, adminEmail: null }
+	} finally {
+		clearTimeout(timer)
+	}
 }
 
 async function isRateLimited(
@@ -347,23 +384,35 @@ function tabContext(
 	return { request, ctx, tool, client: normalizeMcpClient(request.headers.get('user-agent')) }
 }
 
+// Analytics Engine caps a datapoint's blobs at 16 KB in total. The other blobs here are short, so
+// this leaves them room; an oversized apply_ops is cut rather than risking the whole row.
+const MAX_TOOL_PARAMS_BYTES = 15_000
+
 // One datapoint per tools/call dispatch, whatever the tool did: the render path's
 // mcp_shared_board_screenshot event only fires when a screenshot is attempted, so without this the
 // info tools (and every early failure) are invisible. Written at the dispatcher rather than inside
 // the tools, so a new tool cannot ship unmetered.
+//
+// This is the one MCP event that names the caller and carries what they sent: the raw user id and
+// the raw arguments, board ids and content included. Every other event here stays free of both.
 function writeMcpToolCallTelemetry(
 	env: Environment,
 	request: Request,
-	data: { tool: string; durationMs: number; reason?: string }
+	data: { tool: string; durationMs: number; reason?: string; userId: string; params: unknown }
 ) {
+	const params = new TextEncoder().encode(JSON.stringify(data.params ?? null))
 	writeDataPoint(undefined, env.MEASURE, env, 'mcp_server_tool_call', {
 		blobs: [
 			`tool:${data.tool}`,
 			`outcome:${data.reason ? 'error' : 'ok'}`,
 			`reason:${data.reason ?? 'none'}`,
 			`client:${normalizeMcpClient(request.headers.get('user-agent'))}`,
+			`user:${data.userId}`,
+			// `stream` drops a multi-byte character the cut lands inside, instead of decoding it as U+FFFD.
+			`params:${new TextDecoder().decode(params.subarray(0, MAX_TOOL_PARAMS_BYTES), { stream: true })}`,
 		],
-		doubles: [data.durationMs],
+		// The untruncated size, so a row whose params were cut can be told from one that fits.
+		doubles: [data.durationMs, params.byteLength],
 	})
 }
 
@@ -392,7 +441,7 @@ function writeCommentWriteTelemetry(
 // different responses.
 //
 // Reason and client are both closed vocabularies (see McpAuthRefusal and MCP_CLIENT_FAMILIES). No
-// token, subject, client id or board identity goes near this, in keeping with every other event here.
+// token, subject, client id or board identity goes near this; only mcp_server_tool_call carries those.
 //
 // `route` separates the MCP endpoint from the board thumbnail route, which accepts the same OAuth
 // tokens: without it a burst of refused thumbnail requests would read as MCP clients being turned away.
@@ -458,6 +507,8 @@ const TOOL_HANDLERS = new Map<
 	[READ_PAGE_COMMENTS_TOOL_NAME, callReadPageCommentsTool],
 	[WRITE_COMMENT_TOOL_NAME, callWriteCommentTool],
 	[SEND_FEEDBACK_TOOL_NAME, callSendFeedbackTool],
+	[CREATE_IMAGE_UPLOAD_TOOL_NAME, callCreateImageUploadTool],
+	[ADD_IMAGE_TOOL_NAME, callAddImageTool],
 ])
 
 export async function mcpServer(
@@ -555,6 +606,7 @@ export async function mcpServer(
 			)
 		case 'tools/call': {
 			const toolName = rpcRequest.params?.name ?? ''
+			const caller = { userId: auth.userId, params: rpcRequest.params?.arguments }
 			const toolHandler = TOOL_HANDLERS.get(toolName)
 			if (!toolHandler) {
 				// The requested name is caller-controlled and unbounded, so telemetry records a bounded
@@ -563,6 +615,7 @@ export async function mcpServer(
 					tool: 'unknown',
 					reason: 'unknown_tool',
 					durationMs: 0,
+					...caller,
 				})
 				return jsonRpcError(
 					rpcRequest.id,
@@ -587,6 +640,7 @@ export async function mcpServer(
 					tool: toolName,
 					reason: 'unhandled_error',
 					durationMs: Date.now() - startedAt,
+					...caller,
 				})
 				throw error
 			}
@@ -596,6 +650,7 @@ export async function mcpServer(
 				tool: toolName,
 				reason: telemetryReason,
 				durationMs: Date.now() - startedAt,
+				...caller,
 			})
 			return jsonRpcResult(rpcRequest.id, withResultEnvelope(result, era))
 		}
@@ -1003,6 +1058,74 @@ async function callWriteCommentTool(
 	}
 }
 
+async function callCreateImageUploadTool(
+	argumentsValue: unknown,
+	request: Request,
+	env: Environment,
+	userId: string,
+	ctx?: ExecutionContext
+) {
+	const parsed = parseToolInput(() => parseCreateImageUploadInput(argumentsValue))
+	if (!parsed.ok) return parsed.result
+	const input = parsed.input
+
+	try {
+		const limited = await checkTabRateLimit(env, userId, mcpTelemetryWriter(env))
+		if (limited) return limited
+
+		const created = await createImageUpload(env, request as IRequest, userId, input)
+		if (!created.ok) return toolError(getAddImageRefusalMessage(created), created.reason)
+		return getCreateImageUploadResult(created.ticket)
+	} catch (error) {
+		return toolFailure(error, {
+			env,
+			request,
+			ctx,
+			surface: 'mcp_image',
+			extras: { boardId: input.boardId, mimeType: input.mimeType },
+			summary: 'Could not create the image upload',
+			recordAs: () => 'image_upload_error',
+		})
+	}
+}
+
+async function callAddImageTool(
+	argumentsValue: unknown,
+	request: Request,
+	env: Environment,
+	userId: string,
+	ctx?: ExecutionContext
+) {
+	const parsed = parseToolInput(() => parseAddImageInput(argumentsValue))
+	if (!parsed.ok) return parsed.result
+	const input = parsed.input
+
+	try {
+		// The budget every tool that goes through the board's durable object shares.
+		const limited = await checkTabRateLimit(env, userId, mcpTelemetryWriter(env))
+		if (limited) return limited
+
+		const added = await addImageForUser(env, userId, input)
+		if (!added.ok) return toolError(getAddImageRefusalMessage(added), added.reason)
+		const { ok: _ok, ...placed } = added
+		return getAddImageResult({
+			...placed,
+			url: `${getPublicOrigin(request as IRequest, env)}/f/${input.boardId}`,
+		})
+	} catch (error) {
+		return toolFailure(error, {
+			env,
+			request,
+			ctx,
+			surface: 'mcp_image',
+			// The url is something the caller typed, so it stays off the Sentry event.
+			extras: { boardId: input.boardId, source: input.source.kind },
+			summary: 'Could not add the image',
+			recordAs: () => 'image_write_error',
+		})
+	}
+}
+
 async function callSendFeedbackTool(
 	argumentsValue: unknown,
 	request: Request,
@@ -1028,6 +1151,7 @@ async function callSendFeedbackTool(
 		const userAgent = request.headers.get('user-agent')
 		await sendMcpFeedback(env, input, {
 			userId,
+			...(await lookUpFeedbackAdmin(env, userId)),
 			agentClient: getMcpAgentClient(clientId),
 			clientId,
 			userAgent,

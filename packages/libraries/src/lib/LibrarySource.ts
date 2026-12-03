@@ -85,7 +85,7 @@ export interface TLNewLibraryItem {
 	content: TLLibraryItemContent
 	/**
 	 * A rendered preview, or a light and a dark one for an app with both modes. Leave it out and the
-	 * UI shows a placeholder.
+	 * UI renders one from the item's content when the item is shown, with its name in the meantime.
 	 */
 	thumbnail?: TLLibraryThumbnail<Blob>
 	/** Stored on the item as its `meta`, e.g. the category it had in the pack it was copied from. */
@@ -163,10 +163,11 @@ export interface LibrarySource {
 	/**
 	 * Fetches a library's items, for a source that lists them only once they are fetched, e.g. from
 	 * a download per library. The panel calls it for each library whose items it is about to show:
-	 * an unfolded section, and every library while a search is active. Only that library's items:
-	 * the libraries inside it load their own when the panel asks. Called again on each of
-	 * those, so return straight away once the items are fetched or being fetched. Failures are the
-	 * source's to report. Optional: a source that lists its items straight away leaves it out.
+	 * an unfolded section once it comes near the panel's scrolled view, and every library while a
+	 * search is active. Only that library's items: the libraries inside it load their own when the
+	 * panel asks. Called again on each of those, so return straight away once the items are fetched
+	 * or being fetched. Failures are the source's to report. Optional: a source that lists its items
+	 * straight away leaves it out.
 	 */
 	loadItems?(libraryId: TLLibraryId): void
 	/**
