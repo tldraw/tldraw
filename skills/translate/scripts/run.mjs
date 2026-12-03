@@ -43,6 +43,8 @@ const ENTRIES_PER_CALL = {
 const TOOLS = { backtranslate: '' }
 // One call may never spend more than this, whatever budget is left.
 const MAX_CALL_USD = 5
+// Below this a call can't do useful work, so it isn't started.
+const MIN_CALL_USD = 0.05
 
 const confidence = { type: 'string', enum: ['high', 'low'] }
 const entryId = {
@@ -257,24 +259,43 @@ function claudeArgs(model, budget, tools) {
 	return args
 }
 
-class Budget {
+/**
+ * Each call reserves its `--max-budget-usd` until it finishes, so calls in flight together can't
+ * spend more than the limit. Without this, four parallel calls each got the whole remainder and
+ * a $4 trial spent $4.64. When the remainder is reserved, a call waits for one to finish.
+ */
+export class Budget {
 	constructor(limit) {
 		this.limit = limit
 		this.spent = 0
+		this.reserved = 0
 		this.byPhase = {}
+		this.waiting = []
 	}
-	get remaining() {
-		return Math.max(0, this.limit - this.spent)
+	get available() {
+		return Math.max(0, this.limit - this.spent - this.reserved)
 	}
-	add(phase, usd) {
+	/** Resolves to the amount reserved, or 0 when the budget is spent. */
+	async reserve(max) {
+		while (this.available < MIN_CALL_USD && this.reserved > 0) {
+			await new Promise((resolvePromise) => this.waiting.push(resolvePromise))
+		}
+		const amount = Math.min(max, this.available)
+		if (amount < MIN_CALL_USD) return 0
+		this.reserved += amount
+		return amount
+	}
+	settle(reserved, phase, usd) {
+		this.reserved -= reserved
 		this.spent += usd
 		this.byPhase[phase] = (this.byPhase[phase] ?? 0) + usd
+		for (const wake of this.waiting.splice(0)) wake()
 	}
 }
 
-function callClaude({ phase, prompt, cwd, budget }) {
-	const allowance = Math.min(MAX_CALL_USD, budget.remaining)
-	if (allowance < 0.05) return Promise.resolve(null)
+async function callClaude({ phase, prompt, cwd, budget }) {
+	const allowance = await budget.reserve(MAX_CALL_USD)
+	if (!allowance) return null
 	const args = [
 		...claudeArgs(MODELS[phase], allowance, TOOLS[phase] ?? 'Read,Grep,Glob'),
 		'--json-schema',
@@ -294,10 +315,11 @@ function callClaude({ phase, prompt, cwd, budget }) {
 			try {
 				result = JSON.parse(stdout)
 			} catch {
+				budget.settle(allowance, phase, 0)
 				console.error(`[${phase}] unreadable output: ${(stderr || stdout).slice(0, 300)}`)
 				return resolvePromise(null)
 			}
-			budget.add(phase, result.total_cost_usd ?? 0)
+			budget.settle(allowance, phase, result.total_cost_usd ?? 0)
 			if (result.is_error || !result.structured_output) {
 				console.error(`[${phase}] failed: ${String(result.result ?? result.subtype).slice(0, 300)}`)
 				return resolvePromise(null)

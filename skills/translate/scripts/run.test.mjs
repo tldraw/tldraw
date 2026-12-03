@@ -4,7 +4,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
-import { run } from './run.mjs'
+import { Budget, run } from './run.mjs'
 import { plan } from './translation-state.mjs'
 
 // Stands in for `claude -p`: answers each phase from the input in the prompt. It fails the
@@ -251,4 +251,26 @@ test('score mode back-translates and scores unverified entries without changing 
 		}
 	)
 	assert.match(readFileSync(join(out, 'summary.md'), 'utf8'), /sdk:pl:copy` 3: "Copy" → "Kopiuj"/)
+})
+
+test('parallel calls never reserve more than the budget, and wait for one to finish', async () => {
+	const budget = new Budget(1)
+	// Each spends everything it was allowed, the worst case for --max-budget-usd.
+	const call = async () => {
+		const amount = await budget.reserve(5)
+		if (!amount) return 0
+		await new Promise((r) => setTimeout(r, 5))
+		budget.settle(amount, 'score', amount)
+		return amount
+	}
+	await Promise.all([call(), call(), call(), call()])
+	assert.equal(budget.spent, 1)
+	assert.equal(budget.reserved, 0)
+
+	const cheap = new Budget(1)
+	const first = await cheap.reserve(5)
+	const second = cheap.reserve(5)
+	// The first call actually spent little, so the second gets what's left.
+	cheap.settle(first, 'score', 0.25)
+	assert.equal(await second, 0.75)
 })
