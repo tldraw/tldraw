@@ -652,17 +652,13 @@ export class Store<R extends UnknownRecord = UnknownRecord, Props = unknown> {
 		// Before `add`: a write an interceptor makes is kept at a later version, and dropping
 		// after it would lose that write.
 		if (this.uncommitted.length > 0) this.dropUncommittedFrom(version)
-		if (
-			this.commitListeners.size > 0 &&
-			!this.isMergingRemoteChanges &&
-			!this.isSettlingRemoteChanges
-		) {
+		if (this.commitListeners.size > 0 && this.remotePhase === null) {
 			this.keepForCommit(changes, version)
 		}
 		this.historyAccumulator.add(
 			{
 				changes,
-				source: this.isMergingRemoteChanges ? 'remote' : 'user',
+				source: this.remotePhase === 'merging' ? 'remote' : 'user',
 			},
 			version
 		)
@@ -776,7 +772,7 @@ export class Store<R extends UnknownRecord = UnknownRecord, Props = unknown> {
 			// Iterate through all records, creating, updating or removing as needed
 			let record: R
 
-			const source = this.isMergingRemoteChanges ? 'remote' : 'user'
+			const source = this.remotePhase === 'merging' ? 'remote' : 'user'
 
 			for (let i = 0, n = records.length; i < n; i++) {
 				record = records[i]
@@ -867,7 +863,7 @@ export class Store<R extends UnknownRecord = UnknownRecord, Props = unknown> {
 	remove(ids: IdOf<R>[]): void {
 		this.atomic(() => {
 			const toDelete = new Set<IdOf<R>>(ids)
-			const source = this.isMergingRemoteChanges ? 'remote' : 'user'
+			const source = this.remotePhase === 'merging' ? 'remote' : 'user'
 
 			if (this.sideEffects.isEnabled()) {
 				for (const id of ids) {
@@ -1201,11 +1197,11 @@ export class Store<R extends UnknownRecord = UnknownRecord, Props = unknown> {
 		}
 	}
 
-	private isMergingRemoteChanges = false
-	// While the side effects of a remote merge run. Their writes are 'user' changes (sync sends
-	// them), but a commit listener must not see them: a rollback would also undo the remote
+	// 'merging': the remote changes are applied; their writes are 'remote' changes.
+	// 'settling': the side effects of a remote merge run. Their writes are 'user' changes (sync
+	// sends them), but a commit listener must not see them: a rollback would also undo the remote
 	// changes, which the client would then never get again.
-	private isSettlingRemoteChanges = false
+	private remotePhase: 'merging' | 'settling' | null = null
 
 	/**
 	 * Merge changes from a remote source. Changes made within the provided function
@@ -1224,7 +1220,7 @@ export class Store<R extends UnknownRecord = UnknownRecord, Props = unknown> {
 	 * @public
 	 */
 	mergeRemoteChanges(fn: () => void) {
-		if (this.isMergingRemoteChanges) {
+		if (this.remotePhase === 'merging') {
 			return fn()
 		}
 
@@ -1476,14 +1472,12 @@ export class Store<R extends UnknownRecord = UnknownRecord, Props = unknown> {
 			this._isInAtomicOp = true
 
 			if (isMergingRemoteChanges) {
-				this.isMergingRemoteChanges = true
+				this.remotePhase = 'merging'
 			}
 
 			try {
 				const result = fn()
-				this.isMergingRemoteChanges = false
-
-				this.isSettlingRemoteChanges = isMergingRemoteChanges
+				this.remotePhase = isMergingRemoteChanges ? 'settling' : null
 				this.flushAtomicCallbacks(isMergingRemoteChanges)
 
 				return result
@@ -1491,8 +1485,7 @@ export class Store<R extends UnknownRecord = UnknownRecord, Props = unknown> {
 				this.pendingAfterEvents = null
 				this.sideEffects.setIsEnabled(prevSideEffectsEnabled)
 				this._isInAtomicOp = false
-				this.isMergingRemoteChanges = false
-				this.isSettlingRemoteChanges = false
+				this.remotePhase = null
 			}
 		})
 	}
@@ -1500,7 +1493,7 @@ export class Store<R extends UnknownRecord = UnknownRecord, Props = unknown> {
 	/** @internal */
 	addHistoryInterceptor(fn: (entry: HistoryEntry<R>, source: ChangeSource) => void) {
 		return this.historyAccumulator.addInterceptor((entry) =>
-			fn(entry, this.isMergingRemoteChanges ? 'remote' : 'user')
+			fn(entry, this.remotePhase === 'merging' ? 'remote' : 'user')
 		)
 	}
 }

@@ -108,7 +108,7 @@ A 4000px-wide photo zoomed out to take up 200px on screen has a screen scale of 
 
 **Built-in shape simplifications**
 
-The built-in shapes reduce rendering complexity at low zoom levels. Sticky notes drop their box shadow in favor of a plain bottom border. Dashed and dotted freehand strokes render as solid lines. The hatch pattern fill switches to a solid fallback color. Text outlines turn off below the `textShadowLod` threshold (default 0.35) to reduce compositing cost, and are always off on Safari.
+The built-in shapes reduce rendering complexity at low zoom levels. Sticky notes drop their box shadow in favor of a plain bottom border. Dashed and dotted freehand strokes render as solid lines. The hatch pattern fill switches to a solid fallback color.
 
 These transitions use [Editor#getEfficientZoomLevel](?) so they stay stable during camera movement rather than updating every frame. Custom shapes can use the same technique. See [Simplify at small sizes](#simplify-at-small-sizes) below.
 
@@ -195,7 +195,6 @@ Several [editor options](/sdk-features/options) affect performance:
 | `debouncedZoom`          | `true`  | Use stable zoom during camera movement           |
 | `debouncedZoomThreshold` | 500     | Shape count above which debounced zoom activates |
 | `maxShapesPerPage`       | 4000    | Maximum shapes allowed per page                  |
-| `textShadowLod`          | 0.35    | Zoom threshold below which text shadows disable  |
 
 ```tsx
 import { Tldraw } from 'tldraw'

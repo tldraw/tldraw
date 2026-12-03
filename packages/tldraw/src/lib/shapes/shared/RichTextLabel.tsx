@@ -11,7 +11,6 @@ import {
 	useReactor,
 	useValue,
 } from '@tldraw/editor'
-import classNames from 'classnames'
 import React, { useMemo } from 'react'
 import { openLink } from '../../utils/openLink'
 import {
@@ -51,7 +50,6 @@ export interface RichTextLabelProps {
 	textHeight?: number
 	padding?: number
 	hasCustomTabBehavior?: boolean
-	showTextOutline?: boolean
 }
 
 /**
@@ -81,7 +79,6 @@ export const RichTextLabel = React.memo(function RichTextLabel({
 	textWidth,
 	textHeight,
 	hasCustomTabBehavior,
-	showTextOutline = true,
 }: RichTextLabelProps) {
 	const editor = useEditor()
 	const fontCheckboxStyle = useValue(
@@ -218,10 +215,7 @@ export const RichTextLabel = React.memo(function RichTextLabel({
 	const cssPrefix = classNamePrefix || 'tl-text'
 	return (
 		<div
-			className={classNames(
-				`${cssPrefix}-label tl-text-wrapper tl-rich-text-wrapper`,
-				showTextOutline ? 'tl-text__outline' : 'tl-text__no-outline'
-			)}
+			className={`${cssPrefix}-label tl-text-wrapper tl-rich-text-wrapper`}
 			aria-hidden={!isEditing}
 			data-hastext={!isEmpty}
 			data-isediting={isEditing}
@@ -313,7 +307,6 @@ export interface RichTextSVGProps {
 	wrap?: boolean
 	labelColor: string
 	padding: number
-	showTextOutline?: boolean
 }
 
 /**
@@ -333,7 +326,6 @@ export function RichTextSVG({
 	wrap,
 	labelColor,
 	padding,
-	showTextOutline = true,
 }: RichTextSVGProps) {
 	const editor = useEditor()
 	const html = renderHtmlFromRichText(editor, richText)
@@ -368,7 +360,6 @@ export function RichTextSVG({
 		wordWrap: 'break-word' as const,
 		overflowWrap: 'break-word' as const,
 		whiteSpace: 'pre-wrap',
-		textShadow: showTextOutline ? 'var(--tl-text-outline)' : 'none',
 		tabSize: 'var(--tl-tab-size, 2)',
 	}
 
@@ -378,10 +369,7 @@ export function RichTextSVG({
 			y={bounds.minY}
 			width={bounds.w}
 			height={bounds.h}
-			className={classNames(
-				'tl-export-embed-styles tl-rich-text tl-rich-text-svg',
-				showTextOutline ? 'tl-text__outline' : 'tl-text__no-outline'
-			)}
+			className="tl-export-embed-styles tl-rich-text tl-rich-text-svg"
 		>
 			<div style={wrapperStyle}>
 				<div dangerouslySetInnerHTML={{ __html: html }} style={style} />

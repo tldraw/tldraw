@@ -18,7 +18,7 @@ import {
 } from '../../config'
 import { TabRenderOutcome } from '../../tabRenderBroker'
 import { Environment } from '../../types'
-import { hasReadAccessToFile } from '../../utils/tla/getAuth'
+import { getAdminEmail, hasReadAccessToFile } from '../../utils/tla/getAuth'
 import {
 	CLUSTER_INFO_MAX_IDS,
 	COMMENT_QUEUED_NOTE,
@@ -36,6 +36,7 @@ import { getPublishedFileInfo, getPublishedRoomSnapshot } from './getPublishedFi
 import { getSharedFileInfo, getSharedFileRoomSnapshot } from './getSharedFile'
 import { listWorkspacesForUser } from './listWorkspaces'
 import { authenticateMcpRequest } from './mcpAuth'
+import { addImageForUser, createImageUpload } from './mcpImages'
 import {
 	getMcpAgentClient,
 	normalizeMcpClient,
@@ -72,7 +73,10 @@ vi.mock('./getSharedFile', async (importOriginal) => ({
 
 // The board access check is a Postgres read. Mocked here so these tests stay about what the tools do
 // with the answer; the check's own logic and the auth layer's are covered in getAuth and mcpAuth.
-vi.mock('../../utils/tla/getAuth', () => ({ hasReadAccessToFile: vi.fn() }))
+vi.mock('../../utils/tla/getAuth', () => ({
+	hasReadAccessToFile: vi.fn(),
+	getAdminEmail: vi.fn(async () => null),
+}))
 
 // The check hands back the row it read, so the resolution re-applies the gate to it rather than
 // dialling Postgres for the same row again. The granted row is derived from the id asked about, so it
@@ -112,6 +116,10 @@ vi.mock('./pageComments', () => ({
 	writeCommentForUser: vi.fn(),
 	readMentionableUsers: vi.fn(async () => []),
 }))
+
+// The upload route, the fetch and the room write are covered in mcpImages.test.ts and
+// mcpImage.test.ts; these tests are about the dispatch around them.
+vi.mock('./mcpImages', () => ({ addImageForUser: vi.fn(), createImageUpload: vi.fn() }))
 
 beforeEach(() => {
 	vi.mocked(authenticateMcpRequest).mockImplementation(async (request: any) => ({
@@ -470,6 +478,8 @@ describe('MCP server', () => {
 			'read_page_comments',
 			'write_comment',
 			'send_feedback',
+			'create_image_upload',
+			'add_image',
 		])
 	})
 })
@@ -528,15 +538,15 @@ describe('authentication', () => {
 		expect(hasReadAccessToFile).not.toHaveBeenCalled()
 	})
 
-	// The one number that matters most during a flag-gated rollout, and nothing recorded it: the
-	// per-call event is written by the tools/call dispatcher, which a refused request never reaches.
+	// The per-call event is written by the tools/call dispatcher, which a refused request never
+	// reaches, so the refusal needs its own.
 	it('records the refusal with its reason', async () => {
-		refuseAuth('not_allowlisted')
+		refuseAuth('invalid_token')
 		const env = makeEnv()
 
 		await mcpServer(makeRpcRequest('tools/list'), env)
 
-		expect(blobValuesOf(env, 'mcp_server_auth_refusal', 'reason')).toEqual(['not_allowlisted'])
+		expect(blobValuesOf(env, 'mcp_server_auth_refusal', 'reason')).toEqual(['invalid_token'])
 		expect(blobValuesOf(env, 'mcp_server_auth_refusal', 'route')).toEqual(['mcp'])
 		expect(datapointsNamed(env, TOOL_CALL_EVENT)).toEqual([])
 	})
@@ -1347,6 +1357,86 @@ describe('write_comment', () => {
 	})
 })
 
+describe('image tools', () => {
+	it('returns the upload ticket with how to use it', async () => {
+		vi.mocked(createImageUpload).mockResolvedValue({
+			ok: true,
+			ticket: {
+				uploadId: 'abc-shot-png',
+				uploadUrl: 'https://app.example/api/app/mcp/uploads/abc-shot-png?token=t',
+				method: 'PUT',
+				headers: { 'Content-Type': 'image/png' },
+				maxBytes: 10,
+				expiresAt: '2026-01-01T00:10:00.000Z',
+			},
+		})
+		const result = await callTool(
+			'create_image_upload',
+			{ boardId: 'board_abc', mimeType: 'image/png', name: 'shot.png' },
+			makeEnv(),
+			'user_abc'
+		)
+		expect(vi.mocked(createImageUpload).mock.calls[0].slice(2)).toEqual([
+			'user_abc',
+			{ boardId: 'board_abc', mimeType: 'image/png', name: 'shot.png' },
+		])
+		const ticket = JSON.parse(result.content[0].text)
+		expect(ticket).toMatchObject({ uploadId: 'abc-shot-png', method: 'PUT' })
+		expect(ticket.note).toContain('curl -T')
+	})
+
+	it('returns where the image landed, with a link to the board', async () => {
+		vi.mocked(addImageForUser).mockResolvedValue({
+			ok: true,
+			shapeId: 'shape:x',
+			pageId: 'page:a',
+			pageName: 'Cover',
+			x: 10,
+			y: 20,
+			w: 800,
+			h: 600,
+		})
+		const result = await callTool(
+			'add_image',
+			{ boardId: 'board_abc', uploadId: 'abc-shot-png', x: 10, y: 20 },
+			makeEnv(),
+			'user_abc'
+		)
+		expect(vi.mocked(addImageForUser).mock.calls[0].slice(1)).toEqual([
+			'user_abc',
+			{
+				boardId: 'board_abc',
+				source: { kind: 'upload', uploadId: 'abc-shot-png' },
+				pageId: null,
+				position: { x: 10, y: 20 },
+				w: null,
+				altText: null,
+			},
+		])
+		expect(JSON.parse(result.content[0].text)).toEqual({
+			shapeId: 'shape:x',
+			pageId: 'page:a',
+			pageName: 'Cover',
+			x: 10,
+			y: 20,
+			w: 800,
+			h: 600,
+			url: 'https://render.example/f/board_abc',
+		})
+	})
+
+	it('tells the model what went wrong when the image is refused', async () => {
+		vi.mocked(addImageForUser).mockResolvedValue({
+			ok: false,
+			reason: 'upload_not_found',
+			uploadId: 'nope',
+		})
+		const result = await callTool('add_image', { boardId: 'b', uploadId: 'nope' }, makeEnv())
+		expect(result.isError).toBe(true)
+		expect(result.content[0].text).toContain('No uploaded image for uploadId "nope"')
+	})
+})
+
 describe('send_feedback', () => {
 	const WEBHOOK = 'https://discord.example/api/webhooks/1/token'
 
@@ -1406,6 +1496,7 @@ describe('send_feedback', () => {
 						{ name: 'Agent', value: 'Claude Code, Claude Opus 5.5', inline: true },
 						{ name: 'Client', value: 'claude', inline: true },
 						{ name: 'User', value: '`user_1234wxyz`' },
+						{ name: 'isAdmin', value: 'false', inline: true },
 						{
 							name: 'Client id',
 							value: '`https://claude.ai/oauth/claude-code-client-metadata`',
@@ -1436,9 +1527,58 @@ describe('send_feedback', () => {
 			['Agent', 'Not given'],
 			['Client', 'Unrecognised'],
 			['User', '`user_default`'],
+			['isAdmin', 'false'],
 			['Client id', 'None'],
 			['User-Agent', 'None'],
 		])
+	})
+
+	it('marks an admin and names their email', async () => {
+		const fetchMock = stubDiscord()
+		vi.mocked(getAdminEmail).mockResolvedValueOnce('admin@tldraw.com')
+		const env = makeEnv({ DISCORD_MCP_FEEDBACK_WEBHOOK_URL: WEBHOOK })
+		await callTool('send_feedback', { message: 'Broken' }, env, 'user_admin')
+		expect(getAdminEmail).toHaveBeenCalledWith(env, 'user_admin')
+		const fields = postedPayload(fetchMock).embeds[0].fields
+		expect(fields.map((field: any) => [field.name, field.value]).slice(4, 7)).toEqual([
+			['User', '`user_admin`'],
+			['isAdmin', 'true'],
+			['Email', '`admin@tldraw.com`'],
+		])
+	})
+
+	it('still sends the report when the admin lookup fails', async () => {
+		const fetchMock = stubDiscord()
+		const reported = vi.spyOn(console, 'error').mockImplementation(() => {})
+		vi.mocked(getAdminEmail).mockRejectedValueOnce(new Error('Clerk is down'))
+		const env = makeEnv({ DISCORD_MCP_FEEDBACK_WEBHOOK_URL: WEBHOOK })
+		const result = await callTool('send_feedback', { message: 'Broken' }, env)
+		reported.mockRestore()
+		expect(JSON.parse(result.content[0].text)).toEqual({ sent: true, type: 'bug' })
+		const fields = postedPayload(fetchMock).embeds[0].fields
+		expect(fields.find((field: any) => field.name === 'isAdmin').value).toBe('unknown')
+		expect(fields.some((field: any) => field.name === 'Email')).toBe(false)
+	})
+
+	it('sends the report without waiting more than 2s on a slow admin lookup', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+		const reported = vi.spyOn(console, 'error').mockImplementation(() => {})
+		try {
+			const fetchMock = stubDiscord()
+			vi.mocked(getAdminEmail).mockReturnValueOnce(new Promise(() => {}))
+			const env = makeEnv({ DISCORD_MCP_FEEDBACK_WEBHOOK_URL: WEBHOOK })
+			const pending = callTool('send_feedback', { message: 'Broken' }, env)
+			await vi.advanceTimersByTimeAsync(1_999)
+			expect(fetchMock).not.toHaveBeenCalled()
+			await vi.advanceTimersByTimeAsync(1)
+			const result = await pending
+			expect(JSON.parse(result.content[0].text)).toEqual({ sent: true, type: 'bug' })
+			const fields = postedPayload(fetchMock).embeds[0].fields
+			expect(fields.find((field: any) => field.name === 'isAdmin').value).toBe('unknown')
+		} finally {
+			reported.mockRestore()
+			vi.useRealTimers()
+		}
 	})
 
 	it('tells a call proxied by the Codex app from a direct one by its User-Agent', async () => {
@@ -2152,7 +2292,7 @@ describe('apply_ops', () => {
 
 		const result = await callTool(
 			'apply_ops',
-			{ boardId: 'abc', ops: OPS, runId: 'run-1' },
+			{ boardId: 'abc', ops: OPS, runId: 'run-1', batchKey: 'key-1' },
 			makeEnv({ tab }),
 			'user_tab'
 		)
@@ -2160,7 +2300,7 @@ describe('apply_ops', () => {
 		expect(tab).toHaveBeenCalledWith('user_tab', {
 			mode: 'apply_ops',
 			ops: OPS,
-			attribution: { userId: 'user_tab', runId: 'run-1' },
+			attribution: { userId: 'user_tab', runId: 'run-1', batchKey: 'key-1' },
 		})
 		expect(JSON.parse(result.content[0].text)).toEqual({
 			pageId: 'page:a',
@@ -2204,11 +2344,16 @@ describe('apply_ops', () => {
 	// between "nothing happened" and "we don't know".
 	it.each<[TabRenderOutcome, string, boolean]>([
 		[{ status: 'no_tab' }, 'tab_not_open', false],
+		[{ status: 'tab_suspended' }, 'tab_suspended', false],
 		[{ status: 'reload_needed' }, 'tab_reload_needed', false],
 		[{ status: 'ack_timeout' }, 'tab_ack_timeout', false],
 		[{ status: 'declined', reason: 'read_only' }, 'tab_read_only', false],
 		[{ status: 'declined', reason: 'tab_hidden' }, 'tab_tab_hidden', false],
 		[{ status: 'declined', reason: 'apply_failed' }, 'tab_apply_failed', true],
+		[{ status: 'declined', reason: 'unconfirmed' }, 'tab_unconfirmed', true],
+		[{ status: 'declined', reason: 'already_applied' }, 'tab_already_applied', false],
+		[{ status: 'declined', reason: 'batch_unresolved' }, 'tab_batch_unresolved', false],
+		[{ status: 'declined', reason: 'batch_key_reused' }, 'tab_batch_key_reused', false],
 		[{ status: 'work_timeout' }, 'tab_work_timeout', true],
 	])('answers %j as %s', async (outcome, reason, mayHaveApplied) => {
 		const env = makeEnv({ tab: tabAnswering(outcome) })
@@ -2309,6 +2454,7 @@ describe('apply_ops', () => {
 		],
 		['a batch too large to send', { boardId: 'abc', ops: ['x'.repeat(2_000_000)] }, 'too large'],
 		['a bad runId', { boardId: 'abc', ops: OPS, runId: 7 }, 'runId'],
+		['a bad batchKey', { boardId: 'abc', ops: OPS, batchKey: '' }, 'batchKey'],
 	])('refuses %s without reaching a tab', async (_name, args, phrase) => {
 		const tab = openTab()
 
@@ -2660,6 +2806,37 @@ describe('protocol telemetry', () => {
 		expect(blobValuesOf(env, TOOL_CALL_EVENT, 'outcome')).toEqual(['ok'])
 		expect(blobValuesOf(env, TOOL_CALL_EVENT, 'reason')).toEqual(['none'])
 		expect(points[0].doubles![0]).toBeGreaterThanOrEqual(0)
+	})
+
+	it('records who called and the arguments they sent', async () => {
+		mockSharedBoard()
+		const env = makeEnv()
+		await callTool('get_board_info', { boardId: 'abc' }, env, 'user_a')
+		await callTool('get_nothing', { anything: 1 }, env, 'user_b')
+
+		expect(blobValuesOf(env, TOOL_CALL_EVENT, 'user')).toEqual(['user_a', 'user_b'])
+		expect(blobValuesOf(env, TOOL_CALL_EVENT, 'params')).toEqual([
+			'{"boardId":"abc"}',
+			'{"anything":1}',
+		])
+		expect(datapointsNamed(env, TOOL_CALL_EVENT)[0].doubles[1]).toBe('{"boardId":"abc"}'.length)
+	})
+
+	// Analytics Engine caps a datapoint's blobs at 16 KB, so arguments past that are cut to fit.
+	it('cuts oversized arguments on a character boundary and records their full size', async () => {
+		mockSharedBoard()
+		const env = makeEnv()
+		const args = { boardId: 'é'.repeat(20_000) }
+		await callTool('get_board_info', args, env)
+
+		const [params] = blobValuesOf(env, TOOL_CALL_EVENT, 'params')
+		const bytes = new TextEncoder().encode(params).byteLength
+		expect(bytes).toBeGreaterThan(14_990)
+		expect(bytes).toBeLessThanOrEqual(15_000)
+		expect(params).not.toContain('\uFFFD')
+		expect(datapointsNamed(env, TOOL_CALL_EVENT)[0].doubles[1]).toBe(
+			new TextEncoder().encode(JSON.stringify(args)).byteLength
+		)
 	})
 
 	// The info tools do reach the request-level event, recording cache:none rather than a hit or a
