@@ -5,6 +5,7 @@ import {
 	type TLCommentThread,
 	type TLOnBeforeCommit,
 	type TLRecord,
+	type TLRecordReader,
 	type TLRejection,
 } from 'tldraw'
 
@@ -12,21 +13,19 @@ import {
 // that has the student's name. In a real app, load roles from your database.
 const TEACHER = 'teacher'
 
-type Get = (id: string) => TLRecord | undefined
-
 // [1]
-function getPageId(record: TLRecord, getParent: Get): string | null {
+function getPageId(record: TLRecord, records: TLRecordReader<TLRecord>): string | null {
 	let current: TLRecord | undefined = record
 	while (current?.typeName === 'shape') {
 		if (current.parentId.startsWith('page:')) {
 			return current.parentId
 		}
-		current = getParent(current.parentId)
+		current = records.get(current.parentId)
 	}
 	return null
 }
 
-// [4]
+// [3]
 function getCommentOwner(record: TLRecord): string | null {
 	// The room is typed for TLRecord, but with commenting on it also holds comment records.
 	const r = record as TLRecord | TLComment | TLCommentThread | TLCommentReaction
@@ -42,7 +41,7 @@ function getCommentOwner(record: TLRecord): string | null {
 	}
 }
 
-// [5]
+// [4]
 function withoutPlacement(record: TLRecord) {
 	const {
 		anchor: _anchor,
@@ -68,7 +67,8 @@ function checkCommentUpdate(from: TLRecord, to: TLRecord, userId: string): TLRej
 export function onBeforeCommit({
 	diff,
 	userId,
-	get,
+	before,
+	after,
 }: Parameters<TLOnBeforeCommit>[0]): TLRejection | null {
 	if (!userId) {
 		return { reason: 'Sign in to edit' }
@@ -77,26 +77,17 @@ export function onBeforeCommit({
 		return null
 	}
 
-	// [2]
-	const getAfter: Get = (id) => {
-		const key = id as TLRecord['id']
-		if (diff.removed[key]) {
-			return undefined
-		}
-		return diff.added[key] ?? diff.updated[key]?.[1] ?? get(id)
-	}
-
 	function canChangeShapeOn(pageId: string | null) {
-		const page = pageId ? get(pageId) : undefined
+		const page = pageId ? before.get(pageId) : undefined
 		return page?.typeName === 'page' && page.name === userId
 	}
 
-	// [3]
+	// [2]
 	for (const record of Object.values(diff.added)) {
 		if (record.typeName === 'page') {
 			return { reason: 'Only the teacher can add pages' }
 		}
-		if (record.typeName === 'shape' && !canChangeShapeOn(getPageId(record, getAfter))) {
+		if (record.typeName === 'shape' && !canChangeShapeOn(getPageId(record, after))) {
 			return { reason: 'You can only draw on your own page' }
 		}
 	}
@@ -112,10 +103,10 @@ export function onBeforeCommit({
 			return { reason: 'Only the teacher can change pages' }
 		}
 		if (from.typeName === 'shape') {
-			if (!canChangeShapeOn(getPageId(from, get))) {
+			if (!canChangeShapeOn(getPageId(from, before))) {
 				return { reason: 'You can only change shapes on your own page' }
 			}
-			if (!canChangeShapeOn(getPageId(to, getAfter))) {
+			if (!canChangeShapeOn(getPageId(to, after))) {
 				return { reason: 'You can only move shapes to your own page' }
 			}
 		}
@@ -124,7 +115,7 @@ export function onBeforeCommit({
 		if (record.typeName === 'page') {
 			return { reason: 'Only the teacher can delete pages' }
 		}
-		if (record.typeName === 'shape' && !canChangeShapeOn(getPageId(record, get))) {
+		if (record.typeName === 'shape' && !canChangeShapeOn(getPageId(record, before))) {
 			return { reason: 'You can only delete shapes on your own page' }
 		}
 	}
@@ -137,18 +128,14 @@ A shape's page is the first page among its ancestors. A shape can be inside a fr
 so walk up the parents.
 
 [2]
-`get` reads the document before the change. A new or moved shape can have a parent that the same
-change adds, so the page after the change has to be found in the diff first.
-
-[3]
 Check both sides of an update. Otherwise a student could move a shape from another page onto
 their own page, or from their page onto another page.
 
-[4]
+[3]
 Comments belong to their author. A student can change only their own threads, comments and
 reactions. This example checks only updates.
 
-[5]
+[4]
 A comment pinned to a shape follows the shape. When a user moves the shape to another page, or
 deletes it, the commenting package moves the thread and its comments in the same change (it
 rewrites `anchor` and `pageId`). The student did not edit the comment, but the change still
