@@ -437,7 +437,17 @@ async function writeContextNotes(root, keys, budget, concurrency, log) {
 
 export async function run(
 	root,
-	{ mode, locales, budget: budgetUsd, out, concurrency = 4, limit: maxMessages, log = console.log, validate }
+	{
+		mode,
+		locales,
+		budget: budgetUsd,
+		out,
+		concurrency = 4,
+		limit: maxMessages,
+		log = console.log,
+		validate,
+		regenerate,
+	}
 ) {
 	if (!['incremental', 'full-review', 'score'].includes(mode)) {
 		throw new Error(`Unsupported mode "${mode}" (incremental, full-review or score)`)
@@ -449,8 +459,16 @@ export async function run(
 	// Every unverified entry has had a full review that held it back (low confidence). Incremental
 	// runs leave them out, or each weekly run would pay to review the same ~7,000 again and could
 	// run out of budget before reaching new strings.
+	// `regenerate` ({ project, locale, key, reason }[], full review only) narrows the run to those
+	// entries and skips their triage: they are already known to be wrong, for `reason`.
+	const regenerating = new Map((regenerate ?? []).map((e) => [idOf(e), e.reason ?? '']))
+	if (regenerate && mode !== 'full-review') throw new Error('regenerate needs full-review mode')
 	const pending =
-		mode === 'incremental' ? state.entries.filter((e) => e.reason !== 'unverified') : state.entries
+		mode === 'incremental'
+			? state.entries.filter((e) => e.reason !== 'unverified')
+			: regenerate
+				? state.entries.filter((e) => regenerating.has(idOf(e)))
+				: state.entries
 	// --limit keeps the first n messages, for a cheap trial run.
 	const keep = maxMessages ? new Set([...new Set(pending.map(messageId))].slice(0, maxMessages)) : null
 	const work = keep ? pending.filter((e) => keep.has(messageId(e))) : pending
@@ -480,10 +498,10 @@ export async function run(
 
 	const dispositions = []
 	const glossaryUpdates = {}
-	const rejected = new Map()
+	const rejected = new Map(regenerating)
 
 	// Triage: judge existing text first, so correct translations cost one review and no generation.
-	const existing = work.filter((e) => e.translation !== null)
+	const existing = work.filter((e) => e.translation !== null && !rejected.has(idOf(e)))
 	log(`triage: ${existing.length} existing translations`)
 	await pool(batchByMessage(existing, ENTRIES_PER_CALL.triage), concurrency, async (batch) => {
 		const payload = {
@@ -570,8 +588,12 @@ export async function run(
 	writeFileSync(join(out, 'summary.json'), JSON.stringify({ ...summary, budget: costs() }, null, 2) + '\n')
 	const result = { entries: dispositions, glossary: glossaryUpdates }
 	writeFileSync(join(out, 'dispositions.json'), JSON.stringify(result, null, 2) + '\n')
-	// A missing translation shows in English, so unsure text beats none; it stays unverified.
-	const applied = apply(root, result, { acceptLow: 'missing', ...(validate ? { validate } : {}) })
+	// A missing translation shows in English, so unsure text beats none; it stays unverified. So
+	// does text replacing a translation already judged wrong.
+	const applied = apply(root, result, {
+		acceptLow: regenerate ? 'all' : 'missing',
+		...(validate ? { validate } : {}),
+	})
 	writeFileSync(join(out, 'unresolved.json'), JSON.stringify(applied.unresolved, null, 2) + '\n')
 
 	const decided = new Set(dispositions.map(idOf))

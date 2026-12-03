@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { Budget, run } from './run.mjs'
+import { accept, regenerate } from './scores.mjs'
 import { plan } from './translation-state.mjs'
 
 // Stands in for `claude -p`: answers each phase from the input in the prompt. It fails the
@@ -42,7 +43,7 @@ process.stdin.on('data', (d) => (stdin += d)).on('end', () => {
 	} else {
 		output = { entries: each((m, locale, l) => m.key === 'paste' && locale === 'pl'
 			? { project: m.project, locale, key: m.key, decision: 'revise', text: 'Wklej', confidence: 'high', reason: 'Imperative' }
-			: { project: m.project, locale, key: m.key, decision: 'accept', confidence: m.project === 'dotcom' && locale === 'pl' ? 'low' : 'high' }) }
+			: { project: m.project, locale, key: m.key, decision: 'accept', confidence: (m.project === 'dotcom' || m.key === 'copy') && locale === 'pl' ? 'low' : 'high' }) }
 	}
 	process.stdout.write(JSON.stringify({ is_error: false, total_cost_usd: 0.01, structured_output: output }))
 })
@@ -273,4 +274,68 @@ test('parallel calls never reserve more than the budget, and wait for one to fin
 	// The first call actually spent little, so the second gets what's left.
 	cheap.settle(first, 'score', 0.25)
 	assert.equal(await second, 0.75)
+})
+
+const scored = (locale, key, score, english, translation, extra = {}) => ({
+	project: 'sdk',
+	locale,
+	key,
+	score,
+	english,
+	translation,
+	backTranslation: english,
+	...extra,
+})
+
+test('accepting scores records unchanged high scorers and skips stale and lower ones', (t) => {
+	const root = fixture(t)
+	const result = accept(root, [
+		scored('es', 'copy', 9, 'Copy', 'Copiar'),
+		// Edited after it was scored, so the score no longer applies.
+		scored('es', 'cut', 9, 'Cut', 'Recortar'),
+		scored('pl', 'copy', 5, 'Copy', 'Kopiuj'),
+	])
+	assert.deepEqual(result, { accepted: 1, stale: 1 })
+	const reasons = Object.fromEntries(
+		plan(root, ['es', 'pl'], { includeCurrent: true }).entries.map((e) => [`${e.locale}:${e.key}`, e.reason])
+	)
+	assert.deepEqual(
+		{ esCopy: reasons['es:copy'], esCut: reasons['es:cut'], plCopy: reasons['pl:copy'] },
+		{ esCopy: 'current', esCut: 'unverified', plCopy: 'unverified' }
+	)
+})
+
+test('regenerating scores replaces low scorers without triage, even at low confidence', async (t) => {
+	const root = fixture(t)
+	const out = join(root, '..', `${root.split('/').pop()}-out`)
+	t.after(() => rmSync(out, { recursive: true, force: true }))
+	process.env.CLAUDE_BIN = join(root, 'bin/claude')
+	t.after(() => delete process.env.CLAUDE_BIN)
+
+	const summary = await regenerate(
+		root,
+		[
+			scored('es', 'cut', 2, 'Cut', 'Cortar', { problem: 'Reads as cutting material' }),
+			scored('pl', 'copy', 3, 'Copy', 'Kopiuj', { problem: 'Reads as a noun' }),
+			scored('es', 'copy', 9, 'Copy', 'Copiar'),
+		],
+		{ budget: 1, out, log: () => {}, validate: () => ({}) }
+	)
+
+	const read = (path) => JSON.parse(readFileSync(join(root, path), 'utf8'))
+	assert.deepEqual(read('assets/translations/es.json'), { copy: 'Copiar', cut: 'Cut-es' })
+	// The reviewer was unsure of the new text, but the old was judged wrong, so it's written.
+	assert.deepEqual(read('assets/translations/pl.json'), { copy: 'Copy-pl' })
+	const reasons = Object.fromEntries(
+		plan(root, ['es', 'pl'], { includeCurrent: true }).entries.map((e) => [`${e.locale}:${e.key}`, e.reason])
+	)
+	assert.deepEqual(
+		{ esCut: reasons['es:cut'], plCopy: reasons['pl:copy'], esCopy: reasons['es:copy'] },
+		{ esCut: 'current', plCopy: 'unverified', esCopy: 'unverified' }
+	)
+	assert.deepEqual(
+		{ pending: summary.pending, applied: summary.applied, writtenUnverified: summary.writtenUnverified, stale: summary.stale },
+		{ pending: 2, applied: 2, writtenUnverified: 1, stale: 0 }
+	)
+	assert.equal(summary.budget.byPhase.triage, undefined)
 })
