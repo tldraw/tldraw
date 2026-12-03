@@ -991,7 +991,11 @@ function applyOp(ctx: OpContext, op: CanvasOp, index: number): OpResult {
 				{ kind: 'label', text: op.text, color: op.color, size, id: op.id },
 				{ x: target.x, y: target.y - 10_000 }
 			)
-			if (targetId && labelFitsInside(editor, targetId, measured)) {
+			// Centring inside an empty shape is only a default: an explicit side, gap or arrow asks for
+			// a callout outside, and overriding it lays the label over whatever the shape contains.
+			const placementIsOpen =
+				(op.side === undefined || op.side === 'auto') && op.gap === undefined && op.arrow !== true
+			if (targetId && placementIsOpen && labelFitsInside(editor, targetId, measured)) {
 				const label = rectOf(editor, labelId)
 				moveTo(
 					ctx,
@@ -1002,7 +1006,7 @@ function applyOp(ctx: OpContext, op: CanvasOp, index: number): OpResult {
 				return ok(
 					[labelId],
 					`label "${op.text}" centred inside ${fromShapeId(targetId)} at ${fmt(rectOf(editor, labelId))}, without an arrow`,
-					`placed inside because the padded label fits and the target has no text of its own${wantArrow ? '; omitted the requested arrow' : ''}`
+					`placed inside because the padded label fits and the target has no text of its own`
 				)
 			}
 			const gap = op.gap ?? (wantArrow ? (isPoint ? 60 : 40) : 16)

@@ -8,6 +8,7 @@ import { TldrawUiButton } from './Button/TldrawUiButton'
 import { TldrawUiButtonIcon } from './Button/TldrawUiButtonIcon'
 import { TldrawUiButtonLabel } from './Button/TldrawUiButtonLabel'
 import { TldrawUiIcon } from './TldrawUiIcon'
+import { useShowTooltips } from './TldrawUiTooltip'
 
 const messages = defineMessages({
 	uiChecked: { id: 'ui.checked', defaultMessage: 'Checked' },
@@ -73,6 +74,11 @@ export interface TLUiDropdownMenuContentProps {
 	sideOffset?: number
 	alignOffset?: number
 	collisionPadding?: number
+	/**
+	 * Called as the menu closes, before focus returns to its trigger. Call `preventDefault()` on the
+	 * event to leave focus where it is.
+	 */
+	onCloseAutoFocus?(event: Event): void
 	children: ReactNode
 }
 
@@ -84,6 +90,7 @@ export function TldrawUiDropdownMenuContent({
 	sideOffset = 8,
 	alignOffset = 8,
 	collisionPadding = 4,
+	onCloseAutoFocus,
 	children,
 }: TLUiDropdownMenuContentProps) {
 	const container = useContainer()
@@ -97,6 +104,7 @@ export function TldrawUiDropdownMenuContent({
 				align={align}
 				alignOffset={alignOffset}
 				collisionPadding={collisionPadding}
+				onCloseAutoFocus={onCloseAutoFocus}
 			>
 				{children}
 			</_DropdownMenu.Content>
@@ -244,10 +252,12 @@ export interface TLUiDropdownMenuCheckboxItemProps {
 export function TldrawUiDropdownMenuCheckboxItem({
 	children,
 	onSelect,
+	title,
 	...rest
 }: TLUiDropdownMenuCheckboxItemProps) {
 	const msg = useTranslation()
 	const dir = useDirection()
+	const showTooltips = useShowTooltips()
 
 	return (
 		<_DropdownMenu.CheckboxItem
@@ -257,6 +267,7 @@ export function TldrawUiDropdownMenuCheckboxItem({
 				onSelect?.(e)
 				preventDefault(e)
 			}}
+			title={showTooltips ? title : undefined}
 			{...rest}
 		>
 			<div className="tlui-button__checkbox__indicator">
