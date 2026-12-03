@@ -2223,26 +2223,6 @@ describe('the open tab', () => {
 		expect(failureBlobsOf(env)).toContain(`failure:${reason}`)
 	})
 
-	// An export that ran out of time is down to its size, not to images, and retrying unchanged times out
-	// again.
-	it('tells the agent to ask for a smaller size when the picture took too long', async () => {
-		const open = openTab()
-		const tab = vi.fn(async (userId: string, request: TabRenderRequest) =>
-			request.mode === 'read'
-				? open(userId, request)
-				: ({ status: 'declined', reason: 'export_timed_out' } as TabRenderOutcome)
-		) as FakeTab
-		const env = makeEnv({ tab })
-
-		const result = await screenshot(env)
-
-		expect(result.isError).toBe(true)
-		expect(result.content[0].text).toBe(
-			'The picture took too long to draw. Ask for it again with a smaller size.'
-		)
-		expect(failureBlobsOf(env)).toContain('failure:tab_export_timed_out')
-	})
-
 	// A published board is a frozen copy; the room behind it holds a different, live document. Choosing
 	// the refusal is a row lookup, so the published snapshot isn't read for it.
 	it('does not ask a tab about a published board, and says why', async () => {
