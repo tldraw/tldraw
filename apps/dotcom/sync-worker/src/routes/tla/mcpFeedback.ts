@@ -4,6 +4,10 @@ import { FeedbackInput, FeedbackType } from './boardTools'
 /** Who sent the feedback, as the server sees it rather than as the agent describes itself. */
 export interface FeedbackSender {
 	userId: string
+	/** A verified @tldraw.com account, by the same rule as the admin routes. Null if Clerk failed or timed out. */
+	isAdmin: boolean | null
+	/** Set only for admins: other users' emails stay out of the channel. */
+	adminEmail: string | null
 	/** The app we recognise from the OAuth client id, such as `claude`, or null. */
 	agentClient: string | null
 	/** The OAuth client id itself: for an unrecognised client, the only way to tell which it was. */
@@ -103,6 +107,14 @@ export function getFeedbackPayload(env: Environment, input: FeedbackInput, sende
 		{ name: 'Client', value: sender.agentClient ?? 'Unrecognised', inline: true },
 		// The full id, so the team can find the account to follow up or reproduce. The channel is internal.
 		{ name: 'User', value: codeValue(sender.userId) },
+		{
+			name: 'isAdmin',
+			value: sender.isAdmin === null ? 'unknown' : String(sender.isAdmin),
+			inline: true,
+		},
+		...(sender.isAdmin
+			? [{ name: 'Email', value: codeValue(sender.adminEmail), inline: true }]
+			: []),
 		{ name: 'Client id', value: codeValue(sender.clientId) },
 		{ name: 'User-Agent', value: codeValue(sender.userAgent) },
 	]

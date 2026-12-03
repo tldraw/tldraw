@@ -96,17 +96,32 @@ class Transaction {
 		const callbacks = this.abortCallbacks
 		this.abortCallbacks = null
 		this.commitCallbacks = null
-		try {
-			if (callbacks) {
-				for (let i = callbacks.length - 1; i >= 0; i--) callbacks[i]()
+		let failure: { error: unknown } | null = null
+		if (callbacks) {
+			for (let i = callbacks.length - 1; i >= 0; i--) {
+				// A throw must not skip the older callbacks: each one left out keeps its state wrong for good.
+				try {
+					callbacks[i]()
+				} catch (error) {
+					failure ??= { error }
+				}
 			}
-		} finally {
-			this.commit()
 		}
+		this.commit()
+		if (failure) throw failure.error
 	}
 }
 
 type CommitCallback = (rollback: () => void) => void
+
+// For an abort caused by `error`: a throw from an abort callback must not replace it.
+function abortAfterError(txn: Transaction) {
+	try {
+		txn.abort()
+	} catch {
+		// `error` is the one to report
+	}
+}
 
 function concatCallbacks<T>(parent: T[] | null, child: T[] | null): T[] | null {
 	if (!child) return parent
@@ -380,7 +395,7 @@ export function transaction<T>(fn: (rollback: () => void) => T) {
 		try {
 			result = fn(() => (rollback = true))
 		} catch (e) {
-			txn.abort()
+			abortAfterError(txn)
 			throw e
 		}
 
@@ -393,7 +408,7 @@ export function transaction<T>(fn: (rollback: () => void) => T) {
 				// Never assign: a callback can call `fn`'s own `rollback`, which `prepare` can't see.
 				if (txn.prepare()) rollback = true
 			} catch (e) {
-				txn.abort()
+				abortAfterError(txn)
 				throw e
 			}
 		}
@@ -525,7 +540,7 @@ export async function deferAsyncEffects<T>(fn: () => Promise<T>) {
 		}
 		if (typeof error !== 'undefined') {
 			// If the rollback was triggered, abort the transaction.
-			txn.abort()
+			abortAfterError(txn)
 			throw error
 		}
 		if (rollback) txn.abort()

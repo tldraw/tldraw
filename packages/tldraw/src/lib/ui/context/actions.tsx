@@ -255,6 +255,8 @@ const messages = defineMessages({
 		defaultMessage: 'Enable keyboard shortcuts',
 	},
 	actionToggleLock: { id: 'action.toggle-lock', defaultMessage: 'Toggle locked' },
+	actionToggleTooltips: { id: 'action.toggle-tooltips', defaultMessage: 'Toggle tooltips' },
+	actionToggleTooltipsMenu: { id: 'action.toggle-tooltips.menu', defaultMessage: 'Show tooltips' },
 	actionTogglePasteAtCursor: {
 		id: 'action.toggle-paste-at-cursor',
 		defaultMessage: 'Toggle paste at cursor',
@@ -1795,6 +1797,23 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 					trackEvent('toggle-keyboard-shortcuts', { source })
 					editor.user.updateUserPreferences({
 						areKeyboardShortcutsEnabled: !editor.user.getAreKeyboardShortcutsEnabled(),
+					})
+				},
+				checkbox: true,
+			},
+			{
+				id: 'toggle-tooltips',
+				isChecked: (editor) => editor.user.getShowTooltips(),
+				label: {
+					default: messages.actionToggleTooltips.id,
+					menu: messages.actionToggleTooltipsMenu.id,
+				},
+				readonlyOk: true,
+				commandPalette: { group: 'preferences' },
+				onSelect(source) {
+					trackEvent('toggle-tooltips', { source })
+					editor.user.updateUserPreferences({
+						showTooltips: !editor.user.getShowTooltips(),
 					})
 				},
 				checkbox: true,

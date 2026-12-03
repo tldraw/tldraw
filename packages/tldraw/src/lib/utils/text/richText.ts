@@ -402,6 +402,13 @@ export function defaultAddFontsFromNode(
 	state: RichTextFontVisitorState,
 	addFont: (font: TLFontFace) => void
 ) {
+	// Headings render bold through the browser's default h1–h6 styles, not a mark. Without the
+	// bold face here, a heading is measured with synthetic bold and wraps once the real (wider)
+	// bold face loads, with nothing to re-measure it (#11105).
+	if (node.type.name === 'heading' && state.weight !== 'bold') {
+		state = { ...state, weight: 'bold' }
+	}
+
 	for (const mark of node.marks) {
 		if (mark.type.name === 'bold' && state.weight !== 'bold') {
 			state = { ...state, weight: 'bold' }

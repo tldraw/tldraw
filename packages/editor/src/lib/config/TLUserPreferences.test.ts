@@ -23,6 +23,7 @@ describe('TLUserPreferences consistency', () => {
 		'enhancedA11yMode',
 		'inputMode',
 		'isZoomDirectionInverted',
+		'showTooltips',
 	] as const
 
 	it('defaultUserPreferences contains all TLUserPreferences keys (except id)', () => {
