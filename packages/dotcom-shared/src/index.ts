@@ -1,5 +1,10 @@
 /* eslint-disable tldraw/no-export-star */
-export * from './canvasOpsJsonSchema'
+// Only the parts that don't need zod: the sync worker bundles this package and must not bundle zod.
+export {
+	CANVAS_OPS_BATCH_JSON_SCHEMA,
+	getBatchKeyMetaEntry,
+	type TabRenderApplyOpsRequest,
+} from '@tldraw/canvas-ops'
 export * from './capabilities'
 export * from './commentMentions'
 export * from './constants'

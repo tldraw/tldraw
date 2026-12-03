@@ -4,6 +4,7 @@
 	"exclude": ["node_modules", ".tsbuild*"],
 	"compilerOptions": { "outDir": "./.tsbuild", "rootDir": "src" },
 	"references": [
+		{ "path": "../canvas-ops" },
 		{ "path": "../state" },
 		{ "path": "../store" },
 		{ "path": "../tldraw" },

@@ -1,3 +1,4 @@
+import { createCanvasOpsReceiver } from '@tldraw/canvas-ops'
 import {
 	TAB_RENDER_MAX_EXPORT_TEXT_SHAPES,
 	TAB_RENDER_TEXTLESS_SHAPES_PER_TEXT_SHAPE,
@@ -33,7 +34,6 @@ import {
 	measureShapeForMcp,
 	renderThumbnailPng,
 } from '../../utils/boardCapture'
-import { createCanvasOpsReceiver } from './canvas-ops/receiver'
 
 // Answers MCP tool calls from this tab; see "Working in an open tab" and "Editing in an open tab" in
 // browser-run-thumbnails.md.
