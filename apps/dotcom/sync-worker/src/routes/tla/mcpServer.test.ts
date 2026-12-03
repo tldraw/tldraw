@@ -2808,6 +2808,37 @@ describe('protocol telemetry', () => {
 		expect(points[0].doubles![0]).toBeGreaterThanOrEqual(0)
 	})
 
+	it('records who called and the arguments they sent', async () => {
+		mockSharedBoard()
+		const env = makeEnv()
+		await callTool('get_board_info', { boardId: 'abc' }, env, 'user_a')
+		await callTool('get_nothing', { anything: 1 }, env, 'user_b')
+
+		expect(blobValuesOf(env, TOOL_CALL_EVENT, 'user')).toEqual(['user_a', 'user_b'])
+		expect(blobValuesOf(env, TOOL_CALL_EVENT, 'params')).toEqual([
+			'{"boardId":"abc"}',
+			'{"anything":1}',
+		])
+		expect(datapointsNamed(env, TOOL_CALL_EVENT)[0].doubles[1]).toBe('{"boardId":"abc"}'.length)
+	})
+
+	// Analytics Engine caps a datapoint's blobs at 16 KB, so arguments past that are cut to fit.
+	it('cuts oversized arguments on a character boundary and records their full size', async () => {
+		mockSharedBoard()
+		const env = makeEnv()
+		const args = { boardId: 'é'.repeat(20_000) }
+		await callTool('get_board_info', args, env)
+
+		const [params] = blobValuesOf(env, TOOL_CALL_EVENT, 'params')
+		const bytes = new TextEncoder().encode(params).byteLength
+		expect(bytes).toBeGreaterThan(14_990)
+		expect(bytes).toBeLessThanOrEqual(15_000)
+		expect(params).not.toContain('\uFFFD')
+		expect(datapointsNamed(env, TOOL_CALL_EVENT)[0].doubles[1]).toBe(
+			new TextEncoder().encode(JSON.stringify(args)).byteLength
+		)
+	})
+
 	// The info tools do reach the request-level event, recording cache:none rather than a hit or a
 	// miss — they consult no PNG cache, and keeping those rows out of hit/miss is what lets a
 	// hit-rate-by-source panel read cache health instead of refusal volume.
