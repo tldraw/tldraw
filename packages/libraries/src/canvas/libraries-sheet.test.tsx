@@ -466,7 +466,7 @@ it('opens a library from Browse one level deeper, with its own Back to Browse', 
 	await renderPanel({ forceMobile: true, browsable: true })
 	await openBrowse()
 	act(() => sheet()!.querySelector<HTMLButtonElement>('.tlui-libraries-browse__view')!.click())
-	await vi.waitFor(() => expect(sheetName()).toBe('Shapes'))
+	await vi.waitFor(() => expect(sheetName()).toBe('Icons'))
 	expect(document.activeElement).toBe(backButton())
 	act(() => backButton().click())
 	await vi.waitFor(() => expect(sheetName()).toBe('Browse libraries'))

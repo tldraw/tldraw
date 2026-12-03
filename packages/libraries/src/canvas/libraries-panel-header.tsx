@@ -1,9 +1,15 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
-import { defineMessages, TldrawUiButton, useEditor, useTranslation, useValue } from 'tldraw'
+import {
+	defineMessages,
+	TldrawUiButton,
+	TldrawUiButtonIcon,
+	useEditor,
+	useTranslation,
+	useValue,
+} from 'tldraw'
 import type { TLLibraryOwner } from '../lib/LibrarySource'
 import { LibraryMenu, type LibraryMenuSort } from '../ui/library-menu'
 import { MenuItem, MenuSubmenu } from '../ui/menu-items'
-import { SearchIcon } from '../ui/search-icon'
 import { LibrariesSearch } from './libraries-search'
 import { librariesPanelOpen, librariesSearchQuery } from './state'
 
@@ -112,7 +118,7 @@ export function LibrariesPanelHeader({
 						title={search.label}
 						onClick={() => setIsOpened(true)}
 					>
-						<SearchIcon />
+						<TldrawUiButtonIcon icon="search" small />
 					</TldrawUiButton>
 				)}
 				<LibraryMenu id="libraries-panel-menu" sort={sort}>

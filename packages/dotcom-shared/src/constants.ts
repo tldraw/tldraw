@@ -13,7 +13,7 @@ export const MAX_LIBRARY_ITEMS_PER_REQUEST = 50
  * How many of each library's first items the libraries queries sync, to preview it in a list of
  * libraries without syncing all its items.
  */
-export const LIBRARY_PREVIEW_ITEM_COUNT = 6
+export const LIBRARY_PREVIEW_ITEM_COUNT = 10
 /**
  * How many bytes of content and thumbnails one request to the sync worker may add, across its
  * items. Enough for one item of the largest content and thumbnails the worker accepts.

@@ -333,13 +333,20 @@ export function useLibraryItemDrag(
 					tile.releasePointerCapture(e.pointerId)
 				}
 				stopPointing()
-				const ended = state.name
+				const ended = state
 				// A touch that moved makes no click to end the press, and content still loading
 				// would otherwise start a drag once it arrives, with no pointer down.
 				state = { name: 'idle' }
-				if (ended === 'pointing') return
+				if (ended.name === 'pointing') {
+					// A drag released before it left the region is cancelled, not a click that places
+					// the item in the middle of the viewport.
+					if (!latest.current.isPhone && isPastDragDistance(e, ended.screenSpaceStart)) {
+						swallowNextClick()
+					}
+					return
+				}
 				swallowNextClick()
-				if (ended !== 'dragging' || editor.isDisposed) return
+				if (ended.name !== 'dragging' || editor.isDisposed) return
 				editor.dispatch({
 					type: 'pointer',
 					target: 'canvas',

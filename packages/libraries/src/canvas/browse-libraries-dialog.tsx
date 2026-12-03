@@ -31,7 +31,7 @@ import {
 	type TLLibraryId,
 	type TLLibraryThumbnail,
 } from 'tldraw'
-import type { LibrarySource } from '../lib/LibrarySource'
+import type { LibrarySource, TLLibraryOwner } from '../lib/LibrarySource'
 import { getLibraryItemCount, getLibraryPreviewItems } from '../lib/librarySummary'
 import { getThumbnailForColorMode, type TLLibraryItem } from '../lib/schema'
 import { getContextMenuHandlers, openContextMenu } from '../ui/context-menu'
@@ -39,6 +39,7 @@ import { getItemMenuId, ItemMenu, type ItemMenuProps } from '../ui/item-menu'
 import { ItemTile } from '../ui/item-tile'
 import { LibraryMenu, type LibraryMenuProps } from '../ui/library-menu'
 import { RenameInput } from '../ui/rename-input'
+import { useBrowseFolds } from './browse-folds'
 import {
 	type BrowseListedLibrary,
 	type BrowseSections,
@@ -60,14 +61,16 @@ import { useLibraryCan } from './use-library-can'
 import { useLibraryItemActions } from './use-library-item-actions'
 import { useLibraryThumbnailUrls } from './use-library-thumbnail-urls'
 
-/** Tiles in a row's strip. A library with more items shows one fewer, then a "+ N" tile. */
-const PREVIEW_COUNT = 5
+/** Tiles in a row's strip, two rows of five. A library with more items shows one fewer, then a "+ N" tile. */
+const PREVIEW_COUNT = 10
 
 const messages = defineMessages({
 	renameLibrary: { id: 'libraries.library-menu.rename', defaultMessage: 'Rename' },
 	title: { id: 'libraries.browse.title', defaultMessage: 'Browse libraries' },
 	empty: { id: 'libraries.browse.empty', defaultMessage: 'No libraries to add.' },
 	emptyLibrary: { id: 'libraries.browse.empty-library', defaultMessage: 'This library is empty.' },
+	noOwnLibraries: { id: 'libraries.browse.no-own-libraries', defaultMessage: 'No libraries yet' },
+	create: { id: 'libraries.panel.create-library', defaultMessage: 'Create library' },
 	more: { id: 'libraries.browse.more', defaultMessage: '{count, plural, other {+ #}}' },
 	moreLabel: {
 		id: 'libraries.browse.more-label',
@@ -81,7 +84,7 @@ const messages = defineMessages({
 		id: 'libraries.browse.load-error.title',
 		defaultMessage: "Couldn't load items",
 	},
-	added: { id: 'libraries.browse.added', defaultMessage: 'Added' },
+	added: { id: 'libraries.browse.added', defaultMessage: 'Added to file' },
 	addErrorTitle: {
 		id: 'libraries.browse.add-error.title',
 		defaultMessage: "Couldn't add library",
@@ -109,7 +112,7 @@ export interface LibraryBrowseEntry {
 	id: string
 	name: string
 	itemCount: number
-	/** Thumbnails of a few of its items. The first five are shown. */
+	/** Thumbnails of a few of its items. Up to the first ten are shown. */
 	previews: (TLLibraryThumbnail | undefined)[]
 	/**
 	 * Whether the document already shows it: listed with those added to the file as "Added", and
@@ -157,6 +160,12 @@ interface Viewing {
 export interface BrowseLibrariesDialogProps {
 	source: LibrarySource
 	getBrowseGroups?(): LibraryBrowseGroup[]
+	/**
+	 * What Browse says under an owner with no libraries, such as "No workspace libraries" where the
+	 * owners are workspaces. Called while rendering, so it can use the host's translations. Returns
+	 * `undefined` to keep the default, "No libraries yet".
+	 */
+	getNoLibrariesLabel?(owner: TLLibraryOwner): string | undefined
 	/** For "Create library" in the header's menu and the footer. Left out where it isn't allowed. */
 	create?: LibrariesPanelHeaderCreate
 	/** Closes the dialog, as creating a library does to show it in the panel. */
@@ -211,32 +220,37 @@ export function BrowseLibrariesDialog({ onBack, ...props }: BrowseLibrariesDialo
 
 type BrowseRowEntry = BrowseListedLibrary & { key: string }
 
-interface BrowseLists {
-	/** The source's libraries, and the host's entries added to the file: those added first. */
+/** A group as Browse shows it: under a header that folds it, where it has a name. */
+interface BrowseListGroup {
+	key: string
+	label?: string
 	rows: BrowseRowEntry[]
-	/** The host's groups, e.g. "Public libraries", each listed under its label. */
-	hostGroups: { id: string; label: string; rows: BrowseRowEntry[] }[]
+	/** For an owner's group with no libraries: who a library created there would belong to. */
+	empty?: { ownerId?: string; ownerName?: string }
 }
 
-/** The libraries `sections` lists, in its order. */
-function getBrowseLists(sections: BrowseSections): BrowseLists {
+/** The groups `sections` lists, in its order. */
+function getBrowseLists(sections: BrowseSections): BrowseListGroup[] {
 	const row = (listed: BrowseListedLibrary): BrowseRowEntry => ({
 		...listed,
 		key: listed.kind === 'source' ? `source:${listed.library.id}` : `host:${listed.entry.id}`,
 	})
-	return {
-		rows: [
-			...sections.thisFile.map(row),
-			...sections.owners.flatMap((group) =>
-				group.libraries.map((library) => row({ kind: 'source', library }))
-			),
-		],
-		hostGroups: sections.hosts.map((group) => ({
-			id: group.id,
+	return [
+		...sections.owners.map((group) => ({
+			key: `owner:${group.ownerId ?? ''}`,
+			label: group.ownerName,
+			rows: group.libraries.map((library) => row({ kind: 'source', library })),
+			empty:
+				group.libraries.length === 0
+					? { ownerId: group.ownerId, ownerName: group.ownerName }
+					: undefined,
+		})),
+		...sections.hosts.map((group) => ({
+			key: `host:${group.id}`,
 			label: group.label,
 			rows: group.libraries.map(row),
 		})),
-	}
+	]
 }
 
 /** The row `viewing` is of, as `rows` list it now. */
@@ -252,6 +266,7 @@ function findViewed(rows: BrowseRowEntry[], viewing: Viewing) {
 function BrowseLibraries({
 	source,
 	getBrowseGroups: getHostGroups,
+	getNoLibrariesLabel,
 	create,
 	onClose,
 }: Omit<BrowseLibrariesDialogProps, 'onBack'>) {
@@ -271,8 +286,9 @@ function BrowseLibraries({
 	useLayoutEffect(() => {
 		shownSections.current = sections
 	}, [sections])
-	const lists = useMemo(() => getBrowseLists(sections), [sections])
-	const rows = [...lists.rows, ...lists.hostGroups.flatMap((group) => group.rows)]
+	const groups = useMemo(() => getBrowseLists(sections), [sections])
+	const rows = groups.flatMap((group) => group.rows)
+	const [collapsed, toggleCollapsed] = useBrowseFolds(source.id)
 	const holdInView = useHoldInView()
 	const [viewing, setViewing] = useState<Viewing | null>(null)
 	const viewed = viewing ? findViewed(rows, viewing) : undefined
@@ -326,7 +342,7 @@ function BrowseLibraries({
 			<BrowseHeader
 				title={msg(messages.title)}
 				onBack={sheetBack}
-				labelsBack={!!sheetBack}
+				hidesTitle={!!sheetBack}
 				menu={
 					createAndShow && (
 						<LibraryMenu id="libraries-browse-menu">
@@ -335,24 +351,71 @@ function BrowseLibraries({
 					)
 				}
 			/>
-			<TldrawUiDialogBody className="tlui-libraries-browse">
-				<div ref={listRef}>
-					{rows.length === 0 && (
-						<p className="tlui-libraries-panel__empty">{msg(messages.empty)}</p>
+			<TldrawUiDialogBody className="tlui-libraries-browse tlui-libraries-browse--list">
+				<div ref={listRef} className="tlui-libraries-browse__groups">
+					{groups.length === 0 && (
+						<p className="tlui-libraries-browse__empty tlui-libraries-browse__empty--view">
+							{msg(messages.empty)}
+						</p>
 					)}
-					{lists.rows.length > 0 && (
-						<ul className="tlui-libraries-browse__rows">{lists.rows.map(renderRow)}</ul>
-					)}
-					{lists.hostGroups.map((group) => (
-						<section
-							key={group.id}
-							className="tlui-libraries-browse__group"
-							aria-label={group.label}
-						>
-							<h3 className="tlui-libraries-browse__group-label">{group.label}</h3>
-							<ul className="tlui-libraries-browse__rows">{group.rows.map(renderRow)}</ul>
-						</section>
-					))}
+					{groups.map((group) => {
+						const isCollapsed = group.label !== undefined && collapsed.has(group.key)
+						const canCreate =
+							!!createAndShow &&
+							(group.empty?.ownerId === undefined ||
+								createAndShow.owners.some((owner) => owner.id === group.empty?.ownerId))
+						return (
+							<section
+								key={group.key}
+								className="tlui-libraries-browse__group"
+								aria-label={group.label}
+							>
+								{group.label !== undefined && (
+									<TldrawUiButton
+										type="normal"
+										className="tlui-libraries-browse__group-toggle"
+										aria-expanded={!isCollapsed}
+										onClick={() => toggleCollapsed(group.key)}
+									>
+										<TldrawUiButtonLabel>{group.label}</TldrawUiButtonLabel>
+										<TldrawUiIcon
+											icon="chevron-down"
+											label=""
+											small
+											aria-hidden
+											className="tlui-libraries-chevron"
+										/>
+									</TldrawUiButton>
+								)}
+								{!isCollapsed && (
+									<ul className="tlui-libraries-browse__rows">
+										{group.rows.map(renderRow)}
+										{group.empty && (
+											<li className="tlui-libraries-browse__no-libraries">
+												<p className="tlui-libraries-browse__no-libraries-label">
+													{(group.empty.ownerId !== undefined &&
+														getNoLibrariesLabel?.({
+															id: group.empty.ownerId,
+															name: group.empty.ownerName ?? '',
+														})) ||
+														msg(messages.noOwnLibraries)}
+												</p>
+												{createAndShow && canCreate && (
+													<TldrawUiButton
+														type="normal"
+														className="tlui-libraries-browse__no-libraries-create"
+														onClick={() => createAndShow.onCreate(group.empty?.ownerId)}
+													>
+														<TldrawUiButtonLabel>{msg(messages.create)}</TldrawUiButtonLabel>
+													</TldrawUiButton>
+												)}
+											</li>
+										)}
+									</ul>
+								)}
+							</section>
+						)
+					})}
 				</div>
 			</TldrawUiDialogBody>
 			{createAndShow && (
@@ -372,7 +435,7 @@ function BrowseLibraries({
 function BrowseHeader({
 	title,
 	onBack,
-	labelsBack,
+	hidesTitle,
 	menu,
 	rename,
 	onStartRename,
@@ -380,10 +443,10 @@ function BrowseHeader({
 	title: string
 	onBack?(): void
 	/**
-	 * Spells out "Back" on the Back button and hides the title, which is still there for screen
-	 * readers. For the list of libraries in the sheet, where going back matters more than its name.
+	 * Hides the title, which is still there for screen readers. For the list of libraries in the
+	 * sheet, where going back matters more than its name.
 	 */
-	labelsBack?: boolean
+	hidesTitle?: boolean
 	menu?: ReactNode
 	rename?: { onComplete(name: string): void; onCancel(): void }
 	/** Makes the title a button that starts renaming. */
@@ -400,15 +463,15 @@ function BrowseHeader({
 	return (
 		<TldrawUiDialogHeader
 			className={
-				labelsBack && onBack
-					? 'tlui-libraries-browse__header tlui-libraries-browse__header--labels-back'
+				hidesTitle && onBack
+					? 'tlui-libraries-browse__header tlui-libraries-browse__header--hides-title'
 					: 'tlui-libraries-browse__header'
 			}
 		>
 			{onBack && (
 				<TldrawUiButton
 					ref={backRef}
-					type={labelsBack ? 'normal' : 'icon'}
+					type="normal"
 					className="tlui-libraries-browse__back"
 					onClick={onBack}
 					onTouchEnd={(e) => {
@@ -416,11 +479,9 @@ function BrowseHeader({
 						e.preventDefault()
 						onBack()
 					}}
-					tooltip={labelsBack ? undefined : msg(messages.back)}
-					title={labelsBack ? undefined : msg(messages.back)}
 				>
 					<TldrawUiButtonIcon icon={dir === 'rtl' ? 'chevron-right' : 'chevron-left'} small />
-					{labelsBack && <TldrawUiButtonLabel>{msg(messages.back)}</TldrawUiButtonLabel>}
+					<TldrawUiButtonLabel>{msg(messages.back)}</TldrawUiButtonLabel>
 				</TldrawUiButton>
 			)}
 			{rename ? (
@@ -780,10 +841,11 @@ function BrowseAction({
 	}
 	if (added) {
 		return (
-			<button
-				type="button"
+			<TldrawUiButton
+				type="normal"
 				className="tlui-libraries-browse__action"
 				data-reveal={reveal}
+				data-disabled={!onRemove || undefined}
 				aria-disabled={!onRemove}
 				onClick={onRemove}
 			>
@@ -793,21 +855,22 @@ function BrowseAction({
 						<TldrawUiIcon icon="check" label="" small />
 					</span>
 				)}
-				<span className="tlui-libraries-browse__action-label">{msg(messages.remove)}</span>
-			</button>
+				<TldrawUiButtonLabel>{msg(messages.remove)}</TldrawUiButtonLabel>
+			</TldrawUiButton>
 		)
 	}
 	return (
-		<button
-			type="button"
+		<TldrawUiButton
+			type="normal"
 			className="tlui-libraries-browse__action"
 			data-reveal={reveal}
+			data-disabled={!onAdd || undefined}
 			aria-disabled={!onAdd}
 			onClick={onAdd}
 		>
-			<span className="tlui-libraries-browse__action-label">{msg(messages.add)}</span>
-			<TldrawUiIcon icon="plus" label="" small />
-		</button>
+			<TldrawUiButtonLabel>{msg(messages.add)}</TldrawUiButtonLabel>
+			<TldrawUiButtonIcon icon="plus" small />
+		</TldrawUiButton>
 	)
 }
 

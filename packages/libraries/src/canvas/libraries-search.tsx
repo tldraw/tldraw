@@ -1,13 +1,12 @@
 import {
 	defineMessages,
 	TldrawUiButton,
+	TldrawUiIcon,
 	TldrawUiInput,
 	useEditor,
 	useTranslation,
 	useValue,
 } from 'tldraw'
-import { CloseIcon } from '../ui/close-icon'
-import { SearchIcon } from '../ui/search-icon'
 import { librariesSearchQuery } from './state'
 
 const messages = defineMessages({
@@ -67,7 +66,13 @@ export function LibrariesSearch({ label, placeholder, autoFocus, onClose }: Libr
 				onValueChange={setQuery}
 				onCancel={() => close(true)}
 			>
-				<SearchIcon className="tlui-libraries-search__icon" />
+				<TldrawUiIcon
+					icon="search"
+					label=""
+					small
+					aria-hidden
+					className="tlui-libraries-search__icon"
+				/>
 			</TldrawUiInput>
 			<TldrawUiButton
 				type="icon"
@@ -76,7 +81,7 @@ export function LibrariesSearch({ label, placeholder, autoFocus, onClose }: Libr
 				tooltip={clearLabel}
 				title={clearLabel}
 			>
-				<CloseIcon />
+				<TldrawUiIcon icon="cross-2" label="" small aria-hidden />
 			</TldrawUiButton>
 		</div>
 	)

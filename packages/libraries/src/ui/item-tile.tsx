@@ -8,6 +8,9 @@ export interface ItemTileProps {
 	/** The button's accessible name: the item's name, or a description for an unnamed item. */
 	accessibleLabel: string
 	thumbnailUrl?: string
+	/** Shown when there's no thumbnail to show. By default, the name, or an icon for an unnamed item. */
+	placeholder?: ReactNode
+	className?: string
 	/** Props for the tile's button: its click, pointer and drag handlers. */
 	buttonProps?: ButtonHTMLAttributes<HTMLButtonElement>
 	/**
@@ -22,6 +25,8 @@ export function ItemTile({
 	name,
 	accessibleLabel,
 	thumbnailUrl,
+	placeholder,
+	className,
 	buttonProps,
 	menu,
 }: ItemTileProps) {
@@ -39,7 +44,7 @@ export function ItemTile({
 	const failed = !!thumbnailUrl && thumbnailUrl === failedUrl
 	const nextUrl = thumbnailUrl === loadedUrl || failed ? undefined : thumbnailUrl
 	return (
-		<div className="tlui-libraries-tile">
+		<div className={className ? `tlui-libraries-tile ${className}` : 'tlui-libraries-tile'}>
 			<TldrawUiTooltip content={name} side="bottom">
 				<button
 					type="button"
@@ -50,7 +55,7 @@ export function ItemTile({
 					<span className="tlui-libraries-tile__thumbnail">
 						{(!thumbnailUrl || (failed && !shownUrl)) && (
 							<span className="tlui-libraries-tile__placeholder">
-								{name ?? <TldrawUiIcon icon="pack" label="" small />}
+								{placeholder ?? name ?? <TldrawUiIcon icon="pack" label="" small />}
 							</span>
 						)}
 						{shownUrl && (

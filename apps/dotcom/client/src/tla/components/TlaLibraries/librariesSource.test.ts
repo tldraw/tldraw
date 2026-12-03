@@ -398,15 +398,16 @@ describe('TldrawAppLibrariesSource', () => {
 		})
 
 		it('counts and previews a library from its row, without its items', async () => {
-			const { kit, second } = await withStoredItems(8)
-			expect(second.getItemCount(kit.id)).toBe(8)
+			const stored = LIBRARY_PREVIEW_ITEM_COUNT + 2
+			const { kit, second } = await withStoredItems(stored)
+			expect(second.getItemCount(kit.id)).toBe(stored)
 			expect(second.getPreviewItems(kit.id, 4).map((i) => i.name)).toEqual([
 				'Item 0',
 				'Item 1',
 				'Item 2',
 				'Item 3',
 			])
-			expect(second.getPreviewItems(kit.id, 10)).toHaveLength(LIBRARY_PREVIEW_ITEM_COUNT)
+			expect(second.getPreviewItems(kit.id, stored)).toHaveLength(LIBRARY_PREVIEW_ITEM_COUNT)
 			expect(second.getItems(kit.id)).toEqual([])
 		})
 

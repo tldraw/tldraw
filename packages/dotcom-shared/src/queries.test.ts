@@ -2,6 +2,9 @@ import { createBuilder, mustGetQuery } from '@rocicorp/zero'
 import { Database, QueryDelegate } from '@rocicorp/zero/zqlite'
 import { describe, expect, it } from 'vitest'
 import { LIBRARY_PREVIEW_ITEM_COUNT } from './constants'
+
+/** Padded, as the query orders a library's items by id after index. */
+const privateItemId = (i: number) => `i_private_${String(i).padStart(2, '0')}`
 import { queries, ZeroContext } from './queries'
 import { schema } from './tlaSchema'
 
@@ -366,7 +369,7 @@ describe('libraries query', () => {
 			{ id: 'i_x', libraryId: 'c_x', createdAt: 1 },
 			// more than the libraries query previews, oldest first
 			...Array.from({ length: LIBRARY_PREVIEW_ITEM_COUNT + 2 }, (_, i) => ({
-				id: `i_private_${i}`,
+				id: privateItemId(i),
 				libraryId: 'c_private',
 				createdAt: 10 + i,
 			})),
@@ -374,7 +377,7 @@ describe('libraries query', () => {
 	})
 
 	const privateItemIds = (count: number) =>
-		Array.from({ length: count }, (_, i) => `i_private_${i}`)
+		Array.from({ length: count }, (_, i) => privateItemId(i))
 
 	it("returns the libraries of every workspace I'm in, home included, with their first items", async () => {
 		const result = await delegate.run(queries.libraries.fn({ ctx, args: undefined }))

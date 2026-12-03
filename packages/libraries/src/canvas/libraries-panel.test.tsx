@@ -1,6 +1,6 @@
 import { librarySchemaRecords } from '@tldraw/tlschema'
 import { getIndices, type IndexKey } from '@tldraw/utils'
-import { MediaHelpers } from '@tldraw/utils'
+import { clearLocalStorage, MediaHelpers } from '@tldraw/utils'
 import { act, useMemo } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import {
@@ -23,7 +23,7 @@ import { InMemoryLibrarySource } from '../lib/InMemoryLibrarySource'
 import type { LibrarySource } from '../lib/LibrarySource'
 import { LibraryItemRecordType, type TLLibraryItemContent } from '../lib/schema'
 import type { LibraryBrowseGroup } from './browse-libraries-dialog'
-import { LibrariesPanel } from './libraries-panel'
+import { LibrariesPanel, type LibrariesPanelProps } from './libraries-panel'
 import { collapsedLibraryIds, librariesPanelOpen, librariesSearchQuery } from './state'
 
 beforeAll(() => {
@@ -67,7 +67,8 @@ afterEach(() => {
 async function renderPanel(
 	source: LibrarySource | ((editor: Editor) => LibrarySource) = new InMemoryLibrarySource(),
 	getBrowseGroups?: () => LibraryBrowseGroup[],
-	collapsed: TLLibraryId[] = []
+	collapsed: TLLibraryId[] = [],
+	panelProps: Partial<LibrariesPanelProps> = {}
 ) {
 	container = document.createElement('div')
 	document.body.appendChild(container)
@@ -79,7 +80,7 @@ async function renderPanel(
 			() => (typeof source === 'function' ? source(editor) : source),
 			[editor]
 		)
-		return <LibrariesPanel source={panelSource} getBrowseGroups={getBrowseGroups} />
+		return <LibrariesPanel source={panelSource} getBrowseGroups={getBrowseGroups} {...panelProps} />
 	}
 	root = createRoot(container)
 	act(() => {
@@ -201,7 +202,7 @@ it("offers Sort by, Add library, Create library and Close in the header's menu",
 	await vi.waitFor(() => expect(document.querySelector('.tlui-libraries-browse')).not.toBeNull())
 })
 
-it('pins Add libraries below the list, which opens Browse', async () => {
+it('pins Browse libraries below the list, which opens Browse', async () => {
 	const container = await renderPanel(new InMemoryLibrarySource(), () => [])
 	await vi.waitFor(() =>
 		expect(container.querySelector('.tlui-libraries-panel__browse-more')).not.toBeNull()
@@ -210,12 +211,12 @@ it('pins Add libraries below the list, which opens Browse', async () => {
 	expect(sections.querySelector('.tlui-libraries-panel__browse-more')).toBeNull()
 	const footer = sections.nextElementSibling as HTMLButtonElement
 	expect(footer.classList).toContain('tlui-libraries-panel__browse-more')
-	expect(footer.textContent).toBe('Add libraries')
+	expect(footer.textContent).toBe('Browse libraries')
 	act(() => footer.click())
 	await vi.waitFor(() => expect(document.querySelector('.tlui-libraries-browse')).not.toBeNull())
 })
 
-it("leaves only Close in the header's menu, and no Add libraries, for a source that allows neither", async () => {
+it("leaves only Close in the header's menu, and no Browse libraries, for a source that allows neither", async () => {
 	const container = await renderPanel(new InMemoryLibrarySource({ can: () => false }))
 	const items = await headerMenuItems(container)
 	expect(items!.map((item) => item.textContent)).toEqual(['Close'])
@@ -227,12 +228,12 @@ const browseRow = (name: string) =>
 		(el) => el.querySelector('.tlui-libraries-browse__name')!.textContent === name
 	)!
 
-/** A row's action: its button's label, or the "Added" it shows with no button. */
+/** A row's action: its button's label, or the "Added to file" it shows with no button. */
 const actionOf = (row: Element) => {
 	const added = row.querySelector('.tlui-libraries-browse__added')
 	if (added) return added.textContent
 	const button = row.querySelector<HTMLButtonElement>('.tlui-libraries-browse__action')!
-	const label = button.querySelector('.tlui-libraries-browse__action-label')!.textContent
+	const label = button.querySelector('.tlui-button__label')!.textContent
 	return `${label}${button.getAttribute('aria-disabled') === 'true' ? ' (disabled)' : ''}`
 }
 
@@ -251,13 +252,13 @@ it('removes an added library from the file in Browse, where the user may, so it 
 	})
 	const container = await renderPanel(source)
 	await openBrowseFromMenu(container)
-	expect(actionOf(browseRow('Pinned'))).toBe('Added')
+	expect(actionOf(browseRow('Pinned'))).toBe('Added to file')
 	expect(actionOf(browseRow('Icons'))).toBe('Add to file')
 
 	clickAction(browseRow('Icons'))
 	await vi.waitFor(() => expect(actionOf(browseRow('Icons'))).toBe('Remove from file'))
 	expect(browseRow('Icons').querySelector('.tlui-libraries-browse__action-rest')!.textContent).toBe(
-		'Added'
+		'Added to file'
 	)
 
 	clickAction(browseRow('Icons'))
@@ -282,13 +283,13 @@ it("offers Remove from file for a host's added entry only where it gives a way t
 	]
 	const container = await renderPanel(new InMemoryLibrarySource(), () => groups)
 	await openBrowseFromMenu(container)
-	expect(actionOf(browseRow('Kept'))).toBe('Added')
+	expect(actionOf(browseRow('Kept'))).toBe('Added to file')
 	expect(actionOf(browseRow('Doodles'))).toBe('Remove from file')
 	clickAction(browseRow('Doodles'))
 	expect(remove).toHaveBeenCalledOnce()
 })
 
-it("lists the host's groups under their labels, each row with up to five tiles or a note that it's empty", async () => {
+it("lists the host's groups under their labels, each row with up to ten tiles or a note that it's empty", async () => {
 	const entry = (name: string, itemCount: number) => ({
 		id: name,
 		name,
@@ -307,16 +308,62 @@ it("lists the host's groups under their labels, each row with up to five tiles o
 	]
 	const container = await renderPanel(new InMemoryLibrarySource(), () => groups)
 	await openBrowseFromMenu(container)
-	const group = document.querySelector('.tlui-libraries-browse__group')!
-	expect(group.querySelector('h3')!.textContent).toBe('Public libraries')
+	const group = document.querySelector(
+		'.tlui-libraries-browse__group[aria-label="Public libraries"]'
+	)!
+	expect(group.querySelector('.tlui-libraries-browse__group-toggle')!.textContent).toBe(
+		'Public libraries'
+	)
 	const tiles = (name: string) =>
 		[...browseRow(name).querySelectorAll('.tlui-libraries-tile__thumbnail')].map(
 			(tile) => tile.textContent
 		)
-	expect(tiles('Big')).toEqual(['', '', '', '', '+ 32'])
+	expect(tiles('Big')).toEqual([...Array(9).fill(''), '+ 27'])
 	expect(tiles('Small')).toEqual(['', '', ''])
 	expect(tiles('Bare')).toEqual([])
 	expect(browseRow('Bare').textContent).toContain('This library is empty.')
+})
+
+it('folds a group in Browse from its header, keeps it folded the next time, and opens it again', async () => {
+	const groups = [
+		{
+			id: 'public',
+			label: 'Public libraries',
+			entries: [
+				{
+					id: 'Doodles',
+					name: 'Doodles',
+					itemCount: 0,
+					previews: [],
+					added: false,
+					canAdd: true,
+					add: async () => LibraryRecordType.createId('Doodles'),
+				},
+			],
+		},
+	]
+	const source = new InMemoryLibrarySource()
+	const group = () =>
+		document.querySelector('.tlui-libraries-browse__group[aria-label="Public libraries"]')!
+	const toggle = () =>
+		group().querySelector<HTMLButtonElement>('.tlui-libraries-browse__group-toggle')!
+	try {
+		await openBrowseFromMenu(await renderPanel(source, () => groups))
+		expect(toggle().getAttribute('aria-expanded')).toBe('true')
+		act(() => toggle().click())
+		expect(toggle().getAttribute('aria-expanded')).toBe('false')
+		expect(group().querySelector('.tlui-libraries-browse__rows')).toBeNull()
+
+		act(() => root?.unmount())
+		container?.remove()
+		await openBrowseFromMenu(await renderPanel(source, () => groups))
+		expect(toggle().getAttribute('aria-expanded')).toBe('false')
+
+		act(() => toggle().click())
+		expect(browseRow('Doodles')).not.toBeNull()
+	} finally {
+		clearLocalStorage()
+	}
 })
 
 const emptyContent: TLLibraryItemContent = {
@@ -1393,5 +1440,84 @@ describe('the header search', () => {
 		await act(async () => void (await source.createLibrary('Icons')))
 		await vi.waitFor(() => expect(searchButton(container)).not.toBeNull())
 		expect(container.querySelector('.tlui-libraries-search')).toBeNull()
+	})
+})
+
+describe("Browse when the user's workspace has no libraries", () => {
+	const publicGroups = (): LibraryBrowseGroup[] => [
+		{
+			id: 'public',
+			label: 'Public libraries',
+			entries: [
+				{
+					id: 'doodles',
+					name: 'Doodles',
+					itemCount: 0,
+					previews: [],
+					added: false,
+					canAdd: true,
+					add: async () => LibraryRecordType.createId('doodles'),
+				},
+			],
+		},
+	]
+
+	it('says so in its group, above the public ones', async () => {
+		const source = new InMemoryLibrarySource({
+			owners: [{ id: 'home', name: 'My workspace' }],
+			defaultOwnerId: 'home',
+			shownInDocument: [],
+		})
+		const container = await renderPanel(source, publicGroups)
+		await openBrowseFromMenu(container)
+		const empty = await vi.waitFor(() => {
+			const el = document.querySelector('.tlui-libraries-browse__no-libraries')
+			expect(el).not.toBeNull()
+			return el!
+		})
+		expect(empty.querySelector('.tlui-libraries-browse__no-libraries-label')!.textContent).toBe(
+			'No libraries yet'
+		)
+		const [own, publicGroup] = document.querySelectorAll('.tlui-libraries-browse__group')
+		expect(own.getAttribute('aria-label')).toBe('My workspace')
+		expect(own.contains(empty)).toBe(true)
+		expect(publicGroup.getAttribute('aria-label')).toBe('Public libraries')
+	})
+
+	it("says what the host's getNoLibrariesLabel gives for the owner", async () => {
+		const source = new InMemoryLibrarySource({
+			owners: [{ id: 'home', name: 'My workspace' }],
+			defaultOwnerId: 'home',
+			shownInDocument: [],
+		})
+		const getNoLibrariesLabel = vi.fn(() => 'No workspace libraries')
+		const container = await renderPanel(source, publicGroups, [], { getNoLibrariesLabel })
+		await openBrowseFromMenu(container)
+		const label = await vi.waitFor(() => {
+			const el = document.querySelector('.tlui-libraries-browse__no-libraries-label')
+			expect(el).not.toBeNull()
+			return el!
+		})
+		expect(label.textContent).toBe('No workspace libraries')
+		expect(getNoLibrariesLabel).toHaveBeenCalledWith({ id: 'home', name: 'My workspace' })
+	})
+
+	it('drops the empty state once the workspace has a library', async () => {
+		const source = new InMemoryLibrarySource({
+			owners: [{ id: 'home', name: 'My workspace' }],
+			defaultOwnerId: 'home',
+			shownInDocument: [],
+		})
+		const container = await renderPanel(source, publicGroups)
+		await openBrowseFromMenu(container)
+		await vi.waitFor(() =>
+			expect(document.querySelector('.tlui-libraries-browse__no-libraries')).not.toBeNull()
+		)
+		await act(async () => {
+			await source.createLibrary('Icons', { ownerId: 'home' })
+		})
+		await vi.waitFor(() =>
+			expect(document.querySelector('.tlui-libraries-browse__no-libraries')).toBeNull()
+		)
 	})
 })

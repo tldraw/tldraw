@@ -10,7 +10,7 @@ import {
 	type TLLibrary,
 	type TLLibraryItemId,
 } from 'tldraw'
-import type { LibrarySource } from '../lib/LibrarySource'
+import type { LibrarySource, TLLibraryOwner } from '../lib/LibrarySource'
 import { flattenLibraryTree, getLibraryTree } from '../lib/libraryTree'
 import { BrowseLibrariesDialog, type LibraryBrowseGroup } from './browse-libraries-dialog'
 import { BrowseMoreButton } from './browse-more-button'
@@ -72,6 +72,12 @@ export interface LibrariesPanelProps {
 	 * libraries to documents.
 	 */
 	getBrowseGroups?(): LibraryBrowseGroup[]
+	/**
+	 * What Browse says under an owner with no libraries, such as "No workspace libraries" where the
+	 * owners are workspaces. Called while rendering, so it can use the host's translations. Returns
+	 * `undefined` to keep the default, "No libraries yet".
+	 */
+	getNoLibrariesLabel?(owner: TLLibraryOwner): string | undefined
 }
 
 /**
@@ -123,6 +129,7 @@ function LibrariesPanelContent({
 	prepareItemContent,
 	placeItem,
 	getBrowseGroups,
+	getNoLibrariesLabel,
 }: Omit<LibrariesPanelProps, 'components'>) {
 	const editor = useEditor()
 	const {
@@ -204,6 +211,7 @@ function LibrariesPanelContent({
 				<BrowseLibrariesDialog
 					source={source}
 					getBrowseGroups={getBrowseGroups}
+					getNoLibrariesLabel={getNoLibrariesLabel}
 					create={create}
 					onClose={onClose}
 				/>
@@ -298,6 +306,7 @@ function LibrariesPanelContent({
 					<BrowseLibrariesDialog
 						source={source}
 						getBrowseGroups={getBrowseGroups}
+						getNoLibrariesLabel={getNoLibrariesLabel}
 						create={create}
 						onBack={leaveBrowse}
 					/>

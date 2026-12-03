@@ -260,6 +260,25 @@ describe('useLibraryItemDrag', () => {
 		expect(editor.getCurrentPageShapes()).toHaveLength(1)
 	})
 
+	it('cancels a drag released before it left the region, placing nothing', async () => {
+		const { source, box } = await makeSource()
+		const tile = renderTile(source, box.id, {
+			getDragRegion: (t: HTMLElement) => t.closest('.region'),
+		})
+		await act(async () => tile.dispatchEvent(pointer('pointerdown', 10, 10)))
+		await flush()
+		await act(async () => {
+			tile.dispatchEvent(pointer('pointermove', 100, 100))
+			tile.dispatchEvent(pointer('pointerup', 100, 100))
+			tile.click()
+		})
+		await flush()
+		expect(editor.getCurrentPageShapes()).toHaveLength(0)
+		await act(async () => tile.click())
+		await flush()
+		expect(editor.getCurrentPageShapes()).toHaveLength(1)
+	})
+
 	it("loads an item's content once however often it is hovered and pressed", async () => {
 		const { source, box } = await makeSource()
 		const getItemContent = vi.spyOn(source, 'getItemContent')

@@ -8,7 +8,6 @@ import {
 } from 'react'
 import { useEditor, Vec, type VecModel } from 'tldraw'
 
-const LONG_PRESS_MS = 500
 const LONG_PRESS_SLOP_SQUARED = 10 * 10
 
 type PressProps = Pick<
@@ -63,7 +62,7 @@ export function useLongPress(enabled: boolean): (onLongPress: () => void) => Pre
 						cancel()
 						fired = target
 						onLongPress()
-					}, LONG_PRESS_MS)
+					}, editor.options.longPressDurationMs)
 				},
 				onPointerMove(e: PointerEvent<HTMLElement>) {
 					if (!start) return

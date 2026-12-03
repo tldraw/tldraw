@@ -138,6 +138,7 @@ export function LibraryMenu({
 									onSelect={() => sort.onValueChange(option.id)}
 								/>
 							))}
+							<div className="tlui-libraries-menu__divider" role="separator" />
 							<MenuCheckboxItem
 								label={msg(messages.reverse)}
 								checked={sort.reversed}

@@ -12,7 +12,7 @@ import {
 	useValue,
 	type TLLibraryId,
 } from 'tldraw'
-import type { LibrarySource } from '../lib/LibrarySource'
+import type { LibrarySource, TLLibraryOwner } from '../lib/LibrarySource'
 import { BrowseLibrariesDialog, type LibraryBrowseGroup } from './browse-libraries-dialog'
 import { useLibrariesEnabled } from './license'
 import { getLibrariesToSearch } from './panel-search'
@@ -47,6 +47,12 @@ export interface CommandPaletteLibrariesGroupProps {
 	prepareItemContent?: PrepareItemContent
 	/** The host's own libraries to browse, as the {@link LibrariesPanel} takes them. */
 	getBrowseGroups?(): LibraryBrowseGroup[]
+	/**
+	 * What Browse says under an owner with no libraries, such as "No workspace libraries" where the
+	 * owners are workspaces. Called while rendering, so it can use the host's translations. Returns
+	 * `undefined` to keep the default, "No libraries yet".
+	 */
+	getNoLibrariesLabel?(owner: TLLibraryOwner): string | undefined
 	/** Command palette items of the host's own, listed after the group's commands. */
 	children?: ReactNode
 }
@@ -80,6 +86,7 @@ export function CommandPaletteLibrariesGroup({
 	placeItem,
 	prepareItemContent,
 	getBrowseGroups,
+	getNoLibrariesLabel,
 	children,
 }: CommandPaletteLibrariesGroupProps) {
 	const editor = useEditor()
@@ -115,6 +122,7 @@ export function CommandPaletteLibrariesGroup({
 								<BrowseLibrariesDialog
 									source={source}
 									getBrowseGroups={getBrowseGroups}
+									getNoLibrariesLabel={getNoLibrariesLabel}
 									create={create}
 									onClose={onClose}
 								/>
