@@ -50,6 +50,12 @@
 	z-index: calc(var(--tl-layer-menus) - 1);
 	background-color: var(--tl-color-overlay);
 	animation: tl-fade-in 0.12s ease-out;
+	transition: opacity ease-out;
+}
+
+/* Fades out with the closing sheet, which sets how long it takes. */
+.tlui-libraries-sheet__overlay[data-closing] {
+	opacity: 0;
 }
 
 .tlui-libraries-panel.tlui-libraries-sheet {
@@ -146,6 +152,7 @@
 	gap: 4px;
 	padding: 2px;
 	border-bottom: 1px solid var(--tl-color-divider);
+	position: relative;
 }
 
 /* 40px, its buttons flush to the panel's edges, like the page menu's rows. */
@@ -191,56 +198,74 @@
 }
 
 /* Points down while open, and to the side while folded shut. */
-.tlui-libraries-chevron {
-	flex-shrink: 0;
-	width: 12px;
-	height: 12px;
-	transition: transform 120ms ease-out;
-}
-
 [aria-expanded='false'] > .tlui-libraries-chevron {
 	transform: rotate(-90deg);
 }
 
-@media (prefers-reduced-motion: reduce) {
-	.tlui-libraries-chevron {
-		transition: none;
-	}
-}
-
+/* 6px more under the last grid's 6px, so scrolled to the end it sits 12px up, as from the sides. */
 .tlui-libraries-sections {
 	overflow-y: auto;
-	padding-top: 12px;
+	scrollbar-width: none;
+	padding-bottom: 6px;
 }
 
+.tlui-libraries-sections > .tlui-libraries-section:nth-of-type(1) > .tlui-libraries-panel__header {
+	padding-top: 6px;
+}
+
+.tlui-libraries-sections::-webkit-scrollbar {
+	display: none;
+}
+
+/* Laid out as Browse's footer: a 40px bar with its button at the end, as wide as its label. */
 .tlui-libraries-panel__footer {
 	flex-shrink: 0;
-	margin: 0;
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	height: 40px;
+	padding: 0 0 0 var(--tl-space-2);
 	border-top: 1px solid var(--tl-color-divider);
-	border-radius: 0;
-}
-
-.tlui-libraries-panel__browse-more {
-	padding: 0 12px;
-}
-
-.tlui-libraries-panel__browse-more > .tlui-button__label {
-	flex: 1;
-	text-align: start;
 	font-weight: 500;
 }
 
-.tlui-libraries-panel__browse-more > .tlui-icon,
-.tlui-libraries-panel
-	> .tlui-libraries-panel__header
-	> .tlui-libraries-panel__header-actions
-	.tlui-icon {
+/* Every icon button is muted until it's hovered or its menu is open. Its icon takes the button's
+   colour, so nothing should set a colour on the icon itself. */
+:is(
+		.tlui-libraries-panel,
+		.tlui-libraries-browse,
+		.tlui-libraries-browse__header,
+		.tlui-libraries-details__header
+	)
+	.tlui-button.tlui-button__icon {
 	color: var(--tl-color-text-3);
+}
+
+:is(
+		.tlui-libraries-panel,
+		.tlui-libraries-browse,
+		.tlui-libraries-browse__header,
+		.tlui-libraries-details__header
+	)
+	.tlui-button.tlui-button__icon[data-state='open'] {
+	color: var(--tl-color-text-1);
+}
+
+@media (hover: hover) {
+	:is(
+			.tlui-libraries-panel,
+			.tlui-libraries-browse,
+			.tlui-libraries-browse__header,
+			.tlui-libraries-details__header
+		)
+		.tlui-button.tlui-button__icon:hover {
+		color: var(--tl-color-text-1);
+	}
 }
 
 .tlui-libraries-sections .tlui-libraries-grid {
 	overflow: visible;
-	padding: 4px 12px 12px;
+	padding: 4px 12px 6px;
 }
 
 /* Stays at the top of the list while its own items scroll under it, until the next section's header
@@ -256,13 +281,14 @@
 
 /* A library inside others, listed after the library it's in. */
 .tlui-libraries-section {
+	position: relative;
 	margin-inline-start: calc(var(--tlui-libraries-section-depth, 0) * 12px);
 }
 
-/* The whole name row folds the section, with the chevron straight after the name. */
+/* The name folds the section, with the chevron straight after it. */
 .tlui-libraries-panel__toggle {
 	align-items: center;
-	gap: 2px;
+	gap: 6px;
 	margin: 0;
 	border: none;
 	background: none;
@@ -272,6 +298,23 @@
 	font-weight: 500;
 	text-align: left;
 	cursor: pointer;
+	position: relative;
+}
+
+/* A search result's library name: not a toggle, but on the same pill over its items. */
+.tlui-libraries-panel__result-title {
+	position: relative;
+}
+
+.tlui-libraries-panel__toggle::after,
+.tlui-libraries-panel__result-title::after {
+	content: '';
+	position: absolute;
+	inset: -6px -4px -4px -4px;
+	background-color: var(--tl-color-panel);
+	pointer-events: none;
+	border-radius: 0px 0px 9px 0px;
+	z-index: -1;
 }
 
 .tlui-libraries-panel__toggle:focus-visible {
@@ -352,13 +395,13 @@
 
 @media (hover: hover) {
 	.tlui-libraries-tile:hover:not(:has([aria-disabled='true'])) .tlui-libraries-tile__thumbnail {
-		border-color: var(--tl-color-muted-1);
+		border-color: var(--tl-color-selected);
 	}
 }
 
 .tlui-libraries-tile:has(.tlui-libraries-menu-anchor[data-state='open'])
 	.tlui-libraries-tile__thumbnail {
-	border-color: var(--tl-color-muted-1);
+	border-color: var(--tl-color-selected);
 }
 
 .tlui-libraries-tile__thumbnail > img {
@@ -401,6 +444,10 @@
 	background: var(--tl-color-panel);
 }
 
+.tlui-libraries-add-tile .tlui-libraries-tile__placeholder {
+	color: inherit;
+}
+
 .tlui-libraries-add-tile .tlui-libraries-tile__button[aria-disabled='true'] {
 	cursor: default;
 }
@@ -429,7 +476,6 @@
 	width: auto;
 	margin: 0 -4px;
 	padding: 0 4px;
-	border-color: var(--tl-color-low);
 }
 
 .tlui-libraries-menu > .tlui-menu__group + .tlui-menu__group {
@@ -443,7 +489,7 @@
 .tlui-libraries-menu__divider {
 	height: 1px;
 	margin: 2px -4px 1px;
-	background: var(--tl-color-low);
+	background: var(--tl-color-divider);
 }
 
 .tlui-libraries-menu__item {
@@ -500,12 +546,18 @@
 	color: var(--tl-color-text-3);
 }
 
-.tlui-libraries-menu__item--danger {
-	color: var(--tl-color-danger);
+/* Watched to tell when the section's header is stuck: see LibrarySection. */
+.tlui-libraries-section__top {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 1px;
+	height: 1px;
+	pointer-events: none;
 }
 
-/* A section header's ⋯ shows while the header is hovered or focused, or its menu is open. Touch has
-   no hover, so there it always shows. */
+/* A section header's ⋯ shows while the header is hovered, focused or stuck over its items, or its
+   menu is open. Touch has no hover, so there it always shows. */
 @media (hover: hover) {
 	.tlui-libraries-section > .tlui-libraries-panel__header > .tlui-libraries-panel__header-actions {
 		opacity: 0;
@@ -514,11 +566,53 @@
 	.tlui-libraries-section
 		> .tlui-libraries-panel__header:is(:hover, :has(:focus-visible))
 		> .tlui-libraries-panel__header-actions,
+	.tlui-libraries-section[data-stuck]
+		> .tlui-libraries-panel__header
+		> .tlui-libraries-panel__header-actions,
 	.tlui-libraries-section
 		> .tlui-libraries-panel__header
 		> .tlui-libraries-panel__header-actions:has([data-state='open']) {
 		opacity: 1;
 	}
+}
+
+/* A library with a menu, which is every one but the user's default and the document's own, has an
+   opaque header, with its ⋯ over the end. Items scroll under the other two's headers, behind the
+   pill each name sits on. */
+.tlui-libraries-section
+	> .tlui-libraries-panel__header:has(> .tlui-libraries-panel__header-actions:not(:empty)) {
+	/* Stops 1px short of each side: in the dark theme the panel's edge is an inset shadow, which a
+	   full-width fill would paint over. */
+	background: linear-gradient(var(--tl-color-panel), var(--tl-color-panel)) center /
+		calc(100% - 2px) 100% no-repeat;
+}
+
+.tlui-libraries-section
+	> .tlui-libraries-panel__header:has(> .tlui-libraries-panel__header-actions:not(:empty))
+	> .tlui-libraries-panel__toggle {
+	margin-inline-end: 36px;
+}
+
+.tlui-libraries-section
+	> .tlui-libraries-panel__header:has(> .tlui-libraries-panel__header-actions:not(:empty))
+	> .tlui-libraries-panel__toggle::after {
+	content: none;
+}
+
+.tlui-libraries-section
+	> .tlui-libraries-panel__header
+	> .tlui-libraries-panel__header-actions:not(:empty) {
+	position: absolute;
+	inset-block: 0;
+	inset-inline-end: 0;
+}
+
+/* The first header's extra 4px above its name. */
+.tlui-libraries-sections
+	> .tlui-libraries-section:nth-of-type(1)
+	> .tlui-libraries-panel__header
+	> .tlui-libraries-panel__header-actions:not(:empty) {
+	top: 4px;
 }
 
 .tlui-libraries-panel__header-actions {
@@ -530,18 +624,26 @@
 .tlui-libraries-panel__header .tlui-input__wrapper {
 	flex: 1;
 	min-width: 0;
-	height: 40px;
 }
 
+/* The outline lines up with the tiles below, 12px in from the section's edge. */
 .tlui-libraries-section > .tlui-libraries-panel__header .tlui-input__wrapper {
 	height: 32px;
-	margin: 0 12px 0 4px;
+	margin: 0 12px 0 10px;
 }
 
+/* Clear of the ⋯ over the end of the row. */
+.tlui-libraries-section
+	> .tlui-libraries-panel__header:has(> .tlui-libraries-panel__header-actions:not(:empty))
+	.tlui-input__wrapper {
+	margin-inline-end: 40px;
+}
+
+/* Its text stays where the name's was, 18px in: 6px inside the outline. */
 .tlui-libraries-section > .tlui-libraries-panel__header .tlui-libraries-panel__rename {
 	height: 32px;
 	max-height: 32px;
-	padding-left: 8px;
+	padding-inline-start: 6px;
 	background: var(--tl-color-panel);
 }
 
@@ -554,12 +656,13 @@
 
 /* A section header has no background of its own, so items scroll under it; its name sits on an
    opaque pill to stay readable over them. */
-.tlui-libraries-section > .tlui-libraries-panel__header > .tlui-libraries-panel__toggle {
+.tlui-libraries-section > .tlui-libraries-panel__header > .tlui-libraries-panel__toggle,
+.tlui-libraries-section > .tlui-libraries-panel__header > .tlui-libraries-panel__result-title {
 	flex: 0 1 auto;
 	height: 32px;
-	margin-left: 4px;
+	margin-left: 2px;
 	margin-right: auto;
-	padding: 0 8px;
+	padding: 0 12px;
 	line-height: 32px;
 	border-radius: var(--tl-radius-2);
 	background: var(--tl-color-panel);
@@ -579,7 +682,11 @@
 		var(--tl-color-panel);
 }
 
-.tlui-libraries-panel > .tlui-libraries-panel__header .tlui-button[data-state='open']::after {
+.tlui-libraries-panel > .tlui-libraries-panel__header .tlui-button[data-state='open']::after,
+.tlui-libraries-section
+	> .tlui-libraries-panel__header
+	> .tlui-libraries-panel__header-actions
+	.tlui-button[data-state='open']::after {
 	background: var(--tl-muted-gradient-to-bottom);
 	opacity: 1;
 }
@@ -588,10 +695,10 @@
 	display: flex;
 	flex-direction: column;
 	flex-basis: auto;
-	width: 572px;
+	width: 578px;
 	max-width: 100%;
 	height: min(752px, 80vh);
-	padding: 6px var(--tl-space-4);
+	padding: 4px var(--tl-space-4) 12px var(--tl-space-4);
 	font-weight: 500;
 }
 
@@ -607,6 +714,20 @@
 
 .tlui-dialog__header.tlui-libraries-browse__header:has(> .tlui-libraries-browse__back) {
 	padding-inline-start: 0;
+}
+
+/* With the title only for screen readers, the menu keeps to the far end. */
+.tlui-libraries-browse__header--hides-title > .tlui-libraries-browse__back {
+	margin-inline-end: auto;
+}
+
+.tlui-libraries-browse__header--hides-title > .tlui-dialog__header__title {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
 }
 
 .tlui-libraries-browse__title-rename {
@@ -627,10 +748,6 @@
 .tlui-libraries-browse__header .tlui-button__icon,
 .tlui-libraries-details__header .tlui-dialog__header__title {
 	font-weight: 500;
-}
-
-.tlui-libraries-details__header .tlui-button__icon {
-	color: var(--tl-color-text-3);
 }
 
 .tlui-libraries-browse__header .tlui-dialog__header__close,
@@ -668,31 +785,42 @@
 	gap: 6px;
 }
 
+.tlui-libraries-browse.tlui-libraries-browse--list {
+	padding: 12px;
+}
+
+.tlui-libraries-browse .tlui-libraries-browse__groups,
 .tlui-libraries-browse .tlui-libraries-browse__rows,
 .tlui-libraries-browse .tlui-libraries-browse__group {
 	display: flex;
 	flex-direction: column;
-	gap: 8px;
+	gap: 12px;
 	margin: 0;
 	padding: 0;
 	list-style: none;
 }
 
-.tlui-libraries-browse .tlui-libraries-browse__rows {
-	gap: 12px;
+.tlui-libraries-browse .tlui-libraries-browse__group {
+	gap: 4px;
 }
 
-.tlui-libraries-browse__group-label {
-	margin: 0;
-	padding: 0 10px;
-	line-height: 40px;
-	font-size: 12px;
-	font-weight: 500;
-	color: var(--tl-color-text-3);
+.tlui-button.tlui-libraries-browse__group-toggle {
+	align-self: flex-start;
+	gap: 6px;
+	max-width: 100%;
 }
 
-.tlui-libraries-browse__rows + .tlui-libraries-browse__group {
-	margin-top: 8px;
+.tlui-libraries-browse__group-toggle > .tlui-button__label {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.tlui-libraries-browse__group-toggle > .tlui-libraries-chevron {
+	flex-shrink: 0;
+	width: 15px;
+	height: 15px;
+	color: var(--tl-color-text-1);
 }
 
 /* .tlui-dialog__body's `overflow-wrap: anywhere` would let the action's label wrap mid-word. */
@@ -700,9 +828,11 @@
 	display: flex;
 	flex-direction: column;
 	gap: 4px;
-	padding: 0 10px 22px;
-	border-radius: var(--tl-radius-2);
+	padding: 0 12px 12px;
+	border-radius: 10px;
 	overflow-wrap: normal;
+	box-sizing: border-box;
+	border: 1px solid var(--tl-color-muted-2);
 	-webkit-touch-callout: none;
 }
 
@@ -710,7 +840,7 @@
 	.tlui-libraries-browse__row:hover:not(
 			:has(.tlui-libraries-browse__action:not([aria-disabled='true']):hover)
 		) {
-		background: var(--tl-color-muted-2);
+		border: 1px solid var(--tl-color-selected);
 	}
 }
 
@@ -722,10 +852,12 @@
 	height: 40px;
 }
 
+/* Out by the input's 8px, so its text stays where the name's was. */
 .tlui-libraries-browse__row-title > .tlui-input__wrapper {
 	flex: 1;
 	min-width: 0;
 	height: 32px;
+	margin-inline-start: -8px;
 }
 
 .tlui-libraries-browse__name {
@@ -738,45 +870,17 @@
 	color: var(--tl-color-text-1);
 }
 
-/* A text button in the primary colour, on a pill while hovered. */
-.tlui-libraries-browse__action {
-	all: unset;
-	box-sizing: border-box;
-	display: flex;
+/* A text button in the primary colour, its pill flush with the row's corner. */
+.tlui-button.tlui-libraries-browse__action {
 	flex-shrink: 0;
-	align-items: center;
-	gap: 4px;
-	height: 32px;
-	margin-inline-end: -12px;
-	padding: 0 12px;
-	border-radius: var(--tl-radius-2);
-	font-size: 12px;
+	gap: 6px;
+	margin-inline-end: -8px;
 	color: var(--tl-color-primary);
 	white-space: nowrap;
-	cursor: pointer;
-	position: relative;
 }
 
-.tlui-libraries-browse__action::before {
-	content: '';
-	position: absolute;
-	inset: -4px 0;
-}
-
-.tlui-libraries-browse__action[aria-disabled='true'] {
-	cursor: default;
-	opacity: 0.5;
-}
-
-.tlui-libraries-browse__action:focus-visible {
-	outline: 2px solid var(--tl-color-selected);
-	outline-offset: -2px;
-}
-
-@media (hover: hover) {
-	.tlui-libraries-browse__action:not([aria-disabled='true']):hover {
-		background: var(--tl-color-muted-2);
-	}
+.tlui-button.tlui-libraries-browse__action[data-disabled] {
+	color: var(--tl-color-text-disabled);
 }
 
 .tlui-libraries-browse__action-rest,
@@ -794,13 +898,20 @@
 }
 
 .tlui-libraries-browse__footer > .tlui-libraries-browse__added {
-	margin-inline-end: 4px;
-	padding: 0 8px;
+	padding: 0 12px;
 }
 
+/* A row's action in the footer's corner, as a row's sits in its card's: in the text colour until
+   hovered, as nothing around it is hovered to reveal it. */
 .tlui-libraries-browse__footer > .tlui-libraries-browse__action {
 	margin-inline-end: 4px;
-	padding: 0 8px;
+	color: var(--tl-color-text-1);
+}
+
+@media (hover: hover) {
+	.tlui-libraries-browse__footer > .tlui-libraries-browse__action:not([data-disabled]):hover {
+		color: var(--tl-color-primary);
+	}
 }
 
 /* With a pointer that hovers, a row's action rests as a muted + or "Added ✓" until the row is hovered
@@ -818,7 +929,7 @@
 
 	.tlui-libraries-browse__row:not(:hover, :focus-within)
 		.tlui-libraries-browse__action[data-reveal]
-		> .tlui-libraries-browse__action-label {
+		> .tlui-button__label {
 		position: absolute;
 		width: 1px;
 		height: 1px;
@@ -837,6 +948,17 @@
 	display: grid;
 	grid-template-columns: repeat(5, minmax(0, 1fr));
 	gap: 12px;
+}
+
+/* Fixed in the dialog, as designed: five 96px tiles a row, two rows at most. The libraries sheet
+   keeps fluid columns for narrow screens. */
+.tlui-dialog__content .tlui-libraries-browse__strip {
+	grid-template-columns: repeat(5, 96px);
+}
+
+.tlui-dialog__content .tlui-libraries-browse__strip > * {
+	width: 96px;
+	height: 96px;
 }
 
 .tlui-libraries-browse__row[data-viewable] {
@@ -884,6 +1006,40 @@
 	color: var(--tl-color-text-3);
 }
 
+/* In a row, in the middle of the whole card instead of the space under its title: the title and
+   gap above are 44px to the 12px below, so the text sat 16px low. */
+.tlui-libraries-browse__row > .tlui-libraries-browse__empty {
+	box-sizing: border-box;
+	padding-bottom: 32px;
+}
+
+/* In an owner's group with no libraries: outlined as a row is, and as tall as one. */
+.tlui-libraries-browse__no-libraries {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	min-height: 128px;
+	padding: 12px;
+	border: 1px solid var(--tl-color-muted-2);
+	border-radius: 10px;
+}
+
+.tlui-libraries-browse__no-libraries-label {
+	margin: 0;
+	color: var(--tl-color-text-3);
+}
+
+.tlui-button.tlui-libraries-browse__no-libraries-create {
+	color: var(--tl-color-primary);
+}
+
+/* With no groups, the list fills the body so its message sits in the middle. */
+.tlui-libraries-browse__groups:has(> .tlui-libraries-browse__empty) {
+	flex: 1;
+}
+
 .tlui-libraries-browse__empty--view {
 	flex: 1;
 	aspect-ratio: auto;
@@ -896,8 +1052,14 @@
 	grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
 	gap: 12px;
 	margin: 0;
-	padding: 20px 10px;
+	/* 12px from the header, with the body's 4px. */
+	padding: 8px 0 0;
 	list-style: none;
+}
+
+/* 96px tiles in the dialog, as in a row; the sheet keeps fluid columns for narrow screens. */
+.tlui-dialog__content .tlui-libraries-browse .tlui-libraries-browse__items {
+	grid-template-columns: repeat(auto-fill, 96px);
 }
 
 .tlui-libraries-browse__item {
@@ -916,7 +1078,28 @@
 	width: 424px;
 	max-width: 100%;
 	padding-top: 6px;
-	padding-bottom: 6px;
+	padding-bottom: 12px;
+}
+
+/* Details shown in place of a library's items in Browse keep Browse's size, so the dialog doesn't
+   jump between the two. */
+.tlui-libraries-details.tlui-libraries-details--view {
+	flex-basis: auto;
+	width: 572px;
+	height: min(752px, 80vh);
+	padding: 12px var(--tl-space-4);
+}
+
+/* The preview takes the height the facts leave, so they stay in view without scrolling. */
+.tlui-libraries-details--view > div:first-child {
+	display: flex;
+	flex: 1 1 0;
+	min-height: 0;
+}
+
+.tlui-libraries-details--view .tlui-libraries-tile__thumbnail {
+	flex: 1;
+	aspect-ratio: auto;
 }
 
 .tlui-libraries-details__description {
@@ -991,19 +1174,26 @@
 	flex-shrink: 0;
 	display: flex;
 	align-items: center;
+	flex: 1;
+	min-width: 0;
 	height: 32px;
-	margin: 2px 12px 6px;
+	/* -4px at the end, into the header's gap, so the ✕ sits where the search button did. */
+	margin: 4px -4px 4px 4px;
 	padding-left: 8px;
 	border-radius: var(--tl-radius-2);
-	background: var(--tl-color-muted-2);
 }
 
-.tlui-libraries-panel__header:has(+ .tlui-libraries-search) {
-	border-bottom: none;
+/* Pulls the ⋯ in, as tldraw's rows of icon buttons overlap by 4px. */
+.tlui-libraries-panel__search-button {
+	margin-inline-end: -4px;
 }
 
-.tlui-libraries-search + .tlui-libraries-sections {
-	border-top: 1px solid var(--tl-color-divider);
+/* Like the search in tldraw.com's sidebar: the field fills while hovered, and its ✕ has no hover
+   of its own. The fill is the ⋯ button's beside it, not the sidebar's lighter one. */
+@media (hover: hover) {
+	.tlui-libraries-search:hover {
+		background: var(--tl-color-muted-2);
+	}
 }
 
 .tlui-libraries-search:focus-within {
@@ -1019,25 +1209,40 @@
 
 .tlui-libraries-search__icon {
 	flex-shrink: 0;
-	color: var(--tl-color-text-1);
+	color: var(--tl-color-text-0);
 }
 
+/* Its end clear of the ✕ over it. */
 .tlui-input.tlui-libraries-search__input {
 	flex: 1;
 	min-width: 0;
 	height: 100%;
 	padding: 0;
+	padding-inline-end: 40px;
 	font-weight: 500;
 }
 
-.tlui-libraries-search__clear {
-	width: 32px;
-	height: 32px;
-	min-width: 32px;
+/* A full 40px button over the field's end, overhanging the 32px field by 4px above and below, and
+   4px past its end into the ⋯, as the search button it replaces overlaps the ⋯. On the input's
+   layer, which it follows, as the input runs under it and would otherwise take its clicks. */
+.tlui-button.tlui-libraries-search__clear {
+	position: absolute;
+	z-index: var(--tl-layer-above);
+	top: -4px;
+	inset-inline-end: -4px;
+	width: 40px;
+	height: 40px;
+	min-width: 0;
+	padding: 0;
 }
 
-.tlui-libraries-search__clear::after {
-	inset: 4px;
+.tlui-button.tlui-libraries-search__clear::after {
+	content: none;
+}
+
+.tlui-button.tlui-libraries-search__clear:focus-visible {
+	border-radius: 8px;
+	outline-offset: -4px;
 }
 
 .tlui-libraries-this-file-empty {
@@ -1047,88 +1252,8 @@
 	padding: 0 12px 12px;
 }
 
-.tlui-libraries-panel__suggested {
-	padding: 0 12px 12px;
-}
-
 .tlui-libraries-this-file-empty__text {
 	margin: 0;
 	padding: 0 4px;
 	color: var(--tl-color-text-3);
-}
-
-.tlui-libraries-offers {
-	display: flex;
-	flex-direction: column;
-	gap: 8px;
-}
-
-.tlui-libraries-offers__heading {
-	margin: 0;
-	padding: 0 4px;
-	font-size: inherit;
-	font-weight: 500;
-	color: var(--tl-color-text-1);
-}
-
-.tlui-libraries-offers__list {
-	display: flex;
-	flex-direction: column;
-	gap: 6px;
-	margin: 0;
-	padding: 0;
-	list-style: none;
-}
-
-.tlui-libraries-offer {
-	display: flex;
-	align-items: center;
-	gap: 12px;
-	padding: 8px 10px 8px 8px;
-	border-radius: var(--tl-radius-3);
-	background: color-mix(in srgb, var(--tl-color-text-0) 3%, transparent);
-}
-
-.tlui-libraries-offer__icon {
-	display: flex;
-	flex-shrink: 0;
-	align-items: center;
-	justify-content: center;
-	width: 40px;
-	height: 40px;
-	border: 1px solid var(--tl-color-divider);
-	border-radius: var(--tl-radius-2);
-	background: var(--tl-color-panel);
-	color: var(--tl-color-text-1);
-}
-
-.tlui-libraries-offer__text {
-	display: flex;
-	flex: 1;
-	flex-direction: column;
-	gap: 2px;
-	min-width: 0;
-}
-
-.tlui-libraries-offer__name {
-	font-weight: 500;
-	color: var(--tl-color-text-1);
-}
-
-.tlui-libraries-offer__detail {
-	color: var(--tl-color-text-3);
-}
-
-.tlui-button.tlui-libraries-offer__add {
-	flex-shrink: 0;
-	height: 32px;
-	padding: 0 12px;
-	border: 1px solid var(--tl-color-divider);
-	border-radius: var(--tl-radius-2);
-	color: var(--tl-color-primary);
-}
-
-.tlui-button.tlui-libraries-offer__add::after {
-	inset: 0;
-	border-radius: inherit;
 }

@@ -397,7 +397,6 @@
 	"libraries.library-error.title": "Nem sikerült módosítani a könyvtárat",
 	"libraries.library-menu.add-to-document": "Hozzáadás a fájlhoz",
 	"libraries.library-menu.copy": "Másolás ide",
-	"libraries.library-menu.create": "Új könyvtár",
 	"libraries.library-menu.delete": "Törlés",
 	"libraries.library-menu.remove-from-document": "Eltávolítás a fájlból",
 	"libraries.library-menu.rename": "Átnevezés",

@@ -33,7 +33,7 @@ export async function processLibraryItemObjectEffect(
 }
 
 /**
- * Queues each object for deletion, as library_item_object's delete trigger does (057), before a
+ * Queues each object for deletion, as library_item_object's delete trigger does (055), before a
  * request stores it: if the request fails, or the worker is stopped, before rows name the objects,
  * the processor deletes them once the grace period has passed. Objects rows name by then are kept.
  */

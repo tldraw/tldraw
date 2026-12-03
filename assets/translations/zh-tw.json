@@ -397,7 +397,6 @@
 	"libraries.library-error.title": "無法修改資源庫",
 	"libraries.library-menu.add-to-document": "加入檔案",
 	"libraries.library-menu.copy": "複製到",
-	"libraries.library-menu.create": "新增資源庫",
 	"libraries.library-menu.delete": "刪除",
 	"libraries.library-menu.remove-from-document": "從檔案中移除",
 	"libraries.library-menu.rename": "重新命名",

@@ -397,7 +397,6 @@
 	"libraries.library-error.title": "Kirjaston muuttaminen epäonnistui",
 	"libraries.library-menu.add-to-document": "Lisää tiedostoon",
 	"libraries.library-menu.copy": "Kopioi kohteeseen",
-	"libraries.library-menu.create": "Uusi kirjasto",
 	"libraries.library-menu.delete": "Poista",
 	"libraries.library-menu.remove-from-document": "Poista tiedostosta",
 	"libraries.library-menu.rename": "Nimeä uudelleen",

@@ -780,7 +780,7 @@ export const libraryItemContentValidator: T.Validator<TLLibraryItemContentRecord
 // @internal (undocumented)
 export const libraryItemRecordValidator: T.Validator<TLLibraryItemRecord>;
 
-// @internal (undocumented)
+// @public
 export const LibraryRecordType: RecordType<TLLibrary, "name" | "ownerId" | "parentId">;
 
 // @public
@@ -1718,6 +1718,7 @@ export type TLLibraryItemId = RecordId<TLLibraryItemRecord>;
 // @public
 export interface TLLibraryItemRecord extends BaseRecord<'library-item', TLLibraryItemId> {
     createdAt?: number;
+    index: IndexKey;
     // (undocumented)
     libraryId: TLLibraryId;
     // (undocumented)

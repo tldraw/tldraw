@@ -1,3 +1,4 @@
+import { react } from '@tldraw/state'
 import type { TLLibrary, TLLibraryId, TLLibraryThumbnail } from '@tldraw/tlschema'
 import { addItemsToLibrary } from './addItemsToLibrary'
 import {
@@ -6,12 +7,14 @@ import {
 	type TLCopyLibraryOptions,
 	type TLNewLibraryItem,
 } from './LibrarySource'
-import { getLibrarySubtree, type TLLibraryTreeNode } from './libraryTree'
+import { flattenLibraryTree, getLibrarySubtree, type TLLibraryTreeNode } from './libraryTree'
 import { mapConcurrently } from './mapConcurrently'
 import type { TLLibraryItem } from './schema'
 import { whenItemsStored } from './whenItemsStored'
 
 const LOAD_CONCURRENCY = 6
+// A source whose fetch failed may report its items as loading for good: the copy fails instead.
+const ITEMS_LOAD_TIMEOUT = 30_000
 
 /**
  * Copies a library, with its items and the libraries inside it and theirs, to the top level of
@@ -48,10 +51,11 @@ export interface ListedCopy<T> {
 
 /**
  * {@link copyLibrary} for a source without its own: the libraries are created again, each before
- * the libraries inside it, and their items loaded and added again. The tree is read before anything
- * is copied, so copying a library into one inside it copies what was there, once. If any part
- * can't be copied, or saving any item fails, the whole copy is deleted before this, or `stored`,
- * rejects.
+ * the libraries inside it, and their items loaded and added again. The library may be one the
+ * document shows or one available to add to it, and a source that lists items only once they are
+ * fetched is asked for them first. The tree is read before anything is copied, so copying a library
+ * into one inside it copies what was there, once. If any part can't be copied, or saving any item
+ * fails, the whole copy is deleted before this, or `stored`, rejects.
  */
 export async function copyLibraryItems(
 	source: LibrarySource,
@@ -59,8 +63,13 @@ export async function copyLibraryItems(
 	ownerId: string | undefined,
 	options: TLCopyLibraryOptions = {}
 ): Promise<ListedCopy<TLLibrary>> {
-	const tree = getLibrarySubtree(source.getLibraries(), libraryId)
+	const tree =
+		getLibrarySubtree(source.getLibraries(), libraryId) ??
+		(source.getAvailableLibraries && getLibrarySubtree(source.getAvailableLibraries(), libraryId))
 	if (!tree) throw new LibraryNotFoundError(libraryId)
+	await Promise.all(
+		flattenLibraryTree([tree]).map((node) => whenItemsLoaded(source, node.library.id))
+	)
 	const { name } = tree.library
 	const { parentId } = options
 	const copy = await source.createLibrary(options.getName ? options.getName(name) : name, {
@@ -81,6 +90,27 @@ export async function copyLibraryItems(
 	})
 	stored.catch(() => {})
 	return { copied: copy, stored }
+}
+
+// Asks a source that lists items only once they are fetched for a library's, and resolves once
+// they are listed. Without this, a library nobody has opened yet would be copied empty.
+function whenItemsLoaded(source: LibrarySource, libraryId: TLLibraryId): Promise<void> {
+	if (source.loadItems) source.loadItems(libraryId)
+	const isLoading = () => !!source.isLoadingItems && source.isLoadingItems(libraryId)
+	if (!isLoading()) return Promise.resolve()
+	let stop = () => {}
+	const loaded = new Promise<void>((resolve, reject) => {
+		const timer = setTimeout(
+			() => reject(new Error(`Timed out loading the items of ${libraryId}`)),
+			ITEMS_LOAD_TIMEOUT
+		)
+		stop = react(`library items load ${libraryId}`, () => {
+			if (isLoading()) return
+			clearTimeout(timer)
+			resolve()
+		})
+	})
+	return loaded.finally(() => stop())
 }
 
 // Copies `node`'s items into `copyId`, then each library inside it into a new one inside the copy.

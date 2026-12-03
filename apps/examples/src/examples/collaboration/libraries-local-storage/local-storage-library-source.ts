@@ -1,4 +1,5 @@
 import {
+	compareLibraryItems,
 	LibraryItemRecordType,
 	LibraryNotFoundError,
 	LibraryRecordType,
@@ -14,7 +15,7 @@ import {
 	type TLNewLibraryItem,
 	type TLNewLibraryOptions,
 } from '@tldraw/libraries'
-import { type Atom, atom, FileHelpers } from 'tldraw'
+import { type Atom, atom, FileHelpers, getIndexAbove, getIndicesAbove, type IndexKey } from 'tldraw'
 
 interface Saved {
 	libraries: TLLibrary[]
@@ -29,10 +30,28 @@ const LATENCY_MS = 250
 function load(key: string): Saved {
 	try {
 		const saved = localStorage.getItem(key)
-		return saved ? JSON.parse(saved) : EMPTY
+		return saved ? withIndexes(JSON.parse(saved)) : EMPTY
 	} catch {
 		return EMPTY
 	}
+}
+
+// Items saved before they had an `index` have none, which `compareLibraryItems` can't order. They
+// go after their library's others, in the order they were saved.
+function withIndexes(saved: Saved): Saved {
+	if (saved.items.every((item) => item.index)) return saved
+	const last = new Map<TLLibraryId, IndexKey>()
+	for (const { libraryId, index } of saved.items) {
+		const highest = last.get(libraryId)
+		if (index && (!highest || index > highest)) last.set(libraryId, index)
+	}
+	const items = saved.items.map((item) => {
+		if (item.index) return item
+		const index = getIndexAbove(last.get(item.libraryId))
+		last.set(item.libraryId, index)
+		return { ...item, index }
+	})
+	return { ...saved, items }
 }
 
 /**
@@ -54,7 +73,10 @@ export class LocalStorageLibrarySource implements LibrarySource {
 	}
 
 	getItems(libraryId: TLLibraryId) {
-		return this.saved.get().items.filter((item) => item.libraryId === libraryId)
+		return this.saved
+			.get()
+			.items.filter((item) => item.libraryId === libraryId)
+			.sort(compareLibraryItems)
 	}
 
 	async getItemContent(itemId: TLLibraryItemId) {
@@ -106,6 +128,8 @@ export class LocalStorageLibrarySource implements LibrarySource {
 				const thumbnail = newItem.thumbnail && (await toDataUrls(newItem.thumbnail))
 				const item = LibraryItemRecordType.create({
 					libraryId,
+					// Placeholder: the write below puts the items after the library's others.
+					index: 'a1' as IndexKey,
 					createdAt: now + index,
 					...(newItem.name === undefined ? {} : { name: newItem.name }),
 					...(thumbnail ? { thumbnail } : {}),
@@ -114,15 +138,24 @@ export class LocalStorageLibrarySource implements LibrarySource {
 				return { item, content: parseLibraryItemContent(newItem.content) }
 			})
 		)
-		await this.write((s) => ({
-			...s,
-			items: [...s.items, ...added.map(({ item }) => item)],
-			contents: {
-				...s.contents,
-				...Object.fromEntries(added.map(({ item, content }) => [item.id, content])),
-			},
-		}))
-		return added.map(({ item }) => item)
+		let items: TLLibraryItem[] = []
+		await this.write((s) => {
+			const last = s.items
+				.filter((item) => item.libraryId === libraryId)
+				.sort(compareLibraryItems)
+				.at(-1)
+			const indexes = getIndicesAbove(last?.index, added.length)
+			items = added.map(({ item }, i) => ({ ...item, index: indexes[i] }))
+			return {
+				...s,
+				items: [...s.items, ...items],
+				contents: {
+					...s.contents,
+					...Object.fromEntries(added.map(({ item, content }) => [item.id, content])),
+				},
+			}
+		})
+		return items
 	}
 
 	async updateItem(itemId: TLLibraryItemId, { name, meta }: TLLibraryItemPartial) {

@@ -16,7 +16,7 @@ import {
 	type TLLibraryThumbnail,
 	type TLRecord,
 } from '@tldraw/tlschema'
-import { structuredClone } from '@tldraw/utils'
+import { getIndicesAbove, structuredClone, type IndexKey } from '@tldraw/utils'
 import { getAssetInfo, type TLI18nMessage, type TLUiToastsContextType } from 'tldraw'
 import {
 	LibraryNotFoundError,
@@ -35,6 +35,7 @@ import { saveErrorMessages } from './saveErrorMessages'
 import {
 	applyLibraryItemPartial,
 	LibraryItemRecordType,
+	compareLibraryItems,
 	CURRENT_ITEM_CONTENT_FORMAT_VERSION,
 	getThumbnailForColorMode,
 	LibraryItemContentTooNewError,
@@ -135,7 +136,11 @@ export class BoardLibrarySource implements LibrarySource {
 	}
 
 	getLibraryPlacement(libraryId: TLLibraryId): TLLibraryPlacement | undefined {
-		if (this.isDocumentLibrary(libraryId)) return 'document'
+		if (this.isDocumentLibrary(libraryId)) {
+			// Not listed until the document holds it, for a viewer or with `hideUntilSaved`.
+			const listed = this.getLibraries().some((library) => library.id === libraryId)
+			return listed ? 'document' : undefined
+		}
 		return this.get<TLLibrary>(libraryId) ? 'housed' : undefined
 	}
 
@@ -146,8 +151,9 @@ export class BoardLibrarySource implements LibrarySource {
 		let items = this.itemsByLibrary.get(libraryId)
 		if (!items) {
 			const records = this.query('library-item', () => ({ libraryId: { eq: libraryId } }))
+			// The store lists records in no order that survives a reload or matches another client's.
 			items = computed(`board library items ${libraryId}`, () =>
-				records.get().map((record) => this.toListedItem(record))
+				[...records.get()].sort(compareLibraryItems).map((record) => this.toListedItem(record))
 			)
 			this.itemsByLibrary.set(libraryId, items)
 		}
@@ -225,6 +231,7 @@ export class BoardLibrarySource implements LibrarySource {
 		if (this.editor.getIsReadonly()) return false
 		// Its libraries are housed in the document, so they are never added to it or removed from it.
 		if (action === 'addLibraryToDocument' || action === 'removeLibraryFromDocument') return false
+		if (action === 'moveLibraryUp' || action === 'moveLibraryDown') return false
 		if (action === 'createLibrary' && this.documentLibraryName !== undefined) return false
 		if (libraryId === undefined) return true
 		if (this.isDocumentLibrary(libraryId)) {
@@ -311,11 +318,13 @@ export class BoardLibrarySource implements LibrarySource {
 		// Checked again after reading the images, which the library may not have outlived.
 		this.getLibrary(libraryId)
 		this.assertCan('addItem', libraryId)
+		const indices = getIndicesAbove(this.getHighestItemIndex(libraryId), prepared.length)
 		const records = prepared.map(({ newItem, assets, rest, newAssets, thumbnail }, index) => {
 			const item: TLLibraryItemRecord = {
 				id: LibraryItemRecordType.createId(),
 				typeName: 'library-item',
 				libraryId,
+				index: indices[index],
 				...(newItem.name === undefined ? {} : { name: newItem.name }),
 				...(thumbnail ? { thumbnail: mapThumbnail(thumbnail, ({ asset }) => asset.id) } : {}),
 				createdAt: now + index,
@@ -371,8 +380,15 @@ export class BoardLibrarySource implements LibrarySource {
 		this.assertCan('deleteItem', item.libraryId)
 		this.assertCan('addItem', toLibraryId)
 		if (item.libraryId === toLibraryId) return itemId
-		this.write([...this.unstoredLibrary(toLibraryId), { ...item, libraryId: toLibraryId }])
+		const [index] = getIndicesAbove(this.getHighestItemIndex(toLibraryId), 1)
+		this.write([...this.unstoredLibrary(toLibraryId), { ...item, libraryId: toLibraryId, index }])
 		return itemId
+	}
+
+	async reorderItem(itemId: TLLibraryItemId, index: IndexKey) {
+		const item = this.getItem(itemId)
+		this.assertCan('updateItem', item.libraryId)
+		this.write([{ ...item, index }])
 	}
 
 	// Assets join the document at its current schema, as pasting brings them in.
@@ -397,9 +413,9 @@ export class BoardLibrarySource implements LibrarySource {
 		name = 'thumbnail'
 	): Promise<TLLibraryThumbnail<PendingImage>> {
 		const prepare = async (blob: Blob, suffix: string) => {
-			const file = new File([blob], `${name}${suffix}.${blob.type.split('/')[1] ?? 'png'}`, {
-				type: blob.type,
-			})
+			// The subtype without a suffix or parameters: `svg` from `image/svg+xml`.
+			const extension = blob.type.split('/')[1]?.split(/[+;]/)[0] || 'png'
+			const file = new File([blob], `${name}${suffix}.${extension}`, { type: blob.type })
 			const asset = await getAssetInfo(this.editor, file, AssetRecordType.createId())
 			if (!asset) throw new Error(`The editor can't store images: it has no util for ${file.type}`)
 			return { asset, file }
@@ -536,6 +552,16 @@ export class BoardLibrarySource implements LibrarySource {
 	private unstoredLibrary(libraryId: TLLibraryId): TLLibrary[] {
 		if (!this.isDocumentLibrary(libraryId) || this.get<TLLibrary>(libraryId)) return []
 		return [this.getLibrary(libraryId)]
+	}
+
+	private getHighestItemIndex(libraryId: TLLibraryId): IndexKey | undefined {
+		let highest: IndexKey | undefined
+		for (const { index } of this.query('library-item', () => ({
+			libraryId: { eq: libraryId },
+		})).get()) {
+			if (highest === undefined || index > highest) highest = index
+		}
+		return highest
 	}
 
 	private getItem(itemId: TLLibraryItemId) {

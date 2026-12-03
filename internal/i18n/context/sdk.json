@@ -4826,18 +4826,6 @@
 			"Keep distinct from moving"
 		]
 	},
-	"libraries.library-menu.create": {
-		"sourceHash": "37af7b3a3fca48d1bec21231b273b75b74667c7783f3b27ea12ffe2a10a581a3",
-		"role": "action",
-		"meaning": "Menu item in a library's ⋯ menu that creates a new, empty library. Shown only when the host passes onCreate. Command, read as 'create a new library'.",
-		"callSites": [
-			"packages/libraries/src/ui/library-menu.tsx"
-		],
-		"constraints": [
-			"Short menu item",
-			"Same English as libraries.new-library-name, but this one is an action label, not a default name"
-		]
-	},
 	"libraries.library-menu.delete": {
 		"sourceHash": "b26de372b4b0eaac60202884a72db98a6be6e9036e785ea867ea01c5f7921098",
 		"role": "action",
@@ -4978,7 +4966,7 @@
 		"constraints": [
 			"Used as a data value (stored name), so a plain noun phrase",
 			"A number may be appended after it",
-			"Same English as libraries.library-menu.create, which is the action"
+			"Same English as libraries.add-to-new-library, which is the action"
 		]
 	},
 	"libraries.panel.add-library": {

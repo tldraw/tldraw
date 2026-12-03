@@ -10,7 +10,7 @@ import {
 	type TLNewLibraryItem,
 	type TLNewLibraryOptions,
 } from '@tldraw/libraries'
-import { atom, type Atom, computed } from 'tldraw'
+import { atom, type Atom, computed, type IndexKey } from 'tldraw'
 
 /**
  * One document's view of libraries kept elsewhere, such as in workspaces: the libraries added to
@@ -19,11 +19,14 @@ import { atom, type Atom, computed } from 'tldraw'
  * ones.
  */
 export class DocumentLibrariesSource implements LibrarySource {
+	// In the document's order: a library moves among the added ones.
 	private readonly added: Atom<ReadonlySet<TLLibraryId>>
 
-	private readonly shown = computed('document libraries', () =>
-		this.libraries.getLibraries().filter((library) => this.getLibraryPlacement(library.id))
-	)
+	private readonly shown = computed('document libraries', () => {
+		const libraries = this.libraries.getLibraries()
+		const added = this.getAddedIds().flatMap((id) => libraries.find((l) => l.id === id) ?? [])
+		return [...libraries.filter((library) => library.id === this.defaultLibraryId), ...added]
+	})
 
 	constructor(
 		readonly id: string,
@@ -40,7 +43,7 @@ export class DocumentLibrariesSource implements LibrarySource {
 
 	getLibraryPlacement(libraryId: TLLibraryId) {
 		if (libraryId === this.defaultLibraryId) return 'default'
-		return this.added.get().has(libraryId) ? 'added' : undefined
+		return this.getAddedIds().includes(libraryId) ? 'added' : undefined
 	}
 
 	getAvailableLibraries() {
@@ -62,6 +65,18 @@ export class DocumentLibrariesSource implements LibrarySource {
 		})
 	}
 
+	async moveLibraryInDocument(libraryId: TLLibraryId, direction: 'up' | 'down') {
+		this.assertCan(direction === 'up' ? 'moveLibraryUp' : 'moveLibraryDown', libraryId)
+		this.added.update((added) => {
+			const order = this.getAddedIds()
+			const from = order.indexOf(libraryId)
+			const to = direction === 'up' ? from - 1 : from + 1
+			order[from] = order[to]
+			order[to] = libraryId
+			return new Set(added.has(this.defaultLibraryId) ? [this.defaultLibraryId, ...order] : order)
+		})
+	}
+
 	can(action: TLLibraryAction, target?: TLLibraryTarget) {
 		const libraryId = typeof target === 'string' ? target : undefined
 		switch (action) {
@@ -69,6 +84,13 @@ export class DocumentLibrariesSource implements LibrarySource {
 				return this.getAvailableLibraries().some((library) => library.id === libraryId)
 			case 'removeLibraryFromDocument':
 				return libraryId !== undefined && this.getLibraryPlacement(libraryId) === 'added'
+			case 'moveLibraryUp':
+			case 'moveLibraryDown': {
+				const added = this.getAddedIds()
+				const index = libraryId === undefined ? -1 : added.indexOf(libraryId)
+				if (index === -1) return false
+				return action === 'moveLibraryUp' ? index > 0 : index < added.length - 1
+			}
 			case 'deleteLibrary':
 			case 'renameLibrary':
 				return libraryId !== this.defaultLibraryId && this.libraries.can(action, target)
@@ -104,9 +126,14 @@ export class DocumentLibrariesSource implements LibrarySource {
 		return this.libraries.renameLibrary(libraryId, name)
 	}
 
-	deleteLibrary(libraryId: TLLibraryId) {
+	async deleteLibrary(libraryId: TLLibraryId) {
 		this.assertCan('deleteLibrary', libraryId)
-		return this.libraries.deleteLibrary(libraryId)
+		await this.libraries.deleteLibrary(libraryId)
+		this.added.update((added) => {
+			const rest = new Set(added)
+			rest.delete(libraryId)
+			return rest
+		})
 	}
 
 	addItem(libraryId: TLLibraryId, item: TLNewLibraryItem) {
@@ -123,6 +150,16 @@ export class DocumentLibrariesSource implements LibrarySource {
 
 	moveItem(itemId: TLLibraryItemId, toLibraryId: TLLibraryId) {
 		return this.libraries.moveItem(itemId, toLibraryId)
+	}
+
+	reorderItem(itemId: TLLibraryItemId, index: IndexKey) {
+		return this.libraries.reorderItem(itemId, index)
+	}
+
+	// Only those that still exist: another document may have deleted one from the shared source.
+	private getAddedIds() {
+		const existing = new Set(this.libraries.getLibraries().map((library) => library.id))
+		return [...this.added.get()].filter((id) => id !== this.defaultLibraryId && existing.has(id))
 	}
 
 	private assertCan(action: TLLibraryAction, libraryId: TLLibraryId) {

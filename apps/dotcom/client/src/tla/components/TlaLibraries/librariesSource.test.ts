@@ -16,7 +16,8 @@ import {
 	type TLLibraryItemContent,
 	type TLLibraryThumbnailContext,
 } from '@tldraw/libraries'
-import { react } from 'tldraw'
+import { getIndexBelow, type IndexKey } from '@tldraw/utils'
+import { computed, react } from 'tldraw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createFakeLibrariesBackend } from './fakeLibrariesBackend'
 import { getCopyName, TldrawAppLibrariesSource } from './librariesSource'
@@ -132,6 +133,21 @@ describe('TldrawAppLibrariesSource', () => {
 		const { backend, source } = setUp()
 		await backend.app.z.mutate.library.ensureDefault({ id: 'old-default', name: 'My stuff' }).client
 		expect(source.getLibraries().map((c) => c.name)).toEqual(['My stash'])
+	})
+
+	it("lists the default library in the user's language, following a switch, and can't rename it", async () => {
+		const { backend, source } = setUp()
+		backend.translations.set('fr', { 'My stash': 'Ma réserve' })
+		source.ensureDefaultLibrary()
+		await source.createLibrary('Kit')
+		const names = computed('names', () => source.getLibraries().map((c) => c.name))
+		expect(names.get()).toEqual(['My stash', 'Kit'])
+		backend.locale$.set('fr')
+		expect(names.get()).toEqual(['Ma réserve', 'Kit'])
+		expect(backend.rows.get().find((row) => row.isDefault)?.name).toBe('My stash')
+		const [mine] = source.getLibraries()
+		expect(source.can('renameLibrary', mine.id)).toBe(false)
+		await expect(source.renameLibrary(mine.id, 'Stuff')).rejects.toThrow(LibraryPermissionError)
 	})
 
 	it('gives a default library even when the home workspace has others', async () => {
@@ -339,6 +355,19 @@ describe('TldrawAppLibrariesSource', () => {
 		expect(source.getItems(other.id)).toEqual([])
 	})
 
+	it('reorders items through the mutator, and lists them in their new order', async () => {
+		const { source } = setUp()
+		const kit = await source.createLibrary('Kit')
+		const [star, moon] = await added(
+			source.addItems(kit.id, [
+				{ name: 'Star', content },
+				{ name: 'Moon', content },
+			])
+		)
+		await source.reorderItem(moon.id, getIndexBelow(star.index))
+		expect(source.getItems(kit.id).map((i) => i.name)).toEqual(['Moon', 'Star'])
+	})
+
 	describe("a library's items", () => {
 		async function withStoredItems(count: number) {
 			const setup = setUp()
@@ -369,15 +398,16 @@ describe('TldrawAppLibrariesSource', () => {
 		})
 
 		it('counts and previews a library from its row, without its items', async () => {
-			const { kit, second } = await withStoredItems(8)
-			expect(second.getItemCount(kit.id)).toBe(8)
+			const stored = LIBRARY_PREVIEW_ITEM_COUNT + 2
+			const { kit, second } = await withStoredItems(stored)
+			expect(second.getItemCount(kit.id)).toBe(stored)
 			expect(second.getPreviewItems(kit.id, 4).map((i) => i.name)).toEqual([
 				'Item 0',
 				'Item 1',
 				'Item 2',
 				'Item 3',
 			])
-			expect(second.getPreviewItems(kit.id, 10)).toHaveLength(LIBRARY_PREVIEW_ITEM_COUNT)
+			expect(second.getPreviewItems(kit.id, stored)).toHaveLength(LIBRARY_PREVIEW_ITEM_COUNT)
 			expect(second.getItems(kit.id)).toEqual([])
 		})
 
@@ -405,6 +435,21 @@ describe('TldrawAppLibrariesSource', () => {
 			const item = await added(second.addItem(kit.id, { name: 'New', content }))
 			expect(second.getItems(kit.id).map((i) => i.id)).toContain(item.id)
 			expect(second.getItemCount(kit.id)).toBe(3)
+		})
+
+		it('lists an item being added after the stored ones, before the items have synced and after', async () => {
+			const { backend, kit, second } = await withStoredItems(2)
+			backend.holdRequests()
+			const hold = backend.holdLibraryItems()
+			second.addItem(kit.id, { name: 'New', content })
+			expect(second.getPreviewItems(kit.id, 4).map((i) => i.name)).toEqual([
+				'Item 0',
+				'Item 1',
+				'New',
+			])
+			hold.release()
+			await vi.waitFor(() => expect(second.getItems(kit.id)).toHaveLength(3))
+			expect(second.getItems(kit.id).map((i) => i.name)).toEqual(['Item 0', 'Item 1', 'New'])
 		})
 
 		it('copies a library whose items it had not asked for, with all of them', async () => {
@@ -713,6 +758,48 @@ describe('TldrawAppLibrariesSource', () => {
 				expect(backend.fetch.mock.calls.at(-1)![0]).toBe(`/api/app/libraries/${rowId(kit.id)}/copy`)
 			})
 
+			it("drops a copy whose row hasn't arrived after a minute, and what waits on it", async () => {
+				const { backend, source } = setUp()
+				const kit = await source.createLibrary('Kit')
+				await added(source.addItem(kit.id, { name: 'Star', content }))
+				vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+				backend.holdWorkerRows()
+				const copy = await source.copyLibrary(kit.id, 'acme')
+				const arriving = source.waitForLibraryRow(copy.id)
+				await vi.advanceTimersByTimeAsync(59_999)
+				expect(source.getLibraries().map((library) => library.id)).toContain(copy.id)
+				await vi.advanceTimersByTimeAsync(1)
+				expect(source.getLibraries().map((library) => library.id)).toEqual([kit.id])
+				expect(source.getItems(copy.id)).toEqual([])
+				expect(await arriving).toBe(false)
+			})
+
+			it('stops waiting for rows when thrown away', async () => {
+				vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+				const { backend, source } = setUp()
+				const kit = await source.createLibrary('Kit')
+				const other = await source.createLibrary('Other')
+				backend.holdWorkerRows()
+				await added(source.addItem(kit.id, { content, thumbnail: png() }))
+				await source.copyLibrary(other.id, 'acme')
+				await vi.advanceTimersByTimeAsync(0)
+				expect(vi.getTimerCount()).toBe(2)
+				source.dispose()
+				expect(vi.getTimerCount()).toBe(0)
+			})
+
+			it('starts no wait for a copy whose request finishes after it was thrown away', async () => {
+				vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+				const { backend, source } = setUp()
+				const kit = await source.createLibrary('Kit')
+				backend.holdWorkerRows()
+				const copying = source.copyLibrary(kit.id, 'acme')
+				source.dispose()
+				await copying
+				await vi.advanceTimersByTimeAsync(0)
+				expect(vi.getTimerCount()).toBe(0)
+			})
+
 			it('keeps an item whose row arrives in time', async () => {
 				vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
 				const { backend, source } = setUp()
@@ -1002,6 +1089,7 @@ describe('TldrawAppLibrariesSource', () => {
 		const itemWith = (thumbnail?: string | { light: string; dark: string }) =>
 			LibraryItemRecordType.create({
 				libraryId: LibraryRecordType.createId('kit'),
+				index: 'a1' as IndexKey,
 				...(thumbnail ? { thumbnail } : {}),
 			})
 
