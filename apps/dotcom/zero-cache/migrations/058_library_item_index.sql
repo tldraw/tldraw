@@ -4,7 +4,7 @@
 ALTER TABLE public.library_item ADD COLUMN "index" VARCHAR COLLATE "C";
 
 -- The nth fractional index key, counting 'a1' as the first: base-62 integer keys, whose head
--- letter says how many digits follow ('a' one, 'b' two, 'c' three). Covers 238389 keys, well past
+-- letter says how many digits follow ('a' one, 'b' two, 'c' three). Covers 242233 keys, well past
 -- MAX_NUMBER_OF_LIBRARY_ITEMS.
 CREATE FUNCTION pg_temp.nth_index_key(n BIGINT) RETURNS VARCHAR AS $$
 DECLARE
@@ -33,6 +33,9 @@ FROM (
 	FROM public.library_item
 ) AS ordered
 WHERE item."id" = ordered."id";
+
+-- migrate.ts runs through a pooler, so a temp function would outlive this run on that connection.
+DROP FUNCTION pg_temp.nth_index_key(BIGINT);
 
 ALTER TABLE public.library_item ALTER COLUMN "index" SET NOT NULL;
 
