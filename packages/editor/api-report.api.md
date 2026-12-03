@@ -81,6 +81,7 @@ import { TLPageId } from '@tldraw/tlschema';
 import { TLParentId } from '@tldraw/tlschema';
 import { TLPropsMigrations } from '@tldraw/tlschema';
 import { TLRecord } from '@tldraw/tlschema';
+import { TLRejection } from '@tldraw/tlschema';
 import { TLRichText } from '@tldraw/tlschema';
 import { TLScribble } from '@tldraw/tlschema';
 import { TLShape } from '@tldraw/tlschema';
@@ -107,6 +108,9 @@ import { VecModel } from '@tldraw/tlschema';
 
 // @internal (undocumented)
 export function activeElementShouldCaptureKeys(includeButtonsAndMenus?: boolean, doc?: Document): boolean;
+
+// @public
+export const allPermissions: readonly ["create-shapes", "edit-shapes", "delete-shapes", "create-page", "edit-page", "delete-page"];
 
 // @public
 export function angleDistance(fromAngle: number, toAngle: number, direction: number): number;
@@ -909,6 +913,7 @@ export class Editor extends EventEmitter<TLEventMap> {
         considerAllShapes?: boolean;
     }): this;
     bringToFront(shapes: TLShape[] | TLShapeId[]): this;
+    can<P extends TLPermission>(permission: P, data?: TLPermissions[P]): boolean;
     // (undocumented)
     canBindShapes({ fromShape, toShape, binding, }: {
         binding: {
@@ -1560,6 +1565,7 @@ export class Editor extends EventEmitter<TLEventMap> {
     registerExternalContentHandler<T extends TLExternalContent<E>['type'], E>(type: T, handler: ((info: T extends TLExternalContent<E>['type'] ? Extract<TLExternalContent<E>, {
         type: T;
     }> : TLExternalContent<E>) => void) | null): this;
+    registerPermissionHandler<P extends TLPermission>(permission: P, handler: (data?: TLPermissions[P]) => boolean | null | TLRejection | void): () => void;
     // @internal
     _releaseAltKey(): void;
     // @internal
@@ -2773,6 +2779,9 @@ export abstract class OverlayUtil<T extends TLOverlay = TLOverlay> {
     static type: string;
 }
 
+// @public (undocumented)
+export const pagePermissions: readonly ["create-page", "edit-page", "delete-page"];
+
 // @public
 export function parseDeepLinkString(deepLinkString: string): TLDeepLink;
 
@@ -3079,6 +3088,9 @@ export function setRuntimeOverrides(input: Partial<typeof runtime>): void;
 
 // @public (undocumented)
 export function setUserPreferences(user: TLUserPreferences): void;
+
+// @public (undocumented)
+export const shapePermissions: readonly ["create-shapes", "edit-shapes", "delete-shapes"];
 
 // @public (undocumented)
 export abstract class ShapeUtil<Shape extends TLShape = TLShape> {
@@ -4616,6 +4628,34 @@ export interface TLPerfLongAnimationFrameScript {
     duration: number;
     invoker: string;
     sourceURL: string;
+}
+
+// @public (undocumented)
+export type TLPermission = keyof TLPermissions;
+
+// @public
+export interface TLPermissions {
+    // (undocumented)
+    'create-page': null;
+    'create-shapes': {
+        shapes: TLCreateShapePartial[];
+    };
+    // (undocumented)
+    'delete-page': {
+        page: TLPage;
+    };
+    // (undocumented)
+    'delete-shapes': {
+        shapes: TLShape[];
+    };
+    // (undocumented)
+    'edit-page': {
+        page: TLPage;
+    };
+    // (undocumented)
+    'edit-shapes': {
+        shapes: TLShape[];
+    };
 }
 
 // @public (undocumented)

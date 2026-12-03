@@ -344,7 +344,7 @@ export interface TLStoreProps {
 }
 
 /**
- * Why a check rejected a change.
+ * Why a check rejected a change or a permission.
  *
  * @public
  */

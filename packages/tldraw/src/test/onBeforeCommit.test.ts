@@ -1,4 +1,4 @@
-import { atom, createShapeId, TLOnBeforeCommit, TLShape } from '@tldraw/editor'
+import { atom, createShapeId, react, TLOnBeforeCommit, TLShape } from '@tldraw/editor'
 import { TestEditor } from './TestEditor'
 
 const ids = {
@@ -134,5 +134,73 @@ describe('onBeforeCommit in the editor', () => {
 		})
 		editor.createShapes([{ id: ids.a, type: 'geo' }])
 		expect(contexts[0]).toHaveProperty('userId')
+	})
+})
+
+describe('permission handlers', () => {
+	it('allows a permission with no handler', () => {
+		const editor = new TestEditor()
+		expect(editor.can('create-shapes')).toBe(true)
+	})
+
+	it('asks the registered handlers, and any rejection rejects', () => {
+		const editor = new TestEditor()
+		const removeA = editor.registerPermissionHandler('delete-shapes', () => true)
+		const removeB = editor.registerPermissionHandler('delete-shapes', () => ({ reason: 'b' }))
+		const removeC = editor.registerPermissionHandler('delete-shapes', () => false)
+		expect(editor.can('delete-shapes')).toBe(false)
+		expect(editor.can('edit-shapes')).toBe(true)
+
+		removeB()
+		expect(editor.can('delete-shapes')).toBe(false)
+		removeC()
+		expect(editor.can('delete-shapes')).toBe(true)
+		removeA()
+	})
+
+	it('passes the data to the handlers, which also run without it', () => {
+		const editor = new TestEditor()
+		const seen: unknown[] = []
+		editor.registerPermissionHandler('create-shapes', (data) => {
+			seen.push(data)
+			return !data?.shapes.some((shape) => shape.type === 'arrow')
+		})
+		expect(editor.can('create-shapes', { shapes: [{ type: 'geo' }] })).toBe(true)
+		expect(editor.can('create-shapes', { shapes: [{ type: 'arrow' }] })).toBe(false)
+		expect(editor.can('create-shapes')).toBe(true)
+		expect(seen).toEqual([
+			{ shapes: [{ type: 'geo' }] },
+			{ shapes: [{ type: 'arrow' }] },
+			undefined,
+		])
+	})
+
+	it('allows no permission in a readonly editor', () => {
+		const editor = new TestEditor()
+		editor.updateInstanceState({ isReadonly: true })
+		expect(editor.can('create-shapes')).toBe(false)
+	})
+
+	it('is reactive', () => {
+		const editor = new TestEditor()
+		let latest = true
+		const stop = react('permission', () => {
+			latest = editor.can('edit-shapes')
+		})
+
+		const remove = editor.registerPermissionHandler(
+			'edit-shapes',
+			() => editor.getSelectedShapeIds().length <= 1
+		)
+		editor.createShapes([
+			{ id: ids.a, type: 'geo' },
+			{ id: ids.b, type: 'geo' },
+		])
+		editor.select(ids.a, ids.b)
+		expect(latest).toBe(false)
+
+		remove()
+		expect(latest).toBe(true)
+		stop()
 	})
 })

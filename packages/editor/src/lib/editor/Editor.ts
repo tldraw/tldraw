@@ -45,6 +45,7 @@ import {
 	TLPageId,
 	TLParentId,
 	TLRecord,
+	TLRejection,
 	TLShape,
 	TLShapeId,
 	TLShapePartial,
@@ -207,6 +208,7 @@ import {
 	TLSvgExportOptions,
 	TLUpdatePointerOptions,
 } from './types/misc-types'
+import { TLPermissions, TLPermission } from './types/permission-types'
 import { TLAdjacentDirection, TLResizeHandle } from './types/selection-types'
 
 /** @public */
@@ -1087,6 +1089,87 @@ export class Editor extends EventEmitter<TLEventMap> {
 				})
 			)
 		}
+	}
+
+	private readonly _permissionHandlers = atom(
+		'permission handlers',
+		new Map<TLPermission, ((data?: any) => void | null | boolean | TLRejection)[]>()
+	)
+
+	/**
+	 * Register a handler for a permission. The default UI asks it, through {@link Editor.can}, before
+	 * it offers an action. It is advisory and never stops a write: `onBeforeCommit` does that. If
+	 * more than one handler is registered for a permission, all of them must allow it.
+	 *
+	 * @example
+	 * ```ts
+	 * editor.registerPermissionHandler('delete-shapes', (data) => {
+	 *   const shapes = data?.shapes ?? editor.getSelectedShapes()
+	 *   return shapes.every((shape) => shape.meta.owner === myUserId)
+	 * })
+	 * ```
+	 *
+	 * @param permission - The permission to handle.
+	 * @param handler - Gets the data the caller passed, if any. Returns nothing, `null` or `true` to
+	 * allow, and `false` or a rejection to reject.
+	 * @returns A function that removes the handler.
+	 *
+	 * @public
+	 */
+	registerPermissionHandler<P extends TLPermission>(
+		permission: P,
+		handler: (data?: TLPermissions[P]) => void | null | boolean | TLRejection
+	): () => void {
+		this._permissionHandlers.update((handlers) => {
+			const next = new Map(handlers)
+			next.set(permission, [...(handlers.get(permission) ?? []), handler])
+			return next
+		})
+		return () => {
+			this._permissionHandlers.update((handlers) => {
+				const next = new Map(handlers)
+				const remaining = (handlers.get(permission) ?? []).filter((h) => h !== handler)
+				if (remaining.length) {
+					next.set(permission, remaining)
+				} else {
+					next.delete(permission)
+				}
+				return next
+			})
+		}
+	}
+
+	/**
+	 * Ask the handlers registered for a permission whether the user can do it. A readonly editor can
+	 * do no permission. A permission with no registered handler is allowed. Reactive.
+	 *
+	 * @example
+	 * ```ts
+	 * const canDrawRectangles = editor.can('create-shapes', {
+	 *   shapes: [{ type: 'geo', props: { geo: 'rectangle' } }],
+	 * })
+	 * ```
+	 *
+	 * @param permission - The permission to ask about.
+	 * @param data - What the action works on. Leave it out when it isn't known yet.
+	 *
+	 * @public
+	 */
+	can<P extends TLPermission>(permission: P, data?: TLPermissions[P]): boolean {
+		if (this.getIsReadonly()) {
+			return false
+		}
+		for (const handler of this._permissionHandlers.get().get(permission) ?? EMPTY_ARRAY) {
+			if (
+				getRejection(
+					() => handler(data),
+					(error) => console.error(error)
+				)
+			) {
+				return false
+			}
+		}
+		return true
 	}
 
 	private readonly _getShapeVisibility?: TLEditorOptions['getShapeVisibility']
