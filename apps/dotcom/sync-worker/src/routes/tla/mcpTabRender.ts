@@ -148,8 +148,8 @@ const DECLINE_MESSAGES: Record<(typeof TAB_RENDER_DECLINE_REASONS)[number], stri
 		'Those shapes are no longer on the page. Call get_page_info for the current clusters.',
 	too_many_shapes: `Those clusters are too much to draw at once without interrupting the user: one screenshot fits about ${TAB_RENDER_MAX_EXPORT_TEXT_SHAPES} shapes with text, or ${TAB_RENDER_MAX_EXPORT_TEXT_SHAPES * TAB_RENDER_TEXTLESS_SHAPES_PER_TEXT_SHAPE} without. Ask for fewer clusters.`,
 	busy: 'The user is busy in the browser tab. Try again in a moment.',
-	export_timed_out:
-		'The picture took too long to draw, usually while images load. Try again in a moment.',
+	// Retrying the same call usually times out again, and a smaller image draws faster.
+	export_timed_out: 'The picture took too long to draw. Ask for it again with a smaller size.',
 	invalid_ops: 'The batch is invalid and nothing was applied.',
 	read_only: 'You have view-only access to this board, so it cannot be edited.',
 	tab_hidden:
