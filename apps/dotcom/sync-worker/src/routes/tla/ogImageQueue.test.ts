@@ -508,7 +508,6 @@ describe('handleOgImageRenderMessage', () => {
 
 	describe('pushing the records into the render page', () => {
 		const board = { kind: 'published', slug: 'board' } as const
-		beforeEach(() => resetFeatureFlagCacheForTests())
 		// Run as the page would, so a script that evaluates differently from JSON.parse fails here.
 		function runPushedScript(script: string) {
 			const window: Record<string, unknown> = {}
@@ -530,7 +529,6 @@ describe('handleOgImageRenderMessage', () => {
 			)
 			return makeEnv({
 				THUMBNAILS: makeFakeThumbnailsBucket(),
-				THUMBNAIL_RENDER_PUSH: 'true',
 				...overrides,
 			})
 		}
@@ -581,68 +579,86 @@ describe('handleOgImageRenderMessage', () => {
 			expect(Object.getPrototypeOf(page.meta)).toBe(Object.prototype)
 		})
 
-		it('leaves the page to fetch when push is off', async () => {
-			const env = arrange({ THUMBNAIL_RENDER_PUSH: undefined })
+		describe('the thumbnail_render_worker rollout', () => {
+			const bucket = hashToPercentage('published/board', 'thumbnail_render_worker')
 
-			await handleOgImageRenderMessage(env, makeMessage(board))
+			beforeEach(() => resetFeatureFlagCacheForTests())
 
-			expect(requestsOf(env)).toEqual([{ push: null, payload: undefined }])
-			expect(blobValuesOf(env, 'browser_run_session', 'transport')).toEqual(['pull'])
-		})
-
-		describe('the thumbnail_render_push rollout, where the deployment does not force push', () => {
-			const bucket = hashToPercentage('published/board', 'thumbnail_render_push')
-
-			function arrangeRollout(flag: object) {
-				return arrange({
-					THUMBNAIL_RENDER_PUSH: undefined,
+			function arrangeRollout(flag: object | null) {
+				const screenshot = vi.fn(async () => ({ ok: true, png: new Uint8Array([1, 2, 3]) }))
+				const env = arrange({
+					RENDER_WORKER: { screenshot },
 					FEATURE_FLAGS: {
 						get: async (key: string) =>
-							key === 'thumbnail_render_push' ? JSON.stringify(flag) : null,
+							key === 'thumbnail_render_worker' && flag ? JSON.stringify(flag) : null,
 					},
 				})
+				return { env, screenshot }
 			}
 
-			it('pushes a board whose bucket is inside the percentage', async () => {
-				const env = arrangeRollout({ enabled: true, percentage: bucket + 1 })
+			it('hands a board whose bucket is inside the percentage to the render worker', async () => {
+				const { env, screenshot } = arrangeRollout({ enabled: true, percentage: bucket + 1 })
 
 				await handleOgImageRenderMessage(env, makeMessage(board))
 
-				expect(requestsOf(env).map((request) => request.push)).toEqual(['1'])
-				expect(blobValuesOf(env, 'browser_run_session', 'transport')).toEqual(['push'])
+				expect(screenshot).toHaveBeenCalledTimes(1)
+				expect(screenshotOf(env)).not.toHaveBeenCalled()
 			})
 
-			it('leaves a board whose bucket is outside the percentage to fetch', async () => {
-				const env = arrangeRollout({ enabled: true, percentage: bucket })
+			it('renders a board whose bucket is outside the percentage locally', async () => {
+				const { env, screenshot } = arrangeRollout({ enabled: true, percentage: bucket })
 
 				await handleOgImageRenderMessage(env, makeMessage(board))
 
-				expect(requestsOf(env)).toEqual([{ push: null, payload: undefined }])
-				expect(blobValuesOf(env, 'browser_run_session', 'transport')).toEqual(['pull'])
+				expect(screenshot).not.toHaveBeenCalled()
+				expect(screenshotOf(env)).toHaveBeenCalledTimes(1)
 			})
 
-			it('fetches for every board when the flag is disabled, whatever the percentage', async () => {
-				const env = arrangeRollout({ enabled: false, percentage: 100 })
+			it('renders locally when the flag has never been set', async () => {
+				const { env, screenshot } = arrangeRollout(null)
 
 				await handleOgImageRenderMessage(env, makeMessage(board))
 
-				expect(blobValuesOf(env, 'browser_run_session', 'transport')).toEqual(['pull'])
+				expect(screenshot).not.toHaveBeenCalled()
+				expect(screenshotOf(env)).toHaveBeenCalledTimes(1)
 			})
+		})
 
-			it('fetches when the flag cannot be read', async () => {
+		describe('a failure the render worker returns', () => {
+			beforeEach(() => resetFeatureFlagCacheForTests())
+
+			function arrangeFailingWorker() {
+				const screenshot = vi.fn(async () => ({ ok: false, reason: 'browser_failed' }))
 				const env = arrange({
-					THUMBNAIL_RENDER_PUSH: undefined,
+					RENDER_WORKER: { screenshot },
 					FEATURE_FLAGS: {
-						get: async () => {
-							throw new Error('KV is down')
-						},
+						get: async () => JSON.stringify({ enabled: true, percentage: 100 }),
 					},
 				})
-				vi.spyOn(console, 'error').mockImplementation(() => {})
+				const reported = vi.spyOn(console, 'error').mockImplementation(() => {})
+				const queueReports = () =>
+					reported.mock.calls.filter(([prefix]) => prefix === '[thumbnails:og_queue]')
+				return { env, screenshot, queueReports }
+			}
 
-				await handleOgImageRenderMessage(env, makeMessage(board))
+			it('tells the worker a retry follows, so the attempt goes unreported', async () => {
+				const { env, screenshot, queueReports } = arrangeFailingWorker()
 
-				expect(blobValuesOf(env, 'browser_run_session', 'transport')).toEqual(['pull'])
+				await handleOgImageRenderMessage(env, makeMessage(board, 1))
+
+				expect(screenshot).toHaveBeenCalledWith(expect.objectContaining({ lastAttempt: false }))
+				expect(queueReports()).toEqual([])
+			})
+
+			// The worker holds the detail and reports the give-up; a second report here would file the
+			// job twice.
+			it('leaves the give-up report to the worker', async () => {
+				const { env, screenshot, queueReports } = arrangeFailingWorker()
+
+				await handleOgImageRenderMessage(env, makeMessage(board, OG_MAX_RENDER_ATTEMPTS))
+
+				expect(screenshot).toHaveBeenCalledWith(expect.objectContaining({ lastAttempt: true }))
+				expect(queueReports()).toEqual([])
 			})
 		})
 
@@ -1395,8 +1411,8 @@ describe('handleOgImageRenderMessage', () => {
 			expect.objectContaining({
 				outcome: 'browser_timeout',
 				durationMs: THUMBNAIL_RENDER_TIMEOUT_MS,
-				// The page never fetched its snapshot, so the browser, not the page, is where this died.
-				page: 'unreached',
+				// Pushed, so the page never fetches: with no stamp, nothing says where this died.
+				page: 'unknown',
 				browserMsUsed: 0,
 			}),
 		])
@@ -1552,8 +1568,8 @@ describe('handleOgImageRenderMessage', () => {
 				mode: 'screenshot',
 				outcome: 'browser_failed',
 				reason: 'crawler',
-				// The fake browser never fetches the snapshot, so the page never called home.
-				page: 'unreached',
+				// Pushed, so the page never fetches: with no stamp, nothing says where this died.
+				page: 'unknown',
 				durationMs: expect.any(Number),
 				browserMsUsed: 0,
 				content: [

@@ -99,7 +99,11 @@ export interface ReactionTooltipProps {
  */
 export function DefaultReactionTooltip({ reactors, children }: ReactionTooltipProps) {
 	return (
-		<TldrawUiTooltip side="bottom" content={<DefaultReactionTooltipContent reactors={reactors} />}>
+		<TldrawUiTooltip
+			side="bottom"
+			content={<DefaultReactionTooltipContent reactors={reactors} />}
+			informative
+		>
 			{children}
 		</TldrawUiTooltip>
 	)

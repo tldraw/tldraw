@@ -470,6 +470,7 @@ export {
 	ToggleReduceMotionItem,
 	ToggleSnapModeItem,
 	ToggleToolLockItem,
+	ToggleTooltipsItem,
 	ToggleTransparentBgMenuItem,
 	ToggleWrapModeItem,
 	UngroupMenuItem,
@@ -601,8 +602,11 @@ export {
 } from './lib/ui/components/primitives/TldrawUiToolbar'
 export {
 	hideAllTooltips,
+	TldrawUiShowTooltipsProvider,
 	TldrawUiTooltip,
 	TldrawUiTooltipProvider,
+	useShowTooltips,
+	type TldrawUiShowTooltipsProviderProps,
 	type TldrawUiTooltipProps,
 	type TldrawUiTooltipProviderProps,
 } from './lib/ui/components/primitives/TldrawUiTooltip'
@@ -859,7 +863,11 @@ export {
 	type TLUiToolsProviderProps,
 } from './lib/ui/hooks/useTools'
 export { type TLUiTranslationKey } from './lib/ui/hooks/useTranslation/TLUiTranslationKey'
-export { RTL_LANGUAGES, type TLUiTranslation } from './lib/ui/hooks/useTranslation/translations'
+export {
+	preloadTranslation,
+	RTL_LANGUAGES,
+	type TLUiTranslation,
+} from './lib/ui/hooks/useTranslation/translations'
 export {
 	useCurrentTranslation,
 	useDirection,

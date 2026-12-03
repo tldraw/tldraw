@@ -7,7 +7,7 @@ import { EmptyLibrary } from './empty-library'
 import { type LibrariesComponents, useLibrariesComponentOverrides } from './libraries-components'
 import { LibrariesPanelHeader } from './libraries-panel-header'
 import { LibrarySectionHeader } from './library-section-header'
-import { LibraryTabLabel } from './library-tab-label'
+import { NoDocumentLibraries } from './no-document-libraries'
 import { NoLibraries } from './no-libraries'
 
 /**
@@ -20,8 +20,8 @@ export function useLibrariesComponents(): Required<LibrariesComponents> {
 	return useMemo(
 		() => ({
 			LibrariesPanelHeader,
-			LibraryTabLabel,
 			NoLibraries,
+			NoDocumentLibraries,
 			LibrarySectionHeader,
 			LibraryMenu,
 			EmptyLibrary,

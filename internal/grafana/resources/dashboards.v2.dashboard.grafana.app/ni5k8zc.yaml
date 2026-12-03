@@ -1922,7 +1922,7 @@ spec:
 
                         AND blob5 = 'outcome:ok'
 
-                        AND blob2 = '${environment}-tldraw-multiplayer'"
+                        AND blob2 IN ('${environment}-tldraw-multiplayer', '${environment}-tldraw-render-worker')"
                       rawQuery: "SELECT count() as renders
 
                         FROM 'MEASURE'
@@ -1935,7 +1935,7 @@ spec:
 
                         AND blob5 = 'outcome:ok'
 
-                        AND blob2 = '${environment}-tldraw-multiplayer'"
+                        AND blob2 IN ('${environment}-tldraw-multiplayer', '${environment}-tldraw-render-worker')"
                       round: 0s
                       showFormattedSQL: false
                       showHelp: false
@@ -2702,7 +2702,7 @@ spec:
 
                         AND blob1 = 'browser_run_session'
 
-                        AND blob2 = '${environment}-tldraw-multiplayer'
+                        AND blob2 IN ('${environment}-tldraw-multiplayer', '${environment}-tldraw-render-worker')
 
                         GROUP BY date, mode
 
@@ -2719,7 +2719,7 @@ spec:
 
                         AND blob1 = 'browser_run_session'
 
-                        AND blob2 = '${environment}-tldraw-multiplayer'
+                        AND blob2 IN ('${environment}-tldraw-multiplayer', '${environment}-tldraw-render-worker')
 
                         GROUP BY date, mode
 
@@ -4242,7 +4242,7 @@ spec:
                         AND blob4 = 'mode:screenshot'
                         AND blob5 = 'outcome:ok'
                         AND double4 > 0
-                        AND blob2 = '${environment}-tldraw-multiplayer'
+                        AND blob2 IN ('${environment}-tldraw-multiplayer', '${environment}-tldraw-render-worker')
                         GROUP BY date
                         ORDER BY date ASC
                       rawQuery: |-
@@ -4253,7 +4253,7 @@ spec:
                         AND blob4 = 'mode:screenshot'
                         AND blob5 = 'outcome:ok'
                         AND double4 > 0
-                        AND blob2 = '${environment}-tldraw-multiplayer'
+                        AND blob2 IN ('${environment}-tldraw-multiplayer', '${environment}-tldraw-render-worker')
                         GROUP BY date
                         ORDER BY date ASC
                       round: 0s
