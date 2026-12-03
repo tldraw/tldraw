@@ -208,9 +208,11 @@
 	transform: rotate(-90deg);
 }
 
+/* 6px more under the last grid's 6px, so scrolled to the end it sits 12px up, as from the sides. */
 .tlui-libraries-sections {
 	overflow-y: auto;
 	scrollbar-width: none;
+	padding-bottom: 6px;
 }
 
 .tlui-libraries-sections > .tlui-libraries-section:nth-of-type(1) > .tlui-libraries-panel__header {
@@ -219,6 +221,21 @@
 
 .tlui-libraries-sections::-webkit-scrollbar {
 	display: none;
+}
+
+.tlui-libraries-panel__footer {
+	flex-shrink: 0;
+	justify-content: flex-end;
+	gap: 6px;
+	width: 100%;
+	margin: 0;
+	border-top: 1px solid var(--tl-color-divider);
+	border-radius: 0;
+	font-weight: 500;
+}
+
+.tlui-libraries-panel__footer > .tlui-button__label {
+	flex-grow: 0;
 }
 
 .tlui-libraries-panel
@@ -1026,6 +1043,27 @@
 	max-width: 100%;
 	padding-top: 6px;
 	padding-bottom: 6px;
+}
+
+/* Details shown in place of a library's items in Browse keep Browse's size, so the dialog doesn't
+   jump between the two. */
+.tlui-libraries-details.tlui-libraries-details--view {
+	flex-basis: auto;
+	width: 572px;
+	height: min(752px, 80vh);
+	padding: 12px var(--tl-space-4);
+}
+
+/* The preview takes the height the facts leave, so they stay in view without scrolling. */
+.tlui-libraries-details--view > div:first-child {
+	display: flex;
+	flex: 1 1 0;
+	min-height: 0;
+}
+
+.tlui-libraries-details--view .tlui-libraries-tile__thumbnail {
+	flex: 1;
+	aspect-ratio: auto;
 }
 
 .tlui-libraries-details__description {

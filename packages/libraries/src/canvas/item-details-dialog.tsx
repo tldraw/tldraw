@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
 	defineMessages,
 	TldrawUiDialogBody,
@@ -30,11 +30,18 @@ const messages = defineMessages({
 	createdBy: { id: 'libraries.item-details.created-by', defaultMessage: 'Created by' },
 })
 
+/**
+ * Renders Details as a view of a dialog that's already open, such as Browse, in place of a dialog
+ * of its own: the view's header, given the item's name and menu, in place of a header with a ✕.
+ */
+export type RenderItemDetailsHeader = (parts: { itemName: string; menu?: ReactNode }) => ReactNode
+
 export interface ItemDetailsDialogProps {
 	source: LibrarySource
 	item: TLLibraryItem
 	library: TLLibrary
 	onClose(): void
+	renderHeader?: RenderItemDetailsHeader
 }
 
 /**
@@ -46,6 +53,7 @@ export function ItemDetailsDialog({
 	item: initialItem,
 	library: initialLibrary,
 	onClose,
+	renderHeader = renderDialogHeader,
 }: ItemDetailsDialogProps) {
 	const msg = useTranslation()
 	const [shownItem, setShownItem] = useState({
@@ -98,26 +106,27 @@ export function ItemDetailsDialog({
 
 	return (
 		<>
-			<TldrawUiDialogHeader className="tlui-libraries-details__header">
-				<TldrawUiDialogTitle>{msg(messages.title)}</TldrawUiDialogTitle>
-				<ItemMenu
-					id={`${item.id}-details`}
-					onRename={canRename ? () => setRenaming(true) : undefined}
-					moveTargets={moveTargets}
-					onMove={(toLibraryId) => {
-						setMoving(true)
-						move(item.id, toLibraryId as TLLibraryId).then((movedId) => {
-							if (movedId) setShownItem({ id: movedId, libraryId: toLibraryId as TLLibraryId })
-							setMoving(false)
-						})
-					}}
-					copyTargets={copyTargets}
-					onCopy={(toLibraryId) => copy(item.id, toLibraryId as TLLibraryId)}
-					onDelete={canDelete ? () => requestDelete(item.id) : undefined}
-				/>
-				<TldrawUiDialogCloseButton />
-			</TldrawUiDialogHeader>
-			<TldrawUiDialogBody className="tlui-libraries-details">
+			{renderHeader({
+				itemName: name,
+				menu: (
+					<ItemMenu
+						id={`${item.id}-details`}
+						onRename={canRename ? () => setRenaming(true) : undefined}
+						moveTargets={moveTargets}
+						onMove={(toLibraryId) => {
+							setMoving(true)
+							move(item.id, toLibraryId as TLLibraryId).then((movedId) => {
+								if (movedId) setShownItem({ id: movedId, libraryId: toLibraryId as TLLibraryId })
+								setMoving(false)
+							})
+						}}
+						copyTargets={copyTargets}
+						onCopy={(toLibraryId) => copy(item.id, toLibraryId as TLLibraryId)}
+						onDelete={canDelete ? () => requestDelete(item.id) : undefined}
+					/>
+				),
+			})}
+			<TldrawUiDialogBody className={bodyClassName(renderHeader)}>
 				<div ref={setElement}>
 					<span className="tlui-libraries-tile__thumbnail">
 						{thumbnailUrl && <img src={thumbnailUrl} alt="" draggable={false} />}
@@ -175,6 +184,7 @@ export interface ReadOnlyItemDetailsDialogProps {
 	name?: string
 	libraryName: string
 	thumbnail?: TLLibraryThumbnail
+	renderHeader?: RenderItemDetailsHeader
 }
 
 /** The preview and facts of an item that can't be changed, such as one of a pack not yet added. */
@@ -182,6 +192,7 @@ export function ReadOnlyItemDetailsDialog({
 	name,
 	libraryName,
 	thumbnail,
+	renderHeader = renderDialogHeader,
 }: ReadOnlyItemDetailsDialogProps) {
 	const editor = useEditor()
 	const msg = useTranslation()
@@ -189,11 +200,8 @@ export function ReadOnlyItemDetailsDialog({
 	const thumbnailUrl = thumbnail && getThumbnailForColorMode(thumbnail, colorMode)
 	return (
 		<>
-			<TldrawUiDialogHeader className="tlui-libraries-details__header">
-				<TldrawUiDialogTitle>{msg(messages.title)}</TldrawUiDialogTitle>
-				<TldrawUiDialogCloseButton />
-			</TldrawUiDialogHeader>
-			<TldrawUiDialogBody className="tlui-libraries-details">
+			{renderHeader({ itemName: name ?? msg(messages.unnamedItem) })}
+			<TldrawUiDialogBody className={bodyClassName(renderHeader)}>
 				<div>
 					<span className="tlui-libraries-tile__thumbnail">
 						{thumbnailUrl && <img src={thumbnailUrl} alt="" draggable={false} />}
@@ -208,6 +216,27 @@ export function ReadOnlyItemDetailsDialog({
 			</TldrawUiDialogBody>
 		</>
 	)
+}
+
+const renderDialogHeader: RenderItemDetailsHeader = ({ menu }) => (
+	<DetailsDialogHeader menu={menu} />
+)
+
+function DetailsDialogHeader({ menu }: { menu?: ReactNode }) {
+	const msg = useTranslation()
+	return (
+		<TldrawUiDialogHeader className="tlui-libraries-details__header">
+			<TldrawUiDialogTitle>{msg(messages.title)}</TldrawUiDialogTitle>
+			{menu}
+			<TldrawUiDialogCloseButton />
+		</TldrawUiDialogHeader>
+	)
+}
+
+function bodyClassName(renderHeader: RenderItemDetailsHeader) {
+	return renderHeader === renderDialogHeader
+		? 'tlui-libraries-details'
+		: 'tlui-libraries-details tlui-libraries-details--view'
 }
 
 /** Focuses the dialog itself on open, so its first button isn't focused and doesn't show its tooltip. */

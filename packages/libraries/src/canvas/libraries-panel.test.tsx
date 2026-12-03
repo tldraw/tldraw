@@ -201,22 +201,25 @@ it("offers Sort by, Add library, Create library and Close in the header's menu",
 	await vi.waitFor(() => expect(document.querySelector('.tlui-libraries-browse')).not.toBeNull())
 })
 
-it('ends the panel at its list, with no footer button', async () => {
+it('pins Add libraries below the list, which opens Browse', async () => {
 	const container = await renderPanel(new InMemoryLibrarySource(), () => [])
-	const sections = await vi.waitFor(() => {
-		const el = container.querySelector('.tlui-libraries-sections')
-		expect(el).not.toBeNull()
-		return el!
-	})
-	expect(sections.nextElementSibling).toBeNull()
-	expect(container.querySelector('.tlui-libraries-panel__create')).toBeNull()
+	await vi.waitFor(() =>
+		expect(container.querySelector('.tlui-libraries-panel__browse-more')).not.toBeNull()
+	)
+	const sections = container.querySelector('.tlui-libraries-sections')!
+	expect(sections.querySelector('.tlui-libraries-panel__browse-more')).toBeNull()
+	const footer = sections.nextElementSibling as HTMLButtonElement
+	expect(footer.classList).toContain('tlui-libraries-panel__browse-more')
+	expect(footer.textContent).toBe('Add libraries')
+	act(() => footer.click())
+	await vi.waitFor(() => expect(document.querySelector('.tlui-libraries-browse')).not.toBeNull())
 })
 
-it("leaves only Close in the header's menu for a source that allows neither", async () => {
+it("leaves only Close in the header's menu, and no Add libraries, for a source that allows neither", async () => {
 	const container = await renderPanel(new InMemoryLibrarySource({ can: () => false }))
 	const items = await headerMenuItems(container)
 	expect(items!.map((item) => item.textContent)).toEqual(['Close'])
-	expect(container.querySelector('.tlui-libraries-panel__create')).toBeNull()
+	expect(container.querySelector('.tlui-libraries-panel__browse-more')).toBeNull()
 })
 
 const browseRow = (name: string) =>
@@ -745,7 +748,9 @@ describe("a library's place in the document, from its ⋮", () => {
 		expect(deleted).not.toContain('Remove from file')
 		await choose('Delete')
 		await vi.waitFor(() =>
-			expect(document.querySelector('.tlui-dialog__body')!.textContent).toBe('Delete “Empty”?')
+			expect(document.querySelector('.tlui-dialog__body')!.textContent).toBe(
+				'Removing a library with no items left will delete the library. Delete “Empty”?'
+			)
 		)
 	})
 })
@@ -1015,7 +1020,7 @@ describe("items in Browse's library view", () => {
 			])
 		)
 
-	it("opens a source library's item in Details over Browse, with its ⋮, and returns focus to the tile", async () => {
+	it("shows a source library's item's Details in Browse, with its ⋮, and Back returns focus to the tile", async () => {
 		const container = await renderPanel(makeShapesSource('added'), () => [])
 		await openBrowse(container)
 		await viewLibrary('Shapes')
@@ -1027,12 +1032,14 @@ describe("items in Browse's library view", () => {
 		const dialog = await detailsDialog()
 		expect(facts(dialog)).toEqual({ Name: 'Box', Library: 'Shapes' })
 		expect(dialog.querySelector('[aria-label="Item options"]')).not.toBeNull()
-		expect(document.querySelector('.tlui-libraries-browse__items')).not.toBeNull()
+		expect(dialog.querySelector('.tlui-dialog__header__title')!.textContent).toBe('Box')
+		expect(document.querySelectorAll('.tlui-dialog__content')).toHaveLength(1)
+		expect(document.querySelector('.tlui-libraries-browse__items')).toBeNull()
 
 		await act(async () =>
-			dialog.querySelector<HTMLButtonElement>('.tlui-dialog__header__close button')!.click()
+			dialog.querySelector<HTMLButtonElement>('.tlui-libraries-browse__back')!.click()
 		)
-		await vi.waitFor(() => expect(dialog.isConnected).toBe(false))
+		await vi.waitFor(() => expect(document.querySelector('.tlui-libraries-details')).toBeNull())
 		await settle()
 		expect(document.activeElement).toBe(await browseTile('Box'))
 	})

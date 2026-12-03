@@ -21,7 +21,6 @@ import {
 	TldrawUiDialogHeader,
 	TldrawUiDialogTitle,
 	TldrawUiIcon,
-	useDialogs,
 	useDirection,
 	useEditor,
 	useShowTooltips,
@@ -48,7 +47,11 @@ import {
 	keepBrowsePlacement,
 } from './browse-groups'
 import { CreateLibraryButton } from './create-library-button'
-import { ItemDetailsDialog, ReadOnlyItemDetailsDialog } from './item-details-dialog'
+import {
+	ItemDetailsDialog,
+	ReadOnlyItemDetailsDialog,
+	type RenderItemDetailsHeader,
+} from './item-details-dialog'
 import { CreateLibraryItem, type LibrariesPanelHeaderCreate } from './libraries-panel-header'
 import { useLongPress, withHandlers } from './long-press'
 import { activeLibraryId, librariesPanelOpen } from './state'
@@ -816,41 +819,39 @@ interface ViewedItem {
 
 /** What a library opened from Browse offers for each of its items. */
 interface ViewedItemActions {
-	/** The content of the Details dialog opened over Browse for the item. */
-	renderDetails(item: ViewedItem, onClose: () => void): ReactNode
+	/** The item's Details, shown in place of the library's items until `onClose`. */
+	renderDetails(
+		item: ViewedItem,
+		onClose: () => void,
+		renderHeader: RenderItemDetailsHeader
+	): ReactNode
 	/** The item menu's actions besides Details. */
 	getMenuProps?(item: ViewedItem): Omit<ItemMenuProps, 'id' | 'trigger' | 'onShowDetails'>
 }
 
 /**
- * An item of a library opened from Browse. Pressing it opens its Details over Browse, and
- * right-click, a long press, or the context menu key opens its menu. Focus returns to it once
- * Details closes.
+ * An item of a library opened from Browse. Pressing it shows its Details in Browse, and right-click,
+ * a long press, or the context menu key opens its menu.
  */
-function BrowseItemTile({ item, actions }: { item: ViewedItem; actions: ViewedItemActions }) {
+function BrowseItemTile({
+	item,
+	actions,
+	onShowDetails: showDetails,
+}: {
+	item: ViewedItem
+	actions: ViewedItemActions
+	onShowDetails(): void
+}) {
 	const editor = useEditor()
 	const msg = useTranslation()
-	const { addDialog } = useDialogs()
-	const tileRef = useRef<HTMLLIElement>(null)
 	const id = `browse-${item.id}`
 	const menuId = getItemMenuId(id)
-	const showDetails = () => {
-		const button = tileRef.current && tileRef.current.querySelector('button')
-		addDialog({
-			component: ({ onClose }) => actions.renderDetails(item, onClose),
-			onClose: () => {
-				editor.timers.requestAnimationFrame(() => {
-					if (button && button.isConnected) button.focus()
-				})
-			},
-		})
-	}
 	const contextMenu = getContextMenuHandlers((opener, point) =>
 		openContextMenu(editor, menuId, { opener, point })
 	)
 	const press = useLongPress(true)(() => openContextMenu(editor, menuId))
 	return (
-		<li ref={tileRef} className="tlui-libraries-browse__item">
+		<li className="tlui-libraries-browse__item" data-item-id={item.id}>
 			<ItemTile
 				name={item.name}
 				accessibleLabel={item.name ?? msg(messages.unnamedItem)}
@@ -872,7 +873,11 @@ function BrowseItemTile({ item, actions }: { item: ViewedItem; actions: ViewedIt
 	)
 }
 
-/** A library opened from Browse: all its items, with its menu above and its action below. */
+/**
+ * A library opened from Browse: all its items, with its menu above and its action below. An item's
+ * Details take the items' place, with a Back that returns to them where they were scrolled to and
+ * focuses the item's tile again.
+ */
 function LibraryView({
 	name,
 	items,
@@ -897,8 +902,11 @@ function LibraryView({
 	onStartRename?(): void
 	onBack(): void
 }) {
+	const editor = useEditor()
 	const msg = useTranslation()
 	const inSheet = useContext(SheetBackContext) !== undefined
+	const [detailsOf, setDetailsOf] = useState<ViewedItem | null>(null)
+	const returnTo = useRef<{ itemId: string; scrollTop: number } | null>(null)
 	const listRef = useRef<HTMLUListElement | null>(null)
 	const setListRef = useCallback(
 		(element: HTMLUListElement | null) => {
@@ -912,6 +920,43 @@ function LibraryView({
 		const content = listRef.current && listRef.current.closest('.tlui-dialog__content')
 		if (content instanceof HTMLElement) content.focus()
 	}, [inSheet])
+	useLayoutEffect(() => {
+		const target = returnTo.current
+		const list = listRef.current
+		if (detailsOf || !target || !list) return
+		returnTo.current = null
+		const body = list.closest('.tlui-dialog__body')
+		if (body) body.scrollTop = target.scrollTop
+		const tile = [...list.children].find(
+			(child) => child instanceof HTMLElement && child.dataset.itemId === target.itemId
+		)
+		const button = tile && tile.querySelector('button')
+		// After the dialog's focus scope has moved focus off the removed Back button.
+		editor.timers.requestAnimationFrame(() => {
+			if (button && button.isConnected) button.focus()
+		})
+	}, [detailsOf, editor])
+	const showDetails = (item: ViewedItem) => {
+		const body = listRef.current && listRef.current.closest('.tlui-dialog__body')
+		returnTo.current = { itemId: item.id, scrollTop: body ? body.scrollTop : 0 }
+		setDetailsOf(item)
+	}
+	const closeDetails = useCallback(() => setDetailsOf(null), [])
+	const footer = (
+		<TldrawUiDialogFooter className="tlui-libraries-browse__footer">
+			<BrowseAction placement={placement} />
+		</TldrawUiDialogFooter>
+	)
+	if (detailsOf) {
+		return (
+			<>
+				{itemActions.renderDetails(detailsOf, closeDetails, ({ itemName, menu }) => (
+					<BrowseHeader title={itemName} onBack={closeDetails} menu={menu} />
+				))}
+				{footer}
+			</>
+		)
+	}
 	return (
 		<>
 			<BrowseHeader
@@ -930,14 +975,17 @@ function LibraryView({
 					<ul ref={setListRef} className="tlui-libraries-browse__items" aria-busy={!items}>
 						{items &&
 							items.map((item) => (
-								<BrowseItemTile key={item.id} item={item} actions={itemActions} />
+								<BrowseItemTile
+									key={item.id}
+									item={item}
+									actions={itemActions}
+									onShowDetails={() => showDetails(item)}
+								/>
 							))}
 					</ul>
 				)}
 			</TldrawUiDialogBody>
-			<TldrawUiDialogFooter className="tlui-libraries-browse__footer">
-				<BrowseAction placement={placement} />
-			</TldrawUiDialogFooter>
+			{footer}
 		</>
 	)
 }
@@ -972,11 +1020,17 @@ function SourceLibraryView({
 	)
 	const byId = new Map<string, TLLibraryItem>(items.map((item) => [item.id, item]))
 	const itemActions: ViewedItemActions = {
-		renderDetails: ({ id }, onClose) => {
+		renderDetails: ({ id }, onClose, renderHeader) => {
 			const item = byId.get(id)
 			return (
 				item && (
-					<ItemDetailsDialog source={source} item={item} library={library} onClose={onClose} />
+					<ItemDetailsDialog
+						source={source}
+						item={item}
+						library={library}
+						onClose={onClose}
+						renderHeader={renderHeader}
+					/>
 				)
 			)
 		},
@@ -1061,11 +1115,12 @@ function HostLibraryView({ entry, onBack }: { entry: LibraryBrowseEntry; onBack(
 		[loaded]
 	)
 	const itemActions: ViewedItemActions = {
-		renderDetails: (item) => (
+		renderDetails: (item, _onClose, renderHeader) => (
 			<ReadOnlyItemDetailsDialog
 				name={item.name}
 				libraryName={entry.name}
 				thumbnail={thumbnails.get(item.id)}
+				renderHeader={renderHeader}
 			/>
 		),
 	}

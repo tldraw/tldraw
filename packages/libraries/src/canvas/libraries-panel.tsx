@@ -13,6 +13,7 @@ import {
 import type { LibrarySource } from '../lib/LibrarySource'
 import { flattenLibraryTree, getLibraryTree } from '../lib/libraryTree'
 import { BrowseLibrariesDialog, type LibraryBrowseGroup } from './browse-libraries-dialog'
+import { BrowseMoreButton } from './browse-more-button'
 import {
 	type LibrariesComponents,
 	LibrariesComponentsProvider,
@@ -155,12 +156,18 @@ function LibrariesPanelContent({
 		sectionsRef.current = element
 		setSectionsElement(element)
 	}, [])
+	const browseMoreRef = useRef<HTMLButtonElement>(null)
+	const browsedFromFooter = useRef(false)
 	const backFromBrowse = useRef(false)
 	useLayoutEffect(() => {
 		if (browsing || !backFromBrowse.current) return
 		backFromBrowse.current = false
-		// Browse opens from the header's menu, which unmounts while browsing on a phone: put focus
-		// back on its trigger rather than dropping it on the body.
+		if (browsedFromFooter.current && browseMoreRef.current) {
+			browseMoreRef.current.focus()
+			return
+		}
+		// Browse also opens from the header's menu, which unmounts while browsing on a phone: put
+		// focus back on its trigger rather than dropping it on the body.
 		sectionsRef.current?.parentElement
 			?.querySelector<HTMLElement>('.tlui-libraries-panel__header [aria-haspopup="menu"]')
 			?.focus()
@@ -185,7 +192,8 @@ function LibrariesPanelContent({
 
 	const canBrowse =
 		!!(source.getAvailableLibraries && source.addLibraryToDocument) || !!getBrowseGroups
-	const browse = () => {
+	const browse = ({ fromFooter = false }: { fromFooter?: boolean } = {}) => {
+		browsedFromFooter.current = fromFooter
 		trackEvent('open-browse-libraries', { source: 'libraries' })
 		if (isPhone) {
 			setBrowsing(true)
@@ -259,7 +267,7 @@ function LibrariesPanelContent({
 					menuItems={menuItems}
 					sort={libraries.length > 0 ? sort : undefined}
 					create={create}
-					onBrowse={canBrowse ? browse : undefined}
+					onBrowse={canBrowse ? () => browse() : undefined}
 					search={
 						libraries.length > 0
 							? { label: msg(messages.search), placeholder: msg(messages.searchPlaceholder) }
@@ -277,6 +285,9 @@ function LibrariesPanelContent({
 					{renderLists()}
 				</NearViewProvider>
 			</div>
+			{!searching && canBrowse && (
+				<BrowseMoreButton ref={browseMoreRef} onBrowse={() => browse({ fromFooter: true })} />
+			)}
 		</>
 	)
 

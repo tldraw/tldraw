@@ -35,6 +35,11 @@ const messages = defineMessages({
 		id: 'libraries.delete-empty-library-dialog.body',
 		defaultMessage: 'Delete “{name}”?',
 	},
+	removeDeletesEmptyBody: {
+		id: 'libraries.remove-deletes-empty-library-dialog.body',
+		defaultMessage:
+			'Removing a library with no items left will delete the library. Delete “{name}”?',
+	},
 	removeTitle: {
 		id: 'libraries.remove-library-dialog.title',
 		defaultMessage: 'Remove from this file',
@@ -157,7 +162,7 @@ export function useLibraryActions(source: LibrarySource, library: TLLibrary): Li
 	const removeFromDocument = () => {
 		const deletes = can.removeDeletes
 		const count = deletes ? getLibraryItemCount(source, libraryId) : 0
-		const deleteBody = count === 0 ? messages.deleteEmptyBody : messages.deleteBody
+		const deleteBody = count === 0 ? messages.removeDeletesEmptyBody : messages.deleteBody
 		addDialog({
 			component: ({ onClose }) => (
 				<ConfirmDeleteDialog
