@@ -108,8 +108,10 @@ const LATIN_LONG = 'The quick brown fox jumps over'
 const LATIN_SHORT = 'short'
 
 // Edges align (same flush side) within a few px; the indent on the other side is large (the lines
-// differ a lot in length), so a generous gap keeps the direction check unambiguous.
-const FLUSH_TOL = 6
+// differ a lot in length), so a generous gap keeps the direction check unambiguous. Flush edges
+// still differ by the side bearings of each line's edge glyph: 10px at 2x for the Arabic fallback
+// font on CI, against an indent of 700px or more.
+const FLUSH_TOL = 16
 const MIN_INDENT = 30
 
 test.describe('RTL text export alignment (#7720)', () => {

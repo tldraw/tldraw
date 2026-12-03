@@ -7,33 +7,12 @@ import { Editor, openWindow, T } from '@tldraw/editor'
  */
 export type TLLinkOpenPolicy = 'open' | 'confirm' | 'block'
 
-// This list only decides whether we ask before opening, so it can change in any release. Don't move
-// it into `T.linkUrl`: every client and the sync server validate stored urls with that, so changing
-// what it accepts breaks shared boards between versions.
-const trustedLinkProtocols = new Set([
-	'http:',
-	'https:',
-	'mailto:',
-	'claude:',
-	'codex:',
-	'cursor:',
-	'discord:',
-	'figma:',
-	'jetbrains:',
-	'linear:',
-	'notion:',
-	'obsidian:',
-	'slack:',
-	'spotify:',
-	'vscode:',
-	'windsurf:',
-	'zed:',
-])
-
 /**
  * Decide how a link from a shape or rich text should be opened.
  *
- * - `open`: a web link, mailto link, relative link, or a link into a well-known app.
+ * - `open`: a relative link, or a link whose protocol is in the editor's
+ *   {@link @tldraw/editor#TldrawOptions.trustedLinkProtocols} (by default web and mailto links and
+ *   links into well-known apps).
  * - `confirm`: any other link that `T.linkUrl` accepts, such as an app we don't know. Ask the
  *   user before opening it.
  * - `block`: anything `T.linkUrl` rejects. Stored records are validated, but a link can also
@@ -41,10 +20,19 @@ const trustedLinkProtocols = new Set([
  *
  * @public
  */
-export function getLinkOpenPolicy(url: string): TLLinkOpenPolicy {
+export function getLinkOpenPolicy(editor: Editor, url: string): TLLinkOpenPolicy {
 	if (!url || !T.linkUrl.isValid(url)) return 'block'
 	if (url.startsWith('/') || url.startsWith('./')) return 'open'
-	return trustedLinkProtocols.has(new URL(url).protocol) ? 'open' : 'confirm'
+	const protocol = new URL(url).protocol
+	return editor.options.trustedLinkProtocols.some((p) => normalizeProtocol(p) === protocol)
+		? 'open'
+		: 'confirm'
+}
+
+// `URL.protocol` is lowercase with a trailing colon; accept `'VSCode'` or `'vscode'` too.
+function normalizeProtocol(protocol: string) {
+	const lower = protocol.trim().toLowerCase()
+	return lower.endsWith(':') ? lower : `${lower}:`
 }
 
 /**
@@ -56,7 +44,7 @@ export function getLinkOpenPolicy(url: string): TLLinkOpenPolicy {
  * @public
  */
 export function openLink(editor: Editor, url: string) {
-	switch (getLinkOpenPolicy(url)) {
+	switch (getLinkOpenPolicy(editor, url)) {
 		case 'open':
 			openWindow(url, '_blank')
 			return

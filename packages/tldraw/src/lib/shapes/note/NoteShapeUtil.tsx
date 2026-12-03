@@ -429,7 +429,6 @@ export class NoteShapeUtil extends ShapeUtil<TLNoteShape> {
 							wrap
 							padding={dv.labelPadding}
 							hasCustomTabBehavior
-							showTextOutline={false}
 							onKeyDown={handleKeyDown}
 							style={
 								scale !== 1
@@ -519,7 +518,6 @@ export class NoteShapeUtil extends ShapeUtil<TLNoteShape> {
 					labelColor={dv.labelColor}
 					bounds={bounds}
 					padding={dv.labelPadding}
-					showTextOutline={false}
 				/>
 				{attributionFirstName && attributionFullName && NoteShapeAttribution && (
 					<foreignObject
