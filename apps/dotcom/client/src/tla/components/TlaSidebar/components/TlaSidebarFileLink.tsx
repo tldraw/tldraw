@@ -349,6 +349,7 @@ function GuestBadge({ file, href }: { file: TlaFile; href: string }) {
 						)}
 					</>
 				}
+				informative
 			>
 				<div
 					dir="ltr"

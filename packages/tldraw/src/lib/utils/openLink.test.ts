@@ -2,6 +2,11 @@ import { TestEditor } from '../../test/TestEditor'
 import { getLinkOpenPolicy, openLink } from './openLink'
 
 describe('getLinkOpenPolicy', () => {
+	let editor: TestEditor
+	beforeEach(() => {
+		editor = new TestEditor()
+	})
+
 	it.each([
 		'https://tldraw.com',
 		'HTTP://tldraw.com',
@@ -12,13 +17,13 @@ describe('getLinkOpenPolicy', () => {
 		'Slack://channel?id=1',
 		'figma:design/123',
 	])('opens %j', (url) => {
-		expect(getLinkOpenPolicy(url)).toBe('open')
+		expect(getLinkOpenPolicy(editor, url)).toBe('open')
 	})
 
 	it.each(['chatgpt://chat/123', 'ChatGPT://chat/123', 'tel:5551234', 'some-new-app://thing'])(
 		'asks before opening an unknown app link: %j',
 		(url) => {
-			expect(getLinkOpenPolicy(url)).toBe('confirm')
+			expect(getLinkOpenPolicy(editor, url)).toBe('confirm')
 		}
 	)
 
@@ -32,7 +37,22 @@ describe('getLinkOpenPolicy', () => {
 		'localhost:3000',
 		'not a url',
 	])('blocks %j', (url) => {
-		expect(getLinkOpenPolicy(url)).toBe('block')
+		expect(getLinkOpenPolicy(editor, url)).toBe('block')
+	})
+
+	it('trusts the protocols in the trustedLinkProtocols option', () => {
+		editor = new TestEditor({ options: { trustedLinkProtocols: ['https:', 'ChatGPT'] } })
+		expect(getLinkOpenPolicy(editor, 'chatgpt://chat/123')).toBe('open')
+		expect(getLinkOpenPolicy(editor, 'https://tldraw.com')).toBe('open')
+		expect(getLinkOpenPolicy(editor, 'http://tldraw.com')).toBe('confirm')
+		expect(getLinkOpenPolicy(editor, 'vscode://file/src/index.ts')).toBe('confirm')
+		expect(getLinkOpenPolicy(editor, '/relative/path')).toBe('open')
+	})
+
+	it('still blocks unsafe links listed in trustedLinkProtocols', () => {
+		editor = new TestEditor({ options: { trustedLinkProtocols: ['javascript:', 'data:'] } })
+		expect(getLinkOpenPolicy(editor, 'javascript:alert(1)')).toBe('block')
+		expect(getLinkOpenPolicy(editor, 'data:text/html,hi')).toBe('block')
 	})
 })
 

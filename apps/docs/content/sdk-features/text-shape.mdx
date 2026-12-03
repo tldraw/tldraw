@@ -161,10 +161,6 @@ const scale = editor.getResizeScaleFactor()
 
 Arrows can bind to text shapes just like other shapes. When an arrow with no arrowhead binds to a text shape, the shape's geometry is widened by `extraArrowHorizontalPadding` on each side (10 by default) so the bare line ends short of the glyphs. Arrows with arrowheads bind to the unpadded box. See [Configuration](#configuration) to change the padding.
 
-## Text outline
-
-Text shapes display an outline in the canvas background color, which keeps text readable when it overlaps other shapes. The outline uses CSS `text-shadow` and is on by default. Safari skips it because `text-shadow` performs poorly there. Turn it off with the `showTextOutline` option (see [Configuration](#configuration)).
-
 ## Properties
 
 | Property    | Type                      | Default   | Description                                     |
@@ -180,10 +176,9 @@ Text shapes display an outline in the canvas background color, which keeps text 
 
 ## Configuration
 
-| Option                        | Type      | Default | Description                                                              |
-| ----------------------------- | --------- | ------- | ------------------------------------------------------------------------ |
-| `extraArrowHorizontalPadding` | `number`  | `10`    | Extra horizontal padding when an arrow without an arrowhead binds        |
-| `showTextOutline`             | `boolean` | `true`  | Display text outline for readability (skipped on Safari for performance) |
+| Option                        | Type     | Default | Description                                                       |
+| ----------------------------- | -------- | ------- | ----------------------------------------------------------------- |
+| `extraArrowHorizontalPadding` | `number` | `10`    | Extra horizontal padding when an arrow without an arrowhead binds |
 
 ```tsx
 import { Tldraw, TextShapeUtil } from 'tldraw'
@@ -191,7 +186,6 @@ import 'tldraw/tldraw.css'
 
 const ConfiguredTextUtil = TextShapeUtil.configure({
 	extraArrowHorizontalPadding: 20,
-	showTextOutline: false,
 })
 
 export default function App() {

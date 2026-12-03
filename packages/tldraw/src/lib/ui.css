@@ -1521,7 +1521,7 @@ tldraw? probably.
 	border-radius: 4px;
 	background-color: var(--tl-color-tooltip);
 	box-shadow: none;
-	color: var(--tl-color-text-shadow);
+	color: var(--tl-color-background);
 	max-width: 400px;
 	width: fit-content;
 	text-align: center;
