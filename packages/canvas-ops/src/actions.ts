@@ -1,4 +1,3 @@
-import { getBatchKeyMetaEntry } from '@tldraw/dotcom-shared'
 import { structuredClone } from '@tldraw/utils'
 import {
 	areAnglesCompatible,
@@ -19,6 +18,7 @@ import {
 	uniqueId,
 } from 'tldraw'
 import { pathGeometry } from './pathGeometry'
+import { getBatchKeyMetaEntry } from './protocol'
 import type { AgentShapeMeta, ArrowTerminal, Attribution, CanvasAction, CanvasSize } from './schema'
 
 /** Turn a sender-provided id (e.g. "brain-label") into a tldraw shape id. */

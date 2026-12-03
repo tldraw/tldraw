@@ -1,6 +1,6 @@
-// A copy of OpsBatchSchema in apps/dotcom/client/src/tla/utils/canvas-ops/schema.ts, as JSON schema. The
-// worker can't import that without bundling zod. canvas-ops/schema.test.ts fails when the two disagree;
-// run it with UPDATE_CANVAS_OPS_SCHEMA=1 to rewrite this file, then format it.
+// A copy of OpsBatchSchema in ./schema.ts, as JSON schema. The sync worker can't import that without
+// bundling zod. ./schema.test.ts fails when the two disagree; run it with UPDATE_CANVAS_OPS_SCHEMA=1
+// to rewrite this file, then format it.
 export const CANVAS_OPS_BATCH_JSON_SCHEMA = {
 	$schema: 'http://json-schema.org/draft-07/schema#',
 	type: 'object',

@@ -606,6 +606,9 @@ importers:
       '@tldraw/assets':
         specifier: workspace:*
         version: link:../../../packages/assets
+      '@tldraw/canvas-ops':
+        specifier: workspace:*
+        version: link:../../../packages/canvas-ops
       '@tldraw/commenting':
         specifier: workspace:*
         version: link:../../../packages/commenting
@@ -1430,6 +1433,25 @@ importers:
         specifier: ^7.0.2
         version: 7.0.2
 
+  packages/canvas-ops:
+    dependencies:
+      '@tldraw/utils':
+        specifier: workspace:*
+        version: link:../utils
+      tldraw:
+        specifier: workspace:*
+        version: link:../tldraw
+      zod:
+        specifier: ^4.1.8
+        version: 4.3.6
+    devDependencies:
+      '@tldraw/sync-core':
+        specifier: workspace:*
+        version: link:../sync-core
+      vitest:
+        specifier: ^5.0.0
+        version: 5.0.0(@edge-runtime/vm@3.2.0)(@opentelemetry/api@1.9.1)(@types/node@22.16.0)(@vitest/coverage-v8@5.0.0)(@vitest/ui@5.0.0)(jsdom@29.1.1)(vite@8.2.1(@types/node@22.16.0)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.46.0)(tsx@4.22.4)(yaml@2.9.0))
+
   packages/collaboration:
     dependencies:
       '@tldraw/commenting':
@@ -1527,6 +1549,9 @@ importers:
       '@rocicorp/zero':
         specifier: 1.12.0
         version: 1.12.0(@opentelemetry/core@2.12.0(@opentelemetry/api@1.9.1))(@types/acorn@4.0.6)(kysely@0.28.17)(supports-color@10.2.2)
+      '@tldraw/canvas-ops':
+        specifier: workspace:*
+        version: link:../canvas-ops
       '@tldraw/state':
         specifier: workspace:*
         version: link:../state

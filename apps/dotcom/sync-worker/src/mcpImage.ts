@@ -329,7 +329,7 @@ export function planMcpImage({
 			flipY: false,
 			altText: altText ?? '',
 		},
-		// The stamp apply_ops puts on a shape an agent made (AgentShapeMeta in the client's canvas-ops).
+		// The stamp apply_ops puts on a shape an agent made (AgentShapeMeta in @tldraw/canvas-ops).
 		meta: { agent: { batchId: uniqueId(), userId, at: new Date(now).toISOString() } },
 	}
 

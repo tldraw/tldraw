@@ -24,6 +24,7 @@
 	"references": [
 		{ "path": "../../../packages/assets" },
 		{ "path": "../../../packages/libraries" },
+		{ "path": "../../../packages/canvas-ops" },
 		{ "path": "../../../packages/commenting" },
 		{ "path": "../../../packages/dotcom-shared" },
 		{ "path": "../../../packages/mermaid" },

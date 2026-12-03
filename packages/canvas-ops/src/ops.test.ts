@@ -1,4 +1,3 @@
-import { getBatchKeyMetaEntry } from '@tldraw/dotcom-shared'
 import { applyObjectDiff, diffRecord } from '@tldraw/sync-core'
 import {
 	Box,
@@ -20,6 +19,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { describeShapes, runBatch } from './actions'
 import { applyOps } from './ops'
+import { getBatchKeyMetaEntry } from './protocol'
 import { createCanvasOpsReceiver } from './receiver'
 import type { CanvasAction } from './schema'
 

@@ -1,0 +1,30 @@
+{
+	"name": "@tldraw/canvas-ops",
+	"version": "2.0.0",
+	"private": true,
+	"description": "The ops an agent edits a board with, applied with the Editor API. Depends only on tldraw and zod, so any editor can apply them: a tab on tldraw.com, or a headless editor on a server.",
+	"main": "./src/index.ts",
+	"types": "./.tsbuild/index.d.ts",
+	"sideEffects": false,
+	"files": [],
+	"type": "module",
+	"dependencies": {
+		"@tldraw/utils": "workspace:*",
+		"tldraw": "workspace:*",
+		"zod": "^4.1.8"
+	},
+	"devDependencies": {
+		"@tldraw/sync-core": "workspace:*",
+		"vitest": "^5.0.0"
+	},
+	"scripts": {
+		"test-ci": "pnpm exec vitest run --passWithNoTests",
+		"test": "pnpm exec vitest --passWithNoTests",
+		"lint": "pnpm exec tsx ../../internal/scripts/lint.ts",
+		"test-coverage": "pnpm exec vitest run --coverage --passWithNoTests",
+		"build-types": "tsc --build"
+	},
+	"engines": {
+		"node": ">=22.12.0"
+	}
+}

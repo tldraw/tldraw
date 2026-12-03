@@ -1,4 +1,5 @@
 import { captureException } from '@sentry/react'
+import { createCanvasOpsReceiver } from '@tldraw/canvas-ops'
 import { CommentTool, commentToolOverrides } from '@tldraw/commenting'
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import {
@@ -54,7 +55,6 @@ import { useIsCommentingEnabledForUser } from '../../hooks/useIsCommentingEnable
 import { useSetIsReady } from '../../hooks/useIsReady'
 import { useNewRoomCreationTracking } from '../../hooks/useNewRoomCreationTracking'
 import { useShareLinkOpenTracking } from '../../hooks/useShareLinkOpenTracking'
-import { createCanvasOpsReceiver } from '../../utils/canvas-ops/receiver'
 import { getLocalSessionState } from '../../utils/local-session-state'
 import { maybeSlurp } from '../../utils/slurping'
 import { TlaAnonDotDevLink } from '../TlaAnonDotDevLink/TlaAnonDotDevLink'
