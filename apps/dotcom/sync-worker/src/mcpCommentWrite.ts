@@ -4,7 +4,7 @@ import {
 	MENTIONABLE_VISITORS_LIMIT,
 	McpAgentClient,
 } from '@tldraw/dotcom-shared'
-import { UnknownRecord } from '@tldraw/store'
+import { RecordsDiff, UnknownRecord } from '@tldraw/store'
 import {
 	TLComment,
 	TLCommentAnchor,
@@ -17,6 +17,7 @@ import {
 	commentThreadRecordConfig,
 	createComment,
 	createCommentThread,
+	getRecordsAfterDiff,
 	isPage,
 	isShape,
 } from '@tldraw/tlschema'
@@ -113,16 +114,19 @@ export function planMcpComment({
 	})
 
 	// The same check a client push gets, so an agent can comment exactly where its user could.
+	const diff: RecordsDiff<TLRecord | TLComment | TLCommentThread> = {
+		added: Object.fromEntries(
+			(newThread ? [thread, comment] : [comment]).map((record) => [record.id, record])
+		),
+		updated: {},
+		removed: {},
+	}
+	const before = { get: (id: string) => room.get(id) as TLRecord | undefined }
 	const rejection = checkFileRecords({
-		diff: {
-			added: Object.fromEntries(
-				(newThread ? [thread, comment] : [comment]).map((record) => [record.id, record])
-			),
-			updated: {},
-			removed: {},
-		},
+		diff,
 		userId,
-		get: (id) => room.get(id) as TLRecord | undefined,
+		before,
+		after: getRecordsAfterDiff(diff, before),
 	})
 	if (rejection) return { ok: false, reason: 'comment_forbidden' }
 	// How tldraw.com tells an agent's comment from its user's, and which agent: the comment is the

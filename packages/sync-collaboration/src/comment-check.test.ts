@@ -37,7 +37,12 @@ function diffOf(changes: {
 function setup(opts?: CommentCheckOptions) {
 	const check = createCommentCheck<Rec>(opts)
 	const run = (userId: string | null, changes: Parameters<typeof diffOf>[0]) =>
-		check({ diff: diffOf(changes), userId, get: () => undefined })
+		check({
+			diff: diffOf(changes),
+			userId,
+			before: { get: () => undefined },
+			after: { get: () => undefined },
+		})
 	return {
 		create: (userId: string | null, record: Rec) => run(userId, { added: [record] }),
 		update: <T extends Rec>(userId: string | null, prev: T, next: T) =>

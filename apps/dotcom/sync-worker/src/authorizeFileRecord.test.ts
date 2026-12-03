@@ -54,7 +54,8 @@ function check(
 			removed: byId(changes.removed),
 		} as RecordsDiff<TLComment | TLCommentThread>,
 		userId,
-		get: () => undefined,
+		before: { get: () => undefined },
+		after: { get: () => undefined },
 	})
 }
 

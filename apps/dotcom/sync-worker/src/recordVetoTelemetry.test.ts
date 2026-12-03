@@ -105,7 +105,8 @@ describe('file room record veto telemetry', () => {
 		const rejection = h.check({
 			diff: { added: {}, updated: {}, removed: { [thread.id]: thread } },
 			userId: 'alice',
-			get: () => undefined,
+			before: { get: () => undefined },
+			after: { get: () => undefined },
 		})
 		expect(rejection).not.toBeNull()
 		expect(h.points).toEqual([])
@@ -249,7 +250,8 @@ describe('file room record veto telemetry', () => {
 			h.check({
 				diff: { added: { [comment.id]: comment }, updated: {}, removed: {} },
 				userId: 'alice',
-				get: () => undefined,
+				before: { get: () => undefined },
+				after: { get: () => undefined },
 			})
 		).toBeNull()
 		expect(() => h.auth.shape({ session, type: 'create', prev: null, next: note('bob') })).toThrow(
