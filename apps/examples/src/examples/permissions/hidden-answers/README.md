@@ -1,7 +1,7 @@
 ---
 title: Hidden answers
 component: ./HiddenAnswersExample.tsx
-priority: 9
+priority: 12
 keywords:
   [permissions, getShapeVisibility, isShapeHidden, classroom, teacher, student, reveal, sync]
 ---
