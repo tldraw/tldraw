@@ -1,6 +1,6 @@
 ---
 name: translate
-description: Update tldraw's website and editor translations from English, using repository context and independent review. Maintain translations incrementally, review all existing translations, or retranslate from scratch; validate the catalogs and open a pull request. Use for translation maintenance or a full translation update, not for translating a standalone passage or reviewing an automated Lokalise strings PR (use review-translations for that).
+description: Update tldraw's website and editor translations from English, using repository context and independent review. Maintain translations incrementally, review all existing translations, or retranslate from scratch; validate the catalogs and open a pull request. Use for translation maintenance or a full translation update, not for translating a standalone passage.
 ---
 
 # Translate
@@ -15,7 +15,7 @@ Produce a translation PR for the requested locales, or all supported non-English
 
 Treat “full review” or “audit existing translations” as full review; “start over,” “fresh translation,” or “retranslate everything” selects retranslation. Never use matching hashes or previous approval as evidence of linguistic correctness in either comprehensive mode. These modes widen what gets reviewed; they are not permission to delete obsolete IDs or metadata.
 
-**Lokalise is still connected.** `i18n-upload-strings` orders machine translations on every push to main, and the weekly `i18n-download-strings` overwrites whole catalogs with what Lokalise holds, which would undo this skill's work. Never run the Lokalise scripts from this workflow (they can buy translations). Before a PR from this skill merges, both Lokalise workflows must be disabled (`gh workflow list`); if they aren't, say so in the PR.
+**Hand edits.** Anyone can change a translation in a PR. The ledger then reports it as `translationChanged`, and the next run reviews the new text instead of overwriting it.
 
 ## Files
 
@@ -30,7 +30,7 @@ Treat “full review” or “audit existing translations” as full review; “
 
 English is authored in source descriptors and extracted by `pnpm i18n-extract`; never edit the English catalogs or compiled outputs by hand. Catalogs, the ledger, notes and glossaries are written only by the scripts below, never by an agent editing JSON. `$SCRATCH` below is a task-specific scratch directory.
 
-For incremental and full-review modes, `node skills/translate/scripts/run.mjs --mode <mode> [--locales es,pl] [--budget 25] [--limit n]` runs steps 1–6 unattended, each phase a separate `claude -p` with read-only tools, and stops starting work when the budget is spent. The `i18n translate` workflow runs it and opens a PR. The steps below are what it does, and how to do them by hand or for retranslation.
+For incremental and full-review modes, `node skills/translate/scripts/run.mjs --mode <mode> [--locales es,pl] [--budget 25] [--limit n]` runs steps 1–6 unattended, each phase a separate `claude -p` with read-only tools, and stops starting work when the budget is spent. The `i18n translate` workflow runs it and opens a PR, which merges by itself when an incremental run held nothing back. The steps below are what it does, and how to do them by hand or for retranslation.
 
 ## 1. Plan
 
