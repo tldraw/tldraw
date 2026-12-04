@@ -293,7 +293,8 @@ function permits(option: string, check: () => boolean): boolean {
 
 /**
  * Whether the viewer may participate in commenting, per {@link CommentingOptions.canComment}
- * (defaulting to `currentUserId != null` when unset). A callback that throws denies.
+ * (defaulting to `currentUserId != null` when unset). A callback that throws denies. Each act also
+ * asks its own permission, such as `add-comment` or `react-to-comment`.
  *
  * This is a plain, untracked read — in React, use {@link useCanComment} instead.
  *
@@ -339,7 +340,8 @@ export function defaultCanModifyComment(ctx: CommentModificationContext): boolea
 /**
  * Whether the viewer may make a given write against a given record, per
  * {@link CommentingOptions.canModifyComment} (defaulting to {@link defaultCanModifyComment} when
- * unset). Where this is false the affordance isn't rendered.
+ * unset). Where this is false the affordance isn't rendered. The editor's permission for the write
+ * (`edit-comment`, `delete-comment` or `delete-comment-thread`) must also be allowed.
  *
  * This is the per-record rule alone: the built-in UI additionally requires
  * {@link CommentingOptions.canComment}, since a viewer who may not participate gets no action
@@ -355,6 +357,11 @@ export function getCanModifyComment(
 	currentUserId: string | null | undefined,
 	modification: CommentModification
 ): boolean {
+	const allowed =
+		modification.action === 'delete-thread'
+			? editor.can('delete-comment-thread', { thread: modification.thread })
+			: editor.can(modification.action, { comment: modification.comment })
+	if (!allowed) return false
 	const { canModifyComment } = getCommentingOptions(editor)
 	const ctx: CommentModificationContext = {
 		editor,
