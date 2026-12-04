@@ -10,6 +10,7 @@ import { KeyboardShortcutsMenuItem } from '../HelpMenu/DefaultHelpMenuContent'
 import { InputModeMenu } from '../InputModeMenu'
 import { LanguageMenu } from '../LanguageMenu'
 import { MoveToPageMenu } from '../menu-items'
+import { canDeletePage, canDuplicatePage, canEditPage } from '../PageMenu/edit-pages-shared'
 import { TldrawUiMenuActionCheckboxItem } from '../primitives/menus/TldrawUiMenuActionCheckboxItem'
 import { TldrawUiMenuActionItem } from '../primitives/menus/TldrawUiMenuActionItem'
 import { TldrawUiMenuGroup } from '../primitives/menus/TldrawUiMenuGroup'
@@ -141,8 +142,25 @@ export function CommandPalettePagesGroup() {
 	const currentPageName = useValue('current page name', () => editor.getCurrentPage().name, [
 		editor,
 	])
-	const { maxPages } = editor.options
-	if (maxPages <= 1) return null
+	const canCreate = useValue(
+		'can create page',
+		() => editor.getPages().length < editor.options.maxPages && editor.can('create-page'),
+		[editor]
+	)
+	const canDuplicate = useValue(
+		'can duplicate page',
+		() => canDuplicatePage(editor, editor.getCurrentPageId()),
+		[editor]
+	)
+	const canEdit = useValue('can edit page', () => canEditPage(editor, editor.getCurrentPageId()), [
+		editor,
+	])
+	const canDelete = useValue(
+		'can delete page',
+		() => canDeletePage(editor, editor.getCurrentPageId()),
+		[editor]
+	)
+	if (editor.options.maxPages <= 1) return null
 
 	return (
 		<TldrawUiMenuGroup id="command-palette-pages" label={messages.pages.id}>
@@ -167,7 +185,7 @@ export function CommandPalettePagesGroup() {
 				<TldrawUiMenuItem
 					id="new-page"
 					label={messages.newPage.id}
-					disabled={pages.length >= maxPages}
+					disabled={!canCreate}
 					onSelect={(source) => {
 						const id = PageRecordType.createId()
 						editor.run(() => {
@@ -186,6 +204,7 @@ export function CommandPalettePagesGroup() {
 						label={messages.renamePage.id}
 						placeholder={messages.pageName.id}
 						initialValue={currentPageName}
+						disabled={!canEdit}
 						onSubmit={(name) => {
 							if (!name || name === currentPageName) return
 							editor.markHistoryStoppingPoint('rename page')
@@ -196,7 +215,7 @@ export function CommandPalettePagesGroup() {
 					<TldrawUiMenuItem
 						id="duplicate-page"
 						label={messages.duplicatePage.id}
-						disabled={pages.length >= maxPages}
+						disabled={!canDuplicate}
 						onSelect={(source) => {
 							editor.markHistoryStoppingPoint('creating page')
 							editor.duplicatePage(currentPageId, PageRecordType.createId())
@@ -206,7 +225,7 @@ export function CommandPalettePagesGroup() {
 					<TldrawUiMenuItem
 						id="delete-page"
 						label={messages.deletePage.id}
-						disabled={pages.length <= 1}
+						disabled={!canDelete}
 						onSelect={(source) => {
 							editor.markHistoryStoppingPoint('deleting page')
 							editor.deletePage(currentPageId)
