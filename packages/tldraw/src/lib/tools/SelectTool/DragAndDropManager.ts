@@ -155,7 +155,7 @@ export class DragAndDropManager {
 		const cursorDidMove = !this.prevPagePoint.equals(currentPagePoint)
 		this.prevPagePoint.setTo(currentPagePoint)
 
-		editor.run(() => {
+		editor._runAsInput(() => {
 			if (this.prevDraggingOverShape?.id === nextDraggingOverShape?.id) {
 				if (
 					cursorDidMove &&

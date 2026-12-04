@@ -165,7 +165,7 @@ export class DraggingHandle extends StateNode {
 		this.exactTimeout = this.editor.timers.setTimeout(() => {
 			if (this.getIsActive() && !this.isPrecise) {
 				this.isPrecise = true
-				this.update()
+				this.editor._runAsInput(() => this.update())
 			}
 			this.exactTimeout = -1
 		}, timeoutValue)

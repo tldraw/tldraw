@@ -1,4 +1,4 @@
-import { HistoryEntry } from '@tldraw/store'
+import { HistoryEntry, RecordsDiff } from '@tldraw/store'
 import { BoxModel, TLPageId, TLRecord, TLShapeId } from '@tldraw/tlschema'
 import { TLEventInfo } from './event-types'
 
@@ -26,7 +26,11 @@ export interface TLEventMap {
 	'deleted-shapes': [TLShapeId[]]
 	edit: []
 	dispose: []
-	'commit-rejected': [{ reason: string; source: 'local' | 'server' }]
+	/**
+	 * An operation was rejected by `onBeforeCommit` and its store changes reverted. `diff`, the
+	 * rejected document changes, is there for local rejections only.
+	 */
+	'commit-rejected': [{ reason: string; source: 'local' | 'server'; diff?: RecordsDiff<TLRecord> }]
 }
 
 /** @public */

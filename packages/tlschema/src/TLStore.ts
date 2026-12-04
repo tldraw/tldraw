@@ -8,7 +8,14 @@ import {
 	StoreValidationFailure,
 	UnknownRecord,
 } from '@tldraw/store'
-import { IndexKey, JsonObject, annotateError, sortByIndex, structuredClone } from '@tldraw/utils'
+import {
+	IndexKey,
+	JsonObject,
+	annotateError,
+	hasOwnProperty,
+	sortByIndex,
+	structuredClone,
+} from '@tldraw/utils'
 import { TLAsset, TLAssetId } from './records/TLAsset'
 import { CameraRecordType, TLCameraId } from './records/TLCamera'
 import { DocumentRecordType, TLDOCUMENT_ID } from './records/TLDocument'
@@ -389,9 +396,9 @@ export function getRecordsBeforeDiff<R extends UnknownRecord>(
 	return {
 		get(id) {
 			const key = id as R['id']
-			if (key in diff.added) return undefined
-			if (key in diff.updated) return diff.updated[key][0]
-			if (key in diff.removed) return diff.removed[key]
+			if (hasOwnProperty(diff.added, key)) return undefined
+			if (hasOwnProperty(diff.updated, key)) return diff.updated[key][0]
+			if (hasOwnProperty(diff.removed, key)) return diff.removed[key]
 			return after.get(id)
 		},
 	}
@@ -409,9 +416,9 @@ export function getRecordsAfterDiff<R extends UnknownRecord>(
 	return {
 		get(id) {
 			const key = id as R['id']
-			if (key in diff.added) return diff.added[key]
-			if (key in diff.updated) return diff.updated[key][1]
-			if (key in diff.removed) return undefined
+			if (hasOwnProperty(diff.added, key)) return diff.added[key]
+			if (hasOwnProperty(diff.updated, key)) return diff.updated[key][1]
+			if (hasOwnProperty(diff.removed, key)) return undefined
 			return before.get(id)
 		},
 	}

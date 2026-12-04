@@ -1590,6 +1590,8 @@ export class Editor extends EventEmitter<TLEventMap> {
         center?: VecLike;
     }): this;
     run(fn: () => void, opts?: TLEditorRunOptions): this;
+    // @internal
+    _runAsInput(fn: () => void): void;
     screenToPage(point: VecLike): Vec;
     readonly scribbles: ScribbleManager;
     select(...shapes: TLShape[] | TLShapeId[]): this;
@@ -4164,8 +4166,8 @@ export type TLEventInfo = TLCancelEventInfo | TLClickEventInfo | TLCompleteEvent
 export interface TLEventMap {
     // (undocumented)
     'before-event': [TLEventInfo];
-    // (undocumented)
     'commit-rejected': [{
+        diff?: RecordsDiff<TLRecord>;
         reason: string;
         source: 'local' | 'server';
     }];

@@ -6,12 +6,15 @@ import {
 	react,
 	transact,
 	unsafe__withoutCapture,
+	getIsInTransaction,
+	getValueBeforeTransaction,
 } from '@tldraw/state'
 import {
 	ComputedCache,
 	RecordType,
 	StoreSideEffects,
 	StoreSnapshot,
+	RecordsDiff,
 	UnknownRecord,
 	reverseRecordsDiff,
 } from '@tldraw/store'
@@ -1074,15 +1077,20 @@ export class Editor extends EventEmitter<TLEventMap> {
 						(error) => console.error(error)
 					)
 					if (rejection) {
+						const pageState = unsafe__withoutCapture(() => this.getCurrentPageState())
+						// Reverts the store and history only: inputs and tool state keep up with
+						// what the user really did, and the tool is cancelled once this commits.
 						rollback()
-						// Emitted after the rollback: a listener runs inside this operation, so what it
-						// changed, for example a toast, would be rolled back too.
-						queueMicrotask(() => {
-							if (this.isDisposed) {
-								return
-							}
-							this.emit('commit-rejected', { reason: rejection.reason, source: 'local' })
+						this._keepLeftEditModes(pageState)
+						this._rejections.push({
+							reason: rejection.reason,
+							diff,
+							didHandleEvents:
+								this._eventFlushes.__unsafe__getWithoutCapture() !==
+								getValueBeforeTransaction(this._eventFlushes),
 						})
+						// For writes made outside `run`, which can't handle them when they return.
+						queueMicrotask(() => this._handleRejections())
 					}
 				})
 			)
@@ -1855,8 +1863,63 @@ export class Editor extends EventEmitter<TLEventMap> {
 		} finally {
 			this._shouldIgnoreShapeLock = previousIgnoreShapeLock
 		}
+		if (!getIsInTransaction()) this._handleRejections()
 
 		return this
+	}
+
+	private _rejections: {
+		reason: string
+		diff: RecordsDiff<TLRecord>
+		didHandleEvents: boolean
+	}[] = []
+
+	// Counts event flushes. An operation handled input if this changed since the outermost
+	// transaction began, even inside an outer `run` or `transact`; an abort restores it, and a later
+	// operation starts from the committed count. A tool that handled input in a rejected operation
+	// went on as if the changes were made, and would retry them on every following event.
+	private readonly _eventFlushes = atom('Editor.eventFlushes', 0)
+
+	// Must run outside a transaction: what the tool and listeners change here is a new operation.
+	// Leaving edit or crop mode goes with the tool's state, which a rollback keeps. Without this, a
+	// rejected cleanup, like deleting an empty text, would bring back an editing shape that no tool
+	// is editing.
+	private _keepLeftEditModes(pageState: TLInstancePageState) {
+		const restored = this.store.unsafeGetWithoutCapture(pageState.id)
+		if (!restored) return
+		const left = {
+			editingShapeId: pageState.editingShapeId === null ? null : restored.editingShapeId,
+			croppingShapeId: pageState.croppingShapeId === null ? null : restored.croppingShapeId,
+		}
+		if (
+			left.editingShapeId === restored.editingShapeId &&
+			left.croppingShapeId === restored.croppingShapeId
+		) {
+			return
+		}
+		this.run(() => this.store.put([{ ...restored, ...left }]), { history: 'ignore' })
+	}
+
+	private _handleRejections() {
+		if (this._rejections.length === 0 || getIsInTransaction() || this.isDisposed) return
+		const rejections = this._rejections
+		this._rejections = []
+		if (rejections.some((r) => r.didHandleEvents) && !this._isToolAtRest()) this.cancel()
+		for (const { reason, diff } of rejections) {
+			this.emit('commit-rejected', { reason, source: 'local', diff })
+		}
+	}
+
+	// Every state below the current tool is on its initial child. Cancelling there would act as a
+	// user's Esc, which clears the selection.
+	private _isToolAtRest() {
+		let node: StateNode | undefined = this.getCurrentTool()
+		while (node?.children && node.initial) {
+			const current: StateNode | undefined = node.getCurrent()
+			if (current !== node.children[node.initial]) return false
+			node = current
+		}
+		return true
 	}
 
 	/* --------------------- Errors --------------------- */
@@ -4560,23 +4623,25 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 * @internal
 	 */
 	_ensureUserRecord(user: TLUser): void {
+		// Tracked, so the reaction that calls this puts the record back when something else removes
+		// or overwrites it.
 		const existing = this.store.get(user.id)
-		if (
-			existing &&
-			existing.name === user.name &&
-			existing.color === user.color &&
-			existing.imageUrl === user.imageUrl &&
-			existing.meta === user.meta
-		) {
-			return
-		}
+		if (existing && isSameUserRecord(existing, user)) return
+		// A rejected write changes the record back, which would rerun the reaction forever.
+		if (this._rejectedUserRecord === user) return
 		this.run(
 			() => {
 				this.store.put([user])
 			},
 			{ history: 'ignore' }
 		)
+		const after = this.store.unsafeGetWithoutCapture(user.id)
+		if (!getIsInTransaction() && !(after && isSameUserRecord(after, user))) {
+			this._rejectedUserRecord = user
+		}
 	}
+
+	private _rejectedUserRecord: TLUser | null = null
 
 	/**
 	 * Resolve a display name for a user ID. Asks the
@@ -11077,8 +11142,22 @@ export class Editor extends EventEmitter<TLEventMap> {
 
 	private _pendingEventsForNextTick: TLEventInfo[] = []
 
+	/**
+	 * Runs work a tool started on its own, like a timer during a drag, as tool input: if a commit
+	 * check rejects it, the tool is cancelled the same as for a rejected event.
+	 *
+	 * @internal
+	 */
+	_runAsInput(fn: () => void) {
+		this.run(() => {
+			this._eventFlushes.set(this._eventFlushes.__unsafe__getWithoutCapture() + 1)
+			fn()
+		})
+	}
+
 	private _flushEventsForTick(elapsed: number) {
 		this.run(() => {
+			this._eventFlushes.set(this._eventFlushes.__unsafe__getWithoutCapture() + 1)
 			if (this._pendingEventsForNextTick.length > 0) {
 				const events = [...this._pendingEventsForNextTick]
 				this._pendingEventsForNextTick.length = 0
@@ -11898,4 +11977,8 @@ function getCameraFitXFitY(editor: Editor, cameraOptions: TLCameraOptions) {
 	const zx = (vsb.w - px * 2) / bounds.w
 	const zy = (vsb.h - py * 2) / bounds.h
 	return { zx, zy }
+}
+
+function isSameUserRecord(a: TLUser, b: TLUser) {
+	return a.name === b.name && a.color === b.color && a.imageUrl === b.imageUrl && a.meta === b.meta
 }

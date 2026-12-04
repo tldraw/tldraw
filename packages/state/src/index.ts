@@ -22,7 +22,10 @@ export {
 	beforeTransactionCommit,
 	deferAsyncEffects,
 	getValueBeforeTransaction,
+	getIsInTransaction,
 	onTransactionAbort,
+	rollbackScope,
+	setRollbackScope,
 	transact,
 	transaction,
 } from './lib/transactions'

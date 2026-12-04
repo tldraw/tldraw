@@ -8,6 +8,8 @@ import {
 	getValueBeforeTransaction,
 	isUninitialized,
 	onTransactionAbort,
+	rollbackScope,
+	setRollbackScope,
 	reactor,
 	transact,
 } from '@tldraw/state'
@@ -503,11 +505,13 @@ export class Store<R extends UnknownRecord = UnknownRecord, Props = unknown> {
 				objectMapEntries(initialData).map(([id, record]) => [
 					id,
 					devFreeze(this.schema.validateRecord(this, record, 'initialize', null)),
-				])
+				]),
+				this
 			)
 		} else {
-			this.records = new AtomMap('store')
+			this.records = new AtomMap('store', undefined, this)
 		}
+		setRollbackScope(this.history, this)
 
 		this.query = new StoreQueries<R>(this.records, this.history)
 
@@ -690,8 +694,10 @@ export class Store<R extends UnknownRecord = UnknownRecord, Props = unknown> {
 	 * read the current records from the store: the changes given here do not include those.
 	 * A listener added inside an operation can be given changes from before it was added.
 	 *
-	 * Calling `rollback` cancels the whole operation, and the listeners that are left are not
-	 * called.
+	 * Calling `rollback` reverts the operation's store changes, and the listeners that are left are
+	 * not called. It reverts only what belongs to this store and to state registered with it (see
+	 * `rollbackScope` in `@tldraw/state`): other atoms changed in the operation keep their new values
+	 * and the operation still commits.
 	 *
 	 * @internal
 	 */
@@ -710,8 +716,8 @@ export class Store<R extends UnknownRecord = UnknownRecord, Props = unknown> {
 		onTransactionAbort(() => {
 			this.willReportUncommitted = false
 			this.dropUncommittedFrom(this.history.__unsafe__getWithoutCapture() + 1)
-		})
-		beforeTransactionCommit((rollback) => {
+		}, this)
+		beforeTransactionCommit(() => {
 			this.willReportUncommitted = false
 			this.dropUncommittedFrom(this.history.__unsafe__getWithoutCapture() + 1)
 			const entries = this.uncommitted
@@ -726,7 +732,7 @@ export class Store<R extends UnknownRecord = UnknownRecord, Props = unknown> {
 			let didRollback = false
 			const requestRollback = () => {
 				didRollback = true
-				rollback()
+				rollbackScope(this)
 			}
 			for (const listener of this.commitListeners) {
 				listener(changes, requestRollback)
@@ -1165,7 +1171,7 @@ export class Store<R extends UnknownRecord = UnknownRecord, Props = unknown> {
 			onTransactionAbort(() => {
 				if (listener.since === undefined) return
 				listener.since = Math.min(listener.since, this.history.__unsafe__getWithoutCapture())
-			})
+			}, this)
 		}
 
 		if (!this.historyReactor.scheduler.isActivelyListening) {

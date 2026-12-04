@@ -1,4 +1,4 @@
-import { atom, EMPTY_ARRAY, onTransactionAbort, transact } from '@tldraw/state'
+import { atom, EMPTY_ARRAY, onTransactionAbort, setRollbackScope, transact } from '@tldraw/state'
 import {
 	createEmptyRecordsDiff,
 	isRecordsDiffEmpty,
@@ -25,7 +25,7 @@ export class HistoryManager<R extends UnknownRecord> {
 	readonly dispose: () => void
 
 	private state: HistoryRecorderState = HistoryRecorderState.Recording
-	private readonly pendingDiff = new PendingDiff<R>()
+	private readonly pendingDiff: PendingDiff<R>
 	private stacks = atom(
 		'HistoryManager.stacks',
 		{
@@ -41,6 +41,9 @@ export class HistoryManager<R extends UnknownRecord> {
 
 	constructor(opts: { store: Store<R>; annotateError?(error: unknown): void }) {
 		this.store = opts.store
+		// A commit check that rejects the store's changes rolls back the history with them.
+		this.pendingDiff = new PendingDiff<R>(this.store)
+		setRollbackScope(this.stacks, this.store)
 		this.annotateError = opts.annotateError ?? noop
 		this.dispose = this.store.addHistoryInterceptor((entry, source) => {
 			if (source !== 'user') return
@@ -126,6 +129,18 @@ export class HistoryManager<R extends UnknownRecord> {
 
 	// History
 	_undo({ pushToRedoStack, toMark = undefined }: { pushToRedoStack: boolean; toMark?: string }) {
+		// One transaction, so a commit check that rejects the store write also keeps the stacks.
+		transact(() => this._undoUnbatched({ pushToRedoStack, toMark }))
+		return this
+	}
+
+	private _undoUnbatched({
+		pushToRedoStack,
+		toMark,
+	}: {
+		pushToRedoStack: boolean
+		toMark?: string
+	}) {
 		const previousState = this.state
 		const previousIsReplaying = this._isReplaying
 		this.state = HistoryRecorderState.Paused
@@ -208,6 +223,11 @@ export class HistoryManager<R extends UnknownRecord> {
 	}
 
 	redo() {
+		transact(() => this._redoUnbatched())
+		return this
+	}
+
+	private _redoUnbatched() {
 		const previousState = this.state
 		const previousIsReplaying = this._isReplaying
 		this.state = HistoryRecorderState.Paused
@@ -351,6 +371,10 @@ class PendingDiff<R extends UnknownRecord> {
 	private mayHaveAdded = false
 	private isEmptyAtom = atom('PendingDiff.isEmpty', true)
 
+	constructor(private readonly scope: object) {
+		setRollbackScope(this.isEmptyAtom, scope)
+	}
+
 	clear() {
 		const diff = this.diff
 		this.replace(createEmptyRecordsDiff<R>(), false)
@@ -371,7 +395,7 @@ class PendingDiff<R extends UnknownRecord> {
 		onTransactionAbort(() => {
 			this.diff = previous
 			this.mayHaveAdded = previousMayHaveAdded
-		})
+		}, this.scope)
 	}
 
 	isEmpty() {
@@ -380,7 +404,7 @@ class PendingDiff<R extends UnknownRecord> {
 
 	apply(diff: RecordsDiff<R>) {
 		const hasAdded = hasAnyKey(diff.added)
-		undoSquashOnAbort(this.diff, diff, this.mayHaveAdded)
+		undoSquashOnAbort(this.diff, diff, this.mayHaveAdded, this.scope)
 		if (hasAdded) this.mayHaveAdded = true
 		squashRecordDiffsMutable(this.diff, [diff])
 		// Recomputing emptiness from the accumulated diff is O(N) (for-in over a
@@ -405,7 +429,8 @@ class PendingDiff<R extends UnknownRecord> {
 function undoSquashOnAbort<R extends UnknownRecord>(
 	target: RecordsDiff<R>,
 	incoming: RecordsDiff<R>,
-	targetMayHaveAdded: boolean
+	targetMayHaveAdded: boolean,
+	scope: object
 ) {
 	// [tuple, to]: an update of a record that has an `updated` tuple and no `added` entry only
 	// overwrites the tuple's `to`, in place. This is every record on every tick of a drag.
@@ -437,7 +462,7 @@ function undoSquashOnAbort<R extends UnknownRecord>(
 		for (let i = overwritten.length - 2; i >= 0; i -= 2) {
 			;(overwritten[i] as [R, R])[1] = overwritten[i + 1] as R
 		}
-	})
+	}, scope)
 }
 
 function setOrDelete<K extends string, V>(map: Record<K, V>, key: K, value: V | undefined) {

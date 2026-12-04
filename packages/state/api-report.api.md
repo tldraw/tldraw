@@ -127,6 +127,9 @@ export const EMPTY_ARRAY: [];
 export function getComputedInstance<Obj extends object, Prop extends keyof Obj>(obj: Obj, propertyName: Prop): Computed<Obj[Prop] extends () => infer Value ? Value : Obj[Prop]>;
 
 // @internal
+export function getIsInTransaction(): boolean;
+
+// @internal
 export function getValueBeforeTransaction<T>(atom: Atom<T>): T;
 
 // @public
@@ -142,7 +145,7 @@ export function isUninitialized(value: any): value is UNINITIALIZED;
 export function localStorageAtom<Value, Diff = unknown>(name: string, initialValue: Value, options?: AtomOptions<Value, Diff>): [Atom<Value, Diff>, () => void];
 
 // @internal
-export function onTransactionAbort(undo: () => void): void;
+export function onTransactionAbort(undo: () => void, scope?: null | object): void;
 
 // @public
 export function react(name: string, fn: (lastReactedEpoch: number) => any, options?: EffectSchedulerOptions): () => void;
@@ -164,6 +167,12 @@ export const RESET_VALUE: unique symbol;
 
 // @public
 export type RESET_VALUE = typeof RESET_VALUE;
+
+// @internal
+export function rollbackScope(scope: object): void;
+
+// @internal
+export function setRollbackScope(atom: Atom<any>, scope: object): void;
 
 // @public
 export interface Signal<Value, Diff = unknown> {
