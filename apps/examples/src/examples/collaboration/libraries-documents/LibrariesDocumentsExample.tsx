@@ -1,6 +1,5 @@
 import {
 	AddToLibraryMenuItem,
-	BoardIcon,
 	BoardLibrarySource,
 	CompositeLibrarySource,
 	InMemoryLibrarySource,
@@ -30,7 +29,6 @@ import {
 import '@tldraw/libraries/libraries.css'
 import 'tldraw/tldraw.css'
 import './libraries-documents.css'
-import { HomeIcon, PeopleIcon } from '../../../libraries-fixtures/owner-icons'
 import { getPackBrowseGroups } from '../../../libraries-fixtures/packs'
 import { saveSamples, shapeSample, WIREFRAMES } from '../../../libraries-fixtures/samples'
 import { DocumentLibrariesSource } from './document-libraries-source'
@@ -45,8 +43,8 @@ const libraries = {
 const workspaces = new InMemoryLibrarySource({
 	id: 'libraries-workspaces',
 	owners: [
-		{ id: 'my-workspace', name: 'My workspace', icon: <HomeIcon /> },
-		{ id: 'design-team', name: 'Design team', icon: <PeopleIcon /> },
+		{ id: 'my-workspace', name: 'My workspace' },
+		{ id: 'design-team', name: 'Design team' },
 	],
 	defaultOwnerId: 'my-workspace',
 	initial: { libraries: Object.values(libraries), items: [], contents: {} },
@@ -141,7 +139,7 @@ function makeComponents(file: DocumentFile): TLComponents {
 				parts: [
 					{ source: file.libraries },
 					{
-						owner: { id: file.id, name: 'This file', icon: <BoardIcon /> },
+						owner: { id: file.id, name: 'This file' },
 						source: new BoardLibrarySource(editor, { id: `board:${file.id}`, toasts, msg }),
 					},
 				],

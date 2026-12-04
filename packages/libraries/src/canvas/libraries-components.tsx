@@ -9,7 +9,6 @@ import type { AddSelectionTileProps } from './add-selection-tile'
 import type { EmptyLibraryProps } from './empty-library'
 import type { LibrariesPanelHeaderProps } from './libraries-panel-header'
 import type { LibrarySectionHeaderProps } from './library-section-header'
-import type { NoDocumentLibrariesProps } from './no-document-libraries'
 
 /**
  * Component overrides for the {@link LibrariesPanel}. Each slot replaces a built-in piece: leave a
@@ -33,9 +32,9 @@ export interface LibrariesComponents {
 	/**
 	 * Shown in "This file" when the document has no libraries, for a source that places its
 	 * libraries (see {@link LibrarySource.getLibraryPlacement}). Replaces the default
-	 * {@link NoDocumentLibraries} message and its suggested libraries.
+	 * {@link NoDocumentLibraries} message.
 	 */
-	NoDocumentLibraries?: ComponentType<NoDocumentLibrariesProps> | null
+	NoDocumentLibraries?: ComponentType | null
 	/**
 	 * A library's header: its name, which folds the library shut, and its ⋯ menu, passed as `menu`
 	 * from the `LibraryMenu` slot. Replaces the default {@link LibrarySectionHeader}. An override

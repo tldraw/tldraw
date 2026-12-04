@@ -159,9 +159,14 @@ const tiles = () => container!.querySelectorAll<HTMLButtonElement>('.tlui-librar
 const tileLabels = () => [...tiles()].map((el) => el.getAttribute('aria-label'))
 
 function search(query: string) {
-	const input = container!.querySelector<HTMLInputElement>(
-		'.tlui-libraries-search__input input, input.tlui-libraries-search__input'
-	)!
+	const inputSelector = '.tlui-libraries-search__input input, input.tlui-libraries-search__input'
+	// The field opens from the header's search button, and closes again once it's cleared.
+	if (!container!.querySelector(inputSelector)) {
+		act(() =>
+			container!.querySelector<HTMLElement>('.tlui-libraries-panel__search-button')!.click()
+		)
+	}
+	const input = container!.querySelector<HTMLInputElement>(inputSelector)!
 	const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
 	act(() => {
 		setValue.call(input, query)
@@ -220,7 +225,6 @@ describe('with libraries_anonymous on', () => {
 		expect(sectionNames()).toEqual(['Diagramming', 'Math'])
 		await unfold('Diagramming')
 		expect(panel.querySelector('.tlui-libraries-panel__create')).toBeNull()
-		expect(panel.querySelector('.tlui-libraries-panel__browse-more')).toBeNull()
 		const headerMenu = panel.querySelector(':scope > header [aria-label="Library options"]')!
 		act(() => {
 			headerMenu.dispatchEvent(
@@ -232,7 +236,7 @@ describe('with libraries_anonymous on', () => {
 			[...document.querySelectorAll('.tlui-libraries-menu [role^="menuitem"]')].map(
 				(item) => item.textContent
 			)
-		).toEqual(['Sort by'])
+		).toEqual(['Sort by', 'Close'])
 		expect(panel.querySelector('.tlui-libraries-add-tile')).toBeNull()
 		expect(panel.textContent).not.toContain('This file')
 		expect(panel.textContent).not.toContain('Browse libraries')

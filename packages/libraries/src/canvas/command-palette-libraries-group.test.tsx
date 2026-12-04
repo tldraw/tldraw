@@ -260,6 +260,21 @@ describe('CommandPaletteLibrariesGroup', () => {
 		})
 	})
 
+	it('asks the source to load the items of the libraries a query may match', async () => {
+		const source = await makeSource()
+		const loadItems = vi.fn()
+		Object.assign(source, {
+			loadItems,
+			mayHaveItemsMatching: (libraryId: string, query: string) =>
+				libraryId === icons.id && query === 'star',
+		})
+		await renderPalette(<CommandPaletteLibrariesGroup source={source} />)
+		expect(loadItems).not.toHaveBeenCalled()
+
+		await type('Star')
+		expect(loadItems.mock.calls).toEqual([[icons.id]])
+	})
+
 	it('hides items in a read-only editor', async () => {
 		await renderPalette(<CommandPaletteLibrariesGroup source={await makeSource()} />)
 		act(() => editor.updateInstanceState({ isReadonly: true }))

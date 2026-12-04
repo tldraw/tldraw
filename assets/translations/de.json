@@ -397,7 +397,6 @@
 	"libraries.library-error.title": "Bibliothek konnte nicht geändert werden",
 	"libraries.library-menu.add-to-document": "Zur Datei hinzufügen",
 	"libraries.library-menu.copy": "Kopieren nach",
-	"libraries.library-menu.create": "Neue Bibliothek",
 	"libraries.library-menu.delete": "Löschen",
 	"libraries.library-menu.remove-from-document": "Aus Datei entfernen",
 	"libraries.library-menu.rename": "Umbenennen",

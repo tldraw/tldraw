@@ -1,4 +1,5 @@
 import { LibraryRecordType } from '@tldraw/tlschema'
+import type { IndexKey } from '@tldraw/utils'
 import { act, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import {
@@ -28,7 +29,11 @@ const library = LibraryRecordType.create({ name: 'Shapes' })
 const shapeId = createShapeId()
 
 function makeReadOnlySource() {
-	const item = LibraryItemRecordType.create({ libraryId: library.id, name: 'Box' })
+	const item = LibraryItemRecordType.create({
+		libraryId: library.id,
+		index: 'a1' as IndexKey,
+		name: 'Box',
+	})
 	return new InMemoryLibrarySource({
 		id: 'read-only',
 		can: () => false,
@@ -204,7 +209,7 @@ describe('LibrariesPanel components with no libraries', () => {
 		)
 		expect(panel.querySelector('[data-testid="no-document-libraries"]')).not.toBeNull()
 		expect(panel.querySelector('[data-testid="no-libraries"]')).toBeNull()
-		expect(NoDocumentLibraries).toHaveBeenCalledWith({ offers: [] }, undefined)
+		expect(NoDocumentLibraries).toHaveBeenCalledWith({}, undefined)
 	})
 
 	it('hides the empty "This file" set to null', async () => {

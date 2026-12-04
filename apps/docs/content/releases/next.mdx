@@ -7,3 +7,11 @@ order: 0
 status: published
 last_version: v5.7.0
 ---
+
+This release includes bug fixes for shapes left behind when a parent page or frame is removed, and for undo, redo, and store listeners handling cancelled or rolled-back transactions.
+
+## Bug fixes
+
+- Fix shapes being left behind, invisible, when undo or redo removes their page or frame. ([#11669](https://github.com/tldraw/tldraw/pull/11669))
+- Fix undo and redo replaying changes from a transaction that threw or rolled back. ([#11595](https://github.com/tldraw/tldraw/pull/11595))
+- Fix store listeners being told about changes from a transaction that then rolled back. ([#11595](https://github.com/tldraw/tldraw/pull/11595))

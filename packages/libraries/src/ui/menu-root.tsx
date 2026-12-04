@@ -1,6 +1,7 @@
 import {
 	forwardRef,
 	type KeyboardEvent,
+	type MouseEvent,
 	type PointerEvent,
 	type ReactNode,
 	useEffect,
@@ -13,12 +14,14 @@ import {
 	TldrawUiButtonIcon,
 	TldrawUiDropdownMenuRoot,
 	TldrawUiDropdownMenuTrigger,
+	useMaybeEditor,
 	useMenuIsOpen,
 } from 'tldraw'
-import { ContextMenuAnchor, forgetContextMenu } from './context-menu'
+import { ContextMenuAnchor, forgetContextMenu, hasContextMenuPoint } from './context-menu'
 
 /**
- * A library or item menu, opened from a ⋯ button or, with `trigger` `'none'`, only by its id.
+ * A library or item menu, opened from a ⋯ button or, with `trigger` `'none'`, only by its id. Opened
+ * at a point, as on a right-click, it shows there even when it has a button.
  *
  * The Radix menu is mounted only while it's open. A mounted Radix menu sets state after every
  * render, so one left mounted in a section re-rendered by each change of a burst passes React's
@@ -35,13 +38,14 @@ export function MenuRoot({
 	label: string
 	children: ReactNode
 }) {
+	const editor = useMaybeEditor()
 	const [isOpen, setOpen] = useMenuIsOpen(id)
 	const [isMounted, setMounted] = useState(isOpen)
 	if (isOpen && !isMounted) setMounted(true)
 	const button = useRef<HTMLButtonElement>(null)
 	const refocus = useRef(false)
 
-	useEffect(() => () => forgetContextMenu(id), [id])
+	useEffect(() => () => forgetContextMenu(editor, id), [editor, id])
 
 	// Unmounted a frame after closing, once Radix has handed focus back to its trigger.
 	useEffect(() => {
@@ -61,6 +65,10 @@ export function MenuRoot({
 
 	if (!isMounted) {
 		if (trigger === 'none') return null
+		const open = () => {
+			forgetContextMenu(editor, id)
+			setOpen(true)
+		}
 		return (
 			<MenuButton
 				ref={button}
@@ -68,13 +76,16 @@ export function MenuRoot({
 				onPointerDown={(e) => {
 					if (e.button !== 0 || e.ctrlKey) return
 					e.preventDefault()
-					setOpen(true)
+					open()
 				}}
 				onKeyDown={(e) => {
 					if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'ArrowDown') return
 					e.preventDefault()
-					setOpen(true)
+					open()
 				}}
+				// For a click with no press before it, as from a screen reader or `click()`. A press
+				// has already opened the menu, which replaces this button before its click.
+				onClick={open}
 			/>
 		)
 	}
@@ -83,6 +94,12 @@ export function MenuRoot({
 		<TldrawUiDropdownMenuRoot id={id}>
 			{trigger === 'none' ? (
 				<ContextMenuAnchor menuId={id} />
+			) : hasContextMenuPoint(editor, id) ? (
+				// Opened by a right-click: at the pointer, not from the button.
+				<>
+					<MenuButton ref={button} label={label} />
+					<ContextMenuAnchor menuId={id} />
+				</>
 			) : (
 				<TldrawUiDropdownMenuTrigger>
 					<MenuButton ref={button} label={label} />
@@ -97,6 +114,7 @@ interface MenuButtonProps {
 	label: string
 	onPointerDown?(e: PointerEvent<HTMLButtonElement>): void
 	onKeyDown?(e: KeyboardEvent<HTMLButtonElement>): void
+	onClick?(e: MouseEvent<HTMLButtonElement>): void
 }
 
 const MenuButton = forwardRef<HTMLButtonElement, MenuButtonProps>(function MenuButton(
@@ -107,6 +125,7 @@ const MenuButton = forwardRef<HTMLButtonElement, MenuButtonProps>(function MenuB
 		<TldrawUiButton
 			ref={ref}
 			type="icon"
+			className="tlui-libraries-menu-button"
 			tooltip={label}
 			title={label}
 			aria-haspopup="menu"

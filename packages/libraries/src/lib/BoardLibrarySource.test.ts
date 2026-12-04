@@ -1,5 +1,5 @@
 import { react } from '@tldraw/state'
-import { MediaHelpers } from '@tldraw/utils'
+import { MediaHelpers, getIndexAbove, getIndexBetween, type IndexKey } from '@tldraw/utils'
 import {
 	AssetRecordType,
 	librarySchemaRecords,
@@ -400,6 +400,22 @@ describe('BoardLibrarySource', () => {
 				.filter((asset) => asset.id !== assetId)
 				.sort((a, b) => isLight(b) - isLight(a))
 
+		it("names an SVG's file .svg, not after the whole of its type", async () => {
+			const editor = makeEditor()
+			const source = new BoardLibrarySource(editor)
+			const library = await source.createLibrary('Icons')
+			await added(
+				source.addItem(library.id, {
+					name: 'Icon',
+					content: contentOf(editor, [addImage(editor)]),
+					thumbnail: new Blob(['<svg/>'], { type: 'image/svg+xml' }),
+				})
+			)
+			expect(thumbnailAssets(editor)).toMatchObject([
+				{ props: { name: 'Icon.svg', mimeType: 'image/svg+xml' } },
+			])
+		})
+
 		it('uploads the images and keeps them as image assets the item names', async () => {
 			const assets = makeAssetStore()
 			const editor = makeEditor(librarySchemaRecords, assets)
@@ -694,6 +710,7 @@ describe('BoardLibrarySource', () => {
 			const kit = LibraryRecordType.create({ name: 'Kit' })
 			const star = LibraryItemRecordType.create({
 				libraryId: kit.id,
+				index: 'a1' as IndexKey,
 				name: 'Star',
 				thumbnail: 'data:image/png;base64,iVBORw0KGgo=',
 			})
@@ -804,6 +821,89 @@ describe('BoardLibrarySource', () => {
 		})
 	})
 
+	it('lists items by their index, whatever order the store holds them in', async () => {
+		const editor = makeEditor()
+		const source = new BoardLibrarySource(editor)
+		const library = await source.createLibrary('A')
+		const content = contentOf(editor, [addImage(editor)])
+		const first = await added(source.addItem(library.id, { name: 'first', content }))
+		const [second, third] = await added(
+			source.addItems(library.id, [
+				{ name: 'second', content },
+				{ name: 'third', content },
+			])
+		)
+		const records = allOfType(editor, 'library-item') as unknown as TLLibraryItemRecord[]
+		const indices = [first, second, third].map(
+			(item) => records.find((record) => record.id === item.id)!.index
+		)
+		expect(indices).toEqual([...indices].sort())
+		expect(new Set(indices).size).toBe(3)
+
+		// As after a reload, when the store's records come back in an order of its own.
+		editor.store.mergeRemoteChanges(() => {
+			editor.store.remove(records.map((record) => record.id) as unknown as TLRecord['id'][])
+			editor.store.put([...records].reverse() as unknown as TLRecord[])
+		})
+		expect(source.getItems(library.id).map((item) => item.name)).toEqual([
+			'first',
+			'second',
+			'third',
+		])
+	})
+
+	it('orders items that share an index, as concurrent edits could leave them, by when they were saved', async () => {
+		const editor = makeEditor()
+		const source = new BoardLibrarySource(editor)
+		const library = await source.createLibrary('A')
+		const item = (name: string, createdAt: number) =>
+			({
+				...LibraryItemRecordType.create({
+					libraryId: library.id,
+					index: 'a1' as IndexKey,
+					name,
+					createdAt,
+				}),
+			}) as unknown as TLRecord
+		editor.store.put([item('newer', 20), item('older', 10)])
+		expect(source.getItems(library.id).map((i) => i.name)).toEqual(['older', 'newer'])
+	})
+
+	it('puts an item moved to a library after the items already there', async () => {
+		const editor = makeEditor()
+		const source = new BoardLibrarySource(editor)
+		const a = await source.createLibrary('A')
+		const b = await source.createLibrary('B')
+		const content = contentOf(editor, [addImage(editor)])
+		const moved = await added(source.addItem(a.id, { name: 'moved', content }))
+		await added(source.addItem(b.id, { name: 'there', content }))
+		await added(source.addItem(b.id, { name: 'also there', content }))
+		await source.moveItem(moved.id, b.id)
+		expect(source.getItems(b.id).map((item) => item.name)).toEqual(['there', 'also there', 'moved'])
+	})
+
+	it('reorders an item within its library, and refuses while the editor is read-only', async () => {
+		const editor = makeEditor()
+		const source = new BoardLibrarySource(editor)
+		const a = await source.createLibrary('A')
+		const content = contentOf(editor, [addImage(editor)])
+		const [first, second, third] = await added(
+			source.addItems(a.id, [
+				{ name: 'first', content },
+				{ name: 'second', content },
+				{ name: 'third', content },
+			])
+		)
+		await source.reorderItem(third.id, getIndexBetween(first.index, second.index))
+		expect(source.getItems(a.id).map((item) => item.name)).toEqual(['first', 'third', 'second'])
+
+		editor.updateInstanceState({ isReadonly: true })
+		await expect(source.reorderItem(first.id, getIndexAbove(second.index))).rejects.toThrow(
+			LibraryPermissionError
+		)
+		expect(source.getItems(a.id).map((item) => item.name)).toEqual(['first', 'third', 'second'])
+	})
+
 	it('moves items between its libraries', async () => {
 		const editor = makeEditor()
 		const source = new BoardLibrarySource(editor)
@@ -897,8 +997,10 @@ describe('BoardLibrarySource', () => {
 				documentLibrary: { name: 'Ce fichier', hideUntilSaved: true },
 			})
 			expect(viewer.getLibraries()).toEqual([])
+			expect(viewer.getLibraryPlacement(own.id)).toBeUndefined()
 			await added(source.addItem(own.id, { content: contentOf(editor, [addImage(editor)]) }))
 			expect(viewer.getLibraries()).toMatchObject([{ id: own.id, name: 'Ce fichier' }])
+			expect(viewer.getLibraryPlacement(own.id)).toBe('document')
 		})
 
 		it("can't be renamed or deleted, and no other library can be created", async () => {
