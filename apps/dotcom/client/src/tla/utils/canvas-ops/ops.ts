@@ -653,7 +653,8 @@ function materialise(
 
 /**
  * A new shape placed relative to one of its own kind (a box beside a box, a label under a label)
- * takes that shape's colour, fill, text size, and for boxes its dimensions, unless the op sets them.
+ * takes that shape's colour, fill, font, text size and alignment, and for boxes its dimensions, unless
+ * the op sets them.
  * Siblings that match is what a collaborator expects; anything deliberate is said in the op.
  */
 function inheritStyle(
@@ -675,6 +676,9 @@ function inheritStyle(
 		dash?: NewSubject['dash']
 		size?: CanvasSize
 		font?: NewSubject['font']
+		align?: NewSubject['textAlign']
+		textAlign?: NewSubject['textAlign']
+		verticalAlign?: NewSubject['verticalAlign']
 		w?: number
 		h?: number
 		geo?: string
@@ -692,6 +696,17 @@ function inheritStyle(
 	if (spec.font === undefined && p.font) {
 		spec.font = p.font
 		if (p.font !== 'draw') notes.push(`font ${p.font}`)
+	}
+	// Geo shapes and notes call it align, text shapes textAlign; text has no verticalAlign.
+	const textAlign = p.textAlign ?? p.align
+	if (spec.textAlign === undefined && textAlign) {
+		spec.textAlign = textAlign
+		if (textAlign !== (target.type === 'text' ? 'start' : 'middle'))
+			notes.push(`textAlign ${textAlign}`)
+	}
+	if (spec.verticalAlign === undefined && p.verticalAlign) {
+		spec.verticalAlign = p.verticalAlign
+		if (p.verticalAlign !== 'middle') notes.push(`verticalAlign ${p.verticalAlign}`)
 	}
 	if (target.type === 'geo') {
 		if (spec.fill === undefined && p.fill) {
@@ -1209,11 +1224,28 @@ function applyOp(ctx: OpContext, op: CanvasOp, index: number): OpResult {
 		}
 		case 'restyle': {
 			const ids = resolveRefList(editor, op.targets, ctx.refs)
-			let like: { color?: string; fill?: string; dash?: string; size?: string; font?: string } = {}
+			interface Like {
+				color?: string
+				fill?: string
+				dash?: string
+				size?: string
+				font?: string
+				textAlign?: string
+				verticalAlign?: string
+			}
+			let like: Like = {}
 			if (op.like) {
 				const ref = editor.getShape(resolveRef(editor, op.like, ctx.refs))!
-				const p = ref.props as typeof like
-				like = { color: p.color, fill: p.fill, dash: p.dash, size: p.size, font: p.font }
+				const p = ref.props as Like & { align?: string }
+				like = {
+					color: p.color,
+					fill: p.fill,
+					dash: p.dash,
+					size: p.size,
+					font: p.font,
+					textAlign: p.textAlign ?? p.align,
+					verticalAlign: p.verticalAlign,
+				}
 			}
 			for (const id of ids) {
 				ctx.apply({
@@ -1224,8 +1256,8 @@ function applyOp(ctx: OpContext, op: CanvasOp, index: number): OpResult {
 					dash: (op.dash ?? like.dash) as never,
 					size: (op.size ?? like.size) as never,
 					font: (op.font ?? like.font) as never,
-					textAlign: op.textAlign,
-					verticalAlign: op.verticalAlign,
+					textAlign: (op.textAlign ?? like.textAlign) as never,
+					verticalAlign: (op.verticalAlign ?? like.verticalAlign) as never,
 				})
 			}
 			return ok(ids, `restyled ${ids.length} shape(s)`)

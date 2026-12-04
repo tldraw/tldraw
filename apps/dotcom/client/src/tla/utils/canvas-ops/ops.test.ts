@@ -553,20 +553,54 @@ describe('rename, restyle, remove, untangle, resize', () => {
 	it('a new shape beside one made earlier in the call takes its style, and restyle like copies it', () => {
 		editor.setStyleForNextShapes(DefaultColorStyle, 'red')
 		editor.setStyleForNextShapes(DefaultFontStyle, 'serif')
-		const style = { color: 'blue', size: 'l', fill: 'solid', dash: 'dashed', font: 'mono' } as const
+		editor.setStyleForNextShapes(DefaultHorizontalAlignStyle, 'end')
+		editor.setStyleForNextShapes(DefaultVerticalAlignStyle, 'middle')
+		editor.setStyleForNextShapes(DefaultTextAlignStyle, 'middle')
+		const style = {
+			color: 'blue',
+			size: 'l',
+			fill: 'solid',
+			dash: 'dashed',
+			font: 'mono',
+			textAlign: 'start',
+			verticalAlign: 'end',
+		} as const
+		const { textAlign, ...rest } = style
+		const boxStyle = { ...rest, align: textAlign }
 		const result = applyOps(editor, [
 			{ op: 'add', kind: 'box', id: 'a', text: 'dev', at: { x: 0, y: 0 }, ...style },
 			{ op: 'add', kind: 'box', id: 'b', text: 'prod', relation: 'right_of', target: 'a' },
 			{ op: 'add', kind: 'box', id: 'c', text: 'test', at: { x: 0, y: 400 } },
 			{ op: 'restyle', targets: ['c'], like: 'a' },
-			{ op: 'add', kind: 'note', id: 'n1', text: 'one', at: { x: 0, y: 800 }, color: 'green' },
+			{
+				op: 'add',
+				kind: 'box',
+				id: 'd',
+				text: 'qa',
+				relation: 'below',
+				target: 'a',
+				textAlign: 'end',
+			},
+			{
+				op: 'add',
+				kind: 'note',
+				id: 'n1',
+				text: 'one',
+				at: { x: 0, y: 800 },
+				color: 'green',
+				verticalAlign: 'start',
+			},
 			{ op: 'add', kind: 'note', id: 'n2', text: 'two', relation: 'right_of', target: 'n1' },
+			{ op: 'add', kind: 'label', id: 'l1', text: 'one', at: { x: 0, y: 1200 }, textAlign: 'end' },
+			{ op: 'add', kind: 'label', id: 'l2', text: 'two', relation: 'below', target: 'l1' },
 		])
 		expect(result.errors).toEqual([])
 		const props = (s: string) => editor.getShape(id(s))!.props as Record<string, unknown>
-		expect(props('b')).toMatchObject(style)
-		expect(props('c')).toMatchObject(style)
-		expect(props('n2')).toMatchObject({ color: 'green' })
+		expect(props('b')).toMatchObject(boxStyle)
+		expect(props('c')).toMatchObject(boxStyle)
+		expect(props('d')).toMatchObject({ ...boxStyle, align: 'end' })
+		expect(props('n2')).toMatchObject({ color: 'green', align: 'middle', verticalAlign: 'start' })
+		expect(props('l2')).toMatchObject({ textAlign: 'end' })
 	})
 
 	// createShape fills omitted styles from the user's last-used ones, so these would follow the style panel.
