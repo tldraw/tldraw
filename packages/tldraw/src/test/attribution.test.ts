@@ -343,3 +343,30 @@ describe('note attribution on duplicate', () => {
 		customEditor.dispose()
 	})
 })
+
+describe('current user record', () => {
+	it('puts the record again when the current user changes', () => {
+		const currentUser = atom<TLUser>(
+			'current user',
+			UserRecordType.create({ id: createUserId('user-1'), name: 'Alice' })
+		)
+		const multiEditor = makeMultiUserEditor(currentUser)
+		expect(multiEditor.store.get(createUserId('user-1'))?.name).toBe('Alice')
+
+		currentUser.set(UserRecordType.create({ id: createUserId('user-1'), name: 'Alicia' }))
+		expect(multiEditor.store.get(createUserId('user-1'))?.name).toBe('Alicia')
+		multiEditor.dispose()
+	})
+
+	it('does not put the record again when something removes it', () => {
+		const userId = createUserId('user-1')
+		const multiEditor = makeMultiUserEditor(
+			atom('current user', UserRecordType.create({ id: userId, name: 'Alice' }))
+		)
+		multiEditor.store.mergeRemoteChanges(() => {
+			multiEditor.store.remove([userId])
+		})
+		expect(multiEditor.store.has(userId)).toBe(false)
+		multiEditor.dispose()
+	})
+})

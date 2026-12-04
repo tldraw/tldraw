@@ -1044,7 +1044,9 @@ export class Editor extends EventEmitter<TLEventMap> {
 			react('sync current user record', () => {
 				const user = this.store.props.users.currentUser.get()
 				if (user) {
-					this._ensureUserRecord(user)
+					// Track only the current user. If this also tracked the record, something that
+					// keeps removing it, such as a server that rejects it, would loop forever.
+					unsafe__withoutCapture(() => this._ensureUserRecord(user))
 				}
 			})
 		)
