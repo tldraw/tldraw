@@ -52,6 +52,7 @@ describe('posthogService.trackFormSubmission', () => {
 
 		expect(posthog.identify).toHaveBeenCalledWith(submission.prospectId, {
 			email: 'jane@example.com',
+			analytics_consent: true,
 		})
 		expect(posthog.capture).toHaveBeenCalledWith('form submitted', { form: 'business-license' })
 	})
@@ -61,6 +62,22 @@ describe('posthogService.trackFormSubmission', () => {
 
 		expect(posthog.identify).not.toHaveBeenCalled()
 		expect(posthog.capture).toHaveBeenCalledWith('form submitted', { form: 'business-license' })
+	})
+
+	test('refreshes consent metadata for a returning prospect after consent is granted again', () => {
+		posthogService.enable()
+		posthogService.trackFormSubmission(submission)
+		posthogService.disable('opted-out')
+		expect(posthog.setPersonProperties).toHaveBeenLastCalledWith({ analytics_consent: false })
+
+		vi.mocked(posthog.get_property).mockReturnValue(submission.prospectId)
+		posthogService.enable()
+		posthogService.trackFormSubmission(submission)
+
+		expect(posthog.identify).toHaveBeenLastCalledWith(submission.prospectId, {
+			email: 'jane@example.com',
+			analytics_consent: true,
+		})
 	})
 })
 
