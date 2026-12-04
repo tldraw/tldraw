@@ -1,10 +1,12 @@
 import { Signal, computed } from '@tldraw/state'
 import {
+	RecordsDiff,
 	SerializedStore,
 	Store,
 	StoreSchema,
 	StoreSnapshot,
 	StoreValidationFailure,
+	UnknownRecord,
 } from '@tldraw/store'
 import { IndexKey, JsonObject, annotateError, sortByIndex, structuredClone } from '@tldraw/utils'
 import { TLAsset, TLAssetId } from './records/TLAsset'
@@ -330,6 +332,8 @@ export interface TLStoreProps {
 	 * @returns Optional cleanup function
 	 */
 	onMount(editor: unknown): void | (() => void)
+	/** The diff check that an editor runs on each operation in this store. */
+	onBeforeCommit?: TLOnBeforeCommit
 	/** Optional collaboration configuration for multiplayer features */
 	collaboration?: {
 		/** Signal indicating online/offline collaboration status */
@@ -337,6 +341,107 @@ export interface TLStoreProps {
 		/** Signal indicating collaboration mode permissions */
 		mode?: Signal<'readonly' | 'readwrite'> | null
 	}
+}
+
+/**
+ * Why a check rejected a change or a permission.
+ *
+ * @public
+ */
+export interface TLRejection {
+	reason: string
+}
+
+/**
+ * Read-only access to the records at one point of a {@link TLOnBeforeCommit} check.
+ *
+ * @public
+ */
+export interface TLRecordReader<R extends UnknownRecord = TLRecord> {
+	get(id: string): R | undefined
+}
+
+/**
+ * A diff check. It gets every document change of one operation in the editor, or of one push in
+ * the room, and allows or rejects all of them. `before` reads a record as it was before the
+ * change, and `after` as it will be if the check allows it.
+ * Return nothing, `null` or `true` to allow, and `false` or a {@link TLRejection} to reject.
+ *
+ * @public
+ */
+export type TLOnBeforeCommit<R extends UnknownRecord = TLRecord> = (commit: {
+	diff: RecordsDiff<R>
+	userId: string | null
+	before: TLRecordReader<R>
+	after: TLRecordReader<R>
+}) => void | null | boolean | TLRejection
+
+/**
+ * The records before a diff, read from the records after it. The editor checks after its
+ * operation is applied, and the room before its push is applied, so each side bridges one way.
+ *
+ * @internal
+ */
+export function getRecordsBeforeDiff<R extends UnknownRecord>(
+	diff: RecordsDiff<R>,
+	after: TLRecordReader<R>
+): TLRecordReader<R> {
+	return {
+		get(id) {
+			const key = id as R['id']
+			if (key in diff.added) return undefined
+			if (key in diff.updated) return diff.updated[key][0]
+			if (key in diff.removed) return diff.removed[key]
+			return after.get(id)
+		},
+	}
+}
+
+/**
+ * The records after a diff, read from the records before it. See {@link getRecordsBeforeDiff}.
+ *
+ * @internal
+ */
+export function getRecordsAfterDiff<R extends UnknownRecord>(
+	diff: RecordsDiff<R>,
+	before: TLRecordReader<R>
+): TLRecordReader<R> {
+	return {
+		get(id) {
+			const key = id as R['id']
+			if (key in diff.added) return diff.added[key]
+			if (key in diff.updated) return diff.updated[key][1]
+			if (key in diff.removed) return undefined
+			return before.get(id)
+		},
+	}
+}
+
+/**
+ * Runs a {@link TLOnBeforeCommit} check and maps its result to a rejection, or `null` to allow.
+ * The editor and the room both use this, so the two sides read a result the same way. A check
+ * that throws rejects with reason `error`: it fails closed.
+ *
+ * @internal
+ */
+export function getRejection(
+	check: () => ReturnType<TLOnBeforeCommit<any>>,
+	onError: (error: unknown) => void
+): TLRejection | null {
+	let result: ReturnType<typeof check>
+	try {
+		result = check()
+	} catch (error) {
+		onError(error)
+		return { reason: 'error' }
+	}
+	if (result === undefined || result === null || result === true) {
+		return null
+	}
+	if (result === false) {
+		return { reason: 'rejected' }
+	}
+	return result
 }
 
 /**

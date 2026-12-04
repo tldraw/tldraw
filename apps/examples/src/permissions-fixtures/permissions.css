@@ -1,0 +1,79 @@
+.permissions-columns {
+	display: flex;
+	gap: 8px;
+	position: absolute;
+	inset: 0;
+}
+
+.permissions-column {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-width: 0;
+}
+
+/* A fixed height, so that the editor below does not move when the controls change */
+.permissions-header {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	height: 40px;
+	padding: 0 8px;
+	white-space: nowrap;
+	font-size: 13px;
+	overflow-x: auto;
+}
+
+.permissions-user {
+	padding: 2px 8px;
+	border-left: 4px solid;
+	border-radius: 4px;
+	background: hsl(0, 0%, 0%, 6%);
+	font-weight: 600;
+}
+
+.permissions-hint {
+	color: hsl(0, 0%, 40%);
+}
+
+.permissions-editor {
+	position: relative;
+	flex: 1;
+}
+
+.permissions-panel {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px;
+	margin: 8px;
+	padding: 4px 8px;
+	font-size: 13px;
+	pointer-events: all;
+}
+
+.permissions-message {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	height: 100%;
+	color: hsl(0, 0%, 40%);
+}
+
+/* The header is outside the editor, so tldraw's button styles do not reach it */
+.permissions-header .tlui-button {
+	flex-shrink: 0;
+	height: 28px;
+	min-width: 0;
+	padding: 0 8px;
+	border: 1px solid hsl(0, 0%, 85%);
+	border-radius: 4px;
+	background: white;
+	font: inherit;
+	cursor: pointer;
+}
+
+.permissions-header .tlui-button[data-isactive='true'] {
+	border-color: hsl(214, 84%, 56%);
+	background: hsl(214, 84%, 95%);
+}

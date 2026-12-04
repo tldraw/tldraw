@@ -4,24 +4,26 @@ import {
 	MENTIONABLE_VISITORS_LIMIT,
 	McpAgentClient,
 } from '@tldraw/dotcom-shared'
-import { UnknownRecord } from '@tldraw/store'
+import { RecordsDiff, UnknownRecord } from '@tldraw/store'
 import {
 	TLComment,
 	TLCommentAnchor,
 	TLCommentThread,
 	TLPageId,
+	TLRecord,
 	TLRichText,
 	TLShape,
 	commentRecordConfig,
 	commentThreadRecordConfig,
 	createComment,
 	createCommentThread,
+	getRecordsAfterDiff,
 	isPage,
 	isShape,
 } from '@tldraw/tlschema'
 import { Kysely } from 'kysely'
 import { jsonArrayFrom } from 'kysely/helpers/postgres'
-import { SessionMeta, authorizeFileRecord } from './authorizeFileRecord'
+import { checkFileRecords } from './authorizeFileRecord'
 import { McpAgent } from './mcpAgentStorage'
 import {
 	CommentTarget,
@@ -55,9 +57,9 @@ export type PlannedMcpComment =
  * The records an MCP comment write puts in the room, checked against the room as it is now.
  *
  * Built the way the Codex plugin's `addComment` builds them in the editor, then passed through the
- * room's own `authorizeFileRecord` as a session of the caller's — the gate a socket write from
- * tldraw.com meets. A server-side storage write skips the authorizers, so without this the MCP route
- * would be the one way to post that they never see.
+ * room's own `checkFileRecords` as the caller — the gate a socket write from tldraw.com meets. A
+ * server-side storage write skips the check, so without this the MCP route would be the one way to
+ * post that it never sees.
  *
  * `isReadonly` is the caller's tier from `getFileRoomAccess`, the same value a socket session for
  * them would carry.
@@ -79,8 +81,8 @@ export function planMcpComment({
 	agent: McpAgent
 	agentClient: McpAgentClient | null
 }): PlannedMcpComment {
-	// The authorizers below refuse this too; asked first so a view-only caller hears why, not that
-	// the thread they named is missing.
+	// A view-only caller can't comment (the room gives them read-only `objectAccess`). Asked first so
+	// they hear why, not that the thread they named is missing.
 	if (isReadonly) return { ok: false, reason: 'comment_forbidden' }
 
 	let thread: TLCommentThread
@@ -111,35 +113,36 @@ export function planMcpComment({
 		body,
 	})
 
-	const session = {
-		sessionId: `mcp:${userId}`,
-		isReadonly,
-		meta: { storeId: `mcp:${userId}`, userId } satisfies SessionMeta,
+	// The same check a client push gets, so an agent can comment exactly where its user could.
+	const diff: RecordsDiff<TLRecord | TLComment | TLCommentThread> = {
+		added: Object.fromEntries(
+			(newThread ? [thread, comment] : [comment]).map((record) => [record.id, record])
+		),
+		updated: {},
+		removed: {},
 	}
-	const authorizeComment = authorizeFileRecord.comment
-	const authorizeThread = authorizeFileRecord['comment-thread']
-	if (!authorizeComment || !authorizeThread) throw new Error('comment authorizers are missing')
-	const authorizedComment = authorizeComment({ session, type: 'create', prev: null, next: comment })
-	const authorizedThread = newThread
-		? authorizeThread({ session, type: 'create', prev: null, next: thread })
-		: thread
-	if (!authorizedComment || !authorizedThread) return { ok: false, reason: 'comment_forbidden' }
+	const before = { get: (id: string) => room.get(id) as TLRecord | undefined }
+	const rejection = checkFileRecords({
+		diff,
+		userId,
+		before,
+		after: getRecordsAfterDiff(diff, before),
+	})
+	if (rejection) return { ok: false, reason: 'comment_forbidden' }
 	// How tldraw.com tells an agent's comment from its user's, and which agent: the comment is the
-	// user's own, so nothing else distinguishes it. Stamped after the authorizers, which refuse it
-	// from a client so that only this write can badge a comment as an agent's.
+	// user's own, so nothing else distinguishes it. Stamped after the check, which refuses it from
+	// a client so that only this write can badge a comment as an agent's.
 	const agentComment: TLComment = {
-		...authorizedComment,
+		...comment,
 		meta: {
-			...authorizedComment.meta,
+			...comment.meta,
 			[MCP_AGENT_COMMENT_META_KEY]: { id: agent.id, name: agent.name, client: agentClient },
 		},
 	}
 
 	// The room validates what a client pushes; a storage write is trusted as is, so validate here.
 	const records: Array<TLCommentThread | TLComment> = [
-		...(newThread
-			? [commentThreadRecordConfig.validator.validate(authorizedThread) as TLCommentThread]
-			: []),
+		...(newThread ? [commentThreadRecordConfig.validator.validate(thread) as TLCommentThread] : []),
 		commentRecordConfig.validator.validate(agentComment) as TLComment,
 	]
 	return {

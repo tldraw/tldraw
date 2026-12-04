@@ -55,6 +55,8 @@
 	color: var(--tl-color-text-disabled);
 	text-shadow: none;
 	cursor: default;
+	/* TEMP: make disabled buttons easier to spot */
+	opacity: 0.5;
 }
 
 .tlui-button:disabled .tlui-kbd,
@@ -1129,6 +1131,15 @@
 /* if the style panel is the only child (ie no share menu), increase the margin */
 .tlui-style-panel__wrapper:only-child {
 	margin-top: 8px;
+}
+
+.tlui-style-panel__fieldset {
+	display: contents;
+}
+
+.tlui-style-panel__fieldset:disabled > * {
+	opacity: 0.5;
+	pointer-events: none;
 }
 
 .tlui-style-panel {

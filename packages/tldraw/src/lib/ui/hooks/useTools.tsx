@@ -1,9 +1,11 @@
 import {
 	createShapeId,
+	TLShape,
 	defineMessages,
 	Editor,
 	GeoShapeGeoStyle,
 	getIndicesBetween,
+	react,
 	TLPointerEventInfo,
 	TLShapeId,
 	toRichText,
@@ -85,9 +87,25 @@ export interface TLUiToolItem<
 	 */
 	kbd?: string
 	readonlyOk?: boolean
+	/**
+	 * Whether the tool can be used now, for example whether {@link @tldraw/editor#Editor.can} allows
+	 * it. While it returns `false`, the toolbar disables the tool and its shortcut does nothing. Must
+	 * be pure and read only editor state.
+	 */
+	isEnabled?(editor: Editor): boolean
 	meta?: {
 		[key: string]: any
 	}
+}
+
+/** @internal */
+export function isToolEnabled(editor: Editor, tool: TLUiToolItem) {
+	return tool.isEnabled?.(editor) ?? true
+}
+
+function createOf(...types: TLShape['type'][]) {
+	return (editor: Editor) =>
+		types.every((type) => editor.can('create-shapes', { shapes: [{ type }] }))
 }
 
 /** @public */
@@ -168,6 +186,7 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 				label: messages.toolEraser.id,
 				icon: 'tool-eraser',
 				kbd: 'e',
+				isEnabled: (editor) => editor.can('delete-shapes'),
 				onSelect(source) {
 					editor.setCurrentTool('eraser')
 					onToolSelect(source, this)
@@ -178,6 +197,7 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 				label: messages.toolDraw.id,
 				icon: 'tool-pencil',
 				kbd: 'd,b,x',
+				isEnabled: createOf('draw'),
 				onSelect(source) {
 					editor.setCurrentTool('draw')
 					onToolSelect(source, this)
@@ -194,6 +214,8 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 				},
 				kbd: geo === 'rectangle' ? 'r' : geo === 'ellipse' ? 'o' : undefined,
 				icon: ('geo-' + geo) as TLUiIconType,
+				isEnabled: (editor: Editor) =>
+					editor.can('create-shapes', { shapes: [{ type: 'geo', props: { geo } }] }),
 				onSelect(source: TLUiEventSource) {
 					editor.run(() => {
 						editor.setStyleForNextShapes(GeoShapeGeoStyle, geo)
@@ -219,6 +241,7 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 				label: messages.toolArrow.id,
 				icon: 'tool-arrow',
 				kbd: 'a',
+				isEnabled: createOf('arrow'),
 				onSelect(source) {
 					editor.setCurrentTool('arrow')
 					onToolSelect(source, this)
@@ -241,6 +264,7 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 				label: messages.toolLine.id,
 				icon: 'tool-line',
 				kbd: 'l',
+				isEnabled: createOf('line'),
 				onSelect(source) {
 					editor.setCurrentTool('line')
 					onToolSelect(source, this)
@@ -271,6 +295,7 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 				label: messages.toolFrame.id,
 				icon: 'tool-frame',
 				kbd: 'f',
+				isEnabled: createOf('frame'),
 				onSelect(source) {
 					editor.setCurrentTool('frame')
 					onToolSelect(source, this)
@@ -293,6 +318,7 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 				label: messages.toolText.id,
 				icon: 'tool-text',
 				kbd: 't',
+				isEnabled: createOf('text'),
 				onSelect(source) {
 					editor.setCurrentTool('text')
 					onToolSelect(source, this)
@@ -318,6 +344,7 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 				label: messages.toolMedia.id,
 				icon: 'tool-media',
 				kbd: 'cmd+u,ctrl+u',
+				isEnabled: createOf('image', 'video'),
 				onSelect(source) {
 					helpers.insertMedia()
 					onToolSelect(source, this, 'media')
@@ -328,6 +355,7 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 				label: messages.toolNote.id,
 				icon: 'tool-note',
 				kbd: 'n',
+				isEnabled: createOf('note'),
 				onSelect(source) {
 					editor.setCurrentTool('note')
 					onToolSelect(source, this)
@@ -358,6 +386,7 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 				id: 'embed',
 				label: messages.toolEmbed.id,
 				icon: 'dot',
+				isEnabled: createOf('embed'),
 				onSelect(source) {
 					helpers.addDialog({ component: EmbedDialog })
 					onToolSelect(source, this)
@@ -369,6 +398,7 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 				icon: 'tool-highlight',
 				// TODO: pick a better shortcut
 				kbd: 'shift+d',
+				isEnabled: createOf('highlight'),
 				onSelect(source) {
 					editor.setCurrentTool('highlight')
 					onToolSelect(source, this)
@@ -386,6 +416,26 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 
 		return tools
 	}, [overrides, editor, helpers, onToolSelect, trackEvent])
+
+	// A permission can change while its tool is selected. Leave the tool when that happens, or the
+	// user stays in a tool that the toolbar shows as disabled. Only a change counts: code can still
+	// select a disabled tool on purpose, for example the eraser in readonly mode.
+	React.useEffect(() => {
+		if (!editor) return
+		let prev: { itemId: string; enabled: boolean } | null = null
+		return react('leave a disabled tool', () => {
+			const toolId = editor.getCurrentToolId()
+			// One tool item for each geo style, all on the geo tool
+			const itemId = toolId === 'geo' ? editor.getStyleForNextShape(GeoShapeGeoStyle) : toolId
+			const item = tools[itemId]
+			const enabled = !item || isToolEnabled(editor, item)
+			const wasEnabled = prev?.itemId === itemId && prev.enabled
+			prev = { itemId, enabled }
+			if (wasEnabled && !enabled) {
+				editor.setCurrentTool('select')
+			}
+		})
+	}, [editor, tools])
 
 	return <ToolsContext.Provider value={tools}>{children}</ToolsContext.Provider>
 }
@@ -450,6 +500,12 @@ export function onDragFromToolbarToCreateShape(
 		// roll back—warn for visibility and return to idle instead of entering a
 		// translate session with no shape.
 		warnOnce('onDragFromToolbarToCreateShape: createShape did not create a shape, ignoring drag.')
+		editor.setCurrentTool('select.idle')
+		return
+	}
+	// Checked after the create, because the shape's type and props aren't known before it
+	if (!editor.can('create-shapes', { shapes: [shape] })) {
+		editor.bailToMark(stoppingPoint)
 		editor.setCurrentTool('select.idle')
 		return
 	}
