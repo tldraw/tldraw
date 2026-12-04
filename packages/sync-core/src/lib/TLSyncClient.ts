@@ -1042,7 +1042,12 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 			})
 			this.lastServerClock = diffs.at(-1)?.serverClock ?? this.lastServerClock
 			for (const rejection of rejections) {
-				this.onPushRejected?.(rejection)
+				// A throwing listener must not reset the connection: the changes above already applied.
+				try {
+					this.onPushRejected?.(rejection)
+				} catch (e) {
+					console.error(e)
+				}
 			}
 		} catch (e) {
 			console.error(e)
