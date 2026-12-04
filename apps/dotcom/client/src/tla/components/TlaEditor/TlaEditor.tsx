@@ -67,6 +67,7 @@ import { TlaAddToLibraryMenuItem, TlaLibrariesPanel } from '../TlaLibraries/TlaL
 import { registerAgentBylineEditHandler } from './agentCommentEdits'
 import { CommentsOnCanvas, SignInToComment } from './CommentsOnCanvas'
 import { useFileEditorRef, useFileLoad, useFileSyncStore } from './fileSyncHostContext'
+import { McpClusterOverlayUtil, mcpClusterViewFlag } from './McpClusterOverlayUtil'
 import { SneakyCommentDeepLink } from './sneaky/SneakyCommentDeepLink'
 import { SneakyDarkModeSync } from './sneaky/SneakyDarkModeSync'
 import { SneakyDebugModeToast } from './sneaky/SneakyDebugModeToast'
@@ -405,6 +406,7 @@ function TlaEditorInner({ fileSlug, deepLinks, isEmbed = false }: TlaEditorProps
 					store={store}
 					assetUrls={assetUrls}
 					shapeUtils={embedShapeUtils}
+					overlayUtils={overlayUtils}
 					tools={commentingEnabled ? tlaCommentTools : undefined}
 					user={app?.tlUser ?? (isAppLoading ? appLoadingUser : undefined)}
 					onMount={handleMount}
@@ -436,7 +438,10 @@ function TlaEditorInner({ fileSlug, deepLinks, isEmbed = false }: TlaEditorProps
 const DOTCOM_DEBUG_FLAGS = {
 	...debugFlags,
 	logLoads: createDebugValue(LOADS_DEBUG_FLAG, { defaults: { all: false } }),
+	mcpClusterView: mcpClusterViewFlag,
 }
+
+const overlayUtils = [McpClusterOverlayUtil]
 
 function CustomDebugMenu() {
 	const app = useMaybeApp()
