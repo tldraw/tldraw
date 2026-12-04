@@ -2,6 +2,14 @@
 	"register": "",
 	"terms": [
 		{
+			"term": "(fine)",
+			"translation": "(સૂક્ષ્મ)"
+		},
+		{
+			"term": "Accessibility",
+			"translation": "ઍક્સેસિબિલિટી"
+		},
+		{
 			"term": "comment",
 			"translation": "ટિપ્પણી"
 		},
@@ -45,6 +53,10 @@
 			"term": "Save a copy",
 			"translation": "એક નકલ સાચવો",
 			"note": "SDK action.save-copy menu label"
+		},
+		{
+			"term": "snap",
+			"translation": "સ્નેપ"
 		}
 	]
 }

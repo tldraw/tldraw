@@ -402,7 +402,7 @@
 	"libraries.library-menu.rename": "重新命名",
 	"libraries.library-menu.reverse": "反向排序",
 	"libraries.library-menu.sort": "排序方式",
-	"libraries.library-menu.title": "資料庫選項",
+	"libraries.library-menu.title": "資源庫選項",
 	"libraries.move-error.title": "無法移動項目",
 	"libraries.moved.description": "已移動到 {name}。",
 	"libraries.moved.open": "開啟",

@@ -2,6 +2,10 @@
 	"register": "",
 	"terms": [
 		{
+			"term": "(fine)",
+			"translation": "(ਸੂਖਮ)"
+		},
+		{
 			"term": "Cancel",
 			"translation": "ਰੱਦ ਕਰੋ"
 		},
@@ -61,6 +65,10 @@
 		{
 			"term": "rhombus",
 			"translation": "ਰੋਮਬਸ"
+		},
+		{
+			"term": "rotate",
+			"translation": "ਘੁੰਮਾਓ"
 		},
 		{
 			"term": "Save a copy",

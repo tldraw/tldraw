@@ -348,7 +348,7 @@
     "translation": "ਨਵੀਂ ਫਾਈਲ"
   },
   "68240daa8f": {
-    "translation": "<name>{a}</name>, <name>{b}</name> ਅਤੇ {count, plural, one {# other} other {# others}} ਨੇ ਪ੍ਰਤੀਕਿਰਿਆ ਦਿੱਤੀ"
+    "translation": "<name>{a}</name>, <name>{b}</name> ਅਤੇ {count, plural, one {# ਹੋਰ ਵਿਅਕਤੀ} other {# ਹੋਰ ਲੋਕਾਂ}} ਨੇ ਪ੍ਰਤੀਕਿਰਿਆ ਦਿੱਤੀ"
   },
   "6832ac5936": {
     "translation": "ਆਪਣਾ ਈਮੇਲ ਪਤਾ ਦਰਜ ਕਰੋ"
@@ -426,7 +426,7 @@
     "translation": "ਹਾਲੇ ਕੋਈ ਲਾਇਬ੍ਰੇਰੀ ਨਹੀਂ ਹੈ।"
   },
   "78e9815992": {
-    "translation": "ਮਿਲ ਗਿਆ"
+    "translation": "ਸਮਝ ਗਏ"
   },
   "797799f35e": {
     "translation": "GitHub 'ਤੇ ਇੱਕ ਮੁੱਦਾ ਦਰਜ ਕਰੋ"
@@ -492,7 +492,7 @@
     "translation": "ਤੁਸੀਂ ਪਹਿਲਾਂ ਹੀ ਇਸ ਵਰਕਸਪੇਸ ਦੇ ਮੈਂਬਰ ਹੋ।"
   },
   "887479cb61": {
-    "translation": "<name>{author}</name> ਅਤੇ {count, plural, one {# other} other {# others}} ਨੇ ਪ੍ਰਤੀਕਿਰਿਆ ਦਿੱਤੀ"
+    "translation": "<name>{author}</name> ਅਤੇ {count, plural, one {# ਹੋਰ ਵਿਅਕਤੀ} other {# ਹੋਰ ਲੋਕਾਂ}} ਨੇ ਪ੍ਰਤੀਕਿਰਿਆ ਦਿੱਤੀ"
   },
   "88bf6ab42c": {
     "translation": "ਇਸ ਸੱਦਾ ਲਿੰਕ ਦੀ ਮਿਆਦ ਸਮਾਪਤ ਹੋ ਗਈ ਹੈ"
@@ -579,7 +579,7 @@
     "translation": "ਨਹੀਂ ਮਿਲਿਆ"
   },
   "9e93c98d88": {
-    "translation": "ਬਾਹਰ ਕੱਡਣਾ"
+    "translation": "ਅਸਵੀਕਾਰ ਕਰੋ"
   },
   "a078644c42": {
     "translation": "ਤੁਹਾਨੂੰ <strong>{workspaceName}</strong> ਵਿੱਚ ਸ਼ਾਮਲ ਹੋਣ ਲਈ ਸੱਦਾ ਦਿੱਤਾ ਗਿਆ ਹੈ।"
@@ -784,7 +784,7 @@
     "translation": "ਸਮੱਗਰੀ ਨੂੰ ਦੇਖਣ ਲਈ ਇੱਥੇ ਜਾਓ"
   },
   "dbbebf3c03": {
-    "translation": "ਸਿਰਫ਼ ਸੱਦਾ ਦਿਓ"
+    "translation": "ਸਿਰਫ਼ ਸੱਦੇ ਗਏ ਲੋਕਾਂ ਲਈ"
   },
   "dbf9b24193": {
     "translation": "ਵਰਕਸਪੇਸ ਛੱਡੋ"
