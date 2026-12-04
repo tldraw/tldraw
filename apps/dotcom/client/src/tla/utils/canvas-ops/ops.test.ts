@@ -549,15 +549,24 @@ describe('rename, restyle, remove, untangle, resize', () => {
 		expect(props('memo')).toMatchObject({ font: 'sans', align: 'end', verticalAlign: 'end' })
 	})
 
-	it('a new box beside a box takes its font, and restyle like copies it', () => {
-		applyOps(editor, [
-			{ op: 'add', kind: 'box', id: 'a', text: 'dev', at: { x: 0, y: 0 }, font: 'mono' },
+	// Sticky styles set first, so an inherited value can't pass by matching the user's last pick.
+	it('a new shape beside one made earlier in the call takes its style, and restyle like copies it', () => {
+		editor.setStyleForNextShapes(DefaultColorStyle, 'red')
+		editor.setStyleForNextShapes(DefaultFontStyle, 'serif')
+		const style = { color: 'blue', size: 'l', fill: 'solid', dash: 'dashed', font: 'mono' } as const
+		const result = applyOps(editor, [
+			{ op: 'add', kind: 'box', id: 'a', text: 'dev', at: { x: 0, y: 0 }, ...style },
 			{ op: 'add', kind: 'box', id: 'b', text: 'prod', relation: 'right_of', target: 'a' },
 			{ op: 'add', kind: 'box', id: 'c', text: 'test', at: { x: 0, y: 400 } },
 			{ op: 'restyle', targets: ['c'], like: 'a' },
+			{ op: 'add', kind: 'note', id: 'n1', text: 'one', at: { x: 0, y: 800 }, color: 'green' },
+			{ op: 'add', kind: 'note', id: 'n2', text: 'two', relation: 'right_of', target: 'n1' },
 		])
-		expect(editor.getShape<TLGeoShape>(id('b'))!.props.font).toBe('mono')
-		expect(editor.getShape<TLGeoShape>(id('c'))!.props.font).toBe('mono')
+		expect(result.errors).toEqual([])
+		const props = (s: string) => editor.getShape(id(s))!.props as Record<string, unknown>
+		expect(props('b')).toMatchObject(style)
+		expect(props('c')).toMatchObject(style)
+		expect(props('n2')).toMatchObject({ color: 'green' })
 	})
 
 	// createShape fills omitted styles from the user's last-used ones, so these would follow the style panel.
@@ -587,7 +596,7 @@ describe('rename, restyle, remove, untangle, resize', () => {
 			verticalAlign: 'middle',
 		})
 		expect(props('memo')).toMatchObject({
-			color: 'yellow',
+			color: 'black',
 			size: 'm',
 			font: 'draw',
 			align: 'middle',

@@ -294,11 +294,11 @@ function applyAction(
 				props: {
 					...defaultStyles<TLNoteShape>(editor, 'note'),
 					...given({
+						color: action.color,
 						font: action.font,
 						align: action.textAlign,
 						verticalAlign: action.verticalAlign,
 					}),
-					color: action.color ?? 'yellow',
 					richText: toRichText(action.text),
 				},
 			})
