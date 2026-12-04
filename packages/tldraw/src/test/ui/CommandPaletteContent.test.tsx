@@ -367,6 +367,29 @@ describe('default command palette content', () => {
 		expect(image().props.w).toBeCloseTo(image().props.h)
 	})
 
+	it('hides style and image commands when the selection cannot be edited', async () => {
+		const { editor, rendered, search } = await renderPalette()
+		const id = createShapeId('image')
+		act(() => {
+			editor.createShapes([{ id, type: 'image', x: 0, y: 0, props: { w: 200, h: 100 } }])
+			editor.select(id)
+			editor.registerPermissionHandler('edit-shapes', () => false)
+		})
+		for (const [query, itemId] of [
+			['opacity 50', 'style-opacity-0.5'],
+			['alternative text', 'image-alt-text'],
+			['aspect ratio square', 'aspect-ratio-square'],
+		]) {
+			search(query)
+			await rendered.findByTestId('command-palette.input')
+			expect(rendered.queryByTestId(`command-palette.item.${itemId}`)).toBeNull()
+		}
+		// Styles for the next shape need no permission
+		act(() => editor.selectNone())
+		search('opacity 50')
+		await rendered.findByTestId('command-palette.item.style-opacity-0.5')
+	})
+
 	describe('actions', () => {
 		const makeRed = vi.fn()
 		const overrides: TLUiOverrides = {

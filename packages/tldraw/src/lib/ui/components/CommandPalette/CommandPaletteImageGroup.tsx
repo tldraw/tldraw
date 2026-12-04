@@ -21,8 +21,8 @@ const messages = defineMessages({
 })
 
 /**
- * The image toolbar's commands, while one unlocked image is selected: replace, crop, aspect ratio
- * and alternative text. Needs an editor.
+ * The image toolbar's commands, while one unlocked image that the user can edit is selected:
+ * replace, crop, aspect ratio and alternative text. Needs an editor.
  *
  * @public @react
  */
@@ -35,7 +35,9 @@ export function CommandPaletteImageGroup() {
 		() => {
 			if (!editor.isIn('select')) return null
 			const shape = editor.getOnlySelectedShape()
-			return shape && shape.type === 'image' && !shape.isLocked ? (shape as TLImageShape) : null
+			if (!shape || shape.type !== 'image' || shape.isLocked) return null
+			// Every command here changes the image
+			return editor.can('edit-shapes', { shapes: [shape] }) ? (shape as TLImageShape) : null
 		},
 		[editor]
 	)
