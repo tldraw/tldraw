@@ -1338,7 +1338,7 @@ describe('a burst of changes', () => {
 			act(() => panelEditor!.menus.clearOpenMenus())
 			await vi.waitFor(() => expect(document.querySelector('.tlui-libraries-menu')).toBeNull())
 			await vi.waitFor(() =>
-				expect(container.querySelector('.tlui-libraries-section button[data-state]')).toBeNull()
+				expect(container.querySelector('.tlui-libraries-section button[id^="radix-"]')).toBeNull()
 			)
 
 			await oneMicrotaskApart(60, (i) => void source.createLibrary(`Library ${i}`))

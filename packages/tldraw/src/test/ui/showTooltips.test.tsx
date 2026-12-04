@@ -37,7 +37,7 @@ describe('the showTooltips preference', () => {
 
 		expect(screen.getByTestId('with-title').getAttribute('title')).toBe('Button title')
 
-		fireEvent.mouseEnter(screen.getByTestId('with-tooltip'))
+		fireEvent.pointerMove(screen.getByTestId('with-tooltip'), { pointerType: 'mouse' })
 		await waitFor(() => expect(screen.queryAllByText('Tip text').length).toBeGreaterThan(0))
 	})
 
@@ -49,7 +49,7 @@ describe('the showTooltips preference', () => {
 		expect(button.hasAttribute('title')).toBe(false)
 		expect(button.getAttribute('aria-label')).toBe('Button title')
 
-		fireEvent.mouseEnter(screen.getByTestId('with-tooltip'))
+		fireEvent.pointerMove(screen.getByTestId('with-tooltip'), { pointerType: 'mouse' })
 		await act(async () => {
 			await new Promise((resolve) => setTimeout(resolve, 50))
 		})
@@ -59,7 +59,7 @@ describe('the showTooltips preference', () => {
 	it('hides a tooltip that is showing when the preference is turned off', async () => {
 		const { editor } = await setup()
 
-		fireEvent.mouseEnter(screen.getByTestId('with-tooltip'))
+		fireEvent.pointerMove(screen.getByTestId('with-tooltip'), { pointerType: 'mouse' })
 		await waitFor(() => expect(screen.queryAllByText('Tip text').length).toBeGreaterThan(0))
 
 		act(() => editor.user.updateUserPreferences({ showTooltips: false }))
@@ -70,7 +70,7 @@ describe('the showTooltips preference', () => {
 		const { editor } = await setup()
 		act(() => editor.user.updateUserPreferences({ showTooltips: false }))
 
-		fireEvent.mouseEnter(screen.getByTestId('informative'))
+		fireEvent.pointerMove(screen.getByTestId('informative'), { pointerType: 'mouse' })
 		await waitFor(() => expect(screen.queryAllByText('Info text').length).toBeGreaterThan(0))
 	})
 
