@@ -8,6 +8,7 @@ import {
 	TLEditorOptions,
 	TLOnBeforeCommit,
 	TLRecord,
+	TLRecordReader,
 	TLRejection,
 	TLShape,
 	toRichText,
@@ -56,16 +57,34 @@ function getShapeVisibilityFor(user: DemoUser): TLEditorOptions['getShapeVisibil
 	}
 }
 
+// The person whose frame a shape is in. A shape inside a frame has the frame as its parent.
+function sectionOf(records: TLRecordReader, shape: TLShape) {
+	let parent = records.get(shape.parentId)
+	while (parent?.typeName === 'shape') {
+		if (parent.meta.sectionOf) return parent.meta.sectionOf as string
+		parent = records.get(parent.parentId)
+	}
+	return undefined
+}
+
 // [2]
-function checkRecord(userId: string, from: TLRecord | undefined, to: TLRecord | undefined) {
+function checkRecord(
+	userId: string,
+	from: TLRecord | undefined,
+	to: TLRecord | undefined,
+	after: TLRecordReader
+): true | TLRejection {
 	const record = (to ?? from)!
 	switch (record.typeName) {
 		case 'shape': {
 			const shapes = [from, to].filter(Boolean) as TLShape[]
-			return (
-				shapes.every((shape) => authorOf(shape) === userId) ||
-				({ reason: 'You can change only your own work' } satisfies TLRejection)
-			)
+			if (!shapes.every((shape) => authorOf(shape) === userId)) {
+				return { reason: 'You can change only your own work' }
+			}
+			if (to && sectionOf(after, to as TLShape) !== userId) {
+				return { reason: 'Show your work inside your own frame' }
+			}
+			return true
 		}
 		case 'document':
 			return { reason: 'Only your teacher can reveal the answers' }
@@ -78,7 +97,7 @@ function checkRecord(userId: string, from: TLRecord | undefined, to: TLRecord | 
 	}
 }
 
-const onBeforeCommit: TLOnBeforeCommit = ({ diff, userId }) => {
+const onBeforeCommit: TLOnBeforeCommit = ({ diff, userId, after }) => {
 	if (userId === TEACHER.id) return true
 	if (!userId) return { reason: 'You are not in this class' }
 	const changes: [TLRecord | undefined, TLRecord | undefined][] = [
@@ -87,7 +106,7 @@ const onBeforeCommit: TLOnBeforeCommit = ({ diff, userId }) => {
 		...Object.values(diff.removed).map((from) => [from, undefined] as [TLRecord, undefined]),
 	]
 	for (const [from, to] of changes) {
-		const result = checkRecord(userId, from, to)
+		const result = checkRecord(userId, from, to, after)
 		if (result !== true) return result
 	}
 	return true
@@ -113,7 +132,7 @@ function setUpClass(editor: Editor) {
 				type: 'frame',
 				x: (i % 2) * (FRAME_W + GAP),
 				y: TOP + Math.floor(i / 2) * (FRAME_H + GAP),
-				meta: { shared: true },
+				meta: { shared: true, sectionOf: user.id },
 				props: {
 					w: FRAME_W,
 					h: FRAME_H,
@@ -253,7 +272,10 @@ the `revealed` flag changes.
 [2]
 One check for the room and for each editor. The teacher can change everything. A student can add,
 change and delete only shapes that name them as the author, and cannot change the document, so
-cannot set `revealed`.
+cannot set `revealed`. A student's shapes must stay inside their own frame, so that the teacher can
+tell whose work is whose. The editor makes a new shape a child of the frame under it, and the frame
+clips its children, so the check only needs the shape's parents: it works in the room, which has no
+geometry.
 
 [3]
 The teacher's editor sets up the class the first time: the question, and a frame for each person.
