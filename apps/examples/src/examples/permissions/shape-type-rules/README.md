@@ -1,7 +1,7 @@
 ---
 title: Shape type rules
 component: ./ShapeTypeRulesExample.tsx
-priority: 1
+priority: 7
 keywords: [permissions, onBeforeCommit, can, registerPermissionHandler, restrict, shape types]
 ---
 

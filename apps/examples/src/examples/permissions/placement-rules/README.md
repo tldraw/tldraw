@@ -1,7 +1,7 @@
 ---
 title: Placement rules
 component: ./PlacementRulesExample.tsx
-priority: 6
+priority: 8
 keywords: [permissions, onBeforeCommit, frames, placement, move]
 ---
 

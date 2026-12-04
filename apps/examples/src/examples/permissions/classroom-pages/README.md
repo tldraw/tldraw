@@ -1,7 +1,7 @@
 ---
 title: Classroom pages
 component: ./ClassroomPagesExample.tsx
-priority: 4
+priority: 3
 keywords: [permissions, pages, classroom, teacher, student, onBeforeCommit, sync]
 ---
 

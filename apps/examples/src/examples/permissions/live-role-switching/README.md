@@ -1,7 +1,7 @@
 ---
 title: Live role switching
 component: ./LiveRoleSwitchingExample.tsx
-priority: 3
+priority: 2
 keywords: [permissions, roles, viewer, commenter, editor, sync, custom message, comments]
 ---
 

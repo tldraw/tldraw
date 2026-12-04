@@ -1,7 +1,7 @@
 ---
 title: Workspace roles and share links
 component: ./WorkspaceRolesExample.tsx
-priority: 7
+priority: 1
 keywords: [permissions, onBeforeCommit, sync, roles, owner, member, guest, share link, invite]
 ---
 

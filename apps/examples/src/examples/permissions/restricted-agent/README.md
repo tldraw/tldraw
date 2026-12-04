@@ -1,7 +1,7 @@
 ---
 title: Restricted agent
 component: ./RestrictedAgentExample.tsx
-priority: 8
+priority: 6
 keywords: [permissions, onBeforeCommit, sync, agent, ai, owner, restrict]
 ---
 

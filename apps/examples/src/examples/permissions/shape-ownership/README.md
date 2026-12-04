@@ -1,7 +1,7 @@
 ---
 title: Shape ownership
 component: ./ShapeOwnershipExample.tsx
-priority: 2
+priority: 4
 keywords: [permissions, onBeforeCommit, sync, owner, meta, registerPermissionHandler, multiplayer]
 ---
 
