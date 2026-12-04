@@ -111,6 +111,7 @@ import { TLI18nAdapter, defaultI18n } from '../config/TLI18n'
 import {
 	DEFAULT_ANIMATION_OPTIONS,
 	DEFAULT_CAMERA_OPTIONS,
+	DRAG_ZOOM_RATE,
 	FRAME_MS_60HZ,
 	INTERNAL_POINTER_IDS,
 	LEFT_MOUSE_BUTTON,
@@ -10800,6 +10801,14 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 */
 	private _prevCursor: TLCursorType = 'default'
 
+	/**
+	 * Whether the current middle-button drag zooms instead of panning. Decided at pointer down,
+	 * so releasing ctrl mid-drag doesn't turn the rest of the drag into a pan.
+	 *
+	 * @internal
+	 */
+	private _isDragZooming = false
+
 	/** @internal */
 	private _shiftKeyTimeout = -1 as any
 
@@ -11077,6 +11086,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 					this.inputs.setIsSpacebarPanning(false)
 					this.setCursor({ type: this._prevCursor, rotation: 0 })
 				}
+				this._isDragZooming = false
 			}
 
 			this.root.handleEvent(info)
@@ -11397,6 +11407,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 								this._prevCursor = this.getInstanceState().cursor.type
 							}
 							this.inputs.setIsPanning(true)
+							this._isDragZooming = info.ctrlKey
 							this.timers.clearTimeout(this._longPressTimeout)
 						} else if (info.button === RIGHT_MOUSE_BUTTON && this.options.rightClickPanning) {
 							this.inputs.setIsRightPointing(true)
@@ -11408,7 +11419,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 						// Also stop here, we don't want the state chart to receive the event
 						if (this.inputs.getIsPanning()) {
 							this.stopCameraAnimation()
-							this.setCursor({ type: 'grabbing', rotation: 0 })
+							this.setCursor({ type: this._isDragZooming ? 'zoom-in' : 'grabbing', rotation: 0 })
 							return this
 						}
 
@@ -11445,6 +11456,20 @@ export class Editor extends EventEmitter<TLEventMap> {
 							const currentScreenPoint = this.inputs.getCurrentScreenPoint()
 							const previousScreenPoint = this.inputs.getPreviousScreenPoint()
 							const offset = Vec.Sub(currentScreenPoint, previousScreenPoint)
+
+							if (this._isDragZooming) {
+								// Dragging up or right zooms in, about the point where the drag started
+								const { x, y } = this.inputs.getOriginScreenPoint()
+								const zoom =
+									cz * Math.exp((offset.x - offset.y) * DRAG_ZOOM_RATE * cameraOptions.zoomSpeed)
+								this.setCamera(new Vec(cx + x / zoom - x / cz, cy + y / zoom - y / cz, zoom), {
+									immediate: true,
+								})
+								this.maybeTrackPerformance('Zooming')
+								this.performance._notifyCameraOperation('zooming')
+								return
+							}
+
 							this.setCamera(new Vec(cx + offset.x / cz, cy + offset.y / cz, cz), {
 								immediate: true,
 							})
@@ -11504,7 +11529,9 @@ export class Editor extends EventEmitter<TLEventMap> {
 								inputs.setIsSpacebarPanning(false)
 							}
 							const slideDirection = this.inputs.getPointerVelocity()
-							const slideSpeed = Math.min(2, slideDirection.len())
+							// A zoom drag has no pan momentum to carry on with
+							const slideSpeed = this._isDragZooming ? 0 : Math.min(2, slideDirection.len())
+							this._isDragZooming = false
 
 							switch (info.button) {
 								case LEFT_MOUSE_BUTTON: {
