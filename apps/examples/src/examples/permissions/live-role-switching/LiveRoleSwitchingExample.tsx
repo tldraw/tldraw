@@ -63,6 +63,10 @@ function checkRole(
 	return true
 }
 
+function withArticle(role: Role) {
+	return role === 'editor' ? `an ${role}` : `a ${role}`
+}
+
 function isAllowed(role: Role, permission: TLPermission) {
 	if (role === 'editor') return true
 	if (role === 'commenter') return (commentPermissions as readonly string[]).includes(permission)
@@ -116,7 +120,7 @@ function UserEditor({ user, controls }: { user: DemoUser; controls?: ReactNode }
 			editor={editor}
 			controls={
 				<>
-					<span className="permissions-hint">You are a {myRole}</span>
+					<span className="permissions-hint">You are {withArticle(myRole)}</span>
 					{controls}
 				</>
 			}
@@ -131,7 +135,9 @@ function UserEditor({ user, controls }: { user: DemoUser; controls?: ReactNode }
 					setEditor(editor)
 					for (const permission of allPermissions) {
 						editor.registerPermissionHandler(permission, () =>
-							isAllowed(role.get(), permission) ? true : { reason: `You are a ${role.get()}` }
+							isAllowed(role.get(), permission)
+								? true
+								: { reason: `You are ${withArticle(role.get())}` }
 						)
 					}
 				}}
