@@ -4723,7 +4723,6 @@ export interface TLUiA11yContextType {
 
 // @public (undocumented)
 export interface TLUiActionItem<TransationKey extends string = string, IconType extends string = string> {
-    can?(editor: Editor): boolean;
     // (undocumented)
     checkbox?: boolean;
     commandPalette?: {
