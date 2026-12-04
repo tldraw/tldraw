@@ -127,6 +127,25 @@ describe('onBeforeCommit in the editor', () => {
 		expect(rejected).toEqual([])
 	})
 
+	it.each(['undo', 'redo'] as const)(
+		'keeps the history as it was when %s is rejected',
+		(action) => {
+			let allow = true
+			const { editor } = setup(() => allow)
+			editor.markHistoryStoppingPoint()
+			editor.createShapes([{ id: ids.a, type: 'geo' }])
+			if (action === 'redo') editor.undo()
+			const counts = () => [editor.getCanUndo(), editor.getCanRedo()]
+			const before = counts()
+
+			allow = false
+			editor[action]()
+
+			expect(editor.getShape(ids.a) !== undefined).toBe(action === 'undo')
+			expect(counts()).toEqual(before)
+		}
+	)
+
 	it('passes the current user', () => {
 		const contexts: { userId: string | null }[] = []
 		const { editor } = setup(({ userId }) => {

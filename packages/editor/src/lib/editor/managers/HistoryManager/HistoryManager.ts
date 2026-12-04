@@ -126,6 +126,18 @@ export class HistoryManager<R extends UnknownRecord> {
 
 	// History
 	_undo({ pushToRedoStack, toMark = undefined }: { pushToRedoStack: boolean; toMark?: string }) {
+		// One transaction, so a commit check that rejects the store write also keeps the stacks.
+		transact(() => this._undoUnbatched({ pushToRedoStack, toMark }))
+		return this
+	}
+
+	private _undoUnbatched({
+		pushToRedoStack,
+		toMark,
+	}: {
+		pushToRedoStack: boolean
+		toMark?: string
+	}) {
 		const previousState = this.state
 		const previousIsReplaying = this._isReplaying
 		this.state = HistoryRecorderState.Paused
@@ -208,6 +220,11 @@ export class HistoryManager<R extends UnknownRecord> {
 	}
 
 	redo() {
+		transact(() => this._redoUnbatched())
+		return this
+	}
+
+	private _redoUnbatched() {
 		const previousState = this.state
 		const previousIsReplaying = this._isReplaying
 		this.state = HistoryRecorderState.Paused
