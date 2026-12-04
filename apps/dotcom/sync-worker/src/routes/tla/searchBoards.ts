@@ -6,6 +6,7 @@ import {
 	BOARD_SEARCH_PAGE_SIZE,
 	BoardSearchCursor,
 	BoardSearchRow,
+	BoardSearchSort,
 	compareBoardSearchOrder,
 } from './boardTools'
 
@@ -13,13 +14,15 @@ import {
 // arguments and cursors are parsed, how results are shaped — lives in boardTools.ts, which stays
 // free of Postgres so the eval harness can serve the same tool from fixtures.
 
-// The sort key is `file.createdAt`, and it has to be a column nothing rewrites. A keyset cursor
-// stops duplicates but cannot save a *mutating* key: a row whose key changes can move from below the
-// cursor (not yet served) to above it (already passed) and then appear on no page at all. That rules
-// out the obvious-looking `file.updatedAt`, which `005_update_file_trigger.sql` bumps on any column
-// change — under it a board edited mid-paging silently vanishes from an agent's results. `createdAt`
-// is written once by the `createFile` mutator and is in `immutableColumns.file`, and no trigger
-// touches it, so only inserts and deletes move the set, which a keyset handles by construction.
+// The `addedAt` sort key is `file.createdAt`, a column nothing rewrites. A keyset cursor stops
+// duplicates but cannot save a *mutating* key: a row whose key changes can move from below the cursor
+// (not yet served) to above it (already passed) and then appear on no page at all. `createdAt` is
+// written once by the `createFile` mutator and is in `immutableColumns.file`, and no trigger touches
+// it, so only inserts and deletes move the set, which a keyset handles by construction.
+//
+// The default `updatedAt` sort orders by `file.updatedAt` instead, which `005_update_file_trigger.sql` bumps on
+// any column change. That is exactly the mutating key above, accepted knowingly for the order callers
+// want: a board edited mid-paging can be skipped by the rest of that walk. See `BoardSearchSort`.
 
 // `COLLATE "C"` because `compareBoardSearchOrder` in boardTools.ts compares ids by UTF-16 code unit
 // and the eval harness pages with it. A tldraw id is drawn from `A-Za-z0-9_-`, which is exactly
@@ -49,7 +52,11 @@ const LINK_FILE_ID = sql<string>`group_file."fileId" collate "C"`
 export async function searchAccessibleBoards(
 	env: Environment,
 	userId: string,
-	{ terms, cursor }: { terms: string[]; cursor: BoardSearchCursor | null }
+	{
+		terms,
+		sort,
+		cursor,
+	}: { terms: string[]; sort: BoardSearchSort; cursor: BoardSearchCursor | null }
 ): Promise<BoardSearchRow[]> {
 	// createPostgresConnectionPool news up a pg.Pool; destroy it so idle pools don't pile up in the
 	// isolate across tool calls.
@@ -59,8 +66,8 @@ export async function searchAccessibleBoards(
 		// Nothing is in scope, so there are no pages to merge and nothing to ask Postgres.
 		if (!groupIds.length) return []
 
-		const owned = await searchWorkspaceBoards(db, userId, groupIds, terms, cursor)
-		const shared = await searchBoardsSharedWithCaller(db, userId, groupIds, terms, cursor)
+		const owned = await searchWorkspaceBoards(db, userId, groupIds, terms, sort, cursor)
+		const shared = await searchBoardsSharedWithCaller(db, userId, groupIds, terms, sort, cursor)
 
 		// Lossless because each read took a whole page: the global top page cannot hold a row that is
 		// in neither side's own top page. The surplus row survives the merge too, which is what lets
@@ -97,12 +104,14 @@ function toBoardSearchRow(
 		matched: string | number
 	},
 	arrivedAt: string | number,
-	source: BoardSearchRow['source']
+	source: BoardSearchRow['source'],
+	sort: BoardSearchSort
 ): BoardSearchRow {
 	return {
 		id: row.id,
 		name: row.name,
 		matched: Number(row.matched),
+		sortedAt: Number(sort === 'updatedAt' ? row.updatedAt : arrivedAt),
 		arrivedAt: Number(arrivedAt),
 		createdAt: Number(row.createdAt),
 		updatedAt: Number(row.updatedAt),
@@ -113,7 +122,7 @@ function toBoardSearchRow(
 
 /**
  * How many of `terms` the board's name contains, the leading sort key (see `BoardSearchCursor`). A
- * constant 0 with no terms, which leaves the order on (arrivedAt, id) for the index to serve.
+ * constant 0 with no terms, which leaves the order on (sortedAt, id) for the index to serve.
  */
 function countMatchedTerms(terms: string[]): RawBuilder<number> {
 	if (!terms.length) return sql<number>`0`
@@ -168,8 +177,10 @@ async function searchWorkspaceBoards(
 	userId: string,
 	groupIds: string[],
 	terms: string[],
+	sort: BoardSearchSort,
 	cursor: BoardSearchCursor | null
 ): Promise<BoardSearchRow[]> {
+	const sortedAt = sql.ref<number>(sort === 'updatedAt' ? 'file.updatedAt' : 'file.createdAt')
 	const rows = await db
 		.selectFrom(
 			// Wrapped in a sub-select purely to name the column: `unnest(...) as "g"` gives the one column
@@ -182,8 +193,9 @@ async function searchWorkspaceBoards(
 					.selectFrom('file')
 					.select(BOARD_COLUMNS)
 					.select(countMatchedTerms(terms).as('matched'))
-					// `file_owning_group_created_at_idx` (`052_file_search_index.sql`) serves this equality
-					// and the ordering together, so each arm reads its page and stops instead of top-N
+					// `file_owning_group_created_at_idx` (`052_file_search_index.sql`), or for the updatedAt
+					// sort `file_owning_group_updated_at_idx` (`057_file_search_updated_at_index.sql`),
+					// serves this equality and the ordering together, so each arm reads its page and stops instead of top-N
 					// sorting a whole workspace. What no index helps is the `ilike '%term%'` above: a query
 					// matching nothing still reads every board in scope. The index bounds paging, not
 					// matching, and only for a listing: with a query, ranking by match count top-N sorts
@@ -192,12 +204,12 @@ async function searchWorkspaceBoards(
 				terms
 			)
 			if (cursor) {
-				arm = arm.where(seekBelow(terms, FILE_ID, sql.ref('file.createdAt'), cursor))
+				arm = arm.where(seekBelow(terms, FILE_ID, sortedAt, cursor))
 			}
 			return (
 				arm
 					.$if(terms.length > 0, (q) => q.orderBy(countMatchedTerms(terms), 'desc'))
-					.orderBy('file.createdAt', 'desc')
+					.orderBy(sortedAt, 'desc')
 					.orderBy(FILE_ID, 'desc')
 					// One more than a page, so the caller can answer "there is another page" without a second
 					// count query over the same set.
@@ -219,7 +231,7 @@ async function searchWorkspaceBoards(
 	// A home group carries its user's id, which is what makes a board the caller's own rather than a
 	// shared workspace's.
 	return rows.map((row) =>
-		toBoardSearchRow(row, row.createdAt, row.owningGroupId === userId ? 'owned' : 'workspace')
+		toBoardSearchRow(row, row.createdAt, row.owningGroupId === userId ? 'owned' : 'workspace', sort)
 	)
 }
 
@@ -253,14 +265,19 @@ async function searchWorkspaceBoards(
  * migration run that locks both `file` and `group_file` can deadlock against a concurrent file move,
  * which takes those two in the opposite order, and one that locks only one of them cannot. The
  * ordering here is already what that index will want, so adding it is a migration and nothing else.
+ *
+ * The `updatedAt` sort reads `file."updatedAt"` instead, which no index on `group_file` can reach, so
+ * that order stays a fetch-and-sort of the caller's guest links even once the index above exists.
  */
 async function searchBoardsSharedWithCaller(
 	db: Kysely<DB>,
 	userId: string,
 	groupIds: string[],
 	terms: string[],
+	sort: BoardSearchSort,
 	cursor: BoardSearchCursor | null
 ): Promise<BoardSearchRow[]> {
+	const sortedAt = sql.ref<number>(sort === 'updatedAt' ? 'file.updatedAt' : 'group_file.createdAt')
 	let query = narrowToTerms(
 		db
 			.selectFrom('group_file')
@@ -278,18 +295,18 @@ async function searchBoardsSharedWithCaller(
 		terms
 	)
 	if (cursor) {
-		query = query.where(seekBelow(terms, LINK_FILE_ID, sql.ref('group_file.createdAt'), cursor))
+		query = query.where(seekBelow(terms, LINK_FILE_ID, sortedAt, cursor))
 	}
 	const rows = await query
 		.$if(terms.length > 0, (q) => q.orderBy(countMatchedTerms(terms), 'desc'))
-		.orderBy('group_file.createdAt', 'desc')
+		.orderBy(sortedAt, 'desc')
 		.orderBy(LINK_FILE_ID, 'desc')
 		.limit(BOARD_SEARCH_PAGE_SIZE + 1)
 		.execute()
 
 	// Shared by construction: this read only ever returns boards owned outside the caller's own
 	// workspaces, reached through the guest link opening one leaves behind.
-	return rows.map((row) => toBoardSearchRow(row, row.arrivedAt, 'shared'))
+	return rows.map((row) => toBoardSearchRow(row, row.arrivedAt, 'shared', sort))
 }
 
 /**
@@ -300,7 +317,7 @@ async function searchBoardsSharedWithCaller(
  * the last page ended, over the same two expressions the ORDER BY sorts on — sort by one thing and
  * seek by another and a page boundary lands somewhere the sort did not put it.
  *
- * A row comparison, not the equivalent `arrivedAt < :a or (arrivedAt = :a and id < :i)`. Postgres
+ * A row comparison, not the equivalent `sortedAt < :a or (sortedAt = :a and id < :i)`. Postgres
  * keeps that OR as a filter, so a late page walks every row above the cursor and throws it away: page
  * 500 of a 10k-board workspace read 9,927 rows to return 21. A row comparison is matchable against
  * the index — PG16 truncates it to the leading columns the index actually has, seeks on the
@@ -314,15 +331,15 @@ async function searchBoardsSharedWithCaller(
 function seekBelow(
 	terms: string[],
 	id: RawBuilder<string>,
-	arrivedAt: RawBuilder<unknown>,
+	sortedAt: RawBuilder<unknown>,
 	cursor: BoardSearchCursor
 ) {
 	// With a query the match count leads, and all three keys sort descending, so one row comparison
 	// still states the seek. Without one it is a constant and left out, keeping the index seek.
 	if (terms.length) {
-		return sql<SqlBool>`(${countMatchedTerms(terms)}, ${arrivedAt}, ${id}) < (${cursor.matched}, ${cursor.arrivedAt}, ${cursor.id})`
+		return sql<SqlBool>`(${countMatchedTerms(terms)}, ${sortedAt}, ${id}) < (${cursor.matched}, ${cursor.sortedAt}, ${cursor.id})`
 	}
-	return sql<SqlBool>`(${arrivedAt}, ${id}) < (${cursor.arrivedAt}, ${cursor.id})`
+	return sql<SqlBool>`(${sortedAt}, ${id}) < (${cursor.sortedAt}, ${cursor.id})`
 }
 
 // The workspaces whose files this caller may reach. Deleted groups are excluded here rather than
