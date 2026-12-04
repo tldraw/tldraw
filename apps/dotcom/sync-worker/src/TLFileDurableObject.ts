@@ -48,6 +48,7 @@ import {
 	TLCommentReaction,
 	TLDOCUMENT_ID,
 	TLDocument,
+	TLOnBeforeCommit,
 	TLRecord,
 	defaultShapeSchemas,
 	isCommentId,
@@ -69,7 +70,12 @@ import { IRequest, Router, StatusError } from 'itty-router'
 import { Kysely, PostgresDialect } from 'kysely'
 import PQueue from 'p-queue'
 import { collectAssetAssociationChanges } from './assetAssociation'
-import { SessionMeta, authorizeFileRecord, getFileRoomAccess } from './authorizeFileRecord'
+import {
+	SessionMeta,
+	authorizeFileRecord,
+	checkFileRecords,
+	getFileRoomAccess,
+} from './authorizeFileRecord'
 import {
 	CommentLoadResult,
 	findEmptiedCommentThreads,
@@ -290,13 +296,9 @@ const MB = 1024 * 1024
 // Record types served through the room's object-store lane rather than the document lane.
 // Object-lane records sync over the same socket but are gated per session by `objectAccess`
 // (instead of `isReadonly`), are excluded from `.tldr` downloads, and are persisted in Postgres
-// rather than the R2 document blob. Every entry must have an `authorizeFileRecord` authorizer —
-// that's where per-tier write policy lives (the `satisfies` enforces it).
-const OBJECT_TYPES = [
-	'comment-thread',
-	'comment',
-	'comment-reaction',
-] as const satisfies readonly (keyof typeof authorizeFileRecord)[]
+// rather than the R2 document blob. Who may write them is `objectAccess`; what a write may contain
+// is `checkFileRecords`.
+const OBJECT_TYPES = ['comment-thread', 'comment', 'comment-reaction'] as const
 
 // The comment outbox (see drainCommentOutbox) only understands comment record ids; keep this
 // separate from OBJECT_TYPES so a future object-lane type doesn't get enqueued there.
@@ -407,6 +409,20 @@ export class TLFileDurableObject extends DurableObject {
 
 	private recordVetoWarningScheduled = false
 	private recordVetoCounts?: Map<string, number>
+
+	private observeCommitCheck(check: typeof checkFileRecords): typeof checkFileRecords {
+		return (commit) => {
+			const rejection = check(commit)
+			if (rejection) {
+				try {
+					this.recordRejection((rejection as { reason: string }).reason)
+				} catch {
+					// Failed telemetry must never change the check.
+				}
+			}
+			return rejection
+		}
+	}
 
 	private observeRecordAuthorizers(
 		authorizers: typeof authorizeFileRecord
@@ -524,6 +540,8 @@ export class TLFileDurableObject extends DurableObject {
 						},
 						// Guard attribution with the session's authenticated identity so a client can't
 						// post or edit in someone else's name.
+						onBeforeCommit: this.observeCommitCheck(checkFileRecords) as TLOnBeforeCommit<TLRecord>,
+						// eslint-disable-next-line @typescript-eslint/no-deprecated
 						authorizeRecord: this.observeRecordAuthorizers(authorizeFileRecord),
 					})
 
@@ -1226,10 +1244,9 @@ export class TLFileDurableObject extends DurableObject {
 			}
 			const isReadonly = openMode === ROOM_OPEN_MODE.READ_ONLY
 			// Only authenticated users can write comments — authors are stored in Postgres with a
-			// foreign key to the user table, so an anonymous author can't be represented. Tier
-			// gating (view-only sessions) happens in `authorizeFileRecord` off the session's
-			// `isReadonly`.
-			const objectAccess: TLObjectStoreAccess = auth?.userId ? 'write' : 'read'
+			// foreign key to the user table, so an anonymous author can't be represented — and only
+			// with canvas write: a view-only session reads comments but can't post.
+			const objectAccess: TLObjectStoreAccess = auth?.userId && !isReadonly ? 'write' : 'read'
 			const attachment: SocketAttachment = {
 				sessionId,
 				meta,
@@ -1263,6 +1280,7 @@ export class TLFileDurableObject extends DurableObject {
 				sessionId,
 				socket: serverWebSocket,
 				meta,
+				userId: meta.userId,
 				isReadonly,
 				objectAccess,
 			})
@@ -1507,7 +1525,15 @@ export class TLFileDurableObject extends DurableObject {
 				: typeof shape.type === 'string' && Object.hasOwn(defaultShapeSchemas, shape.type)
 					? shape.type
 					: 'unknown'
-		const key = `${typeName}|${operation}|${shapeType}`
+		this.countVeto(`${typeName}|${operation}|${shapeType}`)
+	}
+
+	/** A push that `checkFileRecords` rejected, counted under its reason. */
+	private recordRejection(reason: string) {
+		this.countVeto(`push|reject|${reason}`)
+	}
+
+	private countVeto(key: string) {
 		if (this.recordVetoCounts) {
 			this.recordVetoCounts.set(key, (this.recordVetoCounts.get(key) ?? 0) + 1)
 			return
