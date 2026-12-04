@@ -51,3 +51,29 @@
 	font-size: 13px;
 	pointer-events: all;
 }
+
+.permissions-message {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	height: 100%;
+	color: hsl(0, 0%, 40%);
+}
+
+/* The header is outside the editor, so tldraw's button styles do not reach it */
+.permissions-header .tlui-button {
+	flex-shrink: 0;
+	height: 28px;
+	min-width: 0;
+	padding: 0 8px;
+	border: 1px solid hsl(0, 0%, 85%);
+	border-radius: 4px;
+	background: white;
+	font: inherit;
+	cursor: pointer;
+}
+
+.permissions-header .tlui-button[data-isactive='true'] {
+	border-color: hsl(214, 84%, 56%);
+	background: hsl(214, 84%, 95%);
+}

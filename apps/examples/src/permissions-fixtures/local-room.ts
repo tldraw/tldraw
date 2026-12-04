@@ -1,4 +1,9 @@
-import { TLPersistentClientSocket, TLSocketRoom } from '@tldraw/sync'
+import {
+	TLPersistentClientSocket,
+	TLSocketRoom,
+	TLSocketStatusChangeEvent,
+	TLSyncErrorCloseEventReason,
+} from '@tldraw/sync'
 import { TLOnBeforeCommit, TLRecord, TLSchema, uniqueId } from 'tldraw'
 
 /**
@@ -10,7 +15,14 @@ export class LocalRoom {
 	readonly room: TLSocketRoom<TLRecord, void>
 	private readonly userIds = new Map<string, string>()
 
-	constructor(opts: { onBeforeCommit?: TLOnBeforeCommit; schema?: TLSchema } = {}) {
+	constructor(
+		private readonly opts: {
+			onBeforeCommit?: TLOnBeforeCommit
+			schema?: TLSchema
+			/** Called before a user connects. Return false to turn the user away. */
+			canConnect?(userId: string): boolean
+		} = {}
+	) {
 		this.room = new TLSocketRoom<TLRecord, void>({
 			schema: opts.schema,
 			onBeforeCommit: opts.onBeforeCommit,
@@ -29,14 +41,25 @@ export class LocalRoom {
 		}
 	}
 
+	/** Close each open session of a user. With a fatal reason, the client does not reconnect. */
+	closeUser(userId: string, fatalReason?: string) {
+		for (const [sessionId, sessionUserId] of this.userIds) {
+			if (sessionUserId === userId) {
+				this.room.closeSession(sessionId, fatalReason)
+			}
+		}
+	}
+
 	/** Connect a client as `userId`. `useSync` calls it through its `connect` option. */
 	connect(userId: string): TLPersistentClientSocket {
 		const sessionId = uniqueId()
-		this.userIds.set(sessionId, userId)
-
 		const toServer = new Set<(event: { data: string }) => void>()
 		const toClient = new Set<(message: any) => void>()
-		const statusListeners = new Set<(event: { status: 'online' | 'offline' }) => void>()
+		const statusListeners = new Set<(event: TLSocketStatusChangeEvent) => void>()
+		const fail = (reason: string) => {
+			client.connectionStatus = 'error'
+			statusListeners.forEach((listener) => listener({ status: 'error', reason }))
+		}
 
 		const client: TLPersistentClientSocket = {
 			connectionStatus: 'offline',
@@ -61,6 +84,13 @@ export class LocalRoom {
 			},
 		}
 
+		// In your app, your server checks this before it accepts the socket
+		if (this.opts.canConnect && !this.opts.canConnect(userId)) {
+			setTimeout(() => fail(TLSyncErrorCloseEventReason.FORBIDDEN))
+			return client
+		}
+
+		this.userIds.set(sessionId, userId)
 		this.room.handleSocketConnect({
 			sessionId,
 			userId,
@@ -77,7 +107,9 @@ export class LocalRoom {
 				send(data) {
 					setTimeout(() => toClient.forEach((listener) => listener(JSON.parse(data))))
 				},
-				close() {},
+				close(_code, reason) {
+					if (reason) setTimeout(() => fail(reason))
+				},
 			},
 		})
 
