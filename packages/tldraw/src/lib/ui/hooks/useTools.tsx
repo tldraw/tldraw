@@ -87,10 +87,11 @@ export interface TLUiToolItem<
 	kbd?: string
 	readonlyOk?: boolean
 	/**
-	 * Whether the user can use the tool, asked with {@link @tldraw/editor#Editor.can}. While it
-	 * returns `false`, the toolbar disables the tool and its shortcut does nothing.
+	 * Whether the tool can be used now, for example whether {@link @tldraw/editor#Editor.can} allows
+	 * it. While it returns `false`, the toolbar disables the tool and its shortcut does nothing. Must
+	 * be pure and read only editor state.
 	 */
-	can?(editor: Editor): boolean
+	isEnabled?(editor: Editor): boolean
 	meta?: {
 		[key: string]: any
 	}
@@ -98,7 +99,7 @@ export interface TLUiToolItem<
 
 /** @internal */
 export function isToolEnabled(editor: Editor, tool: TLUiToolItem) {
-	return tool.can?.(editor) ?? true
+	return tool.isEnabled?.(editor) ?? true
 }
 
 function createOf(type: TLShape['type']) {
@@ -183,7 +184,7 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 				label: messages.toolEraser.id,
 				icon: 'tool-eraser',
 				kbd: 'e',
-				can: (editor) => editor.can('delete-shapes'),
+				isEnabled: (editor) => editor.can('delete-shapes'),
 				onSelect(source) {
 					editor.setCurrentTool('eraser')
 					onToolSelect(source, this)
@@ -194,7 +195,7 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 				label: messages.toolDraw.id,
 				icon: 'tool-pencil',
 				kbd: 'd,b,x',
-				can: createOf('draw'),
+				isEnabled: createOf('draw'),
 				onSelect(source) {
 					editor.setCurrentTool('draw')
 					onToolSelect(source, this)
@@ -211,7 +212,7 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 				},
 				kbd: geo === 'rectangle' ? 'r' : geo === 'ellipse' ? 'o' : undefined,
 				icon: ('geo-' + geo) as TLUiIconType,
-				can: (editor: Editor) =>
+				isEnabled: (editor: Editor) =>
 					editor.can('create-shapes', { shapes: [{ type: 'geo', props: { geo } }] }),
 				onSelect(source: TLUiEventSource) {
 					editor.run(() => {
@@ -238,7 +239,7 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 				label: messages.toolArrow.id,
 				icon: 'tool-arrow',
 				kbd: 'a',
-				can: createOf('arrow'),
+				isEnabled: createOf('arrow'),
 				onSelect(source) {
 					editor.setCurrentTool('arrow')
 					onToolSelect(source, this)
@@ -261,7 +262,7 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 				label: messages.toolLine.id,
 				icon: 'tool-line',
 				kbd: 'l',
-				can: createOf('line'),
+				isEnabled: createOf('line'),
 				onSelect(source) {
 					editor.setCurrentTool('line')
 					onToolSelect(source, this)
@@ -292,7 +293,7 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 				label: messages.toolFrame.id,
 				icon: 'tool-frame',
 				kbd: 'f',
-				can: createOf('frame'),
+				isEnabled: createOf('frame'),
 				onSelect(source) {
 					editor.setCurrentTool('frame')
 					onToolSelect(source, this)
@@ -315,7 +316,7 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 				label: messages.toolText.id,
 				icon: 'tool-text',
 				kbd: 't',
-				can: createOf('text'),
+				isEnabled: createOf('text'),
 				onSelect(source) {
 					editor.setCurrentTool('text')
 					onToolSelect(source, this)
@@ -341,7 +342,7 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 				label: messages.toolMedia.id,
 				icon: 'tool-media',
 				kbd: 'cmd+u,ctrl+u',
-				can: (editor) => editor.can('create-shapes'),
+				isEnabled: (editor) => editor.can('create-shapes'),
 				onSelect(source) {
 					helpers.insertMedia()
 					onToolSelect(source, this, 'media')
@@ -352,7 +353,7 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 				label: messages.toolNote.id,
 				icon: 'tool-note',
 				kbd: 'n',
-				can: createOf('note'),
+				isEnabled: createOf('note'),
 				onSelect(source) {
 					editor.setCurrentTool('note')
 					onToolSelect(source, this)
@@ -383,7 +384,7 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 				id: 'embed',
 				label: messages.toolEmbed.id,
 				icon: 'dot',
-				can: createOf('embed'),
+				isEnabled: createOf('embed'),
 				onSelect(source) {
 					helpers.addDialog({ component: EmbedDialog })
 					onToolSelect(source, this)
@@ -395,7 +396,7 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 				icon: 'tool-highlight',
 				// TODO: pick a better shortcut
 				kbd: 'shift+d',
-				can: createOf('highlight'),
+				isEnabled: createOf('highlight'),
 				onSelect(source) {
 					editor.setCurrentTool('highlight')
 					onToolSelect(source, this)
