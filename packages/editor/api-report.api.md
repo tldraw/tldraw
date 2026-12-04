@@ -2083,6 +2083,9 @@ export function getSvgAsImage(svgString: string, options: {
 }): Promise<Blob | null>;
 
 // @public
+export function getSvgExportPlan(editor: Editor, ids: TLShapeId[], opts?: TLSvgExportOptions): TLSvgExportPlan | undefined;
+
+// @public
 export function getSvgPathFromPoints(points: VecLike[], closed?: boolean): string;
 
 // @public (undocumented)
@@ -2931,6 +2934,12 @@ export function refreshPage(): void;
 // @public (undocumented)
 export function releasePointerCapture(element: Element, event: PointerEvent | React.PointerEvent<Element>): void;
 
+// @public
+export function renderShapesForSvgExport(editor: Editor, plan: TLSvgExportPlan, opts: TLRenderShapesForSvgExportOptions): Promise<{
+    defs: Record<string, ReactElement>;
+    elements: ReactElement[];
+}>;
+
 // @public (undocumented)
 export type RequiredKeys<T, K extends keyof T> = Required<Pick<T, K>> & Omit<T, K>;
 
@@ -3401,6 +3410,13 @@ export interface SvgExportContext {
     readonly scale: number;
     waitUntil(promise: Promise<void>): void;
 }
+
+// @public
+export function SvgExportContextProvider({ context, editor, children, }: {
+    children: ReactNode;
+    context: SvgExportContext;
+    editor: Editor;
+}): JSX.Element;
 
 // @public (undocumented)
 export interface SvgExportDef {
@@ -4680,6 +4696,13 @@ export interface TLRenderingShape {
     util: ShapeUtil;
 }
 
+// @public
+export interface TLRenderShapesForSvgExportOptions {
+    context: SvgExportContext;
+    idPrefix: SafeId;
+    renderShape?(shape: TLShape, context: SvgExportContext): Promise<TLSvgExportShapeParts | undefined> | TLSvgExportShapeParts | undefined;
+}
+
 // @public (undocumented)
 export type TLResizeHandle = SelectionCorner | SelectionEdge;
 
@@ -4915,6 +4938,27 @@ export interface TLSvgExportOptions {
     pixelRatio?: number;
     preserveAspectRatio?: React.SVGAttributes<SVGSVGElement>['preserveAspectRatio'];
     scale?: number;
+}
+
+// @public
+export interface TLSvgExportPlan {
+    backgroundColor: string;
+    bbox: Box;
+    colorMode: 'dark' | 'light';
+    height: number;
+    pixelRatio: null | number;
+    preserveAspectRatio?: string;
+    renderingShapes: TLRenderingShape[];
+    scale: number;
+    singleFrameShapeId: null | TLShapeId;
+    trimPadding: number;
+    width: number;
+}
+
+// @public
+export interface TLSvgExportShapeParts {
+    background?: ReactNode;
+    foreground?: ReactNode;
 }
 
 // @public (undocumented)
