@@ -1,11 +1,19 @@
 import { getBatchKeyMetaEntry } from '@tldraw/dotcom-shared'
 import { applyObjectDiff, diffRecord } from '@tldraw/sync-core'
 import {
+	ArrowShapeArrowheadEndStyle,
 	Box,
 	createShapeId,
 	createTLStore,
 	createUserId,
 	defaultAddFontsFromNode,
+	DefaultColorStyle,
+	DefaultDashStyle,
+	DefaultFontStyle,
+	DefaultHorizontalAlignStyle,
+	DefaultSizeStyle,
+	DefaultTextAlignStyle,
+	DefaultVerticalAlignStyle,
 	defaultBindingUtils,
 	defaultShapeTools,
 	defaultShapeUtils,
@@ -550,6 +558,53 @@ describe('rename, restyle, remove, untangle, resize', () => {
 		])
 		expect(editor.getShape<TLGeoShape>(id('b'))!.props.font).toBe('mono')
 		expect(editor.getShape<TLGeoShape>(id('c'))!.props.font).toBe('mono')
+	})
+
+	// createShape fills omitted styles from the user's last-used ones, so these would follow the style panel.
+	it('gives new shapes tldraw defaults whatever styles the user last picked', () => {
+		editor.setStyleForNextShapes(DefaultColorStyle, 'red')
+		editor.setStyleForNextShapes(DefaultSizeStyle, 'xl')
+		editor.setStyleForNextShapes(DefaultDashStyle, 'dotted')
+		editor.setStyleForNextShapes(DefaultFontStyle, 'mono')
+		editor.setStyleForNextShapes(DefaultHorizontalAlignStyle, 'end')
+		editor.setStyleForNextShapes(DefaultVerticalAlignStyle, 'end')
+		editor.setStyleForNextShapes(DefaultTextAlignStyle, 'end')
+		editor.setStyleForNextShapes(ArrowShapeArrowheadEndStyle, 'none')
+		const result = applyOps(editor, [
+			{ op: 'add', kind: 'box', id: 'box', text: 'box', at: { x: 0, y: 0 } },
+			{ op: 'add', kind: 'note', id: 'memo', text: 'memo', at: { x: 400, y: 0 } },
+			{ op: 'add', kind: 'label', id: 'caption', text: 'caption', at: { x: 0, y: 400 } },
+			{ op: 'connect', id: 'link', from: 'box', to: 'memo' },
+		])
+		expect(result.errors).toEqual([])
+		const props = (s: string) => editor.getShape(id(s))!.props as Record<string, unknown>
+		expect(props('box')).toMatchObject({
+			color: 'black',
+			size: 'm',
+			dash: 'draw',
+			font: 'draw',
+			align: 'middle',
+			verticalAlign: 'middle',
+		})
+		expect(props('memo')).toMatchObject({
+			color: 'yellow',
+			size: 'm',
+			font: 'draw',
+			align: 'middle',
+			verticalAlign: 'middle',
+		})
+		expect(props('caption')).toMatchObject({
+			color: 'black',
+			size: 'm',
+			font: 'draw',
+			textAlign: 'start',
+		})
+		expect(props('link')).toMatchObject({
+			color: 'black',
+			size: 'm',
+			dash: 'draw',
+			arrowheadEnd: 'arrow',
+		})
 	})
 
 	// The editor skips a locked shape without a word, which would otherwise read as done.

@@ -141,6 +141,22 @@ function runMemory(editor: Editor, runId?: string): RunMemory {
 	return memory
 }
 
+/**
+ * Every style prop of a shape type at tldraw's own default. createShape fills any style prop a
+ * caller leaves out from the user's last-used styles, so without this an agent's shapes would
+ * change with whatever the user last picked in the style panel.
+ */
+function defaultStyles<T extends TLShape>(editor: Editor, type: T['type']): Partial<T['props']> {
+	const props: Record<string, unknown> = {}
+	for (const [style, key] of editor.styleProps[type] ?? []) props[key] = style.defaultValue
+	return props as Partial<T['props']>
+}
+
+/** The fields an op was given; a key set to undefined would overwrite the default with nothing. */
+function given<T extends object>(fields: T): { [K in keyof T]?: Exclude<T[K], undefined> } {
+	return Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)) as never
+}
+
 function applyAction(
 	editor: Editor,
 	action: CanvasAction,
@@ -173,11 +189,14 @@ function applyAction(
 				id,
 				meta,
 				props: {
+					...defaultStyles(editor, geometry.type),
 					...geometry.props,
-					color: action.color ?? 'black',
-					size: action.size ?? 'm',
-					dash: action.dash ?? 'draw',
-					...(geometry.type === 'draw' ? { fill: action.fill ?? 'none' } : {}),
+					...given({
+						color: action.color,
+						size: action.size,
+						dash: action.dash,
+						fill: geometry.type === 'draw' ? action.fill : undefined,
+					}),
 				},
 			} as TLShapePartial)
 			created(id)
@@ -222,11 +241,14 @@ function applyAction(
 				y: action.y,
 				meta,
 				props: {
+					...defaultStyles<TLTextShape>(editor, 'text'),
+					...given({
+						color: action.color,
+						size: action.size,
+						font: action.font,
+						textAlign: action.textAlign,
+					}),
 					richText: toRichText(action.text),
-					color: action.color ?? 'black',
-					size: action.size ?? 'm',
-					...(action.font ? { font: action.font } : {}),
-					...(action.textAlign ? { textAlign: action.textAlign } : {}),
 					autoSize: true,
 				},
 			})
@@ -242,16 +264,19 @@ function applyAction(
 				y: action.y,
 				meta,
 				props: {
-					geo: action.geo,
+					...defaultStyles<TLGeoShape>(editor, 'geo'),
+					...given({
+						geo: action.geo,
+						color: action.color,
+						fill: action.fill,
+						dash: action.dash,
+						size: action.size,
+						font: action.font,
+						align: action.textAlign ?? action.align,
+						verticalAlign: action.verticalAlign,
+					}),
 					w: Math.max(1, action.w),
 					h: Math.max(1, action.h),
-					color: action.color ?? 'black',
-					fill: action.fill ?? 'none',
-					dash: action.dash ?? 'draw',
-					size: action.size ?? 'm',
-					...(action.font ? { font: action.font } : {}),
-					...(action.textAlign || action.align ? { align: action.textAlign ?? action.align } : {}),
-					...(action.verticalAlign ? { verticalAlign: action.verticalAlign } : {}),
 					richText: toRichText(action.text ?? ''),
 				},
 			})
@@ -267,11 +292,14 @@ function applyAction(
 				y: action.y,
 				meta,
 				props: {
-					richText: toRichText(action.text),
+					...defaultStyles<TLNoteShape>(editor, 'note'),
+					...given({
+						font: action.font,
+						align: action.textAlign,
+						verticalAlign: action.verticalAlign,
+					}),
 					color: action.color ?? 'yellow',
-					...(action.font ? { font: action.font } : {}),
-					...(action.textAlign ? { align: action.textAlign } : {}),
-					...(action.verticalAlign ? { verticalAlign: action.verticalAlign } : {}),
+					richText: toRichText(action.text),
 				},
 			})
 			created(id)
@@ -290,9 +318,9 @@ function applyAction(
 				meta,
 				props: {
 					start: { x: 0, y: 0 },
+					...defaultStyles<TLArrowShape>(editor, 'arrow'),
+					...given({ color: action.color, dash: action.dash }),
 					end: { x: to.point.x - from.point.x, y: to.point.y - from.point.y },
-					color: action.color ?? 'black',
-					dash: action.dash ?? 'draw',
 					richText: toRichText(action.text ?? ''),
 				},
 			})
