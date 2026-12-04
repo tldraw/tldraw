@@ -5979,11 +5979,11 @@ export interface TLUiToolbarToggleItemProps extends React_3.HTMLAttributes<HTMLB
 
 // @public (undocumented)
 export interface TLUiToolItem<TranslationKey extends string = string, IconType extends string = string> {
-    can?(editor: Editor): boolean;
     // (undocumented)
     icon: IconType | TLUiIconJsx;
     // (undocumented)
     id: string;
+    isEnabled?(editor: Editor): boolean;
     kbd?: string;
     // (undocumented)
     label: TranslationKey;
