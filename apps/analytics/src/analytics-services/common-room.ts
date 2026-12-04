@@ -5,19 +5,45 @@ import { AnalyticsService } from './analytics-service'
 import { posthogService } from './posthog'
 
 const COMMON_ROOM_ENABLED_HOSTNAMES = ['tldraw.dev']
+const PENDING_REVOCATIONS = 'tl_copy_revocations'
+const MAX_OUTBOX = 20
+
+interface Outgoing {
+	body: string
+	fallbackBody?: string
+	revocation: boolean
+	shouldDeliver(): boolean
+}
 
 class CommonRoomAnalyticsService extends AnalyticsService {
 	private configured = false
 	private copyVisitorId: string | undefined
 	private generation = 0
 	private tracker = new CommonRoomTracker()
+	/** Unsent receipts and revocations wait here for the next event, never for a timer. */
+	private outbox: Outgoing[] = []
+	private inFlight = new Set<Outgoing>()
+	private listening = false
 
 	override initialize() {
 		this.configured = COMMON_ROOM_ENABLED_HOSTNAMES.includes(window.location.hostname)
+		if (!this.configured) return
+		// A revocation that couldn't be sent before the last page closed is due on this load.
+		this.outbox = this.loadRevocations().map((body) => ({
+			body,
+			revocation: true,
+			shouldDeliver: () => true,
+		}))
+		if (!this.listening) {
+			this.listening = true
+			window.addEventListener('online', () => this.flush())
+		}
+		this.flush()
 	}
 
 	override enable() {
 		if (!this.configured || this.isEnabled) return
+		this.flush()
 		const saved = Cookies.get('tl_copy_visitor')
 		this.copyVisitorId = isProspectId(saved) ? saved : crypto.randomUUID()
 		this.saveCopyVisitorId()
@@ -80,15 +106,16 @@ class CommonRoomAnalyticsService extends AnalyticsService {
 
 	private revokeCopyIdentity() {
 		if (!this.copyVisitorId) return
-		// Revocation retries must survive tracking withdrawal or a change of visitor.
-		void this.deliver(
-			JSON.stringify({
+		// Revocations must survive tracking withdrawal or a change of visitor, and go first.
+		this.queue({
+			body: JSON.stringify({
 				event: 'revoke_copy_identity',
 				visitor_id: this.copyVisitorId,
 				timestamp: new Date().toISOString(),
 			}),
-			() => true
-		)
+			revocation: true,
+			shouldDeliver: () => true,
+		})
 	}
 
 	getCopyVisitorId(): string | undefined {
@@ -105,45 +132,107 @@ class CommonRoomAnalyticsService extends AnalyticsService {
 			analytics_consent: true,
 			...copyEventMetadata(data),
 		}
-		const body = JSON.stringify(identity ? { ...receipt, identity } : receipt)
 		const generation = this.generation
-		void this.deliver(
-			body,
-			() => this.isEnabled && generation === this.generation,
-			identity ? JSON.stringify(receipt) : undefined
-		)
+		this.queue({
+			body: JSON.stringify(identity ? { ...receipt, identity } : receipt),
+			fallbackBody: identity ? JSON.stringify(receipt) : undefined,
+			revocation: false,
+			shouldDeliver: () => this.isEnabled && generation === this.generation,
+		})
 	}
 
-	private async deliver(body: string, shouldDeliver: () => boolean, fallbackBody?: string) {
-		const send = () =>
+	private queue(item: Outgoing) {
+		if (item.revocation) this.outbox.unshift(item)
+		else this.outbox.push(item)
+		// Bound memory if the receiver stays unreachable; the oldest copy receipt goes first.
+		while (this.outbox.length > MAX_OUTBOX) {
+			const oldestCopy = this.outbox.findIndex((pending) => !pending.revocation)
+			this.outbox.splice(oldestCopy === -1 ? this.outbox.length - 1 : oldestCopy, 1)
+		}
+		this.saveRevocations()
+		this.flush()
+	}
+
+	/**
+	 * Send everything pending that isn't already on its way. Each item is sent straight away; one
+	 * that fails waits for the next event that shows delivery may now work: a new copy or
+	 * revocation, a page view, consent, the browser coming back online or, for revocations, the
+	 * next page load. A retry reuses the original serialized body.
+	 */
+	private flush() {
+		for (const item of [...this.outbox]) void this.attempt(item)
+	}
+
+	private async attempt(item: Outgoing) {
+		if (this.inFlight.has(item)) return
+		if (!item.shouldDeliver()) return this.remove(item)
+		this.inFlight.add(item)
+		try {
+			if (await this.send(item)) this.remove(item)
+		} finally {
+			this.inFlight.delete(item)
+		}
+	}
+
+	private remove(item: Outgoing) {
+		const index = this.outbox.indexOf(item)
+		if (index !== -1) this.outbox.splice(index, 1)
+		if (item.revocation) this.saveRevocations()
+	}
+
+	/** True once settled (accepted or permanently rejected); false to wait for the next event. */
+	private async send(item: Outgoing) {
+		const post = () =>
 			fetch('/api/website-events', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body,
+				body: item.body,
 				keepalive: true,
 				signal: AbortSignal.timeout(5000),
 			})
-		for (let attempt = 0; attempt < 3; attempt++) {
-			if (!shouldDeliver()) return
-			try {
-				let response = await send()
-				if (response.status === 400 && fallbackBody !== undefined) {
-					// Older receivers reject the optional identity field; preserve the copy receipt.
-					body = fallbackBody
-					fallbackBody = undefined
-					if (!shouldDeliver()) return
-					response = await send()
-				}
-				if (response.ok || (response.status < 500 && response.status !== 429)) return
-			} catch {
-				/* A retry reuses the original serialized receipt or revocation. */
+		try {
+			let response = await post()
+			if (response.status === 400 && item.fallbackBody !== undefined) {
+				// Older receivers reject the optional identity field; preserve the copy receipt.
+				item.body = item.fallbackBody
+				item.fallbackBody = undefined
+				if (!item.shouldDeliver()) return true
+				response = await post()
 			}
-			if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 1000 * 2 ** attempt))
+			return response.ok || (response.status < 500 && response.status !== 429)
+		} catch {
+			return false
+		}
+	}
+
+	private loadRevocations(): string[] {
+		// This hosted bundle has no @tldraw/utils; both storage helpers here catch their own failures.
+		try {
+			// eslint-disable-next-line tldraw/no-direct-storage
+			const saved: unknown = JSON.parse(localStorage.getItem(PENDING_REVOCATIONS) ?? '[]')
+			return Array.isArray(saved)
+				? saved.filter((body): body is string => typeof body === 'string').slice(0, MAX_OUTBOX)
+				: []
+		} catch {
+			return []
+		}
+	}
+
+	private saveRevocations() {
+		try {
+			const bodies = this.outbox.filter((item) => item.revocation).map((item) => item.body)
+			// eslint-disable-next-line tldraw/no-direct-storage
+			if (bodies.length) localStorage.setItem(PENDING_REVOCATIONS, JSON.stringify(bodies))
+			// eslint-disable-next-line tldraw/no-direct-storage
+			else localStorage.removeItem(PENDING_REVOCATIONS)
+		} catch {
+			/* Storage can be unavailable; this page's own events still flush the outbox. */
 		}
 	}
 
 	override trackPageview() {
 		this.tracker.page()
+		this.flush()
 	}
 
 	override trackFormSubmission(data: {
