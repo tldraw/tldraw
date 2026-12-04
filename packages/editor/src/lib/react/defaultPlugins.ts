@@ -3,6 +3,7 @@ import { domFocusPlugin } from '@tldraw/core'
 import { domImageExportPlugin } from '@tldraw/core'
 import { domTextMeasurementPlugin } from '@tldraw/core'
 import { domFontsPlugin } from '@tldraw/core'
+import { keyboardShortcutsPlugin } from '@tldraw/core'
 import { createCorePlugins } from '@tldraw/core'
 import type { TLPlugin } from '@tldraw/core'
 import { reactRenderingPlugins } from './reactRenderingPlugins'
@@ -10,7 +11,7 @@ import { reactRenderingPlugins } from './reactRenderingPlugins'
 /**
  * Create the plugins that `new Editor()` and `<TldrawEditor>` install when you pass no `plugins`.
  * They are the core plugins from {@link @tldraw/core#createCorePlugins}, plus the browser and React layer: a
- * frame loop, DOM text measurement, focus and fonts, image export, and React rendering and SVG
+ * frame loop, DOM text measurement, focus and fonts, keyboard shortcuts, image export, and React rendering and SVG
  * export. A package can add to them with `registerDefaultPlugins`: the `tldraw` entry adds its shape
  * views.
  *
@@ -37,6 +38,7 @@ export function createDefaultPlugins(): TLPlugin[] {
 		domTextMeasurementPlugin,
 		domFocusPlugin,
 		domFontsPlugin,
+		keyboardShortcutsPlugin,
 		domImageExportPlugin,
 		...reactRenderingPlugins,
 		...registeredDefaultPlugins,

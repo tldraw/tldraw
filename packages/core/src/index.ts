@@ -6,6 +6,17 @@ export {
 	domFocusPlugin,
 	type TLContainerFocus,
 } from './lib/plugins/builtin/domFocus'
+export {
+	beforeCommandSlot,
+	commandSlot,
+	commandsCapability,
+	commandsPlugin,
+	keybindingSlot,
+	type TLCommand,
+	type TLCommandSource,
+	type TLCommands,
+	type TLKeybinding,
+} from './lib/plugins/builtin/commands'
 export { domImageExportPlugin } from './lib/plugins/builtin/domImageExport'
 export { domTextMeasurementPlugin } from './lib/plugins/builtin/domTextMeasurement'
 export {
@@ -76,6 +87,17 @@ export { deepLinksCapability, deepLinksPlugin } from './lib/plugins/builtin/deep
 export { ShapeArranger } from './lib/plugins/builtin/ShapeArranger'
 export { editingCapability, editingPlugin } from './lib/plugins/builtin/editing'
 export { EditingController } from './lib/plugins/builtin/EditingController'
+export {
+	areShortcutsDisabled,
+	isShortcutContextBlocked,
+	keyboardShortcutsCapability,
+	keyboardShortcutsPlugin,
+	parseKbd,
+	splitKbd,
+	type KbdHandler,
+	type ParsedKbd,
+	type TLKeyboardShortcuts,
+} from './lib/plugins/builtin/keyboardShortcuts'
 export { selectionCapability, selectionPlugin } from './lib/plugins/builtin/selection'
 export { SelectionController } from './lib/plugins/builtin/SelectionController'
 export {

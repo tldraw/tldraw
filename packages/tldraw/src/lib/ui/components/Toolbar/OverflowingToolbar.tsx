@@ -1,10 +1,11 @@
 import {
 	activeElementShouldCaptureKeys,
+	areShortcutsDisabled,
 	assert,
 	defineMessages,
+	tlmenus,
 	modulate,
 	preventDefault,
-	tlmenus,
 	useEditor,
 	useEvent,
 	useUniqueSafeId,
@@ -13,7 +14,6 @@ import classNames from 'classnames'
 import { createContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { PORTRAIT_BREAKPOINT } from '../../constants'
 import { useBreakpoint } from '../../context/breakpoints'
-import { areShortcutsDisabled } from '../../hooks/useKeyboardShortcuts'
 import { useTranslation } from '../../hooks/useTranslation/useTranslation'
 import { TldrawUiButtonIcon } from '../primitives/Button/TldrawUiButtonIcon'
 import { TldrawUiColumn, TldrawUiRow } from '../primitives/layout'

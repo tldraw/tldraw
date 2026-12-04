@@ -149,6 +149,9 @@ export function areAnglesCompatible(a: number, b: number): boolean;
 // @internal
 export function areShapesContentEqual(a: TLShape, b: TLShape): boolean;
 
+// @internal
+export function areShortcutsDisabled(editor: Editor): {};
+
 // @public
 export abstract class AssetUtil<Asset extends TLAsset = TLAsset> {
     constructor(editor: Editor);
@@ -225,6 +228,9 @@ export interface BatchMeasurementRequest {
     // (undocumented)
     opts: TLMeasureTextOpts;
 }
+
+// @public
+export const beforeCommandSlot: TLSlot<TLPipe<boolean, [TLCommand, string]>>;
 
 // @public
 export interface BindingOnChangeOptions<Binding extends TLBinding = TLBinding> {
@@ -632,6 +638,17 @@ export class CollaboratorsManager {
 // @public
 export const collaboratorsPlugin: TLPlugin<    {}, {}, {
 collaborators: TLCapability<CollaboratorsManager>;
+}>;
+
+// @public (undocumented)
+export const commandsCapability: TLCapability<TLCommands>;
+
+// @public
+export const commandSlot: TLSlot<TLCommand>;
+
+// @public
+export const commandsPlugin: TLPlugin<    {}, {}, {
+commands: TLCapability<TLCommands>;
 }>;
 
 // @public (undocumented)
@@ -2579,6 +2596,25 @@ export function isAccelKey(e: {
 // @public
 export function isSafeFloat(n: number): boolean;
 
+// @internal
+export function isShortcutContextBlocked(editor: Editor): unknown;
+
+// @public (undocumented)
+export type KbdHandler = (event: KeyboardEvent) => void;
+
+// @public
+export const keybindingSlot: TLSlot<TLKeybinding>;
+
+// @public (undocumented)
+export const keyboardShortcutsCapability: TLCapability<TLKeyboardShortcuts>;
+
+// @public
+export const keyboardShortcutsPlugin: TLPlugin<    {
+commands: TLCapability<TLCommands>;
+}, {}, {
+keyboardShortcuts: TLCapability<TLKeyboardShortcuts>;
+}>;
+
 // @public
 export function kickoutOccludedShapes(editor: Editor, shapeIds: TLShapeId[], opts?: {
     filter?(parent: TLShape): boolean;
@@ -2864,6 +2900,23 @@ pages: TLCapability<PageController>;
 
 // @public
 export function parseDeepLinkString(deepLinkString: string): TLDeepLink;
+
+// @internal (undocumented)
+export interface ParsedKbd {
+    // (undocumented)
+    alt: boolean;
+    // (undocumented)
+    ctrl: boolean;
+    // (undocumented)
+    key: string;
+    // (undocumented)
+    meta: boolean;
+    // (undocumented)
+    shift: boolean;
+}
+
+// @internal (undocumented)
+export function parseKbd(kbd: string): ParsedKbd[];
 
 // @public (undocumented)
 export type PerfectDashTerminal = 'none' | 'outset' | 'skip';
@@ -3499,6 +3552,9 @@ export const spatialIndexPlugin: TLPlugin<    {}, {}, {
 spatialIndex: TLCapability<SpatialIndexManager>;
 }>;
 
+// @internal
+export function splitKbd(key: string): string[];
+
 // @public (undocumented)
 export class Stadium2d extends Geometry2d {
     constructor(config: Omit<Geometry2dOptions, 'isClosed'> & {
@@ -3892,6 +3948,29 @@ export interface TLClipboardWriteInfo {
     // (undocumented)
     readonly source: 'menu' | 'native';
 }
+
+// @public
+export interface TLCommand {
+    can?(): boolean;
+    // (undocumented)
+    id: string;
+    label: string;
+    readonlyOk?: boolean;
+    // (undocumented)
+    run(source: TLCommandSource): void;
+}
+
+// @public
+export interface TLCommands {
+    can(id: string): boolean;
+    get(id: string): TLCommand | undefined;
+    getKeybindings(id: string): readonly TLKeybinding[];
+    list(): readonly TLCommand[];
+    run(id: string, source?: TLCommandSource): boolean;
+}
+
+// @public
+export type TLCommandSource = string;
 
 // @public (undocumented)
 export type TLCompleteEvent = (info: TLCompleteEventInfo) => void;
@@ -4338,6 +4417,11 @@ export interface TLEventMap {
     // (undocumented)
     change: [HistoryEntry<TLRecord>];
     // (undocumented)
+    command: [{
+        id: string;
+        source: string;
+    }];
+    // (undocumented)
     crash: [{
         error: unknown;
     }];
@@ -4611,6 +4695,14 @@ export interface TLInterruptEventInfo {
     type: 'misc';
 }
 
+// @public
+export interface TLKeybinding {
+    // (undocumented)
+    command: string;
+    // (undocumented)
+    keys: string;
+}
+
 // @public (undocumented)
 export type TLKeyboardEvent = (info: TLKeyboardEventInfo) => void;
 
@@ -4624,6 +4716,11 @@ export type TLKeyboardEventInfo = TLBaseEventInfo & {
 
 // @public (undocumented)
 export type TLKeyboardEventName = 'key_down' | 'key_repeat' | 'key_up';
+
+// @public
+export interface TLKeyboardShortcuts {
+    register(keys: string, onKeyDown?: KbdHandler, onKeyUp?: KbdHandler): () => void;
+}
 
 // @public
 export interface TLLoadSessionStateSnapshotOptions {

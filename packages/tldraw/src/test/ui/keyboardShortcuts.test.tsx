@@ -1,12 +1,15 @@
 import { act, screen } from '@testing-library/react'
 import {
 	BaseFrameLikeShapeUtil,
+	cameraCapability,
 	createShapeId,
 	Editor,
 	RecordProps,
 	T,
 	TLAnyShapeUtilConstructor,
 	TLShapeId,
+	ParsedKbd,
+	parseKbd,
 } from '@tldraw/editor'
 import { useEffect } from 'react'
 import { vi } from 'vitest'
@@ -15,12 +18,7 @@ import { DefaultKeyboardShortcutsDialogContent } from '../../lib/ui/components/K
 import { TldrawUiMenuContextProvider } from '../../lib/ui/components/primitives/menus/TldrawUiMenuContext'
 import { TLUiActionItem, useActions } from '../../lib/ui/context/actions'
 import { useDialogs } from '../../lib/ui/context/dialogs'
-import {
-	getHotkeysStringFromKbd,
-	ParsedKbd,
-	parseKbd,
-	SKIP_KBDS,
-} from '../../lib/ui/hooks/useKeyboardShortcuts'
+import { getHotkeysStringFromKbd, SKIP_KBDS } from '../../lib/ui/hooks/useKeyboardShortcuts'
 import { useTools } from '../../lib/ui/hooks/useTools'
 import { TLUiOverrides } from '../../lib/ui/overrides'
 import {
@@ -444,8 +442,12 @@ describe('shifted number-row shortcuts across keyboard layouts', () => {
 		const { editor } = await setupFocusedEditor()
 		// zoom-to-100 is disabled at 100%.
 		act(() => editor.setCamera({ x: 0, y: 0, z: 2 }))
-		const resetZoom = vi.spyOn(editor, 'resetZoom').mockImplementation(() => editor)
-		const zoomIn = vi.spyOn(editor, 'zoomIn').mockImplementation(() => editor)
+		const resetZoom = vi
+			.spyOn(editor.plugins.get(cameraCapability), 'resetZoom')
+			.mockImplementation(() => editor)
+		const zoomIn = vi
+			.spyOn(editor.plugins.get(cameraCapability), 'zoomIn')
+			.mockImplementation(() => editor)
 
 		keydown(editor, { key, code: 'Digit0', shiftKey: true })
 
@@ -455,7 +457,9 @@ describe('shifted number-row shortcuts across keyboard layouts', () => {
 
 	it('still fires zoom-out for an unshifted number-row symbol (AZERTY types - on Digit6)', async () => {
 		const { editor } = await setupFocusedEditor()
-		const zoomOut = vi.spyOn(editor, 'zoomOut').mockImplementation(() => editor)
+		const zoomOut = vi
+			.spyOn(editor.plugins.get(cameraCapability), 'zoomOut')
+			.mockImplementation(() => editor)
 
 		keydown(editor, { key: '-', code: 'Digit6' })
 

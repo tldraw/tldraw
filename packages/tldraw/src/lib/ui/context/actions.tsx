@@ -14,6 +14,7 @@ import {
 	TLVideoShape,
 	Vec,
 	approximately,
+	commandsCapability,
 	compact,
 	fetch,
 	kickoutOccludedShapes,
@@ -62,7 +63,7 @@ import {
 import { isActionRunnable } from './action-state'
 import { useBreakpoint } from './breakpoints'
 import { useTldrawUiComponents } from './components'
-import { TLUiEventSource, useUiEvents } from './events'
+import { TLUiEventHandler, TLUiEventSource, useUiEvents } from './events'
 
 // The action labels, declared so they reach the catalog. An action's `label` is data the menu
 // components translate, not an element, so these can't be `<F>`; referencing the descriptor's id
@@ -350,6 +351,18 @@ type DefaultActionItem = TLUiActionItem<TLUiTranslationKey, TLUiIconType>
 
 const EMPTY_CONTRIBUTIONS: readonly never[] = []
 
+// The UI event that each built-in command records. Event names predate commands, so some differ
+// from the command id.
+const COMMAND_EVENTS: Record<string, (track: TLUiEventHandler, source: TLUiEventSource) => void> = {
+	undo: (track, source) => track('undo', { source }),
+	redo: (track, source) => track('redo', { source }),
+	'select-all': (track, source) => track('select-all-shapes', { source }),
+	'zoom-in': (track, source) => track('zoom-in', { source, towardsCursor: false }),
+	'zoom-out': (track, source) => track('zoom-out', { source, towardsCursor: false }),
+	'zoom-to-100': (track, source) => track('reset-zoom', { source }),
+	'zoom-to-fit': (track, source) => track('zoom-to-fit', { source }),
+}
+
 function makeActions(actions: TLUiActionItem[]) {
 	return Object.fromEntries(actions.map((action) => [action.id, action])) as TLUiActionsContextType
 }
@@ -420,6 +433,27 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 		() => _editor?.plugins.list(uiActionItemsSlot) ?? EMPTY_CONTRIBUTIONS,
 		[_editor]
 	)
+	const commands = _editor?.plugins.getOptional(commandsCapability)
+	const commandEntries = useValue(
+		'ui commands',
+		() =>
+			commands?.list().map((command) => ({
+				command,
+				keys: commands.getKeybindings(command.id).map((binding) => binding.keys),
+			})) ?? EMPTY_CONTRIBUTIONS,
+		[commands]
+	)
+
+	// The UI's analytics for commands, from wherever they run: menus, buttons or key bindings.
+	React.useEffect(() => {
+		if (!_editor) return
+		const onCommand = ({ id, source }: { id: string; source: string }) => {
+			const track = COMMAND_EVENTS[id]
+			if (track) track(trackEvent, source as TLUiEventSource)
+		}
+		_editor.on('command', onCommand)
+		return () => void _editor.off('command', onCommand)
+	}, [_editor, trackEvent])
 
 	// should this be a useMemo? looks like it doesn't actually deref any reactive values
 	const actions = React.useMemo<TLUiActionsContextType>(() => {
@@ -511,6 +545,31 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 			)
 		}
 
+		// A command from a core plugin, presented as an action. The command owns what it does and
+		// when it can run. This entry only adds how the UI shows it. Its key bindings run in the
+		// keyboard shortcuts plugin, so `kbd` here is only for display.
+		function commandAction(
+			id: string,
+			presentation: Omit<Partial<DefaultActionItem>, 'id' | 'onSelect'>
+		): DefaultActionItem[] {
+			const entry = commandEntries.find((e) => e.command.id === id)
+			if (!commands || !entry) return []
+			const { command, keys } = entry
+			return [
+				{
+					id,
+					label: command.label as TLUiTranslationKey,
+					kbd: keys.length ? keys.join(',') : undefined,
+					readonlyOk: !!command.readonlyOk,
+					isEnabled: () => commands.can(id),
+					onSelect(source) {
+						commands.run(id, source)
+					},
+					...presentation,
+				},
+			]
+		}
+
 		const ctx: TLUiActionItemsContext = { editor, helpers, trackEvent }
 		const contributed = new Map<string, TLUiActionItem>()
 		for (const item of contributions.flatMap((items) => items(ctx))) {
@@ -562,32 +621,16 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 				},
 			},
 			...pluginAction('insert-media'),
-			{
-				id: 'undo',
-				isEnabled: (editor) => editor.getCanUndo(),
+			...commandAction('undo', {
 				label: messages.actionUndo.id,
 				icon: 'undo',
-				kbd: 'cmd+z,ctrl+z',
-				readonlyOk: false,
 				commandPalette: { group: 'edit' },
-				onSelect(source) {
-					trackEvent('undo', { source })
-					editor.undo()
-				},
-			},
-			{
-				id: 'redo',
-				isEnabled: (editor) => editor.getCanRedo(),
+			}),
+			...commandAction('redo', {
 				label: messages.actionRedo.id,
 				icon: 'redo',
-				kbd: 'cmd+shift+z,ctrl+shift+z',
-				readonlyOk: false,
 				commandPalette: { group: 'edit' },
-				onSelect(source) {
-					trackEvent('redo', { source })
-					editor.redo()
-				},
-			},
+			}),
 			{
 				id: 'export-as-svg',
 				isEnabled: hasShapesOnPage,
@@ -1202,27 +1245,10 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 					)
 				},
 			},
-			{
-				id: 'select-all',
-				isEnabled: hasShapesOnPage,
+			...commandAction('select-all', {
 				label: messages.actionSelectAll.id,
-				kbd: 'cmd+a,ctrl+a',
-				readonlyOk: true,
 				commandPalette: { group: 'edit' },
-				onSelect(source) {
-					editor.run(() => {
-						if (!editor.isIn('select')) {
-							editor.complete()
-							editor.setCurrentTool('select')
-						}
-
-						trackEvent('select-all-shapes', { source })
-
-						editor.markHistoryStoppingPoint('select all kbd')
-						editor.selectAll()
-					})
-				},
-			},
+			}),
 			{
 				id: 'select-none',
 				isEnabled: canApplySelection,
@@ -1288,19 +1314,10 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 					})
 				},
 			},
-			{
-				id: 'zoom-in',
+			...commandAction('zoom-in', {
 				label: messages.actionZoomIn.id,
-				kbd: 'cmd+=,ctrl+=,=',
-				readonlyOk: true,
 				commandPalette: { group: 'view' },
-				onSelect(source) {
-					trackEvent('zoom-in', { source, towardsCursor: false })
-					editor.zoomIn(undefined, {
-						animation: { duration: editor.options.animationMediumMs },
-					})
-				},
-			},
+			}),
 			{
 				id: 'zoom-in-on-cursor',
 				label: messages.actionZoomIn.id,
@@ -1314,19 +1331,10 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 					})
 				},
 			},
-			{
-				id: 'zoom-out',
+			...commandAction('zoom-out', {
 				label: messages.actionZoomOut.id,
-				kbd: 'cmd+-,ctrl+-,-',
-				readonlyOk: true,
 				commandPalette: { group: 'view' },
-				onSelect(source) {
-					trackEvent('zoom-out', { source, towardsCursor: false })
-					editor.zoomOut(undefined, {
-						animation: { duration: editor.options.animationMediumMs },
-					})
-				},
-			},
+			}),
 			{
 				id: 'zoom-out-on-cursor',
 				label: messages.actionZoomOut.id,
@@ -1340,33 +1348,15 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 					})
 				},
 			},
-			{
-				id: 'zoom-to-100',
-				isEnabled: (editor) => editor.getEfficientZoomLevel() !== 1,
+			...commandAction('zoom-to-100', {
 				label: messages.actionZoomTo100.id,
 				icon: 'reset-zoom',
-				kbd: 'shift+0',
-				readonlyOk: true,
 				commandPalette: { group: 'view' },
-				onSelect(source) {
-					trackEvent('reset-zoom', { source })
-					editor.resetZoom(undefined, {
-						animation: { duration: editor.options.animationMediumMs },
-					})
-				},
-			},
-			{
-				id: 'zoom-to-fit',
-				isEnabled: hasShapesOnPage,
+			}),
+			...commandAction('zoom-to-fit', {
 				label: messages.actionZoomToFit.id,
-				kbd: 'shift+1',
-				readonlyOk: true,
 				commandPalette: { group: 'view' },
-				onSelect(source) {
-					trackEvent('zoom-to-fit', { source })
-					editor.zoomToFit({ animation: { duration: editor.options.animationMediumMs } })
-				},
-			},
+			}),
 			{
 				id: 'zoom-to-selection',
 				isEnabled: canApplySelection,
@@ -2096,6 +2086,8 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 		components,
 		breakpointAtom,
 		contributions,
+		commands,
+		commandEntries,
 	])
 
 	return (

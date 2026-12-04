@@ -2,6 +2,7 @@
 import { cameraPlugin } from './builtin/camera'
 import { clickDetectionPlugin } from './builtin/clickDetection'
 import { collaboratorsPlugin } from './builtin/collaborators'
+import { commandsPlugin } from './builtin/commands'
 import { contentTransferPlugin } from './builtin/contentTransfer'
 import { deepLinksPlugin } from './builtin/deepLinks'
 import { duplicationPlugin } from './builtin/duplication'
@@ -27,8 +28,8 @@ import { userPreferencesPlugin } from './builtin/userPreferences'
 import type { TLPlugin } from './plugin'
 
 /**
- * Create the plugins that give the editor its standard behavior without a DOM or React: user
- * preferences and themes, the camera, event dispatch, input state and click detection, hit
+ * Create the plugins that give the editor its standard behavior without a DOM or React: commands,
+ * user preferences and themes, the camera, event dispatch, input state and click detection, hit
  * testing, snapping, shape arrangement and animation, styles, content transfer, selection,
  * editing, scribbles, edge scrolling, overlays, collaborators, performance events and external
  * content.
@@ -46,6 +47,7 @@ import type { TLPlugin } from './plugin'
  */
 export function createCorePlugins(): TLPlugin[] {
 	return [
+		commandsPlugin,
 		userPreferencesPlugin,
 		themesPlugin,
 		cameraPlugin,

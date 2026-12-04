@@ -85,6 +85,14 @@ In `tldraw`, each default shape is split this way. For example, `HighlightShapeU
 2. Let the `tldraw` shape utils import `@tldraw/core` instead of `@tldraw/editor`, so that a headless app can use them without React.
 3. Lift more of the editor the same way.
 
+## Commands
+
+A command is something the user can do, with no UI: `undo`, `select-all`, `zoom-in`. The plugin that owns the behavior contributes the command to `commandSlot`, with an id, a label key, `run(source)` and an optional `can()`. It contributes the default keys to `keybindingSlot`. `commandsPlugin` holds them, and everything runs them by id through `commandsCapability`: menus, buttons, the command palette, `keyboardShortcutsPlugin` and code. `run` checks `can` and readonly, then `beforeCommandSlot`, which can cancel the command, then runs it and emits `command` on the editor.
+
+`keyboardShortcutsPlugin` is a DOM plugin in `createDefaultPlugins`, so an app that replaces the tldraw UI keeps the command shortcuts. This means `<TldrawEditor>` with the default plugins now has them too. To turn them off, filter out the `keyboardShortcuts` plugin. It owns the editor's only shortcut listener. The tldraw UI registers its remaining action and tool shortcuts into it.
+
+So far `undo`, `redo`, `select-all` and the zoom commands are commands. In the tldraw UI, their action entries only add presentation, such as an icon and a command palette group, and delegate to the command. The other actions are still UI actions. The UI records its analytics for commands from the `command` event, because a command can run without the UI. If `overrides.actions` or a `uiActionItemsSlot` contribution replaces one of these actions, menus use the replacement, but its keys still run the command.
+
 ## Shapes and tools in `tldraw`
 
 `packages/tldraw` declares each default shape as a plugin, in `defaultShapePlugins`. A shape plugin has the shape util, the tool that creates the shape, and the bindings that the shape owns, so the `arrowShape` plugin also has the arrow binding. `defaultToolPlugins` has the tools that do not create a shape: select, hand, eraser, laser and zoom. `createTldrawPlugins()` is `createDefaultPlugins()` plus both lists, and `<Tldraw>` and `TestEditor` install it when they get no `plugins`.
@@ -108,6 +116,7 @@ The shape utils still import React for their components, so the shape plugins ar
 | The state chart                                                 | core                                                       | tools come from plugins and options |
 | Rendering shapes and culling                                    | core                                                       |                                     |
 | User preferences                                                | core plugin                                                | `userPreferencesPlugin`             |
+| Commands, and the undo and redo commands                        | core plugin                                                | `commandsPlugin`                    |
 | Themes                                                          | core plugin                                                | `themesPlugin`                      |
 | Camera, viewport, zooming, animation, following                 | core plugin                                                | `cameraPlugin`                      |
 | Event dispatch: batching, panning, pinch, wheel, modifier keys  | core plugin                                                | `eventDispatchPlugin`               |
@@ -133,6 +142,7 @@ The shape utils still import React for their components, so the shape plugins ar
 | Text measurement                                                | DOM plugin, or `approximateTextMeasurementPlugin` headless | `domTextMeasurementPlugin`          |
 | Fonts                                                           | DOM plugin                                                 | `domFontsPlugin`                    |
 | Container focus                                                 | DOM plugin                                                 | `domFocusPlugin`                    |
+| Keyboard shortcuts for commands                                 | DOM plugin                                                 | `keyboardShortcutsPlugin`           |
 | Frame loop                                                      | DOM plugin                                                 | `animationFrameTickPlugin`          |
 | Image export                                                    | DOM plugin                                                 | `domImageExportPlugin`              |
 | SVG export and group rendering                                  | React plugins                                              | `reactRenderingPlugins`             |
