@@ -637,10 +637,8 @@ li.examples__sidebar__item {
 	display: flex;
 	align-items: center;
 	flex: 0 0 auto;
-	box-sizing: border-box;
 	min-height: 40px;
 	padding: 0 0 0 12px;
-	border-bottom: 1px solid hsl(0, 0%, 0%, 10%);
 	color: hsl(0, 0%, 18%);
 }
 
@@ -698,11 +696,13 @@ li.examples__sidebar__item {
 	user-select: text;
 	-webkit-user-select: text;
 	scrollbar-width: none;
-	/* Bottom divider that only shows while content is scrolled out of view below */
+	/* Dividers that only show while content is scrolled out of view on that edge */
 	--cover: linear-gradient(hsl(0, 0%, 99%), hsl(0, 0%, 99%));
 	--divider: linear-gradient(hsl(0, 0%, 0%, 10%), hsl(0, 0%, 0%, 10%));
 	background:
+		var(--cover) top / 100% 1px no-repeat local,
 		var(--cover) bottom / 100% 1px no-repeat local,
+		var(--divider) top / 100% 1px no-repeat scroll,
 		var(--divider) bottom / 100% 1px no-repeat scroll;
 }
 
