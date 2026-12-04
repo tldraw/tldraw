@@ -1,4 +1,12 @@
-import { atom, createShapeId, TLOnBeforeCommit, TLShape, transact } from '@tldraw/editor'
+import {
+	atom,
+	createShapeId,
+	createUserId,
+	TLOnBeforeCommit,
+	TLShape,
+	transact,
+	UserRecordType,
+} from '@tldraw/editor'
 import { TestEditor } from './TestEditor'
 
 const ids = {
@@ -178,6 +186,43 @@ describe('onBeforeCommit in the editor', () => {
 		expect(editor.getPath()).toBe('geo.pointing')
 		expect(rejected).toHaveLength(1)
 	})
+
+	it('does not loop when the current user record is rejected', () => {
+		const sam = createUserId('sam')
+		const currentUser = atom('current user', UserRecordType.create({ id: sam, name: 'Sam' }))
+		let checks = 0
+		const editor = new TestEditor(
+			{},
+			{
+				users: { currentUser, resolve: () => atom('user', null) },
+				onBeforeCommit: ({ diff }) => {
+					checks++
+					if (sam in diff.updated) return { reason: 'no user writes' }
+				},
+			}
+		)
+		checks = 0
+		currentUser.set(UserRecordType.create({ id: sam, name: 'Sammy' }))
+
+		expect(checks).toBe(1)
+		expect(editor.store.get(sam)?.name).toBe('Sam')
+	})
+
+	it.each(['removed', 'overwritten'])(
+		'puts back the current user record when it is %s',
+		(change) => {
+			const sam = createUserId('sam')
+			const currentUser = atom('current user', UserRecordType.create({ id: sam, name: 'Sam' }))
+			const editor = new TestEditor(
+				{},
+				{ users: { currentUser, resolve: () => atom('user', null) } }
+			)
+			if (change === 'removed') editor.store.remove([sam])
+			else editor.store.put([{ ...editor.store.get(sam)!, name: 'Imposter' }])
+
+			expect(editor.store.get(sam)?.name).toBe('Sam')
+		}
+	)
 
 	it('emits one event for each rejected write made outside run', async () => {
 		let allow = true

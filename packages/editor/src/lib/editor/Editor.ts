@@ -4602,23 +4602,25 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 * @internal
 	 */
 	_ensureUserRecord(user: TLUser): void {
+		// Tracked, so the reaction that calls this puts the record back when something else removes
+		// or overwrites it.
 		const existing = this.store.get(user.id)
-		if (
-			existing &&
-			existing.name === user.name &&
-			existing.color === user.color &&
-			existing.imageUrl === user.imageUrl &&
-			existing.meta === user.meta
-		) {
-			return
-		}
+		if (existing && isSameUserRecord(existing, user)) return
+		// A rejected write changes the record back, which would rerun the reaction forever.
+		if (this._rejectedUserRecord === user) return
 		this.run(
 			() => {
 				this.store.put([user])
 			},
 			{ history: 'ignore' }
 		)
+		const after = this.store.unsafeGetWithoutCapture(user.id)
+		if (!getIsInTransaction() && !(after && isSameUserRecord(after, user))) {
+			this._rejectedUserRecord = user
+		}
 	}
+
+	private _rejectedUserRecord: TLUser | null = null
 
 	/**
 	 * Resolve a display name for a user ID. Asks the
@@ -11941,4 +11943,8 @@ function getCameraFitXFitY(editor: Editor, cameraOptions: TLCameraOptions) {
 	const zx = (vsb.w - px * 2) / bounds.w
 	const zy = (vsb.h - py * 2) / bounds.h
 	return { zx, zy }
+}
+
+function isSameUserRecord(a: TLUser, b: TLUser) {
+	return a.name === b.name && a.color === b.color && a.imageUrl === b.imageUrl && a.meta === b.meta
 }
