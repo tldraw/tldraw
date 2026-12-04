@@ -4164,8 +4164,8 @@ export type TLEventInfo = TLCancelEventInfo | TLClickEventInfo | TLCompleteEvent
 export interface TLEventMap {
     // (undocumented)
     'before-event': [TLEventInfo];
-    // (undocumented)
     'commit-rejected': [{
+        diff?: RecordsDiff<TLRecord>;
         reason: string;
         source: 'local' | 'server';
     }];

@@ -18,7 +18,7 @@ export function assertIdType<R extends UnknownRecord>(id: string | undefined, ty
 export class AtomMap<K, V> implements Map<K, V> {
     [Symbol.iterator](): Generator<[K, V], undefined, unknown>;
     [Symbol.toStringTag]: string;
-    constructor(name: string, entries?: Iterable<readonly [K, V]>);
+    constructor(name: string, entries?: Iterable<readonly [K, V]>, rollbackScope?: object | undefined);
     __unsafe__getWithoutCapture(key: K): undefined | V;
     __unsafe__hasWithoutCapture(key: K): boolean;
     clear(): void;

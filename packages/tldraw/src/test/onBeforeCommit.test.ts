@@ -1,4 +1,4 @@
-import { atom, createShapeId, TLOnBeforeCommit, TLShape } from '@tldraw/editor'
+import { atom, createShapeId, TLOnBeforeCommit, TLShape, transact } from '@tldraw/editor'
 import { TestEditor } from './TestEditor'
 
 const ids = {
@@ -28,9 +28,9 @@ describe('onBeforeCommit in the editor', () => {
 
 		expect(editor.getShape(ids.a)).toBeUndefined()
 		expect(editor.getShape(ids.b)).toBeUndefined()
-		expect(rejected).toEqual([])
+		expect(rejected).toEqual([{ reason: 'no b', source: 'local', diff: expect.anything() }])
 		await Promise.resolve()
-		expect(rejected).toEqual([{ reason: 'no b', source: 'local' }])
+		expect(rejected).toHaveLength(1)
 	})
 
 	it('keeps what a rejected listener changes', async () => {
@@ -125,6 +125,112 @@ describe('onBeforeCommit in the editor', () => {
 		expect(editor.getShape(ids.a)).toBeDefined()
 		expect(editor.getShape(ids.b)).toBeDefined()
 		expect(rejected).toEqual([])
+	})
+
+	it('leaves the tool at rest after a rejected click', () => {
+		const { editor, rejected } = setup(() => false)
+		editor.setCurrentTool('geo')
+		editor.pointerDown(100, 100).pointerUp(100, 100)
+		editor.pointerMove(300, 300)
+
+		expect(editor.getCurrentPageShapes()).toEqual([])
+		expect(editor.inputs.getIsPointing()).toBe(false)
+		expect(editor.getPath()).toBe('select.idle')
+		expect(editor.getCanUndo()).toBe(false)
+		expect(rejected).toHaveLength(1)
+	})
+
+	it('keeps the selection when a nudge is rejected', () => {
+		let allow = true
+		const { editor, rejected } = setup(() => allow)
+		editor.createShapes([{ id: ids.a, type: 'geo', x: 0 }])
+		editor.select(ids.a)
+		allow = false
+		editor.keyDown('ArrowRight').keyUp('ArrowRight')
+
+		expect(editor.getShape(ids.a)!.x).toBe(0)
+		expect(editor.getSelectedShapeIds()).toEqual([ids.a])
+		expect(rejected).toHaveLength(1)
+	})
+
+	it('cancels a tool whose input was handled inside an outer run', () => {
+		const { editor, rejected } = setup(() => false)
+		editor.setCurrentTool('line')
+		editor.run(() => {
+			editor.pointerDown(100, 100)
+		})
+
+		expect(editor.getCurrentPageShapes()).toEqual([])
+		expect(editor.getPath()).toBe('line.idle')
+		expect(rejected).toHaveLength(1)
+	})
+
+	it('does not count input handled in an earlier transaction', () => {
+		let allow = true
+		const { editor, rejected } = setup(() => allow)
+		editor.setCurrentTool('geo')
+		transact(() => {
+			editor.pointerDown(10, 10)
+		})
+		allow = false
+		editor.createShape({ id: ids.a, type: 'geo' })
+
+		expect(editor.getPath()).toBe('geo.pointing')
+		expect(rejected).toHaveLength(1)
+	})
+
+	it('emits one event for each rejected write made outside run', async () => {
+		let allow = true
+		const { editor, rejected } = setup(() => allow)
+		editor.createShapes([{ id: ids.a, type: 'geo', x: 0 }])
+		const shape = editor.getShape(ids.a)!
+		allow = false
+		editor.store.put([{ ...shape, x: 10 }])
+		editor.store.put([{ ...shape, x: 20 }])
+		await Promise.resolve()
+
+		expect(editor.getShape(ids.a)!.x).toBe(0)
+		expect(rejected).toHaveLength(2)
+	})
+
+	it('keeps an accepted start of a stroke when a later move is rejected', () => {
+		let checks = 0
+		const { editor } = setup(() => ++checks === 1)
+		editor.setCurrentTool('draw')
+		editor.pointerDown(100, 100).pointerMove(120, 130).pointerMove(160, 160).pointerUp(160, 160)
+
+		// Finishing or removing the stroke would be a change of its own, rejected by the same check.
+		expect(editor.getPath()).toBe('draw.idle')
+		expect(editor.getCurrentPageShapes()).toMatchObject([
+			{ type: 'draw', props: { isComplete: false } },
+		])
+	})
+
+	it('cancels a drag whose shape is rejected, and does not retry it on later moves', () => {
+		const { editor, rejected } = setup(() => false)
+		editor.setCurrentTool('geo')
+		editor.pointerDown(100, 100).pointerMove(200, 200)
+
+		expect(editor.getCurrentPageShapes()).toEqual([])
+		expect(editor.getPath()).toBe('geo.idle')
+		expect(editor.inputs.getIsDragging()).toBe(false)
+
+		editor.pointerMove(300, 300).pointerMove(400, 400).pointerUp(400, 400)
+		expect(editor.getCurrentPageShapes()).toEqual([])
+		expect(editor.getPath()).toBe('geo.idle')
+		expect(rejected.map((r) => r.reason)).toEqual(['rejected'])
+	})
+
+	it('does not cancel the tool when a write from app code is rejected', () => {
+		let allow = true
+		const { editor, rejected } = setup(() => allow)
+		editor.setCurrentTool('geo')
+		editor.pointerDown(100, 100)
+		allow = false
+		editor.createShapes([{ id: ids.a, type: 'geo' }])
+
+		expect(editor.getPath()).toBe('geo.pointing')
+		expect(rejected).toHaveLength(1)
 	})
 
 	it.each(['undo', 'redo'] as const)(

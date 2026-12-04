@@ -1,4 +1,4 @@
-import { atom, Atom, transact, UNINITIALIZED } from '@tldraw/state'
+import { atom, Atom, setRollbackScope, transact, UNINITIALIZED } from '@tldraw/state'
 import { assert } from '@tldraw/utils'
 import { emptyMap, ImmutableMap } from './ImmutableMap'
 
@@ -14,6 +14,7 @@ export class AtomMap<K, V> implements Map<K, V> {
 	 *
 	 * name - A unique name for this map, used for atom identification
 	 * entries - Optional initial entries to populate the map with
+	 * rollbackScope - Optional scope for `rollbackScope` from `@tldraw/state` to restore this map's atoms
 	 * @example
 	 * ```ts
 	 * // Create an empty map
@@ -26,17 +27,25 @@ export class AtomMap<K, V> implements Map<K, V> {
 	 */
 	constructor(
 		private readonly name: string,
-		entries?: Iterable<readonly [K, V]>
+		entries?: Iterable<readonly [K, V]>,
+		private readonly rollbackScope?: object
 	) {
 		let atoms = emptyMap<K, Atom<V>>()
 		if (entries) {
 			atoms = atoms.withMutations((atoms) => {
 				for (const [k, v] of entries) {
-					atoms.set(k, atom(`${name}:${String(k)}`, v))
+					atoms.set(k, this.createAtom(k, v))
 				}
 			})
 		}
 		this.atoms = atom(`${name}:atoms`, atoms)
+		if (rollbackScope) setRollbackScope(this.atoms, rollbackScope)
+	}
+
+	private createAtom(key: K, value: V) {
+		const valueAtom = atom(`${this.name}:${String(key)}`, value)
+		if (this.rollbackScope) setRollbackScope(valueAtom, this.rollbackScope)
+		return valueAtom
 	}
 
 	/**
@@ -158,7 +167,7 @@ export class AtomMap<K, V> implements Map<K, V> {
 			existingAtom.set(value)
 		} else {
 			this.atoms.update((atoms) => {
-				return atoms.set(key, atom(`${this.name}:${String(key)}`, value))
+				return atoms.set(key, this.createAtom(key, value))
 			})
 		}
 		return this
