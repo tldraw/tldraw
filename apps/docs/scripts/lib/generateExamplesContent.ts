@@ -16,6 +16,7 @@ export const EXAMPLES_CATEGORIES = [
 	{ id: 'shapes/tools', title: 'Shapes & tools', description: '', groups: [], hero: null },
 	{ id: 'users', title: 'Users', description: '', groups: [], hero: null },
 	{ id: 'collaboration', title: 'Collaboration', description: '', groups: [], hero: null },
+	{ id: 'permissions', title: 'Permissions', description: '', groups: [], hero: null },
 	{ id: 'data/assets', title: 'Data & assets', description: '', groups: [], hero: null },
 	{ id: 'use-cases', title: 'Use cases', description: '', groups: [], hero: null },
 ]
