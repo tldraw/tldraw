@@ -2647,7 +2647,7 @@ Each op is an object whose \`op\` names it, with only the fields its schema list
 - path: a polyline or curve through page \`points\`. \`closed\`: true makes a fillable outline.
 - duplicate: copy a \`subject\` shape to \`at\`.
 
-Style fields on add, place and restyle: \`color\`, \`fill\`, \`dash\`, \`size\`, \`font\` (draw, sans, serif or mono), and \`textAlign\` / \`verticalAlign\` (start, middle or end) to position a label in its shape, e.g. both start for the top-left. A shape keeps its alignment unless they are given.
+Style fields on add, place and restyle: \`color\`, \`fill\`, \`dash\`, \`size\`, \`font\` (draw, sans, serif or mono), and \`textAlign\` / \`verticalAlign\` (start, middle or end; start is left or top) to place a shape's text inside it, e.g. both start for top-left text in a box given \`w\`/\`h\`. Boxes, other geo shapes and notes take both; a \`label\` takes only \`textAlign\`, which lines up its lines, and ignores \`verticalAlign\`. These are not \`align\`, which lines a shape up with its \`target\`. Place and restyle change only the fields given. A shape added relative to a \`target\` of its kind (boxes, ellipses and other geo shapes count as one kind) takes the target's color, size, font, fill and dash unless given, and restyle \`like\` copies the same; neither copies alignment, so a new box or note's text is centred unless you set it.
 
 Refer to shapes by id, {text}, {description}, {selected: true} or {created: "last" | index}. Give new shapes short ids so later ops can refer to them.
 
