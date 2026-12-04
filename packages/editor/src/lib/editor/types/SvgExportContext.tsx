@@ -62,6 +62,13 @@ export interface SvgExportContext {
 }
 
 const Context = createContext<SvgExportContext | null>(null)
+
+/**
+ * Provides the editor and an export's {@link SvgExportContext} to the elements of an SVG export,
+ * such as those {@link renderShapesForSvgExport} returns. Wrap them in it before rendering them.
+ *
+ * @public @react
+ */
 export function SvgExportContextProvider({
 	context,
 	editor,

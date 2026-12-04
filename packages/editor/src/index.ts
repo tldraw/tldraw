@@ -297,6 +297,7 @@ export {
 	type TLSelectionHandle,
 } from './lib/editor/types/selection-types'
 export {
+	SvgExportContextProvider,
 	useDelaySvgExport,
 	useSvgExportContext,
 	type SvgExportContext,
@@ -304,6 +305,13 @@ export {
 } from './lib/editor/types/SvgExportContext'
 export { getOwnerDocument, getOwnerWindow } from './lib/exports/domUtils'
 export { getSvgAsImage } from './lib/exports/getSvgAsImage'
+export {
+	getSvgExportPlan,
+	renderShapesForSvgExport,
+	type TLRenderShapesForSvgExportOptions,
+	type TLSvgExportPlan,
+	type TLSvgExportShapeParts,
+} from './lib/exports/getSvgJsx'
 export { tlenv, tlenvReactive } from './lib/globals/environment'
 export { tleditors } from './lib/globals/editors'
 export { tlmenus } from './lib/globals/menus'
