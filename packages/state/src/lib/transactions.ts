@@ -17,8 +17,8 @@ class Transaction {
 
 	initialAtomValues = new Map<_Atom, any>()
 
-	// See `onTransactionAbort`. Oldest first.
-	abortCallbacks: (() => void)[] | null = null
+	// See `onTransactionAbort`. Oldest first, as flat [undo, scope] pairs: one push per write.
+	abortCallbacks: unknown[] | null = null
 
 	// See `beforeTransactionCommit`. Oldest first.
 	commitCallbacks: CommitCallback[] | null = null
@@ -98,10 +98,10 @@ class Transaction {
 		this.commitCallbacks = null
 		let failure: { error: unknown } | null = null
 		if (callbacks) {
-			for (let i = callbacks.length - 1; i >= 0; i--) {
+			for (let i = callbacks.length - 2; i >= 0; i -= 2) {
 				// A throw must not skip the older callbacks: each one left out keeps its state wrong for good.
 				try {
-					callbacks[i]()
+					;(callbacks[i] as () => void)()
 				} catch (error) {
 					failure ??= { error }
 				}
@@ -138,6 +138,9 @@ const inst = singleton('transactions', () => ({
 	currentTransaction: null as Transaction | null,
 
 	cleanupReactors: null as null | Set<Reactor>,
+
+	// See `setRollbackScope`.
+	atomScopes: new WeakMap<_Atom, object>(),
 }))
 
 /**
@@ -241,11 +244,51 @@ function flushChanges(atoms: Iterable<_Atom>) {
  *
  * @internal
  */
-export function onTransactionAbort(undo: () => void) {
+export function onTransactionAbort(undo: () => void, scope: object | null = null) {
 	const txn = inst.currentTransaction
 	if (!txn) return
-	if (txn.abortCallbacks) txn.abortCallbacks.push(undo)
-	else txn.abortCallbacks = [undo]
+	if (txn.abortCallbacks) txn.abortCallbacks.push(undo, scope)
+	else txn.abortCallbacks = [undo, scope]
+}
+
+/**
+ * Puts `atom` in `scope`, so that {@link rollbackScope} with that scope restores it.
+ *
+ * @internal
+ */
+export function setRollbackScope(atom: Atom<any>, scope: object) {
+	inst.atomScopes.set(atom as _Atom, scope)
+}
+
+/**
+ * Rolls back only what belongs to `scope` in the outermost open transaction: its atoms go back to
+ * their values from before the transaction, and the abort callbacks registered with it run, newest
+ * first. Everything else keeps its new value and the transaction goes on to commit. For a check that
+ * rejects one owner's changes, a store's, while other state, such as input and tool state, has to
+ * keep up with what really happened. Must be called in the outermost transaction, for example from
+ * {@link beforeTransactionCommit}: an outer transaction would still hold the scope's changes.
+ *
+ * @internal
+ */
+export function rollbackScope(scope: object) {
+	const txn = inst.currentTransaction
+	if (!txn) return
+	if (txn.parent) throw new Error('rollbackScope must be called in the outermost transaction')
+	txn.initialAtomValues.forEach((value, atom) => {
+		if (inst.atomScopes.get(atom) !== scope) return
+		atom.set(value)
+		atom.historyBuffer?.clear()
+	})
+	const callbacks = txn.abortCallbacks
+	if (!callbacks) return
+	const kept: unknown[] = []
+	for (let i = callbacks.length - 2; i >= 0; i -= 2) {
+		if (callbacks[i + 1] === scope) (callbacks[i] as () => void)()
+	}
+	for (let i = 0; i < callbacks.length; i += 2) {
+		if (callbacks[i + 1] !== scope) kept.push(callbacks[i], callbacks[i + 1])
+	}
+	txn.abortCallbacks = kept.length > 0 ? kept : null
 }
 
 /**

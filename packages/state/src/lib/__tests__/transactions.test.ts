@@ -5,6 +5,8 @@ import {
 	beforeTransactionCommit,
 	getGlobalEpoch,
 	onTransactionAbort,
+	rollbackScope,
+	setRollbackScope,
 	transact,
 	transaction,
 } from '../transactions'
@@ -392,5 +394,48 @@ describe('beforeTransactionCommit (T12)', () => {
 			})
 		).toThrow('original')
 		expect(older).toHaveBeenCalledTimes(1)
+	})
+})
+
+describe('rollbackScope (T14)', () => {
+	it('restores the scope and runs its abort callbacks, keeping everything else', () => {
+		const scope = {}
+		const owned = atom('owned', 0)
+		const other = atom('other', 0)
+		setRollbackScope(owned, scope)
+		const undone: string[] = []
+		const seen: number[][] = []
+		react('watch', () => seen.push([owned.get(), other.get()]))
+
+		transact(() => {
+			owned.set(1)
+			other.set(1)
+			onTransactionAbort(() => undone.push('owned'), scope)
+			onTransactionAbort(() => undone.push('other'))
+			beforeTransactionCommit(() => rollbackScope(scope))
+		})
+
+		expect([owned.get(), other.get()]).toEqual([0, 1])
+		expect(undone).toEqual(['owned'])
+		expect(seen).toEqual([
+			[0, 0],
+			[0, 1],
+		])
+	})
+
+	it('leaves the other callbacks for a later abort', () => {
+		const scope = {}
+		const undone: string[] = []
+		transaction((rollback) => {
+			onTransactionAbort(() => undone.push('owned'), scope)
+			onTransactionAbort(() => undone.push('other'))
+			rollbackScope(scope)
+			rollback()
+		})
+		expect(undone).toEqual(['owned', 'other'])
+	})
+
+	it('throws in a nested transaction', () => {
+		expect(() => transact(() => transaction(() => rollbackScope({})))).toThrow(/outermost/)
 	})
 })
