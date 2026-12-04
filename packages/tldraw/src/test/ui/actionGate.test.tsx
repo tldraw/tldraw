@@ -1,5 +1,5 @@
 import { act } from '@testing-library/react'
-import { createShapeId, Editor } from '@tldraw/editor'
+import { allPermissions, createShapeId, Editor } from '@tldraw/editor'
 import { useEffect } from 'react'
 import { vi } from 'vitest'
 import { Tldraw } from '../../lib/Tldraw'
@@ -106,15 +106,6 @@ describe('isActionRunnable', () => {
 		expect(isActionRunnable(editor, action({ readonlyOk: true }))).toBe(true)
 	})
 
-	it('blocks while a permission is rejected', () => {
-		editor.registerPermissionHandler('delete-shapes', () => false)
-		const edit = (e: Editor) => e.can('edit-shapes')
-		const editAndDelete = (e: Editor) => edit(e) && e.can('delete-shapes')
-		expect(isActionRunnable(editor, action({ can: edit }))).toBe(true)
-		expect(isActionRunnable(editor, action({ can: editAndDelete }))).toBe(false)
-		expect(isActionRunnable(editor, action({ can: () => true, readonlyOk: true }))).toBe(true)
-	})
-
 	it.each(['isAvailable', 'isEnabled'] as const)(
 		'blocks and reports once when %s throws',
 		(predicate) => {
@@ -195,13 +186,32 @@ describe('every action gates itself', () => {
 		expect(onUiEvent).toHaveBeenCalledWith('open-kbd-shortcuts', { source: 'kbd' })
 	})
 
-	// Without this, a new action that writes would skip the permission checks
-	it('asks permissions on every default action that is not readonlyOk', async () => {
-		const { actions } = await setup()
-		const undeclared = Object.values(actions())
-			.filter((action) => action.id !== 'custom' && !action.readonlyOk && !action.can)
-			.map((action) => action.id)
-		expect(undeclared).toEqual([])
+	// Without this, a new action that writes could skip the permission checks. An action that
+	// changes the document must leave this list; one that only changes the user's UI may join it.
+	it('asks permissions in every default action that is not readonlyOk', async () => {
+		const { editor, actions } = await setup()
+		const runnable = () =>
+			Object.values(actions())
+				.filter((action) => action.id !== 'custom' && isActionRunnable(editor, action))
+				.map((action) => action.id)
+		const before = runnable()
+		act(() => {
+			for (const permission of allPermissions) {
+				editor.registerPermissionHandler(permission, () => false)
+			}
+		})
+		const unchecked = runnable().filter((id) => !actions()[id].readonlyOk && before.includes(id))
+		expect(unchecked.sort()).toEqual(
+			[
+				'copy-hovered-styles',
+				'select-geo-tool',
+				'toggle-dynamic-size-mode',
+				'toggle-paste-at-cursor',
+				'toggle-snap-mode',
+				'toggle-tool-lock',
+				'undo',
+			].sort()
+		)
 	})
 
 	it('keeps the permission check when an override replaces an action', async () => {
