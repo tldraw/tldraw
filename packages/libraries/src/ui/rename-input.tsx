@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { TldrawUiInput } from 'tldraw'
 
 /** @public */
@@ -18,6 +18,7 @@ export interface RenameInputProps {
  */
 export function RenameInput({ defaultValue, className, onComplete, onCancel }: RenameInputProps) {
 	const finished = useRef(false)
+	const [initialValue] = useState(defaultValue)
 	const value = useRef(defaultValue)
 	const latestOnComplete = useRef(onComplete)
 	const latestOnCancel = useRef(onCancel)
@@ -48,11 +49,15 @@ export function RenameInput({ defaultValue, className, onComplete, onCancel }: R
 		win.addEventListener('keydown', onKeyDown, true)
 		return () => win.removeEventListener('keydown', onKeyDown, true)
 	}, [])
+	// On unmount only. Running it when `defaultValue` changes would save a half-typed name, and
+	// drop the real completion after it, each time someone else renames the same thing.
 	useEffect(() => {
 		return () => {
-			if (value.current !== defaultValue) finish(() => latestOnComplete.current(value.current))
+			if (finished.current || value.current === initialValue) return
+			finished.current = true
+			latestOnComplete.current(value.current)
 		}
-	}, [defaultValue])
+	}, [initialValue])
 
 	return (
 		<TldrawUiInput

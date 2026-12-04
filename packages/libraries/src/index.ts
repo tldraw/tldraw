@@ -24,7 +24,9 @@ export {
 	LibrariesPanelHeader,
 	type LibrariesPanelHeaderCreate,
 	type LibrariesPanelHeaderProps,
+	type LibrariesPanelHeaderSearch,
 } from './canvas/libraries-panel-header'
+export { LibrariesSearch, type LibrariesSearchProps } from './canvas/libraries-search'
 export { LibrariesPanelButton } from './canvas/libraries-panel-button'
 export { LibrariesQuickActions, LibrariesToolbarButton } from './canvas/libraries-quick-actions'
 export {
@@ -49,7 +51,7 @@ export {
 	type SaveSelectionToLibrary,
 	useSaveSelectionToLibrary,
 } from './canvas/use-save-selection-to-library'
-export { NoDocumentLibraries, type NoDocumentLibrariesProps } from './canvas/no-document-libraries'
+export { NoDocumentLibraries } from './canvas/no-document-libraries'
 export { NoLibraries } from './canvas/no-libraries'
 export {
 	defaultPlaceLibraryItem,
@@ -67,6 +69,7 @@ export {
 	activeLibraryId,
 	collapsedLibraryIds,
 	librariesPanelOpen,
+	librariesSearchQuery,
 	renamingLibraryId,
 	toggleLibrariesPanel,
 } from './canvas/state'
@@ -82,16 +85,7 @@ export {
 	type LibraryMenuProps,
 	type LibraryMenuSort,
 } from './ui/library-menu'
-export {
-	ItemGrid,
-	ItemGridItems,
-	ItemGridTile,
-	type ItemGridItem,
-	type ItemGridItemsProps,
-	type ItemGridProps,
-	type ItemGridTileProps,
-} from './ui/item-grid'
-export { BoardIcon } from './ui/board-icon'
+export { ItemGrid, ItemGridTile, type ItemGridProps, type ItemGridTileProps } from './ui/item-grid'
 export { getItemMenuId, ItemMenu, type ItemMenuProps } from './ui/item-menu'
 export { ItemTile, type ItemTileProps } from './ui/item-tile'
 export {
@@ -138,9 +132,7 @@ export {
 export {
 	LibraryItemContentTooNewError,
 	LibraryItemRecordType,
-	CURRENT_ITEM_CONTENT_FORMAT_VERSION,
-	libraryItemValidator,
-	libraryThumbnailValidator,
+	compareLibraryItems,
 	getThumbnailForColorMode,
 	mapThumbnail,
 	parseLibraryItemContent,

@@ -96,7 +96,9 @@ export async function placeItemWith(
 ) {
 	const item = findListedItem(source, itemId)
 	if (!item) throw new LibraryNotFoundError(itemId)
+	if (editor.getIsReadonly()) return []
 	const { content } = await source.getItemContent(itemId)
+	if (editor.getIsReadonly()) return []
 	editor.markHistoryStoppingPoint('place library item')
 	if (select && via === 'click' && !editor.isIn('select') && editor.getStateDescendant('select')) {
 		editor.complete()
@@ -108,8 +110,9 @@ export async function placeItemWith(
 /**
  * Places a copy of an item the same way pasting does: centred on `point`, or the middle of the
  * viewport, and selected unless `select` is false. Resolves with the ids of the root shapes
- * placed. Rejects with the source's error when the item can't be loaded, or a
- * {@link LibraryNotFoundError} when the source doesn't list it.
+ * placed: none while the editor is read-only, or when the page has no room for them. Rejects
+ * with the source's error when the item can't be loaded, or a {@link LibraryNotFoundError} when
+ * the source doesn't list it.
  * @public
  */
 export async function placeLibraryItem(

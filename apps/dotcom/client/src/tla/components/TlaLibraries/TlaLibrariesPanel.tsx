@@ -19,6 +19,7 @@ import {
 
 const messages = defineMessages({
 	publicLibraries: { defaultMessage: 'Public libraries' },
+	noWorkspaceLibraries: { defaultMessage: 'No workspace libraries' },
 })
 
 function useEditorLibraries(fileId: string | undefined) {
@@ -46,10 +47,17 @@ function useBrowseGroups(source: LibrarySource | null) {
 	}, [source, msg, trackEvent])
 }
 
+// Every owner here is a workspace.
+function useNoLibrariesLabel() {
+	const msg = useTranslation()
+	return useCallback(() => msg(messages.noWorkspaceLibraries), [msg])
+}
+
 export function TlaLibrariesPanel({ fileId }: { fileId: string }) {
 	const editor = useEditor()
 	const source = useEditorLibraries(fileId)
 	const getBrowseGroups = useBrowseGroups(source)
+	const getNoLibrariesLabel = useNoLibrariesLabel()
 	const open = useValue('libraries panel open', () => librariesPanelOpen.get(editor), [editor])
 
 	// Fetched once the panel opens, so the packs are there when browsing.
@@ -62,7 +70,13 @@ export function TlaLibrariesPanel({ fileId }: { fileId: string }) {
 	}, [open, source])
 
 	if (!source) return null
-	return <LibrariesPanel source={source} getBrowseGroups={getBrowseGroups} />
+	return (
+		<LibrariesPanel
+			source={source}
+			getBrowseGroups={getBrowseGroups}
+			getNoLibrariesLabel={getNoLibrariesLabel}
+		/>
+	)
 }
 
 export function TlaAddToLibraryMenuItem({ fileId }: { fileId: string }) {
@@ -74,6 +88,7 @@ export function TlaAddToLibraryMenuItem({ fileId }: { fileId: string }) {
 export function TlaLibrariesCommandPaletteGroup() {
 	const source = useEditorLibraries(useCurrentFileId())
 	const getBrowseGroups = useBrowseGroups(source)
+	const getNoLibrariesLabel = useNoLibrariesLabel()
 
 	useEffect(() => {
 		if (source) {
@@ -84,5 +99,11 @@ export function TlaLibrariesCommandPaletteGroup() {
 	}, [source])
 
 	if (!source) return null
-	return <CommandPaletteLibrariesGroup source={source} getBrowseGroups={getBrowseGroups} />
+	return (
+		<CommandPaletteLibrariesGroup
+			source={source}
+			getBrowseGroups={getBrowseGroups}
+			getNoLibrariesLabel={getNoLibrariesLabel}
+		/>
+	)
 }

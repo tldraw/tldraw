@@ -13,6 +13,7 @@ import {
 	Editor,
 	InstancePresenceRecordType,
 	tipTapDefaultExtensions,
+	type TLArrowBinding,
 	type TLGeoShape,
 	type TLLineShape,
 	type TLMeasureTextOpts,
@@ -308,6 +309,9 @@ describe('add, place, and label', () => {
 		const arrow = describeShapes(editor).find((s) => s.id === 'roof-arrow')!
 		expect(arrow.arrowEnds!.end).toEqual({ x: 250, y: 200 })
 		expect(rect('roof').x).toBeGreaterThan(250)
+		expect(editor.getBindingsFromShape(id('roof-arrow'), 'arrow').map((b) => b.toId)).toEqual([
+			id('roof'),
+		])
 	})
 
 	it('centres a fitting label inside an empty shape when no placement is asked for', () => {
@@ -337,8 +341,14 @@ describe('add, place, and label', () => {
 		expect(result.results[0].message).toMatch(/with an arrow/)
 		expect(rect('note').y).toBeCloseTo(rect('screen').maxY + 35)
 		const arrow = describeShapes(editor).find((s) => s.id === 'note-arrow')!
-		expect(editor.getBindingsFromShape(id('note-arrow'), 'arrow').map((b) => b.toId)).toEqual([
-			id('screen'),
+		expect(
+			editor
+				.getBindingsFromShape<TLArrowBinding>(id('note-arrow'), 'arrow')
+				.map((b) => [b.props.terminal, b.toId])
+				.sort()
+		).toEqual([
+			['end', id('screen')],
+			['start', id('note')],
 		])
 		expect(arrow.type).toBe('arrow')
 	})

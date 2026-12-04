@@ -38,8 +38,11 @@ export function usePlaceItem(
 	return useCallback(
 		(itemId: TLLibraryItemId, eventSource: TLUiEventSource) => {
 			placeItemWith(editor, source, itemId, {}, latest.current.placeItem, 'click').then(
-				() =>
-					latest.current.trackEvent('place-library-item', { source: eventSource, method: 'click' }),
+				(ids) => {
+					// Nothing is placed in a read-only editor, or on a page with no room left.
+					if (ids.length === 0) return
+					latest.current.trackEvent('place-library-item', { source: eventSource, method: 'click' })
+				},
 				(error) => {
 					const { msg, addToast, trackEvent } = latest.current
 					trackEvent('library-error', {
