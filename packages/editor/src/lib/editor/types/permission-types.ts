@@ -1,4 +1,4 @@
-import { TLCreateShapePartial, TLPage, TLShape } from '@tldraw/tlschema'
+import { TLComment, TLCommentThread, TLCreateShapePartial, TLPage, TLShape } from '@tldraw/tlschema'
 
 /**
  * The permissions that the UI asks about before it offers an action, with the data each one can
@@ -15,6 +15,14 @@ export interface TLPermissions {
 	'create-page': null
 	'edit-page': { page: TLPage }
 	'delete-page': { page: TLPage }
+	/** Start a thread, or reply to `thread`. */
+	'add-comment': { thread?: TLCommentThread }
+	'react-to-comment': { comment: TLComment }
+	/** Resolve or reopen a thread. */
+	'resolve-comment-thread': { thread: TLCommentThread }
+	'edit-comment': { comment: TLComment }
+	'delete-comment': { comment: TLComment }
+	'delete-comment-thread': { thread: TLCommentThread }
 }
 
 /** @public */
@@ -34,10 +42,24 @@ export const pagePermissions = [
 	'delete-page',
 ] as const satisfies readonly TLPermission[]
 
+/** @public */
+export const commentPermissions = [
+	'add-comment',
+	'react-to-comment',
+	'resolve-comment-thread',
+	'edit-comment',
+	'delete-comment',
+	'delete-comment-thread',
+] as const satisfies readonly TLPermission[]
+
 /**
  * Every built-in permission, to enumerate them. Permissions you add with `declare module` are not
  * in it.
  *
  * @public
  */
-export const allPermissions = [...shapePermissions, ...pagePermissions] as const
+export const allPermissions = [
+	...shapePermissions,
+	...pagePermissions,
+	...commentPermissions,
+] as const

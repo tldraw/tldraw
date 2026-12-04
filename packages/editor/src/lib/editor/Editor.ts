@@ -357,6 +357,16 @@ const AXIS = {
 	vertical: { val: 'y', min: 'minY', max: 'maxY', dim: 'height' },
 } as const
 
+// A readonly editor can't change these. Commenting in a readonly editor is allowed.
+const DOCUMENT_PERMISSIONS: ReadonlySet<TLPermission> = new Set<TLPermission>([
+	'create-shapes',
+	'edit-shapes',
+	'delete-shapes',
+	'create-page',
+	'edit-page',
+	'delete-page',
+])
+
 /** @public */
 export class Editor extends EventEmitter<TLEventMap> {
 	readonly id = uniqueId()
@@ -1141,7 +1151,8 @@ export class Editor extends EventEmitter<TLEventMap> {
 
 	/**
 	 * Ask the handlers registered for a permission whether the user can do it. A readonly editor can
-	 * do no permission. A permission with no registered handler is allowed. Reactive.
+	 * do none of the shape and page permissions. Other permissions, such as the ones that commenting adds,
+	 * follow only their handlers. A permission with no registered handler is allowed. Reactive.
 	 *
 	 * @example
 	 * ```ts
@@ -1156,7 +1167,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 * @public
 	 */
 	can<P extends TLPermission>(permission: P, data?: TLPermissions[P]): boolean {
-		if (this.getIsReadonly()) {
+		if (this.getIsReadonly() && DOCUMENT_PERMISSIONS.has(permission)) {
 			return false
 		}
 		for (const handler of this._permissionHandlers.get().get(permission) ?? EMPTY_ARRAY) {

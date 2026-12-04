@@ -220,6 +220,7 @@ export { StateNode, type TLStateNodeConstructor } from './lib/editor/tools/State
 export { type TLContent } from './lib/editor/types/clipboard-types'
 export {
 	allPermissions,
+	commentPermissions,
 	pagePermissions,
 	shapePermissions,
 	type TLPermission,

@@ -175,10 +175,12 @@ describe('permission handlers', () => {
 		])
 	})
 
-	it('allows no permission in a readonly editor', () => {
+	it('allows none of the shape and page permissions in a readonly editor', () => {
 		const editor = new TestEditor()
 		editor.updateInstanceState({ isReadonly: true })
 		expect(editor.can('create-shapes')).toBe(false)
+		expect(editor.can('delete-page')).toBe(false)
+		expect(editor.can('add-comment')).toBe(true)
 	})
 
 	it('is reactive', () => {

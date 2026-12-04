@@ -207,7 +207,7 @@ describe('commentToolOverrides', () => {
 		driver.pointerDown(400, 300).pointerUp(400, 300)
 		driver.pointerMove(600, 500)
 		getCommentTool().onSelect('context-menu')
-		expect(editor.isIn('select.idle')).toBe(true)
+		expect(editor.getCurrentToolId()).toBe('select')
 		expect(pendingComment.get(editor)?.point).toEqual({ x: 400, y: 300 })
 	})
 
@@ -215,6 +215,12 @@ describe('commentToolOverrides', () => {
 		getCommentTool().onSelect('quick-actions')
 		expect(editor.isIn('comment.idle')).toBe(true)
 		expect(pendingComment.get(editor)).toBeNull()
+	})
+
+	it('is disabled while the editor rejects add-comment', () => {
+		expect(getCommentTool().isEnabled?.(editor)).toBe(true)
+		editor.registerPermissionHandler('add-comment', () => false)
+		expect(getCommentTool().isEnabled?.(editor)).toBe(false)
 	})
 })
 
