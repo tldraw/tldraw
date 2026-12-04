@@ -218,9 +218,9 @@ describe('commentToolOverrides', () => {
 	})
 
 	it('is disabled while the editor rejects add-comment', () => {
-		expect(getCommentTool().can?.(editor)).toBe(true)
+		expect(getCommentTool().isEnabled?.(editor)).toBe(true)
 		editor.registerPermissionHandler('add-comment', () => false)
-		expect(getCommentTool().can?.(editor)).toBe(false)
+		expect(getCommentTool().isEnabled?.(editor)).toBe(false)
 	})
 })
 
