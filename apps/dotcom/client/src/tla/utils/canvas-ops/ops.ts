@@ -791,13 +791,16 @@ function rectDistance(a: Rect, b: Rect): number {
 	return Math.hypot(dx, dy)
 }
 
-/** Put a short arrow's text beside its midpoint, on the clearer perpendicular side. */
+/**
+ * Put a short arrow's text beside its midpoint, on the clearer perpendicular side. Returns undefined,
+ * leaving the label where it is, when neither side has a clear spot.
+ */
 function placeShortArrowLabel(
 	ctx: OpContext,
 	labelId: TLShapeId,
 	from: { x: number; y: number },
 	to: { x: number; y: number }
-): string {
+): string | undefined {
 	const label = rectOf(ctx.editor, labelId)
 	const dx = to.x - from.x
 	const dy = to.y - from.y
@@ -823,8 +826,7 @@ function placeShortArrowLabel(
 	}
 	// More open space wins; exact ties preserve the positive-normal side as the stable default.
 	const best = candidates.sort((a, b) => b.room - a.room || a.offset - b.offset)[0]
-	if (!best)
-		throw new Error(`No clear side-label position found within 400 units of the short arrow`)
+	if (!best) return undefined
 	moveTo(ctx, labelId, best.rect.x, best.rect.y)
 	return `label moved beside the short arrow (${Math.round(length)} units) so it does not hide the shaft`
 }
@@ -1161,6 +1163,7 @@ function applyOp(ctx: OpContext, op: CanvasOp, index: number): OpResult {
 			const visibleTo = ends?.end ?? to.point
 			const short = !!text && arrowIsTooShortForLabel(editor, text, visibleFrom, visibleTo)
 			let adjusted: string | undefined
+			let beside = short
 			if (short) {
 				const labelId = materialise(
 					ctx,
@@ -1173,12 +1176,31 @@ function applyOp(ctx: OpContext, op: CanvasOp, index: number): OpResult {
 					},
 					{ x: (visibleFrom.x + visibleTo.x) / 2, y: (visibleFrom.y + visibleTo.y) / 2 }
 				)
-				adjusted = placeShortArrowLabel(ctx, labelId, visibleFrom, visibleTo)
-				ids.push(labelId)
+				let moved = placeShortArrowLabel(ctx, labelId, visibleFrom, visibleTo)
+				if (!moved) {
+					ctx.apply({ type: 'update_shape', shapeId: fromShapeId(labelId), size: 's' })
+					moved = placeShortArrowLabel(ctx, labelId, visibleFrom, visibleTo)
+					if (moved) moved = `text size reduced to s to fit; ${moved}`
+				}
+				if (moved) {
+					adjusted = moved
+					ids.push(labelId)
+				} else {
+					// A crowded gap must not cost the caller the arrow: the text goes on the shaft instead.
+					ctx.apply({ type: 'delete_shapes', shapeIds: [fromShapeId(labelId)] })
+					// Otherwise { created: "last" } in a later op would name the label that is gone.
+					for (const list of [ctx.journal.created, ctx.memory.created]) {
+						const at = list.lastIndexOf(labelId)
+						if (at !== -1) list.splice(at, 1)
+					}
+					ctx.apply({ type: 'update_shape', shapeId: created[0], text })
+					beside = false
+					adjusted = `no clear spot beside the short arrow within 400 units, even at size s, so the label is on the shaft and may hide it; move the shapes apart or shorten the text`
+				}
 			} else if (text) ctx.apply({ type: 'update_shape', shapeId: created[0], text })
 			return ok(
 				ids,
-				`arrow ${created[0]} from ${'shapeId' in from.action ? from.action.shapeId : `(${from.action.x}, ${from.action.y})`} to ${'shapeId' in to.action ? to.action.shapeId : `(${to.action.x}, ${to.action.y})`}${short ? `; label "${text}" beside it` : ''}`,
+				`arrow ${created[0]} from ${'shapeId' in from.action ? from.action.shapeId : `(${from.action.x}, ${from.action.y})`} to ${'shapeId' in to.action ? to.action.shapeId : `(${to.action.x}, ${to.action.y})`}${beside ? `; label "${text}" beside it` : ''}`,
 				adjusted
 			)
 		}
