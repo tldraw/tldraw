@@ -56,7 +56,7 @@ export const MCP_PROTOCOL_VERSION = '2025-11-25'
 export const MCP_SERVER_INFO = {
 	name: 'tldraw-boards',
 	title: 'tldraw boards',
-	version: '3.10.0',
+	version: '3.11.0',
 }
 
 /**
@@ -1271,7 +1271,7 @@ export type ClusterInfoResult =
 	| { ok: false; reason: 'cluster_not_found' | 'invalid_input'; result: ToolResult }
 
 export function getClusterInfo(
-	{ pageName, details, ancestors, bindings, arrows, dimensions }: McpPageRead,
+	{ details, ancestors, bindings, arrows, dimensions }: McpPageRead,
 	clusterIds: string[],
 	selector: PageSelector,
 	cursor: ClusterInfoCursor | null = null
@@ -1316,7 +1316,6 @@ export function getClusterInfo(
 		clusterIds
 	)
 	let size = JSON.stringify({
-		pageName,
 		clusters: [],
 		nextCursor: longestCursor,
 	}).length
@@ -1355,7 +1354,6 @@ export function getClusterInfo(
 	return {
 		ok: true,
 		result: toolJsonResult({
-			pageName,
 			clusters: answered,
 			...(next ? { nextCursor: encodeClusterInfoCursor(next, clusterIds) } : null),
 		}),
