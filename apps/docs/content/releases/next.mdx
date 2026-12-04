@@ -8,7 +8,66 @@ status: published
 last_version: v5.7.0
 ---
 
-This release includes bug fixes for shapes left behind when a parent page or frame is removed, and for undo, redo, and store listeners handling cancelled or rolled-back transactions.
+This release replaces the `mermaid` library with pele in `@tldraw/mermaid` for faster diagram layout and smaller bundle sizes. It also includes bug fixes for shapes left behind when a parent page or frame is removed, and for undo, redo, and store listeners handling cancelled or rolled-back transactions.
+
+## What's new
+
+### 💥 Mermaid layouts with Pele ([#11162](https://github.com/tldraw/tldraw/pull/11162))
+
+`@tldraw/mermaid` now uses [pele](https://pele.run) instead of the `mermaid` library to lay out diagrams. Pele is a lightweight Mermaid renderer that provides faster layout calculation (warm pastes are ~2.5x faster, sequence diagrams up to 3.7x faster) with significantly smaller bundle sizes (a first flowchart paste downloads ~77 KB gzipped instead of ~290 KB).
+
+Diagrams are arranged more compactly, text is measured directly in tldraw's font instead of relying on font-size inflation hacks, and labels preserve line breaks chosen by pele. In addition:
+
+- Diamonds and circles expand from their center so labels don't spill outside.
+- Mindmap nodes written without brackets render as bare text through a new `text` render variant.
+- Sequence and state diagrams give labels and multi-line titles more breathing room, preventing text overlap and mid-word breaks.
+
+<details>
+<summary>Migration guide</summary>
+
+`MermaidDiagramOptions.mermaidConfig` now only controls diagram layout (such as `flowchart.nodeSpacing` or `state.rankSpacing`). Visual styling settings such as `theme`, `themeVariables`, `fontFamily`, and `securityLevel` are now ignored:
+
+```ts
+// Before
+const options = {
+  mermaidConfig: {
+    theme: 'dark',
+    flowchart: { nodeSpacing: 50 },
+  },
+}
+
+// After
+// Layout settings continue to work; style diagram shapes using tldraw's theme and styles instead.
+const options = {
+  mermaidConfig: {
+    flowchart: { nodeSpacing: 50 },
+  },
+}
+```
+
+If your code provides custom blueprint node renderers by switching over `MermaidBlueprintNodeRenderSpec.variant`, add a case for the new `'text'` variant:
+
+```ts
+switch (spec.variant) {
+  case 'geo':
+    return renderGeoNode(spec)
+  case 'icon':
+    return renderIconNode(spec)
+  case 'text':
+    return renderTextNode(spec)
+}
+```
+
+</details>
+
+## API changes
+
+- 💥 `@tldraw/mermaid` now lays out diagrams with pele instead of the `mermaid` library, so `MermaidDiagramOptions.mermaidConfig` only controls layout. Spacing settings keyed by diagram type, such as `flowchart.nodeSpacing` or `state.rankSpacing`, still apply. Rendering settings such as `theme`, `themeVariables`, `fontFamily` and `securityLevel` are now ignored without a warning, including for unsupported diagrams passed to `onUnsupportedDiagram`. ([#11162](https://github.com/tldraw/tldraw/pull/11162))
+- 💥 Add a `{ variant: 'text' }` member to `MermaidBlueprintNodeRenderSpec`, used by default for mindmap nodes written without brackets. Code that switches over every variant, such as a custom `mapNodeToRenderSpec` or node creator, needs to handle it. ([#11162](https://github.com/tldraw/tldraw/pull/11162))
+
+## Improvements
+
+- Lay out Mermaid diagrams with pele instead of the `mermaid` library: pasting is faster and downloads much less code, layouts are more compact, and mindmap nodes without brackets become text. ([#11162](https://github.com/tldraw/tldraw/pull/11162))
 
 ## Bug fixes
 
