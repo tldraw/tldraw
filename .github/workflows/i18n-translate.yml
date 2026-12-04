@@ -10,9 +10,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'incremental: new and changed entries. full-review: every entry, including those held back before.'
+        description: 'incremental: new and changed entries. full-review: every entry, including those held back before. score: rate the held-back entries 1-10 and change nothing.'
         type: choice
-        options: [incremental, full-review]
+        options: [incremental, full-review, score]
         default: incremental
       locales:
         description: 'Comma-separated locales, such as es,pl. Empty for all.'
@@ -72,6 +72,13 @@ jobs:
           [ -n "$LOCALES" ] && args+=(--locales "$LOCALES")
           [ -n "$LIMIT" ] && args+=(--limit "$LIMIT")
           node skills/translate/scripts/run.mjs "${args[@]}"
+
+      - name: Show the summary
+        # A score run opens no PR, so the run page is where its results show.
+        if: always()
+        run: |
+          summary="$RUNNER_TEMP/i18n-run/summary.md"
+          if [ -f "$summary" ]; then head -c 900000 "$summary" >> "$GITHUB_STEP_SUMMARY"; fi
 
       - name: Rebuild generated files
         run: pnpm i18n-extract && pnpm refresh-assets
