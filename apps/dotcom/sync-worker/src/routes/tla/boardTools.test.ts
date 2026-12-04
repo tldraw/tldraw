@@ -89,6 +89,7 @@ function makeRow(overrides: Partial<BoardSearchRow> = {}): BoardSearchRow {
 		name: 'Roadmap',
 		matched: 0,
 		// A board the caller made: arrival and creation are the same moment.
+		sortedAt: 1_700_000_000_000,
 		arrivedAt: 1_700_000_000_000,
 		createdAt: 1_700_000_000_000,
 		updatedAt: 1_700_000_500_000,
@@ -102,6 +103,7 @@ function makePage(count: number): BoardSearchRow[] {
 	return Array.from({ length: count }, (_, index) =>
 		makeRow({
 			id: `board-${index}`,
+			sortedAt: 1_700_000_000_000 - index,
 			arrivedAt: 1_700_000_000_000 - index,
 			createdAt: 1_700_000_000_000 - index,
 		})
@@ -112,7 +114,7 @@ describe('parseSearchBoardsInput', () => {
 	// Listing the newest boards is the tool's other job: it is the only way for a model to answer
 	// "what boards do I have?" without being handed an id first.
 	it('treats a missing query as no filter', () => {
-		expect(parseSearchBoardsInput({})).toEqual({ terms: [], cursor: null })
+		expect(parseSearchBoardsInput({})).toEqual({ terms: [], sort: 'addedAt', cursor: null })
 	})
 
 	// The wire-legal call a model makes by following the tool's own description literally: this is
@@ -161,10 +163,12 @@ describe('parseSearchBoardsInput', () => {
 	// The cursor is opaque so that its scheme can change; a model must only ever hand back one it
 	// was given.
 	it('round-trips a cursor from a previous result', () => {
-		const first = parsedJson(getBoardSearchResults(makePage(BOARD_SEARCH_PAGE_SIZE + 1), []))
+		const first = parsedJson(
+			getBoardSearchResults(makePage(BOARD_SEARCH_PAGE_SIZE + 1), { terms: [], sort: 'addedAt' })
+		)
 		expect(parseSearchBoardsInput({ cursor: first.nextCursor }).cursor).toEqual({
 			matched: 0,
-			arrivedAt: 1_700_000_000_000 - (BOARD_SEARCH_PAGE_SIZE - 1),
+			sortedAt: 1_700_000_000_000 - (BOARD_SEARCH_PAGE_SIZE - 1),
 			id: `board-${BOARD_SEARCH_PAGE_SIZE - 1}`,
 		})
 	})
@@ -178,7 +182,12 @@ describe('parseSearchBoardsInput', () => {
 	// A cursor is a position in one query's results. Carried onto a different query it would point
 	// at row 20 of a set the model never saw the start of, with nothing in the result to say so.
 	it('continues a cursor only under the query that minted it', () => {
-		const page = parsedJson(getBoardSearchResults(makePage(BOARD_SEARCH_PAGE_SIZE + 1), ['design']))
+		const page = parsedJson(
+			getBoardSearchResults(makePage(BOARD_SEARCH_PAGE_SIZE + 1), {
+				terms: ['design'],
+				sort: 'addedAt',
+			})
+		)
 		expect(
 			parseSearchBoardsInput({ query: 'design', cursor: page.nextCursor }).cursor
 		).not.toBeNull()
@@ -190,11 +199,65 @@ describe('parseSearchBoardsInput', () => {
 		)
 	})
 
+	it('defaults the sort to addedAt and accepts updatedAt', () => {
+		expect(parseSearchBoardsInput({}).sort).toBe('addedAt')
+		expect(parseSearchBoardsInput({ sort: 'updatedAt' }).sort).toBe('updatedAt')
+		expect(parseSearchBoardsInput({ sort: 'addedAt' }).sort).toBe('addedAt')
+	})
+
+	it('refuses a sort it does not offer', () => {
+		expect(() => parseSearchBoardsInput({ sort: 'name' })).toThrow(
+			'sort must be one of: addedAt, updatedAt'
+		)
+	})
+
+	// A cursor's timestamp is a position in one order. Read under the other it would seek to an
+	// arbitrary point, re-serving some boards and skipping others with nothing to say so.
+	it('continues a cursor only under the sort that minted it', () => {
+		const page = parsedJson(
+			getBoardSearchResults(makePage(BOARD_SEARCH_PAGE_SIZE + 1), {
+				terms: [],
+				sort: 'updatedAt',
+			})
+		)
+		expect(parseSearchBoardsInput({ sort: 'updatedAt', cursor: page.nextCursor }).cursor).toEqual({
+			matched: 0,
+			sortedAt: 1_700_000_000_000 - (BOARD_SEARCH_PAGE_SIZE - 1),
+			id: `board-${BOARD_SEARCH_PAGE_SIZE - 1}`,
+		})
+		expect(() => parseSearchBoardsInput({ cursor: page.nextCursor })).toThrow(
+			'cursor is from a list sorted by updatedAt'
+		)
+	})
+
+	// Cursors handed out before `sort` existed have no sort field, and every one of them was minted
+	// under the addedAt order.
+	it('reads a cursor without a sort field as an addedAt cursor', () => {
+		const legacy = btoa('0:1700000000000:board-9:')
+		expect(parseSearchBoardsInput({ cursor: legacy }).cursor).toEqual({
+			matched: 0,
+			sortedAt: 1_700_000_000_000,
+			id: 'board-9',
+		})
+		expect(() => parseSearchBoardsInput({ sort: 'updatedAt', cursor: legacy })).toThrow(
+			'cursor is from a list sorted by addedAt'
+		)
+	})
+
+	it('refuses a cursor naming a sort it does not offer', () => {
+		expect(() => parseSearchBoardsInput({ cursor: btoa('0:1:board-9::name') })).toThrow(
+			'cursor is not valid'
+		)
+	})
+
 	// Matching is `ilike` and terms are split on whitespace before they are ever compared, so
 	// neither case nor spacing changed which boards the cursor was pointing into.
 	it('treats a requery that differs only in case or spacing as the same query', () => {
 		const page = parsedJson(
-			getBoardSearchResults(makePage(BOARD_SEARCH_PAGE_SIZE + 1), ['Design', 'System'])
+			getBoardSearchResults(makePage(BOARD_SEARCH_PAGE_SIZE + 1), {
+				terms: ['Design', 'System'],
+				sort: 'addedAt',
+			})
 		)
 		expect(
 			parseSearchBoardsInput({ query: '  design   system ', cursor: page.nextCursor }).cursor
@@ -204,7 +267,9 @@ describe('parseSearchBoardsInput', () => {
 	// The other direction of the same rule: "list my newest boards" is a query too, and a cursor
 	// into it does not carry over to a search.
 	it('refuses a no-query cursor once a query is added', () => {
-		const page = parsedJson(getBoardSearchResults(makePage(BOARD_SEARCH_PAGE_SIZE + 1), []))
+		const page = parsedJson(
+			getBoardSearchResults(makePage(BOARD_SEARCH_PAGE_SIZE + 1), { terms: [], sort: 'addedAt' })
+		)
 		expect(() => parseSearchBoardsInput({ query: 'design', cursor: page.nextCursor })).toThrow(
 			'cursor is from a different query'
 		)
@@ -216,10 +281,10 @@ describe('parseSearchBoardsInput', () => {
 		// The cursor is minted from the last row *on* the page, so the odd id has to sit there.
 		const rows = makePage(BOARD_SEARCH_PAGE_SIZE + 1)
 		rows[BOARD_SEARCH_PAGE_SIZE - 1] = { ...rows[BOARD_SEARCH_PAGE_SIZE - 1], id: 'brädå:1' }
-		const result = parsedJson(getBoardSearchResults(rows, []))
+		const result = parsedJson(getBoardSearchResults(rows, { terms: [], sort: 'addedAt' }))
 		expect(parseSearchBoardsInput({ cursor: result.nextCursor }).cursor).toEqual({
 			matched: 0,
-			arrivedAt: 1_700_000_000_000 - (BOARD_SEARCH_PAGE_SIZE - 1),
+			sortedAt: 1_700_000_000_000 - (BOARD_SEARCH_PAGE_SIZE - 1),
 			id: 'brädå:1',
 		})
 	})
@@ -295,8 +360,8 @@ describe('compareBoardSearchOrder', () => {
 	it('puts the newest-created board first', () => {
 		expect(
 			compareBoardSearchOrder(
-				{ matched: 0, arrivedAt: 2, id: 'a' },
-				{ matched: 0, arrivedAt: 1, id: 'a' }
+				{ matched: 0, sortedAt: 2, id: 'a' },
+				{ matched: 0, sortedAt: 1, id: 'a' }
 			)
 		).toBeLessThan(0)
 	})
@@ -306,14 +371,14 @@ describe('compareBoardSearchOrder', () => {
 	it('breaks a tie on id, descending', () => {
 		expect(
 			compareBoardSearchOrder(
-				{ matched: 0, arrivedAt: 0, id: 'b' },
-				{ matched: 0, arrivedAt: 0, id: 'a' }
+				{ matched: 0, sortedAt: 0, id: 'b' },
+				{ matched: 0, sortedAt: 0, id: 'a' }
 			)
 		).toBeLessThan(0)
 		expect(
 			compareBoardSearchOrder(
-				{ matched: 0, arrivedAt: 0, id: 'a' },
-				{ matched: 0, arrivedAt: 0, id: 'a' }
+				{ matched: 0, sortedAt: 0, id: 'a' },
+				{ matched: 0, sortedAt: 0, id: 'a' }
 			)
 		).toBe(0)
 	})
@@ -322,8 +387,8 @@ describe('compareBoardSearchOrder', () => {
 	it('puts a board matching more of the query first, however old', () => {
 		expect(
 			compareBoardSearchOrder(
-				{ matched: 2, arrivedAt: 0, id: 'a' },
-				{ matched: 1, arrivedAt: 9, id: 'z' }
+				{ matched: 2, sortedAt: 0, id: 'a' },
+				{ matched: 1, sortedAt: 9, id: 'z' }
 			)
 		).toBeLessThan(0)
 	})
@@ -331,8 +396,8 @@ describe('compareBoardSearchOrder', () => {
 	it('sorts an older board after a newer one whatever their ids', () => {
 		expect(
 			compareBoardSearchOrder(
-				{ matched: 0, arrivedAt: 0, id: 'z' },
-				{ matched: 0, arrivedAt: 1, id: 'a' }
+				{ matched: 0, sortedAt: 0, id: 'z' },
+				{ matched: 0, sortedAt: 1, id: 'a' }
 			)
 		).toBeGreaterThan(0)
 	})
@@ -340,32 +405,32 @@ describe('compareBoardSearchOrder', () => {
 
 describe('isAfterBoardSearchCursor', () => {
 	it('accepts only rows that sort after the cursor', () => {
-		const cursor = { matched: 0, arrivedAt: 10, id: 'm' }
-		expect(isAfterBoardSearchCursor({ matched: 0, arrivedAt: 9, id: 'z' }, cursor)).toBe(true)
-		expect(isAfterBoardSearchCursor({ matched: 0, arrivedAt: 11, id: 'a' }, cursor)).toBe(false)
+		const cursor = { matched: 0, sortedAt: 10, id: 'm' }
+		expect(isAfterBoardSearchCursor({ matched: 0, sortedAt: 9, id: 'z' }, cursor)).toBe(true)
+		expect(isAfterBoardSearchCursor({ matched: 0, sortedAt: 11, id: 'a' }, cursor)).toBe(false)
 	})
 
 	// The point of ordering on arrival rather than creation: a board somebody shared with you this
 	// morning leads the list, however long ago its owner made it. Under a createdAt sort it would land
 	// below everything you have made since, which for a long-lived board is the bottom of the page.
 	it('puts a recently shared old board above a board made earlier today', () => {
-		const sharedThisMorning = { matched: 0, arrivedAt: 1_700_000_000_000, id: 'shared' }
-		const mineFromLastWeek = { matched: 0, arrivedAt: 1_699_000_000_000, id: 'mine' }
+		const sharedThisMorning = { matched: 0, sortedAt: 1_700_000_000_000, id: 'shared' }
+		const mineFromLastWeek = { matched: 0, sortedAt: 1_699_000_000_000, id: 'mine' }
 		expect(compareBoardSearchOrder(sharedThisMorning, mineFromLastWeek)).toBeLessThan(0)
 	})
 
 	// Descending order means "after" is "less than". Reversed, a page returns itself forever.
 	it('excludes the cursor row itself and takes the tie on id', () => {
-		const cursor = { matched: 0, arrivedAt: 10, id: 'm' }
+		const cursor = { matched: 0, sortedAt: 10, id: 'm' }
 		expect(isAfterBoardSearchCursor(cursor, cursor)).toBe(false)
-		expect(isAfterBoardSearchCursor({ matched: 0, arrivedAt: 10, id: 'l' }, cursor)).toBe(true)
-		expect(isAfterBoardSearchCursor({ matched: 0, arrivedAt: 10, id: 'n' }, cursor)).toBe(false)
+		expect(isAfterBoardSearchCursor({ matched: 0, sortedAt: 10, id: 'l' }, cursor)).toBe(true)
+		expect(isAfterBoardSearchCursor({ matched: 0, sortedAt: 10, id: 'n' }, cursor)).toBe(false)
 	})
 })
 
 describe('getBoardSearchResults', () => {
 	it('shapes a board for the model', () => {
-		const result = parsedJson(getBoardSearchResults([makeRow()], []))
+		const result = parsedJson(getBoardSearchResults([makeRow()], { terms: [], sort: 'addedAt' }))
 		expect(result).toEqual({
 			boardCount: 1,
 			boards: [
@@ -385,14 +450,18 @@ describe('getBoardSearchResults', () => {
 	// "My workspace" on every row of the common case is noise; on a shared workspace's board it is
 	// the thing that identifies where the board lives.
 	it('names the workspace only on boards outside the caller’s own', () => {
-		const result = parsedJson(getBoardSearchResults([makeRow({ source: 'workspace' })], []))
+		const result = parsedJson(
+			getBoardSearchResults([makeRow({ source: 'workspace' })], { terms: [], sort: 'addedAt' })
+		)
 		expect(result.boards[0]).toMatchObject({ source: 'workspace', workspaceName: 'Design' })
 	})
 
 	// A link-shared board is owned by a workspace the caller is not in. Reporting its name would hand
 	// somebody who was given a link the name of an organisation they have no seat in.
 	it('withholds the workspace name from a link-shared board', () => {
-		const result = parsedJson(getBoardSearchResults([makeRow({ source: 'shared' })], []))
+		const result = parsedJson(
+			getBoardSearchResults([makeRow({ source: 'shared' })], { terms: [], sort: 'addedAt' })
+		)
 		expect(result.boards[0].source).toBe('shared')
 		expect(result.boards[0]).not.toHaveProperty('workspaceName')
 	})
@@ -401,14 +470,18 @@ describe('getBoardSearchResults', () => {
 	// that by creation date in the viewer's locale and timezone. A stand-in title invented here would
 	// be one the caller never sees on their own screen, and one no query could match.
 	it('reports a blank name as blank rather than inventing one', () => {
-		const result = parsedJson(getBoardSearchResults([makeRow({ name: '  ' })], []))
+		const result = parsedJson(
+			getBoardSearchResults([makeRow({ name: '  ' })], { terms: [], sort: 'addedAt' })
+		)
 		expect(result.boards[0].name).toBe('')
 	})
 
 	// The query asks for one row more than a page so that "is there another page" needs no second
 	// count. The extra row must never be shown.
 	it('serves one page and a cursor from the surplus row', () => {
-		const result = parsedJson(getBoardSearchResults(makePage(BOARD_SEARCH_PAGE_SIZE + 1), []))
+		const result = parsedJson(
+			getBoardSearchResults(makePage(BOARD_SEARCH_PAGE_SIZE + 1), { terms: [], sort: 'addedAt' })
+		)
 		expect(result.boardCount).toBe(BOARD_SEARCH_PAGE_SIZE)
 		expect(result.boards).toHaveLength(BOARD_SEARCH_PAGE_SIZE)
 		expect(result.nextCursor).toEqual(expect.any(String))
@@ -417,14 +490,16 @@ describe('getBoardSearchResults', () => {
 
 	// A cursor on the last page would have a model fetch an empty page to discover it had finished.
 	it('omits the cursor on the last page', () => {
-		const result = parsedJson(getBoardSearchResults(makePage(BOARD_SEARCH_PAGE_SIZE), []))
+		const result = parsedJson(
+			getBoardSearchResults(makePage(BOARD_SEARCH_PAGE_SIZE), { terms: [], sort: 'addedAt' })
+		)
 		expect(result.boardCount).toBe(BOARD_SEARCH_PAGE_SIZE)
 		expect(result.nextCursor).toBeUndefined()
 	})
 
 	// An empty result is a normal result. Models treat isError as failure and retry it.
 	it('returns an empty result rather than an error', () => {
-		const result = getBoardSearchResults([], [])
+		const result = getBoardSearchResults([], { terms: [], sort: 'addedAt' })
 		expect(result.isError).toBeUndefined()
 		expect(parsedJson(result)).toEqual({ boardCount: 0, boards: [] })
 	})
