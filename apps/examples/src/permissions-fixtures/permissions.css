@@ -1,0 +1,53 @@
+.permissions-columns {
+	display: flex;
+	gap: 8px;
+	position: absolute;
+	inset: 0;
+}
+
+.permissions-column {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-width: 0;
+}
+
+/* A fixed height, so that the editor below does not move when the controls change */
+.permissions-header {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	height: 40px;
+	padding: 0 8px;
+	white-space: nowrap;
+	font-size: 13px;
+	overflow-x: auto;
+}
+
+.permissions-user {
+	padding: 2px 8px;
+	border-left: 4px solid;
+	border-radius: 4px;
+	background: hsl(0, 0%, 0%, 6%);
+	font-weight: 600;
+}
+
+.permissions-hint {
+	color: hsl(0, 0%, 40%);
+}
+
+.permissions-editor {
+	position: relative;
+	flex: 1;
+}
+
+.permissions-panel {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px;
+	margin: 8px;
+	padding: 4px 8px;
+	font-size: 13px;
+	pointer-events: all;
+}
