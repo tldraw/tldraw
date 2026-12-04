@@ -1077,9 +1077,11 @@ export class Editor extends EventEmitter<TLEventMap> {
 						(error) => console.error(error)
 					)
 					if (rejection) {
+						const pageState = unsafe__withoutCapture(() => this.getCurrentPageState())
 						// Reverts the store and history only: inputs and tool state keep up with
 						// what the user really did, and the tool is cancelled once this commits.
 						rollback()
+						this._keepLeftEditModes(pageState)
 						this._rejections.push({
 							reason: rejection.reason,
 							diff,
@@ -1879,6 +1881,25 @@ export class Editor extends EventEmitter<TLEventMap> {
 	private readonly _eventFlushes = atom('Editor.eventFlushes', 0)
 
 	// Must run outside a transaction: what the tool and listeners change here is a new operation.
+	// Leaving edit or crop mode goes with the tool's state, which a rollback keeps. Without this, a
+	// rejected cleanup, like deleting an empty text, would bring back an editing shape that no tool
+	// is editing.
+	private _keepLeftEditModes(pageState: TLInstancePageState) {
+		const restored = this.store.unsafeGetWithoutCapture(pageState.id)
+		if (!restored) return
+		const left = {
+			editingShapeId: pageState.editingShapeId === null ? null : restored.editingShapeId,
+			croppingShapeId: pageState.croppingShapeId === null ? null : restored.croppingShapeId,
+		}
+		if (
+			left.editingShapeId === restored.editingShapeId &&
+			left.croppingShapeId === restored.croppingShapeId
+		) {
+			return
+		}
+		this.run(() => this.store.put([{ ...restored, ...left }]), { history: 'ignore' })
+	}
+
 	private _handleRejections() {
 		if (this._rejections.length === 0 || getIsInTransaction() || this.isDisposed) return
 		const rejections = this._rejections

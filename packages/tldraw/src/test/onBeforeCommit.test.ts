@@ -224,6 +224,21 @@ describe('onBeforeCommit in the editor', () => {
 		}
 	)
 
+	it('leaves edit mode when deleting the empty text is rejected', () => {
+		let allow = true
+		const { editor, rejected } = setup(() => allow)
+		editor.doubleClick(300, 300)
+		const textId = editor.getEditingShapeId()!
+		expect(editor.getPath()).toBe('select.editing_shape')
+		allow = false
+		editor.pointerDown(600, 600).pointerUp(600, 600)
+
+		expect(editor.getShape(textId)).toBeDefined()
+		expect(editor.getPath()).toBe('select.idle')
+		expect(editor.getEditingShapeId()).toBe(null)
+		expect(rejected).toHaveLength(1)
+	})
+
 	it('emits one event for each rejected write made outside run', async () => {
 		let allow = true
 		const { editor, rejected } = setup(() => allow)
