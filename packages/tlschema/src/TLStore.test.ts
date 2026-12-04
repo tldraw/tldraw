@@ -13,6 +13,8 @@ import { TLRecord } from './records/TLRecord'
 import { TLShapeId } from './records/TLShape'
 import {
 	createIntegrityChecker,
+	getRecordsAfterDiff,
+	getRecordsBeforeDiff,
 	onValidationFailure,
 	redactRecordForErrorReporting,
 	TLAssetStore,
@@ -653,5 +655,14 @@ describe('createIntegrityChecker', () => {
 			expect(store.has(InstancePageStateRecordType.createId(pageId))).toBe(true)
 			expect(store.has(CameraRecordType.createId(pageId))).toBe(true)
 		})
+	})
+})
+
+describe('diff readers', () => {
+	it('only read ids the diff has as its own keys', () => {
+		const diff = { added: {}, updated: {}, removed: {} } as any
+		const store = { get: () => undefined }
+		expect(getRecordsAfterDiff(diff, store).get('constructor')).toBeUndefined()
+		expect(getRecordsBeforeDiff(diff, store).get('toString')).toBeUndefined()
 	})
 })
