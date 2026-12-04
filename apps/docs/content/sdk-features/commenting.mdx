@@ -228,7 +228,7 @@ The `ctx` carries the editor, the viewer's `currentUserId`, and the write itself
 
 Resolving, reopening, reacting, and moving a pin aren't asked about: none of them is anyone's in particular, so `canComment` is the only gate on them. `canModifyComment` is checked after `canComment`, so a viewer who may not participate gets no action affordances whatever it returns. Like `canComment`, it's read during render (through `useCanModifyComment`), so a callback that reads signals re-evaluates when they change.
 
-Enforce the same rule on the server: `createCommentAuthorizers` takes a `canModifyComment` of its own, and that one is authoritative. See [Syncing comments](#syncing-comments).
+Enforce the same rule on the server: `createCommentCheck` takes a `canModifyComment` of its own, and that one is authoritative. See [Syncing comments](#syncing-comments).
 
 <Callout type="warning">
 	`canComment` and `canModifyComment` hide UI. They don't enforce anything. Comment records carry a
@@ -647,31 +647,29 @@ const room = new TLSocketRoom({
 
 `onCommittedChanges` only fires for client pushes. Server-initiated writes don't trigger it, including `updateStore`, `loadSnapshot`, and writing to storage directly, so anything mirroring room state has to handle those paths itself.
 
-This is also where per-record permissions belong. The lane's write access is all or nothing, so rules like "only the author may edit a comment" or "only the thread's creator may delete it" are enforced as your server validates each incoming record against the session's identity. `createCommentAuthorizers` is that validation, ready-made — pass it to the room's `authorizeRecord`:
+This is also where per-record permissions belong. The lane's write access is all or nothing, so rules like "only the author may edit a comment" or "only the thread's creator may delete it" are enforced as your server checks each push against the pushing user. `createCommentCheck` is that check, ready-made — pass it to the room's `onBeforeCommit`, and pass each session's `userId` on connect:
 
 ```ts
-import { createCommentAuthorizers } from '@tldraw/sync-collaboration'
+import { createCommentCheck } from '@tldraw/sync-collaboration'
 
 const room = new TLSocketRoom({
 	schema,
 	objectTypes: ['comment', 'comment-thread', 'comment-reaction'],
-	authorizeRecord: {
-		...createCommentAuthorizers<SessionMeta>({
-			getUserId: (session) => session.meta.userId,
-			// Moderators may take anything down. Editing stays the author's, whoever you are.
-			canModifyComment: (ctx) =>
-				(ctx.action !== 'edit-comment' && isModerator(ctx.session.meta)) ||
-				ctx.userId === ctx.ownerId,
-		}),
-	},
+	onBeforeCommit: createCommentCheck({
+		// Moderators may take anything down. Editing stays the author's, whoever you are.
+		canModifyComment: (ctx) =>
+			(ctx.action !== 'edit-comment' && moderators.has(ctx.userId)) || ctx.userId === ctx.ownerId,
+	}),
 })
+
+room.handleSocketConnect({ sessionId, socket, userId, objectAccess: 'write' })
 ```
 
-It stamps authorship from the session so nothing can be posted or resolved in someone else's name, keeps `isDeleted` write-once, and, through `canModifyComment`, decides who may edit a comment, delete a comment, or delete a thread. Left unset, `canModifyComment` defaults to the record's owner, matching the client. It's asked after the structural rules, so widening it grants those three writes and nothing else: attribution stays immutable, a soft delete stays write-once, and clients still can't hard-delete a record.
+The client stamps authorship, and the check rejects a push whose stamp isn't the pushing user's, so nothing can be posted or resolved in someone else's name. It also keeps `isDeleted` write-once and, through `canModifyComment`, decides who may edit a comment, delete a comment, or delete a thread. Left unset, `canModifyComment` defaults to the record's owner, matching the client. It's asked after the structural rules, so widening it grants those three writes and nothing else: attribution stays immutable, a soft delete stays write-once, and clients still can't hard-delete a record. A rejection rejects the whole push, and the client reverts it.
 
-This is the same question the client's [`canModifyComment`](#who-can-edit-and-delete) answers, and the server's answer is the one that counts: the client's only decides which affordances the UI offers. Widen the two together. A moderator offered a delete the server then rejects sees the comment disappear and come back, with nothing to explain it.
+This is the same question the client's [`canModifyComment`](#who-can-edit-and-delete) answers, and the server's answer is the one that counts: the client's only decides which affordances the UI offers. Widen the two together. A moderator offered a delete the server then rejects sees the comment disappear and come back.
 
-`createCommentAuthorizers` also takes a `canComment` callback, checked before every comment write. It defaults to `({ isReadonly }) => !isReadonly`, so a read-only session can't post even with `objectAccess: 'write'`. To let read-only viewers comment, as in the `handleSocketConnect` example above, pass `canComment: () => true` (or a rule based on the session's `meta`).
+Who may comment at all is the session's `objectAccess`. To keep read-only viewers from posting, connect them with `objectAccess: 'read'`. To combine the comment rules with your own, call the check from yours: with `const checkComments = createCommentCheck()`, pass `onBeforeCommit: (commit) => checkComments(commit) ?? myCheck(commit)`.
 
 ## Building your own comments UI
 

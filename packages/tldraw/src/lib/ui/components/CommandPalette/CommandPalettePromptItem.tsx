@@ -21,6 +21,8 @@ export interface TLUiCommandPalettePromptItemProps<TranslationKey extends string
 	 * If the editor is in readonly mode and the item is not marked as readonlyok, it will not be rendered.
 	 */
 	readonlyOk?: boolean
+	/** Shows the item but stops it from prompting. */
+	disabled?: boolean
 	/** Prefills the input, selected so typing replaces it. */
 	initialValue?: string
 	/** Gets the trimmed text, which may be empty. */
@@ -39,6 +41,7 @@ export function CommandPalettePromptItem<TranslationKey extends string = string>
 	placeholder,
 	initialValue,
 	readonlyOk = false,
+	disabled,
 	onSubmit,
 }: TLUiCommandPalettePromptItemProps<TranslationKey>) {
 	const { type } = useTldrawUiMenuContext()
@@ -50,6 +53,7 @@ export function CommandPalettePromptItem<TranslationKey extends string = string>
 		<CommandPaletteItemRegistration
 			id={id}
 			label={translate(label)}
+			disabled={disabled}
 			prompt={{ placeholder: translate(placeholder), initialValue, onSubmit }}
 			onSelect={() => {}}
 		/>

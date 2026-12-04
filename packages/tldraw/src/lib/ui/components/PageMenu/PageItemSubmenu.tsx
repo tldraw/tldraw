@@ -1,6 +1,5 @@
 import {
 	defineMessages,
-	Editor,
 	PageRecordType,
 	TLPageId,
 	track,
@@ -20,7 +19,13 @@ import {
 	TldrawUiDropdownMenuRoot,
 	TldrawUiDropdownMenuTrigger,
 } from '../primitives/TldrawUiDropdownMenu'
-import { onMovePage, pageItemContextMenuPoint } from './edit-pages-shared'
+import {
+	canDeletePage,
+	canDuplicatePage,
+	canEditPage,
+	onMovePage,
+	pageItemContextMenuPoint,
+} from './edit-pages-shared'
 
 const messages = defineMessages({
 	pageMenuSubmenuDelete: { id: 'page-menu.submenu.delete', defaultMessage: 'Delete' },
@@ -33,9 +38,6 @@ const messages = defineMessages({
 	pageMenuSubmenuRename: { id: 'page-menu.submenu.rename', defaultMessage: 'Rename' },
 	pageMenuSubmenuTitle: { id: 'page-menu.submenu.title', defaultMessage: 'Menu' },
 })
-function getPageShapes(editor: Editor, pageId: string) {
-	return [...editor.getPageShapeIds(pageId as TLPageId)].map((id) => editor.getShape(id)!)
-}
 
 /** @public */
 export interface PageItemSubmenuProps {
@@ -54,34 +56,16 @@ export const PageItemSubmenu = track(function PageItemSubmenu({
 	const editor = useEditor()
 	const msg = useTranslation()
 	const trackEvent = useUiEvents()
-	// A page's shapes are created and deleted with it
-	const canDuplicatePage = useValue(
-		'can duplicate page',
-		() =>
-			editor.can('create-page') &&
-			editor.can('create-shapes', { shapes: getPageShapes(editor, item.id) }),
-		[editor, item.id]
-	)
-	const canEditPage = useValue(
-		'can edit page',
-		() => {
-			const page = editor.getPage(item.id as TLPageId)
-			return !!page && editor.can('edit-page', { page })
-		},
-		[editor, item.id]
-	)
-	const canDeletePage = useValue(
-		'can delete page',
-		() => {
-			const page = editor.getPage(item.id as TLPageId)
-			return (
-				!!page &&
-				editor.can('delete-page', { page }) &&
-				editor.can('delete-shapes', { shapes: getPageShapes(editor, item.id) })
-			)
-		},
-		[editor, item.id]
-	)
+	const pageId = item.id as TLPageId
+	const canDuplicate = useValue('can duplicate page', () => canDuplicatePage(editor, pageId), [
+		editor,
+		pageId,
+	])
+	const canEdit = useValue('can edit page', () => canEditPage(editor, pageId), [editor, pageId])
+	const canDelete = useValue('can delete page', () => canDeletePage(editor, pageId), [
+		editor,
+		pageId,
+	])
 
 	const onDuplicate = useCallback(() => {
 		editor.markHistoryStoppingPoint('creating page')
@@ -169,21 +153,21 @@ export const PageItemSubmenu = track(function PageItemSubmenu({
 								id="rename"
 								label={messages.pageMenuSubmenuRename.id}
 								onSelect={onRename}
-								disabled={!canEditPage}
+								disabled={!canEdit}
 							/>
 						)}
 						<TldrawUiMenuItem
 							id="duplicate"
 							label={messages.pageMenuSubmenuDuplicatePage.id}
 							onSelect={onDuplicate}
-							disabled={!canDuplicatePage || listSize >= editor.options.maxPages}
+							disabled={!canDuplicate}
 						/>
 						{index > 0 && (
 							<TldrawUiMenuItem
 								id="move-up"
 								onSelect={onMoveUp}
 								label={messages.pageMenuSubmenuMoveUp.id}
-								disabled={!canEditPage}
+								disabled={!canEdit}
 							/>
 						)}
 						{index < listSize - 1 && (
@@ -191,7 +175,7 @@ export const PageItemSubmenu = track(function PageItemSubmenu({
 								id="move-down"
 								label={messages.pageMenuSubmenuMoveDown.id}
 								onSelect={onMoveDown}
-								disabled={!canEditPage}
+								disabled={!canEdit}
 							/>
 						)}
 					</TldrawUiMenuGroup>
@@ -201,7 +185,7 @@ export const PageItemSubmenu = track(function PageItemSubmenu({
 								id="delete"
 								onSelect={onDelete}
 								label={messages.pageMenuSubmenuDelete.id}
-								disabled={!canDeletePage}
+								disabled={!canDelete}
 							/>
 						</TldrawUiMenuGroup>
 					)}

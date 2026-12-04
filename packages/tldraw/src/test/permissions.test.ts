@@ -1,4 +1,9 @@
 import { createShapeId, toRichText } from '@tldraw/editor'
+import {
+	canDeletePage,
+	canDuplicatePage,
+	canEditPage,
+} from '../lib/ui/components/PageMenu/edit-pages-shared'
 import { TestEditor } from './TestEditor'
 
 const id = createShapeId('a')
@@ -143,5 +148,30 @@ describe('the default tools ask permissions', () => {
 		editor.registerPermissionHandler('create-shapes', () => false)
 		await editor.putExternalContent({ type: 'text', text: 'hello' })
 		expect(editor.getCurrentPageShapeIds().size).toBe(1)
+	})
+})
+
+describe('the page checks that the page menu and the command palette share', () => {
+	it('follow the page and shape permissions', () => {
+		const editor = new TestEditor()
+		const pageId = editor.getCurrentPageId()
+		editor.createPage({ name: 'Second' })
+		editor.createShapes([{ id, type: 'geo', x: 0, y: 0 }])
+		const check = () => [
+			canDuplicatePage(editor, pageId),
+			canEditPage(editor, pageId),
+			canDeletePage(editor, pageId),
+		]
+		expect(check()).toEqual([true, true, true])
+
+		editor.registerPermissionHandler('delete-shapes', () => false)
+		editor.registerPermissionHandler('create-shapes', () => false)
+		expect(check()).toEqual([false, true, false])
+
+		const remove = editor.registerPermissionHandler('edit-page', () => false)
+		editor.registerPermissionHandler('delete-page', () => false)
+		expect(check()).toEqual([false, false, false])
+		remove()
+		expect(canEditPage(editor, pageId)).toBe(true)
 	})
 })
