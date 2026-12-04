@@ -11142,6 +11142,19 @@ export class Editor extends EventEmitter<TLEventMap> {
 
 	private _pendingEventsForNextTick: TLEventInfo[] = []
 
+	/**
+	 * Runs work a tool started on its own, like a timer during a drag, as tool input: if a commit
+	 * check rejects it, the tool is cancelled the same as for a rejected event.
+	 *
+	 * @internal
+	 */
+	_runAsInput(fn: () => void) {
+		this.run(() => {
+			this._eventFlushes.set(this._eventFlushes.__unsafe__getWithoutCapture() + 1)
+			fn()
+		})
+	}
+
 	private _flushEventsForTick(elapsed: number) {
 		this.run(() => {
 			this._eventFlushes.set(this._eventFlushes.__unsafe__getWithoutCapture() + 1)

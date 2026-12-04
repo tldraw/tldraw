@@ -1590,6 +1590,8 @@ export class Editor extends EventEmitter<TLEventMap> {
         center?: VecLike;
     }): this;
     run(fn: () => void, opts?: TLEditorRunOptions): this;
+    // @internal
+    _runAsInput(fn: () => void): void;
     screenToPage(point: VecLike): Vec;
     readonly scribbles: ScribbleManager;
     select(...shapes: TLShape[] | TLShapeId[]): this;

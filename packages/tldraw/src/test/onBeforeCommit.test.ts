@@ -239,6 +239,39 @@ describe('onBeforeCommit in the editor', () => {
 		expect(rejected).toHaveLength(1)
 	})
 
+	it('cancels a drag when dropping into a frame is rejected', () => {
+		vi.useFakeTimers()
+		try {
+			const frame = createShapeId('frame')
+			const { editor, rejected } = setup(({ diff }) => {
+				if (
+					Object.values(diff.updated).some(
+						([, to]) => to.typeName === 'shape' && to.id === ids.a && to.parentId === frame
+					)
+				) {
+					return { reason: 'frame is locked' }
+				}
+			})
+			editor.createShapes([
+				{ id: frame, type: 'frame', x: 200, y: 0, props: { w: 200, h: 200 } },
+				{ id: ids.a, type: 'geo', x: 0, y: 0, props: { w: 50, h: 50 } },
+			])
+			editor.pointerDown(25, 25, ids.a).pointerMove(60, 60).pointerMove(300, 100)
+			vi.advanceTimersByTime(100)
+			editor.pointerMove(310, 100).pointerUp()
+
+			expect(editor.getPath()).toBe('select.idle')
+			expect(editor.getShape(ids.a)).toMatchObject({
+				x: 0,
+				y: 0,
+				parentId: editor.getCurrentPageId(),
+			})
+			expect(rejected).toHaveLength(1)
+		} finally {
+			vi.useRealTimers()
+		}
+	})
+
 	it('emits one event for each rejected write made outside run', async () => {
 		let allow = true
 		const { editor, rejected } = setup(() => allow)
