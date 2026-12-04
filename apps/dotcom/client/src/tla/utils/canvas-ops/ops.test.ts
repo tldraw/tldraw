@@ -1,11 +1,19 @@
 import { getBatchKeyMetaEntry } from '@tldraw/dotcom-shared'
 import { applyObjectDiff, diffRecord } from '@tldraw/sync-core'
 import {
+	ArrowShapeArrowheadEndStyle,
 	Box,
 	createShapeId,
 	createTLStore,
 	createUserId,
 	defaultAddFontsFromNode,
+	DefaultColorStyle,
+	DefaultDashStyle,
+	DefaultFontStyle,
+	DefaultHorizontalAlignStyle,
+	DefaultSizeStyle,
+	DefaultTextAlignStyle,
+	DefaultVerticalAlignStyle,
 	defaultBindingUtils,
 	defaultShapeTools,
 	defaultShapeUtils,
@@ -553,6 +561,134 @@ describe('rename, restyle, remove, untangle, resize', () => {
 		seedDiagram()
 		applyOps(editor, [{ op: 'restyle', targets: ['api'], like: 'db' }])
 		expect(editor.getShape<TLGeoShape>(id('api'))!.props.color).toBe('green')
+	})
+
+	it('sets font and text alignment on add, place, and restyle', () => {
+		const result = applyOps(editor, [
+			{ op: 'add', kind: 'box', id: 'tag', text: '!manifest', at: { x: 0, y: 0 }, font: 'mono' },
+			{
+				op: 'add',
+				kind: 'box',
+				id: 'group',
+				text: 'Tags',
+				at: { x: 0, y: 200 },
+				w: 400,
+				h: 300,
+				textAlign: 'start',
+				verticalAlign: 'start',
+			},
+			{ op: 'add', kind: 'label', id: 'caption', text: 'dev', at: { x: 0, y: 600 }, font: 'serif' },
+			{ op: 'add', kind: 'note', id: 'memo', text: 'todo', at: { x: 600, y: 0 }, textAlign: 'end' },
+			{ op: 'place', subject: 'caption', textAlign: 'end' },
+			{ op: 'restyle', targets: ['memo'], font: 'sans', verticalAlign: 'end' },
+		])
+		expect(result.errors).toEqual([])
+		const props = (s: string) => editor.getShape(id(s))!.props as Record<string, unknown>
+		expect(props('tag')).toMatchObject({ font: 'mono', align: 'middle', verticalAlign: 'middle' })
+		expect(props('group')).toMatchObject({ font: 'draw', align: 'start', verticalAlign: 'start' })
+		expect(props('caption')).toMatchObject({ font: 'serif', textAlign: 'end' })
+		expect(props('memo')).toMatchObject({ font: 'sans', align: 'end', verticalAlign: 'end' })
+	})
+
+	// Sticky styles set first, so an inherited value can't pass by matching the user's last pick.
+	it('a new shape beside one made earlier in the call takes its style, and restyle like copies it', () => {
+		editor.setStyleForNextShapes(DefaultColorStyle, 'red')
+		editor.setStyleForNextShapes(DefaultFontStyle, 'serif')
+		editor.setStyleForNextShapes(DefaultHorizontalAlignStyle, 'end')
+		editor.setStyleForNextShapes(DefaultVerticalAlignStyle, 'middle')
+		editor.setStyleForNextShapes(DefaultTextAlignStyle, 'middle')
+		const style = {
+			color: 'blue',
+			size: 'l',
+			fill: 'solid',
+			dash: 'dashed',
+			font: 'mono',
+			textAlign: 'start',
+			verticalAlign: 'end',
+		} as const
+		const { textAlign, ...rest } = style
+		const boxStyle = { ...rest, align: textAlign }
+		const result = applyOps(editor, [
+			{ op: 'add', kind: 'box', id: 'a', text: 'dev', at: { x: 0, y: 0 }, ...style },
+			{ op: 'add', kind: 'box', id: 'b', text: 'prod', relation: 'right_of', target: 'a' },
+			{ op: 'add', kind: 'box', id: 'c', text: 'test', at: { x: 0, y: 400 } },
+			{ op: 'restyle', targets: ['c'], like: 'a' },
+			{
+				op: 'add',
+				kind: 'box',
+				id: 'd',
+				text: 'qa',
+				relation: 'below',
+				target: 'a',
+				textAlign: 'end',
+			},
+			{
+				op: 'add',
+				kind: 'note',
+				id: 'n1',
+				text: 'one',
+				at: { x: 0, y: 800 },
+				color: 'green',
+				verticalAlign: 'start',
+			},
+			{ op: 'add', kind: 'note', id: 'n2', text: 'two', relation: 'right_of', target: 'n1' },
+			{ op: 'add', kind: 'label', id: 'l1', text: 'one', at: { x: 0, y: 1200 }, textAlign: 'end' },
+			{ op: 'add', kind: 'label', id: 'l2', text: 'two', relation: 'below', target: 'l1' },
+		])
+		expect(result.errors).toEqual([])
+		const props = (s: string) => editor.getShape(id(s))!.props as Record<string, unknown>
+		expect(props('b')).toMatchObject(boxStyle)
+		expect(props('c')).toMatchObject(boxStyle)
+		expect(props('d')).toMatchObject({ ...boxStyle, align: 'end' })
+		expect(props('n2')).toMatchObject({ color: 'green', align: 'middle', verticalAlign: 'start' })
+		expect(props('l2')).toMatchObject({ textAlign: 'end' })
+	})
+
+	// createShape fills omitted styles from the user's last-used ones, so these would follow the style panel.
+	it('gives new shapes tldraw defaults whatever styles the user last picked', () => {
+		editor.setStyleForNextShapes(DefaultColorStyle, 'red')
+		editor.setStyleForNextShapes(DefaultSizeStyle, 'xl')
+		editor.setStyleForNextShapes(DefaultDashStyle, 'dotted')
+		editor.setStyleForNextShapes(DefaultFontStyle, 'mono')
+		editor.setStyleForNextShapes(DefaultHorizontalAlignStyle, 'end')
+		editor.setStyleForNextShapes(DefaultVerticalAlignStyle, 'end')
+		editor.setStyleForNextShapes(DefaultTextAlignStyle, 'end')
+		editor.setStyleForNextShapes(ArrowShapeArrowheadEndStyle, 'none')
+		const result = applyOps(editor, [
+			{ op: 'add', kind: 'box', id: 'box', text: 'box', at: { x: 0, y: 0 } },
+			{ op: 'add', kind: 'note', id: 'memo', text: 'memo', at: { x: 400, y: 0 } },
+			{ op: 'add', kind: 'label', id: 'caption', text: 'caption', at: { x: 0, y: 400 } },
+			{ op: 'connect', id: 'link', from: 'box', to: 'memo' },
+		])
+		expect(result.errors).toEqual([])
+		const props = (s: string) => editor.getShape(id(s))!.props as Record<string, unknown>
+		expect(props('box')).toMatchObject({
+			color: 'black',
+			size: 'm',
+			dash: 'draw',
+			font: 'draw',
+			align: 'middle',
+			verticalAlign: 'middle',
+		})
+		expect(props('memo')).toMatchObject({
+			color: 'black',
+			size: 'm',
+			font: 'draw',
+			align: 'middle',
+			verticalAlign: 'middle',
+		})
+		expect(props('caption')).toMatchObject({
+			color: 'black',
+			size: 'm',
+			font: 'draw',
+			textAlign: 'start',
+		})
+		expect(props('link')).toMatchObject({
+			color: 'black',
+			size: 'm',
+			dash: 'draw',
+			arrowheadEnd: 'arrow',
+		})
 	})
 
 	// The editor skips a locked shape without a word, which would otherwise read as done.
