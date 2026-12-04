@@ -57,7 +57,7 @@ Set `isLocked` to freeze the camera for fixed-viewport apps. Camera methods then
 
 `panSpeed` and `zoomSpeed` are multipliers on input sensitivity. Values below 1 slow movement down, values above 1 speed it up.
 
-Dragging with the middle mouse button pans. Holding Ctrl (or Cmd) when the drag starts zooms instead: dragging up or right zooms in, dragging down or left zooms out, and the point where the drag started stays in place.
+Dragging with the middle mouse button pans. Holding Ctrl (or Cmd) when the drag starts zooms instead, at a rate scaled by `zoomSpeed`: dragging up or right zooms in, dragging down or left zooms out, and the point where the drag started stays in place.
 
 `zoomSteps` lists the discrete zoom levels used by zoom in and zoom out. The first value is the minimum zoom and the last is the maximum; the camera clamps to this range even without constraints.
 

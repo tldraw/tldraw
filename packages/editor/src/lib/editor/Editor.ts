@@ -11084,9 +11084,9 @@ export class Editor extends EventEmitter<TLEventMap> {
 				if (this.inputs.getIsPanning() && !this.inputs.keys.has('Space')) {
 					this.inputs.setIsPanning(false)
 					this.inputs.setIsSpacebarPanning(false)
+					this._isDragZooming = false
 					this.setCursor({ type: this._prevCursor, rotation: 0 })
 				}
-				this._isDragZooming = false
 			}
 
 			this.root.handleEvent(info)
@@ -11159,6 +11159,10 @@ export class Editor extends EventEmitter<TLEventMap> {
 							this._didPinch = true
 
 							inputs.setIsPinching(true)
+
+							// A pointer_up during the pinch is dropped, so a zoom drag left on here
+							// would zoom on every hover move afterwards.
+							this._isDragZooming = false
 
 							this.interrupt()
 
@@ -11452,16 +11456,20 @@ export class Editor extends EventEmitter<TLEventMap> {
 
 						// If we've started panning, then clear any long press timeout
 						if (this.inputs.getIsPanning() && this.inputs.getIsPointing()) {
-							// Handle spacebar / middle mouse button / right-click panning
+							// Handle spacebar / middle mouse button / right-click panning, and ctrl + middle button zooming
 							const currentScreenPoint = this.inputs.getCurrentScreenPoint()
 							const previousScreenPoint = this.inputs.getPreviousScreenPoint()
 							const offset = Vec.Sub(currentScreenPoint, previousScreenPoint)
 
 							if (this._isDragZooming) {
-								// Dragging up or right zooms in, about the point where the drag started
+								// Up or right zooms in. Anchored on the drag origin rather than the pointer,
+								// which moves during the drag and would make the canvas drift.
+								const delta = offset.x - offset.y
+								// setCamera re-dispatches this move with no offset; float error in the
+								// anchor math would then write the camera a second time.
+								if (delta === 0) return
 								const { x, y } = this.inputs.getOriginScreenPoint()
-								const zoom =
-									cz * Math.exp((offset.x - offset.y) * DRAG_ZOOM_RATE * cameraOptions.zoomSpeed)
+								const zoom = cz * Math.exp(delta * DRAG_ZOOM_RATE * cameraOptions.zoomSpeed)
 								this.setCamera(new Vec(cx + x / zoom - x / cz, cy + y / zoom - y / cz, zoom), {
 									immediate: true,
 								})
@@ -11529,7 +11537,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 								inputs.setIsSpacebarPanning(false)
 							}
 							const slideDirection = this.inputs.getPointerVelocity()
-							// A zoom drag has no pan momentum to carry on with
+							// Otherwise releasing a zoom drag flings the camera along the pointer's velocity
 							const slideSpeed = this._isDragZooming ? 0 : Math.min(2, slideDirection.len())
 							this._isDragZooming = false
 
