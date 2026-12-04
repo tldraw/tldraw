@@ -94,6 +94,33 @@ describe('the default tools ask permissions', () => {
 		expect(editor.getCurrentToolId()).toBe('select')
 	})
 
+	it('leaves the current tool for select when its permission is rejected', async () => {
+		const { editor } = await renderTldrawComponentWithEditor(
+			(onMount) => <Tldraw onMount={onMount} />,
+			{ waitForPatterns: false }
+		)
+		act(() => {
+			editor.setCurrentTool('draw')
+		})
+		let removeHandler = () => {}
+		act(() => {
+			removeHandler = editor.registerPermissionHandler('create-shapes', (data) =>
+				data?.shapes.every((s) => s.type === 'draw') ? false : true
+			)
+		})
+		expect(editor.getCurrentToolId()).toBe('select')
+
+		// Only the current tool's item counts: the geo tool stays while rectangles are allowed
+		act(() => {
+			removeHandler()
+			editor.setCurrentTool('geo')
+			editor.registerPermissionHandler('create-shapes', (data) =>
+				data?.shapes.every((s) => s.type === 'draw') ? false : true
+			)
+		})
+		expect(editor.getCurrentToolId()).toBe('geo')
+	})
+
 	it('disables only the tools whose shape type create-shapes rejects', async () => {
 		const { editor } = await renderTldrawComponentWithEditor(
 			(onMount) => <Tldraw onMount={onMount} />,

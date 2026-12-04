@@ -5,6 +5,7 @@ import {
 	Editor,
 	GeoShapeGeoStyle,
 	getIndicesBetween,
+	react,
 	TLPointerEventInfo,
 	TLShapeId,
 	toRichText,
@@ -414,6 +415,21 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 
 		return tools
 	}, [overrides, editor, helpers, onToolSelect, trackEvent])
+
+	// A permission can change while its tool is selected. Leave the tool, or the user stays in a
+	// tool that the toolbar shows as disabled.
+	React.useEffect(() => {
+		if (!editor) return
+		return react('leave a disabled tool', () => {
+			const toolId = editor.getCurrentToolId()
+			// One tool item for each geo style, all on the geo tool
+			const itemId = toolId === 'geo' ? editor.getStyleForNextShape(GeoShapeGeoStyle) : toolId
+			const item = tools[itemId]
+			if (item && !isToolEnabled(editor, item)) {
+				editor.setCurrentTool('select')
+			}
+		})
+	}, [editor, tools])
 
 	return <ToolsContext.Provider value={tools}>{children}</ToolsContext.Provider>
 }
