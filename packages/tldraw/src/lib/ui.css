@@ -55,6 +55,8 @@
 	color: var(--tl-color-text-disabled);
 	text-shadow: none;
 	cursor: default;
+	/* TEMP: make disabled buttons easier to spot */
+	opacity: 0.5;
 }
 
 .tlui-button:disabled .tlui-kbd,

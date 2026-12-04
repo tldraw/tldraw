@@ -71,18 +71,24 @@ function checkRecord(
 const onBeforeCommit: TLOnBeforeCommit = ({ diff, userId, before, after }) => {
 	if (userId === TEACHER.id) return true
 	if (!userId) return { reason: 'You are not in this class' }
-	const checks: [TLRecord, TLRecordReader][] = [
-		...Object.values(diff.added).map((to) => [to, after] as [TLRecord, TLRecordReader]),
-		...Object.values(diff.updated).flatMap(([from, to]) => [
-			[from, before] as [TLRecord, TLRecordReader],
-			[to, after] as [TLRecord, TLRecordReader],
-		]),
-		...Object.values(diff.removed).map((from) => [from, before] as [TLRecord, TLRecordReader]),
-	]
-	for (const [record, records] of checks) {
-		const result = checkRecord(userId, record, records)
+
+	for (const to of Object.values(diff.added)) {
+		const result = checkRecord(userId, to, after)
 		if (result !== true) return result
 	}
+
+	for (const [from, to] of Object.values(diff.updated)) {
+		const resultBefore = checkRecord(userId, from, before)
+		if (resultBefore !== true) return resultBefore
+		const resultAfter = checkRecord(userId, to, after)
+		if (resultAfter !== true) return resultAfter
+	}
+
+	for (const from of Object.values(diff.removed)) {
+		const result = checkRecord(userId, from, before)
+		if (result !== true) return result
+	}
+
 	return true
 }
 
@@ -115,13 +121,14 @@ function registerStudentChecks(editor: Editor, user: DemoUser) {
 	const notYourPage = { reason: 'This is not your page' }
 	const teacherOnly = { reason: 'Only your teacher can change pages' }
 
-	editor.registerPermissionHandler('create-shapes', () =>
-		isMine(editor.getCurrentPageId()) ? true : notYourPage
-	)
 	function canChangeShapes(data?: { shapes: TLShape[] }) {
 		const shapes = data?.shapes ?? editor.getSelectedShapes()
 		return shapes.every((shape) => isMine(editor.getAncestorPageId(shape))) || notYourPage
 	}
+
+	editor.registerPermissionHandler('create-shapes', () =>
+		isMine(editor.getCurrentPageId()) ? true : notYourPage
+	)
 	editor.registerPermissionHandler('edit-shapes', canChangeShapes)
 	editor.registerPermissionHandler('delete-shapes', canChangeShapes)
 	editor.registerPermissionHandler('create-page', () => teacherOnly)
