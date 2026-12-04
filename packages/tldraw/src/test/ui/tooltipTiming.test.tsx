@@ -23,6 +23,10 @@ async function setup(options?: { tooltipDelayMs: number }) {
 				<TldrawUiTooltip content="Tip B" delayDuration={options ? undefined : DELAY}>
 					<button data-testid="b">b</button>
 				</TldrawUiTooltip>
+				<TldrawUiTooltip content="Tip M" delayDuration={DELAY} showOnMobile>
+					<button data-testid="m">m</button>
+				</TldrawUiTooltip>
+				<div data-testid="stops-propagation" onPointerDown={(e) => e.stopPropagation()} />
 			</Tldraw>
 		),
 		{ waitForPatterns: false }
@@ -103,11 +107,12 @@ describe('tooltip timing', () => {
 		expect(isShowing('Tip A')).toBe(false)
 	})
 
-	it('hides a tooltip on a press anywhere', async () => {
+	it('hides a tooltip on a press anywhere, even one that stops propagating', async () => {
 		await setup()
 		enter('a')
 		wait(DELAY)
-		fireEvent.pointerDown(document.body, { pointerType: 'mouse' })
+		expect(isShowing('Tip A')).toBe(true)
+		fireEvent.pointerDown(screen.getByTestId('stops-propagation'), { pointerType: 'mouse' })
 		expect(isShowing('Tip A')).toBe(false)
 	})
 
@@ -126,17 +131,47 @@ describe('tooltip timing', () => {
 		expect(isShowing('Tip A')).toBe(true)
 	})
 
-	it('does not show tooltips with a coarse pointer', async () => {
-		await setup()
-		const prev = tlenvReactive.get()
-		act(() => tlenvReactive.set({ ...prev, isCoarsePointer: true }))
-		try {
+	describe('with a coarse pointer', () => {
+		let prev: ReturnType<typeof tlenvReactive.get>
+		beforeEach(() => {
+			prev = tlenvReactive.get()
+			act(() => tlenvReactive.set({ ...prev, isCoarsePointer: true }))
+		})
+		afterEach(() => {
+			act(() => tlenvReactive.set(prev))
+		})
+
+		const tap = (id: string) => {
+			fireEvent.pointerDown(screen.getByTestId(id), { pointerType: 'touch' })
+			fireEvent.pointerUp(screen.getByTestId(id), { pointerType: 'touch' })
+			fireEvent.click(screen.getByTestId(id))
+		}
+
+		it('does not show tooltips', async () => {
+			await setup()
 			enter('a')
 			wait(DELAY)
+			tap('a')
+			wait(DELAY)
 			expect(isShowing('Tip A')).toBe(false)
-		} finally {
-			act(() => tlenvReactive.set(prev))
-		}
+		})
+
+		it('toggles a showOnMobile tooltip on tap', async () => {
+			await setup()
+			tap('m')
+			expect(isShowing('Tip M')).toBe(true)
+			tap('m')
+			expect(isShowing('Tip M')).toBe(false)
+		})
+	})
+
+	it('keeps the same element when the tooltips preference is toggled', async () => {
+		const { editor } = await setup()
+		const before = screen.getByTestId('a')
+		act(() => editor.user.updateUserPreferences({ showTooltips: false }))
+		expect(screen.getByTestId('a')).toBe(before)
+		act(() => editor.user.updateUserPreferences({ showTooltips: true }))
+		expect(screen.getByTestId('a')).toBe(before)
 	})
 })
 
@@ -158,7 +193,9 @@ describe('tooltip timing outside of an editor', () => {
 	it('shows a tooltip after the delay and swaps to a neighbour without it', () => {
 		setupWithoutEditor()
 		enter('a')
-		wait(DELAY)
+		wait(DELAY - 1)
+		expect(isShowing('Tip A')).toBe(false)
+		wait(1)
 		expect(isShowing('Tip A')).toBe(true)
 		leave('a')
 		enter('b')

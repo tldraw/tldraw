@@ -7,7 +7,7 @@ import {
 	useValue,
 } from '@tldraw/editor'
 import { Tooltip as _Tooltip } from 'radix-ui'
-import React, { createContext, forwardRef, useContext, useEffect, useState } from 'react'
+import React, { createContext, forwardRef, useContext, useEffect, useRef, useState } from 'react'
 import { useDirection } from '../../hooks/useTranslation/useTranslation'
 import { useTldrawUiOrientation } from './layout'
 
@@ -76,6 +76,8 @@ export function useShowTooltips(): boolean {
 	])
 }
 
+const HasTooltipProviderContext = createContext(false)
+
 /** @public */
 export interface TldrawUiTooltipProviderProps {
 	children: React.ReactNode
@@ -100,7 +102,13 @@ export function TldrawUiTooltipProvider({ children }: TldrawUiTooltipProviderPro
 		})
 	}, [editor])
 
-	return <_Tooltip.Provider delayDuration={DEFAULT_TOOLTIP_DELAY_MS}>{children}</_Tooltip.Provider>
+	return (
+		<_Tooltip.Provider>
+			<HasTooltipProviderContext.Provider value={true}>
+				{children}
+			</HasTooltipProviderContext.Provider>
+		</_Tooltip.Provider>
+	)
 }
 
 /** @public @react */
@@ -121,6 +129,7 @@ export const TldrawUiTooltip = forwardRef<HTMLButtonElement, TldrawUiTooltipProp
 		const editor = useMaybeEditor()
 		const container = useContainerIfExists()
 		const dir = useDirection()
+		const hasProvider = useContext(HasTooltipProviderContext)
 		const showTooltipsPreference = useShowTooltips()
 		const showTooltips = informative || showTooltipsPreference
 		const enhancedA11yMode = useValue(
@@ -134,9 +143,20 @@ export const TldrawUiTooltip = forwardRef<HTMLButtonElement, TldrawUiTooltipProp
 			[]
 		)
 		const [isOpen, setIsOpen] = useState(false)
+		// Set when a touch or pen press starts, for tap-to-toggle on showOnMobile tooltips.
+		const tapStartedOpen = useRef<boolean | null>(null)
 
 		const orientationCtx = useTldrawUiOrientation()
 		const sideToUse = side ?? orientationCtx.tooltipSide
+
+		// The Radix root stays mounted when the tooltip is off: swapping it for a bare child would
+		// remount the child, losing focus or a press in progress.
+		const isEnabled = !disabled && !!content && showTooltips
+		const isVisibleForPointer = !isCoarsePointer || showOnMobile
+
+		useEffect(() => {
+			if (!isEnabled) setIsOpen(false)
+		}, [isEnabled])
 
 		useEffect(() => {
 			if (!isOpen) return
@@ -147,17 +167,13 @@ export const TldrawUiTooltip = forwardRef<HTMLButtonElement, TldrawUiTooltipProp
 			}
 		}, [isOpen])
 
-		if (disabled || !content || !showTooltips) {
-			return <>{children}</>
-		}
-
 		const delayDurationToUse = enhancedA11yMode
 			? 0
 			: (delayDuration ?? editor?.options.tooltipDelayMs ?? DEFAULT_TOOLTIP_DELAY_MS)
 
-		return (
+		const root = (
 			<_Tooltip.Root
-				open={isOpen}
+				open={isOpen && isEnabled}
 				onOpenChange={setIsOpen}
 				delayDuration={delayDurationToUse}
 				disableHoverableContent={!enhancedA11yMode}
@@ -165,18 +181,32 @@ export const TldrawUiTooltip = forwardRef<HTMLButtonElement, TldrawUiTooltipProp
 				<_Tooltip.Trigger
 					asChild
 					ref={ref}
+					// Preventing these events stops Radix from opening the tooltip.
 					onPointerMove={(event) => {
-						// Radix would open the tooltip of anything dragged over, such as while dragging
-						// a shape out of the toolbar. Preventing the event stops it.
-						if (event.buttons !== 0) event.preventDefault()
+						// Otherwise anything dragged over opens, such as while dragging a shape out of
+						// the toolbar.
+						if (!isEnabled || event.buttons !== 0) event.preventDefault()
+					}}
+					onFocus={(event) => {
+						if (!isEnabled) event.preventDefault()
+					}}
+					onPointerDown={(event) => {
+						tapStartedOpen.current =
+							isEnabled && showOnMobile && event.pointerType !== 'mouse' ? isOpen : null
+					}}
+					onClick={(event) => {
+						const startedOpen = tapStartedOpen.current
+						tapStartedOpen.current = null
+						if (startedOpen === null) return
+						// Radix never opens on touch, and closes on click. Taps toggle instead.
+						event.preventDefault()
+						setIsOpen(!startedOpen)
 					}}
 				>
 					{children}
 				</_Tooltip.Trigger>
 				<_Tooltip.Portal container={container}>
-					{/* Hide rather than drop the trigger: a pen press flips the pointer to coarse, and
-					    remounting the button mid-press would lose the press. */}
-					{(!isCoarsePointer || showOnMobile) && (
+					{isEnabled && isVisibleForPointer && (
 						<_Tooltip.Content
 							className="tlui-tooltip"
 							side={sideToUse}
@@ -194,5 +224,9 @@ export const TldrawUiTooltip = forwardRef<HTMLButtonElement, TldrawUiTooltipProp
 				</_Tooltip.Portal>
 			</_Tooltip.Root>
 		)
+
+		// Radix throws without a provider, and the root renders even when the tooltip is off, so
+		// primitives like the slider would throw when rendered outside of tldraw's UI.
+		return hasProvider ? root : <_Tooltip.Provider>{root}</_Tooltip.Provider>
 	}
 )
