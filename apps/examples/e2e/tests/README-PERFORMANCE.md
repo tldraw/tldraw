@@ -39,7 +39,7 @@ The table shows the median of each per-run metric and its median absolute deviat
 - `--details` adds elapsed time, script, style and layout durations, heap sizes in MiB, visible shape counts, delivered inputs, long animation frame counts and other frame statistics. Heap readings fluctuate with garbage collection.
 - `--trace` repeats each case separately under profiling. Open the compressed trace or CPU profile in Chrome DevTools. The user timing measure named `canvas interaction` isolates the workload from setup. Profiled repetitions are excluded from the summary.
 
-Run the statistics tests with `pnpm --dir apps/examples exec playwright test e2e/bench/report.test.ts`.
+Run the statistics tests with `pnpm --dir apps/examples exec playwright test e2e/tests/test-benchmark-report.spec.ts`.
 
 ## SDK performance dashboard
 

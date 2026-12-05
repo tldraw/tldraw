@@ -5,7 +5,6 @@ import type { Connect, Plugin } from 'vite'
 export const perfDataPattern = '^/perf/data/(history|runs/[a-f0-9]{64})\\.json$'
 export const perfCdn = 'https://cdn.tldraw.com/perf/v1/'
 
-// Only the sanitized feed is visible in development. Never serve raw .bench reports or profiles.
 export function perfEntryPlugin(): Plugin {
 	const data = new RegExp(perfDataPattern)
 	const middleware: Connect.NextHandleFunction = (req, res, next) => {

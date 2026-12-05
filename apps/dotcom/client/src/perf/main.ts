@@ -48,6 +48,7 @@ async function fetchJson(key: string) {
 		credentials: 'omit',
 		referrerPolicy: 'strict-origin-when-cross-origin',
 	})
+	if (key === 'history.json' && response.status === 404) return { version: 1, runs: [] }
 	if (!response.ok) throw Error('Benchmark request failed')
 	return response.json()
 }
@@ -99,8 +100,7 @@ function chart(scenario: Workload, active: Run, m: Metric, budget: boolean) {
 	caption.setAttribute('aria-live', 'polite')
 	const describe = (i: number) => {
 		caption.textContent =
-			points[i].label +
-			(historyView ? ' · ' + points[i].r.revision.slice(0, 8) : ' shapes') +
+			(historyView ? label(points[i].r) : points[i].label + ' shapes') +
 			' · Closed ' +
 			fmt(value(i, false)) +
 			' · Open ' +
@@ -308,7 +308,20 @@ async function load() {
 	byId('status').textContent = 'Loading benchmark history…'
 	try {
 		runs = parseHistory(await fetchJson('history.json')).runs.reverse()
+		const missing = ['run', 'compare'].some((key) => {
+			const id = params.get(key)
+			return id && !runs.some((r) => r.id === id)
+		})
+		if (missing) {
+			const latest = document.createElement('a')
+			latest.href = '/perf'
+			latest.textContent = 'View the latest run'
+			byId('status').replaceChildren('A linked run is unavailable. ', latest)
+			byId('retry').hidden = false
+			return
+		}
 		if (!runs.length) {
+			byId('retry').hidden = false
 			byId('status').textContent = 'No benchmark runs have been published yet.'
 			return
 		}

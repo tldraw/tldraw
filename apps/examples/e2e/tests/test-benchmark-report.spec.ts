@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { change, frameStats, median, summarize, validate, type Sample } from './report'
+import { change, frameStats, median, summarize, validate, type Sample } from '../bench/report'
 
 const sample: Sample = {
 	frames: [10, 10],

@@ -192,12 +192,10 @@ function startTracking({ target, scenario }: { target: string; scenario: string 
 	}
 	const input = drag ? 'pointermove' : 'wheel'
 	window.addEventListener(input, count, true)
-	const state = () =>
-		drag
-			? editor.getShape(target as TLShapeId)!.x
-			: scenario === 'zoom'
-				? editor.getZoomLevel()
-				: editor.getCamera().x
+	const state = () => {
+		if (scenario === 'zoom') return { x: editor.getZoomLevel(), y: 0 }
+		return drag ? editor.getShape(target as TLShapeId)! : editor.getCamera()
+	}
 	let previous = state()
 	const visible = () => editor.getCurrentPageShapeIds().size - editor.getNotVisibleShapes().size
 	let minVisible = visible(),
@@ -210,7 +208,7 @@ function startTracking({ target, scenario }: { target: string; scenario: string 
 		if (last) frames.push(time - last)
 		last = time
 		const current = state()
-		if (current !== previous) {
+		if (current.x !== previous.x || current.y !== previous.y) {
 			updates++
 			previous = current
 		}

@@ -82,3 +82,16 @@ test('the editor does not request the dashboard or its data', async ({ page }) =
 		[]
 	)
 })
+
+test('distinguishes an unpublished feed from a missing shared run', async ({ page }) => {
+	await page.route('**/perf/data/history.json', (route) => route.fulfill({ status: 404 }))
+	await page.goto(origin + '/perf')
+	await expect(page.getByText('No benchmark runs have been published yet.')).toBeVisible()
+	await page.route('**/perf/data/history.json', (route) =>
+		route.fulfill({ json: { version: 1, runs: [run] } })
+	)
+	await page.goto(origin + '/perf?run=missing')
+	await expect(page.locator('#dashboard')).toBeHidden()
+	await page.getByRole('link', { name: 'View the latest run' }).click()
+	await expect(page.locator('#dashboard')).toBeVisible()
+})
