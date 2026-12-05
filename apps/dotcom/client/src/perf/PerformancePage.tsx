@@ -1,8 +1,8 @@
 import { Dialog } from 'radix-ui'
 import { useEffect, useState } from 'react'
 import { Helmet } from 'react-helmet-async'
-import '../tla/styles/tla.css'
 import { useSearchParams } from 'react-router-dom'
+import '../tla/styles/tla.css'
 import {
 	metrics,
 	parseHistory,
@@ -10,6 +10,12 @@ import {
 	type Metric,
 	type Run,
 } from '../../../../../internal/shared/perf'
+import {
+	TlaMenuTabsRoot,
+	TlaMenuTabsTabs,
+	TlaMenuTabsTab,
+	TlaMenuTabsPage,
+} from '../tla/components/tla-menu/tla-menu'
 import { TlaButton } from '../tla/components/TlaButton/TlaButton'
 import { TlaIcon } from '../tla/components/TlaIcon/TlaIcon'
 import { TlaSidebarWorkspaceLink } from '../tla/components/TlaSidebar/components/TlaSidebarWorkspaceLink'
@@ -111,7 +117,6 @@ function Dashboard({ feed }: { feed: Run[] }) {
 			{alternate && (
 				<div className={sidebar.sidebarWorkspaceSwitcher}>
 					<Menu
-						inSidebar
 						name="Series"
 						value={series}
 						items={[
@@ -132,7 +137,6 @@ function Dashboard({ feed }: { feed: Run[] }) {
 			)}
 			<div className={sidebar.sidebarWorkspaceSwitcher}>
 				<Menu
-					inSidebar
 					name="Machine"
 					value={machine}
 					items={[['', 'All machines'], ...machines]}
@@ -249,69 +253,66 @@ function Dashboard({ feed }: { feed: Run[] }) {
 					</div>
 				</header>
 				<div className="report">
-					<div className="heading">
-						<h1 className="tla-text_ui__big">{metrics[metric]}</h1>
-						<div className="tabs">
-							{Object.entries({ history: 'History', sizes: 'Board size' }).map(([view, name]) => (
-								<button
-									key={name}
-									aria-pressed={selection.view === view}
-									onClick={() => change({ view })}
-								>
-									{name}
-								</button>
-							))}
+					<TlaMenuTabsRoot activeTab={selection.view} onTabChange={(view) => change({ view })}>
+						<div className="heading">
+							<h1 className="tla-text_ui__big">{metrics[metric]}</h1>
+							<TlaMenuTabsTabs>
+								<TlaMenuTabsTab id="history">History</TlaMenuTabsTab>
+								<TlaMenuTabsTab id="sizes">Board size</TlaMenuTabsTab>
+							</TlaMenuTabsTabs>
 						</div>
-					</div>
-					<div className="context">
-						<span>
-							{machineLabel(active)} · {active.repetitions} repetitions per case
-						</span>
-						{historyView && (
-							<div className="filters">
-								<Menu
-									name="Time range"
-									value={period}
-									items={ranges}
-									onChange={(range) =>
-										change(
-											range !== 'all' && Date.parse(chartDate(active)) < since(range)
-												? { range, run: runs[0].id, compare: undefined }
-												: { range }
-										)
-									}
-								/>
-								<Menu
-									name="Shapes"
-									value={String(size)}
-									items={sizes.map((n) => [String(n), fmt(n) + ' shapes'])}
-									onChange={(size) => change({ size })}
-								/>
+						<TlaMenuTabsPage id={selection.view}>
+							<div className="context">
+								<span>
+									{machineLabel(active)} · {active.repetitions} repetitions per case
+								</span>
+								{historyView && (
+									<div className="filters">
+										<Menu
+											name="Time range"
+											value={period}
+											items={ranges}
+											onChange={(range) =>
+												change(
+													range !== 'all' && Date.parse(chartDate(active)) < since(range)
+														? { range, run: runs[0].id, compare: undefined }
+														: { range }
+												)
+											}
+										/>
+										<Menu
+											name="Shapes"
+											value={String(size)}
+											items={sizes.map((n) => [String(n), fmt(n) + ' shapes'])}
+											onChange={(size) => change({ size })}
+										/>
+									</div>
+								)}
 							</div>
-						)}
-					</div>
-					{series === 'weekly' && (
-						<p>
-							Historical SDK builds are plotted by commit date. The selected build was measured{' '}
-							{timestamp(active.date)} on a fixed test page. Dependencies were reconstructed and may
-							differ from the original build.
-						</p>
-					)}
-					{warning && (
-						<p id="warning" role="status">
-							These runs may use different environments. Hardware, browser and refresh rate changes
-							can affect the comparison.
-						</p>
-					)}
-					<Charts
-						runs={timeline}
-						active={active}
-						metric={metric}
-						historyView={historyView}
-						size={size}
-						label={label}
-						onSelect={(run) => change({ run, compare: undefined })}
-					/>
+							{series === 'weekly' && (
+								<p>
+									Historical SDK builds are plotted by commit date. The selected build was measured{' '}
+									{timestamp(active.date)} on a fixed test page. Dependencies were reconstructed and
+									may differ from the original build.
+								</p>
+							)}
+							{warning && (
+								<p id="warning" role="status">
+									These runs may use different environments. Hardware, browser and refresh rate
+									changes can affect the comparison.
+								</p>
+							)}
+							<Charts
+								runs={timeline}
+								active={active}
+								metric={metric}
+								historyView={historyView}
+								size={size}
+								label={label}
+								onSelect={(run) => change({ run, compare: undefined })}
+							/>
+						</TlaMenuTabsPage>
+					</TlaMenuTabsRoot>
 					<div className="heading">
 						<h2>Measurements</h2>
 						<Menu

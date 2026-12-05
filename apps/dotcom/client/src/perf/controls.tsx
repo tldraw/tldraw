@@ -1,63 +1,39 @@
-import { Dialog, Select } from 'radix-ui'
-import { useEffect, useState, type ReactElement, type ReactNode } from 'react'
+import { Dialog } from 'radix-ui'
+import { useEffect, useId, useState, type ReactElement, type ReactNode } from 'react'
+import {
+	TldrawUiDialogHeader,
+	TldrawUiDialogTitle,
+	TldrawUiDialogBody,
+	TldrawUiDialogFooter,
+} from 'tldraw'
 import type { Run } from '../../../../../internal/shared/perf'
-import { TLA_MENU_POSITION } from '../tla/components/tla-menu/tla-menu-position'
+import { TlaMenuSelect } from '../tla/components/tla-menu/tla-menu'
 import { TlaButton } from '../tla/components/TlaButton/TlaButton'
 import { TlaCtaButton } from '../tla/components/TlaCtaButton/TlaCtaButton'
 import { TlaIcon } from '../tla/components/TlaIcon/TlaIcon'
 import { fmt, machineLabel, timestamp } from './data'
-import menu from '../tla/components/tla-menu/menu.module.css'
 import sidebar from '../tla/components/TlaSidebar/sidebar.module.css'
 
-// TlaMenuSelect portals into the active editor. This route has no editor, so use the document portal.
 export function Menu({
 	name,
-	inSidebar = false,
 	value,
 	items,
 	onChange,
 }: {
 	name: string
-	inSidebar?: boolean
 	value: string
 	items: [string, string][]
 	onChange(value: string): void
 }) {
 	return (
-		<Select.Root value={value || 'none'} onValueChange={(v) => onChange(v === 'none' ? '' : v)}>
-			<Select.Trigger
-				aria-label={name}
-				className={
-					inSidebar
-						? sidebar.sidebarWorkspaceSwitcherTrigger + ' ' + sidebar.hoverable
-						: menu.menuSelectTrigger + ' picker'
-				}
-			>
-				<span className={inSidebar ? sidebar.sidebarWorkspaceSwitcherLabel : 'selected'}>
-					{items.find(([id]) => id === value)?.[1]}
-				</span>
-				<TlaIcon icon={inSidebar ? 'chevron-up-down' : 'chevron-down'} />
-			</Select.Trigger>
-			<Select.Portal>
-				<Select.Content
-					className={menu.menuSelectContent + ' options'}
-					position="popper"
-					align={inSidebar ? 'start' : 'end'}
-					{...TLA_MENU_POSITION}
-				>
-					<Select.Viewport>
-						{items.map(([id, label]) => (
-							<Select.Item key={id} value={id || 'none'} className={menu.menuSelectOption}>
-								<Select.ItemIndicator>
-									<TlaIcon icon="check" />
-								</Select.ItemIndicator>
-								<Select.ItemText>{label}</Select.ItemText>
-							</Select.Item>
-						))}
-					</Select.Viewport>
-				</Select.Content>
-			</Select.Portal>
-		</Select.Root>
+		<TlaMenuSelect
+			id={useId()}
+			aria-label={name}
+			label={items.find(([id]) => id === value)?.[1] ?? name}
+			value={value || 'none'}
+			options={items.map(([id, label]) => ({ value: id || 'none', label }))}
+			onChange={(id) => onChange(id === 'none' ? '' : id)}
+		/>
 	)
 }
 
@@ -77,18 +53,18 @@ export function Popup({
 				<Dialog.Overlay className="tlui-dialog__overlay" />
 				<div className="tlui-dialog__positioner">
 					<Dialog.Content className="tlui-dialog__content popup" aria-describedby={undefined}>
-						<div className="tlui-dialog__header">
-							<Dialog.Title className="tlui-dialog__header__title">{title}</Dialog.Title>
+						<TldrawUiDialogHeader>
+							<TldrawUiDialogTitle>{title}</TldrawUiDialogTitle>
 							<Dialog.Close className={sidebar.sidebarToggle} aria-label="Close">
 								<TlaIcon icon="close" />
 							</Dialog.Close>
-						</div>
-						<div className="tlui-dialog__body">{children}</div>
-						<div className="tlui-dialog__footer__actions">
+						</TldrawUiDialogHeader>
+						<TldrawUiDialogBody>{children}</TldrawUiDialogBody>
+						<TldrawUiDialogFooter className="tlui-dialog__footer__actions">
 							<Dialog.Close asChild>
 								<TlaButton>Done</TlaButton>
 							</Dialog.Close>
-						</div>
+						</TldrawUiDialogFooter>
 					</Dialog.Content>
 				</div>
 			</Dialog.Portal>

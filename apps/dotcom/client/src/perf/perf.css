@@ -28,7 +28,6 @@ body.perf-page.tl-container #root {
 	.heading,
 	.context,
 	.legend,
-	.tabs,
 	dl div {
 		display: flex;
 		align-items: center;
@@ -116,33 +115,42 @@ body.perf-page.tl-container #root {
 		outline: 2px solid var(--tl-color-focus);
 		outline-offset: 2px;
 	}
-	button.picker {
+	div:has(> [role='combobox']) {
+		min-width: 0;
+		max-width: 100%;
+	}
+	button[role='combobox'] {
 		font-size: 12px;
 		font-weight: 500;
-		min-width: 0;
 		max-width: 100%;
 		height: 32px;
 	}
-	.selected,
-	.options [role='option'] > span:last-child {
+	.perf-sidebar button[role='combobox'] {
+		width: 100%;
+		justify-content: space-between;
+		padding: 0 8px;
+		box-sizing: border-box;
+	}
+	[role='combobox'] > div,
+	[role='listbox'] [role='option'] > span:last-child {
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
-	.options {
+	[role='listbox'] {
 		font-size: 12px;
 		font-weight: 500;
 		max-width: calc(100vw - 32px);
 		max-height: var(--radix-select-content-available-height);
 		overflow: hidden;
 	}
-	.options [data-highlighted] {
+	[role='listbox'] [data-highlighted] {
 		outline: none;
 	}
-	.options [data-highlighted]::after {
+	[role='listbox'] [data-highlighted]::after {
 		opacity: 1;
 	}
-	.options [role='option'] {
+	[role='listbox'] [role='option'] {
 		min-height: 36px;
 	}
 	.popup {
@@ -230,23 +238,8 @@ body.perf-page.tl-container #root {
 		height: 3px;
 		width: 16px;
 	}
-	.tabs {
-		padding: 2px;
-		border-radius: var(--tl-radius-2);
-		background: var(--tl-color-muted-2);
-	}
-	.tabs button {
-		font-size: 12px;
-		font-weight: 500;
-		padding: 6px 15px;
-		border-radius: var(--tl-radius-1);
-	}
-	.tabs button:hover {
-		background: var(--tl-color-muted-2);
-	}
-	.tabs button[aria-pressed='true'] {
-		background: var(--tl-color-panel-contrast);
-		box-shadow: var(--tl-shadow-1);
+	.heading [role='tablist'] {
+		flex: none;
 	}
 	#warning {
 		border-left: 3px solid var(--open);
@@ -374,7 +367,7 @@ body.perf-page.tl-container #root {
 			gap: 4px;
 			padding: 6px 10px;
 		}
-		main header .picker {
+		main header div:has(> [role='combobox']) {
 			order: 3;
 			flex-basis: 100%;
 			justify-content: flex-start;
