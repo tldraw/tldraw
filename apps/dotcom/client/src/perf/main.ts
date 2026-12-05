@@ -12,7 +12,8 @@ import {
 
 const byId = (id: string) => document.getElementById(id)!
 const select = (id: string) => byId(id) as HTMLSelectElement
-const run = select('run'),
+const machine = select('machine'),
+	run = select('run'),
 	compare = select('compare'),
 	metric = select('metric'),
 	size = select('size')
@@ -21,9 +22,17 @@ const params = new URLSearchParams(location.search)
 const scenarios = Object.keys(workloads) as Workload[]
 const fmt = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 2 })
 const date = (r: Run) => r.date.slice(0, 10)
+const machineKey = (r: Run) => r.machineId ?? 'legacy-' + r.machine
+const machineLabel = (r: Run) => r.machine + ' · ' + (r.machineId?.slice(0, 8) ?? 'CPU only')
 const label = (r: Run) =>
-	date(r) + ' ' + r.date.slice(11, 16) + ' UTC · ' + r.machine + ' · ' + r.revision.slice(0, 8)
+	date(r) +
+	' ' +
+	r.date.slice(11, 16) +
+	' UTC · ' +
+	(machine.value ? '' : machineLabel(r) + ' · ') +
+	r.revision.slice(0, 8)
 const base = '/perf/data/'
+let allRuns: Run[] = []
 let runs: Run[] = []
 let historyView = params.get('view') === 'history'
 const cache = new Map<string, Promise<Details>>()
@@ -57,11 +66,31 @@ function current() {
 }
 function sameEnvironment(a: Run, b: Run) {
 	return (
+		a.machineId !== undefined &&
+		a.machineId === b.machineId &&
 		a.machine === b.machine &&
+		a.cores === b.cores &&
+		a.memory === b.memory &&
 		a.os === b.os &&
 		a.chrome === b.chrome &&
 		a.viewport === b.viewport &&
 		Math.abs(a.budget / b.budget - 1) < 0.1
+	)
+}
+function filterRuns(key: string) {
+	return key ? allRuns.filter((r) => machineKey(r) === key) : allRuns
+}
+function setRuns(preferred: string | null, comparison: string | null) {
+	runs = filterRuns(machine.value)
+	options(
+		run,
+		runs.map((r) => [r.id, label(r)]),
+		preferred
+	)
+	setComparison(
+		run.value === preferred && (!comparison || runs.some((r) => r.id === comparison))
+			? comparison
+			: null
 	)
 }
 function setComparison(preferred?: string | null) {
@@ -236,19 +265,23 @@ function render() {
 		m = metric.value as Metric
 	const budget = ['p50', 'p95', 'p99'].includes(m)
 	byId('environment').textContent = [
-		active.machine,
+		machineLabel(active),
+		active.cores && active.cores + ' logical CPUs',
+		active.memory && fmt(active.memory / 2 ** 30) + ' GiB RAM',
 		active.os,
 		'Chrome ' + active.chrome,
 		active.viewport,
 		active.repetitions + ' repetitions per case',
-	].join('  ·  ')
+	]
+		.filter(Boolean)
+		.join('  ·  ')
 	const warning = byId('warning')
 	warning.hidden = !(
 		(other && !sameEnvironment(active, other)) ||
-		(historyView && runs.some((r) => !sameEnvironment(active, r)))
+		(historyView && runs.some((r) => r !== active && !sameEnvironment(active, r)))
 	)
 	warning.textContent =
-		'These runs span different environments. Hardware, browser and refresh rate changes can affect the comparison.'
+		'These runs may use different environments. Hardware, browser and refresh rate changes can affect the comparison.'
 	for (const id of ['history', 'sizes'])
 		byId(id).setAttribute('aria-pressed', String(historyView === (id === 'history')))
 	byId('size-label').hidden = !historyView
@@ -294,6 +327,7 @@ function render() {
 				row(rows, values)
 			}
 	const query = new URLSearchParams({
+		machine: machine.value,
 		run: active.id,
 		compare: compare.value,
 		metric: m,
@@ -308,12 +342,16 @@ async function load() {
 	byId('retry').hidden = true
 	byId('status').textContent = 'Loading benchmark history…'
 	try {
-		runs = parseHistory(await fetchJson('history.json')).runs.reverse()
+		allRuns = parseHistory(await fetchJson('history.json')).runs.reverse()
+		const selected =
+			params.get('machine') ??
+			(params.has('run') || params.has('compare') || !allRuns.length ? '' : machineKey(allRuns[0]))
+		const matching = filterRuns(selected)
 		const missing = ['run', 'compare'].some((key) => {
 			const id = params.get(key)
-			return id && !runs.some((r) => r.id === id)
+			return id && !matching.some((r) => r.id === id)
 		})
-		if (missing) {
+		if (missing || (selected && !matching.length)) {
 			const latest = document.createElement('a')
 			latest.href = '/perf'
 			latest.textContent = 'View the latest run'
@@ -321,23 +359,20 @@ async function load() {
 			byId('retry').hidden = false
 			return
 		}
-		if (!runs.length) {
+		if (!allRuns.length) {
 			byId('retry').hidden = false
 			byId('status').textContent = 'No benchmark runs have been published yet.'
 			return
 		}
-		options(
-			run,
-			runs.map((r) => [r.id, label(r)]),
-			params.get('run')
-		)
+		const machines = new Map(allRuns.map((r) => [machineKey(r), machineLabel(r)]))
+		options(machine, [['', 'All machines'], ...machines], selected)
+		setRuns(params.get('run'), params.get('compare'))
 		options(metric, Object.entries(metrics), params.get('metric'))
 		options(
 			size,
 			sizes.map((n) => [String(n), fmt(n)]),
 			params.get('size') ?? '3500'
 		)
-		setComparison(params.get('compare'))
 		render()
 		byId('dashboard').hidden = false
 		byId('status').hidden = true
@@ -345,6 +380,10 @@ async function load() {
 		byId('status').textContent = 'Benchmark history is unavailable. Please try again.'
 		byId('retry').hidden = false
 	}
+}
+machine.onchange = () => {
+	setRuns(run.value, compare.value)
+	render()
 }
 run.onchange = () => {
 	setComparison()

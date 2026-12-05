@@ -26,6 +26,9 @@ export interface Run {
 	date: string
 	revision: string
 	machine: string
+	machineId?: string
+	cores?: number
+	memory?: number
 	chrome: string
 	os: string
 	viewport: string
@@ -50,6 +53,9 @@ export function parseHistory(value: unknown): History {
 			!/^[a-f0-9]{64}$/.test(r.id) ||
 			!/^[a-f0-9]{40}$/.test(r.revision) ||
 			new Date(r.date).toISOString() !== r.date ||
+			(r.machineId !== undefined &&
+				(typeof r.machineId !== 'string' || !/^[a-f0-9]{16}$/.test(r.machineId))) ||
+			[r.cores, r.memory].some((v) => v !== undefined && (!Number.isSafeInteger(v) || v <= 0)) ||
 			!Number.isFinite(r.budget) ||
 			!Number.isInteger(r.repetitions) ||
 			![r.machine, r.chrome, r.os, r.viewport].every((v) => typeof v === 'string')

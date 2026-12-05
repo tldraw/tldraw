@@ -17,7 +17,15 @@ interface Report {
 	version: number
 	revision: string
 	dirty: string
-	environment: { cpu: string; chrome: string; os: string; viewport: string }
+	environment: {
+		machineId?: string
+		cores?: number
+		memory?: number
+		cpu: string
+		chrome: string
+		os: string
+		viewport: string
+	}
 	cases: {
 		scenario: Workload
 		size: number
@@ -40,7 +48,7 @@ function select(read: (key: Metric) => number): Values {
 }
 
 export function normalize(report: Report, date: string) {
-	const { cpu, chrome, os, viewport } = report.environment
+	const { machineId, cores, memory, cpu, chrome, os, viewport } = report.environment
 	const repetitions = report.cases[0]?.samples.length
 	if (
 		report.version !== 1 ||
@@ -65,6 +73,9 @@ export function normalize(report: Report, date: string) {
 		date: new Date(date).toISOString(),
 		revision: report.revision,
 		machine: cpu,
+		machineId,
+		cores,
+		memory,
 		chrome,
 		os,
 		viewport,

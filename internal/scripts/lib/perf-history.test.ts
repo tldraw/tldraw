@@ -30,6 +30,16 @@ describe('public benchmark feed', () => {
 		expect(details['zoom-3500-open'].map((v) => v.p95)).toEqual([10, 12, 8, 9, 100])
 		expect(JSON.stringify({ run, details })).not.toContain('private')
 	})
+	it('keeps the runner identity and hardware across publication without exposing hostnames', () => {
+		const report = fixture()
+		const hardware = { machineId: 'abc123456789abcd', cores: 10, memory: 16 * 2 ** 30 }
+		Object.assign(report.environment, hardware, { hostname: 'private-host' })
+		const { run } = normalize(report, '2026-01-02')
+		expect(run).toMatchObject(hardware)
+		expect(run).not.toHaveProperty('hostname')
+		Object.assign(report.environment, { machineId: 'private-host' })
+		expect(() => normalize(report, '2026-01-02')).toThrow()
+	})
 	it('rejects partial or duplicate workloads and missing metrics', () => {
 		const report = fixture()
 		report.cases.pop()

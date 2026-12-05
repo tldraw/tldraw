@@ -48,6 +48,7 @@ test('loads only the summary until measurements are expanded', async ({ page }) 
 	})
 	await page.goto(origin + '/perf/')
 	await expect(page.locator('#charts svg')).toHaveCount(4)
+	await page.getByLabel('Machine').selectOption('')
 	await page.getByLabel('Compare with').selectOption(run.id)
 	await expect(page.getByRole('status').filter({ hasText: 'different environments' })).toBeVisible()
 	await page.getByRole('button', { name: 'History' }).click()
@@ -94,4 +95,41 @@ test('distinguishes an unpublished feed from a missing shared run', async ({ pag
 	await expect(page.locator('#dashboard')).toBeHidden()
 	await page.getByRole('link', { name: 'View the latest run' }).click()
 	await expect(page.locator('#dashboard')).toBeVisible()
+})
+
+test('keeps identical CPU models separate across history, comparisons and shared links', async ({
+	page,
+}) => {
+	const a = { ...run, machineId: '1111111111111111', cores: 10, memory: 16 * 2 ** 30 }
+	const b = {
+		...a,
+		id: 'b'.repeat(64),
+		machineId: '2222222222222222',
+		date: '2026-01-02T00:00:00.000Z',
+	}
+	const c = { ...a, id: 'c'.repeat(64), date: '2026-01-03T00:00:00.000Z' }
+	await page.route('**/perf/data/history.json', (route) =>
+		route.fulfill({ json: { version: 1, runs: [a, b, c] } })
+	)
+	await page.goto(origin + '/perf')
+	const machine = page.getByLabel('Machine')
+	await expect(machine).toHaveValue(a.machineId)
+	await expect(page.locator('#run option')).toHaveCount(2)
+	await expect(page.getByLabel('Compare with')).toHaveValue(a.id)
+	await expect(page.locator('#environment')).toContainText('16 GiB RAM')
+	await page.getByRole('button', { name: 'History' }).click()
+	const points = page.locator('#charts svg').first().locator('circle')
+	await expect(points).toHaveCount(4)
+	await machine.selectOption(b.machineId)
+	await page.reload()
+	await expect(machine).toHaveValue(b.machineId)
+	await expect(page.locator('#run')).toHaveValue(b.id)
+	await expect(page.locator('#compare option')).toHaveCount(1)
+	await expect(points).toHaveCount(2)
+	await machine.selectOption('')
+	await expect(points).toHaveCount(6)
+	await expect(page.locator('#warning')).toBeVisible()
+	await page.goto(origin + '/perf?machine=' + a.machineId + '&run=' + b.id)
+	await expect(page.locator('#dashboard')).toBeHidden()
+	await expect(page.getByText('A linked run is unavailable.', { exact: false })).toBeVisible()
 })

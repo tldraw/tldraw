@@ -1,6 +1,15 @@
 import { execFileSync } from 'node:child_process'
 import { log } from 'node:console'
-import { appendFileSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { randomBytes } from 'node:crypto'
+import {
+	appendFileSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	renameSync,
+	rmSync,
+	writeFileSync,
+} from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
@@ -113,6 +122,21 @@ async function runCase(
 	}
 }
 
+// A per-user random ID survives checkout changes without publishing a hostname or serial number.
+function machineId() {
+	const dir = path.join(os.homedir(), '.config', 'tldraw')
+	const file = path.join(dir, 'benchmark-machine-id')
+	mkdirSync(dir, { recursive: true })
+	try {
+		writeFileSync(file, randomBytes(8).toString('hex'), { flag: 'wx' })
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+	}
+	const id = readFileSync(file, 'utf8').trim()
+	if (!/^[a-f0-9]{16}$/.test(id)) throw Error('Invalid benchmark machine ID in ' + file)
+	return id
+}
+
 async function main() {
 	if (values.help) {
 		log(
@@ -191,6 +215,7 @@ async function main() {
 		if (!renderer || /swiftshader|llvmpipe|software/i.test(renderer))
 			throw Error('Hardware WebGL unavailable: ' + renderer)
 		const environment = {
+			machineId: machineId(),
 			cpu: os.cpus()[0].model,
 			cores: os.cpus().length,
 			memory: os.totalmem(),
