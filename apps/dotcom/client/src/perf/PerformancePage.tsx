@@ -83,6 +83,11 @@ function Dashboard({ feed }: { feed: Run[] }) {
 			.join(' · ')
 	const choices = runs.map((r): [string, string] => [r.id, label(r)])
 	const machines = new Map(all.map((r) => [machineKey(r), machineLabel(r)]))
+	const exceedsOriginalLimit = (run: Run) => chartDate(run) < '2024-05-19'
+	const showBoardLimit =
+		exceedsOriginalLimit(active) ||
+		(other && exceedsOriginalLimit(other)) ||
+		(historyView && size === 3500 && timeline.some(exceedsOriginalLimit))
 	const warning =
 		(other && !sameEnvironment(active, other)) ||
 		(historyView && timeline.some((r) => r !== active && !sameEnvironment(active, r)))
@@ -294,6 +299,8 @@ function Dashboard({ feed }: { feed: Run[] }) {
 									Historical SDK builds are plotted by commit date. The selected build was measured{' '}
 									{timestamp(active.date)} on a fixed test page. Dependencies were reconstructed and
 									may differ from the original build.
+									{showBoardLimit &&
+										' Before May 19, 2024, the editor limited shape creation to 2,000 per page. The 3,500-shape test loads the board in batches to exceed that limit.'}
 								</p>
 							)}
 							{warning && (

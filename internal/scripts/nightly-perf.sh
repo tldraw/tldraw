@@ -11,6 +11,15 @@ git merge --ff-only FETCH_HEAD
 [[ "$(git rev-parse HEAD)" == "$(git rev-parse FETCH_HEAD)" ]]
 pnpm install --frozen-lockfile
 
+# Only record success after the feed is written, so failures and busy nights retry.
+sdk=$(pnpm exec tsx internal/scripts/benchmark-inputs.ts)
+chrome=$(plutil -extract CFBundleShortVersionString raw '/Applications/Google Chrome.app/Contents/Info.plist')
+inputs="$sdk $chrome ${PERF_PUBLISH:-0}"
+if [[ -f .bench/nightly-inputs && "$(cat .bench/nightly-inputs)" == "$inputs" ]]; then
+ echo "Skipping unchanged SDK and benchmark inputs"
+ exit 0
+fi
+
 # Give scheduled jobs up to an hour to finish. Load averages on macOS include
 # blocked processes, so sample actual CPU idle time and the kernel pressure level.
 for attempt in {1..13}; do
@@ -31,3 +40,4 @@ pnpm --config.verifyDepsBeforeRun=false bench:feed "$report"
 if [[ "${PERF_PUBLISH:-0}" == 1 ]]; then
  pnpm --config.verifyDepsBeforeRun=false bench:feed "$report" --publish
 fi
+printf '%s\n' "$inputs" > .bench/nightly-inputs
