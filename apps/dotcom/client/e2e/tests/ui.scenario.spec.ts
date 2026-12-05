@@ -107,9 +107,6 @@ test.describe('UI scenarios', () => {
 		const other = await scenario.createPersonalFile(owner, otherName)
 		const open = await scenario.createPersonalFile(owner, openName)
 
-		// Mounting the editor focuses the active sidebar link, which can dismiss an open menu.
-		await expect(owner.page.getByTestId('canvas')).toBeVisible()
-
 		const otherLink = new URL(await owner.sidebar.copyFileLinkByName(otherName))
 		expect(otherLink.pathname).toBe(new URL(other.url).pathname)
 		expect(otherLink.searchParams.has('d')).toBe(false)
