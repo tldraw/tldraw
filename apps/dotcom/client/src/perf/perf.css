@@ -1,6 +1,14 @@
+@font-face {
+	font-family: Tldrawish;
+	src: url('/Shantell_Sans-Tldrawish.woff2') format('woff2');
+	font-display: swap;
+}
 :root {
 	color-scheme: light dark;
-	--bg: #f7f7f8;
+	--bg: #f9fafa;
+	--dot: #d8dbdd;
+	--selected: #2f74dc;
+	--shadow: 0 1px 2px #0002, 0 2px 6px #0000000d;
 	--panel: #fff;
 	--ink: #1c2024;
 	--muted: #585f69;
@@ -10,16 +18,20 @@
 	--soft: #edf3fd;
 	--grid: #e8eaed;
 	font:
-		15px/1.5 -apple-system,
+		15px/1.5 Inter,
+		system-ui,
+		-apple-system,
 		BlinkMacSystemFont,
 		'Segoe UI',
 		sans-serif;
 	color: var(--ink);
-	background: var(--bg);
+	background: var(--bg) radial-gradient(var(--dot) 0.8px, transparent 1px) 0 0 / 20px 20px;
 }
 @media (prefers-color-scheme: dark) {
 	:root {
-		--bg: #151618;
+		--bg: #141414;
+		--dot: #343434;
+		--selected: #3377df;
 		--panel: #202225;
 		--ink: #f5f6f8;
 		--muted: #b1b8c1;
@@ -67,7 +79,7 @@ nav,
 	flex-wrap: wrap;
 }
 nav {
-	height: 62px;
+	height: 52px;
 	font-size: 14px;
 }
 nav img {
@@ -90,35 +102,68 @@ a:hover {
 	text-decoration: underline;
 }
 main {
-	padding: 46px 0 64px;
+	padding: 32px 0 64px;
 }
 .intro,
 .heading {
 	justify-content: space-between;
 }
 .intro {
-	margin-bottom: 30px;
+	margin-bottom: 20px;
 	align-items: end;
 }
 h1 {
-	font-size: clamp(30px, 4vw, 42px);
-	letter-spacing: -0.045em;
+	font-family: Tldrawish, system-ui, sans-serif;
+	font-weight: 400;
+	font-size: clamp(30px, 4vw, 40px);
+	letter-spacing: -0.025em;
 	line-height: 1.15;
 	margin-bottom: 10px;
 }
 h2 {
-	font-size: 21px;
+	font-size: 18px;
 	letter-spacing: -0.025em;
 }
 h3 {
-	font-size: 16px;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-size: 15px;
+	font-weight: 600;
 }
+h3::before {
+	content: '';
+	width: 20px;
+	height: 20px;
+	background: currentColor;
+	mask: var(--tool) center / contain no-repeat;
+}
+[data-tool='pan'] {
+	--tool: url('../../../../../packages/assets/icons/icon/tool-hand.svg');
+}
+[data-tool='zoom'] {
+	--tool: url('../../../../../packages/assets/icons/icon/zoom-in.svg');
+}
+[data-tool='drag'] {
+	--tool: url('../../../../../packages/assets/icons/icon/tool-pointer.svg');
+}
+[data-tool='drag-many'] {
+	--tool: url('../../../../../packages/assets/icons/icon/group.svg');
+}
+
 p {
 	color: var(--muted);
 }
+.controls {
+	background: var(--panel);
+	padding: 12px 16px;
+	border: 1px solid var(--border);
+	border-radius: 10px;
+	box-shadow: var(--shadow);
+}
 .controls label {
 	display: grid;
-	gap: 6px;
+	gap: 4px;
 	flex: 1;
 	min-width: 190px;
 	font-size: 13px;
@@ -131,13 +176,15 @@ button {
 	color: inherit;
 	background: var(--panel);
 	border: 1px solid var(--border);
-	border-radius: 8px;
-	padding: 9px 12px;
+	border-radius: 6px;
+	padding: 6px 8px;
 	cursor: pointer;
 	min-width: 0;
 }
 select {
 	font-size: 14px;
+	text-overflow: ellipsis;
+	padding-right: 20px;
 }
 :focus-visible {
 	outline: 2px solid var(--blue);
@@ -155,12 +202,13 @@ select {
 	margin: 22px 0;
 	background: var(--panel);
 	border: 1px solid var(--border);
-	border-radius: 14px;
+	border-radius: 10px;
+	box-shadow: var(--shadow);
 	overflow: hidden;
 }
 .heading,
 .legend {
-	padding: 20px 24px;
+	padding: 16px 20px;
 }
 .heading a,
 .legend,
@@ -180,10 +228,12 @@ details {
 	font-size: 14px;
 	color: var(--muted);
 }
-.tabs [aria-pressed='true'] {
-	background: var(--panel);
-	box-shadow: 0 1px 4px #0002;
-	color: var(--ink);
+.tabs button:hover {
+	background: var(--grid);
+}
+.tabs button[aria-pressed='true'] {
+	background: var(--selected);
+	color: white;
 }
 .legend {
 	padding-top: 0;
@@ -216,7 +266,7 @@ details {
 }
 article {
 	background: var(--panel);
-	padding: 19px 24px 12px;
+	padding: 16px 20px 12px;
 }
 article p {
 	font-size: 13px;
@@ -229,9 +279,6 @@ svg {
 	font: 12px system-ui;
 	fill: var(--muted);
 	font-variant-numeric: tabular-nums;
-}
-svg a {
-	cursor: pointer;
 }
 .scroll {
 	overflow: auto;
@@ -282,6 +329,11 @@ summary {
 }
 #retry {
 	margin-top: 12px;
+}
+@media (max-width: 480px) {
+	svg {
+		font-size: 15px;
+	}
 }
 @media (max-width: 720px) {
 	#charts {

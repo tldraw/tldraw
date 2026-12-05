@@ -47,11 +47,11 @@ export function perfEntryPlugin(): Plugin {
 			const { build } = await import('vite')
 			await build({
 				configFile: false,
-				publicDir: false,
 				logLevel: 'error',
 				build: {
 					outDir: options.dir,
 					emptyOutDir: false,
+					copyPublicDir: false,
 					modulePreload: false,
 					rollupOptions: { input: fileURLToPath(new URL('../perf.html', import.meta.url)) },
 				},

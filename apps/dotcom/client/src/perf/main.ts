@@ -78,6 +78,7 @@ function setComparison(preferred?: string | null) {
 function chart(scenario: Workload, active: Run, m: Metric, budget: boolean) {
 	const article = document.createElement('article')
 	const title = document.createElement('h3')
+	title.dataset.tool = scenario
 	title.textContent = workloads[scenario]
 	article.append(title)
 	const points = historyView
