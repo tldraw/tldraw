@@ -9,96 +9,10 @@
 		/>
 		<title>SDK performance • tldraw</title>
 		<link rel="icon" href="/favicon.svg" />
-		<link rel="stylesheet" href="/src/perf/perf.css" />
+		<script src="/theme-init.js"></script>
 	</head>
-	<body>
-		<header>
-			<nav>
-				<a href="/" aria-label="tldraw home"
-					><img src="/tldraw_sidebar_logo.svg" width="84" height="23" alt="tldraw" /></a
-				><span>SDK benchmarks</span
-				><a href="https://github.com/tldraw/tldraw" class="source">GitHub ↗</a>
-			</nav>
-		</header>
-		<main>
-			<div class="intro">
-				<div>
-					<h1>Canvas performance</h1>
-					<p>How the tldraw SDK handles larger boards in Chrome.</p>
-				</div>
-				<a href="#method">How we measure</a>
-			</div>
-			<p id="status" role="status">Loading benchmark history…</p>
-			<button id="retry" hidden>Try again</button>
-			<div id="dashboard" hidden>
-				<div class="controls">
-					<label>Machine<select id="machine"></select></label
-					><label>Run<select id="run"></select></label
-					><label>Compare with<select id="compare"></select></label
-					><label>Metric<select id="metric"></select></label>
-				</div>
-				<p id="environment"></p>
-				<p id="warning" role="status" hidden></p>
-				<section class="panel">
-					<div class="heading">
-						<h2 id="chart-title">Frame time by board size</h2>
-						<div class="tabs" aria-label="Chart view">
-							<button id="sizes" aria-pressed="true">Board size</button
-							><button id="history" aria-pressed="false">History</button>
-						</div>
-					</div>
-					<div class="legend">
-						<span>Minimap closed</span><span>Minimap open</span><span id="budget"></span
-						><label id="size-label" hidden
-							>Shapes
-							<select id="size"></select
-						></label>
-					</div>
-					<p id="comparison-note" hidden>
-						Charts show the selected run by board size or matching runs over time.
-						<a href="#rows">See the comparison table ↓</a>
-					</p>
-					<div id="charts"></div>
-				</section>
-				<section class="panel">
-					<div class="heading">
-						<h2>Results</h2>
-						<a id="commit">View commit ↗</a>
-					</div>
-					<div class="scroll">
-						<table>
-							<thead id="columns"></thead>
-							<tbody id="rows"></tbody>
-						</table>
-					</div>
-					<details id="details">
-						<summary>Individual measurements</summary>
-						<div id="samples" class="scroll"></div>
-					</details>
-				</section>
-			</div>
-			<section id="method">
-				<h2>How we measure</h2>
-				<p>
-					Each run uses a production build of the SDK and the same seeded mix of shapes. Chrome
-					receives 90 mouse or wheel inputs over 1.5 seconds. We repeat each interaction with the
-					minimap open and closed, discard the warm-up and report the median across repetitions.
-				</p>
-				<p>
-					P95 is the frame interval that 95% of intervals fall at or below. Lower is better. The
-					dashed line marks one refresh interval measured while idle. Animation callbacks
-					approximate what reaches the display. Chrome can combine inputs under load, so check
-					observed updates alongside CPU time.
-				</p>
-				<p>
-					Compare runs on the same hardware and Chrome version. Small differences can come from
-					background activity. Select a run to see its environment and individual measurements.
-				</p>
-				<a href="https://github.com/tldraw/tldraw/tree/main/apps/examples/e2e/bench"
-					>Benchmark source ↗</a
-				>
-			</section>
-		</main>
-		<script type="module" src="/src/perf/main.ts"></script>
+	<body class="tl-container">
+		<div id="root"></div>
+		<script type="module" src="/src/perf/main.tsx"></script>
 	</body>
 </html>

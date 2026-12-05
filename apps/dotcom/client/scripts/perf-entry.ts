@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
+import react from '@vitejs/plugin-react'
 import type { Connect, Plugin } from 'vite'
 
 export const perfDataPattern = '^/perf/data/(history|runs/[a-f0-9]{64})\\.json$'
@@ -47,6 +48,7 @@ export function perfEntryPlugin(): Plugin {
 			const { build } = await import('vite')
 			await build({
 				configFile: false,
+				plugins: [react()],
 				logLevel: 'error',
 				build: {
 					outDir: options.dir,
