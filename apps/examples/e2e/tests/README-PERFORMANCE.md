@@ -53,6 +53,8 @@ When the feed includes historical builds, the sidebar lets you switch between re
 
 The tldraw.com app loads the dashboard code and styles on demand at `/perf`. Opening it fetches the history of medians, cached for an hour in production. Expanding individual measurements fetches one immutable file for the selected run. Raw events, profiles and working tree paths stay local.
 
+Expand **Historical microbenchmarks** in the historical series to compare validation throughput. The dashboard loads `micro.json` on demand. The reference Mac tests 13 dictionary cases and five numeric validators against historical SDK sources in production mode. Each trial runs in a fresh Node process, warms up for 100 batches and measures another 100. Dictionary batches contain 2,000 operations and numeric batches contain 100,000. The table shows all three trials and their median. Unchanged validation and utility sources with the same resolved dependencies share a measurement.
+
 ### Nightly runs on macOS
 
 Schedule `internal/scripts/nightly-perf.sh` with launchd, using a dedicated checkout of `main` as the working directory. The job fast-forwards the checkout, installs dependencies and waits up to an hour for low CPU and memory pressure. It skips runs when the SDK, its runtime dependencies, the benchmark inputs, Chrome version and publishing mode match the last successful run. Remove `.bench/nightly-inputs` to force a fresh measurement. It saves results locally by default. Check the job log for skipped or failed runs.

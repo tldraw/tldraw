@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import type { Connect, Plugin } from 'vite'
 
-export const perfDataPattern = '^/perf/data/(history|runs/[a-f0-9]{64})\\.json$'
+export const perfDataPattern = '^/perf/data/(history|micro|runs/[a-f0-9]{64})\\.json$'
 export const perfCdn = 'https://cdn.tldraw.com/perf/v1/'
 
 export function perfDataPlugin(): Plugin {

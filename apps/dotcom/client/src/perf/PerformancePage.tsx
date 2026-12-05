@@ -32,6 +32,7 @@ import {
 	selectRuns,
 	sameEnvironment,
 } from './data'
+import { Microbenchmarks } from './Microbenchmarks'
 import { Charts, Measurements } from './results'
 import sidebar from '../tla/components/TlaSidebar/sidebar.module.css'
 import './perf.css'
@@ -336,6 +337,7 @@ function Dashboard({ feed }: { feed: Run[] }) {
 						</p>
 					)}
 					<Measurements active={active} other={other} metric={metric} />
+					{series === 'weekly' && <Microbenchmarks machine={machine} />}
 				</div>
 			</main>
 		</div>
