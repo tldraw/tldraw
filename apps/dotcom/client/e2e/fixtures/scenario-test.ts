@@ -299,6 +299,8 @@ class DotcomScenario {
 		await this.switchToHomeIfAvailable(actor)
 		await actor.sidebar.createNewDocument(fileName)
 		await actor.sidebar.expectFileActive(fileName)
+		// Mounting the editor focuses the active sidebar link, which can dismiss an open menu.
+		await expect(actor.page.getByTestId('canvas')).toBeVisible()
 		return { fileName, url: actor.page.url() }
 	}
 
