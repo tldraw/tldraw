@@ -26,6 +26,7 @@ permissions:
 
 jobs:
   check:
+    name: Check changes for ${{ inputs.workflow }}
     runs-on: ubuntu-latest
     outputs:
       relevant: ${{ steps.includes.outputs.match == 'true' && (!inputs.ignore-docs || steps.nondocs.outputs.match == 'true') }}
