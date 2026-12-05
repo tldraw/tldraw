@@ -104,11 +104,8 @@ jobs:
     needs: reuse
     if: "!cancelled() && needs.reuse.outputs.matched != 'true'"
     timeout-minutes: 15
-    runs-on: ubuntu-latest-16-cores-arm-open
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2]
+    # Keep the ARM pool available for static checks and package builds.
+    runs-on: ubuntu-latest-32-cores-open
     steps:
       - uses: actions/checkout@v6
       - uses: ./.github/actions/setup
@@ -133,12 +130,12 @@ jobs:
         uses: actions/cache@v5
         with:
           path: node_modules/.vitest-cache
-          key: vitest-cache-${{ matrix.shard }}-${{ runner.os }}-${{ steps.vitest-store.outputs.hash }}-${{ steps.vitest-store.outputs.files }}-${{ hashFiles('pnpm-lock.yaml') }}
+          key: vitest-cache-${{ runner.arch }}-${{ runner.os }}-${{ steps.vitest-store.outputs.hash }}-${{ steps.vitest-store.outputs.files }}-${{ hashFiles('pnpm-lock.yaml') }}
 
       - name: Test
-        run: pnpm test-ci --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+        run: pnpm test-ci
 
-  # Branch protection requires this exact name. A failed or skipped shard must
+  # Branch protection requires this exact name. A failed or skipped job must
   # fail the gate even if the other jobs succeeded.
   test:
     name: 'Tests & checks'

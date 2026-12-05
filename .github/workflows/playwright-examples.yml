@@ -22,48 +22,23 @@ permissions:
 
 jobs:
   check:
-    name: 'Check for relevant changes'
-    runs-on: ubuntu-latest
     permissions:
       contents: read
       actions: read
       pull-requests: read
-    outputs:
-      matched: ${{ steps.lookup.outputs.matched }}
-      relevant: ${{ steps.includes.outputs.match == 'true' && steps.nondocs.outputs.match == 'true' }}
-    steps:
-      - name: Check out code
-        uses: actions/checkout@v6
-
-      - name: Check for changes to relevant paths
-        uses: dorny/paths-filter@v3
-        id: includes
-        with:
-          filters: |
-            match:
-              - 'packages/**'
-              - 'apps/examples/**'
-              - '.github/workflows/playwright-examples.yml'
-              - '.github/actions/**'
-              - 'pnpm-lock.yaml'
-
-      - name: Check for any non-doc changes
-        uses: dorny/paths-filter@v3
-        id: nondocs
-        with:
-          predicate-quantifier: 'every'
-          filters: |
-            match:
-              - '**'
-              - '!**/*.md'
-              - '!**/*.mdx'
-
-      - name: Check for a passing PR run on the same tree
-        if: github.event_name == 'merge_group' && github.run_attempt == '1'
-        id: lookup
-        run: node .github/actions/reuse/index.mjs playwright-examples.yml 'Examples shard 1'
-        env:
-          GH_TOKEN: ${{ github.token }}
+    uses: ./.github/workflows/ci-changes.yml
+    with:
+      workflow: playwright-examples.yml
+      job: Examples shard 1
+      ignore-docs: true
+      filters: |
+        match:
+          - 'packages/**'
+          - 'apps/examples/**'
+          - '.github/workflows/playwright-examples.yml'
+          - '.github/workflows/ci-changes.yml'
+          - '.github/actions/**'
+          - 'pnpm-lock.yaml'
 
   build:
     name: Examples shard ${{ matrix.shard }}
@@ -72,7 +47,7 @@ jobs:
       matrix:
         shard: [1, 2]
     needs: check
-    if: needs.check.outputs.relevant == 'true' && needs.check.outputs.matched != 'true'
+    if: needs.check.outputs.relevant == 'true'
     timeout-minutes: 20
     runs-on: ubuntu-latest-32-cores-open
 
@@ -127,7 +102,7 @@ jobs:
   result:
     name: 'End to end tests (examples)'
     needs: [check, build]
-    if: always() && (needs.check.result != 'success' || (needs.check.outputs.relevant == 'true' && needs.check.outputs.matched != 'true'))
+    if: always() && (needs.check.result != 'success' || needs.check.outputs.relevant == 'true')
     runs-on: ubuntu-latest
     steps:
       - run: test "${{ needs.build.result }}" = success

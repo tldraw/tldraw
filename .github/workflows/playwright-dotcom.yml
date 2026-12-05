@@ -25,54 +25,29 @@ permissions:
 
 jobs:
   check:
-    name: 'Check for relevant changes'
-    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork == false
     permissions:
       contents: read
       actions: read
       pull-requests: read
-    if: ${{ github.event.pull_request.head.repo.fork == false }}
-    outputs:
-      matched: ${{ steps.lookup.outputs.matched }}
-      relevant: ${{ steps.includes.outputs.match == 'true' && steps.nondocs.outputs.match == 'true' }}
-    steps:
-      - name: Check out code
-        uses: actions/checkout@v6
-
-      - name: Check for changes to relevant paths
-        uses: dorny/paths-filter@v3
-        id: includes
-        with:
-          filters: |
-            match:
-              - 'packages/**'
-              - 'apps/dotcom/**'
-              - '.github/workflows/playwright-dotcom.yml'
-              - '.github/actions/**'
-              - 'pnpm-lock.yaml'
-
-      - name: Check for any non-doc changes
-        uses: dorny/paths-filter@v3
-        id: nondocs
-        with:
-          predicate-quantifier: 'every'
-          filters: |
-            match:
-              - '**'
-              - '!**/*.md'
-              - '!**/*.mdx'
-
-      - name: Check for a passing PR run on the same tree
-        if: github.event_name == 'merge_group' && github.run_attempt == '1'
-        id: lookup
-        run: node .github/actions/reuse/index.mjs playwright-dotcom.yml 'End to end tests (dotcom)'
-        env:
-          GH_TOKEN: ${{ github.token }}
+    uses: ./.github/workflows/ci-changes.yml
+    with:
+      workflow: playwright-dotcom.yml
+      job: End to end tests (dotcom)
+      ignore-docs: true
+      filters: |
+        match:
+          - 'packages/**'
+          - 'apps/dotcom/**'
+          - '.github/workflows/playwright-dotcom.yml'
+          - '.github/workflows/ci-changes.yml'
+          - '.github/actions/**'
+          - 'pnpm-lock.yaml'
 
   build:
     name: 'End to end tests (dotcom)'
     needs: check
-    if: ${{ !cancelled() && (needs.check.result == 'failure' || (needs.check.outputs.relevant == 'true' && needs.check.outputs.matched != 'true')) }}
+    if: ${{ !cancelled() && (needs.check.result == 'failure' || needs.check.outputs.relevant == 'true') }}
     timeout-minutes: 20
     runs-on: ubuntu-latest-16-cores-open
     environment: 'e2e-dotcom'
