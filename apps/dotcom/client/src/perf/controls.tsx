@@ -1,24 +1,28 @@
 import { Dialog, Select } from 'radix-ui'
-import type { ReactElement, ReactNode } from 'react'
+import { useEffect, useState, type ReactElement, type ReactNode } from 'react'
+import type { Run } from '../../../../../internal/shared/perf'
 import { TLA_MENU_POSITION } from '../tla/components/tla-menu/tla-menu-position'
 import { TlaButton } from '../tla/components/TlaButton/TlaButton'
+import { TlaCtaButton } from '../tla/components/TlaCtaButton/TlaCtaButton'
 import { TlaIcon } from '../tla/components/TlaIcon/TlaIcon'
+import { fmt, machineLabel, timestamp } from './data'
 import menu from '../tla/components/tla-menu/menu.module.css'
 import sidebar from '../tla/components/TlaSidebar/sidebar.module.css'
 
 // TlaMenuSelect portals into the active editor. This standalone page uses the document portal.
 export function Menu({
 	name,
+	inSidebar = false,
 	value,
 	items,
 	onChange,
 }: {
 	name: string
+	inSidebar?: boolean
 	value: string
 	items: [string, string][]
 	onChange(value: string): void
 }) {
-	const inSidebar = name === 'Machine' || name === 'Series'
 	return (
 		<Select.Root value={value || 'none'} onValueChange={(v) => onChange(v === 'none' ? '' : v)}>
 			<Select.Trigger
@@ -89,5 +93,73 @@ export function Popup({
 				</div>
 			</Dialog.Portal>
 		</Dialog.Root>
+	)
+}
+
+export function RunDetails({ run }: { run: Run }) {
+	const fields = {
+		Measured: timestamp(run.date),
+		'Commit date': run.historicalCommitDate && timestamp(run.historicalCommitDate),
+		Machine: machineLabel(run),
+		'Logical CPUs': run.cores,
+		Memory: run.memory && fmt(run.memory / 2 ** 30) + ' GiB',
+		System: run.os,
+		Chrome: run.chrome,
+		Viewport: run.viewport,
+		'Idle frame interval': fmt(run.budget) + ' ms',
+		'Repetitions per case': run.repetitions,
+		Commit: (
+			<a href={'https://github.com/tldraw/tldraw/commit/' + run.revision}>
+				{run.revision.slice(0, 8)} ↗
+			</a>
+		),
+	}
+	return (
+		<Popup
+			title="Run details"
+			trigger={
+				<TlaCtaButton secondary>
+					<span>Run details</span>
+				</TlaCtaButton>
+			}
+		>
+			<dl>
+				{Object.entries(fields).map(
+					([name, value]) =>
+						value != null && (
+							<div key={name}>
+								<dt>{name}</dt>
+								<dd>{value}</dd>
+							</div>
+						)
+				)}
+			</dl>
+		</Popup>
+	)
+}
+
+export function CopyLink({ url }: { url: string }) {
+	const [message, setMessage] = useState('')
+	useEffect(() => {
+		if (!message) return
+		const timeout = window.setTimeout(() => setMessage(''), 2000)
+		return () => window.clearTimeout(timeout)
+	}, [message])
+	return (
+		<TlaCtaButton
+			onClick={async () => {
+				try {
+					await navigator.clipboard.writeText(url)
+					setMessage('Copied')
+				} catch {
+					setMessage('Copy failed')
+				}
+			}}
+		>
+			<span>
+				<TlaIcon icon="link" />
+			</span>
+			<span aria-live="polite">{message || 'Copy link'}</span>
+		</TlaCtaButton>
 	)
 }

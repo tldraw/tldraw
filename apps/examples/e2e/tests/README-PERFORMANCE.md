@@ -39,7 +39,7 @@ The table shows the median of each per-run metric and its median absolute deviat
 - `--details` adds elapsed time, script, style and layout durations, heap sizes in MiB, visible shape counts, delivered inputs, long animation frame counts and other frame statistics. Heap readings fluctuate with garbage collection.
 - `--trace` repeats each case separately under profiling. Open the compressed trace or CPU profile in Chrome DevTools. The user timing measure named `canvas interaction` isolates the workload from setup. Profiled repetitions are excluded from the summary.
 
-Run the statistics tests with `pnpm --dir apps/examples exec playwright test e2e/tests/test-benchmark-report.spec.ts`.
+Run the statistics tests with `pnpm --dir apps/examples test run bench/report.test.ts`.
 
 ## SDK performance dashboard
 
@@ -49,7 +49,7 @@ The machine filter starts on the latest runner and applies to both run pickers a
 
 History plots each interaction over time. Hover or use the arrow keys to inspect a run across all four charts. Click or press Enter to select it. Changes are relative to the first visible result on the same machine. Board size compares workloads within the selected run.
 
-When the feed includes historical builds, the sidebar lets you switch between recorded runs and historical commits. The historical series plots the commit date and keeps the actual measurement time in Run details. The backfill uses a fixed test page, reconstructed dependencies and browser observations to check movement across SDK versions that predate editor performance events. Compare results within each series.
+When the feed includes historical builds, the sidebar lets you switch between recorded runs and historical commits. The historical series plots the commit date and keeps the actual measurement time in Run details. Compare results within each series because historical builds used a fixed test page and reconstructed dependencies.
 
 The dashboard builds separately from the editor. Opening it fetches the history of medians, cached for an hour in production. Expanding individual measurements fetches one immutable file for the selected run. Raw events, profiles and working tree paths stay local.
 
@@ -57,7 +57,7 @@ The dashboard builds separately from the editor. Opening it fetches the history 
 
 Schedule `internal/scripts/nightly-perf.sh` with launchd, using a dedicated checkout of `main` as the working directory. The job fast-forwards the checkout, installs dependencies and waits up to an hour for low CPU and memory pressure. It saves results locally by default. Check the job log for skipped or failed runs.
 
-To publish after deployment, supply `PERF_R2_ACCESS_KEY_ID` and `PERF_R2_SECRET_ACCESS_KEY` to the job and set `PERF_PUBLISH=1`. Use dedicated credentials for the CDN bucket. For a single clean reference run, add `--publish` to the feed command. It writes measurements before updating `perf/v1/history.json`. If another writer changed the index, retry the same command.
+To publish nightly results, supply `PERF_R2_ACCESS_KEY_ID` and `PERF_R2_SECRET_ACCESS_KEY` to the job and set `PERF_PUBLISH=1`. Use dedicated credentials for the CDN bucket. For a single clean reference run, add `--publish` to the feed command. It writes measurements before updating `perf/v1/history.json`. If another writer changed the index, retry the same command.
 
 ## CI performance tests
 

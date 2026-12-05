@@ -1,17 +1,16 @@
-import { useState, type MouseEvent } from 'react'
+import { useState, type KeyboardEvent, type MouseEvent } from 'react'
 import {
 	caseKey,
 	metrics,
 	workloads,
 	type Metric,
 	type Run,
-	type Workload,
+	scenarios,
 } from '../../../../../internal/shared/perf'
 import { change, chartDate, fmt } from './data'
 
-const scenarios = Object.keys(workloads) as Workload[]
-const left = 54,
-	right = 424
+const left = 54
+const right = 424
 const day = 86400000
 function tick(time: number, span: number) {
 	const iso = new Date(time).toISOString()
@@ -60,6 +59,26 @@ export function Trends({
 		const box = e.currentTarget.getBoundingClientRect()
 		const at = ((e.clientX - box.left) * 448) / box.width
 		return ordered.reduce((best, r) => (Math.abs(x(r) - at) < Math.abs(x(best) - at) ? r : best))
+	}
+	function onKeyDown(e: KeyboardEvent<SVGSVGElement>) {
+		if (e.key === 'Enter' || e.key === ' ') {
+			e.preventDefault()
+			onSelect(current.id)
+			setHover(null)
+			return
+		}
+		const next: Record<string, number> = {
+			ArrowLeft: index - 1,
+			ArrowDown: index - 1,
+			ArrowRight: index + 1,
+			ArrowUp: index + 1,
+			Home: 0,
+			End: ordered.length - 1,
+		}
+		if (Object.hasOwn(next, e.key)) {
+			e.preventDefault()
+			setHover(ordered[Math.max(0, Math.min(ordered.length - 1, next[e.key]))])
+		}
 	}
 	const direction =
 		metric === 'updates' ? '' : metric === 'fps' ? 'Higher is better.' : 'Lower is better.'
@@ -133,26 +152,7 @@ export function Trends({
 									onSelect(nearest(e).id)
 									setHover(null)
 								}}
-								onKeyDown={(e) => {
-									if (e.key === 'Enter' || e.key === ' ') {
-										e.preventDefault()
-										onSelect(current.id)
-										setHover(null)
-										return
-									}
-									const next: Record<string, number> = {
-										ArrowLeft: index - 1,
-										ArrowDown: index - 1,
-										ArrowRight: index + 1,
-										ArrowUp: index + 1,
-										Home: 0,
-										End: ordered.length - 1,
-									}
-									if (Object.hasOwn(next, e.key)) {
-										e.preventDefault()
-										setHover(ordered[Math.max(0, Math.min(ordered.length - 1, next[e.key]))])
-									}
-								}}
+								onKeyDown={onKeyDown}
 							>
 								{[0, 1, 2, 3, 4].map((i) => (
 									<g key={i}>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { metrics, sizes, workloads, type Workload } from '../../shared/perf'
+import { metrics, benchmarkCases, parseDetails } from '../../shared/perf'
 import { append, normalize } from './perf-history'
 
 function fixture() {
@@ -16,11 +16,12 @@ function fixture() {
 		revision: 'a'.repeat(40),
 		dirty: 'private path',
 		environment: { cpu: 'M4', chrome: '158', os: 'macOS', viewport: '1280x720' },
-		cases: (Object.keys(workloads) as Workload[]).flatMap((scenario) =>
-			sizes.flatMap((size) =>
-				[true, false].map((minimap) => ({ scenario, size, minimap, samples }))
-			)
-		),
+		cases: benchmarkCases.map(({ scenario, size, minimap }) => ({
+			scenario,
+			size,
+			minimap,
+			samples,
+		})),
 	}
 }
 describe('public benchmark feed', () => {
@@ -29,6 +30,12 @@ describe('public benchmark feed', () => {
 		expect(run.results['zoom-3500-open'].p95).toBe(10)
 		expect(details['zoom-3500-open'].map((v) => v.p95)).toEqual([10, 12, 8, 9, 100])
 		expect(JSON.stringify({ run, details })).not.toContain('private')
+	})
+	it('checks individual measurements against the published repetition count', () => {
+		const { run, details } = normalize(fixture(), '2026-01-02')
+		expect(parseDetails(details, run.repetitions)).toBe(details)
+		details['pan-100-open'].pop()
+		expect(() => parseDetails(details, run.repetitions)).toThrow()
 	})
 	it('keeps the runner identity and hardware across publication without exposing hostnames', () => {
 		const report = fixture()
@@ -39,11 +46,6 @@ describe('public benchmark feed', () => {
 		expect(run).not.toHaveProperty('hostname')
 		Object.assign(report.environment, { machineId: 'private-host' })
 		expect(() => normalize(report, '2026-01-02')).toThrow()
-	})
-	it('preserves the measurement time when plotting historical commits', () => {
-		const historicalCommitDate = '2025-12-13T15:41:15.000Z'
-		const { run } = normalize({ ...fixture(), historicalCommitDate }, '2026-12-05')
-		expect(run).toMatchObject({ historicalCommitDate, date: '2026-12-05T00:00:00.000Z' })
 	})
 	it('rejects partial or duplicate workloads and missing metrics', () => {
 		const report = fixture()

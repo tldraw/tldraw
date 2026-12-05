@@ -1,7 +1,7 @@
 import { setTimeout as wait } from 'node:timers/promises'
 import type { Browser, CDPSession, Page } from '@playwright/test'
 import type { Editor, TLShapeId } from 'tldraw'
-import { HeavyBoardGenerator } from '../fixtures/heavy-board-generator'
+import { HeavyBoardGenerator } from '../e2e/fixtures/heavy-board-generator'
 import { frameStats, median, validate, type Workload } from './report'
 
 declare const editor: Editor

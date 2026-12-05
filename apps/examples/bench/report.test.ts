@@ -1,5 +1,5 @@
-import { test, expect } from '@playwright/test'
-import { change, frameStats, median, summarize, validate, type Sample } from '../bench/report'
+import { describe, expect, test } from 'vitest'
+import { change, frameStats, median, summarize, validate, type Sample } from './report'
 
 const sample: Sample = {
 	frames: [10, 10],
@@ -9,7 +9,7 @@ const sample: Sample = {
 	metrics: { inputs: 2, updates: 2, cpuMs: 3 },
 }
 
-test.describe('local benchmark reports', () => {
+describe('local benchmark reports', () => {
 	test('counts missed refresh opportunities and weights FPS by elapsed time', () => {
 		expect(frameStats([10, 10, 20, 10], 10)).toEqual({
 			p50: 10,

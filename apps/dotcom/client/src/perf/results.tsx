@@ -7,20 +7,18 @@ import {
 	type Details,
 	type Metric,
 	type Run,
-	type Workload,
+	benchmarkCases,
+	parseDetails,
+	scenarios,
 } from '../../../../../internal/shared/perf'
 import { fmt, fetchJson, change } from './data'
 import { Trends } from './Trends'
 
-const scenarios = Object.keys(workloads) as Workload[]
-const cases = scenarios.flatMap((s) =>
-	sizes.flatMap((n) =>
-		[false, true].map((open) => ({
-			key: caseKey(s, n, open),
-			labels: [workloads[s], fmt(n), open ? 'Open' : 'Closed'],
-		}))
-	)
-)
+const cases = benchmarkCases.map(({ key, scenario, size, minimap }) => ({
+	key,
+	labels: [workloads[scenario], fmt(size), minimap ? 'Open' : 'Closed'],
+}))
+
 export function Charts(props: {
 	runs: Run[]
 	active: Run
@@ -50,7 +48,7 @@ export function Charts(props: {
 							<BoardSizes
 								max={max}
 								budget={budget}
-								value={(i, open) => active.results[caseKey(s, sizes[i], open)][metric]}
+								value={(size, open) => active.results[caseKey(s, size, open)][metric]}
 							/>
 						</article>
 					))}
@@ -59,6 +57,7 @@ export function Charts(props: {
 		</>
 	)
 }
+
 function BoardSizes({
 	max,
 	budget,
@@ -66,11 +65,11 @@ function BoardSizes({
 }: {
 	max: number
 	budget: number
-	value(i: number, open: boolean): number
+	value(size: number, open: boolean): number
 }) {
 	return (
 		<div className="bars">
-			{sizes.map((n, i) => (
+			{sizes.map((n) => (
 				<div className="pair" key={n}>
 					<span>
 						{fmt(n)}
@@ -82,13 +81,13 @@ function BoardSizes({
 							<div className="track" key={String(open)}>
 								<b
 									style={{
-										width: (value(i, open) / max) * 100 + '%',
+										width: (value(n, open) / max) * 100 + '%',
 										background: open ? 'var(--open)' : 'var(--closed)',
 									}}
 								/>
 								<span>
 									<span className="sr-only">{open ? 'Open' : 'Closed'} </span>
-									{fmt(value(i, open))}
+									{fmt(value(n, open))}
 								</span>
 							</div>
 						))}
@@ -124,34 +123,13 @@ function Table({ headers, rows }: { headers: string[]; rows: string[][] }) {
 		</div>
 	)
 }
-const cache = new Map<string, Promise<Details>>()
+
 function Samples({ active, metric }: { active: Run; metric: Metric }) {
 	const [samples, setSamples] = useState<Details | null>()
 	useEffect(() => {
 		let current = true
-		if (!cache.has(active.id))
-			cache.set(
-				active.id,
-				fetchJson('runs/' + active.id + '.json')
-					.then((data) => {
-						for (const { key } of cases) {
-							const values = data[key]
-							if (
-								!Array.isArray(values) ||
-								values.length !== active.repetitions ||
-								values.some((v) => !Object.keys(metrics).every((k) => Number.isFinite(v[k])))
-							)
-								throw Error('Invalid samples')
-						}
-						return data
-					})
-					.catch((error) => {
-						cache.delete(active.id)
-						throw error
-					})
-			)
-		cache
-			.get(active.id)!
+		fetchJson('runs/' + active.id + '.json')
+			.then((data) => parseDetails(data, active.repetitions))
 			.then((data) => {
 				if (current) setSamples(data)
 			})
@@ -177,6 +155,7 @@ function Samples({ active, metric }: { active: Run; metric: Metric }) {
 		/>
 	)
 }
+
 export function Measurements({
 	active,
 	other,
@@ -200,7 +179,7 @@ export function Measurements({
 			/>
 			<details onToggle={(e) => setExpanded(e.currentTarget.open)}>
 				<summary>Individual measurements</summary>
-				{expanded && <Samples key={active.id} {...{ active, metric }} />}
+				{expanded && <Samples key={active.id} active={active} metric={metric} />}
 			</details>
 		</>
 	)

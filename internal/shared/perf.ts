@@ -4,6 +4,7 @@ export const workloads = {
 	drag: 'Drag one shape',
 	'drag-many': 'Drag 100 shapes',
 }
+
 export const sizes = [100, 1000, 3500]
 export const metrics = {
 	p95: 'P95 frame time (ms)',
@@ -18,6 +19,7 @@ export const metrics = {
 	layoutMs: 'Layout (ms)',
 	styleMs: 'Style (ms)',
 }
+
 export type Metric = keyof typeof metrics
 export type Workload = keyof typeof workloads
 export type Values = Record<Metric, number>
@@ -37,14 +39,43 @@ export interface Run {
 	repetitions: number
 	results: Record<string, Values>
 }
+
 export interface History {
 	version: 1
 	runs: Run[]
 }
+
 export type Details = Record<string, Values[]>
 export function caseKey(scenario: Workload, size: number, minimap: boolean) {
 	return [scenario, size, minimap ? 'open' : 'closed'].join('-')
 }
+
+export const scenarios = Object.keys(workloads) as Workload[]
+export const benchmarkCases = scenarios.flatMap((scenario) =>
+	sizes.flatMap((size) =>
+		[false, true].map((minimap) => ({
+			scenario,
+			size,
+			minimap,
+			key: caseKey(scenario, size, minimap),
+		}))
+	)
+)
+const metricNames = Object.keys(metrics) as Metric[]
+function validValues(values: Values) {
+	return values && metricNames.every((key) => Number.isFinite(values[key]))
+}
+
+export function parseDetails(value: unknown, repetitions: number): Details {
+	const details = value as Details
+	for (const { key } of benchmarkCases) {
+		const samples = details?.[key]
+		if (!Array.isArray(samples) || samples.length !== repetitions || !samples.every(validValues))
+			throw Error('Invalid benchmark samples')
+	}
+	return details
+}
+
 export function parseHistory(value: unknown): History {
 	const history = value as History
 	if (history?.version !== 1 || !Array.isArray(history.runs))
@@ -64,13 +95,8 @@ export function parseHistory(value: unknown): History {
 			![r.machine, r.chrome, r.os, r.viewport].every((v) => typeof v === 'string')
 		)
 			throw Error('Invalid benchmark run')
-		for (const scenario of Object.keys(workloads) as Workload[])
-			for (const size of sizes)
-				for (const open of [false, true]) {
-					const values = r.results[caseKey(scenario, size, open)]
-					if (!values || !Object.keys(metrics).every((k) => Number.isFinite(values[k as Metric])))
-						throw Error('Incomplete benchmark history')
-				}
+		if (!benchmarkCases.every(({ key }) => validValues(r.results[key])))
+			throw Error('Incomplete benchmark history')
 	}
 	return history
 }

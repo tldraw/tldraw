@@ -10,11 +10,20 @@ import {
 	type Run,
 } from '../../../../../internal/shared/perf'
 import { TlaButton } from '../tla/components/TlaButton/TlaButton'
-import { TlaCtaButton } from '../tla/components/TlaCtaButton/TlaCtaButton'
 import { TlaIcon } from '../tla/components/TlaIcon/TlaIcon'
 import { TlaSidebarWorkspaceLink } from '../tla/components/TlaSidebar/components/TlaSidebarWorkspaceLink'
-import { Menu, Popup } from './controls'
-import { chartDate, fmt, fetchJson, machineKey } from './data'
+import { Menu, Popup, RunDetails, CopyLink } from './controls'
+import {
+	chartDate,
+	fmt,
+	fetchJson,
+	machineKey,
+	machineLabel,
+	timestamp,
+	ranges,
+	selectRuns,
+	sameEnvironment,
+} from './data'
 import { Charts, Measurements } from './results'
 import sidebar from '../tla/components/TlaSidebar/sidebar.module.css'
 import './perf.css'
@@ -24,117 +33,13 @@ const groups: Record<string, Metric[]> = {
 	'Main thread': ['cpuMs', 'scriptMs', 'styleMs', 'layoutMs'],
 	Interaction: ['updates'],
 }
-const ranges: [string, string][] = [
-	['all', 'All time'],
-	['7', 'Last 7 days'],
-	['30', 'Last 30 days'],
-	['90', 'Last 90 days'],
-]
-const machineLabel = (r: Run) => r.machine + ' · ' + (r.machineId?.slice(0, 8) ?? 'CPU only')
-const timestamp = (date: string) => date.slice(0, 10) + ' ' + date.slice(11, 16) + ' UTC'
-function sameEnvironment(a: Run, b: Run) {
-	return (
-		!!a.machineId &&
-		a.machineId === b.machineId &&
-		a.machine === b.machine &&
-		a.cores === b.cores &&
-		a.memory === b.memory &&
-		a.os === b.os &&
-		a.chrome === b.chrome &&
-		a.viewport === b.viewport &&
-		Math.abs(a.budget / b.budget - 1) < 0.1
-	)
-}
-function RunDetails({ run }: { run: Run }) {
-	const fields = {
-		Measured: timestamp(run.date),
-		'Commit date': run.historicalCommitDate && timestamp(run.historicalCommitDate),
-		Machine: machineLabel(run),
-		'Logical CPUs': run.cores,
-		Memory: run.memory && fmt(run.memory / 2 ** 30) + ' GiB',
-		System: run.os,
-		Chrome: run.chrome,
-		Viewport: run.viewport,
-		'Idle frame interval': fmt(run.budget) + ' ms',
-		'Repetitions per case': run.repetitions,
-		Commit: (
-			<a href={'https://github.com/tldraw/tldraw/commit/' + run.revision}>
-				{run.revision.slice(0, 8)} ↗
-			</a>
-		),
-	}
-	return (
-		<Popup
-			title="Run details"
-			trigger={
-				<TlaCtaButton secondary>
-					<span>Run details</span>
-				</TlaCtaButton>
-			}
-		>
-			<dl>
-				{Object.entries(fields).map(
-					([name, value]) =>
-						value != null && (
-							<div key={name}>
-								<dt>{name}</dt>
-								<dd>{value}</dd>
-							</div>
-						)
-				)}
-			</dl>
-		</Popup>
-	)
-}
-function CopyLink({ url }: { url: string }) {
-	const [message, setMessage] = useState('')
-	useEffect(() => {
-		if (!message) return
-		const timeout = window.setTimeout(() => setMessage(''), 2000)
-		return () => window.clearTimeout(timeout)
-	}, [message])
-	return (
-		<TlaCtaButton
-			onClick={async () => {
-				try {
-					await navigator.clipboard.writeText(url)
-					setMessage('Copied')
-				} catch {
-					setMessage('Copy failed')
-				}
-			}}
-		>
-			<span>
-				<TlaIcon icon="link" />
-			</span>
-			<span aria-live="polite">{message || 'Copy link'}</span>
-		</TlaCtaButton>
-	)
-}
-function seriesFor(run: Run) {
-	return run.historicalCommitDate ? 'weekly' : 'regular'
-}
-function Dashboard({ all: feed }: { all: Run[] }) {
+
+function Dashboard({ feed }: { feed: Run[] }) {
 	const [params, setParams] = useState(() => new URLSearchParams(location.search))
 	const [collapsed, setCollapsed] = useState(false)
 	const [mobile, setMobile] = useState(false)
-	const linked = feed.find((r) => r.id === params.get('run'))
-	const series = linked ? seriesFor(linked) : (params.get('series') ?? seriesFor(feed[0]))
-	const historical = series === 'weekly'
-	const sorted = [...feed].sort((a, b) => chartDate(b).localeCompare(chartDate(a)))
-	const all = sorted.filter((r) => seriesFor(r) === series)
-	const alternate = sorted.find((r) => seriesFor(r) !== series)
-	const machine =
-		params.get('machine') ??
-		(params.has('run') || params.has('compare') ? '' : machineKey(all[0] ?? feed[0]))
-	const runs = all.filter((r) => !machine || machineKey(r) === machine)
-	const active = params.get('run') ? runs.find((r) => r.id === params.get('run')) : runs[0]
-	const comparison = params.get('compare')
-	const other =
-		comparison === null && active
-			? runs.find((r) => chartDate(r) < chartDate(active) && sameEnvironment(active, r))
-			: runs.find((r) => r.id === comparison)
-	if (!active || (comparison && !other))
+	const selected = selectRuns(feed, params)
+	if (!selected)
 		return (
 			<div className="status">
 				<p>
@@ -143,6 +48,7 @@ function Dashboard({ all: feed }: { all: Run[] }) {
 				<TlaButton onClick={() => location.reload()}>Try again</TlaButton>
 			</div>
 		)
+	const { series, machine, all, runs, active, other, alternate } = selected
 	const requested = params.get('metric') as Metric
 	const metric = Object.hasOwn(metrics, requested) ? requested : 'p95'
 	const historyView = params.get('view') !== 'sizes'
@@ -163,15 +69,6 @@ function Dashboard({ all: feed }: { all: Run[] }) {
 		view: historyView ? 'history' : 'sizes',
 		size: String(size),
 	}
-	function change(patch: Partial<typeof selection>) {
-		const next = new URLSearchParams(selection)
-		for (const [key, value] of Object.entries(patch)) {
-			if (value === undefined) next.delete(key)
-			else next.set(key, value)
-		}
-		history.replaceState(null, '', '?' + next + location.hash)
-		setParams(next)
-	}
 	const label = (r: Run) =>
 		[timestamp(chartDate(r)), !machine && machineLabel(r), r.revision.slice(0, 8)]
 			.filter(Boolean)
@@ -181,6 +78,16 @@ function Dashboard({ all: feed }: { all: Run[] }) {
 	const warning =
 		(other && !sameEnvironment(active, other)) ||
 		(historyView && timeline.some((r) => r !== active && !sameEnvironment(active, r)))
+
+	function change(patch: Partial<typeof selection>) {
+		const next = new URLSearchParams(selection)
+		for (const [key, value] of Object.entries(patch)) {
+			if (value === undefined) next.delete(key)
+			else next.set(key, value)
+		}
+		history.replaceState(null, '', '?' + next + location.hash)
+		setParams(next)
+	}
 	const nav = (
 		<nav
 			aria-label="Performance metrics"
@@ -203,6 +110,7 @@ function Dashboard({ all: feed }: { all: Run[] }) {
 			{alternate && (
 				<div className={sidebar.sidebarWorkspaceSwitcher}>
 					<Menu
+						inSidebar
 						name="Series"
 						value={series}
 						items={[
@@ -223,6 +131,7 @@ function Dashboard({ all: feed }: { all: Run[] }) {
 			)}
 			<div className={sidebar.sidebarWorkspaceSwitcher}>
 				<Menu
+					inSidebar
 					name="Machine"
 					value={machine}
 					items={[['', 'All machines'], ...machines]}
@@ -286,7 +195,7 @@ function Dashboard({ all: feed }: { all: Run[] }) {
 				</Popup>
 				<a
 					className={sidebar.sidebarActionButton + ' ' + sidebar.hoverable}
-					href="https://github.com/tldraw/tldraw/tree/main/apps/examples/e2e/bench"
+					href="https://github.com/tldraw/tldraw/tree/main/apps/examples/bench"
 				>
 					<TlaIcon icon="external" />
 					Benchmark source
@@ -342,11 +251,11 @@ function Dashboard({ all: feed }: { all: Run[] }) {
 					<div className="heading">
 						<h1 className="tla-text_ui__big">{metrics[metric]}</h1>
 						<div className="tabs">
-							{['History', 'Board size'].map((name, i) => (
+							{Object.entries({ history: 'History', sizes: 'Board size' }).map(([view, name]) => (
 								<button
 									key={name}
-									aria-pressed={historyView === (i === 0)}
-									onClick={() => change({ view: i ? 'sizes' : 'history' })}
+									aria-pressed={selection.view === view}
+									onClick={() => change({ view })}
 								>
 									{name}
 								</button>
@@ -380,7 +289,7 @@ function Dashboard({ all: feed }: { all: Run[] }) {
 							</div>
 						)}
 					</div>
-					{historical && (
+					{series === 'weekly' && (
 						<p>
 							Historical SDK builds are plotted by commit date. The selected build was measured{' '}
 							{timestamp(active.date)} on a fixed test page. Dependencies were reconstructed and may
@@ -395,7 +304,11 @@ function Dashboard({ all: feed }: { all: Run[] }) {
 					)}
 					<Charts
 						runs={timeline}
-						{...{ active, metric, historyView, size, label }}
+						active={active}
+						metric={metric}
+						historyView={historyView}
+						size={size}
+						label={label}
 						onSelect={(run) => change({ run, compare: undefined })}
 					/>
 					<div className="heading">
@@ -413,7 +326,7 @@ function Dashboard({ all: feed }: { all: Run[] }) {
 							reference.
 						</p>
 					)}
-					<Measurements {...{ active, other, metric }} />
+					<Measurements active={active} other={other} metric={metric} />
 				</div>
 			</main>
 		</div>
@@ -421,9 +334,8 @@ function Dashboard({ all: feed }: { all: Run[] }) {
 }
 
 export function App() {
-	const [runs, setRuns] = useState<Run[]>()
-	const [failed, setFailed] = useState(false)
-	const [attempt, setAttempt] = useState(0)
+	const [runs, setRuns] = useState<Run[] | null>()
+
 	useEffect(() => {
 		let current = true
 		fetchJson('history.json')
@@ -432,35 +344,25 @@ export function App() {
 				if (current) setRuns(h.runs.reverse())
 			})
 			.catch(() => {
-				if (current) setFailed(true)
+				if (current) setRuns(null)
 			})
 		return () => {
 			current = false
 		}
-	}, [attempt])
-	if (runs?.length) return <Dashboard all={runs} />
+	}, [])
+	if (runs?.length) return <Dashboard feed={runs} />
 	return (
 		<div className="status">
 			<a href="/">tldraw</a>
 			<h1>SDK performance</h1>
 			<p role="status">
-				{failed
+				{runs === null
 					? 'Benchmark history is unavailable. Please try again.'
 					: runs
 						? 'No benchmark runs have been published yet.'
 						: 'Loading benchmark history…'}
 			</p>
-			{(failed || runs) && (
-				<TlaButton
-					onClick={() => {
-						setFailed(false)
-						setRuns(undefined)
-						setAttempt(attempt + 1)
-					}}
-				>
-					Try again
-				</TlaButton>
-			)}
+			{runs !== undefined && <TlaButton onClick={() => location.reload()}>Try again</TlaButton>}
 		</div>
 	)
 }

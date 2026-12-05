@@ -28,7 +28,7 @@ import {
 	type Workload,
 } from './report'
 
-const root = path.resolve(import.meta.dirname, '../../../..')
+const root = path.resolve(import.meta.dirname, '../../..')
 const git = (cwd: string, ...args: string[]) =>
 	execFileSync('git', args, { cwd, encoding: 'utf8' }).trimEnd()
 const { values, positionals } = parseArgs({

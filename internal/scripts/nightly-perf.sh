@@ -25,7 +25,7 @@ done
 mkdir -p .bench
 log=$(mktemp .bench/nightly.XXXXXX)
 trap 'rm -f "$log"' EXIT
-caffeinate -i pnpm --config.verifyDepsBeforeRun=false exec tsx apps/examples/e2e/bench/run.ts | tee "$log"
+caffeinate -i pnpm --config.verifyDepsBeforeRun=false exec tsx apps/examples/bench/run.ts | tee "$log"
 report="$(sed -n 's/^Results //p' "$log" | tail -1)/working.json"
 pnpm --config.verifyDepsBeforeRun=false bench:feed "$report"
 if [[ "${PERF_PUBLISH:-0}" == 1 ]]; then

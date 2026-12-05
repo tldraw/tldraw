@@ -3,8 +3,7 @@ import {
 	caseKey,
 	metrics,
 	parseHistory,
-	sizes,
-	workloads,
+	benchmarkCases,
 	type Details,
 	type History,
 	type Metric,
@@ -16,7 +15,6 @@ import {
 interface Report {
 	version: number
 	revision: string
-	historicalCommitDate?: string
 	dirty: string
 	environment: {
 		machineId?: string
@@ -51,11 +49,7 @@ function select(read: (key: Metric) => number): Values {
 export function normalize(report: Report, date: string) {
 	const { machineId, cores, memory, cpu, chrome, os, viewport } = report.environment
 	const repetitions = report.cases[0]?.samples.length
-	if (
-		report.version !== 1 ||
-		repetitions < 5 ||
-		report.cases.length !== Object.keys(workloads).length * sizes.length * 2
-	)
+	if (report.version !== 1 || repetitions < 5 || report.cases.length !== benchmarkCases.length)
 		throw Error('Expected a full benchmark matrix with at least five repetitions')
 	const details: Details = {}
 	const results: Run['results'] = {}
@@ -73,8 +67,6 @@ export function normalize(report: Report, date: string) {
 	const metadata = {
 		date: new Date(date).toISOString(),
 		revision: report.revision,
-		historicalCommitDate:
-			report.historicalCommitDate && new Date(report.historicalCommitDate).toISOString(),
 		machine: cpu,
 		machineId,
 		cores,
