@@ -66,6 +66,8 @@
 		"test-ci": "pnpm exec vitest run",
 		"test": "pnpm exec vitest",
 		"test-coverage": "pnpm exec vitest run --coverage && open-cli coverage/index.html",
+		"bench": "tsx apps/examples/bench/run.ts",
+		"bench:feed": "tsx internal/scripts/publish-perf.ts",
 		"e2e": "pnpm --filter examples.tldraw.com e2e",
 		"e2e-dotcom": "pnpm --filter dotcom e2e",
 		"e2e-dotcom-smoke": "pnpm --filter dotcom e2e-smoke",
