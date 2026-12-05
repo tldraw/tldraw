@@ -81,7 +81,7 @@ class PosthogAnalyticsService extends AnalyticsService {
 			isProspectId(data.prospectId) &&
 			(!knownId || knownId === data.prospectId)
 		) {
-			_posthog.identify(data.prospectId, { email: data.user_email.trim().toLowerCase() })
+			this.identify(data.prospectId, { email: data.user_email.trim().toLowerCase() })
 		}
 		_posthog.capture('form submitted', { form: data.enquiry_type })
 	}
