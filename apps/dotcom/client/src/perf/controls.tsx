@@ -9,7 +9,7 @@ import { fmt, machineLabel, timestamp } from './data'
 import menu from '../tla/components/tla-menu/menu.module.css'
 import sidebar from '../tla/components/TlaSidebar/sidebar.module.css'
 
-// TlaMenuSelect portals into the active editor. This standalone page uses the document portal.
+// TlaMenuSelect portals into the active editor. This route has no editor, so use the document portal.
 export function Menu({
 	name,
 	inSidebar = false,

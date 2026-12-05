@@ -51,7 +51,7 @@ History plots each interaction over time. Hover or use the arrow keys to inspect
 
 When the feed includes historical builds, the sidebar lets you switch between recorded runs and historical commits. The historical series plots the commit date and keeps the actual measurement time in Run details. Compare results within each series because historical builds used a fixed test page and reconstructed dependencies.
 
-The dashboard builds separately from the editor. Opening it fetches the history of medians, cached for an hour in production. Expanding individual measurements fetches one immutable file for the selected run. Raw events, profiles and working tree paths stay local.
+The tldraw.com app loads the dashboard code and styles on demand at `/perf`. Opening it fetches the history of medians, cached for an hour in production. Expanding individual measurements fetches one immutable file for the selected run. Raw events, profiles and working tree paths stay local.
 
 ### Nightly runs on macOS
 

@@ -1,7 +1,8 @@
-import 'tldraw/tldraw.css'
-import '../tla/styles/tla.css'
 import { Dialog } from 'radix-ui'
 import { useEffect, useState } from 'react'
+import { Helmet } from 'react-helmet-async'
+import '../tla/styles/tla.css'
+import { useSearchParams } from 'react-router-dom'
 import {
 	metrics,
 	parseHistory,
@@ -12,6 +13,7 @@ import {
 import { TlaButton } from '../tla/components/TlaButton/TlaButton'
 import { TlaIcon } from '../tla/components/TlaIcon/TlaIcon'
 import { TlaSidebarWorkspaceLink } from '../tla/components/TlaSidebar/components/TlaSidebarWorkspaceLink'
+import { useIsDark } from '../tla/hooks/useIsDark'
 import { Menu, Popup, RunDetails, CopyLink } from './controls'
 import {
 	chartDate,
@@ -35,7 +37,7 @@ const groups: Record<string, Metric[]> = {
 }
 
 function Dashboard({ feed }: { feed: Run[] }) {
-	const [params, setParams] = useState(() => new URLSearchParams(location.search))
+	const [params, setParams] = useSearchParams()
 	const [collapsed, setCollapsed] = useState(false)
 	const [mobile, setMobile] = useState(false)
 	const selected = selectRuns(feed, params)
@@ -85,8 +87,7 @@ function Dashboard({ feed }: { feed: Run[] }) {
 			if (value === undefined) next.delete(key)
 			else next.set(key, value)
 		}
-		history.replaceState(null, '', '?' + next + location.hash)
-		setParams(next)
+		setParams(next, { replace: true, preventScrollReset: true })
 	}
 	const nav = (
 		<nav
@@ -333,7 +334,27 @@ function Dashboard({ feed }: { feed: Run[] }) {
 	)
 }
 
-export function App() {
+export function Component() {
+	const theme = useIsDark() ? 'dark' : 'light'
+	return (
+		<>
+			<Helmet
+				bodyAttributes={{
+					class: `perf-page tl-container tl-theme__${theme} tla-theme__${theme}`,
+				}}
+			>
+				<title>SDK performance • tldraw</title>
+				<meta
+					name="description"
+					content="Track tldraw SDK performance across commits, board sizes and canvas interactions."
+				/>
+			</Helmet>
+			<PerformancePage />
+		</>
+	)
+}
+
+function PerformancePage() {
 	const [runs, setRuns] = useState<Run[] | null>()
 
 	useEffect(() => {

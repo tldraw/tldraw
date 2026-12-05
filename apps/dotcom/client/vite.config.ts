@@ -6,7 +6,7 @@ import { config } from 'dotenv'
 import { defineConfig, Plugin } from 'vite'
 import { resolveClerkJs } from './scripts/clerk-js'
 import { getMultiplayerServerURL } from './scripts/multiplayer-server-url'
-import { perfEntryPlugin } from './scripts/perf-entry'
+import { perfDataPlugin } from './scripts/perf-data'
 import { routePreloadPlugin } from './scripts/vite-route-preload-plugin'
 import {
 	thumbnailRenderEntryPlugin,
@@ -110,7 +110,7 @@ export default defineConfig((env) => ({
 		// preview-server capture (including the e2e webServer) hanging on a page that never marks
 		// itself ready.
 		thumbnailRenderEntryPlugin(),
-		perfEntryPlugin(),
+		perfDataPlugin(),
 		spaFallbackPlugin(),
 		clerkJsPlugin(),
 		thumbnailScreenshotPlugin(),
