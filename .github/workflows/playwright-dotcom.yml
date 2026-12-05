@@ -27,8 +27,13 @@ jobs:
   check:
     name: 'Check for relevant changes'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
     if: ${{ github.event.pull_request.head.repo.fork == false }}
     outputs:
+      matched: ${{ steps.lookup.outputs.matched }}
       relevant: ${{ steps.includes.outputs.match == 'true' && steps.nondocs.outputs.match == 'true' }}
     steps:
       - name: Check out code
@@ -57,16 +62,27 @@ jobs:
               - '!**/*.md'
               - '!**/*.mdx'
 
+      - name: Check for a passing PR run on the same tree
+        if: github.event_name == 'merge_group' && github.run_attempt == '1'
+        id: lookup
+        run: node .github/actions/reuse/index.mjs playwright-dotcom.yml 'End to end tests (dotcom)'
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   build:
     name: 'End to end tests (dotcom)'
     needs: check
-    if: needs.check.outputs.relevant == 'true'
+    if: ${{ !cancelled() && (needs.check.result == 'failure' || (needs.check.outputs.relevant == 'true' && needs.check.outputs.matched != 'true')) }}
     timeout-minutes: 20
-    runs-on: ubuntu-latest-8-cores-open
+    runs-on: ubuntu-latest-16-cores-open
     environment: 'e2e-dotcom'
 
     steps:
-      - name: Check out code
+      - name: Fail if change detection failed
+        if: needs.check.result == 'failure'
+        run: exit 1
+
+      - name: Check out ${{ github.ref }} at ${{ github.sha }}
         uses: actions/checkout@v6
 
       - name: Run our setup
@@ -87,7 +103,7 @@ jobs:
         run: |
           echo "CLERK_PUBLISHABLE_KEY=${{ secrets.VITE_CLERK_PUBLISHABLE_KEY }}" > apps/dotcom/sync-worker/.dev.vars
           echo "CLERK_SECRET_KEY=${{ secrets.CLERK_SECRET_KEY }}" >> apps/dotcom/sync-worker/.dev.vars
-          pnpm e2e-dotcom
+          pnpm e2e-dotcom --workers=4
         env:
           VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.VITE_CLERK_PUBLISHABLE_KEY }}
           CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
@@ -97,7 +113,7 @@ jobs:
         run: |
           echo "CLERK_PUBLISHABLE_KEY=${{ secrets.VITE_CLERK_PUBLISHABLE_KEY }}" > apps/dotcom/sync-worker/.dev.vars
           echo "CLERK_SECRET_KEY=${{ secrets.CLERK_SECRET_KEY }}" >> apps/dotcom/sync-worker/.dev.vars
-          pnpm e2e-dotcom-x10
+          pnpm e2e-dotcom-x10 --workers=4
         env:
           VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.VITE_CLERK_PUBLISHABLE_KEY }}
           CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}

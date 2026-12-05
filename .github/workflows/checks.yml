@@ -32,8 +32,28 @@ permissions:
   issues: read
 
 jobs:
-  test:
-    name: 'Tests & checks'
+  reuse:
+    if: github.event_name == 'merge_group' && github.run_attempt == '1'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      matched: ${{ steps.lookup.outputs.matched }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: .github/actions/reuse
+      - id: lookup
+        run: node .github/actions/reuse/index.mjs checks.yml 'Build all projects'
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  static:
+    name: Static checks
+    needs: reuse
+    if: "!cancelled() && needs.reuse.outputs.matched != 'true'"
     timeout-minutes: 15
     runs-on: ubuntu-latest-16-cores-arm-open # TODO: this should probably run on multiple OSes
 
@@ -42,6 +62,8 @@ jobs:
         uses: actions/checkout@v6
 
       - uses: ./.github/actions/setup
+
+      - run: node --test .github/actions/reuse/index.test.mjs
 
       - name: Check packages
         run: pnpm check-packages
@@ -77,6 +99,20 @@ jobs:
       - name: Check localizations
         run: pnpm i18n-extract --check
 
+  unit:
+    name: Unit tests
+    needs: reuse
+    if: "!cancelled() && needs.reuse.outputs.matched != 'true'"
+    timeout-minutes: 15
+    runs-on: ubuntu-latest-16-cores-arm-open
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup
+
       # Cached modules keep absolute paths into vitest's pnpm store dir, which changes whenever
       # vitest's peer set does. Restoring across that fails every import with
       # ERR_MODULE_NOT_FOUND, so fallbacks only match the same store dir. They also keep the
@@ -97,18 +133,30 @@ jobs:
         uses: actions/cache@v5
         with:
           path: node_modules/.vitest-cache
-          key: vitest-cache-${{ runner.os }}-${{ steps.vitest-store.outputs.hash }}-${{ steps.vitest-store.outputs.files }}-${{ hashFiles('pnpm-lock.yaml') }}
+          key: vitest-cache-${{ matrix.shard }}-${{ runner.os }}-${{ steps.vitest-store.outputs.hash }}-${{ steps.vitest-store.outputs.files }}-${{ hashFiles('pnpm-lock.yaml') }}
 
       - name: Test
-        run: pnpm test-ci
+        run: pnpm test-ci --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+
+  # Branch protection requires this exact name. A failed or skipped shard must
+  # fail the gate even if the other jobs succeeded.
+  test:
+    name: 'Tests & checks'
+    needs: [reuse, static, unit]
+    if: always() && needs.reuse.outputs.matched != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.static.result }}" = success && test "${{ needs.unit.result }}" = success
 
   build:
+    needs: reuse
+    if: "!cancelled() && needs.reuse.outputs.matched != 'true'"
     name: 'Build all projects'
     timeout-minutes: 15
     runs-on: ubuntu-latest-16-cores-arm-open
 
     steps:
-      - name: Check out code
+      - name: Check out ${{ github.ref }} at ${{ github.sha }}
         uses: actions/checkout@v6
 
       - uses: ./.github/actions/setup
