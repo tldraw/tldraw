@@ -47,6 +47,10 @@ Run `pnpm bench:feed .bench/<timestamp>/working.json` from the repository root a
 
 The machine filter starts on the latest runner and applies to both run pickers and the history charts. Select **All machines** for cross-machine comparisons. Each runner stores a random ID in `~/.config/tldraw/benchmark-machine-id`. Keep this file across checkouts and leave it out of machine images. Runs from before machine IDs are grouped by CPU and marked **CPU only**. The feed includes the ID, CPU model, logical CPU count, memory, OS, Chrome version and viewport. It omits hostnames and serial numbers.
 
+History plots each interaction over time. Hover or use the arrow keys to inspect a run across all four charts. Click or press Enter to select it. Changes are relative to the first visible result on the same machine. Board size compares workloads within the selected run.
+
+When the feed includes historical builds, the sidebar lets you switch between recorded runs and historical commits. The historical series plots the commit date and keeps the actual measurement time in Run details. The backfill uses a fixed test page, reconstructed dependencies and browser observations to check movement across SDK versions that predate editor performance events. Compare results within each series.
+
 The dashboard builds separately from the editor. Opening it fetches the history of medians, cached for an hour in production. Expanding individual measurements fetches one immutable file for the selected run. Raw events, profiles and working tree paths stay local.
 
 ### Nightly runs on macOS

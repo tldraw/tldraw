@@ -9,7 +9,8 @@ import {
 	type Run,
 	type Workload,
 } from '../../../../../internal/shared/perf'
-import { fmt, fetchJson } from './data'
+import { fmt, fetchJson, change } from './data'
+import { Trends } from './Trends'
 
 const scenarios = Object.keys(workloads) as Workload[]
 const cases = scenarios.flatMap((s) =>
@@ -20,27 +21,18 @@ const cases = scenarios.flatMap((s) =>
 		}))
 	)
 )
-interface ChartProps {
+export function Charts(props: {
 	runs: Run[]
 	active: Run
 	metric: Metric
 	historyView: boolean
 	size: number
 	label(r: Run): string
-}
-export function Charts(props: ChartProps) {
-	const { runs, active, metric, historyView, size } = props
+	onSelect(id: string): void
+}) {
+	const { active, metric, historyView } = props
 	const budget = ['p50', 'p95', 'p99'].includes(metric) ? active.budget : 0
-	const points = historyView
-		? [...runs].reverse().map((r) => ({ r, n: size }))
-		: sizes.map((n) => ({ r: active, n }))
-	const max = Math.max(
-		1,
-		budget,
-		...points.flatMap(({ r, n }) =>
-			scenarios.flatMap((s) => [false, true].map((open) => r.results[caseKey(s, n, open)][metric]))
-		)
-	)
+	const max = Math.max(1, budget, ...Object.values(active.results).map((v) => v[metric]))
 	return (
 		<>
 			<div className="legend">
@@ -48,29 +40,22 @@ export function Charts(props: ChartProps) {
 				<span>Minimap open</span>
 				{budget > 0 && <span>{fmt(budget)} ms idle interval</span>}
 			</div>
-			<div id="charts">
-				{scenarios.map((s) => {
-					const value = (i: number, open: boolean) =>
-						points[i].r.results[caseKey(s, points[i].n, open)][metric]
-					return (
+			{historyView ? (
+				<Trends {...props} budget={budget} />
+			) : (
+				<div id="charts">
+					{scenarios.map((s) => (
 						<article key={s}>
 							<h3>{workloads[s]}</h3>
-							{historyView ? (
-								<HistoryChart
-									key={active.id + size + runs.length}
-									runs={points.map((p) => p.r)}
-									initial={points.findIndex((p) => p.r === active)}
-									label={props.label}
-									{...{ max, budget, value }}
-									name={workloads[s] + ' · ' + metrics[metric]}
-								/>
-							) : (
-								<BoardSizes max={max} budget={budget} value={value} />
-							)}
+							<BoardSizes
+								max={max}
+								budget={budget}
+								value={(i, open) => active.results[caseKey(s, sizes[i], open)][metric]}
+							/>
 						</article>
-					)
-				})}
-			</div>
+					))}
+				</div>
+			)}
 		</>
 	)
 }
@@ -115,106 +100,6 @@ function BoardSizes({
 	)
 }
 
-function HistoryChart({
-	runs,
-	initial,
-	label,
-	max,
-	budget,
-	value,
-	name,
-}: {
-	runs: Run[]
-	initial: number
-	label: ChartProps['label']
-	max: number
-	budget: number
-	value(i: number, open: boolean): number
-	name: string
-}) {
-	const [cursor, setCursor] = useState(initial)
-	const x = (i: number) => (runs.length === 1 ? 224 : 46 + (356 * i) / (runs.length - 1))
-	const y = (n: number) => 148 - (132 * n) / max
-	const inspect = (i: number) => setCursor(Math.max(0, Math.min(runs.length - 1, i)))
-	return (
-		<>
-			<p aria-live="polite">
-				{label(runs[cursor])}
-				<br />
-				Closed {fmt(value(cursor, false))} · Open {fmt(value(cursor, true))}
-			</p>
-			<svg
-				viewBox="0 0 448 180"
-				tabIndex={0}
-				aria-label={name + ' — use arrow keys to inspect runs'}
-				onPointerMove={(e) => {
-					const box = e.currentTarget.getBoundingClientRect()
-					inspect(
-						Math.round(
-							((((e.clientX - box.left) * 448) / box.width - 46) / 356) * (runs.length - 1)
-						)
-					)
-				}}
-				onPointerLeave={() => setCursor(initial)}
-				onKeyDown={(e) => {
-					if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-						e.preventDefault()
-						inspect(cursor + (e.key === 'ArrowLeft' ? -1 : 1))
-					}
-				}}
-			>
-				{[0, max / 2, max].map((v) => (
-					<g key={v}>
-						<path d={'M42 ' + y(v) + 'H410'} stroke="var(--tl-color-divider)" />
-						<text x="36" y={y(v) + 4} textAnchor="end">
-							{fmt(v)}
-						</text>
-					</g>
-				))}
-				{budget > 0 && (
-					<path d={'M42 ' + y(budget) + 'H410'} stroke="currentColor" strokeDasharray="4 4" />
-				)}
-				<path d={'M' + x(cursor) + ' 12V148'} stroke="var(--tl-color-text-3)" opacity=".45" />
-				{[false, true].map((open) => (
-					<g key={String(open)} color={open ? 'var(--open)' : 'var(--closed)'}>
-						<polyline
-							fill="none"
-							stroke="currentColor"
-							strokeWidth="2"
-							strokeDasharray={open ? '4 3' : undefined}
-							points={runs.map((_, i) => x(i) + ',' + y(value(i, open))).join(' ')}
-						/>
-						{runs.map((r, i) => (
-							<circle
-								key={r.id}
-								cx={x(i)}
-								cy={y(value(i, open))}
-								r={open ? 2.5 : 4.5}
-								fill="currentColor"
-							/>
-						))}
-					</g>
-				))}
-				{runs.map((r, i) =>
-					i === 0 || i === runs.length - 1 ? (
-						<text key={r.id} x={x(i)} y="171" textAnchor="middle">
-							{r.date.slice(0, 10)}
-						</text>
-					) : null
-				)}
-			</svg>
-		</>
-	)
-}
-
-function change(v: number, prev: number, m: Metric) {
-	const delta = v - prev
-	return (
-		(delta > 0 ? '+' : '') +
-		fmt(delta) +
-		(m === 'missedPct' ? ' pp' : prev ? ' (' + fmt((delta / prev) * 100) + '%)' : '')
-	)
-}
 function Table({ headers, rows }: { headers: string[]; rows: string[][] }) {
 	return (
 		<div className="scroll">

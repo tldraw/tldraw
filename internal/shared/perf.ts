@@ -24,6 +24,7 @@ export type Values = Record<Metric, number>
 export interface Run {
 	id: string
 	date: string
+	historicalCommitDate?: string
 	revision: string
 	machine: string
 	machineId?: string
@@ -53,6 +54,8 @@ export function parseHistory(value: unknown): History {
 			!/^[a-f0-9]{64}$/.test(r.id) ||
 			!/^[a-f0-9]{40}$/.test(r.revision) ||
 			new Date(r.date).toISOString() !== r.date ||
+			(r.historicalCommitDate !== undefined &&
+				new Date(r.historicalCommitDate).toISOString() !== r.historicalCommitDate) ||
 			(r.machineId !== undefined &&
 				(typeof r.machineId !== 'string' || !/^[a-f0-9]{16}$/.test(r.machineId))) ||
 			[r.cores, r.memory].some((v) => v !== undefined && (!Number.isSafeInteger(v) || v <= 0)) ||

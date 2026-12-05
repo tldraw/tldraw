@@ -40,6 +40,11 @@ describe('public benchmark feed', () => {
 		Object.assign(report.environment, { machineId: 'private-host' })
 		expect(() => normalize(report, '2026-01-02')).toThrow()
 	})
+	it('preserves the measurement time when plotting historical commits', () => {
+		const historicalCommitDate = '2025-12-13T15:41:15.000Z'
+		const { run } = normalize({ ...fixture(), historicalCommitDate }, '2026-12-05')
+		expect(run).toMatchObject({ historicalCommitDate, date: '2026-12-05T00:00:00.000Z' })
+	})
 	it('rejects partial or duplicate workloads and missing metrics', () => {
 		const report = fixture()
 		report.cases.pop()

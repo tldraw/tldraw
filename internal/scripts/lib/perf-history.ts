@@ -16,6 +16,7 @@ import {
 interface Report {
 	version: number
 	revision: string
+	historicalCommitDate?: string
 	dirty: string
 	environment: {
 		machineId?: string
@@ -72,6 +73,8 @@ export function normalize(report: Report, date: string) {
 	const metadata = {
 		date: new Date(date).toISOString(),
 		revision: report.revision,
+		historicalCommitDate:
+			report.historicalCommitDate && new Date(report.historicalCommitDate).toISOString(),
 		machine: cpu,
 		machineId,
 		cores,

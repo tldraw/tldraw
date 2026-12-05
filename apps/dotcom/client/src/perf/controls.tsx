@@ -18,27 +18,27 @@ export function Menu({
 	items: [string, string][]
 	onChange(value: string): void
 }) {
-	const machine = name === 'Machine'
+	const inSidebar = name === 'Machine' || name === 'Series'
 	return (
 		<Select.Root value={value || 'none'} onValueChange={(v) => onChange(v === 'none' ? '' : v)}>
 			<Select.Trigger
 				aria-label={name}
 				className={
-					machine
+					inSidebar
 						? sidebar.sidebarWorkspaceSwitcherTrigger + ' ' + sidebar.hoverable
 						: menu.menuSelectTrigger + ' picker'
 				}
 			>
-				<span className={machine ? sidebar.sidebarWorkspaceSwitcherLabel : 'selected'}>
+				<span className={inSidebar ? sidebar.sidebarWorkspaceSwitcherLabel : 'selected'}>
 					{items.find(([id]) => id === value)?.[1]}
 				</span>
-				<TlaIcon icon={machine ? 'chevron-up-down' : 'chevron-down'} />
+				<TlaIcon icon={inSidebar ? 'chevron-up-down' : 'chevron-down'} />
 			</Select.Trigger>
 			<Select.Portal>
 				<Select.Content
 					className={menu.menuSelectContent + ' options'}
 					position="popper"
-					align={machine ? 'start' : 'end'}
+					align={inSidebar ? 'start' : 'end'}
 					{...TLA_MENU_POSITION}
 				>
 					<Select.Viewport>

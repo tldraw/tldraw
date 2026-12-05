@@ -169,3 +169,65 @@ test('uses the mobile sidebar to choose a machine and metric', async ({ page }) 
 	await expect(page.getByRole('dialog')).toHaveCount(0)
 	await expect(page.getByRole('heading', { name: 'Missed frames (%)' })).toBeVisible()
 })
+
+test('tracks elapsed time, inspects all charts together and shares a selected run and range', async ({
+	page,
+}) => {
+	const series = [1, 9, 11].map((day, i) => ({
+		...run,
+		id: String(i + 1).repeat(64),
+		machineId: '1234567890abcdef',
+		date: '2026-01-' + String(day).padStart(2, '0') + 'T00:00:00.000Z',
+		results: { ...results, 'pan-3500-closed': { ...values, p95: 20 - i * 5 } },
+	}))
+	await page.route('**/perf/data/history.json', (route) =>
+		route.fulfill({ json: { version: 1, runs: series } })
+	)
+	await page.goto(origin + '/perf')
+	const charts = page.getByRole('slider')
+	await expect(charts).toHaveCount(4)
+	const pan = charts.first()
+	const xs = await pan
+		.locator('circle')
+		.evaluateAll((nodes) => nodes.slice(0, 3).map((node) => Number(node.getAttribute('cx'))))
+	expect((xs[1] - xs[0]) / (xs[2] - xs[0])).toBeCloseTo(0.8)
+	await expect(page.getByText('-10 (-50%)')).toBeVisible()
+	await pan.press('ArrowLeft')
+	await expect(charts.last()).toHaveAttribute('aria-valuenow', '2')
+	await pan.press('Enter')
+	await page.reload()
+	await expect(page.getByRole('combobox', { name: 'Run', exact: true })).toContainText('2026-01-09')
+	await page.getByRole('combobox', { name: 'Time range' }).click()
+	await page.getByRole('option', { name: 'Last 7 days' }).click()
+	await page.reload()
+	await expect(pan).toHaveAttribute('aria-valuemax', '2')
+	await page.getByRole('button', { name: 'Board size' }).click()
+	await expect(page.locator('#charts article')).toHaveCount(4)
+	await expect(charts).toHaveCount(0)
+})
+
+test('keeps historical builds separate and orders them by commit date', async ({ page }) => {
+	const recent = { ...run, id: 'c'.repeat(64), historicalCommitDate: '2025-12-20T00:00:00.000Z' }
+	const older = {
+		...run,
+		id: 'd'.repeat(64),
+		date: '2026-01-02T00:00:00.000Z',
+		historicalCommitDate: '2025-12-13T00:00:00.000Z',
+	}
+	await page.route('**/perf/data/history.json', (route) =>
+		route.fulfill({ json: { version: 1, runs: [run, recent, older] } })
+	)
+	await page.goto(origin + '/perf')
+	const selected = page.getByRole('combobox', { name: 'Run', exact: true })
+	await expect(selected).toContainText('2025-12-20')
+	await expect(page.getByRole('slider').first()).toHaveAttribute('aria-valuemax', '2')
+	const details = page.getByRole('button', { name: 'Run details' })
+	await details.hover()
+	await details.click()
+	await expect(page.getByRole('dialog')).toContainText('2026-01-01')
+	await page.keyboard.press('Escape')
+	await page.getByRole('combobox', { name: 'Series' }).click()
+	await page.getByRole('option', { name: 'Recorded runs' }).click()
+	await page.reload()
+	await expect(selected).toContainText('2026-01-01')
+})
