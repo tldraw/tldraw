@@ -5986,6 +5986,16 @@ export class Editor extends EventEmitter<TLEventMap> {
 		return undefined
 	}
 
+	// Keep stacking order independent of shape records so moving a shape doesn't
+	// make the next pointer event walk the entire page again.
+	@computed private getPageShapeOrder() {
+		const order = new Map<TLShapeId, number>()
+		this.visitDescendants(this.getCurrentPageId(), (id) => {
+			order.set(id, order.size)
+		})
+		return order
+	}
+
 	/**
 	 * Get the shape at the current point.
 	 *
@@ -6355,14 +6365,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 * @public
 	 */
 	@computed getCurrentPageShapesSorted(): TLShape[] {
-		const result: TLShape[] = []
-		const topLevelShapes = this.getSortedChildIdsForParent(this.getCurrentPageId())
-
-		for (let i = 0, n = topLevelShapes.length; i < n; i++) {
-			pushShapeWithDescendants(this, topLevelShapes[i], result)
-		}
-
-		return result
+		return Array.from(this.getPageShapeOrder().keys(), (id) => this.getShape(id)!)
 	}
 
 	/**
@@ -11773,16 +11776,6 @@ function applyPartialToRecordWithProps<
 	}
 	if (!next) return prev
 	return next
-}
-
-function pushShapeWithDescendants(editor: Editor, id: TLShapeId, result: TLShape[]): void {
-	const shape = editor.getShape(id)
-	if (!shape) return
-	result.push(shape)
-	const childIds = editor.getSortedChildIdsForParent(id)
-	for (let i = 0, n = childIds.length; i < n; i++) {
-		pushShapeWithDescendants(editor, childIds[i], result)
-	}
 }
 
 /**

@@ -179,6 +179,36 @@ describe('with filter', () => {
 	})
 })
 
+describe('spatial candidates', () => {
+	it('follows changes to ancestor stacking order even when no bounds move', () => {
+		const child = createShapeId('child')
+		const sibling = createShapeId('sibling')
+		editor.createShapes([
+			{ id: child, type: 'geo', parentId: ids.frame1, x: 100, y: 100, props: { fill: 'solid' } },
+			{
+				id: sibling,
+				type: 'geo',
+				parentId: editor.getCurrentPageId(),
+				x: 100,
+				y: 600,
+				props: { fill: 'solid' },
+			},
+		])
+		const point = { x: 120, y: 620 }
+		const hits = () =>
+			editor
+				.getShapesAtPoint(point)
+				.filter((s) => s.type === 'geo')
+				.map((s) => s.id)
+		expect(hits()).toEqual([sibling, child])
+		expect(editor.getShapeAtPoint(point)?.id).toBe(sibling)
+
+		editor.bringToFront([ids.frame1])
+		expect(hits()).toEqual([child, sibling])
+		expect(editor.getShapeAtPoint(point)?.id).toBe(child)
+	})
+})
+
 describe('frames', () => {
 	it('hits frame label', () => {
 		editor
