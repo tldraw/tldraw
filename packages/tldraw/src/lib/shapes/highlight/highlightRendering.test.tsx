@@ -3,6 +3,7 @@ import { createShapeId } from '@tldraw/editor'
 import { renderTldrawComponentWithEditor } from '../../../test/testutils/renderTldrawComponent'
 import { Tldraw } from '../../Tldraw'
 import { createDrawSegments } from '../../utils/test-helpers'
+import * as svg from '../shared/freehand/svg'
 
 async function renderHighlight() {
 	const { editor, rendered } = await renderTldrawComponentWithEditor(
@@ -57,5 +58,27 @@ it('updates both stroke widths when the theme changes without editing the shape'
 
 	for (const path of layers()) {
 		expect(Number(path.getAttribute('stroke-width'))).toBeCloseTo(width * 2)
+	}
+})
+
+it('shares the current path across layers and rebuilds the previous revision on undo', async () => {
+	const { editor, id, points, layers } = await renderHighlight()
+	const original = layers()[0].getAttribute('d')
+	editor.markHistoryStoppingPoint()
+	const buildPath = vi.spyOn(svg, 'getSvgPathFromStrokePoints')
+	try {
+		await act(async () => {
+			const segments = createDrawSegments([[...points, { x: 200, y: 0 }]])
+			editor.updateShape({ id, type: 'highlight', props: { segments } })
+		})
+		expect(buildPath).toHaveBeenCalledTimes(1)
+
+		await act(async () => {
+			editor.undo()
+		})
+		expect(buildPath).toHaveBeenCalledTimes(2)
+		expect(layers().map((path) => path.getAttribute('d'))).toEqual([original, original])
+	} finally {
+		buildPath.mockRestore()
 	}
 })
