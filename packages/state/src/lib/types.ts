@@ -156,10 +156,10 @@ export interface Child {
 	readonly parents: Signal<any, any>[]
 
 	/**
-	 * Array of epochs corresponding to each parent signal.
-	 * Used to detect which parents have changed since last computation.
+	 * Keep the first observed epoch inline to avoid an array for single-parent readers.
+	 * Once allocated, the array stays with the child across captures.
 	 */
-	readonly parentEpochs: number[]
+	parentEpochs: number | number[]
 
 	/**
 	 * Human-readable name for this child, used in debugging output.
