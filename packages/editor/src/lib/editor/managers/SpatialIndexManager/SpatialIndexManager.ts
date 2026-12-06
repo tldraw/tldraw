@@ -6,7 +6,7 @@ import {
 	unsafe__withoutCapture,
 } from '@tldraw/state'
 import { TLShapeId } from '@tldraw/tlschema'
-import { Box } from '../../../primitives/Box'
+import type { Box } from '../../../primitives/Box'
 import type { Editor } from '../../Editor'
 import type { ShapesWithDirtyBounds } from './getShapesWithDirtyBounds'
 import { RBushIndex, type SpatialElement } from './RBushIndex'
@@ -71,20 +71,13 @@ export class SpatialIndexManager {
 		}
 
 		if (!removes.length && !upserts.length) return changes === RESET_VALUE
-		if (changes === RESET_VALUE) this.rbush.bulkLoad(upserts)
-		else this.rbush.applyBatch(removes, upserts)
+		this.rbush.applyBatch(removes, upserts)
 		return true
 	}
 
 	/**
 	 * Get shape IDs within the given bounds.
 	 * Optimized for viewport culling queries.
-	 *
-	 * Note: Results are unordered. If you need z-order, combine with sorted shapes:
-	 * ```ts
-	 * const candidates = editor.spatialIndex.getShapeIdsInsideBounds(bounds)
-	 * const sorted = editor.getCurrentPageShapesSorted().filter(s => candidates.has(s.id))
-	 * ```
 	 *
 	 * @param bounds - The bounds to search within
 	 * @returns Unordered set of shape IDs within the bounds
@@ -93,18 +86,17 @@ export class SpatialIndexManager {
 	 */
 	getShapeIdsInsideBounds(bounds: Box): Set<TLShapeId> {
 		this.spatialIndexComputed.get()
-		return this.rbush.search(bounds)
+		return this.rbush.search({
+			minX: bounds.minX,
+			minY: bounds.minY,
+			maxX: bounds.maxX,
+			maxY: bounds.maxY,
+		})
 	}
 
 	/**
 	 * Get shape IDs at a point (with optional margin).
 	 * Creates a small bounding box around the point and searches the spatial index.
-	 *
-	 * Note: Results are unordered. If you need z-order, combine with sorted shapes:
-	 * ```ts
-	 * const candidates = editor.spatialIndex.getShapeIdsAtPoint(point, margin)
-	 * const sorted = editor.getCurrentPageShapesSorted().filter(s => candidates.has(s.id))
-	 * ```
 	 *
 	 * @param point - The point to search at
 	 * @param margin - The margin around the point to search (default: 0)
@@ -114,7 +106,12 @@ export class SpatialIndexManager {
 	 */
 	getShapeIdsAtPoint(point: { x: number; y: number }, margin = 0): Set<TLShapeId> {
 		this.spatialIndexComputed.get()
-		return this.rbush.search(new Box(point.x - margin, point.y - margin, margin * 2, margin * 2))
+		return this.rbush.search({
+			minX: point.x - margin,
+			minY: point.y - margin,
+			maxX: point.x + margin,
+			maxY: point.y + margin,
+		})
 	}
 
 	/**
@@ -124,6 +121,6 @@ export class SpatialIndexManager {
 	 * @public
 	 */
 	dispose(): void {
-		this.rbush.dispose()
+		this.rbush.clear()
 	}
 }
