@@ -199,6 +199,24 @@ describe('SpatialIndexManager - orphaned shapes', () => {
 
 		expect(editor.store.has(child)).toBe(true)
 		expect(editor.getShapeIdsInsideBounds(bounds)).toEqual(new Set())
+
+		editor.updateTheme({ ...editor.getTheme('default')!, fontSize: 64 })
+		expect(editor.getShapeIdsInsideBounds(bounds)).toEqual(new Set())
+	})
+
+	it('keeps a child in the index across rebuilds when its frame arrives later', () => {
+		const frame = createShapeId('frame')
+		const child = createShapeId('child')
+		const bounds = new Box(-1, -1, 202, 202)
+		editor.createShape({ id: child, type: 'geo', props: { w: 100, h: 100 } })
+		editor.store.put([{ ...editor.getShape(child)!, parentId: frame }])
+		expect(editor.getShapeIdsInsideBounds(bounds)).toEqual(new Set())
+
+		editor.createShape({ id: frame, type: 'frame', props: { w: 200, h: 200 } })
+		expect(editor.getShapeIdsInsideBounds(bounds)).toEqual(new Set([frame, child]))
+
+		editor.updateTheme({ ...editor.getTheme('default')!, fontSize: 64 })
+		expect(editor.getShapeIdsInsideBounds(bounds)).toEqual(new Set([frame, child]))
 	})
 })
 

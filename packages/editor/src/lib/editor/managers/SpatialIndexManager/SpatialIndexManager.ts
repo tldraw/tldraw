@@ -66,7 +66,9 @@ export class SpatialIndexManager {
 		this.rbush.clear()
 
 		const elements: SpatialElement[] = []
-		for (const shape of this.editor.getCurrentPageShapes()) {
+		// Walk from the page root. Cached page membership can be stale when a parent
+		// arrives or disappears without a change to its children.
+		for (const shape of this.editor.getCurrentPageShapesSorted()) {
 			const bounds = this.editor.getShapePageBounds(shape.id)
 			if (bounds && bounds.isValid()) {
 				elements.push({
