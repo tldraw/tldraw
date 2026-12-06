@@ -4856,7 +4856,10 @@ export class Editor extends EventEmitter<TLEventMap> {
 		// A slow tick can span the last camera move. Counting the whole frame can
 		// switch back to full zoom detail in the middle of a gesture (#11770).
 		if (this._lastCameraMoveTime !== null) {
-			elapsed = Math.min(elapsed, performance.now() - this._lastCameraMoveTime)
+			// A move inside a frame can give a negative delta here. The next tick
+			// includes that time, so keep the correction. Manual ticks have no frame.
+			const start = this._tickManager.currentTickStart ?? Date.now()
+			elapsed = Math.min(elapsed, start - this._lastCameraMoveTime)
 			this._lastCameraMoveTime = null
 		}
 		this._cameraStateTimeoutRemaining -= elapsed
@@ -4865,7 +4868,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 		this._setCameraState('idle')
 	}
 	private _tickCameraState() {
-		this._lastCameraMoveTime = performance.now()
+		this._lastCameraMoveTime = Date.now()
 		this._cameraStateTimeoutRemaining = this.options.cameraMovingTimeoutMs
 		// If the state is idle, then start the tick
 		if (this.getInstanceState().cameraState !== 'idle') return

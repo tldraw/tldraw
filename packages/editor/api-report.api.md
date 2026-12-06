@@ -3475,6 +3475,8 @@ export class TickManager extends EditorManager {
     // (undocumented)
     cancelRaf?: (() => void) | null;
     // (undocumented)
+    currentTickStart: null | number;
+    // (undocumented)
     dispose(): void;
     // (undocumented)
     isPaused: boolean;

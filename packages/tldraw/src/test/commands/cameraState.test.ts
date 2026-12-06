@@ -24,6 +24,24 @@ describe('getCameraState', () => {
 		expect(editor.getDebouncedZoomLevel()).toBe(2)
 	})
 
+	it('counts time spent in frame handlers only once', () => {
+		const now = Date.now
+		let delay = 0
+		const clock = vi.spyOn(Date, 'now').mockImplementation(() => now() + delay)
+		try {
+			editor.once('frame', () => {
+				delay = 48
+				editor.pan({ x: 10, y: 0 })
+			})
+			vi.advanceTimersByTime(48)
+			expect(editor.getCameraState()).toBe('moving')
+			vi.advanceTimersByTime(80)
+			expect(editor.getCameraState()).toBe('idle')
+		} finally {
+			clock.mockRestore()
+		}
+	})
+
 	it('starts as idle', () => {
 		expect(editor.getCameraState()).toBe('idle')
 	})
