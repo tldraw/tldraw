@@ -26,6 +26,12 @@ export function groupTitle(group: string) {
 	return capitalize(group)
 }
 
+const priority = ['editor', 'shapes', 'camera', 'state', 'store', 'sync']
+export function orderedGroups(catalog: Map<string, unknown>) {
+	const rank = (k: string) => (priority.includes(k) ? priority.indexOf(k) : priority.length)
+	return [...catalog.keys()].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))
+}
+
 // Case names are stable comparison keys. The optional size suffix only affects presentation.
 export function microGroups(runs: MicroRun[]) {
 	const keys = new Set(runs.flatMap((r) => Object.keys(r.operations)))

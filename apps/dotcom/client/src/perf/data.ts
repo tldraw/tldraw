@@ -100,3 +100,19 @@ export function selectRuns<T extends BenchmarkRun>(
 	if (!active || (comparison && !other)) return null
 	return { machine, all, runs, active, other }
 }
+
+// A run pinned from another view may lack the cases shown here. Show the latest matching run
+// rather than an error, unless the linked run doesn't exist at all.
+export function selectRunsOrLatest<T extends BenchmarkRun>(
+	feed: T[],
+	params: URLSearchParams,
+	include?: (r: T) => boolean
+) {
+	const selected = selectRuns(feed, params, include)
+	if (selected || !feed.some((r) => r.id === params.get('run') || r.id === params.get('compare')))
+		return selected
+	const latest = new URLSearchParams(params)
+	latest.delete('run')
+	latest.delete('compare')
+	return selectRuns(feed, latest, include)
+}

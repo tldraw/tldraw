@@ -26,11 +26,18 @@ export function useMode(): Mode {
 	const app = useIsDark() ? 'dark' : 'light'
 	const mode = useSyncExternalStore(subscribe, override) ?? app
 	useEffect(() => {
-		// theme-init.js paints the root from the app's theme before React loads.
-		const root = document.documentElement.style
-		root.backgroundColor = ''
-		root.color = ''
-		root.colorScheme = mode
+		// theme-init.js paints the root from the app's theme before React loads, and
+		// globals.css falls back to the OS scheme unless data-theme matches.
+		const html = document.documentElement
+		const previous = html.getAttribute('data-theme')
+		html.setAttribute('data-theme', mode)
+		html.style.backgroundColor = ''
+		html.style.color = ''
+		html.style.colorScheme = mode
+		return () => {
+			if (previous) html.setAttribute('data-theme', previous)
+			else html.removeAttribute('data-theme')
+		}
 	}, [mode])
 	useEffect(() => {
 		function onKeyDown(e: KeyboardEvent) {

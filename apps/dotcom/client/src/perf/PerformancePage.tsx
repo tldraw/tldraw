@@ -3,10 +3,9 @@ import { Helmet } from 'react-helmet-async'
 import { useSearchParams } from 'react-router-dom'
 import '../tla/styles/tla.css'
 import {
+	caseKey,
 	parseHistory,
-	scenarios,
 	sizes,
-	workloads,
 	type BenchmarkRun,
 	type MicroRun,
 	type Run,
@@ -28,23 +27,67 @@ import {
 	machineLabel,
 	timestamp,
 	ranges,
-	selectRuns,
+	selectRunsOrLatest,
 	sameEnvironment,
 } from './data'
+import { groupTitle, microGroups, orderedGroups } from './micro-data'
 import { Microbenchmarks } from './Microbenchmarks'
 import { Charts, Measurements } from './results'
 import { SdkDashboard } from './SdkDashboard'
-import { Shell, Unavailable } from './Shell'
+import { Shell, Unavailable, type Nav, type Section } from './Shell'
 import { useMode, type Mode } from './theme'
 import './perf.css'
 
-function CanvasDashboard({ feed, mode }: { feed: Run[]; mode: Mode }) {
+const interactions = {
+	pan: 'Pan',
+	zoom: 'Zoom',
+	resize: 'Resize',
+	rotate: 'Rotate',
+	translate: 'Translate',
+}
+type Interaction = keyof typeof interactions
+const transforms: Partial<Record<Interaction, [Workload, Workload]>> = {
+	resize: ['resize', 'resize-many'],
+	rotate: ['rotate', 'rotate-many'],
+	translate: ['drag', 'drag-many'],
+}
+function describe(interaction: Interaction, many: boolean, size: number) {
+	const board = ' on a board of ' + fmt(size) + ' shapes.'
+	const what = many ? '100 selected shapes' : 'one selected shape'
+	switch (interaction) {
+		case 'pan':
+			return 'Scrolls the camera around' + board
+		case 'zoom':
+			return 'Zooms the camera out and back in' + board
+		case 'resize':
+			return 'Drags the bottom-right selection handle to resize ' + what + board
+		case 'rotate':
+			return 'Drags the rotation handle to rotate ' + what + board
+		case 'translate':
+			return 'Drags ' + what + board
+	}
+}
+function parseInteraction(params: URLSearchParams): [Interaction, boolean] {
+	const requested = params.get('interaction') ?? ''
+	// Links from before Translate replaced the separate drag interactions.
+	if (requested === 'drag' || requested === 'drag-many')
+		return ['translate', requested === 'drag-many']
+	const interaction = Object.hasOwn(interactions, requested) ? (requested as Interaction) : 'pan'
+	return [interaction, params.get('selected') === '100']
+}
+
+function CanvasDashboard({ feed, mode, nav }: { feed: Run[]; mode: Mode; nav: Nav }) {
 	const [params, setParams] = useSearchParams()
-	const selected = selectRuns(feed, params)
+	const [interaction, requestedMany] = parseInteraction(params)
+	const pair = transforms[interaction]
+	const many = !!pair && requestedMany
+	const scenario: Workload = pair ? pair[many ? 1 : 0] : (interaction as Workload)
+	const size = sizes.find((n) => String(n) === params.get('size')) ?? 3500
+	const measured = (r: Run) => r.results[caseKey(scenario, size, false)] !== undefined
+	const available = feed.some(measured)
+	const selected = selectRunsOrLatest(feed, params, available ? measured : undefined)
 	if (!selected) return <Unavailable href="/perf" />
 	const { machine, all, runs, active, other } = selected
-	const requested = params.get('interaction') as Workload
-	const scenario = Object.hasOwn(workloads, requested) ? requested : 'pan'
 	const historyView = params.get('view') !== 'sizes'
 	const range = ranges.find(([id]) => id === params.get('range'))?.[0] ?? 'all'
 	const since = (days: string) => Date.parse(chartDate(runs[0])) - Number(days) * 86400000
@@ -52,13 +95,13 @@ function CanvasDashboard({ feed, mode }: { feed: Run[]; mode: Mode }) {
 		range === 'all' ? runs : runs.filter((r) => Date.parse(chartDate(r)) >= since(range))
 	const timeline = visible.includes(active) ? visible : runs
 	const period = timeline === visible ? range : 'all'
-	const size = sizes.find((n) => String(n) === params.get('size')) ?? 3500
 	const selection = {
 		machine,
 		range: period,
 		run: active.id,
 		compare: other?.id ?? '',
-		interaction: scenario,
+		interaction,
+		...(pair && { selected: many ? '100' : '1' }),
 		view: historyView ? 'history' : 'sizes',
 		size: String(size),
 	}
@@ -79,8 +122,8 @@ function CanvasDashboard({ feed, mode }: { feed: Run[]; mode: Mode }) {
 		(other && !sameEnvironment(active, other)) ||
 		(historyView && timeline.some((r) => r !== active && !sameEnvironment(active, r)))
 
-	function change(patch: Partial<typeof selection>) {
-		const next = new URLSearchParams(selection)
+	function change(patch: Partial<Record<keyof typeof selection | 'selected', string>>) {
+		const next = new URLSearchParams(selection as Record<string, string>)
 		for (const [key, value] of Object.entries(patch)) {
 			if (value === undefined) next.delete(key)
 			else next.set(key, value)
@@ -89,7 +132,6 @@ function CanvasDashboard({ feed, mode }: { feed: Run[]; mode: Mode }) {
 	}
 	return (
 		<Shell
-			suite="canvas"
 			mode={mode}
 			all={all}
 			machine={machine}
@@ -101,9 +143,17 @@ function CanvasDashboard({ feed, mode }: { feed: Run[]; mode: Mode }) {
 					compare: keep && other && (!key || machineKey(other) === key) ? other.id : undefined,
 				})
 			}}
-			sections={[{ title: 'Interactions', items: scenarios.map((s) => [s, workloads[s]]) }]}
-			selected={scenario}
-			onSelect={(interaction) => change({ interaction: interaction as Workload })}
+			sections={nav.sections}
+			selected={'canvas:' + interaction}
+			onSelect={(key) => {
+				const [kind, next] = key.split(':')
+				if (kind !== 'canvas') nav.go(key)
+				else
+					change({
+						interaction: next,
+						selected: transforms[next as Interaction] && selection.selected,
+					})
+			}}
 			howWeMeasure={
 				<>
 					<p>
@@ -125,7 +175,7 @@ function CanvasDashboard({ feed, mode }: { feed: Run[]; mode: Mode }) {
 		>
 			<TlaMenuTabsRoot activeTab={selection.view} onTabChange={(view) => change({ view })}>
 				<div className="heading">
-					<h1 className="tla-text_ui__big">{workloads[scenario]}</h1>
+					<h1 className="tla-text_ui__big">{interactions[interaction]}</h1>
 					<TlaMenuTabsTabs>
 						<TlaMenuTabsTab id="history">History</TlaMenuTabsTab>
 						<TlaMenuTabsTab id="sizes">Board size</TlaMenuTabsTab>
@@ -151,15 +201,33 @@ function CanvasDashboard({ feed, mode }: { feed: Run[]; mode: Mode }) {
 									}
 								/>
 							)}
+							{pair && (
+								<Menu
+									name="Selected shapes"
+									value={many ? '100' : '1'}
+									items={[
+										['1', '1 selected shape'],
+										['100', '100 selected shapes'],
+									]}
+									onChange={(selected) => change({ selected })}
+								/>
+							)}
 							<Menu
-								name="Shapes"
+								name="Shapes on the board"
 								value={String(size)}
-								items={sizes.map((n) => [String(n), fmt(n) + ' shapes'])}
+								items={sizes.map((n) => [String(n), fmt(n) + ' shapes on the board'])}
 								onChange={(size) => change({ size })}
 							/>
 						</div>
 					</div>
-					{historical && (
+					<p className="description">{describe(interaction, many, size)}</p>
+					{!available && (
+						<p role="status">
+							No runs include this interaction yet. Run{' '}
+							<code>pnpm bench --scenario {scenario}</code>, then reload this page.
+						</p>
+					)}
+					{available && historical && (
 						<p>
 							Historical SDK builds are plotted by commit date and measured on a fixed test page.
 							Dependencies were reconstructed and may differ from the original build. Run details
@@ -168,49 +236,52 @@ function CanvasDashboard({ feed, mode }: { feed: Run[]; mode: Mode }) {
 								' Before May 19, 2024, the editor limited shape creation to 2,000 per page. The 3,500-shape test loads the board in batches to exceed that limit.'}
 						</p>
 					)}
-					{warning && (
+					{available && warning && (
 						<p id="warning" role="status">
 							These runs may use different environments. Hardware, browser and refresh rate changes
 							can affect the comparison.
 						</p>
 					)}
-					<Charts
-						runs={timeline}
-						active={active}
-						scenario={scenario}
-						historyView={historyView}
-						size={size}
-						label={label}
-						onSelect={(run) => change({ run, compare: undefined })}
-					/>
+					{available && (
+						<Charts
+							runs={timeline}
+							active={active}
+							scenario={scenario}
+							historyView={historyView}
+							size={size}
+							label={label}
+							onSelect={(run) => change({ run, compare: undefined })}
+						/>
+					)}
 				</TlaMenuTabsPage>
 			</TlaMenuTabsRoot>
-			<div className="heading">
-				<h2>Measurements</h2>
-				<Menu
-					name="Compare with"
-					value={other?.id ?? ''}
-					items={[['', 'Compare with…'], ...choices.filter(([id]) => id !== active.id)]}
-					onChange={(compare) => change({ compare })}
-				/>
-			</div>
-			<p>
-				{fmt(size)} shapes.
-				{other &&
-					' Comparing the selected run with ' +
-						label(other) +
-						'. Changes are relative to this reference.'}
-			</p>
-			<Measurements active={active} other={other} scenario={scenario} size={size} />
-			{all.some((r) => r.historicalCommitDate) && <Microbenchmarks machine={machine} />}
+			{available && (
+				<>
+					<div className="heading">
+						<h2>Measurements</h2>
+						<Menu
+							name="Compare with"
+							value={other?.id ?? ''}
+							items={[['', 'Compare with…'], ...choices.filter(([id]) => id !== active.id)]}
+							onChange={(compare) => change({ compare })}
+						/>
+					</div>
+					{other && (
+						<p>
+							Comparing the selected run with {label(other)}. Changes are relative to this
+							reference.
+						</p>
+					)}
+					<Measurements active={active} other={other} scenario={scenario} size={size} />
+					{all.some((r) => r.historicalCommitDate) && <Microbenchmarks machine={machine} />}
+				</>
+			)}
 		</Shell>
 	)
 }
 
 export function Component() {
 	const mode = useMode()
-	const [params] = useSearchParams()
-	const sdk = params.get('suite') === 'sdk'
 	return (
 		<>
 			<Helmet
@@ -221,62 +292,96 @@ export function Component() {
 				<title>SDK performance • tldraw</title>
 				<meta
 					name="description"
-					content="Track tldraw SDK performance across commits, board sizes and canvas interactions."
+					content="Track tldraw SDK performance across commits, canvas interactions and microbenchmarks."
 				/>
 			</Helmet>
-			<PerformancePage key={sdk ? 'sdk' : 'canvas'} sdk={sdk} mode={mode} />
+			<PerformancePage mode={mode} />
 		</>
 	)
 }
 
-function PerformancePage({ sdk, mode }: { sdk: boolean; mode: Mode }) {
-	const [runs, setRuns] = useState<BenchmarkRun[] | null>()
-
+// undefined while loading, null if the feed couldn't be read.
+function useFeed<T extends BenchmarkRun>(file: 'history.json' | 'sdk.json') {
+	const [runs, setRuns] = useState<T[] | null>()
 	useEffect(() => {
 		let current = true
-		const request = sdk
-			? fetchJson('sdk.json').then((h) => parseHistory(h, 'sdk.json'))
-			: fetchJson('history.json').then(parseHistory)
-		request
-			.then((h) => {
-				if (current) setRuns(h.runs.reverse())
-			})
-			.catch(() => {
-				if (current) setRuns(null)
-			})
+		fetchJson(file)
+			.then((h) => parseHistory(h, file))
+			.then((h) => current && setRuns(h.runs.reverse() as T[]))
+			.catch(() => current && setRuns(null))
 		return () => {
 			current = false
 		}
-	}, [sdk])
-	if (runs?.length)
-		return sdk ? (
-			<SdkDashboard feed={runs as MicroRun[]} mode={mode} />
-		) : (
-			<CanvasDashboard feed={runs as Run[]} mode={mode} />
+	}, [file])
+	return runs
+}
+
+function PerformancePage({ mode }: { mode: Mode }) {
+	const [params, setParams] = useSearchParams()
+	const canvas = useFeed<Run>('history.json')
+	const sdk = useFeed<MicroRun>('sdk.json')
+	if (canvas === undefined || sdk === undefined)
+		return <Status message="Loading benchmark history…" />
+	if (!canvas?.length && !sdk?.length)
+		return (
+			<Status
+				message={
+					canvas === null && sdk === null
+						? 'Benchmark history is unavailable. Please try again.'
+						: 'No benchmark runs have been published yet.'
+				}
+				retry
+			/>
 		)
+	const sections: Section[] = []
+	if (canvas?.length)
+		sections.push({
+			title: 'Interactions',
+			items: Object.entries(interactions).map(([k, label]) => ['canvas:' + k, label]),
+		})
+	if (sdk?.length)
+		sections.push({
+			title: 'Microbenchmarks',
+			items: orderedGroups(microGroups(sdk)).map((k) => ['sdk:' + k, groupTitle(k)]),
+		})
+	const nav: Nav = {
+		sections,
+		go(key) {
+			const [kind, id] = key.split(':')
+			const feed: BenchmarkRun[] = (kind === 'sdk' ? sdk : canvas) ?? []
+			const next = new URLSearchParams()
+			const machine = params.get('machine')
+			if (machine && feed.some((r) => machineKey(r) === machine)) next.set('machine', machine)
+			const range = params.get('range')
+			if (range) next.set('range', range)
+			next.set(kind === 'sdk' ? 'group' : 'interaction', id)
+			setParams(next)
+		},
+	}
+	const showSdk =
+		!!sdk?.length && (params.has('group') || params.get('suite') === 'sdk' || !canvas?.length)
+	return showSdk ? (
+		<SdkDashboard feed={sdk} mode={mode} nav={nav} />
+	) : (
+		<CanvasDashboard feed={canvas!} mode={mode} nav={nav} />
+	)
+}
+
+function Status({ message, retry }: { message: string; retry?: boolean }) {
 	return (
 		<div className="status">
 			<a href="/">tldraw</a>
 			<h1>SDK performance</h1>
-			<p role="status">
-				{runs === null
-					? 'Benchmark history is unavailable. Please try again.'
-					: runs
-						? 'No benchmark runs have been published yet.'
-						: 'Loading benchmark history…'}
-			</p>
-			{sdk && runs && (
-				<p>
-					Run <code>pnpm bench:micro</code> locally to collect SDK timings and memory samples, then
-					reload this page.
-				</p>
+			<p role="status">{message}</p>
+			{retry && (
+				<>
+					<p>
+						Run <code>pnpm bench</code> or <code>pnpm bench:micro</code> locally to collect
+						measurements, then reload this page.
+					</p>
+					<TlaButton onClick={() => location.reload()}>Try again</TlaButton>
+				</>
 			)}
-			<p>
-				<a href={sdk ? '/perf' : '/perf?suite=sdk'}>
-					{sdk ? 'View canvas interactions' : 'View SDK microbenchmarks'} →
-				</a>
-			</p>
-			{runs !== undefined && <TlaButton onClick={() => location.reload()}>Try again</TlaButton>}
 		</div>
 	)
 }

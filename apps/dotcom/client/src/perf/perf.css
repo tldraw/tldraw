@@ -2,6 +2,18 @@ body.perf-page.tl-container #root {
 	background: inherit;
 	color: inherit;
 }
+/* .tl-container disables selection on every descendant for the canvas. Readers copy figures
+ * from the report, but dragging across controls and charts shouldn't select them. */
+body.perf-page main,
+body.perf-page main * {
+	-webkit-user-select: text;
+	user-select: text;
+}
+body.perf-page main :is(button, [role='tab'], [role='slider'], [role='combobox']),
+body.perf-page main :is(button, [role='tab'], [role='slider'], [role='combobox']) * {
+	-webkit-user-select: none;
+	user-select: none;
+}
 :where(body.perf-page) {
 	&.tl-container {
 		margin: 0;

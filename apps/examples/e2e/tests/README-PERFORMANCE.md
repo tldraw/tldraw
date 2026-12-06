@@ -57,8 +57,10 @@ The driver creates a seeded mixed board at 1280 × 720 and schedules 90 browser 
 - `zoom` uses Ctrl-wheel to zoom in and back out.
 - `drag` moves one selected rectangle along a fixed path.
 - `drag-many` follows the same path with 100 shapes selected.
+- `resize` and `resize-many` drag the bottom-right selection handle along the same path.
+- `rotate` and `rotate-many` drag the bottom-right rotation handle along the same path.
 
-The drag cases replace one generated shape with a solid rectangle so every run starts on the same target. The driver resets positions, selection and camera before each repetition and checks the resulting editor events and board state.
+The pointer cases replace one generated shape with a solid rectangle so every run starts on the same target. Resize and rotate center the camera on the handle so it stays on screen with 100 shapes selected. The driver resets shapes, selection and camera before each repetition and checks the resulting editor events and board state. Runs recorded before resize and rotate were added only include the first four scenarios.
 
 ### Reading results
 
@@ -73,11 +75,13 @@ Run the statistics tests with `pnpm --dir apps/examples test run bench`.
 
 ## SDK performance dashboard
 
-Open `/perf` for canvas interactions. The sidebar lists the interactions. Each one shows every stat as a chart, with the minimap closed and open as two lines at the selected board size. **History** plots the stats over time. Hover or use the arrow keys to inspect a run across all charts, and click or press Enter to select it. **Board size** compares the sizes within the selected run. The measurements table lists every stat for the selected interaction and board size.
+Open `/perf`. The sidebar has two sections: **Interactions** from `pnpm bench` and **Microbenchmarks** from `pnpm bench:micro`.
 
-Choose **SDK microbenchmarks** in the sidebar, or open `/perf?suite=sdk`, for the cases from `pnpm bench:micro`. Choose time, estimated allocations or post-GC heap change. Each chart tracks one operation over time, with a line for each input size. The ± value is the median absolute deviation. The ≈ marker flags changes within twice the larger deviation. Filtered runs contribute only to cases they measured.
+Each interaction shows every stat as a chart, with the minimap closed and open as two lines. Choose the number of shapes on the board, and for resize, rotate and translate, whether one or 100 shapes are selected. **History** plots the stats over time. Hover or use the arrow keys to inspect a run across all charts, and click or press Enter to select it. **Board size** compares the sizes within the selected run. The measurements table lists every stat for the selected case.
 
-Both suites compare against the previous run with a matching environment by default. Use **Compare with** to choose a different reference. Press ⌘/ or Ctrl+/, or use the button in the header, to switch between light and dark mode. The dashboard remembers the choice separately from the editor's theme.
+For microbenchmarks, choose time, estimated allocations or post-GC heap change. Each chart tracks one operation over time, with a line for each input size. The ± value is the median absolute deviation. The ≈ marker flags changes within twice the larger deviation. Filtered runs contribute only to cases they measured.
+
+Both sections compare against the previous run with a matching environment by default. Use **Compare with** to choose a different reference. Press ⌘/ or Ctrl+/, or use the button in the header, to switch between light and dark mode. The dashboard remembers the choice separately from the editor's theme.
 
 After a full canvas run, run `pnpm bench:feed .bench/<timestamp>/working.json` from the repository root to add it to the local dashboard. Development and preview servers combine the local history in `.bench/public` with published runs from the CDN, counting each run ID once. Local runs remain available if the CDN is offline. Nothing is uploaded by viewing the dashboard.
 

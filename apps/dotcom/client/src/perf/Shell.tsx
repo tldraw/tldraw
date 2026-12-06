@@ -9,11 +9,15 @@ import { machineKey, machineLabel } from './data'
 import type { Mode } from './theme'
 import sidebar from '../tla/components/TlaSidebar/sidebar.module.css'
 
-type Suite = 'canvas' | 'sdk'
-
-interface Section {
+export interface Section {
 	title: string
 	items: [string, string][]
+}
+
+// Both sections share the sidebar. Keys are 'canvas:<interaction>' or 'sdk:<group>'.
+export interface Nav {
+	sections: Section[]
+	go(key: string): void
 }
 
 export function Unavailable({ href }: { href: string }) {
@@ -28,7 +32,6 @@ export function Unavailable({ href }: { href: string }) {
 }
 
 export function Shell({
-	suite,
 	mode,
 	all,
 	machine,
@@ -43,7 +46,6 @@ export function Shell({
 	url,
 	children,
 }: {
-	suite: Suite
 	mode: Mode
 	all: BenchmarkRun[]
 	machine: string
@@ -79,17 +81,6 @@ export function Shell({
 				>
 					<TlaIcon icon="sidebar" />
 				</button>
-			</div>
-			<div className={sidebar.sidebarWorkspaceSwitcher}>
-				<Menu
-					name="Benchmark suite"
-					value={suite}
-					items={[
-						['canvas', 'Canvas interactions'],
-						['sdk', 'SDK microbenchmarks'],
-					]}
-					onChange={(next) => location.assign(next === 'sdk' ? '/perf?suite=sdk' : '/perf')}
-				/>
 			</div>
 			<div className={sidebar.sidebarWorkspaceSwitcher}>
 				<Menu

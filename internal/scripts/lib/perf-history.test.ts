@@ -62,6 +62,19 @@ describe('public benchmark feed', () => {
 		invalid.cases[0].samples[0].metrics.budgetMs = NaN
 		expect(() => normalize(invalid, '2026-01-02')).toThrow()
 	})
+	it('reads runs recorded before resize and rotate, but publishes only full runs', () => {
+		const { run, details } = normalize(fixture(), '2026-01-02')
+		const older = (key: string) => /^(resize|rotate)/.test(key)
+		for (const key of Object.keys(run.results).filter(older)) {
+			delete run.results[key]
+			delete details[key]
+		}
+		expect(parseHistory({ version: 1, runs: [run] }).runs).toEqual([run])
+		expect(parseDetails(details, run.repetitions)).toBe(details)
+		const partial = fixture()
+		partial.cases = partial.cases.filter((c) => !older(c.scenario))
+		expect(() => normalize(partial, '2026-01-02')).toThrow()
+	})
 	it('keeps history chronological and retries idempotent', () => {
 		const a = normalize(fixture(), '2026-01-01').run,
 			b = normalize(fixture(), '2026-01-02').run

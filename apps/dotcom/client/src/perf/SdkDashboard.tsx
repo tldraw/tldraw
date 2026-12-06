@@ -1,14 +1,28 @@
 import { useSearchParams } from 'react-router-dom'
 import { microMetrics, type MicroMetric, type MicroRun } from '../../../../../internal/shared/perf'
 import { Menu } from './controls'
-import { chartDate, machineKey, machineLabel, ranges, sameEnvironment, selectRuns } from './data'
-import { capitalize, groupTitle, microCharts, microGroups, reading, sizeLabel } from './micro-data'
+import {
+	chartDate,
+	machineKey,
+	machineLabel,
+	ranges,
+	sameEnvironment,
+	selectRunsOrLatest,
+} from './data'
+import {
+	capitalize,
+	groupTitle,
+	microCharts,
+	microGroups,
+	orderedGroups,
+	reading,
+	sizeLabel,
+} from './micro-data'
 import { MicroMeasurements } from './micro-results'
 import { MicroTrends } from './MicroTrends'
-import { Shell, Unavailable } from './Shell'
+import { Shell, Unavailable, type Nav } from './Shell'
 import type { Mode } from './theme'
 
-const priority = ['editor', 'shapes', 'camera', 'state', 'store', 'sync']
 const descriptions: Record<MicroMetric, string> = {
 	time: 'Median time per operation. Lower is faster.',
 	allocated: 'Estimated JavaScript allocations per operation. Sampling can miss small allocations.',
@@ -22,13 +36,12 @@ const groupDescriptions: Record<string, string> = {
 		'Each sample averages 60 camera steps through a mixed scene, including culling and the rendering list. Painting is excluded. ',
 }
 
-export function SdkDashboard({ feed, mode }: { feed: MicroRun[]; mode: Mode }) {
+export function SdkDashboard({ feed, mode, nav }: { feed: MicroRun[]; mode: Mode; nav: Nav }) {
 	const [params, setParams] = useSearchParams()
 	const machine = params.get('machine') ?? ''
 	const onMachine = feed.filter((r) => !machine || machineKey(r) === machine)
 	const catalog = microGroups(onMachine)
-	const rank = (k: string) => (priority.includes(k) ? priority.indexOf(k) : priority.length)
-	const categories = [...catalog.keys()].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))
+	const categories = orderedGroups(catalog)
 	const requested = params.get('group') ?? ''
 	const group = catalog.has(requested) ? requested : categories[0]
 	const lines = Array.from(catalog.get(group)?.values() ?? []).flat()
@@ -44,15 +57,7 @@ export function SdkDashboard({ feed, mode }: { feed: MicroRun[]; mode: Mode }) {
 		shown.some((line) => reading(r, line.key, m) !== undefined)
 	const noMemory = measure !== 'time' && !onMachine.some(has(measure))
 	const include = has(noMemory ? 'time' : measure)
-	let selected = selectRuns(feed, params, include)
-	// A run pinned in another group or measurement may lack these cases. Show the latest
-	// matching run rather than an error, unless the linked run doesn't exist at all.
-	if (!selected && feed.some((r) => r.id === params.get('run') || r.id === params.get('compare'))) {
-		const latest = new URLSearchParams(params)
-		latest.delete('run')
-		latest.delete('compare')
-		selected = selectRuns(feed, latest, include)
-	}
+	const selected = selectRunsOrLatest(feed, params, include)
 	if (!selected) return <Unavailable href="/perf?suite=sdk" />
 	const { all, runs, active, other } = selected
 	const range = ranges.find(([id]) => id === params.get('range'))?.[0] ?? 'all'
@@ -73,7 +78,6 @@ export function SdkDashboard({ feed, mode }: { feed: MicroRun[]; mode: Mode }) {
 		}))
 		.filter((c) => c.lines.length)
 	const selection = {
-		suite: 'sdk',
 		machine,
 		range: period,
 		run: active.id,
@@ -110,7 +114,6 @@ export function SdkDashboard({ feed, mode }: { feed: MicroRun[]; mode: Mode }) {
 		timeline.some((r) => r !== active && !sameEnvironment(active, r))
 	return (
 		<Shell
-			suite="sdk"
 			mode={mode}
 			all={all}
 			machine={machine}
@@ -122,9 +125,13 @@ export function SdkDashboard({ feed, mode }: { feed: MicroRun[]; mode: Mode }) {
 					compare: keep && other && (!key || machineKey(other) === key) ? other.id : undefined,
 				})
 			}}
-			sections={[{ title: 'Microbenchmarks', items: categories.map((k) => [k, groupTitle(k)]) }]}
-			selected={group}
-			onSelect={(k) => change({ group: k, ...(k !== group && { size: 'all' }) })}
+			sections={nav.sections}
+			selected={'sdk:' + group}
+			onSelect={(key) => {
+				const [kind, k] = key.split(':')
+				if (kind !== 'sdk') nav.go(key)
+				else change({ group: k, ...(k !== group && { size: 'all' }) })
+			}}
 			howWeMeasure={
 				<>
 					<p>

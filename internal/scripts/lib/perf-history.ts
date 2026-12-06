@@ -118,6 +118,8 @@ export function normalize(report: Report, date: string) {
 		})
 		results[key] = select((k) => median(c.samples.map((s) => s.metrics[k])))
 	}
+	// The feed accepts older runs without resize and rotate, so check new runs here.
+	if (!benchmarkCases.every(({ key }) => key in results)) throw Error('Missing benchmark cases')
 	const data = {
 		...metadata(report, date),
 		budget: median(budgets),

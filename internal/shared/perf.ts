@@ -3,6 +3,10 @@ export const workloads = {
 	zoom: 'Zoom',
 	drag: 'Drag one shape',
 	'drag-many': 'Drag 100 shapes',
+	resize: 'Resize one shape',
+	'resize-many': 'Resize 100 shapes',
+	rotate: 'Rotate one shape',
+	'rotate-many': 'Rotate 100 shapes',
 }
 
 export const sizes = [100, 1000, 3500]
@@ -87,6 +91,10 @@ export const benchmarkCases = scenarios.flatMap((scenario) =>
 		}))
 	)
 )
+// Runs recorded before resize and rotate were added only measured these, so later cases are
+// optional when reading the feed or a run's details.
+const requiredScenarios: Workload[] = ['pan', 'zoom', 'drag', 'drag-many']
+const isRequired = (c: { scenario: Workload }) => requiredScenarios.includes(c.scenario)
 const metricNames = Object.keys(metrics) as Metric[]
 function validValues(values: Values) {
 	return values && metricNames.every((key) => Number.isFinite(values[key]))
@@ -94,8 +102,9 @@ function validValues(values: Values) {
 
 export function parseDetails(value: unknown, repetitions: number): Details {
 	const details = value as Details
-	for (const { key } of benchmarkCases) {
-		const samples = details?.[key]
+	for (const c of benchmarkCases) {
+		const samples = details?.[c.key]
+		if (samples === undefined && !isRequired(c)) continue
 		if (!Array.isArray(samples) || samples.length !== repetitions || !samples.every(validValues))
 			throw Error('Invalid benchmark samples')
 	}
@@ -162,7 +171,11 @@ export function parseHistory(
 			continue
 		}
 		if ('operations' in r || !Number.isFinite(r.budget)) throw Error('Invalid canvas benchmark')
-		if (!benchmarkCases.every(({ key }) => validValues(r.results[key])))
+		if (
+			!benchmarkCases.every(
+				(c) => (r.results[c.key] === undefined && !isRequired(c)) || validValues(r.results[c.key])
+			)
+		)
 			throw Error('Incomplete benchmark history')
 	}
 	return history

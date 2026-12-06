@@ -117,7 +117,9 @@ async function runCase(
 async function main() {
 	if (values.help) {
 		log(
-			'pnpm bench [--against REF] [--scenario pan|zoom|drag|drag-many] [--size N] [--repeat N] [--quick] [--trace] [--details]\npnpm bench --compare reference.json candidate.json'
+			'pnpm bench [--against REF] [--scenario ' +
+				scenarios.join('|') +
+				'] [--size N] [--repeat N] [--quick] [--trace] [--details]\npnpm bench --compare reference.json candidate.json'
 		)
 		return
 	}
