@@ -1436,6 +1436,8 @@ export class Editor extends EventEmitter<TLEventMap> {
     getShapeUtilForAssetType(assetType: string): ShapeUtil | undefined;
     getSharedOpacity(): SharedStyle<number>;
     getSharedStyles(): ReadonlySharedStyleMap;
+    // @internal (undocumented)
+    getShouldDeferZoomUpdates(): boolean;
     // (undocumented)
     getSnapshot(): TLEditorSnapshot;
     getSortedChildIdsForParent(parent: TLPage | TLParentId | TLShape): TLShapeId[];

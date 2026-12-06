@@ -24,7 +24,7 @@ The tldraw SDK uses several techniques to maintain smooth performance even with 
 
 Shapes outside the viewport don't need to render. The editor maintains a spatial index that tracks which shapes are visible, and hides off-screen shapes by setting `display: none` on their DOM elements. This means a canvas with 10,000 shapes might only render 50 if the rest are out of view.
 
-Culling happens automatically for all shapes. The shapes remain in the store and can still be selected or updated; they just don't incur rendering cost. Selected shapes and the shape being edited are never culled. See [Culling](/sdk-features/culling) for details on how to control this behavior for custom shapes.
+Culling happens automatically for all shapes. The shapes remain in the store and can still be selected or updated. Selected shapes and the shape being edited are never culled. See [Culling](/sdk-features/culling) for details on how to control this behavior for custom shapes.
 
 ### Reactive signals
 
@@ -62,7 +62,7 @@ editor.run(() => {
 
 When the camera moves, shape components receive the new zoom level to scale stroke widths and other visual properties. On documents with many shapes, recalculating everything mid-zoom causes jank.
 
-The editor provides [Editor#getEfficientZoomLevel](?), which returns a stable value during camera movement when the document has more than 500 shapes (configurable via the `debouncedZoomThreshold` option). Once the camera stops, the value updates to the true zoom level.
+The editor provides [Editor#getEfficientZoomLevel](?), which returns a stable value during camera movement when the document has more than 500 shapes (configurable via the `debouncedZoomThreshold` option). Once the camera stops, the value updates to the true zoom level. During the gesture, the canvas also keeps the previous `--tl-zoom` CSS value and can delay hiding shapes that leave the viewport.
 
 Shape components should use this value rather than `editor.getZoomLevel()` for properties that affect rendering:
 

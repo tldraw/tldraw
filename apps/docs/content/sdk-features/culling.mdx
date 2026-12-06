@@ -19,7 +19,9 @@ notes: Example link path may need verification. Could add more contractions for 
 
 The culling system optimizes rendering performance by hiding shapes that are outside the viewport.
 
-Culled shapes stay in the DOM with `display: none`, so they cost nothing to render, and they stay in the store, so they can still be selected, hit-tested, and exported. The culling set is an incremental derivation that updates as the camera moves or shapes change. See [Performance](/sdk-features/performance) for how culling fits with the other rendering optimizations.
+Culled shapes stay in the DOM. The editor normally sets `display: none` on their containers. You can still select, update, and export them.
+
+On large pages with [debounced zoom](/sdk-features/performance#debounced-zoom) enabled, the canvas can wait until the camera stops to hide shapes that were visible when the zoom began. This saves the browser from laying them out again if you reverse direction. The culling APIs still reflect the current viewport throughout the gesture.
 
 ## Using the culling APIs
 
@@ -41,7 +43,7 @@ export default function CullingExample() {
 					const culled = editor.getCulledShapes()
 
 					console.log('Not visible:', notVisible.size)
-					console.log('Actually culled:', culled.size)
+					console.log('Culled:', culled.size)
 				}}
 			/>
 		</div>

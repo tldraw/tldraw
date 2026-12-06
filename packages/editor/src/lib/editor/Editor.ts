@@ -3334,6 +3334,15 @@ export class Editor extends EventEmitter<TLEventMap> {
 		return this.getCurrentPageShapeIds().size > this.options.debouncedZoomThreshold
 	}
 
+	/** @internal */
+	@computed getShouldDeferZoomUpdates() {
+		return (
+			this.options.debouncedZoom &&
+			this._getAboveDebouncedZoomThreshold() &&
+			this.getCameraState() === 'moving'
+		)
+	}
+
 	/**
 	 * Get the efficient zoom level. This returns the current zoom level if there are less than a certain number of shapes on the page,
 	 * otherwise it returns the debounced zoom level. This can be used to avoid expensive re-renders during camera movements.

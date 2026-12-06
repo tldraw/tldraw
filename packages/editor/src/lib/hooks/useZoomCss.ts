@@ -1,6 +1,5 @@
-import { EffectScheduler } from '@tldraw/state'
-import { debounce } from '@tldraw/utils'
-import * as React from 'react'
+import { react } from '@tldraw/state'
+import { useEffect } from 'react'
 import { useContainer } from './useContainer'
 import { useEditor } from './useEditor'
 
@@ -8,20 +7,14 @@ export function useZoomCss() {
 	const editor = useEditor()
 	const container = useContainer()
 
-	React.useEffect(() => {
-		const setScale = (s: number) => container.style.setProperty('--tl-zoom', s.toString())
-		const setScaleDebounced = debounce(setScale, 100)
-
-		const scheduler = new EffectScheduler('useZoomCss', () =>
-			setScale(editor.getEfficientZoomLevel())
-		)
-
-		scheduler.attach()
-		scheduler.execute()
-
-		return () => {
-			scheduler.detach()
-			setScaleDebounced.cancel()
-		}
+	useEffect(() => {
+		let initialized = false
+		return react('useZoomCss', () => {
+			// Changing this inherited property on the first wheel event can restyle
+			// the entire canvas before the browser presents the first zoom frame.
+			if (editor.getShouldDeferZoomUpdates() && initialized) return
+			container.style.setProperty('--tl-zoom', editor.getEfficientZoomLevel().toString())
+			initialized = true
+		})
 	}, [editor, container])
 }

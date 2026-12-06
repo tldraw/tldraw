@@ -15,7 +15,7 @@ interface ShapeCullingContextValue {
 		isCulled: boolean
 	): void
 	unregister(id: TLShapeId): void
-	updateCulling(shown: Set<TLShapeId>): void
+	updateCulling(shown: Set<TLShapeId>, retained?: Set<TLShapeId>): boolean
 }
 
 const ShapeCullingContext = createContext<ShapeCullingContextValue | null>(null)
@@ -59,16 +59,18 @@ export function ShapeCullingProvider({ children }: ShapeCullingProviderProps) {
 		shownRef.current.delete(id)
 	}, [])
 
-	const updateCulling = useCallback((next: Set<TLShapeId>) => {
+	const updateCulling = useCallback((next: Set<TLShapeId>, retained?: Set<TLShapeId>) => {
+		let changed = false
 		// Track mounted containers separately. A hidden shape may have no DOM
 		// node, and a newly mounted one can already have the right display.
 		const shown = shownRef.current
 		for (const id of shown) {
-			if (next.has(id)) continue
+			if (next.has(id) || retained?.has(id)) continue
 			const entry = containersRef.current.get(id)!
 			setStyleProperty(entry.container, 'display', 'none')
 			setStyleProperty(entry.bgContainer, 'display', 'none')
 			shown.delete(id)
+			changed = true
 		}
 		for (const id of next) {
 			if (shown.has(id)) continue
@@ -77,7 +79,9 @@ export function ShapeCullingProvider({ children }: ShapeCullingProviderProps) {
 			setStyleProperty(entry.container, 'display', 'block')
 			setStyleProperty(entry.bgContainer, 'display', 'block')
 			shown.add(id)
+			changed = true
 		}
+		return changed
 	}, [])
 
 	const value = useMemo(
