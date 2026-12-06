@@ -41,6 +41,10 @@ beforeEach(() => {
 	])
 })
 
+afterEach(() => {
+	editor.dispose()
+})
+
 describe('with default options', () => {
 	beforeEach(() => {
 		opts = {}
@@ -237,6 +241,60 @@ describe('spatial candidates', () => {
 		}
 	})
 
+	it('skips culled frame labels until the frame becomes renderable', () => {
+		editor.updateShape({ id: ids.frame1, type: 'frame', x: 6000 })
+		const point = { x: 6001, y: 490 }
+		expect(editor.getCulledShapes().has(ids.frame1)).toBe(true)
+		const spy = vi.spyOn(editor.getShapeUtil('frame'), 'isFrameLike')
+		try {
+			const hit = computed(
+				'rendered label',
+				() => editor.getShapeAtPoint(point, { renderingOnly: true })?.id
+			)
+			expect(hit.get()).toBeUndefined()
+			expect(spy).not.toHaveBeenCalled()
+			expect(editor.getShapeAtPoint(point)?.id).toBe(ids.frame1)
+
+			editor.select(ids.frame1)
+			expect(hit.get()).toBe(ids.frame1)
+			editor.selectNone()
+			expect(hit.get()).toBeUndefined()
+			editor.centerOnPoint(point)
+			expect(hit.get()).toBe(ids.frame1)
+		} finally {
+			spy.mockRestore()
+		}
+	})
+
+	it('stops at a dense top hit before checking frame labels behind it', () => {
+		editor.createShapes(
+			Array.from({ length: 20 }, () => ({
+				type: 'geo',
+				x: 0,
+				y: 480,
+				parentId: editor.getCurrentPageId(),
+				props: { fill: 'solid' as const },
+			}))
+		)
+		const point = { x: 10, y: 490 }
+		const top = editor.getLastCreatedShape()
+		const spy = vi.spyOn(editor.getShapeUtil('frame'), 'isFrameLike')
+		try {
+			expect(editor.getShapeAtPoint(point)?.id).toBe(top.id)
+			expect(spy).not.toHaveBeenCalled()
+			editor.bringToFront([ids.frame1])
+			expect(editor.getShapeAtPoint(point)?.id).toBe(ids.frame1)
+		} finally {
+			spy.mockRestore()
+		}
+	})
+
+	it('includes an indexed frame only once in the ordered hits', () => {
+		expect(editor.getShapesAtPoint({ x: 50, y: 550 }, { hitInside: true })).toEqual([
+			editor.getShape(ids.frame1),
+		])
+	})
+
 	it('does not subscribe a point query to unrelated shape props', () => {
 		const query = vi.fn(() => editor.getShapeAtPoint({ x: 90, y: 10 })?.id)
 		const hit = computed('point hit', query)
@@ -319,6 +377,7 @@ describe('frame-like shapes with a plain geometry', () => {
 	}
 
 	it('can be hit tested', () => {
+		editor.dispose()
 		editor = new TestEditor({ shapeUtils: [PlainFrameUtil] })
 		editor.createShape({
 			id: ids.frame1,

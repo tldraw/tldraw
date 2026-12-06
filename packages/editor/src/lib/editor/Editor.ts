@@ -6001,22 +6001,50 @@ export class Editor extends EventEmitter<TLEventMap> {
 		// per shape (or reactively), so only rule out types using the default method.
 		const order = this.getPageShapeOrder()
 		const byType = this.store.query.index('shape', 'type').get()
-		const ids: TLShapeId[] = []
+		const ids = new Set<TLShapeId>()
 		for (const [type, util] of Object.entries(this.shapeUtils)) {
 			if (!util || util.isFrameLike === ShapeUtil.prototype.isFrameLike) continue
 			for (const id of byType.get(type) ?? []) {
-				if (order.has(id)) ids.push(id)
+				if (order.has(id)) ids.add(id)
 			}
 		}
 		return ids
 	}
 
-	private getPointCandidates(point: VecLike, margin: number) {
-		const hits = this._spatialIndex.getShapeIdsAtPoint(point, margin)
-		for (const id of this.getPossibleFrameIds()) {
-			if (!hits.has(id) && this.isShapeFrameLike(id)) hits.add(id)
+	@computed private getPossibleRenderingFrameIds() {
+		const frames = this.getPossibleFrameIds()
+		if (!frames.size) return frames
+		const culled = this.getCulledShapes()
+		if (!culled.size) return frames
+		const ids = new Set<TLShapeId>()
+		for (const id of frames) {
+			if (!culled.has(id)) ids.add(id)
 		}
-		return hits
+		return ids
+	}
+
+	private getPointCandidates(
+		point: VecLike,
+		margin: number,
+		opts: { renderingOnly?: boolean } = {}
+	) {
+		const hits = this._spatialIndex.getShapeIdsAtPoint(point, margin)
+		const frames = opts.renderingOnly
+			? this.getPossibleRenderingFrameIds()
+			: this.getPossibleFrameIds()
+		const shapes =
+			this.sortSparseSpatialHits(hits, opts, frames) ??
+			(opts.renderingOnly
+				? this.getCurrentPageRenderingShapesSorted()
+				: this.getCurrentPageShapesSorted())
+
+		// A dense stack often ends at the first hit. Defer custom frame checks until
+		// the search reaches that shape, even if its label lies outside the index.
+		return {
+			shapes,
+			isCandidate: (shape: TLShape) =>
+				hits.has(shape.id) || (frames.has(shape.id) && this.isShapeFrameLike(shape)),
+		}
 	}
 
 	/**
@@ -6038,17 +6066,27 @@ export class Editor extends EventEmitter<TLEventMap> {
 			: shapes.filter((shape) => ids.has(shape.id))
 	}
 
-	private sortSparseSpatialHits(ids: ReadonlySet<TLShapeId>, opts: { renderingOnly?: boolean }) {
-		if (!ids.size) return []
+	private sortSparseSpatialHits(
+		ids: ReadonlySet<TLShapeId>,
+		opts: { renderingOnly?: boolean },
+		frames?: ReadonlySet<TLShapeId>
+	) {
+		const count = ids.size + (frames?.size ?? 0)
+		if (!count) return []
 		const order = this.getPageShapeOrder()
 		// For dense hits, let the caller scan the existing order instead of sorting.
-		if (ids.size * Math.log2(ids.size + 1) >= order.size) return null
+		if (count * Math.log2(count + 1) >= order.size) return null
 
 		const culled = opts.renderingOnly ? this.getCulledShapes() : undefined
 		const shapes: TLShape[] = []
 		for (const id of ids) {
 			if (culled && (culled.has(id) || this.isShapeHidden(id))) continue
 			shapes.push(this.getShape(id)!)
+		}
+		if (frames) {
+			for (const id of frames) {
+				if (!ids.has(id)) shapes.push(this.getShape(id)!)
+			}
 		}
 		return shapes.sort((a, b) => order.get(a.id)! - order.get(b.id)!)
 	}
@@ -6082,18 +6120,11 @@ export class Editor extends EventEmitter<TLEventMap> {
 
 		// Use larger margin for spatial search to account for edge distance checks
 		const searchMargin = Math.max(innerMargin, outerMargin, this.getHitTestMargin())
-		const candidateIds = this.getPointCandidates(point, searchMargin)
-		// In a dense stack the top shape often wins immediately. Filtering the whole
-		// page up front would lose that early exit.
-		const shapesToCheck =
-			this.sortSparseSpatialHits(candidateIds, opts) ??
-			(opts.renderingOnly
-				? this.getCurrentPageRenderingShapesSorted()
-				: this.getCurrentPageShapesSorted())
+		const { shapes, isCandidate } = this.getPointCandidates(point, searchMargin, opts)
 
-		for (let i = shapesToCheck.length - 1; i >= 0; i--) {
-			const shape = shapesToCheck[i]
-			if (!candidateIds.has(shape.id)) continue
+		for (let i = shapes.length - 1; i >= 0; i--) {
+			const shape = shapes[i]
+			if (!isCandidate(shape)) continue
 			if (
 				(shape.isLocked && !hitLocked) ||
 				this.isShapeHidden(shape) ||
@@ -6292,11 +6323,11 @@ export class Editor extends EventEmitter<TLEventMap> {
 		opts = {} as { margin?: number; hitInside?: boolean }
 	): TLShape[] {
 		const margin = opts.margin ?? 0
-		const sorted = this.getSortedShapesForSpatialQuery(this.getPointCandidates(point, margin))
+		const { shapes, isCandidate } = this.getPointCandidates(point, margin)
 		const result: TLShape[] = []
-		for (let i = sorted.length - 1; i >= 0; i--) {
-			const shape = sorted[i]
-			if (this.isShapeHidden(shape)) continue
+		for (let i = shapes.length - 1; i >= 0; i--) {
+			const shape = shapes[i]
+			if (!isCandidate(shape) || this.isShapeHidden(shape)) continue
 			if (this.isPointInShape(shape, point, opts)) result.push(shape)
 		}
 		return result
