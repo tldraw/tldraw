@@ -16,7 +16,7 @@ status: published
 date: 1/31/2026
 ---
 
-The embed shape displays interactive content from external services within an iframe. When you paste a URL from a supported service onto the canvas, tldraw converts it to an embed with the appropriate dimensions and settings. See [EmbedShapeUtil](?) and [TLEmbedShape](?).
+The embed shape displays interactive content from external services within an iframe. When you paste a supported URL onto empty canvas, the service's [embed definition](#Embed-on-paste-behavior) determines whether you get an embed or a bookmark. See [EmbedShapeUtil](?) and [TLEmbedShape](?).
 
 ## Creating embeds
 
@@ -41,7 +41,7 @@ The embed system recognizes URLs from supported services and converts them to th
 
 You can also paste raw `<iframe>` HTML directly onto the canvas to create an embed shape, even when the source URL doesn't match a known provider. tldraw extracts the iframe's `src` attribute and creates an embed pointing at it. For size, it reads the `width` and `height` attributes, then pixel values from the `style` attribute, and otherwise uses 425×350.
 
-This covers services tldraw doesn't know about (OpenStreetMap, SoundCloud, Loom, internal tools) without a custom embed definition. Iframes pasted this way receive a stricter sandbox than the built-in providers ([unknownEmbedShapePermissionOverrides](?): no `allow-same-origin`, no forms, no popups), since tldraw can't make any safety guarantees about the source.
+This covers services tldraw doesn't know about (OpenStreetMap, SoundCloud, Loom, internal tools) without a custom embed definition. Iframes from unknown providers receive a stricter sandbox ([unknownEmbedShapePermissionOverrides](?): no `allow-same-origin`, no forms, no popups), since tldraw can't make any safety guarantees about the source.
 
 ## Supported services
 
@@ -88,19 +88,18 @@ The shape stores the original URL and renders the embed version.
 
 When you paste a URL that no embed definition recognizes, the default URL handler creates a [bookmark shape](/sdk-features/default-shapes#Bookmark) instead of an embed. An existing embed shape whose URL doesn't match any definition still renders the URL in an iframe, using the stricter sandbox for unknown sources.
 
-Use [getEmbedInfo](?) to check whether a URL is embeddable before creating a shape:
+Use [getEmbedInfo](?) to check whether a definition recognizes a URL. Also check `embedOnPaste` if you want to match the default paste behavior.
 
 ```tsx
 import { getEmbedInfo, DEFAULT_EMBED_DEFINITIONS } from 'tldraw'
 
 const embedInfo = getEmbedInfo(DEFAULT_EMBED_DEFINITIONS, 'https://youtube.com/watch?v=abc123')
 
-if (embedInfo) {
-	// URL is embeddable
+if (embedInfo && embedInfo.definition.embedOnPaste !== false) {
 	console.log(embedInfo.definition.title) // "YouTube"
 	console.log(embedInfo.embedUrl) // "https://www.youtube.com/embed/abc123"
 } else {
-	// URL is not embeddable, will render as bookmark
+	// Pasting this URL on empty canvas would create a bookmark.
 }
 ```
 
@@ -125,7 +124,7 @@ Embeds run in sandboxed iframes with restricted permissions. The defaults live i
 | `allow-top-navigation-by-user-activation` | No      | Block navigating away, even on user gesture       |
 | `allow-storage-access-by-user-activation` | No      | Block access to parent storage                    |
 
-Individual embed definitions override these defaults with `overridePermissions`. YouTube and Google Maps allow `allow-presentation` for fullscreen; YouTube, Google Calendar, and Google Slides allow `allow-popups-to-escape-sandbox`; tldraw embeds allow `allow-top-navigation` so users can open rooms in new tabs.
+Individual embed definitions override these defaults with `overridePermissions`. YouTube and Google Maps enable the Presentation API. YouTube, Google Calendar, and Google Slides allow popups to escape the sandbox. Tldraw embeds can navigate the top-level page.
 
 GitHub Gist embeds receive special handling: they use `srcDoc` instead of `src` to load the gist script, drop `allow-same-origin`, and restrict gist IDs to hexadecimal characters. This prevents JSONP callback attacks. See the [embed permissions example](/examples/configuration/embed-permissions).
 

@@ -81,43 +81,37 @@ export default function Room({ roomId }: { roomId: string }) {
 
 The `useSync` hook returns a [RemoteTLStoreWithStatus](?) object with three possible states:
 
-| Status          | Description                                                    |
-| --------------- | -------------------------------------------------------------- |
-| `loading`       | Establishing connection and performing initial sync            |
-| `synced-remote` | Connected and syncing. Includes `store` and `connectionStatus` |
-| `error`         | Connection failed. Includes `error` with details               |
+| Status          | Description                                                                |
+| --------------- | -------------------------------------------------------------------------- |
+| `loading`       | Establishing connection and performing initial sync                        |
+| `synced-remote` | Initial sync complete. Check `connectionStatus` for the current connection |
+| `error`         | Connection failed. Includes `error` with details                           |
 
 ### Asset storage
 
 Production setups require a [TLAssetStore](?) for handling images, videos, and other files:
 
 ```tsx
+import { TLAssetStore } from 'tldraw'
+
 const myAssetStore: TLAssetStore = {
 	upload: async (asset, file) => {
 		const response = await fetch('/api/upload', {
 			method: 'POST',
 			body: file,
 		})
+		if (!response.ok) throw new Error(`Upload failed: ${response.status}`)
 		const { url } = await response.json()
 		return { src: url }
 	},
-	resolve: (asset, context) => {
-		// context includes dpr, networkEffectiveType, and shouldResolveToOriginal
-		return asset.props.src
-	},
 }
-
-const store = useSync({
-	uri: `wss://your-server.com/sync/${roomId}`,
-	assets: myAssetStore,
-})
 ```
 
 See the [Assets](/docs/assets) documentation for more on implementing asset stores.
 
 ## User identity
 
-By default, users get a default name and a random color, stored in localStorage. To customize this, pass a [TLUserStore](?) as `users`, whose methods return reactive `Signal` values:
+By default, tldraw reads the user's identity from locally stored preferences. To use your own directory, pass a [TLUserStore](?) as `users`. Its `currentUser` signal should identify the signed-in user. The example uses a fixed ID for illustration.
 
 ```tsx
 import { computed, UserRecordType, createUserId } from 'tldraw'
@@ -149,13 +143,12 @@ const users: TLUserStore = {
 
 ### Integrating with useTldrawCurrentUser
 
-If you need to let users edit their preferences through tldraw's UI, use [useTldrawCurrentUser](?):
+Use [useTldrawCurrentUser](?) to let people edit their preferences in tldraw's UI. Derive the identity you pass to sync from the same preferences so collaborators see changes to names and colors.
 
 ```tsx
 import { useSyncDemo } from '@tldraw/sync'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
-	atom,
 	computed,
 	createUserId,
 	TLUserPreferences,
@@ -164,6 +157,7 @@ import {
 	UserRecordType,
 	useTldrawCurrentUser,
 } from 'tldraw'
+import 'tldraw/tldraw.css'
 
 export default function App({ roomId }: { roomId: string }) {
 	const [userPreferences, setUserPreferences] = useState<TLUserPreferences>({
@@ -173,14 +167,11 @@ export default function App({ roomId }: { roomId: string }) {
 		colorScheme: 'dark',
 	})
 
-	const userPrefsAtom = useRef(atom('userPrefs', userPreferences)).current
-	useEffect(() => {
-		userPrefsAtom.set(userPreferences)
-	}, [userPreferences, userPrefsAtom])
+	const user = useTldrawCurrentUser({ userPreferences, setUserPreferences })
 
 	const users: TLUserStore = useMemo(() => {
 		const currentUser = computed('currentUser', () => {
-			const p = userPrefsAtom.get()
+			const p = user.userPreferences.get()
 			return UserRecordType.create({
 				id: createUserId(p.id),
 				name: p.name ?? '',
@@ -188,10 +179,9 @@ export default function App({ roomId }: { roomId: string }) {
 			})
 		})
 		return { currentUser }
-	}, [userPrefsAtom])
+	}, [user])
 
 	const store = useSyncDemo({ roomId, users })
-	const user = useTldrawCurrentUser({ userPreferences, setUserPreferences })
 
 	return (
 		<div style={{ position: 'fixed', inset: 0 }}>
@@ -231,8 +221,8 @@ const store = useSyncDemo({
 
 		return {
 			...defaults,
-			// Remove camera/viewport to disable follow functionality
-			camera: undefined,
+			camera: null,
+			screenBounds: null,
 		}
 	},
 })
@@ -242,13 +232,15 @@ Return `null` from `getUserPresence` to hide this user's presence entirely. This
 
 ## Authentication
 
-To add authentication, generate the WebSocket URI dynamically:
+Generate the WebSocket URI when connecting. On the server, verify the token and check that the user has access to the requested room.
 
 ```tsx
 const store = useSync({
 	uri: async () => {
 		const token = await getAuthToken()
-		return `wss://your-server.com/sync/${roomId}?token=${token}`
+		const url = new URL(`wss://your-server.com/sync/${encodeURIComponent(roomId)}`)
+		url.searchParams.set('token', token)
+		return url.href
 	},
 	assets: myAssetStore,
 })
@@ -260,7 +252,7 @@ The `uri` option accepts a function that returns a string or Promise. This runs 
 
 For production, you'll need to run a sync server. The `@tldraw/sync-core` package provides [TLSocketRoom](?) for server-side room management.
 
-Our [Cloudflare Workers template](https://github.com/tldraw/tldraw/tree/main/templates/sync-cloudflare) is the same setup that runs tldraw.com. It includes:
+Our [Cloudflare Workers template](https://github.com/tldraw/tldraw/tree/main/templates/sync-cloudflare) uses the same approach as tldraw.com. It includes
 
 - WebSocket sync via Durable Objects (one per room)
 - Asset storage with R2
@@ -304,6 +296,7 @@ import { useSyncDemo } from '@tldraw/sync'
 import { Tldraw } from 'tldraw'
 import { MyCustomShapeUtil } from './MyCustomShape'
 import { MyCustomBindingUtil } from './MyCustomBinding'
+import 'tldraw/tldraw.css'
 
 const customShapes = [MyCustomShapeUtil]
 const customBindings = [MyCustomBindingUtil]
@@ -323,7 +316,7 @@ export default function App({ roomId }: { roomId: string }) {
 }
 ```
 
-Pass the shape and binding utilities to both the sync hook (for schema registration) and the Tldraw component (for rendering). If they don't match, shapes may fail to sync or render correctly.
+Pass the shape and binding utilities to both the sync hook, which builds the schema, and the `Tldraw` component, which uses them for rendering and interactions. On your own server, register matching types, validators, and migrations in the [room schema](/docs/sync).
 
 `useSyncDemo` adds tldraw's default utilities for you. `useSync` doesn't: when you pass `shapeUtils` or `bindingUtils` to `useSync`, include the defaults yourself, for example `shapeUtils: [...defaultShapeUtils, MyCustomShapeUtil]`.
 
@@ -477,30 +470,34 @@ editor.store.listen(
 Here's a minimal example using a WebSocket for broadcast sync (no conflict resolution):
 
 ```tsx
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Tldraw, createTLStore, defaultBindingUtils, defaultShapeUtils } from 'tldraw'
+import 'tldraw/tldraw.css'
 
 function App() {
 	const [store] = useState(() =>
 		createTLStore({ shapeUtils: defaultShapeUtils, bindingUtils: defaultBindingUtils })
 	)
-	const wsRef = useRef<WebSocket | null>(null)
 
 	useEffect(() => {
 		const ws = new WebSocket('wss://your-server.com/room/123')
-		wsRef.current = ws
+		const pending: string[] = []
+		ws.onopen = () => {
+			for (const message of pending) ws.send(message)
+			pending.length = 0
+		}
 
 		// Send local changes to server
 		const unsubscribe = store.listen(
 			(entry) => {
-				ws.send(
-					JSON.stringify({
-						type: 'changes',
-						added: Object.values(entry.changes.added),
-						updated: Object.values(entry.changes.updated).map(([, to]) => to),
-						removed: Object.keys(entry.changes.removed),
-					})
-				)
+				const message = JSON.stringify({
+					type: 'changes',
+					added: Object.values(entry.changes.added),
+					updated: Object.values(entry.changes.updated).map(([, to]) => to),
+					removed: Object.keys(entry.changes.removed),
+				})
+				if (ws.readyState === WebSocket.CONNECTING) pending.push(message)
+				else if (ws.readyState === WebSocket.OPEN) ws.send(message)
 			},
 			{ source: 'user', scope: 'document' }
 		)
@@ -526,11 +523,15 @@ function App() {
 		}
 	}, [store])
 
-	return <Tldraw store={store} />
+	return (
+		<div style={{ position: 'fixed', inset: 0 }}>
+			<Tldraw store={store} />
+		</div>
+	)
 }
 ```
 
-This example omits initial state sync, reconnection handling, and conflict resolution. For production, start with `@tldraw/sync` and customize it, or study its implementation for how it handles these cases.
+This example assumes a server that forwards messages to the other clients in the room. It buffers edits while the socket opens, but drops changes after a disconnect. It omits initial state sync, reconnection, and conflict resolution. For production, start with `@tldraw/sync` and customize it, or study its implementation for how it handles these cases.
 
 ## Related examples
 

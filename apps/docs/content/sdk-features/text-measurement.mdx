@@ -20,21 +20,11 @@ accuracy: 9
 notes: Example links should use relative paths instead of GitHub URLs. measureHtml needs its own example. Performance section is dense - use bullet formatting.
 ---
 
-The editor measures text to calculate shape bounds, handle text wrapping, and position labels. Two managers handle this: [TextManager](?) measures text dimensions using a hidden DOM element, and [FontManager](?) loads custom fonts before measurement so dimensions are accurate. Access them through `editor.textMeasure` and `editor.fonts`.
+Use `editor.textMeasure` to size a shape around its text, wrap a label, or find where a line breaks. The [TextManager](?) measures a hidden element in the editor container, so the browser lays out the text with the same CSS it uses on the canvas.
+
+Measurements depend on which fonts have loaded. For custom fonts, [declare the fonts your shape uses](#Declaring-font-requirements) so the editor can update its geometry when they load.
 
 ## How text measurement works
-
-The `TextManager` creates a hidden measurement element on initialization and appends it to the editor container. This element stays in the DOM throughout the editor's lifecycle, so repeated measurements don't pay the cost of creating and removing elements.
-
-```typescript
-// Simplified for clarity - see TextManager.ts for full implementation
-const elm = this.editor.getContainerDocument().createElement('div')
-elm.classList.add('tl-text', 'tl-text-measure')
-elm.setAttribute('dir', 'auto')
-this.editor.getContainer().appendChild(elm)
-```
-
-The element is absolutely positioned and hidden from users, but the browser still lays it out, so measurements are accurate.
 
 ### Measuring text
 
@@ -50,12 +40,22 @@ const dimensions = editor.textMeasure.measureText('Hello world', {
 	maxWidth: null, // No wrapping
 	padding: '4px',
 })
-// Returns: { x: 0, y: 0, w: 85, h: 22, scrollWidth: 0 }
+console.log(dimensions.w, dimensions.h)
 ```
 
-The method applies styles to the measurement element, reads the computed dimensions, then restores the previous styles. This means rapid successive measurements don't interfere with each other.
+Use `measureHtml` for formatted content. If you need to measure several pieces of HTML together, `measureHtmlBatch` groups them into one layout pass.
 
-You can also use `measureHtml` to measure HTML content directly instead of plain text, or `measureHtmlBatch` to measure many pieces of HTML in one layout pass using a pool of elements.
+```typescript
+const dimensions = editor.textMeasure.measureHtml('<strong>Hello</strong> world', {
+	fontFamily: 'Inter',
+	fontSize: 16,
+	fontWeight: 'normal',
+	fontStyle: 'normal',
+	lineHeight: 1.35,
+	maxWidth: null,
+	padding: '4px',
+})
+```
 
 ### Text wrapping
 
@@ -124,7 +124,7 @@ When using `truncate-ellipsis`, the algorithm first measures the ellipsis width,
 
 ## Font loading
 
-The `FontManager` loads custom fonts before text measurement. If you measure text before its font loads, you get incorrect dimensions and layout shifts when the font finally becomes available.
+If you measure text before a custom font loads, the browser uses a fallback font. Its dimensions can differ from the final layout.
 
 ### Declaring font requirements
 
@@ -145,7 +145,7 @@ class MyTextShapeUtil extends ShapeUtil<MyTextShape> {
 }
 ```
 
-The `FontManager` tracks these font requirements and loads them before the shape renders.
+The [FontManager](?) uses this list to request the fonts your shape needs.
 
 ### Loading fonts
 

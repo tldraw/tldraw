@@ -19,9 +19,9 @@ accuracy: 10
 notes: ''
 ---
 
-The styles system manages visual properties like color, size, font, fill, and dash patterns across shapes. Style properties differ from regular shape properties in two ways: the same value can be set on many shapes at once, and the editor remembers the last-used value and applies it to newly created shapes.
+A [StyleProp](?) lets different shape types share a setting such as color, size, or font. For example, the style panel can turn a note and an arrow blue together, then use blue for the next shape you draw.
 
-Styles are defined using [StyleProp](?) instances that specify valid values and defaults. The editor tracks "shared styles" across the current selection (whether all selected shapes share the same value or have different values) to drive the UI and enable batch updates.
+The editor tracks the selection's styles separately from the styles for new shapes. If you're building your own style panel, you can [update both](#Setting-styles) in one operation.
 
 ## How it works
 
@@ -67,7 +67,7 @@ import {
 // Register the shape type and its props
 declare module 'tldraw' {
 	export interface TLGlobalShapePropsMap {
-		'my-shape': {
+		'styled-box': {
 			w: number
 			h: number
 			color: TLDefaultColorStyle
@@ -77,7 +77,7 @@ declare module 'tldraw' {
 	}
 }
 
-type TLMyShape = TLShape<'my-shape'>
+type TLMyShape = TLShape<'styled-box'>
 
 // Pass StyleProp instances in the props object for validation
 const myShapeProps: RecordProps<TLMyShape> = {
@@ -89,11 +89,11 @@ const myShapeProps: RecordProps<TLMyShape> = {
 }
 ```
 
-When you create a shape, provide the actual style values. If you omit a style prop, the editor uses its saved value from previous shapes:
+When you create a shape, provide the actual style values. If you omit a style prop, the editor uses the value set for new shapes, falling back to the style default.
 
 ```typescript
 editor.createShape({
-	type: 'my-shape',
+	type: 'styled-box',
 	props: {
 		w: 100,
 		h: 100,

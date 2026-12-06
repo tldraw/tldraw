@@ -25,14 +25,7 @@ The SDK handles bookkeeping for you: when you delete a shape, its bindings are c
 
 When you create a binding, the editor stores it as a record with `fromId` and `toId` fields pointing to shape IDs. The editor maintains an index of all bindings touching each shape. When either shape changes position, transforms, or gets deleted, the binding's [BindingUtil](?) receives callbacks that can update the bound shapes accordingly.
 
-The system handles several scenarios automatically:
-
-- When a shape is deleted, all its bindings are removed and their binding utils receive isolation and deletion callbacks
-- When shapes are copied, only bindings between copied shapes are duplicated
-- When shapes are moved to different pages, cross-page bindings are automatically removed
-- When both bound shapes are copied or duplicated together, the binding is copied with them
-
-The bindings index is a computed value that updates incrementally as bindings change. Lookups are fast and never scan all records.
+The editor removes bindings when you delete either shape or move the two shapes to different pages. When you copy or duplicate shapes, the editor includes a binding only if both shapes are in the copy.
 
 ## Key concepts
 
@@ -58,7 +51,7 @@ interface TLBaseBinding<Type, Props> {
 }
 ```
 
-The `props` field holds binding-specific data. Arrow bindings store the normalized anchor point on the target shape and whether the attachment is "precise" or should snap to the shape's edge. Custom bindings can store any data appropriate to the relationship type.
+The `props` field holds binding-specific data. Arrow bindings store a normalized anchor point on the target shape. Two independent flags control the attachment. `isPrecise` tells the arrow to aim at that point. `isExact` lets the arrow extend into the target instead of stopping at its edge. Custom bindings can store any data appropriate to the relationship type.
 
 ### BindingUtil lifecycle
 

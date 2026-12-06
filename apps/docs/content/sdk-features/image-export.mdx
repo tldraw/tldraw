@@ -17,11 +17,19 @@ accuracy: 10
 notes: ''
 ---
 
-The export system converts shapes to SVG and raster image formats for download, embedding, or integration with external tools. The editor handles the full pipeline from rendering shapes as SVG to converting those SVGs into PNG, JPEG, or WebP images. Exports are fully self-contained: the editor embeds fonts, inlines styles, and converts media elements to data URLs.
+Use [exportAs](?) to download an image of the selection. If nothing is selected, passing an empty array exports the whole page.
+
+```ts
+import { exportAs } from 'tldraw'
+
+await exportAs(editor, editor.getSelectedShapeIds(), { format: 'png', name: 'drawing' })
+```
+
+If you need the image data in your app, use [Editor#toImage](?) for a blob or [Editor#toImageDataUrl](?) for a data URL. Both support SVG, PNG, JPEG, and WebP.
 
 ## How it works
 
-Export has two stages: SVG generation and optional raster conversion. The SVG stage renders shapes into a self-contained SVG document, while the raster stage converts that SVG into a bitmap image.
+The editor first renders the shapes to SVG. For PNG, JPEG, and WebP, it then converts that SVG to a bitmap.
 
 ### SVG generation
 
@@ -72,14 +80,14 @@ SVG export methods (`getSvgElement`, `getSvgString`) accept [TLSvgExportOptions]
 | `darkMode`            | Whether to render in dark mode. Defaults to the current theme setting.                                                                                                                                 |
 | `preserveAspectRatio` | The SVG `preserveAspectRatio` attribute.                                                                                                                                                               |
 
-In `'auto'` padding mode the editor renders with `editor.options.defaultSvgPadding` (32px), then trims to the visual content bounds. This captures overflow like thick strokes and arrowheads without extra whitespace. A numeric value adds fixed padding and clips overflow beyond it; `0` means no padding and no trimming. Padding is skipped when exporting a single frame, and when a shape whose [ShapeUtil#isExportBoundsContainer](?) returns true (images and frames by default) contains every other exported shape.
+With `'auto'` padding, the editor allows `editor.options.defaultSvgPadding` (32 by default) around the shapes. `toImage` and `toImageDataUrl` then trim the result to the visible content. `getSvgElement` and `getSvgString` return the untrimmed SVG and the amount of padding in `trimPadding`. A numeric value adds fixed padding and clips overflow beyond it; `0` means no padding and no trimming. Padding is skipped when exporting a single frame, and when a shape whose [ShapeUtil#isExportBoundsContainer](?) returns true (images and frames by default) contains every other exported shape.
 
 **`toImage` and `toImageDataUrl` options:**
 
-| Option    | Description                                                                                               |
-| --------- | --------------------------------------------------------------------------------------------------------- |
-| `format`  | Output format: `'png'`, `'jpeg'`, `'webp'`, or `'svg'`. Defaults to `'png'`. `'svg'` returns an SVG blob. |
-| `quality` | Compression quality for lossy formats (JPEG, WebP) as a number between 0 and 1.                           |
+| Option    | Description                                                                                                       |
+| --------- | ----------------------------------------------------------------------------------------------------------------- |
+| `format`  | Output format: `'png'`, `'jpeg'`, `'webp'`, or `'svg'`. Defaults to `'png'`. `'svg'` preserves the vector output. |
+| `quality` | Compression quality for lossy formats (JPEG, WebP) as a number between 0 and 1.                                   |
 
 ## Editor export methods
 
@@ -109,7 +117,7 @@ if (result) {
 
 ### toImage
 
-[Editor#toImage](?) returns a blob of the exported image in the specified format. This is the primary method for raster images. For a ready-made download or copy-to-clipboard flow, use [exportAs](?) and [copyAs](?) from `tldraw`, which wrap it.
+[Editor#toImage](?) returns `{ blob, width, height }`. This is the primary method for raster images. For a ready-made download or copy-to-clipboard flow, use [exportAs](?) and [copyAs](?) from `tldraw`, which wrap it.
 
 ```typescript
 const result = await editor.toImage(shapes, {
@@ -123,11 +131,12 @@ const link = document.createElement('a')
 link.href = URL.createObjectURL(result.blob)
 link.download = 'export.png'
 link.click()
+URL.revokeObjectURL(link.href)
 ```
 
 ### toImageDataUrl
 
-[Editor#toImageDataUrl](?) returns the exported image as a data URL string. Use this when you need the image as a base64-encoded string, for example to display in an `<img>` element or store in a database.
+[Editor#toImageDataUrl](?) returns `{ url, width, height }`. Use this when you need the image as a base64-encoded string, for example to display in an `<img>` element or store in a database.
 
 ```typescript
 const result = await editor.toImageDataUrl(shapes, { format: 'png' })
@@ -148,7 +157,7 @@ if (!result) {
 // result.svg is available
 ```
 
-The raster methods ([Editor#toImage](?) and [Editor#toImageDataUrl](?)) throw instead. Wrap them in a try/catch when the export might fail:
+The image methods ([Editor#toImage](?) and [Editor#toImageDataUrl](?)) throw instead. Wrap them in a try/catch when the export might fail:
 
 ```typescript
 try {

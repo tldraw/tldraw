@@ -20,11 +20,11 @@ notes: 'Passive constructions ("is calculated", "are added") and formulaic trans
 
 The [InputsManager](?) class tracks pointer and keyboard state for the editor. It stores pointer positions in both screen space and page space, tracks pressed keys and buttons, detects device types (mouse, touch, pen), and calculates pointer velocity. Access it through `editor.inputs`.
 
-All input state is reactive. The manager stores values as atoms from `@tldraw/state`, so components that read input state automatically update when those values change. The manager updates on every input event, converting coordinates between screen space and page space.
+Read input state inside a `track` component or with `useValue` to update your UI as the user moves the pointer or presses a key.
 
 ## Pointer position tracking
 
-The manager tracks pointer positions in two coordinate spaces. Screen space is pixels relative to the canvas container's origin. Page space is the position on the infinite canvas, adjusted for camera position and zoom.
+The input manager's “screen” points are in [viewport space](/sdk-features/coordinates#Viewport-space), measured in pixels from the editor container's top-left corner. Page points are positions on the infinite canvas, adjusted for the camera's position and zoom.
 
 In each space, the manager keeps three positions: current, previous, and origin.
 
@@ -57,12 +57,14 @@ Tools use the origin to calculate drag distances and determine whether an intera
 
 ### Coordinate space conversion
 
-The manager converts screen coordinates to page coordinates using the camera's position and zoom:
+For an editor input event, read the page position directly with `editor.inputs.getCurrentPagePoint()`.
+
+If you're handling a native browser event, pass its client coordinates to [Editor#screenToPage](?). This method subtracts the container offset, so passing `getCurrentScreenPoint()` would subtract that offset twice.
 
 ```typescript
-// Screen to page conversion
-const pageX = screenX / camera.z - camera.x
-const pageY = screenY / camera.z - camera.y
+function getPagePoint(event: PointerEvent) {
+	return editor.screenToPage({ x: event.clientX, y: event.clientY })
+}
 ```
 
 ## Pointer velocity
@@ -170,7 +172,7 @@ In collaborative sessions, `updateFromEvent()` also updates the user's pointer p
 
 The editor listens to Pointer Events, so mouse, touch, and pen input arrive through the same handlers, and the manager tracks the device type through the `isPen` flag.
 
-Pointer positions include a `z` coordinate carrying the pointer event's pressure; synthetic events without a `z` default to 0.5. The manager subtracts the container's screen bounds from client coordinates, so the editor works correctly in nested layouts and scrolled containers.
+The page point's `z` coordinate carries the pointer pressure. It defaults to 0.5 when an event has no `z` value.
 
 ## State serialization
 

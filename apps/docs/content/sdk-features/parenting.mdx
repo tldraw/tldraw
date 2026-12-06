@@ -27,11 +27,11 @@ Every shape record has a `parentId` property that points to its parent. For shap
 ```typescript
 // A shape on the page
 const shape = editor.getShape(myShapeId)
-console.log(shape.parentId) // "page:somePage"
+console.log(shape?.parentId) // "page:somePage"
 
 // A shape inside a group
 const groupedShape = editor.getShape(childShapeId)
-console.log(groupedShape.parentId) // "shape:someGroup"
+console.log(groupedShape?.parentId) // "shape:someGroup"
 ```
 
 You can check what type of parent a shape has using `isPageId` and `isShapeId`, both exported from `tldraw`:
@@ -39,11 +39,11 @@ You can check what type of parent a shape has using `isPageId` and `isShapeId`, 
 ```typescript
 import { isPageId, isShapeId } from 'tldraw'
 
-if (isPageId(shape.parentId)) {
+if (shape && isPageId(shape.parentId)) {
 	// Shape is directly on a page
 }
 
-if (isShapeId(shape.parentId)) {
+if (shape && isShapeId(shape.parentId)) {
 	// Shape is inside another shape (group, frame, etc.)
 }
 ```
@@ -141,7 +141,7 @@ For recursive traversal, use [Editor#visitDescendants](?):
 ```typescript
 editor.visitDescendants(frameId, (childId) => {
 	const child = editor.getShape(childId)
-	console.log('Found:', child.type)
+	if (child) console.log('Found:', child.type)
 	// Return false to skip this shape's children
 })
 ```
@@ -183,12 +183,11 @@ Parent-child relationships affect coordinate systems. A child shape's `x` and `y
 Use [Editor#getPointInShapeSpace](?) and [Editor#getShapePageTransform](?) to convert between coordinate systems:
 
 ```typescript
-// Convert a page point to a shape's local space
-const localPoint = editor.getPointInShapeSpace(parentShape, pagePoint)
+// Find the child's origin on the page, even when its parent is rotated.
+const pagePoint = editor.getShapePageTransform(childShape).point()
 
-// Get a shape's position in page coordinates
-const pageTransform = editor.getShapePageTransform(childShape)
-const pagePoint = pageTransform.point()
+// Express that same point in the parent's local coordinates.
+const localPoint = editor.getPointInShapeSpace(parentShape, pagePoint)
 ```
 
 [Editor#getShapeParentTransform](?) and [Editor#getShapeLocalTransform](?) give you the other two pieces of the composition.
@@ -223,7 +222,7 @@ if (editor.isShapeOrAncestorLocked(myShape)) {
 }
 ```
 
-The editor uses this for pointer interactions and [Editor#updateShapes](?). Bulk operations such as [Editor#deleteShapes](?) only check each shape's own `isLocked`. See [Locked shapes](/sdk-features/locked-shapes).
+The editor checks ancestor locks for pointer interactions and bulk operations such as [Editor#updateShapes](?) and [Editor#deleteShapes](?). See [Locked shapes](/sdk-features/locked-shapes).
 
 ## Hidden shapes
 

@@ -17,13 +17,11 @@ accuracy: 10
 notes: ''
 ---
 
-The tldraw editor accepts two kinds of configuration: **editor options** for core behavior (timing, limits, performance) and **component props** for UI, persistence, and content handling. Editor options are fixed after initialization; component props configure how the editor sets up.
+Pass `options` to [Tldraw](?) or [TldrawEditor](?) to configure limits, interaction timing, and rendering. Use separate component props for the UI, storage, and custom shapes.
 
 ## Editor options
 
-The `options` prop accepts a `Partial<`[TldrawOptions](?)`>` object that configures core editor behavior: limits like maximum pages and shapes, timing for interactions and animations, sizing for handles and hit testing, and feature toggles.
-
-Options are set once when the editor initializes and cannot change afterward. Pass a partial options object to override specific values; everything else uses the defaults.
+Supply just the [TldrawOptions](?) you want to change. For example, this editor allows up to three pages with 1,000 shapes each.
 
 ```tsx
 import { Tldraw, TldrawOptions } from 'tldraw'
@@ -47,7 +45,7 @@ const maxPages = editor.options.maxPages
 const animationDuration = editor.options.animationMediumMs
 ```
 
-The options object is readonly. Attempting to modify it has no effect and TypeScript will flag the error.
+Treat `editor.options` as fixed for the lifetime of the editor. Changing the `options` prop can recreate the editor. For settings with a runtime API, such as [Editor#setCameraOptions](?), use that API to update the current editor.
 
 ## Editor option categories
 
@@ -179,7 +177,7 @@ gridSteps: [
 ]
 ```
 
-Each entry defines a grid step size based on zoom level. The `min` and `mid` values define the zoom range where the `step` applies. Zoomed out, the grid uses larger steps; zoomed in, finer ones.
+Each `step` sets dot spacing as a multiple of the document's grid size. Dots start to appear at zoom `min` and reach full opacity at `mid`. These settings change the visible grid. The document's `gridSize` controls snapping.
 
 ### Performance
 
@@ -247,15 +245,6 @@ The [defaultTldrawOptions](?) export provides all default values:
 import { defaultTldrawOptions } from 'tldraw'
 
 console.log(defaultTldrawOptions.maxPages) // 40
-```
-
-Use this to check defaults or spread into your own options:
-
-```typescript
-const options: Partial<TldrawOptions> = {
-	...defaultTldrawOptions,
-	maxPages: 10,
-}
 ```
 
 ## Tldraw component props
@@ -344,22 +333,22 @@ See [Embed shape](/sdk-features/embed-shape#Custom-embed-definitions) for the fu
 
 These props configure how the editor initializes:
 
-| Prop                 | Type                                                    | Description                                             |
-| -------------------- | ------------------------------------------------------- | ------------------------------------------------------- |
-| `autoFocus`          | `boolean`                                               | Automatically focus the editor on mount                 |
-| `initialState`       | `string`                                                | Initial tool state (`<Tldraw>` defaults to `'select'`)  |
-| `shapeUtils`         | `TLAnyShapeUtilConstructor[]`                           | Custom shape utilities                                  |
-| `bindingUtils`       | `TLAnyBindingUtilConstructor[]`                         | Custom binding utilities                                |
-| `overlayUtils`       | `TLAnyOverlayUtilConstructor[]`                         | Custom [overlay utilities](/sdk-features/overlay-utils) |
-| `tools`              | `TLStateNodeConstructor[]`                              | Custom tools                                            |
-| `onMount`            | `TLOnMountHandler`                                      | Callback when editor mounts                             |
-| `getShapeVisibility` | `(shape, editor) => 'visible' \| 'hidden' \| 'inherit'` | Conditionally hide shapes                               |
-| `user`               | `TLCurrentUser`                                         | Current user information                                |
-| `colorScheme`        | `'light' \| 'dark' \| 'system'`                         | Color scheme (defaults to `'light'`)                    |
-| `licenseKey`         | `string`                                                | License key to remove watermark                         |
-| `themes`             | `Partial<TLThemes>`                                     | Named themes for the editor                             |
-| `initialTheme`       | `TLThemeId`                                             | Initially active theme (defaults to `'default'`)        |
-| `locale`             | `string`                                                | UI locale; overrides browser and user preferences       |
+| Prop                 | Type                                                    | Description                                                                                          |
+| -------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `autoFocus`          | `boolean`                                               | Automatically focus the editor on mount                                                              |
+| `initialState`       | `string`                                                | Initial tool state (`<Tldraw>` defaults to `'select'`)                                               |
+| `shapeUtils`         | `TLAnyShapeUtilConstructor[]`                           | Custom shape utilities                                                                               |
+| `bindingUtils`       | `TLAnyBindingUtilConstructor[]`                         | Custom binding utilities                                                                             |
+| `overlayUtils`       | `TLAnyOverlayUtilConstructor[]`                         | Custom [overlay utilities](/sdk-features/overlay-utils)                                              |
+| `tools`              | `TLStateNodeConstructor[]`                              | Custom tools                                                                                         |
+| `onMount`            | `TLOnMountHandler`                                      | Callback when editor mounts                                                                          |
+| `getShapeVisibility` | `(shape, editor) => 'visible' \| 'hidden' \| 'inherit'` | Conditionally hide shapes                                                                            |
+| `user`               | `TLCurrentUser`                                         | Current user information                                                                             |
+| `colorScheme`        | `'light' \| 'dark' \| 'system'`                         | Color scheme (defaults to `'light'`)                                                                 |
+| `licenseKey`         | `string`                                                | [License key](/sdk-features/license-key) for production                                              |
+| `themes`             | `Partial<TLThemes>`                                     | Named themes for the editor                                                                          |
+| `initialTheme`       | `TLThemeId`                                             | Initially active theme (defaults to `'default'`)                                                     |
+| `locale`             | `string`                                                | Loading UI locale. Set the editor language in [user preferences](/sdk-features/internationalization) |
 
 The `cameraOptions`, `deepLinks`, `textOptions`, and `embeds` props are deprecated. Use `options.camera`, `options.deepLinks`, `options.text`, and `EmbedShapeUtil.configure` instead.
 

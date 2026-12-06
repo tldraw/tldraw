@@ -71,8 +71,8 @@ Tools receive click events through handler methods defined in the [TLEventHandle
 import { StateNode, TLClickEventInfo, Tldraw } from 'tldraw'
 import 'tldraw/tldraw.css'
 
-class ZoomTool extends StateNode {
-	static override id = 'zoom'
+class DoubleClickZoomTool extends StateNode {
+	static override id = 'double-click-zoom'
 
 	override onDoubleClick(info: TLClickEventInfo) {
 		if (info.phase !== 'down') return
@@ -82,17 +82,12 @@ class ZoomTool extends StateNode {
 	}
 }
 
-const customTools = [ZoomTool]
+const customTools = [DoubleClickZoomTool]
 
 export default function App() {
 	return (
 		<div style={{ position: 'fixed', inset: 0 }}>
-			<Tldraw
-				tools={customTools}
-				onMount={(editor) => {
-					editor.setCurrentTool('zoom')
-				}}
-			/>
+			<Tldraw tools={customTools} initialState="double-click-zoom" />
 		</div>
 	)
 }

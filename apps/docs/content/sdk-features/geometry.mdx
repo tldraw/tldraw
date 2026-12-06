@@ -173,7 +173,7 @@ new Stadium2d({
 
 ### CubicBezier2d
 
-A single cubic bezier curve segment.
+A single cubic Bézier curve segment.
 
 ```typescript
 new CubicBezier2d({
@@ -186,7 +186,7 @@ new CubicBezier2d({
 
 ### CubicSpline2d
 
-A smooth curve through multiple points, automatically generating smooth cubic bezier segments between them.
+A smooth curve through multiple points. The spline connects them with cubic Bézier segments.
 
 ```typescript
 new CubicSpline2d({
@@ -205,7 +205,7 @@ new Point2d({
 })
 ```
 
-The `margin` option doesn't expand the hit area: hit-test margins are supplied by the editor at query time, like every other geometry.
+The constructor requires `margin`, but hit tests use the margin you pass at query time. For example, `pointGeometry.hitTestLineSegment(a, b, 5)` checks whether the point is less than 5 units from the segment.
 
 ### Group2d
 
@@ -248,10 +248,14 @@ For curves, this returns a discretized approximation. By default `vertices` excl
 
 ### Hit testing
 
-Test if a point hits the geometry:
+Geometry methods take points in the shape's local coordinates. To hit-test the current pointer against a shape, convert the pointer from page space with [Editor#getPointInShapeSpace](?).
 
 ```typescript
-geometry.hitTestPoint(point, margin, hitInside)
+const geometry = editor.getShapeGeometry(shape)
+const point = editor.getPointInShapeSpace(shape, editor.inputs.getCurrentPagePoint())
+const margin = 4 / editor.getZoomLevel() // four screen pixels at any zoom
+const hitInside = false
+const hit = geometry.hitTestPoint(point, margin, hitInside)
 ```
 
 The `margin` expands the hit area. The `hitInside` parameter controls whether points inside unfilled shapes count as hits.
@@ -319,7 +323,7 @@ const pathData = geometry.toSimpleSvgPath() // "M0,0 L100,0 L100,100 L0,100 Z"
 
 ## Implementing getGeometry
 
-The `getGeometry` method receives the shape and returns geometry in shape-local coordinates (origin at top-left of shape).
+Return geometry relative to the shape's origin. For a typical box, the origin is the top-left corner. A line or freehand stroke can extend above or to the left of its origin, so its bounds can start at negative coordinates.
 
 ### Simple shapes
 

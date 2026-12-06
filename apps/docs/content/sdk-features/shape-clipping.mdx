@@ -38,9 +38,15 @@ If a shape has multiple clipping ancestors, their clip paths are intersected. A 
 To make a custom shape clip its children, implement `getClipPath` in your ShapeUtil:
 
 ```tsx
-import { Rectangle2d, ShapeUtil, SVGContainer, T, TLBaseShape, Vec } from 'tldraw'
+import { Rectangle2d, ShapeUtil, SVGContainer, T, TLShape, Vec } from 'tldraw'
 
-type MyClipShape = TLBaseShape<'my-clip', { w: number; h: number }>
+declare module 'tldraw' {
+	export interface TLGlobalShapePropsMap {
+		'my-clip': { w: number; h: number }
+	}
+}
+
+type MyClipShape = TLShape<'my-clip'>
 
 class MyClipShapeUtil extends ShapeUtil<MyClipShape> {
 	static override type = 'my-clip' as const
@@ -116,7 +122,7 @@ override shouldClipChild(child: TLShape): boolean {
 }
 ```
 
-This clips to the frame's rectangular boundary. Content that extends beyond the frame's edges is hidden during rendering but still exists in the document; move the shapes out of the frame (or remove the frame) to see the clipped portions. If you're building your own container shape, extend `BaseFrameLikeShapeUtil` to get this behavior along with drag-and-drop reparenting and the other frame-like defaults.
+This clips to the frame's rectangular boundary. Content that extends beyond the frame's edges is hidden during rendering but still exists in the document; move the shapes out of the frame or resize the frame to see the clipped portions. If you're building your own container shape, extend `BaseFrameLikeShapeUtil` to get this behavior along with drag-and-drop reparenting and the other frame-like defaults.
 
 ## Reading shape masks
 
@@ -139,7 +145,7 @@ const clippedBounds = editor.getShapeMaskedPageBounds(shapeId)
 // Returns the shape's page bounds intersected with its mask
 ```
 
-When a shape is fully clipped (the mask is empty), `getShapeMask` returns an empty array and `getShapeClipPath` returns a degenerate `polygon(0px 0px, 0px 0px, 0px 0px)`.
+The mask describes the clipping region, even if the shape lies entirely outside it. If two ancestor masks don't overlap, `getShapeMask` returns an empty array. Use `getShapeMaskedPageBounds` to check whether any of the shape's bounds intersect the mask. It returns `undefined` when there's no overlap.
 
 ## Non-rectangular clip paths
 

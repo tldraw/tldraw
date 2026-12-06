@@ -12,7 +12,7 @@ status: draft
 date: 1/31/2026
 ---
 
-The eraser tool deletes shapes from the canvas. Click a shape to erase it, or drag to erase every shape along the pointer's path. Users can select the eraser from the toolbar or press `E`; you can also activate it programmatically:
+The eraser tool deletes shapes from the canvas. Click a shape to erase it, or drag to erase every shape along the pointer's path. Users can select the eraser from the toolbar or press `E`; you can also start the editor with the eraser active.
 
 ```tsx
 import { Tldraw } from 'tldraw'
@@ -21,7 +21,7 @@ import 'tldraw/tldraw.css'
 export default function App() {
 	return (
 		<div style={{ position: 'fixed', inset: 0 }}>
-			<Tldraw onMount={(editor) => editor.setCurrentTool('eraser')} />
+			<Tldraw initialState="eraser" />
 		</div>
 	)
 }

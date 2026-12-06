@@ -12,7 +12,9 @@ status: published
 date: 1/31/2026
 ---
 
-The note shape is a sticky note: a colored square with text. Notes are built for brainstorming: you can spawn new notes next to existing ones with clone handles or keyboard shortcuts, and they snap into a grid beside their neighbors. See [NoteShapeUtil](?) and [TLNoteShape](?).
+A [note](/sdk-features/default-shapes) is a sticky note that grows taller as you type. Use the plus handles or keyboard shortcuts to add notes beside it. Nearby notes snap into rows and columns.
+
+Create a [TLNoteShape](?) with rich text and a background color.
 
 ```tsx
 import { toRichText } from 'tldraw'
@@ -35,7 +37,7 @@ editor.createShape({
 
 ## Sizing behavior
 
-Notes have a fixed base width of 200 pixels (the `noteWidth` display value). Unlike most shapes, you can't manually resize a note by default. Instead, notes grow vertically to fit their text. The `growY` property tracks how much extra height the note needs beyond its base size.
+By default, notes are 200 page units wide (`noteWidth`) and grow vertically to fit their text. The `growY` property tracks how much extra height the note needs beyond its base size.
 
 When text is too wide, the note shrinks the font size (down to a minimum of 14px) before allowing text to wrap. This keeps notes compact without hiding content.
 
@@ -125,7 +127,7 @@ See the [note resizing example](/examples/configuration/resize-note) for a worki
 
 ### Attribution badge
 
-Notes show the name of the user who last edited their text as a small badge in the corner. This badge is rendered by the `AttributionComponent` option above, which you can override or hide with `NoteShapeUtil.configure`—it applies on the canvas and in image exports. See [attribution](/sdk-features/attribution) for details.
+When attribution is visible, a badge in the corner shows who last edited the text. This badge is rendered by the `AttributionComponent` option above, which you can override or hide with `NoteShapeUtil.configure`—it applies on the canvas and in image exports. See [attribution](/sdk-features/attribution) for details.
 
 ## Dynamic resize mode
 

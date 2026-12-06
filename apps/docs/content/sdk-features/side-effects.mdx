@@ -40,7 +40,7 @@ Use before handlers to modify the record being operated on, and after handlers t
 
 ### Source tracking
 
-Every handler receives a `source` parameter indicating whether the change came from user interaction (`'user'`) or remote synchronization (`'remote'`). This lets you handle local and synced changes differently:
+Each handler receives a `source`. Local changes, including calls from your code, use `'user'`. Changes applied through `mergeRemoteChanges` use `'remote'`. For example, you can log only local shape creations.
 
 ```typescript
 editor.sideEffects.registerAfterCreateHandler('shape', (shape, source) => {
@@ -50,17 +50,16 @@ editor.sideEffects.registerAfterCreateHandler('shape', (shape, source) => {
 })
 ```
 
-You might auto-save only after user operations, or skip validation for trusted remote data.
-
 ### Registration and cleanup
 
 Register side effects using the type-specific methods on `editor.sideEffects`. Each method returns a cleanup function you can call to remove the handler:
 
 ```typescript
-const cleanup = editor.sideEffects.registerAfterCreateHandler('shape', (shape, source) => {
-	if (shape.type === 'note') {
-		editor.updateShape({ id: shape.id, type: 'note', meta: { createdAt: Date.now() } })
+const cleanup = editor.sideEffects.registerBeforeCreateHandler('shape', (shape, source) => {
+	if (source !== 'user' || shape.type !== 'note' || shape.meta.createdAt !== undefined) {
+		return shape
 	}
+	return { ...shape, meta: { ...shape.meta, createdAt: Date.now() } }
 })
 
 // Later, when no longer needed
@@ -95,7 +94,10 @@ editor.sideEffects.registerBeforeChangeHandler('shape', (prev, next, source) => 
 You can cascade deletions to related records. This example deletes a frame when its last child is removed:
 
 ```typescript
-editor.sideEffects.registerAfterDeleteHandler('shape', (shape, source) => {
+import { isShapeId } from 'tldraw'
+
+editor.sideEffects.registerAfterDeleteHandler('shape', (shape) => {
+	if (!isShapeId(shape.parentId)) return
 	const parent = editor.getShape(shape.parentId)
 	if (parent && parent.type === 'frame') {
 		const siblings = editor.getSortedChildIdsForParent(parent.id)

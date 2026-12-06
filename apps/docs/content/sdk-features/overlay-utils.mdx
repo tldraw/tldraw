@@ -16,9 +16,7 @@ keywords:
   - hit testing
 ---
 
-Overlay utils render ephemeral UI on the canvas: selection handles, brush rectangles, snap lines, scribbles, and shape handles. They draw directly to a `<canvas>` element using the Canvas 2D API and can optionally provide hit-test geometry for pointer interactions.
-
-Each overlay util defines a specific type of canvas UI. The editor queries all registered overlay utils reactively: when the editor state changes, overlay utils determine whether they are active, produce overlay instances, and render them.
+Use an overlay to draw temporary UI above shapes, such as a selection box, snap guides, or a drag target. Overlays draw into a shared `<canvas>` with the Canvas 2D API. They can also respond to pointer events.
 
 ## How it works
 
@@ -145,14 +143,12 @@ By default, overlays are non-interactive. To make an overlay respond to pointer 
 ```tsx
 import { Circle2d, Geometry2d, TLCursorType } from 'tldraw'
 
-class MyInteractiveOverlayUtil extends OverlayUtil<MyOverlay> {
-	// ...isActive, getOverlays, render...
-
-	override getGeometry(overlay: MyOverlay): Geometry2d | null {
+class MyInteractiveOverlayUtil extends HighlightOverlayUtil {
+	override getGeometry(overlay: MyHighlightOverlay): Geometry2d | null {
 		return new Circle2d({
-			x: overlay.props.x - 10,
-			y: overlay.props.y - 10,
-			radius: 10,
+			x: overlay.props.x - overlay.props.radius,
+			y: overlay.props.y - overlay.props.radius,
+			radius: overlay.props.radius,
 			isFilled: true,
 		})
 	}
@@ -167,7 +163,7 @@ While the select tool is idle, it hit-tests overlays on every pointer move, reco
 
 ## Registering overlay utils
 
-Pass your overlay utils through the `overlayUtils` prop on [Tldraw](?) or [TldrawEditor](?):
+Pass your overlay utils through the `overlayUtils` prop on [Tldraw](?) or [TldrawEditor](?). For hit testing, register `MyInteractiveOverlayUtil` in place of `HighlightOverlayUtil`. Both use the `highlight` type returned by `getOverlays()`.
 
 ```tsx
 import { Tldraw } from 'tldraw'
@@ -222,18 +218,12 @@ export default function App() {
 Overlay utils can define an `options` property for configuration. Keep `zIndex` in it, since the base type is `{ zIndex?: number }`. Use the static [OverlayUtil#configure](?) method to create a customized version without subclassing:
 
 ```tsx
-class MyOverlayUtil extends OverlayUtil<MyOverlay> {
-	static override type = 'my_overlay'
-	override options = { zIndex: 50, color: 'red', radius: 10 }
+import { ShapeIndicatorOverlayUtil } from 'tldraw'
 
-	// ...use this.options.color and this.options.radius in render()
-}
-
-// Create a variant with different options
-const BlueOverlay = MyOverlayUtil.configure({ color: 'blue' })
+const ThickHints = ShapeIndicatorOverlayUtil.configure({ hintedLineWidth: 4 })
 ```
 
-The built-in utils expose their colors and line widths as theme-aware display values, so you can recolor one with `configure({ getCustomDisplayValues })` instead of overriding `render()`. See [BrushOverlayUtilOptions](?) for an example.
+Pass `ThickHints` in `overlayUtils` to change the width of hint outlines. Some utils also expose theme-aware display values through `getCustomDisplayValues`. See [BrushOverlayUtilOptions](?) for an example.
 
 ## Accessing overlay utils at runtime
 

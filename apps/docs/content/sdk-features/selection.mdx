@@ -63,8 +63,8 @@ Both `select()` and `setSelectedShapes()` replace the current selection entirely
 editor.selectAll()
 ```
 
-- If nothing is selected, it selects all shapes on the current page
-- If the selected shapes share a common parent (like shapes inside a group), it selects all shapes within that parent
+- If nothing is selected, it selects the unlocked top-level shapes on the current page
+- If the selected shapes share a parent, it selects the direct children of that parent whose own `isLocked` flag is false
 - If the selected shapes have different parents, it does nothing
 
 ### Adjacent selection
@@ -145,9 +145,7 @@ If the selection includes rotated shapes, these bounds represent the smallest ax
 const rotatedBounds = editor.getSelectionRotatedPageBounds()
 ```
 
-The selection box UI uses this for display. If all selected shapes share the same rotation, the bounds rotate with them. If shapes have different rotations, this falls back to axis-aligned bounds. It returns `undefined` if nothing is selected.
-
-You can access the shared rotation angle via [Editor#getSelectionRotation](?), which returns `0` if shapes have different rotations.
+The returned `Box` gives you the origin, width, and height. Read the angle separately with [Editor#getSelectionRotation](?). If the shapes have different page rotations, the angle is `0` and the bounds are axis-aligned. With no selection, `getSelectionRotatedPageBounds()` returns `undefined`.
 
 ### Screen space bounds
 

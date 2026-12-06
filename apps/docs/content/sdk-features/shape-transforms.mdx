@@ -20,13 +20,13 @@ accuracy: 10
 notes: "Opening paragraph overly dense - break into shorter sentences. Voice issues: formulaic phrases ('These operations fall into two categories', 'particularly useful for'), passive 'is called' in rotation section."
 ---
 
-Shape transforms are operations that manipulate multiple shapes together: grouping, aligning, distributing, stacking, packing, stretching, flipping, and rotating. Each operation has a dedicated method on the [Editor](?) class.
+Use the [Editor](?) to arrange, rotate, flip, or group shapes. Pass an array of shapes or their IDs. To transform the current selection, pass `editor.getSelectedShapeIds()`.
 
-All transform operations respect the editor's parent-child coordinate system and work with shapes that have different parents or rotations. Shapes connected by arrow bindings move together as clusters.
+Align, distribute, stack, and pack keep shapes connected by arrows together. For example, aligning a flowchart with its title can move the whole diagram without changing the spacing between its nodes.
 
 ## Transform operations
 
-Transform methods take an array of shape IDs or shape objects; pass `editor.getSelectedShapeIds()` to operate on the selection. All of them are no-ops when the editor is read-only. Grouping changes the shape hierarchy. The spatial operations reposition shapes without changing their parent relationships.
+These methods do nothing in readonly mode.
 
 ### Grouping and ungrouping
 
@@ -38,9 +38,9 @@ editor.groupShapes([shape1, shape2], { groupId: myGroupId, select: false })
 editor.ungroupShapes([groupShape])
 ```
 
-`groupShapes` only runs while the select tool is active, and it cancels any in-progress select interaction first. It needs at least two shapes.
+Grouping needs at least two unlocked shapes. You can call it with any tool active. If the select tool is mid-interaction, the editor cancels that interaction first.
 
-[Editor#ungroupShapes](?) reverses this: it moves the group's children back to the group's parent and deletes the group shape. The shapes keep their page positions but return to their original parent's coordinate space.
+[Editor#ungroupShapes](?) moves the children to the group's parent and deletes the group. Each child keeps its current position and rotation on the page, even if it originally belonged to a different parent.
 
 ### Alignment
 

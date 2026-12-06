@@ -96,40 +96,9 @@ When you call `editor.blur()`, it calls `editor.complete()` to finish any ongoin
 
 ## Multiple editors
 
-When you have multiple editors on the same page, you'll need to manage focus yourself. The browser's DOM focus alone isn't enough to reliably switch which editor receives keyboard input.
+Set `autoFocus={false}` on each editor and keep a reference to the active one. When focus moves to another editor, blur the previous one and focus the new one. Pass `focusContainer: false` when a child already has DOM focus so you don't move focus out of an input or menu.
 
-```tsx
-import { useState } from 'react'
-import { Editor, Tldraw } from 'tldraw'
-import 'tldraw/tldraw.css'
-
-function MultipleEditors() {
-	const [editors, setEditors] = useState<Editor[]>([])
-
-	function handleEditorFocus(focusedEditor: Editor) {
-		for (const editor of editors) {
-			if (editor === focusedEditor) {
-				editor.focus()
-			} else {
-				editor.blur()
-			}
-		}
-	}
-
-	return (
-		<>
-			<div onFocus={() => editors[0] && handleEditorFocus(editors[0])}>
-				<Tldraw autoFocus={false} onMount={(e) => setEditors((prev) => [...prev, e])} />
-			</div>
-			<div onFocus={() => editors[1] && handleEditorFocus(editors[1])}>
-				<Tldraw autoFocus={false} onMount={(e) => setEditors((prev) => [...prev, e])} />
-			</div>
-		</>
-	)
-}
-```
-
-This switches focus when a wrapper receives DOM focus. To also blur when the user clicks elsewhere on the page, listen for pointer down on the page as the [multiple editors example](/examples/layout/multiple) does.
+The [multiple editors example](/examples/layout/multiple) shows how to connect each wrapper's `onFocus` handler to shared state and blur the active editor when the user clicks elsewhere on the page.
 
 ## Related examples
 

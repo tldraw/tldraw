@@ -28,7 +28,7 @@ Validation runs whenever a record is written to the [store](/sdk-features/store)
 - Custom record types via [CustomRecordInfo](?)
 - Any record type in a store via [createRecordType](?) and [StoreSchema](?)
 
-If validation fails, the write throws and nothing is stored.
+By default, the store throws if a record fails validation and rejects that record.
 
 ## Core validators
 
@@ -123,12 +123,15 @@ const Book = createRecordType<Book>('book', {
 const schema = StoreSchema.create(
 	{ book: Book },
 	{
-		onValidationFailure: (failure) => failure.record,
+		onValidationFailure: ({ error, phase, recordBefore }) => {
+			if (phase === 'updateRecord' && recordBefore) return recordBefore
+			throw error
+		},
 	}
 )
 ```
 
-The handler must return a valid record, or rethrow to abort the write. The `failure` object is a [StoreValidationFailure](?):
+This handler keeps the previous book when an update fails validation. For a new book there's no previous record, so it rethrows the error. The store uses the handler's return value directly. If you repair a record, validate it before returning it. The `failure` object is a [StoreValidationFailure](?):
 
 | Property       | Description                                                                              |
 | -------------- | ---------------------------------------------------------------------------------------- |
