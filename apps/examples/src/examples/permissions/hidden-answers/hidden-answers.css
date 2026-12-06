@@ -1,0 +1,8 @@
+.hidden-answers-grid {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	grid-template-rows: 1fr 1fr;
+	gap: 8px;
+	position: absolute;
+	inset: 0;
+}

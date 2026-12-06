@@ -1,0 +1,21 @@
+.shape-creation-status {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 8px;
+	padding: 8px 12px;
+	font-size: 13px;
+	pointer-events: none;
+}
+
+.shape-creation-status::before {
+	content: '';
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: var(--tl-color-warning);
+}
+
+.shape-creation-status[data-allowed='true']::before {
+	background: var(--tl-color-success);
+}

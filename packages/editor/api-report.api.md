@@ -59,6 +59,8 @@ import { TLBindingId } from '@tldraw/tlschema';
 import { TLBindingUpdate } from '@tldraw/tlschema';
 import { TLBookmarkAsset } from '@tldraw/tlschema';
 import { TLCamera } from '@tldraw/tlschema';
+import { TLComment } from '@tldraw/tlschema';
+import { TLCommentThread } from '@tldraw/tlschema';
 import { TLCreateShapePartial } from '@tldraw/tlschema';
 import { TLCursor } from '@tldraw/tlschema';
 import { TLCursorType } from '@tldraw/tlschema';
@@ -74,12 +76,14 @@ import { TLImageAsset } from '@tldraw/tlschema';
 import { TLInstance } from '@tldraw/tlschema';
 import { TLInstancePageState } from '@tldraw/tlschema';
 import { TLInstancePresence } from '@tldraw/tlschema';
+import { TLOnBeforeCommit } from '@tldraw/tlschema';
 import { TLOpacityType } from '@tldraw/tlschema';
 import { TLPage } from '@tldraw/tlschema';
 import { TLPageId } from '@tldraw/tlschema';
 import { TLParentId } from '@tldraw/tlschema';
 import { TLPropsMigrations } from '@tldraw/tlschema';
 import { TLRecord } from '@tldraw/tlschema';
+import { TLRejection } from '@tldraw/tlschema';
 import { TLRichText } from '@tldraw/tlschema';
 import { TLScribble } from '@tldraw/tlschema';
 import { TLShape } from '@tldraw/tlschema';
@@ -106,6 +110,9 @@ import { VecModel } from '@tldraw/tlschema';
 
 // @internal (undocumented)
 export function activeElementShouldCaptureKeys(includeButtonsAndMenus?: boolean, doc?: Document): boolean;
+
+// @public
+export const allPermissions: readonly ["create-shapes", "edit-shapes", "delete-shapes", "create-page", "edit-page", "delete-page", "add-comment", "react-to-comment", "resolve-comment-thread", "edit-comment", "delete-comment", "delete-comment-thread"];
 
 // @public
 export function angleDistance(fromAngle: number, toAngle: number, direction: number): number;
@@ -550,6 +557,9 @@ export class CollaboratorsManager {
 }
 
 // @public (undocumented)
+export const commentPermissions: readonly ["add-comment", "react-to-comment", "resolve-comment-thread", "edit-comment", "delete-comment", "delete-comment-thread"];
+
+// @public (undocumented)
 export function ContainerProvider({ container, children }: ContainerProviderProps): JSX.Element;
 
 // @public (undocumented)
@@ -588,7 +598,7 @@ export function createTLCurrentUser(opts?: {
 export function createTLSchemaFromUtils(opts: TLStoreSchemaOptions): StoreSchema<TLRecord, TLStoreProps>;
 
 // @public
-export function createTLStore({ initialData, defaultName, id, assets, users, onMount, collaboration, themes, ...rest }?: TLStoreOptions): TLStore;
+export function createTLStore({ initialData, defaultName, id, assets, users, onMount, collaboration, themes, onBeforeCommit, ...rest }?: TLStoreOptions): TLStore;
 
 // @public (undocumented)
 export class CubicBezier2d extends Polyline2d {
@@ -908,6 +918,7 @@ export class Editor extends EventEmitter<TLEventMap> {
         considerAllShapes?: boolean;
     }): this;
     bringToFront(shapes: TLShape[] | TLShapeId[]): this;
+    can<P extends TLPermission>(permission: P, data?: TLPermissions[P]): boolean;
     // (undocumented)
     canBindShapes({ fromShape, toShape, binding, }: {
         binding: {
@@ -1559,6 +1570,7 @@ export class Editor extends EventEmitter<TLEventMap> {
     registerExternalContentHandler<T extends TLExternalContent<E>['type'], E>(type: T, handler: ((info: T extends TLExternalContent<E>['type'] ? Extract<TLExternalContent<E>, {
         type: T;
     }> : TLExternalContent<E>) => void) | null): this;
+    registerPermissionHandler<P extends TLPermission>(permission: P, handler: (data?: TLPermissions[P]) => boolean | null | TLRejection | void): () => void;
     // @internal
     _releaseAltKey(): void;
     // @internal
@@ -2772,6 +2784,9 @@ export abstract class OverlayUtil<T extends TLOverlay = TLOverlay> {
     static type: string;
 }
 
+// @public (undocumented)
+export const pagePermissions: readonly ["create-page", "edit-page", "delete-page"];
+
 // @public
 export function parseDeepLinkString(deepLinkString: string): TLDeepLink;
 
@@ -3078,6 +3093,9 @@ export function setRuntimeOverrides(input: Partial<typeof runtime>): void;
 
 // @public (undocumented)
 export function setUserPreferences(user: TLUserPreferences): void;
+
+// @public (undocumented)
+export const shapePermissions: readonly ["create-shapes", "edit-shapes", "delete-shapes"];
 
 // @public (undocumented)
 export abstract class ShapeUtil<Shape extends TLShape = TLShape> {
@@ -4164,6 +4182,11 @@ export interface TLEventMap {
     // (undocumented)
     'before-event': [TLEventInfo];
     // (undocumented)
+    'commit-rejected': [{
+        reason: string;
+        source: 'local' | 'server';
+    }];
+    // (undocumented)
     'confirm-open-link': [{
         url: string;
     }];
@@ -4613,6 +4636,56 @@ export interface TLPerfLongAnimationFrameScript {
 }
 
 // @public (undocumented)
+export type TLPermission = keyof TLPermissions;
+
+// @public
+export interface TLPermissions {
+    'add-comment': {
+        thread?: TLCommentThread;
+    };
+    // (undocumented)
+    'create-page': null;
+    'create-shapes': {
+        shapes: TLCreateShapePartial[];
+    };
+    // (undocumented)
+    'delete-comment': {
+        comment: TLComment;
+    };
+    // (undocumented)
+    'delete-comment-thread': {
+        thread: TLCommentThread;
+    };
+    // (undocumented)
+    'delete-page': {
+        page: TLPage;
+    };
+    // (undocumented)
+    'delete-shapes': {
+        shapes: TLShape[];
+    };
+    // (undocumented)
+    'edit-comment': {
+        comment: TLComment;
+    };
+    // (undocumented)
+    'edit-page': {
+        page: TLPage;
+    };
+    // (undocumented)
+    'edit-shapes': {
+        shapes: TLShape[];
+    };
+    // (undocumented)
+    'react-to-comment': {
+        comment: TLComment;
+    };
+    'resolve-comment-thread': {
+        thread: TLCommentThread;
+    };
+}
+
+// @public (undocumented)
 export type TLPinchEvent = (info: TLPinchEventInfo) => void;
 
 // @public (undocumented)
@@ -4853,6 +4926,7 @@ export interface TLStoreBaseOptions {
     assets?: TLAssetStore;
     defaultName?: string;
     initialData?: SerializedStore<TLRecord>;
+    onBeforeCommit?: TLOnBeforeCommit;
     onMount?(editor: Editor): (() => void) | void;
     snapshot?: Partial<TLEditorSnapshot> | TLStoreSnapshot;
     themes?: Partial<TLThemes>;

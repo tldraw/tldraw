@@ -5,23 +5,14 @@
 ```ts
 
 import { TLComment } from '@tldraw/tlschema';
-import { TLCommentReaction } from '@tldraw/tlschema';
 import { TLCommentThread } from '@tldraw/tlschema';
-import type { TLRecordAuthorizers } from '@tldraw/sync-core';
+import { TLOnBeforeCommit } from '@tldraw/tlschema';
+import { TLRejection } from '@tldraw/tlschema';
+import type { UnknownRecord } from '@tldraw/store';
 
 // @public
-export interface CommentAuthorizerOptions<SessionMeta> {
-    canComment?(session: {
-        isReadonly: boolean;
-        meta: SessionMeta;
-        sessionId: string;
-    }): boolean;
-    canModifyComment?(ctx: CommentModificationAuthContext<SessionMeta>): boolean;
-    getUserId(session: {
-        isReadonly: boolean;
-        meta: SessionMeta;
-        sessionId: string;
-    }): null | string;
+export interface CommentCheckOptions {
+    canModifyComment?(ctx: CommentModificationContext): boolean;
 }
 
 // @public
@@ -37,18 +28,13 @@ export type CommentModification = {
 };
 
 // @public
-export type CommentModificationAuthContext<SessionMeta> = {
+export type CommentModificationContext = {
     readonly ownerId: string;
-    readonly session: {
-        isReadonly: boolean;
-        meta: SessionMeta;
-        sessionId: string;
-    };
     readonly userId: null | string;
 } & CommentModification;
 
 // @public
-export function createCommentAuthorizers<SessionMeta>(opts: CommentAuthorizerOptions<SessionMeta>): TLRecordAuthorizers<TLComment | TLCommentReaction | TLCommentThread, SessionMeta>;
+export function createCommentCheck<R extends UnknownRecord = UnknownRecord>(opts?: CommentCheckOptions): (commit: Parameters<TLOnBeforeCommit<R>>[0]) => null | TLRejection;
 
 // (No @packageDocumentation comment for this package)
 
