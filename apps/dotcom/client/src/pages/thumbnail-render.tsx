@@ -1,3 +1,4 @@
+/* oxlint-disable react/only-export-components -- its own HTML entry, captured headlessly rather than hot-edited */
 import {
 	DEFAULT_THUMBNAIL_WIDTH,
 	MAX_THUMBNAIL_DIMENSION,
@@ -36,6 +37,7 @@ import {
 	getHashForString,
 } from 'tldraw'
 import 'tldraw/tldraw.css'
+import { useFileSnapshotStore } from '../hooks/useFileSnapshotStore'
 import { assetUrls } from '../utils/assetUrls'
 import {
 	getRequestedBounds,
@@ -131,7 +133,8 @@ function sendErrorBeacon(message: string) {
 export type ThumbnailRenderData =
 	| {
 			ok: true
-			token: string
+			/** Absent on a token-free push (the private render worker sends none); present on a pull. */
+			token?: string
 			records: TLRecord[]
 			schema: SerializedSchema
 			renderParams: ThumbnailRenderParams
@@ -151,7 +154,7 @@ declare global {
 
 // The injected script runs after navigation, often after this module has looked, so a one-shot
 // setter catches the assignment. No timer: a push that never lands ends as the capture's timeout,
-// and the worker fetches on the board's next attempt (see markPushTimedOut).
+// and the OG queue retries it like any other.
 function awaitPushedSnapshot(): Promise<ThumbnailPushedSnapshot> {
 	return new Promise((resolve) => {
 		Object.defineProperty(window, THUMBNAIL_RENDER_GLOBAL, {
@@ -172,13 +175,11 @@ function awaitPushedSnapshot(): Promise<ThumbnailPushedSnapshot> {
 /** The render job the URL's token names: the records to draw and how to draw them. */
 export async function acquireThumbnailRenderData(url: URL): Promise<ThumbnailRenderData> {
 	pageTimings.bootAt = performance.now()
-	const token = url.searchParams.get('token')
-	pageTimings.token = token ?? undefined
+	const token = url.searchParams.get('token') ?? undefined
+	pageTimings.token = token
 
-	if (!token) {
-		return { ok: false, message: 'Missing render token' }
-	}
-
+	// Push first: a pushed render carries its records in the page, so it needs no token — the private
+	// render worker sends none. The token, when present, is only for the timings/error beacon.
 	const pushed =
 		window[THUMBNAIL_RENDER_GLOBAL] ??
 		(url.searchParams.get(THUMBNAIL_RENDER_PUSH_PARAM) === '1' ? await awaitPushedSnapshot() : null)
@@ -192,6 +193,11 @@ export async function acquireThumbnailRenderData(url: URL): Promise<ThumbnailRen
 			schema: pushed.schema,
 			renderParams: pushed.renderParams,
 		}
+	}
+
+	// Pull path: the page fetches its records with the token, so here a token is required.
+	if (!token) {
+		return { ok: false, message: 'Missing render token' }
 	}
 
 	const result = await fetch(
@@ -250,6 +256,7 @@ function ThumbnailRenderPage({
 		}),
 		[schema, records]
 	)
+	const store = useFileSnapshotStore(snapshot, embedShapeUtils, renderAssetStore)
 
 	// Once the export is ready it's shown as a full-viewport <img>, so the worker's Browser Rendering
 	// screenshot captures the exact editor.toImage output rather than the live editor canvas. An
@@ -275,10 +282,9 @@ function ThumbnailRenderPage({
 			<Tldraw
 				hideUi
 				assetUrls={assetUrls}
-				assets={renderAssetStore}
 				shapeUtils={embedShapeUtils}
 				components={{ ErrorFallback: ThumbnailRenderCrash }}
-				snapshot={snapshot}
+				store={store}
 				onMount={(editor) => {
 					pageTimings.mountAt = performance.now()
 					editor.user.updateUserPreferences({ colorScheme: theme })

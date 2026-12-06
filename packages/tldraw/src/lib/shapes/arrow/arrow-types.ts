@@ -17,6 +17,7 @@ export interface ArrowShapeUtilDisplayValues {
 	patternFillFallbackColor: string
 	labelColor: string
 	labelFontFamily: string
+	labelCheckboxStyle: Record<string, string> | undefined
 	labelFontSize: number
 	labelLineHeight: number
 	labelPadding: number
@@ -119,8 +120,6 @@ export interface ArrowShapeOptions extends ShapeOptionsWithDisplayValues<
 	 * When creating an arrow, should it bind to the target shape.
 	 */
 	shouldIgnoreTargets(editor: Editor): boolean
-	/** Whether to show the outline of the arrow shape's label (using the same color as the canvas). This helps with overlapping shapes. It does not show up on Safari, where text outline is a performance issues. */
-	readonly showTextOutline: boolean
 }
 
 /** @public */

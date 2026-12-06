@@ -2,6 +2,8 @@ import {
 	McpPageLookup,
 	McpPageRead,
 	TAB_RENDER_DECLINE_REASONS,
+	TAB_RENDER_MAX_EXPORT_TEXT_SHAPES,
+	TAB_RENDER_TEXTLESS_SHAPES_PER_TEXT_SHAPE,
 	TabRenderApplyOpsRequest,
 	TabRenderReply,
 	TabRenderRequest,
@@ -9,7 +11,12 @@ import {
 } from '@tldraw/dotcom-shared'
 import { notFound } from '@tldraw/worker-shared'
 import { IRequest } from 'itty-router'
-import { MAX_TAB_RENDER_SESSIONS, TabRenderOutcome } from '../../tabRenderBroker'
+import {
+	MAX_TAB_RENDER_SESSIONS,
+	TabRenderOutcome,
+	TabRenderResponse,
+	TabRenderStats,
+} from '../../tabRenderBroker'
 import { Environment } from '../../types'
 import { writeDataPoint } from '../../utils/analytics'
 import { getRoomDurableObject } from '../../utils/durableObjects'
@@ -27,9 +34,12 @@ import { reportThumbnailError } from './thumbnailShared'
 // answer must only ever reach that owner's own agent. See "Working in an open tab" in
 // browser-run-thumbnails.md.
 
-interface TabRenderContext {
+export interface TabRenderContext {
 	request: Request
 	ctx: ExecutionContext | undefined
+	/** The tool the job is for and the calling client's family, both bounded, for telemetry. */
+	tool: string
+	client: string
 }
 
 /** What a tab produced, or a message for the model and a bounded code for telemetry. */
@@ -43,15 +53,25 @@ async function runInOpenTab<S extends TabRenderOutcome['status']>(
 	userId: string,
 	job: TabRenderRequest,
 	expected: readonly S[],
-	{ request, ctx }: TabRenderContext
+	context: TabRenderContext
 ): Promise<TabRenderResult<Extract<TabRenderOutcome, { status: S }>>> {
+	const { request, ctx } = context
 	const startedAt = Date.now()
 	let result: TabRenderOutcome | { status: 'error' }
 	try {
 		const jobIds = await mintTabRenderJobIds(env, fileId, MAX_TAB_RENDER_SESSIONS)
-		result = await getRoomDurableObject(env, fileId).requestTabRender(userId, job, jobIds)
+		const response: TabRenderResponse = await getRoomDurableObject(env, fileId).requestTabRender(
+			userId,
+			job,
+			jobIds
+		)
+		const { stats, ...outcome } = response
+		result = outcome as TabRenderOutcome
 		const reason = result.status === 'declined' ? result.reason : 'none'
-		writeTabRenderTelemetry(env, job.mode, result.status, reason, Date.now() - startedAt)
+		writeTabRenderTelemetry(env, context, job.mode, result.status, reason, {
+			durationMs: Date.now() - startedAt,
+			stats,
+		})
 	} catch (error) {
 		reportThumbnailError(error, {
 			ctx,
@@ -60,7 +80,9 @@ async function runInOpenTab<S extends TabRenderOutcome['status']>(
 			surface: 'mcp_tab_render',
 			extras: { mode: job.mode },
 		})
-		writeTabRenderTelemetry(env, job.mode, 'error', 'none', Date.now() - startedAt)
+		writeTabRenderTelemetry(env, context, job.mode, 'error', 'none', {
+			durationMs: Date.now() - startedAt,
+		})
 		result = { status: 'error' }
 	}
 	if ((expected as readonly string[]).includes(result.status)) {
@@ -69,20 +91,52 @@ async function runInOpenTab<S extends TabRenderOutcome['status']>(
 	return { ok: false, ...describeFailure(result, job.mode, boardUrlOf(env, request, fileId)) }
 }
 
-// Outcome and reason are closed vocabularies, with no board or user identity, like the rest of this
-// pipeline.
+// Every blob is a closed vocabulary, with no board or user identity, like the rest of this pipeline.
+// Tool and client are appended, so the positions the dashboard already reads don't shift.
+//
+// The doubles after the total are where the time went (see TabRenderStats), -1 for a stage the job
+// never reached: a room that boots slowly and a tab that answers slowly are different problems.
 function writeTabRenderTelemetry(
 	env: Environment,
+	{ tool, client }: TabRenderContext,
 	mode: TabRenderRequest['mode'],
 	outcome: string,
 	reason: string,
-	durationMs: number
+	{ durationMs, stats }: { durationMs: number; stats?: TabRenderStats }
 ) {
 	writeDataPoint(undefined, env.MEASURE, env, 'mcp_tab_render', {
-		blobs: [`mode:${mode}`, `outcome:${outcome}`, `reason:${reason}`],
-		doubles: [durationMs],
+		blobs: [
+			`mode:${mode}`,
+			`outcome:${outcome}`,
+			`reason:${reason}`,
+			`tool:${tool}`,
+			`client:${client}`,
+		],
+		doubles: [durationMs, stats?.roomMs ?? -1, stats?.ackMs ?? -1, stats?.tabs ?? 0],
 	})
 }
+
+// A reply this route turned away. Nothing else records one: the job it was for just runs out its
+// timeout, so a capture too big to send and a tab that never answered both read as `work_timeout`.
+// Only written once the job id's signature has checked out, so a stranger can't fill the dataset.
+// `job_ended` is routine on reads, where the first tab to answer ends the job for the others.
+function writeTabRenderReplyRefusalTelemetry(
+	env: Environment,
+	refusal: 'no_length' | 'too_large' | 'job_ended' | 'invalid_json' | 'invalid_reply',
+	{
+		status = 'none',
+		bytes = 0,
+	}: { status?: TabRenderReply['status'] | 'none'; bytes?: number } = {}
+) {
+	writeDataPoint(undefined, env.MEASURE, env, 'mcp_tab_render_reply_refusal', {
+		blobs: [`refusal:${refusal}`, `reply:${status}`],
+		doubles: [bytes],
+	})
+}
+
+// A resend without a batchKey makes new shapes, so the agent must check first or it duplicates them.
+const BEFORE_RESENDING =
+	'To retry, send them again with the same batchKey; without one, check the board before sending them again.'
 
 const DECLINE_MESSAGES: Record<(typeof TAB_RENDER_DECLINE_REASONS)[number], string> = {
 	editor_not_ready: 'The board is still loading in the browser tab. Try again in a moment.',
@@ -92,17 +146,22 @@ const DECLINE_MESSAGES: Record<(typeof TAB_RENDER_DECLINE_REASONS)[number], stri
 		'The browser tab is showing a different page, and this only works on the page in view. Ask the user to switch to that page, then try again.',
 	shapes_missing:
 		'Those shapes are no longer on the page. Call get_page_info for the current clusters.',
-	too_many_shapes:
-		'That is too many shapes to capture at once without interrupting the user. Ask for fewer clusters.',
+	too_many_shapes: `Those clusters are too much to draw at once without interrupting the user: one screenshot fits about ${TAB_RENDER_MAX_EXPORT_TEXT_SHAPES} shapes with text, or ${TAB_RENDER_MAX_EXPORT_TEXT_SHAPES * TAB_RENDER_TEXTLESS_SHAPES_PER_TEXT_SHAPE} without. Ask for fewer clusters.`,
 	busy: 'The user is busy in the browser tab. Try again in a moment.',
-	export_timed_out:
-		'The picture took too long to draw, usually while images load. Try again in a moment.',
+	// Retrying the same call usually times out again, and a smaller image draws faster.
+	export_timed_out: 'The picture took too long to draw. Ask for it again with a smaller size.',
 	invalid_ops: 'The batch is invalid and nothing was applied.',
 	read_only: 'You have view-only access to this board, so it cannot be edited.',
 	tab_hidden:
 		'The board is open, but not in the tab the user is looking at, so nothing was done. Ask the user to switch to the board, then try again.',
-	apply_failed:
-		'The browser tab hit an error partway through, so these ops may or may not have applied. Check the board before sending them again.',
+	apply_failed: `The browser tab hit an error partway through, so these ops may or may not have applied. ${BEFORE_RESENDING}`,
+	unconfirmed: `The browser tab applied these ops, but the server has not confirmed them yet, so these ops may or may not have applied. ${BEFORE_RESENDING}`,
+	already_applied:
+		'A batch with this batchKey has already been applied, so nothing was done. Use a new batchKey for new work.',
+	batch_unresolved:
+		'The first attempt at this batch is in a browser tab that cannot be reached right now, and that tab may still send it, so it was not run again. Ask the user to bring the tab with this board back, then try again with the same batchKey. Do not send these ops with a new batchKey: if the first attempt lands later, they would apply twice. Only if the user closed that tab, which loses edits it had not sent, is it safe to send them again with a new batchKey.',
+	batch_key_reused:
+		'This batchKey was already used for different ops, so nothing was done. Use a new batchKey for each batch.',
 	failed: 'The browser tab could not do that. Try again in a moment.',
 }
 
@@ -123,6 +182,11 @@ function describeFailure(
 			return {
 				message: `This board is not open in a browser tab, and this tool works through the user's open tab. Ask the user to open ${boardUrl} and keep it open, then try again.`,
 				reason: 'tab_not_open',
+			}
+		case 'tab_suspended':
+			return {
+				message: `The browser suspended the tab with ${boardUrl} open, which it does to tabs left in the background, so nothing was done. Ask the user to click on that tab, then try again.`,
+				reason: 'tab_suspended',
 			}
 		case 'reload_needed':
 			return {
@@ -159,8 +223,7 @@ const NOT_REACHED_MESSAGE = 'The board could not be reached. Try again in a mome
 // telling the agent nothing happened is how it lands twice.
 function mayHaveApplied(status: string) {
 	return {
-		message:
-			'The browser tab did not report back, so these ops may or may not have applied. Check the board before sending them again.',
+		message: `The browser tab did not report back, so these ops may or may not have applied. ${BEFORE_RESENDING}`,
 		reason: `tab_${status}`,
 	}
 }
@@ -258,7 +321,7 @@ export function applyOpsInOpenTab(
 export async function readBoardUsers(
 	env: Environment,
 	fileId: string,
-	{ request }: TabRenderContext
+	{ request }: Pick<TabRenderContext, 'request'>
 ): Promise<TabRenderResult<ReturnType<typeof getBoardUsers>>> {
 	const result = await getRoomDurableObject(env, fileId).getMcpBoardUsers()
 	if (result.status === 'room_timeout') {
@@ -418,26 +481,35 @@ export async function postTabRenderReply(request: IRequest, env: Environment): P
 	if (!(await isTabRenderJobIdFor(env, roomId, jobId))) return notFound()
 
 	const length = Number(request.headers.get('content-length'))
-	if (!length) return Response.json({ error: true, message: 'Length required' }, { status: 411 })
+	if (!length) {
+		writeTabRenderReplyRefusalTelemetry(env, 'no_length')
+		return Response.json({ error: true, message: 'Length required' }, { status: 411 })
+	}
 	if (length > MAX_TAB_RENDER_REPLY_BYTES) {
+		writeTabRenderReplyRefusalTelemetry(env, 'too_large', { bytes: length })
 		return Response.json({ error: true, message: 'Reply too large' }, { status: 413 })
 	}
 
 	const room = getRoomDurableObject(env, roomId)
-	if (!(await room.hasTabRenderJob(jobId))) return notFound()
+	if (!(await room.hasTabRenderJob(jobId))) {
+		writeTabRenderReplyRefusalTelemetry(env, 'job_ended', { bytes: length })
+		return notFound()
+	}
 
 	let parsed: unknown
 	try {
 		parsed = await request.json()
 	} catch {
+		writeTabRenderReplyRefusalTelemetry(env, 'invalid_json', { bytes: length })
 		return Response.json({ error: true, message: 'Invalid JSON body' }, { status: 400 })
 	}
 	const reply = parseTabRenderReply(parsed)
 	if (!reply) {
+		writeTabRenderReplyRefusalTelemetry(env, 'invalid_reply', { bytes: length })
 		return Response.json({ error: true, message: 'Invalid reply' }, { status: 400 })
 	}
 
-	return (await room.receiveTabRenderReply(jobId, reply))
-		? Response.json({ error: false })
-		: notFound()
+	if (await room.receiveTabRenderReply(jobId, reply)) return Response.json({ error: false })
+	writeTabRenderReplyRefusalTelemetry(env, 'job_ended', { status: reply.status, bytes: length })
+	return notFound()
 }

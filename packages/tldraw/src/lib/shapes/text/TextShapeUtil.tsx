@@ -20,13 +20,20 @@ import {
 	toRichText,
 	useColorMode,
 	useEditor,
+	useValue,
 } from '@tldraw/editor'
 import { useCallback } from 'react'
 import {
 	renderHtmlFromRichTextForMeasurement,
 	renderPlaintextFromRichText,
 } from '../../utils/text/richText'
-import { FONT_SIZES, TEXT_PROPS, getFontFamily } from '../shared/default-shape-constants'
+import {
+	FONT_SIZES,
+	TEXT_PROPS,
+	STANDARD_CHECKBOX_STYLE,
+	getFontCheckboxStyle,
+	getFontFamily,
+} from '../shared/default-shape-constants'
 import { getThemeFontFaces } from '../shared/defaultFonts'
 import { ShapeOptionsWithDisplayValues, getDisplayValues } from '../shared/getDisplayValues'
 import { RichTextLabel, RichTextSVG } from '../shared/RichTextLabel'
@@ -53,6 +60,7 @@ const sizeCache = createComputedCache(
 export interface TextShapeUtilDisplayValues {
 	color: string
 	fontFamily: string
+	checkboxStyle: Record<string, string> | undefined
 	fontSize: number
 	lineHeight: number
 	fontWeight: string
@@ -67,8 +75,6 @@ export interface TextShapeOptions extends ShapeOptionsWithDisplayValues<
 > {
 	/** How much addition padding should be added to the horizontal geometry of the shape when binding to an arrow? */
 	extraArrowHorizontalPadding: number
-	/** Whether to show the outline of the text shape (using the same color as the canvas). This helps with overlapping shapes. It does not show up on Safari, where text outline is a performance issues. */
-	showTextOutline: boolean
 }
 
 /** @public */
@@ -79,12 +85,12 @@ export class TextShapeUtil extends ShapeUtil<TLTextShape> {
 
 	override options: TextShapeOptions = {
 		extraArrowHorizontalPadding: 10,
-		showTextOutline: true,
 		getDefaultDisplayValues(_editor, shape, theme, colorMode): TextShapeUtilDisplayValues {
 			const { color, font, size } = shape.props
 			return {
 				color: getColorValue(theme.colors[colorMode], color, 'solid'),
 				fontFamily: getFontFamily(theme, font),
+				checkboxStyle: getFontCheckboxStyle(theme, font) ?? STANDARD_CHECKBOX_STYLE,
 				fontSize: theme.fontSize * FONT_SIZES[size],
 				lineHeight: theme.lineHeight,
 				fontWeight: TEXT_PROPS.fontWeight,
@@ -164,7 +170,10 @@ export class TextShapeUtil extends ShapeUtil<TLTextShape> {
 		} = shape
 
 		const { width, height } = this.getMinDimensions(shape)
-		const isSelected = shape.id === this.editor.getOnlySelectedShapeId()
+		const isSelected = useValue('isSelected', () => id === this.editor.getOnlySelectedShapeId(), [
+			this.editor,
+			id,
+		])
 		const colorMode = useColorMode()
 		const dv = getDisplayValues(this, shape, colorMode)
 		const handleKeyDown = useTextShapeKeydownHandler(id)
@@ -175,6 +184,7 @@ export class TextShapeUtil extends ShapeUtil<TLTextShape> {
 				classNamePrefix="tl-text-shape"
 				type="text"
 				fontFamily={dv.fontFamily}
+				checkboxStyle={dv.checkboxStyle}
 				fontSize={dv.fontSize}
 				lineHeight={dv.lineHeight}
 				textAlign={textAlign === 'middle' ? 'center' : textAlign}
@@ -184,7 +194,6 @@ export class TextShapeUtil extends ShapeUtil<TLTextShape> {
 				isSelected={isSelected}
 				textWidth={width}
 				textHeight={height}
-				showTextOutline={this.options.showTextOutline}
 				style={{
 					transform: `scale(${scale})`,
 					transformOrigin: 'top left',
@@ -224,6 +233,7 @@ export class TextShapeUtil extends ShapeUtil<TLTextShape> {
 			<RichTextSVG
 				fontSize={dv.fontSize}
 				fontFamily={dv.fontFamily}
+				checkboxStyle={dv.checkboxStyle}
 				lineHeight={dv.lineHeight}
 				textAlign={shape.props.textAlign === 'middle' ? 'center' : shape.props.textAlign}
 				verticalAlign="middle"
@@ -231,7 +241,6 @@ export class TextShapeUtil extends ShapeUtil<TLTextShape> {
 				labelColor={dv.color}
 				bounds={exportBounds}
 				padding={inkMargin}
-				showTextOutline={this.options.showTextOutline}
 			/>
 		)
 	}

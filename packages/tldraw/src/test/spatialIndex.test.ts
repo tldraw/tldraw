@@ -185,7 +185,7 @@ describe('SpatialIndexManager - bounds epoch', () => {
 })
 
 describe('SpatialIndexManager - orphaned shapes', () => {
-	it('drops a child when its frame is removed without it', () => {
+	it('drops a child when a peer removes only its frame', () => {
 		const frame = createShapeId('frame')
 		const child = createShapeId('child')
 		editor.createShapes([
@@ -194,11 +194,52 @@ describe('SpatialIndexManager - orphaned shapes', () => {
 		])
 		const bounds = new Box(-1, -1, 202, 202)
 		expect(editor.getShapeIdsInsideBounds(bounds)).toEqual(new Set([frame, child]))
+		expect(editor.getCurrentPageShapeIds()).toEqual(new Set([frame, child]))
 
-		editor.store.remove([frame])
+		editor.store.mergeRemoteChanges(() => editor.store.remove([frame]))
 
 		expect(editor.store.has(child)).toBe(true)
+		expect(editor.getCurrentPageShapeIds()).toEqual(new Set())
 		expect(editor.getShapeIdsInsideBounds(bounds)).toEqual(new Set())
+
+		editor.updateTheme({ ...editor.getTheme('default')!, fontSize: 64 })
+		expect(editor.getShapeIdsInsideBounds(bounds)).toEqual(new Set())
+	})
+
+	it('culls an offscreen child when its missing frame arrives', () => {
+		const frame = createShapeId('frame')
+		const child = createShapeId('child')
+		editor.createShapes([
+			{ id: child, type: 'geo', props: { fill: 'solid' } },
+			...Array.from({ length: 10 }, (_, i) => ({ type: 'geo' as const, x: i * 100 })),
+		])
+		editor.store.mergeRemoteChanges(() => {
+			editor.store.put([{ ...editor.getShape(child)!, parentId: frame }])
+		})
+		const point = { x: 5050, y: 50 }
+		expect(editor.getShapeAtPoint(point, { renderingOnly: true })).toBeUndefined()
+		expect(editor.getCurrentPageShapeIds().has(child)).toBe(false)
+
+		editor.createShape({ id: frame, type: 'frame', x: 5000, props: { w: 200, h: 200 } })
+
+		expect(editor.getShapeAtPoint(point)?.id).toBe(child)
+		expect(editor.getShapeAtPoint(point, { renderingOnly: true })).toBeUndefined()
+		expect(editor.getCurrentPageShapeIds().has(child)).toBe(true)
+	})
+
+	it('keeps a child in the index across rebuilds when its frame arrives later', () => {
+		const frame = createShapeId('frame')
+		const child = createShapeId('child')
+		const bounds = new Box(-1, -1, 202, 202)
+		editor.createShape({ id: child, type: 'geo', props: { w: 100, h: 100 } })
+		editor.store.put([{ ...editor.getShape(child)!, parentId: frame }])
+		expect(editor.getShapeIdsInsideBounds(bounds)).toEqual(new Set())
+
+		editor.createShape({ id: frame, type: 'frame', props: { w: 200, h: 200 } })
+		expect(editor.getShapeIdsInsideBounds(bounds)).toEqual(new Set([frame, child]))
+
+		editor.updateTheme({ ...editor.getTheme('default')!, fontSize: 64 })
+		expect(editor.getShapeIdsInsideBounds(bounds)).toEqual(new Set([frame, child]))
 	})
 })
 

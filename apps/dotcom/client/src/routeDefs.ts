@@ -7,6 +7,7 @@ export interface TlaRouteHandle {
 }
 
 export const ROUTES = {
+	perf: '/perf',
 	tlaOptIn: '/preview',
 
 	tlaRoot: `/`,
@@ -19,6 +20,7 @@ export const ROUTES = {
 	tlaPublish: `/p/:fileSlug`,
 	tlaImport: `/import`,
 	tlaInvite: `/invite/:token`,
+	tlaSignIn: `/sign-in`,
 	tlaSsoCallback: `/sso-callback`,
 	tlaOAuthConsent: `/oauth-consent`,
 	// Legacy routes

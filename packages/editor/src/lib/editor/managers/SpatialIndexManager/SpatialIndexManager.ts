@@ -5,34 +5,16 @@ import {
 	isUninitialized,
 	unsafe__withoutCapture,
 } from '@tldraw/state'
-import { TLShapeId, isShape } from '@tldraw/tlschema'
-import { Box } from '../../../primitives/Box'
+import { TLShapeId } from '@tldraw/tlschema'
+import type { Box } from '../../../primitives/Box'
 import type { Editor } from '../../Editor'
 import type { ShapesWithDirtyBounds } from './getShapesWithDirtyBounds'
 import { RBushIndex, type SpatialElement } from './RBushIndex'
 import { getShapeBoundsChangesSince } from './shapeBoundsChanges'
 
 /**
- * Manages spatial indexing for efficient shape location queries.
- *
- * Uses an R-tree (via RBush) to enable O(log n) spatial queries instead of O(n) iteration.
- * Derived-bounds changes (arrows following bound shapes, groups resizing with children) are
- * tracked structurally: each record diff is expanded into a dirty set covering the changed
- * shapes' descendants, ancestors, and binding partners, and only those shapes' bounds are
- * rechecked — O(affected) per update instead of O(page).
- *
- * Key features:
- * - Incremental updates from the shared dirty-bounds changes (see `getShapeBoundsChangesSince`)
- * - Dirty-set expansion via parent/child and binding relationships
- * - Per-page index (rebuilds on page change, theme change and font load)
- * - Optimized for viewport culling queries
- *
- * Known limitation: a custom shape whose geometry reads other shapes outside the
- * parent/child and binding relationships is not rechecked when those shapes change.
- * Core shapes only depend on other shapes via bindings (arrows) and parent/child
- * relationships (groups), which are both covered. This narrows the previous
- * approach, which rechecked every indexed shape on every update and so happened to
- * cover such shapes; the structural expansion trades that for O(affected) updates.
+ * Indexes page-space bounds in an R-tree for hit testing and culling. See
+ * `getShapesWithDirtyBounds` for which geometry dependencies are tracked.
  *
  * @internal
  */
@@ -66,20 +48,19 @@ export class SpatialIndexManager {
 		this.rbush.clear()
 
 		const elements: SpatialElement[] = []
-		for (const shape of this.editor.getCurrentPageShapes()) {
-			const bounds = this.editor.getShapePageBounds(shape.id)
+		for (const id of this.editor.getCurrentPageShapeIds()) {
+			const bounds = this.editor.getShapePageBounds(id)
 			if (bounds && bounds.isValid()) {
 				elements.push({
 					minX: bounds.minX,
 					minY: bounds.minY,
 					maxX: bounds.maxX,
 					maxY: bounds.maxY,
-					id: shape.id,
+					id,
 				})
 			}
 		}
 
-		// Bulk load for efficiency
 		this.rbush.bulkLoad(elements)
 	}
 
@@ -102,9 +83,7 @@ export class SpatialIndexManager {
 			// a later one; its pending removal means the indexed bounds no
 			// longer count.
 			const indexedElement = pendingRemoves.has(id) ? undefined : this.rbush.getElement(id)
-			const record = this.editor.store.unsafeGetWithoutCapture(id)
-
-			if (!record || !isShape(record) || this.editor.getAncestorPageId(record) !== currentPageId) {
+			if (this.editor.getAncestorPageId(id) !== currentPageId) {
 				if (this.rbush.has(id)) {
 					pendingRemoves.add(id)
 				}
@@ -147,12 +126,6 @@ export class SpatialIndexManager {
 	 * Get shape IDs within the given bounds.
 	 * Optimized for viewport culling queries.
 	 *
-	 * Note: Results are unordered. If you need z-order, combine with sorted shapes:
-	 * ```ts
-	 * const candidates = editor.spatialIndex.getShapeIdsInsideBounds(bounds)
-	 * const sorted = editor.getCurrentPageShapesSorted().filter(s => candidates.has(s.id))
-	 * ```
-	 *
 	 * @param bounds - The bounds to search within
 	 * @returns Unordered set of shape IDs within the bounds
 	 *
@@ -160,18 +133,17 @@ export class SpatialIndexManager {
 	 */
 	getShapeIdsInsideBounds(bounds: Box): Set<TLShapeId> {
 		this.spatialIndexComputed.get()
-		return this.rbush.search(bounds)
+		return this.rbush.search({
+			minX: bounds.minX,
+			minY: bounds.minY,
+			maxX: bounds.maxX,
+			maxY: bounds.maxY,
+		})
 	}
 
 	/**
 	 * Get shape IDs at a point (with optional margin).
 	 * Creates a small bounding box around the point and searches the spatial index.
-	 *
-	 * Note: Results are unordered. If you need z-order, combine with sorted shapes:
-	 * ```ts
-	 * const candidates = editor.spatialIndex.getShapeIdsAtPoint(point, margin)
-	 * const sorted = editor.getCurrentPageShapesSorted().filter(s => candidates.has(s.id))
-	 * ```
 	 *
 	 * @param point - The point to search at
 	 * @param margin - The margin around the point to search (default: 0)
@@ -181,7 +153,12 @@ export class SpatialIndexManager {
 	 */
 	getShapeIdsAtPoint(point: { x: number; y: number }, margin = 0): Set<TLShapeId> {
 		this.spatialIndexComputed.get()
-		return this.rbush.search(new Box(point.x - margin, point.y - margin, margin * 2, margin * 2))
+		return this.rbush.search({
+			minX: point.x - margin,
+			minY: point.y - margin,
+			maxX: point.x + margin,
+			maxY: point.y + margin,
+		})
 	}
 
 	/**

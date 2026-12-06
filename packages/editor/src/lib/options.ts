@@ -95,7 +95,6 @@ export interface TldrawOptions {
 	readonly coarseHandleRadius: number
 	readonly handleRadius: number
 	readonly longPressDurationMs: number
-	readonly textShadowLod: number
 	readonly adjacentShapeMargin: number
 	readonly flattenImageBoundsExpand: number
 	readonly flattenImageBoundsPadding: number
@@ -211,6 +210,21 @@ export interface TldrawOptions {
 	 */
 	readonly quickZoomPreservesScreenBounds: boolean
 	/**
+	 * Url protocols that tldraw's `openLink` opens without asking, such as `'vscode:'`. Links with
+	 * any other protocol ask the user first. This can only relax the prompt: links that
+	 * `T.linkUrl` rejects, such as `javascript:`, are always blocked. Relative links always open.
+	 *
+	 * @example
+	 * ```tsx
+	 * // Also trust links into ChatGPT
+	 * <Tldraw options={{ trustedLinkProtocols: [...defaultTldrawOptions.trustedLinkProtocols, 'chatgpt:'] }} />
+	 *
+	 * // Ask before opening any link that isn't a web or email link
+	 * <Tldraw options={{ trustedLinkProtocols: ['http:', 'https:', 'mailto:'] }} />
+	 * ```
+	 */
+	readonly trustedLinkProtocols: readonly string[]
+	/**
 	 * Called before content is written to the clipboard during a copy or cut operation.
 	 * Receives the serialized content (shapes, bindings, assets) and can filter or transform
 	 * it before it reaches the clipboard.
@@ -323,7 +337,6 @@ export const defaultTldrawOptions = {
 	coarseHandleRadius: 20,
 	handleRadius: 12,
 	longPressDurationMs: 500,
-	textShadowLod: 0.35,
 	adjacentShapeMargin: 10,
 	flattenImageBoundsExpand: 64,
 	flattenImageBoundsPadding: 16,
@@ -349,6 +362,28 @@ export const defaultTldrawOptions = {
 	text: {},
 	deepLinks: undefined,
 	quickZoomPreservesScreenBounds: true,
+	// Only decides whether we ask before opening, so it can change in any release. Don't move it
+	// into `T.linkUrl`: every client and the sync server validate stored urls with that, so changing
+	// what it accepts breaks shared boards between versions.
+	trustedLinkProtocols: [
+		'http:',
+		'https:',
+		'mailto:',
+		'claude:',
+		'codex:',
+		'cursor:',
+		'discord:',
+		'figma:',
+		'jetbrains:',
+		'linear:',
+		'notion:',
+		'obsidian:',
+		'slack:',
+		'spotify:',
+		'vscode:',
+		'windsurf:',
+		'zed:',
+	],
 	onBeforeCopyToClipboard: undefined,
 	onBeforePasteFromClipboard: undefined,
 	onClipboardPasteRaw: undefined,

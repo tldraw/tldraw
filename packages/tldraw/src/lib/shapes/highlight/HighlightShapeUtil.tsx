@@ -170,21 +170,8 @@ export class HighlightShapeUtil extends ShapeUtil<TLHighlightShape> {
 		const zoomLevel = this.editor.getEfficientZoomLevel()
 		const forceSolid = strokeWidth / zoomLevel < 1.5
 
-		const { strokePoints, sw } = getHighlightStrokePoints(shape, strokeWidth, forceSolid)
-		const allPointsFromSegments = getPointsFromDrawSegments(
-			shape.props.segments,
-			shape.props.scaleX,
-			shape.props.scaleY
-		)
-
-		let strokePath
-		if (strokePoints.length < 2) {
-			strokePath = getIndicatorDot(allPointsFromSegments[0] ?? { x: 0, y: 0 }, sw)
-		} else {
-			strokePath = getSvgPathFromStrokePoints(strokePoints, false)
-		}
-
-		return new Path2D(strokePath)
+		const { d, dot, renderedWidth } = getHighlightPath(shape, strokeWidth, forceSolid)
+		return new Path2D(dot ? getDotPath(dot, renderedWidth / 2) : d)
 	}
 
 	override toSvg(shape: TLHighlightShape, ctx: SvgExportContext) {
@@ -252,25 +239,29 @@ export class HighlightShapeUtil extends ShapeUtil<TLHighlightShape> {
 	}
 }
 
-function getShapeDot(point: VecLike) {
-	const r = 0.1
+function getDotPath(point: VecLike, r: number) {
 	return `M ${point.x} ${point.y} m -${r}, 0 a ${r},${r} 0 1,0 ${r * 2},0 a ${r},${r} 0 1,0 -${
 		r * 2
 	},0`
 }
 
-function getIndicatorDot(point: VecLike, sw: number) {
-	const r = sw / 2
-	return `M ${point.x} ${point.y} m -${r}, 0 a ${r},${r} 0 1,0 ${r * 2},0 a ${r},${r} 0 1,0 -${
-		r * 2
-	},0`
-}
+// Undo can retain old shape records, so keep the path shared by both layers and discard the stroke points.
+const highlightPaths = new WeakMap<
+	TLHighlightShape,
+	{
+		strokeWidth: number
+		forceSolid: boolean
+		d: string
+		dot: VecLike | null
+		renderedWidth: number
+	}
+>()
 
-function getHighlightStrokePoints(
-	shape: TLHighlightShape,
-	strokeWidth: number,
-	forceSolid: boolean
-) {
+function getHighlightPath(shape: TLHighlightShape, strokeWidth: number, forceSolid: boolean) {
+	const cached = highlightPaths.get(shape)
+	if (cached && cached.strokeWidth === strokeWidth && cached.forceSolid === forceSolid)
+		return cached
+
 	const allPointsFromSegments = getPointsFromDrawSegments(
 		shape.props.segments,
 		shape.props.scaleX,
@@ -290,7 +281,11 @@ function getHighlightStrokePoints(
 
 	const strokePoints = getStrokePoints(allPointsFromSegments, options)
 
-	return { strokePoints, sw }
+	const dot = strokePoints.length < 2 ? (allPointsFromSegments[0] ?? { x: 0, y: 0 }) : null
+	const d = dot ? getDotPath(dot, 0.1) : getSvgPathFromStrokePoints(strokePoints, false)
+	const path = { strokeWidth, forceSolid, d, dot, renderedWidth: sw }
+	highlightPaths.set(shape, path)
+	return path
 }
 
 function getIsDot(shape: TLHighlightShape) {
@@ -313,37 +308,16 @@ function HighlightRenderer({
 	opacity: number
 	strokeColor: string
 }) {
-	const allPointsFromSegments = getPointsFromDrawSegments(
-		shape.props.segments,
-		shape.props.scaleX,
-		shape.props.scaleY
-	)
-
-	let sw = strokeWidth
-	if (!forceSolid && !shape.props.isPen && allPointsFromSegments.length === 1) {
-		sw += rng(shape.id)() * (sw / 6)
-	}
-
-	const options = getHighlightFreehandSettings({
-		strokeWidth: sw,
-		showAsComplete: shape.props.isComplete || last(shape.props.segments)?.type === 'straight',
-	})
-
-	const strokePoints = getStrokePoints(allPointsFromSegments, options)
-
-	const solidStrokePath =
-		strokePoints.length > 1
-			? getSvgPathFromStrokePoints(strokePoints, false)
-			: getShapeDot(allPointsFromSegments[0] ?? { x: 0, y: 0 })
+	const { d, renderedWidth } = getHighlightPath(shape, strokeWidth, forceSolid)
 
 	return (
 		<path
-			d={solidStrokePath}
+			d={d}
 			strokeLinecap="round"
 			fill="none"
 			pointerEvents="all"
 			stroke={strokeColor}
-			strokeWidth={sw}
+			strokeWidth={renderedWidth}
 			opacity={opacity}
 		/>
 	)

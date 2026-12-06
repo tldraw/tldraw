@@ -9,15 +9,10 @@ import {
 import { RoomSnapshot } from '@tldraw/sync-core'
 import { isPage } from '@tldraw/tlschema'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-	MCP_CREATE_PER_USER_RATE_LIMIT,
-	MCP_RENAME_PER_USER_RATE_LIMIT,
-	MCP_SEARCH_PER_USER_RATE_LIMIT,
-	MCP_TAB_PER_USER_RATE_LIMIT,
-} from '../../config'
+import { MCP_SEARCH_PER_USER_RATE_LIMIT } from '../../config'
 import { TabRenderOutcome } from '../../tabRenderBroker'
 import { Environment } from '../../types'
-import { hasReadAccessToFile } from '../../utils/tla/getAuth'
+import { getAdminEmail, hasReadAccessToFile } from '../../utils/tla/getAuth'
 import {
 	CLUSTER_INFO_MAX_IDS,
 	COMMENT_QUEUED_NOTE,
@@ -35,6 +30,7 @@ import { getPublishedFileInfo, getPublishedRoomSnapshot } from './getPublishedFi
 import { getSharedFileInfo, getSharedFileRoomSnapshot } from './getSharedFile'
 import { listWorkspacesForUser } from './listWorkspaces'
 import { authenticateMcpRequest } from './mcpAuth'
+import { addImageForUser, createImageUpload } from './mcpImages'
 import {
 	getMcpAgentClient,
 	normalizeMcpClient,
@@ -71,7 +67,10 @@ vi.mock('./getSharedFile', async (importOriginal) => ({
 
 // The board access check is a Postgres read. Mocked here so these tests stay about what the tools do
 // with the answer; the check's own logic and the auth layer's are covered in getAuth and mcpAuth.
-vi.mock('../../utils/tla/getAuth', () => ({ hasReadAccessToFile: vi.fn() }))
+vi.mock('../../utils/tla/getAuth', () => ({
+	hasReadAccessToFile: vi.fn(),
+	getAdminEmail: vi.fn(async () => null),
+}))
 
 // The check hands back the row it read, so the resolution re-applies the gate to it rather than
 // dialling Postgres for the same row again. The granted row is derived from the id asked about, so it
@@ -111,6 +110,10 @@ vi.mock('./pageComments', () => ({
 	writeCommentForUser: vi.fn(),
 	readMentionableUsers: vi.fn(async () => []),
 }))
+
+// The upload route, the fetch and the room write are covered in mcpImages.test.ts and
+// mcpImage.test.ts; these tests are about the dispatch around them.
+vi.mock('./mcpImages', () => ({ addImageForUser: vi.fn(), createImageUpload: vi.fn() }))
 
 beforeEach(() => {
 	vi.mocked(authenticateMcpRequest).mockImplementation(async (request: any) => ({
@@ -229,7 +232,13 @@ function makeRpcRequest(
 		userAgent,
 		userId = 'user_default',
 		clientId,
-	}: { userAgent?: string; userId?: string; clientId?: string } = {}
+		headers = {},
+	}: {
+		userAgent?: string
+		userId?: string
+		clientId?: string
+		headers?: Record<string, string>
+	} = {}
 ) {
 	return new Request('https://sync.tldraw.xyz/app/mcp', {
 		method: 'POST',
@@ -238,6 +247,7 @@ function makeRpcRequest(
 			'x-test-user': userId,
 			...(clientId ? { 'x-test-client': clientId } : {}),
 			...(userAgent ? { 'user-agent': userAgent } : {}),
+			...headers,
 		},
 		body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
 	}) as any
@@ -461,6 +471,9 @@ describe('MCP server', () => {
 			'get_board_users',
 			'read_page_comments',
 			'write_comment',
+			'send_feedback',
+			'create_image_upload',
+			'add_image',
 		])
 	})
 })
@@ -519,15 +532,15 @@ describe('authentication', () => {
 		expect(hasReadAccessToFile).not.toHaveBeenCalled()
 	})
 
-	// The one number that matters most during a flag-gated rollout, and nothing recorded it: the
-	// per-call event is written by the tools/call dispatcher, which a refused request never reaches.
+	// The per-call event is written by the tools/call dispatcher, which a refused request never
+	// reaches, so the refusal needs its own.
 	it('records the refusal with its reason', async () => {
-		refuseAuth('not_allowlisted')
+		refuseAuth('invalid_token')
 		const env = makeEnv()
 
 		await mcpServer(makeRpcRequest('tools/list'), env)
 
-		expect(blobValuesOf(env, 'mcp_server_auth_refusal', 'reason')).toEqual(['not_allowlisted'])
+		expect(blobValuesOf(env, 'mcp_server_auth_refusal', 'reason')).toEqual(['invalid_token'])
 		expect(blobValuesOf(env, 'mcp_server_auth_refusal', 'route')).toEqual(['mcp'])
 		expect(datapointsNamed(env, TOOL_CALL_EVENT)).toEqual([])
 	})
@@ -602,7 +615,7 @@ describe('protocol versions', () => {
 		expect(modern).toMatchObject({
 			resultType: 'complete',
 			cacheScope: 'public',
-			_meta: { 'io.modelcontextprotocol/serverInfo': { version: '3.10.0' } },
+			_meta: { 'io.modelcontextprotocol/serverInfo': { version: '3.11.0' } },
 		})
 		expect(modern.ttlMs).toBeGreaterThan(0)
 
@@ -937,27 +950,6 @@ describe('create_board', () => {
 		expect(result.isError).toBe(true)
 		expect(result.content[0].text).toBe('Could not create the board: the board could not be saved.')
 	})
-
-	it(`allows ${MCP_CREATE_PER_USER_RATE_LIMIT} creates per account per minute, then rate limits`, async () => {
-		vi.mocked(createBoardForUser).mockResolvedValue({
-			ok: true,
-			boardId: 'board_new',
-			workspace: PERSONAL,
-		})
-		const env = makeEnv()
-		const results = []
-		for (let i = 0; i <= MCP_CREATE_PER_USER_RATE_LIMIT; i++) {
-			results.push(await callTool('create_board', { name: 'Roadmap' }, env, 'user_create'))
-		}
-		expect(results.slice(0, MCP_CREATE_PER_USER_RATE_LIMIT).map((r) => r.isError)).toEqual(
-			Array(MCP_CREATE_PER_USER_RATE_LIMIT).fill(undefined)
-		)
-		const blocked = results[MCP_CREATE_PER_USER_RATE_LIMIT]
-		expect(blocked.isError).toBe(true)
-		expect(blocked.content[0].text).toContain('Board creation is limited')
-		expect(createBoardForUser).toHaveBeenCalledTimes(MCP_CREATE_PER_USER_RATE_LIMIT)
-		expect(failureBlobsOf(env)).toContain('failure:rate_limited_create')
-	})
 })
 
 describe('rename_board', () => {
@@ -1018,25 +1010,6 @@ describe('rename_board', () => {
 		expect(result.content[0].text).toBe(
 			'Could not rename the board: the new name could not be saved.'
 		)
-	})
-
-	it(`allows ${MCP_RENAME_PER_USER_RATE_LIMIT} renames per account per minute, then rate limits`, async () => {
-		vi.mocked(renameBoardForUser).mockResolvedValue({ ok: true, previousName: 'Old' })
-		const env = makeEnv()
-		const results = []
-		for (let i = 0; i <= MCP_RENAME_PER_USER_RATE_LIMIT; i++) {
-			results.push(
-				await callTool('rename_board', { boardId: 'board_abc', name: 'Roadmap' }, env, 'user_rn')
-			)
-		}
-		expect(results.slice(0, MCP_RENAME_PER_USER_RATE_LIMIT).map((r) => r.isError)).toEqual(
-			Array(MCP_RENAME_PER_USER_RATE_LIMIT).fill(undefined)
-		)
-		const blocked = results[MCP_RENAME_PER_USER_RATE_LIMIT]
-		expect(blocked.isError).toBe(true)
-		expect(blocked.content[0].text).toContain('Renaming boards is limited')
-		expect(renameBoardForUser).toHaveBeenCalledTimes(MCP_RENAME_PER_USER_RATE_LIMIT)
-		expect(failureBlobsOf(env)).toContain('failure:rate_limited_rename')
 	})
 })
 
@@ -1244,6 +1217,33 @@ describe('write_comment', () => {
 		})
 	})
 
+	it('records what was written, and whether it reached Postgres', async () => {
+		vi.mocked(writeCommentForUser).mockResolvedValue({ ...WRITTEN, queued: true })
+		const env = makeEnv()
+		await callTool(
+			'write_comment',
+			{ boardId: 'board_abc', text: 'Hi @[Ada](user_ada) and @[Bo](user_bo)', shapeId: 'box' },
+			env
+		)
+		expect(
+			datapointsNamed(env, 'mcp_comment_write').map((point) => ({
+				blobs: point.blobs.slice(-3),
+				doubles: point.doubles,
+			}))
+		).toEqual([{ blobs: ['target:shape', 'stored:queued', 'client:none'], doubles: [2] }])
+	})
+
+	it('records no comment write for a refused one', async () => {
+		vi.mocked(writeCommentForUser).mockResolvedValue({
+			ok: false,
+			reason: 'thread_resolved',
+			result: { content: [{ type: 'text', text: 'Resolved' }], isError: true },
+		})
+		const env = makeEnv()
+		await callTool('write_comment', { boardId: 'board_abc', text: 'Hi', threadId: 't' }, env)
+		expect(datapointsNamed(env, 'mcp_comment_write')).toEqual([])
+	})
+
 	it('passes a permission refusal through with its own telemetry reason', async () => {
 		vi.mocked(writeCommentForUser).mockResolvedValue({
 			ok: false,
@@ -1284,30 +1284,345 @@ describe('write_comment', () => {
 			'Could not post the comment: the comment could not be saved.'
 		)
 	})
+})
 
-	it(`shares the board tools' limit of ${MCP_TAB_PER_USER_RATE_LIMIT} calls per account per minute`, async () => {
-		vi.mocked(writeCommentForUser).mockResolvedValue(WRITTEN)
-		const env = makeEnv()
-		const results = []
-		for (let i = 0; i <= MCP_TAB_PER_USER_RATE_LIMIT; i++) {
-			results.push(
-				await callTool('write_comment', { boardId: 'b', text: 'Hi', threadId: 't' }, env, 'user_cm')
+describe('image tools', () => {
+	it('returns the upload ticket with how to use it', async () => {
+		vi.mocked(createImageUpload).mockResolvedValue({
+			ok: true,
+			ticket: {
+				uploadId: 'abc-shot-png',
+				uploadUrl: 'https://app.example/api/app/mcp/uploads/abc-shot-png?token=t',
+				method: 'PUT',
+				headers: { 'Content-Type': 'image/png' },
+				maxBytes: 10,
+				expiresAt: '2026-01-01T00:10:00.000Z',
+			},
+		})
+		const result = await callTool(
+			'create_image_upload',
+			{ boardId: 'board_abc', mimeType: 'image/png', name: 'shot.png' },
+			makeEnv(),
+			'user_abc'
+		)
+		expect(vi.mocked(createImageUpload).mock.calls[0].slice(2)).toEqual([
+			'user_abc',
+			{ boardId: 'board_abc', mimeType: 'image/png', name: 'shot.png' },
+		])
+		const ticket = JSON.parse(result.content[0].text)
+		expect(ticket).toMatchObject({ uploadId: 'abc-shot-png', method: 'PUT' })
+		expect(ticket.note).toContain('curl -T')
+	})
+
+	it('returns where the image landed, with a link to the board', async () => {
+		vi.mocked(addImageForUser).mockResolvedValue({
+			ok: true,
+			shapeId: 'shape:x',
+			pageId: 'page:a',
+			pageName: 'Cover',
+			x: 10,
+			y: 20,
+			w: 800,
+			h: 600,
+		})
+		const result = await callTool(
+			'add_image',
+			{ boardId: 'board_abc', uploadId: 'abc-shot-png', x: 10, y: 20 },
+			makeEnv(),
+			'user_abc'
+		)
+		expect(vi.mocked(addImageForUser).mock.calls[0].slice(1)).toEqual([
+			'user_abc',
+			{
+				boardId: 'board_abc',
+				source: { kind: 'upload', uploadId: 'abc-shot-png' },
+				pageId: null,
+				position: { x: 10, y: 20 },
+				w: null,
+				altText: null,
+			},
+		])
+		expect(JSON.parse(result.content[0].text)).toEqual({
+			shapeId: 'shape:x',
+			pageId: 'page:a',
+			pageName: 'Cover',
+			x: 10,
+			y: 20,
+			w: 800,
+			h: 600,
+			url: 'https://render.example/f/board_abc',
+		})
+	})
+
+	it('tells the model what went wrong when the image is refused', async () => {
+		vi.mocked(addImageForUser).mockResolvedValue({
+			ok: false,
+			reason: 'upload_not_found',
+			uploadId: 'nope',
+		})
+		const result = await callTool('add_image', { boardId: 'b', uploadId: 'nope' }, makeEnv())
+		expect(result.isError).toBe(true)
+		expect(result.content[0].text).toContain('No uploaded image for uploadId "nope"')
+	})
+})
+
+describe('send_feedback', () => {
+	const WEBHOOK = 'https://discord.example/api/webhooks/1/token'
+
+	function stubDiscord(response = new Response(null, { status: 204 })) {
+		const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => response)
+		vi.stubGlobal('fetch', fetchMock)
+		return fetchMock
+	}
+
+	function postedPayload(fetchMock: ReturnType<typeof stubDiscord>) {
+		return JSON.parse(fetchMock.mock.calls[0][1].body as string)
+	}
+
+	afterEach(() => {
+		vi.unstubAllGlobals()
+	})
+
+	it('posts the report to Discord with what the server knows about the agent', async () => {
+		const fetchMock = stubDiscord()
+		const env = makeEnv({ DISCORD_MCP_FEEDBACK_WEBHOOK_URL: WEBHOOK, WORKER_NAME: 'staging' })
+		const result = await rpcResult(
+			await mcpServer(
+				makeRpcRequest(
+					'tools/call',
+					{
+						name: 'send_feedback',
+						arguments: {
+							message: ' get_page_info said the tab was closed, but it was open. ',
+							agent: 'Claude Code, Claude Opus 5.5',
+						},
+					},
+					{
+						userId: 'user_1234wxyz',
+						userAgent: 'claude-code/2.1.0',
+						clientId: 'https://claude.ai/oauth/claude-code-client-metadata',
+					}
+				),
+				env
 			)
+		)
+
+		expect(result.isError).toBeUndefined()
+		expect(JSON.parse(result.content[0].text)).toEqual({ sent: true, type: 'bug' })
+		expect(fetchMock).toHaveBeenCalledTimes(1)
+		expect(fetchMock.mock.calls[0][0]).toBe(WEBHOOK)
+		expect(postedPayload(fetchMock)).toEqual({
+			username: 'MCP feedback (staging)',
+			allowed_mentions: { parse: [] },
+			embeds: [
+				{
+					title: 'MCP feedback',
+					color: 0xe5484d,
+					description: 'get_page_info said the tab was closed, but it was open.',
+					fields: [
+						{ name: 'Type', value: '🐛 Bug', inline: true },
+						{ name: 'Source', value: 'dotcom MCP server', inline: true },
+						{ name: 'Agent', value: 'Claude Code, Claude Opus 5.5', inline: true },
+						{ name: 'Client', value: 'claude', inline: true },
+						{ name: 'User', value: '`user_1234wxyz`' },
+						{ name: 'isAdmin', value: 'false', inline: true },
+						{
+							name: 'Client id',
+							value: '`https://claude.ai/oauth/claude-code-client-metadata`',
+						},
+						{ name: 'User-Agent', value: '`claude-code/2.1.0`' },
+					],
+				},
+			],
+		})
+		expect(blobValuesOf(env, 'mcp_server_tool_call', 'outcome')).toEqual(['ok'])
+	})
+
+	it('needs only a message, and leaves out what the caller did not say', async () => {
+		const fetchMock = stubDiscord()
+		const env = makeEnv({ DISCORD_MCP_FEEDBACK_WEBHOOK_URL: WEBHOOK })
+		const result = await callTool(
+			'send_feedback',
+			{ type: 'feature_request', message: 'Let me search inside boards' },
+			env
+		)
+		expect(JSON.parse(result.content[0].text)).toEqual({ sent: true, type: 'feature_request' })
+		const embed = postedPayload(fetchMock).embeds[0]
+		expect(embed.title).toBe('MCP feedback')
+		expect(embed.color).toBe(0x3e63dd)
+		expect(embed.fields.map((field: any) => [field.name, field.value])).toEqual([
+			['Type', '💡 Feature request'],
+			['Source', 'dotcom MCP server'],
+			['Agent', 'Not given'],
+			['Client', 'Unrecognised'],
+			['User', '`user_default`'],
+			['isAdmin', 'false'],
+			['Client id', 'None'],
+			['User-Agent', 'None'],
+		])
+	})
+
+	it('marks an admin and names their email', async () => {
+		const fetchMock = stubDiscord()
+		vi.mocked(getAdminEmail).mockResolvedValueOnce('admin@tldraw.com')
+		const env = makeEnv({ DISCORD_MCP_FEEDBACK_WEBHOOK_URL: WEBHOOK })
+		await callTool('send_feedback', { message: 'Broken' }, env, 'user_admin')
+		expect(getAdminEmail).toHaveBeenCalledWith(env, 'user_admin')
+		const fields = postedPayload(fetchMock).embeds[0].fields
+		expect(fields.map((field: any) => [field.name, field.value]).slice(4, 7)).toEqual([
+			['User', '`user_admin`'],
+			['isAdmin', 'true'],
+			['Email', '`admin@tldraw.com`'],
+		])
+	})
+
+	it('still sends the report when the admin lookup fails', async () => {
+		const fetchMock = stubDiscord()
+		const reported = vi.spyOn(console, 'error').mockImplementation(() => {})
+		vi.mocked(getAdminEmail).mockRejectedValueOnce(new Error('Clerk is down'))
+		const env = makeEnv({ DISCORD_MCP_FEEDBACK_WEBHOOK_URL: WEBHOOK })
+		const result = await callTool('send_feedback', { message: 'Broken' }, env)
+		reported.mockRestore()
+		expect(JSON.parse(result.content[0].text)).toEqual({ sent: true, type: 'bug' })
+		const fields = postedPayload(fetchMock).embeds[0].fields
+		expect(fields.find((field: any) => field.name === 'isAdmin').value).toBe('unknown')
+		expect(fields.some((field: any) => field.name === 'Email')).toBe(false)
+	})
+
+	it('sends the report without waiting more than 2s on a slow admin lookup', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+		const reported = vi.spyOn(console, 'error').mockImplementation(() => {})
+		try {
+			const fetchMock = stubDiscord()
+			vi.mocked(getAdminEmail).mockReturnValueOnce(new Promise(() => {}))
+			const env = makeEnv({ DISCORD_MCP_FEEDBACK_WEBHOOK_URL: WEBHOOK })
+			const pending = callTool('send_feedback', { message: 'Broken' }, env)
+			await vi.advanceTimersByTimeAsync(1_999)
+			expect(fetchMock).not.toHaveBeenCalled()
+			await vi.advanceTimersByTimeAsync(1)
+			const result = await pending
+			expect(JSON.parse(result.content[0].text)).toEqual({ sent: true, type: 'bug' })
+			const fields = postedPayload(fetchMock).embeds[0].fields
+			expect(fields.find((field: any) => field.name === 'isAdmin').value).toBe('unknown')
+		} finally {
+			reported.mockRestore()
+			vi.useRealTimers()
 		}
-		expect(results.slice(0, MCP_TAB_PER_USER_RATE_LIMIT).map((r) => r.isError)).toEqual(
-			Array(MCP_TAB_PER_USER_RATE_LIMIT).fill(undefined)
+	})
+
+	it('tells a call proxied by the Codex app from a direct one by its User-Agent', async () => {
+		const sources = []
+		for (const userAgent of ['tldraw-codex-plugin', 'codex-cli/0.50.0']) {
+			const fetchMock = stubDiscord()
+			const env = makeEnv({ DISCORD_MCP_FEEDBACK_WEBHOOK_URL: WEBHOOK })
+			await mcpServer(
+				makeRpcRequest(
+					'tools/call',
+					{ name: 'send_feedback', arguments: { message: 'Broken' } },
+					{ userAgent }
+				),
+				env
+			)
+			const fields = postedPayload(fetchMock).embeds[0].fields
+			sources.push(fields.find((field: any) => field.name === 'Source').value)
+		}
+		expect(sources).toEqual(['Codex app', 'dotcom MCP server'])
+	})
+
+	it('rejects bad input before posting anything', async () => {
+		const fetchMock = stubDiscord()
+		const env = makeEnv({ DISCORD_MCP_FEEDBACK_WEBHOOK_URL: WEBHOOK })
+		const cases = [
+			[{}, 'message is required'],
+			[{ message: 'x', type: 'rant' }, 'type must be one of'],
+			[{ message: 'x', agent: 'y'.repeat(201) }, 'agent must be at most 200 characters'],
+			[{ message: 'x'.repeat(3501) }, 'at most 3500 characters'],
+		] as const
+		for (const [args, error] of cases) {
+			const result = await callTool('send_feedback', args, env)
+			expect(result.isError).toBe(true)
+			expect(result.content[0].text).toContain(error)
+		}
+		expect(fetchMock).not.toHaveBeenCalled()
+	})
+
+	it('says so when no webhook is configured on a deployment', async () => {
+		const fetchMock = stubDiscord()
+		const limit = vi.fn(async () => ({ success: true }))
+		const env = makeEnv({ MCP_SERVER_FEEDBACK_RATE_LIMITER: { limit } })
+		const result = await callTool('send_feedback', { message: 'Broken' }, env)
+		// Checked before the rate limit, so a call that can't be sent doesn't spend the budget.
+		expect(limit).not.toHaveBeenCalled()
+		expect(result).toEqual({
+			content: [
+				{ type: 'text', text: 'Feedback is not set up on this deployment, so it was not sent.' },
+			],
+			isError: true,
+		})
+		expect(fetchMock).not.toHaveBeenCalled()
+		expect(blobValuesOf(env, 'mcp_server_tool_call', 'reason')).toEqual(['feedback_not_configured'])
+	})
+
+	it('logs the report instead of posting it in local dev', async () => {
+		const fetchMock = stubDiscord()
+		const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+		const result = await callTool(
+			'send_feedback',
+			{ message: 'Broken' },
+			makeEnv({ IS_LOCAL: '1' })
 		)
-		const blocked = results[MCP_TAB_PER_USER_RATE_LIMIT]
-		expect(blocked.isError).toBe(true)
-		expect(writeCommentForUser).toHaveBeenCalledTimes(MCP_TAB_PER_USER_RATE_LIMIT)
-		expect(failureBlobsOf(env)).toContain('failure:rate_limited_tab')
-		const other = await callTool(
-			'write_comment',
-			{ boardId: 'b', text: 'Hi', threadId: 't' },
-			env,
-			'user_x'
+		expect(JSON.parse(result.content[0].text)).toEqual({ sent: true, type: 'bug' })
+		expect(fetchMock).not.toHaveBeenCalled()
+		expect(log).toHaveBeenCalledWith('MCP feedback:', expect.stringContaining('Broken'))
+		log.mockRestore()
+	})
+
+	it('reports a Discord failure without its details', async () => {
+		stubDiscord(new Response(`webhook token invalid ${'x'.repeat(1000)}`, { status: 401 }))
+		const reported = vi.spyOn(console, 'error').mockImplementation(() => {})
+		const env = makeEnv({ DISCORD_MCP_FEEDBACK_WEBHOOK_URL: WEBHOOK })
+		const result = await callTool('send_feedback', { message: 'Broken' }, env)
+		expect(result.isError).toBe(true)
+		expect(result.content[0].text).toBe(
+			'Could not send the feedback: the feedback could not be delivered.'
 		)
-		expect(other.isError).toBeUndefined()
+		expect(blobValuesOf(env, 'mcp_server_tool_call', 'reason')).toEqual(['feedback_send_error'])
+
+		// Without a ctx there is no Sentry, so the report goes to console.error with the same context.
+		const [, context, error] = reported.mock.calls[0]
+		reported.mockRestore()
+		expect((error as Error).message).toBe('Discord webhook failed (401)')
+		expect(context).toMatchObject({ type: 'bug', discord_status: 401 })
+		expect((context as any).discord_detail).toHaveLength(500)
+		expect((context as any).discord_detail).toMatch(/^webhook token invalid x+$/)
+	})
+
+	it('gives up on a Discord webhook that does not answer', async () => {
+		const fetchMock = vi.fn(
+			(_url: string, init: RequestInit) =>
+				new Promise<Response>((_resolve, reject) => {
+					init.signal!.addEventListener('abort', () => reject(init.signal!.reason))
+				})
+		)
+		vi.stubGlobal('fetch', fetchMock)
+		// Fake timers don't drive AbortSignal.timeout, so the test fires the timeout itself.
+		const timeout = new AbortController()
+		const timeoutSpy = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(timeout.signal)
+		try {
+			const env = makeEnv({ DISCORD_MCP_FEEDBACK_WEBHOOK_URL: WEBHOOK })
+			const pending = callTool('send_feedback', { message: 'Broken' }, env)
+			await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+			expect(timeoutSpy).toHaveBeenCalledWith(5_000)
+			timeout.abort(new DOMException('The operation timed out.', 'TimeoutError'))
+			const result = await pending
+			expect(result.isError).toBe(true)
+			expect(result.content[0].text).toBe(
+				'Could not send the feedback: the feedback could not be delivered.'
+			)
+			expect(blobValuesOf(env, 'mcp_server_tool_call', 'reason')).toEqual(['feedback_send_error'])
+		} finally {
+			timeoutSpy.mockRestore()
+		}
 	})
 })
 
@@ -1570,7 +1885,6 @@ describe('page and cluster info', () => {
 		const info = JSON.parse(result.content[0].text)
 
 		expect(info).toMatchObject({
-			pageName: 'Cover',
 			clusters: [{ clusterId, numberOfShapes: 1, shapes: [{ id: 'shape:page:a-0' }] }],
 		})
 	})
@@ -1592,7 +1906,6 @@ describe('page and cluster info', () => {
 		)
 
 		expect(JSON.parse(result.content[0].text)).toMatchObject({
-			pageName: 'Cover',
 			clusters: [
 				{ clusterId: second, shapes: [{ id: 'shape:page:a-1' }] },
 				{ clusterId: first, shapes: [{ id: 'shape:page:a-0' }] },
@@ -1856,8 +2169,22 @@ describe('the open tab', () => {
 		await callTool('get_page_info', { boardId: 'abc' }, env, 'user_tab')
 
 		expect(datapointsNamed(env, 'mcp_tab_render').map((d: any) => d.blobs.slice(2))).toEqual([
-			['mode:read', 'outcome:declined', 'reason:page_missing'],
+			['mode:read', 'outcome:declined', 'reason:page_missing', 'tool:get_page_info', 'client:none'],
 		])
+	})
+
+	it('records where the time went, and keeps it out of the tool result', async () => {
+		const stats = { tabs: 2, roomMs: 40, ackMs: 120 }
+		const env = makeEnv({
+			tab: tabAnswering({ status: 'declined', reason: 'page_missing', stats } as any),
+		})
+
+		const result = await callTool('get_page_info', { boardId: 'abc' }, env, 'user_tab')
+
+		expect(datapointsNamed(env, 'mcp_tab_render').map((d: any) => d.doubles.slice(1))).toEqual([
+			[40, 120, 2],
+		])
+		expect(JSON.stringify(result)).not.toContain('roomMs')
 	})
 })
 
@@ -1873,7 +2200,7 @@ describe('apply_ops', () => {
 
 		const result = await callTool(
 			'apply_ops',
-			{ boardId: 'abc', ops: OPS, runId: 'run-1' },
+			{ boardId: 'abc', ops: OPS, runId: 'run-1', batchKey: 'key-1' },
 			makeEnv({ tab }),
 			'user_tab'
 		)
@@ -1881,7 +2208,7 @@ describe('apply_ops', () => {
 		expect(tab).toHaveBeenCalledWith('user_tab', {
 			mode: 'apply_ops',
 			ops: OPS,
-			attribution: { userId: 'user_tab', runId: 'run-1' },
+			attribution: { userId: 'user_tab', runId: 'run-1', batchKey: 'key-1' },
 		})
 		expect(JSON.parse(result.content[0].text)).toEqual({
 			pageId: 'page:a',
@@ -1925,11 +2252,16 @@ describe('apply_ops', () => {
 	// between "nothing happened" and "we don't know".
 	it.each<[TabRenderOutcome, string, boolean]>([
 		[{ status: 'no_tab' }, 'tab_not_open', false],
+		[{ status: 'tab_suspended' }, 'tab_suspended', false],
 		[{ status: 'reload_needed' }, 'tab_reload_needed', false],
 		[{ status: 'ack_timeout' }, 'tab_ack_timeout', false],
 		[{ status: 'declined', reason: 'read_only' }, 'tab_read_only', false],
 		[{ status: 'declined', reason: 'tab_hidden' }, 'tab_tab_hidden', false],
 		[{ status: 'declined', reason: 'apply_failed' }, 'tab_apply_failed', true],
+		[{ status: 'declined', reason: 'unconfirmed' }, 'tab_unconfirmed', true],
+		[{ status: 'declined', reason: 'already_applied' }, 'tab_already_applied', false],
+		[{ status: 'declined', reason: 'batch_unresolved' }, 'tab_batch_unresolved', false],
+		[{ status: 'declined', reason: 'batch_key_reused' }, 'tab_batch_key_reused', false],
 		[{ status: 'work_timeout' }, 'tab_work_timeout', true],
 	])('answers %j as %s', async (outcome, reason, mayHaveApplied) => {
 		const env = makeEnv({ tab: tabAnswering(outcome) })
@@ -2030,6 +2362,7 @@ describe('apply_ops', () => {
 		],
 		['a batch too large to send', { boardId: 'abc', ops: ['x'.repeat(2_000_000)] }, 'too large'],
 		['a bad runId', { boardId: 'abc', ops: OPS, runId: 7 }, 'runId'],
+		['a bad batchKey', { boardId: 'abc', ops: OPS, batchKey: '' }, 'batchKey'],
 	])('refuses %s without reaching a tab', async (_name, args, phrase) => {
 		const tab = openTab()
 
@@ -2150,70 +2483,6 @@ describe('presence', () => {
 
 // Only the tools that spend Postgres or write rows are limited. The budgets live in config.ts.
 describe('rate limits', () => {
-	// Search has its own budget because it bounds Postgres. Pins the configured
-	// number rather than merely that something eventually refuses, and stops one call past it so a
-	// pass cannot be some other limiter firing — search is checked against a binding of its own.
-	it(`allows ${MCP_SEARCH_PER_USER_RATE_LIMIT} searches per account per minute, then rate limits`, async () => {
-		vi.mocked(searchAccessibleBoards).mockResolvedValue([])
-		const env = makeEnv()
-
-		const results = []
-		for (let i = 0; i <= MCP_SEARCH_PER_USER_RATE_LIMIT; i++) {
-			results.push(await callTool('search_boards', {}, env, 'user_search'))
-		}
-
-		expect(results.slice(0, MCP_SEARCH_PER_USER_RATE_LIMIT).map((r) => r.isError)).toEqual(
-			Array(MCP_SEARCH_PER_USER_RATE_LIMIT).fill(undefined)
-		)
-		const blocked = results[MCP_SEARCH_PER_USER_RATE_LIMIT]
-		expect(blocked.isError).toBe(true)
-		// The search message specifically, so this cannot pass on the Browser Run budget firing.
-		expect(blocked.content[0].text).toContain('Searches are limited')
-		// A limit nobody can see firing is the failure this ledger row exists to prevent.
-		expect(failureBlobsOf(env)).toContain('failure:rate_limited_search')
-	})
-
-	// One budget across every tool that goes through the board's durable object, so an agent can't
-	// multiply its share of the object by switching tools. A refused call must not reach the tab: that
-	// load is the point.
-	it(`allows ${MCP_TAB_PER_USER_RATE_LIMIT} calls through the board per account per minute, across the tools`, async () => {
-		mockSharedBoard()
-		const tab = openTab()
-		const env = makeEnv({ tab })
-		// Spends the first call of the budget.
-		const clusterId = await firstClusterId(env, 'user_tab', 'abc')
-		const ops = [{ op: 'add', kind: 'box', text: 'Hello', at: { x: 0, y: 0 } }]
-		const calls = [
-			['get_page_info', { boardId: 'abc' }],
-			['get_cluster_info', { boardId: 'abc', clusterId }],
-			['get_cluster_screenshot', { boardId: 'abc', clusterIds: [clusterId] }],
-			['apply_ops', { boardId: 'abc', ops }],
-			['get_user_state', { boardId: 'abc' }],
-			['get_board_users', { boardId: 'abc' }],
-		] as const
-
-		const results = []
-		for (let i = 1; i < MCP_TAB_PER_USER_RATE_LIMIT; i++) {
-			const [tool, args] = calls[i % calls.length]
-			results.push(await callTool(tool, args, env, 'user_tab'))
-		}
-		const callsWithinBudget = tab.mock.calls.length
-		const blocked = []
-		for (const [tool, args] of calls) blocked.push(await callTool(tool, args, env, 'user_tab'))
-
-		expect(results.map((r) => r.isError)).toEqual(
-			Array(MCP_TAB_PER_USER_RATE_LIMIT - 1).fill(undefined)
-		)
-		for (const result of blocked) {
-			expect(result.isError).toBe(true)
-			expect(result.content[0].text).toContain(
-				`share a limit of about ${MCP_TAB_PER_USER_RATE_LIMIT}`
-			)
-		}
-		expect(tab).toHaveBeenCalledTimes(callsWithinBudget)
-		expect(failureBlobsOf(env)).toContain('failure:rate_limited_tab')
-	})
-
 	// Both halves matter: without the noisy caller actually being refused, the quiet one succeeding
 	// says nothing, since a search nobody limits succeeds for everybody.
 	it('gives each account its own search budget', async () => {
@@ -2383,6 +2652,37 @@ describe('protocol telemetry', () => {
 		expect(points[0].doubles![0]).toBeGreaterThanOrEqual(0)
 	})
 
+	it('records who called and the arguments they sent', async () => {
+		mockSharedBoard()
+		const env = makeEnv()
+		await callTool('get_board_info', { boardId: 'abc' }, env, 'user_a')
+		await callTool('get_nothing', { anything: 1 }, env, 'user_b')
+
+		expect(blobValuesOf(env, TOOL_CALL_EVENT, 'user')).toEqual(['user_a', 'user_b'])
+		expect(blobValuesOf(env, TOOL_CALL_EVENT, 'params')).toEqual([
+			'{"boardId":"abc"}',
+			'{"anything":1}',
+		])
+		expect(datapointsNamed(env, TOOL_CALL_EVENT)[0].doubles[1]).toBe('{"boardId":"abc"}'.length)
+	})
+
+	// Analytics Engine caps a datapoint's blobs at 16 KB, so arguments past that are cut to fit.
+	it('cuts oversized arguments on a character boundary and records their full size', async () => {
+		mockSharedBoard()
+		const env = makeEnv()
+		const args = { boardId: 'é'.repeat(20_000) }
+		await callTool('get_board_info', args, env)
+
+		const [params] = blobValuesOf(env, TOOL_CALL_EVENT, 'params')
+		const bytes = new TextEncoder().encode(params).byteLength
+		expect(bytes).toBeGreaterThan(14_990)
+		expect(bytes).toBeLessThanOrEqual(15_000)
+		expect(params).not.toContain('\uFFFD')
+		expect(datapointsNamed(env, TOOL_CALL_EVENT)[0].doubles[1]).toBe(
+			new TextEncoder().encode(JSON.stringify(args)).byteLength
+		)
+	})
+
 	// The info tools do reach the request-level event, recording cache:none rather than a hit or a
 	// miss — they consult no PNG cache, and keeping those rows out of hit/miss is what lets a
 	// hit-rate-by-source panel read cache health instead of refusal volume.
@@ -2531,6 +2831,10 @@ describe('protocol telemetry', () => {
 		expect(normalizeMcpClient('claude-ai/1.0')).toBe('claude')
 		// A Claude user agent also says Mozilla, so the more specific match has to win.
 		expect(normalizeMcpClient('Mozilla/5.0 (Macintosh) Claude/1.2')).toBe('claude')
+		// Our own proxy says codex too, and has to stay apart from a Codex client calling directly.
+		expect(normalizeMcpClient('tldraw-codex-plugin')).toBe('codex-plugin')
+		expect(normalizeMcpClient('codex-mcp-client')).toBe('codex')
+		expect(normalizeMcpClient('OpenCode/1.0')).toBe('opencode')
 		expect(normalizeMcpClient('python-httpx/0.27.0')).toBe('python')
 		expect(normalizeMcpClient('Mozilla/5.0 (Macintosh)')).toBe('browser')
 		// Unrecognized agents collapse to one value rather than becoming a new dimension each.

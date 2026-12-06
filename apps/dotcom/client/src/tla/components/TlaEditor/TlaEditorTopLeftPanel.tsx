@@ -1,5 +1,5 @@
 import { CommentsMenuItem } from '@tldraw/commenting'
-import { librariesPanelOpen, toggleLibrariesPanel } from '@tldraw/libraries'
+import { librariesPanelOpen, toggleLibrariesPanel, useLibrariesEnabled } from '@tldraw/libraries'
 import classNames from 'classnames'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useIntl } from 'react-intl'
@@ -7,6 +7,7 @@ import { useParams } from 'react-router-dom'
 import {
 	AccessibilityMenu,
 	ColorSchemeMenu,
+	CommandPaletteMenuItem,
 	DefaultPageMenu,
 	defineMessages,
 	EditSubmenu,
@@ -34,20 +35,24 @@ import {
 	TogglePasteAtCursorItem,
 	ToggleSnapModeItem,
 	ToggleToolLockItem,
+	ToggleTooltipsItem,
 	ToggleWrapModeItem,
 	useDialogs,
 	useEditor,
 	usePassThroughWheelEvents,
 	useTranslation,
+	useUiEvents,
 	useValue,
 	ZoomTo100MenuItem,
 	ZoomToFitMenuItem,
 	ZoomToSelectionMenuItem,
 } from 'tldraw'
+import { getDotDevUrl } from '../../../utils/appOriginLinks'
 import { useApp, useMaybeApp } from '../../hooks/useAppState'
 import { useCurrentFileId } from '../../hooks/useCurrentFileId'
-import { useIsCommentingEnabled } from '../../hooks/useIsCommentingEnabled'
+import { useIsCommentingEnabledForUser } from '../../hooks/useIsCommentingEnabledForUser'
 import { useHasFileAdminRights } from '../../hooks/useIsFileOwner'
+import { useRoomInfo } from '../../hooks/useRoomInfo'
 import { TLAppUiEventSource, useTldrawAppUiEvents } from '../../utils/app-ui-events'
 import { getIsCoarsePointer } from '../../utils/getIsCoarsePointer'
 import { TlaSignInDialog } from '../dialogs/TlaSignInDialog'
@@ -62,17 +67,17 @@ import {
 } from '../menu-items/menu-items'
 import { FileItems, TlaFileMenu } from '../TlaFileMenu/TlaFileMenu'
 import { TlaIcon } from '../TlaIcon/TlaIcon'
+import { useAnonLibrariesOffered } from '../TlaLibraries/useAnonLibrariesOffered'
 import { TlaLogo } from '../TlaLogo/TlaLogo'
-import { sidebarMessages } from '../TlaSidebar/components/TlaSidebarFileLink'
+import { messages as sidebarMessages } from '../TlaSidebar/components/sidebar-shared'
 import { editorMessages } from './editor-messages'
-import { useRoomInfo } from './TlaEditorTopRightPanel'
 import styles from './top.module.css'
 
 /** tldraw's default View submenu plus a "Comments" show/hide toggle (its own group, signed-in
  *  only). Rebuilt here because tldraw's `ViewSubmenu` is a fixed component with no slot to inject
  *  into. */
 function TlaViewSubmenu() {
-	const commentingEnabled = useIsCommentingEnabled()
+	const commentingEnabled = useIsCommentingEnabledForUser()
 	return (
 		<TldrawUiMenuSubmenu id="view" label="menu.view">
 			<TldrawUiMenuGroup id="view-actions">
@@ -140,7 +145,7 @@ function TlaEditorTopLeftPanelAnonymous() {
 	return (
 		<>
 			<ExternalLink
-				to="https://tldraw.dev?utm_source=dotcom&utm_medium=organic&utm_campaign=top-left-logo"
+				to={getDotDevUrl('top-left-logo')}
 				eventName="top-left-logo-clicked"
 				aria-label="tldraw.dev"
 				className={styles.topLeftOfflineLogo}
@@ -169,6 +174,7 @@ function TlaEditorTopLeftPanelAnonymous() {
 					<DefaultPageMenu />
 				</>
 			)}
+			{!app && <LibrariesPanelButton />}
 			<TldrawUiDropdownMenuRoot id={`file-menu-anon`}>
 				<TldrawUiMenuContextProvider type="menu" sourceId="dialog">
 					<TldrawUiDropdownMenuTrigger>
@@ -326,23 +332,29 @@ function TlaEditorTopLeftPanelSignedIn() {
 function LibrariesPanelButton() {
 	const msg = useTranslation()
 	const editor = useEditor()
-	const hasLibraries = !!useMaybeApp()?.libraries
+	const trackEvent = useUiEvents()
+	const librariesEnabled = useLibrariesEnabled()
+	const anonLibrariesOffered = useAnonLibrariesOffered()
+	const hasLibraries = !!useMaybeApp()?.libraries || anonLibrariesOffered
 	const open = useValue('libraries panel open', () => librariesPanelOpen.get(editor), [editor])
 	const label = msg(messages.libraries)
 
-	if (!hasLibraries) return null
+	if (!librariesEnabled || !hasLibraries) return null
 
 	return (
 		<TldrawUiButton
 			type="icon"
-			className={styles.topLeftMainMenuTrigger}
+			className={`${styles.topLeftMainMenuTrigger} ${styles.librariesButton}`}
 			data-testid="tla-libraries-button"
 			aria-pressed={open}
 			tooltip={label}
 			title={label}
-			onClick={() => toggleLibrariesPanel(editor)}
+			onClick={() => {
+				trackEvent('toggle-libraries-panel', { source: 'libraries', open: !open })
+				toggleLibrariesPanel(editor)
+			}}
 		>
-			<TlaIcon icon="library" />
+			<TlaIcon icon="library-strong" />
 		</TldrawUiButton>
 	)
 }
@@ -511,6 +523,7 @@ function TlaPreferencesGroup() {
 					<ToggleEdgeScrollingItem />
 					<ToggleDynamicSizeModeItem />
 					<TogglePasteAtCursorItem />
+					<ToggleTooltipsItem />
 					<ToggleDebugModeItem />
 				</TldrawUiMenuGroup>
 				<TldrawUiMenuGroup id="user-interface-submenus">
@@ -522,6 +535,7 @@ function TlaPreferencesGroup() {
 			</TldrawUiMenuSubmenu>
 			<LanguageMenu />
 			<KeyboardShortcutsMenuItem />
+			<CommandPaletteMenuItem />
 		</TldrawUiMenuGroup>
 	)
 }

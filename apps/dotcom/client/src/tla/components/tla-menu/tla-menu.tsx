@@ -13,27 +13,17 @@ import {
 	TldrawUiButton,
 	TldrawUiIcon,
 	TldrawUiTooltip,
-	useContainer,
+	useContainerIfExists,
+	useShowTooltips,
 	useTranslation,
 } from 'tldraw'
 import { TlaIcon } from '../TlaIcon/TlaIcon'
+import { TLA_MENU_POSITION } from './tla-menu-position'
 import styles from './menu.module.css'
 
 const messages = defineMessages({
 	help: { defaultMessage: 'Help' },
 })
-
-/**
- * Shared positioning for tla dropdowns, popovers, and selects so they sit consistently
- * relative to their triggers. Spread onto a Radix/SDK content element (e.g.
- * `{...TLA_MENU_POSITION}`); tweak here to adjust every tla menu at once. `side` and
- * `align` stay per-menu since they depend on the trigger's placement.
- */
-export const TLA_MENU_POSITION = {
-	sideOffset: 4,
-	alignOffset: -4,
-	collisionPadding: 4,
-} as const
 
 // Used to section areas of the menu, ie links vs snapshots
 export function TlaMenuSection({ children }: { children: ReactNode }) {
@@ -55,8 +45,12 @@ export function TlaMenuControl({
 	title?: string
 	className?: string
 }) {
+	const showTooltips = useShowTooltips()
 	return (
-		<div className={classNames('tla-control', styles.menuControlRow, className)} title={title}>
+		<div
+			className={classNames('tla-control', styles.menuControlRow, className)}
+			title={showTooltips ? title : undefined}
+		>
 			{children}
 		</div>
 	)
@@ -79,7 +73,7 @@ export function TlaMenuControlInfoTooltip({
 
 	return (
 		<div className={styles.menuInfoTriggerContainer}>
-			<TldrawUiTooltip content={children} showOnMobile={showOnMobile} delayDuration={0}>
+			<TldrawUiTooltip content={children} showOnMobile={showOnMobile} delayDuration={0} informative>
 				{href ? (
 					<a
 						onClick={onClick}
@@ -132,6 +126,7 @@ export function TlaMenuSelect<T extends string>({
 	onChange,
 	options,
 	actions,
+	'aria-label': ariaLabel,
 	'data-testid': dataTestId,
 }: {
 	id: string
@@ -151,9 +146,10 @@ export function TlaMenuSelect<T extends string>({
 		// Shown on hover when the action is disabled (e.g. why it can't be used).
 		tooltip?: ReactNode
 	}[]
+	'aria-label'?: string
 	'data-testid'?: string
 }) {
-	const container = useContainer()
+	const container = useContainerIfExists()
 	const handleChange = useCallback(
 		(value: string) => {
 			const action = actions?.find((a) => a.id === value)
@@ -173,7 +169,7 @@ export function TlaMenuSelect<T extends string>({
 					id={id}
 					className={styles.menuSelectTrigger}
 					disabled={disabled}
-					aria-label={label}
+					aria-label={ariaLabel ?? label}
 					data-testid={dataTestId}
 				>
 					<_Select.Value asChild>
@@ -224,7 +220,7 @@ export function TlaMenuSelect<T extends string>({
 										)
 										if (!action.tooltip) return item
 										return (
-											<TldrawUiTooltip key={action.id} content={action.tooltip}>
+											<TldrawUiTooltip key={action.id} content={action.tooltip} informative>
 												{item}
 											</TldrawUiTooltip>
 										)

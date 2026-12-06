@@ -2,7 +2,7 @@
   "0095a9fa74": [
     {
       "type": 0,
-      "value": "Export"
+      "value": "Exportálás"
     }
   ],
   "00b177e080": [
@@ -66,7 +66,7 @@
     },
     {
       "type": 0,
-      "value": " megemlített téged"
+      "value": " megemlítette Önt"
     }
   ],
   "05f43078e9": [
@@ -78,7 +78,7 @@
   "06b9281e39": [
     {
       "type": 0,
-      "value": "Auto"
+      "value": "Automatikus"
     }
   ],
   "07dbd11b21": [
@@ -90,7 +90,7 @@
   "08331c1710": [
     {
       "type": 0,
-      "value": "Túllépte a díjkorlátot, próbálkozzon újra később."
+      "value": "Túllépte a kérések korlátját, kérjük, próbálja újra később."
     }
   ],
   "08bd40c754": [
@@ -102,7 +102,7 @@
   "093ac7483a": [
     {
       "type": 0,
-      "value": "Még nem sikerült megnyitni a(z) "
+      "value": "A(z) "
     },
     {
       "type": 1,
@@ -110,7 +110,7 @@
     },
     {
       "type": 0,
-      "value": " fájlokat."
+      "value": " fájlok megnyitása még nem támogatott"
     }
   ],
   "0a91f7fa87": [
@@ -128,19 +128,25 @@
   "0b9a4cde72": [
     {
       "type": 0,
-      "value": "Fájl menü"
+      "value": "Fájlmenü"
     }
   ],
   "0c4383617a": [
     {
       "type": 0,
-      "value": "Hiba történt a meghívó betöltése során. Kérjük, próbáld újra."
+      "value": "Hiba történt a meghívó betöltésekor. Kérjük, próbálja újra."
     }
   ],
   "0d1f2bb523": [
     {
       "type": 0,
       "value": "Visszajelzés küldése"
+    }
+  ],
+  "0e4a10d921": [
+    {
+      "type": 0,
+      "value": "Az összes értesítés megjelölése olvasottként"
     }
   ],
   "1063e38cb5": [
@@ -167,6 +173,12 @@
       "value": "Fájl rögzítésének feloldása"
     }
   ],
+  "13cad4c2e8": [
+    {
+      "type": 0,
+      "value": "Ez a munkaterület elérte a könyvtárak maximális számát. Új könyvtárak létrehozása előtt törölje a régieket."
+    }
+  ],
   "13ddd375ad": [
     {
       "type": 0,
@@ -179,10 +191,22 @@
       "value": "Értesítési beállítások"
     }
   ],
+  "15bf4fead9": [
+    {
+      "type": 0,
+      "value": "Munkaterület váltása"
+    }
+  ],
   "181b90f889": [
     {
       "type": 0,
       "value": "Fájl létrehozása"
+    }
+  ],
+  "1914dedd04": [
+    {
+      "type": 0,
+      "value": "Általam készült"
     }
   ],
   "1a7222b4e5": [
@@ -207,6 +231,12 @@
     {
       "type": 0,
       "value": "Egy munkaterületnek legalább egy tulajdonossal kell rendelkeznie. Először tegyél valaki mást tulajdonossá."
+    }
+  ],
+  "20746febc9": [
+    {
+      "type": 0,
+      "value": "Saját gyűjtemény"
     }
   ],
   "21f66c9c00": [
@@ -241,26 +271,26 @@
       "value": "A tldraw-ról"
     }
   ],
-  "2755e3ab39": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "author"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
+  "26111f65cc": [
     {
       "type": 0,
-      "value": " hozzászólást fűzött a tábládhoz"
+      "value": "Ez a könyvtár elérte az elemek maximális számát. Új elemek hozzáadása előtt törölje a régieket."
     }
   ],
   "28b2464e1f": [
     {
       "type": 0,
       "value": "Nem sikerült elküldeni a visszajelzést"
+    }
+  ],
+  "2944edaa8d": [
+    {
+      "type": 1,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " nevében"
     }
   ],
   "299cb00a7a": [
@@ -290,7 +320,7 @@
   "2de510be71": [
     {
       "type": 0,
-      "value": "Az újragenerálás a jelenlegi meghívólinket egy újra cseréli. Bárki, aki a régi linket használja, az újra lesz szüksége a csatlakozáshoz."
+      "value": "Az újragenerálás lecseréli a jelenlegi meghívólinket egy újra. Aki a régi linket használja, annak az új linkre lesz szüksége a csatlakozáshoz."
     }
   ],
   "2e2b3c700b": [
@@ -305,6 +335,16 @@
       "value": "Meghívólink újragenerálása"
     }
   ],
+  "2f42560ef5": [
+    {
+      "type": 1,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " (te)"
+    }
+  ],
   "31246941ad": [
     {
       "type": 0,
@@ -314,7 +354,7 @@
   "31418ce4ad": [
     {
       "type": 0,
-      "value": "i18n: Hiányzó kiemelés"
+      "value": "i18n: Hiányzók kiemelése"
     }
   ],
   "324a0f3182": [
@@ -323,10 +363,22 @@
       "value": "Vissza a tldraw-hoz"
     }
   ],
+  "32811caa8c": [
+    {
+      "type": 0,
+      "value": "Fájl duplikálása"
+    }
+  ],
   "335defdafe": [
     {
       "type": 0,
       "value": "Kérjük, próbálja meg frissíteni az oldalt."
+    }
+  ],
+  "34082694d2": [
+    {
+      "type": 0,
+      "value": "Fájlnév"
     }
   ],
   "344a7f427f": [
@@ -356,7 +408,7 @@
   "3bc7d6ea2f": [
     {
       "type": 0,
-      "value": "Folytatás e-mailben"
+      "value": "Folytatás e-maillel"
     }
   ],
   "3bd1b98dbd": [
@@ -389,10 +441,22 @@
       "value": "Színtéma"
     }
   ],
+  "4236087d6b": [
+    {
+      "type": 0,
+      "value": "Könyvtár menü"
+    }
+  ],
   "42e53c47c1": [
     {
       "type": 0,
       "value": "Hozzáférés kéréséhez forduljon a tulajdonoshoz."
+    }
+  ],
+  "42ff290cc4": [
+    {
+      "type": 0,
+      "value": "Műveletek…"
     }
   ],
   "44db318ee5": [
@@ -427,6 +491,12 @@
       "value": "Köszönjük, hogy segít a tldraw fejlesztésében!"
     }
   ],
+  "4630b65bb2": [
+    {
+      "type": 0,
+      "value": "Fájl áthelyezése ide:"
+    }
+  ],
   "46de2de6bb": [
     {
       "type": 0,
@@ -436,7 +506,7 @@
   "477df802ca": [
     {
       "type": 0,
-      "value": "A szerkesztés folytatásához másolja a fájlt a Fájlok mappába."
+      "value": "A szerkesztés folytatásához másolja a fájlt a saját fájljai közé."
     }
   ],
   "47f493a590": [
@@ -445,10 +515,54 @@
       "value": "Fájl rögzítése"
     }
   ],
+  "4970317944": [
+    {
+      "type": 0,
+      "value": "Objektum"
+    }
+  ],
+  "49800157c1": [
+    {
+      "type": 0,
+      "value": "Szerkesztve: "
+    },
+    {
+      "type": 1,
+      "value": "time"
+    }
+  ],
   "49ee308734": [
     {
       "type": 0,
       "value": "Név"
+    }
+  ],
+  "4a8165368a": [
+    {
+      "type": 0,
+      "value": "Közzétett link másolása"
+    }
+  ],
+  "4a95fa0c08": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "author"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " hozzászólt"
+    }
+  ],
+  "4c4a28e97a": [
+    {
+      "type": 0,
+      "value": "Ez a fájl"
     }
   ],
   "4d0d3ddec9": [
@@ -484,7 +598,19 @@
   "517bb809d9": [
     {
       "type": 0,
-      "value": "Oldal menü"
+      "value": "Oldalak menüje"
+    }
+  ],
+  "517f5f3544": [
+    {
+      "type": 0,
+      "value": "Még nincsenek itt fájlok."
+    }
+  ],
+  "536b51486d": [
+    {
+      "type": 0,
+      "value": "Export…"
     }
   ],
   "53770fd374": [
@@ -539,6 +665,12 @@
       "value": "Munkaterület létrehozása"
     }
   ],
+  "5653ebed2e": [
+    {
+      "type": 0,
+      "value": "Ugrás a fájlhoz"
+    }
+  ],
   "5677e381d2": [
     {
       "type": 0,
@@ -551,10 +683,16 @@
       "value": "Adatvédelmi szabályzat"
     }
   ],
+  "56cabd57d5": [
+    {
+      "type": 0,
+      "value": "Az archivált fájlok itt jelennek meg."
+    }
+  ],
   "5a95a425f7": [
     {
       "type": 0,
-      "value": "Részesedés"
+      "value": "Megosztás"
     }
   ],
   "5bec508475": [
@@ -567,22 +705,6 @@
     {
       "type": 0,
       "value": "A munkaterületem"
-    }
-  ],
-  "5bffeebf03": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "author"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " reagált a hozzászólásodra"
     }
   ],
   "5d04a002ea": [
@@ -606,13 +728,13 @@
   "5fb63579fc": [
     {
       "type": 0,
-      "value": "Másolat"
+      "value": "Másolás"
     }
   ],
   "608e9d366e": [
     {
       "type": 0,
-      "value": "Mindent elolvastál."
+      "value": "Nincs új értesítés."
     }
   ],
   "60a68c29d6": [
@@ -627,33 +749,10 @@
       "value": "Később"
     }
   ],
-  "61fb03fd7b": [
+  "623cddd380": [
     {
-      "offset": 0,
-      "options": {
-        "one": {
-          "value": [
-            {
-              "type": 0,
-              "value": "Valaki reagált a hozzászólásodra"
-            }
-          ]
-        },
-        "other": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " ember reagált a hozzászólásodra"
-            }
-          ]
-        }
-      },
-      "pluralType": "cardinal",
-      "type": 6,
-      "value": "count"
+      "type": 0,
+      "value": "Legutóbbiak"
     }
   ],
   "625fd29749": [
@@ -665,7 +764,7 @@
   "639bae9ac6": [
     {
       "type": 0,
-      "value": "te"
+      "value": "Ön"
     }
   ],
   "63a6a88c06": [
@@ -686,16 +785,86 @@
       "value": "Elérhető a tldraw új verziója. A folytatáshoz töltse be újra az oldalt."
     }
   ],
+  "67ed6ddb7d": [
+    {
+      "type": 0,
+      "value": "Szerkesztve"
+    }
+  ],
   "681e10aecb": [
     {
       "type": 0,
       "value": "Új fájl"
     }
   ],
+  "68240daa8f": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "a"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": ", "
+    },
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "b"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " és "
+    },
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " másik személy"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " másik személy"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": " reagált"
+    }
+  ],
   "6832ac5936": [
     {
       "type": 0,
-      "value": "Add meg az e-mail címed"
+      "value": "Adja meg az e-mail-címét"
     }
   ],
   "694f82ed9d": [
@@ -704,10 +873,55 @@
       "value": "Munkaterület törlése"
     }
   ],
+  "697c59072d": [
+    {
+      "type": 0,
+      "value": "Jelentkezzen be a mentéshez"
+    }
+  ],
+  "69ce6a28fb": [
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "Valaki reagált"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " ember reagált"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    }
+  ],
   "6a26f54883": [
     {
       "type": 0,
       "value": "Segítség"
+    }
+  ],
+  "6b71e0ebcb": [
+    {
+      "type": 0,
+      "value": "/ "
+    },
+    {
+      "type": 1,
+      "value": "name"
     }
   ],
   "6dc0836c1b": [
@@ -720,6 +934,12 @@
     {
       "type": 0,
       "value": "Kövesse az alábbi lépéseket a tartalom kézi importálásához:"
+    }
+  ],
+  "6ea5359e01": [
+    {
+      "type": 0,
+      "value": "Vászon"
     }
   ],
   "70a6facb9d": [
@@ -794,6 +1014,12 @@
       "value": "Kérjük, töltse újra"
     }
   ],
+  "76ec4e4ed9": [
+    {
+      "type": 0,
+      "value": "Fájllink másolása"
+    }
+  ],
   "777f9e90cf": [
     {
       "type": 0,
@@ -803,7 +1029,13 @@
   "7827371d1a": [
     {
       "type": 0,
-      "value": "Ez a névtelen tldraw többjátékos fájl mostantól csak olvasható. A szerkesztés folytatásához jelentkezzen be, és másolja át a fájljai közé."
+      "value": "Ez a névtelen, közös tldraw-fájl mostantól csak olvasható. A szerkesztés folytatásához jelentkezzen be, és másolja a saját fájljai közé."
+    }
+  ],
+  "7897a855d3": [
+    {
+      "type": 0,
+      "value": "Még nincsenek könyvtárak."
     }
   ],
   "78e9815992": [
@@ -816,6 +1048,12 @@
     {
       "type": 0,
       "value": "Probléma benyújtása a GitHubon"
+    }
+  ],
+  "797c5be9a7": [
+    {
+      "type": 0,
+      "value": "· Most ezen a fórumon"
     }
   ],
   "7a1920d611": [
@@ -842,10 +1080,22 @@
       "value": "Nyissa meg a tldraw-t"
     }
   ],
+  "7c10d4771a": [
+    {
+      "type": 0,
+      "value": "Jelentkezzen be a profilbeállítások szerkesztéséhez"
+    }
+  ],
   "7cb5f8b4a5": [
     {
       "type": 0,
-      "value": "Felejtsd el"
+      "value": "Elfelejtés"
+    }
+  ],
+  "7d69b3cb4c": [
+    {
+      "type": 0,
+      "value": "Archivált"
     }
   ],
   "7daeced9ff": [
@@ -857,7 +1107,7 @@
   "7fcdcc6455": [
     {
       "type": 0,
-      "value": "Felejtsd el a fájlt"
+      "value": "Fájl eltávolítása a listáról"
     }
   ],
   "801ab24683": [
@@ -875,13 +1125,13 @@
   "815e116a2e": [
     {
       "type": 0,
-      "value": "Van hibád, problémád vagy ötleted a tldraw-val kapcsolatban? Tudasd velünk! Töltsd ki ezt az űrlapot, és szükség esetén e-mailben felvesszük veled a kapcsolatot. "
+      "value": "Hibát talált, problémája vagy ötlete van a tldraw-val kapcsolatban? Tudassa velünk! Töltse ki ezt az űrlapot, és szükség esetén e-mailben felvesszük Önnel a kapcsolatot. Emellett "
     },
     {
       "children": [
         {
           "type": 0,
-          "value": "cseveghetsz velünk a Discordon"
+          "value": "cseveghet velünk a Discordon"
         }
       ],
       "type": 8,
@@ -889,13 +1139,13 @@
     },
     {
       "type": 0,
-      "value": " vagy "
+      "value": ", vagy "
     },
     {
       "children": [
         {
           "type": 0,
-          "value": "beküldhetsz egy problémát a GitHubon"
+          "value": "bejelenthet egy problémát a GitHubon"
         }
       ],
       "type": 8,
@@ -950,10 +1200,66 @@
       "value": "Fájl átnevezése"
     }
   ],
+  "8718bcf921": [
+    {
+      "type": 0,
+      "value": "Névtelen munkaterület"
+    }
+  ],
   "87fdb09de6": [
     {
       "type": 0,
       "value": "Már tagja vagy ennek a munkaterületnek"
+    }
+  ],
+  "887479cb61": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "author"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " és "
+    },
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " másik személy"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " másik személy"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": " reagált"
     }
   ],
   "88bf6ab42c": [
@@ -965,19 +1271,31 @@
   "8c2d3d730c": [
     {
       "type": 0,
-      "value": "Ellenőrizd az e-mailjeidet, hogy érkezett-e egy ellenőrző kód."
+      "value": "Nézze meg az e-mailjeit: elküldtük az ellenőrző kódot."
+    }
+  ],
+  "8cf04a9734": [
+    {
+      "type": 0,
+      "value": "Otthon"
     }
   ],
   "8eb2c00e96": [
     {
       "type": 0,
-      "value": "Megosztva veled"
+      "value": "Megosztva Önnel"
+    }
+  ],
+  "8f7f4c1ce7": [
+    {
+      "type": 0,
+      "value": "Körülbelül"
     }
   ],
   "8ff3d0a705": [
     {
       "type": 0,
-      "value": "Ára korlátozott"
+      "value": "Túl sok kérés"
     }
   ],
   "902b0d55fd": [
@@ -1012,6 +1330,12 @@
       "value": " munkaterületet? Ez a művelet nem vonható vissza."
     }
   ],
+  "91f3a2c0e4": [
+    {
+      "type": 0,
+      "value": "Fájlok"
+    }
+  ],
   "930390d222": [
     {
       "type": 0,
@@ -1027,7 +1351,7 @@
   "95d2109dc8": [
     {
       "type": 0,
-      "value": "Fordítás a tldraw SDK-val"
+      "value": "Építsen a tldraw SDK-val"
     }
   ],
   "96165d6df5": [
@@ -1036,22 +1360,50 @@
       "value": "Ebben a hónapban"
     }
   ],
+  "9643c97d49": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "author"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " reagált"
+    }
+  ],
   "985a4b720f": [
     {
       "type": 0,
       "value": "Felhasználási feltételek"
     }
   ],
+  "987453f3dd": [
+    {
+      "type": 0,
+      "value": "Próbálja ki az MCP-szervert"
+    }
+  ],
   "9914a0ce04": [
     {
       "type": 0,
-      "value": "Fény"
+      "value": "Világos"
     }
   ],
   "9983381c21": [
     {
       "type": 0,
       "value": "Keresés törlése"
+    }
+  ],
+  "9ac3b80777": [
+    {
+      "type": 0,
+      "value": "Nem mentett fájl"
     }
   ],
   "9b33f5c63c": [
@@ -1086,6 +1438,38 @@
       "value": "Úgy tűnik, offline állapotban vagy. Ellenőrizd a kapcsolatodat, és próbáld újra."
     }
   ],
+  "9c48785253": [
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " elem"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " elem"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    }
+  ],
   "9ccb565b86": [
     {
       "type": 0,
@@ -1095,7 +1479,61 @@
   "9ceb927baa": [
     {
       "type": 0,
-      "value": "Tegye közzé ezt a fájlt"
+      "value": "Fájl közzététele"
+    }
+  ],
+  "9d102330ee": [
+    {
+      "type": 0,
+      "value": "Törli a(z) "
+    },
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "name"
+        }
+      ],
+      "type": 8,
+      "value": "strong"
+    },
+    {
+      "type": 0,
+      "value": " könyvtárat és annak "
+    },
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " elemét"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " elemét"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": "?"
     }
   ],
   "9e076f5885": [
@@ -1107,7 +1545,7 @@
   "9e93c98d88": [
     {
       "type": 0,
-      "value": "Leiratkozás"
+      "value": "Elutasítás"
     }
   ],
   "a078644c42": [
@@ -1165,7 +1603,7 @@
   "a104439641": [
     {
       "type": 0,
-      "value": "Párnázás"
+      "value": "Margó"
     }
   ],
   "a18366b217": [
@@ -1198,22 +1636,28 @@
       "value": "Cookie-szabályzat"
     }
   ],
+  "a4bef6414b": [
+    {
+      "type": 0,
+      "value": "Hozzászólások oldalsávjának be- és kikapcsolása"
+    }
+  ],
   "a4d3b161ce": [
     {
       "type": 0,
-      "value": "Beküld"
+      "value": "Elküldés"
     }
   ],
   "a52945dbe2": [
     {
       "type": 0,
-      "value": "Elhagyás"
+      "value": "Kilépés"
     }
   ],
   "a6cc403d56": [
     {
       "type": 0,
-      "value": "Bárki, akinek van linkje"
+      "value": "A link birtokában bárki"
     }
   ],
   "a768caa988": [
@@ -1226,6 +1670,12 @@
     {
       "type": 0,
       "value": "A fájl mérete növekszik"
+    }
+  ],
+  "a8c92ffd87": [
+    {
+      "type": 0,
+      "value": "Könyvtár törlése"
     }
   ],
   "a9ded1e5ce": [
@@ -1250,6 +1700,18 @@
     {
       "type": 0,
       "value": "Elérte a fájlkorlátot"
+    }
+  ],
+  "ac863f346e": [
+    {
+      "type": 0,
+      "value": "Alkalmazás"
+    }
+  ],
+  "aeb428554a": [
+    {
+      "type": 0,
+      "value": "Könyvtárak"
     }
   ],
   "af3dc88931": [
@@ -1304,10 +1766,22 @@
       "value": "A fájl megtelt"
     }
   ],
+  "b3205c1e45": [
+    {
+      "type": 0,
+      "value": "Értesítési panel megnyitása"
+    }
+  ],
   "b357b524e7": [
     {
       "type": 0,
-      "value": "E-mail cím"
+      "value": "E-mail-cím"
+    }
+  ],
+  "b3d7c37eb8": [
+    {
+      "type": 0,
+      "value": "Rácsnézet"
     }
   ],
   "b48becc771": [
@@ -1319,7 +1793,7 @@
   "b6d4223e60": [
     {
       "type": 0,
-      "value": "Jelentkezzen be"
+      "value": "Bejelentkezés"
     }
   ],
   "b6f4a2ec63": [
@@ -1400,6 +1874,18 @@
       "value": "ownerName"
     }
   ],
+  "bd8aac2696": [
+    {
+      "type": 0,
+      "value": "Aktuális fájl"
+    }
+  ],
+  "bf9c7b5670": [
+    {
+      "type": 0,
+      "value": "Keresés…"
+    }
+  ],
   "c17466812d": [
     {
       "type": 0,
@@ -1459,7 +1945,7 @@
   "c6a00f137b": [
     {
       "type": 0,
-      "value": "Meghív"
+      "value": "Meghívás"
     }
   ],
   "c6f16003f2": [
@@ -1471,7 +1957,7 @@
   "c87aacf567": [
     {
       "type": 0,
-      "value": "Jelentkezzen ki"
+      "value": "Kijelentkezés"
     }
   ],
   "c8a59e7135": [
@@ -1480,10 +1966,22 @@
       "value": "Elvetés"
     }
   ],
+  "cb5feb1b73": [
+    {
+      "type": 0,
+      "value": "Szín"
+    }
+  ],
+  "cce99c598c": [
+    {
+      "type": 0,
+      "value": "Profil"
+    }
+  ],
   "cceaefbc20": [
     {
       "type": 0,
-      "value": "Ossza meg ezt a fájlt"
+      "value": "Fájl megosztása"
     }
   ],
   "cd15a75c26": [
@@ -1504,72 +2002,40 @@
       "value": "További információ a közzétételről."
     }
   ],
-  "d0e3556476": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "author"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
+  "d0834fcec6": [
     {
       "type": 0,
-      "value": " és "
-    },
-    {
-      "offset": 0,
-      "options": {
-        "one": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " másik személy"
-            }
-          ]
-        },
-        "other": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " másik személy"
-            }
-          ]
-        }
-      },
-      "pluralType": "cardinal",
-      "type": 6,
-      "value": "count"
-    },
+      "value": "Beállítások"
+    }
+  ],
+  "d28d6bbc42": [
     {
       "type": 0,
-      "value": " reagált a hozzászólásodra"
+      "value": "Fájl közzétételének visszavonása"
     }
   ],
   "d3d2e61733": [
     {
       "type": 0,
-      "value": "Közeli"
+      "value": "Bezárás"
     }
   ],
   "d46632fe1f": [
     {
       "type": 0,
-      "value": "Túl sok kérés. Kérlek, lassíts."
+      "value": "Túl sok kérés. Kérjük, lassítson."
     }
   ],
   "d4bbf74f3e": [
     {
       "type": 0,
-      "value": "Oldalsáv váltása"
+      "value": "Oldalsáv megjelenítése/elrejtése"
+    }
+  ],
+  "d5e92609cf": [
+    {
+      "type": 0,
+      "value": "Munkaterületek"
     }
   ],
   "d638a3344b": [
@@ -1615,7 +2081,7 @@
   "d876a9fe1a": [
     {
       "type": 0,
-      "value": "Próbáld újra"
+      "value": "Próbálja újra"
     }
   ],
   "d88ad2dc74": [
@@ -1645,13 +2111,19 @@
   "dfdb78a4e4": [
     {
       "type": 0,
-      "value": "Alkalmazás-hibakeresési jelzők"
+      "value": "Alkalmazás hibakeresési jelzők"
     }
   ],
   "e0aa021e21": [
     {
       "type": 0,
-      "value": "RENDBEN"
+      "value": "OK"
+    }
+  ],
+  "e1cbe6f097": [
+    {
+      "type": 0,
+      "value": "Nem sikerült módosítani a könyvtárat"
     }
   ],
   "e2198d6228": [
@@ -1670,36 +2142,6 @@
     {
       "type": 0,
       "value": "Szolgáltatási feltételek"
-    }
-  ],
-  "e65b2dcb6f": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "a"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " és "
-    },
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "b"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " reagáltak a hozzászólásodra"
     }
   ],
   "e81c4e4f2b": [
@@ -1741,25 +2183,31 @@
   "ec611e9a08": [
     {
       "type": 0,
-      "value": "Fiók menü"
+      "value": "Fiókmenü"
+    }
+  ],
+  "ed6241a422": [
+    {
+      "type": 0,
+      "value": "Nincsenek a keresésnek megfelelő fájlok."
     }
   ],
   "ed75712b0e": [
     {
       "type": 0,
-      "value": "Másolat"
+      "value": "Duplikálás"
     }
   ],
   "ede55d955f": [
     {
       "type": 0,
-      "value": "További információért olvassa el "
+      "value": "További információért olvassa el a "
     },
     {
       "children": [
         {
           "type": 0,
-          "value": "süti szabályzatunkat"
+          "value": "sütiszabályzatunkat"
         }
       ],
       "type": 8,
@@ -1788,6 +2236,12 @@
       "value": "kiválasztott"
     }
   ],
+  "f07e75296c": [
+    {
+      "type": 0,
+      "value": "Megosztva velem"
+    }
+  ],
   "f09b16bc5f": [
     {
       "type": 0,
@@ -1800,86 +2254,34 @@
       "value": "Felhasználói beállítások"
     }
   ],
+  "f129f24bec": [
+    {
+      "type": 0,
+      "value": "· Egy fájlban sincs"
+    }
+  ],
+  "f13001876b": [
+    {
+      "type": 0,
+      "value": "Lista nézet"
+    }
+  ],
   "f2569594b2": [
     {
       "type": 0,
-      "value": "Ezeket a sütiket a fájljaid és beállításaidat mentjük."
+      "value": "Ezeket a sütiket a fájljai és beállításai mentésére használjuk."
     }
   ],
   "f2a6c498fb": [
     {
       "type": 0,
-      "value": "Töröl"
+      "value": "Törlés"
     }
   ],
   "f408fa5fbd": [
     {
       "type": 0,
       "value": "Ez a meghívólink érvénytelen vagy lejárt."
-    }
-  ],
-  "f476ba8646": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "a"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": ", "
-    },
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "b"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " és "
-    },
-    {
-      "offset": 0,
-      "options": {
-        "one": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " másik személy"
-            }
-          ]
-        },
-        "other": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " másik személy"
-            }
-          ]
-        }
-      },
-      "pluralType": "cardinal",
-      "type": 6,
-      "value": "count"
-    },
-    {
-      "type": 0,
-      "value": " reagált a hozzászólásodra"
     }
   ],
   "f4f70727dc": [
@@ -1896,12 +2298,16 @@
     {
       "children": [
         {
+          "type": 0,
+          "value": "exportálhatja "
+        },
+        {
           "type": 1,
           "value": "extension"
         },
         {
           "type": 0,
-          "value": " fájlként exportálhatod"
+          "value": " fájlként"
         }
       ],
       "type": 8,
@@ -1909,7 +2315,7 @@
     },
     {
       "type": 0,
-      "value": ", hogy itt használhasd."
+      "value": ", hogy itt használhassa."
     }
   ],
   "fa2ead697d": [
@@ -1936,6 +2342,12 @@
       "value": "Link másolva"
     }
   ],
+  "feebd72b89": [
+    {
+      "type": 0,
+      "value": "Nyilvános könyvtárak"
+    }
+  ],
   "ff2fefd3c6": [
     {
       "type": 0,
@@ -1960,6 +2372,36 @@
     {
       "type": 0,
       "value": "Hiba a meghívó elfogadásakor"
+    }
+  ],
+  "ffba7e098c": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "a"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " és "
+    },
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "b"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " reagáltak"
     }
   ],
   "ffcd73e997": [

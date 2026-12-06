@@ -134,6 +134,8 @@ export const THUMBNAIL_RENDER_TOKEN_TTL_MS = 60_000
  *   MCP_CREATE_PER_USER_RATE_LIMIT     ->  MCP_SERVER_CREATE_RATE_LIMITER   (limit = 10)
  *   MCP_RENAME_PER_USER_RATE_LIMIT     ->  MCP_SERVER_RENAME_RATE_LIMITER   (limit = 10)
  *   MCP_TAB_PER_USER_RATE_LIMIT        ->  MCP_SERVER_TAB_RATE_LIMITER      (limit = 90)
+ *   MCP_FEEDBACK_PER_USER_RATE_LIMIT   ->  MCP_SERVER_FEEDBACK_RATE_LIMITER (limit = 5)
+ *   MCP_COMMENTS_PER_USER_RATE_LIMIT   ->  MCP_SERVER_COMMENTS_RATE_LIMITER (limit = 20)
  *
  * The window matches the period configured on the Cloudflare bindings, which only support 60s (or
  * 10s) periods — this is the one number here that is Cloudflare's rather than ours.
@@ -173,6 +175,20 @@ export const MCP_RENAME_PER_USER_RATE_LIMIT = 10
  * a page cluster by cluster.
  */
 export const MCP_TAB_PER_USER_RATE_LIMIT = 90
+
+/**
+ * The `send_feedback` budget. Each call is a Discord post a person reads, and a Discord webhook
+ * itself only takes about 30 a minute, so an agent stuck reporting the same failure is cut off early.
+ */
+export const MCP_FEEDBACK_PER_USER_RATE_LIMIT = 5
+
+/**
+ * The `read_page_comments` budget. Its own rather than search's, because a client polling a board
+ * for new comments sat inside search's 120 indefinitely: in production one account polled at ~26
+ * calls a minute around the clock while no other account read comments faster than 9 a minute.
+ * Search keeps 120 because paging boards is bursty and a refusal mid-page has no good recovery.
+ */
+export const MCP_COMMENTS_PER_USER_RATE_LIMIT = 20
 
 export const MCP_RATE_LIMIT_WINDOW_MS = 60_000
 
@@ -251,10 +267,3 @@ export const WORKER_MAX_SIMULTANEOUS_CONNECTIONS = 6
  * The URL of the PostHog instance to use.
  */
 export const POSTHOG_URL = 'https://eu.i.posthog.com'
-
-/**
- * How long a board renders by fetch after a pushed capture of it timed out. Long enough to cover the
- * OG queue's whole retry chain (OG_PENDING_MARKER_TTL_MS) and an agent's next few MCP calls, so the
- * next attempt at the same board is the one that falls back.
- */
-export const RENDER_PUSH_FALLBACK_TTL_MS = 10 * 60_000

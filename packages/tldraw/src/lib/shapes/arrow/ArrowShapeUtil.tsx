@@ -31,6 +31,7 @@ import {
 	arrowShapeMigrations,
 	arrowShapeProps,
 	clamp,
+	createComputedCache,
 	debugFlags,
 	exhaustiveSwitchError,
 	getColorValue,
@@ -55,6 +56,8 @@ import {
 	ARROW_LABEL_FONT_SIZES,
 	ARROW_LABEL_PADDING,
 	STROKE_SIZES,
+	STANDARD_CHECKBOX_STYLE,
+	getFontCheckboxStyle,
 	getFontFamily,
 } from '../shared/default-shape-constants'
 import { DEFAULT_FILL_COLOR_NAMES } from '../shared/defaultFills'
@@ -81,6 +84,11 @@ import {
 	getArrowTerminalsInArrowSpace,
 	removeArrowBinding,
 } from './shared'
+
+const isArrowEditing = createComputedCache(
+	'is editing arrow',
+	(editor: Editor, shape: TLArrowShape) => editor.getEditingShapeId() === shape.id
+)
 
 const ArrowHandles = {
 	Start: 'start',
@@ -163,7 +171,6 @@ export class ArrowShapeUtil extends ShapeUtil<TLArrowShape> {
 		shouldIgnoreTargets(editor: Editor) {
 			return editor.inputs.getCtrlKey()
 		},
-		showTextOutline: true,
 		getDefaultDisplayValues(_editor, shape, theme, colorMode): ArrowShapeUtilDisplayValues {
 			const { color, fill, labelColor, size, font } = shape.props
 			const colors = theme.colors[colorMode]
@@ -179,6 +186,7 @@ export class ArrowShapeUtil extends ShapeUtil<TLArrowShape> {
 				patternFillFallbackColor: getColorValue(colors, color, 'semi'),
 				labelColor: getColorValue(colors, labelColor, 'solid'),
 				labelFontFamily: getFontFamily(theme, font),
+				labelCheckboxStyle: getFontCheckboxStyle(theme, font) ?? STANDARD_CHECKBOX_STYLE,
 				labelFontSize: theme.fontSize * ARROW_LABEL_FONT_SIZES[size],
 				labelLineHeight: theme.lineHeight,
 				labelPadding: ARROW_LABEL_PADDING,
@@ -262,7 +270,7 @@ export class ArrowShapeUtil extends ShapeUtil<TLArrowShape> {
 	}
 
 	getGeometry(shape: TLArrowShape) {
-		const isEditing = this.editor.getEditingShapeId() === shape.id
+		const isEditing = isArrowEditing.get(this.editor, shape.id) ?? false
 		const info = getArrowInfo(this.editor, shape)!
 
 		const debugGeom: Geometry2d[] = []
@@ -664,7 +672,7 @@ export class ArrowShapeUtil extends ShapeUtil<TLArrowShape> {
 				margin: 0,
 				filter: (targetShape) => {
 					return (
-						!targetShape.isLocked &&
+						!this.editor.isShapeOrAncestorLocked(targetShape) &&
 						this.editor.canBindShapes({ fromShape: shape, toShape: targetShape, binding: 'arrow' })
 					)
 				},
@@ -870,6 +878,7 @@ export class ArrowShapeUtil extends ShapeUtil<TLArrowShape> {
 						shapeId={shape.id}
 						type="arrow"
 						fontFamily={dv.labelFontFamily}
+						checkboxStyle={dv.labelCheckboxStyle}
 						fontSize={dv.labelFontSize}
 						lineHeight={dv.labelLineHeight}
 						textAlign="center"
@@ -881,7 +890,6 @@ export class ArrowShapeUtil extends ShapeUtil<TLArrowShape> {
 						}
 						isSelected={isSelected}
 						padding={0}
-						showTextOutline={this.options.showTextOutline}
 						style={{
 							transform: `translate(${labelPosition.box.center.x}px, ${labelPosition.box.center.y}px)${shape.props.scale !== 1 ? ` scale(${shape.props.scale})` : ''}`,
 						}}
@@ -897,7 +905,7 @@ export class ArrowShapeUtil extends ShapeUtil<TLArrowShape> {
 
 		const dv = getDisplayValues(this, shape)
 
-		const isEditing = this.editor.getEditingShapeId() === shape.id
+		const isEditing = isArrowEditing.get(this.editor, shape.id) ?? false
 		const { start, end } = getArrowTerminalsInArrowSpace(this.editor, shape, info?.bindings)
 		const geometry = this.editor.getShapeGeometry<Group2d>(shape)
 		const isEmpty = isEmptyRichText(shape.props.richText)
@@ -1028,6 +1036,7 @@ export class ArrowShapeUtil extends ShapeUtil<TLArrowShape> {
 					<RichTextSVG
 						fontSize={dv.labelFontSize * shape.props.scale}
 						fontFamily={dv.labelFontFamily}
+						checkboxStyle={dv.labelCheckboxStyle}
 						lineHeight={dv.labelLineHeight}
 						textAlign="center"
 						verticalAlign="middle"
@@ -1037,7 +1046,6 @@ export class ArrowShapeUtil extends ShapeUtil<TLArrowShape> {
 							.box.clone()
 							.expandBy(-dv.labelPadding * shape.props.scale)}
 						padding={0}
-						showTextOutline={this.options.showTextOutline}
 					/>
 				)}
 			</g>

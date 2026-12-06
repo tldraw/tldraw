@@ -15,7 +15,7 @@ export type SharedStyle<T> =
 	| { readonly type: 'mixed' }
 	| { readonly type: 'shared'; readonly value: T }
 
-function sharedStyleEquals<T>(a: SharedStyle<T>, b: SharedStyle<T> | undefined) {
+export function sharedStyleEquals<T>(a: SharedStyle<T>, b: SharedStyle<T> | undefined) {
 	if (!b) return false
 	switch (a.type) {
 		case 'mixed':

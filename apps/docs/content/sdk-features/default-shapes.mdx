@@ -542,13 +542,11 @@ Configuration options control snap behavior, timing, and rendering:
 | `pointingPreciseTimeout`                    | `number`                                          | `320`                                | Milliseconds to wait while pointing/dragging before switching to precise targeting.                  |
 | `shouldBeExact`                             | `(editor: Editor, isPrecise: boolean) => boolean` | Returns `editor.inputs.getAltKey()`  | Function determining whether arrows stop exactly at pointer vs. at shape edges.                      |
 | `shouldIgnoreTargets`                       | `(editor: Editor) => boolean`                     | Returns `editor.inputs.getCtrlKey()` | Function determining whether to skip binding to target shapes.                                       |
-| `showTextOutline`                           | `boolean`                                         | `true`                               | Whether to show a text outline on arrow labels for readability.                                      |
 
 ```tsx
 const ConfiguredArrowUtil = ArrowShapeUtil.configure({
 	arcArrowCenterSnapDistance: 24,
 	hoverPreciseTimeout: 400,
-	showTextOutline: false,
 	shouldBeExact: (editor) => editor.inputs.getAltKey() || editor.inputs.getShiftKey(),
 })
 ```
@@ -592,7 +590,6 @@ import { Tldraw, ArrowShapeUtil, FrameShapeUtil, NoteShapeUtil } from 'tldraw'
 import 'tldraw/tldraw.css'
 
 const ConfiguredArrowUtil = ArrowShapeUtil.configure({
-	showTextOutline: false,
 	hoverPreciseTimeout: 400,
 })
 

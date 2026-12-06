@@ -1,5 +1,6 @@
-import { Box, defineMessages, TLImageShape, useEditor, useValue } from '@tldraw/editor'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Box, defineMessages, TLCamera, TLImageShape, useEditor, useValue } from '@tldraw/editor'
+import { useCallback, useRef, useState } from 'react'
+import { useActions } from '../../context/actions'
 import { useTranslation } from '../../hooks/useTranslation/useTranslation'
 import { TldrawUiContextualToolbar } from '../primitives/TldrawUiContextualToolbar'
 import { AltTextEditor } from './AltTextEditor'
@@ -54,6 +55,7 @@ function ContextualToolbarInner({
 }) {
 	const editor = useEditor()
 	const msg = useTranslation()
+	const actions = useActions()
 
 	const isChangingCrop = useValue(
 		'editor path',
@@ -65,9 +67,8 @@ function ContextualToolbarInner({
 			),
 		[editor]
 	)
-	const camera = useValue('camera', () => editor.getCamera(), [editor])
 	const isInCropTool = useValue('editor path', () => editor.isIn('select.crop.'), [editor])
-	const previousSelectionBounds = useRef<Box | undefined>(undefined)
+	const previousSelectionBounds = useRef<{ camera: TLCamera; bounds: Box } | null>(null)
 	const handleManipulatingEnd = useCallback(() => {
 		editor.setCroppingShape(null)
 		editor.setCurrentTool('select.idle')
@@ -75,30 +76,29 @@ function ContextualToolbarInner({
 
 	const [isEditingAltText, setIsEditingAltText] = useState(false)
 	const handleEditAltTextStart = useCallback(() => setIsEditingAltText(true), [])
-	const handleManipulatingStart = useCallback(
-		() => editor.setCurrentTool('select.crop.idle'),
-		[editor]
-	)
+	const handleManipulatingStart = useCallback(() => {
+		const cropAction = actions['crop-image']
+		// The toolbar isn't gated on the action, so crop must still start if an override removes it
+		if (cropAction) cropAction.onSelect('image-toolbar')
+		else editor.setCurrentTool('select.crop.idle')
+	}, [actions, editor])
 	const onEditAltTextClose = useCallback(() => setIsEditingAltText(false), [])
 
-	useEffect(() => {
-		previousSelectionBounds.current = undefined
-	}, [camera])
-
 	const getSelectionBounds = useCallback(() => {
-		if (isInCropTool && previousSelectionBounds.current) {
-			// If we're cropping we want to be able to keep the toolbar in the same position.
-			return previousSelectionBounds.current
+		const camera = editor.getCamera()
+		// Keep the toolbar still while cropping, but screen bounds go stale when the camera moves.
+		if (isInCropTool && previousSelectionBounds.current?.camera === camera) {
+			return previousSelectionBounds.current.bounds
 		}
 		const fullBounds = editor.getSelectionScreenBounds()
 		if (!fullBounds) return undefined
 		const bounds = new Box(fullBounds.x, fullBounds.y, fullBounds.width, 0)
-		previousSelectionBounds.current = bounds
+		previousSelectionBounds.current = { camera, bounds }
 		return bounds
 	}, [editor, isInCropTool])
 
 	if (isChangingCrop) {
-		previousSelectionBounds.current = undefined
+		previousSelectionBounds.current = null
 		return null
 	}
 
