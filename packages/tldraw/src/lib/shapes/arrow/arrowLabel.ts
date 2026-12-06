@@ -15,6 +15,7 @@ import {
 	VecLike,
 	clamp,
 	createComputedCache,
+	debugFlags,
 	exhaustiveSwitchError,
 	getChangedKeys,
 	pointInPolygon,
@@ -154,12 +155,13 @@ function getLabelToArrowPadding(shape: TLArrowShape, theme: TLTheme) {
  * Return the range of possible label positions for an arrow. The full possible range is 0 to 1, but
  * as the label itself takes up space the usable range is smaller.
  */
-function getArrowLabelRange(editor: Editor, shape: TLArrowShape, info: TLArrowInfo) {
-	const bodyGeom = getArrowBodyGeometry(editor, shape)
-	const dbgPoints: VecLike[] = []
-	const dbg: Geometry2d[] = [new Group2d({ children: [bodyGeom], debugColor: 'lime' })]
-
-	const labelSize = getArrowLabelSize(editor, shape)
+function getArrowLabelRange(
+	editor: Editor,
+	shape: TLArrowShape,
+	info: TLArrowInfo,
+	bodyGeom: Edge2d | Arc2d | Polyline2d,
+	labelSize: Vec
+) {
 	const labelToArrowPadding = getLabelToArrowPadding(shape, editor.getCurrentTheme())
 	const paddingRelative = labelToArrowPadding / bodyGeom.length
 
@@ -172,14 +174,12 @@ function getArrowLabelRange(editor: Editor, shape: TLArrowShape, info: TLArrowIn
 		// for elbow arrows, because they have multiple segments but are always axis-aligned, we can use
 		// an expanded box. This helps keep the box from partially covering the first segment when it's
 		// very small.
-		dbgPoints.push(info.start.point, info.end.point)
 		startBox = Box.FromCenter(info.start.point, labelSize).expandBy(labelToArrowPadding)
 		endBox = Box.FromCenter(info.end.point, labelSize).expandBy(labelToArrowPadding)
 	} else {
 		// for other arrows, we move along the arrow by the padding amount to find the start/end points
 		const startPoint = bodyGeom.interpolateAlongEdge(paddingRelative)
 		const endPoint = bodyGeom.interpolateAlongEdge(1 - paddingRelative)
-		dbgPoints.push(startPoint, endPoint)
 		startBox = Box.FromCenter(startPoint, labelSize)
 		endBox = Box.FromCenter(endPoint, labelSize)
 	}
@@ -197,7 +197,12 @@ function getArrowLabelRange(editor: Editor, shape: TLArrowShape, info: TLArrowIn
 		endRelative = 0.5
 	}
 
-	for (const pt of [...startIntersections, ...endIntersections, ...dbgPoints]) {
+	if (!debugFlags.debugGeometry.get()) {
+		return { start: startRelative, end: endRelative, dbg: [] }
+	}
+
+	const dbg: Geometry2d[] = [new Group2d({ children: [bodyGeom], debugColor: 'lime' })]
+	for (const pt of [...startIntersections, ...endIntersections, startBox.center, endBox.center]) {
 		dbg.push(
 			new Circle2d({
 				x: pt.x - 3,
@@ -241,26 +246,31 @@ export function getArrowLabelPosition(editor: Editor, shape: TLArrowShape, isEdi
 		return { box: Box.FromCenter(labelCenter, new Vec(0, 0)), debugGeom: [] }
 	}
 
-	const debugGeom: Geometry2d[] = []
-	const info = getArrowInfo(editor, shape)!
-
-	const arrowheadInfo: ArrowheadInfo = {
-		hasStartBinding: !!info.bindings.start,
-		hasEndBinding: !!info.bindings.end,
-		hasStartArrowhead: info.start.arrowhead !== 'none',
-		hasEndArrowhead: info.end.arrowhead !== 'none',
-	}
-
-	const range = getArrowLabelRange(editor, shape, info)
-	if (range.dbg) debugGeom.push(...range.dbg)
-
-	const clampedPosition = getClampedPosition(shape, range, arrowheadInfo)
-	const bodyGeom = getArrowBodyGeometry(editor, shape)
-	const labelCenter = bodyGeom.interpolateAlongEdge(clampedPosition)
-	const labelSize = getArrowLabelSize(editor, shape)
-
-	return { box: Box.FromCenter(labelCenter, labelSize), debugGeom }
+	return labelPositionCache.get(editor, shape.id)!
 }
+
+const labelPositionCache = createComputedCache(
+	'arrow label position',
+	(editor: Editor, shape: TLArrowShape) => {
+		const info = getArrowInfo(editor, shape)!
+
+		const arrowheadInfo: ArrowheadInfo = {
+			hasStartBinding: !!info.bindings.start,
+			hasEndBinding: !!info.bindings.end,
+			hasStartArrowhead: info.start.arrowhead !== 'none',
+			hasEndArrowhead: info.end.arrowhead !== 'none',
+		}
+
+		const bodyGeom = getArrowBodyGeometry(editor, shape)
+		const labelSize = getArrowLabelSize(editor, shape)
+		const range = getArrowLabelRange(editor, shape, info, bodyGeom, labelSize)
+		const clampedPosition = getClampedPosition(shape, range, arrowheadInfo)
+		const labelCenter = bodyGeom.interpolateAlongEdge(clampedPosition)
+
+		return { box: Box.FromCenter(labelCenter, labelSize), debugGeom: range.dbg }
+	},
+	{ areRecordsEqual: (a, b) => a.props === b.props }
+)
 
 function getClampedPosition(
 	shape: TLArrowShape,
