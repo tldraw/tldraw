@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { Editor } from 'tldraw'
+import { Editor, TLHighlightShape, TLShapeId } from 'tldraw'
 import test from '../fixtures/fixtures'
 import { getAllShapeTypes, setupOrReset } from '../shared-e2e'
 
@@ -61,6 +61,60 @@ const otherTools = [{ tool: 'select' }, { tool: 'eraser' }, { tool: 'laser' }]
 
 test.describe('Shape Tools', () => {
 	test.beforeEach(setupOrReset)
+
+	test('highlighter dots and their selection outlines follow zoom changes', async ({
+		page,
+		api,
+	}) => {
+		const id = 'shape:highlight-dot'
+		const path = await api.b64VecsEncodePoints([{ x: 0, y: 0 }])
+		await page.evaluate(
+			({ id, path }) => {
+				editor.createShape<TLHighlightShape>({
+					id: id as TLShapeId,
+					type: 'highlight',
+					props: { scale: 0.25, segments: [{ type: 'free', path }] },
+				})
+			},
+			{ id, path }
+		)
+
+		const dot = page.locator(`[data-shape-id="${id}"] path`).first()
+		const width = async () => Number(await dot.getAttribute('stroke-width'))
+		const initial = await width()
+		expect(initial).toBeGreaterThan(0)
+
+		async function checkOutline() {
+			const outline = await dot.evaluate((element, id) => {
+				const shape = editor.getShape<TLHighlightShape>(id as TLShapeId)!
+				const indicator = editor.getShapeUtil(shape).getIndicatorPath(shape)
+				if (!(indicator instanceof Path2D)) throw Error('Expected a highlight indicator')
+				const ctx = document.createElement('canvas').getContext('2d')!
+				const radius = Number(element.getAttribute('stroke-width')) / 2
+				const diameter = (element as SVGPathElement).getBBox().width
+				return {
+					smallDot: diameter > 0 && diameter < radius,
+					inside: ctx.isPointInPath(indicator, radius * 0.95, 0),
+					outside: ctx.isPointInPath(indicator, radius * 1.05, 0),
+				}
+			}, id)
+			expect(outline).toEqual({ smallDot: true, inside: true, outside: false })
+		}
+
+		await checkOutline()
+		// At high zoom the dot switches to a solid stroke without the hand-drawn width variation.
+		await page.evaluate(() => {
+			editor.setCamera({ x: 0, y: 0, z: 8 })
+		})
+		await expect.poll(width).not.toBe(initial)
+
+		await checkOutline()
+
+		await page.evaluate(() => {
+			editor.resetZoom()
+		})
+		await expect.poll(width).toBe(initial)
+	})
 
 	test('creates shapes with other tools', async ({ toolbar, page }) => {
 		expect(await getAllShapeTypes(page)).toEqual([])
