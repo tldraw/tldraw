@@ -406,6 +406,63 @@ describe('connect', () => {
 		expect(describeShapes(editor).find((s) => s.id === 'short-label')?.text).toBe('Yes')
 	})
 
+	describe('when a short arrow has no clear spot beside it', () => {
+		const box = (name: string, x: number, y: number, w: number, h: number): CanvasAction => ({
+			type: 'create_shape',
+			id: name,
+			geo: 'rectangle',
+			x,
+			y,
+			w,
+			h,
+			fill: 'solid',
+		})
+		const closePair = [box('init', 100, 0, 100, 100), box('tools', 260, 0, 100, 100)]
+		const connect = {
+			op: 'connect',
+			from: 'init',
+			to: 'tools',
+			text: 'capabilities agreed',
+			id: 'link',
+		} as const
+
+		it('shrinks the label to fit beside the arrow', () => {
+			// Pillars either side of the gap leave room for the label at size s but not at m.
+			seed([
+				...closePair,
+				box('nw', 0, -600, 80, 590),
+				box('sw', 0, 110, 80, 590),
+				box('ne', 380, -600, 80, 590),
+				box('se', 380, 110, 80, 590),
+			])
+			const result = applyOps(editor, [connect])
+			expect(result.errors).toEqual([])
+			expect(result.results[0].adjusted).toMatch(/text size reduced to s to fit/)
+			expect(editor.getShape(id('link'))).toBeDefined()
+			const label = describeShapes(editor).find((s) => s.id === 'link-label')
+			expect(label?.text).toBe('capabilities agreed')
+			for (const other of ['init', 'tools', 'nw', 'sw', 'ne', 'se'])
+				expect(overlap(rect('link-label'), rect(other))).toBe(false)
+		})
+
+		it('still draws the arrow, with the label on its shaft', () => {
+			// Walls above and below the gap block every spot beside the arrow at any size.
+			seed([...closePair, box('above', 180, -600, 100, 590), box('below', 180, 110, 100, 590)])
+			const result = applyOps(editor, [
+				connect,
+				{ op: 'restyle', targets: [{ created: 'last' }], color: 'red' },
+			])
+			expect(result.errors).toEqual([])
+			expect(result.results[0].ok).toBe(true)
+			expect(result.results[1].shapeIds).toEqual(['link'])
+			expect(result.results[0].adjusted).toMatch(/no clear spot beside the short arrow/)
+			expect(editor.getShape(id('link-label'))).toBeUndefined()
+			expect(describeShapes(editor).find((s) => s.id === 'link')?.text).toBe('capabilities agreed')
+			const bindings = editor.getBindingsFromShape(id('link'), 'arrow').map((b) => b.toId)
+			expect(bindings.sort()).toEqual([id('init'), id('tools')].sort())
+		})
+	})
+
 	it('keeps a label on a long arrow', () => {
 		const result = applyOps(editor, [
 			{
