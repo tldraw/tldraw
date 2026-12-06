@@ -16,18 +16,18 @@ import {
 	VecModel,
 	videoShapeMigrations,
 	videoShapeProps,
-	WeakCache,
 } from '@tldraw/editor'
 import classNames from 'classnames'
 import { ReactEventHandler, memo, useCallback, useEffect, useRef, useState } from 'react'
 import { BrokenAssetIcon } from '../shared/BrokenAssetIcon'
+import { createSvgMediaCache } from '../shared/createSvgMediaCache'
 import type { ShapeOptionsWithDisplayValues } from '../shared/getDisplayValues'
 import { HyperlinkButton } from '../shared/HyperlinkButton'
 import { useEfficientZoomThreshold } from '../shared/useEfficientZoomThreshold'
 import { useImageOrVideoAsset } from '../shared/useImageOrVideoAsset'
 import { usePrefersReducedMotion } from '../shared/usePrefersReducedMotion'
 
-const videoSvgExportCache = new WeakCache<TLAsset, Promise<string | null>>()
+const getSvgMedia = createSvgMediaCache()
 
 /** @public */
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
@@ -127,22 +127,12 @@ export class VideoShapeUtil extends BaseBoxShapeUtil<TLVideoShape> {
 		const asset = this.editor.getAsset<TLAsset>(props.assetId)
 		if (!asset) return null
 
-		const promise = videoSvgExportCache.get(asset, async () => {
+		const src = await getSvgMedia(ctx, asset, props.w, async () => {
 			const assetUrl = await ctx.resolveAssetUrl(asset.id, props.w)
 			if (!assetUrl) return null
 			const video = await MediaHelpers.loadVideo(assetUrl, this.editor.getContainerDocument())
 			return await MediaHelpers.getVideoFrameAsDataUrl(video, 0)
 		})
-		const src = await promise.catch((error) => {
-			// A failure must not stay memoized, or every later export of this asset fails too. Only
-			// evict our own entry: a concurrent export may have started a fresh one. Skip the video
-			// rather than rejecting: toSvg rejections are not caught by the exporter, which then
-			// waits out the export delay and emits an SVG with no shapes at all.
-			if (videoSvgExportCache.items.get(asset) === promise) videoSvgExportCache.items.delete(asset)
-			console.error(`Could not export video ${asset.id}`, error)
-			return null
-		})
-
 		if (!src) return null
 
 		return <image href={src} width={props.w} height={props.h} aria-label={shape.props.altText} />

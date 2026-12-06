@@ -33,11 +33,11 @@ import {
 	useValue,
 	Vec,
 	VecModel,
-	WeakCache,
 } from '@tldraw/editor'
 import classNames from 'classnames'
 import { memo, useEffect, useState } from 'react'
 import { BrokenAssetIcon } from '../shared/BrokenAssetIcon'
+import { createSvgMediaCache } from '../shared/createSvgMediaCache'
 import { getUncroppedSize } from '../shared/crop'
 import { getFlipForResize } from '../shared/flip'
 import type { ShapeOptionsWithDisplayValues } from '../shared/getDisplayValues'
@@ -53,7 +53,7 @@ async function getDataURIFromURL(url: string): Promise<string> {
 	return FileHelpers.blobToDataUrl(blob)
 }
 
-const imageSvgExportCache = new WeakCache<TLAsset, Promise<string | null>>()
+const getSvgMedia = createSvgMediaCache()
 
 /** @public */
 export interface ImageShapeUtilDisplayValues {}
@@ -245,7 +245,7 @@ export class ImageShapeUtil extends BaseBoxShapeUtil<TLImageShape> {
 
 		const { w } = getUncroppedSize(shape.props, props.crop)
 
-		const promise = imageSvgExportCache.get(asset, async () => {
+		const src = await getSvgMedia(ctx, asset, w, async () => {
 			let src = await ctx.resolveAssetUrl(asset.id, w)
 			if (!src) return null
 			if (
@@ -265,15 +265,6 @@ export class ImageShapeUtil extends BaseBoxShapeUtil<TLImageShape> {
 			}
 			return src
 		})
-		const src = await promise.catch((error) => {
-			// A failure (e.g. a CORS-blocked fetch) must not stay memoized, or every later export of
-			// this asset fails too. Only evict our own entry: a concurrent export may have started a
-			// fresh one in the meantime. Skip the image rather than failing the whole export.
-			if (imageSvgExportCache.items.get(asset) === promise) imageSvgExportCache.items.delete(asset)
-			console.error(`Could not export image ${asset.id}`, error)
-			return null
-		})
-
 		if (!src) return null
 
 		return <SvgImage shape={shape} src={src} />
