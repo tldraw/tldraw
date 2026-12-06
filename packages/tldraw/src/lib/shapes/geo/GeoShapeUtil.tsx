@@ -47,6 +47,8 @@ import {
 	LABEL_PADDING,
 	STROKE_SIZES,
 	TEXT_PROPS,
+	STANDARD_CHECKBOX_STYLE,
+	getFontCheckboxStyle,
 	getFontFamily,
 } from '../shared/default-shape-constants'
 import { DEFAULT_FILL_COLOR_NAMES } from '../shared/defaultFills'
@@ -110,6 +112,7 @@ export interface GeoShapeUtilDisplayValues {
 	patternFillFallbackColor: string
 	labelColor: string
 	labelFontFamily: string
+	labelCheckboxStyle: Record<string, string> | undefined
 	labelFontSize: number
 	labelMinWidth: number
 	labelExtraPadding: number
@@ -129,7 +132,6 @@ export interface GeoShapeOptions extends ShapeOptionsWithDisplayValues<
 	TLGeoShape,
 	GeoShapeUtilDisplayValues
 > {
-	showTextOutline: boolean
 	/**
 	 * A map of custom geo type definitions. Each key becomes a new value for
 	 * {@link @tldraw/editor#GeoShapeGeoStyle} that can be used in the style panel
@@ -190,7 +192,6 @@ export class GeoShapeUtil extends BaseBoxShapeUtil<TLGeoShape> {
 	}
 
 	override options: GeoShapeOptions = {
-		showTextOutline: true,
 		getDefaultDisplayValues(_editor, shape, theme, colorMode): GeoShapeUtilDisplayValues {
 			const { color, size, labelColor, fill, align, verticalAlign, font } = shape.props
 			const colors = theme.colors[colorMode]
@@ -208,6 +209,7 @@ export class GeoShapeUtil extends BaseBoxShapeUtil<TLGeoShape> {
 				patternFillFallbackColor: getColorValue(colors, color, 'semi'),
 				labelColor: getColorValue(colors, labelColor, 'solid'), // todo: separate from the solid color (or create more named colors in the palette so that these could be configured separately)
 				labelFontFamily: getFontFamily(theme, font),
+				labelCheckboxStyle: getFontCheckboxStyle(theme, font) ?? STANDARD_CHECKBOX_STYLE,
 				labelFontSize: theme.fontSize * LABEL_FONT_SIZES[size],
 				labelMinWidth: GEO_SHAPE_MIN_WIDTHS[size],
 				labelExtraPadding: theme.strokeWidth * STROKE_SIZES[size],
@@ -419,6 +421,7 @@ export class GeoShapeUtil extends BaseBoxShapeUtil<TLGeoShape> {
 							shapeId={id}
 							type={type}
 							fontFamily={dv.labelFontFamily}
+							checkboxStyle={dv.labelCheckboxStyle}
 							fontSize={dv.labelFontSize}
 							lineHeight={dv.labelLineHeight}
 							padding={dv.labelPadding}
@@ -428,7 +431,6 @@ export class GeoShapeUtil extends BaseBoxShapeUtil<TLGeoShape> {
 							isSelected={isOnlySelected}
 							labelColor={dv.labelColor}
 							wrap
-							showTextOutline={this.options.showTextOutline}
 							style={
 								shape.props.scale !== 1
 									? {
@@ -488,12 +490,12 @@ export class GeoShapeUtil extends BaseBoxShapeUtil<TLGeoShape> {
 				<RichTextSVG
 					fontSize={dv.labelFontSize}
 					fontFamily={dv.labelFontFamily}
+					checkboxStyle={dv.labelCheckboxStyle}
 					lineHeight={dv.labelLineHeight}
 					textAlign={dv.labelHorizontalAlign}
 					verticalAlign={dv.labelVerticalAlign}
 					labelColor={dv.labelColor}
 					padding={dv.labelPadding}
-					showTextOutline={this.options.showTextOutline}
 					bounds={bounds}
 					richText={richText}
 				/>

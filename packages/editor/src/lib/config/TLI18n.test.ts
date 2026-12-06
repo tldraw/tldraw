@@ -43,7 +43,7 @@ describe('translateMessage', () => {
 		expect(translateMessage(undefined, messages.somethingWentWrong)).toBe('Something went wrong')
 	})
 
-	// A message that hasn't been through Lokalise yet is absent from every catalog. Showing the id
+	// A message that hasn't been translated yet is absent from every catalog. Showing the id
 	// to someone would be worse than English.
 	it('falls back to the English when the catalog has no entry', () => {
 		expect(translateMessage(i18nWith({}), messages.somethingWentWrong)).toBe('Something went wrong')

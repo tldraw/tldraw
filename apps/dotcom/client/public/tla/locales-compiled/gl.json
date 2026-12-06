@@ -50,7 +50,7 @@
   "04a2dd56d6": [
     {
       "type": 0,
-      "value": "Convidar aos compañeiros de equipo"
+      "value": "Convidar compañeiros de equipo"
     }
   ],
   "05b2656486": [
@@ -90,7 +90,7 @@
   "08331c1710": [
     {
       "type": 0,
-      "value": "Superouse o límite de taxas. Téntao de novo máis tarde."
+      "value": "Superouse o límite de solicitudes; téntao de novo máis tarde."
     }
   ],
   "08bd40c754": [
@@ -118,13 +118,13 @@
   "0b27918290": [
     {
       "type": 0,
-      "value": "Arquivo"
+      "value": "Ficheiro"
     }
   ],
   "0b9a4cde72": [
     {
       "type": 0,
-      "value": "Menú Ficheiro"
+      "value": "Menú do ficheiro"
     }
   ],
   "0c4383617a": [
@@ -139,10 +139,16 @@
       "value": "Enviar comentarios"
     }
   ],
+  "0e4a10d921": [
+    {
+      "type": 0,
+      "value": "Marcar todas as notificacións como lidas"
+    }
+  ],
   "1063e38cb5": [
     {
       "type": 0,
-      "value": "Eliminar"
+      "value": "Retirar"
     }
   ],
   "10fb1df194": [
@@ -163,6 +169,12 @@
       "value": "Desfixar ficheiro"
     }
   ],
+  "13cad4c2e8": [
+    {
+      "type": 0,
+      "value": "Este espazo de traballo alcanzou o número máximo de bibliotecas. Elimina bibliotecas antigas antes de crear outras novas."
+    }
+  ],
   "13ddd375ad": [
     {
       "type": 0,
@@ -175,10 +187,22 @@
       "value": "Opcións de notificación"
     }
   ],
+  "15bf4fead9": [
+    {
+      "type": 0,
+      "value": "Cambiar espazo de traballo"
+    }
+  ],
   "181b90f889": [
     {
       "type": 0,
       "value": "Crear ficheiro"
+    }
+  ],
+  "1914dedd04": [
+    {
+      "type": 0,
+      "value": "Creado por min"
     }
   ],
   "1a7222b4e5": [
@@ -203,6 +227,12 @@
     {
       "type": 0,
       "value": "Un espazo de traballo debe ter polo menos un propietario. Primeiro, converte a outra persoa en propietario."
+    }
+  ],
+  "20746febc9": [
+    {
+      "type": 0,
+      "value": "A miña colección"
     }
   ],
   "21f66c9c00": [
@@ -237,26 +267,26 @@
       "value": "Acerca de tldraw"
     }
   ],
-  "2755e3ab39": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "author"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
+  "26111f65cc": [
     {
       "type": 0,
-      "value": " comentou no teu taboleiro"
+      "value": "Esta biblioteca alcanzou o número máximo de elementos. Elimina elementos antigos antes de engadir outros novos."
     }
   ],
   "28b2464e1f": [
     {
       "type": 0,
       "value": "Non se puideron enviar os comentarios"
+    }
+  ],
+  "2944edaa8d": [
+    {
+      "type": 0,
+      "value": "En nome de "
+    },
+    {
+      "type": 1,
+      "value": "name"
     }
   ],
   "299cb00a7a": [
@@ -301,6 +331,16 @@
       "value": "Rexenerar ligazón de invitación"
     }
   ],
+  "2f42560ef5": [
+    {
+      "type": 1,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " (ti)"
+    }
+  ],
   "31246941ad": [
     {
       "type": 0,
@@ -310,7 +350,7 @@
   "31418ce4ad": [
     {
       "type": 0,
-      "value": "i18n: Falta resaltar"
+      "value": "i18n: Resaltar os que faltan"
     }
   ],
   "324a0f3182": [
@@ -319,10 +359,22 @@
       "value": "Volver a tldraw"
     }
   ],
+  "32811caa8c": [
+    {
+      "type": 0,
+      "value": "Duplicar ficheiro"
+    }
+  ],
   "335defdafe": [
     {
       "type": 0,
       "value": "Proba a actualizar a páxina."
+    }
+  ],
+  "34082694d2": [
+    {
+      "type": 0,
+      "value": "Nome do ficheiro"
     }
   ],
   "344a7f427f": [
@@ -385,10 +437,22 @@
       "value": "Tema de cores"
     }
   ],
+  "4236087d6b": [
+    {
+      "type": 0,
+      "value": "Menú da biblioteca"
+    }
+  ],
   "42e53c47c1": [
     {
       "type": 0,
       "value": "Ponte en contacto co propietario para solicitar acceso."
+    }
+  ],
+  "42ff290cc4": [
+    {
+      "type": 0,
+      "value": "Accións…"
     }
   ],
   "44db318ee5": [
@@ -423,6 +487,12 @@
       "value": "Grazas por axudarnos a mellorar tldraw!"
     }
   ],
+  "4630b65bb2": [
+    {
+      "type": 0,
+      "value": "Mover ficheiro a"
+    }
+  ],
   "46de2de6bb": [
     {
       "type": 0,
@@ -438,13 +508,57 @@
   "47f493a590": [
     {
       "type": 0,
-      "value": "Ficheiro fixado"
+      "value": "Fixar ficheiro"
+    }
+  ],
+  "4970317944": [
+    {
+      "type": 0,
+      "value": "Obxecto"
+    }
+  ],
+  "49800157c1": [
+    {
+      "type": 0,
+      "value": "Editado "
+    },
+    {
+      "type": 1,
+      "value": "time"
     }
   ],
   "49ee308734": [
     {
       "type": 0,
       "value": "Nome"
+    }
+  ],
+  "4a8165368a": [
+    {
+      "type": 0,
+      "value": "Copiar a ligazón publicada"
+    }
+  ],
+  "4a95fa0c08": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "author"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " comentou"
+    }
+  ],
+  "4c4a28e97a": [
+    {
+      "type": 0,
+      "value": "Este ficheiro"
     }
   ],
   "4d0d3ddec9": [
@@ -456,7 +570,7 @@
   "4d1c8263ba": [
     {
       "type": 0,
-      "value": "Recarga"
+      "value": "Recargar"
     }
   ],
   "5097d89907": [
@@ -474,13 +588,25 @@
   "51317dcad5": [
     {
       "type": 0,
-      "value": "Este é o teu espazo de traballo privado. Crea un novo espazo de traballo para convidar aos compañeiros de equipo."
+      "value": "Este é o teu espazo de traballo privado. Crea un espazo de traballo novo para convidar compañeiros de equipo."
     }
   ],
   "517bb809d9": [
     {
       "type": 0,
       "value": "Menú da páxina"
+    }
+  ],
+  "517f5f3544": [
+    {
+      "type": 0,
+      "value": "Aínda non hai ficheiros aquí."
+    }
+  ],
+  "536b51486d": [
+    {
+      "type": 0,
+      "value": "Exportar…"
     }
   ],
   "53770fd374": [
@@ -535,6 +661,12 @@
       "value": "Crear un espazo de traballo"
     }
   ],
+  "5653ebed2e": [
+    {
+      "type": 0,
+      "value": "Ir ao ficheiro"
+    }
+  ],
   "5677e381d2": [
     {
       "type": 0,
@@ -545,6 +677,12 @@
     {
       "type": 0,
       "value": "Política de privacidade"
+    }
+  ],
+  "56cabd57d5": [
+    {
+      "type": 0,
+      "value": "Os ficheiros arquivados aparecerán aquí."
     }
   ],
   "5a95a425f7": [
@@ -563,22 +701,6 @@
     {
       "type": 0,
       "value": "O meu espazo de traballo"
-    }
-  ],
-  "5bffeebf03": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "author"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " reaccionou ao teu comentario"
     }
   ],
   "5d04a002ea": [
@@ -623,39 +745,16 @@
       "value": "Máis tarde"
     }
   ],
-  "61fb03fd7b": [
+  "623cddd380": [
     {
-      "offset": 0,
-      "options": {
-        "one": {
-          "value": [
-            {
-              "type": 0,
-              "value": "Alguén reaccionou ao teu comentario"
-            }
-          ]
-        },
-        "other": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " persoas reaccionaron ao teu comentario"
-            }
-          ]
-        }
-      },
-      "pluralType": "cardinal",
-      "type": 6,
-      "value": "count"
+      "type": 0,
+      "value": "Recentes"
     }
   ],
   "625fd29749": [
     {
       "type": 0,
-      "value": "Máis vello"
+      "value": "Máis antigos"
     }
   ],
   "639bae9ac6": [
@@ -682,10 +781,80 @@
       "value": "Hai unha nova versión de tldraw dispoñible. Volve cargar a páxina para continuar."
     }
   ],
+  "67ed6ddb7d": [
+    {
+      "type": 0,
+      "value": "Editado"
+    }
+  ],
   "681e10aecb": [
     {
       "type": 0,
       "value": "Novo ficheiro"
+    }
+  ],
+  "68240daa8f": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "a"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": ", "
+    },
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "b"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " e "
+    },
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " outro"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " outros"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": " reaccionaron"
     }
   ],
   "6832ac5936": [
@@ -700,10 +869,55 @@
       "value": "Eliminar espazo de traballo"
     }
   ],
+  "697c59072d": [
+    {
+      "type": 0,
+      "value": "Inicia sesión para gardar"
+    }
+  ],
+  "69ce6a28fb": [
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "Alguén reaccionou"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " persoas reaccionaron"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    }
+  ],
   "6a26f54883": [
     {
       "type": 0,
       "value": "Axuda"
+    }
+  ],
+  "6b71e0ebcb": [
+    {
+      "type": 0,
+      "value": "/ "
+    },
+    {
+      "type": 1,
+      "value": "name"
     }
   ],
   "6dc0836c1b": [
@@ -715,7 +929,13 @@
   "6dfc62f621": [
     {
       "type": 0,
-      "value": "Siga estes pasos para importar o contido manualmente:"
+      "value": "Segue estes pasos para importar o contido manualmente:"
+    }
+  ],
+  "6ea5359e01": [
+    {
+      "type": 0,
+      "value": "Lenzo"
     }
   ],
   "70a6facb9d": [
@@ -790,6 +1010,12 @@
       "value": "Volve cargar"
     }
   ],
+  "76ec4e4ed9": [
+    {
+      "type": 0,
+      "value": "Copiar ligazón do ficheiro"
+    }
+  ],
   "777f9e90cf": [
     {
       "type": 0,
@@ -802,6 +1028,12 @@
       "value": "Este ficheiro multixogador tldraw anónimo agora é de só lectura. Para continuar editándoo, inicia sesión e cópiao nos teus ficheiros."
     }
   ],
+  "7897a855d3": [
+    {
+      "type": 0,
+      "value": "Aínda non hai bibliotecas."
+    }
+  ],
   "78e9815992": [
     {
       "type": 0,
@@ -812,6 +1044,12 @@
     {
       "type": 0,
       "value": "Envía un problema en GitHub"
+    }
+  ],
+  "797c5be9a7": [
+    {
+      "type": 0,
+      "value": "· Neste foro agora"
     }
   ],
   "7a1920d611": [
@@ -838,10 +1076,22 @@
       "value": "Abrir tldraw"
     }
   ],
+  "7c10d4771a": [
+    {
+      "type": 0,
+      "value": "Inicia sesión para editar a configuración do perfil"
+    }
+  ],
   "7cb5f8b4a5": [
     {
       "type": 0,
-      "value": "Esquece"
+      "value": "Esquecer"
+    }
+  ],
+  "7d69b3cb4c": [
+    {
+      "type": 0,
+      "value": "Arquivado"
     }
   ],
   "7daeced9ff": [
@@ -853,7 +1103,7 @@
   "7fcdcc6455": [
     {
       "type": 0,
-      "value": "Esquece o ficheiro"
+      "value": "Esquecer o ficheiro"
     }
   ],
   "801ab24683": [
@@ -871,7 +1121,7 @@
   "815e116a2e": [
     {
       "type": 0,
-      "value": "Tes algún erro, problema ou idea para tldraw? Avísanos! Completa este formulario e poñerémonos en contacto connosco por correo electrónico se é necesario. Tamén podes "
+      "value": "Tes algún erro, problema ou idea para tldraw? Cóntanolo! Enche este formulario e responderémosche por correo electrónico se fai falta. Tamén podes "
     },
     {
       "children": [
@@ -891,7 +1141,7 @@
       "children": [
         {
           "type": 0,
-          "value": "enviar un problema en GitHub"
+          "value": "enviar unha incidencia en GitHub"
         }
       ],
       "type": 8,
@@ -946,10 +1196,66 @@
       "value": "Cambiar o nome do ficheiro"
     }
   ],
+  "8718bcf921": [
+    {
+      "type": 0,
+      "value": "Espazo de traballo sen título"
+    }
+  ],
   "87fdb09de6": [
     {
       "type": 0,
       "value": "Xa es membro deste espazo de traballo"
+    }
+  ],
+  "887479cb61": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "author"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " e "
+    },
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " outro"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " outros"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": " reaccionaron"
     }
   ],
   "88bf6ab42c": [
@@ -964,16 +1270,28 @@
       "value": "Consulta o teu correo electrónico para obter un código de verificación."
     }
   ],
+  "8cf04a9734": [
+    {
+      "type": 0,
+      "value": "Inicio"
+    }
+  ],
   "8eb2c00e96": [
     {
       "type": 0,
       "value": "Compartido contigo"
     }
   ],
+  "8f7f4c1ce7": [
+    {
+      "type": 0,
+      "value": "Acerca de"
+    }
+  ],
   "8ff3d0a705": [
     {
       "type": 0,
-      "value": "Tarifa limitada"
+      "value": "Límite de solicitudes alcanzado"
     }
   ],
   "902b0d55fd": [
@@ -1008,6 +1326,12 @@
       "value": "? Esta acción non se pode desfacer."
     }
   ],
+  "91f3a2c0e4": [
+    {
+      "type": 0,
+      "value": "Ficheiros"
+    }
+  ],
   "930390d222": [
     {
       "type": 0,
@@ -1023,7 +1347,7 @@
   "95d2109dc8": [
     {
       "type": 0,
-      "value": "Compilar co SDK de tldraw"
+      "value": "Crear co SDK de tldraw"
     }
   ],
   "96165d6df5": [
@@ -1032,22 +1356,50 @@
       "value": "Este mes"
     }
   ],
+  "9643c97d49": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "author"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " reaccionou"
+    }
+  ],
   "985a4b720f": [
     {
       "type": 0,
       "value": "Condicións de uso"
     }
   ],
+  "987453f3dd": [
+    {
+      "type": 0,
+      "value": "Probar o servidor MCP"
+    }
+  ],
   "9914a0ce04": [
     {
       "type": 0,
-      "value": "Luz"
+      "value": "Claro"
     }
   ],
   "9983381c21": [
     {
       "type": 0,
       "value": "Limpar busca"
+    }
+  ],
+  "9ac3b80777": [
+    {
+      "type": 0,
+      "value": "Ficheiro sen gardar"
     }
   ],
   "9b33f5c63c": [
@@ -1082,6 +1434,38 @@
       "value": "Parece que estás desconectado. Comproba a túa conexión e téntao de novo."
     }
   ],
+  "9c48785253": [
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " elemento"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " elementos"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    }
+  ],
   "9ccb565b86": [
     {
       "type": 0,
@@ -1092,6 +1476,68 @@
     {
       "type": 0,
       "value": "Publicar este ficheiro"
+    }
+  ],
+  "9d102330ee": [
+    {
+      "type": 0,
+      "value": "Eliminar "
+    },
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "name"
+        }
+      ],
+      "type": 8,
+      "value": "strong"
+    },
+    {
+      "type": 0,
+      "value": " e "
+    },
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "o seu "
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " elemento"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "os seus "
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " elementos"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": "?"
     }
   ],
   "9e076f5885": [
@@ -1161,7 +1607,7 @@
   "a104439641": [
     {
       "type": 0,
-      "value": "Acolchado"
+      "value": "Marxe interior"
     }
   ],
   "a18366b217": [
@@ -1173,7 +1619,7 @@
   "a1c915578c": [
     {
       "type": 0,
-      "value": "O ficheiro que busca non existe."
+      "value": "O ficheiro que buscas non existe."
     }
   ],
   "a239905023": [
@@ -1192,6 +1638,12 @@
     {
       "type": 0,
       "value": "Política de cookies"
+    }
+  ],
+  "a4bef6414b": [
+    {
+      "type": 0,
+      "value": "Activar/desactivar a barra lateral de comentarios"
     }
   ],
   "a4d3b161ce": [
@@ -1224,6 +1676,12 @@
       "value": "O ficheiro está a facerse grande"
     }
   ],
+  "a8c92ffd87": [
+    {
+      "type": 0,
+      "value": "Eliminar biblioteca"
+    }
+  ],
   "a9ded1e5ce": [
     {
       "type": 0,
@@ -1246,6 +1704,18 @@
     {
       "type": 0,
       "value": "Alcanzouse o límite de ficheiros"
+    }
+  ],
+  "ac863f346e": [
+    {
+      "type": 0,
+      "value": "Aplicación"
+    }
+  ],
+  "aeb428554a": [
+    {
+      "type": 0,
+      "value": "Bibliotecas"
     }
   ],
   "af3dc88931": [
@@ -1285,7 +1755,7 @@
   "b1c94ca2fb": [
     {
       "type": 0,
-      "value": "Todo"
+      "value": "Todas"
     }
   ],
   "b2326c3a34": [
@@ -1300,10 +1770,22 @@
       "value": "O ficheiro está cheo"
     }
   ],
+  "b3205c1e45": [
+    {
+      "type": 0,
+      "value": "Abrir o panel de notificacións"
+    }
+  ],
   "b357b524e7": [
     {
       "type": 0,
       "value": "Enderezo de correo electrónico"
+    }
+  ],
+  "b3d7c37eb8": [
+    {
+      "type": 0,
+      "value": "Vista de cuadrícula"
     }
   ],
   "b48becc771": [
@@ -1356,7 +1838,7 @@
           "value": [
             {
               "type": 0,
-              "value": "Cargando ficheiro .tldr..."
+              "value": "Cargando o ficheiro .tldr…"
             }
           ]
         },
@@ -1380,7 +1862,7 @@
             },
             {
               "type": 0,
-              "value": " ficheiros .tldr..."
+              "value": " ficheiros .tldr…"
             }
           ]
         }
@@ -1398,6 +1880,18 @@
     {
       "type": 1,
       "value": "ownerName"
+    }
+  ],
+  "bd8aac2696": [
+    {
+      "type": 0,
+      "value": "Ficheiro actual"
+    }
+  ],
+  "bf9c7b5670": [
+    {
+      "type": 0,
+      "value": "Buscar…"
     }
   ],
   "c17466812d": [
@@ -1461,7 +1955,7 @@
   "c4b39a1cc3": [
     {
       "type": 0,
-      "value": "Galletas esenciais"
+      "value": "Cookies esenciais"
     }
   ],
   "c6a00f137b": [
@@ -1485,7 +1979,19 @@
   "c8a59e7135": [
     {
       "type": 0,
-      "value": "Rexeitar"
+      "value": "Descartar"
+    }
+  ],
+  "cb5feb1b73": [
+    {
+      "type": 0,
+      "value": "Cor"
+    }
+  ],
+  "cce99c598c": [
+    {
+      "type": 0,
+      "value": "Perfil"
     }
   ],
   "cceaefbc20": [
@@ -1512,54 +2018,16 @@
       "value": "Máis información sobre a publicación."
     }
   ],
-  "d0e3556476": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "author"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
+  "d0834fcec6": [
     {
       "type": 0,
-      "value": " e "
-    },
-    {
-      "offset": 0,
-      "options": {
-        "one": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " persoa máis"
-            }
-          ]
-        },
-        "other": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " persoas máis"
-            }
-          ]
-        }
-      },
-      "pluralType": "cardinal",
-      "type": 6,
-      "value": "count"
-    },
+      "value": "Preferencias"
+    }
+  ],
+  "d28d6bbc42": [
     {
       "type": 0,
-      "value": " reaccionaron ao teu comentario"
+      "value": "Anular a publicación do ficheiro"
     }
   ],
   "d3d2e61733": [
@@ -1577,7 +2045,13 @@
   "d4bbf74f3e": [
     {
       "type": 0,
-      "value": "Alterna a barra lateral"
+      "value": "Amosar/agochar a barra lateral"
+    }
+  ],
+  "d5e92609cf": [
+    {
+      "type": 0,
+      "value": "Espazos de traballo"
     }
   ],
   "d638a3344b": [
@@ -1641,7 +2115,7 @@
   "dbbebf3c03": [
     {
       "type": 0,
-      "value": "Só invitar"
+      "value": "Só con invitación"
     }
   ],
   "dbf9b24193": [
@@ -1662,6 +2136,12 @@
       "value": "De acordo"
     }
   ],
+  "e1cbe6f097": [
+    {
+      "type": 0,
+      "value": "Non se puido cambiar a biblioteca"
+    }
+  ],
   "e2198d6228": [
     {
       "type": 0,
@@ -1680,36 +2160,6 @@
       "value": "Condicións do servizo"
     }
   ],
-  "e65b2dcb6f": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "a"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " e "
-    },
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "b"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " reaccionaron ao teu comentario"
-    }
-  ],
   "e81c4e4f2b": [
     {
       "type": 0,
@@ -1719,7 +2169,7 @@
   "ea13ecec38": [
     {
       "type": 0,
-      "value": "Historial de ficheiros"
+      "value": "Historial do ficheiro"
     }
   ],
   "ea4788705e": [
@@ -1752,6 +2202,12 @@
       "value": "Menú de conta"
     }
   ],
+  "ed6241a422": [
+    {
+      "type": 0,
+      "value": "Non hai ficheiros que coincidan coa túa busca."
+    }
+  ],
   "ed75712b0e": [
     {
       "type": 0,
@@ -1761,7 +2217,7 @@
   "ede55d955f": [
     {
       "type": 0,
-      "value": "Lea a nosa "
+      "value": "Le a nosa "
     },
     {
       "children": [
@@ -1775,7 +2231,7 @@
     },
     {
       "type": 0,
-      "value": " para obter máis información."
+      "value": " para saber máis."
     }
   ],
   "edec9387f9": [
@@ -1796,6 +2252,12 @@
       "value": "seleccionado"
     }
   ],
+  "f07e75296c": [
+    {
+      "type": 0,
+      "value": "Compartido comigo"
+    }
+  ],
   "f09b16bc5f": [
     {
       "type": 0,
@@ -1806,6 +2268,18 @@
     {
       "type": 0,
       "value": "Configuración do usuario"
+    }
+  ],
+  "f129f24bec": [
+    {
+      "type": 0,
+      "value": "· Non está en ningún ficheiro"
+    }
+  ],
+  "f13001876b": [
+    {
+      "type": 0,
+      "value": "Vista de lista"
     }
   ],
   "f2569594b2": [
@@ -1824,70 +2298,6 @@
     {
       "type": 0,
       "value": "Esta ligazón de invitación non é válida ou caducou."
-    }
-  ],
-  "f476ba8646": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "a"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": ", "
-    },
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "b"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " e "
-    },
-    {
-      "offset": 0,
-      "options": {
-        "one": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " persoa máis"
-            }
-          ]
-        },
-        "other": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " persoas máis"
-            }
-          ]
-        }
-      },
-      "pluralType": "cardinal",
-      "type": 6,
-      "value": "count"
-    },
-    {
-      "type": 0,
-      "value": " reaccionaron ao teu comentario"
     }
   ],
   "f4f70727dc": [
@@ -1929,7 +2339,7 @@
   "fb15c53f22": [
     {
       "type": 0,
-      "value": "Visor"
+      "value": "Lector"
     }
   ],
   "fc9d47046b": [
@@ -1942,6 +2352,12 @@
     {
       "type": 0,
       "value": "Ligazón copiada"
+    }
+  ],
+  "feebd72b89": [
+    {
+      "type": 0,
+      "value": "Bibliotecas públicas"
     }
   ],
   "ff2fefd3c6": [
@@ -1968,6 +2384,36 @@
     {
       "type": 0,
       "value": "Produciuse un erro ao aceptar a invitación"
+    }
+  ],
+  "ffba7e098c": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "a"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " e "
+    },
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "b"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " reaccionaron"
     }
   ],
   "ffcd73e997": [

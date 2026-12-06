@@ -50,7 +50,7 @@
   "04a2dd56d6": [
     {
       "type": 0,
-      "value": "Inviter lagkamerater"
+      "value": "Inviter teammedlemmer"
     }
   ],
   "05b2656486": [
@@ -90,7 +90,7 @@
   "08331c1710": [
     {
       "type": 0,
-      "value": "Satsgrensen er overskredet. Prøv igjen senere."
+      "value": "Forespørselsgrensen er overskredet. Prøv igjen senere."
     }
   ],
   "08bd40c754": [
@@ -143,10 +143,16 @@
       "value": "Send tilbakemelding"
     }
   ],
+  "0e4a10d921": [
+    {
+      "type": 0,
+      "value": "Merk alle varsler som lest"
+    }
+  ],
   "1063e38cb5": [
     {
       "type": 0,
-      "value": "Fjerne"
+      "value": "Fjern"
     }
   ],
   "10fb1df194": [
@@ -158,13 +164,19 @@
   "110a4b01be": [
     {
       "type": 0,
-      "value": "Utgi"
+      "value": "Publiser"
     }
   ],
   "12a6766ba1": [
     {
       "type": 0,
       "value": "Løsne filen"
+    }
+  ],
+  "13cad4c2e8": [
+    {
+      "type": 0,
+      "value": "Dette arbeidsområdet har nådd maksimalt antall biblioteker. Slett gamle biblioteker før du oppretter nye."
     }
   ],
   "13ddd375ad": [
@@ -179,10 +191,22 @@
       "value": "Varslingsalternativer"
     }
   ],
+  "15bf4fead9": [
+    {
+      "type": 0,
+      "value": "Bytt arbeidsområde"
+    }
+  ],
   "181b90f889": [
     {
       "type": 0,
       "value": "Opprett fil"
+    }
+  ],
+  "1914dedd04": [
+    {
+      "type": 0,
+      "value": "Laget av meg"
     }
   ],
   "1a7222b4e5": [
@@ -207,6 +231,12 @@
     {
       "type": 0,
       "value": "Et arbeidsområde må ha minst én eier. Gjør først noen andre til eier."
+    }
+  ],
+  "20746febc9": [
+    {
+      "type": 0,
+      "value": "Min samling"
     }
   ],
   "21f66c9c00": [
@@ -241,26 +271,26 @@
       "value": "Om tldraw"
     }
   ],
-  "2755e3ab39": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "author"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
+  "26111f65cc": [
     {
       "type": 0,
-      "value": " kommenterte på tavlen din"
+      "value": "Dette biblioteket har nådd maksimalt antall elementer. Slett gamle elementer før du legger til nye."
     }
   ],
   "28b2464e1f": [
     {
       "type": 0,
       "value": "Kunne ikke sende inn tilbakemelding"
+    }
+  ],
+  "2944edaa8d": [
+    {
+      "type": 0,
+      "value": "På vegne av "
+    },
+    {
+      "type": 1,
+      "value": "name"
     }
   ],
   "299cb00a7a": [
@@ -272,7 +302,7 @@
   "2a1167f869": [
     {
       "type": 0,
-      "value": "Velkommen til arbeidsplassen din"
+      "value": "Velkommen til arbeidsområdet ditt"
     }
   ],
   "2a37324bb4": [
@@ -305,6 +335,16 @@
       "value": "Generer invitasjonslenken på nytt"
     }
   ],
+  "2f42560ef5": [
+    {
+      "type": 1,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " (du)"
+    }
+  ],
   "31246941ad": [
     {
       "type": 0,
@@ -314,7 +354,7 @@
   "31418ce4ad": [
     {
       "type": 0,
-      "value": "i18n: Utheving mangler"
+      "value": "i18n: Uthev manglende"
     }
   ],
   "324a0f3182": [
@@ -323,10 +363,22 @@
       "value": "Tilbake til tldraw"
     }
   ],
+  "32811caa8c": [
+    {
+      "type": 0,
+      "value": "Dupliser fil"
+    }
+  ],
   "335defdafe": [
     {
       "type": 0,
       "value": "Prøv å oppdatere siden."
+    }
+  ],
+  "34082694d2": [
+    {
+      "type": 0,
+      "value": "Filnavn"
     }
   ],
   "344a7f427f": [
@@ -380,7 +432,7 @@
   "3e2ae04ff0": [
     {
       "type": 0,
-      "value": "Ustøttet Mermaid-diagram"
+      "value": "Mermaid-diagram som ikke støttes"
     }
   ],
   "402bf0c47e": [
@@ -389,10 +441,22 @@
       "value": "Fargetema"
     }
   ],
+  "4236087d6b": [
+    {
+      "type": 0,
+      "value": "Bibliotekmeny"
+    }
+  ],
   "42e53c47c1": [
     {
       "type": 0,
       "value": "Kontakt eieren for å be om tilgang."
+    }
+  ],
+  "42ff290cc4": [
+    {
+      "type": 0,
+      "value": "Handlinger…"
     }
   ],
   "44db318ee5": [
@@ -427,6 +491,12 @@
       "value": "Takk for at du hjelper oss med å forbedre tldraw!"
     }
   ],
+  "4630b65bb2": [
+    {
+      "type": 0,
+      "value": "Flytt filen til"
+    }
+  ],
   "46de2de6bb": [
     {
       "type": 0,
@@ -445,10 +515,54 @@
       "value": "Fest filen"
     }
   ],
+  "4970317944": [
+    {
+      "type": 0,
+      "value": "Gjenstand"
+    }
+  ],
+  "49800157c1": [
+    {
+      "type": 0,
+      "value": "Redigert "
+    },
+    {
+      "type": 1,
+      "value": "time"
+    }
+  ],
   "49ee308734": [
     {
       "type": 0,
       "value": "Navn"
+    }
+  ],
+  "4a8165368a": [
+    {
+      "type": 0,
+      "value": "Kopier publisert lenke"
+    }
+  ],
+  "4a95fa0c08": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "author"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " kommenterte"
+    }
+  ],
+  "4c4a28e97a": [
+    {
+      "type": 0,
+      "value": "Denne filen"
     }
   ],
   "4d0d3ddec9": [
@@ -485,6 +599,18 @@
     {
       "type": 0,
       "value": "Sidemeny"
+    }
+  ],
+  "517f5f3544": [
+    {
+      "type": 0,
+      "value": "Ingen filer her ennå."
+    }
+  ],
+  "536b51486d": [
+    {
+      "type": 0,
+      "value": "Eksport…"
     }
   ],
   "53770fd374": [
@@ -539,6 +665,12 @@
       "value": "Opprett et arbeidsområde"
     }
   ],
+  "5653ebed2e": [
+    {
+      "type": 0,
+      "value": "Gå til fil"
+    }
+  ],
   "5677e381d2": [
     {
       "type": 0,
@@ -551,10 +683,16 @@
       "value": "Personvernerklæring"
     }
   ],
+  "56cabd57d5": [
+    {
+      "type": 0,
+      "value": "Arkiverte filer vil vises her."
+    }
+  ],
   "5a95a425f7": [
     {
       "type": 0,
-      "value": "Dele"
+      "value": "Del"
     }
   ],
   "5bec508475": [
@@ -567,22 +705,6 @@
     {
       "type": 0,
       "value": "Mitt arbeidsområde"
-    }
-  ],
-  "5bffeebf03": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "author"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " reagerte på kommentaren din"
     }
   ],
   "5d04a002ea": [
@@ -606,7 +728,7 @@
   "5fb63579fc": [
     {
       "type": 0,
-      "value": "Kopiere"
+      "value": "Kopier"
     }
   ],
   "608e9d366e": [
@@ -627,33 +749,10 @@
       "value": "Seinere"
     }
   ],
-  "61fb03fd7b": [
+  "623cddd380": [
     {
-      "offset": 0,
-      "options": {
-        "one": {
-          "value": [
-            {
-              "type": 0,
-              "value": "Noen reagerte på kommentaren din"
-            }
-          ]
-        },
-        "other": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " personer reagerte på kommentaren din"
-            }
-          ]
-        }
-      },
-      "pluralType": "cardinal",
-      "type": 6,
-      "value": "count"
+      "type": 0,
+      "value": "Nylige"
     }
   ],
   "625fd29749": [
@@ -686,10 +785,80 @@
       "value": "En ny versjon av tldraw er tilgjengelig. Last inn siden på nytt for å fortsette."
     }
   ],
+  "67ed6ddb7d": [
+    {
+      "type": 0,
+      "value": "Redigert"
+    }
+  ],
   "681e10aecb": [
     {
       "type": 0,
       "value": "Ny fil"
+    }
+  ],
+  "68240daa8f": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "a"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": ", "
+    },
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "b"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " og "
+    },
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " annen"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " andre"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": " reagerte"
     }
   ],
   "6832ac5936": [
@@ -704,10 +873,55 @@
       "value": "Slett arbeidsområde"
     }
   ],
+  "697c59072d": [
+    {
+      "type": 0,
+      "value": "Logg inn for å lagre"
+    }
+  ],
+  "69ce6a28fb": [
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "Noen reagerte"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " personer reagerte"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    }
+  ],
   "6a26f54883": [
     {
       "type": 0,
       "value": "Hjelp"
+    }
+  ],
+  "6b71e0ebcb": [
+    {
+      "type": 0,
+      "value": "/ "
+    },
+    {
+      "type": 1,
+      "value": "name"
     }
   ],
   "6dc0836c1b": [
@@ -720,6 +934,12 @@
     {
       "type": 0,
       "value": "Følg disse trinnene for å importere innholdet manuelt:"
+    }
+  ],
+  "6ea5359e01": [
+    {
+      "type": 0,
+      "value": "Lerret"
     }
   ],
   "70a6facb9d": [
@@ -794,6 +1014,12 @@
       "value": "Last inn på nytt"
     }
   ],
+  "76ec4e4ed9": [
+    {
+      "type": 0,
+      "value": "Kopier fillenke"
+    }
+  ],
   "777f9e90cf": [
     {
       "type": 0,
@@ -803,7 +1029,13 @@
   "7827371d1a": [
     {
       "type": 0,
-      "value": "Denne anonyme tldraw-flerspillerfilen er nå skrivebeskyttet. For å fortsette redigeringen, vennligst logg inn og kopier den til filene dine."
+      "value": "Denne anonyme tldraw-flerbrukerfilen er nå skrivebeskyttet. Logg inn og kopier den til filene dine for å fortsette å redigere."
+    }
+  ],
+  "7897a855d3": [
+    {
+      "type": 0,
+      "value": "Ingen biblioteker ennå."
     }
   ],
   "78e9815992": [
@@ -816,6 +1048,12 @@
     {
       "type": 0,
       "value": "Send inn et problem på GitHub"
+    }
+  ],
+  "797c5be9a7": [
+    {
+      "type": 0,
+      "value": "· På dette forumet nå"
     }
   ],
   "7a1920d611": [
@@ -842,10 +1080,22 @@
       "value": "Åpne tldraw"
     }
   ],
+  "7c10d4771a": [
+    {
+      "type": 0,
+      "value": "Logg inn for å redigere profilinnstillinger"
+    }
+  ],
   "7cb5f8b4a5": [
     {
       "type": 0,
-      "value": "Glemme"
+      "value": "Glem"
+    }
+  ],
+  "7d69b3cb4c": [
+    {
+      "type": 0,
+      "value": "Arkivert"
     }
   ],
   "7daeced9ff": [
@@ -950,10 +1200,66 @@
       "value": "Gi nytt navn til filen"
     }
   ],
+  "8718bcf921": [
+    {
+      "type": 0,
+      "value": "Arbeidsområde uten navn"
+    }
+  ],
   "87fdb09de6": [
     {
       "type": 0,
       "value": "Du er allerede medlem av dette arbeidsområdet"
+    }
+  ],
+  "887479cb61": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "author"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " og "
+    },
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " annen"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " andre"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": " reagerte"
     }
   ],
   "88bf6ab42c": [
@@ -968,16 +1274,28 @@
       "value": "Sjekk e-posten din for en bekreftelseskode."
     }
   ],
+  "8cf04a9734": [
+    {
+      "type": 0,
+      "value": "Hjem"
+    }
+  ],
   "8eb2c00e96": [
     {
       "type": 0,
       "value": "Delt med deg"
     }
   ],
+  "8f7f4c1ce7": [
+    {
+      "type": 0,
+      "value": "Om"
+    }
+  ],
   "8ff3d0a705": [
     {
       "type": 0,
-      "value": "Begrenset pris"
+      "value": "For mange forespørsler"
     }
   ],
   "902b0d55fd": [
@@ -1012,6 +1330,12 @@
       "value": "? Denne handlingen kan ikke angres."
     }
   ],
+  "91f3a2c0e4": [
+    {
+      "type": 0,
+      "value": "Filer"
+    }
+  ],
   "930390d222": [
     {
       "type": 0,
@@ -1036,10 +1360,32 @@
       "value": "Denne måneden"
     }
   ],
+  "9643c97d49": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "author"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " reagerte"
+    }
+  ],
   "985a4b720f": [
     {
       "type": 0,
       "value": "Bruksvilkår"
+    }
+  ],
+  "987453f3dd": [
+    {
+      "type": 0,
+      "value": "Prøv MCP-serveren"
     }
   ],
   "9914a0ce04": [
@@ -1052,6 +1398,12 @@
     {
       "type": 0,
       "value": "Tøm søk"
+    }
+  ],
+  "9ac3b80777": [
+    {
+      "type": 0,
+      "value": "Ulagret fil"
     }
   ],
   "9b33f5c63c": [
@@ -1086,6 +1438,38 @@
       "value": "Du ser ut til å være frakoblet. Sjekk forbindelsen din og prøv på nytt."
     }
   ],
+  "9c48785253": [
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " element"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " elementer"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    }
+  ],
   "9ccb565b86": [
     {
       "type": 0,
@@ -1096,6 +1480,60 @@
     {
       "type": 0,
       "value": "Publiser denne filen"
+    }
+  ],
+  "9d102330ee": [
+    {
+      "type": 0,
+      "value": "Vil du slette "
+    },
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "name"
+        }
+      ],
+      "type": 8,
+      "value": "strong"
+    },
+    {
+      "type": 0,
+      "value": " og dets "
+    },
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " element"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " elementer"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": "?"
     }
   ],
   "9e076f5885": [
@@ -1152,7 +1590,7 @@
             },
             {
               "type": 0,
-              "value": " ulest"
+              "value": " uleste"
             }
           ]
         }
@@ -1165,7 +1603,7 @@
   "a104439641": [
     {
       "type": 0,
-      "value": "Polstring"
+      "value": "Marg"
     }
   ],
   "a18366b217": [
@@ -1195,7 +1633,13 @@
   "a3debabee7": [
     {
       "type": 0,
-      "value": "Cookie policy"
+      "value": "Retningslinjer for informasjonskapsler"
+    }
+  ],
+  "a4bef6414b": [
+    {
+      "type": 0,
+      "value": "Slå av/på kommentarsidefeltet"
     }
   ],
   "a4d3b161ce": [
@@ -1207,7 +1651,7 @@
   "a52945dbe2": [
     {
       "type": 0,
-      "value": "Forlate"
+      "value": "Forlat"
     }
   ],
   "a6cc403d56": [
@@ -1219,13 +1663,19 @@
   "a768caa988": [
     {
       "type": 0,
-      "value": "Analytics"
+      "value": "Analyse"
     }
   ],
   "a8873770ab": [
     {
       "type": 0,
       "value": "Filen blir stor"
+    }
+  ],
+  "a8c92ffd87": [
+    {
+      "type": 0,
+      "value": "Slett bibliotek"
     }
   ],
   "a9ded1e5ce": [
@@ -1250,6 +1700,18 @@
     {
       "type": 0,
       "value": "Filgrense nådd"
+    }
+  ],
+  "ac863f346e": [
+    {
+      "type": 0,
+      "value": "App"
+    }
+  ],
+  "aeb428554a": [
+    {
+      "type": 0,
+      "value": "Biblioteker"
     }
   ],
   "af3dc88931": [
@@ -1304,10 +1766,22 @@
       "value": "Filen er full"
     }
   ],
+  "b3205c1e45": [
+    {
+      "type": 0,
+      "value": "Åpne varslingspanelet"
+    }
+  ],
   "b357b524e7": [
     {
       "type": 0,
       "value": "E-postadresse"
+    }
+  ],
+  "b3d7c37eb8": [
+    {
+      "type": 0,
+      "value": "Rutenettvisning"
     }
   ],
   "b48becc771": [
@@ -1319,7 +1793,7 @@
   "b6d4223e60": [
     {
       "type": 0,
-      "value": "Logg på"
+      "value": "Logg inn"
     }
   ],
   "b6f4a2ec63": [
@@ -1404,6 +1878,18 @@
       "value": "ownerName"
     }
   ],
+  "bd8aac2696": [
+    {
+      "type": 0,
+      "value": "Gjeldende fil"
+    }
+  ],
+  "bf9c7b5670": [
+    {
+      "type": 0,
+      "value": "Søk…"
+    }
+  ],
   "c17466812d": [
     {
       "type": 0,
@@ -1465,13 +1951,13 @@
   "c4b39a1cc3": [
     {
       "type": 0,
-      "value": "Viktige informasjonskapsler"
+      "value": "Nødvendige informasjonskapsler"
     }
   ],
   "c6a00f137b": [
     {
       "type": 0,
-      "value": "Invitere"
+      "value": "Inviter"
     }
   ],
   "c6f16003f2": [
@@ -1490,6 +1976,18 @@
     {
       "type": 0,
       "value": "Lukk"
+    }
+  ],
+  "cb5feb1b73": [
+    {
+      "type": 0,
+      "value": "Farge"
+    }
+  ],
+  "cce99c598c": [
+    {
+      "type": 0,
+      "value": "Profil"
     }
   ],
   "cceaefbc20": [
@@ -1516,60 +2014,22 @@
       "value": "Finn ut mer om publisering."
     }
   ],
-  "d0e3556476": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "author"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
+  "d0834fcec6": [
     {
       "type": 0,
-      "value": " og "
-    },
-    {
-      "offset": 0,
-      "options": {
-        "one": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " annen"
-            }
-          ]
-        },
-        "other": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " andre"
-            }
-          ]
-        }
-      },
-      "pluralType": "cardinal",
-      "type": 6,
-      "value": "count"
-    },
+      "value": "Innstillinger"
+    }
+  ],
+  "d28d6bbc42": [
     {
       "type": 0,
-      "value": " reagerte på kommentaren din"
+      "value": "Avpubliser filen"
     }
   ],
   "d3d2e61733": [
     {
       "type": 0,
-      "value": "Lukke"
+      "value": "Lukk"
     }
   ],
   "d46632fe1f": [
@@ -1581,7 +2041,13 @@
   "d4bbf74f3e": [
     {
       "type": 0,
-      "value": "Bytt sidefelt"
+      "value": "Vis/skjul sidefelt"
+    }
+  ],
+  "d5e92609cf": [
+    {
+      "type": 0,
+      "value": "Arbeidsområder"
     }
   ],
   "d638a3344b": [
@@ -1657,13 +2123,19 @@
   "dfdb78a4e4": [
     {
       "type": 0,
-      "value": "App-feilsøkingsflagg"
+      "value": "Feilsøkingsflagg for appen"
     }
   ],
   "e0aa021e21": [
     {
       "type": 0,
       "value": "OK"
+    }
+  ],
+  "e1cbe6f097": [
+    {
+      "type": 0,
+      "value": "Kunne ikke endre biblioteket"
     }
   ],
   "e2198d6228": [
@@ -1684,36 +2156,6 @@
       "value": "Vilkår for bruk"
     }
   ],
-  "e65b2dcb6f": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "a"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " og "
-    },
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "b"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " reagerte på kommentaren din"
-    }
-  ],
   "e81c4e4f2b": [
     {
       "type": 0,
@@ -1729,7 +2171,7 @@
   "ea4788705e": [
     {
       "type": 0,
-      "value": "Kansellere"
+      "value": "Avbryt"
     }
   ],
   "eb1e2b0542": [
@@ -1756,10 +2198,16 @@
       "value": "Kontomeny"
     }
   ],
+  "ed6241a422": [
+    {
+      "type": 0,
+      "value": "Ingen filer samsvarer med søket ditt."
+    }
+  ],
   "ed75712b0e": [
     {
       "type": 0,
-      "value": "Kopiere"
+      "value": "Dupliser"
     }
   ],
   "ede55d955f": [
@@ -1800,6 +2248,12 @@
       "value": "valgt"
     }
   ],
+  "f07e75296c": [
+    {
+      "type": 0,
+      "value": "Delt med meg"
+    }
+  ],
   "f09b16bc5f": [
     {
       "type": 0,
@@ -1810,6 +2264,18 @@
     {
       "type": 0,
       "value": "Brukerinnstillinger"
+    }
+  ],
+  "f129f24bec": [
+    {
+      "type": 0,
+      "value": "· Ikke i noen fil"
+    }
+  ],
+  "f13001876b": [
+    {
+      "type": 0,
+      "value": "Listevisning"
     }
   ],
   "f2569594b2": [
@@ -1828,70 +2294,6 @@
     {
       "type": 0,
       "value": "Denne invitasjonslenken er ugyldig eller har utløpt."
-    }
-  ],
-  "f476ba8646": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "a"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": ", "
-    },
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "b"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " og "
-    },
-    {
-      "offset": 0,
-      "options": {
-        "one": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " annen"
-            }
-          ]
-        },
-        "other": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " andre"
-            }
-          ]
-        }
-      },
-      "pluralType": "cardinal",
-      "type": 6,
-      "value": "count"
-    },
-    {
-      "type": 0,
-      "value": " reagerte på kommentaren din"
     }
   ],
   "f4f70727dc": [
@@ -1949,7 +2351,13 @@
   "fed5ec05eb": [
     {
       "type": 0,
-      "value": "Kopiert lenke"
+      "value": "Lenke kopiert"
+    }
+  ],
+  "feebd72b89": [
+    {
+      "type": 0,
+      "value": "Offentlige biblioteker"
     }
   ],
   "ff2fefd3c6": [
@@ -1975,7 +2383,37 @@
   "ffad261a48": [
     {
       "type": 0,
-      "value": "Feil ved godtok invitasjonen"
+      "value": "Feil ved godtakelse av invitasjon"
+    }
+  ],
+  "ffba7e098c": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "a"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " og "
+    },
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "b"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " reagerte"
     }
   ],
   "ffcd73e997": [

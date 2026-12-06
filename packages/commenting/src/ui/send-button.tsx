@@ -1,15 +1,17 @@
+import { useShowTooltips } from 'tldraw'
 import { SendIcon } from './icons'
 
 /** @public */
 export interface SendButtonProps {
-	/** The button's accessible name (e.g. "Send"). Shown as an up-arrow icon, so this is its label. */
+	/** The button's accessible name (e.g. "Send"). Shown as a return-arrow icon, so this is its label. */
 	label: string
 	disabled?: boolean
 	onClick?(): void
 }
 
-/** The button that posts a comment — an up arrow. @public @react */
+/** The button that posts a comment — a return arrow. @public @react */
 export function SendButton({ label, disabled, onClick }: SendButtonProps) {
+	const showTooltips = useShowTooltips()
 	return (
 		<button
 			className="tlui-cmt-send"
@@ -17,7 +19,7 @@ export function SendButton({ label, disabled, onClick }: SendButtonProps) {
 			disabled={disabled}
 			onClick={onClick}
 			aria-label={label}
-			title={label}
+			title={showTooltips ? label : undefined}
 		>
 			<SendIcon />
 		</button>
