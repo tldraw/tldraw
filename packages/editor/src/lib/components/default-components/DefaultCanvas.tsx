@@ -3,7 +3,7 @@ import { useQuickReactor, useValue } from '@tldraw/state-react'
 import { TLShapeId } from '@tldraw/tlschema'
 import { objectMapValues } from '@tldraw/utils'
 import classNames from 'classnames'
-import { Fragment, JSX, useEffect, useRef, useState } from 'react'
+import { Fragment, JSX, memo, useEffect, useRef, useState } from 'react'
 import { tlenv } from '../../globals/environment'
 import { useEditorComponents } from '../../hooks/EditorComponentsContext'
 import { useCanvasEvents } from '../../hooks/useCanvasEvents'
@@ -165,7 +165,11 @@ function GridWrapper() {
 	return <Grid x={x} y={y} z={z} size={gridSize} />
 }
 
-function ShapesLayer({ canvasRef }: { canvasRef: { readonly current: HTMLDivElement | null } }) {
+const ShapesLayer = memo(function ShapesLayer({
+	canvasRef,
+}: {
+	canvasRef: { readonly current: HTMLDivElement | null }
+}) {
 	const editor = useEditor()
 	const debugSvg = useValue('debug svg', () => debugFlags.debugSvg.get(), [debugFlags])
 	const renderingShapes = useValue('rendering shapes', () => editor.getRenderingShapeLayout(), [
@@ -187,7 +191,7 @@ function ShapesLayer({ canvasRef }: { canvasRef: { readonly current: HTMLDivElem
 			<CullingController canvasRef={canvasRef} />
 		</ShapeCullingProvider>
 	)
-}
+})
 
 function CullingController({
 	canvasRef,
