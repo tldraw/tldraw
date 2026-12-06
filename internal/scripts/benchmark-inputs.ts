@@ -18,6 +18,8 @@ const packages: Workspace[] = JSON.parse(
 			'tldraw...',
 			'--filter-prod',
 			'@tldraw/mermaid...',
+			'--filter-prod',
+			'@tldraw/sync...',
 			'list',
 			'--prod',
 			'--depth',

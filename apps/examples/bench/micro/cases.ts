@@ -1,0 +1,389 @@
+import {
+	InMemorySyncStorage,
+	TLSyncRoom,
+	getNetworkDiff,
+	getTlsyncProtocolVersion,
+	type TLPushRequest,
+	type TLSocketServerSentEvent,
+} from '@tldraw/sync'
+import {
+	Box,
+	Editor,
+	type TLRecord,
+	type TLShape,
+	type TLShapeId,
+	Vec,
+	atom,
+	computed,
+	createShapeId,
+	createTLStore,
+	defaultBindingUtils,
+	defaultShapeUtils,
+	getArrowInfo,
+	react,
+	registerDefaultSideEffects,
+	transact,
+} from 'tldraw'
+import { cameraSample, shapeSample, shapeOperations } from './editor'
+import { createBatch, measure, type Batch, type SingleSample } from './measure'
+
+type Benchmark = (cleanup: Array<() => void>) => Batch | SingleSample
+const utils = { shapeUtils: defaultShapeUtils, bindingUtils: defaultBindingUtils }
+
+function movesFor(id: TLShapeId) {
+	return [10, 0].map((x) => ({ id, type: 'geo' as const, x }))
+}
+
+function createEditor(cleanup: Array<() => void>, capacity = 4000) {
+	const container = document.body.appendChild(document.createElement('div'))
+	cleanup.push(() => container.remove())
+	const editor = new Editor({
+		...utils,
+		store: createTLStore(utils),
+		tools: [],
+		options: { maxShapesPerPage: Math.max(4000, capacity) },
+		getContainer: () => container,
+	})
+	cleanup.push(() => editor.dispose())
+	editor.disposables.add(registerDefaultSideEffects(editor))
+	return editor
+}
+
+function onBoard(
+	size: number,
+	setup: (editor: Editor, ids: TLShapeId[]) => Batch | SingleSample
+): Benchmark {
+	return (cleanup) => {
+		const editor = createEditor(cleanup, size + 1)
+		const ids = Array.from({ length: size }, (_, i) => createShapeId('micro' + i))
+		editor.createShapes(
+			ids.map((id, i) => ({
+				id,
+				type: 'geo',
+				x: (i % 10) * 120,
+				y: Math.floor(i / 10) * 120,
+				props: { w: 100, h: 100, fill: 'solid' },
+			}))
+		)
+		if (editor.getCurrentPageShapeIds().size !== size) throw Error('Unexpected board size')
+		editor.clearHistory()
+		return setup(editor, ids)
+	}
+}
+
+const cases: Record<string, Benchmark> = {}
+function register(
+	group: string,
+	unit: string,
+	sizes: number[],
+	benchmarks: (size: number) => Record<string, Benchmark>
+) {
+	for (const size of sizes) {
+		for (const [name, benchmark] of Object.entries(benchmarks(size))) {
+			cases[group + ' / ' + name + ' / ' + size + ' ' + unit + (size === 1 ? '' : 's')] = benchmark
+		}
+	}
+}
+
+register('state', 'signal', [1000, 10000, 100000], (size) => ({
+	'invalidate and read computed values'() {
+		const source = atom('source', 1)
+		const values = Array.from({ length: size }, () => computed('double', () => source.get() * 2))
+		return createBatch([0, size * 2], (i) => {
+			source.set(i)
+			let sum = 0
+			for (const value of values) sum += value.get()
+			return sum
+		})
+	},
+	'update atoms and flush a reaction'(cleanup) {
+		const atoms = Array.from({ length: size }, () => atom('value', 1))
+		let sum = 0
+		cleanup.push(
+			react('sum', () => {
+				sum = 0
+				for (const a of atoms) sum += a.get()
+			})
+		)
+		return createBatch([0, size], (i) => {
+			transact(() => {
+				for (const a of atoms) a.set(i)
+			})
+			return sum
+		})
+	},
+}))
+
+const recordCounts = [1, 100, 1000, 10000]
+register('store', 'shape', recordCounts, (size) => ({
+	'put new shapes': storeWrite(size, 'insert'),
+	'put changed shapes': storeWrite(size, 'update'),
+	'remove shapes': storeWrite(size, 'remove'),
+	snapshot: onBoard(size, (editor, ids) => {
+		const targets = [ids[0], ids[size - 1]]
+		return createBatch(
+			[0, ((size - 1) % 10) * 120],
+			(i) => (editor.store.getStoreSnapshot().store[targets[i]] as TLShape).x
+		)
+	}),
+}))
+
+function storeWrite(size: number, action: 'insert' | 'update' | 'remove'): Benchmark {
+	return onBoard(size, (editor, ids) => {
+		const original = ids.map((id) => editor.getShape(id)!)
+		const changed = original.map((s) => ({ ...s, x: s.x + 10 }))
+		// Independent stores let even a one-record put clear the clock resolution
+		// without including the cost of reversing it or running editor side effects.
+		const stores = Array.from({ length: Math.max(1, Math.ceil(512 / size)) }, () =>
+			createTLStore(utils)
+		)
+		editor.disposables.add(() => {
+			for (const store of stores) store.dispose()
+		})
+		return {
+			operationsPerSample: stores.length,
+			setup() {
+				for (const store of stores) {
+					store.remove(ids)
+					if (action !== 'insert') store.put(original)
+				}
+			},
+			run() {
+				for (const store of stores) {
+					if (action === 'remove') store.remove(ids)
+					else store.put(action === 'insert' ? original : changed)
+				}
+			},
+			check() {
+				const expected = action === 'insert' ? original : changed
+				for (const store of stores)
+					for (let i = 0; i < size; i++) {
+						if (store.get(ids[i]) !== (action === 'remove' ? undefined : expected[i]))
+							throw Error('Unexpected store result after ' + action)
+					}
+			},
+		}
+	})
+}
+
+register('store', 'shape', recordCounts, (size) => {
+	function validate(incremental: boolean) {
+		return onBoard(size, (editor, ids) => {
+			const originals = ids.map((id) => editor.getShape(id)!)
+			const inputs = [10, 20].map((x) => originals.map((shape) => ({ ...shape, x })))
+			const type = editor.store.schema.types.shape
+			return createBatch([10 * size, 20 * size], (i) => {
+				let sum = 0
+				for (let j = 0; j < size; j++)
+					sum += (type.validate(inputs[i][j], incremental ? originals[j] : undefined) as TLShape).x
+				return sum
+			})
+		})
+	}
+	return { 'validate new shapes': validate(false), 'validate moved shapes': validate(true) }
+})
+
+register('sync', 'shape', recordCounts, (size) => ({
+	'diff changed shapes': onBoard(size, (editor, ids) => {
+		const original = ids.map((id) => editor.getShape(id)!)
+		const diffs = [10, 20].map((dx) => ({
+			added: {},
+			removed: {},
+			updated: Object.fromEntries(
+				original.map((s) => [s.id, [s, { ...s, x: s.x + dx }]])
+			) as Record<string, [TLRecord, TLRecord]>,
+		}))
+		return createBatch([size, size], (i) => Object.keys(getNetworkDiff(diffs[i])!).length)
+	}),
+	'push changed shapes to a room': onBoard(size, (editor, ids) => {
+		const room = syncRoom(editor)
+		const sender = room.connect('sender')
+		const listener = room.connect('listener')
+		const original = ids.map((id) => editor.getShape(id)!)
+		let clientClock = 0
+		return createBatch([size, size], (i) => {
+			// Alternate between two positions so every push changes every shape.
+			const x = i === 0 ? 10 : 0
+			room.push('sender', {
+				type: 'push',
+				clientClock: clientClock++,
+				diff: Object.fromEntries(original.map((s) => [s.id, ['patch', { x: ['put', s.x + x] }]])),
+			} as TLPushRequest<TLRecord>)
+			if (!sender.flush().commits) throw Error('Expected the push to commit')
+			return listener.flush().patched
+		})
+	}),
+}))
+
+function syncRoom(editor: Editor) {
+	const storage = new InMemorySyncStorage<TLRecord>({
+		snapshot: {
+			clock: 0,
+			documents: editor.store
+				.allRecords()
+				.filter((r) => editor.store.scopedTypes.document.has(r.typeName))
+				.map((state) => ({ state, lastChangedClock: 0 })),
+			schema: editor.store.schema.serialize(),
+		},
+	})
+	const room = new TLSyncRoom<TLRecord, undefined>({ schema: editor.store.schema, storage })
+	editor.disposables.add(() => room.close())
+	return {
+		push(sessionId: string, message: TLPushRequest<TLRecord>) {
+			void room.handleMessage(sessionId, message)
+		},
+		connect(sessionId: string) {
+			// Serialize like a server socket would, so broadcasts pay for their wire format.
+			let sent: string[] = []
+			const socket = {
+				isOpen: true,
+				sendMessage(message: TLSocketServerSentEvent<TLRecord>) {
+					sent.push(JSON.stringify(message))
+				},
+				close() {
+					socket.isOpen = false
+				},
+				flush() {
+					// The room sends the first data message at once and starts a debounce timer.
+					// _flushDataMessages doesn't clear it, so without this every push would
+					// leave a pending timer behind and inflate both time and allocations.
+					const session = room.sessions.get(sessionId)
+					if (session && 'debounceTimer' in session && session.debounceTimer) {
+						clearTimeout(session.debounceTimer)
+					}
+					room._flushDataMessages(sessionId)
+					let patched = 0
+					let commits = 0
+					for (const json of sent) {
+						const message = JSON.parse(json)
+						for (const m of message.type === 'data' ? message.data : [message]) {
+							if (m.type === 'patch') patched += Object.keys(m.diff).length
+							if (m.type === 'push_result' && m.action === 'commit') commits++
+						}
+					}
+					sent = []
+					return { patched, commits }
+				},
+			}
+			room.handleNewSession({ sessionId, socket, meta: undefined, isReadonly: false })
+			void room.handleMessage(sessionId, {
+				type: 'connect',
+				connectRequestId: sessionId,
+				lastServerClock: 0,
+				protocolVersion: getTlsyncProtocolVersion(),
+				schema: room.serializedSchema,
+			})
+			sent = []
+			return socket
+		},
+	}
+}
+
+register('editor', 'shape', [100, 1000, 10000], (size) => ({
+	'cached page bounds': onBoard(size, (editor, ids) =>
+		createBatch([0, 120], (i) => editor.getShapePageBounds(ids[i])!.x)
+	),
+	'move and recompute page bounds': onBoard(size, (editor, [id]) => {
+		const moves = movesFor(id)
+		return createBatch([10, 0], (i) => {
+			editor.updateShape(moves[i])
+			return editor.getShapePageBounds(id)!.x
+		})
+	}),
+	'move a bound shape and resolve the arrow': onBoard(size - 1, (editor, [id]) => {
+		const arrow = createShapeId('arrow')
+		editor.createShape({ id: arrow, type: 'arrow', props: { start: { x: -100, y: 50 } } })
+		editor.createBinding({
+			type: 'arrow',
+			fromId: arrow,
+			toId: id,
+			props: {
+				terminal: 'end',
+				isExact: true,
+				isPrecise: true,
+				normalizedAnchor: { x: 0.5, y: 0.5 },
+			},
+		})
+		const moves = movesFor(id)
+		return createBatch([60, 50], (i) => {
+			editor.updateShape(moves[i])
+			return getArrowInfo(editor, arrow)!.end.handle.x
+		})
+	}),
+	'hit a shape': onBoard(size, (editor, ids) => {
+		const queries = [new Vec(50, 50), new Vec(170, 50)]
+		return createBatch([1, 1], (i) => Number(editor.getShapeAtPoint(queries[i])?.id === ids[i]))
+	}),
+	'miss all shapes': onBoard(size, (editor) => {
+		const queries = [new Vec(110, 110), new Vec(230, 110)]
+		return createBatch([0, 0], (i) => Number(!!editor.getShapeAtPoint(queries[i])))
+	}),
+	'query spatial index': onBoard(size, (editor) => {
+		const boxes = [new Box(0, 0, 470, 470), new Box(0, 0, 590, 590)]
+		return createBatch([16, 25], (i) => editor.getShapeIdsInsideBounds(boxes[i]).size)
+	}),
+	'move and query spatial index': onBoard(size, (editor, [id]) => {
+		const box = new Box(0, 0, 5, 5)
+		const moves = movesFor(id)
+		return createBatch([0, 1], (i) => {
+			editor.updateShape(moves[i])
+			return editor.getShapeIdsInsideBounds(box).size
+		})
+	}),
+}))
+
+function shapeBatch(
+	cleanup: Array<() => void>,
+	size: number,
+	op: (typeof shapeOperations)[number]
+): SingleSample {
+	// Group small edits under one clock read while keeping every input independent.
+	const edits = Array.from({ length: Math.ceil(320 / size) }, () =>
+		shapeSample(createEditor(cleanup), size, op)
+	)
+	return {
+		operationsPerSample: edits.length,
+		setup() {
+			for (const edit of edits) edit.setup()
+		},
+		run() {
+			for (const edit of edits) edit.run()
+		},
+		check() {
+			for (const edit of edits) edit.check()
+		},
+	}
+}
+
+register('shapes', 'shape', [10, 500, 1000], (size) =>
+	Object.fromEntries(
+		shapeOperations.map((op) => [op, (cleanup: Array<() => void>) => shapeBatch(cleanup, size, op)])
+	)
+)
+register('camera', 'shape', [100, 1000, 3500], (size) => ({
+	pan: (cleanup) => cameraSample(createEditor(cleanup), size, 'pan'),
+	zoom: (cleanup) => cameraSample(createEditor(cleanup), size, 'zoom'),
+}))
+
+export const names = Object.keys(cases)
+export function prepare(name: string) {
+	const cleanup: Array<() => void> = []
+	const dispose = () => {
+		for (const fn of cleanup.reverse()) fn()
+	}
+	try {
+		return { batch: cases[name](cleanup), dispose }
+	} catch (error) {
+		dispose()
+		throw error
+	}
+}
+
+export function run(name: string, repeat: number) {
+	const fixture = prepare(name)
+	try {
+		return measure(repeat, fixture.batch)
+	} finally {
+		fixture.dispose()
+	}
+}
