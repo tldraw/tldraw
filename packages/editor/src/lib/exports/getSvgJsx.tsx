@@ -18,7 +18,7 @@ import { InnerShape, InnerShapeBackground } from '../components/Shape'
 import type { Editor, TLRenderingShape } from '../editor/Editor'
 import { getColorValue } from '../editor/managers/ThemeManager/defaultThemes'
 import { ShapeUtil } from '../editor/shapes/ShapeUtil'
-import { TLImageExportOptions } from '../editor/types/misc-types'
+import { TLImageExportOptions, TLSvgExportOptions } from '../editor/types/misc-types'
 import {
 	SvgExportContext,
 	SvgExportContextProvider,
@@ -26,15 +26,53 @@ import {
 } from '../editor/types/SvgExportContext'
 import { useEditor } from '../hooks/useEditor'
 import { useEvent } from '../hooks/useEvent'
-import { suffixSafeId, useUniqueSafeId } from '../hooks/useSafeId'
+import { SafeId, suffixSafeId, useUniqueSafeId } from '../hooks/useSafeId'
 import { Box } from '../primitives/Box'
 import { Mat } from '../primitives/Mat'
 import { ExportDelay } from './ExportDelay'
 
-export function getSvgJsx(editor: Editor, ids: TLShapeId[], opts: TLImageExportOptions = {}) {
-	const editorDocument = editor.getContainerDocument()
-	if (!editorDocument) throw Error('No document')
+/**
+ * What an SVG export covers: its area, size and colors, and the shapes it draws. Worked out from the
+ * editor's state alone, so making one needs no DOM.
+ *
+ * @public
+ */
+export interface TLSvgExportPlan {
+	/** The area of the page the export covers. */
+	bbox: Box
+	/** The SVG's width in pixels: the bbox's width times `scale`. */
+	width: number
+	/** The SVG's height in pixels: the bbox's height times `scale`. */
+	height: number
+	/** How much the SVG is scaled up from page units. */
+	scale: number
+	/** Raster pixels per SVG pixel, for downscaling images. Null for an SVG export. */
+	pixelRatio: number | null
+	/** The SVG's `preserveAspectRatio`. */
+	preserveAspectRatio?: string
+	/** Whether the export draws in light or dark mode. */
+	colorMode: 'light' | 'dark'
+	/** The SVG's background color. `transparent` when the export has no background. */
+	backgroundColor: string
+	/** The padding, in page units, that an export with `padding: 'auto'` may trim back to the content. */
+	trimPadding: number
+	/** Set when the export is one frame-like shape: the frame isn't drawn, and its color is the background. */
+	singleFrameShapeId: TLShapeId | null
+	/** The shapes to draw, in no order: each carries its own z-index. */
+	renderingShapes: TLRenderingShape[]
+}
 
+/**
+ * Plans an SVG export of shapes and their descendants. Returns undefined when there is nothing to
+ * draw.
+ *
+ * @public
+ */
+export function getSvgExportPlan(
+	editor: Editor,
+	ids: TLShapeId[],
+	opts: TLSvgExportOptions = {}
+): TLSvgExportPlan | undefined {
 	const {
 		scale = 1,
 		// should we include the background in the export? or is it transparent?
@@ -51,7 +89,6 @@ export function getSvgJsx(editor: Editor, ids: TLShapeId[], opts: TLImageExportO
 
 	const colorMode: 'light' | 'dark' =
 		opts.darkMode !== undefined ? (opts.darkMode ? 'dark' : 'light') : editor.getColorMode()
-	const isDarkMode = colorMode === 'dark'
 
 	// ---Figure out which shapes we need to include
 	const shapeIdsToInclude = editor.getShapeAndDescendantIds(ids)
@@ -89,9 +126,232 @@ export function getSvgJsx(editor: Editor, ids: TLShapeId[], opts: TLImageExportO
 	// (strokes, arrowheads) is captured without unnecessary whitespace.
 	const trimPadding = isAutoTrim && paddingWasApplied ? renderPadding : 0
 
-	// We want the svg image to be BIGGER THAN USUAL to account for image quality
-	const w = bbox.width * scale
-	const h = bbox.height * scale
+	return {
+		bbox,
+		// We want the svg image to be BIGGER THAN USUAL to account for image quality
+		width: bbox.width * scale,
+		height: bbox.height * scale,
+		scale,
+		pixelRatio: opts.pixelRatio ?? null,
+		preserveAspectRatio,
+		colorMode,
+		backgroundColor: getExportBackgroundColor(editor, colorMode, background, singleFrameShapeId),
+		trimPadding,
+		singleFrameShapeId,
+		renderingShapes,
+	}
+}
+
+function getExportBackgroundColor(
+	editor: Editor,
+	colorMode: 'light' | 'dark',
+	background: boolean,
+	singleFrameShapeId: TLShapeId | null
+) {
+	if (!background) return 'transparent'
+	const colors = editor.getCurrentTheme().colors[colorMode]
+	if (!singleFrameShapeId) return colors.background
+
+	// the frame-like shape's own util decides this - it may not be the default 'frame' util
+	const shape = editor.getShape(singleFrameShapeId)!
+	const { showColors } = editor.getShapeUtil(shape).options as { showColors?: boolean }
+	// the color style may live under any prop key, so look it up through the style map and
+	// fall back to a literal `color` prop for frame-like shapes that don't use the style
+	const color = showColors
+		? (editor.getShapeStyleIfExists(shape, DefaultColorStyle) ??
+			('color' in shape.props ? shape.props.color : null))
+		: null
+	return typeof color === 'string' ? getColorValue(colors, color, 'frameFill') : colors.solid
+}
+
+/**
+ * A shape's SVG for an export, as {@link TLRenderShapesForSvgExportOptions.renderShape} gives it.
+ *
+ * @public
+ */
+export interface TLSvgExportShapeParts {
+	/** Drawn at the shape's z-index. */
+	foreground?: ReactNode
+	/** Drawn at the shape's background z-index. */
+	background?: ReactNode
+}
+
+/**
+ * Options for {@link renderShapesForSvgExport}.
+ *
+ * @public
+ */
+export interface TLRenderShapesForSvgExportOptions {
+	/** The context passed to each shape's `toSvg`. */
+	context: SvgExportContext
+	/** Makes the export's clip-path ids unique. */
+	idPrefix: SafeId
+	/**
+	 * Draws a shape in place of its util's `toSvg` and `toBackgroundSvg`, for example where those
+	 * need a browser. Return undefined to draw the shape as usual.
+	 */
+	renderShape?(
+		shape: TLShape,
+		context: SvgExportContext
+	): Promise<TLSvgExportShapeParts | undefined> | TLSvgExportShapeParts | undefined
+}
+
+/**
+ * Renders a plan's shapes to SVG elements, as an SVG export draws them: each shape's `toSvg` placed
+ * with its page transform, opacity and frame mask, in z-order. Shapes without `toSvg` draw their
+ * HTML in a `<foreignObject>`. Needs no DOM: the elements can be mounted, or rendered to a string.
+ *
+ * Returns the elements in z-order, and the clip paths that go in the SVG's `<defs>`, by id. Defs
+ * that shapes add through `context.addExportDef` go to the context, not here.
+ *
+ * @public
+ */
+export async function renderShapesForSvgExport(
+	editor: Editor,
+	plan: TLSvgExportPlan,
+	opts: TLRenderShapesForSvgExportOptions
+): Promise<{ elements: ReactElement[]; defs: Record<string, ReactElement> }> {
+	const { bbox, singleFrameShapeId, renderingShapes } = plan
+	const { context, idPrefix, renderShape } = opts
+	const defs: Record<string, ReactElement> = {}
+
+	// Then render everything. The shapes with assets should all hit the cache
+	const unorderedShapeElementPromises = renderingShapes.map(
+		async ({ id, opacity, index, backgroundIndex }) => {
+			// Don't render the frame if we're only exporting a single frame and it's children
+			if (id === singleFrameShapeId) return []
+
+			const shape = editor.getShape(id)!
+
+			if (editor.isShapeOfType(shape, 'group')) return []
+
+			const elements = []
+			const util = editor.getShapeUtil(shape)
+
+			// no await without a hook: the browser export's timing (and so its defs' order) stays as it was
+			let parts = renderShape ? await renderShape(shape, context) : undefined
+			if (!parts && (util.toSvg || util.toBackgroundSvg)) {
+				// If the shape has any sort of custom svg export, let's use that.
+				const [foreground, background] = await Promise.all([
+					util.toSvg?.(shape, context),
+					util.toBackgroundSvg?.(shape, context),
+				])
+				parts = { foreground, background }
+			}
+
+			if (parts) {
+				const pageTransform = editor.getShapePageTransform(shape)
+				let pageTransformString = pageTransform!.toCssString()
+				let scale = 1
+				if ('scale' in shape.props) {
+					if (shape.props.scale !== 1) {
+						scale = shape.props.scale
+						pageTransformString = `${pageTransformString} scale(${shape.props.scale}, ${shape.props.scale})`
+					}
+				}
+
+				// Create svg mask if shape has a frame as parent
+				const pageMask = editor.getShapeMask(shape.id)
+				const shapeMask = pageMask
+					? Mat.From(Mat.Inverse(pageTransform)).applyToPoints(pageMask)
+					: null
+				const shapeMaskId = suffixSafeId(idPrefix, shape.id)
+				if (shapeMask) {
+					// Create a clip path and add it to defs
+					defs[shapeMaskId] = (
+						<clipPath id={shapeMaskId}>
+							{/* Create a polyline mask that does the clipping */}
+							<path d={`M${shapeMask.map(({ x, y }) => `${x / scale},${y / scale}`).join('L')}Z`} />
+						</clipPath>
+					)
+				}
+
+				if (parts.foreground) {
+					elements.push({
+						zIndex: index,
+						element: (
+							<g
+								key={`fg_${shape.id}`}
+								transform={pageTransformString}
+								opacity={opacity}
+								clipPath={pageMask ? `url(#${shapeMaskId})` : undefined}
+							>
+								{parts.foreground}
+							</g>
+						),
+					})
+				}
+				if (parts.background) {
+					elements.push({
+						zIndex: backgroundIndex,
+						element: (
+							<g
+								key={`bg_${shape.id}`}
+								transform={pageTransformString}
+								opacity={opacity}
+								clipPath={pageMask ? `url(#${shapeMaskId})` : undefined}
+							>
+								{parts.background}
+							</g>
+						),
+					})
+				}
+			} else {
+				// If the shape doesn't have a custom svg export, we'll use its normal HTML
+				// renderer in a foreignObject.
+				elements.push({
+					zIndex: index,
+					element: (
+						<ForeignObjectShape
+							key={`fg_${shape.id}`}
+							shape={shape}
+							util={util}
+							component={InnerShape}
+							className="tl-shape"
+							bbox={bbox}
+							opacity={opacity}
+						/>
+					),
+				})
+
+				if (util.backgroundComponent) {
+					elements.push({
+						zIndex: backgroundIndex,
+						element: (
+							<ForeignObjectShape
+								key={`bg_${shape.id}`}
+								shape={shape}
+								util={util}
+								component={InnerShapeBackground}
+								className="tl-shape tl-shape-background"
+								bbox={bbox}
+								opacity={opacity}
+							/>
+						),
+					})
+				}
+			}
+
+			return elements
+		}
+	)
+
+	const unorderedShapeElements = (await Promise.all(unorderedShapeElementPromises)).flat()
+
+	return {
+		elements: unorderedShapeElements
+			.sort((a, b) => a.zIndex - b.zIndex)
+			.map(({ element }) => element),
+		defs,
+	}
+}
+
+export function getSvgJsx(editor: Editor, ids: TLShapeId[], opts: TLImageExportOptions = {}) {
+	const editorDocument = editor.getContainerDocument()
+	if (!editorDocument) throw Error('No document')
+
+	const plan = getSvgExportPlan(editor, ids, opts)
+	if (!plan) return
 
 	try {
 		editorDocument.body.focus?.() // weird but necessary
@@ -107,24 +367,20 @@ export function getSvgJsx(editor: Editor, ids: TLShapeId[], opts: TLImageExportO
 	const svg = (
 		<SvgExport
 			editor={editor}
-			preserveAspectRatio={preserveAspectRatio}
-			scale={scale}
-			pixelRatio={opts.pixelRatio ?? null}
-			bbox={bbox}
-			background={background}
-			singleFrameShapeId={singleFrameShapeId}
-			isDarkMode={isDarkMode}
-			colorMode={colorMode}
-			renderingShapes={renderingShapes}
+			plan={plan}
 			onMount={initialEffectPromise.resolve}
 			onError={exportDelay.fail}
 			waitUntil={exportDelay.waitUntil}
-		>
-			{}
-		</SvgExport>
+		/>
 	)
 
-	return { jsx: svg, width: w, height: h, exportDelay, trimPadding }
+	return {
+		jsx: svg,
+		width: plan.width,
+		height: plan.height,
+		exportDelay,
+		trimPadding: plan.trimPadding,
+	}
 }
 
 /**
@@ -199,35 +455,20 @@ export function getExportDefaultBounds(
 
 function SvgExport({
 	editor,
-	preserveAspectRatio,
-	scale,
-	pixelRatio,
-	bbox,
-	background,
-	singleFrameShapeId,
-	isDarkMode,
-	colorMode,
-	renderingShapes,
+	plan,
 	onMount,
 	onError,
 	waitUntil,
 }: {
 	editor: Editor
-	preserveAspectRatio?: string
-	scale: number
-	pixelRatio: number | null
-	bbox: Box
-	background: boolean
-	singleFrameShapeId: TLShapeId | null
-	isDarkMode: boolean
-	colorMode: 'light' | 'dark'
-	renderingShapes: TLRenderingShape[]
+	plan: TLSvgExportPlan
 	onMount(): void
 	onError(error: unknown): void
 	waitUntil(promise: Promise<void>): void
 }) {
+	const { bbox, scale, pixelRatio, colorMode, renderingShapes } = plan
+	const isDarkMode = colorMode === 'dark'
 	const masksId = useUniqueSafeId()
-	const theme = editor.getCurrentTheme()
 
 	const stateAtom = useAtom<{
 		defsById: Record<
@@ -289,151 +530,22 @@ function SvgExport({
 		// the promise is caught at the end: a throwing `toSvg` would otherwise leave `onMount`
 		// pending forever, so the export would wait out its max delay and snapshot an empty svg
 		;(async () => {
-			const shapeDefs: Record<string, { pending: false; element: ReactElement }> = {}
-
-			// Then render everything. The shapes with assets should all hit the cache
-			const unorderedShapeElementPromises = renderingShapes.map(
-				async ({ id, opacity, index, backgroundIndex }) => {
-					// Don't render the frame if we're only exporting a single frame and it's children
-					if (id === singleFrameShapeId) return []
-
-					const shape = editor.getShape(id)!
-
-					if (editor.isShapeOfType(shape, 'group')) return []
-
-					const elements = []
-					const util = editor.getShapeUtil(shape)
-
-					if (util.toSvg || util.toBackgroundSvg) {
-						// If the shape has any sort of custom svg export, let's use that.
-						const [toSvgResult, toBackgroundSvgResult] = await Promise.all([
-							util.toSvg?.(shape, exportContext),
-							util.toBackgroundSvg?.(shape, exportContext),
-						])
-
-						const pageTransform = editor.getShapePageTransform(shape)
-						let pageTransformString = pageTransform!.toCssString()
-						let scale = 1
-						if ('scale' in shape.props) {
-							if (shape.props.scale !== 1) {
-								scale = shape.props.scale
-								pageTransformString = `${pageTransformString} scale(${shape.props.scale}, ${shape.props.scale})`
-							}
-						}
-
-						// Create svg mask if shape has a frame as parent
-						const pageMask = editor.getShapeMask(shape.id)
-						const shapeMask = pageMask
-							? Mat.From(Mat.Inverse(pageTransform)).applyToPoints(pageMask)
-							: null
-						const shapeMaskId = suffixSafeId(masksId, shape.id)
-						if (shapeMask) {
-							// Create a clip path and add it to defs
-							shapeDefs[shapeMaskId] = {
-								pending: false,
-								element: (
-									<clipPath id={shapeMaskId}>
-										{/* Create a polyline mask that does the clipping */}
-										<path
-											d={`M${shapeMask.map(({ x, y }) => `${x / scale},${y / scale}`).join('L')}Z`}
-										/>
-									</clipPath>
-								),
-							}
-						}
-
-						if (toSvgResult) {
-							elements.push({
-								zIndex: index,
-								element: (
-									<g
-										key={`fg_${shape.id}`}
-										transform={pageTransformString}
-										opacity={opacity}
-										clipPath={pageMask ? `url(#${shapeMaskId})` : undefined}
-									>
-										{toSvgResult}
-									</g>
-								),
-							})
-						}
-						if (toBackgroundSvgResult) {
-							elements.push({
-								zIndex: backgroundIndex,
-								element: (
-									<g
-										key={`bg_${shape.id}`}
-										transform={pageTransformString}
-										opacity={opacity}
-										clipPath={pageMask ? `url(#${shapeMaskId})` : undefined}
-									>
-										{toBackgroundSvgResult}
-									</g>
-								),
-							})
-						}
-					} else {
-						// If the shape doesn't have a custom svg export, we'll use its normal HTML
-						// renderer in a foreignObject.
-						elements.push({
-							zIndex: index,
-							element: (
-								<ForeignObjectShape
-									key={`fg_${shape.id}`}
-									shape={shape}
-									util={util}
-									component={InnerShape}
-									className="tl-shape"
-									bbox={bbox}
-									opacity={opacity}
-								/>
-							),
-						})
-
-						if (util.backgroundComponent) {
-							elements.push({
-								zIndex: backgroundIndex,
-								element: (
-									<ForeignObjectShape
-										key={`bg_${shape.id}`}
-										shape={shape}
-										util={util}
-										component={InnerShapeBackground}
-										className="tl-shape tl-shape-background"
-										bbox={bbox}
-										opacity={opacity}
-									/>
-								),
-							})
-						}
-					}
-
-					return elements
-				}
-			)
-
-			const unorderedShapeElements = (await Promise.all(unorderedShapeElementPromises)).flat()
+			const { elements, defs } = await renderShapesForSvgExport(editor, plan, {
+				context: exportContext,
+				idPrefix: masksId,
+			})
 
 			flushSync(() => {
-				stateAtom.update((state) => ({
-					...state,
-					shapeElements: unorderedShapeElements
-						.sort((a, b) => a.zIndex - b.zIndex)
-						.map(({ element }) => element),
-					defsById: { ...state.defsById, ...shapeDefs },
-				}))
+				stateAtom.update((state) => {
+					const defsById = { ...state.defsById }
+					for (const [key, element] of Object.entries(defs)) {
+						defsById[key] = { pending: false, element }
+					}
+					return { ...state, shapeElements: elements, defsById }
+				})
 			})
 		})().catch(onError)
-	}, [
-		bbox,
-		editor,
-		exportContext,
-		masksId,
-		onError,
-		renderingShapes,
-		singleFrameShapeId,
-		stateAtom,
-	])
+	}, [editor, plan, exportContext, masksId, onError, stateAtom])
 
 	useEffect(() => {
 		const fontsInUse = new Set<TLFontFace>()
@@ -459,34 +571,17 @@ function SvgExport({
 		onMount()
 	}, [onMount, shapeElements])
 
-	const colors = theme.colors[colorMode]
-	let backgroundColor = background ? colors.background : 'transparent'
-
-	if (singleFrameShapeId && background) {
-		// the frame-like shape's own util decides this - it may not be the default 'frame' util
-		const shape = editor.getShape(singleFrameShapeId)!
-		const { showColors } = editor.getShapeUtil(shape).options as { showColors?: boolean }
-		// the color style may live under any prop key, so look it up through the style map and
-		// fall back to a literal `color` prop for frame-like shapes that don't use the style
-		const color = showColors
-			? (editor.getShapeStyleIfExists(shape, DefaultColorStyle) ??
-				('color' in shape.props ? shape.props.color : null))
-			: null
-		backgroundColor =
-			typeof color === 'string' ? getColorValue(colors, color, 'frameFill') : colors.solid
-	}
-
 	return (
 		<SvgExportContextProvider editor={editor} context={exportContext}>
 			<svg
-				preserveAspectRatio={preserveAspectRatio}
+				preserveAspectRatio={plan.preserveAspectRatio}
 				direction="ltr"
-				width={bbox.width * scale}
-				height={bbox.height * scale}
+				width={plan.width}
+				height={plan.height}
 				viewBox={`${bbox.minX} ${bbox.minY} ${bbox.width} ${bbox.height}`}
 				strokeLinecap="round"
 				strokeLinejoin="round"
-				style={{ backgroundColor }}
+				style={{ backgroundColor: plan.backgroundColor }}
 				data-color-mode={isDarkMode ? 'dark' : 'light'}
 				className={`tl-container tl-theme__force-sRGB ${isDarkMode ? 'tl-theme__dark' : 'tl-theme__light'}`}
 			>
