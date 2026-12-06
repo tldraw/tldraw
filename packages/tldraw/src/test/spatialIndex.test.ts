@@ -185,7 +185,7 @@ describe('SpatialIndexManager - bounds epoch', () => {
 })
 
 describe('SpatialIndexManager - orphaned shapes', () => {
-	it('drops a child when its frame is removed without it', () => {
+	it('drops a child when a peer removes only its frame', () => {
 		const frame = createShapeId('frame')
 		const child = createShapeId('child')
 		editor.createShapes([
@@ -195,7 +195,7 @@ describe('SpatialIndexManager - orphaned shapes', () => {
 		const bounds = new Box(-1, -1, 202, 202)
 		expect(editor.getShapeIdsInsideBounds(bounds)).toEqual(new Set([frame, child]))
 
-		editor.store.remove([frame])
+		editor.store.mergeRemoteChanges(() => editor.store.remove([frame]))
 
 		expect(editor.store.has(child)).toBe(true)
 		expect(editor.getShapeIdsInsideBounds(bounds)).toEqual(new Set())
