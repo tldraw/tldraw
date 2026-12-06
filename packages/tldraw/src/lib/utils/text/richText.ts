@@ -23,6 +23,7 @@ import {
 	T,
 	TLFontFace,
 	TLRichText,
+	TLShape,
 	WeakCache,
 } from '@tldraw/editor'
 import { DefaultFontFaces } from '../../shapes/shared/defaultFonts'
@@ -230,8 +231,28 @@ export function getTipTapDefaultExtensions(
  */
 export const tipTapDefaultExtensions: Extensions = getTipTapDefaultExtensions()
 
-// todo: bust this if the editor changes, too
-const htmlCache = new WeakCache<TLRichText, string>()
+// Editors can serialize the same document differently through their TipTap extensions.
+const textCaches = new WeakCache<
+	Editor,
+	{
+		html: WeakCache<TLRichText, string>
+		plain: WeakCache<TLRichText, string>
+	}
+>()
+
+function getTextCaches(editor: Editor) {
+	return textCaches.get(editor, () => ({ html: new WeakCache(), plain: new WeakCache() }))
+}
+
+// Store history keeps replaced documents alive. Drop their strings even for remote edits.
+export function forgetPreviousRichText(editor: Editor, prev: TLShape, next?: TLShape) {
+	if (prev.props === next?.props || !('richText' in prev.props)) return
+	const text = prev.props.richText
+	if (next && 'richText' in next.props && next.props.richText === text) return
+	const caches = textCaches.items.get(editor)
+	caches?.html.items.delete(text)
+	caches?.plain.items.delete(text)
+}
 
 /**
  * Renders HTML from a rich text string using an explicit set of TipTap extensions, rather than the
@@ -264,7 +285,7 @@ export function renderHtmlFromRichTextWithExtensions(
  * @public
  */
 export function renderHtmlFromRichText(editor: Editor, richText: TLRichText) {
-	return htmlCache.get(richText, () => {
+	return getTextCaches(editor).html.get(richText, () => {
 		const tipTapExtensions =
 			editor.getTextOptions().tipTapConfig?.extensions ?? tipTapDefaultExtensions
 		return renderHtmlFromRichTextWithExtensions(richText, tipTapExtensions)
@@ -282,9 +303,6 @@ export function renderHtmlFromRichTextForMeasurement(editor: Editor, richText: T
 	const html = renderHtmlFromRichText(editor, richText)
 	return `<div class="tl-rich-text">${html}</div>`
 }
-
-// A weak cache used to store plaintext that's been extracted from rich text.
-const plainTextFromRichTextCache = new WeakCache<TLRichText, string>()
 
 export function isEmptyRichText(richText: TLRichText) {
 	// An empty document has no text. It can be encoded several equally-valid ways:
@@ -374,7 +392,7 @@ export function richTextHasTaskList(richText: TLRichText) {
 export function renderPlaintextFromRichText(editor: Editor, richText: TLRichText) {
 	if (isEmptyRichText(richText)) return ''
 
-	return plainTextFromRichTextCache.get(richText, () => {
+	return getTextCaches(editor).plain.get(richText, () => {
 		const tipTapExtensions =
 			editor.getTextOptions().tipTapConfig?.extensions ?? tipTapDefaultExtensions
 		return generateText(richText as JSONContent, tipTapExtensions, {

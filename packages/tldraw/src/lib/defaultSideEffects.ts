@@ -4,6 +4,7 @@ import {
 	cancelUpdateHoveredShapeId,
 	updateHoveredShapeId,
 } from './tools/selection-logic/updateHoveredShapeId'
+import { forgetPreviousRichText } from './utils/text/richText'
 
 /** @public */
 export function registerDefaultSideEffects(editor: Editor) {
@@ -24,6 +25,12 @@ export function registerDefaultSideEffects(editor: Editor) {
 					resolveEmbedAspectRatio(shape)
 				}
 			},
+			// After-change handlers coalesce edits, which can leave intermediate text cached.
+			beforeChange: (prev, next) => {
+				forgetPreviousRichText(editor, prev, next)
+				return next
+			},
+			afterDelete: (shape) => forgetPreviousRichText(editor, shape),
 			afterChange: (prev, next, source) => {
 				if (source !== 'user') return
 				if (
