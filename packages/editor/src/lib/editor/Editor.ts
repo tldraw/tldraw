@@ -4768,6 +4768,14 @@ export class Editor extends EventEmitter<TLEventMap> {
 		})
 	}
 
+	@computed
+	private _getChildBackgroundCache() {
+		return this.store.createComputedCache<boolean, TLShape>(
+			'providesBackgroundForChildren',
+			(shape) => this.getShapeUtil(shape).providesBackgroundForChildren(shape)
+		)
+	}
+
 	private _getRenderingLayout(useEditorState: boolean) {
 		const renderingShapes: RenderingShapeLayout[] = []
 		// Leaf transforms and content don't affect stacking. Track opacity through
@@ -4817,8 +4825,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 
 			let backgroundIndexToRestore = null
 			// Custom containers can base their stacking on any shape property.
-			const parent = this.getShape(id)!
-			if (this.getShapeUtil(parent).providesBackgroundForChildren(parent)) {
+			if (this._getChildBackgroundCache().get(id)) {
 				backgroundIndexToRestore = nextBackgroundIndex
 				nextBackgroundIndex = nextIndex
 				nextIndex += this.options.maxShapesPerPage
@@ -4885,7 +4892,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 	}
 
 	/**
-	 * Get the shapes that should be displayed in the current viewport.
+	 * Get the rendering order and opacity of shapes on the current page, including offscreen shapes.
 	 *
 	 * @example
 	 * ```ts

@@ -21,6 +21,13 @@ it('updates mounted containers across camera jumps, selection changes and remoun
 		])
 	})
 	expect([display(a), display(b)]).toEqual(['block', 'none'])
+	const wrapper = () => rendered.container.querySelector(`[data-shape-id="${a}"]`)
+	const original = wrapper()
+	act(() => {
+		canvas.updateShape({ id: a, type: 'geo', props: { fill: 'solid' } })
+	})
+	expect(wrapper()).toBe(original)
+	expect(original?.getAttribute('data-shape-is-filled')).toBe('true')
 	act(() => {
 		canvas.setCamera({ x: -5000, y: 0, z: 1 })
 	})

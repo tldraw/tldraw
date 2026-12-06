@@ -200,11 +200,12 @@ it('handles groups in groups', () => {
 	])
 })
 
-it('keeps the canvas layout stable on a leaf edit while exposing the latest record', () => {
+it('keeps the canvas layout stable when moving leaves and containers while exposing the latest record', () => {
 	const ids = createShapes()
 	const layout = editor.getRenderingShapeLayout()
 	const before = editor.getRenderingShapes()
 	editor.updateShape({ id: ids.C, type: 'geo', x: 123, props: { w: 80 } })
+	editor.updateShape({ id: ids.B, type: 'frame', x: 300 })
 
 	expect(editor.getRenderingShapeLayout()).toBe(layout)
 	expect(editor.getRenderingShapes().find((s) => s.id === ids.C)?.shape).toMatchObject({
