@@ -1,5 +1,5 @@
 import { react } from '@tldraw/state'
-import { useQuickReactor, useStateTracking, useValue } from '@tldraw/state-react'
+import { useComputed, useQuickReactor, useStateTracking, useValue } from '@tldraw/state-react'
 import { TLShape, TLShapeId } from '@tldraw/tlschema'
 import { warnOnce } from '@tldraw/utils'
 import { memo, useCallback, useEffect, useLayoutEffect, useRef } from 'react'
@@ -11,7 +11,12 @@ import { useShapeCulling } from '../hooks/useShapeCulling'
 import { Mat } from '../primitives/Mat'
 import { areShapesContentEqual } from '../utils/areShapesContentEqual'
 import { moveElementInto, setStyleProperty } from '../utils/dom'
+import { DefaultShapeWrapper } from './default-components/DefaultShapeWrapper'
 import { OptionalErrorBoundary } from './ErrorBoundary'
+
+function areDefaultWrapperShapesEqual(a: TLShape | undefined, b: TLShape | undefined) {
+	return a === b || (!!a && !!b && a.type === b.type && areShapesContentEqual(a, b))
+}
 
 /*
 This component renders shapes on the canvas. There are two stages: positioning
@@ -36,9 +41,16 @@ export const Shape = memo(function Shape({
 	opacity: number
 }) {
 	const editor = useEditor()
-	const shape = useValue('shape', () => editor.getShape(id), [editor, id])
-
 	const { ShapeErrorFallback, ShapeWrapper } = useEditorComponents()
+	// Custom wrappers can read any field, including the position handled by the reactor below.
+	const shape = useValue(
+		useComputed(
+			'shape',
+			() => editor.getShape(id),
+			{ isEqual: ShapeWrapper === DefaultShapeWrapper ? areDefaultWrapperShapesEqual : undefined },
+			[editor, id, ShapeWrapper]
+		)
+	)
 
 	const containerRef = useRef<HTMLDivElement>(null)
 	const bgContainerRef = useRef<HTMLDivElement>(null)
