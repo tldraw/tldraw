@@ -2,6 +2,7 @@
 import {
 	Circle2d,
 	Editor,
+	LruCache,
 	Polygon2d,
 	SVGContainer,
 	ShapeUtil,
@@ -10,6 +11,7 @@ import {
 	TLHighlightShapeProps,
 	TLResizeInfo,
 	VecLike,
+	WeakCache,
 	b64Vecs,
 	debugFlags,
 	getColorValue,
@@ -136,6 +138,7 @@ export class HighlightShapeUtil extends ShapeUtil<TLHighlightShape> {
 		return (
 			<SVGContainer>
 				<HighlightRenderer
+					editor={this.editor}
 					shape={shape}
 					forceSolid={forceSolid}
 					strokeWidth={sw}
@@ -154,6 +157,7 @@ export class HighlightShapeUtil extends ShapeUtil<TLHighlightShape> {
 		return (
 			<SVGContainer>
 				<HighlightRenderer
+					editor={this.editor}
 					shape={shape}
 					forceSolid={forceSolid}
 					strokeWidth={sw}
@@ -170,7 +174,7 @@ export class HighlightShapeUtil extends ShapeUtil<TLHighlightShape> {
 		const zoomLevel = this.editor.getEfficientZoomLevel()
 		const forceSolid = strokeWidth / zoomLevel < 1.5
 
-		const { d, dot, renderedWidth } = getHighlightPath(shape, strokeWidth, forceSolid)
+		const { d, dot, renderedWidth } = getHighlightPath(this.editor, shape, strokeWidth, forceSolid)
 		return new Path2D(dot ? getDotPath(dot, renderedWidth / 2) : d)
 	}
 
@@ -182,6 +186,7 @@ export class HighlightShapeUtil extends ShapeUtil<TLHighlightShape> {
 		return (
 			<g transform={`scale(${scaleFactor})`}>
 				<HighlightRenderer
+					editor={this.editor}
 					forceSolid={forceSolid}
 					strokeWidth={strokeWidth}
 					shape={shape}
@@ -200,6 +205,7 @@ export class HighlightShapeUtil extends ShapeUtil<TLHighlightShape> {
 		return (
 			<g transform={`scale(${scaleFactor})`}>
 				<HighlightRenderer
+					editor={this.editor}
 					forceSolid={forceSolid}
 					strokeWidth={strokeWidth}
 					shape={shape}
@@ -245,21 +251,33 @@ function getDotPath(point: VecLike, r: number) {
 	},0`
 }
 
-// Undo can retain old shape records, so keep the path shared by both layers and discard the stroke points.
-const highlightPaths = new WeakMap<
-	TLHighlightShape,
-	{
-		strokeWidth: number
-		forceSolid: boolean
-		d: string
-		dot: VecLike | null
-		renderedWidth: number
-	}
->()
+interface HighlightPath {
+	props: TLHighlightShapeProps
+	strokeWidth: number
+	forceSolid: boolean
+	d: string
+	dot: VecLike | null
+	renderedWidth: number
+}
 
-function getHighlightPath(shape: TLHighlightShape, strokeWidth: number, forceSolid: boolean) {
-	const cached = highlightPaths.get(shape)
-	if (cached && cached.strokeWidth === strokeWidth && cached.forceSolid === forceSolid)
+// Store history keeps old records alive. Replace each shape's path as it changes,
+// and bound the cache so deleted shapes can't accumulate in a long-lived editor.
+const highlightPaths = new WeakCache<Editor, LruCache<TLHighlightShape['id'], HighlightPath>>()
+
+function getHighlightPath(
+	editor: Editor,
+	shape: TLHighlightShape,
+	strokeWidth: number,
+	forceSolid: boolean
+) {
+	const paths = highlightPaths.get(editor, () => new LruCache(100))
+	const cached = paths.get(shape.id)
+	if (
+		cached &&
+		cached.props === shape.props &&
+		cached.strokeWidth === strokeWidth &&
+		cached.forceSolid === forceSolid
+	)
 		return cached
 
 	const allPointsFromSegments = getPointsFromDrawSegments(
@@ -283,8 +301,8 @@ function getHighlightPath(shape: TLHighlightShape, strokeWidth: number, forceSol
 
 	const dot = strokePoints.length < 2 ? (allPointsFromSegments[0] ?? { x: 0, y: 0 }) : null
 	const d = dot ? getDotPath(dot, 0.1) : getSvgPathFromStrokePoints(strokePoints, false)
-	const path = { strokeWidth, forceSolid, d, dot, renderedWidth: sw }
-	highlightPaths.set(shape, path)
+	const path = { props: shape.props, strokeWidth, forceSolid, d, dot, renderedWidth: sw }
+	paths.set(shape.id, path)
 	return path
 }
 
@@ -296,19 +314,21 @@ function getIsDot(shape: TLHighlightShape) {
 }
 
 function HighlightRenderer({
+	editor,
 	strokeWidth,
 	forceSolid,
 	shape,
 	opacity,
 	strokeColor,
 }: {
+	editor: Editor
 	strokeWidth: number
 	forceSolid: boolean
 	shape: TLHighlightShape
 	opacity: number
 	strokeColor: string
 }) {
-	const { d, renderedWidth } = getHighlightPath(shape, strokeWidth, forceSolid)
+	const { d, renderedWidth } = getHighlightPath(editor, shape, strokeWidth, forceSolid)
 
 	return (
 		<path
