@@ -974,9 +974,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 			})
 		)
 
-		this._currentPageShapeIds = deriveShapeIdsInCurrentPage(this.store, () =>
-			this.getCurrentPageId()
-		)
+		this._currentPageShapeIds = deriveShapeIdsInCurrentPage(this)
 		this._parentIdsToChildIds = parentsToChildren(this.store)
 
 		this.disposables.add(

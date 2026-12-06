@@ -13,26 +13,8 @@ import { RBushIndex, type SpatialElement } from './RBushIndex'
 import { getShapeBoundsChangesSince } from './shapeBoundsChanges'
 
 /**
- * Manages spatial indexing for efficient shape location queries.
- *
- * Uses an R-tree (via RBush) to enable O(log n) spatial queries instead of O(n) iteration.
- * Derived-bounds changes (arrows following bound shapes, groups resizing with children) are
- * tracked structurally: each record diff is expanded into a dirty set covering the changed
- * shapes' descendants, ancestors, and binding partners, and only those shapes' bounds are
- * rechecked — O(affected) per update instead of O(page).
- *
- * Key features:
- * - Incremental updates from the shared dirty-bounds changes (see `getShapeBoundsChangesSince`)
- * - Dirty-set expansion via parent/child and binding relationships
- * - Per-page index (rebuilds on page change, theme change and font load)
- * - Optimized for viewport culling queries
- *
- * Known limitation: a custom shape whose geometry reads other shapes outside the
- * parent/child and binding relationships is not rechecked when those shapes change.
- * Core shapes only depend on other shapes via bindings (arrows) and parent/child
- * relationships (groups), which are both covered. This narrows the previous
- * approach, which rechecked every indexed shape on every update and so happened to
- * cover such shapes; the structural expansion trades that for O(affected) updates.
+ * Indexes page-space bounds in an R-tree for hit testing and culling. See
+ * `getShapesWithDirtyBounds` for which geometry dependencies are tracked.
  *
  * @internal
  */
@@ -66,22 +48,19 @@ export class SpatialIndexManager {
 		this.rbush.clear()
 
 		const elements: SpatialElement[] = []
-		// Walk from the page root. Cached page membership can be stale when a parent
-		// arrives or disappears without a change to its children.
-		for (const shape of this.editor.getCurrentPageShapesSorted()) {
-			const bounds = this.editor.getShapePageBounds(shape.id)
+		for (const id of this.editor.getCurrentPageShapeIds()) {
+			const bounds = this.editor.getShapePageBounds(id)
 			if (bounds && bounds.isValid()) {
 				elements.push({
 					minX: bounds.minX,
 					minY: bounds.minY,
 					maxX: bounds.maxX,
 					maxY: bounds.maxY,
-					id: shape.id,
+					id,
 				})
 			}
 		}
 
-		// Bulk load for efficiency
 		this.rbush.bulkLoad(elements)
 	}
 
