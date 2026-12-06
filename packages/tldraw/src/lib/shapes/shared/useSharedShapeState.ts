@@ -13,7 +13,11 @@ function createSharedSelector<T>(name: string, read: (editor: Editor) => T) {
 			subscribe(notify: () => void) {
 				if (!listeners.size) {
 					stop = react(name, () => {
-						value.get()
+						try {
+							value.get()
+						} catch {
+							// React reads the error during render if the shape is still mounted.
+						}
 						for (const listener of listeners) listener()
 					})
 				}
