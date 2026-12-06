@@ -101,7 +101,7 @@ export interface TLCameraOptions {
 	isLocked: boolean
 	/** The speed of a scroll wheel / trackpad pan. Default is 1. */
 	panSpeed: number
-	/** The speed of a scroll wheel / trackpad zoom. Default is 1. */
+	/** The speed of a scroll wheel / trackpad zoom, and of a ctrl + middle-button drag zoom. Default is 1. */
 	zoomSpeed: number
 	/** The steps that a user can zoom between with zoom in / zoom out. The first and last value will determine the min and max zoom. */
 	zoomSteps: number[]
