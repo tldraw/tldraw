@@ -4847,22 +4847,22 @@ export class Editor extends EventEmitter<TLEventMap> {
 		return renderingShapes
 	}
 
-	// Camera state
-	// Camera state does two things: first, it allows us to subscribe to whether
-	// the camera is moving or not; and second, it allows us to update the rendering
-	// shapes on the canvas. Changing the rendering shapes may cause shapes to
-	// unmount / remount in the DOM, which is expensive; and computing visibility is
-	// also expensive in large projects. For this reason, we use a second bounding
-	// box just for rendering, and we only update after the camera stops moving.
 	private _cameraStateTimeoutRemaining = 0
+	private _lastCameraMoveTime: number | null = null
 	private _decayCameraStateTimeout(elapsed: number) {
+		// A slow tick can span the last camera move. Counting the whole frame can
+		// switch back to full zoom detail in the middle of a gesture (#11770).
+		if (this._lastCameraMoveTime !== null) {
+			elapsed = Math.min(elapsed, performance.now() - this._lastCameraMoveTime)
+			this._lastCameraMoveTime = null
+		}
 		this._cameraStateTimeoutRemaining -= elapsed
 		if (this._cameraStateTimeoutRemaining > 0) return
 		this.off('tick', this._decayCameraStateTimeout)
 		this._setCameraState('idle')
 	}
 	private _tickCameraState() {
-		// always reset the timeout
+		this._lastCameraMoveTime = performance.now()
 		this._cameraStateTimeoutRemaining = this.options.cameraMovingTimeoutMs
 		// If the state is idle, then start the tick
 		if (this.getInstanceState().cameraState !== 'idle') return
