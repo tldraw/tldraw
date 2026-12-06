@@ -184,6 +184,47 @@ describe('SpatialIndexManager - bounds epoch', () => {
 	})
 })
 
+describe('SpatialIndexManager - orphaned shapes', () => {
+	it('drops a child when a peer removes only its frame', () => {
+		const frame = createShapeId('frame')
+		const child = createShapeId('child')
+		editor.createShapes([
+			{ id: frame, type: 'frame', props: { w: 200, h: 200 } },
+			{ id: child, type: 'geo', parentId: frame, props: { w: 100, h: 100 } },
+		])
+		expect(editor.getCurrentPageShapeIds()).toEqual(new Set([frame, child]))
+
+		editor.store.mergeRemoteChanges(() => editor.store.remove([frame]))
+
+		expect(editor.store.has(child)).toBe(true)
+		expect(editor.getCurrentPageShapeIds()).toEqual(new Set())
+	})
+
+	it('culls an offscreen child when its missing frame arrives', () => {
+		const frame = createShapeId('frame')
+		const child = createShapeId('child')
+		editor.createShapes([
+			{ id: child, type: 'geo', props: { fill: 'solid' } },
+			...Array.from({ length: 10 }, (_, i) => ({ type: 'geo' as const, x: i * 100 })),
+		])
+		editor.store.mergeRemoteChanges(() => {
+			editor.store.put([{ ...editor.getShape(child)!, parentId: frame }])
+		})
+		const point = { x: 5050, y: 50 }
+		expect(editor.getShapeAtPoint(point, { renderingOnly: true })).toBeUndefined()
+		expect(editor.getCurrentPageShapeIds().has(child)).toBe(false)
+
+		editor.createShape({ id: frame, type: 'frame', x: 5000, props: { w: 200, h: 200 } })
+
+		expect(editor.getShapeAtPoint(point)?.id).toBe(child)
+		expect(editor.getShapeAtPoint(point, { renderingOnly: true })).toBeUndefined()
+		expect(editor.getCurrentPageShapeIds().has(child)).toBe(true)
+
+		const bounds = new Box(5000, 0, 200, 200)
+		expect(editor.getShapeIdsInsideBounds(bounds)).toEqual(new Set([frame, child]))
+	})
+})
+
 describe('SpatialIndexManager - step-2 transitive bounds sweep', () => {
 	it('refreshes arrow bounds when a bound geo shape changes outline without changing axis-aligned bounds', () => {
 		// Regression: rectangle→ellipse keeps axis-aligned bounds the
@@ -235,6 +276,26 @@ describe('SpatialIndexManager - step-2 transitive bounds sweep', () => {
 		const probe = probeOnlyInAfter(arrowBoundsBefore, arrowBoundsAfter)
 		const hits = editor.getShapeIdsInsideBounds(probe)
 		expect(hits.has(arrow.id)).toBe(true)
+	})
+
+	it('preserves keyboard navigation ties when a shape leaves the page and returns', () => {
+		const first = createShapeId('first')
+		const second = createShapeId('second')
+		const here = editor.getCurrentPageId()
+		const away = PageRecordType.createId('away')
+		editor.createPage({ id: away, name: 'Away' }).setCurrentPage(here)
+		editor.createShapes([
+			{ id: first, type: 'geo', x: 0, y: 0 },
+			{ id: second, type: 'geo', x: 0, y: 0 },
+		])
+		expect(editor.getCurrentPageShapeIds().size).toBe(2)
+
+		editor.reparentShapes([first], away)
+		expect(editor.getCurrentPageShapeIds()).toEqual(new Set([second]))
+		editor.reparentShapes([first], here)
+
+		editor.selectNone().selectAdjacentShape('next')
+		expect(editor.getSelectedShapeIds()).toEqual([first])
 	})
 
 	it('removes an indexed shape from the source page when it is reparented to another page', () => {
