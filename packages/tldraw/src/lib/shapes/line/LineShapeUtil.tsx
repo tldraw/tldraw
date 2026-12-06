@@ -1,5 +1,6 @@
 // oxlint-disable typescript/no-empty-object-type
 import {
+	Editor,
 	Group2d,
 	HandleSnapGeometry,
 	SVGContainer,
@@ -11,9 +12,9 @@ import {
 	TLLineShapePoint,
 	TLResizeInfo,
 	Vec,
-	WeakCache,
 	ZERO_INDEX_KEY,
 	assert,
+	createComputedCache,
 	getColorValue,
 	getIndexAbove,
 	getIndexBetween,
@@ -30,7 +31,28 @@ import { STROKE_SIZES } from '../shared/default-shape-constants'
 import { ShapeOptionsWithDisplayValues, getDisplayValues } from '../shared/getDisplayValues'
 import { PathBuilder, PathBuilderGeometry2d } from '../shared/PathBuilder'
 
-const handlesCache = new WeakCache<TLLineShape['props'], TLHandle[]>()
+interface LineData {
+	props: TLLineShape['props']
+	path: PathBuilder
+	handles?: TLHandle[]
+}
+
+// The store keeps one result per live line. Keying by record instead would retain
+// a path and handle array for every revision still in history.
+const lines = createComputedCache(
+	'line path and handles',
+	(_editor: Editor, shape: TLLineShape): LineData | undefined =>
+		shape.type === 'line' ? { props: shape.props, path: buildLinePath(shape) } : undefined,
+	{ areRecordsEqual: (a, b) => a.props === b.props }
+)
+
+function getLineData(editor: Editor, shape: TLLineShape): LineData {
+	const cached = lines.get(editor, shape.id)
+	if (cached?.props === shape.props) return cached
+
+	// Shape utils can also receive snapshots that aren't the current store record.
+	return { props: shape.props, path: buildLinePath(shape) }
+}
 
 /** @public */
 export interface LineShapeUtilDisplayValues {
@@ -96,42 +118,43 @@ export class LineShapeUtil extends ShapeUtil<TLLineShape> {
 
 	getGeometry(shape: TLLineShape) {
 		// todo: should we have min size?
-		const geometry = getPathForLineShape(shape).toGeometry()
+		const geometry = getLineData(this.editor, shape).path.toGeometry()
 		assert(geometry instanceof PathBuilderGeometry2d)
 		return geometry
 	}
 
 	override getHandles(shape: TLLineShape) {
-		return handlesCache.get(shape.props, () => {
-			const spline = this.getGeometry(shape)
+		const data = getLineData(this.editor, shape)
+		if (data.handles) return data.handles
+		const spline = this.getGeometry(shape)
 
-			const points = linePointsToArray(shape)
-			const results: TLHandle[] = points.map((point) => ({
-				...point,
-				// A vertex handle's id is the point's stable id (its map key), not its
-				// index. The index is only ever used for ordering (sortByIndex) and for
-				// computing the create-handle positions below.
-				id: point.id,
-				type: 'vertex',
+		const points = linePointsToArray(shape)
+		const results: TLHandle[] = points.map((point) => ({
+			...point,
+			// A vertex handle's id is the point's stable id (its map key), not its
+			// index. The index is only ever used for ordering (sortByIndex) and for
+			// computing the create-handle positions below.
+			id: point.id,
+			type: 'vertex',
+			canSnap: true,
+		}))
+
+		for (let i = 0; i < points.length - 1; i++) {
+			const index = getIndexBetween(points[i].index, points[i + 1].index)
+			const segment = spline.getSegments()[i]
+			const point = segment.interpolateAlongEdge(0.5)
+			results.push({
+				id: index,
+				type: 'create',
+				index,
+				x: point.x,
+				y: point.y,
 				canSnap: true,
-			}))
+			})
+		}
 
-			for (let i = 0; i < points.length - 1; i++) {
-				const index = getIndexBetween(points[i].index, points[i + 1].index)
-				const segment = spline.getSegments()[i]
-				const point = segment.interpolateAlongEdge(0.5)
-				results.push({
-					id: index,
-					type: 'create',
-					index,
-					x: point.x,
-					y: point.y,
-					canSnap: true,
-				})
-			}
-
-			return results.sort(sortByIndex)
-		})
+		data.handles = results.sort(sortByIndex)
+		return data.handles
 	}
 
 	//   Events
@@ -232,14 +255,19 @@ export class LineShapeUtil extends ShapeUtil<TLLineShape> {
 		const dv = getDisplayValues(this, shape, colorMode)
 		return (
 			<SVGContainer style={{ minWidth: 50, minHeight: 50 }}>
-				<LineShapeSvg shape={shape} strokeColor={dv.strokeColor} strokeWidth={dv.strokeWidth} />
+				<LineShapeSvg
+					path={getLineData(this.editor, shape).path}
+					shape={shape}
+					strokeColor={dv.strokeColor}
+					strokeWidth={dv.strokeWidth}
+				/>
 			</SVGContainer>
 		)
 	}
 
 	override getIndicatorPath(shape: TLLineShape): Path2D {
 		const strokeWidth = getDisplayValues(this, shape).strokeWidth * shape.props.scale
-		const path = getPathForLineShape(shape)
+		const path = getLineData(this.editor, shape).path
 		const { dash } = shape.props
 
 		return path.toPath2D({
@@ -256,6 +284,7 @@ export class LineShapeUtil extends ShapeUtil<TLLineShape> {
 		const dv = getDisplayValues(this, shape, ctx.colorMode)
 		return (
 			<LineShapeSvg
+				path={getLineData(this.editor, shape).path}
 				shouldScale
 				shape={shape}
 				strokeColor={dv.strokeColor}
@@ -370,42 +399,40 @@ function linePointsToArray(shape: TLLineShape) {
 	return sorted.filter((point, i) => i === 0 || point.index !== sorted[i - 1].index)
 }
 
-const pathCache = new WeakCache<TLLineShape, PathBuilder>()
-function getPathForLineShape(shape: TLLineShape): PathBuilder {
-	return pathCache.get(shape, () => {
-		const points = linePointsToArray(shape).map(Vec.From)
+function buildLinePath(shape: TLLineShape): PathBuilder {
+	const points = linePointsToArray(shape).map(Vec.From)
 
-		// A line needs two points to have a path. onBeforeCreate lets 0/1-point lines through
-		// (they can also arrive via updateShape or a file), and without this every geometry
-		// lookup on the page would throw — getShapeAtPoint included.
-		if (points.length === 0) points.push(new Vec(0, 0))
-		if (points.length === 1) points.push(points[0].clone().addXY(0.1, 0.1))
+	// A line needs two points to have a path. onBeforeCreate lets 0/1-point lines through
+	// (they can also arrive via updateShape or a file), and without this every geometry
+	// lookup on the page would throw — getShapeAtPoint included.
+	if (points.length === 0) points.push(new Vec(0, 0))
+	if (points.length === 1) points.push(points[0].clone().addXY(0.1, 0.1))
 
-		switch (shape.props.spline) {
-			case 'cubic': {
-				return PathBuilder.cubicSplineThroughPoints(points, { endOffsets: 0 })
-			}
-			case 'line': {
-				return PathBuilder.lineThroughPoints(points, { endOffsets: 0 })
-			}
+	switch (shape.props.spline) {
+		case 'cubic': {
+			return PathBuilder.cubicSplineThroughPoints(points, { endOffsets: 0 })
 		}
-	})
+		case 'line': {
+			return PathBuilder.lineThroughPoints(points, { endOffsets: 0 })
+		}
+	}
 }
 
 function LineShapeSvg({
+	path,
 	shape,
 	shouldScale = false,
 	forceSolid = false,
 	strokeColor,
 	strokeWidth: baseStrokeWidth,
 }: {
+	path: PathBuilder
 	shape: TLLineShape
 	shouldScale?: boolean
 	forceSolid?: boolean
 	strokeColor: string
 	strokeWidth: number
 }) {
-	const path = getPathForLineShape(shape)
 	const { dash } = shape.props
 
 	const scaleFactor = 1 / shape.props.scale
