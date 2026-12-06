@@ -103,8 +103,8 @@ describe('CurrentPageBoundsCache', () => {
 		expect([...cache.get().keys()]).toEqual([ids.box])
 	})
 
-	it('drops the children of a frame removed without them', () => {
-		editor.store.remove([ids.frame])
+	it('drops the children when a peer removes only their frame', () => {
+		editor.store.mergeRemoteChanges(() => editor.store.remove([ids.frame]))
 		expect(editor.store.has(ids.child)).toBe(true)
 		expect([...cache.get().keys()]).toEqual([ids.box])
 	})
