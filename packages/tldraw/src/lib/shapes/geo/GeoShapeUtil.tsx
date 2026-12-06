@@ -62,6 +62,7 @@ import { useIsReadyForEditing } from '../shared/useEditablePlainText'
 import { useEfficientZoomThreshold } from '../shared/useEfficientZoomThreshold'
 import { GeoShapeBody } from './GeoShapeBody'
 import {
+	buildGeoShapePath,
 	defaultGeoTypeDefinitions,
 	type GeoTypeDefinition,
 	getGeoShapePath,
@@ -273,7 +274,7 @@ export class GeoShapeUtil extends BaseBoxShapeUtil<TLGeoShape> {
 		const { props } = shape
 		const { scale } = props
 		const dv = getDisplayValues(this, shape)
-		const path = getGeoShapePath(shape, dv.strokeWidth, this.options.customGeoTypes)
+		const path = getGeoShapePath(this.editor, shape, dv.strokeWidth, this.options.customGeoTypes)
 		const pathGeometry = path.toGeometry()
 
 		const scaledW = Math.max(1, props.w)
@@ -406,7 +407,7 @@ export class GeoShapeUtil extends BaseBoxShapeUtil<TLGeoShape> {
 						strokeWidth={dv.strokeWidth}
 						fillColor={dv.fillColor}
 						patternFillFallbackColor={dv.patternFillFallbackColor}
-						customGeoTypes={this.options.customGeoTypes}
+						path={getGeoShapePath(editor, shape, dv.strokeWidth, this.options.customGeoTypes)}
 					/>
 				</SVGContainer>
 				{showHtmlContainer && (
@@ -455,7 +456,7 @@ export class GeoShapeUtil extends BaseBoxShapeUtil<TLGeoShape> {
 		const { dash, scale } = shape.props
 		const dv = getDisplayValues(this, shape)
 
-		const path = getGeoShapePath(shape, dv.strokeWidth, this.options.customGeoTypes)
+		const path = getGeoShapePath(this.editor, shape, dv.strokeWidth, this.options.customGeoTypes)
 
 		return path.toPath2D({
 			style: dash === 'draw' ? 'draw' : 'solid',
@@ -512,7 +513,7 @@ export class GeoShapeUtil extends BaseBoxShapeUtil<TLGeoShape> {
 					strokeWidth={dv.strokeWidth}
 					fillColor={dv.fillColor}
 					patternFillFallbackColor={dv.patternFillFallbackColor}
-					customGeoTypes={this.options.customGeoTypes}
+					path={buildGeoShapePath(newShape, dv.strokeWidth, this.options.customGeoTypes)}
 				/>
 				{textEl}
 			</>

@@ -3,7 +3,9 @@ import {
 	clamp,
 	getPointOnCircle,
 	getPolygonVertices,
+	Editor,
 	HALF_PI,
+	createComputedCache,
 	PI,
 	PI2,
 	rng,
@@ -12,7 +14,7 @@ import {
 	TLGeoShape,
 	Vec,
 	VecModel,
-	WeakCache,
+	unsafe__withoutCapture,
 } from '@tldraw/editor'
 import { getFlipMatrix } from '../shared/flip'
 import { PathBuilder } from '../shared/PathBuilder'
@@ -352,18 +354,42 @@ export function getGeoTypeDefinition(
 	)
 }
 
-const pathCache = new WeakCache<TLGeoShape, PathBuilder>()
+interface GeoPathCache {
+	shape: TLGeoShape
+	current?: {
+		strokeWidth: number
+		customGeoTypes?: Record<string, GeoTypeDefinition>
+		path: PathBuilder
+	}
+}
+
+// Store history retains old records. Give each live shape one cache entry that resets on edit.
+const pathCache = createComputedCache(
+	'geo path',
+	(_editor: Editor, shape: TLGeoShape): GeoPathCache => ({ shape })
+)
+
 export function getGeoShapePath(
+	editor: Editor,
 	shape: TLGeoShape,
 	strokeWidth: number,
 	customGeoTypes?: Record<string, GeoTypeDefinition>
 ) {
-	// Cache is keyed on shape only. For x-box, strokeWidth affects the diagonal
-	// inset, but theme changes are rare enough that stale cache entries are acceptable.
-	return pathCache.get(shape, (s) => _getGeoPath(s, strokeWidth, customGeoTypes))
+	// The caller supplies the record. Subscribing to the whole shape here would
+	// re-render its contents on every translation.
+	const cache = unsafe__withoutCapture(() => pathCache.get(editor, shape.id))
+	if (cache?.shape !== shape) return buildGeoShapePath(shape, strokeWidth, customGeoTypes)
+
+	// The x-box inset depends on stroke width even when the shape hasn't changed.
+	const cached = cache.current
+	if (cached && cached.strokeWidth === strokeWidth && cached.customGeoTypes === customGeoTypes)
+		return cached.path
+	const path = buildGeoShapePath(shape, strokeWidth, customGeoTypes)
+	cache.current = { strokeWidth, customGeoTypes, path }
+	return path
 }
 
-function _getGeoPath(
+export function buildGeoShapePath(
 	shape: TLGeoShape,
 	strokeWidth: number,
 	customGeoTypes?: Record<string, GeoTypeDefinition>

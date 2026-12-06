@@ -11,6 +11,7 @@ import { vi } from 'vitest'
 import { TestEditor } from '../../../test/TestEditor'
 import { PathBuilder } from '../shared/PathBuilder'
 import { GeoShapeUtil } from './GeoShapeUtil'
+import { defaultGeoTypeDefinitions } from './getGeoShapePath'
 
 let editor: TestEditor
 let ids: Record<string, TLShapeId>
@@ -21,6 +22,53 @@ beforeEach(() => {
 
 afterEach(() => {
 	editor?.dispose()
+})
+
+it('reuses the current geo path and rebuilds it after undo', () => {
+	const id = createShapeId()
+	editor.createShape({ id, type: 'geo', props: { geo: 'cloud', w: 100 } })
+	const util = editor.getShapeUtil('geo')
+	const geometry = () => util.getGeometry(editor.getShape<TLGeoShape>(id)!)
+	geometry()
+	editor.markHistoryStoppingPoint()
+	editor.updateShape({ id, type: 'geo', props: { w: 200 } })
+	geometry()
+	const build = vi.spyOn(defaultGeoTypeDefinitions.cloud, 'getPath')
+	try {
+		editor.undo()
+		geometry()
+		geometry()
+		expect(build).toHaveBeenCalledTimes(1)
+		expect(build.mock.calls[0][0]).toBe(100)
+	} finally {
+		build.mockRestore()
+	}
+})
+
+it('uses the supplied geometry for a snapshot with the same id', () => {
+	const id = createShapeId()
+	editor.createShape({ id, type: 'geo', props: { w: 100 } })
+	const shape = editor.getShape<TLGeoShape>(id)!
+	const util = editor.getShapeUtil('geo')
+	expect(util.getGeometry(shape).bounds.w).toBe(100)
+	expect(util.getGeometry({ ...shape, props: { ...shape.props, w: 250 } }).bounds.w).toBe(250)
+	expect(util.getGeometry(shape).bounds.w).toBe(100)
+})
+
+it('updates the x-box inset when the theme stroke width changes', () => {
+	const id = createShapeId()
+	editor.createShape({ id, type: 'geo', props: { geo: 'x-box', dash: 'draw' } })
+	const shape = editor.getShape<TLGeoShape>(id)!
+	const util = editor.getShapeUtil('geo')
+	function inset() {
+		const geometry = util.getGeometry(shape) as Group2d
+		return geometry.children[1].bounds.x
+	}
+	const before = inset()
+	expect(before).toBeGreaterThan(0)
+	const theme = editor.getCurrentTheme()
+	editor.updateTheme({ ...theme, strokeWidth: theme.strokeWidth * 2 })
+	expect(inset()).toBeCloseTo(before * 2)
 })
 
 describe('Handle snapping', () => {

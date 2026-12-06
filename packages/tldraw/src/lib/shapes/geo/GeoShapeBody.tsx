@@ -1,6 +1,6 @@
 import { TLGeoShape } from '@tldraw/editor'
+import { PathBuilder } from '../shared/PathBuilder'
 import { PatternFill } from '../shared/PatternFill'
-import { GeoTypeDefinition, getGeoShapePath } from './getGeoShapePath'
 
 export function GeoShapeBody({
 	shape,
@@ -10,7 +10,7 @@ export function GeoShapeBody({
 	strokeWidth: unscaledStrokeWidth,
 	fillColor,
 	patternFillFallbackColor,
-	customGeoTypes,
+	path,
 }: {
 	shape: TLGeoShape
 	shouldScale: boolean
@@ -19,13 +19,12 @@ export function GeoShapeBody({
 	strokeWidth: number
 	fillColor: string
 	patternFillFallbackColor: string
-	customGeoTypes?: Record<string, GeoTypeDefinition>
+	path: PathBuilder
 }) {
 	const scaleToUse = shouldScale ? shape.props.scale : 1
 	const strokeWidth = unscaledStrokeWidth * scaleToUse
 	const { dash, fill } = shape.props
 
-	const path = getGeoShapePath(shape, unscaledStrokeWidth, customGeoTypes)
 	const fillPath =
 		dash === 'draw' && !forceSolid
 			? path.toDrawD({ strokeWidth, randomSeed: shape.id, passes: 1, offset: 0, onlyFilled: true })
