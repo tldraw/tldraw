@@ -168,7 +168,9 @@ function GridWrapper() {
 function ShapesLayer({ canvasRef }: { canvasRef: { readonly current: HTMLDivElement | null } }) {
 	const editor = useEditor()
 	const debugSvg = useValue('debug svg', () => debugFlags.debugSvg.get(), [debugFlags])
-	const renderingShapes = useValue('rendering shapes', () => editor.getRenderingShapes(), [editor])
+	const renderingShapes = useValue('rendering shapes', () => editor.getRenderingShapeLayout(), [
+		editor,
+	])
 
 	return (
 		<ShapeCullingProvider>
@@ -182,47 +184,41 @@ function ShapesLayer({ canvasRef }: { canvasRef: { readonly current: HTMLDivElem
 					<Shape key={result.id + '_shape'} {...result} />
 				)
 			)}
-			<CullingController />
-			{tlenv.isSafari && <ReflowIfNeeded canvasRef={canvasRef} />}
+			<CullingController canvasRef={canvasRef} />
 		</ShapeCullingProvider>
 	)
 }
-function ReflowIfNeeded({ canvasRef }: { canvasRef: { readonly current: HTMLDivElement | null } }) {
-	const editor = useEditor()
-	const culledShapesRef = useRef<Set<TLShapeId>>(new Set())
-	useQuickReactor(
-		'reflow for culled shapes',
-		() => {
-			const culledShapes = editor.getCulledShapes()
-			if (culledShapesRef.current === culledShapes) return
 
-			culledShapesRef.current = culledShapes
-			const canvas = canvasRef.current
-			if (!canvas) return
-			// This causes a reflow
-			// https://gist.github.com/paulirish/5d52fb081b3570c81e3a
-			const _height = canvas.offsetHeight
-		},
-		[editor, canvasRef]
-	)
-	return null
-}
-
-/**
- * Centralized culling controller that updates shape container visibility.
- * This single reactor replaces per-shape subscriptions for O(1) instead of O(N) subscriptions.
- */
-function CullingController() {
+function CullingController({
+	canvasRef,
+}: {
+	canvasRef: { readonly current: HTMLDivElement | null }
+}) {
 	const editor = useEditor()
 	const { updateCulling } = useShapeCulling()
+	const start = useRef<{ zoom: number; shown: Set<TLShapeId> } | null>(null)
 
 	useQuickReactor(
 		'update shape culling',
 		() => {
-			const culledShapes = editor.getCulledShapes()
-			updateCulling(culledShapes)
+			const shown = editor.getUnculledShapeIds()
+			const zoom = editor.getZoomLevel()
+			// Reversing a zoom would otherwise lay out thousands of shapes again.
+			// Only retain the starting set so a long gesture can't accumulate the whole page.
+			const previous = start.current
+			const retained =
+				editor.getShouldDeferZoomUpdates() && previous && previous.zoom !== zoom
+					? previous.shown
+					: undefined
+			if (!retained) start.current = { zoom, shown }
+			const changed = updateCulling(shown, retained)
+
+			if (changed && tlenv.isSafari && canvasRef.current) {
+				// Safari needs a reflow after display changes. https://gist.github.com/paulirish/5d52fb081b3570c81e3a
+				const _height = canvasRef.current.offsetHeight
+			}
 		},
-		[editor, updateCulling]
+		[editor, updateCulling, canvasRef]
 	)
 
 	return null

@@ -23,6 +23,7 @@ export class TickManager extends EditorManager {
 	cancelRaf?: null | (() => void)
 	isPaused = true
 	now = 0
+	currentTickStart: number | null = null
 
 	start() {
 		this.isPaused = false
@@ -45,9 +46,11 @@ export class TickManager extends EditorManager {
 		// ends the loop for good, which silently stops every frame-driven behavior — camera
 		// animations, edge scrolling, pointer velocity, following — instead of failing once.
 		try {
+			this.currentTickStart = now
 			this.editor.emit('frame', elapsed)
 			this.editor.emit('tick', elapsed)
 		} finally {
+			this.currentTickStart = null
 			this.cancelRaf = throttleToNextFrame(this.tick)
 		}
 	}

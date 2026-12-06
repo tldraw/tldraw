@@ -5,6 +5,7 @@ import {
 	EMPTY_ARRAY,
 	isUninitialized,
 	RESET_VALUE,
+	unsafe__withoutCapture,
 	withDiff,
 } from '@tldraw/state'
 import { areArraysShallowEqual, isEqual } from '@tldraw/utils'
@@ -95,7 +96,8 @@ export class StoreQueries<R extends UnknownRecord> {
 	 */
 	constructor(
 		private readonly recordMap: AtomMap<IdOf<R>, R>,
-		private readonly history: Atom<number, RecordsDiff<R>>
+		private readonly history: Atom<number, RecordsDiff<R>>,
+		private readonly historyByType?: ReadonlyMap<string, Atom<number, number>>
 	) {}
 
 	/**
@@ -188,20 +190,27 @@ export class StoreQueries<R extends UnknownRecord> {
 			return this.historyCache.get(typeName) as any
 		}
 
+		// Watching the global history here would traverse every binding subscriber
+		// on each camera or pointer update, even when the filtered diff is empty.
+		const revision = this.historyByType?.get(typeName)
 		const filtered = computed<number, RecordsDiff<S>>(
 			'filterHistory:' + typeName,
 			(lastValue, lastComputedEpoch) => {
+				const version = revision ? revision.get() : this.history.get()
 				if (isUninitialized(lastValue)) {
-					return this.history.get()
+					return version
 				}
 
 				// The value tracks the store's history counter, but it must strictly increase on every
 				// reset or relevant change: after a rolled-back transaction the counter can come back
 				// round to `lastValue`, and an unchanged value would hide the reset from downstream
 				// indexes and queries, leaving them stale for good.
-				const next = Math.max(this.history.get(), lastValue + 1)
+				const next = Math.max(version, lastValue + 1)
 
-				const diff = this.history.getDiffSince(lastComputedEpoch)
+				const starts = revision?.getDiffSince(lastComputedEpoch)
+				const since =
+					starts && starts !== RESET_VALUE && starts.length ? starts[0] : lastComputedEpoch
+				const diff = unsafe__withoutCapture(() => this.history.getDiffSince(since))
 				if (diff === RESET_VALUE) return next
 
 				const res = { added: {}, removed: {}, updated: {} } as RecordsDiff<S>

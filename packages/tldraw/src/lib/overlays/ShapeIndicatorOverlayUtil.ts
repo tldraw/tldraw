@@ -60,7 +60,7 @@ export class ShapeIndicatorOverlayUtil extends OverlayUtil<TLShapeIndicatorOverl
 
 	override getOverlays(): TLShapeIndicatorOverlay[] {
 		const editor = this.editor
-		const renderingShapeIds = new Set(editor.getRenderingShapes().map((s) => s.id))
+		const pageIds = editor.getCurrentPageShapeIds()
 
 		// Local selected / hovered indicators.
 		const idsToDisplay: TLShapeId[] = []
@@ -78,11 +78,16 @@ export class ShapeIndicatorOverlayUtil extends OverlayUtil<TLShapeIndicatorOverl
 
 		if (!isChangingStyle && (isIdleOrEditing || isInSelectState)) {
 			for (const id of editor.getSelectedShapeIds()) {
-				if (renderingShapeIds.has(id)) idsToDisplay.push(id)
+				if (pageIds.has(id) && !editor.isShapeHidden(id)) idsToDisplay.push(id)
 			}
 			if (isIdleOrEditing && isHoveringCanvas && !isCoarsePointer) {
 				const hovered = editor.getHoveredShapeId()
-				if (hovered && renderingShapeIds.has(hovered) && !idsToDisplay.includes(hovered)) {
+				if (
+					hovered &&
+					pageIds.has(hovered) &&
+					!editor.isShapeHidden(hovered) &&
+					!idsToDisplay.includes(hovered)
+				) {
 					idsToDisplay.push(hovered)
 				}
 			}
@@ -92,7 +97,7 @@ export class ShapeIndicatorOverlayUtil extends OverlayUtil<TLShapeIndicatorOverl
 		// `updateHintingShapeIds`, so no need to dedupe again here.
 		const hintingShapeIds: TLShapeId[] = []
 		for (const id of editor.getHintingShapeIds()) {
-			if (renderingShapeIds.has(id)) hintingShapeIds.push(id)
+			if (pageIds.has(id) && !editor.isShapeHidden(id)) hintingShapeIds.push(id)
 		}
 
 		if (idsToDisplay.length === 0 && hintingShapeIds.length === 0) {

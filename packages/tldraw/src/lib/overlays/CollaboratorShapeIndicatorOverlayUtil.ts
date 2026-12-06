@@ -37,12 +37,12 @@ export class CollaboratorShapeIndicatorOverlayUtil extends OverlayUtil<TLCollabo
 			.filter((presence) => presence.selectedShapeIds.length > 0)
 		if (selectedPresences.length === 0) return []
 
-		const renderingShapeIds = new Set(editor.getRenderingShapes().map((s) => s.id))
+		const pageIds = editor.getCurrentPageShapeIds()
 
 		const indicators: TLCollaboratorShapeIndicatorOverlay['props']['indicators'] = []
 		for (const presence of selectedPresences) {
 			const visibleShapeIds = presence.selectedShapeIds.filter(
-				(id) => renderingShapeIds.has(id) && !editor.isShapeHidden(id)
+				(id) => pageIds.has(id) && !editor.isShapeHidden(id)
 			)
 			if (visibleShapeIds.length === 0) continue
 			indicators.push({ color: presence.color, shapeIds: visibleShapeIds })

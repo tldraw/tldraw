@@ -1,5 +1,5 @@
-import { atom, computed, EMPTY_ARRAY, RESET_VALUE } from '@tldraw/state'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { atom, computed, EMPTY_ARRAY, react, RESET_VALUE } from '@tldraw/state'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { BaseRecord, RecordId } from './BaseRecord'
 import { createRecordType } from './RecordType'
 import { Store } from './Store'
@@ -84,6 +84,34 @@ beforeEach(() => {
 })
 
 describe('filtered history (QH)', () => {
+	it('[QH1] skips the subscriber tree of unrelated record types', () => {
+		const history = store.query.filterHistory('book')
+		const stop = react('watch books', () => {
+			history.get()
+		})
+		const visit = vi.spyOn(history.children, 'visit')
+		try {
+			store.put([{ ...authors.tolkein, age: 50 }])
+			expect(visit).not.toHaveBeenCalled()
+			store.remove([books.lotr.id])
+			expect(visit).toHaveBeenCalled()
+		} finally {
+			visit.mockRestore()
+			stop()
+		}
+	})
+
+	it('[QH3] keeps the next book diff after unrelated writes fill the history buffer', () => {
+		const history = store.query.filterHistory('book')
+		history.get()
+		const before = history.lastChangedEpoch
+		for (let age = 0; age < 1001; age++) store.put([{ ...authors.tolkein, age }])
+		store.remove([books.lotr.id])
+		expect(history.getDiffSince(before)).toEqual([
+			{ added: {}, updated: {}, removed: { [books.lotr.id]: books.lotr } },
+		])
+	})
+
 	it('[QH1] is cached per type name', () => {
 		expect(store.query.filterHistory('author')).toBe(store.query.filterHistory('author'))
 	})

@@ -46,7 +46,6 @@ import {
 	useEditor,
 	useIsEditing,
 	useSharedSafeId,
-	useValue,
 } from '@tldraw/editor'
 import React, { useMemo } from 'react'
 import { updateArrowTerminal } from '../../bindings/arrow/ArrowBindingUtil'
@@ -67,6 +66,7 @@ import { PathBuilder } from '../shared/PathBuilder'
 import { PatternFill } from '../shared/PatternFill'
 import { RichTextLabel, RichTextSVG } from '../shared/RichTextLabel'
 import { useEfficientZoomThreshold } from '../shared/useEfficientZoomThreshold'
+import { useIsOnlySelected } from '../shared/useSharedShapeState'
 import { ArrowShapeOptions, type ArrowShapeUtilDisplayValues } from './arrow-types'
 import { getArrowheadPathForType } from './arrowheads'
 import { getArrowLabelDefaultPosition, getArrowLabelPosition } from './arrowLabel'
@@ -835,16 +835,8 @@ export class ArrowShapeUtil extends ShapeUtil<TLArrowShape> {
 		const { editor } = this
 		const dv = getDisplayValues(this, shape)
 
-		const isSelected = useValue(
-			'is selected',
-			() => editor.getOnlySelectedShape()?.id === shape.id,
-			[editor, shape.id]
-		)
-
-		const isEditing = useValue('is editing', () => editor.getEditingShapeId() === shape.id, [
-			editor,
-			shape.id,
-		])
+		const isSelected = useIsOnlySelected(editor, shape.id)
+		const isEditing = useIsEditing(shape.id)
 
 		const info = getArrowInfo(editor, shape)
 		if (!info?.isValid) return null

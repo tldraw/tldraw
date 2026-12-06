@@ -20,7 +20,6 @@ import {
 	toRichText,
 	useColorMode,
 	useEditor,
-	useValue,
 } from '@tldraw/editor'
 import { useCallback } from 'react'
 import {
@@ -37,6 +36,7 @@ import {
 import { getThemeFontFaces } from '../shared/defaultFonts'
 import { ShapeOptionsWithDisplayValues, getDisplayValues } from '../shared/getDisplayValues'
 import { RichTextLabel, RichTextSVG } from '../shared/RichTextLabel'
+import { useIsOnlySelected } from '../shared/useSharedShapeState'
 
 // Export-only slack (as a fraction of font size) added around a text shape's advance box in `toSvg`,
 // so italic/cursive glyph ink that spills past the box — side bearings, slanted ascenders — isn't
@@ -170,10 +170,7 @@ export class TextShapeUtil extends ShapeUtil<TLTextShape> {
 		} = shape
 
 		const { width, height } = this.getMinDimensions(shape)
-		const isSelected = useValue('isSelected', () => id === this.editor.getOnlySelectedShapeId(), [
-			this.editor,
-			id,
-		])
+		const isSelected = useIsOnlySelected(this.editor, id)
 		const colorMode = useColorMode()
 		const dv = getDisplayValues(this, shape, colorMode)
 		const handleKeyDown = useTextShapeKeydownHandler(id)

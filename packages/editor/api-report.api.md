@@ -1358,6 +1358,8 @@ export class Editor extends EventEmitter<TLEventMap> {
     getInitialMetaForShape(_shape: TLShape): JsonObject;
     getInitialZoom(): number;
     getInstanceState(): TLInstance;
+    // @internal (undocumented)
+    getIsContentOffscreen(): boolean;
     // (undocumented)
     getIsFocused(): boolean;
     getIsMounted(): boolean;
@@ -1379,6 +1381,8 @@ export class Editor extends EventEmitter<TLEventMap> {
     getPointInShapeSpace(shape: TLShape | TLShapeId, point: VecLike): Vec;
     // @internal
     _getReferencedUserIds(shapes: TLShape[]): Set<string>;
+    // @internal (undocumented)
+    getRenderingShapeLayout(): Omit<TLRenderingShape, 'shape' | 'util'>[];
     getRenderingShapes(): TLRenderingShape[];
     getResizeScaleFactor(): number;
     // @internal
@@ -1432,6 +1436,8 @@ export class Editor extends EventEmitter<TLEventMap> {
     getShapeUtilForAssetType(assetType: string): ShapeUtil | undefined;
     getSharedOpacity(): SharedStyle<number>;
     getSharedStyles(): ReadonlySharedStyleMap;
+    // @internal (undocumented)
+    getShouldDeferZoomUpdates(): boolean;
     // (undocumented)
     getSnapshot(): TLEditorSnapshot;
     getSortedChildIdsForParent(parent: TLPage | TLParentId | TLShape): TLShapeId[];
@@ -1453,6 +1459,8 @@ export class Editor extends EventEmitter<TLEventMap> {
     getTextOptions(): TLTextOptions;
     getTheme(id: TLThemeId): TLTheme | undefined;
     getThemes(): TLThemes;
+    // @internal (undocumented)
+    getUnculledShapeIds(): Set<TLShapeId>;
     // @internal (undocumented)
     getUnorderedRenderingShapes(useEditorState: boolean): TLRenderingShape[];
     getViewportPageBounds(): Box;
@@ -3468,6 +3476,8 @@ export class TickManager extends EditorManager {
     constructor(editor: Editor);
     // (undocumented)
     cancelRaf?: (() => void) | null;
+    // (undocumented)
+    currentTickStart: null | number;
     // (undocumented)
     dispose(): void;
     // (undocumented)

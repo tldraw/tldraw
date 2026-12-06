@@ -159,9 +159,9 @@ import { ReadonlySharedStyleMap, SharedStyle, SharedStyleMap } from '../utils/Sh
 import { AssetUtil } from './assets/AssetUtil'
 import { BindingOnDeleteOptions, BindingUtil } from './bindings/BindingUtil'
 import { bindingsIndex } from './derivations/bindingsIndex'
-import { notVisibleShapes } from './derivations/notVisibleShapes'
 import { parentsToChildren } from './derivations/parentsToChildren'
 import { deriveShapeIdsInCurrentPage } from './derivations/shapeIdsInCurrentPage'
+import { outside, sameIds, visibleShapes } from './derivations/visibleShapes'
 import { ClickManager } from './managers/ClickManager/ClickManager'
 import { CollaboratorsManager } from './managers/CollaboratorsManager/CollaboratorsManager'
 import { EdgeScrollManager } from './managers/EdgeScrollManager/EdgeScrollManager'
@@ -346,7 +346,7 @@ export interface TLRenderingShape {
 	opacity: number
 }
 
-const RENDERING_SHAPES_SORT_CACHE_THRESHOLD = 100
+type RenderingShapeLayout = Omit<TLRenderingShape, 'shape' | 'util'>
 
 const AXIS = {
 	horizontal: { val: 'x', min: 'minX', max: 'maxX', dim: 'width' },
@@ -3334,6 +3334,15 @@ export class Editor extends EventEmitter<TLEventMap> {
 		return this.getCurrentPageShapeIds().size > this.options.debouncedZoomThreshold
 	}
 
+	/** @internal */
+	@computed getShouldDeferZoomUpdates() {
+		return (
+			this.options.debouncedZoom &&
+			this._getAboveDebouncedZoomThreshold() &&
+			this.getCameraState() === 'moving'
+		)
+	}
+
 	/**
 	 * Get the efficient zoom level. This returns the current zoom level if there are less than a certain number of shapes on the page,
 	 * otherwise it returns the debounced zoom level. This can be used to avoid expensive re-renders during camera movements.
@@ -4757,23 +4766,30 @@ export class Editor extends EventEmitter<TLEventMap> {
 	}
 
 	/** @internal */
-	getUnorderedRenderingShapes(
-		// The rendering state. We use this method both for rendering, which
-		// is based on other state, and for computing order for SVG export,
-		// which should work even when things are for example off-screen.
-		useEditorState: boolean
-	): TLRenderingShape[] {
-		// Here we get the shape as well as any of its children, as well as their
-		// opacities. If the shape is being erased, and none of its ancestors are
-		// being erased, then we reduce the opacity of the shape and all of its
-		// ancestors; but we don't apply this effect more than once among a set
-		// of descendants so that it does not compound.
+	getUnorderedRenderingShapes(useEditorState: boolean): TLRenderingShape[] {
+		return this._withShapeRecords(this._getRenderingLayout(useEditorState))
+	}
 
-		// This is designed to keep all the shapes in a single list which
-		// allows the DOM nodes to be reused even when they become children
-		// of other nodes.
+	private _withShapeRecords(layout: RenderingShapeLayout[]): TLRenderingShape[] {
+		return layout.map((entry) => {
+			const shape = this.getShape(entry.id)!
+			return { ...entry, shape, util: this.getShapeUtil(shape) }
+		})
+	}
 
-		const renderingShapes: TLRenderingShape[] = []
+	@computed
+	private _getChildBackgroundCache() {
+		return this.store.createComputedCache<boolean, TLShape>(
+			'providesBackgroundForChildren',
+			(shape) => this.getShapeUtil(shape).providesBackgroundForChildren(shape)
+		)
+	}
+
+	private _getRenderingLayout(useEditorState: boolean) {
+		const renderingShapes: RenderingShapeLayout[] = []
+		// Leaf transforms and content don't affect stacking. Track opacity through
+		// the store index so a drag doesn't invalidate the entire list.
+		this.store.query.index('shape', 'opacity').get()
 
 		let nextIndex = this.options.maxShapesPerPage * 2
 		let nextBackgroundIndex = this.options.maxShapesPerPage
@@ -4781,10 +4797,10 @@ export class Editor extends EventEmitter<TLEventMap> {
 		const erasingShapeIds = new Set(this.getErasingShapeIds())
 
 		const addShapeById = (id: TLShapeId, opacity: number, isAncestorErasing: boolean) => {
-			const shape = this.getShape(id)
+			const shape = this.store.unsafeGetWithoutCapture(id)
 			if (!shape) return
 
-			if (this.isShapeHidden(shape)) {
+			if (this.isShapeHidden(id)) {
 				// process children just in case they are overriding the hidden state
 				const isErasing = isAncestorErasing || erasingShapeIds.has(id)
 				for (const childId of this.getSortedChildIdsForParent(id)) {
@@ -4795,7 +4811,6 @@ export class Editor extends EventEmitter<TLEventMap> {
 
 			opacity *= shape.opacity
 			let isShapeErasing = false
-			const util = this.getShapeUtil(shape)
 
 			if (useEditorState) {
 				isShapeErasing = !isAncestorErasing && erasingShapeIds.has(id)
@@ -4806,8 +4821,6 @@ export class Editor extends EventEmitter<TLEventMap> {
 
 			renderingShapes.push({
 				id,
-				shape,
-				util,
 				index: nextIndex,
 				backgroundIndex: nextBackgroundIndex,
 				opacity,
@@ -4820,7 +4833,8 @@ export class Editor extends EventEmitter<TLEventMap> {
 			if (!childIds.length) return
 
 			let backgroundIndexToRestore = null
-			if (util.providesBackgroundForChildren(shape)) {
+			// Custom containers can base their stacking on any shape property.
+			if (this._getChildBackgroundCache().get(id)) {
 				backgroundIndexToRestore = nextBackgroundIndex
 				nextBackgroundIndex = nextIndex
 				nextIndex += this.options.maxShapesPerPage
@@ -4835,8 +4849,6 @@ export class Editor extends EventEmitter<TLEventMap> {
 			}
 		}
 
-		// If we're using editor state, then we're only interested in on-screen shapes.
-		// If we're not using the editor state, then we're interested in ALL shapes, even those from other pages.
 		const pages = useEditorState ? [this.getCurrentPage()] : this.getPages()
 		for (const page of pages) {
 			for (const childId of this.getSortedChildIdsForParent(page.id)) {
@@ -4847,22 +4859,25 @@ export class Editor extends EventEmitter<TLEventMap> {
 		return renderingShapes
 	}
 
-	// Camera state
-	// Camera state does two things: first, it allows us to subscribe to whether
-	// the camera is moving or not; and second, it allows us to update the rendering
-	// shapes on the canvas. Changing the rendering shapes may cause shapes to
-	// unmount / remount in the DOM, which is expensive; and computing visibility is
-	// also expensive in large projects. For this reason, we use a second bounding
-	// box just for rendering, and we only update after the camera stops moving.
 	private _cameraStateTimeoutRemaining = 0
+	private _lastCameraMoveTime: number | null = null
 	private _decayCameraStateTimeout(elapsed: number) {
+		// A slow tick can span the last camera move. Counting the whole frame can
+		// switch back to full zoom detail in the middle of a gesture (#11770).
+		if (this._lastCameraMoveTime !== null) {
+			// A move inside a frame can give a negative delta here. The next tick
+			// includes that time, so keep the correction. Manual ticks have no frame.
+			const start = this._tickManager.currentTickStart ?? Date.now()
+			elapsed = Math.min(elapsed, start - this._lastCameraMoveTime)
+			this._lastCameraMoveTime = null
+		}
 		this._cameraStateTimeoutRemaining -= elapsed
 		if (this._cameraStateTimeoutRemaining > 0) return
 		this.off('tick', this._decayCameraStateTimeout)
 		this._setCameraState('idle')
 	}
 	private _tickCameraState() {
-		// always reset the timeout
+		this._lastCameraMoveTime = Date.now()
 		this._cameraStateTimeoutRemaining = this.options.cameraMovingTimeoutMs
 		// If the state is idle, then start the tick
 		if (this.getInstanceState().cameraState !== 'idle') return
@@ -4889,7 +4904,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 	}
 
 	/**
-	 * Get the shapes that should be displayed in the current viewport.
+	 * Get the rendering order and opacity of shapes on the current page, including offscreen shapes.
 	 *
 	 * @example
 	 * ```ts
@@ -4899,58 +4914,15 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 * @public
 	 */
 	@computed getRenderingShapes() {
-		const renderingShapes = this.getUnorderedRenderingShapes(true)
-
-		// Its IMPORTANT that the result be sorted by id AND include the index
-		// that the shape should be displayed at. Steve, this is the past you
-		// telling the present you not to change this.
-
-		// We want to sort by id because moving elements about in the DOM will
-		// cause the element to get removed by react as it moves the DOM node. This
-		// causes <iframes/> to re-render which is hella annoying and a perf
-		// drain. By always sorting by 'id' we keep the shapes always in the
-		// same order; but we later use index to set the element's 'z-index'
-		// to change the "rendered" position in z-space.
-
-		// For small N, native Array.sort is fast enough that the cache
-		// bookkeeping is a net loss. Only use the permutation cache when
-		// there are enough shapes for sort cost to matter.
-		if (renderingShapes.length <= RENDERING_SHAPES_SORT_CACHE_THRESHOLD) {
-			this._renderingShapesSortCache = null
-			return renderingShapes.sort(sortById)
-		}
-
-		// Sort permutation cache: when the set of ids on the page doesn't
-		// change (e.g. while drawing a stroke, only props change), we can
-		// reuse the previous sorted order and place each entry at its known
-		// sorted position in O(N) instead of running Array.sort O(N log N).
-		const cache = this._renderingShapesSortCache
-		if (cache !== null && cache.size === renderingShapes.length) {
-			const sorted = new Array<TLRenderingShape>(renderingShapes.length)
-			let allMatched = true
-			for (let i = 0; i < renderingShapes.length; i++) {
-				const entry = renderingShapes[i]
-				const pos = cache.get(entry.id)
-				if (pos === undefined) {
-					allMatched = false
-					break
-				}
-				sorted[pos] = entry
-			}
-			if (allMatched) return sorted
-		}
-
-		// Slow path: full sort, then cache the permutation by id.
-		renderingShapes.sort(sortById)
-		const positionById = new Map<TLShapeId, number>()
-		for (let i = 0; i < renderingShapes.length; i++) {
-			positionById.set(renderingShapes[i].id, i)
-		}
-		this._renderingShapesSortCache = positionById
-		return renderingShapes
+		return this._withShapeRecords(this.getRenderingShapeLayout())
 	}
 
-	private _renderingShapesSortCache: Map<TLShapeId, number> | null = null
+	/** @internal */
+	@computed getRenderingShapeLayout(): Omit<TLRenderingShape, 'shape' | 'util'>[] {
+		// Keep DOM order stable across reorders and reparenting. Moving an iframe
+		// reloads it, so the shape's z-index carries its stacking order instead.
+		return this._getRenderingLayout(true).sort(sortById)
+	}
 
 	/* --------------------- Pages ---------------------- */
 
@@ -5857,59 +5829,48 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 *
 	 * @public
 	 */
-	@computed
+	@computed({ isEqual: sameIds })
 	getNotVisibleShapes() {
-		return this._notVisibleShapes.get()
+		return outside(this.getCurrentPageShapeIds(), this._visibleShapes.get())
 	}
 
-	private _notVisibleShapes = notVisibleShapes(this)
-	private _culledShapesCache: Set<TLShapeId> | null = null
+	private _visibleShapes = visibleShapes(this)
+
+	/** @internal */
+	@computed getIsContentOffscreen() {
+		return this.getCurrentPageShapeIds().size > 0 && this._visibleShapes.get().size === 0
+	}
+
+	/** @internal */
+	@computed({ isEqual: sameIds })
+	getUnculledShapeIds() {
+		const visible = this._visibleShapes.get()
+		const selected = this.getSelectedShapeIds()
+		const editing = this.getEditingShapeId()
+		if (!selected.length && !editing) return visible
+
+		const page = this.getCurrentPageShapeIds()
+		let result = visible
+		const include = (id: TLShapeId) => {
+			if (visible.has(id) || !page.has(id)) return
+			if (result === visible) result = new Set(visible)
+			result.add(id)
+		}
+		if (editing) include(editing)
+		for (const id of selected) include(id)
+		return result
+	}
 
 	/**
 	 * Get culled shapes (those that should not render), taking into account which shapes are selected or editing.
 	 *
 	 * @public
 	 */
-	@computed
+	@computed({ isEqual: sameIds })
 	getCulledShapes() {
-		const notVisibleShapes = this.getNotVisibleShapes()
-		const selectedShapeIds = this.getSelectedShapeIds()
-		const editingId = this.getEditingShapeId()
-		const nextValue = new Set<TLShapeId>(notVisibleShapes)
-		// we don't cull the shape we are editing
-		if (editingId) {
-			nextValue.delete(editingId)
-		}
-		// we also don't cull selected shapes
-		selectedShapeIds.forEach((id) => {
-			nextValue.delete(id)
-		})
-
-		// Cache optimization: return same Set object if contents unchanged
-		// This allows consumers to use === comparison and prevents unnecessary re-renders
-		const prevValue = this._culledShapesCache
-		if (prevValue) {
-			// If sizes differ, contents must differ
-			if (prevValue.size !== nextValue.size) {
-				this._culledShapesCache = nextValue
-				return nextValue
-			}
-
-			// Check if all elements are the same
-			for (const id of prevValue) {
-				if (!nextValue.has(id)) {
-					// Found a difference, update cache and return new set
-					this._culledShapesCache = nextValue
-					return nextValue
-				}
-			}
-
-			// Loop completed without finding differences - contents identical
-			return prevValue
-		}
-
-		this._culledShapesCache = nextValue
-		return nextValue
+		const shown = this.getUnculledShapeIds()
+		if (shown === this._visibleShapes.get()) return this.getNotVisibleShapes()
+		return outside(this.getCurrentPageShapeIds(), shown)
 	}
 
 	/**
@@ -6369,9 +6330,9 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 * @public
 	 */
 	@computed getCurrentPageRenderingShapesSorted(): TLShape[] {
-		const culledShapes = this.getCulledShapes()
+		const shown = this.getUnculledShapeIds()
 		return this.getCurrentPageShapesSorted().filter(
-			({ id }) => !culledShapes.has(id) && !this.isShapeHidden(id)
+			({ id }) => shown.has(id) && !this.isShapeHidden(id)
 		)
 	}
 

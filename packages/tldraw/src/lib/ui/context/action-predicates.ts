@@ -173,8 +173,7 @@ export function hasDownloadableMediaSelected(editor: Editor) {
 
 /** @internal */
 export function isContentOffscreen(editor: Editor) {
-	const ids = editor.getCurrentPageShapeIds()
-	return ids.size > 0 && ids.size === editor.getNotVisibleShapes().size
+	return editor.getIsContentOffscreen()
 }
 
 /** @internal */

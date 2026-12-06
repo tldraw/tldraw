@@ -8,7 +8,40 @@ beforeEach(() => {
 	editor.updateViewportScreenBounds(new Box(0, 0, 1600, 900))
 })
 
+afterEach(() => editor.dispose())
+
 describe('getCameraState', () => {
+	it('does not count time before the last camera move on a slow tick', () => {
+		editor.setCamera({ x: 1, y: 0, z: 1 })
+		editor.emit('tick', 32)
+		editor.setCamera({ x: 2, y: 0, z: 2 })
+		editor.emit('tick', 100)
+		expect(editor.getCameraState()).toBe('moving')
+		expect(editor.getDebouncedZoomLevel()).toBe(1)
+
+		editor.emit('tick', editor.options.cameraMovingTimeoutMs)
+		expect(editor.getCameraState()).toBe('idle')
+		expect(editor.getDebouncedZoomLevel()).toBe(2)
+	})
+
+	it('counts time spent in frame handlers only once', () => {
+		const now = Date.now
+		let delay = 0
+		const clock = vi.spyOn(Date, 'now').mockImplementation(() => now() + delay)
+		try {
+			editor.once('frame', () => {
+				delay = 48
+				editor.pan({ x: 10, y: 0 })
+			})
+			vi.advanceTimersByTime(48)
+			expect(editor.getCameraState()).toBe('moving')
+			vi.advanceTimersByTime(80)
+			expect(editor.getCameraState()).toBe('idle')
+		} finally {
+			clock.mockRestore()
+		}
+	})
+
 	it('starts as idle', () => {
 		expect(editor.getCameraState()).toBe('idle')
 	})
