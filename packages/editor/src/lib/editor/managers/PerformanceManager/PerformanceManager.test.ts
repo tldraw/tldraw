@@ -25,7 +25,7 @@ function createMockEditor() {
 			{ type: 'draw', id: '3' },
 		],
 		getCurrentPageShapeIds: () => ({ size: 10 }),
-		getCulledShapes: () => ({ size: 3 }),
+		getUnculledShapeIds: () => ({ size: 7 }),
 		getCamera: () => ({ x: 0, y: 0, z: 1 }),
 		getShape: (id: string) => {
 			const shapes: Record<string, { type: string }> = {

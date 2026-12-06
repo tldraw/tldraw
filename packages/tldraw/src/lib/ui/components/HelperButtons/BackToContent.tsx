@@ -56,13 +56,8 @@ export function BackToContent() {
 	useQuickReactor(
 		'toggle showback to content',
 		() => {
-			let showBackToContentNow = false
-			if (!backToContentSuppressed.get(editor)) {
-				const shapeIds = editor.getCurrentPageShapeIds()
-				if (shapeIds.size) {
-					showBackToContentNow = shapeIds.size === editor.getNotVisibleShapes().size
-				}
-			}
+			const showBackToContentNow =
+				!backToContentSuppressed.get(editor) && editor.getIsContentOffscreen()
 
 			if (showBackToContentNow === rIsShowing.current) {
 				// Already in the desired state. Cancel any pending appearance timer

@@ -94,7 +94,13 @@ export function useImageOrVideoAsset({ shapeId, assetId, width }: UseImageOrVide
 		let generation = 0
 
 		const cleanupEffectScheduler = react('update state', () => {
-			if (!exportInfo && shapeId && editor.getCulledShapes().has(shapeId)) return
+			if (
+				!exportInfo &&
+				shapeId &&
+				editor.getCurrentPageShapeIds().has(shapeId) &&
+				!editor.getUnculledShapeIds().has(shapeId)
+			)
+				return
 
 			// Get the fresh asset
 			const asset = editor.getAsset<TLImageAsset | TLVideoAsset>(assetId)

@@ -1358,6 +1358,8 @@ export class Editor extends EventEmitter<TLEventMap> {
     getInitialMetaForShape(_shape: TLShape): JsonObject;
     getInitialZoom(): number;
     getInstanceState(): TLInstance;
+    // @internal (undocumented)
+    getIsContentOffscreen(): boolean;
     // (undocumented)
     getIsFocused(): boolean;
     getIsMounted(): boolean;

@@ -5825,6 +5825,11 @@ export class Editor extends EventEmitter<TLEventMap> {
 	private _visibleShapes = visibleShapes(this)
 
 	/** @internal */
+	@computed getIsContentOffscreen() {
+		return this.getCurrentPageShapeIds().size > 0 && this._visibleShapes.get().size === 0
+	}
+
+	/** @internal */
 	@computed({ isEqual: sameIds })
 	getUnculledShapeIds() {
 		const visible = this._visibleShapes.get()
