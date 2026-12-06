@@ -62,7 +62,7 @@ export class RBushIndex {
 	 * Mutations are applied per item: bulk-rebuilding the whole tree instead
 	 * was measured slower even with ~10% of the index in the batch.
 	 */
-	applyBatch(removes: Set<TLShapeId>, upserts: SpatialElement[]): void {
+	applyBatch(removes: TLShapeId[], upserts: SpatialElement[]): void {
 		for (const id of removes) {
 			this.remove(id)
 		}

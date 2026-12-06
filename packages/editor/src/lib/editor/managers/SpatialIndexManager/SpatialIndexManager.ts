@@ -5,35 +5,15 @@ import {
 	isUninitialized,
 	unsafe__withoutCapture,
 } from '@tldraw/state'
-import type { RecordsDiff } from '@tldraw/store'
-import { TLPageId, TLShape, TLShapeId, isBinding, isPageId, isShape } from '@tldraw/tlschema'
-import type { TLRecord } from '@tldraw/tlschema'
-import { objectMapValues } from '@tldraw/utils'
+import { TLPageId, TLShapeId } from '@tldraw/tlschema'
 import { Box } from '../../../primitives/Box'
 import type { Editor } from '../../Editor'
+import { getShapesWithDirtyBounds, type ShapesWithDirtyBounds } from './getShapesWithDirtyBounds'
 import { RBushIndex, type SpatialElement } from './RBushIndex'
 
 /**
- * Manages spatial indexing for efficient shape location queries.
- *
- * Uses an R-tree (via RBush) to enable O(log n) spatial queries instead of O(n) iteration.
- * Derived-bounds changes (arrows following bound shapes, groups resizing with children) are
- * tracked structurally: each record diff is expanded into a dirty set covering the changed
- * shapes' descendants, ancestors, and binding partners, and only those shapes' bounds are
- * rechecked — O(affected) per update instead of O(page).
- *
- * Key features:
- * - Incremental updates using filterHistory pattern (shape and binding history)
- * - Dirty-set expansion via parent/child and binding relationships
- * - Per-page index (rebuilds on page change)
- * - Optimized for viewport culling queries
- *
- * Known limitation: a custom shape whose geometry reads other shapes outside the
- * parent/child and binding relationships is not rechecked when those shapes change.
- * Core shapes only depend on other shapes via bindings (arrows) and parent/child
- * relationships (groups), which are both covered. This narrows the previous
- * approach, which rechecked every indexed shape on every update and so happened to
- * cover such shapes; the structural expansion trades that for O(affected) updates.
+ * Indexes page-space bounds in an R-tree for hit testing and culling. See
+ * `getShapesWithDirtyBounds` for which geometry dependencies are tracked.
  *
  * @internal
  */
@@ -51,12 +31,6 @@ export class SpatialIndexManager {
 	constructor(public readonly editor: Editor) {
 		this.rbush = new RBushIndex()
 		this.spatialIndexComputed = this.createSpatialIndexComputed()
-	}
-
-	private rebuildAndBumpEpoch(): number {
-		this.buildFromScratch()
-		this._boundsEpoch++
-		return this._boundsEpoch
 	}
 
 	private createSpatialIndexComputed() {
@@ -90,204 +64,61 @@ export class SpatialIndexManager {
 				// number of distinct fonts.
 				this.lastFontLoadEpoch !== fontLoadEpoch
 			) {
-				return unsafe__withoutCapture(() => this.rebuildAndBumpEpoch())
+				this.lastPageId = currentPageId
+				this.lastFontLoadEpoch = fontLoadEpoch
+				unsafe__withoutCapture(() => this.update(RESET_VALUE))
+				return ++this._boundsEpoch
 			}
 
 			if (shapeDiff.length === 0 && bindingDiff.length === 0) return this._boundsEpoch
 
-			if (unsafe__withoutCapture(() => this.processIncrementalUpdate(shapeDiff, bindingDiff))) {
-				this._boundsEpoch++
-			}
+			const changed = unsafe__withoutCapture(() =>
+				this.update(getShapesWithDirtyBounds(this.editor, shapeDiff, bindingDiff))
+			)
+			if (changed) this._boundsEpoch++
 			return this._boundsEpoch
 		})
 	}
 
-	private buildFromScratch(): void {
-		this.rbush.clear()
-		this.lastPageId = this.editor.getCurrentPageId()
-		this.lastFontLoadEpoch = this.editor.fonts.getFontLoadEpoch()
+	private update(changes: ShapesWithDirtyBounds | RESET_VALUE): boolean {
+		const page = this.editor.getCurrentPageShapeIds()
+		const removes: TLShapeId[] = []
+		const upserts: SpatialElement[] = []
 
-		const elements: SpatialElement[] = []
-		for (const shape of this.editor.getCurrentPageShapes()) {
-			const bounds = this.editor.getShapePageBounds(shape.id)
-			if (bounds && bounds.isValid()) {
-				elements.push({
-					minX: bounds.minX,
-					minY: bounds.minY,
-					maxX: bounds.maxX,
-					maxY: bounds.maxY,
-					id: shape.id,
-				})
+		if (changes === RESET_VALUE) {
+			this.rbush.clear()
+		} else {
+			for (const id of changes.removed) {
+				// A later diff may have re-added the shape. Check its final bounds below.
+				if (!changes.dirty.has(id) && this.rbush.getElement(id)) removes.push(id)
 			}
 		}
 
-		// Bulk load for efficiency
-		this.rbush.bulkLoad(elements)
-	}
-
-	private processIncrementalUpdate(
-		shapeDiff: RecordsDiff<TLRecord>[],
-		bindingDiff: RecordsDiff<TLRecord>[]
-	): boolean {
-		// Rbush mutations are collected and applied as one batch at the end so
-		// large updates can use a bulk rebuild instead of per-item tree ops.
-		const pendingRemoves = new Set<TLShapeId>()
-		const pendingUpserts: SpatialElement[] = []
-
-		// Shapes whose page transform may have moved (their record was added or
-		// updated). Their descendants' transforms move with them.
-		const transformChanged = new Set<TLShapeId>()
-		// Shapes whose page bounds need rechecking against the index.
-		const dirty = new Set<TLShapeId>()
-		// Subset of `dirty` not yet expanded into ancestors/binding partners.
-		const queue: TLShapeId[] = []
-
-		const markDirty = (id: TLShapeId) => {
-			if (!dirty.has(id)) {
-				dirty.add(id)
-				queue.push(id)
-			}
-		}
-
-		// Step 1: seed the dirty set from the record diffs.
-		for (const changes of shapeDiff) {
-			for (const shape of objectMapValues(changes.added) as TLShape[]) {
-				if (!isShape(shape)) continue
-				transformChanged.add(shape.id)
-				markDirty(shape.id)
-			}
-
-			for (const shape of objectMapValues(changes.removed) as TLShape[]) {
-				if (!isShape(shape)) continue
-				if (this.rbush.has(shape.id)) {
-					pendingRemoves.add(shape.id)
-				}
-				// The old parent's derived bounds (groups) may shrink. Bindings
-				// involving the shape are deleted in the same transaction, so the
-				// binding diff below dirties the other ends.
-				if (!isPageId(shape.parentId)) markDirty(shape.parentId)
-			}
-
-			for (const [from, to] of objectMapValues(changes.updated) as [TLShape, TLShape][]) {
-				if (!isShape(to)) continue
-				transformChanged.add(to.id)
-				markDirty(to.id)
-				// On reparent, the old ancestor chain needs rechecking too
-				if (isShape(from) && from.parentId !== to.parentId && !isPageId(from.parentId)) {
-					markDirty(from.parentId)
-				}
-			}
-		}
-
-		for (const changes of bindingDiff) {
-			for (const binding of objectMapValues(changes.added)) {
-				if (!isBinding(binding)) continue
-				markDirty(binding.fromId)
-				markDirty(binding.toId)
-			}
-			for (const binding of objectMapValues(changes.removed)) {
-				if (!isBinding(binding)) continue
-				markDirty(binding.fromId)
-				markDirty(binding.toId)
-			}
-			for (const [from, to] of objectMapValues(changes.updated)) {
-				if (!isBinding(to)) continue
-				markDirty(to.fromId)
-				markDirty(to.toId)
-				// A reassigned binding leaves its old endpoints needing a
-				// recheck too (mirrors the reparent case for shapes above).
-				if (isBinding(from) && (from.fromId !== to.fromId || from.toId !== to.toId)) {
-					markDirty(from.fromId)
-					markDirty(from.toId)
-				}
-			}
-		}
-
-		// Step 2: a moved record moves the page transforms of all its
-		// descendants, so their bounds need rechecking even though their
-		// records never changed. Expand before the fixpoint below so each
-		// descendant also gets its ancestors and binding partners visited.
-		const transformQueue = [...transformChanged]
-		while (transformQueue.length) {
-			const id = transformQueue.pop()!
-			for (const childId of this.editor.getSortedChildIdsForParent(id)) {
-				if (!transformChanged.has(childId)) {
-					transformChanged.add(childId)
-					transformQueue.push(childId)
-				}
-				markDirty(childId)
-			}
-		}
-
-		// Step 3: expand to a fixpoint. Any shape whose bounds may have changed
-		// can resize its ancestor groups and move arrows bound to it. A derived
-		// bounds change does not move the shape's own transform, so descendants
-		// are not affected by this expansion (only by step 2).
-		while (queue.length) {
-			const id = queue.pop()!
-
-			const record = this.editor.store.unsafeGetWithoutCapture(id)
-			if (record && isShape(record) && !isPageId(record.parentId)) {
-				markDirty(record.parentId)
-			}
-
-			for (const binding of this.editor.getBindingsInvolvingShape(id)) {
-				markDirty(binding.fromId)
-				markDirty(binding.toId)
-			}
-		}
-
-		// Step 4: recheck only the dirty shapes' bounds. The batch stays empty
-		// on prop-only updates with unchanged bounds, so they don't bump the
-		// epoch.
-		for (const id of dirty) {
-			// A shape removed in an earlier diff entry may have been re-added in
-			// a later one; its pending removal means the indexed bounds no
-			// longer count.
-			const indexedElement = pendingRemoves.has(id) ? undefined : this.rbush.getElement(id)
-			const record = this.editor.store.unsafeGetWithoutCapture(id)
-
-			if (
-				!record ||
-				!isShape(record) ||
-				this.editor.getAncestorPageId(record) !== this.lastPageId
-			) {
-				if (this.rbush.has(id)) {
-					pendingRemoves.add(id)
-				}
+		for (const id of changes === RESET_VALUE ? page : changes.dirty) {
+			const previous = this.rbush.getElement(id)
+			const bounds = page.has(id) ? this.editor.getShapePageBounds(id) : undefined
+			if (!bounds?.isValid()) {
+				if (previous) removes.push(id)
 				continue
 			}
 
-			const bounds = this.editor.getShapePageBounds(id)
-			if (bounds && bounds.isValid()) {
-				if (!this.areBoundsEqualToSpatialElement(bounds, indexedElement)) {
-					pendingRemoves.delete(id)
-					pendingUpserts.push({
-						minX: bounds.minX,
-						minY: bounds.minY,
-						maxX: bounds.maxX,
-						maxY: bounds.maxY,
-						id,
-					})
-				}
-			} else if (this.rbush.has(id)) {
-				pendingRemoves.add(id)
+			const { minX, minY, maxX, maxY } = bounds
+			if (
+				previous &&
+				previous.minX === minX &&
+				previous.minY === minY &&
+				previous.maxX === maxX &&
+				previous.maxY === maxY
+			) {
+				continue
 			}
+			upserts.push({ id, minX, minY, maxX, maxY })
 		}
 
-		if (pendingRemoves.size === 0 && pendingUpserts.length === 0) return false
-
-		this.rbush.applyBatch(pendingRemoves, pendingUpserts)
+		if (!removes.length && !upserts.length) return changes === RESET_VALUE
+		if (changes === RESET_VALUE) this.rbush.bulkLoad(upserts)
+		else this.rbush.applyBatch(removes, upserts)
 		return true
-	}
-
-	private areBoundsEqualToSpatialElement(
-		a: Box | undefined,
-		b: SpatialElement | undefined
-	): boolean {
-		if (!a && !b) return true
-		if (!a || !b) return false
-		return a.minX === b.minX && a.minY === b.minY && a.maxX === b.maxX && a.maxY === b.maxY
 	}
 
 	/**
