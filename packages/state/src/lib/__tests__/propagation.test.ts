@@ -64,6 +64,30 @@ describe('change propagation (P)', () => {
 })
 
 describe('setting atoms during the reaction phase (P)', () => {
+	it('[P3][P4][P6] schedules a deferred listener once across multiple writes in one pass', () => {
+		const trigger = atom('trigger', 0)
+		const a = atom('a', 0)
+		const b = atom('b', 0)
+		const pending: (() => void)[] = []
+		const seen: number[] = []
+		const stop = react('reader', () => seen.push(a.get() + b.get()), {
+			scheduleEffect: (execute) => pending.push(execute),
+		})
+		pending.pop()!()
+		const stopWriter = react('writer', () => {
+			const value = trigger.get()
+			a.set(value)
+			transaction(() => b.set(value))
+		})
+
+		trigger.set(1)
+		expect(pending).toHaveLength(1)
+		pending.pop()!()
+		expect(seen).toEqual([0, 2])
+		stopWriter()
+		stop()
+	})
+
 	it('[P4] works', () => {
 		const a = atom('', 0)
 		const b = atom('', 0)

@@ -60,7 +60,8 @@ export function attach(parent: Signal<any>, child: Child) {
 		return
 	}
 
-	if (isChild(parent)) {
+	// Only the first listener needs to attach the upstream graph. The last one detaches it.
+	if (isChild(parent) && parent.children.size() === 1) {
 		for (let i = 0, n = parent.parents.length; i < n; i++) {
 			attach(parent.parents[i], parent)
 		}

@@ -1,4 +1,4 @@
-import { ArraySet } from '../ArraySet'
+import { vi } from 'vitest'
 import { atom } from '../Atom'
 import {
 	maybeCaptureParent,
@@ -7,7 +7,7 @@ import {
 	unsafe__withoutCapture,
 } from '../capture'
 import { computed } from '../Computed'
-import { react, reactor } from '../EffectScheduler'
+import { EffectScheduler, react, reactor } from '../EffectScheduler'
 import { advanceGlobalEpoch, getGlobalEpoch } from '../transactions'
 import { Child } from '../types'
 
@@ -100,6 +100,142 @@ describe('dependency capture (CAP)', () => {
 
 		expect(a.children.isEmpty).toBe(true)
 		expect(c.children.isEmpty).toBe(true)
+	})
+
+	it('[CAP7] keeps shared parents live until the last listener stops and refreshes on restart', () => {
+		const input = atom('input', 0)
+		const shared = computed('shared', () => input.get())
+		const seen: number[] = []
+		const stop = react('first', () => shared.get())
+		const second = reactor('second', () => seen.push(shared.get()))
+		second.start()
+
+		stop()
+		input.set(1)
+		expect(seen).toEqual([0, 1])
+
+		second.stop()
+		expect(input.children.isEmpty).toBe(true)
+		input.set(2)
+		second.start()
+		input.set(3)
+		expect(seen).toEqual([0, 1, 2, 3])
+		second.stop()
+	})
+
+	it('[CAP8] reuses stable subscriptions while updating the observed epochs', () => {
+		const a = atom('a', 1)
+		const b = atom('b', 2)
+		const sum = computed('sum', () => a.get() + b.get())
+		const seen: number[] = []
+		const stop = react('read', () => seen.push(sum.get()))
+		const addA = vi.spyOn(a.children, 'add')
+		const addB = vi.spyOn(b.children, 'add')
+
+		a.set(3)
+		b.set(4)
+		expect(seen).toEqual([3, 5, 7])
+		expect(sum.parentEpochs).toEqual([a.lastChangedEpoch, b.lastChangedEpoch])
+		expect(addA).not.toHaveBeenCalled()
+		expect(addB).not.toHaveBeenCalled()
+		stop()
+	})
+
+	it('[CAP3] keeps the first epoch when a repeated read follows a write', () => {
+		const shared = atom('shared', 0)
+		const items = Array.from({ length: 16 }, (_, i) => atom('item', i))
+		const seen: number[] = []
+		const stop = react('read', () => {
+			seen.push(shared.get())
+			for (const item of items) {
+				item.get()
+				shared.get()
+			}
+			shared.set(1)
+			shared.get()
+		})
+		expect(seen).toEqual([0, 1])
+		stop()
+	})
+
+	it('[CAP2][CAP3] reconciles a reordered prefix and a dropped suffix even after a throw', () => {
+		const reorder = atom('reorder', false)
+		const inputs = Array.from({ length: 16 }, (_, i) => atom('input', i))
+		const sum = computed('sum', () => {
+			if (!reorder.get()) return inputs.reduce((n, input) => n + input.get(), 0)
+			const first = inputs[12].get()
+			for (const input of inputs.slice(0, 10)) input.get()
+			inputs[12].get()
+			inputs[3].get()
+			if (first === 12) throw Error('retry')
+			return first
+		})
+		const seen: (number | string)[] = []
+		const stop = react('read', () => {
+			try {
+				seen.push(sum.get())
+			} catch (err) {
+				seen.push((err as Error).message)
+			}
+		})
+		reorder.set(true)
+		expect(sum.parents).toEqual([reorder, inputs[12], ...inputs.slice(0, 10)])
+		expect(inputs[15].children.isEmpty).toBe(true)
+		inputs[12].set(100)
+		expect(seen).toEqual([120, 'retry', 100])
+		stop()
+		expect(inputs.every((input) => input.children.isEmpty)).toBe(true)
+	})
+
+	it('[CAP7] restores matching edges when refreshing a parent runs the effect during attach', () => {
+		const a = atom('a', 0)
+		const dirty = atom('dirty', false)
+		const tail = atom('tail', 0)
+		const other = atom('other', 0)
+		const refresh = computed('refresh', () => {
+			if (dirty.get()) a.set(1)
+			return 0
+		})
+		const log: number[] = []
+		const r = reactor('reader', () => {
+			const active = a.get()
+			if (active) other.get()
+			else refresh.get()
+			log.push(tail.get())
+			if (active) tail.set(1)
+		})
+		r.start()
+		r.stop()
+		dirty.set(true)
+		r.scheduler.attach()
+		expect(log).toEqual([0, 0, 1])
+		r.stop()
+		expect(refresh.isActivelyListening).toBe(false)
+	})
+
+	it('[CAP7] releases a displaced parent when the effect detaches mid-capture', () => {
+		const x = atom('x', 0)
+		const a = computed('a', () => x.get())
+		const b = atom('b', 0)
+		let phase = 0
+		const scheduler = new EffectScheduler('reader', () => {
+			if (phase === 0) a.get()
+			if (phase < 2) b.get()
+			if (phase === 1) scheduler.detach()
+			a.get()
+		})
+		scheduler.attach()
+		scheduler.execute()
+		phase++
+		scheduler.execute()
+		phase++
+		scheduler.execute()
+		expect(a.isActivelyListening).toBe(false)
+		const seen: number[] = []
+		const stop = react('active', () => seen.push(a.get()))
+		x.set(1)
+		expect(seen).toEqual([0, 1])
+		stop()
 	})
 
 	it('[CAP6] dereferencing signals outside a capture context captures nothing', () => {
@@ -212,7 +348,6 @@ const emptyChild = (props: Partial<Child> = {}) =>
 	({
 		parentEpochs: [],
 		parents: [],
-		parentSet: new ArraySet(),
 		isActivelyListening: false,
 		lastTraversedEpoch: 0,
 		...props,
