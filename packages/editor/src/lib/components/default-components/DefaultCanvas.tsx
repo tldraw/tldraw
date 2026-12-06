@@ -191,14 +191,14 @@ function ShapesLayer({ canvasRef }: { canvasRef: { readonly current: HTMLDivElem
 }
 function ReflowIfNeeded({ canvasRef }: { canvasRef: { readonly current: HTMLDivElement | null } }) {
 	const editor = useEditor()
-	const culledShapesRef = useRef<Set<TLShapeId>>(new Set())
+	const shownShapesRef = useRef<Set<TLShapeId>>(new Set())
 	useQuickReactor(
 		'reflow for culled shapes',
 		() => {
-			const culledShapes = editor.getCulledShapes()
-			if (culledShapesRef.current === culledShapes) return
+			const shown = editor.getUnculledShapeIds()
+			if (shownShapesRef.current === shown) return
 
-			culledShapesRef.current = culledShapes
+			shownShapesRef.current = shown
 			const canvas = canvasRef.current
 			if (!canvas) return
 			// This causes a reflow
@@ -221,8 +221,7 @@ function CullingController() {
 	useQuickReactor(
 		'update shape culling',
 		() => {
-			const culledShapes = editor.getCulledShapes()
-			updateCulling(culledShapes)
+			updateCulling(editor.getUnculledShapeIds())
 		},
 		[editor, updateCulling]
 	)

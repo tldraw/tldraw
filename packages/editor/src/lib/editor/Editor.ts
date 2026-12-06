@@ -159,9 +159,9 @@ import { ReadonlySharedStyleMap, SharedStyle, SharedStyleMap } from '../utils/Sh
 import { AssetUtil } from './assets/AssetUtil'
 import { BindingOnDeleteOptions, BindingUtil } from './bindings/BindingUtil'
 import { bindingsIndex } from './derivations/bindingsIndex'
-import { notVisibleShapes } from './derivations/notVisibleShapes'
 import { parentsToChildren } from './derivations/parentsToChildren'
 import { deriveShapeIdsInCurrentPage } from './derivations/shapeIdsInCurrentPage'
+import { outside, sameIds, visibleShapes } from './derivations/visibleShapes'
 import { ClickManager } from './managers/ClickManager/ClickManager'
 import { CollaboratorsManager } from './managers/CollaboratorsManager/CollaboratorsManager'
 import { EdgeScrollManager } from './managers/EdgeScrollManager/EdgeScrollManager'
@@ -5810,59 +5810,43 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 *
 	 * @public
 	 */
-	@computed
+	@computed({ isEqual: sameIds })
 	getNotVisibleShapes() {
-		return this._notVisibleShapes.get()
+		return outside(this.getCurrentPageShapeIds(), this._visibleShapes.get())
 	}
 
-	private _notVisibleShapes = notVisibleShapes(this)
-	private _culledShapesCache: Set<TLShapeId> | null = null
+	private _visibleShapes = visibleShapes(this)
+
+	/** @internal */
+	@computed({ isEqual: sameIds })
+	getUnculledShapeIds() {
+		const visible = this._visibleShapes.get()
+		const selected = this.getSelectedShapeIds()
+		const editing = this.getEditingShapeId()
+		if (!selected.length && !editing) return visible
+
+		const page = this.getCurrentPageShapeIds()
+		let result = visible
+		const include = (id: TLShapeId) => {
+			if (visible.has(id) || !page.has(id)) return
+			if (result === visible) result = new Set(visible)
+			result.add(id)
+		}
+		if (editing) include(editing)
+		for (const id of selected) include(id)
+		return result
+	}
 
 	/**
 	 * Get culled shapes (those that should not render), taking into account which shapes are selected or editing.
 	 *
 	 * @public
 	 */
-	@computed
+	@computed({ isEqual: sameIds })
 	getCulledShapes() {
-		const notVisibleShapes = this.getNotVisibleShapes()
-		const selectedShapeIds = this.getSelectedShapeIds()
-		const editingId = this.getEditingShapeId()
-		const nextValue = new Set<TLShapeId>(notVisibleShapes)
-		// we don't cull the shape we are editing
-		if (editingId) {
-			nextValue.delete(editingId)
-		}
-		// we also don't cull selected shapes
-		selectedShapeIds.forEach((id) => {
-			nextValue.delete(id)
-		})
-
-		// Cache optimization: return same Set object if contents unchanged
-		// This allows consumers to use === comparison and prevents unnecessary re-renders
-		const prevValue = this._culledShapesCache
-		if (prevValue) {
-			// If sizes differ, contents must differ
-			if (prevValue.size !== nextValue.size) {
-				this._culledShapesCache = nextValue
-				return nextValue
-			}
-
-			// Check if all elements are the same
-			for (const id of prevValue) {
-				if (!nextValue.has(id)) {
-					// Found a difference, update cache and return new set
-					this._culledShapesCache = nextValue
-					return nextValue
-				}
-			}
-
-			// Loop completed without finding differences - contents identical
-			return prevValue
-		}
-
-		this._culledShapesCache = nextValue
-		return nextValue
+		const shown = this.getUnculledShapeIds()
+		if (shown === this._visibleShapes.get()) return this.getNotVisibleShapes()
+		return outside(this.getCurrentPageShapeIds(), shown)
 	}
 
 	/**
@@ -6322,9 +6306,9 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 * @public
 	 */
 	@computed getCurrentPageRenderingShapesSorted(): TLShape[] {
-		const culledShapes = this.getCulledShapes()
+		const shown = this.getUnculledShapeIds()
 		return this.getCurrentPageShapesSorted().filter(
-			({ id }) => !culledShapes.has(id) && !this.isShapeHidden(id)
+			({ id }) => shown.has(id) && !this.isShapeHidden(id)
 		)
 	}
 

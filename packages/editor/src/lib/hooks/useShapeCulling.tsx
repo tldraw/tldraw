@@ -5,7 +5,6 @@ import { setStyleProperty } from '../utils/dom'
 interface ShapeContainerEntry {
 	container: HTMLDivElement
 	bgContainer: HTMLDivElement | null
-	isCulled: boolean
 }
 
 interface ShapeCullingContextValue {
@@ -16,7 +15,7 @@ interface ShapeCullingContextValue {
 		isCulled: boolean
 	): void
 	unregister(id: TLShapeId): void
-	updateCulling(culledShapes: Set<TLShapeId>): void
+	updateCulling(shown: Set<TLShapeId>): void
 }
 
 const ShapeCullingContext = createContext<ShapeCullingContextValue | null>(null)
@@ -35,6 +34,7 @@ export interface ShapeCullingProviderProps {
  */
 export function ShapeCullingProvider({ children }: ShapeCullingProviderProps) {
 	const containersRef = useRef(new Map<TLShapeId, ShapeContainerEntry>())
+	const shownRef = useRef(new Set<TLShapeId>())
 
 	const register = useCallback(
 		(
@@ -47,30 +47,36 @@ export function ShapeCullingProvider({ children }: ShapeCullingProviderProps) {
 			setStyleProperty(container, 'display', display)
 			setStyleProperty(bgContainer, 'display', display)
 
-			containersRef.current.set(id, {
-				container,
-				bgContainer,
-				isCulled,
-			})
+			containersRef.current.set(id, { container, bgContainer })
+			if (isCulled) shownRef.current.delete(id)
+			else shownRef.current.add(id)
 		},
 		[]
 	)
 
 	const unregister = useCallback((id: TLShapeId) => {
 		containersRef.current.delete(id)
+		shownRef.current.delete(id)
 	}, [])
 
-	const updateCulling = useCallback((culledShapes: Set<TLShapeId>) => {
-		let shouldBeCulled: boolean
-
-		for (const [id, entry] of containersRef.current) {
-			shouldBeCulled = culledShapes.has(id)
-			if (shouldBeCulled !== entry.isCulled) {
-				const display = shouldBeCulled ? 'none' : 'block'
-				setStyleProperty(entry.container, 'display', display)
-				setStyleProperty(entry.bgContainer, 'display', display)
-				entry.isCulled = shouldBeCulled
-			}
+	const updateCulling = useCallback((next: Set<TLShapeId>) => {
+		// Track mounted containers separately. A hidden shape may have no DOM
+		// node, and a newly mounted one can already have the right display.
+		const shown = shownRef.current
+		for (const id of shown) {
+			if (next.has(id)) continue
+			const entry = containersRef.current.get(id)!
+			setStyleProperty(entry.container, 'display', 'none')
+			setStyleProperty(entry.bgContainer, 'display', 'none')
+			shown.delete(id)
+		}
+		for (const id of next) {
+			if (shown.has(id)) continue
+			const entry = containersRef.current.get(id)
+			if (!entry) continue
+			setStyleProperty(entry.container, 'display', 'block')
+			setStyleProperty(entry.bgContainer, 'display', 'block')
+			shown.add(id)
 		}
 	}, [])
 

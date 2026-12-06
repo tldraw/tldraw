@@ -125,7 +125,7 @@ export const Shape = memo(function Shape({
 		if (!container) return
 
 		// Check initial culling state and register with the context
-		const isCulled = editor.getCulledShapes().has(id)
+		const isCulled = !editor.getUnculledShapeIds().has(id)
 		register(id, container, bgContainerRef.current, isCulled)
 
 		return () => {

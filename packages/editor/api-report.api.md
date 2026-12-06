@@ -1456,6 +1456,8 @@ export class Editor extends EventEmitter<TLEventMap> {
     getTheme(id: TLThemeId): TLTheme | undefined;
     getThemes(): TLThemes;
     // @internal (undocumented)
+    getUnculledShapeIds(): Set<TLShapeId>;
+    // @internal (undocumented)
     getUnorderedRenderingShapes(useEditorState: boolean): TLRenderingShape[];
     getViewportPageBounds(): Box;
     getViewportScreenBounds(): Box;

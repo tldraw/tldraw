@@ -305,7 +305,7 @@ export class PerformanceManager extends EditorManager {
 		const stats = computeFrameTimeStats(camera.frameTimes)
 		const viewportBounds = this.editor.getViewportScreenBounds()
 		const totalShapes = this.editor.getCurrentPageShapeIds().size
-		const culledShapeCount = this.editor.getCulledShapes().size
+		const culledShapeCount = totalShapes - this.editor.getUnculledShapeIds().size
 
 		const event: TLCameraEndPerfEvent = {
 			type: camera.type,
@@ -344,8 +344,7 @@ export class PerformanceManager extends EditorManager {
 		// Emit standalone frame event if listeners exist
 		if (this.emitter.listenerCount('frame') > 0) {
 			const totalShapes = this.editor.getCurrentPageShapeIds().size
-			const culledShapes = this.editor.getCulledShapes()
-			const culledCount = culledShapes.size
+			const culledCount = totalShapes - this.editor.getUnculledShapeIds().size
 			const event: TLFramePerfEvent = {
 				elapsed,
 				shapeCount: totalShapes,
