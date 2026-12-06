@@ -5997,6 +5997,39 @@ export class Editor extends EventEmitter<TLEventMap> {
 	}
 
 	/**
+	 * Shapes whose indexed bounds intersect the box, in stacking order.
+	 * @internal
+	 */
+	getSortedShapesInBounds(bounds: Box, opts: { renderingOnly?: boolean } = {}): readonly TLShape[] {
+		const ids = this.getShapeIdsInsideBounds(bounds)
+		const matches = this.sortSparseSpatialHits(ids, opts)
+		if (matches) return matches
+
+		const shapes = opts.renderingOnly
+			? this.getCurrentPageRenderingShapesSorted()
+			: this.getCurrentPageShapesSorted()
+		return ids.size === this.getPageShapeOrder().size
+			? shapes
+			: shapes.filter((shape) => ids.has(shape.id))
+	}
+
+	private sortSparseSpatialHits(ids: ReadonlySet<TLShapeId>, opts: { renderingOnly?: boolean }) {
+		const count = ids.size
+		if (!count) return []
+		const order = this.getPageShapeOrder()
+		// For dense hits, let the caller scan the existing order instead of sorting.
+		if (count * Math.log2(count + 1) >= order.size) return null
+
+		const culled = opts.renderingOnly ? this.getCulledShapes() : undefined
+		const shapes: TLShape[] = []
+		for (const id of ids) {
+			if (culled && (culled.has(id) || this.isShapeHidden(id))) continue
+			shapes.push(this.getShape(id)!)
+		}
+		return shapes.sort((a, b) => order.get(a.id)! - order.get(b.id)!)
+	}
+
+	/**
 	 * Get the shape at the current point.
 	 *
 	 * @param point - The point to check.
