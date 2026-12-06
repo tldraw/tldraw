@@ -6,7 +6,27 @@ function element(i: number, x = i * 10) {
 	return { id: createShapeId(String(i)), minX: x, minY: 0, maxX: x + 10, maxY: 10 }
 }
 
+const page = { minX: -1000, minY: -1000, maxX: 1000, maxY: 1000 }
+
 describe('RBushIndex', () => {
+	it('returns independent whole-page results as membership changes', () => {
+		const index = new RBushIndex()
+		const [a, b, c] = [element(0), element(1), element(2)]
+		index.applyBatch([], [a, b])
+		const original = index.search(page)
+		index.search(page).clear()
+		expect(index.search(page)).toEqual(new Set([a.id, b.id]))
+
+		index.applyBatch([a.id], [c])
+		expect(index.search(page)).toEqual(new Set([b.id, c.id]))
+		expect(original).toEqual(new Set([a.id, b.id]))
+
+		index.applyBatch([], [a])
+		expect(index.search(page)).toEqual(new Set([a.id, b.id, c.id]))
+		index.clear()
+		expect(index.search(page)).toEqual(new Set())
+	})
+
 	it('matches inclusive intersections after mixed large and small edits', () => {
 		const index = new RBushIndex()
 		const shapes = Array.from({ length: 64 }, (_, i) => element(i))

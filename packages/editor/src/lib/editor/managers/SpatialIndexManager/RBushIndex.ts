@@ -12,12 +12,28 @@ export interface SpatialElement extends RBush.BBox {
 export class RBushIndex {
 	private readonly rBush = new RBush<SpatialElement>()
 	private readonly elementsInTree = new Map<TLShapeId, SpatialElement>()
+	private allIds?: Set<TLShapeId>
 
 	/**
 	 * Search for shapes within the given bounds.
 	 * Returns set of shape IDs that intersect with the bounds.
 	 */
 	search(bounds: RBush.BBox): Set<TLShapeId> {
+		// RBush exposes the root by reference. When zoomed out to fit the page,
+		// skip walking the tree and allocating a result array for every shape.
+		const root: RBush.BBox = this.rBush.toJSON()
+		if (
+			bounds.minX <= root.minX &&
+			bounds.minY <= root.minY &&
+			bounds.maxX >= root.maxX &&
+			bounds.maxY >= root.maxY
+		) {
+			// Callers may mutate their results. Cloning a Set also avoids rehashing
+			// every id on repeated pans and zooms that still contain the whole page.
+			this.allIds ??= new Set(this.elementsInTree.keys())
+			return new Set(this.allIds)
+		}
+
 		const ids = new Set<TLShapeId>()
 		for (const element of this.rBush.search(bounds)) ids.add(element.id)
 		return ids
@@ -44,9 +60,11 @@ export class RBushIndex {
 			this.elementsInTree.set(element.id, element)
 		}
 		if (rebuild) this.rBush.clear().load([...this.elementsInTree.values()])
+		if (removes.length || previousSize !== this.elementsInTree.size) this.allIds = undefined
 	}
 
 	clear(): void {
+		this.allIds = undefined
 		this.rBush.clear()
 		this.elementsInTree.clear()
 	}
