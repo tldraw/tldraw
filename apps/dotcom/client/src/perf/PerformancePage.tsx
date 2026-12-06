@@ -27,7 +27,8 @@ import {
 	machineLabel,
 	timestamp,
 	ranges,
-	selectRunsOrLatest,
+	selectRuns,
+	updateFilters,
 	sameEnvironment,
 } from './data'
 import { groupTitle, microGroups, orderedGroups } from './micro-data'
@@ -76,6 +77,15 @@ function parseInteraction(params: URLSearchParams): [Interaction, boolean] {
 	return [interaction, params.get('selected') === '100']
 }
 
+function CanvasInstructions() {
+	return (
+		<>
+			Run <code>pnpm bench</code> for the full canvas suite, then import the report with{' '}
+			<code>pnpm bench:feed .bench/&lt;timestamp&gt;/working.json</code> and reload this page.
+		</>
+	)
+}
+
 function CanvasDashboard({ feed, mode, nav }: { feed: Run[]; mode: Mode; nav: Nav }) {
 	const [params, setParams] = useSearchParams()
 	const [interaction, requestedMany] = parseInteraction(params)
@@ -84,17 +94,10 @@ function CanvasDashboard({ feed, mode, nav }: { feed: Run[]; mode: Mode; nav: Na
 	const scenario: Workload = pair ? pair[many ? 1 : 0] : (interaction as Workload)
 	const size = sizes.find((n) => String(n) === params.get('size')) ?? 3500
 	const measured = (r: Run) => r.results[caseKey(scenario, size, false)] !== undefined
-	const available = feed.some(measured)
-	const selected = selectRunsOrLatest(feed, params, available ? measured : undefined)
+	const selected = selectRuns(feed, params, measured)
 	if (!selected) return <Unavailable href="/perf" />
-	const { machine, all, runs, active, other } = selected
+	const { machine, all, runs, active, other, available, timeline, period, rangeFilters } = selected
 	const historyView = params.get('view') !== 'sizes'
-	const range = ranges.find(([id]) => id === params.get('range'))?.[0] ?? 'all'
-	const since = (days: string) => Date.parse(chartDate(runs[0])) - Number(days) * 86400000
-	const visible =
-		range === 'all' ? runs : runs.filter((r) => Date.parse(chartDate(r)) >= since(range))
-	const timeline = visible.includes(active) ? visible : runs
-	const period = timeline === visible ? range : 'all'
 	const selection = {
 		machine,
 		range: period,
@@ -123,26 +126,17 @@ function CanvasDashboard({ feed, mode, nav }: { feed: Run[]; mode: Mode; nav: Na
 		(historyView && timeline.some((r) => r !== active && !sameEnvironment(active, r)))
 
 	function change(patch: Partial<Record<keyof typeof selection | 'selected', string>>) {
-		const next = new URLSearchParams(selection as Record<string, string>)
-		for (const [key, value] of Object.entries(patch)) {
-			if (value === undefined) next.delete(key)
-			else next.set(key, value)
-		}
-		setParams(next, { replace: true, preventScrollReset: true })
+		setParams(updateFilters(params, selection, patch), { replace: true, preventScrollReset: true })
+	}
+	function selectRun(run: string) {
+		change({ run })
 	}
 	return (
 		<Shell
 			mode={mode}
 			all={all}
 			machine={machine}
-			onMachine={(key) => {
-				const keep = !key || machineKey(active) === key
-				change({
-					machine: key,
-					run: keep ? active.id : '',
-					compare: keep && other && (!key || machineKey(other) === key) ? other.id : undefined,
-				})
-			}}
+			onMachine={(machine) => change({ machine })}
 			sections={nav.sections}
 			selected={'canvas:' + interaction}
 			onSelect={(key) => {
@@ -170,9 +164,10 @@ function CanvasDashboard({ feed, mode, nav }: { feed: Run[]; mode: Mode; nav: Na
 			}
 			active={active}
 			choices={choices}
-			onRun={(run) => change({ run, compare: undefined })}
+			onRun={selectRun}
 			url={location.origin + location.pathname + '?' + new URLSearchParams(selection)}
 		>
+			{available && selected.notice && <p role="status">{selected.notice}</p>}
 			<TlaMenuTabsRoot activeTab={selection.view} onTabChange={(view) => change({ view })}>
 				<div className="heading">
 					<h1 className="tla-text_ui__big">{interactions[interaction]}</h1>
@@ -192,13 +187,7 @@ function CanvasDashboard({ feed, mode, nav }: { feed: Run[]; mode: Mode; nav: Na
 									name="Time range"
 									value={period}
 									items={ranges}
-									onChange={(range) =>
-										change(
-											range !== 'all' && Date.parse(chartDate(active)) < since(range)
-												? { range, run: runs[0].id, compare: undefined }
-												: { range }
-										)
-									}
+									onChange={(range) => change(rangeFilters(range))}
 								/>
 							)}
 							{pair && (
@@ -223,8 +212,9 @@ function CanvasDashboard({ feed, mode, nav }: { feed: Run[]; mode: Mode; nav: Na
 					<p className="description">{describe(interaction, many, size)}</p>
 					{!available && (
 						<p role="status">
-							No runs include this interaction yet. Run{' '}
-							<code>pnpm bench --scenario {scenario}</code>, then reload this page.
+							No runs match this interaction{machine && ' on this machine'}.{' '}
+							{machine && 'Choose another machine or collect new measurements. '}
+							<CanvasInstructions />
 						</p>
 					)}
 					{available && historical && (
@@ -250,7 +240,7 @@ function CanvasDashboard({ feed, mode, nav }: { feed: Run[]; mode: Mode; nav: Na
 							historyView={historyView}
 							size={size}
 							label={label}
-							onSelect={(run) => change({ run, compare: undefined })}
+							onSelect={selectRun}
 						/>
 					)}
 				</TlaMenuTabsPage>
@@ -376,8 +366,8 @@ function Status({ message, retry }: { message: string; retry?: boolean }) {
 			{retry && (
 				<>
 					<p>
-						Run <code>pnpm bench</code> or <code>pnpm bench:micro</code> locally to collect
-						measurements, then reload this page.
+						<CanvasInstructions /> For SDK microbenchmarks, run <code>pnpm bench:micro</code> and
+						reload.
 					</p>
 					<TlaButton onClick={() => location.reload()}>Try again</TlaButton>
 				</>
