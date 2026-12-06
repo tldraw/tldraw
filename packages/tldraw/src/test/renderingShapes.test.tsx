@@ -1,4 +1,4 @@
-import { assert, assertExists, createShapeId, TLShapeId } from '@tldraw/editor'
+import { assert, assertExists, createShapeId, PageRecordType, TLShapeId } from '@tldraw/editor'
 import { TestEditor } from './TestEditor'
 
 let editor: TestEditor
@@ -217,4 +217,23 @@ it('keeps the canvas layout stable when moving leaves and containers while expos
 	editor.updateShape({ id: ids.C, type: 'geo', opacity: 0.5 })
 	editor.updateShape({ id: ids.B, type: 'frame', opacity: 0.5 })
 	expect(editor.getRenderingShapeLayout().find((s) => s.id === ids.C)?.opacity).toBe(0.25)
+})
+
+it('keeps the canvas layout stable across edits on other pages', () => {
+	const ids = createShapes()
+	const otherPage = PageRecordType.createId()
+	editor.createPage({ id: otherPage, name: 'Other' })
+	const layout = editor.getRenderingShapeLayout()
+	const id = createShapeId()
+	editor.createShape({ id, type: 'geo', parentId: otherPage })
+	expect(editor.getRenderingShapeLayout()).toBe(layout)
+	editor.updateShape({ id, type: 'geo', opacity: 0.5 })
+	expect(editor.getRenderingShapeLayout()).toBe(layout)
+
+	editor.bringToFront([ids.A])
+	expect(
+		editor.getRenderingShapeLayout().find((entry) => entry.id === ids.A)?.index
+	).toBeGreaterThan(layout.find((entry) => entry.id === ids.A)!.index)
+	editor.setCurrentPage(otherPage)
+	expect(editor.getRenderingShapeLayout()).toMatchObject([{ id, opacity: 0.5 }])
 })

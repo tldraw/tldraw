@@ -348,6 +348,19 @@ export interface TLRenderingShape {
 
 type RenderingShapeLayout = Omit<TLRenderingShape, 'shape' | 'util'>
 
+function sameRenderingLayout(a: RenderingShapeLayout[], b: RenderingShapeLayout[]) {
+	if (a.length !== b.length) return false
+	return a.every((entry, i) => {
+		const other = b[i]
+		return (
+			entry.id === other.id &&
+			entry.index === other.index &&
+			entry.backgroundIndex === other.backgroundIndex &&
+			entry.opacity === other.opacity
+		)
+	})
+}
+
 const AXIS = {
 	horizontal: { val: 'x', min: 'minX', max: 'maxX', dim: 'width' },
 	vertical: { val: 'y', min: 'minY', max: 'maxY', dim: 'height' },
@@ -4917,11 +4930,18 @@ export class Editor extends EventEmitter<TLEventMap> {
 		return this._withShapeRecords(this.getRenderingShapeLayout())
 	}
 
+	// The child and opacity indexes span every page. Compare in stacking order so
+	// edits elsewhere don't trigger a sort or a React update on this page.
+	@computed({ isEqual: sameRenderingLayout })
+	private _getCurrentPageRenderingLayout() {
+		return this._getRenderingLayout(true)
+	}
+
 	/** @internal */
 	@computed getRenderingShapeLayout(): Omit<TLRenderingShape, 'shape' | 'util'>[] {
 		// Keep DOM order stable across reorders and reparenting. Moving an iframe
 		// reloads it, so the shape's z-index carries its stacking order instead.
-		return this._getRenderingLayout(true).sort(sortById)
+		return this._getCurrentPageRenderingLayout().slice().sort(sortById)
 	}
 
 	/* --------------------- Pages ---------------------- */
