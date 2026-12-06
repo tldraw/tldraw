@@ -101,6 +101,17 @@ describe('filtered history (QH)', () => {
 		}
 	})
 
+	it('[QH3] keeps the next book diff after unrelated writes fill the history buffer', () => {
+		const history = store.query.filterHistory('book')
+		history.get()
+		const before = history.lastChangedEpoch
+		for (let age = 0; age < 1001; age++) store.put([{ ...authors.tolkein, age }])
+		store.remove([books.lotr.id])
+		expect(history.getDiffSince(before)).toEqual([
+			{ added: {}, updated: {}, removed: { [books.lotr.id]: books.lotr } },
+		])
+	})
+
 	it('[QH1] is cached per type name', () => {
 		expect(store.query.filterHistory('author')).toBe(store.query.filterHistory('author'))
 	})

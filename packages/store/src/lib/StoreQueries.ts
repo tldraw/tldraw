@@ -97,7 +97,7 @@ export class StoreQueries<R extends UnknownRecord> {
 	constructor(
 		private readonly recordMap: AtomMap<IdOf<R>, R>,
 		private readonly history: Atom<number, RecordsDiff<R>>,
-		private readonly historyByType?: ReadonlyMap<string, Atom<number>>
+		private readonly historyByType?: ReadonlyMap<string, Atom<number, number>>
 	) {}
 
 	/**
@@ -192,12 +192,11 @@ export class StoreQueries<R extends UnknownRecord> {
 
 		// Watching the global history here would traverse every binding subscriber
 		// on each camera or pointer update, even when the filtered diff is empty.
-		const revision = this.historyByType?.get(typeName) ?? this.history
+		const revision = this.historyByType?.get(typeName)
 		const filtered = computed<number, RecordsDiff<S>>(
 			'filterHistory:' + typeName,
 			(lastValue, lastComputedEpoch) => {
-				revision.get()
-				const version = this.history.__unsafe__getWithoutCapture()
+				const version = revision ? revision.get() : this.history.get()
 				if (isUninitialized(lastValue)) {
 					return version
 				}
@@ -208,7 +207,10 @@ export class StoreQueries<R extends UnknownRecord> {
 				// indexes and queries, leaving them stale for good.
 				const next = Math.max(version, lastValue + 1)
 
-				const diff = unsafe__withoutCapture(() => this.history.getDiffSince(lastComputedEpoch))
+				const starts = revision?.getDiffSince(lastComputedEpoch)
+				const since =
+					starts && starts !== RESET_VALUE && starts.length ? starts[0] : lastComputedEpoch
+				const diff = unsafe__withoutCapture(() => this.history.getDiffSince(since))
 				if (diff === RESET_VALUE) return next
 
 				const res = { added: {}, removed: {}, updated: {} } as RecordsDiff<S>

@@ -528,14 +528,17 @@ export class Store<R extends UnknownRecord = UnknownRecord, Props = unknown> {
 		}
 		for (const type of objectMapValues(this.schema.types)) {
 			scopedTypes[type.scope].add(type.typeName)
-			this.historyByType.set(type.typeName, atom('history:' + type.typeName, 0))
+			this.historyByType.set(
+				type.typeName,
+				atom<number, number>('history:' + type.typeName, 0, { historyLength: 16 })
+			)
 		}
 		this.scopedTypes = scopedTypes
 	}
 
 	// Allocate before any writes so even a query first read inside a transaction
 	// observes its rollback. The diffs themselves stay in the shared history.
-	private readonly historyByType = new Map<string, Atom<number>>()
+	private readonly historyByType = new Map<string, Atom<number, number>>()
 
 	private isFlushingHistory = false
 
@@ -652,15 +655,18 @@ export class Store<R extends UnknownRecord = UnknownRecord, Props = unknown> {
 		const version = this.history.__unsafe__getWithoutCapture() + 1
 		// Set the atom before recording the entry: interceptors run inside `add`, and a flush they
 		// trigger (e.g. via `listen`) would otherwise discard the entry as not yet committed.
+		// Remember where this write starts in the shared ring. A long pan can
+		// otherwise evict the last shape edit and force a rebuild on the next drag.
+		const since = this.history.lastChangedEpoch
 		this.history.set(version, changes)
 		for (const id in changes.added) {
-			this.historyByType.get(changes.added[id as IdOf<R>].typeName)?.set(version)
+			this.historyByType.get(changes.added[id as IdOf<R>].typeName)?.set(version, since)
 		}
 		for (const id in changes.updated) {
-			this.historyByType.get(changes.updated[id as IdOf<R>][1].typeName)?.set(version)
+			this.historyByType.get(changes.updated[id as IdOf<R>][1].typeName)?.set(version, since)
 		}
 		for (const id in changes.removed) {
-			this.historyByType.get(changes.removed[id as IdOf<R>].typeName)?.set(version)
+			this.historyByType.get(changes.removed[id as IdOf<R>].typeName)?.set(version, since)
 		}
 		// every write, kept or not: a rolled-back entry's version is reused by the next one.
 		// Before `add`: a write an interceptor makes is kept at a later version, and dropping
