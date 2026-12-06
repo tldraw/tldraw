@@ -1379,6 +1379,8 @@ export class Editor extends EventEmitter<TLEventMap> {
     getPointInShapeSpace(shape: TLShape | TLShapeId, point: VecLike): Vec;
     // @internal
     _getReferencedUserIds(shapes: TLShape[]): Set<string>;
+    // @internal (undocumented)
+    getRenderingShapeLayout(): Omit<TLRenderingShape, 'shape' | 'util'>[];
     getRenderingShapes(): TLRenderingShape[];
     getResizeScaleFactor(): number;
     // @internal

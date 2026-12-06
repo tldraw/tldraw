@@ -1,5 +1,5 @@
 import { react } from '@tldraw/state'
-import { useQuickReactor, useStateTracking } from '@tldraw/state-react'
+import { useQuickReactor, useStateTracking, useValue } from '@tldraw/state-react'
 import { TLShape, TLShapeId } from '@tldraw/tlschema'
 import { warnOnce } from '@tldraw/utils'
 import { memo, useCallback, useEffect, useLayoutEffect, useRef } from 'react'
@@ -26,20 +26,17 @@ opacity based on its own opacity and that of its parent's.
 */
 export const Shape = memo(function Shape({
 	id,
-	shape,
-	util,
 	index,
 	backgroundIndex,
 	opacity,
 }: {
 	id: TLShapeId
-	shape: TLShape
-	util: ShapeUtil
 	index: number
 	backgroundIndex: number
 	opacity: number
 }) {
 	const editor = useEditor()
+	const shape = useValue('shape', () => editor.getShape(id), [editor, id])
 
 	const { ShapeErrorFallback, ShapeWrapper } = useEditorComponents()
 
@@ -141,6 +138,7 @@ export const Shape = memo(function Shape({
 	)
 
 	if (!shape || !ShapeWrapper) return null
+	const util = editor.getShapeUtil(shape)
 
 	return (
 		<>

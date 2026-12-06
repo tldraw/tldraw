@@ -346,7 +346,7 @@ export interface TLRenderingShape {
 	opacity: number
 }
 
-const RENDERING_SHAPES_SORT_CACHE_THRESHOLD = 100
+type RenderingShapeLayout = Omit<TLRenderingShape, 'shape' | 'util'>
 
 const AXIS = {
 	horizontal: { val: 'x', min: 'minX', max: 'maxX', dim: 'width' },
@@ -4757,23 +4757,22 @@ export class Editor extends EventEmitter<TLEventMap> {
 	}
 
 	/** @internal */
-	getUnorderedRenderingShapes(
-		// The rendering state. We use this method both for rendering, which
-		// is based on other state, and for computing order for SVG export,
-		// which should work even when things are for example off-screen.
-		useEditorState: boolean
-	): TLRenderingShape[] {
-		// Here we get the shape as well as any of its children, as well as their
-		// opacities. If the shape is being erased, and none of its ancestors are
-		// being erased, then we reduce the opacity of the shape and all of its
-		// ancestors; but we don't apply this effect more than once among a set
-		// of descendants so that it does not compound.
+	getUnorderedRenderingShapes(useEditorState: boolean): TLRenderingShape[] {
+		return this._withShapeRecords(this._getRenderingLayout(useEditorState))
+	}
 
-		// This is designed to keep all the shapes in a single list which
-		// allows the DOM nodes to be reused even when they become children
-		// of other nodes.
+	private _withShapeRecords(layout: RenderingShapeLayout[]): TLRenderingShape[] {
+		return layout.map((entry) => {
+			const shape = this.getShape(entry.id)!
+			return { ...entry, shape, util: this.getShapeUtil(shape) }
+		})
+	}
 
-		const renderingShapes: TLRenderingShape[] = []
+	private _getRenderingLayout(useEditorState: boolean) {
+		const renderingShapes: RenderingShapeLayout[] = []
+		// Leaf transforms and content don't affect stacking. Track opacity through
+		// the store index so a drag doesn't invalidate the entire list.
+		this.store.query.index('shape', 'opacity').get()
 
 		let nextIndex = this.options.maxShapesPerPage * 2
 		let nextBackgroundIndex = this.options.maxShapesPerPage
@@ -4781,10 +4780,10 @@ export class Editor extends EventEmitter<TLEventMap> {
 		const erasingShapeIds = new Set(this.getErasingShapeIds())
 
 		const addShapeById = (id: TLShapeId, opacity: number, isAncestorErasing: boolean) => {
-			const shape = this.getShape(id)
+			const shape = this.store.unsafeGetWithoutCapture(id)
 			if (!shape) return
 
-			if (this.isShapeHidden(shape)) {
+			if (this.isShapeHidden(id)) {
 				// process children just in case they are overriding the hidden state
 				const isErasing = isAncestorErasing || erasingShapeIds.has(id)
 				for (const childId of this.getSortedChildIdsForParent(id)) {
@@ -4795,7 +4794,6 @@ export class Editor extends EventEmitter<TLEventMap> {
 
 			opacity *= shape.opacity
 			let isShapeErasing = false
-			const util = this.getShapeUtil(shape)
 
 			if (useEditorState) {
 				isShapeErasing = !isAncestorErasing && erasingShapeIds.has(id)
@@ -4806,8 +4804,6 @@ export class Editor extends EventEmitter<TLEventMap> {
 
 			renderingShapes.push({
 				id,
-				shape,
-				util,
 				index: nextIndex,
 				backgroundIndex: nextBackgroundIndex,
 				opacity,
@@ -4820,7 +4816,9 @@ export class Editor extends EventEmitter<TLEventMap> {
 			if (!childIds.length) return
 
 			let backgroundIndexToRestore = null
-			if (util.providesBackgroundForChildren(shape)) {
+			// Custom containers can base their stacking on any shape property.
+			const parent = this.getShape(id)!
+			if (this.getShapeUtil(parent).providesBackgroundForChildren(parent)) {
 				backgroundIndexToRestore = nextBackgroundIndex
 				nextBackgroundIndex = nextIndex
 				nextIndex += this.options.maxShapesPerPage
@@ -4835,8 +4833,6 @@ export class Editor extends EventEmitter<TLEventMap> {
 			}
 		}
 
-		// If we're using editor state, then we're only interested in on-screen shapes.
-		// If we're not using the editor state, then we're interested in ALL shapes, even those from other pages.
 		const pages = useEditorState ? [this.getCurrentPage()] : this.getPages()
 		for (const page of pages) {
 			for (const childId of this.getSortedChildIdsForParent(page.id)) {
@@ -4899,58 +4895,15 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 * @public
 	 */
 	@computed getRenderingShapes() {
-		const renderingShapes = this.getUnorderedRenderingShapes(true)
-
-		// Its IMPORTANT that the result be sorted by id AND include the index
-		// that the shape should be displayed at. Steve, this is the past you
-		// telling the present you not to change this.
-
-		// We want to sort by id because moving elements about in the DOM will
-		// cause the element to get removed by react as it moves the DOM node. This
-		// causes <iframes/> to re-render which is hella annoying and a perf
-		// drain. By always sorting by 'id' we keep the shapes always in the
-		// same order; but we later use index to set the element's 'z-index'
-		// to change the "rendered" position in z-space.
-
-		// For small N, native Array.sort is fast enough that the cache
-		// bookkeeping is a net loss. Only use the permutation cache when
-		// there are enough shapes for sort cost to matter.
-		if (renderingShapes.length <= RENDERING_SHAPES_SORT_CACHE_THRESHOLD) {
-			this._renderingShapesSortCache = null
-			return renderingShapes.sort(sortById)
-		}
-
-		// Sort permutation cache: when the set of ids on the page doesn't
-		// change (e.g. while drawing a stroke, only props change), we can
-		// reuse the previous sorted order and place each entry at its known
-		// sorted position in O(N) instead of running Array.sort O(N log N).
-		const cache = this._renderingShapesSortCache
-		if (cache !== null && cache.size === renderingShapes.length) {
-			const sorted = new Array<TLRenderingShape>(renderingShapes.length)
-			let allMatched = true
-			for (let i = 0; i < renderingShapes.length; i++) {
-				const entry = renderingShapes[i]
-				const pos = cache.get(entry.id)
-				if (pos === undefined) {
-					allMatched = false
-					break
-				}
-				sorted[pos] = entry
-			}
-			if (allMatched) return sorted
-		}
-
-		// Slow path: full sort, then cache the permutation by id.
-		renderingShapes.sort(sortById)
-		const positionById = new Map<TLShapeId, number>()
-		for (let i = 0; i < renderingShapes.length; i++) {
-			positionById.set(renderingShapes[i].id, i)
-		}
-		this._renderingShapesSortCache = positionById
-		return renderingShapes
+		return this._withShapeRecords(this.getRenderingShapeLayout())
 	}
 
-	private _renderingShapesSortCache: Map<TLShapeId, number> | null = null
+	/** @internal */
+	@computed getRenderingShapeLayout(): Omit<TLRenderingShape, 'shape' | 'util'>[] {
+		// Keep DOM order stable across reorders and reparenting. Moving an iframe
+		// reloads it, so the shape's z-index carries its stacking order instead.
+		return this._getRenderingLayout(true).sort(sortById)
+	}
 
 	/* --------------------- Pages ---------------------- */
 

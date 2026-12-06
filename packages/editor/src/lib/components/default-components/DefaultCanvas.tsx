@@ -168,7 +168,9 @@ function GridWrapper() {
 function ShapesLayer({ canvasRef }: { canvasRef: { readonly current: HTMLDivElement | null } }) {
 	const editor = useEditor()
 	const debugSvg = useValue('debug svg', () => debugFlags.debugSvg.get(), [debugFlags])
-	const renderingShapes = useValue('rendering shapes', () => editor.getRenderingShapes(), [editor])
+	const renderingShapes = useValue('rendering shapes', () => editor.getRenderingShapeLayout(), [
+		editor,
+	])
 
 	return (
 		<ShapeCullingProvider>
