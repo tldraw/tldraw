@@ -197,6 +197,9 @@ describe('SpatialIndexManager - orphaned shapes', () => {
 		expect(editor.store.has(child)).toBe(true)
 		expect(editor.getCurrentPageShapeIds()).toEqual(new Set())
 		expect(editor.getShapeIdsInsideBounds(bounds)).toEqual(new Set())
+
+		editor.updateTheme({ ...editor.getTheme('default')!, fontSize: 64 })
+		expect(editor.getShapeIdsInsideBounds(bounds)).toEqual(new Set())
 	})
 
 	it('culls an offscreen child when its missing frame arrives', () => {
@@ -221,6 +224,26 @@ describe('SpatialIndexManager - orphaned shapes', () => {
 
 		const bounds = new Box(5000, 0, 200, 200)
 		expect(editor.getShapeIdsInsideBounds(bounds)).toEqual(new Set([frame, child]))
+		editor.updateTheme({ ...editor.getTheme('default')!, fontSize: 64 })
+		expect(editor.getShapeIdsInsideBounds(bounds)).toEqual(new Set([frame, child]))
+	})
+})
+
+describe('SpatialIndexManager - theme changes', () => {
+	it('follows a theme font-size change that resizes text', () => {
+		const text = createShapeId('text')
+		editor.createShape({ id: text, type: 'text', x: 0, y: 0, props: { autoSize: true } })
+		const before = editor.getShapePageBounds(text)!.clone()
+		const justBelow = new Box(before.minX, before.maxY + 1, before.w, 1)
+		expect(editor.getShapeIdsInsideBounds(justBelow).has(text)).toBe(false)
+
+		const tracker = trackSpatialIndexInvalidations(editor, justBelow)
+		editor.updateTheme({ ...editor.getTheme('default')!, fontSize: 64 })
+
+		expect(editor.getShapePageBounds(text)!.h).toBeGreaterThan(before.h + 1)
+		expect(editor.getShapeIdsInsideBounds(justBelow).has(text)).toBe(true)
+		expect(tracker.delta).toBe(1)
+		tracker.stop()
 	})
 })
 

@@ -5,11 +5,12 @@ import {
 	isUninitialized,
 	unsafe__withoutCapture,
 } from '@tldraw/state'
-import { TLPageId, TLShapeId } from '@tldraw/tlschema'
+import { TLShapeId } from '@tldraw/tlschema'
 import { Box } from '../../../primitives/Box'
 import type { Editor } from '../../Editor'
-import { getShapesWithDirtyBounds, type ShapesWithDirtyBounds } from './getShapesWithDirtyBounds'
+import type { ShapesWithDirtyBounds } from './getShapesWithDirtyBounds'
 import { RBushIndex, type SpatialElement } from './RBushIndex'
+import { getShapeBoundsChangesSince } from './shapeBoundsChanges'
 
 /**
  * Indexes page-space bounds in an R-tree for hit testing and culling. See
@@ -18,65 +19,19 @@ import { RBushIndex, type SpatialElement } from './RBushIndex'
  * @internal
  */
 export class SpatialIndexManager {
-	private rbush: RBushIndex
-	private spatialIndexComputed: Computed<number>
-	private lastPageId: TLPageId | null = null
-	private lastFontLoadEpoch = -1
-
-	// Bumps only when the rbush content may have changed. Consumers subscribe
-	// via the computed; a stable epoch lets prop-only diffs skip downstream
-	// invalidations.
-	private _boundsEpoch = 0
+	private readonly rbush = new RBushIndex()
+	private readonly spatialIndexComputed: Computed<number>
 
 	constructor(public readonly editor: Editor) {
-		this.rbush = new RBushIndex()
-		this.spatialIndexComputed = this.createSpatialIndexComputed()
-	}
+		// Prop-only edits with unchanged bounds shouldn't invalidate spatial queries.
+		this.spatialIndexComputed = computed<number>('spatialIndex', (prevEpoch, lastComputedEpoch) => {
+			const changes = getShapeBoundsChangesSince(editor, prevEpoch, lastComputedEpoch)
+			const epoch = isUninitialized(prevEpoch) ? 0 : prevEpoch
+			if (!changes) return epoch
 
-	private createSpatialIndexComputed() {
-		const shapeHistory = this.editor.store.query.filterHistory('shape')
-		// Binding changes can move a shape's derived bounds (e.g. creating or
-		// deleting an arrow binding relocates the arrow's body) without
-		// touching any shape record, so they must also invalidate the index.
-		const bindingHistory = this.editor.store.query.filterHistory('binding')
-
-		return computed<number>('spatialIndex', (_prevValue, lastComputedEpoch) => {
-			// These four reads are the computed's only tracked dependencies: shape
-			// and binding record changes, plus font loads (measured text resizes
-			// when its font swaps in). Theme changes that resize shapes without a
-			// record diff (e.g. `updateTheme({ fontSize })`) are not tracked, so
-			// the index stays stale for those until the next rebuild.
-			// The rebuild/update paths below run without capture to avoid
-			// registering a dependency per checked shape on every update (and
-			// ~page-size dependencies on every rebuild).
-			const shapeDiff = shapeHistory.getDiffSince(lastComputedEpoch)
-			const bindingDiff = bindingHistory.getDiffSince(lastComputedEpoch)
-			const currentPageId = this.editor.getCurrentPageId()
-			const fontLoadEpoch = this.editor.fonts.getFontLoadEpoch()
-
-			if (
-				isUninitialized(_prevValue) ||
-				shapeDiff === RESET_VALUE ||
-				bindingDiff === RESET_VALUE ||
-				this.lastPageId !== currentPageId ||
-				// Which shapes a font load resizes isn't known without visiting
-				// every shape, so rebuild; loads are rare and bounded by the
-				// number of distinct fonts.
-				this.lastFontLoadEpoch !== fontLoadEpoch
-			) {
-				this.lastPageId = currentPageId
-				this.lastFontLoadEpoch = fontLoadEpoch
-				unsafe__withoutCapture(() => this.update(RESET_VALUE))
-				return ++this._boundsEpoch
-			}
-
-			if (shapeDiff.length === 0 && bindingDiff.length === 0) return this._boundsEpoch
-
-			const changed = unsafe__withoutCapture(() =>
-				this.update(getShapesWithDirtyBounds(this.editor, shapeDiff, bindingDiff))
-			)
-			if (changed) this._boundsEpoch++
-			return this._boundsEpoch
+			// The change history already tracks dependencies for all affected shapes.
+			const changed = unsafe__withoutCapture(() => this.update(changes))
+			return changed ? epoch + 1 : epoch
 		})
 	}
 
@@ -170,6 +125,5 @@ export class SpatialIndexManager {
 	 */
 	dispose(): void {
 		this.rbush.dispose()
-		this.lastPageId = null
 	}
 }
