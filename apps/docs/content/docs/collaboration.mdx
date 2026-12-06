@@ -52,7 +52,7 @@ The demo server is great for prototyping, but data is deleted after about a day 
 
 ## Comments
 
-Collaborators can also leave anchored comments on the canvas. The `@tldraw/commenting` package provides a comment tool and pins that stick to points and shapes. Each pin opens a thread popover with replies, mentions, reactions, and resolving, and a sidebar lists every thread.
+To add comment threads to a shared document, install `@tldraw/commenting` and connect to your own sync server. Pass the signed-in user's ID and your app's author lookup to `CanvasComments`. This example assumes you've set up [asset storage](/docs/assets) as `myAssetStore`.
 
 ```tsx
 import {
@@ -62,21 +62,27 @@ import {
 	commentTools,
 } from '@tldraw/commenting'
 import { useSync } from '@tldraw/sync'
+import { useMemo } from 'react'
 import { commentSchemaRecords, TLComponents, Tldraw } from 'tldraw'
+import 'tldraw/tldraw.css'
 import '@tldraw/commenting/commenting.css'
 
-// Your app's user directory, however you already hold it.
-const AUTHORS: Record<string, CommentAuthor> = {
-	'user-123': { name: 'You', color: '#EC5E41' },
-}
+function MyApp({
+	currentUserId,
+	resolveAuthor,
+}: {
+	currentUserId: string
+	resolveAuthor: (id: string) => CommentAuthor | undefined
+}) {
+	const components = useMemo<TLComponents>(
+		() => ({
+			InFrontOfTheCanvas: () => (
+				<CanvasComments currentUserId={currentUserId} resolveAuthor={resolveAuthor} />
+			),
+		}),
+		[currentUserId, resolveAuthor]
+	)
 
-const components: TLComponents = {
-	InFrontOfTheCanvas: () => (
-		<CanvasComments currentUserId="user-123" resolveAuthor={(id) => AUTHORS[id]} />
-	),
-}
-
-function MyApp() {
 	const store = useSync({
 		uri: 'wss://your-server.com/sync/my-room',
 		assets: myAssetStore,
@@ -94,12 +100,17 @@ function MyApp() {
 }
 ```
 
-Comment records are opt-in, so register `commentSchemaRecords` on your server's schema too, and list the comment record types in the room's `objectTypes` (see [Comments and the object-store lane](/docs/sync#Comments-and-the-object-store-lane)). Commenting is a licensed feature. See the [commenting overview](/docs/commenting) for an introduction, or the [commenting reference](/sdk-features/commenting) for anchors, options, and server setup.
+Register `commentSchemaRecords` on the server too. If viewers should be able to comment on a read-only document, configure [separate permissions for comments](/docs/sync#Comments-and-the-object-store-lane). Enforce authorship on the server.
+
+Production use requires a license that includes commenting. See the [commenting overview](/docs/commenting) for a local example and the [commenting reference](/sdk-features/commenting) for anchors, permissions, and the optional sidebar.
 
 ## Using other backends
 
 While [tldraw sync](/docs/sync) is our recommended solution, the tldraw SDK works with any real-time data backend. For example, [Liveblocks offers a tldraw integration](https://liveblocks.io/examples/tldraw-whiteboard), and many teams have connected tldraw to their own infrastructure.
 
-A custom backend has to handle a few things. Document changes need to get in and out of the [store](/sdk-features/store); see [Persistence](/docs/persistence) for the basics and the [collaboration deep dive](/sdk-features/collaboration) for building custom sync. Presence (cursor positions, selections, viewports) is shared through presence records, covered in the same deep dive; [Cursors](/sdk-features/cursors) explains how to customize collaborator cursors, and [User following](/sdk-features/user-following) covers tracking another user's viewport.
+Your backend needs to handle two kinds of data.
+
+- **Document changes.** Send local edits to the server, persist them, and apply remote edits to the [store](/sdk-features/store). See [Persistence](/docs/persistence).
+- **Presence.** Share temporary state such as cursors, selections, and viewports. See [Collaboration](/sdk-features/collaboration) for the data model, [Cursors](/sdk-features/cursors) for rendering, and [User following](/sdk-features/user-following) for tracking another user's viewport.
 
 The visual side is handled by the default UI. Override components like `SharePanel` through [UI components](/sdk-features/ui-components). The [OverlayUtil](?) system renders collaborator cursors, brushes, scribbles, and selection indicators; see [Overlay utils](/sdk-features/overlay-utils).
