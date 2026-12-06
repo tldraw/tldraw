@@ -445,4 +445,104 @@ body.perf-page.tl-container #root {
 	article svg[role='slider'] {
 		cursor: crosshair;
 	}
+
+	.theme-toggle svg {
+		position: relative;
+		z-index: 1;
+	}
+	h3 small {
+		display: inline;
+		width: auto;
+		margin-left: 6px;
+		font-size: 11px;
+		font-weight: 400;
+		color: var(--tl-color-text-3);
+	}
+	.description,
+	.spread-note {
+		color: var(--tl-color-text-1);
+	}
+	/* Microbenchmark charts draw a line per input size rather than per minimap state. */
+	.micro {
+		.trend-summary {
+			display: flex;
+			flex-wrap: wrap;
+			justify-content: space-between;
+			gap: 6px;
+			font-size: 12px;
+			color: var(--tl-color-text-1);
+		}
+		.chart-heading {
+			display: flex;
+			align-items: baseline;
+			justify-content: space-between;
+			flex-wrap: wrap;
+			gap: 4px;
+		}
+		.chart-heading time,
+		.reading-head {
+			font-size: 11px;
+			color: var(--tl-color-text-3);
+		}
+		article svg[role='slider'] {
+			margin: 12px 0;
+			cursor: crosshair;
+		}
+		[data-series='0'] {
+			--series: var(--tl-color-success);
+			--line: dotted;
+			--dash: 2 4;
+		}
+		[data-series='1'] {
+			--series: var(--tl-color-warning);
+			--line: dashed;
+			--dash: 7 4;
+		}
+		[data-series='2'] {
+			--series: var(--tl-color-selected);
+			--line: solid;
+		}
+		[data-series='3'] {
+			--series: light-dark(#8954c5, #c49bff);
+			--line: dashed;
+			--dash: 10 3 2 3;
+		}
+		article polyline {
+			stroke-dasharray: var(--dash, none);
+		}
+		.readings {
+			display: grid;
+			grid-template-columns: 1fr auto auto auto;
+			gap: 6px clamp(6px, 1.2vw, 16px);
+			text-align: right;
+			font-size: 12px;
+		}
+		.readings > div {
+			display: grid;
+			grid-column: 1 / -1;
+			grid-template-columns: subgrid;
+			align-items: baseline;
+		}
+		.readings > div:before {
+			content: none;
+		}
+		.readings[data-comparison='false'] {
+			grid-template-columns: 1fr auto;
+		}
+		.readings > div > span:first-child {
+			text-align: left;
+		}
+		.readings > [data-series] > span:first-child::before {
+			content: '';
+			display: inline-block;
+			width: 18px;
+			border-top: 3px var(--line) var(--series);
+			margin-right: 8px;
+			vertical-align: middle;
+		}
+		.readings strong {
+			font-size: 14px;
+			font-weight: 600;
+		}
+	}
 }

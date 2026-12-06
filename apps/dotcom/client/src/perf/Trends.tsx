@@ -5,9 +5,9 @@ import {
 	workloads,
 	type Metric,
 	type Run,
-	scenarios,
+	type Workload,
 } from '../../../../../internal/shared/perf'
-import { change, chartDate, fmt } from './data'
+import { canvasMetrics, change, chartDate, direction, fmt } from './data'
 
 const left = 54
 const right = 424
@@ -26,17 +26,15 @@ function tick(time: number, span: number) {
 export function Trends({
 	runs,
 	active,
-	metric,
+	scenario,
 	size,
-	budget,
 	label,
 	onSelect,
 }: {
 	runs: Run[]
 	active: Run
-	metric: Metric
+	scenario: Workload
 	size: number
-	budget: number
 	label(r: Run): string
 	onSelect(id: string): void
 }) {
@@ -80,8 +78,6 @@ export function Trends({
 			setHover(ordered[Math.max(0, Math.min(ordered.length - 1, next[e.key]))])
 		}
 	}
-	const direction =
-		metric === 'updates' ? '' : metric === 'fps' ? 'Higher is better.' : 'Lower is better.'
 	const ticks = !span ? [0.5] : span >= day && span < 2 * day ? [0, 1] : [0, 0.5, 1]
 	return (
 		<>
@@ -94,7 +90,6 @@ export function Trends({
 				</span>
 			</div>
 			<p className="trend-note">
-				{direction}{' '}
 				{!current.machineId
 					? 'Only the CPU model is known, so this run has no machine baseline.'
 					: current !== baseline
@@ -102,8 +97,9 @@ export function Trends({
 						: 'Showing the first measurement for this machine in the selected range.'}
 			</p>
 			<div id="charts">
-				{scenarios.map((s) => {
-					const value = (r: Run, open: boolean) => r.results[caseKey(s, size, open)][metric]
+				{canvasMetrics.map((metric: Metric) => {
+					const budget = ['p50', 'p95', 'p99'].includes(metric) ? active.budget : 0
+					const value = (r: Run, open: boolean) => r.results[caseKey(scenario, size, open)][metric]
 					const peak = Math.max(
 						1,
 						budget,
@@ -113,8 +109,10 @@ export function Trends({
 					const max = 4 * step * [1, 2, 2.5, 5, 10].find((v) => 4 * step * v >= peak)!
 					const y = (v: number) => 144 - (130 * v) / max
 					return (
-						<article key={s}>
-							<h3>{workloads[s]}</h3>
+						<article key={metric}>
+							<h3>
+								{metrics[metric]} <small>{direction(metric)}</small>
+							</h3>
 							<div className="readings">
 								{[false, true].map((open) => (
 									<div key={String(open)}>
@@ -134,7 +132,7 @@ export function Trends({
 								viewBox="0 0 448 178"
 								tabIndex={0}
 								role="slider"
-								aria-label={workloads[s] + ' · ' + metrics[metric]}
+								aria-label={metrics[metric] + ' · ' + workloads[scenario]}
 								aria-valuemin={1}
 								aria-valuemax={ordered.length}
 								aria-valuenow={index + 1}

@@ -3,55 +3,65 @@ import {
 	caseKey,
 	metrics,
 	sizes,
-	workloads,
 	type Details,
-	type Metric,
 	type Run,
-	benchmarkCases,
+	type Workload,
 	parseDetails,
-	scenarios,
 } from '../../../../../internal/shared/perf'
-import { fmt, fetchJson, change } from './data'
+import { canvasMetrics, direction, fmt, fetchJson, change } from './data'
 import { Trends } from './Trends'
 
-const cases = benchmarkCases.map(({ key, scenario, size, minimap }) => ({
-	key,
-	labels: [workloads[scenario], fmt(size), minimap ? 'Open' : 'Closed'],
-}))
+// Each table lists every stat for one interaction and board size.
+function casesFor(scenario: Workload, size: number) {
+	return canvasMetrics.flatMap((metric) =>
+		[false, true].map((open) => ({
+			id: metric + '-' + open,
+			key: caseKey(scenario, size, open),
+			metric,
+			labels: [metrics[metric], open ? 'Open' : 'Closed'],
+		}))
+	)
+}
 
 export function Charts(props: {
 	runs: Run[]
 	active: Run
-	metric: Metric
+	scenario: Workload
 	historyView: boolean
 	size: number
 	label(r: Run): string
 	onSelect(id: string): void
 }) {
-	const { active, metric, historyView } = props
-	const budget = ['p50', 'p95', 'p99'].includes(metric) ? active.budget : 0
-	const max = Math.max(1, budget, ...Object.values(active.results).map((v) => v[metric]))
+	const { active, scenario, historyView } = props
 	return (
 		<>
 			<div className="legend">
 				<span>Minimap closed</span>
 				<span>Minimap open</span>
-				{budget > 0 && <span>{fmt(budget)} ms idle interval</span>}
+				<span>{fmt(active.budget)} ms idle interval</span>
 			</div>
 			{historyView ? (
-				<Trends {...props} budget={budget} />
+				<Trends {...props} />
 			) : (
 				<div id="charts">
-					{scenarios.map((s) => (
-						<article key={s}>
-							<h3>{workloads[s]}</h3>
-							<BoardSizes
-								max={max}
-								budget={budget}
-								value={(size, open) => active.results[caseKey(s, size, open)][metric]}
-							/>
-						</article>
-					))}
+					{canvasMetrics.map((metric) => {
+						const budget = ['p50', 'p95', 'p99'].includes(metric) ? active.budget : 0
+						const value = (size: number, open: boolean) =>
+							active.results[caseKey(scenario, size, open)][metric]
+						const max = Math.max(
+							1,
+							budget,
+							...sizes.flatMap((n) => [value(n, false), value(n, true)])
+						)
+						return (
+							<article key={metric}>
+								<h3>
+									{metrics[metric]} <small>{direction(metric)}</small>
+								</h3>
+								<BoardSizes max={max} budget={budget} value={value} />
+							</article>
+						)
+					})}
 				</div>
 			)}
 		</>
@@ -99,7 +109,7 @@ function BoardSizes({
 	)
 }
 
-const canvasHeaders = ['Interaction', 'Shapes', 'Minimap']
+const canvasHeaders = ['Stat', 'Minimap']
 export function Table({
 	headers,
 	rows,
@@ -131,7 +141,7 @@ export function Table({
 	)
 }
 
-function Samples({ active, metric }: { active: Run; metric: Metric }) {
+function Samples({ active, scenario, size }: { active: Run; scenario: Workload; size: number }) {
 	const [samples, setSamples] = useState<Details | null>()
 	useEffect(() => {
 		let current = true
@@ -161,8 +171,8 @@ function Samples({ active, metric }: { active: Run; metric: Metric }) {
 				...canvasHeaders,
 				...Array.from({ length: active.repetitions }, (_, i) => 'Run ' + (i + 1)),
 			]}
-			rows={cases.map(({ key, labels }) => ({
-				key,
+			rows={casesFor(scenario, size).map(({ id, key, metric, labels }) => ({
+				key: id,
 				cells: [...labels, ...samples[key].map((v) => fmt(v[metric]))],
 			}))}
 		/>
@@ -172,30 +182,29 @@ function Samples({ active, metric }: { active: Run; metric: Metric }) {
 export function Measurements({
 	active,
 	other,
-	metric,
+	scenario,
+	size,
 }: {
 	active: Run
 	other?: Run
-	metric: Metric
+	scenario: Workload
+	size: number
 }) {
 	const [expanded, setExpanded] = useState(false)
 	return (
 		<>
 			<Table
-				headers={[
-					...canvasHeaders,
-					...(other ? ['Reference', 'Selected', 'Change'] : [metrics[metric]]),
-				]}
-				rows={cases.map(({ key, labels }) => {
+				headers={[...canvasHeaders, ...(other ? ['Reference', 'Selected', 'Change'] : ['Median'])]}
+				rows={casesFor(scenario, size).map(({ id, key, metric, labels }) => {
 					const v = active.results[key][metric]
-					if (!other) return { key, cells: [...labels, fmt(v)] }
+					if (!other) return { key: id, cells: [...labels, fmt(v)] }
 					const prev = other.results[key][metric]
-					return { key, cells: [...labels, fmt(prev), fmt(v), change(v, prev, metric)] }
+					return { key: id, cells: [...labels, fmt(prev), fmt(v), change(v, prev, metric)] }
 				})}
 			/>
 			<details onToggle={(e) => setExpanded(e.currentTarget.open)}>
 				<summary>Individual measurements</summary>
-				{expanded && <Samples key={active.id} active={active} metric={metric} />}
+				{expanded && <Samples key={active.id} active={active} scenario={scenario} size={size} />}
 			</details>
 		</>
 	)
