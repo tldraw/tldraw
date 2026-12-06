@@ -5,36 +5,25 @@
  */
 export const ARRAY_SIZE_THRESHOLD = 8
 
+const EMPTY = Symbol('empty')
+
 /**
- * An ArraySet operates as an array until it reaches a certain size, after which a Set is used
- * instead. In either case, the same methods are used to get, set, remove, and visit the items.
- *
- * `set` and `array` are never both non-null. `set` being null means array mode, but the array
- * itself is only allocated on the first `add` (most signals never get a child, and an empty
- * ArraySet is created for every atom and effect, and two for every computed), so array-mode code
- * must handle `array === null`; `arraySize` is 0 in that state. Once promoted to a set, an
- * ArraySet never goes back.
+ * Most dependency sets have zero or one item. Keep the first item inline so those
+ * sets need no backing collection. Additional items go in a small array, reused
+ * across captures. Once promoted to a Set, an ArraySet never goes back.
  * @internal
  */
 export class ArraySet<T> {
+	private first: T | typeof EMPTY = EMPTY
+	private rest: T[] | null = null
 	private set: Set<T> | null = null
-
-	// Slots [0, arraySize) hold the items; slots beyond are undefined. `add`/`has` scan the whole
-	// array with indexOf, which is why `clear` and `remove` must blank vacated slots.
-	private array: (T | undefined)[] | null = null
-
-	private arraySize = 0
 
 	/**
 	 * Get whether this ArraySet has any elements.
 	 */
 	// eslint-disable-next-line tldraw/no-setter-getter
 	get isEmpty() {
-		if (this.set) {
-			return this.set.size === 0
-		}
-
-		return this.arraySize === 0
+		return this.set ? this.set.size === 0 : this.first === EMPTY
 	}
 
 	/**
@@ -44,33 +33,31 @@ export class ArraySet<T> {
 	 */
 	add(elem: T) {
 		if (this.set) {
-			if (this.set.has(elem)) {
-				return false
-			}
-
+			const size = this.set.size
 			this.set.add(elem)
-			return true
+			return this.set.size !== size
 		}
 
-		if (!this.array) {
-			this.array = Array(ARRAY_SIZE_THRESHOLD)
-		} else if (this.array.indexOf(elem) !== -1) {
+		if (this.first === EMPTY) {
+			this.first = elem
+			return true
+		}
+		if (this.first === elem) return false
+
+		if (!this.rest) {
+			// Growing from a one-element array can reserve more slots than we ever use.
+			this.rest = new Array<T>(ARRAY_SIZE_THRESHOLD - 1)
+			this.rest.length = 1
+			this.rest[0] = elem
+		} else if (this.rest.indexOf(elem) !== -1) {
 			return false
+		} else if (this.rest.length < ARRAY_SIZE_THRESHOLD - 1) {
+			this.rest.push(elem)
+		} else {
+			this.set = new Set([this.first, ...this.rest, elem])
+			this.first = EMPTY
+			this.rest = null
 		}
-
-		if (this.arraySize < ARRAY_SIZE_THRESHOLD) {
-			this.array[this.arraySize] = elem
-			this.arraySize++
-
-			return true
-		}
-
-		// The array is full: promote to a set.
-		this.set = new Set(this.array as T[])
-		this.set.add(elem)
-		this.array = null
-		this.arraySize = 0
-
 		return true
 	}
 
@@ -80,26 +67,19 @@ export class ArraySet<T> {
 	 * @returns `true` if the element was removed, `false` if it was not present
 	 */
 	remove(elem: T) {
-		if (this.set) {
-			return this.set.delete(elem)
+		if (this.set) return this.set.delete(elem)
+
+		// Traversal order affects effect scheduling. Keep the existing swap-with-last order.
+		if (this.first === elem) {
+			this.first = this.rest?.length ? this.rest.pop()! : EMPTY
+			return true
 		}
 
-		if (!this.array) {
-			return false
-		}
-
-		const idx = this.array.indexOf(elem)
-
-		if (idx === -1) {
-			return false
-		}
-
-		this.arraySize--
-
-		// Move the last item into the vacated slot so the items stay dense.
-		this.array[idx] = this.array[this.arraySize]
-		this.array[this.arraySize] = undefined
-
+		if (!this.rest) return false
+		const idx = this.rest.indexOf(elem)
+		if (idx === -1) return false
+		const last = this.rest.pop()!
+		if (idx < this.rest.length) this.rest[idx] = last
 		return true
 	}
 
@@ -109,16 +89,11 @@ export class ArraySet<T> {
 	visit(visitor: (item: T) => void) {
 		if (this.set) {
 			this.set.forEach(visitor)
-
-			return
-		}
-
-		if (!this.array) {
-			return
-		}
-
-		for (let i = 0; i < this.arraySize; i++) {
-			visitor(this.array[i]!)
+		} else if (this.first !== EMPTY) {
+			visitor(this.first)
+			for (let i = 0; this.rest && i < this.rest.length; i++) {
+				visitor(this.rest[i])
+			}
 		}
 	}
 
@@ -128,9 +103,10 @@ export class ArraySet<T> {
 	*[Symbol.iterator]() {
 		if (this.set) {
 			yield* this.set
-		} else if (this.array) {
-			for (let i = 0; i < this.arraySize; i++) {
-				yield this.array[i]!
+		} else if (this.first !== EMPTY) {
+			yield this.first
+			for (let i = 0; this.rest && i < this.rest.length; i++) {
+				yield this.rest[i]
 			}
 		}
 	}
@@ -139,11 +115,8 @@ export class ArraySet<T> {
 	 * Check whether an element is present in the ArraySet.
 	 */
 	has(elem: T) {
-		if (this.set) {
-			return this.set.has(elem)
-		}
-
-		return this.array ? this.array.indexOf(elem) !== -1 : false
+		if (this.set) return this.set.has(elem)
+		return this.first === elem || (this.rest !== null && this.rest.indexOf(elem) !== -1)
 	}
 
 	/**
@@ -152,11 +125,10 @@ export class ArraySet<T> {
 	clear() {
 		if (this.set) {
 			this.set.clear()
-		} else if (this.array) {
-			// Blank the used slots in place rather than allocating a new array: this runs on every
-			// computed derive and effect run.
-			this.array.fill(undefined, 0, this.arraySize)
-			this.arraySize = 0
+		} else {
+			this.first = EMPTY
+			// Keep the small array's backing storage for the next capture.
+			while (this.rest?.length) this.rest.pop()
 		}
 	}
 
@@ -164,10 +136,7 @@ export class ArraySet<T> {
 	 * Get the number of elements in the ArraySet.
 	 */
 	size() {
-		if (this.set) {
-			return this.set.size
-		}
-
-		return this.arraySize
+		if (this.set) return this.set.size
+		return this.first === EMPTY ? 0 : 1 + (this.rest?.length ?? 0)
 	}
 }

@@ -153,9 +153,7 @@ export function maybeCaptureParent(p: Signal<any, any>) {
 	if (!stack) return
 	const { child } = stack
 
-	// `add` returns false when the parent was already captured this run. In array mode both
-	// `has` and `add` scan with indexOf, so going straight to `add` halves the scans per
-	// captured parent.
+	// Checking `has` first would scan the same dependencies twice.
 	if (!child.parentSet.add(p)) {
 		return
 	}

@@ -102,6 +102,27 @@ describe('dependency capture (CAP)', () => {
 		expect(c.children.isEmpty).toBe(true)
 	})
 
+	it('[CAP7] keeps shared parents live until the last listener stops and refreshes on restart', () => {
+		const input = atom('input', 0)
+		const shared = computed('shared', () => input.get())
+		const seen: number[] = []
+		const stop = react('first', () => shared.get())
+		const second = reactor('second', () => seen.push(shared.get()))
+		second.start()
+
+		stop()
+		input.set(1)
+		expect(seen).toEqual([0, 1])
+
+		second.stop()
+		expect(input.children.isEmpty).toBe(true)
+		input.set(2)
+		second.start()
+		input.set(3)
+		expect(seen).toEqual([0, 1, 2, 3])
+		second.stop()
+	})
+
 	it('[CAP6] dereferencing signals outside a capture context captures nothing', () => {
 		expect(() => {
 			maybeCaptureParent(atom('', 1))

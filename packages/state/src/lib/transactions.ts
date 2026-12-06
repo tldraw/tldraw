@@ -92,10 +92,10 @@ export function getIsInTransaction() {
 	return inst.currentTransaction !== null
 }
 
-// The set `traverseChild` collects reactors into. Module-level rather than a closure so that a
-// flush over thousands of atoms doesn't allocate a visitor per atom; traversal never runs user
-// code, so nothing can re-enter and swap it mid-walk.
-let traverseReactors: Set<Reactor>
+// Traversal runs no user code, so the initial pass can share one visitor across all atoms.
+// Its epoch check already deduplicates reactors. Cleanup can span multiple writes (epochs)
+// and still needs a Set.
+let initialReactors: Reactor[] | null = null
 
 function traverseChild(child: Child) {
 	if (child.lastTraversedEpoch === inst.globalEpoch) {
@@ -105,7 +105,13 @@ function traverseChild(child: Child) {
 	child.lastTraversedEpoch = inst.globalEpoch
 
 	if ('__isEffectScheduler' in child) {
-		traverseReactors.add(child as unknown as Reactor)
+		const reactor = child as unknown as Reactor
+		if (initialReactors) {
+			initialReactors.push(reactor)
+		} else {
+			inst.cleanupReactors ??= new Set()
+			inst.cleanupReactors.add(reactor)
+		}
 	} else {
 		;(child as any as Signal<any>).children.visit(traverseChild)
 	}
@@ -121,7 +127,7 @@ function traverseChild(child: Child) {
 function flushChanges(atoms: Iterable<_Atom>) {
 	if (inst.globalIsReacting) {
 		for (const atom of atoms) {
-			traverseAtomForCleanup(atom)
+			atom.children.visit(traverseChild)
 		}
 		return
 	}
@@ -133,11 +139,12 @@ function flushChanges(atoms: Iterable<_Atom>) {
 		inst.currentTransaction = null
 		inst.globalIsReacting = true
 
-		const reactors = new Set<Reactor>()
-		traverseReactors = reactors
+		const reactors: Reactor[] = []
+		initialReactors = reactors
 		for (const atom of atoms) {
 			atom.children.visit(traverseChild)
 		}
+		initialReactors = null
 
 		// Run each reactor.
 		for (const r of reactors) {
@@ -159,7 +166,7 @@ function flushChanges(atoms: Iterable<_Atom>) {
 		inst.cleanupReactors = null
 		inst.globalIsReacting = false
 		inst.currentTransaction = outerTxn
-		traverseReactors = undefined! // free memory
+		initialReactors = null
 	}
 }
 
@@ -174,15 +181,9 @@ export function atomDidChange(atom: _Atom, previousValue: any) {
 		if (!inst.currentTransaction.initialAtomValues.has(atom)) {
 			inst.currentTransaction.initialAtomValues.set(atom, previousValue)
 		}
-	} else {
-		// If there is no transaction, flush the changes immediately.
+	} else if (!atom.children.isEmpty) {
 		flushChanges([atom])
 	}
-}
-
-function traverseAtomForCleanup(atom: _Atom) {
-	traverseReactors = inst.cleanupReactors ??= new Set()
-	atom.children.visit(traverseChild)
 }
 
 /** @internal */

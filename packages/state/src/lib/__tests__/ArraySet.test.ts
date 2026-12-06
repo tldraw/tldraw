@@ -54,6 +54,24 @@ describe(ArraySet, () => {
 		expect([...as]).toEqual([])
 	})
 
+	it('[AS2] preserves visit and iteration order when removing and refilling slots', () => {
+		const items = new ArraySet<number>()
+		for (const n of [1, 2, 3, 4]) items.add(n)
+
+		items.remove(1)
+		items.remove(2)
+		items.add(5)
+		const visited: number[] = []
+		items.visit((n) => visited.push(n))
+		expect(visited).toEqual([4, 3, 5])
+		expect([...items]).toEqual(visited)
+
+		items.clear()
+		items.add(6)
+		items.add(7)
+		expect([...items]).toEqual([6, 7])
+	})
+
 	it('[AS3] behaves identically across the array-to-set promotion boundary', () => {
 		const as = new ArraySet<number>()
 		const expected = new Set<number>()
