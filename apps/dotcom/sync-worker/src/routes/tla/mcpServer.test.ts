@@ -810,6 +810,17 @@ describe('search_boards', () => {
 		expect(Object.keys(searchOn.inputSchema.properties)).toEqual(['query', 'cursor'])
 	})
 
+	// The order is by arrival, so a model looking for the board the user just edited has to be told
+	// that board may be several pages in, and how to find it instead.
+	it('says the order is not by last edit, and how to find a recently edited board', async () => {
+		for (const env of [makeEnv(), makeEnv({ MCP_SEARCH_NAME_MATCHING_ENABLED: 'false' })]) {
+			const { tools } = await rpcResult(await mcpServer(makeRpcRequest('tools/list'), env))
+			const search = tools.find((tool: any) => tool.name === 'search_boards')
+			expect(search.description).toContain('not the order boards were last edited in')
+			expect(search.description).toContain('the latest updatedAt')
+		}
+	})
+
 	// Matching nothing is a normal answer. Flagged as an error, a model retries it.
 	it('answers an empty search without isError', async () => {
 		vi.mocked(searchAccessibleBoards).mockResolvedValue([])
