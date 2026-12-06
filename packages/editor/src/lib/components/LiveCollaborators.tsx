@@ -90,9 +90,6 @@ const Collaborator = track(function Collaborator({
 			!!cursor && isCursorInViewport(cursor, editor.getViewportPageBounds(), editor.getZoomLevel()),
 		[editor, cursor]
 	)
-	// The zoom read is tracked directly: the cursor scales by 1/zoom, so zoom changes must
-	// re-render it. Pure pans leave the zoom value unchanged, so they never invalidate this.
-	const zoomLevel = editor.getZoomLevel()
 
 	if (!cursor) return null
 
@@ -106,7 +103,7 @@ const Collaborator = track(function Collaborator({
 			userId={userId}
 			point={cursor}
 			color={color}
-			zoom={zoomLevel}
+			zoom={editor.getZoomLevel()}
 			name={userName !== 'New User' ? userName : null}
 			chatMessage={chatMessage ?? ''}
 		/>
