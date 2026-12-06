@@ -1,5 +1,6 @@
 import { MigrationSequence, Store } from '@tldraw/store'
 import {
+	TLOnBeforeCommit,
 	TLShape,
 	TLStore,
 	TLStoreSnapshot,
@@ -416,7 +417,13 @@ function TldrawEditorWithOwnStore(
 		users,
 		migrations,
 		themes,
+		onBeforeCommit,
 	} = props
+
+	// a new identity would make a new store, so the store gets one that never changes
+	const stableOnBeforeCommit: TLOnBeforeCommit = useEvent((...args: Parameters<TLOnBeforeCommit>) =>
+		onBeforeCommit!(...args)
+	)
 
 	const syncedStore = useLocalStore({
 		shapeUtils,
@@ -431,6 +438,7 @@ function TldrawEditorWithOwnStore(
 		users,
 		migrations,
 		themes,
+		onBeforeCommit: onBeforeCommit ? stableOnBeforeCommit : undefined,
 	})
 
 	return <TldrawEditorWithLoadingStore {...props} store={syncedStore} user={user} />
