@@ -9,6 +9,8 @@ import {
 } from '@tldraw/editor'
 import { vi } from 'vitest'
 import { TestEditor } from '../../../test/TestEditor'
+import { PathBuilder } from '../shared/PathBuilder'
+import { LineShapeUtil } from './LineShapeUtil'
 
 let nextId = 0
 mockUniqueId(() => 'id' + nextId++)
@@ -41,6 +43,47 @@ beforeEach(() => {
 
 const getShape = () => editor.getShape<TLLineShape>(id)!
 const getHandles = () => editor.getShapeHandles<TLLineShape>(id)!
+
+it('shares the current line path and handles and rebuilds them after undo', () => {
+	const util = editor.getShapeUtil<LineShapeUtil>('line')
+	const original = getShape()
+	const handles = util.getHandles(original)
+	expect(util.getHandles(original)).toBe(handles)
+	editor.markHistoryStoppingPoint()
+	const { points } = original.props
+	editor.updateShape<TLLineShape>({
+		id,
+		type: 'line',
+		props: { points: { ...points, a2: { ...points.a2, x: 200 } } },
+	})
+	expect(util.getHandles(getShape())[2].x).toBe(200)
+
+	const build = vi.spyOn(PathBuilder, 'lineThroughPoints')
+	try {
+		editor.undo()
+		const restored = util.getHandles(getShape())
+		expect(restored).toEqual(handles)
+		expect(restored).not.toBe(handles)
+		expect(util.getGeometry(getShape()).bounds.w).toBe(100)
+		expect(build).toHaveBeenCalledTimes(1)
+	} finally {
+		build.mockRestore()
+	}
+})
+
+it('uses the supplied line snapshot even when the store has a newer revision', () => {
+	const original = getShape()
+	const { points } = original.props
+	editor.updateShape<TLLineShape>({
+		id,
+		type: 'line',
+		props: { points: { ...points, a2: { ...points.a2, x: 200 } } },
+	})
+	const util = editor.getShapeUtil<LineShapeUtil>('line')
+	expect(util.getGeometry(getShape()).bounds.w).toBe(200)
+	expect(util.getGeometry(original).bounds.w).toBe(100)
+	expect(util.getHandles(original)[2].x).toBe(100)
+})
 
 describe('Translating', () => {
 	it('updates the line', () => {
