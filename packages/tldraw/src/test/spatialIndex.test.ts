@@ -296,6 +296,26 @@ describe('SpatialIndexManager - dependent bounds', () => {
 		expect(hits.has(arrow.id)).toBe(true)
 	})
 
+	it('preserves keyboard navigation ties when a shape leaves the page and returns', () => {
+		const first = createShapeId('first')
+		const second = createShapeId('second')
+		const here = editor.getCurrentPageId()
+		const away = PageRecordType.createId('away')
+		editor.createPage({ id: away, name: 'Away' }).setCurrentPage(here)
+		editor.createShapes([
+			{ id: first, type: 'geo', x: 0, y: 0 },
+			{ id: second, type: 'geo', x: 0, y: 0 },
+		])
+		expect(editor.getCurrentPageShapeIds().size).toBe(2)
+
+		editor.reparentShapes([first], away)
+		expect(editor.getCurrentPageShapeIds()).toEqual(new Set([second]))
+		editor.reparentShapes([first], here)
+
+		editor.selectNone().selectAdjacentShape('next')
+		expect(editor.getSelectedShapeIds()).toEqual([first])
+	})
+
 	it('removes an indexed shape from the source page when it is reparented to another page', () => {
 		const page1 = editor.getCurrentPageId()
 		const id = createShapeId('migrating')

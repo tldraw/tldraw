@@ -3,8 +3,18 @@ import { TLPageId, TLShapeId } from '@tldraw/tlschema'
 import type { Editor } from '../Editor'
 
 export function deriveShapeIdsInCurrentPage(editor: Editor) {
+	const shapeIds = editor.store.query.ids('shape')
 	const history = editor.store.query.filterHistory('shape')
 	let lastPageId: TLPageId | undefined
+
+	function fromScratch(pageId: TLPageId) {
+		lastPageId = pageId
+		const ids = new Set<TLShapeId>()
+		for (const id of shapeIds.get()) {
+			if (editor.getAncestorPageId(id) === pageId) ids.add(id)
+		}
+		return ids
+	}
 
 	return computed<Set<TLShapeId>>('_shapeIdsInCurrentPage', (prevValue, lastComputedEpoch) => {
 		const pageId = editor.getCurrentPageId()
@@ -13,12 +23,7 @@ export function deriveShapeIdsInCurrentPage(editor: Editor) {
 		// Shape history covers ancestry changes without subscribing to every shape record.
 		return unsafe__withoutCapture(() => {
 			if (isUninitialized(prevValue) || pageId !== lastPageId || diffs === RESET_VALUE) {
-				lastPageId = pageId
-				const ids = new Set<TLShapeId>()
-				for (const id of editor.store.query.ids('shape').get()) {
-					if (editor.getAncestorPageId(id) === pageId) ids.add(id)
-				}
-				return ids
+				return fromScratch(pageId)
 			}
 
 			const changed = new Set<TLShapeId>()
@@ -26,7 +31,11 @@ export function deriveShapeIdsInCurrentPage(editor: Editor) {
 				for (const shape of Object.values(diff.added)) changed.add(shape.id)
 				for (const shape of Object.values(diff.removed)) changed.add(shape.id)
 				for (const [from, to] of Object.values(diff.updated)) {
-					if (from.parentId !== to.parentId) changed.add(to.id)
+					if (from.parentId === to.parentId || changed.has(to.id)) continue
+					// Keyboard navigation breaks ties in page iteration order. Appending
+					// a returning subtree would put it after shapes it used to precede.
+					const inPage = editor.getAncestorPageId(to.id) === pageId
+					if (inPage !== prevValue.has(to.id)) return fromScratch(pageId)
 				}
 			}
 
