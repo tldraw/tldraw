@@ -1436,7 +1436,7 @@ export class Editor extends EventEmitter<TLEventMap> {
     getSnapshot(): TLEditorSnapshot;
     getSortedChildIdsForParent(parent: TLPage | TLParentId | TLShape): TLShapeId[];
     // @internal
-    getSortedShapesForSpatialQuery(ids: ReadonlySet<TLShapeId>, opts?: {
+    getSortedShapesInBounds(bounds: Box, opts?: {
         renderingOnly?: boolean;
     }): readonly TLShape[];
     getStateDescendant<T extends StateNode>(path: string): T | undefined;

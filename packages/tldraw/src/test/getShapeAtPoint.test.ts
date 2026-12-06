@@ -42,6 +42,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+	vi.restoreAllMocks()
 	editor.dispose()
 })
 
@@ -228,17 +229,11 @@ describe('spatial candidates', () => {
 
 	it('tracks a reactive frame-like override for labels outside the indexed bounds', () => {
 		const enabled = atom('frame-like', false)
-		const spy = vi
-			.spyOn(editor.getShapeUtil('frame'), 'isFrameLike')
-			.mockImplementation(() => enabled.get())
-		try {
-			const hit = computed('label hit', () => editor.getShapeAtPoint({ x: 1, y: 490 })?.id)
-			expect(hit.get()).toBeUndefined()
-			enabled.set(true)
-			expect(hit.get()).toBe(ids.frame1)
-		} finally {
-			spy.mockRestore()
-		}
+		vi.spyOn(editor.getShapeUtil('frame'), 'isFrameLike').mockImplementation(() => enabled.get())
+		const hit = computed('label hit', () => editor.getShapeAtPoint({ x: 1, y: 490 })?.id)
+		expect(hit.get()).toBeUndefined()
+		enabled.set(true)
+		expect(hit.get()).toBe(ids.frame1)
 	})
 
 	it('skips culled frame labels until the frame becomes renderable', () => {
@@ -246,24 +241,20 @@ describe('spatial candidates', () => {
 		const point = { x: 6001, y: 490 }
 		expect(editor.getCulledShapes().has(ids.frame1)).toBe(true)
 		const spy = vi.spyOn(editor.getShapeUtil('frame'), 'isFrameLike')
-		try {
-			const hit = computed(
-				'rendered label',
-				() => editor.getShapeAtPoint(point, { renderingOnly: true })?.id
-			)
-			expect(hit.get()).toBeUndefined()
-			expect(spy).not.toHaveBeenCalled()
-			expect(editor.getShapeAtPoint(point)?.id).toBe(ids.frame1)
+		const hit = computed(
+			'rendered label',
+			() => editor.getShapeAtPoint(point, { renderingOnly: true })?.id
+		)
+		expect(hit.get()).toBeUndefined()
+		expect(spy).not.toHaveBeenCalled()
+		expect(editor.getShapeAtPoint(point)?.id).toBe(ids.frame1)
 
-			editor.select(ids.frame1)
-			expect(hit.get()).toBe(ids.frame1)
-			editor.selectNone()
-			expect(hit.get()).toBeUndefined()
-			editor.centerOnPoint(point)
-			expect(hit.get()).toBe(ids.frame1)
-		} finally {
-			spy.mockRestore()
-		}
+		editor.select(ids.frame1)
+		expect(hit.get()).toBe(ids.frame1)
+		editor.selectNone()
+		expect(hit.get()).toBeUndefined()
+		editor.centerOnPoint(point)
+		expect(hit.get()).toBe(ids.frame1)
 	})
 
 	it('stops at a dense top hit before checking frame labels behind it', () => {
@@ -279,14 +270,10 @@ describe('spatial candidates', () => {
 		const point = { x: 10, y: 490 }
 		const top = editor.getLastCreatedShape()
 		const spy = vi.spyOn(editor.getShapeUtil('frame'), 'isFrameLike')
-		try {
-			expect(editor.getShapeAtPoint(point)?.id).toBe(top.id)
-			expect(spy).not.toHaveBeenCalled()
-			editor.bringToFront([ids.frame1])
-			expect(editor.getShapeAtPoint(point)?.id).toBe(ids.frame1)
-		} finally {
-			spy.mockRestore()
-		}
+		expect(editor.getShapeAtPoint(point)?.id).toBe(top.id)
+		expect(spy).not.toHaveBeenCalled()
+		editor.bringToFront([ids.frame1])
+		expect(editor.getShapeAtPoint(point)?.id).toBe(ids.frame1)
 	})
 
 	it('includes an indexed frame only once in the ordered hits', () => {

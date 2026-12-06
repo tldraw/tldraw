@@ -95,14 +95,7 @@ export class Erasing extends StateNode {
 
 		// Create bounds around line segment with margin
 		const lineBounds = Box.FromPoints([previousPagePoint, currentPagePoint]).expandBy(minDist)
-		const candidateIds = editor.getShapeIdsInsideBounds(lineBounds)
-
-		if (candidateIds.size === 0) {
-			editor.setErasingShapes(Array.from(erasing))
-			return
-		}
-
-		const currentPageShapes = editor.getSortedShapesForSpatialQuery(candidateIds, {
+		const currentPageShapes = editor.getSortedShapesInBounds(lineBounds, {
 			renderingOnly: true,
 		})
 

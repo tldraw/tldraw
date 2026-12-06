@@ -68,8 +68,7 @@ describe('SpatialIndexManager - bounds epoch', () => {
 		// must not be called when only props change.
 		const id = createShapeId('upsert-spy')
 		editor.createShapes([{ id, type: 'geo', x: 100, y: 100 }])
-		// Initialize the computed before spying so buildFromScratch's
-		// bulkLoad runs outside the spy window.
+		// Exclude the initial build from the spy.
 		editor.getShapeIdsInsideBounds(editor.getViewportPageBounds())
 
 		const rbush = (editor as any)._spatialIndex.rbush
@@ -88,9 +87,6 @@ describe('SpatialIndexManager - bounds epoch', () => {
 	})
 
 	it('ticks exactly once when a multi-shape diff mixes prop-only and bounds changes', () => {
-		// Guards against a future "if (changed) return early after step 1"
-		// regression: with one mover and one prop-only shape in the same
-		// transaction, the epoch must bump exactly once.
 		const moverId = createShapeId('multi-mover')
 		const propOnlyId = createShapeId('multi-prop-only')
 		editor.createShapes([
@@ -225,19 +221,9 @@ describe('SpatialIndexManager - orphaned shapes', () => {
 		expect(editor.getShapeAtPoint(point)?.id).toBe(child)
 		expect(editor.getShapeAtPoint(point, { renderingOnly: true })).toBeUndefined()
 		expect(editor.getCurrentPageShapeIds().has(child)).toBe(true)
-	})
 
-	it('keeps a child in the index across rebuilds when its frame arrives later', () => {
-		const frame = createShapeId('frame')
-		const child = createShapeId('child')
-		const bounds = new Box(-1, -1, 202, 202)
-		editor.createShape({ id: child, type: 'geo', props: { w: 100, h: 100 } })
-		editor.store.put([{ ...editor.getShape(child)!, parentId: frame }])
-		expect(editor.getShapeIdsInsideBounds(bounds)).toEqual(new Set())
-
-		editor.createShape({ id: frame, type: 'frame', props: { w: 200, h: 200 } })
+		const bounds = new Box(5000, 0, 200, 200)
 		expect(editor.getShapeIdsInsideBounds(bounds)).toEqual(new Set([frame, child]))
-
 		editor.updateTheme({ ...editor.getTheme('default')!, fontSize: 64 })
 		expect(editor.getShapeIdsInsideBounds(bounds)).toEqual(new Set([frame, child]))
 	})
@@ -261,12 +247,8 @@ describe('SpatialIndexManager - theme changes', () => {
 	})
 })
 
-describe('SpatialIndexManager - step-2 transitive bounds sweep', () => {
+describe('SpatialIndexManager - dependent bounds', () => {
 	it('refreshes arrow bounds when a bound geo shape changes outline without changing axis-aligned bounds', () => {
-		// Regression: rectangle→ellipse keeps axis-aligned bounds the
-		// same but moves the outline. The bound arrow's endpoint shifts,
-		// changing the arrow's bounds. Step 1 sees the geo unchanged;
-		// only step 2's sweep catches the dependent arrow.
 		const targetId = createShapeId('outline-target')
 		editor.createShapes([
 			{
@@ -293,7 +275,7 @@ describe('SpatialIndexManager - step-2 transitive bounds sweep', () => {
 		expect(arrow).toBeDefined()
 
 		const arrowBoundsBefore = editor.getShapePageBounds(arrow.id)!
-		expect(arrowBoundsBefore).toBeDefined()
+		expect(editor.getShapeIdsInsideBounds(arrowBoundsBefore).has(arrow.id)).toBe(true)
 
 		// Flip target geometry without changing its axis-aligned bounds.
 		editor.updateShapes([{ id: targetId, type: 'geo', props: { geo: 'ellipse' } }])
@@ -315,8 +297,6 @@ describe('SpatialIndexManager - step-2 transitive bounds sweep', () => {
 	})
 
 	it('removes an indexed shape from the source page when it is reparented to another page', () => {
-		// Reparent-to-other-page hits step 1's "updated, not on page,
-		// `rbush.has(id)` true → remove" branch.
 		const page1 = editor.getCurrentPageId()
 		const id = createShapeId('migrating')
 		editor.createShapes([{ id, type: 'geo', x: 100, y: 100, props: { w: 100, h: 100 } }])
@@ -467,10 +447,7 @@ describe('SpatialIndexManager - binding-only diffs', () => {
 	})
 
 	it('ticks the epoch and refreshes arrow bounds when a binding is deleted in its own transaction', () => {
-		// The mirror of binding creation: deleting a binding without touching
-		// the arrow record snaps its terminal back to the shape's own props,
-		// shrinking the bounds. Exercises step 1's binding-removed branch,
-		// which nothing else covers.
+		// Deleting a binding can move the terminal without touching the arrow record.
 		const boxAId = createShapeId('boxA')
 		const boxBId = createShapeId('boxB')
 		const arrowId = createShapeId('arrow')
@@ -601,6 +578,20 @@ describe('SpatialIndexManager - basic queries', () => {
 		const hits = editor.getShapeIdsInsideBounds(new Box(0, 0, 1000, 1000))
 		expect(hits.has(insideId)).toBe(true)
 		expect(hits.has(outsideId)).toBe(false)
+	})
+
+	it('uses the final bounds when a shape is removed and restored between queries', () => {
+		const id = createShapeId('restored')
+		const original = new Box(0, 0, 100, 100)
+		editor.createShape({ id, type: 'geo' })
+		expect(editor.getShapeIdsInsideBounds(original)).toEqual(new Set([id]))
+
+		const shape = editor.getShape(id)!
+		editor.store.remove([id])
+		editor.store.put([{ ...shape, x: 500 }])
+
+		expect(editor.getShapeIdsInsideBounds(original)).toEqual(new Set())
+		expect(editor.getShapeIdsInsideBounds(new Box(500, 0, 100, 100))).toEqual(new Set([id]))
 	})
 
 	it('removes a shape from the index when it is deleted', () => {

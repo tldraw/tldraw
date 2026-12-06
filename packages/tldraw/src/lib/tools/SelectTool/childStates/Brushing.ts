@@ -151,9 +151,7 @@ export class Brushing extends StateNode {
 		const brushBoxIsInsideViewport = editor.getViewportPageBounds().contains(brush)
 		const currentPageId = editor.getCurrentPageId()
 
-		const candidateIds = editor.getShapeIdsInsideBounds(brush)
-
-		const shapesToHitTest = editor.getSortedShapesForSpatialQuery(candidateIds, {
+		const shapesToHitTest = editor.getSortedShapesInBounds(brush, {
 			renderingOnly: brushBoxIsInsideViewport && !this.viewportDidChange,
 		})
 

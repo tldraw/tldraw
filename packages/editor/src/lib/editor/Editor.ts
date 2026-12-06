@@ -5999,13 +5999,13 @@ export class Editor extends EventEmitter<TLEventMap> {
 	@computed private getPossibleFrameIds() {
 		// Frame labels can lie outside the indexed bounds. A custom util may decide
 		// per shape (or reactively), so only rule out types using the default method.
-		const order = this.getPageShapeOrder()
+		const page = this.getCurrentPageShapeIds()
 		const byType = this.store.query.index('shape', 'type').get()
 		const ids = new Set<TLShapeId>()
 		for (const [type, util] of Object.entries(this.shapeUtils)) {
 			if (!util || util.isFrameLike === ShapeUtil.prototype.isFrameLike) continue
 			for (const id of byType.get(type) ?? []) {
-				if (order.has(id)) ids.add(id)
+				if (page.has(id)) ids.add(id)
 			}
 		}
 		return ids
@@ -6042,19 +6042,20 @@ export class Editor extends EventEmitter<TLEventMap> {
 		// the search reaches that shape, even if its label lies outside the index.
 		return {
 			shapes,
-			isCandidate: (shape: TLShape) =>
-				hits.has(shape.id) || (frames.has(shape.id) && this.isShapeFrameLike(shape)),
+			isCandidate: (shape: TLShape) => {
+				const indexed = hits.has(shape.id)
+				if (!indexed && !frames.has(shape.id)) return false
+				return !this.isShapeHidden(shape) && (indexed || this.isShapeFrameLike(shape))
+			},
 		}
 	}
 
 	/**
-	 * Resolve ids from a spatial query on the current page, in stacking order.
+	 * Shapes whose indexed bounds intersect the box, in stacking order.
 	 * @internal
 	 */
-	getSortedShapesForSpatialQuery(
-		ids: ReadonlySet<TLShapeId>,
-		opts: { renderingOnly?: boolean } = {}
-	): readonly TLShape[] {
+	getSortedShapesInBounds(bounds: Box, opts: { renderingOnly?: boolean } = {}): readonly TLShape[] {
+		const ids = this.getShapeIdsInsideBounds(bounds)
 		const matches = this.sortSparseSpatialHits(ids, opts)
 		if (matches) return matches
 
@@ -6124,10 +6125,9 @@ export class Editor extends EventEmitter<TLEventMap> {
 
 		for (let i = shapes.length - 1; i >= 0; i--) {
 			const shape = shapes[i]
-			if (!isCandidate(shape)) continue
 			if (
+				!isCandidate(shape) ||
 				(shape.isLocked && !hitLocked) ||
-				this.isShapeHidden(shape) ||
 				this.isShapeOfType(shape, 'group')
 			) {
 				continue
@@ -6327,7 +6327,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 		const result: TLShape[] = []
 		for (let i = shapes.length - 1; i >= 0; i--) {
 			const shape = shapes[i]
-			if (!isCandidate(shape) || this.isShapeHidden(shape)) continue
+			if (!isCandidate(shape)) continue
 			if (this.isPointInShape(shape, point, opts)) result.push(shape)
 		}
 		return result

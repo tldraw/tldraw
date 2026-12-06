@@ -1,11 +1,4 @@
-import {
-	computed,
-	isUninitialized,
-	RESET_VALUE,
-	unsafe__withoutCapture,
-	withDiff,
-} from '@tldraw/state'
-import { IncrementalSetConstructor } from '@tldraw/store'
+import { computed, isUninitialized, RESET_VALUE, unsafe__withoutCapture } from '@tldraw/state'
 import { TLPageId, TLShapeId } from '@tldraw/tlschema'
 import type { Editor } from '../Editor'
 
@@ -37,19 +30,19 @@ export function deriveShapeIdsInCurrentPage(editor: Editor) {
 				}
 			}
 
-			const builder = new IncrementalSetConstructor(prevValue)
+			let next = prevValue
 			for (const id of changed) {
 				const inPage = editor.getAncestorPageId(id) === pageId
 				if (inPage === prevValue.has(id)) continue
-				if (inPage) builder.add(id)
-				else builder.remove(id)
+				if (next === prevValue) next = new Set(prevValue)
+				if (inPage) next.add(id)
+				else next.delete(id)
 
 				// A remote parent can arrive or disappear without a diff for any of its children.
 				for (const child of editor.getSortedChildIdsForParent(id)) changed.add(child)
 			}
 
-			const result = builder.get()
-			return result ? withDiff(result.value, result.diff) : prevValue
+			return next
 		})
 	})
 }

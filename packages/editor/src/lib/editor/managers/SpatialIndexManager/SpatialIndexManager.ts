@@ -19,107 +19,60 @@ import { getShapeBoundsChangesSince } from './shapeBoundsChanges'
  * @internal
  */
 export class SpatialIndexManager {
-	private rbush: RBushIndex
-	// The value bumps only when the rbush content may have changed, so prop-only diffs don't
-	// invalidate the consumers that subscribe through it.
-	private spatialIndexComputed: Computed<number>
+	private readonly rbush = new RBushIndex()
+	private readonly spatialIndexComputed: Computed<number>
 
 	constructor(public readonly editor: Editor) {
-		this.rbush = new RBushIndex()
+		// Prop-only edits with unchanged bounds shouldn't invalidate spatial queries.
 		this.spatialIndexComputed = computed<number>('spatialIndex', (prevEpoch, lastComputedEpoch) => {
-			// The only tracked dependency. The rebuild and update below run without capture to
-			// avoid registering a dependency per checked shape.
 			const changes = getShapeBoundsChangesSince(editor, prevEpoch, lastComputedEpoch)
 			const epoch = isUninitialized(prevEpoch) ? 0 : prevEpoch
-
-			if (changes === RESET_VALUE) {
-				unsafe__withoutCapture(() => this.buildFromScratch())
-				return epoch + 1
-			}
-
 			if (!changes) return epoch
 
-			const didChange = unsafe__withoutCapture(() => this.processIncrementalUpdate(changes))
-			return didChange ? epoch + 1 : epoch
+			// The change history already tracks dependencies for all affected shapes.
+			const changed = unsafe__withoutCapture(() => this.update(changes))
+			return changed ? epoch + 1 : epoch
 		})
 	}
 
-	private buildFromScratch(): void {
-		this.rbush.clear()
+	private update(changes: ShapesWithDirtyBounds | RESET_VALUE): boolean {
+		const page = this.editor.getCurrentPageShapeIds()
+		const removes: TLShapeId[] = []
+		const upserts: SpatialElement[] = []
 
-		const elements: SpatialElement[] = []
-		for (const id of this.editor.getCurrentPageShapeIds()) {
-			const bounds = this.editor.getShapePageBounds(id)
-			if (bounds && bounds.isValid()) {
-				elements.push({
-					minX: bounds.minX,
-					minY: bounds.minY,
-					maxX: bounds.maxX,
-					maxY: bounds.maxY,
-					id,
-				})
+		if (changes === RESET_VALUE) {
+			this.rbush.clear()
+		} else {
+			for (const id of changes.removed) {
+				// A later diff may have re-added the shape. Check its final bounds below.
+				if (!changes.dirty.has(id) && this.rbush.getElement(id)) removes.push(id)
 			}
 		}
 
-		this.rbush.bulkLoad(elements)
-	}
-
-	private processIncrementalUpdate({ dirty, removed }: ShapesWithDirtyBounds): boolean {
-		const currentPageId = this.editor.getCurrentPageId()
-		// Rbush mutations are collected and applied as one batch at the end so
-		// large updates can use a bulk rebuild instead of per-item tree ops.
-		const pendingRemoves = new Set<TLShapeId>()
-		const pendingUpserts: SpatialElement[] = []
-
-		for (const id of removed) {
-			if (this.rbush.has(id)) pendingRemoves.add(id)
-		}
-
-		// Recheck only the dirty shapes' bounds. The batch stays empty
-		// on prop-only updates with unchanged bounds, so they don't bump the
-		// epoch.
-		for (const id of dirty) {
-			// A shape removed in an earlier diff entry may have been re-added in
-			// a later one; its pending removal means the indexed bounds no
-			// longer count.
-			const indexedElement = pendingRemoves.has(id) ? undefined : this.rbush.getElement(id)
-			if (this.editor.getAncestorPageId(id) !== currentPageId) {
-				if (this.rbush.has(id)) {
-					pendingRemoves.add(id)
-				}
+		for (const id of changes === RESET_VALUE ? page : changes.dirty) {
+			const previous = this.rbush.getElement(id)
+			const bounds = page.has(id) ? this.editor.getShapePageBounds(id) : undefined
+			if (!bounds?.isValid()) {
+				if (previous) removes.push(id)
 				continue
 			}
 
-			const bounds = this.editor.getShapePageBounds(id)
-			if (bounds && bounds.isValid()) {
-				if (!this.areBoundsEqualToSpatialElement(bounds, indexedElement)) {
-					pendingRemoves.delete(id)
-					pendingUpserts.push({
-						minX: bounds.minX,
-						minY: bounds.minY,
-						maxX: bounds.maxX,
-						maxY: bounds.maxY,
-						id,
-					})
-				}
-			} else if (this.rbush.has(id)) {
-				pendingRemoves.add(id)
+			const { minX, minY, maxX, maxY } = bounds
+			if (
+				previous &&
+				previous.minX === minX &&
+				previous.minY === minY &&
+				previous.maxX === maxX &&
+				previous.maxY === maxY
+			) {
+				continue
 			}
+			upserts.push({ id, minX, minY, maxX, maxY })
 		}
 
-		if (pendingRemoves.size === 0 && pendingUpserts.length === 0) return false
-
-		this.rbush.applyBatch(pendingRemoves, pendingUpserts)
+		if (!removes.length && !upserts.length) return changes === RESET_VALUE
+		this.rbush.applyBatch(removes, upserts)
 		return true
-	}
-
-	private areBoundsEqualToSpatialElement(
-		a: Box | undefined,
-		b: SpatialElement | undefined
-	): boolean {
-		if (!a && !b) return true
-		if (!a || !b) return false
-		return a.minX === b.minX && a.minY === b.minY && a.maxX === b.maxX && a.maxY === b.maxY
 	}
 
 	/**
@@ -168,6 +121,6 @@ export class SpatialIndexManager {
 	 * @public
 	 */
 	dispose(): void {
-		this.rbush.dispose()
+		this.rbush.clear()
 	}
 }

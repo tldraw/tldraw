@@ -97,9 +97,7 @@ export class ScribbleBrushing extends StateNode {
 
 		// Create bounds around line segment with margin
 		const lineBounds = Box.FromPoints([previousPagePoint, currentPagePoint]).expandBy(minDist)
-		const candidateIds = editor.getShapeIdsInsideBounds(lineBounds)
-
-		const shapes = editor.getSortedShapesForSpatialQuery(candidateIds, { renderingOnly: true })
+		const shapes = editor.getSortedShapesInBounds(lineBounds, { renderingOnly: true })
 		let shape: TLShape, geometry: Geometry2d, A: Vec, B: Vec
 
 		for (let i = 0, n = shapes.length; i < n; i++) {

@@ -11,19 +11,9 @@ export interface ShapesWithDirtyBounds {
 }
 
 /**
- * Expand shape and binding record diffs into the shapes whose page-space bounds (or anything
- * derived from them, like masked bounds) may have changed. Derived-bounds changes (arrows
- * following bound shapes, groups resizing with children, children moving or being clipped with
- * their ancestors) are tracked structurally, so callers recheck O(affected) shapes rather than
- * every shape on the page.
- *
- * Known limitation: a custom shape whose geometry reads other shapes outside the parent/child
- * and binding relationships, or reads other state, is not included when those change. Core
- * shapes only depend on other shapes via bindings (arrows) and parent/child relationships
- * (groups, frames).
- *
- * Its reads would capture a dependency per visited shape, so call it inside
- * `unsafe__withoutCapture`.
+ * Follow ancestors, descendants and bindings that can affect page-space or masked
+ * bounds. Custom geometry that depends on unrelated records or external state can
+ * stay stale until the shape changes or the cache rebuilds.
  *
  * @internal
  */
@@ -59,20 +49,17 @@ export function getShapesWithDirtyBounds(
 		}
 	}
 
+	function addEndpoints(binding: TLBinding) {
+		dirty.add(binding.fromId)
+		dirty.add(binding.toId)
+	}
+
 	for (const changes of bindingDiff) {
-		for (const binding of Object.values(changes.added)) {
-			dirty.add(binding.fromId)
-			dirty.add(binding.toId)
-		}
-		for (const binding of Object.values(changes.removed)) {
-			dirty.add(binding.fromId)
-			dirty.add(binding.toId)
-		}
+		for (const binding of Object.values(changes.added)) addEndpoints(binding)
+		for (const binding of Object.values(changes.removed)) addEndpoints(binding)
 		for (const [from, to] of Object.values(changes.updated)) {
-			dirty.add(to.fromId)
-			dirty.add(to.toId)
-			dirty.add(from.fromId)
-			dirty.add(from.toId)
+			addEndpoints(from)
+			addEndpoints(to)
 		}
 	}
 
@@ -93,10 +80,7 @@ export function getShapesWithDirtyBounds(
 			dirty.add(record.parentId)
 		}
 
-		for (const binding of editor.getBindingsInvolvingShape(id)) {
-			dirty.add(binding.fromId)
-			dirty.add(binding.toId)
-		}
+		for (const binding of editor.getBindingsInvolvingShape(id)) addEndpoints(binding)
 	}
 
 	return { dirty, removed }
