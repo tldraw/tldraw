@@ -155,7 +155,12 @@ import { getReorderingShapesChanges } from '../utils/reorderShapes'
 import { getDroppedShapesToNewParents, kickoutOccludedShapes } from '../utils/reparenting'
 import { TLTextOptions, TiptapEditor } from '../utils/richText'
 import { applyRotationToSnapshotShapes, getRotationSnapshot } from '../utils/rotation'
-import { ReadonlySharedStyleMap, SharedStyle, SharedStyleMap } from '../utils/SharedStylesMap'
+import {
+	ReadonlySharedStyleMap,
+	SharedStyle,
+	sharedStyleEquals,
+	SharedStyleMap,
+} from '../utils/SharedStylesMap'
 import { AssetUtil } from './assets/AssetUtil'
 import { BindingOnDeleteOptions, BindingUtil } from './bindings/BindingUtil'
 import { bindingsIndex } from './derivations/bindingsIndex'
@@ -9367,7 +9372,8 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 *
 	 * @public
 	 */
-	@computed getSharedOpacity(): SharedStyle<number> {
+	@computed<SharedStyle<number>>({ isEqual: sharedStyleEquals })
+	getSharedOpacity(): SharedStyle<number> {
 		if (this.isIn('select') && this.getSelectedShapeIds().length > 0) {
 			let opacity: number | null = null
 			for (const shape of this._getStyleableShapes(this.getSelectedShapes())) {
