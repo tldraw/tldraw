@@ -3,6 +3,7 @@ import {
 	TLSyncRoom,
 	getNetworkDiff,
 	getTlsyncProtocolVersion,
+	type RecordOp,
 	type TLPushRequest,
 	type TLSocketServerSentEvent,
 } from '@tldraw/sync'
@@ -195,23 +196,54 @@ register('sync', 'shape', recordCounts, (size) => ({
 		}))
 		return createBatch([size, size], (i) => Object.keys(getNetworkDiff(diffs[i])!).length)
 	}),
-	'push changed shapes to a room': onBoard(size, (editor, ids) => {
+	'push and broadcast prepared changes': onBoard(size, (editor, ids) => {
 		const room = syncRoom(editor)
 		const sender = room.connect('sender')
 		const listener = room.connect('listener')
 		const original = ids.map((id) => editor.getShape(id)!)
-		let clientClock = 0
-		return createBatch([size, size], (i) => {
-			// Alternate between two positions so every push changes every shape.
-			const x = i === 0 ? 10 : 0
-			room.push('sender', {
+		const diffs = [10, 0].map((dx) =>
+			Object.fromEntries<RecordOp<TLRecord>>(
+				original.map((s) => [s.id, ['patch', { x: ['put', s.x + dx] }]])
+			)
+		)
+		// End each sample at the original positions. Group small pushes under one clock read.
+		const pushes = Array.from(
+			{ length: 2 * Math.ceil(64 / size) },
+			(_, i): TLPushRequest<TLRecord> => ({
 				type: 'push',
-				clientClock: clientClock++,
-				diff: Object.fromEntries(original.map((s) => [s.id, ['patch', { x: ['put', s.x + x] }]])),
-			} as TLPushRequest<TLRecord>)
-			if (!sender.flush().commits) throw Error('Expected the push to commit')
-			return listener.flush().patched
-		})
+				clientClock: 0,
+				diff: diffs[i % 2],
+			})
+		)
+		let clientClock = 0
+		return {
+			operationsPerSample: pushes.length,
+			setup() {
+				for (const push of pushes) push.clientClock = clientClock++
+			},
+			run() {
+				// Keep one batch of replies alive at both heap readings.
+				sender.sent.length = 0
+				listener.sent.length = 0
+				for (const push of pushes) {
+					room.push('sender', push)
+					sender.flush()
+					listener.flush()
+				}
+			},
+			check() {
+				const commits = sender
+					.messages()
+					.filter((m) => m.type === 'push_result' && m.action === 'commit')
+				const patches = listener.messages().filter((m) => m.type === 'patch')
+				if (commits.length !== pushes.length) throw Error('Expected every push to commit')
+				if (
+					patches.length !== pushes.length ||
+					patches.some((m) => Object.keys(m.diff).length !== size)
+				)
+					throw Error('Expected every push to broadcast all changed shapes')
+			},
+		}
 	}),
 }))
 
@@ -234,8 +266,9 @@ function syncRoom(editor: Editor) {
 		},
 		connect(sessionId: string) {
 			// Serialize like a server socket would, so broadcasts pay for their wire format.
-			let sent: string[] = []
+			const sent: string[] = []
 			const socket = {
+				sent,
 				isOpen: true,
 				sendMessage(message: TLSocketServerSentEvent<TLRecord>) {
 					sent.push(JSON.stringify(message))
@@ -252,17 +285,12 @@ function syncRoom(editor: Editor) {
 						clearTimeout(session.debounceTimer)
 					}
 					room._flushDataMessages(sessionId)
-					let patched = 0
-					let commits = 0
-					for (const json of sent) {
-						const message = JSON.parse(json)
-						for (const m of message.type === 'data' ? message.data : [message]) {
-							if (m.type === 'patch') patched += Object.keys(m.diff).length
-							if (m.type === 'push_result' && m.action === 'commit') commits++
-						}
-					}
-					sent = []
-					return { patched, commits }
+				},
+				messages() {
+					return sent.flatMap((json) => {
+						const message: TLSocketServerSentEvent<TLRecord> = JSON.parse(json)
+						return message.type === 'data' ? message.data : [message]
+					})
 				},
 			}
 			room.handleNewSession({ sessionId, socket, meta: undefined, isReadonly: false })
@@ -273,7 +301,6 @@ function syncRoom(editor: Editor) {
 				protocolVersion: getTlsyncProtocolVersion(),
 				schema: room.serializedSchema,
 			})
-			sent = []
 			return socket
 		},
 	}

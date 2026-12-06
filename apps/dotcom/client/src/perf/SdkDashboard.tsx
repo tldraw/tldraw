@@ -7,7 +7,8 @@ import {
 	machineLabel,
 	ranges,
 	sameEnvironment,
-	selectRunsOrLatest,
+	selectRuns,
+	updateFilters,
 } from './data'
 import {
 	capitalize,
@@ -40,7 +41,7 @@ export function SdkDashboard({ feed, mode, nav }: { feed: MicroRun[]; mode: Mode
 	const [params, setParams] = useSearchParams()
 	const machine = params.get('machine') ?? ''
 	const onMachine = feed.filter((r) => !machine || machineKey(r) === machine)
-	const catalog = microGroups(onMachine)
+	const catalog = microGroups(feed)
 	const categories = orderedGroups(catalog)
 	const requested = params.get('group') ?? ''
 	const group = catalog.has(requested) ? requested : categories[0]
@@ -57,15 +58,9 @@ export function SdkDashboard({ feed, mode, nav }: { feed: MicroRun[]; mode: Mode
 		shown.some((line) => reading(r, line.key, m) !== undefined)
 	const noMemory = measure !== 'time' && !onMachine.some(has(measure))
 	const include = has(noMemory ? 'time' : measure)
-	const selected = selectRunsOrLatest(feed, params, include)
+	const selected = selectRuns(feed, params, include)
 	if (!selected) return <Unavailable href="/perf?suite=sdk" />
-	const { all, runs, active, other } = selected
-	const range = ranges.find(([id]) => id === params.get('range'))?.[0] ?? 'all'
-	const since = (days: string) => Date.parse(chartDate(runs[0])) - Number(days) * 86400000
-	const visible =
-		range === 'all' ? runs : runs.filter((r) => Date.parse(chartDate(r)) >= since(range))
-	const timeline = visible.includes(active) ? visible : runs
-	const period = timeline === visible ? range : 'all'
+	const { all, runs, active, other, available, timeline, period, rangeFilters } = selected
 	const displayed = other ? [...timeline, other] : timeline
 	const charts = microCharts(catalog.get(group) ?? new Map(), sizes, displayed, measure)
 		.map((chart) => ({
@@ -87,17 +82,10 @@ export function SdkDashboard({ feed, mode, nav }: { feed: MicroRun[]; mode: Mode
 		size: size ? String(size) : 'all',
 	}
 	function change(patch: Partial<typeof selection>) {
-		const next = new URLSearchParams(selection)
-		// Changing a filter shouldn't pin the automatically chosen previous run.
-		if (!params.has('compare')) next.delete('compare')
-		for (const [key, value] of Object.entries(patch)) {
-			if (value === undefined) next.delete(key)
-			else next.set(key, value)
-		}
-		setParams(next, { replace: true, preventScrollReset: true })
+		setParams(updateFilters(params, selection, patch), { replace: true, preventScrollReset: true })
 	}
 	function selectRun(run: string) {
-		change(run === other?.id ? { run, compare: undefined } : { run })
+		change({ run })
 	}
 	const label = (r: MicroRun) =>
 		[
@@ -117,14 +105,7 @@ export function SdkDashboard({ feed, mode, nav }: { feed: MicroRun[]; mode: Mode
 			mode={mode}
 			all={all}
 			machine={machine}
-			onMachine={(key) => {
-				const keep = !key || machineKey(active) === key
-				change({
-					machine: key,
-					run: keep ? active.id : '',
-					compare: keep && other && (!key || machineKey(other) === key) ? other.id : undefined,
-				})
-			}}
+			onMachine={(machine) => change({ machine })}
 			sections={nav.sections}
 			selected={'sdk:' + group}
 			onSelect={(key) => {
@@ -156,6 +137,7 @@ export function SdkDashboard({ feed, mode, nav }: { feed: MicroRun[]; mode: Mode
 			onRun={selectRun}
 			url={location.origin + location.pathname + '?' + new URLSearchParams(selection)}
 		>
+			{available && selected.notice && <p role="status">{selected.notice}</p>}
 			<div className="heading">
 				<h1 className="tla-text_ui__big">{groupTitle(group)}</h1>
 				<div className="filters">
@@ -163,13 +145,7 @@ export function SdkDashboard({ feed, mode, nav }: { feed: MicroRun[]; mode: Mode
 						name="Time range"
 						value={period}
 						items={ranges}
-						onChange={(range) =>
-							change(
-								range !== 'all' && Date.parse(chartDate(active)) < since(range)
-									? { range, run: runs[0].id, compare: undefined }
-									: { range }
-							)
-						}
+						onChange={(range) => change(rangeFilters(range))}
 					/>
 					<Menu
 						name="Measurement"
@@ -203,7 +179,11 @@ export function SdkDashboard({ feed, mode, nav }: { feed: MicroRun[]; mode: Mode
 					results.
 				</p>
 			)}
-			{noMemory ? (
+			{!available ? (
+				<p role="status">
+					No runs on this machine include these cases. Choose another machine, group or size.
+				</p>
+			) : noMemory ? (
 				<p role="status">
 					No memory samples for these cases. Run <code>pnpm bench:micro</code> without{' '}
 					<code>--time-only</code>, or select Time.

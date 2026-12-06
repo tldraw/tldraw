@@ -24,7 +24,7 @@ Each run saves individual samples, environment and revision locally in `.bench/<
 
 Use `pnpm bench:micro --filter shapes` for batches of 10, 500 and 1,000 rectangles. Each sample times one create, move, resize, delete, undo or redo. Resize doubles the combined bounds in one transaction. Undo and redo apply to a deletion. The runner restores the inputs before each sample and checks the resulting geometry afterwards.
 
-Use `pnpm bench:micro --filter sync` for 1 to 10,000 changed shapes. The diff case builds the network diff a client sends for a store change. The room case pushes that change from one session to an in-memory room and broadcasts it to a second session, including JSON serialization of every message. Each push is flushed before the next, so the case measures one push and its broadcast without the room's debounce timer.
+Use `pnpm bench:micro --filter sync` for 1 to 10,000 changed shapes. The diff case builds the network diff a client sends for a store change. The room case pushes that change from one session to an in-memory room and broadcasts it to a second session, including JSON serialization of every message. The runner prepares alternating diffs before timing, flushes each push without waiting for the debounce timer, and checks the replies after timing. This case has a new name because earlier runs included diff construction and reply verification.
 
 Use `pnpm bench:micro --filter camera` to pan and zoom across fixed scenes of 100, 1,000 and 3,500 shapes. Each sample follows a 60-step path in a 1,280 × 720 viewport. Every step sets the camera, resolves culling and reads the rendering list. Results are per step. No React canvas is mounted, so input scheduling, painting and rasterization are excluded.
 

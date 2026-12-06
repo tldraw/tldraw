@@ -87,32 +87,69 @@ export function selectRuns<T extends BenchmarkRun>(
 	params: URLSearchParams,
 	include: (r: T) => boolean = () => true
 ) {
-	const runId = params.get('run')
-	const all = [...feed].sort((a, b) => chartDate(b).localeCompare(chartDate(a)))
 	const machine = params.get('machine') ?? ''
-	const runs = all.filter((r) => (!machine || machineKey(r) === machine) && include(r))
-	const active = runId ? runs.find((r) => r.id === runId) : runs[0]
+	const all = [...feed].sort((a, b) => chartDate(b).localeCompare(chartDate(a)))
+	const onMachine = all.filter((r) => !machine || machineKey(r) === machine)
+	const matches = onMachine.filter(include)
+	// Keep the machine picker available even when this machine has no matching measurements.
+	const runs = matches.length ? matches : onMachine
+	const runId = params.get('run')
+	if (runId && !all.some((r) => r.id === runId)) return null
 	const comparison = params.get('compare')
+	const active =
+		runs.find((r) => r.id === runId) ?? runs.find((r) => r.id !== comparison) ?? runs[0]
+	if (!active) return null
+
 	const other =
-		comparison === null && active
+		comparison === null
 			? runs.find((r) => chartDate(r) < chartDate(active) && sameEnvironment(active, r))
-			: runs.find((r) => r.id === comparison)
-	if (!active || (comparison && !other)) return null
-	return { machine, all, runs, active, other }
+			: runs.find((r) => r.id === comparison && r !== active)
+
+	const range = ranges.find(([id]) => id === params.get('range'))?.[0] ?? 'all'
+	const since = (days: string) => Date.parse(chartDate(runs[0])) - Number(days) * 86400000
+	const visible =
+		range === 'all' ? runs : runs.filter((r) => Date.parse(chartDate(r)) >= since(range))
+	const timeline = visible.includes(active) ? visible : runs
+	const period = timeline === visible ? range : 'all'
+	return {
+		machine,
+		all,
+		runs,
+		active,
+		other,
+		available: matches.length > 0,
+		notice:
+			runId && active.id !== runId
+				? 'The selected run is outside these filters. Showing another matching run.'
+				: comparison && !other
+					? 'The reference run is unavailable for this selection.'
+					: undefined,
+		timeline,
+		period,
+		rangeFilters(range: string) {
+			return range !== 'all' && Date.parse(chartDate(active)) < since(range)
+				? { range, run: runs[0].id }
+				: { range }
+		},
+	}
 }
 
-// A run pinned from another view may lack the cases shown here. Show the latest matching run
-// rather than an error, unless the linked run doesn't exist at all.
-export function selectRunsOrLatest<T extends BenchmarkRun>(
-	feed: T[],
+export function updateFilters(
 	params: URLSearchParams,
-	include?: (r: T) => boolean
+	selection: Record<string, string>,
+	patch: Record<string, string | undefined>
 ) {
-	const selected = selectRuns(feed, params, include)
-	if (selected || !feed.some((r) => r.id === params.get('run') || r.id === params.get('compare')))
-		return selected
-	const latest = new URLSearchParams(params)
-	latest.delete('run')
-	latest.delete('compare')
-	return selectRuns(feed, latest, include)
+	const next = new URLSearchParams(selection)
+	// Restore pinned runs when switching back to a view that measured them.
+	const run = params.get('run')
+	if (run) next.set('run', run)
+	const comparison = params.get('compare')
+	if (comparison === null) next.delete('compare')
+	else next.set('compare', comparison)
+	for (const [key, value] of Object.entries(patch)) {
+		if (value === undefined) next.delete(key)
+		else next.set(key, value)
+	}
+	if (patch.run && patch.run === next.get('compare')) next.delete('compare')
+	return next
 }
