@@ -22,6 +22,7 @@ import {
 import type { LibrarySource } from '../lib/LibrarySource'
 import { getContentTooNewToast } from './content-too-new-toast'
 import { defaultPlaceLibraryItem, findListedItem, type LibraryItemPlacer } from './place-item'
+import { draggingLibraryItem } from './state'
 import { getLibraryErrorReason } from './ui-events'
 import { useIsPhone } from './use-is-phone'
 import { usePlaceItem } from './use-place-item'
@@ -211,13 +212,15 @@ export function useLibraryItemDrag(
 
 		// Translating sets the canvas's cursor, but the panel's elements set their own, including the
 		// tile, which holds pointer capture for the whole drag.
-		const showMoveCursorWhileTranslating = () => {
+		const followTranslating = () => {
 			if (!editor.isIn('select.translating')) return
 			const container = editor.getContainer()
 			container.classList.add('tlui-libraries-dragging')
-			const stop = react('libraries drag cursor', () => {
+			draggingLibraryItem.set(editor, true)
+			const stop = react('libraries drag', () => {
 				if (editor.isIn('select.translating')) return
 				container.classList.remove('tlui-libraries-dragging')
+				draggingLibraryItem.set(editor, false)
 				stop()
 			})
 		}
@@ -252,7 +255,7 @@ export function useLibraryItemDrag(
 			}
 			state = { name: 'dragging', pointerId }
 			startDrag(lastMove, screenSpaceStart, itemId, content)
-			showMoveCursorWhileTranslating()
+			followTranslating()
 		}
 
 		const load = (itemId: TLLibraryItemId) => {
