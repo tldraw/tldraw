@@ -829,7 +829,7 @@ async function callSearchBoardsTool(
 		const refusal = await checkSearchRateLimit(env, userId, mcpTelemetryWriter(env))
 		if (refusal) return refusal
 
-		return getBoardSearchResults(await searchAccessibleBoards(env, userId, input), input.terms)
+		return getBoardSearchResults(await searchAccessibleBoards(env, userId, input), input)
 	} catch (error) {
 		// No `telemetry`: like get_board_info, this isn't on the screenshot ledger.
 		return toolFailure(error, {
