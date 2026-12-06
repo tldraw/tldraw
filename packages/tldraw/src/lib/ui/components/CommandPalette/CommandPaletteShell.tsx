@@ -398,15 +398,15 @@ export function CommandPaletteShell({
 		}
 	}
 
-	const hover = (index: number) => {
+	const hover = useCallback((index: number) => {
 		rPointerActive.current = true
 		setActiveIndex(index)
-	}
+	}, [])
 
 	// Like a menu, the highlight goes when the pointer leaves the row, e.g. for a title or outside.
-	const leave = () => {
+	const leave = useCallback(() => {
 		if (rPointerActive.current) setActiveIndex(-1)
-	}
+	}, [])
 
 	return (
 		<CommandPaletteStoreProvider store={store}>
