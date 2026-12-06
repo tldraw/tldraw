@@ -166,8 +166,6 @@ export class Brushing extends StateNode {
 		// Use spatial index to filter candidates
 		const candidateIds = editor.getShapeIdsInsideBounds(brush)
 
-		// Early return if no candidates - avoid expensive getCurrentPageShapesSorted()
-		// But still update brush visual and selection
 		if (candidateIds.size === 0) {
 			const currentBrush = editor.getInstanceState().brush
 			if (!currentBrush || !brush.equals(currentBrush)) {
@@ -178,11 +176,9 @@ export class Brushing extends StateNode {
 			return
 		}
 
-		const allShapes =
-			brushBoxIsInsideViewport && !this.viewportDidChange
-				? editor.getCurrentPageRenderingShapesSorted()
-				: editor.getCurrentPageShapesSorted()
-		const shapesToHitTest = allShapes.filter((shape) => candidateIds.has(shape.id))
+		const shapesToHitTest = editor.getSortedShapesForSpatialQuery(candidateIds, {
+			renderingOnly: brushBoxIsInsideViewport && !this.viewportDidChange,
+		})
 
 		testAllShapes: for (let i = 0, n = shapesToHitTest.length; i < n; i++) {
 			shape = shapesToHitTest[i]

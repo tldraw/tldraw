@@ -99,8 +99,6 @@ export class ScribbleBrushing extends StateNode {
 		const lineBounds = Box.FromPoints([previousPagePoint, currentPagePoint]).expandBy(minDist)
 		const candidateIds = editor.getShapeIdsInsideBounds(lineBounds)
 
-		// Early return if no candidates - avoid expensive getCurrentPageRenderingShapesSorted()
-		// But still update selection based on current state
 		if (candidateIds.size === 0) {
 			const current = editor.getSelectedShapeIds()
 			const next = new Set<TLShapeId>(
@@ -114,10 +112,7 @@ export class ScribbleBrushing extends StateNode {
 			return
 		}
 
-		const allShapes = this.editor.getCurrentPageRenderingShapesSorted()
-		const currentPageShapes = allShapes.filter((shape) => candidateIds.has(shape.id))
-
-		const shapes = currentPageShapes
+		const shapes = editor.getSortedShapesForSpatialQuery(candidateIds, { renderingOnly: true })
 		let shape: TLShape, geometry: Geometry2d, A: Vec, B: Vec
 
 		for (let i = 0, n = shapes.length; i < n; i++) {

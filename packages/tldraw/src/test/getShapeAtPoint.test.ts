@@ -4,9 +4,12 @@ import {
 	T,
 	TLBaseShape,
 	TLShape,
+	atom,
+	computed,
 	createShapeId,
 	toRichText,
 } from '@tldraw/editor'
+import { vi } from 'vitest'
 import { TestEditor } from './TestEditor'
 
 let editor: TestEditor
@@ -176,6 +179,80 @@ describe('with filter', () => {
 
 	it('misses filtered out', () => {
 		expect(editor.getShapeAtPoint({ x: 310, y: 310 }, opts)?.id).toBe(undefined)
+	})
+})
+
+describe('spatial candidates', () => {
+	beforeEach(() => {
+		// Keep the hits sparse enough to exercise sorting just the candidates.
+		editor.createShapes(
+			Array.from({ length: 20 }, (_, i) => ({
+				type: 'geo',
+				x: 2000 + i * 150,
+				y: 0,
+			}))
+		)
+	})
+
+	it('follows changes to ancestor stacking order even when no bounds move', () => {
+		const child = createShapeId('child')
+		const sibling = createShapeId('sibling')
+		editor.createShapes([
+			{ id: child, type: 'geo', parentId: ids.frame1, x: 100, y: 100, props: { fill: 'solid' } },
+			{
+				id: sibling,
+				type: 'geo',
+				parentId: editor.getCurrentPageId(),
+				x: 100,
+				y: 600,
+				props: { fill: 'solid' },
+			},
+		])
+		const point = { x: 120, y: 620 }
+		const hits = () =>
+			editor
+				.getShapesAtPoint(point)
+				.filter((s) => s.type === 'geo')
+				.map((s) => s.id)
+		expect(hits()).toEqual([sibling, child])
+		expect(editor.getShapeAtPoint(point)?.id).toBe(sibling)
+
+		editor.bringToFront([ids.frame1])
+		expect(hits()).toEqual([child, sibling])
+		expect(editor.getShapeAtPoint(point)?.id).toBe(child)
+	})
+
+	it('tracks a reactive frame-like override for labels outside the indexed bounds', () => {
+		const enabled = atom('frame-like', false)
+		const spy = vi
+			.spyOn(editor.getShapeUtil('frame'), 'isFrameLike')
+			.mockImplementation(() => enabled.get())
+		try {
+			const hit = computed('label hit', () => editor.getShapeAtPoint({ x: 1, y: 490 })?.id)
+			expect(hit.get()).toBeUndefined()
+			enabled.set(true)
+			expect(hit.get()).toBe(ids.frame1)
+		} finally {
+			spy.mockRestore()
+		}
+	})
+
+	it('does not subscribe a point query to unrelated shape props', () => {
+		const query = vi.fn(() => editor.getShapeAtPoint({ x: 90, y: 10 })?.id)
+		const hit = computed('point hit', query)
+		expect(hit.get()).toBe(ids.box4)
+		editor.updateShape({ id: ids.box2, type: 'geo', props: { color: 'red' } })
+		expect(hit.get()).toBe(ids.box4)
+		expect(query).toHaveBeenCalledTimes(1)
+	})
+
+	it('respects culling and selection for rendering-only hits', () => {
+		const point = { x: 2050, y: 50 }
+		const shape = editor.getShapeAtPoint(point, { hitInside: true })!
+		const options = { hitInside: true, renderingOnly: true }
+		expect(editor.getShapeAtPoint(point, options)).toBeUndefined()
+		editor.select(shape.id)
+		expect(editor.getShapeAtPoint(point, options)?.id).toBe(shape.id)
 	})
 })
 

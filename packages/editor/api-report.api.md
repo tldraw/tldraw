@@ -1433,6 +1433,10 @@ export class Editor extends EventEmitter<TLEventMap> {
     // (undocumented)
     getSnapshot(): TLEditorSnapshot;
     getSortedChildIdsForParent(parent: TLPage | TLParentId | TLShape): TLShapeId[];
+    // @internal
+    getSortedShapesForSpatialQuery(ids: ReadonlySet<TLShapeId>, opts?: {
+        renderingOnly?: boolean;
+    }): readonly TLShape[];
     getStateDescendant<T extends StateNode>(path: string): T | undefined;
     getStyleForNextShape<T>(style: StyleProp<T>): T;
     getSvgElement(shapes: TLShape[] | TLShapeId[], opts?: TLSvgExportOptions): Promise<{

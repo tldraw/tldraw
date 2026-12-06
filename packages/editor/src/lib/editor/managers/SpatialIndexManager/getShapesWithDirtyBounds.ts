@@ -40,44 +40,34 @@ export function getShapesWithDirtyBounds(
 	const transformChanged = new Set<TLShapeId>()
 	// Shapes whose page bounds need rechecking.
 	const dirty = new Set<TLShapeId>()
-	// Subset of `dirty` not yet expanded into ancestors/binding partners.
-	const queue: TLShapeId[] = []
-
-	const markDirty = (id: TLShapeId) => {
-		if (!dirty.has(id)) {
-			dirty.add(id)
-			queue.push(id)
-		}
-	}
 
 	// Step 1: seed the dirty set from the record diffs.
 	for (const changes of shapeDiff) {
 		for (const shape of objectMapValues(changes.added) as TLShape[]) {
 			if (!isShape(shape)) continue
 			transformChanged.add(shape.id)
-			markDirty(shape.id)
+			dirty.add(shape.id)
 		}
 
 		for (const shape of objectMapValues(changes.removed) as TLShape[]) {
 			if (!isShape(shape)) continue
 			removed.add(shape.id)
 			// Step 2 then rechecks its descendants. They are usually removed in the same
-			// transaction, but a raw `store.remove` or a remote diff can orphan them, and an
-			// orphan must be dropped rather than kept at its last position.
+			// transaction, but a remote diff can leave them orphaned at their last position.
 			transformChanged.add(shape.id)
 			// The old parent's derived bounds (groups) may shrink. Bindings
 			// involving the shape are deleted in the same transaction, so the
 			// binding diff below dirties the other ends.
-			if (!isPageId(shape.parentId)) markDirty(shape.parentId)
+			if (!isPageId(shape.parentId)) dirty.add(shape.parentId)
 		}
 
 		for (const [from, to] of objectMapValues(changes.updated) as [TLShape, TLShape][]) {
 			if (!isShape(to)) continue
 			transformChanged.add(to.id)
-			markDirty(to.id)
+			dirty.add(to.id)
 			// On reparent, the old ancestor chain needs rechecking too
 			if (isShape(from) && from.parentId !== to.parentId && !isPageId(from.parentId)) {
-				markDirty(from.parentId)
+				dirty.add(from.parentId)
 			}
 		}
 	}
@@ -85,23 +75,23 @@ export function getShapesWithDirtyBounds(
 	for (const changes of bindingDiff) {
 		for (const binding of objectMapValues(changes.added)) {
 			if (!isBinding(binding)) continue
-			markDirty(binding.fromId)
-			markDirty(binding.toId)
+			dirty.add(binding.fromId)
+			dirty.add(binding.toId)
 		}
 		for (const binding of objectMapValues(changes.removed)) {
 			if (!isBinding(binding)) continue
-			markDirty(binding.fromId)
-			markDirty(binding.toId)
+			dirty.add(binding.fromId)
+			dirty.add(binding.toId)
 		}
 		for (const [from, to] of objectMapValues(changes.updated)) {
 			if (!isBinding(to)) continue
-			markDirty(to.fromId)
-			markDirty(to.toId)
+			dirty.add(to.fromId)
+			dirty.add(to.toId)
 			// A reassigned binding leaves its old endpoints needing a
 			// recheck too (mirrors the reparent case for shapes above).
 			if (isBinding(from) && (from.fromId !== to.fromId || from.toId !== to.toId)) {
-				markDirty(from.fromId)
-				markDirty(from.toId)
+				dirty.add(from.fromId)
+				dirty.add(from.toId)
 			}
 		}
 	}
@@ -110,15 +100,11 @@ export function getShapesWithDirtyBounds(
 	// descendants, so their bounds need rechecking even though their
 	// records never changed. Expand before the fixpoint below so each
 	// descendant also gets its ancestors and binding partners visited.
-	const transformQueue = [...transformChanged]
-	while (transformQueue.length) {
-		const id = transformQueue.pop()!
+	// Set iteration also visits ids added during the loop, including nested descendants.
+	for (const id of transformChanged) {
 		for (const childId of editor.getSortedChildIdsForParent(id)) {
-			if (!transformChanged.has(childId)) {
-				transformChanged.add(childId)
-				transformQueue.push(childId)
-			}
-			markDirty(childId)
+			transformChanged.add(childId)
+			dirty.add(childId)
 		}
 	}
 
@@ -126,17 +112,15 @@ export function getShapesWithDirtyBounds(
 	// can resize its ancestor groups and move arrows bound to it. A derived
 	// bounds change does not move the shape's own transform, so descendants
 	// are not affected by this expansion (only by step 2).
-	while (queue.length) {
-		const id = queue.pop()!
-
+	for (const id of dirty) {
 		const record = editor.store.unsafeGetWithoutCapture(id)
 		if (record && isShape(record) && !isPageId(record.parentId)) {
-			markDirty(record.parentId)
+			dirty.add(record.parentId)
 		}
 
 		for (const binding of editor.getBindingsInvolvingShape(id)) {
-			markDirty(binding.fromId)
-			markDirty(binding.toId)
+			dirty.add(binding.fromId)
+			dirty.add(binding.toId)
 		}
 	}
 
