@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import {
 	caseKey,
 	metrics,
@@ -99,21 +99,28 @@ function BoardSizes({
 	)
 }
 
-function Table({ headers, rows }: { headers: string[]; rows: string[][] }) {
+const canvasHeaders = ['Interaction', 'Shapes', 'Minimap']
+export function Table({
+	headers,
+	rows,
+}: {
+	headers: string[]
+	rows: { key: string; cells: ReactNode[] }[]
+}) {
 	return (
 		<div className="scroll">
 			<table>
 				<thead>
 					<tr>
-						{['Interaction', 'Shapes', 'Minimap', ...headers].map((h) => (
+						{headers.map((h) => (
 							<th key={h}>{h}</th>
 						))}
 					</tr>
 				</thead>
 				<tbody>
-					{rows.map((row, i) => (
-						<tr key={cases[i].key}>
-							{row.map((v, j) => (
+					{rows.map(({ key, cells }) => (
+						<tr key={key}>
+							{cells.map((v, j) => (
 								<td key={j}>{v}</td>
 							))}
 						</tr>
@@ -150,8 +157,14 @@ function Samples({ active, metric }: { active: Run; metric: Metric }) {
 		)
 	return (
 		<Table
-			headers={Array.from({ length: active.repetitions }, (_, i) => 'Run ' + (i + 1))}
-			rows={cases.map(({ key, labels }) => [...labels, ...samples[key].map((v) => fmt(v[metric]))])}
+			headers={[
+				...canvasHeaders,
+				...Array.from({ length: active.repetitions }, (_, i) => 'Run ' + (i + 1)),
+			]}
+			rows={cases.map(({ key, labels }) => ({
+				key,
+				cells: [...labels, ...samples[key].map((v) => fmt(v[metric]))],
+			}))}
 		/>
 	)
 }
@@ -169,12 +182,15 @@ export function Measurements({
 	return (
 		<>
 			<Table
-				headers={other ? ['Reference', 'Selected', 'Change'] : [metrics[metric]]}
+				headers={[
+					...canvasHeaders,
+					...(other ? ['Reference', 'Selected', 'Change'] : [metrics[metric]]),
+				]}
 				rows={cases.map(({ key, labels }) => {
 					const v = active.results[key][metric]
-					if (!other) return [...labels, fmt(v)]
+					if (!other) return { key, cells: [...labels, fmt(v)] }
 					const prev = other.results[key][metric]
-					return [...labels, fmt(prev), fmt(v), change(v, prev, metric)]
+					return { key, cells: [...labels, fmt(prev), fmt(v), change(v, prev, metric)] }
 				})}
 			/>
 			<details onToggle={(e) => setExpanded(e.currentTarget.open)}>
