@@ -31,7 +31,6 @@ import {
 	toRichText,
 	translateMessage,
 	useColorMode,
-	useValue,
 	Vec,
 	VecLike,
 	WeakCache,
@@ -60,6 +59,7 @@ import { HyperlinkButton } from '../shared/HyperlinkButton'
 import { RichTextLabel, RichTextSVG } from '../shared/RichTextLabel'
 import { useIsReadyForEditing } from '../shared/useEditablePlainText'
 import { useEfficientZoomThreshold } from '../shared/useEfficientZoomThreshold'
+import { useIsOnlySelected } from '../shared/useSharedShapeState'
 import { GeoShapeBody } from './GeoShapeBody'
 import {
 	defaultGeoTypeDefinitions,
@@ -380,11 +380,7 @@ export class GeoShapeUtil extends BaseBoxShapeUtil<TLGeoShape> {
 	component(shape: TLGeoShape) {
 		const { id, type, props } = shape
 		const { editor } = this
-		const isOnlySelected = useValue(
-			'isGeoOnlySelected',
-			() => shape.id === editor.getOnlySelectedShapeId(),
-			[editor]
-		)
+		const isOnlySelected = useIsOnlySelected(editor, id)
 		const isReadyForEditing = useIsReadyForEditing(editor, shape.id)
 		const isForceSolid = useEfficientZoomThreshold(0.25 / shape.props.scale)
 		const colorMode = useColorMode()

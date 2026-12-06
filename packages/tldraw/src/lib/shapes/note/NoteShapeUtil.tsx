@@ -54,6 +54,7 @@ import { HyperlinkButton } from '../shared/HyperlinkButton'
 import { RichTextLabel, RichTextSVG } from '../shared/RichTextLabel'
 import { useIsReadyForEditing } from '../shared/useEditablePlainText'
 import { useEfficientZoomThreshold } from '../shared/useEfficientZoomThreshold'
+import { useIsOnlySelected } from '../shared/useSharedShapeState'
 import {
 	DefaultNoteShapeAttribution,
 	TLNoteShapeAttributionComponent,
@@ -368,10 +369,7 @@ export class NoteShapeUtil extends ShapeUtil<TLNoteShape> {
 		// Shadows are hidden when zoomed out far enough; the cheap borderBottom takes over.
 		const hideShadows = useEfficientZoomThreshold(0.25 / scale)
 
-		const isSelected = useValue('isSelected', () => id === this.editor.getOnlySelectedShapeId(), [
-			this.editor,
-			id,
-		])
+		const isSelected = useIsOnlySelected(this.editor, id)
 
 		const isReadyForEditing = useIsReadyForEditing(this.editor, shape.id)
 		const isEmpty = isEmptyRichText(richText)

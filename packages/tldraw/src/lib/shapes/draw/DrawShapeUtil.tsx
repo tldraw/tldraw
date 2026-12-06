@@ -18,8 +18,6 @@ import {
 	last,
 	lerp,
 	rng,
-	useEditor,
-	useValue,
 } from '@tldraw/editor'
 import { STROKE_SIZES } from '../shared/default-shape-constants'
 import { DEFAULT_FILL_COLOR_NAMES } from '../shared/defaultFills'
@@ -30,6 +28,7 @@ import { svgInk } from '../shared/freehand/svgInk'
 import { ShapeOptionsWithDisplayValues, getDisplayValues } from '../shared/getDisplayValues'
 import { interpolateSegments } from '../shared/interpolate-props'
 import { PatternFill } from '../shared/PatternFill'
+import { useEfficientZoomThreshold } from '../shared/useEfficientZoomThreshold'
 import {
 	getDrawShapeStrokeDashArray,
 	getFreehandOptions,
@@ -300,8 +299,6 @@ function DrawShapeSvg({
 	fillColor: string
 	patternFillFallbackColor: string
 }) {
-	const editor = useEditor()
-
 	const allPointsFromSegments = getPointsFromDrawSegments(
 		shape.props.segments,
 		shape.props.scaleX,
@@ -311,25 +308,9 @@ function DrawShapeSvg({
 	const showAsComplete = shape.props.isComplete || last(shape.props.segments)?.type === 'straight'
 
 	let sw = (baseStrokeWidth + 1) * shape.props.scale
-	const forceSolid = useValue(
-		'force solid',
-		() => {
-			const zoomLevel = zoomOverride ?? editor.getEfficientZoomLevel()
-			return zoomLevel < 0.5 && zoomLevel < 1.5 / sw
-		},
-		[editor, sw, zoomOverride]
-	)
-
-	const dotAdjustment = useValue(
-		'dot adjustment',
-		() => {
-			const zoomLevel = zoomOverride ?? editor.getEfficientZoomLevel()
-			// If we're zoomed way out (10%), then we need to make the dotted line go to 9 instead 0.1
-			// Chrome doesn't render anything otherwise.
-			return zoomLevel < 0.2 ? 9 : 0.1
-		},
-		[editor, zoomOverride]
-	)
+	const forceSolid = useEfficientZoomThreshold(Math.min(0.5, 1.5 / sw), zoomOverride)
+	// Chrome drops very short dots when zoomed far out.
+	const dotAdjustment = useEfficientZoomThreshold(0.2, zoomOverride) ? 9 : 0.1
 
 	if (
 		!forceSolid &&
