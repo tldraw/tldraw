@@ -1,6 +1,6 @@
-import { track, useQuickReactor, useValue } from '@tldraw/state-react'
+import { useQuickReactor, useValue } from '@tldraw/state-react'
 import { TLInstancePresence } from '@tldraw/tlschema'
-import { useLayoutEffect, useRef } from 'react'
+import { memo, useLayoutEffect, useRef } from 'react'
 import { useEditorComponents } from '../hooks/EditorComponentsContext'
 import { useEditor } from '../hooks/useEditor'
 import { useSharedSafeId } from '../hooks/useSafeId'
@@ -15,15 +15,12 @@ import { getHtmlLayerTransform } from '../utils/getHtmlLayerTransform'
  * (CollaboratorHintOverlayUtil), not this layer's.
  *
  * Cursors are DOM rather than canvas-drawn so their chrome styles and composes like the rest of
- * the UI. Re-render traffic is kept narrow: per-cursor positioning writes `transform` directly
- * (see `useTransform`), so a pointer move re-renders only the moved cursor; the camera transform
- * is written imperatively below, so a pure pan re-renders only cursors whose viewport visibility
- * flips (an equality-gated boolean per cursor); a zoom change re-renders every visible cursor,
- * because each one rescales by `1/zoom`.
+ * the UI. Each cursor positions itself with `useTransform`. Panning only re-renders cursors
+ * that cross the viewport edge. Zooming rescales visible cursors by `1/zoom`.
  *
  * @public @react
  */
-export const LiveCollaborators = track(function LiveCollaborators() {
+export const LiveCollaborators = memo(function LiveCollaborators() {
 	const editor = useEditor()
 	const { CollaboratorCursor } = useEditorComponents()
 
@@ -51,7 +48,11 @@ export const LiveCollaborators = track(function LiveCollaborators() {
 	)
 
 	// Visibility (activity state, following, highlighting) is handled by the editor.
-	const collaborators = editor.getVisibleCollaboratorsOnCurrentPage()
+	const collaborators = useValue(
+		'visible collaborators',
+		() => editor.getVisibleCollaboratorsOnCurrentPage(),
+		[editor]
+	)
 	if (collaborators.length === 0) return null
 	if (!CollaboratorCursor) return null
 
@@ -71,7 +72,7 @@ export const LiveCollaborators = track(function LiveCollaborators() {
 	)
 })
 
-const Collaborator = track(function Collaborator({
+const Collaborator = memo(function Collaborator({
 	latestPresence,
 }: {
 	latestPresence: TLInstancePresence
@@ -81,29 +82,25 @@ const Collaborator = track(function Collaborator({
 
 	const { userId, chatMessage, userName, cursor, color } = latestPresence
 
-	// The viewport read lives inside this equality-gated computed rather than the tracked render:
-	// pans move the viewport every frame, but this component only needs to know when the cursor
-	// crosses the edge, so it subscribes to the boolean and re-renders only when it flips.
-	const cursorInViewport = useValue(
-		'cursor in viewport',
-		() =>
-			!!cursor && isCursorInViewport(cursor, editor.getViewportPageBounds(), editor.getZoomLevel()),
+	const zoom = useValue(
+		'visible cursor zoom',
+		() => {
+			if (!cursor) return null
+			const zoom = editor.getZoomLevel()
+			return isCursorInViewport(cursor, editor.getViewportPageBounds(), zoom) ? zoom : null
+		},
 		[editor, cursor]
 	)
 
-	if (!cursor) return null
+	if (!cursor || zoom === null || !CollaboratorCursor) return null
 
-	// Off-viewport collaborators show as the canvas-drawn hint arrows
-	// (CollaboratorHintOverlayUtil), which shares this predicate — only the cursor itself is DOM.
-	if (!cursorInViewport) return null
-	if (!CollaboratorCursor) return null
 	return (
 		<CollaboratorCursor
 			className="tl-collaborator__cursor"
 			userId={userId}
 			point={cursor}
 			color={color}
-			zoom={editor.getZoomLevel()}
+			zoom={zoom}
 			name={userName !== 'New User' ? userName : null}
 			chatMessage={chatMessage ?? ''}
 		/>
