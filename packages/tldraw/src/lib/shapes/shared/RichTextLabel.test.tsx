@@ -6,31 +6,30 @@ import { Tldraw } from '../../Tldraw'
 it('preserves label content across tool and selection changes until the text changes', async () => {
 	const { editor, rendered } = await renderTldrawComponentWithEditor(
 		(onMount) => <Tldraw hideUi onMount={onMount} />,
-		{ waitForPatterns: false }
+		{ waitForPatterns: true }
 	)
 	const id = createShapeId()
 	act(() => {
 		editor.createShape({ type: 'geo', id, props: { richText: toRichText('original') } })
 	})
-	const label = rendered.container.querySelector(`[data-shape-id="${id}"] .tl-rich-text`)!
-	const paragraph = label.querySelector('p')!
-	expect(paragraph.textContent).toBe('original')
+	const selector = `[data-shape-id="${id}"] .tl-rich-text p`
+	const paragraph = await rendered.findByText('original', { selector })
 
 	act(() => {
 		editor.setCurrentTool('hand')
 	})
-	expect(label.querySelector('p')).toBe(paragraph)
+	expect(rendered.getByText('original', { selector })).toBe(paragraph)
 	expect(editor.getContainer().hasAttribute('data-select-tool-active')).toBe(false)
 
 	act(() => {
 		editor.setCurrentTool('select')
 		editor.select(id)
 	})
-	expect(label.querySelector('p')).toBe(paragraph)
+	expect(rendered.getByText('original', { selector })).toBe(paragraph)
 	expect(editor.getContainer().hasAttribute('data-select-tool-active')).toBe(true)
 
 	act(() => {
 		editor.updateShape({ type: 'geo', id, props: { richText: toRichText('updated') } })
 	})
-	expect(label.textContent).toBe('updated')
+	expect(rendered.getByText('updated', { selector })).toBeTruthy()
 })
