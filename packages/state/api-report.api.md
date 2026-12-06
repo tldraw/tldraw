@@ -39,11 +39,11 @@ export interface AtomOptions<Value, Diff> {
 export interface Child {
     __debug_ancestor_epochs__: Map<Signal<any, any>, number> | null;
     isActivelyListening: boolean;
+    readonly isAttaching?: boolean;
     lastTraversedEpoch: number;
     readonly name: string;
     readonly parentEpochs: number[];
     readonly parents: Signal<any, any>[];
-    readonly parentSet: ArraySet<Signal<any, any>>;
 }
 
 // @public
@@ -53,8 +53,6 @@ export interface Computed<Value, Diff = unknown> extends Signal<Value, Diff> {
     readonly parentEpochs: number[];
     // @internal (undocumented)
     readonly parents: Signal<any, any>[];
-    // @internal (undocumented)
-    readonly parentSet: ArraySet<Signal<any, any>>;
 }
 
 // @public
@@ -105,8 +103,6 @@ export interface EffectScheduler<Result> {
     readonly parentEpochs: number[];
     // @internal (undocumented)
     readonly parents: Signal<any, any>[];
-    // @internal (undocumented)
-    readonly parentSet: ArraySet<Signal<any, any>>;
     readonly scheduleCount: number;
     // @internal (undocumented)
     scheduleEffect(): void;

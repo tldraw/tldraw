@@ -143,16 +143,10 @@ export interface Child {
 	 */
 	lastTraversedEpoch: number
 
-	/**
-	 * Set of parent signals that this child depends on.
-	 * Used for efficient lookup and cleanup operations.
-	 */
-	readonly parentSet: ArraySet<Signal<any, any>>
+	/** A restarting effect can run before all of its previous subscriptions are restored. */
+	readonly isAttaching?: boolean
 
-	/**
-	 * Array of parent signals that this child depends on.
-	 * Maintained in parallel with parentSet for ordered access.
-	 */
+	/** Distinct dependencies in first-read order. */
 	readonly parents: Signal<any, any>[]
 
 	/**

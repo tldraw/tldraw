@@ -2,10 +2,15 @@ import { attach, detach, singleton } from './helpers'
 import { isComputed } from './isComputed'
 import type { Child, Signal } from './types'
 
+// Scan short prefixes directly before spending an allocation on a membership index.
+const LINEAR_SEARCH_LIMIT = 8
+
 class CaptureStackFrame {
 	offset = 0
 
-	maybeRemoved?: Signal<any>[]
+	duplicate?: Signal<any>
+	displaced?: Signal<any>[]
+	seen?: Set<Signal<any>>
 
 	constructor(
 		public readonly below: CaptureStackFrame | null,
@@ -52,9 +57,8 @@ export function unsafe__withoutCapture<T>(fn: () => T): T {
  * Begins capturing parent signal dependencies for the given child signal.
  *
  * This function initiates a capture session where any signal accessed via `.get()`
- * will be automatically registered as a dependency of the child signal. It sets up
- * the capture stack frame and clears the existing parent set to prepare for fresh
- * dependency tracking.
+ * will be automatically registered as a dependency of the child signal. The previous
+ * parent order stays available until reads diverge.
  *
  * @param child - The child signal (computed or effect) that will capture dependencies
  *
@@ -77,7 +81,6 @@ export function startCapturingParents(child: Child) {
 		}
 		logChangedAncestors(child, previousAncestorEpochs)
 	}
-	child.parentSet.clear()
 }
 
 /**
@@ -100,26 +103,24 @@ export function startCapturingParents(child: Child) {
 export function stopCapturingParents() {
 	const frame = inst.stack!
 	inst.stack = frame.below
-	const { child, offset, maybeRemoved } = frame
+	const { child, offset, displaced } = frame
+	const { parents } = child
 
-	if (offset < child.parents.length) {
-		for (let i = offset; i < child.parents.length; i++) {
-			const maybeRemovedParent = child.parents[i]
-			if (!child.parentSet.has(maybeRemovedParent)) {
-				detach(maybeRemovedParent, child)
-			}
+	// Until a slot is overwritten, the captured prefix and the unused suffix
+	// are disjoint. After a reorder either list can contain a retained parent.
+	if (offset < parents.length) {
+		for (let i = offset; i < parents.length; i++) {
+			if (!displaced || !hasCaptured(frame, parents[i])) detach(parents[i], child)
 		}
-
-		child.parents.length = offset
+		parents.length = offset
 		child.parentEpochs.length = offset
 	}
-
-	if (maybeRemoved) {
-		for (let i = 0; i < maybeRemoved.length; i++) {
-			const maybeRemovedParent = maybeRemoved[i]
-			if (!child.parentSet.has(maybeRemovedParent)) {
-				detach(maybeRemovedParent, child)
-			}
+	if (displaced) {
+		// A stop during capture only saw the current slots. A displaced
+		// parent may still hold the child even if it was read again later.
+		const active = child.isActivelyListening
+		for (const parent of displaced) {
+			if (!active || !hasCaptured(frame, parent)) detach(parent, child)
 		}
 	}
 
@@ -128,57 +129,64 @@ export function stopCapturingParents() {
 	}
 }
 
+function hasCaptured(frame: CaptureStackFrame, parent: Signal<any>): boolean {
+	if (frame.seen) return frame.seen.has(parent)
+	for (let i = 0; i < frame.offset; i++) {
+		if (frame.child.parents[i] === parent) return true
+	}
+	return false
+}
+
+// Called only when the next slot cannot be reused. Once we have an index,
+// record new reads here too, so each lookup needs a single Set operation.
+function isDuplicate(frame: CaptureStackFrame, parent: Signal<any>) {
+	const { parents } = frame.child
+	const { offset } = frame
+	if (frame.duplicate === parent || (offset > 0 && parents[offset - 1] === parent)) return true
+
+	if (!frame.seen) {
+		// A loop may read the same signal between distinct inputs. Once found,
+		// it stays in the captured prefix for the lifetime of this frame.
+		// Allow one wide scan. A miss builds the index immediately. After a hit,
+		// the next unfamiliar read builds it without another wide scan.
+		if ((offset < LINEAR_SEARCH_LIMIT || !frame.duplicate) && hasCaptured(frame, parent)) {
+			frame.duplicate = parent
+			return true
+		}
+		if (offset < LINEAR_SEARCH_LIMIT) return false
+		frame.seen = new Set(parents.slice(0, offset))
+	}
+
+	const size = frame.seen.size
+	frame.seen.add(parent)
+	return frame.seen.size === size
+}
+
 /**
- * Conditionally captures a signal as a parent dependency during an active capture session.
- *
- * This function is called whenever a signal's `.get()` method is invoked during a
- * capture session. It checks if the signal should be added as a dependency and manages
- * the parent-child relationship in the reactive graph. The function handles deduplication,
- * attachment/detachment, and tracks changes in dependency order.
- *
- * Note: This must be called after the parent signal is up to date.
- *
- * @param p - The signal that might be captured as a parent dependency
- *
- * @example
- * ```ts
- * // This is called internally when you do:
- * const value = someAtom.get() // maybeCaptureParent(someAtom) is called
- * ```
+ * Record a dependency after bringing the parent up to date. Until we overwrite
+ * a slot, a match proves this is the first read of that parent in this frame.
+ * A live child already has the reverse edge unless it is partway through attach.
  *
  * @internal
  */
-export function maybeCaptureParent(p: Signal<any, any>) {
-	const stack = inst.stack
-	if (!stack) return
-	const { child } = stack
+export function maybeCaptureParent(parent: Signal<any>) {
+	const frame = inst.stack
+	if (!frame) return
+	const { child, offset } = frame
+	const previous = child.parents[offset]
 
-	// Checking `has` first would scan the same dependencies twice.
-	if (!child.parentSet.add(p)) {
-		return
-	}
-
-	if (child.isActivelyListening) {
-		attach(p, child)
-	}
-
-	// Parents are recorded in deref order. If the slot at this offset held a different parent
-	// last run, that parent may have moved later in the order or been dropped; only
-	// stopCapturingParents can tell, so remember it for then.
-	if (stack.offset < child.parents.length) {
-		const maybeRemovedParent = child.parents[stack.offset]
-		if (maybeRemovedParent !== p) {
-			if (!stack.maybeRemoved) {
-				stack.maybeRemoved = [maybeRemovedParent]
-			} else {
-				stack.maybeRemoved.push(maybeRemovedParent)
-			}
+	if (previous === parent && !frame.displaced && !child.isAttaching) {
+		frame.seen?.add(parent)
+	} else {
+		if (isDuplicate(frame, parent)) return
+		if (child.isActivelyListening) attach(parent, child)
+		if (previous !== parent) {
+			if (previous) (frame.displaced ??= []).push(previous)
+			child.parents[offset] = parent
 		}
 	}
-
-	child.parents[stack.offset] = p
-	child.parentEpochs[stack.offset] = p.lastChangedEpoch
-	stack.offset++
+	child.parentEpochs[offset] = parent.lastChangedEpoch
+	frame.offset++
 }
 
 /**

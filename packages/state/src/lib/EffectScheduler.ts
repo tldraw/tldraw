@@ -1,4 +1,3 @@
-import { ArraySet } from './ArraySet'
 import { startCapturingParents, stopCapturingParents } from './capture'
 import { GLOBAL_START_EPOCH } from './constants'
 import { attach, detach, haveParentsChanged, singleton } from './helpers'
@@ -74,7 +73,7 @@ class __EffectScheduler__<Result> implements EffectScheduler<Result> {
 	}
 
 	/** @internal */
-	readonly parentSet = new ArraySet<Signal<any, any>>()
+	isAttaching = false
 	/** @internal */
 	readonly parentEpochs: number[] = []
 	/** @internal */
@@ -144,11 +143,20 @@ class __EffectScheduler__<Result> implements EffectScheduler<Result> {
 	 */
 	attach() {
 		this._isActivelyListening = true
-		for (let i = 0, n = this.parents.length; i < n; i++) {
-			const parent = this.parents[i]
-			// a computed parent may have gone stale while nothing listened; see `attach` in helpers.ts
-			parent.__unsafe__getWithoutCapture(true)
-			attach(parent, this)
+		const n = this.parents.length
+		if (!n) return
+		const wasAttaching = this.isAttaching
+		this.isAttaching = true
+		try {
+			for (let i = 0; i < n && i < this.parents.length && this._isActivelyListening; i++) {
+				const parent = this.parents[i]
+				// Refreshing a stale computed can itself trigger this effect. A
+				// nested capture must attach even matching slots during this loop.
+				parent.__unsafe__getWithoutCapture(true)
+				if (this._isActivelyListening && this.parents[i] === parent) attach(parent, this)
+			}
+		} finally {
+			this.isAttaching = wasAttaching
 		}
 	}
 
@@ -261,9 +269,6 @@ export interface EffectScheduler<Result> {
 	 * @public
 	 */
 	readonly scheduleCount: number
-
-	/** @internal */
-	readonly parentSet: ArraySet<Signal<any, any>>
 
 	/** @internal */
 	readonly parentEpochs: number[]
