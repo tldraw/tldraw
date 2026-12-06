@@ -288,9 +288,7 @@ export class ArrowShapeUtil extends ShapeUtil<TLArrowShape> {
 		let labelGeom
 		if (info.isValid && (isEditing || !isEmptyRichText(shape.props.richText))) {
 			const labelPosition = getArrowLabelPosition(this.editor, shape, isEditing)
-			if (debugFlags.debugGeometry.get()) {
-				debugGeom.push(...labelPosition.debugGeom)
-			}
+			debugGeom.push(...labelPosition.debugGeom)
 			labelGeom = new Rectangle2d({
 				x: labelPosition.box.x,
 				y: labelPosition.box.y,
