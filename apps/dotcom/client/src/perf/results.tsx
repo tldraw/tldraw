@@ -11,7 +11,6 @@ import {
 import { canvasMetrics, direction, fmt, fetchJson, change } from './data'
 import { Trends } from './Trends'
 
-// Each table lists every stat for one interaction and board size.
 function casesFor(scenario: Workload, size: number) {
 	return canvasMetrics.flatMap((metric) =>
 		[false, true].map((open) => ({

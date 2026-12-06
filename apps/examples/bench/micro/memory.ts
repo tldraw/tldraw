@@ -57,6 +57,8 @@ export async function measureMemory(
 			if (single) await check()
 		}
 		for (let i = 0; i < repeat; i++) {
+			// A mutation needs a reset between timing intervals. Profile one interval
+			// so neither the reset nor its allocations enter the memory measurement.
 			if (single) await setup()
 			const heapBefore = await liveHeap(session)
 			await session.send('HeapProfiler.startSampling', {
@@ -70,8 +72,6 @@ export async function measureMemory(
 			if (single) await check()
 			samples.push({ allocatedBytes: allocatedBytes(profile.head), heapBefore, heapAfter })
 		}
-		// A mutation needs a reset between timing intervals. Profile one interval
-		// so neither the reset nor its allocations enter the memory measurement.
 		return { samplingInterval, operationsPerSample: single ?? operationsPerSample, samples }
 	} finally {
 		await fixture.evaluate((fixture) => fixture.dispose())

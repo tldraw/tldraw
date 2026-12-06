@@ -34,10 +34,14 @@ done
 mkdir -p .bench
 log=$(mktemp .bench/nightly.XXXXXX)
 trap 'rm -f "$log"' EXIT
-caffeinate -i pnpm --config.verifyDepsBeforeRun=false bench:micro | tee "$log"
-if [[ "${PERF_PUBLISH:-0}" == 1 ]]; then
- micro_report="$(sed -n 's/^Results //p' "$log" | tail -1)"
- pnpm --config.verifyDepsBeforeRun=false bench:feed "$micro_report" --publish
+# Record the SDK suite separately so a failing canvas suite doesn't republish it every night.
+if [[ ! -f .bench/nightly-inputs-sdk || "$(cat .bench/nightly-inputs-sdk)" != "$inputs" ]]; then
+ caffeinate -i pnpm --config.verifyDepsBeforeRun=false bench:micro | tee "$log"
+ if [[ "${PERF_PUBLISH:-0}" == 1 ]]; then
+  micro_report="$(sed -n 's/^Results //p' "$log" | tail -1)"
+  pnpm --config.verifyDepsBeforeRun=false bench:feed "$micro_report" --publish
+ fi
+ printf '%s\n' "$inputs" > .bench/nightly-inputs-sdk
 fi
 
 caffeinate -i pnpm --config.verifyDepsBeforeRun=false exec tsx apps/examples/bench/run.ts | tee "$log"

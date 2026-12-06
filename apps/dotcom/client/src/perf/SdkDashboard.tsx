@@ -5,8 +5,7 @@ import { chartDate, machineKey, machineLabel, ranges, sameEnvironment, selectRun
 import { capitalize, groupTitle, microCharts, microGroups, reading, sizeLabel } from './micro-data'
 import { MicroMeasurements } from './micro-results'
 import { MicroTrends } from './MicroTrends'
-import { Unavailable } from './PerformancePage'
-import { Shell } from './Shell'
+import { Shell, Unavailable } from './Shell'
 import type { Mode } from './theme'
 
 const priority = ['editor', 'shapes', 'camera', 'state', 'store', 'sync']
@@ -26,7 +25,8 @@ const groupDescriptions: Record<string, string> = {
 export function SdkDashboard({ feed, mode }: { feed: MicroRun[]; mode: Mode }) {
 	const [params, setParams] = useSearchParams()
 	const machine = params.get('machine') ?? ''
-	const catalog = microGroups(feed.filter((r) => !machine || machineKey(r) === machine))
+	const onMachine = feed.filter((r) => !machine || machineKey(r) === machine)
+	const catalog = microGroups(onMachine)
 	const rank = (k: string) => (priority.includes(k) ? priority.indexOf(k) : priority.length)
 	const categories = [...catalog.keys()].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))
 	const requested = params.get('group') ?? ''
@@ -42,8 +42,17 @@ export function SdkDashboard({ feed, mode }: { feed: MicroRun[]; mode: Mode }) {
 	const measure: MicroMetric = quantity === 'allocated' || quantity === 'heap' ? quantity : 'time'
 	const has = (m: MicroMetric) => (r: MicroRun) =>
 		shown.some((line) => reading(r, line.key, m) !== undefined)
-	const noMemory = measure !== 'time' && !feed.some(has(measure))
-	const selected = selectRuns(feed, params, has(noMemory ? 'time' : measure))
+	const noMemory = measure !== 'time' && !onMachine.some(has(measure))
+	const include = has(noMemory ? 'time' : measure)
+	let selected = selectRuns(feed, params, include)
+	// A run pinned in another group or measurement may lack these cases. Show the latest
+	// matching run rather than an error, unless the linked run doesn't exist at all.
+	if (!selected && feed.some((r) => r.id === params.get('run') || r.id === params.get('compare'))) {
+		const latest = new URLSearchParams(params)
+		latest.delete('run')
+		latest.delete('compare')
+		selected = selectRuns(feed, latest, include)
+	}
 	if (!selected) return <Unavailable href="/perf?suite=sdk" />
 	const { all, runs, active, other } = selected
 	const range = ranges.find(([id]) => id === params.get('range'))?.[0] ?? 'all'

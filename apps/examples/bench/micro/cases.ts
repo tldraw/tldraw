@@ -209,7 +209,7 @@ register('sync', 'shape', recordCounts, (size) => ({
 				clientClock: clientClock++,
 				diff: Object.fromEntries(original.map((s) => [s.id, ['patch', { x: ['put', s.x + x] }]])),
 			} as TLPushRequest<TLRecord>)
-			if (!sender.flush().pushResults) throw Error('Expected a push result')
+			if (!sender.flush().commits) throw Error('Expected the push to commit')
 			return listener.flush().patched
 		})
 	}),
@@ -244,20 +244,25 @@ function syncRoom(editor: Editor) {
 					socket.isOpen = false
 				},
 				flush() {
-					// Data messages after the first are debounced on a timer that never
-					// fires inside a synchronous batch, so flush them as a server tick would.
+					// The room sends the first data message at once and starts a debounce timer.
+					// _flushDataMessages doesn't clear it, so without this every push would
+					// leave a pending timer behind and inflate both time and allocations.
+					const session = room.sessions.get(sessionId)
+					if (session && 'debounceTimer' in session && session.debounceTimer) {
+						clearTimeout(session.debounceTimer)
+					}
 					room._flushDataMessages(sessionId)
 					let patched = 0
-					let pushResults = 0
+					let commits = 0
 					for (const json of sent) {
 						const message = JSON.parse(json)
 						for (const m of message.type === 'data' ? message.data : [message]) {
 							if (m.type === 'patch') patched += Object.keys(m.diff).length
-							if (m.type === 'push_result') pushResults++
+							if (m.type === 'push_result' && m.action === 'commit') commits++
 						}
 					}
 					sent = []
-					return { patched, pushResults }
+					return { patched, commits }
 				},
 			}
 			room.handleNewSession({ sessionId, socket, meta: undefined, isReadonly: false })

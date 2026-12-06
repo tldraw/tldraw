@@ -462,14 +462,9 @@ body.perf-page.tl-container #root {
 	.spread-note {
 		color: var(--tl-color-text-1);
 	}
-	/* Microbenchmark charts draw a line per input size rather than per minimap state. */
 	.micro {
 		.trend-summary {
-			display: flex;
-			flex-wrap: wrap;
-			justify-content: space-between;
 			gap: 6px;
-			font-size: 12px;
 			color: var(--tl-color-text-1);
 		}
 		.chart-heading {
@@ -486,7 +481,6 @@ body.perf-page.tl-container #root {
 		}
 		article svg[role='slider'] {
 			margin: 12px 0;
-			cursor: crosshair;
 		}
 		[data-series='0'] {
 			--series: var(--tl-color-success);

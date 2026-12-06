@@ -34,20 +34,9 @@ import {
 import { Microbenchmarks } from './Microbenchmarks'
 import { Charts, Measurements } from './results'
 import { SdkDashboard } from './SdkDashboard'
-import { Shell } from './Shell'
+import { Shell, Unavailable } from './Shell'
 import { useMode, type Mode } from './theme'
 import './perf.css'
-
-export function Unavailable({ href }: { href: string }) {
-	return (
-		<div className="status">
-			<p>
-				A linked run is unavailable. <a href={href}>View the latest run</a>
-			</p>
-			<TlaButton onClick={() => location.reload()}>Try again</TlaButton>
-		</div>
-	)
-}
 
 function CanvasDashboard({ feed, mode }: { feed: Run[]; mode: Mode }) {
 	const [params, setParams] = useSearchParams()

@@ -82,7 +82,6 @@ export function sameEnvironment(a: BenchmarkRun, b: BenchmarkRun) {
 }
 
 // Historical builds share the timeline with recorded runs, plotted at their commit date.
-// Every machine is shown until a link or the machine menu narrows it.
 export function selectRuns<T extends BenchmarkRun>(
 	feed: T[],
 	params: URLSearchParams,

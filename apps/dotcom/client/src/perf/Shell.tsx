@@ -1,6 +1,7 @@
 import { Dialog } from 'radix-ui'
 import { useState, type ReactNode } from 'react'
 import type { BenchmarkRun } from '../../../../../internal/shared/perf'
+import { TlaButton } from '../tla/components/TlaButton/TlaButton'
 import { TlaIcon } from '../tla/components/TlaIcon/TlaIcon'
 import { TlaSidebarWorkspaceLink } from '../tla/components/TlaSidebar/components/TlaSidebarWorkspaceLink'
 import { CopyLink, Menu, Popup, RunDetails, ThemeToggle } from './controls'
@@ -8,14 +9,24 @@ import { machineKey, machineLabel } from './data'
 import type { Mode } from './theme'
 import sidebar from '../tla/components/TlaSidebar/sidebar.module.css'
 
-export type Suite = 'canvas' | 'sdk'
+type Suite = 'canvas' | 'sdk'
 
-export interface Section {
+interface Section {
 	title: string
 	items: [string, string][]
 }
 
-// The sidebar, header and run picker shared by the canvas and SDK dashboards.
+export function Unavailable({ href }: { href: string }) {
+	return (
+		<div className="status">
+			<p>
+				A linked run is unavailable. <a href={href}>View the latest run</a>
+			</p>
+			<TlaButton onClick={() => location.reload()}>Try again</TlaButton>
+		</div>
+	)
+}
+
 export function Shell({
 	suite,
 	mode,

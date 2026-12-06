@@ -24,7 +24,7 @@ Each run saves individual samples, environment and revision locally in `.bench/<
 
 Use `pnpm bench:micro --filter shapes` for batches of 10, 500 and 1,000 rectangles. Each sample times one create, move, resize, delete, undo or redo. Resize doubles the combined bounds in one transaction. Undo and redo apply to a deletion. The runner restores the inputs before each sample and checks the resulting geometry afterwards.
 
-Use `pnpm bench:micro --filter sync` for 1 to 10,000 changed shapes. The diff case builds the network diff a client sends for a store change. The room case pushes that change from one session to an in-memory room and broadcasts it to a second session, including JSON serialization of every message. The room's debounce timer can't fire inside a batch, so each push is followed by a flush, as on a server tick.
+Use `pnpm bench:micro --filter sync` for 1 to 10,000 changed shapes. The diff case builds the network diff a client sends for a store change. The room case pushes that change from one session to an in-memory room and broadcasts it to a second session, including JSON serialization of every message. Each push is flushed before the next, so the case measures one push and its broadcast without the room's debounce timer.
 
 Use `pnpm bench:micro --filter camera` to pan and zoom across fixed scenes of 100, 1,000 and 3,500 shapes. Each sample follows a 60-step path in a 1,280 × 720 viewport. Every step sets the camera, resolves culling and reads the rendering list. Results are per step. No React canvas is mounted, so input scheduling, painting and rasterization are excluded.
 
@@ -79,7 +79,7 @@ Choose **SDK microbenchmarks** in the sidebar, or open `/perf?suite=sdk`, for th
 
 Both suites compare against the previous run with a matching environment by default. Use **Compare with** to choose a different reference. Press ⌘/ or Ctrl+/, or use the button in the header, to switch between light and dark mode. The dashboard remembers the choice separately from the editor's theme.
 
-Development and preview servers combine the local history in `.bench/public` with published runs from the CDN, counting each run ID once. Local runs remain available if the CDN is offline. Nothing is uploaded by viewing the dashboard.
+After a full canvas run, run `pnpm bench:feed .bench/<timestamp>/working.json` from the repository root to add it to the local dashboard. Development and preview servers combine the local history in `.bench/public` with published runs from the CDN, counting each run ID once. Local runs remain available if the CDN is offline. Nothing is uploaded by viewing the dashboard.
 
 The machine filter starts on **All machines** and applies to the run pickers and the history charts. Each runner stores a random ID in `~/.config/tldraw/benchmark-machine-id`. Keep this file across checkouts and leave it out of machine images. Runs from before machine IDs are grouped by CPU and marked **CPU only**. The feed includes the ID, CPU model, logical CPU count, memory, OS, Chrome version and viewport. It omits hostnames and serial numbers.
 
