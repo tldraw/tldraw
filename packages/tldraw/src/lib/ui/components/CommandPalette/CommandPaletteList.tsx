@@ -1,4 +1,4 @@
-import { RefObject, useLayoutEffect, useRef } from 'react'
+import { memo, RefObject, useLayoutEffect, useRef } from 'react'
 import { useDirection } from '../../hooks/useTranslation/useTranslation'
 import { TldrawUiIcon } from '../primitives/TldrawUiIcon'
 import { TldrawUiKbd } from '../primitives/TldrawUiKbd'
@@ -48,11 +48,12 @@ export function CommandPaletteList({
 					key={row.key}
 					id={getCommandPaletteOptionId(listboxId, index)}
 					row={row}
+					index={index}
 					isActive={index === activeIndex}
 					rScrollToActive={rScrollToActive}
-					onHover={() => onHover(index)}
+					onHover={onHover}
 					onLeave={onLeave}
-					onRun={() => onRun(row)}
+					onRun={onRun}
 				/>
 			)
 		})
@@ -76,8 +77,9 @@ export function CommandPaletteList({
 	})
 }
 
-function CommandPaletteRowView({
+const CommandPaletteRowView = memo(function CommandPaletteRowView({
 	id,
+	index,
 	row,
 	isActive,
 	rScrollToActive,
@@ -86,12 +88,13 @@ function CommandPaletteRowView({
 	onRun,
 }: {
 	id: string
+	index: number
 	row: SelectableRow
 	isActive: boolean
 	rScrollToActive: RefObject<boolean>
-	onHover(): void
+	onHover(index: number): void
 	onLeave(): void
-	onRun(): void
+	onRun(row: SelectableRow): void
 }) {
 	const dir = useDirection()
 	const rRow = useRef<HTMLDivElement>(null)
@@ -99,6 +102,8 @@ function CommandPaletteRowView({
 		if (isActive && rScrollToActive.current) rRow.current?.scrollIntoView?.({ block: 'nearest' })
 	}, [isActive, rScrollToActive])
 
+	const handleHover = () => onHover(index)
+	const handleRun = () => onRun(row)
 	const mark = getMark(row)
 	// Like menu checkbox items, only checkable rows lead with a check. Decorative: the row's
 	// aria-checked carries the state.
@@ -116,9 +121,9 @@ function CommandPaletteRowView({
 				data-highlighted={isActive || undefined}
 				data-testid={`command-palette.submenu.${row.submenu.label}`}
 				className="tlui-command-palette__item"
-				onPointerMove={onHover}
+				onPointerMove={handleHover}
 				onPointerLeave={onLeave}
-				onClick={onRun}
+				onClick={handleRun}
 			>
 				<span className="tlui-command-palette__row">
 					<span className="tlui-command-palette__label">{row.submenu.label}</span>
@@ -146,9 +151,9 @@ function CommandPaletteRowView({
 			data-testid={`command-palette.${row.recent ? 'recent' : 'item'}.${entry.id}`}
 			className="tlui-command-palette__item"
 			// Like a disabled menu row, it takes no highlight, so hovering it drops the last one.
-			onPointerMove={entry.disabled ? onLeave : onHover}
+			onPointerMove={entry.disabled ? onLeave : handleHover}
 			onPointerLeave={onLeave}
-			onClick={onRun}
+			onClick={handleRun}
 		>
 			<span className="tlui-command-palette__row">
 				{row.icon ? <TldrawUiIcon aria-hidden="true" label="" icon={row.icon} small /> : checkSlot}
@@ -160,4 +165,4 @@ function CommandPaletteRowView({
 			</span>
 		</div>
 	)
-}
+})
