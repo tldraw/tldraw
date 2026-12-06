@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from 'vitest'
-import { ArraySet } from '../ArraySet'
 import { atom } from '../Atom'
 import { reactor } from '../EffectScheduler'
 import { attach, detach, equals, haveParentsChanged, singleton } from '../helpers'
@@ -11,7 +10,6 @@ import { Child } from '../types'
 const makeChild = (): Child => ({
 	parents: [],
 	parentEpochs: [],
-	parentSet: new ArraySet(),
 	name: 'test-child',
 	lastTraversedEpoch: 0,
 	isActivelyListening: true,

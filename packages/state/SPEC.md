@@ -49,7 +49,7 @@ Sections marked **internal** describe supporting machinery (`ArraySet`, `History
 - **CAP5** `unsafe__withoutCapture(fn)` runs `fn` with capture disabled and restores the previous capture context afterwards, even if `fn` throws. Signals dereferenced inside it do not become parents, and changes to them alone do not re-run the enclosing computed/effect.
 - **CAP6** Dereferencing a signal outside any capture context is allowed and captures nothing.
 - **CAP7** (internal) Liveness propagates transitively: when an actively-listening child captures a computed parent, that computed attaches to its own parents, recursively. Conversely, when a computed loses its last child it detaches from its own parents, recursively. A signal's `children` set is empty whenever nothing is actively listening downstream.
-- **CAP8** (internal) `startCapturingParents`/`stopCapturingParents`/`maybeCaptureParent` reuse the child's existing `parents`/`parentEpochs` arrays (no reallocation), shrinking them in place when fewer parents are captured, and recording capture order as dereferenced.
+- **CAP8** (internal) `startCapturingParents`/`stopCapturingParents`/`maybeCaptureParent` reuse the child's existing `parents`/`parentEpochs` arrays (no reallocation), shrinking them in place when fewer parents are captured, and recording capture order as dereferenced. A matching prefix can reuse its existing subscriptions while the child stays active. Repeated reads must preserve the epoch of the first read. During reattachment, a refresh can run the effect before all of its previous subscriptions have been restored.
 
 ## 6. Computed signals (C)
 
