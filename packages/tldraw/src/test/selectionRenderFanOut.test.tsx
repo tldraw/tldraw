@@ -1,5 +1,6 @@
 import { act } from '@testing-library/react'
 import { TLNoteShape, TLShapeId, TLTextShape, createShapeId, toRichText } from '@tldraw/editor'
+import { vi } from 'vitest'
 import { NoteShapeUtil } from '../lib/shapes/note/NoteShapeUtil'
 import { TextShapeUtil } from '../lib/shapes/text/TextShapeUtil'
 import { Tldraw } from '../lib/Tldraw'
@@ -71,4 +72,43 @@ describe.each(['text', 'note'] as const)('%s shapes on selection change', (type)
 
 		expect(rendersDuring(() => editor.select(geoB))).toEqual({})
 	})
+})
+
+it('only renders a group when its outline changes', async () => {
+	const { editor, rendered } = await renderTldrawComponentWithEditor(
+		(onMount) => <Tldraw onMount={onMount} />,
+		{ waitForPatterns: false }
+	)
+	const group = createShapeId('group')
+	const other = createShapeId('other')
+	act(() => {
+		editor.createShapes(ids.map((id, i) => ({ id, type: 'geo', x: i * 100 })))
+		editor.groupShapes(ids.slice(0, 2), { groupId: group, select: false })
+		editor.groupShapes(ids.slice(2, 4), { groupId: other, select: false })
+	})
+	const renderGroup = vi.spyOn(editor.getShapeUtil('group'), 'component')
+	try {
+		act(() => {
+			editor.setHoveredShape(ids[4])
+			editor.select(ids[5])
+			editor.setErasingShapes([ids[4]])
+		})
+		expect(renderGroup).not.toHaveBeenCalled()
+
+		const outline = () => rendered.container.querySelector(`[data-shape-id="${group}"] .tl-group`)
+		act(() => {
+			editor.setFocusedGroup(group)
+		})
+		expect(outline()).not.toBeNull()
+		act(() => {
+			editor.setHintingShapes([other])
+		})
+		expect(outline()).toBeNull()
+		act(() => {
+			editor.setErasingShapes([group])
+		})
+		expect(outline()).not.toBeNull()
+	} finally {
+		renderGroup.mockRestore()
+	}
 })
