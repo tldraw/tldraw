@@ -679,6 +679,24 @@ describe('frame shapes', () => {
 		})
 	})
 
+	it('allows snapping to siblings when the parent frame opts out of snapping', () => {
+		const frameId = createShapeId()
+		const childId = createShapeId()
+		const siblingId = createShapeId()
+		editor.createShapes([
+			{ id: frameId, type: 'frame', props: { w: 400, h: 200 } },
+			{ id: childId, type: 'geo', parentId: frameId, x: 20, y: 20 },
+			{ id: siblingId, type: 'geo', parentId: frameId, x: 200, y: 20 },
+		])
+		const canSnap = vi.spyOn(editor.getShapeUtil('frame'), 'canSnap').mockReturnValue(false)
+		try {
+			editor.select(childId)
+			expect(editor.snaps.getSnappableShapes()).toEqual(new Set([siblingId]))
+		} finally {
+			canSnap.mockRestore()
+		}
+	})
+
 	it('children of a frame will not snap to shapes outside the frame', () => {
 		editor.setCurrentTool('frame')
 		editor.pointerDown(100, 100).pointerMove(200, 200).pointerUp(200, 200)
