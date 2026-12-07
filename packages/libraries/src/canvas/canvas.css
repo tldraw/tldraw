@@ -285,10 +285,6 @@
 	margin-inline-start: calc(var(--tlui-libraries-section-depth, 0) * 12px);
 }
 
-.tlui-libraries-section[data-drop-target] {
-	background: var(--tl-color-muted-2);
-}
-
 /* Over the sticky header, which paints above the section's own outline. */
 .tlui-libraries-section[data-drop-target]::after {
 	content: '';
