@@ -15,6 +15,7 @@ import { writeDataPoint } from '../../utils/analytics'
 import { base64ToArrayBuffer } from '../../utils/base64'
 import { readRequestColo } from '../../utils/connectRouting'
 import { getRoomDurableObject } from '../../utils/durableObjects'
+import { canUseLibraries } from '../../utils/featureFlags'
 import { getPublicOrigin } from '../../utils/getPublicOrigin'
 import { sha256 } from '../../utils/hash'
 import { getAdminEmail, hasReadAccessToFile } from '../../utils/tla/getAuth'
@@ -30,6 +31,9 @@ import {
 	CommentTarget,
 	CLUSTER_SCREENSHOT_TOOL_NAME,
 	CREATE_BOARD_TOOL_NAME,
+	LIBRARY_ITEMS_TOOL_NAME,
+	LIBRARY_NOT_FOUND_MESSAGE,
+	LIST_LIBRARIES_TOOL_NAME,
 	LIST_WORKSPACES_TOOL_NAME,
 	MCP_SERVER_INFO,
 	getMcpServerInstructions,
@@ -73,7 +77,11 @@ import {
 	getTextMentionIds,
 	getToolDefinitions,
 	getWrittenCommentResult,
+	getLibraryItemsResult,
+	getLibraryListResult,
 	getWorkspaceListResult,
+	LIBRARY_ITEMS_PAGE_SIZE,
+	parseLibraryItemsInput,
 	parseApplyOpsInput,
 	parseBoardInfoInput,
 	parseBoardUsersInput,
@@ -98,10 +106,12 @@ import {
 } from './boardTools'
 import { createBoardForUser } from './createBoard'
 import { compareMeasureInShadow } from './headlessShadow'
+import { listLibrariesForUser, listLibraryItemsForUser } from './listLibraries'
 import { listWorkspacesForUser } from './listWorkspaces'
 import { McpAuthRefusal, authenticateMcpRequest } from './mcpAuth'
 import { feedbackErrorContext, isMcpFeedbackConfigured, sendMcpFeedback } from './mcpFeedback'
 import { addImageForUser, createImageUpload } from './mcpImages'
+import { getInsertedItemIds, loadInsertedLibraryItems } from './mcpLibraryItems'
 import {
 	PUBLISHED_BOARD_FAILURE,
 	TabRenderContext,
@@ -550,6 +560,8 @@ const TOOL_HANDLERS = new Map<
 		MOVE_PAGE_TOOL_NAME,
 		pageEditTool(parseMovePageInput, ({ page, position }) => ({ kind: 'move', page, position })),
 	],
+	[LIST_LIBRARIES_TOOL_NAME, callListLibrariesTool],
+	[LIBRARY_ITEMS_TOOL_NAME, callLibraryItemsTool],
 ])
 
 export async function mcpServer(
@@ -910,6 +922,76 @@ async function callListWorkspacesTool(
 			extras: {},
 			summary: 'Could not list workspaces',
 			// A Postgres failure, like search_boards'; see the note there.
+			recordAs: () => 'board_lookup_error',
+		})
+	}
+}
+
+const LIBRARIES_UNAVAILABLE_MESSAGE = 'Libraries are not available for this account yet.'
+
+async function callListLibrariesTool(
+	argumentsValue: unknown,
+	request: Request,
+	env: Environment,
+	userId: string,
+	ctx?: ExecutionContext
+) {
+	const parsed = parseToolInput(() => parseListWorkspacesInput(argumentsValue))
+	if (!parsed.ok) return parsed.result
+
+	try {
+		if (!(await canUseLibraries(env, userId))) {
+			return toolError(LIBRARIES_UNAVAILABLE_MESSAGE, 'libraries_disabled')
+		}
+		const refusal = await checkSearchRateLimit(env, userId, mcpTelemetryWriter(env))
+		if (refusal) return refusal
+
+		return getLibraryListResult(await listLibrariesForUser(env, userId))
+	} catch (error) {
+		return toolFailure(error, {
+			env,
+			request,
+			ctx,
+			surface: 'mcp_library_list',
+			extras: {},
+			summary: 'Could not list libraries',
+			recordAs: () => 'board_lookup_error',
+		})
+	}
+}
+
+async function callLibraryItemsTool(
+	argumentsValue: unknown,
+	request: Request,
+	env: Environment,
+	userId: string,
+	ctx?: ExecutionContext
+) {
+	const parsed = parseToolInput(() => parseLibraryItemsInput(argumentsValue))
+	if (!parsed.ok) return parsed.result
+	const input = parsed.input
+
+	try {
+		if (!(await canUseLibraries(env, userId))) {
+			return toolError(LIBRARIES_UNAVAILABLE_MESSAGE, 'libraries_disabled')
+		}
+		const refusal = await checkSearchRateLimit(env, userId, mcpTelemetryWriter(env))
+		if (refusal) return refusal
+
+		const page = await listLibraryItemsForUser(env, userId, input.libraryId, {
+			afterIndex: input.cursor,
+			limit: LIBRARY_ITEMS_PAGE_SIZE,
+		})
+		if (!page) return toolError(LIBRARY_NOT_FOUND_MESSAGE, 'library_not_found')
+		return getLibraryItemsResult(page.library, page.items)
+	} catch (error) {
+		return toolFailure(error, {
+			env,
+			request,
+			ctx,
+			surface: 'mcp_library_list',
+			extras: { libraryId: input.libraryId, paged: input.cursor !== null },
+			summary: 'Could not list the library’s items',
 			recordAs: () => 'board_lookup_error',
 		})
 	}
@@ -1780,6 +1862,9 @@ async function callApplyOpsTool(
 		const refusal = await refuseUnlessFile(env, input.boardId, userId)
 		if (refusal) return refusal.result
 
+		const loaded = await loadInsertedLibraryItems(env, userId, getInsertedItemIds(input.ops))
+		if (!loaded.ok) return toolError(loaded.message, 'invalid_input')
+
 		const applied = await applyOpsInOpenTab(
 			env,
 			input.boardId,
@@ -1792,6 +1877,7 @@ async function callApplyOpsTool(
 					runId: input.runId ?? undefined,
 					batchKey: input.batchKey ?? undefined,
 				},
+				libraryItems: loaded.items,
 			},
 			tabContext(request, ctx, APPLY_OPS_TOOL_NAME)
 		)

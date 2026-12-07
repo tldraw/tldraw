@@ -1,3 +1,4 @@
+import type { TLContent } from 'tldraw'
 import { z } from 'zod'
 
 // Zod decides whether to compile validators with `new Function` when a schema is created. In local dev
@@ -115,6 +116,8 @@ export interface NewSubject {
 const Relation = z.enum(['above', 'below', 'left_of', 'right_of', 'inside', 'centered_on'])
 const Align = z.enum(['start', 'center', 'end'])
 const TargetOrPoint = z.union([RefSchema, z.strictObject({ point: PointSchema })])
+// As clients pick library item ids; see isClientPickedId in the sync worker.
+const LibraryItemIdSchema = z.string().regex(/^[A-Za-z0-9_-]{21}$/)
 
 export const CanvasOpSchema = z.discriminatedUnion('op', [
 	z.strictObject({ op: z.literal('path'), ...PathFields }),
@@ -212,6 +215,15 @@ export const CanvasOpSchema = z.discriminatedUnion('op', [
 		targets: RefListSchema,
 		keepNear: z.array(RefSchema).max(200).optional(),
 		maxDistance: z.number().positive().max(2000).optional(),
+	}),
+	z.strictObject({
+		op: z.literal('insert'),
+		item: LibraryItemIdSchema,
+		at: PointSchema.optional(),
+		relation: Relation.optional(),
+		target: RefSchema.optional(),
+		gap: gap.optional(),
+		align: Align.optional(),
 	}),
 	z.strictObject({
 		op: z.literal('resize'),
@@ -354,3 +366,5 @@ export type CanvasAction =
 	  } & StyleFields &
 			TextStyleFields)
 	| { type: 'delete_shapes'; shapeIds: string[] }
+	// Content the worker loaded for an insert op; never from the sender.
+	| { type: 'put_content'; content: TLContent; x: number; y: number }

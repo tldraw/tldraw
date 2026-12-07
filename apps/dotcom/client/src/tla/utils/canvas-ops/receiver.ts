@@ -1,4 +1,5 @@
-import type { Editor } from 'tldraw'
+import { parseLibraryItemContent } from '@tldraw/libraries'
+import type { Editor, TLContent } from 'tldraw'
 import { applyOps } from './ops'
 import { AttributionSchema, OpsBatchSchema, type ApplyOpsResult } from './schema'
 
@@ -8,9 +9,23 @@ import { AttributionSchema, OpsBatchSchema, type ApplyOpsResult } from './schema
  */
 export function createCanvasOpsReceiver(editor: Editor) {
 	return {
-		applyBatch(batch: unknown, attribution?: unknown): ApplyOpsResult {
+		applyBatch(batch: unknown, attribution?: unknown, libraryItems?: unknown): ApplyOpsResult {
 			const { ops } = OpsBatchSchema.parse(batch)
-			return applyOps(editor, ops, AttributionSchema.parse(attribution ?? {}))
+			return applyOps(
+				editor,
+				ops,
+				AttributionSchema.parse(attribution ?? {}),
+				parseLibraryItems(libraryItems)
+			)
 		},
 	}
+}
+
+function parseLibraryItems(value: unknown): Map<string, TLContent> {
+	const items = new Map<string, TLContent>()
+	if (!value || typeof value !== 'object') return items
+	for (const [id, item] of Object.entries(value)) {
+		items.set(id, parseLibraryItemContent(item).content)
+	}
+	return items
 }

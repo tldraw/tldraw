@@ -11,6 +11,7 @@ import {
 	ShapeCluster,
 	ShapeMeasurement,
 	TAB_RENDER_MAX_EXPORT_TEXT_SHAPES,
+	TlaLibraryItemThumbnail,
 	can,
 	findMcpPage,
 	getShapeText,
@@ -104,6 +105,9 @@ export const CREATE_PAGE_TOOL_NAME = 'create_page'
 export const RENAME_PAGE_TOOL_NAME = 'rename_page'
 export const DELETE_PAGE_TOOL_NAME = 'delete_page'
 export const MOVE_PAGE_TOOL_NAME = 'move_page'
+// Not in TOOL_NAMES: they read Postgres and are gated on the libraries flag.
+export const LIST_LIBRARIES_TOOL_NAME = 'list_libraries'
+export const LIBRARY_ITEMS_TOOL_NAME = 'get_library_items'
 
 export const TOOL_NAMES = [
 	SEARCH_BOARDS_TOOL_NAME,
@@ -994,6 +998,94 @@ export function getWorkspaceListResult(rows: WorkspaceMembershipRow[], userId: s
 		}))
 		.sort((a, b) => Number(b.personal) - Number(a.personal) || a.name.localeCompare(b.name))
 	return toolJsonResult({ workspaceCount: workspaces.length, workspaces })
+}
+
+/** A library in one of the caller's workspaces, as `listLibraries.ts` reads it. */
+export interface LibraryRow {
+	id: string
+	name: string
+	owningGroupId: string
+	workspaceName: string
+	/** Owned by the caller's own home workspace. */
+	personal: boolean
+	isDefault: boolean
+	itemCount: number
+}
+
+/** An item as `listLibraries.ts` reads it. */
+export interface LibraryItemRow {
+	id: string
+	name: string | null
+	index: string
+	thumbnail: TlaLibraryItemThumbnail | null
+}
+
+export const LIBRARY_ITEMS_PAGE_SIZE = 100
+
+export const LIBRARY_NOT_FOUND_MESSAGE =
+	'No library was found with this id, or this account is not a member of its workspace. Use list_libraries for the ids you can use.'
+
+/** Every library in the caller's workspaces, personal workspace first, then by workspace name. */
+export function getLibraryListResult(rows: LibraryRow[]): ToolResult {
+	const libraries = [...rows]
+		.sort(
+			(a, b) =>
+				Number(b.personal) - Number(a.personal) ||
+				a.workspaceName.localeCompare(b.workspaceName) ||
+				Number(b.isDefault) - Number(a.isDefault) ||
+				a.name.localeCompare(b.name)
+		)
+		.map((row) => ({
+			id: row.id,
+			name: row.name,
+			workspace: row.workspaceName,
+			workspaceId: row.owningGroupId,
+			personal: row.personal,
+			default: row.isDefault,
+			itemCount: row.itemCount,
+		}))
+	return toolJsonResult({ libraryCount: libraries.length, libraries })
+}
+
+export function parseLibraryItemsInput(input: unknown): {
+	libraryId: string
+	cursor: string | null
+} {
+	const value = requireArgumentsObject(input)
+	if (typeof value.libraryId !== 'string' || value.libraryId.length === 0) {
+		throw new Error('libraryId is required: an id from list_libraries')
+	}
+	const cursor = value.cursor
+	if (cursor !== undefined && cursor !== null && (typeof cursor !== 'string' || !cursor)) {
+		throw new Error('cursor must be the nextCursor from a previous result')
+	}
+	return { libraryId: value.libraryId, cursor: cursor ?? null }
+}
+
+/**
+ * A page of items. `rows` holds one more than a page when there is a next page, which is how the
+ * query says so without counting.
+ */
+export function getLibraryItemsResult(
+	library: { id: string; name: string },
+	rows: LibraryItemRow[]
+): ToolResult {
+	const page = rows.slice(0, LIBRARY_ITEMS_PAGE_SIZE)
+	const more = rows.length > LIBRARY_ITEMS_PAGE_SIZE
+	return toolJsonResult({
+		library,
+		items: page.map((row) => ({
+			id: row.id,
+			name: row.name ?? null,
+			thumbnailUrl: getLightThumbnail(row.thumbnail),
+		})),
+		nextCursor: more ? page[page.length - 1].index : null,
+	})
+}
+
+function getLightThumbnail(thumbnail: TlaLibraryItemThumbnail | null) {
+	if (!thumbnail) return null
+	return typeof thumbnail === 'string' ? thumbnail : thumbnail.light
 }
 
 /** A workspace the caller may add boards to, as `createBoard.ts` reads it. */
@@ -2481,7 +2573,46 @@ export function getToolDefinitions(nameMatchingEnabled: boolean) {
 		getSendFeedbackToolDefinition(),
 		getCreateImageUploadToolDefinition(),
 		getAddImageToolDefinition(),
+		getListLibrariesToolDefinition(),
+		getLibraryItemsToolDefinition(),
 	]
+}
+
+function getListLibrariesToolDefinition() {
+	return {
+		name: LIST_LIBRARIES_TOOL_NAME,
+		title: 'List tldraw libraries',
+		description:
+			'List the libraries of reusable shapes in the tldraw.com workspaces this account belongs to, with how many items each holds. Use get_library_items to see a library’s items, and the apply_ops `insert` op to put one on a board.',
+		inputSchema: {
+			type: 'object',
+			additionalProperties: false,
+			properties: {},
+			required: [],
+		},
+		annotations: READ_ONLY_ANNOTATIONS,
+	} as const
+}
+
+function getLibraryItemsToolDefinition() {
+	return {
+		name: LIBRARY_ITEMS_TOOL_NAME,
+		title: 'List a tldraw library’s items',
+		description: `List a library’s items in the order the library shows them, ${LIBRARY_ITEMS_PAGE_SIZE} at a time: each item’s id, name, and a thumbnail image URL. Put an item on a board with the apply_ops \`insert\` op and its id.`,
+		inputSchema: {
+			type: 'object',
+			additionalProperties: false,
+			properties: {
+				libraryId: { type: 'string', description: 'A library id from list_libraries.' },
+				cursor: {
+					type: 'string',
+					description: 'The nextCursor from a previous result. Omit for the first page.',
+				},
+			},
+			required: ['libraryId'],
+		},
+		annotations: READ_ONLY_ANNOTATIONS,
+	} as const
 }
 
 const FILE_BOARD_ID_PROPERTY = {
@@ -2815,6 +2946,7 @@ Different types of ops are delineated by the \`op\` field. Different ops have di
 - rename (\`target\`, \`text\`), restyle (\`targets\`, or \`like\` another shape), resize (\`target\`), remove (\`targets\`), untangle (\`targets\`; spreads overlapping shapes).
 - path: a polyline or curve through page \`points\`. \`closed\`: true makes a fillable outline.
 - duplicate: copy a \`subject\` shape to \`at\`.
+- insert: put a copy of a library \`item\` (an id from get_library_items) at \`at\` (top-left) or relative to a \`target\` (\`relation\`, \`gap\`, \`align\`). It may be several shapes; their ids are reported.
 
 Style fields on add, place and restyle: \`color\`, \`fill\`, \`dash\`, \`size\`, \`font\` (draw, sans, serif or mono), and \`textAlign\` / \`verticalAlign\` (start, middle or end; start is left or top) to place a shape's text inside it, e.g. both start for top-left text in a box given \`w\`/\`h\`. \`label\` shapes don't take \`verticalAlign\`. Don't confuse with the \`align\` field on add and place, which aligns shapes with a \`target\`. Place and restyle change only the fields given. A shape added relative to a \`target\` of its same kind (all geo shapes count as one kind) takes the target's color, size, font, alignment, fill, and dash unless given, and restyle \`like\` copies the same.
 

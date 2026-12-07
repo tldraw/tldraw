@@ -1,4 +1,4 @@
-import { Editor, type TLShapeId } from 'tldraw'
+import { Editor, type TLContent, type TLShapeId } from 'tldraw'
 import {
 	describeShapes,
 	fromShapeId,
@@ -340,6 +340,17 @@ interface Placement {
 
 interface OpContext extends BatchContext {
 	refs: RefContext
+	/** Library items' content by item id, loaded by the worker for this batch's insert ops. */
+	libraryItems: ReadonlyMap<string, TLContent>
+}
+
+function unionRect(editor: Editor, ids: TLShapeId[]): Rect {
+	const rects = ids.map((id) => rectOf(editor, id))
+	const x = Math.min(...rects.map((r) => r.x))
+	const y = Math.min(...rects.map((r) => r.y))
+	const right = Math.max(...rects.map((r) => r.x + r.w))
+	const bottom = Math.max(...rects.map((r) => r.y + r.h))
+	return { x, y, w: right - x, h: bottom - y }
 }
 
 /**
@@ -962,6 +973,48 @@ function applyOp(ctx: OpContext, op: CanvasOp, index: number): OpResult {
 				)
 			)
 		}
+		case 'insert': {
+			const content = ctx.libraryItems.get(op.item)
+			if (!content) {
+				throw new Error(
+					`No library item "${op.item}" was found, or this account cannot use it; ids come from get_library_items`
+				)
+			}
+			if (op.at || !op.target) {
+				const pos = op.at ?? { x: 100, y: 100 }
+				const ids = ctx.apply({ type: 'put_content', content, x: pos.x, y: pos.y }).map(toShapeId)
+				return ok(
+					ids,
+					`Inserted ${op.item} as ${ids.map(fromShapeId).join(', ')} at ${fmt(unionRect(editor, ids))}`,
+					joinNotes(...ids.map((id) => crowding(editor, id, undefined, 0)))
+				)
+			}
+			const targetId = resolveRef(editor, op.target, ctx.refs)
+			const relation = op.relation ?? 'below'
+			const target = rectOf(editor, targetId)
+			const ids = ctx
+				.apply({ type: 'put_content', content, x: target.x, y: target.y - 10_000 })
+				.map(toShapeId)
+			const placed = unionRect(editor, ids)
+			const p = solvePlacement(
+				editor,
+				placed,
+				target,
+				relation,
+				op.gap ?? 24,
+				op.align ?? 'center',
+				new Set([...ids, targetId])
+			)
+			for (const id of ids) {
+				const r = rectOf(editor, id)
+				moveTo(ctx, id, r.x + p.x - placed.x, r.y + p.y - placed.y)
+			}
+			return ok(
+				ids,
+				`Inserted ${op.item} as ${ids.map(fromShapeId).join(', ')} ${relation.replace('_', ' ')} ${fromShapeId(targetId)} at ${fmt(unionRect(editor, ids))}`,
+				p.adjusted
+			)
+		}
 		case 'place': {
 			const subjectId = resolveRef(editor, op.subject, ctx.refs)
 			if (
@@ -1467,13 +1520,18 @@ function runOp(ctx: OpContext, op: CanvasOp, index: number, errors: string[]): O
 export function applyOps(
 	editor: Editor,
 	ops: CanvasOp[],
-	attribution: Attribution = {}
+	attribution: Attribution = {},
+	libraryItems: ReadonlyMap<string, TLContent> = new Map()
 ): ApplyOpsResult {
 	const results: OpResult[] = []
 	const errors: string[] = []
 	const selected = editor.getSelectedShapeIds()
 	const batchId = runBatch(editor, attribution, (batch) => {
-		const ctx: OpContext = { ...batch, refs: { created: batch.memory.created, selected } }
+		const ctx: OpContext = {
+			...batch,
+			refs: { created: batch.memory.created, selected },
+			libraryItems,
+		}
 		for (const [index, op] of ops.entries()) results.push(runOp(ctx, op, index, errors))
 	})
 	return { batchId, applied: results.filter((r) => r.ok).length, errors, results }

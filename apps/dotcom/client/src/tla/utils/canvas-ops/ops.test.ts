@@ -1079,3 +1079,63 @@ describe('receiver', () => {
 		).toThrow()
 	})
 })
+
+describe('insert', () => {
+	const ITEM = 'abcdefghijklmnopqrstu'
+
+	// A library item as the panel saves one: two boxes, taken off the page.
+	function itemContent() {
+		seed([
+			{ type: 'create_shape', id: 'i1', geo: 'rectangle', x: 0, y: 0, w: 100, h: 50, text: 'A' },
+			{ type: 'create_shape', id: 'i2', geo: 'rectangle', x: 150, y: 0, w: 100, h: 50, text: 'B' },
+		])
+		const content = editor.getContentFromCurrentPage([id('i1'), id('i2')])!
+		editor.deleteShapes([id('i1'), id('i2')])
+		return content
+	}
+
+	it('puts the item with its top-left at `at`, keeping its layout, and stamps the batch on it', () => {
+		const content = itemContent()
+		const result = applyOps(
+			editor,
+			[{ op: 'insert', item: ITEM, at: { x: 1000, y: 2000 } }],
+			{ runId: 'r1' },
+			new Map([[ITEM, content]])
+		)
+		expect(result.errors).toEqual([])
+		const ids = result.results[0].shapeIds.map(id)
+		expect(ids).toHaveLength(2)
+		const bounds = Box.Common(ids.map((shapeId) => editor.getShapePageBounds(shapeId)!))
+		expect({ x: bounds.x, y: bounds.y, w: bounds.w }).toEqual({ x: 1000, y: 2000, w: 250 })
+		for (const shapeId of ids) {
+			expect(editor.getShape(shapeId)!.meta.agent).toMatchObject({ runId: 'r1' })
+		}
+	})
+
+	it('puts the item below a target, centred on it, as one block', () => {
+		seedDiagram()
+		const content = itemContent()
+		const result = applyOps(
+			editor,
+			[{ op: 'insert', item: ITEM, relation: 'below', target: 'heart', gap: 30 }],
+			{},
+			new Map([[ITEM, content]])
+		)
+		expect(result.errors).toEqual([])
+		const ids = result.results[0].shapeIds.map(id)
+		const bounds = Box.Common(ids.map((shapeId) => editor.getShapePageBounds(shapeId)!))
+		const heart = rect('heart')
+		expect(bounds.y).toBeCloseTo(heart.y + heart.h + 30, 0)
+		expect(bounds.center.x).toBeCloseTo(heart.x + heart.w / 2, 0)
+		expect(bounds.w).toBe(250)
+	})
+
+	it('fails an insert whose item was not loaded and still runs the rest', () => {
+		const result = applyOps(editor, [
+			{ op: 'insert', item: ITEM, at: { x: 0, y: 0 } },
+			{ op: 'add', kind: 'box', id: 'after', text: 'after', at: { x: 0, y: 0 } },
+		])
+		expect(result.results.map((r) => r.ok)).toEqual([false, true])
+		expect(result.errors[0]).toMatch(/get_library_items/)
+	})
+})

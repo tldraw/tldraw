@@ -944,6 +944,66 @@ export const CANVAS_OPS_BATCH_JSON_SCHEMA = {
 					{
 						type: 'object',
 						properties: {
+							op: { type: 'string', const: 'insert' },
+							item: { type: 'string', pattern: '^[A-Za-z0-9_-]{21}$' },
+							at: {
+								type: 'object',
+								properties: {
+									x: { type: 'number', minimum: -1000000, maximum: 1000000 },
+									y: { type: 'number', minimum: -1000000, maximum: 1000000 },
+								},
+								required: ['x', 'y'],
+								additionalProperties: false,
+							},
+							relation: {
+								type: 'string',
+								enum: ['above', 'below', 'left_of', 'right_of', 'inside', 'centered_on'],
+							},
+							target: {
+								anyOf: [
+									{ type: 'string', minLength: 1, maxLength: 200 },
+									{
+										type: 'object',
+										properties: { text: { type: 'string', minLength: 1, maxLength: 200 } },
+										required: ['text'],
+										additionalProperties: false,
+									},
+									{
+										type: 'object',
+										properties: { selected: { type: 'boolean', const: true } },
+										required: ['selected'],
+										additionalProperties: false,
+									},
+									{
+										type: 'object',
+										properties: {
+											created: {
+												anyOf: [
+													{ type: 'string', const: 'last' },
+													{ type: 'integer', minimum: 0, maximum: 9007199254740991 },
+												],
+											},
+										},
+										required: ['created'],
+										additionalProperties: false,
+									},
+									{
+										type: 'object',
+										properties: { description: { type: 'string', minLength: 1, maxLength: 200 } },
+										required: ['description'],
+										additionalProperties: false,
+									},
+								],
+							},
+							gap: { type: 'number', minimum: 0, maximum: 10000 },
+							align: { type: 'string', enum: ['start', 'center', 'end'] },
+						},
+						required: ['op', 'item'],
+						additionalProperties: false,
+					},
+					{
+						type: 'object',
+						properties: {
 							op: { type: 'string', const: 'resize' },
 							target: {
 								anyOf: [

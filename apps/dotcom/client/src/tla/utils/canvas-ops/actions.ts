@@ -2,6 +2,7 @@ import { getBatchKeyMetaEntry } from '@tldraw/dotcom-shared'
 import { structuredClone } from '@tldraw/utils'
 import {
 	areAnglesCompatible,
+	Box,
 	createBindingId,
 	createShapeId,
 	DefaultFontFamilies,
@@ -456,8 +457,40 @@ function applyAction(
 			if (shapes.length) editor.deleteShapes(shapes)
 			return
 		}
+		case 'put_content': {
+			// Put far from anything first: pasting at a point puts the content inside the frame
+			// there, and an agent's top-left `x, y` says where it goes, not what it goes into.
+			const { added } = editor.store.extractingChanges(() => {
+				editor.putContentOntoCurrentPage(action.content, {
+					point: { x: action.x, y: action.y - PUT_CONTENT_OFFSET },
+					select: false,
+				})
+			})
+			const shapes = Object.values(added).filter((r): r is TLShape => r.typeName === 'shape')
+			if (shapes.length === 0) throw new Error('The item could not be placed')
+			const addedIds = new Set<string>(shapes.map((shape) => shape.id))
+			const roots = shapes.filter((shape) => !addedIds.has(shape.parentId))
+			const bounds = Box.Common(roots.map((shape) => editor.getShapePageBounds(shape.id)!))
+			const dx = action.x - bounds.x
+			const dy = action.y - bounds.y
+			editor.updateShapes(
+				shapes.map((shape) => {
+					const root = !addedIds.has(shape.parentId)
+					return {
+						id: shape.id,
+						type: shape.type,
+						...(root ? { x: shape.x + dx, y: shape.y + dy } : {}),
+						meta: { ...shape.meta, ...meta },
+					}
+				})
+			)
+			for (const root of roots) created(root.id)
+			return
+		}
 	}
 }
+
+const PUT_CONTENT_OFFSET = 100_000
 
 /** Whether a shape's page rotation is off the page axes (not a multiple of 90°). */
 export function isRotatedOffPageAxes(editor: Editor, id: TLShapeId) {

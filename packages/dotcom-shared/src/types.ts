@@ -217,6 +217,11 @@ export interface TabRenderApplyOpsRequest {
 	 * batch at most once, and the tab records the key at `getBatchKeyMetaEntry` in the same commit.
 	 */
 	attribution: { userId: string; runId?: string; batchKey?: string }
+	/**
+	 * The stored content of each library item the ops insert, by item id. Loaded by the worker after
+	 * checking the caller can read the item, never taken from the agent.
+	 */
+	libraryItems?: Record<string, unknown>
 }
 
 const BATCH_KEY_META_PREFIX = 'agentBatchKey:'

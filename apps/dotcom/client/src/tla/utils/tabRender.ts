@@ -244,7 +244,11 @@ function queueApplyOps(
 		if (reason) return { status: 'declined', reason }
 		let result
 		try {
-			result = createCanvasOpsReceiver(editor).applyBatch({ ops: request.ops }, request.attribution)
+			result = createCanvasOpsReceiver(editor).applyBatch(
+				{ ops: request.ops },
+				request.attribution,
+				request.libraryItems
+			)
 		} catch (error) {
 			if (error instanceof z.ZodError) {
 				return {
