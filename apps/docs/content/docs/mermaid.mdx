@@ -45,7 +45,7 @@ await createMermaidDiagram(
 )
 ```
 
-By default, tldraw centers the diagram in the viewport, or at the pointer if the user has enabled paste at cursor. It groups the shapes when there's more than one.
+By default, tldraw centers the diagram in the viewport, or at the pointer if the user has enabled paste at cursor. If the diagram has more than one top-level shape, tldraw groups them.
 
 Pass `blueprintRender.position` to choose a page point. Set `blueprintRender.centerOnPosition` to `false` to place the top-left corner there. To adjust layout, pass settings such as `flowchart.nodeSpacing` or `state.rankSpacing` in `mermaidConfig`. Settings in the diagram's frontmatter take precedence.
 
@@ -54,12 +54,12 @@ Pass `blueprintRender.position` to choose a page point. Set `blueprintRender.cen
 | Diagram type     | Mermaid keyword                   | What you get                                                                   |
 | ---------------- | --------------------------------- | ------------------------------------------------------------------------------ |
 | Flowchart        | `flowchart`, `graph`              | Geo shapes, arrows, subgraph containers                                        |
-| Sequence diagram | `sequenceDiagram`                 | Actor shapes, lifelines, signal arrows, fragment containers, participant boxes |
+| Sequence diagram | `sequenceDiagram`                 | Actor shapes, lifelines, signal arrows, fragment rectangles, participant boxes |
 | State diagram    | `stateDiagram`, `stateDiagram-v2` | State shapes, transitions, compound state containers, fork/join, choice        |
 | Class diagram    | `classDiagram`                    | Classes, relationships, and labels                                             |
 | Mindmap          | `mindmap`                         | Colored geo shapes and text, parent-child edges, tree hierarchy                |
 
-Subgraphs, fragments, and compound states become geo rectangles with their child shapes parented to them.
+Flowchart subgraphs and compound states become geo rectangles. Move one and its child nodes move with it. In sequence diagrams, tldraw groups each actor with its lifeline and keeps fragment rectangles separate.
 
 Class diagrams use rectangles by default and include multiplicities such as `1` and `*` in the arrow label. Register the optional utils from `@tldraw/mermaid` to draw UML class boxes and keep multiplicities beside the arrow ends.
 

@@ -18,7 +18,7 @@ accuracy: 10
 notes: ''
 ---
 
-Shape clipping lets parent shapes mask their children so content outside the parent's boundary is hidden. Frames are the primary example: drop shapes into a frame and they're cropped to the frame's edges. Custom shapes can define their own clip boundaries using any polygon. For the wider shape system, see [Shapes](/sdk-features/shapes).
+Shape clipping lets parent shapes mask their children so content outside the parent's boundary is hidden. Frames are the primary example: drop shapes into a frame and they're cropped to the frame's edges. Custom shapes can define their own polygonal clip paths. For the wider shape system, see [Shapes](/sdk-features/shapes).
 
 ## How clipping works
 
@@ -149,7 +149,7 @@ The mask describes the clipping region, even if the shape lies entirely outside 
 
 ## Non-rectangular clip paths
 
-Clip paths can be any polygon. For a circular clip, approximate the circle with polygon segments:
+Use a convex polygon for your clip path. The editor assumes polygons are convex when it intersects nested masks or calculates masked bounds. To approximate a circle, use a polygon with many short sides.
 
 ```typescript
 override getClipPath(shape: CircleShape): Vec[] | undefined {
@@ -172,7 +172,7 @@ override getClipPath(shape: CircleShape): Vec[] | undefined {
 }
 ```
 
-More segments create smoother curves. Clip paths are cached and only recomputed when the shape changes, so the cost is minimal.
+More segments make the curve smoother but give the editor more edges to check when it intersects masks.
 
 ## Backgrounds and clipping
 

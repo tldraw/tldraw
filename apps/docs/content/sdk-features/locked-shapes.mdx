@@ -83,6 +83,8 @@ const isProtected = editor.isShapeOrAncestorLocked(shape)
 
 Locking a frame or group protects its children without changing their own `isLocked` flags. The editor checks ancestors when updating, deleting, duplicating, grouping, and ungrouping shapes. Unlock the parent and each child keeps its original lock state.
 
+Locking a child doesn't protect its parent. If you delete or duplicate an unlocked frame, you also delete or duplicate its locked children.
+
 ## Bypassing locks programmatically
 
 Sometimes you need to modify locked shapes from code: migrations, admin tools, or automated operations. Wrap your operations in [Editor#run](?) with `ignoreShapeLock: true`:

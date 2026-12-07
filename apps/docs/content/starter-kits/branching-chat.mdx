@@ -22,7 +22,7 @@ keywords:
 npm create tldraw@latest -- --template branching-chat
 ```
 
-Then create a `.env` file in the project root with an API key from [Google AI Studio](https://aistudio.google.com/apikey):
+Add `.env` to `.gitignore` so you don't commit your API key. Then create a `.env` file in the project root and add a key from [Google AI Studio](https://aistudio.google.com/apikey).
 
 ```
 GOOGLE_API_KEY=<your key>
@@ -44,11 +44,11 @@ In the project directory, run `npm install` and `npm run dev`. Open the local UR
 
 ![Diagram showing how nodes, ports, and connections form a flow of operations. Two shapes, Node A and Node B illustrate that connections link specific ports, defined as start or end points.](/images/starter-kits/chart-branching-chat.png)
 
-Each node holds a user message and a reply. Drag from a node's output port to connect a follow-up. Connect two follow-ups to the same output to try different questions with the same history.
+Each node holds a user message and a reply. Drag from a node's output port to an empty spot on the canvas to create a follow-up. Drag from the same port again to try a different question with the same history.
 
 When you send a message, the client walks back through the incoming connections. It sends the earlier messages and replies, followed by your new question, to `/stream`. Messages on a separate branch stay out of the prompt.
 
-The Cloudflare Worker calls Gemini through the Vercel AI SDK. As text arrives, the client writes it to the node's `assistantMessage` prop and resizes the node to fit.
+The Cloudflare Worker calls Gemini through the Vercel AI SDK. As text arrives, the client writes it to `shape.props.node.assistantMessage` and resizes the node to fit.
 
 ---
 
@@ -56,7 +56,9 @@ The Cloudflare Worker calls Gemini through the Vercel AI SDK. As text arrives, t
 
 ### Adding custom node types
 
-Start with `client/nodes/types/MessageNode.tsx`. It defines the stored props, ports, dimensions, and React component. Register your new definition in `client/nodes/nodeTypes.tsx`. If it should contribute to the prompt, update `handleSend` in `MessageNode.tsx`, which currently reads only message nodes.
+Start with `client/nodes/types/MessageNode.tsx`. It defines the stored props, ports, dimensions, and React component. Register your new definition in `client/nodes/nodeTypes.tsx`.
+
+To put the new node on the toolbar, add a `ToolbarItem` in `client/components/WorkflowToolbar.tsx`. For example, a node with type `summary` uses `<ToolbarItem tool="node-summary" />`. If the new node should contribute to the prompt, update `handleSend` in `MessageNode.tsx`, which currently reads only message nodes.
 
 ### Customizing AI integration
 

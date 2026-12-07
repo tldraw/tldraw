@@ -23,7 +23,7 @@ The editor also enforces a few rules on its own: you can't select both a group a
 
 ## Selected shape IDs
 
-The editor tracks selection through the `selectedShapeIds` array in the current page's [instance state](/sdk-features/instance-state). This array holds the IDs of all currently selected shapes. Everything else about the selection (bounds, rotation, the selected shape records) is derived from it.
+The editor stores the selected shape IDs in the `selectedShapeIds` array on each page's [TLInstancePageState](?) record. Everything else about the selection (bounds, rotation, the selected shape records) is derived from it.
 
 ```typescript
 // Get currently selected shape IDs
@@ -193,7 +193,7 @@ The editor excludes locked shapes from bulk selection operations:
 editor.selectAll()
 
 // Operations like delete and duplicate also respect locks
-editor.deleteShapes(shapeIds) // Only deletes unlocked shapes
+editor.deleteShapes(shapeIds)
 ```
 
 Locks don't restrict individual shape selection through `select()`. You can still select locked shapes explicitly when needed. By default, users can't select locked shapes by clicking or brushing; the `selectLockedShapes` option in [TldrawOptions](?) allows that while keeping the shapes protected from edits. See [Locked shapes](/sdk-features/locked-shapes).

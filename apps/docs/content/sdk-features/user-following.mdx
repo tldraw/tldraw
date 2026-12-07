@@ -36,7 +36,7 @@ if (collaborator) {
 
 When you call [Editor#startFollowingUser](?), the editor stores the target user ID in `followingUserId` on the instance state and sets up two reactive processes: one watches for page changes and switches pages when the followed user navigates, and another runs on every frame to interpolate your camera toward their viewport.
 
-The frame handler calculates the difference between your current viewport and the target, then interpolates using your animation speed preference. The camera moves quickly at first and slows as it approaches. Once the viewport difference drops below the `followChaseViewportSnap` threshold (default 2 page units), the editor locks onto the target and mirrors their viewport exactly instead of interpolating. If the animation speed preference is 0, it locks on immediately.
+The frame handler calculates the difference between your current viewport and the target, then interpolates using your animation speed preference. The camera moves quickly at first and slows as it approaches. Once the viewport difference drops below the `followChaseViewportSnap` threshold (default 2 page units), the editor locks onto the target and stops interpolating. If the animation speed preference is 0, it locks on immediately.
 
 ### Viewport calculation
 
@@ -48,7 +48,7 @@ The interpolation uses `lerp` on viewport bounds rather than camera values direc
 
 Page changes happen separately from camera movement. A reactive effect watches the followed user's `currentPageId` and immediately switches [pages](/sdk-features/pages) when it changes. The page switch uses a direct store update rather than `setCurrentPage()` to avoid triggering the automatic follow-stopping behavior that occurs on manual page changes.
 
-When switching pages to follow a user, the editor pauses camera interpolation until the page switch completes. This avoids jarring camera movements during page transitions.
+When the followed user switches pages, your camera jumps straight to their view on the new page.
 
 ## API methods
 
@@ -70,7 +70,7 @@ The editor automatically stops following any previously followed user before sta
 editor.stopFollowingUser()
 ```
 
-Following stops automatically when you pan or zoom the canvas. Manual page changes also stop following unless the follow system itself initiated the page change.
+Following stops automatically when you pan, zoom, or switch pages yourself, or when the user you're following disconnects.
 
 ### zoomToUser
 
@@ -81,7 +81,9 @@ editor.zoomToUser(userId)
 editor.zoomToUser(userId, { animation: { duration: 200 } })
 ```
 
-If you're already following someone, `zoomToUser()` stops following first. The method switches pages if necessary, centers the camera on the user's cursor, and briefly highlights their cursor. The highlight clears after `collaboratorIdleTimeoutMs` (default 3 seconds). If the user is on a different page, the camera jumps without animating.
+If the user's presence record has no cursor, `zoomToUser()` does nothing. Otherwise, the editor leaves follow mode and centers the camera on the user's cursor. If the user is on a different page, the camera jumps there without animating.
+
+The editor highlights the cursor for `collaboratorIdleTimeoutMs` (default 3 seconds).
 
 ## Follow chains
 

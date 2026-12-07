@@ -37,7 +37,11 @@ function PreferencesPanel() {
 		})
 	}
 
-	return <button onClick={toggleDarkMode}>Toggle theme</button>
+	return (
+		<button style={{ pointerEvents: 'all' }} onClick={toggleDarkMode}>
+			Toggle theme
+		</button>
+	)
 }
 
 export default function App() {

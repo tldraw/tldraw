@@ -28,7 +28,9 @@ An asset is a record that describes a resource on the canvas. The built-in types
 
 When someone drops an image onto the canvas, tldraw creates two records: an asset record with dimensions and metadata, and a shape record with position and size. The shape references the asset through its `assetId` property. Multiple shapes can reference the same asset. Deleting a shape never deletes its asset: call [Editor#deleteAssets](?) yourself when you know an asset is no longer referenced.
 
-Asset records have a `props` object for type-specific properties and a `meta` object for your custom data. The `src` property in props holds the URL returned by your upload handler. This can be an HTTP URL, a data URL, or any string your resolve handler understands.
+Asset records have a `props` object for type-specific properties and a `meta` object for your custom data.
+
+For images and videos, `props.src` holds the URL returned by your upload handler. The built-in asset types accept HTTP and HTTPS URLs, paths starting with `/` or `./`, data URLs, and `asset:` references. If you store a key like `asset:photo123`, use `resolve` to turn it into a URL the browser can load.
 
 ### Asset types
 
@@ -259,7 +261,7 @@ const assetStore: TLAssetStore = {
 
 [AssetUtil](?) is the asset-side counterpart to `ShapeUtil`. Each asset type has one, and it defines which MIME types the type accepts, how to derive an asset record from a dropped file, and what default props new instances start with. The built-in `ImageAssetUtil`, `VideoAssetUtil`, and `BookmarkAssetUtil` live in `defaultAssetUtils`.
 
-To add your own type, register its props on `TLGlobalAssetPropsMap` via TypeScript module augmentation, then implement an `AssetUtil` for it. Set `static props` so the store validates and migrates your records:
+To add your own type, register its props on `TLGlobalAssetPropsMap` via TypeScript module augmentation, then implement an `AssetUtil` for it. The store uses `static props` to validate your records.
 
 ```typescript
 import { AssetUtil, T, TLAsset, TLAssetId } from 'tldraw'
@@ -407,4 +409,4 @@ We recommend serving user-uploaded assets from a completely separate domain (e.g
 - [Local videos](/examples/editor-api/local-videos) - Create video shapes from local asset records
 - [Asset options](/examples/configuration/asset-props) - Control allowed asset types, max size, and dimensions
 - [Custom asset type](/examples/data/assets/custom-asset-type) - Register a custom AssetUtil and a shape that renders it
-- [Static assets](/examples/data/assets/static-assets) - Pre-load custom fonts and icons
+- [Static assets](/examples/data/assets/static-assets) - Override the URLs for built-in fonts and icons

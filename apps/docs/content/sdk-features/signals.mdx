@@ -277,7 +277,7 @@ function CustomComponent() {
 
 ## Signals in the editor
 
-The editor uses signals extensively. Most getter methods return reactive values:
+Most editor getters read signals. Here, each `useValue` subscribes to the signals its getter reads.
 
 ```tsx
 function SelectionInfo({ editor }) {

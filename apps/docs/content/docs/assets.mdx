@@ -49,13 +49,13 @@ export default function App() {
 }
 ```
 
-By default, the editor uses the saved `asset.props.src` as the URL. Implement `resolve(asset, context)` if you need to turn a storage key into a URL or serve a resized image. The [TLAssetContext](?) includes the screen scale and device pixel ratio.
+By default, the editor uses the saved `asset.props.src` as the URL. Implement `resolve(asset, context)` if you need to turn an `asset:` reference into a URL or serve a resized image. The [TLAssetContext](?) includes the screen scale and device pixel ratio.
 
 Pasted and dropped files go through the [external content](/sdk-features/external-content) handlers before they become assets.
 
 ## Examples
 
-- [Using hosted images](/examples/data/assets/hosted-images) — Reference images by URL without uploading them
+- [Using hosted images](/examples/data/assets/hosted-images) — Upload images to your own server with a custom asset store
 - [Customizing default asset options](/examples/configuration/asset-props) — Size and dimension limits for uploaded assets
 - [Handling pasted/dropped external content](/examples/data/assets/external-content-sources) — Turn pasted content into assets
 - [Simple asset store with server upload](https://github.com/tldraw/tldraw/blob/main/templates/simple-server-example/src/client/App.tsx) — Upload files to a Node server

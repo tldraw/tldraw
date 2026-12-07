@@ -99,7 +99,9 @@ export class PiNodeDefinition extends NodeDefinition<PiNode> {
 2. Add `<ToolbarItem tool="node-pi" />` alongside the slider in `src/components/WorkflowToolbar.tsx`.
 3. Connect a Pi node to one input of a Multiply node. Set the other input to 2 and run the workflow. The result should be about 6.28.
 
-For a node with inputs, see `src/nodes/types/MultiplyNode.tsx`. Input ports have `terminal: 'end'` and output ports have `terminal: 'start'`. To offer a node with an input in the picker that opens from an output port, add an `OnCanvasComponentPickerItem` in `src/components/OnCanvasComponentPicker.tsx`.
+For a node with inputs, see `src/nodes/types/MultiplyNode.tsx`. Input ports have `terminal: 'end'` and output ports have `terminal: 'start'`.
+
+If your node has an input, you can also show it in the picker that opens when you click an unconnected output port. Add an `OnCanvasComponentPickerItem` in `src/components/OnCanvasComponentPicker.tsx`.
 
 ### Data fetching and integrations
 

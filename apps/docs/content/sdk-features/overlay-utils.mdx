@@ -55,7 +55,7 @@ These are exported as [defaultOverlayUtils](?) from `tldraw`.
 
 ## Creating an overlay util
 
-Extend the [OverlayUtil](?) class and implement at least `isActive()`, `getOverlays()`, and `render()`:
+Extend [OverlayUtil](?) and implement `isActive()` and `getOverlays()`. To draw on the canvas, override `render()`.
 
 ```tsx
 import { OverlayUtil, TLOverlay } from 'tldraw'
@@ -122,15 +122,17 @@ interface TLOverlay {
 }
 ```
 
-Define a custom interface extending [TLOverlay](?) to type your props. The `id` must be globally unique across all overlay utils — hit testing and hover lookup use the `id` alone. Namespace your ids to avoid collisions: a fixed string like `'highlight'` works for single-instance overlays, while per-item overlays should include the item's identity (e.g. `'handle:<shapeId>:<handleId>'`).
+Extend [TLOverlay](?) to type your props. The editor looks up the hovered overlay by `id`, so each ID must be unique across all overlay utils.
+
+A fixed ID like `'highlight'` works for a single overlay. If you draw one overlay per item, include the item's ID, as in `'handle:<shapeId>:<handleId>'`.
 
 ### Rendering
 
 The `render()` method receives a `CanvasRenderingContext2D` already transformed to page space (camera offset and zoom applied). Scale line widths and radii by `1 / zoom` to keep them constant on screen:
 
 ```tsx
-override render(ctx: CanvasRenderingContext2D, overlays: MyOverlay[]): void {
-    const zoom = this.editor.getEfficientZoomLevel()
+override render(ctx: CanvasRenderingContext2D, overlays: MyHighlightOverlay[]): void {
+    const zoom = this.editor.getZoomLevel()
     ctx.lineWidth = 1 / zoom
     // ...draw your overlays
 }

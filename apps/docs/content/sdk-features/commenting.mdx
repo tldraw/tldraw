@@ -201,7 +201,7 @@ CommentTool.configure({
 })
 ```
 
-When `canComment` returns false, the layer hides comment controls and renders the `ComposerFallback` slot in place of each composer. That slot's `context` says which surface is asking: the bottom of an open thread (`'thread'`), or the placement popover the tool opens (`'pending'`). Leave the slot unset and those surfaces render nothing.
+When `canComment` returns `false`, the layer hides the comment controls and renders `ComposerFallback` in place of each composer. In this example, users see a sign-in prompt at the bottom of an open thread (`'thread'`) and no prompt when placing a pin (`'pending'`). Leave the slot unset to hide both composers without a prompt.
 
 `canComment` is read during render through `useCanComment`, so a callback that reads signals re-evaluates when they change.
 
@@ -271,7 +271,7 @@ Each reaction is its own `comment-reaction` record, one per (comment, user, emoj
 
 Reactions are multi-select by default, where each emoji toggles independently. Set `allowMultipleReactions: false` for single-select, where a new emoji replaces your existing one.
 
-The layer stores each reaction's emoji as a string, syncs it, and hands it to a renderer. You can use your own tokens, such as custom emoji IDs, if you provide a picker and renderer for them.
+The layer stores each reaction's emoji as a string, syncs it, and hands it to a renderer. To use your own tokens, such as custom emoji IDs, provide a picker and renderer and allow the tokens in `isAllowedReaction`.
 
 ```tsx
 CommentTool.configure({
@@ -299,7 +299,7 @@ That's the whole configuration. A region reveals its dashed box and resize handl
 
 `CanvasCommentsSidebar` lists comment threads in a panel beside the canvas. Clicking a row brings that thread's pin into view and opens it.
 
-Its open state is a signal you drive, so the toggle lives wherever your app wants it. `useCommentsSidebarOpen` reads it and `toggleCommentsSidebar` flips it; the underlying `commentsSidebarOpen` atom is exported too, for code that has an editor but no React context:
+Put the toggle wherever you like. `useCommentsSidebarOpen` tells you whether the sidebar is open and `toggleCommentsSidebar` opens or closes it. Outside React, you can read the `commentsSidebarOpen` atom directly.
 
 ```tsx
 import {
@@ -335,11 +335,11 @@ const components: TLComponents = {
 }
 ```
 
-The sidebar's filters cover resolved threads, only comments you made, only unread comments, and only the current page. They're held per editor, so a user's choices survive the panel closing. Pass `header` and `empty` to replace the chrome around the list.
+You can show resolved threads or limit the list to threads you started, threads with unread comments, or threads on the current page. The editor remembers your filters when you close the sidebar. Pass `header` and `empty` to replace the chrome around the list.
 
 ## Unread state
 
-The layer doesn't track who has read what. That data lives in your app. Supply it as two callbacks. `isCommentUnread` reports whether a comment is unread, and `onCommentsRead` fires once per report with every unread comment the user actually sees in an open thread, so you can record read receipts in one write.
+Your app tracks who has read what. Pass `isCommentUnread` to both `CanvasComments` and `CanvasCommentsSidebar`. While a thread is open, `CanvasComments` reports all its unread comment IDs to `onCommentsRead` in one batch, even if the user hasn't scrolled to them yet.
 
 ```tsx
 <CanvasComments
@@ -467,19 +467,19 @@ To add a **Copy link** action, see [Linking to a thread](#Linking-to-a-thread).
 
 ## Working with comment records
 
-Comment records aren't part of the `TLRecord` union, so `editor.store` doesn't know their types statically. Use the typed helpers from `@tldraw/commenting` to read and write them.
+By default, comment records aren't part of the `TLRecord` union, so `editor.store` doesn't know their types statically. Use the typed helpers from `@tldraw/commenting` to read and write them.
 
 | Helper                  | Description                                                                          |
 | ----------------------- | ------------------------------------------------------------------------------------ |
-| `getLiveCommentThreads` | The threads that render.                                                             |
-| `getLiveComments`       | The comments that render.                                                            |
+| `getLiveCommentThreads` | Threads that haven't been deleted and still have live comments.                      |
+| `getLiveComments`       | Comments whose `isDeleted` flag is false.                                            |
 | `getCommentThreads`     | Every thread in the store, including deleted ones.                                   |
 | `getComments`           | Every comment in the store, including deleted ones.                                  |
 | `getCommentRecord`      | One record by id, or `undefined`.                                                    |
 | `putCommentRecords`     | Write threads and comments.                                                          |
 | `removeCommentRecords`  | Remove them by id. Rarely what you want — see [Writing comments](#Writing-comments). |
 
-Use the live helpers for counts and lists. They exclude [soft-deleted records](#Deleting-is-a-soft-delete). `getLiveCommentThreads` also excludes threads with no remaining comments.
+The live helpers exclude [soft-deleted records](#Deleting-is-a-soft-delete). `getLiveCommentThreads` also excludes empty threads. `getLiveComments` checks only the comment itself, so it can still return comments from a deleted thread until your server removes them.
 
 Those reads are non-reactive. In React use the hooks instead, which read the live set: `useCommentThreads`, `useComments`, and `useThreadComments` for one thread's replies, oldest first.
 
@@ -519,7 +519,7 @@ const comment = createComment({
 putCommentRecords(editor, [thread, comment])
 ```
 
-The other writes each have a rule attached (a timestamp to stamp, or the delete protocol below), so they come as functions. The built-in thread view calls exactly these, so a UI of your own behaves like the one in the box.
+Use the same helpers as the built-in thread view to update comments and threads. They take care of timestamps and soft deletes.
 
 | Helper                          | Description                                            |
 | ------------------------------- | ------------------------------------------------------ |
@@ -545,7 +545,7 @@ If you want to remove the data permanently, implement cleanup on your server. Fo
 
 Why leave this to the server? A reaction belongs to whoever left it. Deleting your own comment shouldn't require permission to delete someone else's reaction.
 
-`createCommentAuthorizers` prevents clients from clearing the flag or removing comment records directly. Reserve `removeCommentRecords` for local stores where you manage deletion yourself.
+`createCommentAuthorizers` prevents clients from clearing the flag or removing comments and threads directly. Users can still remove their own reactions.
 
 ## Revealing a thread
 
@@ -564,7 +564,7 @@ For a thread you already hold, `focusThread(editor, thread)` centers and opens i
 
 ## Linking to a thread
 
-The other half of a deep link is producing one. Give the commenting context a `getThreadHref` and every surface that can link to a thread does:
+Pass `getThreadHref` to `CanvasComments` for the **Copy link** action and to `CanvasCommentsSidebar` for links in the sidebar.
 
 ```tsx
 <CanvasComments
@@ -588,13 +588,13 @@ The work is precomputed once per comment add, remove, or move, so per-frame came
 
 ## Syncing comments
 
-Comment records don't ship in the default schema, so both ends of the connection have to register them, and they have to match. A client with the types talking to a server without them will fail schema validation.
+Register the comment records on both the client and the server. If only the client knows about comments, it can connect but the server will reject its first comment. If only the server knows about comments, it rejects the connection with `CLIENT_TOO_OLD`.
 
 On the client, pass `records` to the sync hook:
 
 ```tsx
 const store = useSync({
-	uri: `wss://your-server.com/sync/${roomId}`,
+	uri: `wss://your-server.com/sync/${encodeURIComponent(roomId)}`,
 	assets: myAssetStore,
 	records: commentSchemaRecords,
 })
@@ -615,7 +615,7 @@ const room = new TLSocketRoom({
 })
 ```
 
-`objectTypes` stores comments separately and excludes them from document snapshots. If you supply your own storage to the room, configure it with the same object types.
+The room stores records listed in `objectTypes` separately and leaves them out of its document snapshot. If you supply your own storage to the room, configure it with the same object types. On the client, [getSnapshot](?) still includes comments in the document.
 
 Use `objectAccess` to set a session's access to these records independently of `isReadonly`. If you also use `createCommentAuthorizers`, its `canComment` rule must allow the write too.
 
@@ -643,27 +643,37 @@ const room = new TLSocketRoom({
 
 `onCommittedChanges` only fires for client pushes. Server-initiated writes don't trigger it, including `updateStore`, `loadSnapshot`, and writing to storage directly, so anything mirroring room state has to handle those paths itself.
 
-This is also where per-record permissions belong. The lane's write access is all or nothing, so rules like "only the author may edit a comment" or "only the thread's creator may delete it" are enforced as your server validates each incoming record against the session's identity. `createCommentAuthorizers` is that validation, ready-made — pass it to the room's `authorizeRecord`:
+Use `createCommentAuthorizers` to check each write against the signed-in user. On the server, add the three comment types to `TLGlobalRecordPropsMap` so TypeScript knows they're part of the room's `TLRecord` union. When you call `room.handleSocketConnect`, pass `meta: { userId, isModerator }` from your authenticated session.
 
 ```ts
 import { createCommentAuthorizers } from '@tldraw/sync-collaboration'
+import type { TLComment, TLCommentReaction, TLCommentThread, TLRecord } from '@tldraw/tlschema'
 
-const room = new TLSocketRoom({
+declare module '@tldraw/tlschema' {
+	interface TLGlobalRecordPropsMap {
+		comment: TLComment
+		'comment-thread': TLCommentThread
+		'comment-reaction': TLCommentReaction
+	}
+}
+
+type SessionMeta = { userId: string; isModerator: boolean }
+
+const room = new TLSocketRoom<TLRecord, SessionMeta>({
 	schema,
 	objectTypes: ['comment', 'comment-thread', 'comment-reaction'],
 	authorizeRecord: {
 		...createCommentAuthorizers<SessionMeta>({
 			getUserId: (session) => session.meta.userId,
-			// Moderators may take anything down. Editing stays the author's, whoever you are.
 			canModifyComment: (ctx) =>
-				(ctx.action !== 'edit-comment' && isModerator(ctx.session.meta)) ||
+				(ctx.action !== 'edit-comment' && ctx.session.meta.isModerator) ||
 				ctx.userId === ctx.ownerId,
 		}),
 	},
 })
 ```
 
-It stamps authorship from the session so nothing can be posted or resolved in someone else's name, keeps `isDeleted` write-once, and, through `canModifyComment`, decides who may edit a comment, delete a comment, or delete a thread. Left unset, `canModifyComment` defaults to the record's owner, matching the client. It's asked after the structural rules, so widening it grants those three writes and nothing else: attribution stays immutable, a soft delete stays write-once, and clients still can't hard-delete a record.
+The server sets the author from the session and checks who resolved a thread. By default, only the owner can edit or delete a comment or delete a thread. The example also lets moderators delete other people's comments and threads. They still can't edit someone else's comment or undo a soft delete.
 
 Keep the client and server versions of [`canModifyComment`](#Who-can-edit-and-delete) in sync. Otherwise, a moderator might see a delete button, delete a comment, and watch it reappear when the server rejects the change.
 

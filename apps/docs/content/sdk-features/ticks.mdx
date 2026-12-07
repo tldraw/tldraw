@@ -17,7 +17,7 @@ accuracy: 10
 notes: ''
 ---
 
-The tick system provides a frame-synchronized update loop for the editor. On every animation frame the editor emits a `frame` event and then a `tick` event, each with the elapsed time in milliseconds since the last frame.
+The tick system provides a frame-synchronized update loop for the editor. On each editor frame, you get a `frame` event followed by a `tick` event. Both carry the elapsed time in milliseconds since the previous editor frame.
 
 While pointer and keyboard events fire in response to user input, tick events fire continuously. Use them when you need updates that run every frame regardless of user interaction.
 

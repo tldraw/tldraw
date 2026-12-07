@@ -65,15 +65,19 @@ The browser gathers context, the Worker calls the model, and the browser applies
 
 1. **Gather context.** Each `PromptPartUtil` collects one part of the request. The default mode includes the user's message and selection, recent edits, chat history, and any shapes or areas the user attached. It also includes a screenshot of the agent's viewport, shape data, and a summary of shapes outside that view.
 2. **Call the model.** The Worker turns the prompt parts into messages and tells the model which actions are available in the current mode.
-3. **Apply actions.** The browser routes each streamed tool call to an `AgentActionUtil`. Some actions can show partial results as they arrive. Others, such as deleting a shape, wait for the complete call.
-4. **Check the result.** The browser sends tool results and an updated view of the canvas in a follow-up request. The agent can also schedule work, such as reviewing a drawing. The template limits these follow-ups to 20 per turn. A mode's `onPromptEnd` hook can still schedule more work, for example to finish a todo.
+3. **Apply actions.** The Worker turns the model's text and tool calls into a stream of actions. The browser routes each action to an `AgentActionUtil`. The agent can show text as it arrives, but waits for the complete call before deleting a shape.
+4. **Check the result.** After a tool call, the browser sends the result and an updated view of the canvas back to the model. The loop ends when the model replies without calling a tool and there's no more work scheduled.
+
+The template allows up to 20 follow-up requests per turn, including work the agent schedules itself. A mode's `onPromptEnd` hook can still schedule more work, for example to finish a todo.
 
 ## Use the agent programmatically
 
-Call `agent.prompt()` from an event handler. For example, in a component inside `TldrawAgentAppProvider`, use the template's `useAgent` hook to get the active agent.
+Call `agent.prompt()` from an event handler. Here's a button you can put in `client/` and render inside `TldrawAgentAppProvider`. The template's `useAgent` hook returns the default agent.
 
 ```tsx
-function DrawButton() {
+import { useAgent } from './agent/TldrawAgentAppProvider'
+
+export function DrawButton() {
 	const agent = useAgent()
 	return (
 		<button
@@ -87,7 +91,7 @@ function DrawButton() {
 }
 ```
 
-Pass an `AgentInput` object to focus the request on an area of the page.
+Pass an `AgentInput` object with `bounds` to set the agent's initial view. The agent can still edit shapes outside those bounds.
 
 ```tsx
 agent.prompt({
@@ -101,11 +105,11 @@ agent.prompt({
 })
 ```
 
-The `TldrawAgent` class also lets you control a task while it runs.
+The `TldrawAgent` class also has methods for canceling tasks and sending individual requests.
 
 - `agent.cancel()` - Cancel the agent's current task.
 - `agent.reset()` - Reset the agent's chat and memory.
-- `agent.request(input)` - Send a single request while the agent is in an active mode. Use `prompt` to start from `idling` or follow up on tool results.
+- `agent.request(input)` - Send a single request from an active mode when no other request is running. Use `prompt()` to start from `idling` and follow up on tool results.
 
 ---
 
@@ -126,7 +130,7 @@ If you restrict the actions in a mode, TypeScript can infer too narrow a type fo
 const availableActions: AgentAction['_type'][] = modeDefinition.actions
 ```
 
-Call `agent.mode.setMode(modeType)` to change modes during a prompt. To control each mode's lifecycle, implement any of the lifecycle hooks in `client/modes/AgentModeChart.ts`:
+Before switching to a new mode with `agent.mode.setMode(modeType)`, add an entry for it in `client/modes/AgentModeChart.ts`. The agent calls the hooks you define there as it changes modes and handles prompts.
 
 - `onEnter(agent, fromMode)` - runs when the agent enters a mode.
 - `onExit(agent, toMode)` - runs when the agent exits a mode.
@@ -217,7 +221,7 @@ For a new action, import its utility in `client/modes/AgentModeDefinitions.ts` a
 Override these methods on `AgentActionUtil` to control how the client handles a call.
 
 - `getInfo()` - Determine how the action gets displayed in the chat panel UI.
-- `savesToHistory()` - Control whether actions get saved to chat history or not.
+- `savesToHistory()` - Return `false` to omit the action from chat history. This also leaves its result out of the next prompt.
 - `sanitizeAction()` - Apply transformations to the action before saving it to history and applying it. More details on transformations below.
 
 ### Change how actions appear in chat history
@@ -329,7 +333,7 @@ override applyAction(action: Streaming<EnterReviewingModeAction>, helpers: Agent
 
 ### Retrieve data from an external API
 
-To let the agent retrieve information from an external API, fetch the data within `applyAction` and schedule a follow-up request with any data you want the agent to have access to.
+The client calls `getResult()` before it awaits an asynchronous `applyAction()`. To give the model the response from an external API, fetch the data in `applyAction()` and schedule it for the next request.
 
 ```tsx
 override async applyAction(action: Streaming<CountryInfoAction>) {
@@ -351,7 +355,7 @@ override getResult() {
 }
 ```
 
-When a request can't be carried out, throw an `ActionFailedError` from a synchronous `applyAction`. Its message becomes the result, so the model can correct its mistake. The template handles rejected promises separately.
+When a request can't be carried out, throw an `ActionFailedError` from a synchronous `applyAction`. Its message becomes the result, so the model can correct its mistake. If an asynchronous `applyAction` rejects, the client calls `onError` instead.
 
 ```ts
 if (!existingShape) {

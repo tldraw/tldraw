@@ -60,7 +60,9 @@ getInterpolatedProps(startShape: Shape, endShape: Shape, t: number) {
 
 ### Animation lifecycle
 
-Pass an explicit `animation.duration` in milliseconds. If you omit the options argument entirely, the default duration is 0. With an `animation` object, omitted values default to 500 ms and `linear` easing.
+Set `animation.duration` in milliseconds. With `{ animation: {} }`, the defaults are 500 ms and `linear` easing.
+
+If you omit the options argument entirely, the duration is 0. Passing `{}` without an `animation` property leaves the shape unchanged.
 
 Animation frames update the store. To undo the move separately from the preceding edit, call [Editor#markHistoryStoppingPoint](?) before starting the animation, as in the example above.
 
@@ -94,7 +96,7 @@ editor.zoomToBounds(bounds, {
 })
 ```
 
-`zoomToFit()` is a convenience wrapper that zooms to fit all shapes on the current page:
+`zoomToFit()` fits all shapes on the current page except those hidden by [`getShapeVisibility`](/sdk-features/visibility#Hidden-shapes).
 
 ```typescript
 editor.zoomToFit({ animation: { duration: 200 } })

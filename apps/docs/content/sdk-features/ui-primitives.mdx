@@ -285,6 +285,7 @@ The `onClose` function is passed to your dialog component automatically. Call it
 ```tsx
 <TldrawUiInput
 	label="Name"
+	aria-label="Name"
 	defaultValue="Untitled"
 	onComplete={(value) => {
 		// Called when user presses Enter
@@ -295,7 +296,7 @@ The `onClose` function is passed to your dialog component automatically. Call it
 		// Value is reset to initial value
 	}}
 	onValueChange={(value) => {
-		// Called on every keystroke
+		// Called when the text changes
 	}}
 	autoSelect // Select all text on focus
 	autoFocus
@@ -361,16 +362,25 @@ These components set up an orientation context. By default, tooltips appear belo
 
 ### TldrawUiSlider
 
-[TldrawUiSlider](?) is a slider control with discrete integer steps rather than a continuous range:
+[TldrawUiSlider](?) moves in integer steps. Store the current value in state and update it in `onValueChange`.
 
 ```tsx
-<TldrawUiSlider
-	title="Opacity"
-	label="style-panel.opacity"
-	value={5}
-	steps={10}
-	onValueChange={(value) => console.log(value)}
-/>
+import { useState } from 'react'
+import { TldrawUiSlider } from 'tldraw'
+
+function OpacitySlider() {
+	const [value, setValue] = useState(5)
+
+	return (
+		<TldrawUiSlider
+			title={`${value * 10}%`}
+			label="style-panel.opacity"
+			value={value}
+			steps={10}
+			onValueChange={setValue}
+		/>
+	)
+}
 ```
 
 The props are:
@@ -383,7 +393,7 @@ The props are:
 | `steps`         | Maximum value                                                        |
 | `min`           | Optional minimum value (defaults to 0)                               |
 | `onValueChange` | Called with the new value when it changes                            |
-| `onHistoryMark` | Called on pointer down so you can mark a history stopping point      |
+| `onHistoryMark` | Called on pointer down or once per key press that adjusts the slider |
 
 ### TldrawUiPopover
 

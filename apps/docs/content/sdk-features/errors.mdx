@@ -31,7 +31,7 @@ Two more boundaries wrap the editor. The outer one catches errors during setup, 
 
 Each boundary level has a default fallback component.
 
-[DefaultErrorFallback](?) shows a modal with the error message and stack trace. If you render it yourself and pass an `editor` prop, it also tries to show the canvas behind the modal. The modal offers buttons to copy the error, refresh the page, or reset local data.
+[DefaultErrorFallback](?) shows a modal with options to refresh the page or reset local data. In production, click **Show details** to see and copy the error message and stack trace. If you render the fallback yourself and pass an `editor` prop, it also tries to show the canvas behind the modal.
 
 The default shape fallback renders a div with the class `tl-shape-error-boundary`, which the default CSS styles as a muted box labeled "Error" in the shape's place. Override this class if you want broken shapes to look different.
 
@@ -68,7 +68,7 @@ If you intentionally pass `null` for a fallback, errors propagate to the next bo
 
 ## Crash handling
 
-When an error is thrown inside a store transaction (anything wrapped in [Editor#run](?), which includes most editor methods), the history manager catches it, annotates it, and puts the editor into a crashed state. Listen for this with the `crash` event:
+If an error escapes [Editor#run](?), the history manager annotates it, puts the editor into a crashed state, and rethrows the error. Listen for the `crash` event to report it.
 
 ```tsx
 editor.on('crash', ({ error }) => {

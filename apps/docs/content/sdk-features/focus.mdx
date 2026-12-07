@@ -88,7 +88,7 @@ The `autoFocus` prop controls whether the editor focuses when it mounts. It defa
 
 The editor manages focus ring visibility for accessibility. Focus rings appear around focused elements during keyboard navigation but are hidden during mouse interactions.
 
-When you press Tab, ArrowUp, or ArrowDown, the editor removes the `tl-container__no-focus-ring` class to show focus rings. Mouse clicks add the class back to hide them. Focus rings stay hidden while editing a shape, and while the container itself is focused with shapes selected (arrow keys nudge shapes then).
+When you press Tab, ArrowUp, or ArrowDown, the editor removes the `tl-container__no-focus-ring` class to show focus rings. Mouse clicks add the class back to hide them. While you edit a shape, only the contextual toolbar shows focus rings. If the container itself has focus and shapes are selected, the arrow keys nudge the shapes and the focus ring stays hidden.
 
 ## Completing interactions on blur
 

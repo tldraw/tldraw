@@ -115,7 +115,7 @@ const pageBounds = editor.getViewportPageBounds()
 // pageBounds.w, pageBounds.h - visible area dimensions in page units
 ```
 
-Both are reactive, so you can read them inside `track` components or `useValue` and re-render when the user pans or zooms. At higher zoom levels, the visible page-space area is smaller.
+Both methods are reactive, so you can read them inside `track` components or `useValue`. The screen bounds change when the container moves or resizes. The page bounds change as you pan or zoom. Zooming in shows a smaller area of the page.
 
 ## Using the inputs manager
 

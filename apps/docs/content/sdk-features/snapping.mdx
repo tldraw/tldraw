@@ -19,17 +19,21 @@ notes: ''
 
 When you move or resize shapes, tldraw snaps them to key geometry on nearby shapes.
 
-There are two snap systems. Bounds snapping aligns edges, centers, and corners during movement and resizing, and also keeps gaps between shapes consistent. Handle snapping connects handles to outlines and key points, like arrow tips to shape edges.
+There are two snap systems. Bounds snapping aligns edges, centers, and corners during movement and resizing, and also keeps gaps between shapes consistent. Handle snapping connects handles to outlines and key points, like the end of a line to the edge of a rectangle.
 
 Snap lines appear when shapes come within the snap threshold.
 
 ## When snapping happens
 
-Snapping is off by default. Users hold Ctrl (Cmd on Mac) while translating, resizing, or dragging a handle to snap. Turning on snap mode inverts this: snapping is always on and holding Ctrl disables it. Snap mode is a [user preference](/sdk-features/user-preferences), toggled from the Preferences submenu in the main menu:
+Hold Ctrl (Cmd on Mac) to snap as you move or resize a shape or drag a handle. Turn on snap mode in the Preferences menu to reverse this. Shapes snap by default and holding the key temporarily disables snapping.
+
+You can also toggle snap mode in [user preferences](/sdk-features/user-preferences).
 
 ```typescript
 editor.user.updateUserPreferences({ isSnapMode: !editor.user.getIsSnapMode() })
 ```
+
+The select tool skips bounds snapping during fast drags. When resizing, it only snaps the selection's bounds if the rotation is a multiple of 90°.
 
 Grid snapping is a separate system, controlled by the `isGridMode` flag on [TLInstance](?).
 
@@ -90,7 +94,7 @@ class MyShapeUtil extends ShapeUtil<MyShape> {
 }
 ```
 
-Return `{ points: [] }` to drop point snapping for a shape while keeping it as a gap snapping target. To opt out of all snapping, use `canSnap()` instead.
+Return `{ points: [] }` to drop point snapping for a shape while keeping it as a gap snapping target. To keep other shapes from snapping to this shape, return `false` from `canSnap()`.
 
 ### Translation snapping
 
@@ -138,7 +142,7 @@ Gaps are calculated separately for horizontal and vertical directions. A gap exi
 
 ## Handle snapping
 
-Handle snapping connects handles to other shapes. When dragging a handle (like an arrow endpoint), the [HandleSnaps](?) system snaps to nearby geometry. See [Handles](/sdk-features/handles) for how to define handles.
+Handle snapping connects handles to other shapes. When you drag a handle (like a line endpoint), the [HandleSnaps](?) system snaps to nearby geometry. See [Handles](/sdk-features/handles) for how to define handles.
 
 ### Handle snap geometry
 
@@ -175,7 +179,7 @@ Point snapping (`snapType: 'point'`) snaps to the single nearest location. The s
 
 Align snapping (`snapType: 'align'`) aligns the handle with nearby snap points on the x and y axes independently, with a snap line in each direction.
 
-> The older `canSnap` property on handles is deprecated. Use `snapType: 'point'` or `snapType: 'align'` instead. If both are set, `canSnap` wins and the handle uses point snapping.
+> The older `canSnap` property on handles is deprecated. Use `snapType: 'point'` or `snapType: 'align'` instead. If you set both `canSnap: true` and `snapType`, the select tool disables snapping for that handle.
 
 ### Snapping handles
 

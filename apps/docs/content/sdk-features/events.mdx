@@ -96,15 +96,19 @@ Events have different types:
 | `pinch`    | `pinch_start`, `pinch`, `pinch_end`                                                       | Two-finger pinch gestures           |
 | `misc`     | `cancel`, `complete`, `interrupt`, `tick`                                                 | Internal tool lifecycle events      |
 
-Pointer events include the target—what the pointer is over: `canvas`, `shape`, `selection`, `handle`, or `overlay`.
+Pointer events have a `target` of `canvas`, `shape`, `selection`, `handle`, or `overlay`. The canvas dispatches pointer events with `target: 'canvas'` even when you click a shape.
+
+The select tool does its own hit testing. In an event listener, use [Editor#getShapeAtPoint](?) to find the shape under the pointer.
 
 ```tsx
 editor.on('event', (info) => {
 	if (info.type === 'pointer' && info.name === 'pointer_down') {
 		switch (info.target) {
-			case 'canvas':
-				console.log('Clicked empty canvas')
+			case 'canvas': {
+				const shape = editor.getShapeAtPoint(editor.inputs.getCurrentPagePoint())
+				console.log('Shape under pointer:', shape?.id)
 				break
+			}
 			case 'shape':
 				console.log('Clicked shape:', info.shape.id)
 				break

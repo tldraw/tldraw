@@ -46,7 +46,9 @@ export default function App() {
 }
 ```
 
-Anyone who opens the app with the same `roomId` will see the same document and each other's cursors. The demo server is great for prototyping, but data is deleted after a day and rooms are publicly accessible by ID. Don't use it in production.
+Open the app in two different browser profiles to see each other's cursors. Tabs that share a user ID sync edits but hide each other's cursors.
+
+Use the demo server for prototyping only. Anyone with the `roomId` can read and edit the document, and rooms expire after about a day.
 
 ## Production setup with useSync
 
@@ -59,7 +61,7 @@ import 'tldraw/tldraw.css'
 
 export default function Room({ roomId }: { roomId: string }) {
 	const store = useSync({
-		uri: `wss://your-server.com/sync/${roomId}`,
+		uri: `wss://your-server.com/sync/${encodeURIComponent(roomId)}`,
 		assets: myAssetStore,
 	})
 
@@ -125,8 +127,10 @@ const currentUser = computed('currentUser', () =>
 	})
 )
 
+const users = { currentUser }
+
 function useRoomStore() {
-	return useSyncDemo({ roomId: 'my-room', users: { currentUser } })
+	return useSyncDemo({ roomId: 'my-room', users })
 }
 ```
 
@@ -202,7 +206,7 @@ if (store.status === 'synced-remote') {
 }
 ```
 
-The connection status reflects the WebSocket connection state. When offline, changes are queued locally and sync when the connection resumes.
+The connection status reflects the WebSocket connection state. While offline, the sync client keeps your changes in memory and sends them when it reconnects. Reloading the page before then loses those changes.
 
 ## Custom presence
 
@@ -229,22 +233,28 @@ function useRoomStore() {
 }
 ```
 
-Return `null` from `getUserPresence` to hide this user's presence entirely. This is useful for spectator modes where you want a user to observe without appearing in the room.
+This hides your viewport. Other users can still see your cursor, but they can't follow you.
+
+For spectator mode, have `getUserPresence` return `null` for the whole session. Switching to `null` later stops updates but doesn't remove the presence record other clients already received.
 
 ## Authentication
 
-In your component's `useSync` call, generate the WebSocket URI when connecting. On the server, verify the token and check that the user has access to the requested room.
+Generate the WebSocket URI when connecting. Keep the function stable with `useCallback` so `useSync` doesn't reconnect on every render. On the server, verify the token and check that the user has access to the requested room.
 
 ```tsx
-const store = useSync({
-	uri: async () => {
+import { useSync } from '@tldraw/sync'
+import { useCallback } from 'react'
+
+function useRoomStore(roomId: string) {
+	const uri = useCallback(async () => {
 		const token = await getAuthToken()
 		const url = new URL(`wss://your-server.com/sync/${encodeURIComponent(roomId)}`)
 		url.searchParams.set('token', token)
 		return url.href
-	},
-	assets: myAssetStore,
-})
+	}, [roomId])
+
+	return useSync({ uri, assets: myAssetStore })
+}
 ```
 
 The `uri` option accepts a function that returns a string or Promise. This runs when establishing the connection and on reconnection, so tokens can refresh automatically.
@@ -315,7 +325,7 @@ export default function App({ roomId }: { roomId: string }) {
 
 Pass the shape and binding utilities to both the sync hook, which builds the schema, and the `Tldraw` component, which uses them for rendering and interactions. On your own server, register matching types, validators, and migrations in the [room schema](/docs/sync).
 
-`useSyncDemo` adds tldraw's default utilities for you. `useSync` doesn't: when you pass `shapeUtils` or `bindingUtils` to `useSync`, include the defaults yourself, for example `shapeUtils: [...defaultShapeUtils, MyCustomShapeUtil]`.
+`useSyncDemo` adds tldraw's default utilities for you. With `useSync`, include the defaults yourself when you pass `shapeUtils` or `bindingUtils`. Define the arrays outside the component, like `const shapeUtils = [...defaultShapeUtils, MyCustomShapeUtil]`, so the schema stays the same across renders.
 
 ## Comments
 
@@ -325,11 +335,13 @@ Comment threads sync the same way, through record types you opt into with the `r
 import { useSync } from '@tldraw/sync'
 import { commentSchemaRecords } from 'tldraw'
 
-const store = useSync({
-	uri: `wss://your-server.com/sync/${roomId}`,
-	assets: myAssetStore,
-	records: commentSchemaRecords,
-})
+function useRoomStore(roomId: string) {
+	return useSync({
+		uri: `wss://your-server.com/sync/${encodeURIComponent(roomId)}`,
+		assets: myAssetStore,
+		records: commentSchemaRecords,
+	})
+}
 ```
 
 Your server's schema needs the same registration. On the server you can also serve comments through the room's object-store lane, which gates them by their own per-session permission. A viewer who can't edit the document can still comment. See [Commenting](/sdk-features/commenting) for the tool, the canvas layer, and the server setup.
@@ -402,7 +414,7 @@ This marks the changes as `'remote'` source, so your own listener won't echo the
 
 ### Snapshots and serialization
 
-For initial sync or persistence, serialize the entire store:
+For initial sync or persistence, serialize the document records.
 
 ```tsx
 // Get all document records as a plain object
@@ -437,30 +449,38 @@ const presence = InstancePresenceRecordType.create({
 	lastActivityTimestamp: Date.now(),
 })
 
-// Add to store
-editor.store.put([presence])
+editor.store.mergeRemoteChanges(() => {
+	editor.store.put([presence])
+})
 
-// Update cursor position
-editor.store.update(presence.id, (record) => ({
-	...record,
-	cursor: { x: 150, y: 250, type: 'default', rotation: 0 },
-}))
+// When the next cursor position arrives
+editor.store.mergeRemoteChanges(() => {
+	editor.store.update(presence.id, (record) => ({
+		...record,
+		cursor: { x: 150, y: 250, type: 'default', rotation: 0 },
+		lastActivityTimestamp: Date.now(),
+	}))
+})
 
-// Remove when user disconnects
-editor.store.remove([presence.id])
+// When the remote user disconnects
+editor.store.mergeRemoteChanges(() => {
+	editor.store.remove([presence.id])
+})
 ```
 
-Listen for presence changes separately from document changes:
+Use [createPresenceStateDerivation](?) to track your own camera, pointer, and selection. Call your app's `sendPresence` function whenever the signal changes.
 
 ```tsx
-editor.store.listen(
-	(entry) => {
-		// Broadcast presence to other clients
-		sendPresence(entry.changes)
-	},
-	{ source: 'user', scope: 'presence' }
-)
+import { createPresenceStateDerivation, react } from 'tldraw'
+
+const { store } = editor
+const localPresence = createPresenceStateDerivation(store.props.users.currentUser)(store)
+const stop = react('send presence', () => {
+	sendPresence(localPresence.get())
+})
 ```
+
+Call `stop()` when you disconnect.
 
 ### Example: simple broadcast sync
 

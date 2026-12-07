@@ -78,7 +78,7 @@ The [TLUiActionItem](?) interface defines what an action contains:
 | `icon`                 | Icon name from tldraw's icon set, or a custom React element                                                                                                                                                 |
 | `kbd`                  | Keyboard shortcut string. Use commas to bind several combinations, e.g. `'cmd+g,ctrl+g'` (see [Keyboard shortcuts](#Keyboard-shortcuts))                                                                    |
 | `readonlyOk`           | When `true`, the action runs in readonly mode; otherwise it doesn't run, however it's triggered. Defaults to `false`                                                                                        |
-| `checkbox`             | When `true`, renders as a toggle with a checkmark indicator in menus                                                                                                                                        |
+| `checkbox`             | Marks the action as a toggle in `CommandPaletteActionGroup`. In other menus, use [TldrawUiMenuActionCheckboxItem](?).                                                                                       |
 | `isRequiredA11yAction` | When `true`, the keyboard shortcut works even when shortcuts are normally disabled (e.g., while editing a shape). Used for accessibility actions                                                            |
 | `isAvailable`          | Optional `(editor) => boolean`. When it returns `false`, menus hide the action, and the action doesn't run (see [Enabling and checking actions](#Enabling-and-checking-actions))                            |
 | `isEnabled`            | Optional `(editor) => boolean`. When it returns `false`, menus disable or hide the action, and the action doesn't run                                                                                       |
@@ -280,7 +280,11 @@ function CustomMenu() {
 }
 ```
 
-This component looks up the action by ID and renders it with the correct label, icon, and shortcut hint. If the action defines `isEnabled`, the item disables itself when it returns false. Pass `whenDisabled="hide"` to hide it instead, whether it's disabled by `isEnabled` or by your own `disabled` prop. In the context menu, a disabled `TldrawUiMenuActionItem` is hidden either way. For toggle actions, use [TldrawUiMenuActionCheckboxItem](?); it reads `checked` from the action's `isChecked` unless you pass `checked`.
+This component looks up the action by ID and renders it with the correct label, icon, and shortcut hint. If the action defines `isEnabled`, the item disables itself when it returns false. Pass `whenDisabled="hide"` to hide it instead, whether it's disabled by `isEnabled` or by your own `disabled` prop.
+
+The context menu always hides a disabled `TldrawUiMenuActionItem`. The command palette still shows disabled items at the end of search results, even with `whenDisabled="hide"`.
+
+For toggle actions, use [TldrawUiMenuActionCheckboxItem](?). It reads `checked` from the action's `isChecked` unless you pass `checked`.
 
 ## Context-sensitive labels
 
@@ -314,7 +318,9 @@ actions['make-red'] = {
 }
 ```
 
-Menus, keyboard shortcuts and `onSelect` calls on actions from `useActions()` all respect `isEnabled`, so `onSelect` doesn't need to check it again. The gate comes from the action as `overrides` returned it, so changing `isEnabled` on a copy of an action from `useActions()` doesn't change when it runs; override it instead. The exception is the copy, cut and paste shortcuts: they come from native clipboard events, which don't check the action's `isEnabled`.
+Menus, keyboard shortcuts, and `onSelect` calls on actions from `useActions()` all respect `isEnabled`, so `onSelect` doesn't need to check it again. The copy, cut, and paste shortcuts are the exception because they use native clipboard events.
+
+To change when an action can run, set `isEnabled` in `overrides.actions`. If you copy an action from `useActions()`, its `onSelect` still checks the original action's `isEnabled`.
 
 When you change a built-in action, spread the original so it keeps its `isAvailable`, `isEnabled` and `isChecked`:
 

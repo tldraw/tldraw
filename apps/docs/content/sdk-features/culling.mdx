@@ -49,7 +49,7 @@ export default function CullingExample() {
 
 ## How it works
 
-The first layer queries the editor's spatial index for shapes whose page bounds intersect the viewport and marks everything else as not visible, skipping shapes whose util's `canCull` returns `false`. The second layer removes the selected shapes and the editing shape, so the browser can keep rendering selection and editing controls during an interaction.
+The editor uses its spatial index to find shapes whose page bounds fall outside the viewport. It skips shapes whose `canCull` method returns `false`. Before hiding the remaining shapes, it takes selected shapes and the shape you're editing out of the set so their controls can keep rendering.
 
 ## Shape-level control
 
@@ -109,7 +109,9 @@ class GlowBoxUtil extends ShapeUtil<GlowBox> {
 }
 ```
 
-Shapes whose util overrides `canCull` are subscribed to individually inside the culling derivation, so a `canCull` that reads many props re-runs the derivation more often. Shapes using the default fast path don't pay this cost. Disable culling only for shapes that need it: visual effects that extend past the bounds, shapes that measure their DOM, or animations that should keep running off-screen. See [Performance](/sdk-features/performance#Disable-culling-only-when-necessary) for guidance.
+When you override `canCull`, the editor subscribes to each off-screen shape of that type. Any change to the shape can trigger a culling check, even if your override reads just one prop.
+
+Disable culling only for shapes that need it, such as shapes that measure their DOM or have visual effects that extend past their bounds. See [Performance](/sdk-features/performance#Disable-culling-only-when-necessary) for guidance.
 
 ## Related examples
 

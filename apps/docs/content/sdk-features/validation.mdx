@@ -46,7 +46,7 @@ const userValidator = T.object({
 const user = userValidator.validate(input)
 ```
 
-Every validator has three key methods:
+Each `T.Validator` has three key methods.
 
 - `validate(value)` validates unknown input and returns a typed result
 - `isValid(value)` returns true if valid, false otherwise (useful as a type guard)
@@ -141,7 +141,7 @@ This handler keeps the previous book when an update fails validation. For a new 
 | `phase`        | When validation failed: `'initialize'`, `'createRecord'`, `'updateRecord'`, or `'tests'` |
 | `recordBefore` | The previous record state (null for new records)                                         |
 
-tldraw's own schema from [createTLSchema](?) (and so [createTLStore](?) and the `Tldraw` component) uses a built-in handler that reports the error and rethrows. You can't override it there; if you need recovery, build the `StoreSchema` yourself.
+The default schema that [createTLSchema](?) builds for [createTLStore](?) and `Tldraw` adds context to the error and rethrows it. To supply your own recovery handler, build the `StoreSchema` yourself.
 
 ## Error handling
 

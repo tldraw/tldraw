@@ -116,7 +116,7 @@ For tools with child states, each state can set its own cursor. A drawing state 
 
 ## Cursor colors
 
-Dynamic cursors (resize and rotate types) receive the active [theme](/sdk-features/themes)'s `cursor` color for the current color mode: black in the default light theme, white in the default dark theme. The built-in SVGs use fixed black and white fills for contrast, so this color only shows in custom cursor SVGs.
+Changing the `cursor` color in your [theme](/sdk-features/themes) has no visible effect on the built-in resize and rotate cursors. Their SVGs use fixed black and white fills.
 
 ## Collaborator cursors
 
@@ -216,7 +216,7 @@ function getCursorPoint(presence: TLInstancePresence) {
 }
 ```
 
-The editor automatically broadcasts cursor position updates to other users in the same room. `cursor` is `null` only when presence hasn't been populated yet or a custom presence derivation omits it. The editor hides a collaborator's cursor when it's outside your viewport or the user has been inactive.
+The editor automatically broadcasts cursor position updates to other users in the same room. `cursor` is `null` only when presence hasn't been populated yet or a custom presence derivation omits it. The editor hides inactive collaborators' cursors unless you're following them or their cursors are highlighted.
 
 ## Related articles
 

@@ -106,15 +106,17 @@ In the [Agent starter kit](/starter-kits/agent), you can ask the agent to draw a
 
 ### Using the agent programmatically
 
-Call `useAgent()` inside `TldrawAgentAppProvider` to get the active agent. For a simple prompt, call `agent.prompt('Draw a flowchart showing user authentication')` from a click handler.
+Call `useAgent()` inside `TldrawAgentAppProvider` to get the default agent. For a simple prompt, call `agent.prompt('Draw a flowchart showing user authentication')` from a click handler.
 
-Want the agent to work on just part of the page? Pass the bounds along with your message. Here's a button you can add to the starter kit's `client/` directory. It disables itself while the agent is busy because the agent accepts one prompt at a time.
+Want the agent to look at a particular part of the page? Pass `bounds` with your message to set its initial view. The agent can still edit shapes elsewhere.
+
+Here's a button you can add to the starter kit's `client/` directory. It disables itself while the agent is busy because the agent accepts one prompt at a time.
 
 ```tsx
 import { useValue } from 'tldraw'
 import { useAgent } from './agent/TldrawAgentAppProvider'
 
-function LabelButton() {
+export function LabelButton() {
 	const agent = useAgent()
 	const busy = useValue('agent busy', () => agent.requests.isGenerating(), [agent])
 	return (
@@ -137,7 +139,7 @@ function LabelButton() {
 
 The agent builds context from multiple sources:
 
-- A screenshot of the current viewport
+- A screenshot of the agent's viewport when it contains shapes
 - Simplified representations of shapes within view
 - Information about shape clusters outside the viewport
 - The user's current selection and recent actions
@@ -153,24 +155,27 @@ You can [add your own actions](/starter-kits/agent#Change-what-the-agent-can-do)
 
 ### Screenshots
 
-Pass the shapes you want to [Editor#toImage](?) for a PNG or [Editor#getSvgString](?) for SVG. By default the export fits the shapes, including those offscreen. To show just the current viewport, pass its page bounds and set padding to zero.
+Use [Editor#toImage](?) for a PNG or [Editor#getSvgString](?) for SVG. By default the export fits the shapes you pass in, including those offscreen. To show just the current viewport, pass its page bounds and set padding to zero.
 
 ```tsx
-const shapes = editor.getCurrentPageShapes()
-const { blob } = await editor.toImage(shapes, {
-	format: 'png',
-	bounds: editor.getViewportPageBounds(),
-	padding: 0,
+const bounds = editor.getViewportPageBounds()
+const shapes = editor.getCurrentPageShapes().filter((shape) => {
+	const shapeBounds = editor.getShapeMaskedPageBounds(shape)
+	return shapeBounds && bounds.includes(shapeBounds) && !editor.isShapeHidden(shape)
 })
+
+const image = shapes.length
+	? await editor.toImage(shapes, { format: 'png', bounds, padding: 0 })
+	: null
 ```
+
+Why check `shapes.length`? An empty array tells the editor to export every shape on the page. If the page itself is empty, `toImage()` throws.
 
 ### Structured data
 
-Access shape data directly from the store for text extraction or structured analysis. Use [ShapeUtil#getText](?) to extract a shape's text content as a plain string. It returns `undefined` for shapes with no text:
+Use [ShapeUtil#getText](?) to read plain text from the same shapes. The default implementation returns `undefined`. A shape with an empty label can return an empty string.
 
 ```tsx
-const shapes = editor.getCurrentPageShapes()
-
 const textContent = shapes.map((shape) => ({
 	id: shape.id,
 	type: shape.type,
@@ -179,7 +184,7 @@ const textContent = shapes.map((shape) => ({
 }))
 ```
 
-If you send both, use the same region for each. The image shows layout and styling, while the records give the model exact text, IDs, and positions.
+If you send both, the image shows layout and styling, while the records give the model exact text, IDs, and positions.
 
 ## Starter kits
 

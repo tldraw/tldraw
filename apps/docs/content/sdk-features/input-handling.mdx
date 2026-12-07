@@ -81,13 +81,15 @@ Tools use velocity to distinguish between slow, precise interactions and fast fl
 
 ## Input device detection
 
-The manager tracks whether the most recent pointer event came from a pen (`pointerType === 'pen'`):
+Use `getIsPen()` to check whether the current input came from a pen (`pointerType === 'pen'`).
 
 ```typescript
 editor.inputs.getIsPen() // true for stylus input
 ```
 
-Pen mode ignores non-pen input to prevent accidental touch interactions while using a stylus. The editor only turns pen mode on automatically for direct-display pens (Apple Pencil, Surface Pen), flagged as `isPenDirect` on the pointer event; desktop graphics tablets still draw as pens without enabling it.
+In pen mode, you can rest your palm on the canvas while you draw. Only the pen can draw or select shapes, and you can still pan and zoom with two fingers.
+
+The editor turns on pen mode automatically when the pointer event has `isPenDirect` set, as with an Apple Pencil on an iPad. A graphics tablet connected to a computer without a touchscreen still sends pen input, but leaves pen mode off.
 
 ## Modifier keys and button states
 
@@ -98,10 +100,10 @@ editor.inputs.getShiftKey()
 editor.inputs.getAltKey()
 editor.inputs.getCtrlKey()
 editor.inputs.getMetaKey()
-editor.inputs.getAccelKey() // Cmd on Mac, Ctrl elsewhere
+editor.inputs.getAccelKey() // Cmd on Mac, Ctrl or Meta elsewhere
 ```
 
-The `getAccelKey()` method returns true for Command on macOS and Control on other platforms. Use this for cross-platform shortcuts.
+The `getAccelKey()` method checks for Command on macOS and Control or Meta on other platforms. Use this for cross-platform shortcuts.
 
 ### Button tracking
 
@@ -132,15 +134,16 @@ The manager tracks the current interaction state:
 
 ```typescript
 editor.inputs.getIsPointing() // Pointer button is down
-editor.inputs.getIsRightPointing() // Right button is down, before the drag threshold
+editor.inputs.getIsRightPointing() // Right button held with right-click panning enabled
 editor.inputs.getIsDragging() // Pointer moved beyond drag threshold while pointing
 editor.inputs.getIsPinching() // Two-finger pinch gesture active
-editor.inputs.getIsEditing() // Editing text or other content
 editor.inputs.getIsPanning() // Panning the canvas
 editor.inputs.getIsSpacebarPanning() // Panning via spacebar (vs. other panning modes)
 ```
 
 The editor sets these flags during event processing. For example, `isPointing` becomes true on `pointer_down` and false on `pointer_up`. The `isDragging` flag becomes true when the pointer moves beyond the drag distance threshold (`dragDistanceSquared` or `coarseDragDistanceSquared` in the editor's [options](/sdk-features/options)) while pointing.
+
+To check whether the user is editing a shape, use [Editor#getEditingShapeId](?).
 
 ## Event processing flow
 
@@ -148,11 +151,11 @@ When an input event occurs, the editor processes it through these stages:
 
 1. The browser fires a native DOM event
 2. The canvas event handlers transform it into a typed event info object and call [Editor#dispatch](?)
-3. `pointer_move`, `wheel`, and `pinch` events are queued and flushed once per frame; other events flush immediately
+3. The editor queues `pointer_move`, wheel, and pinch events until the next frame. Other events flush the whole queue immediately
 4. The editor emits `before-event`, then updates modifier key state
 5. For pointer, pinch, and wheel events, the editor calls `updateFromEvent()` on the `InputsManager`
 6. For pointer events, the editor updates buttons and interaction flags, then hands the event to the `ClickManager` for double-click detection
-7. The editor sends the event to the state machine via `root.handleEvent()`, which propagates it through active tool states, then emits `event`
+7. The editor sends events to the active tool states via `root.handleEvent()`, then emits `event`. The editor handles pinch gestures itself and emits `event` without sending them to tools
 
 See [Events](/sdk-features/events) for subscribing to `before-event` and `event`.
 
@@ -166,7 +169,7 @@ The typed event info objects are:
 | Wheel events    | `TLWheelEventInfo`    |
 | Pinch events    | `TLPinchEventInfo`    |
 
-The editor stores the pointer position in a local session record. In multiplayer, [getDefaultUserPresence](?) reads that position to share the user's cursor with other people in the room.
+When other people are in the room, the editor writes the pointer position to a local session record. [getDefaultUserPresence](?) reads that position to share the user's cursor.
 
 ## Input normalization
 

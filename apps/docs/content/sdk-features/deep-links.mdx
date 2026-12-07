@@ -56,7 +56,11 @@ Deep links are encoded as compact strings with a single-character prefix identif
 - Viewport links (`v`) encode rounded bounding box coordinates: `v<x>.<y>.<w>.<h>` with optional page ID
 - Page links (`p`) encode a page ID: `p<pageId>`
 
-All IDs are URL-encoded to handle special characters. The default query parameter is `d`, but you can customize this with the `param` option. When navigating to a shapes deep link, the editor switches to the page containing the most shapes and zooms to fit them. For viewport links, the camera fits the requested bounds. A wider or taller screen can show extra space. If the parameter is missing or invalid, or the shapes or page no longer exist, the editor zooms to fit the page content instead. Use [createDeepLinkString](?) and [parseDeepLinkString](?) to encode and decode these strings without an editor.
+The editor strips the `shape:` and `page:` prefixes before it URL-encodes the IDs. Use [createDeepLinkString](?) and [parseDeepLinkString](?) to encode and decode these strings without an editor.
+
+If the linked shapes span several pages, the editor switches to the page with the most linked shapes and zooms to fit them. For viewport links, the camera fits the requested bounds. A wider or taller screen can show extra space.
+
+If the parameter is missing or invalid, the editor zooms to fit the current page's content. It does the same if the target page is gone or none of the linked shapes exist.
 
 ## API methods
 

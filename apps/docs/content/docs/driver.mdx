@@ -51,7 +51,7 @@ export default function App() {
 }
 ```
 
-Each input method returns `this`, so you can chain calls. Coordinates default to the current pointer position, which is why `pointerUp()` needs none. Call `dispose` when you're done so the driver can clean up its side-effect handlers.
+Each input method returns `this`, so you can chain calls. Call `dispose` when you're done so the driver can clean up its side-effect handlers.
 
 ## Simulating input
 
@@ -66,6 +66,8 @@ driver.pointerUp()
 ```
 
 Pointer coordinates are in screen space. Convert page points with [Editor#pageToScreen](?) before dispatching.
+
+If you omit the coordinates, the driver uses the current pointer position relative to the editor container. That works for a full-screen editor. If the editor is offset from the top-left corner of the browser window, pass explicit screen coordinates to `pointerUp()` too.
 
 The default target is the canvas. To target a shape, pass its ID as the third argument. You can also pass partial `TLPointerEventInfo`, for example to target a selection handle. The fourth argument overrides modifiers for that event.
 
@@ -87,7 +89,7 @@ The driver emits ticks as it dispatches input. If a tool needs more frames to fi
 
 The selection helpers work in page coordinates. The driver converts them to screen coordinates and works out where to drag each handle for you.
 
-Select a shape, then try moving it 50 page units to the right, rotating it by 45 degrees, and doubling its width.
+In a full-screen editor, select a rectangle. Try moving it 50 page units to the right, rotating it by 45 degrees, and doubling its width.
 
 ```ts
 driver.translateSelection(50, 0)
@@ -106,7 +108,7 @@ driver.paste({ x: 400, y: 400 }) // page point; ignored while Shift is held
 
 ## Queries
 
-The driver registers an `editor.sideEffects` handler that records every shape created while it's attached, whatever created it, so you can grab the most recent result of a scripted action:
+The driver uses `editor.sideEffects` to track recently created shapes, including shapes created outside your script. After drawing a stroke, for example, you can get the new shape with `getLastCreatedShape()`.
 
 ```ts
 const shape = driver.getLastCreatedShape()

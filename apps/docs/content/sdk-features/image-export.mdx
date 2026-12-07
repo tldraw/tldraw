@@ -50,19 +50,19 @@ The temporary render step is necessary because CSS and layout aren't computed un
 
 ### Making SVG self-contained
 
-SVG files must be self-contained to work outside the document. The editor processes the rendered SVG to embed all external resources:
+When the editor wraps a shape's HTML in a `<foreignObject>`, it inlines the styles and resources so the SVG works outside your app. If you return your own `<foreignObject>` from `toSvg`, you'll need to inline its styles and resources yourself.
 
-Fonts come first. The `FontEmbedder` finds `@font-face` declarations in the document's stylesheets, fetches the font files, and inlines them as data URLs, so text renders identically regardless of what the viewer has installed.
+The `FontEmbedder` finds `@font-face` declarations in the document's stylesheets, fetches the font files, and inlines them as data URLs. This lets viewers see the text without installing the fonts.
 
-Then styles. The `StyleEmbedder` reads computed styles from every element inside `<foreignObject>` sections and writes them as inline styles. Pseudo-elements like `::before` and `::after` can't be inlined, so their rules go into a `<style>` tag within the SVG.
+`embedMedia` converts images to data URLs, videos to a single captured frame, and canvas elements to images via `toDataURL()`.
 
-Finally media. `embedMedia` converts images to data URLs, videos to a single captured frame, and canvas elements to images via `toDataURL()`.
+The `StyleEmbedder` reads computed styles from the HTML elements and writes them as inline styles. Pseudo-elements like `::before` and `::after` can't be inlined, so their rules go into a `<style>` tag within the SVG.
 
 ### Raster conversion
 
 Once the editor generates the SVG, it can convert it to a raster image. The `getSvgAsImage` function loads the SVG into an `Image` element, draws it to a canvas at the requested resolution, and exports the canvas as a blob.
 
-The `pixelRatio` option controls output resolution. The default of 2 is sharp on high-DPI displays; raise it for print. The editor automatically clamps dimensions to browser canvas limits to avoid out-of-memory errors.
+The `pixelRatio` option controls output resolution. At the default of 2, a bitmap that's 1,000 pixels wide has a logical `width` of 500. The editor scales down very large images to fit the browser's canvas limits.
 
 ## Export options
 

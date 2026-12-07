@@ -13,7 +13,7 @@ status: published
 date: 5/6/2026
 ---
 
-A frame is a labeled container for shapes. Move or rotate a frame and its children follow. Export the frame to use its bounds as the edges of the image. This makes frames useful for artboards, slides, and screen mockups. See [FrameShapeUtil](?) and [TLFrameShape](?).
+A frame is a labeled container for shapes. Move or rotate a frame and its children follow. Export a frame on its own to leave out the heading, border, and usual padding. This makes frames useful for artboards, slides, and screen mockups. See [FrameShapeUtil](?) and [TLFrameShape](?).
 
 ```tsx
 editor.createShape({
@@ -118,7 +118,7 @@ The **Remove frame** and **Fit frame to content** actions in the main menu and t
 
 ## Exporting frames
 
-Frames are export bounds containers: [ShapeUtil#isExportBoundsContainer](?) returns `true`. When a frame contains all the other shapes in an export, the export pipeline skips the usual padding around the result and uses the frame's bounds exactly. The export still includes every descendant of the frame.
+Frames are export bounds containers: [ShapeUtil#isExportBoundsContainer](?) returns `true`. When a frame contains all the other shapes in an export, the export pipeline skips the usual padding around the result and uses the frame's bounds exactly. The export includes the frame's visible descendants. An unclipped child, such as an arrow extending past the frame's edge, can make the exported image larger than the frame.
 
 This suits mockup workflows where you need output at a specific aspect ratio: design the frame, drop content inside, export.
 

@@ -85,7 +85,7 @@ Use [Editor#duplicatePage](?) to copy an entire page including all its shapes an
 editor.duplicatePage(editor.getCurrentPageId())
 ```
 
-The duplicated page receives a copy of all shapes from the source page, preserving their positions, properties, and bindings between copied shapes. The camera position is copied from the source page and the editor switches to the new page. The new page's name appends " Copy" to the original page name. Like `createPage`, this respects `maxPages`.
+The editor switches to the new page, keeping the same camera position. The copied shapes keep their positions and bindings to one another. The new page's name appends " Copy" to the original page name. Like `createPage`, this respects `maxPages`.
 
 ### Renaming and updating pages
 
@@ -118,7 +118,7 @@ Get shape IDs from any page with [Editor#getPageShapeIds](?):
 const pageShapeIds = editor.getPageShapeIds(pageId)
 ```
 
-These queries return only the top-level and nested shapes that belong to the specified page. Shapes are parented to pages through their `parentId` field.
+These queries return only the top-level and nested shapes that belong to the specified page. A top-level shape's `parentId` is the page ID. A nested shape's `parentId` is its parent shape's ID.
 
 ### Moving shapes between pages
 
@@ -133,7 +133,7 @@ if (destination) {
 
 The operation removes the shapes from the source page, switches to the destination page, and puts them there at the same position and with the same IDs. It then matches the source page's zoom, centers the camera on the moved shapes, and selects them.
 
-Bindings between moved shapes are preserved. Bindings to shapes that stay behind are removed, and their binding utils receive `onBeforeIsolateFromShape` callbacks. If the move would push the destination page over the `maxShapesPerPage` option, nothing moves and the editor emits a `max-shapes` event.
+Bindings between moved shapes are preserved. The editor removes bindings to shapes that stay behind and calls the binding util's `onBeforeIsolateFromShape` and `onBeforeIsolateToShape` callbacks. If the move would push the destination page over the `maxShapesPerPage` option, nothing moves and the editor emits a `max-shapes` event.
 
 ## Collaboration and pages
 

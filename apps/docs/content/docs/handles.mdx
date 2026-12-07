@@ -98,7 +98,7 @@ For more control over handle interactions, implement these additional methods:
 Handles can snap to other shapes' geometry. Set `snapType` on the handle. Snapping engages while the user holds Ctrl (Cmd on Mac); with snap mode turned on in preferences, it's the reverse: snapping is on and Ctrl disables it. The older `canSnap: true` flag is deprecated; use `snapType: 'point'` instead.
 
 ```tsx
-{
+const end: TLHandle = {
 	id: 'end',
 	type: 'vertex',
 	index: ZERO_INDEX_KEY,
@@ -122,7 +122,7 @@ Hold Shift to snap the angle in 15-degree increments. The editor measures the an
 Set `snapReferenceHandleId` to choose the reference explicitly. This works independently of `snapType`.
 
 ```tsx
-{
+const controlPoint: TLHandle = {
 	id: 'controlPoint',
 	type: 'vertex',
 	index: indices[1],
@@ -266,14 +266,14 @@ class SpeechBubbleUtil extends ShapeUtil<SpeechBubbleShape> {
 		const geometry = this.getGeometry(shape)
 		return (
 			<SVGContainer>
-				<path d={geometry.getSvgPathData()} fill="white" stroke="black" />
+				<path d={geometry.toSimpleSvgPath()} fill="white" stroke="black" />
 			</SVGContainer>
 		)
 	}
 
 	getIndicatorPath(shape: SpeechBubbleShape) {
 		const geometry = this.getGeometry(shape)
-		return new Path2D(geometry.getSvgPathData())
+		return new Path2D(geometry.toSimpleSvgPath())
 	}
 }
 ```

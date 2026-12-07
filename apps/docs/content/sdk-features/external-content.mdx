@@ -41,7 +41,7 @@ export default function App() {
 
 ## How it works
 
-Two systems handle external content. Content handlers transform external content into shapes: when a user pastes text, drops an image, or embeds a URL, the content handler for that type creates shapes on the canvas. Asset handlers turn external files and URLs into asset records: when an image file arrives, the asset handler extracts dimensions, uploads the file, and returns an asset record with the uploaded URL. The content handler then creates a shape referencing that asset.
+Content handlers turn pasted or dropped content into shapes. Asset handlers turn files and URLs into asset records. For example, when you drop an image, the `files` content handler creates an image shape with a temporary preview. The `file` asset handler uploads the image, and the content handler updates the asset with the uploaded URL.
 
 The flow works like this:
 
@@ -65,7 +65,7 @@ interface TLBaseExternalContent {
 
 ### Text
 
-Text content comes from clipboard paste operations. The handler receives `text` (plain text) and optional `html`. The default handler creates a text shape, converting HTML to rich text when it's present, detecting right-to-left languages, and left-aligning multi-line text.
+The handler receives `text` (plain text) and optional `html`. The default handler creates a text shape and converts HTML to rich text when it's present. It aligns multiline text according to the text direction.
 
 ```typescript
 interface TLTextExternalContent extends TLBaseExternalContent {
@@ -77,7 +77,9 @@ interface TLTextExternalContent extends TLBaseExternalContent {
 
 ### Files
 
-File content represents one or more files dropped onto the canvas. The handler receives an array of `File` objects and validates file types and sizes before creating shapes. The `<Tldraw>` props `maxAssetSize`, `maxImageDimension`, `acceptedImageMimeTypes`, and `acceptedVideoMimeTypes` control those limits, and `editor.options.maxFilesAtOnce` caps the batch.
+When you paste or drop files onto the canvas, the handler receives an array of `File` objects. Use `maxAssetSize`, `acceptedImageMimeTypes`, and `acceptedVideoMimeTypes` on `<Tldraw>` to limit uploads. `editor.options.maxFilesAtOnce` caps the batch size.
+
+For static images, `maxImageDimension` limits the dimensions recorded on the asset. The editor still uploads the original file.
 
 ```typescript
 interface TLFilesExternalContent extends TLBaseExternalContent {
@@ -87,7 +89,7 @@ interface TLFilesExternalContent extends TLBaseExternalContent {
 }
 ```
 
-The default handler creates temporary previews for images, uploads the files, and creates image or video shapes arranged horizontally from the drop point.
+The default handler arranges image and video shapes in a horizontal row centered on the drop point.
 
 ### File replace
 
@@ -159,7 +161,7 @@ Asset handlers turn external files and URLs into asset records. There are two as
 | `file` | `File` object | An asset record from whichever [AssetUtil](?) accepts the MIME type (image or video by default) |
 | `url`  | URL string    | Bookmark asset with Open Graph metadata                                                         |
 
-The default `file` handler checks the file's type and size, sanitizes SVGs, asks the matching asset util for an asset record, uploads the file via `editor.uploadAsset`, and returns the record. To support a new file type, register a custom [AssetUtil](?) (see [Assets](/sdk-features/assets)) rather than replacing this handler.
+The default `file` handler checks the file's type and size, sanitizes SVGs, asks the matching asset util for an asset record, uploads the file via `editor.uploadAsset`, and returns the record. To support a new asset type, register a custom [AssetUtil](?) and a shape util that can [create a shape for that asset](/sdk-features/assets#Custom-asset-types).
 
 The default `url` handler tries to read Open Graph metadata in the browser. Cross-origin pages often return no readable metadata. To provide previews for those pages, register a `url` asset handler that calls your own preview service.
 

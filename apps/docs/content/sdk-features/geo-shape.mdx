@@ -115,7 +115,7 @@ editor.createShape({
 })
 ```
 
-The label text wraps within the shape bounds. When text overflows the shape height, the shape grows vertically and tracks the extra height in `growY`. If the label's minimum width is wider than the shape, the shape widens to fit it.
+The label text wraps within the shape bounds. When text overflows the shape height, the shape grows vertically and tracks the extra height in `growY`. When you edit the label, the shape also widens if needed to fit the text.
 
 ### Changing the geometric form
 
@@ -228,7 +228,7 @@ Pass the configured util to `<Tldraw shapeUtils={[MyGeoShapeUtil]} />`. Each ent
 | Field           | Type                                        | Description                                                                                          |
 | --------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `getPath`       | `(w, h, shape, strokeWidth) => PathBuilder` | Returns the path geometry for this type at the given dimensions.                                     |
-| `snapType`      | `'polygon' \| 'blobby'`                     | `'polygon'` snaps to vertices and center; `'blobby'` snaps to center only.                           |
+| `snapType`      | `'polygon' \| 'blobby'`                     | `'polygon'` adds snap points at the vertices and center. `'blobby'` adds only the center.            |
 | `icon`          | `string`                                    | Icon name used in the style panel's geo picker.                                                      |
 | `defaultSize`   | `{ w: number; h: number }` (optional)       | Size used when the shape is created via click rather than drag. Defaults to 200 × 200.               |
 | `onDoubleClick` | `(shape) => { props } \| void` (optional)   | Custom double-click handler. Return a partial props update to mutate the shape, or nothing to no-op. |
@@ -279,7 +279,7 @@ The cloud shape generates its bumps procedurally based on the shape's ID. Each c
 
 ### Handle snap geometry
 
-When you drag a line handle (or any custom handle with `snapType` set) near a geo shape, it snaps to the shape's outline. Polygon-based forms (rectangle, triangle, pentagon, and so on) also snap to each vertex and the center; curved forms (ellipse, oval, cloud, heart) snap only to the center. Arrow terminals bind to geo shapes through a separate system; see [Bindings](/sdk-features/bindings).
+With [snapping](/sdk-features/snapping) active, a line handle or a custom handle with `snapType: 'point'` can snap to a geo shape's outline or center. Polygon-based forms also offer each vertex as a snap point. Arrow terminals use [bindings](/sdk-features/bindings) instead.
 
 ## Dynamic resize mode
 

@@ -116,7 +116,9 @@ The `snapType` options are:
 
 ### Angle snapping
 
-When the user holds Shift while dragging, handles snap to 15-degree angles. By default, the angle is measured relative to the next vertex handle on the shape. You can snap relative to a specific handle by setting `snapReferenceHandleId`:
+Hold Shift to snap the angle in 15-degree increments. The editor measures the angle from the next vertex in index order, falling back to the previous vertex. It skips the `middle` handle. If there's no reference handle, the angle stays free.
+
+Set `snapReferenceHandleId` to choose the reference explicitly. This works independently of `snapType`.
 
 ```tsx
 const controlPoint: TLHandle = {
@@ -248,14 +250,14 @@ class SpeechBubbleUtil extends ShapeUtil<SpeechBubbleShape> {
 		const geometry = this.getGeometry(shape)
 		return (
 			<SVGContainer>
-				<path d={geometry.getSvgPathData()} fill="white" stroke="black" />
+				<path d={geometry.toSimpleSvgPath()} fill="white" stroke="black" />
 			</SVGContainer>
 		)
 	}
 
 	getIndicatorPath(shape: SpeechBubbleShape) {
 		const geometry = this.getGeometry(shape)
-		return new Path2D(geometry.getSvgPathData())
+		return new Path2D(geometry.toSimpleSvgPath())
 	}
 }
 ```

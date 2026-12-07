@@ -78,7 +78,7 @@ function MyShapeComponent({ shape }: { shape: MyShape }) {
 
 Computing a shape's geometry (bounds, hit test regions, outline) can be expensive. The editor caches these computations and recomputes them when their inputs change.
 
-Access cached geometry through [Editor#getShapeGeometry](?) rather than calling `shapeUtil.getGeometry()` directly. The editor handles caching, transforms, and bounds calculation.
+Use [Editor#getShapeGeometry](?) to get cached geometry in the shape's local coordinates. For bounds in page coordinates, use [Editor#getShapePageBounds](?).
 
 ### Level of detail
 
@@ -86,7 +86,9 @@ tldraw adjusts rendering fidelity based on zoom level and on-screen size, a tech
 
 **Image resolution scaling**
 
-When you zoom out or resize an image shape, tldraw requests a lower-resolution version from your asset store. The `resolve` method on [TLAssetStore](?) receives a [TLAssetContext](?) with `steppedScreenScale`: the ratio of the shape's on-screen size (in CSS pixels) to the image's native size, rounded up to the nearest power of two. Multiply by `dpr` to get device pixels:
+By default, tldraw uses the image's original URL at every zoom level. If your image server supports resizing, implement `resolve` on [TLAssetStore](?) to request a smaller image when the shape takes up less space on screen.
+
+The [TLAssetContext](?) passed to `resolve` includes `steppedScreenScale`. That's the ratio of the shape's on-screen width in CSS pixels to the image's native width, rounded up to the nearest power of two. Multiply the scaled width by `dpr` to get device pixels.
 
 ```ts
 import type { TLAssetStore } from 'tldraw'
@@ -107,9 +109,9 @@ A 4000px-wide photo zoomed out to take up 200px on screen has a screen scale of 
 
 **Built-in shape simplifications**
 
-The built-in shapes reduce rendering complexity at low zoom levels. Sticky notes drop their box shadow in favor of a plain bottom border. Dashed and dotted freehand strokes render as solid lines. The hatch pattern fill switches to a solid fallback color.
+The built-in shapes reduce rendering complexity at low zoom levels. Sticky notes drop their box shadow in favor of a plain bottom border. Thin freehand lines in the draw style switch from a variable-width outline to a simple stroke. The hatch pattern fill switches to a solid fallback color.
 
-These transitions use [Editor#getEfficientZoomLevel](?) so they stay stable during camera movement rather than updating every frame. Custom shapes can use the same technique. See [Simplify at small sizes](#Simplify-at-small-sizes) below.
+These transitions use [Editor#getEfficientZoomLevel](?) so they stay stable during camera movement on pages with more than `debouncedZoomThreshold` shapes. Custom shapes can use the same technique. See [Simplify at small sizes](#Simplify-at-small-sizes) below.
 
 ## Tips for custom shapes
 
@@ -144,7 +146,7 @@ function MyShapeComponent({ shape }: { shape: MyShape }) {
 
 ### Avoid shape animations
 
-Animating shape properties causes continuous re-renders. A spinning shape triggers updates every frame. If you have many shapes or complex rendering, this adds up quickly.
+Animating a shape updates its record on every frame. The editor can apply a rotation directly to the shape's DOM element, but changing `shape.props` also re-renders its component. That adds up quickly if you animate many shapes at once.
 
 If you need animation, use CSS animations for purely visual effects that don't change shape data, use a canvas for particle systems or complex effects, and keep the number of concurrently animating shapes small.
 
@@ -206,7 +208,7 @@ function App() {
 
 ## Measuring performance
 
-When investigating performance issues, start with the numbers: `editor.getCurrentPageShapeIds().size` tells you how many shapes are on the current page and [Editor#getCulledShapes](?) tells you how many of them are hidden by culling. Then use React DevTools and Chrome's Performance tab to find slow components, and test with a production build, since development mode has overhead that production builds don't.
+Compare `editor.getCurrentPageShapeIds().size` with `editor.getCulledShapes().size` to see how many shapes on the page the editor has culled. Then use React DevTools and Chrome's Performance tab to find slow components, and test with a production build, since development mode has overhead that production builds don't.
 
 If performance degrades with many shapes, look for shapes that disable culling unnecessarily, components that use `getZoomLevel()` instead of `getEfficientZoomLevel()`, expensive calculations inside component render functions, and continuous animations on many shapes.
 
@@ -221,7 +223,7 @@ const unsub = editor.performance.on('interaction-end', (event) => {
 // later: unsub()
 ```
 
-The `'interaction-end'` event fires when an interaction state exits, with `fps`, `p95FrameTime`, and (in supporting browsers) Long Animation Frame attribution. `'camera-end'` fires after pan/zoom debounce with the same shape. `'shapes-created'`, `'shapes-updated'`, and `'shapes-deleted'` carry per-type counts. `'frame'` fires every animation frame while a listener is attached. See [TLPerfEventMap](?) for the full set.
+The `'interaction-end'` event fires when an interaction state exits, with `fps`, `p95FrameTime`, and (in supporting browsers) Long Animation Frame attribution. `'camera-end'` reports the same frame-time stats after a short delay when panning or zooming stops. `'shapes-created'`, `'shapes-updated'`, and `'shapes-deleted'` carry per-type counts. `'frame'` fires on each editor frame while a listener is attached. See [TLPerfEventMap](?) for the full set.
 
 Custom tools opt into interaction tracking by setting [StateNode#trackPerformance](?) on the state node class. The manager emits `'interaction-start'` on entry and `'interaction-end'` on exit. Both include the state path. Built-in interactions like `select.translating` and `draw.drawing` already track, so you only need this for custom states.
 

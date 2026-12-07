@@ -55,7 +55,7 @@ You can also reference an environment variable explicitly:
 
 ### Automatic environment variable detection
 
-The SDK also checks for license keys in common environment variables. If you set one of these, you don't need to pass the `licenseKey` prop:
+If your bundler exposes one of these variables to the browser, you can omit the `licenseKey` prop on `Tldraw` and `TldrawEditor`.
 
 - `TLDRAW_LICENSE_KEY`
 - `NEXT_PUBLIC_TLDRAW_LICENSE_KEY` (Next.js)
@@ -76,7 +76,7 @@ The SDK checks both `process.env` and `import.meta.env` versions of each variabl
 
 ### Trial licenses
 
-Get a free 100-day trial by completing the [trial license form](https://tldraw.dev/get-a-license/trial). You'll receive a license key immediately by email. One trial per company or project.
+Get a free 100-day trial by completing the [trial license form](https://tldraw.dev/get-a-license/trial). We'll email you the key. See [Trial license](/community/license#Trial-license) for eligibility and when the trial starts.
 
 ### Commercial licenses
 
@@ -104,19 +104,19 @@ If you deploy to a domain not covered by your license, the SDK treats it as unli
 
 ## Grace period
 
-An annual license keeps working for 30 days after its expiration date. During this grace period, the SDK logs a reminder to renew. After that, the editor stops rendering.
+An annual license keeps working for five days after its expiration date. During this grace period, the SDK logs a reminder to renew. After that, the editor stops rendering.
 
 Trial licenses expire at the end of the expiration date (UTC), with no grace period.
 
 ## Perpetual licenses
 
-Perpetual licenses don't have a time-based expiration. Instead, they're tied to a version: they work with any patch release indefinitely, but major or minor versions released after the license expiration date (plus the 30-day grace period) require renewal.
+A perpetual license covers major and minor versions released through the end of the five-day grace period. You can use those versions and all their patches indefinitely. To upgrade to a later major or minor version, you'll need to renew.
 
 Early versions of tldraw were sold with a perpetual license. While we no longer sell these licenses (except in exceptional cases), we still support them for existing customers.
 
 ## Data collection
 
-License verification runs locally. Separately, the SDK sends a usage request to tldraw for production deployments with a trial license, a watermarked license, a key marked for tracking, or no valid license. Commercial keys normally send no request. The SDK skips usage reporting in development.
+In production, the SDK sends a usage request to tldraw for trial licenses, licenses that show a watermark, and keys marked for tracking. It also reports deployments where the key is missing, can't be verified, or doesn't cover the domain. The SDK skips usage reporting in development.
 
 The request includes the SDK version, license category, and **full page URL** (`window.location.href`), including the query string and fragment. It also includes the build environment, license ID, and product type when available. The SDK doesn't attach the canvas document. Avoid putting sensitive information in URLs.
 
@@ -128,7 +128,7 @@ The request includes the SDK version, license category, and **full page URL** (`
 
 **Console shows "Your tldraw evaluation license has expired"**: Trial licenses have no grace period. Contact sales@tldraw.com to purchase a full license.
 
-**Console shows "Your tldraw license has been expired for more than 30 days"**: Your license is past the 30-day grace period. Contact sales@tldraw.com to renew.
+**Console shows "Your tldraw license has been expired for more than 5 days"**: Your license is past the five-day grace period. Contact sales@tldraw.com to renew.
 
 **Key works locally but not in production**: Development mode doesn't require a key. Make sure you're passing the key correctly in your production build and that the domain matches your license.
 

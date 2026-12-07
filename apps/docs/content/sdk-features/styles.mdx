@@ -105,14 +105,14 @@ editor.createShape({
 
 ### Shared styles
 
-The editor computes shared styles across the current selection. Use [Editor#getSharedStyles](?) to get a [ReadonlySharedStyleMap](?) from each style property to its [SharedStyle](?) status: either "shared" (all shapes have the same value) or "mixed" (shapes have different values).
+Use [Editor#getSharedStyles](?) to get a [ReadonlySharedStyleMap](?) for the selection. Each [SharedStyle](?) is `'shared'` if all the shapes that support that style have the same value, or `'mixed'` if their values differ.
 
 ```typescript
 const sharedStyles = editor.getSharedStyles()
 const colorStyle = sharedStyles.get(DefaultColorStyle)
 
 if (colorStyle && colorStyle.type === 'shared') {
-	console.log('All shapes are', colorStyle.value)
+	console.log('Shared color:', colorStyle.value)
 } else if (colorStyle && colorStyle.type === 'mixed') {
 	console.log('Shapes have different colors')
 }
@@ -123,7 +123,7 @@ For convenience, use `getAsKnownValue` when you only care about the shared case:
 ```typescript
 const sharedStyles = editor.getSharedStyles()
 const color = sharedStyles.getAsKnownValue(DefaultColorStyle)
-// Returns the color if all shapes share it, undefined otherwise
+// Returns undefined if the color is mixed or no shape supports it
 ```
 
 The `getSharedStyles` method examines each selected shape, extracts its style values, and compares them. For groups, it recursively examines the group's children rather than the group itself, since groups don't have visual styles.
@@ -156,7 +156,7 @@ editor.createShape({ type: 'geo', props: { w: 100, h: 100 } })
 const nextColor = editor.getStyleForNextShape(DefaultColorStyle) // 'blue'
 ```
 
-`setStyleForSelectedShapes` only updates the selected shapes; it does not change the value for next shapes. The style panel calls both methods when the user picks a value, so the change applies to the selection and carries over to the next shape. Do the same in your own code if you want that behavior:
+`setStyleForSelectedShapes` leaves the styles for new shapes alone. The style panel normally calls both methods so your choice carries over to the next shape. Hold Ctrl (Cmd on Mac) to change just the selection.
 
 ```typescript
 editor.run(() => {

@@ -45,7 +45,7 @@ const dimensions = editor.textMeasure.measureText('Hello world', {
 console.log(dimensions.w, dimensions.h)
 ```
 
-Use `measureHtml` for formatted content. If you need to measure several pieces of HTML together, `measureHtmlBatch` groups them into one layout pass.
+Use `measureHtml` for formatted content or `measureHtmlBatch` to measure several pieces of HTML in one layout pass. Both methods insert the HTML into the DOM, so sanitize any untrusted HTML first.
 
 ```typescript
 const dimensions = editor.textMeasure.measureHtml('<strong>Hello</strong> world', {
@@ -177,14 +177,14 @@ Use `loadRequiredFontsForCurrentPage` to load all fonts needed by shapes on the 
 
 ```typescript
 await editor.fonts.loadRequiredFontsForCurrentPage()
-// All fonts for shapes on the current page are now loaded
+// The font requests have finished, including any that failed
 ```
 
-Pass a `limit` argument to skip the wait entirely when the page needs more than that many fonts. The editor uses the `maxFontsToLoadBeforeRender` option (see [TldrawOptions](?), default `Infinity`) for this, so a page with many fonts doesn't block the canvas.
+If the page needs more fonts than the `limit` you pass, the method returns without loading any of them. The editor uses `maxFontsToLoadBeforeRender` as this limit (see [TldrawOptions](?)). The default is `Infinity`, so the editor waits for all the fonts on the page.
 
 ## Performance considerations
 
-The `TextManager` doesn't cache measurements itself. Shape utilities cache their own results using reactive computed values, so text is only remeasured when font properties or content change.
+The `TextManager` doesn't cache measurements itself. Shape utilities can cache their own results. For example, [TextShapeUtil](?) remeasures text when the shape's props change or a font loads, but reuses the measurements when you move the shape.
 
 The `FontManager` computes each shape's font faces once and caches them until the shape's props or meta change. Concurrent requests for the same font share one loading promise, and `requestFonts` batches requests into a single microtask.
 

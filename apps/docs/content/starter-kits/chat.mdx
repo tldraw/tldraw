@@ -51,14 +51,15 @@ The app uses [Vercel's `useChat` hook](https://ai-sdk.dev/docs/reference/ai-sdk-
 
 ### Saving an editable copy
 
-When you finish, the modal exports a PNG and takes an editor snapshot. The chat sends the PNG to the model. When you reopen the attachment, the modal loads the snapshot so you can still move or delete individual annotations.
+When you finish, the modal exports a PNG and takes an editor snapshot. The chat sends the PNG to the model and saves the snapshot with the message in your browser. When you reopen the attachment, the modal loads the snapshot so you can still move or delete individual annotations.
 
 ---
 
 ## Customization
 
 - To skip automatic cropping, change the tool selection in `src/components/WhiteboardModal.tsx`. This file also sets the editor's UI component overrides.
-- To change when the whiteboard opens, edit the attachment and history handlers in `src/components/Chat.tsx`. The app styles live in `src/app/styles.css`.
+- To change when the whiteboard opens, edit `src/components/ChatInput.tsx` for the upload and sketch buttons. `src/components/Chat.tsx` handles dropped images and clicks on images in chat history.
+- To restyle the app, edit `src/app/styles.css`.
 - To change how the model responds to attachments, edit the system prompt in `src/app/api/chat/route.ts`.
 
 ---

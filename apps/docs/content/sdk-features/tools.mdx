@@ -49,7 +49,7 @@ Transitions carry information through their second parameter. When transitioning
 
 Tools are registered with the editor through the root state. The `@tldraw/editor` package provides only the root state with no tools. The `tldraw` package adds its full suite of tools. Custom tools are added through the `tools` prop, described below.
 
-[Editor#setCurrentTool](?) transitions the root state to a different tool by id. [Editor#getCurrentTool](?) returns the active tool state node, and [Editor#getCurrentToolId](?) returns its id.
+Use [Editor#setCurrentTool](?) to switch tools by ID. [Editor#getCurrentTool](?) returns the active state node, and [Editor#getCurrentToolId](?) returns the tool ID shown in the UI. These can differ. While you drag out a rectangle, the select tool handles the resize, but the toolbar still shows the geo tool as active.
 
 ### Event targets
 
@@ -195,18 +195,12 @@ This removes the tool from the toolbar, its keyboard shortcut, and the menus, si
 
 ### Adding custom tools to the toolbar
 
-When you create a custom tool, you need to add it both to the editor's state machine and to the UI. The `tools` prop registers the tool with the state machine, while `overrides.tools` adds a [TLUiToolItem](?) to the UI context. The `kbd` you set here is what registers the keyboard shortcut:
+The `tools` prop registers the tool with the editor's state machine. To make it available in the UI, use `overrides.tools` to add a [TLUiToolItem](?) to the UI context. Set `kbd` to register the keyboard shortcut.
 
-To make the tool visible, render a [TldrawUiMenuToolItem](?) in a custom toolbar. This example reuses `MeasureTool` from above and a built-in icon.
+Render a [ToolbarItem](?) in a custom toolbar to show the tool and highlight it when it's active. This example reuses `MeasureTool` from above and a built-in icon.
 
 ```tsx
-import {
-	DefaultToolbar,
-	DefaultToolbarContent,
-	Tldraw,
-	TldrawUiMenuToolItem,
-	TLUiOverrides,
-} from 'tldraw'
+import { DefaultToolbar, DefaultToolbarContent, Tldraw, TLUiOverrides, ToolbarItem } from 'tldraw'
 
 const overrides: TLUiOverrides = {
 	tools(editor, tools) {
@@ -224,7 +218,7 @@ const overrides: TLUiOverrides = {
 function Toolbar() {
 	return (
 		<DefaultToolbar>
-			<TldrawUiMenuToolItem toolId="measure" />
+			<ToolbarItem tool="measure" />
 			<DefaultToolbarContent />
 		</DefaultToolbar>
 	)

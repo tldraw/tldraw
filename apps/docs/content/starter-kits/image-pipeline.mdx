@@ -23,7 +23,7 @@ keywords:
 npm create tldraw@latest -- --template image-pipeline
 ```
 
-You can arrange and connect nodes without an API token. To generate images, add a Replicate token to `.dev.vars` in the project root. Generation requests fail if the token is missing.
+You can filter a local image without an API token. To generate images, add a Replicate token to `.dev.vars` in the project root. Add `.dev.vars` to `.gitignore` so you don't commit your token.
 
 ```
 REPLICATE_API_TOKEN=<your key>
@@ -44,6 +44,8 @@ In the project directory, run `npm install` and `npm run dev`. Open the local UR
 The kit starts with four unconnected nodes. Drag from the Model and Prompt outputs to the matching inputs on Generate. Connect the Generate output to the Image input on Preview.
 
 Press play on the connected group to send the prompt and model settings to `/api/generate`. The Cloudflare Worker calls Replicate and returns an image URL, which flows to the Preview node.
+
+To try a filter without a token, add a Load image node, choose a file, and connect it to an Adjust node. Press play on this pair to run the filter in your browser.
 
 ### Nodes and connections
 

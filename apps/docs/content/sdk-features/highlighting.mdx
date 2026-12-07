@@ -61,7 +61,9 @@ The select tool overwrites this value on the next pointer move while it's idle o
 
 ### Automatic hover detection
 
-The select tool updates hover state as the pointer moves (throttled to 32ms, and paused while the camera is moving). The hover indicator appears when:
+The select tool checks for a new hovered shape at most once every 32ms. While the camera moves, the current shape stays hovered until the pointer leaves it. The editor waits for the camera to stop before it hovers another shape.
+
+The hover indicator appears when:
 
 - The select tool is in `idle` or `editing_shape`
 - The pointer is over the canvas (not UI elements)

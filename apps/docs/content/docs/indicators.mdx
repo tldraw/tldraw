@@ -48,7 +48,7 @@ See [Shapes](/docs/shapes) for the rest of the ShapeUtil.
 | Hovered  | The pointer is over the shape while the select tool is idle or editing a shape (fine pointers only, not touch)     |
 | Hinting  | The shape is in [Editor#getHintingShapeIds](?), set with [Editor#setHintingShapes](?); drawn with a thicker stroke |
 
-The overlay hides selection and hover outlines during style changes and outside the supported select tool states. Hints can still appear, for example when drawing an arrow over a possible binding target. Locked shapes have no outline.
+The overlay hides selection and hover outlines during style changes and outside the supported select tool states. Hints can still appear, for example when you drag a shape over a drop target. Locked shapes have no outline.
 
 For plain `Path2D` indicators, the overlay draws all the selected and hovered outlines in one stroke. It draws hints in a second, thicker stroke.
 

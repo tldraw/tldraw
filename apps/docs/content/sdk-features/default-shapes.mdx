@@ -191,11 +191,11 @@ Properties:
 | `points` | `Record<string, TLLineShapePoint>` | Dictionary of control points with IDs, indices, and positions |
 | `scale`  | `number`                           | Scale factor applied to the shape                             |
 
-Line shapes don't have configuration options.
+Use `LineShapeUtil.configure` with `getCustomDisplayValues` to override `strokeColor` and `strokeWidth`.
 
 ### Highlight
 
-The highlight shape works like draw but renders semi-transparently for marking up content. It draws two passes with configurable opacities to imitate a highlighter pen. Like draw shapes, highlights support pressure-sensitive input and automatic shape splitting for long strokes.
+The highlight shape works like draw but renders semi-transparently for marking up content. It draws two passes with configurable opacities to imitate a highlighter pen. Highlights record pen pressure but render at a constant width. Like draw shapes, they split long freehand strokes into multiple shapes.
 
 ```tsx
 import { b64Vecs } from 'tldraw'
@@ -239,9 +239,9 @@ Properties:
 
 Configuration options:
 
-| Option              | Type     | Default | Description                                                               |
-| ------------------- | -------- | ------- | ------------------------------------------------------------------------- |
-| `maxPointsPerShape` | `number` | `600`   | Maximum points before starting a new shape. Same behavior as draw shapes. |
+| Option              | Type     | Default | Description                                                      |
+| ------------------- | -------- | ------- | ---------------------------------------------------------------- |
+| `maxPointsPerShape` | `number` | `600`   | Maximum points per freehand segment before starting a new shape. |
 
 The highlight's `underlayOpacity` (default `0.82`) and `overlayOpacity` (default `0.35`) are display values that can be overridden via `getCustomDisplayValues`:
 
@@ -528,7 +528,7 @@ Configuration options control snap behavior, timing, and rendering:
 | Option                                      | Type                                              | Default                              | Description                                                                                          |
 | ------------------------------------------- | ------------------------------------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------- |
 | `expandElbowLegLength`                      | `Record<TLDefaultSizeStyle, number>`              | `{ s: 28, m: 36, l: 44, xl: 66 }`    | How far elbow arrows extend from target shapes, per size.                                            |
-| `minElbowLegLength`                         | `Record<TLDefaultSizeStyle, number>`              | Based on stroke width × 3            | Minimum length of an elbow arrow's leg segment.                                                      |
+| `minElbowLegLength`                         | `Record<TLDefaultSizeStyle, number>`              | `{ s: 6, m: 10.5, l: 15, xl: 30 }`   | Minimum length of an elbow arrow's leg segment.                                                      |
 | `minElbowHandleDistance`                    | `number`                                          | `16`                                 | Minimum screen pixels between two elbow handles. Closer handles are hidden.                          |
 | `arcArrowCenterSnapDistance`                | `number`                                          | `16`                                 | Screen pixels at which arc arrows snap to target shape centers. Set to 0 to disable.                 |
 | `elbowArrowCenterSnapDistance`              | `number`                                          | `24`                                 | Screen pixels at which elbow arrows snap to target shape centers.                                    |
@@ -556,18 +556,19 @@ const ConfiguredArrowUtil = ArrowShapeUtil.configure({
 All shapes share base properties defined in `TLBaseShape`:
 
 ```typescript
-interface TLBaseShape {
-	id: TLShapeId
-	type: string
+interface TLBaseShape<Type extends string, Props extends object> {
+	readonly id: TLShapeId
+	readonly typeName: 'shape'
+	type: Type
 	x: number // Position relative to parent
 	y: number
 	rotation: number // Rotation in radians
 	index: IndexKey // Fractional index for z-ordering
 	parentId: TLParentId // Page ID or parent shape ID
 	isLocked: boolean
-	opacity: number // 0-1
-	props: object // Shape-specific properties
-	meta: object // Custom metadata (for your application)
+	opacity: TLOpacityType // 0-1
+	props: Props // Shape-specific properties
+	meta: JsonObject // Custom metadata (for your application)
 }
 ```
 

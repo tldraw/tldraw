@@ -86,7 +86,7 @@ The editor manages focus automatically based on selection:
 
 - Selecting a shape inside a group focuses that group
 - Selecting shapes across multiple groups focuses their common ancestor
-- Pressing Escape pops focus one level up (or back to the page)
+- Pressing Escape with a child selected moves focus up one level and selects the group
 - Pressing Enter with only groups selected selects their children
 - Clearing selection keeps the current focus
 
@@ -94,8 +94,8 @@ The editor manages focus automatically based on selection:
 
 Clicking shapes inside groups follows a layered pattern:
 
-1. First click selects the outermost group
-2. Second click focuses the group and selects the parent of the target shape (or the shape if directly inside)
+1. The first click selects the outermost group
+2. The second click focuses that group and selects its child under the pointer, which may itself be a group
 3. Further clicks drill down through nested groups
 
 This lets you work at different levels of the hierarchy without keyboard modifiers.

@@ -111,10 +111,9 @@ const overrides: TLUiOverrides = {
 	actions(editor, actions, helpers) {
 		actions['share-link'] = {
 			id: 'share-link',
-			label: 'action.share-link',
+			label: 'Share link',
 			readonlyOk: true,
 			onSelect() {
-				// This works in readonly mode
 				navigator.clipboard.writeText(window.location.href)
 			},
 		}
@@ -127,17 +126,15 @@ const overrides: TLUiOverrides = {
 
 Some shapes have interactive content that works even when the document is readonly. Embed shapes (YouTube videos, Figma files, interactive maps) are the built-in case: the embed itself is locked in place, but users can still play videos or interact with the embedded content.
 
-For a custom shape, enable editing with [ShapeUtil#canEdit](?) and allow it in readonly mode with [ShapeUtil#canEditInReadonly](?).
+To make your own shape interactive in readonly mode, override both [ShapeUtil#canEdit](?) and [ShapeUtil#canEditInReadonly](?) in your shape util.
 
 ```typescript
-class InteractiveWidgetUtil extends ShapeUtil<InteractiveWidget> {
-	override canEdit() {
-		return true
-	}
+override canEdit() {
+	return true
+}
 
-	override canEditInReadonly() {
-		return true
-	}
+override canEditInReadonly() {
+	return true
 }
 ```
 

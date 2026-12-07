@@ -155,38 +155,43 @@ override onResize(shape: MyShape, info: TLResizeInfo<MyShape>) {
 
 ### Static properties
 
-ShapeUtil classes use static properties for type registration and schema configuration:
+A shape util's static `type`, `props`, and `migrations` describe the shape's schema. Suppose you add `color: TLDefaultColorStyle` to the `my-box` props above and return `color: 'black'` from `getDefaultProps`. You'll also need a migration for boxes that were saved before you added color.
 
 ```typescript
-const versions = createShapePropsMigrationIds('my-shape', {
+import {
+	createShapePropsMigrationIds,
+	createShapePropsMigrationSequence,
+	DefaultColorStyle,
+	type TLDefaultColorStyle,
+} from 'tldraw'
+
+const versions = createShapePropsMigrationIds('my-box', {
 	AddColor: 1,
 })
+```
 
-class MyShapeUtil extends ShapeUtil<MyShape> {
-	static override type = 'my-shape' as const
+Update the static properties in `MyShapeUtil` to validate the new prop and migrate existing boxes.
 
-	// Define props validators (including style props)
-	static override props = {
-		w: T.number,
-		h: T.number,
-		color: DefaultColorStyle, // StyleProp instances are recognized automatically
-	}
-
-	// Define migrations for schema evolution
-	static override migrations = createShapePropsMigrationSequence({
-		sequence: [
-			{
-				id: versions.AddColor,
-				up(props) {
-					props.color = 'black'
-				},
-				down(props) {
-					delete props.color
-				},
-			},
-		],
-	})
+```typescript
+static override props = {
+	w: T.number,
+	h: T.number,
+	color: DefaultColorStyle,
 }
+
+static override migrations = createShapePropsMigrationSequence({
+	sequence: [
+		{
+			id: versions.AddColor,
+			up(props) {
+				props.color = 'black'
+			},
+			down(props) {
+				delete props.color
+			},
+		},
+	],
+})
 ```
 
 See [Persistence](/sdk-features/persistence) for more on migrations.

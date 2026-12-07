@@ -103,7 +103,9 @@ const extensions = getTipTapDefaultExtensions({ heading: false })
 
 ### Task lists
 
-To start a task list, type `[ ]` or `[x]` followed by a space at the start of a line. The editor also accepts Markdown variants such as `[]`, `-[ ]`, and `- [ ]`. You can also use the checklist button in the rich text toolbar or press Cmd/Ctrl+Shift+9. Use Tab and Shift+Tab to change the nesting level.
+To start a task list, type `[ ]` or `[x]` followed by a space at the start of a line. The editor also accepts Markdown variants such as `[]`, `-[ ]`, and `- [ ]`. You can use the checklist button in the rich text toolbar or press Cmd/Ctrl+Shift+9. Use Tab and Shift+Tab to change the nesting level.
+
+Press Cmd/Ctrl+Enter to toggle the current task. If you select several tasks, they all take the first task's new state.
 
 With the select tool, clicking a checkbox ticks it in one click, whether or not the shape is being edited. Outside of edit mode the click toggles the item on the shape directly and doesn't select the shape or start a drag; hold Shift, Alt or cmd/ctrl to select it instead.
 
@@ -178,7 +180,7 @@ Extensions tldraw doesn't re-export still need their own package. Install them a
 
 ### Rich text toolbar
 
-The rich text toolbar appears when editing any rich-text shape (it's hidden on touch devices). It gives you quick access to formatting commands like bold, italic, and lists, and shows which formats are active at the current cursor position.
+Select text while editing a shape to show the rich text toolbar. It shows which formats are active and gives you quick access to commands like bold, italic, and lists. The toolbar stays hidden while you're using a coarse pointer, such as a finger or stylus.
 
 You can customize the toolbar by overriding the `RichTextToolbar` component. Use [Editor#getRichTextEditor](?) to get the TipTap editor instance and execute formatting commands:
 
@@ -230,7 +232,7 @@ Four default shapes have a `richText` prop: text, note, geo, and arrow. Each ren
 
 ## Font management
 
-Rich text can include multiple fonts and font styles within a single text block. Shapes report the fonts they need from [ShapeUtil#getFontFaces](?), and the font manager loads them before rendering to prevent layout shifts.
+Rich text can include multiple fonts and font styles within a single text block. Shapes report the fonts they need from [ShapeUtil#getFontFaces](?), and the font manager requests those fonts.
 
 Use [getFontsFromRichText](?) to collect the required font faces from the text content and formatting marks:
 
@@ -310,7 +312,7 @@ const html = renderHtmlFromRichTextForMeasurement(editor, richText)
 // Returns HTML wrapped in measurement container
 ```
 
-The measurement system accounts for formatting that affects layout, like bold text or lists. Font loading completes before measurement so dimensions are accurate.
+The measurement system accounts for formatting that affects layout, like bold text or lists. If a font is still loading, the browser measures the text with a fallback font. See how to [track font loading](/sdk-features/text-measurement#Tracking-fonts-reactively) so the editor can measure the text again.
 
 For SVG export, the [RichTextSVG](?) component renders rich text as a `foreignObject` element. Exported images keep the same formatting and layout as the canvas.
 

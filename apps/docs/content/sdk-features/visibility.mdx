@@ -29,7 +29,7 @@ See [Culling](/sdk-features/culling) for how the spatial index decides what to c
 
 ## Hidden shapes
 
-Hidden shapes are shapes your application explicitly hides using the `getShapeVisibility` option. Unlike culled shapes, hidden shapes are excluded from hit tests, exports, and rendering.
+Use `getShapeVisibility` to hide shapes from the canvas and from image exports.
 
 ```tsx
 import { Tldraw } from 'tldraw'
@@ -70,17 +70,15 @@ The editor excludes hidden shapes from the following operations.
 - [Editor#getCurrentPageBounds](?) and [Editor#zoomToFit](?)
 - Drop targets and automatic parenting of new shapes
 
-You can check if a shape is hidden with [Editor#isShapeHidden](?):
+If you test a specific shape with [Editor#isPointInShape](?), check [Editor#isShapeHidden](?) separately. The geometry test ignores visibility.
 
 ```ts
-if (editor.isShapeHidden(shapeId)) {
-	// shape won't render
-}
+const hit = !editor.isShapeHidden(shapeId) && editor.isPointInShape(shapeId, point)
 ```
 
 ### Preventing hidden shapes from being selected
 
-Hidden shapes can still be selected via keyboard shortcuts like select-all. If you want to prevent this, filter the [selection](/sdk-features/selection) when it changes:
+Select all can include hidden shapes, and [Editor#getSelectedShapeAtPoint](?) can still find them while they're selected. To keep hidden shapes out of the [selection](/sdk-features/selection), filter it when it changes.
 
 ```tsx
 import { react, Tldraw } from 'tldraw'

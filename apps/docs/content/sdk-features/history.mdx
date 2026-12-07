@@ -48,7 +48,7 @@ editor.rotateShapesBy(editor.getSelectedShapeIds(), Math.PI / 4)
 // Undoing will return to this mark
 ```
 
-Each mark has a unique identifier that you can use with [bailToMark](#Bailing) or [squashToMark](#Squashing). Creating a mark flushes pending changes onto the undo stack. It doesn't clear the redo stack; the next recorded change does that.
+Each mark has a unique identifier that you can use with [bailToMark](#Bailing) or [squashToMark](#Squashing). Creating a mark flushes pending changes onto the undo stack. It leaves the redo stack intact until the next change in `record` mode.
 
 ## Basic operations
 
@@ -95,7 +95,7 @@ editor.run(
 // Record but preserve redo stack
 editor.run(
 	() => {
-		editor.updateShape({ id: myShapeId, type: 'geo', x: 100 })
+		editor.updateShape({ id: myShapeId, type: 'geo', x: 200 })
 	},
 	{ history: 'record-preserveRedoStack' }
 )
@@ -168,4 +168,4 @@ The three history modes map onto three internal states: `Recording`, `RecordingP
 ## Related examples
 
 - [Timeline scrubber](/examples/use-cases/timeline-scrubber) - A visual timeline that lets users scrub through document history.
-- [Store events](/examples/events/store-events) - Listen to store changes, which is how the history manager tracks modifications.
+- [Store events](/examples/events/store-events) - Inspect the records added, updated, or removed by local changes.

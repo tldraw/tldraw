@@ -101,7 +101,15 @@ const store = useSync({
 
 Add `shapeUtils={customShapeUtils}` to the existing `<Tldraw>` element. It already includes the default shapes. Keep its `store`, `options`, and `onMount` props.
 
-To test, temporarily call `editor.createShape({ type: 'counter' })` in `onMount`. Open the room in two windows and click a counter button. The count should change in both. Remove that call after testing so each new connection doesn't create another counter.
+To test in an empty room, temporarily add this to `onMount`. The check keeps the second window from creating another counter on top of the first.
+
+```ts
+if (editor.getCurrentPageShapes().length === 0) {
+	editor.createShape({ type: 'counter' })
+}
+```
+
+Once the counter appears, open the room in a second window and click a counter button. The count should change in both windows.
 
 If you change the stored props later, share the [shape migrations](/docs/sync#Custom-shapes--bindings) between the client and Worker too.
 
@@ -109,11 +117,15 @@ If you change the stored props later, share the [shape migrations](/docs/sync#Cu
 
 In `client/multiplayerAssetStore.tsx`, `upload` posts the file and returns the URL to store in the shared document. By default, `resolve` returns the same URL for every viewer.
 
-For private files, check permissions in `worker/assetUploads.ts` or the routes in `worker/worker.ts`. Keep credentials out of shared asset records. For example, use a session cookie on same-origin requests, or have `resolve` request a short-lived download URL after the server checks access. Make sure cached responses respect those permissions.
+For private files, check permissions in `worker/assetUploads.ts` or the routes in `worker/worker.ts`. Keep credentials out of shared asset records. For example, use a session cookie on same-origin requests, or have `resolve` request a short-lived download URL after the server checks access.
+
+The template caches downloads publicly for a year. Change the `Cache-Control` header for private files and check access before serving a cached response.
 
 ### Deployment configuration
 
-Create an R2 bucket in your Cloudflare account and set `bucket_name` in `wrangler.toml` to its name. Keep the Durable Object binding and SQLite migration from the template. Review the Worker name and routes, then build and deploy from the project root.
+Create an R2 bucket in your Cloudflare account and set `bucket_name` in `wrangler.toml` to its name. Keep the Durable Object binding and SQLite migration from the template. Remove the `[[routes]]` block or replace `multiplayer.templates.tldraw.dev` with your own domain.
+
+Set your [SDK license key](/community/license#License-keys) on `<Tldraw>` in `client/pages/Room.tsx`, then build and deploy from the project root.
 
 ```bash
 npm run build

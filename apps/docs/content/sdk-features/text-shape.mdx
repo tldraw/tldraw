@@ -72,11 +72,11 @@ To convert an auto-sized shape to fixed-width, drag its left or right edge handl
 
 The `textAlign` property controls horizontal text alignment:
 
-| Value    | Description                                    |
-| -------- | ---------------------------------------------- |
-| `start`  | Left-aligned (or right-aligned in RTL locales) |
-| `middle` | Center-aligned                                 |
-| `end`    | Right-aligned (or left-aligned in RTL locales) |
+| Value    | Description                                            |
+| -------- | ------------------------------------------------------ |
+| `start`  | Left-aligned (or right-aligned for right-to-left text) |
+| `middle` | Center-aligned                                         |
+| `end`    | Right-aligned (or left-aligned for right-to-left text) |
 
 ```tsx
 editor.createShape({
@@ -100,7 +100,7 @@ The text tool (`T` key) creates text shapes in two ways. Double-clicking empty c
 
 ### Click to create auto-sized text
 
-Click anywhere on the canvas to create an auto-sized text shape. The shape appears centered at your click position and immediately enters edit mode. Start typing to add content.
+Click the canvas and start typing. The text tool centers the first line vertically on your click. The shape's `textAlign` determines whether its left edge, center, or right edge lines up with the click.
 
 ### Drag to create fixed-width text
 
@@ -114,7 +114,7 @@ Hold and drag horizontally to create a fixed-width text shape. Once the pointer 
 | **Drag horizontally**      | Create fixed-width text with dragged width   |
 | **Enter** (shape selected) | Switch to the select tool and edit the shape |
 | **Escape**                 | Exit text tool, return to select tool        |
-| **Cmd/Ctrl+Enter**         | Confirm text and exit edit mode              |
+| **Cmd/Ctrl+Enter**         | Exit edit mode, or toggle the current task   |
 
 ## Editing text
 
@@ -151,7 +151,7 @@ Dragging the left or right edge handles adjusts only the width. For auto-sized s
 
 ## Dynamic resize mode
 
-When `editor.user.getIsDynamicResizeMode()` is true, new text shapes are created with a scale inversely proportional to the current zoom level. At 200% zoom, new shapes get `scale: 0.5`; at 50% zoom, they get `scale: 2`. This keeps text visually consistent regardless of your zoom level when creating it. Use [Editor#getResizeScaleFactor](?) to get the same value:
+When `editor.user.getIsDynamicResizeMode()` is true, the text tool adjusts `scale` so new text looks the same size on screen at any zoom level. At 200% zoom, new shapes get `scale: 0.5`. At 50% zoom, they get `scale: 2`. To match the tool when you create a shape in code, use [Editor#getResizeScaleFactor](?).
 
 ```tsx
 const scale = editor.getResizeScaleFactor()

@@ -146,7 +146,7 @@ The [TLUiTranslation](?) object contains a `locale` code (e.g., `'fr'`), a `labe
 
 ### Generated message IDs
 
-The SDK gives each message a stable ID so your overrides keep working when the English wording changes. For your own messages, you can generate IDs from the message text. Configure [@formatjs/unplugin](https://formatjs.github.io/docs/tooling/bundler-plugins) with an `idInterpolationPattern` and omit the ID in your code.
+The SDK gives each message a stable ID so your overrides keep working when the English wording changes. For your own messages, you can generate IDs from the message text. Configure [@formatjs/unplugin](https://formatjs.github.io/docs/tooling/unplugin/) with an `idInterpolationPattern` and omit the ID in your code.
 
 ```tsx
 import { defineMessages, F } from 'tldraw'
@@ -229,7 +229,7 @@ Numbers and dates are formatted for the locale as well:
 
 > Use `#` inside a plural to print the number being matched. Outside a plural it's a literal `#`.
 
-A message's `defaultMessage` is its English, and it's formatted as English. The translation from the catalog is what gets the user's locale and its plural categories, so a locale missing a string falls back to readable English rather than to English grammar applied to another language.
+Write `defaultMessage` in English. When a translation is missing, tldraw formats the fallback using English plural rules, even if the user has selected another language.
 
 ### Translation keys
 
@@ -316,14 +316,14 @@ The language change applies immediately without a page reload. The preference pe
 
 Translations load asynchronously when the locale changes. The system:
 
-1. Fetches the translation JSON file for the selected locale
-2. Merges it with English translations (ensuring all keys have values)
-3. Applies any custom overrides
-4. Updates the translation context
+1. Fetches the selected locale's JSON file if needed. English messages ship with the SDK.
+2. Starts with the declared English messages and your English overrides.
+3. Applies the locale's translations, then your overrides for that locale.
+4. Updates the translation context.
 
 During loading, the UI uses the previous translations to avoid flicker. If loading fails, English remains as the fallback.
 
-Each locale's file is fetched once per page. Any UI that mounts after it has loaded, such as a second editor or a remounted one, renders in that language from its first frame.
+Tldraw caches translations by URL. A second editor that uses the same file renders in that language from its first frame. If a fetch fails, the next mount retries it.
 
 On first load, the UI shows English until the file arrives. To avoid this, call [preloadTranslation](?) with the user's preferred locale and wait for it before mounting the editor. Preloading fetches the messages without changing the user's preference.
 

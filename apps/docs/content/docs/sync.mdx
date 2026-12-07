@@ -353,10 +353,7 @@ const room = new TLSocketRoom({
 
 The example uses the room's default in-memory storage. If you construct `InMemorySyncStorage` or `SQLiteSyncStorage` yourself, pass the same `objectTypes` list to both the storage constructor and the room. This keeps the storage partition and the room's permissions in sync.
 
-`objectTypes` serves those record types through the room's object-store lane instead of the document
-lane. Lane records are persisted separately from the document, left out of document snapshots, and
-gated by a per-session `objectAccess` permission rather than by `isReadonly`. That's how a session
-can be allowed to comment without being allowed to edit:
+The room stores records listed in `objectTypes` separately and leaves them out of its document snapshot. Use `objectAccess` to set permissions for these records independently of `isReadonly`. For example, you can let someone comment without giving them permission to edit the drawing.
 
 ```ts
 room.handleSocketConnect({

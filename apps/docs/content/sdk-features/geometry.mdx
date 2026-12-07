@@ -260,13 +260,13 @@ const hit = geometry.hitTestPoint(point, margin, hitInside)
 
 The `margin` expands the hit area. The `hitInside` parameter controls whether points inside unfilled shapes count as hits.
 
-Test if a line segment passes within `distance` of the geometry:
+Use `hitTestLineSegment` to check whether a line segment hits the geometry. The `distance` argument adds a margin where supported. For example, `Polyline2d` uses the margin, but `Arc2d` and `Ellipse2d` only check for intersections.
 
 ```typescript
 geometry.hitTestLineSegment(A, B, distance)
 ```
 
-After a hit succeeds, the editor calls `geometry.ignoreHit(point)`. Override it to reject hits at specific points and let shapes behind this one be selected instead; the image shape uses this for transparent pixels.
+When [Editor#getShapeAtPoint](?) finds a hit on a filled shape, it calls `geometry.ignoreHit(point)`. Return `true` to let the editor check shapes behind it. The image shape does this for transparent pixels.
 
 ### Distance and intersection
 
@@ -298,7 +298,7 @@ Get the perimeter length and area:
 
 ```typescript
 const length = geometry.length // perimeter length
-const area = geometry.area // enclosed area (0 for open paths)
+const area = geometry.area // signed area (0 for open paths)
 ```
 
 A Group2d reports the area of its first child, not the union of its children.
@@ -526,7 +526,7 @@ The [TransformedGeometry2d](?) class wraps a geometry with a transformation matr
 const transformed = geometry.transform(matrix)
 ```
 
-All operations on the transformed geometry apply the transformation automatically. One limitation: transformed geometry throws from `getSvgPathData()`. Call it on the source geometry and transform the result if you need path data.
+`TransformedGeometry2d` requires the same scale on both axes. Its `getSvgPathData()` method throws, so if you need SVG path data, get it from the source geometry and apply the transform to the path.
 
 ## Related examples
 

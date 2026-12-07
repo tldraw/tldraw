@@ -43,7 +43,7 @@ export class CustomDragState extends StateNode {
 }
 ```
 
-[EdgeScrollManager#getIsEdgeScrolling](?) returns true while the pointer is inside the edge zone, including during the start delay, and false once it leaves. Use it to show an indicator in your own UI.
+After each update, [EdgeScrollManager#getIsEdgeScrolling](?) tells you whether the pointer is in the edge zone, even during the start delay. If you use it to show an indicator, clear the indicator when the drag ends. The manager keeps its last value between updates.
 
 ## Configuration options
 
