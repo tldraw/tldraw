@@ -1,6 +1,5 @@
 import type { TLLibrary, TLLibraryId, TLLibraryItemId, TLLibraryThumbnail } from '@tldraw/tlschema'
-import type { JsonObject } from '@tldraw/utils'
-import type { TLUiIconJsx, TLUiIconType } from 'tldraw'
+import type { IndexKey, JsonObject } from '@tldraw/utils'
 import type { TLLibraryItem, TLLibraryItemContent } from './schema'
 
 /**
@@ -18,6 +17,8 @@ export type TLLibraryAction =
 	| 'deleteItem'
 	| 'addLibraryToDocument'
 	| 'removeLibraryFromDocument'
+	| 'moveLibraryUp'
+	| 'moveLibraryDown'
 
 /**
  * What {@link LibrarySource.can} answers for: a library, by its id, or an owner, by
@@ -43,8 +44,6 @@ export type TLLibraryPlacement = 'housed' | 'added' | 'default' | 'document'
 export interface TLLibraryOwner {
 	id: string
 	name: string
-	/** Shown before the owner's name in the libraries panel's menus. */
-	icon?: TLUiIconType | Exclude<string, TLUiIconType> | TLUiIconJsx
 }
 
 /** Choices for a new library. */
@@ -144,6 +143,7 @@ export interface LibrarySource {
 	 * A library is listed with everything inside it, and never without the library it is in.
 	 */
 	getLibraries(): TLLibrary[]
+	/** A library's items, in index order (see {@link compareLibraryItems}). */
 	getItems(libraryId: TLLibraryId): TLLibraryItem[]
 	/** Loads an item's content. Kept separate from the listing because content can be large. */
 	getItemContent(itemId: TLLibraryItemId): Promise<TLLibraryItemContent>
@@ -249,6 +249,20 @@ export interface LibrarySource {
 	 * the one it joins. Optional: the UI offers "Move to" only for sources that have it.
 	 */
 	moveItem?(itemId: TLLibraryItemId, toLibraryId: TLLibraryId): Promise<TLLibraryItemId>
+	/**
+	 * Gives an item a new index, moving it among its library's items. Work out the index from the
+	 * items it should come between, as for shapes:
+	 *
+	 * ```ts
+	 * const items = source.getItems(libraryId)
+	 * // put `item` between items[2] and items[3]
+	 * await source.reorderItem(item.id, getIndexBetween(items[2].index, items[3]?.index))
+	 * ```
+	 *
+	 * Needs `updateItem` on the item's library. Optional: without it, items stay in the order they
+	 * were added.
+	 */
+	reorderItem?(itemId: TLLibraryItemId, index: IndexKey): Promise<void>
 
 	/**
 	 * Who libraries can belong to, each library naming one in its `ownerId`. Listed in the
@@ -313,6 +327,20 @@ export interface LibrarySource {
 	 * document is deleted instead, and the user's default is always shown.
 	 */
 	removeLibraryFromDocument?(libraryId: TLLibraryId): Promise<void>
+	/**
+	 * Whether removing a library from this document is offered as deleting it, because the source
+	 * deletes it too rather than keeping it to add again, e.g. a library with no items. Reactive,
+	 * like the other getters. Optional: without it, removing is never offered as deleting.
+	 */
+	removeDeletesLibrary?(libraryId: TLLibraryId): boolean
+	/**
+	 * Moves a library one place up or down among the libraries listed with it in this document,
+	 * for everyone who opens it, swapping it with the nearest one that can move too. Only a library
+	 * at the top level moves, with everything inside it, and never past the user's default or the
+	 * document's own library, which stay first. Ask {@link LibrarySource.can} with
+	 * `'moveLibraryUp'` or `'moveLibraryDown'` whether it has anywhere to go.
+	 */
+	moveLibraryInDocument?(libraryId: TLLibraryId, direction: 'up' | 'down'): Promise<void>
 }
 
 /** Thrown by a source when the current user isn't allowed to do something. */

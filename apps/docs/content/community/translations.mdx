@@ -8,6 +8,8 @@ order: 0
 
 The tldraw [user interface](/docs/user-interface) is translated into more than forty languages. Where a key's translation is missing in the user's current language, the default (English) translation is used instead.
 
-We manage our translations through [Lokalise](https://lokalise.com).
+Translations live in the tldraw repository, next to the English they come from: the SDK's in `assets/translations/`, and tldraw.com's in `apps/dotcom/client/public/tla/locales/`. Each week a workflow translates new and changed English with Claude. A separate reviewer checks each translation against the code that uses it before it's merged.
+
+To fix a translation, edit the locale's JSON file and open a pull request. The next weekly run reviews your change instead of overwriting it.
 
 To learn how the SDK detects and applies languages, see [Internationalization](/sdk-features/internationalization).

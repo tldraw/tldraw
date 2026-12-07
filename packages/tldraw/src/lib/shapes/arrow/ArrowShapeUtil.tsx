@@ -31,6 +31,7 @@ import {
 	arrowShapeMigrations,
 	arrowShapeProps,
 	clamp,
+	createComputedCache,
 	debugFlags,
 	exhaustiveSwitchError,
 	getColorValue,
@@ -83,6 +84,11 @@ import {
 	getArrowTerminalsInArrowSpace,
 	removeArrowBinding,
 } from './shared'
+
+const isArrowEditing = createComputedCache(
+	'is editing arrow',
+	(editor: Editor, shape: TLArrowShape) => editor.getEditingShapeId() === shape.id
+)
 
 const ArrowHandles = {
 	Start: 'start',
@@ -264,7 +270,7 @@ export class ArrowShapeUtil extends ShapeUtil<TLArrowShape> {
 	}
 
 	getGeometry(shape: TLArrowShape) {
-		const isEditing = this.editor.getEditingShapeId() === shape.id
+		const isEditing = isArrowEditing.get(this.editor, shape.id) ?? false
 		const info = getArrowInfo(this.editor, shape)!
 
 		const debugGeom: Geometry2d[] = []
@@ -899,7 +905,7 @@ export class ArrowShapeUtil extends ShapeUtil<TLArrowShape> {
 
 		const dv = getDisplayValues(this, shape)
 
-		const isEditing = this.editor.getEditingShapeId() === shape.id
+		const isEditing = isArrowEditing.get(this.editor, shape.id) ?? false
 		const { start, end } = getArrowTerminalsInArrowSpace(this.editor, shape, info?.bindings)
 		const geometry = this.editor.getShapeGeometry<Group2d>(shape)
 		const isEmpty = isEmptyRichText(shape.props.richText)

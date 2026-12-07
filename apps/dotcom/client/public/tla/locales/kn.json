@@ -384,7 +384,7 @@
     "translation": "tldraw ಗಾಗಿ ಯಾವುದೇ ದೋಷ, ಸಮಸ್ಯೆ ಅಥವಾ ಐಡಿಯಾ ಇದೆಯೇ? ನಮಗೆ ತಿಳಿಸಿ!"
   },
   "73ab799383": {
-    "translation": "tldra ನ ಈ ಆವೃತ್ತಿಯು ಇನ್ನು ಮುಂದೆ ಬೆಂಬಲಿಸುವುದಿಲ್ಲ."
+    "translation": "tldraw ನ ಈ ಆವೃತ್ತಿಗೆ ಇನ್ನು ಮುಂದೆ ಬೆಂಬಲವಿಲ್ಲ."
   },
   "7408cf0d7b": {
     "translation": "ದಯವಿಟ್ಟು ಪುಟವನ್ನು ಮರುಲೋಡ್ ಮಾಡಿ"
@@ -492,7 +492,7 @@
     "translation": "ನೀವು ಈಗಾಗಲೇ ಈ ಕಾರ್ಯಸ್ಥಳದ ಸದಸ್ಯರಾಗಿದ್ದೀರಿ."
   },
   "887479cb61": {
-    "translation": "<name>{author}</name> ಮತ್ತು {count, plural, one {# other} other {# others}} ಪ್ರತಿಕ್ರಿಯಿಸಿದ್ದಾರೆ"
+    "translation": "<name>{author}</name> ಮತ್ತು {count, plural, one {ಇತರ # ವ್ಯಕ್ತಿ} other {ಇತರ # ಜನರು}} ಪ್ರತಿಕ್ರಿಯಿಸಿದ್ದಾರೆ"
   },
   "88bf6ab42c": {
     "translation": "ಈ ಆಹ್ವಾನ ಲಿಂಕ್ ಅವಧಿ ಮುಗಿದಿದೆ."

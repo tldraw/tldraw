@@ -4,16 +4,28 @@
 
 ```ts
 
+import { BaseBoxShapeUtil } from 'tldraw';
+import { BindingOnCreateOptions } from 'tldraw';
+import { BindingOnShapeChangeOptions } from 'tldraw';
+import { BindingOnShapeDeleteOptions } from 'tldraw';
+import { BindingUtil } from 'tldraw';
 import { Editor } from 'tldraw';
+import { JSX } from 'react/jsx-runtime';
+import { RecordProps } from 'tldraw';
+import { SvgExportContext } from 'tldraw';
 import type { TLArrowShapeArrowheadStyle } from 'tldraw';
-import type { TLDefaultColorStyle } from 'tldraw';
+import { TLBinding } from 'tldraw';
+import { TLDefaultColorStyle } from 'tldraw';
 import type { TLDefaultDashStyle } from 'tldraw';
-import type { TLDefaultFillStyle } from 'tldraw';
+import { TLDefaultFillStyle } from 'tldraw';
+import { TLDefaultFontStyle } from 'tldraw';
 import type { TLDefaultHorizontalAlignStyle } from 'tldraw';
-import type { TLDefaultSizeStyle } from 'tldraw';
+import { TLDefaultSizeStyle } from 'tldraw';
 import type { TLDefaultVerticalAlignStyle } from 'tldraw';
+import { TLFontFace } from 'tldraw';
 import type { TLGeoShapeGeoStyle } from 'tldraw';
-import type { TLShape } from 'tldraw';
+import { TLPropsMigrations } from 'tldraw';
+import { TLShape } from 'tldraw';
 import type { TLShapeId } from 'tldraw';
 
 // @public (undocumented)
@@ -51,6 +63,12 @@ export interface DiagramMermaidBlueprint {
     nodes: MermaidBlueprintNode[];
 }
 
+// @public (undocumented)
+export const MERMAID_CLASS_SHAPE_TYPE: 'mermaid-class';
+
+// @public (undocumented)
+export const MERMAID_END_LABEL_BINDING_TYPE: 'mermaid-end-label';
+
 // @public
 export const MERMAID_MINDMAP_NODE_TYPE: {
     readonly BANG: 5;
@@ -85,8 +103,10 @@ export interface MermaidBlueprintEdge {
         type: 'autonumber';
         value: string;
     };
+    endLabel?: string;
     // (undocumented)
     endNodeId: string;
+    fill?: TLDefaultFillStyle;
     // (undocumented)
     isExact?: boolean;
     // (undocumented)
@@ -97,8 +117,11 @@ export interface MermaidBlueprintEdge {
     isPreciseEnd?: boolean;
     // (undocumented)
     label?: string;
+    // @internal
+    labelPosition?: number;
     // (undocumented)
     size?: TLDefaultSizeStyle;
+    startLabel?: string;
     // (undocumented)
     startNodeId: string;
 }
@@ -128,6 +151,7 @@ export interface MermaidBlueprintNode {
     // (undocumented)
     align?: TLDefaultHorizontalAlignStyle;
     background?: boolean;
+    classBox?: MermaidClassBox;
     // (undocumented)
     color?: TLDefaultColorStyle;
     // (undocumented)
@@ -163,7 +187,51 @@ export type MermaidBlueprintNodeRenderSpec = {
 } | {
     variant: 'geo';
     geo: TLGeoShapeGeoStyle;
+} | {
+    variant: 'text';
 };
+
+// @public
+export interface MermaidClassBox {
+    // (undocumented)
+    annotations: string[];
+    // (undocumented)
+    attributes: MermaidClassMember[];
+    // (undocumented)
+    methods: MermaidClassMember[];
+    // (undocumented)
+    name: string;
+}
+
+// @public
+export interface MermaidClassMember {
+    // (undocumented)
+    classifier?: 'abstract' | 'static';
+    // (undocumented)
+    text: string;
+}
+
+// @public
+export class MermaidClassShapeUtil extends BaseBoxShapeUtil<TLMermaidClassShape> {
+    // (undocumented)
+    component(shape: TLMermaidClassShape): JSX.Element;
+    // (undocumented)
+    getDefaultProps(): TLMermaidClassShapeProps;
+    // (undocumented)
+    getFontFaces(shape: TLMermaidClassShape): TLFontFace[];
+    // (undocumented)
+    getIndicatorPath(shape: TLMermaidClassShape): Path2D;
+    // (undocumented)
+    getText(shape: TLMermaidClassShape): string;
+    // (undocumented)
+    static migrations: TLPropsMigrations;
+    // (undocumented)
+    static props: RecordProps<TLMermaidClassShape>;
+    // (undocumented)
+    toSvg(shape: TLMermaidClassShape, ctx: SvgExportContext): JSX.Element;
+    // (undocumented)
+    static type: "mermaid-class";
+}
 
 // @public (undocumented)
 export class MermaidDiagramError extends Error {
@@ -175,16 +243,31 @@ export class MermaidDiagramError extends Error {
 }
 
 // @public
-export type MermaidDiagramKind = 'flowchart' | 'mindmap' | 'sequence' | 'state';
+export type MermaidDiagramKind = 'class' | 'flowchart' | 'mindmap' | 'sequence' | 'state';
 
 // @public (undocumented)
 export interface MermaidDiagramOptions {
     // (undocumented)
     blueprintRender?: BlueprintRenderingOptions;
-    // (undocumented)
     mermaidConfig?: Record<string, any>;
     // (undocumented)
     onUnsupportedDiagram?(svg: string): Promise<void>;
+}
+
+// @public
+export class MermaidEndLabelBindingUtil extends BindingUtil<TLMermaidEndLabelBinding> {
+    // (undocumented)
+    getDefaultProps(): Partial<TLMermaidEndLabelBindingProps>;
+    // (undocumented)
+    onAfterChangeFromShape({ binding, }: BindingOnShapeChangeOptions<TLMermaidEndLabelBinding>): void;
+    // (undocumented)
+    onAfterCreate({ binding }: BindingOnCreateOptions<TLMermaidEndLabelBinding>): void;
+    // (undocumented)
+    onBeforeDeleteFromShape({ binding, shape, }: BindingOnShapeDeleteOptions<TLMermaidEndLabelBinding>): void;
+    // (undocumented)
+    static props: RecordProps<TLMermaidEndLabelBinding>;
+    // (undocumented)
+    static type: "mermaid-end-label";
 }
 
 // @public
@@ -219,6 +302,32 @@ export function renderBlueprint(editor: Editor, blueprint: DiagramMermaidBluepri
 
 // @public
 export function resolveMermaidNodeRender(diagramKind: MermaidDiagramKind, node: MermaidBlueprintNode, mapper?: MermaidNodeRenderMapper | undefined): MermaidBlueprintNodeRenderSpec;
+
+// @public (undocumented)
+export type TLMermaidClassShape = TLShape<typeof MERMAID_CLASS_SHAPE_TYPE>;
+
+// @public
+export interface TLMermaidClassShapeProps extends MermaidClassBox {
+    // (undocumented)
+    color: TLDefaultColorStyle;
+    fill: TLDefaultFillStyle;
+    // (undocumented)
+    font: TLDefaultFontStyle;
+    // (undocumented)
+    h: number;
+    // (undocumented)
+    size: TLDefaultSizeStyle;
+    // (undocumented)
+    w: number;
+}
+
+// @public (undocumented)
+export type TLMermaidEndLabelBinding = TLBinding<typeof MERMAID_END_LABEL_BINDING_TYPE>;
+
+// @public (undocumented)
+export interface TLMermaidEndLabelBindingProps {
+    terminal: 'end' | 'start';
+}
 
 // (No @packageDocumentation comment for this package)
 

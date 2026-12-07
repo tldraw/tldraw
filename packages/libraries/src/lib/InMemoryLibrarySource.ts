@@ -6,7 +6,7 @@ import {
 	type TLLibraryId,
 	type TLLibraryItemId,
 } from '@tldraw/tlschema'
-import { structuredClone } from '@tldraw/utils'
+import { getIndicesAbove, structuredClone, type IndexKey } from '@tldraw/utils'
 import {
 	LibraryNotFoundError,
 	LibraryPermissionError,
@@ -22,6 +22,7 @@ import {
 import { getLibraryDescendants, getRootLibraryIds, resolveLibraryParent } from './libraryTree'
 import {
 	applyLibraryItemPartial,
+	compareLibraryItems,
 	LibraryItemRecordType,
 	libraryItemValidator,
 	mapThumbnail,
@@ -50,8 +51,8 @@ export interface InMemoryLibrarySourceOptions {
 	 * The libraries the document shows, and why. Give it for a source where libraries are added to
 	 * a document: the starting libraries left out of it are available to add, and new libraries
 	 * are added. Name only libraries at the top level: the libraries inside one are shown with it. Leave it out and every library is shown, and the source has no
-	 * `getAvailableLibraries`, `getLibraryPlacement`, `addLibraryToDocument` or
-	 * `removeLibraryFromDocument`.
+	 * `getAvailableLibraries`, `getLibraryPlacement`, `addLibraryToDocument`,
+	 * `removeLibraryFromDocument` or `moveLibraryInDocument`.
 	 */
 	shownInDocument?: { libraryId: TLLibraryId; placement: TLLibraryPlacement }[]
 	/**
@@ -100,6 +101,10 @@ export class InMemoryLibrarySource implements LibrarySource {
 	readonly getAvailableLibraries?: () => TLLibrary[]
 	readonly addLibraryToDocument?: (libraryId: TLLibraryId) => Promise<void>
 	readonly removeLibraryFromDocument?: (libraryId: TLLibraryId) => Promise<void>
+	readonly moveLibraryInDocument?: (
+		libraryId: TLLibraryId,
+		direction: 'up' | 'down'
+	) => Promise<void>
 	private readonly owners: TLLibraryOwner[]
 	private readonly defaultOwnerId: string | undefined
 	private readonly allows: (action: TLLibraryAction, target?: TLLibraryTarget) => boolean
@@ -109,12 +114,42 @@ export class InMemoryLibrarySource implements LibrarySource {
 	private readonly rootIds = computed('in-memory library roots', () =>
 		getRootLibraryIds(this.libraries.get())
 	)
+	// The top-level libraries moved in the document, in their order. Until one moves, and for any
+	// library not in it, the order is the store's.
+	private readonly documentOrder = atom<readonly TLLibraryId[]>('in-memory library order', [])
 	private readonly shownLibraries = computed('in-memory shown libraries', () => {
 		const placements = this.placements?.get()
 		const all = this.libraries.get()
 		if (!placements) return all
 		const roots = this.rootIds.get()
-		return all.filter((library) => placements.has(roots.get(library.id) ?? library.id))
+		const shown = all.filter((library) => placements.has(roots.get(library.id) ?? library.id))
+		const order = this.documentOrder.get()
+		// The default, then the document's own, then the rest: `documentOrder` only holds the rest,
+		// so without this a move would list them after every library moved.
+		const rank = (library: TLLibrary) => {
+			const rootId = roots.get(library.id) ?? library.id
+			const placement = placements.get(rootId)
+			if (placement === 'default') return -2
+			if (placement === 'document') return -1
+			const index = order.indexOf(rootId)
+			return index === -1 ? order.length : index
+		}
+		return shown
+			.map((library) => ({ library, rank: rank(library) }))
+			.sort((a, b) => a.rank - b.rank)
+			.map(({ library }) => library)
+	})
+	// The top-level libraries that move among each other: the default and the document's own stay first.
+	private readonly movableIds = computed('in-memory movable libraries', () => {
+		const placements = this.placements?.get()
+		if (!placements) return []
+		return this.shownLibraries
+			.get()
+			.filter((library) => {
+				const placement = placements.get(library.id)
+				return placement === 'added' || placement === 'housed'
+			})
+			.map((library) => library.id)
 	})
 	private readonly itemsByLibrary = new Map<TLLibraryId, Computed<TLLibraryItem[]>>()
 	private readonly contents = new Map<TLLibraryItemId, TLLibraryItemContent>()
@@ -207,6 +242,18 @@ export class InMemoryLibrarySource implements LibrarySource {
 					rest.delete(libraryId)
 					return rest
 				})
+				// Forgotten, so that added again it is listed last rather than where it was.
+				this.documentOrder.update((order) => order.filter((id) => id !== libraryId))
+			}
+			this.moveLibraryInDocument = async (libraryId, direction) => {
+				this.getLibrary(libraryId)
+				this.assertCan(direction === 'up' ? 'moveLibraryUp' : 'moveLibraryDown', libraryId)
+				const order = [...this.movableIds.get()]
+				const from = order.indexOf(libraryId)
+				const to = direction === 'up' ? from - 1 : from + 1
+				order[from] = order[to]
+				order[to] = libraryId
+				this.documentOrder.set(order)
 			}
 		}
 	}
@@ -220,9 +267,12 @@ export class InMemoryLibrarySource implements LibrarySource {
 	getItems(libraryId: TLLibraryId) {
 		let items = this.itemsByLibrary.get(libraryId)
 		if (!items) {
-			items = this.store.query.records('library-item', () => ({
+			const records = this.store.query.records('library-item', () => ({
 				libraryId: { eq: libraryId },
 			}))
+			items = computed(`in-memory library items ${libraryId}`, () =>
+				[...records.get()].sort(compareLibraryItems)
+			)
 			this.itemsByLibrary.set(libraryId, items)
 		}
 		return items.get()
@@ -238,8 +288,10 @@ export class InMemoryLibrarySource implements LibrarySource {
 
 	can(action: TLLibraryAction, target?: TLLibraryTarget) {
 		if (typeof target === 'string' && !this.store.has(target)) return false
-		if (action === 'renameLibrary' && typeof target === 'string' && this.placements) {
-			if (this.placements.get().get(target) === 'default') return false
+		// The user's default and the document's own library are always there, under the same name.
+		if ((action === 'renameLibrary' || action === 'deleteLibrary') && typeof target === 'string') {
+			const placement = this.placements?.get().get(target)
+			if (placement === 'default' || placement === 'document') return false
 		}
 		if (action === 'addLibraryToDocument' || action === 'removeLibraryFromDocument') {
 			if (typeof target !== 'string' || !this.placements) return false
@@ -247,6 +299,13 @@ export class InMemoryLibrarySource implements LibrarySource {
 			const placement = this.placements.get().get(target)
 			const fits = action === 'addLibraryToDocument' ? !placement : placement === 'added'
 			if (!fits) return false
+		}
+		if (action === 'moveLibraryUp' || action === 'moveLibraryDown') {
+			if (typeof target !== 'string') return false
+			const movable = this.movableIds.get()
+			const index = movable.indexOf(target)
+			if (index === -1) return false
+			if (action === 'moveLibraryUp' ? index === 0 : index === movable.length - 1) return false
 		}
 		if (typeof target === 'object' && this.getLibraryOwners().length > 0) {
 			if (!this.hasOwner(target.ownerId)) return false
@@ -315,20 +374,19 @@ export class InMemoryLibrarySource implements LibrarySource {
 		return item
 	}
 
-	/**
-	 * Every item is checked before any is added, so if one is refused, none are. Each is a
-	 * millisecond newer than the one before, so ordering by `createdAt` keeps their order.
-	 */
+	/** Every item is checked before any is added, so if one is refused, none are. */
 	async addItems(libraryId: TLLibraryId, newItems: TLNewLibraryItem[]) {
 		this.getLibrary(libraryId)
 		this.assertCan('addItem', libraryId)
 		const now = Date.now()
+		const indices = getIndicesAbove(this.getHighestItemIndex(libraryId), newItems.length)
 		const checked = newItems.map((newItem, index) => ({
 			newItem,
 			content: parseLibraryItemContent(newItem.content),
 			item: libraryItemValidator.validate(
 				LibraryItemRecordType.create({
 					libraryId,
+					index: indices[index],
 					...(newItem.name === undefined ? {} : { name: newItem.name }),
 					...(newItem.meta === undefined ? {} : { meta: structuredClone(newItem.meta) }),
 					createdAt: now + index,
@@ -371,8 +429,15 @@ export class InMemoryLibrarySource implements LibrarySource {
 		this.assertCan('deleteItem', item.libraryId)
 		this.assertCan('addItem', toLibraryId)
 		if (item.libraryId === toLibraryId) return itemId
-		this.store.put([{ ...item, libraryId: toLibraryId }])
+		const [index] = getIndicesAbove(this.getHighestItemIndex(toLibraryId), 1)
+		this.store.put([{ ...item, libraryId: toLibraryId, index }])
 		return itemId
+	}
+
+	async reorderItem(itemId: TLLibraryItemId, index: IndexKey) {
+		const item = this.getItem(itemId)
+		this.assertCan('updateItem', item.libraryId)
+		this.store.put([{ ...item, index }])
 	}
 
 	/** Releases every thumbnail URL this source created. Call it when throwing the source away. */
@@ -389,6 +454,10 @@ export class InMemoryLibrarySource implements LibrarySource {
 
 	private hasOwner(ownerId: string) {
 		return this.getLibraryOwners().some((owner) => owner.id === ownerId)
+	}
+
+	private getHighestItemIndex(libraryId: TLLibraryId): IndexKey | undefined {
+		return this.getItems(libraryId).at(-1)?.index
 	}
 
 	private getItem(itemId: TLLibraryItemId) {

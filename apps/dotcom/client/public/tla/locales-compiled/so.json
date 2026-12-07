@@ -78,7 +78,7 @@
   "06b9281e39": [
     {
       "type": 0,
-      "value": "Baabuur"
+      "value": "Otomaatig"
     }
   ],
   "07dbd11b21": [
@@ -90,7 +90,7 @@
   "08331c1710": [
     {
       "type": 0,
-      "value": "Xadka qiimaha waa dhaafey, isku day mar kale hadhow."
+      "value": "Xadka codsiyada waa la dhaafay, isku day mar kale hadhow."
     }
   ],
   "08bd40c754": [
@@ -160,13 +160,13 @@
   "110a4b01be": [
     {
       "type": 0,
-      "value": "Daabac"
+      "value": "Faafi"
     }
   ],
   "12a6766ba1": [
     {
       "type": 0,
-      "value": "Furaha faylka"
+      "value": "Faylka sare ka daa"
     }
   ],
   "13cad4c2e8": [
@@ -292,7 +292,7 @@
   "299cb00a7a": [
     {
       "type": 0,
-      "value": "Soo dejintu waa fashilantay"
+      "value": "Soo gelintu way fashilantay"
     }
   ],
   "2a1167f869": [
@@ -328,7 +328,7 @@
   "2e9856a31e": [
     {
       "type": 0,
-      "value": "Dib u soo celi xiriirka casuumaadda"
+      "value": "Dib u samee linkiga casuumaadda"
     }
   ],
   "2f42560ef5": [
@@ -362,7 +362,7 @@
   "32811caa8c": [
     {
       "type": 0,
-      "value": "Faylka nuqulka ah"
+      "value": "Nuqul ka samee faylka"
     }
   ],
   "335defdafe": [
@@ -508,7 +508,7 @@
   "47f493a590": [
     {
       "type": 0,
-      "value": "Gal gal"
+      "value": "Faylka sare ku xaji"
     }
   ],
   "4970317944": [
@@ -582,7 +582,7 @@
   "50db1b7e1e": [
     {
       "type": 0,
-      "value": "Lama daabici karo faylka"
+      "value": "Lama joojin karin faafinta faylka."
     }
   ],
   "51317dcad5": [
@@ -676,7 +676,7 @@
   "56c34c6410": [
     {
       "type": 0,
-      "value": "Siyaasada gaarka ah"
+      "value": "Siyaasadda asturnaanta"
     }
   ],
   "56cabd57d5": [
@@ -754,7 +754,7 @@
   "625fd29749": [
     {
       "type": 0,
-      "value": "Ka weyn"
+      "value": "Kuwii hore"
     }
   ],
   "639bae9ac6": [
@@ -883,7 +883,7 @@
           "value": [
             {
               "type": 0,
-              "value": "Qof ayaa ka jawaabay"
+              "value": "Qof ayaa falceliyay"
             }
           ]
         },
@@ -894,7 +894,7 @@
             },
             {
               "type": 0,
-              "value": " dadku way ka jawaabeen"
+              "value": " qof ayaa falceliyay"
             }
           ]
         }
@@ -1037,7 +1037,7 @@
   "78e9815992": [
     {
       "type": 0,
-      "value": "Helay"
+      "value": "Waan fahmay"
     }
   ],
   "797799f35e": [
@@ -1291,7 +1291,7 @@
   "8ff3d0a705": [
     {
       "type": 0,
-      "value": "Qiimaha xaddidan"
+      "value": "Codsiyada waa la xaddiday"
     }
   ],
   "902b0d55fd": [
@@ -1475,7 +1475,7 @@
   "9ceb927baa": [
     {
       "type": 0,
-      "value": "Daabac faylkan"
+      "value": "Faafi faylkan"
     }
   ],
   "9d102330ee": [
@@ -1599,7 +1599,7 @@
   "a104439641": [
     {
       "type": 0,
-      "value": "suufka"
+      "value": "Gees bannaan"
     }
   ],
   "a18366b217": [
@@ -1677,7 +1677,7 @@
   "a9ded1e5ce": [
     {
       "type": 0,
-      "value": "Asalkii hore"
+      "value": "Gadaasha"
     }
   ],
   "aac449eef6": [
@@ -1753,7 +1753,7 @@
   "b2326c3a34": [
     {
       "type": 0,
-      "value": "Dib u soo noolee"
+      "value": "Dib u samee"
     }
   ],
   "b2c3c2e30c": [
@@ -1801,7 +1801,7 @@
   "b74dbb40c5": [
     {
       "type": 0,
-      "value": "Faylka u jiid dhinaca dambe ee boggan. Ama dooro ikhtiyaarka 'Soo dejiso faylka' ee ku yaal liiska Faylka ee ku yaal bidixda sare."
+      "value": "Faylka ku jiid bar-dhinaceedka boggan. Ama ka dooro 'Soo rar faylka' liiska Faylka ee geeska bidix ee sare."
     }
   ],
   "b758336699": [
@@ -1965,7 +1965,7 @@
   "c87aacf567": [
     {
       "type": 0,
-      "value": "Saxiix"
+      "value": "Ka bax"
     }
   ],
   "c8a59e7135": [
@@ -2083,7 +2083,7 @@
   "d721757161": [
     {
       "type": 0,
-      "value": "Dulucda"
+      "value": "Muuqaalka"
     }
   ],
   "d876a9fe1a": [
@@ -2339,7 +2339,7 @@
   "fed5ec05eb": [
     {
       "type": 0,
-      "value": "Xiriirinta la guuriyay"
+      "value": "Linkiga waa la koobiyeeyay"
     }
   ],
   "feebd72b89": [

@@ -83,6 +83,14 @@ describe('placeLibraryItem', () => {
 		).rejects.toBeInstanceOf(LibraryNotFoundError)
 	})
 
+	it('places nothing, and leaves no undo step, while the editor is read-only', async () => {
+		editor.updateInstanceState({ isReadonly: true })
+		const undoable = editor.getCanUndo()
+		expect(await placeLibraryItem(editor, source, itemId)).toEqual([])
+		expect(editor.getCurrentPageShapes()).toEqual([])
+		expect(editor.getCanUndo()).toBe(undoable)
+	})
+
 	it('can be undone in one step', async () => {
 		await placeLibraryItem(editor, source, itemId)
 		editor.undo()

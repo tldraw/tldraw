@@ -356,6 +356,10 @@
 			"note": "SDK action.save-copy"
 		},
 		{
+			"term": "Select on wrap",
+			"translation": "בחירה בהקפה מלאה"
+		},
+		{
 			"term": "Shape",
 			"translation": "צורה"
 		},

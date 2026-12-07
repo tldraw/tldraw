@@ -1,4 +1,5 @@
-import { getFirstCharacter, TLUserId, usePresence } from '@tldraw/editor'
+import { getFirstCharacter, TLUserId } from '@tldraw/editor'
+import { usePeerDetails } from '../../hooks/usePeerDetails'
 
 /** @public */
 export interface TLUiPeopleMenuAvatarProps {
@@ -7,7 +8,7 @@ export interface TLUiPeopleMenuAvatarProps {
 
 /** @public @react */
 export function DefaultPeopleMenuAvatar({ userId }: TLUiPeopleMenuAvatarProps) {
-	const presence = usePresence(userId)
+	const presence = usePeerDetails(userId)
 
 	if (!presence) return null
 	return (

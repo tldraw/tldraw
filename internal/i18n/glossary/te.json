@@ -2,6 +2,10 @@
 	"register": "Polite imperative ending in -ండి",
 	"terms": [
 		{
+			"term": "(fine)",
+			"translation": "(సూక్ష్మంగా)"
+		},
+		{
 			"term": "Accessibility",
 			"translation": "యాక్సెసిబిలిటీ"
 		},
@@ -33,6 +37,11 @@
 		{
 			"term": "Delete",
 			"translation": "తొలగించు"
+		},
+		{
+			"term": "Duplicate (verb)",
+			"translation": "డూప్లికేట్ చేయండి",
+			"note": "Not నకిలీ (fake)"
 		},
 		{
 			"term": "Edit",

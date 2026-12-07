@@ -440,7 +440,7 @@ get_cluster_info({
  clusterIds: string | string[], // up to 100; `clusterId: string` is still accepted
  cursor?: string, // the nextCursor of a previous answer, with the same clusterIds
 })
-// → { pageName, clusters: [...], nextCursor? }, one entry per id in the order asked: the cluster's label,
+// → { clusters: [...], nextCursor? }, one entry per id in the order asked: the cluster's label,
 //   keywords, and its shapes: page-space pageX/pageY/pageRotation (an arrow's origin is its drawn
 //   start, and it has no rotation), arrows' props.start/end as drawn plus
 //   props.bindingFromId/bindingToId, props.w/h as drawn (a geo's h includes growY), and props with

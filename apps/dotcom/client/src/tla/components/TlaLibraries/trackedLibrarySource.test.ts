@@ -5,6 +5,7 @@ import {
 	type TLLibraryItem,
 	type TLNewLibraryItem,
 } from '@tldraw/libraries'
+import type { IndexKey } from '@tldraw/utils'
 import {
 	createShapeId,
 	createTLSchema,
@@ -66,8 +67,8 @@ async function stored(items: TLLibraryItem[]) {
 describe('TrackedLibrarySource', () => {
 	it('reports creating a library with the kind of owner it went to', async () => {
 		const { source, events } = setUp()
+		await source.createLibrary('Secret', { ownerId: 'home' })
 		await source.createLibrary('Secret')
-		await source.createLibrary('Secret', { ownerId: 'acme' })
 		expect(events()).toEqual([
 			['create-library', { source: 'libraries', owner: 'home', method: 'new' }],
 			['create-library', { source: 'libraries', owner: 'workspace', method: 'new' }],
@@ -82,7 +83,7 @@ describe('TrackedLibrarySource', () => {
 		await stored(items)
 		expect(events().at(-1)).toEqual([
 			'add-to-library',
-			{ source: 'libraries', owner: 'home', item_count: 2 },
+			{ source: 'libraries', owner: 'workspace', item_count: 2 },
 		])
 	})
 
@@ -122,6 +123,7 @@ describe('TrackedLibrarySource', () => {
 		await source.renameLibrary(library.id, 'Renamed secret')
 		await source.updateItem(item.id, { name: 'Renamed secret item' })
 		await source.updateItem(item.id, { meta: { category: 'x' } })
+		await source.reorderItem!(item.id, 'a0V' as IndexKey)
 		await source.moveItem!(item.id, other.id)
 		await source.copyLibrary!(other.id, 'acme')
 		await source.deleteItem(item.id)
@@ -129,6 +131,7 @@ describe('TrackedLibrarySource', () => {
 		expect(events().slice(3)).toEqual([
 			['rename-library', { source: 'libraries' }],
 			['rename-library-item', { source: 'libraries' }],
+			['reorder-library-item', { source: 'libraries' }],
 			['move-library-item', { source: 'libraries' }],
 			[
 				'create-library',

@@ -61,20 +61,8 @@ function ensurePointCapacity(n: number) {
 	radii = new Float64Array(pointCapacity)
 }
 
-// Staging buffers for the effective input sequence in `ingest` (after stripping
-// near-start/near-end points, the two-point interpolation, and the duplicated last
-// point) — replaces the cloned `pts` array of the object pipeline.
-let stageCapacity = 256
-let stageX = new Float64Array(stageCapacity)
-let stageY = new Float64Array(stageCapacity)
-let stageZ = new Float64Array(stageCapacity)
-
-function ensureStageCapacity(n: number) {
-	if (n <= stageCapacity) return
-	while (stageCapacity < n) stageCapacity *= 2
-	stageX = new Float64Array(stageCapacity)
-	stageY = new Float64Array(stageCapacity)
-	stageZ = new Float64Array(stageCapacity)
+function distanceSquared(ax: number, ay: number, bx: number, by: number) {
+	return (ax - bx) ** 2 + (ay - by) ** 2
 }
 
 /** The z of a raw input point as `Vec.From` plus the pressure clamp would produce it. */
@@ -104,12 +92,12 @@ export function ingest(rawInputPoints: VecLike[], options: StrokeOptions = {}): 
 	// Find the interpolation level between points.
 	const t = 0.15 + (1 - streamline) * 0.85
 
-	ensureStageCapacity(rawLen + 8)
 	ensurePointCapacity(rawLen + 8)
 
-	const stX = stageX
-	const stY = stageY
-	const stZ = stageZ
+	// Compact the input in place. The output index never overtakes the next unread sample.
+	const inX = inputX
+	const inY = inputY
+	const inZ = inputZ
 
 	const minDist2 = (size / 3) ** 2
 	const clampZ = !simulatePressure
@@ -121,127 +109,103 @@ export function ingest(rawInputPoints: VecLike[], options: StrokeOptions = {}): 
 	let startIdx = 1
 	while (startIdx < rawLen) {
 		const pt = rawInputPoints[startIdx]
-		const dx = pt.x - first.x
-		const dy = pt.y - first.y
-		if (dx * dx + dy * dy > minDist2) break
+		if (distanceSquared(pt.x, pt.y, first.x, first.y) > minDist2) break
 		firstZ = Math.max(firstZ, zOf(pt, clampZ))
 		startIdx++
 	}
 
 	// Stage the surviving points.
-	stX[0] = first.x
-	stY[0] = first.y
-	stZ[0] = firstZ
+	inX[0] = first.x
+	inY[0] = first.y
+	inZ[0] = firstZ
 	let m = 1
 	for (let i = startIdx; i < rawLen; i++) {
 		const pt = rawInputPoints[i]
-		stX[m] = pt.x
-		stY[m] = pt.y
-		stZ[m] = zOf(pt, clampZ)
+		inX[m] = pt.x
+		inY[m] = pt.y
+		inZ[m] = zOf(pt, clampZ)
 		m++
 	}
 
-	// Strip points that are too close to the last point. This can consume the whole
-	// sequence, leaving just the last point.
-	let pointsRemovedFromNearEnd = 0
-	if (m > 1) {
-		const lastX = stX[m - 1]
-		const lastY = stY[m - 1]
-		let j = m - 2
-		while (j >= 0) {
-			const dx = stX[j] - lastX
-			const dy = stY[j] - lastY
-			if (dx * dx + dy * dy > minDist2) break
-			j--
-			pointsRemovedFromNearEnd++
-		}
-		if (j < m - 2) {
-			stX[j + 1] = lastX
-			stY[j + 1] = lastY
-			stZ[j + 1] = stZ[m - 1]
-			m = j + 2
-		}
+	// Keep the last sample, even if it replaces every earlier point.
+	const last = m - 1
+	let endDistance2 = Infinity
+	while (m > 1) {
+		endDistance2 = distanceSquared(inX[m - 2], inY[m - 2], inX[last], inY[last])
+		if (endDistance2 > minDist2) break
+		m--
+	}
+	const trimmedEnd = m - 1 !== last
+	if (trimmedEnd) {
+		inX[m - 1] = inX[last]
+		inY[m - 1] = inY[last]
+		inZ[m - 1] = inZ[last]
 	}
 
-	const isComplete =
-		options.last ||
-		!options.simulatePressure ||
-		(m > 1 &&
-			(stX[m - 1] - stX[m - 2]) * (stX[m - 1] - stX[m - 2]) +
-				(stY[m - 1] - stY[m - 2]) * (stY[m - 1] - stY[m - 2]) <
-				size ** 2) ||
-		pointsRemovedFromNearEnd > 0
+	const isComplete = options.last || !simulatePressure || trimmedEnd || endDistance2 < size ** 2
 
 	// Add extra points between the two, to help avoid "dash" lines for strokes with
 	// tapered start and ends.
-	if (m === 2 && options.simulatePressure) {
-		const x0 = stX[0]
-		const y0 = stY[0]
-		const z0 = stZ[0]
-		const x1 = stX[1]
-		const y1 = stY[1]
-		const z1 = stZ[1]
+	if (m === 2 && simulatePressure) {
+		const x0 = inX[0]
+		const y0 = inY[0]
+		const z0 = inZ[0]
+		const x1 = inX[1]
+		const y1 = inY[1]
+		const z1 = inZ[1]
 		for (let i = 1; i < 5; i++) {
 			const u = i / 4
-			stX[i] = x0 + (x1 - x0) * u
-			stY[i] = y0 + (y1 - y0) * u
-			stZ[i] = ((z0 + (z1 - z0)) * i) / 4
+			inX[i] = x0 + (x1 - x0) * u
+			inY[i] = y0 + (y1 - y0) * u
+			inZ[i] = ((z0 + (z1 - z0)) * i) / 4
 		}
 		m = 5
 	}
 
 	const ptX = pointX
 	const ptY = pointY
-	const inX = inputX
-	const inY = inputY
-	const inZ = inputZ
 	const press = pressures
 	const dists = distances
 	const runs = runningLengths
-	const rads = radii
 
 	// The first point needs no adjustment.
-	ptX[0] = stX[0]
-	ptY[0] = stY[0]
-	inX[0] = stX[0]
-	inY[0] = stY[0]
-	inZ[0] = stZ[0]
-	press[0] = simulatePressure ? 0.5 : stZ[0]
+	ptX[0] = inX[0]
+	ptY[0] = inY[0]
+	press[0] = simulatePressure ? 0.5 : inZ[0]
 	dists[0] = 0
 	runs[0] = 0
-	rads[0] = 1
 	let count = 1
 
 	if (isComplete && streamline > 0) {
-		stX[m] = stX[m - 1]
-		stY[m] = stY[m - 1]
-		stZ[m] = stZ[m - 1]
+		inX[m] = inX[m - 1]
+		inY[m] = inY[m - 1]
+		inZ[m] = inZ[m - 1]
 		m++
 	}
 
 	// We use the totalLength to keep track of the total distance, and prevX/prevY as the
 	// latest streamlined point, to calculate the next point's distance.
 	let totalLength = 0
-	let prevX = stX[0]
-	let prevY = stY[0]
+	let prevX = inX[0]
+	let prevY = inY[0]
 	const u = 1 - t
 	const isLast = options.last
 
 	for (let i = 1; i < m; i++) {
 		let x: number, y: number
 		if (!t || (isLast && i === m - 1)) {
-			x = stX[i]
-			y = stY[i]
+			x = inX[i]
+			y = inY[i]
 		} else {
-			x = stX[i] + (prevX - stX[i]) * u
-			y = stY[i] + (prevY - stY[i]) * u
+			x = inX[i] + (prevX - inX[i]) * u
+			y = inY[i] + (prevY - inY[i]) * u
 		}
 
 		// If the new point is the same as the previous point, skip ahead.
 		if (Math.abs(prevX - x) < 0.0001 && Math.abs(prevY - y) < 0.0001) continue
 
 		// How far is the new point from the previous point?
-		const distance = ((y - prevY) ** 2 + (x - prevX) ** 2) ** 0.5
+		const distance = Math.sqrt(distanceSquared(x, y, prevX, prevY))
 
 		// Add this distance to the total "running length" of the line.
 		totalLength += distance
@@ -252,13 +216,12 @@ export function ingest(rawInputPoints: VecLike[], options: StrokeOptions = {}): 
 
 		ptX[count] = x
 		ptY[count] = y
-		inX[count] = stX[i]
-		inY[count] = stY[i]
-		inZ[count] = stZ[i]
-		press[count] = simulatePressure ? 0.5 : stZ[i]
+		inX[count] = inX[i]
+		inY[count] = inY[i]
+		inZ[count] = inZ[i]
+		press[count] = simulatePressure ? 0.5 : inZ[i]
 		dists[count] = distance
 		runs[count] = totalLength
-		rads[count] = 1
 		count++
 		prevX = x
 		prevY = y

@@ -1,9 +1,11 @@
+import { atom } from '@tldraw/state'
 import {
 	LibraryRecordType,
 	createShapeId,
 	createTLSchema,
 	type TLLibraryId,
 } from '@tldraw/tlschema'
+import type { IndexKey } from '@tldraw/utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { copyItem, copyLibrary } from './copyLibrary'
 import { InMemoryLibrarySource } from './InMemoryLibrarySource'
@@ -175,7 +177,11 @@ describe('copyLibrary', () => {
 
 	it('copies a read-only library', async () => {
 		const pack = LibraryRecordType.create({ name: 'Prefabs', ownerId: 'home' })
-		const item = LibraryItemRecordType.create({ libraryId: pack.id, name: 'Card' })
+		const item = LibraryItemRecordType.create({
+			libraryId: pack.id,
+			index: 'a1' as IndexKey,
+			name: 'Card',
+		})
 		const source = new InMemoryLibrarySource({
 			owners,
 			can: (_, libraryId) => libraryId !== pack.id,
@@ -250,6 +256,57 @@ describe('copyLibrary', () => {
 		)
 		await expect(copyLibrary(source, original.id, 'nobody')).rejects.toThrow(LibraryNotFoundError)
 		expect(source.getLibraries()).toHaveLength(1)
+	})
+	it('copies a library that is available to add to the document, leaving it available', async () => {
+		const source = new InMemoryLibrarySource({ shownInDocument: [] })
+		const original = await source.createLibrary('Wireframes')
+		await added(source.addItem(original.id, { name: 'Card', content: content() }))
+		await source.removeLibraryFromDocument!(original.id)
+		expect(source.getLibraries()).toEqual([])
+
+		const copy = await copyLibrary(source, original.id, undefined)
+
+		expect(source.getLibraries()).toEqual([copy])
+		expect(source.getItems(copy.id).map((item) => item.name)).toEqual(['Card'])
+		expect(source.getAvailableLibraries!()).toEqual([original])
+	})
+
+	it('asks a source that lists items once they are fetched for them, and waits', async () => {
+		const inner = new InMemoryLibrarySource()
+		const original = await inner.createLibrary('Wireframes')
+		const inside = await inner.createLibrary('Cards', { parentId: original.id })
+		await added(inner.addItem(original.id, { name: 'Page', content: content() }))
+		await added(inner.addItem(inside.id, { name: 'Card', content: content() }))
+		// Lists a library's items only once they were asked for and have arrived.
+		const fetched = atom<TLLibraryId[]>('fetched', [])
+		const asked: TLLibraryId[] = []
+		const isOriginal = (id: TLLibraryId) => id === original.id || id === inside.id
+		const lazy: LibrarySource = new Proxy(inner, {
+			get: (target, key) => {
+				if (key === 'loadItems') return (id: TLLibraryId) => void asked.push(id)
+				if (key === 'isLoadingItems') {
+					return (id: TLLibraryId) => isOriginal(id) && !fetched.get().includes(id)
+				}
+				if (key === 'getItems') {
+					return (id: TLLibraryId) =>
+						isOriginal(id) && !fetched.get().includes(id) ? [] : target.getItems(id)
+				}
+				const value = Reflect.get(target, key)
+				return typeof value === 'function' ? value.bind(target) : value
+			},
+		})
+
+		const copying = copyLibrary(lazy, original.id, undefined)
+		await new Promise((resolve) => setTimeout(resolve, 5))
+		expect(asked).toEqual([original.id, inside.id])
+		expect(inner.getLibraries()).toHaveLength(2)
+		fetched.set([original.id])
+		fetched.set([original.id, inside.id])
+
+		const copy = await copying
+		expect(inner.getItems(copy.id).map((item) => item.name)).toEqual(['Page'])
+		const insideCopy = inner.getLibraries().find((library) => library.parentId === copy.id)!
+		expect(inner.getItems(insideCopy.id).map((item) => item.name)).toEqual(['Card'])
 	})
 })
 
