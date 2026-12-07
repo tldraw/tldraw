@@ -54,7 +54,27 @@ beforeEach(() => {
 	editor.setScreenBounds({ w: 3000, h: 3000, x: 0, y: 0 })
 })
 
+afterEach(() => {
+	editor.dispose()
+})
+
 describe('Shape navigation', () => {
+	it('groups consecutive vertical gaps below 100 and starts a new row at exactly 100', () => {
+		editor.createShapes([
+			{ id: ids.box4, type: 'geo', x: -100, y: 298 },
+			{ id: ids.box2, type: 'geo', x: 100, y: 99 },
+			{ id: ids.box1, type: 'geo', x: 200, y: 0 },
+			{ id: ids.box3, type: 'geo', x: 0, y: 198 },
+		])
+
+		expect(editor.getCurrentPageShapesInReadingOrder().map((shape) => shape.id)).toEqual([
+			ids.box3,
+			ids.box2,
+			ids.box1,
+			ids.box4,
+		])
+	})
+
 	// 1. Test it doesn't navigate to shapes that have canTabTo false
 	it("doesn't navigate to shapes that have canTabTo false", () => {
 		// Create shapes
@@ -94,6 +114,17 @@ describe('Shape navigation', () => {
 		editor.selectAdjacentShape('next')
 
 		// Should select only box3
+		expect(editor.getSelectedShapeIds()).toEqual([ids.box2])
+	})
+
+	it('starts directional navigation at the first selected shape in reading order', () => {
+		editor.createShapes([
+			{ id: ids.box1, type: 'geo', x: 0, y: 0 },
+			{ id: ids.box2, type: 'geo', x: 200, y: 0 },
+			{ id: ids.box3, type: 'geo', x: 400, y: 0 },
+		])
+		editor.select(ids.box3, ids.box1)
+		editor.selectAdjacentShape('right')
 		expect(editor.getSelectedShapeIds()).toEqual([ids.box2])
 	})
 

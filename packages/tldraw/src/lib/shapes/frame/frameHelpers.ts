@@ -93,7 +93,7 @@ export function getFrameHeadingOpts(width: number, isSvg: boolean): TLCreateText
 }
 
 export function getFrameHeadingTranslation(
-	shape: TLFrameShape,
+	{ w, h }: Pick<TLFrameShape['props'], 'w' | 'h'>,
 	side: 0 | 1 | 2 | 3,
 	isSvg: boolean
 ) {
@@ -105,15 +105,15 @@ export function getFrameHeadingTranslation(
 			labelTranslate = ``
 			break
 		case 3: // right
-			labelTranslate = `translate(${toDomPrecision(shape.props.w)}${u}, 0${u}) rotate(90${r})`
+			labelTranslate = `translate(${toDomPrecision(w)}${u}, 0${u}) rotate(90${r})`
 			break
 		case 2: // bottom
-			labelTranslate = `translate(${toDomPrecision(shape.props.w)}${u}, ${toDomPrecision(
-				shape.props.h
+			labelTranslate = `translate(${toDomPrecision(w)}${u}, ${toDomPrecision(
+				h
 			)}${u}) rotate(180${r})`
 			break
 		case 1: // left
-			labelTranslate = `translate(0${u}, ${toDomPrecision(shape.props.h)}${u}) rotate(270${r})`
+			labelTranslate = `translate(0${u}, ${toDomPrecision(h)}${u}) rotate(270${r})`
 			break
 		default:
 			throw Error('labelSide out of bounds')

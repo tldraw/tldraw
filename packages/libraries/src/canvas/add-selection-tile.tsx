@@ -1,10 +1,5 @@
-import {
-	defineMessages,
-	TldrawUiIcon,
-	TldrawUiTooltip,
-	useTranslation,
-	type TLLibrary,
-} from 'tldraw'
+import { defineMessages, TldrawUiIcon, useTranslation, type TLLibrary } from 'tldraw'
+import { ItemTile } from '../ui/item-tile'
 
 const messages = defineMessages({
 	addSelection: { id: 'libraries.add-selection', defaultMessage: 'Add selection' },
@@ -31,21 +26,16 @@ export function AddSelectionTile({ hasSelection, onAddSelection }: AddSelectionT
 	const hint = msg(hasSelection ? messages.addSelection : messages.selectToAdd)
 
 	return (
-		<div className="tlui-libraries-tile tlui-libraries-add-tile">
-			<TldrawUiTooltip content={hint}>
-				<button
-					type="button"
-					className="tlui-libraries-tile__button"
-					aria-label={msg(messages.addSelection)}
-					aria-description={hasSelection ? undefined : hint}
-					aria-disabled={!hasSelection}
-					onClick={onAddSelection}
-				>
-					<span className="tlui-libraries-tile__thumbnail">
-						<TldrawUiIcon icon="plus" label="" small />
-					</span>
-				</button>
-			</TldrawUiTooltip>
-		</div>
+		<ItemTile
+			className="tlui-libraries-add-tile"
+			name={hint}
+			accessibleLabel={msg(messages.addSelection)}
+			placeholder={<TldrawUiIcon icon="plus" label="" small />}
+			buttonProps={{
+				'aria-description': hasSelection ? undefined : hint,
+				'aria-disabled': !hasSelection,
+				onClick: onAddSelection,
+			}}
+		/>
 	)
 }

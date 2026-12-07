@@ -227,6 +227,9 @@
   "4d1c8263ba": {
     "translation": "Reload"
   },
+  "4ef134d6f6": {
+    "translation": "No workspace libraries"
+  },
   "5097d89907": {
     "translation": "Unsupported diagram, will generate SVG instead"
   },

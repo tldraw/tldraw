@@ -1,3 +1,4 @@
+import { getIndexAbove, ZERO_INDEX_KEY } from '@tldraw/utils'
 import { act, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import {
@@ -41,8 +42,11 @@ const content: TLLibraryItemContent = {
 	content: { shapes: [], bindings: [], rootShapeIds: [], assets: [], schema: {} as any },
 }
 
+let lastIndex = ZERO_INDEX_KEY
 function makeItem(name: string, createdAt: number, partial: Partial<TLLibraryItem> = {}) {
-	return LibraryItemRecordType.create({ libraryId: library.id, name, createdAt, ...partial })
+	lastIndex = getIndexAbove(lastIndex)
+	const index = lastIndex
+	return LibraryItemRecordType.create({ libraryId: library.id, index, name, createdAt, ...partial })
 }
 
 function makeSource(items: TLLibraryItem[], options: { can?(): boolean; id?: string } = {}) {

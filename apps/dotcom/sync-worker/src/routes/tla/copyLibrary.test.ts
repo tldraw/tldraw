@@ -35,6 +35,7 @@ const contentKey = (id: string) => `library-items/content_${id}/content.json`
 const item = (id: string, thumbnail: string | { light: string; dark: string } | null) => ({
 	id,
 	libraryId: LIBRARY_ID,
+	index: `a${id.slice(-1)}`,
 	name: `Button ${id}`,
 	thumbnail,
 	contentKey: contentKey(id),
@@ -60,7 +61,7 @@ function makeEnv() {
 	} as unknown as Environment
 }
 
-function mockPool(resultSets: unknown[][]) {
+function mockPool(resultSets: (unknown[] | Error)[]) {
 	const fake = createFakeKysely(resultSets)
 	vi.mocked(createPostgresConnectionPool).mockReturnValue(fake.db)
 	return fake
@@ -167,6 +168,14 @@ describe('copyLibrary', () => {
 		expect(params).toContain(newItemId(0))
 		expect(params).not.toContain(newItemId(1))
 		expect(params).not.toContain(contentKey('item_b'))
+	})
+
+	it("keeps each item's index, as the copy is a library of its own", async () => {
+		const fake = mockPool(copying([item('item_a', null), item('item_b', null)]))
+		await copyLibrary(request(V, { itemIds: itemIdsFor(['item_a', 'item_b']) }), makeEnv())
+		expect(insertOf(fake, 'library_item')!.parameters).toEqual(expect.arrayContaining(['aa', 'ab']))
+		const select = fake.queries.find((q) => q.sql.startsWith('select * from "library_item"'))!
+		expect(select.sql).toContain('order by "index", "id"')
 	})
 
 	it('gives the copies increasing createdAt values, in the library order', async () => {
@@ -313,6 +322,17 @@ describe('copyLibrary', () => {
 		expect(response.status).toBe(409)
 		expect(await response.json()).toEqual({ error: ZErrorCode.max_library_items_reached })
 		expect(fake.queries).toEqual([])
+	})
+
+	it('answers 403 and rolls back when the destination is deleted meanwhile', async () => {
+		const deleted = Object.assign(new Error('violates foreign key constraint'), {
+			code: '23503',
+			constraint: 'library_owning_group_id_fkey',
+		})
+		const fake = mockPool([[access('member')], [{ role: 'member' }], ...destination(), [], deleted])
+		const response = await copyLibrary(request(V), makeEnv())
+		expect(response.status).toBe(403)
+		expect(fake.queries.at(-1)!.sql).toBe('rollback')
 	})
 
 	it("answers 404 when I'm not a member of the library's workspace", async () => {

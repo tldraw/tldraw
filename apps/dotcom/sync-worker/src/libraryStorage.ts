@@ -229,6 +229,16 @@ export async function countLibraryItems(
 	return Number(row?.count ?? 0)
 }
 
+/**
+ * Whether a write failed on the named foreign key (SQLSTATE 23503): the row it refers to was
+ * deleted after the request read it.
+ */
+export function isForeignKeyViolation(error: unknown, constraint: string): boolean {
+	if (typeof error !== 'object' || error === null) return false
+	const violation = error as { code?: unknown; constraint?: unknown }
+	return violation.code === '23503' && violation.constraint === constraint
+}
+
 /** The answer to a request that would take a workspace or library past its cap. */
 export function limitReached(
 	code: typeof ZErrorCode.max_libraries_reached | typeof ZErrorCode.max_library_items_reached

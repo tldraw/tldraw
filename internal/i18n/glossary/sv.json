@@ -344,6 +344,11 @@
 			"note": "Pinned group heading: 'Fästa'"
 		},
 		{
+			"term": "Pipe (arrowhead)",
+			"translation": "Lodstreck",
+			"note": "Bar is Tvärstreck at both start and end"
+		},
+		{
 			"term": "Portrait (orientation)",
 			"translation": "Stående"
 		},

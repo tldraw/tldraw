@@ -828,22 +828,30 @@
         "one": {
           "value": [
             {
+              "type": 0,
+              "value": "अन्य "
+            },
+            {
               "type": 7
             },
             {
               "type": 0,
-              "value": " other"
+              "value": " जना"
             }
           ]
         },
         "other": {
           "value": [
             {
+              "type": 0,
+              "value": "अन्य "
+            },
+            {
               "type": 7
             },
             {
               "type": 0,
-              "value": " others"
+              "value": " जना"
             }
           ]
         }
@@ -854,7 +862,7 @@
     },
     {
       "type": 0,
-      "value": " ले प्रतिक्रिया जनाए"
+      "value": "ले प्रतिक्रिया दिनुभयो"
     }
   ],
   "6832ac5936": [
@@ -1229,22 +1237,30 @@
         "one": {
           "value": [
             {
+              "type": 0,
+              "value": "अन्य "
+            },
+            {
               "type": 7
             },
             {
               "type": 0,
-              "value": " other"
+              "value": " जना"
             }
           ]
         },
         "other": {
           "value": [
             {
+              "type": 0,
+              "value": "अन्य "
+            },
+            {
               "type": 7
             },
             {
               "type": 0,
-              "value": " others"
+              "value": " जना"
             }
           ]
         }
@@ -1255,7 +1271,7 @@
     },
     {
       "type": 0,
-      "value": " ले प्रतिक्रिया जनाए"
+      "value": "ले प्रतिक्रिया दिनुभयो"
     }
   ],
   "88bf6ab42c": [

@@ -185,7 +185,7 @@ export function checkMessage(
 		const englishChoices = source.choices.filter(
 			(c) => c.kind === choice.kind && c.name === choice.name
 		)
-		// Lokalise sends Google's `one`/`other` and leaves the forms Google didn't fill as `{}`, so
+		// Lokalise sent Google's `one`/`other` and left the forms Google didn't fill as `{}`, so
 		// Polish with 2–4 items rendered nothing at all.
 		for (const option of choice.emptyOptions) {
 			if (!englishChoices.some((c) => c.emptyOptions.includes(option))) {

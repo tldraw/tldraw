@@ -2,6 +2,10 @@
 	"register": "Polite तपाईं; actions use …गर्नुहोस्",
 	"terms": [
 		{
+			"term": "(fine)",
+			"translation": "(सूक्ष्म)"
+		},
+		{
 			"term": "align",
 			"translation": "पङ्क्तिबद्ध गर्नुहोस्"
 		},
@@ -105,6 +109,10 @@
 		{
 			"term": "thread",
 			"translation": "थ्रेड"
+		},
+		{
+			"term": "Trapezoid",
+			"translation": "समलम्ब चतुर्भुज"
 		},
 		{
 			"term": "workspace",

@@ -10,6 +10,7 @@ import {
 	TLShapeId,
 	toRichText,
 	useMaybeEditor,
+	useValue,
 	warnOnce,
 } from '@tldraw/editor'
 import * as React from 'react'
@@ -86,21 +87,23 @@ export interface TLUiToolItem<
 	 * symbols to denote cmd/alt/shift, using `!` for shift, `$` for cmd, and `?` for alt.
 	 */
 	kbd?: string
+	/** When `true`, the tool stays available while the editor is readonly. Defaults to `false`. */
 	readonlyOk?: boolean
 	/**
-	 * Whether the tool can be used now, for example whether {@link @tldraw/editor#Editor.can} allows
-	 * it. While it returns `false`, the toolbar disables the tool and its shortcut does nothing. Must
-	 * be pure and read only editor state.
+	 * Whether the tool exists for the user right now, for example for their role. When false, the
+	 * toolbar and menus hide the tool and its shortcut does nothing. Readonly mode hides every tool
+	 * that isn't `readonlyOk` in the same way. Runs reactively, so read editor state or atoms here.
+	 */
+	isAvailable?(editor: Editor): boolean
+	/**
+	 * Whether the tool can be used now. While it returns false, the toolbar and menus show the tool
+	 * as disabled, its shortcut does nothing, and a user who is in the tool goes back to select. Runs
+	 * reactively, so read editor state or atoms here.
 	 */
 	isEnabled?(editor: Editor): boolean
 	meta?: {
 		[key: string]: any
 	}
-}
-
-/** @internal */
-export function isToolEnabled(editor: Editor, tool: TLUiToolItem) {
-	return tool.isEnabled?.(editor) ?? true
 }
 
 function createOf(...types: TLShape['type'][]) {
@@ -417,27 +420,47 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 		return tools
 	}, [overrides, editor, helpers, onToolSelect, trackEvent])
 
-	// A permission can change while its tool is selected. Leave the tool when that happens, or the
-	// user stays in a tool that the toolbar shows as disabled. Only a change counts: code can still
-	// select a disabled tool on purpose, for example the eraser in readonly mode.
+	// A tool can become unavailable or disabled while it is selected, for example when readonly mode
+	// turns on. Leave the tool when that happens, or the user stays in a tool that the toolbar hides
+	// or disables. Only a change counts: code can still select such a tool on purpose.
 	React.useEffect(() => {
 		if (!editor) return
-		let prev: { itemId: string; enabled: boolean } | null = null
-		return react('leave a disabled tool', () => {
+		let prev: { itemId: string; usable: boolean } | null = null
+		return react('leave an unusable tool', () => {
 			const toolId = editor.getCurrentToolId()
 			// One tool item for each geo style, all on the geo tool
 			const itemId = toolId === 'geo' ? editor.getStyleForNextShape(GeoShapeGeoStyle) : toolId
 			const item = tools[itemId]
-			const enabled = !item || isToolEnabled(editor, item)
-			const wasEnabled = prev?.itemId === itemId && prev.enabled
-			prev = { itemId, enabled }
-			if (wasEnabled && !enabled) {
+			const usable = !item || (isToolAvailable(editor, item) && isToolEnabled(editor, item))
+			const wasUsable = prev?.itemId === itemId && prev.usable
+			prev = { itemId, usable }
+			if (wasUsable && !usable) {
 				editor.setCurrentTool('select')
 			}
 		})
 	}, [editor, tools])
 
 	return <ToolsContext.Provider value={tools}>{children}</ToolsContext.Provider>
+}
+
+/** @internal */
+export function isToolAvailable(editor: Editor, tool: TLUiToolItem) {
+	if (editor.getIsReadonly() && !tool.readonlyOk) return false
+	return !tool.isAvailable || tool.isAvailable(editor)
+}
+
+/** @internal */
+export function isToolEnabled(editor: Editor, tool: TLUiToolItem) {
+	return !tool.isEnabled || tool.isEnabled(editor)
+}
+
+/** @internal */
+export function useIsToolAvailable(tool: TLUiToolItem | undefined) {
+	const editor = useMaybeEditor()
+	return useValue('is tool available', () => !!tool && (!editor || isToolAvailable(editor, tool)), [
+		editor,
+		tool,
+	])
 }
 
 /** @public */
