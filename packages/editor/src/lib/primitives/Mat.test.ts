@@ -1,4 +1,5 @@
-import { Mat } from './Mat'
+import { Box } from './Box'
+import { getTransformedBounds, Mat } from './Mat'
 
 describe('Mat', () => {
 	it('Creates a matrix', () => {
@@ -42,5 +43,24 @@ describe('Mat', () => {
 			e: 1,
 			f: -2,
 		})
+	})
+})
+
+describe('getTransformedBounds', () => {
+	it('fits the rotated vertices of a triangle tightly', () => {
+		const transform = Mat.Translate(35, -17).rotate(Math.PI / 4)
+		const points = [
+			{ x: 0, y: 0 },
+			{ x: 40, y: 0 },
+			{ x: 0, y: 20 },
+		]
+
+		expect(getTransformedBounds(transform, points)).toEqual(
+			Box.FromPoints(transform.applyToPoints(points))
+		)
+	})
+
+	it('keeps empty bounds at the origin even when the shape has a translation', () => {
+		expect(getTransformedBounds(Mat.Translate(35, -17), [])).toEqual(new Box())
 	})
 })

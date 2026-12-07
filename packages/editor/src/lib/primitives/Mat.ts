@@ -304,6 +304,26 @@ export class Mat {
 	}
 }
 
+// Transforming the local bounding box can overestimate the bounds of a rotated shape.
+// Scan the actual vertices without allocating a transformed point for each one.
+export function getTransformedBounds(m: MatLike, points: VecLike[]) {
+	if (!points.length) return new Box()
+
+	let minX = Infinity
+	let minY = Infinity
+	let maxX = -Infinity
+	let maxY = -Infinity
+	for (const point of points) {
+		const x = m.a * point.x + m.c * point.y + m.e
+		const y = m.b * point.x + m.d * point.y + m.f
+		minX = Math.min(x, minX)
+		minY = Math.min(y, minY)
+		maxX = Math.max(x, maxX)
+		maxY = Math.max(y, maxY)
+	}
+	return new Box(minX, minY, maxX - minX, maxY - minY)
+}
+
 /** @public */
 export function decomposeMatrix(m: MatLike) {
 	return {
