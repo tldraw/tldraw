@@ -175,8 +175,7 @@ function enumeratePages(records: UnknownRecord[]): EnumeratedPage[] {
 	}))
 }
 
-// The shapes belonging to one page, in snapshot order. Nested shapes carry their ancestor's id as
-// `parentId`, so membership is resolved by walking up to a top-level shape whose parent is the page.
+// The shapes belonging to one page, nested ones included, in snapshot order.
 export function getShapesOnPage(snapshot: RoomSnapshot, pageId: string): TLShape[] {
 	return getRecordShapesOnPage(
 		snapshot.documents.map((d) => d.state),
@@ -184,18 +183,27 @@ export function getShapesOnPage(snapshot: RoomSnapshot, pageId: string): TLShape
 	)
 }
 
-function getRecordShapesOnPage(records: UnknownRecord[], pageId: string): TLShape[] {
-	const shapes = records.filter(isShape)
-	const byId = new Map(shapes.map((s) => [s.id, s]))
-	return shapes.filter((shape) => {
-		let current: TLShape | undefined = shape
-		// Bounded by the ancestor chain, and guarded against a cyclic parentId in a corrupt snapshot.
-		for (let depth = 0; current && depth < 100; depth++) {
-			if (current.parentId === pageId) return true
-			current = byId.get(current.parentId as TLShape['id'])
+export function getRecordShapesOnPage(records: Iterable<UnknownRecord>, pageId: string): TLShape[] {
+	const shapes: TLShape[] = []
+	const childrenByParent = new Map<string, TLShape[]>()
+	for (const record of records) {
+		if (!isShape(record)) continue
+		shapes.push(record)
+		const siblings = childrenByParent.get(record.parentId)
+		if (siblings) siblings.push(record)
+		else childrenByParent.set(record.parentId, [record])
+	}
+	const onPage = new Set<string>()
+	const queue: string[] = [pageId]
+	while (queue.length > 0) {
+		for (const child of childrenByParent.get(queue.pop()!) ?? []) {
+			// A cyclic parentId in a corrupt snapshot would otherwise loop forever.
+			if (onPage.has(child.id)) continue
+			onPage.add(child.id)
+			queue.push(child.id)
 		}
-		return false
-	})
+	}
+	return shapes.filter((shape) => onPage.has(shape.id))
 }
 
 // --- Input parsing ------------------------------------------------------------------------------

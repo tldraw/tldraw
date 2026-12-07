@@ -1,16 +1,13 @@
-import { MAX_THUMBNAIL_PAGES, PageSelector } from '@tldraw/dotcom-shared'
-import { UnknownRecord } from '@tldraw/store'
 import {
-	PageRecordType,
-	TLBinding,
-	TLPage,
-	TLShape,
-	isBinding,
-	isPage,
-	isShape,
-} from '@tldraw/tlschema'
-import { IndexKey, getIndexAbove, getIndexBetween } from '@tldraw/utils'
-import { PageEditRefusal } from './routes/tla/boardTools'
+	MAX_THUMBNAIL_PAGES,
+	PageSelector,
+	findMcpPage,
+	orderMcpPages,
+} from '@tldraw/dotcom-shared'
+import { UnknownRecord } from '@tldraw/store'
+import { PageRecordType, TLPage, isBinding, isPage } from '@tldraw/tlschema'
+import { IndexKey, getIndexAbove, getIndexBetween, sortByIndex } from '@tldraw/utils'
+import { PageEditRefusal, getRecordShapesOnPage } from './routes/tla/boardTools'
 
 export type PageEdit =
 	| { kind: 'create'; name: string | null; position: number | null }
@@ -39,34 +36,34 @@ const DEFAULT_PAGE_NAME = 'Page 1'
  * from them. Comment threads on the page are left alone, as they are when a person deletes it.
  */
 export function planMcpPageEdit({
-	records,
+	records: input,
 	edit,
 }: {
 	records: Iterable<UnknownRecord>
 	edit: PageEdit
 }): PlannedMcpPageEdit {
-	const pageList: TLPage[] = []
-	const shapes: TLShape[] = []
-	const bindings: TLBinding[] = []
-	for (const record of records) {
-		if (isPage(record)) pageList.push(record)
-		else if (isShape(record)) shapes.push(record)
-		else if (isBinding(record)) bindings.push(record)
-	}
-	if (pageList.length === 0) return { ok: false, reason: 'board_empty' }
-	const pages = sortPages(pageList)
+	const records = [...input]
+	const pages = records.filter(isPage).sort(sortByIndex)
+	const bindings = records.filter(isBinding)
+	if (pages.length === 0) return { ok: false, reason: 'board_empty' }
 
+	// Names and positions as get_board_info lists them, so the two never disagree.
 	const done = (
 		page: TLPage,
 		after: TLPage[],
 		{ puts, deletes }: { puts: TLPage[]; deletes: string[] }
-	) => ({
-		ok: true as const,
-		puts,
-		deletes,
-		page: { id: page.id, name: page.name },
-		pages: after.map((p, index) => ({ index, id: p.id, name: p.name })),
-	})
+	) => {
+		const listed = orderMcpPages(after)
+		// A deleted page is only in the list from before.
+		const entry = [...listed, ...orderMcpPages(pages)].find((p) => p.id === page.id)
+		return {
+			ok: true as const,
+			puts,
+			deletes,
+			page: { id: page.id, name: entry?.name ?? page.name },
+			pages: listed,
+		}
+	}
 
 	if (edit.kind === 'create') {
 		if (pages.length >= MAX_THUMBNAIL_PAGES) {
@@ -86,13 +83,14 @@ export function planMcpPageEdit({
 				),
 			index: getIndexAt(pages, position),
 		})
-		return done(page, sortPages([...pages, page]), { puts: [page], deletes: [] })
+		return done(page, [...pages, page], { puts: [page], deletes: [] })
 	}
 
-	const found = findPage(pages, edit.page)
-	if (!found) {
-		return { ok: false, reason: 'page_not_found', page: edit.page, pageCount: pages.length }
+	const lookup = findMcpPage(pages, edit.page)
+	if (!lookup.ok) {
+		return { ok: false, reason: 'page_not_found', page: edit.page, pageCount: lookup.pageCount }
 	}
+	const found = pages.find((p) => p.id === lookup.page.id)!
 
 	switch (edit.kind) {
 		case 'rename': {
@@ -109,11 +107,13 @@ export function planMcpPageEdit({
 				return { ok: false, reason: 'position_out_of_range', maxPosition: others.length }
 			}
 			const page = { ...found, index: getIndexAt(others, edit.position) }
-			return done(page, sortPages([...others, page]), { puts: [page], deletes: [] })
+			return done(page, [...others, page], { puts: [page], deletes: [] })
 		}
 		case 'delete': {
 			if (pages.length === 1) return { ok: false, reason: 'last_page' }
-			const deletedShapeIds = getShapeIdsOnPage(shapes, found.id)
+			const deletedShapeIds = new Set<string>(
+				getRecordShapesOnPage(records, found.id).map((shape) => shape.id)
+			)
 			return done(
 				found,
 				pages.filter((p) => p.id !== found.id),
@@ -132,14 +132,6 @@ export function planMcpPageEdit({
 	}
 }
 
-function sortPages(pages: TLPage[]) {
-	return pages.sort((a, b) => (a.index < b.index ? -1 : a.index > b.index ? 1 : 0))
-}
-
-function findPage(pages: TLPage[], selector: PageSelector): TLPage | undefined {
-	return selector.kind === 'id' ? pages.find((p) => p.id === selector.id) : pages[selector.ordinal]
-}
-
 /** An index that sorts a page into `position` among `pages`, which are in order. */
 function getIndexAt(pages: TLPage[], position: number): IndexKey {
 	const below = pages[position - 1]?.index
@@ -148,27 +140,6 @@ function getIndexAt(pages: TLPage[], position: number): IndexKey {
 	// equal bounds. Landing just after the pair is the nearest order we can express.
 	if (below && above && below >= above) return getIndexAbove(below)
 	return getIndexBetween(below, above)
-}
-
-/** Every shape on the page, nested ones included. */
-function getShapeIdsOnPage(shapes: TLShape[], pageId: string): Set<string> {
-	const childrenByParent = new Map<string, TLShape[]>()
-	for (const shape of shapes) {
-		const siblings = childrenByParent.get(shape.parentId)
-		if (siblings) siblings.push(shape)
-		else childrenByParent.set(shape.parentId, [shape])
-	}
-	const onPage = new Set<string>()
-	const queue: string[] = [pageId]
-	while (queue.length > 0) {
-		for (const child of childrenByParent.get(queue.pop()!) ?? []) {
-			// A cyclic parentId in a corrupt snapshot would otherwise loop forever.
-			if (onPage.has(child.id)) continue
-			onPage.add(child.id)
-			queue.push(child.id)
-		}
-	}
-	return onPage
 }
 
 // As the editor's getIncrementedName (the worker can't depend on @tldraw/editor).

@@ -194,6 +194,24 @@ describe('planMcpPageEdit', () => {
 		})
 	})
 
+	// Positions and names as get_board_info gives them, so an agent can pass back what it read there.
+	it('lists and finds pages the way get_board_info does', () => {
+		const unnamed = [page('a', 'Cover', 'a1'), page('b', '', 'a2')]
+		const result = plan(
+			{ kind: 'rename', page: { kind: 'ordinal', ordinal: 0 }, name: 'Intro' },
+			unnamed
+		)
+		expect(result).toMatchObject({
+			pages: [
+				{ index: 0, id: 'page:a', name: 'Intro' },
+				{ index: 1, id: 'page:b', name: 'Page 2' },
+			],
+		})
+		expect(plan({ kind: 'delete', page: { kind: 'id', id: 'page:b' } }, unnamed)).toMatchObject({
+			page: { id: 'page:b', name: 'Page 2' },
+		})
+	})
+
 	it('refuses a board with no pages', () => {
 		expect(plan({ kind: 'create', name: null, position: null }, [])).toEqual({
 			ok: false,
