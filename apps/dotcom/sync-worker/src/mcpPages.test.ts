@@ -67,9 +67,9 @@ describe('planMcpPageEdit', () => {
 			])
 		})
 
-		it('makes a taken name unique, as editor.createPage does', () => {
+		it('keeps a name the caller gives, even one another page has', () => {
 			expect(plan({ kind: 'create', name: 'Notes', position: null })).toMatchObject({
-				page: { name: 'Notes 1' },
+				page: { name: 'Notes' },
 			})
 		})
 

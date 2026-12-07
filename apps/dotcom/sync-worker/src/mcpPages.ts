@@ -77,10 +77,13 @@ export function planMcpPageEdit({
 			return { ok: false, reason: 'position_out_of_range', maxPosition: pages.length }
 		}
 		const page = PageRecordType.create({
-			name: getIncrementedName(
-				edit.name ?? DEFAULT_PAGE_NAME,
-				pages.map((p) => p.name)
-			),
+			// A name the caller gives is kept as is, even if another page has it, as rename_page does.
+			name:
+				edit.name ??
+				getIncrementedName(
+					DEFAULT_PAGE_NAME,
+					pages.map((p) => p.name)
+				),
 			index: getIndexAt(pages, position),
 		})
 		return done(page, sortPages([...pages, page]), { puts: [page], deletes: [] })
@@ -168,8 +171,7 @@ function getShapeIdsOnPage(shapes: TLShape[], pageId: string): Set<string> {
 	return onPage
 }
 
-// As the editor's getIncrementedName (the worker can't depend on @tldraw/editor): what
-// editor.createPage does to a name another page already has.
+// As the editor's getIncrementedName (the worker can't depend on @tldraw/editor).
 function getIncrementedName(name: string, others: string[]) {
 	let result = name
 	const set = new Set(others)

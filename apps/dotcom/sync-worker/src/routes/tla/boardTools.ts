@@ -3001,8 +3001,7 @@ function getCreatePageToolDefinition() {
 				name: {
 					type: 'string',
 					maxLength: PAGE_NAME_MAX_LENGTH,
-					description:
-						'The new page’s name. Defaults to the next free "Page N". A name another page already has gets a number added.',
+					description: 'The new page’s name. Defaults to the next free "Page N".',
 				},
 				position: {
 					type: 'integer',
