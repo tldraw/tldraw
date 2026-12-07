@@ -46,6 +46,23 @@ afterEach(() => {
 	editor.dispose()
 })
 
+it('hits a selected curved arrow within the margin of its apex', () => {
+	const id = createShapeId('arc')
+	editor.createShape({
+		id,
+		type: 'arrow',
+		x: 0,
+		y: 0,
+		props: { kind: 'arc', start: { x: 0, y: 0 }, end: { x: 100, y: 0 }, bend: 60 },
+	})
+	editor.select(id)
+
+	// The arc reaches y=60 between sampled vertices. Its indexed bounds stop near y=59.
+	const point = { x: 50, y: 60 + editor.getHitTestMargin() - 0.5 }
+	expect(editor.isPointInShape(id, point, { margin: editor.getHitTestMargin() })).toBe(true)
+	expect(editor.getSelectedShapeAtPoint(point)?.id).toBe(id)
+})
+
 describe('with default options', () => {
 	beforeEach(() => {
 		opts = {}
@@ -197,6 +214,16 @@ describe('spatial candidates', () => {
 				y: 0,
 			}))
 		)
+	})
+
+	it('checks selected shapes in stacking order as they move and reorder', () => {
+		const point = { x: 375, y: 375 }
+		editor.select(ids.box3, ids.box2)
+		expect(editor.getSelectedShapeAtPoint(point)?.id).toBe(ids.box3)
+		editor.bringToFront([ids.box2])
+		expect(editor.getSelectedShapeAtPoint(point)?.id).toBe(ids.box2)
+		editor.updateShape({ id: ids.box2, type: 'geo', x: 500 })
+		expect(editor.getSelectedShapeAtPoint(point)?.id).toBe(ids.box3)
 	})
 
 	it('follows changes to ancestor stacking order even when no bounds move', () => {

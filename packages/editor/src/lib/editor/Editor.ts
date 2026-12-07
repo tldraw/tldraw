@@ -5965,9 +5965,8 @@ export class Editor extends EventEmitter<TLEventMap> {
 		const selectedShapeIdSet = this._getSelectedShapeIdSet()
 		if (selectedShapeIdSet.size === 0) return undefined
 		const margin = this.getHitTestMargin()
-		const sortedShapes = this.getCurrentPageShapesSorted()
+		const sortedShapes = this.getSelectedHitCandidates()
 
-		// iterate from the top (highest z-index) to find the top-most matching shape
 		for (let i = sortedShapes.length - 1; i >= 0; i--) {
 			const shape = sortedShapes[i]
 			if (shape.type === 'group') continue
@@ -5986,9 +5985,13 @@ export class Editor extends EventEmitter<TLEventMap> {
 		return undefined
 	}
 
-	// Keep stacking order independent of shape records so moving a shape doesn't
-	// make the next pointer event walk the entire page again.
-	@computed private getPageShapeOrder() {
+	/**
+	 * Each shape's position in the current page's stacking order. This is independent of
+	 * shape records, so it stays cached while shapes move.
+	 *
+	 * @internal
+	 */
+	@computed getPageShapeOrder(): ReadonlyMap<TLShapeId, number> {
 		const order = new Map<TLShapeId, number>()
 		this.visitDescendants(this.getCurrentPageId(), (id) => {
 			order.set(id, order.size)
@@ -5996,14 +5999,34 @@ export class Editor extends EventEmitter<TLEventMap> {
 		return order
 	}
 
+	// Sampled bounds can miss part of a selected curve. For dense selections,
+	// scan the cached page order so a top hit can stop the search immediately.
+	@computed private getSelectedHitCandidates() {
+		return (
+			this.sortSparseShapeIds(this._getSelectedShapeIdSet()) ?? this.getCurrentPageShapesSorted()
+		)
+	}
+
+	@computed private getPossibleParents() {
+		// A custom container can resize without a record change, leaving stale indexed bounds.
+		return this.getShapesInPageOrder(
+			this.getPageShapeIdsWithOverride('canReceiveNewChildrenOfType')
+		)
+	}
+
 	@computed private getPossibleFrameIds() {
-		// Frame labels can lie outside the indexed bounds. A custom util may decide
-		// per shape (or reactively), so only rule out types using the default method.
+		// Frame labels can lie outside the indexed bounds.
+		return this.getPageShapeIdsWithOverride('isFrameLike')
+	}
+
+	// Both defaults return false. Overrides can depend on the shape or external
+	// state, so check eligibility at query time.
+	private getPageShapeIdsWithOverride(method: 'isFrameLike' | 'canReceiveNewChildrenOfType') {
 		const page = this.getCurrentPageShapeIds()
 		const byType = this.store.query.index('shape', 'type').get()
 		const ids = new Set<TLShapeId>()
 		for (const [type, util] of Object.entries(this.shapeUtils)) {
-			if (!util || util.isFrameLike === ShapeUtil.prototype.isFrameLike) continue
+			if (!util || util[method] === ShapeUtil.prototype[method]) continue
 			for (const id of byType.get(type) ?? []) {
 				if (page.has(id)) ids.add(id)
 			}
@@ -6034,8 +6057,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 		const frames = opts.renderingOnly
 			? this.getPossibleRenderingFrameIds()
 			: this.getPossibleFrameIds()
-		const shapes =
-			this.sortSparseSpatialHits(hits, opts, frames) ?? this.getPageShapesForHitTest(opts)
+		const shapes = this.sortSparseShapeIds(hits, opts, frames) ?? this.getPageShapesForHitTest(opts)
 
 		for (let i = shapes.length - 1; i >= 0; i--) {
 			const shape = shapes[i]
@@ -6057,8 +6079,14 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 * @internal
 	 */
 	getSortedShapesInBounds(bounds: Box, opts: { renderingOnly?: boolean } = {}): readonly TLShape[] {
-		const ids = this.getShapeIdsInsideBounds(bounds)
-		const matches = this.sortSparseSpatialHits(ids, opts)
+		return this.getShapesInPageOrder(this.getShapeIdsInsideBounds(bounds), opts)
+	}
+
+	private getShapesInPageOrder(
+		ids: ReadonlySet<TLShapeId>,
+		opts: { renderingOnly?: boolean } = {}
+	) {
+		const matches = this.sortSparseShapeIds(ids, opts)
 		if (matches) return matches
 
 		const shapes = this.getPageShapesForHitTest(opts)
@@ -6067,20 +6095,21 @@ export class Editor extends EventEmitter<TLEventMap> {
 			: shapes.filter((shape) => ids.has(shape.id))
 	}
 
-	private sortSparseSpatialHits(
+	private sortSparseShapeIds(
 		ids: ReadonlySet<TLShapeId>,
-		opts: { renderingOnly?: boolean },
+		opts: { renderingOnly?: boolean } = {},
 		frames?: ReadonlySet<TLShapeId>
 	) {
 		const count = ids.size + (frames?.size ?? 0)
 		if (!count) return []
 		const order = this.getPageShapeOrder()
-		// For dense hits, let the caller scan the existing order instead of sorting.
+		// For dense sets, let the caller scan the existing order instead of sorting.
 		if (count * Math.log2(count + 1) >= order.size) return null
 
 		const culled = opts.renderingOnly ? this.getCulledShapes() : undefined
 		const shapes: TLShape[] = []
 		for (const id of ids) {
+			if (!order.has(id)) continue
 			if (culled && (culled.has(id) || this.isShapeHidden(id))) continue
 			shapes.push(this.getShape(id)!)
 		}
@@ -8686,9 +8715,6 @@ export class Editor extends EventEmitter<TLEventMap> {
 			// Make sure that each partial will become the child of either the
 			// page or another shape that exists (or that will exist) in this page.
 
-			// find last parent id
-			const currentPageShapesSorted = this.getCurrentPageShapesSorted()
-
 			const partials = shapes.map((partial) => {
 				if (!partial.id) {
 					partial = { id: createShapeId(), ...partial }
@@ -8705,28 +8731,15 @@ export class Editor extends EventEmitter<TLEventMap> {
 				) {
 					let parentId: TLParentId = this.getFocusedGroupId()
 
-					const isPositioned = partial.x !== undefined && partial.y !== undefined
-
-					// If the shape has been explicitly positioned, we'll try to find a parent at
-					// that position. If not, we'll assume the user isn't deliberately placing the
-					// shape and the positioning will be handled later by another system.
-					if (isPositioned) {
-						for (let i = currentPageShapesSorted.length - 1; i >= 0; i--) {
-							const parent = currentPageShapesSorted[i]
-							const util = this.getShapeUtil(parent)
+					if (partial.x !== undefined && partial.y !== undefined) {
+						const point = { x: partial.x, y: partial.y }
+						const parents = this.getPossibleParents()
+						for (let i = parents.length - 1; i >= 0; i--) {
+							const parent = parents[i]
 							if (
-								util.canReceiveNewChildrenOfType(parent, partial.type) &&
+								this.getShapeUtil(parent).canReceiveNewChildrenOfType(parent, partial.type) &&
 								!this.isShapeHidden(parent) &&
-								this.isPointInShape(
-									parent,
-									// If no parent is provided, then we can treat the
-									// shape's provided x/y as being in the page's space.
-									{ x: partial.x ?? 0, y: partial.y ?? 0 },
-									{
-										margin: 0,
-										hitInside: true,
-									}
-								)
+								this.isPointInShape(parent, point, { margin: 0, hitInside: true })
 							) {
 								parentId = parent.id
 								break
