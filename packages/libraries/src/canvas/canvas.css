@@ -207,6 +207,8 @@
 	overflow-y: auto;
 	scrollbar-width: none;
 	padding-bottom: 6px;
+	/* A tile scrolled into view, e.g. one just added, keeps the grid's gap below it. */
+	scroll-padding-block-end: var(--tl-space-4);
 }
 
 .tlui-libraries-sections > .tlui-libraries-section:nth-of-type(1) > .tlui-libraries-panel__header {
