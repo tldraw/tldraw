@@ -1,0 +1,23 @@
+.scan-panel {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px;
+	margin: 8px;
+	padding: 4px;
+	pointer-events: all;
+}
+
+.scan-panel__progress {
+	padding: 0 8px;
+	font-size: 12px;
+	color: var(--tl-color-text-1);
+}
+
+.scan-camera video {
+	display: block;
+	width: min(640px, 80vw);
+	max-height: 60vh;
+	border-radius: var(--tl-radius-4);
+	background: black;
+}
