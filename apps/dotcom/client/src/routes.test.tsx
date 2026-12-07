@@ -116,7 +116,8 @@ const devSpaRoutes = getSpaRoutes(createAppRouter({ includeDevRoutes: true }))
 
 const allVercelRouterPatterns = spaRoutes.map((route) => route.vercelRouterPattern)
 
-test('pins the production SPA route and Vercel pattern pairs', () => {
+// Renaming this test changes the snapshot key that scripts/build.ts reads as "the_routes 1".
+test('the_routes', () => {
 	expect(spaRoutes).toMatchSnapshot()
 })
 
