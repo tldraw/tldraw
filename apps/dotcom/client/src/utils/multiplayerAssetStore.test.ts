@@ -1,5 +1,8 @@
 import { TLAsset } from 'tldraw'
 import { multiplayerAssetStore } from './multiplayerAssetStore'
+import { getVideoFirstFrame } from './videoFirstFrame'
+
+vi.mock('./videoFirstFrame', () => ({ getVideoFirstFrame: vi.fn() }))
 
 const resolver = multiplayerAssetStore().resolve
 const FILE_SIZE = 1024 * 1024 * 2
@@ -312,5 +315,74 @@ describe('multiplayerAssetStore.resolve', () => {
 				shouldResolveToOriginal: false,
 			})
 		).toBe('https://tldrawusercontent.com/cdn-cgi/image/format=auto/image.png')
+	})
+})
+
+describe('multiplayerAssetStore.upload', () => {
+	const asset = {} as TLAsset
+	const frame = new Blob(['frame'], { type: 'image/jpeg' })
+	const video = new File(['video'], 'holiday.mp4', { type: 'video/mp4' })
+	const store = multiplayerAssetStore({ getFileId: () => 'file-1', getToken: async () => 'token' })
+
+	let respond: (url: string) => Response | Promise<Response>
+	const fetchSpy = vi.spyOn(window, 'fetch')
+	const uploads = () =>
+		fetchSpy.mock.calls.map(([url, init]) => ({
+			url: String(url),
+			body: init!.body,
+			authorization: (init!.headers as Record<string, string>).Authorization,
+		}))
+
+	beforeEach(() => {
+		respond = () => new Response('{}')
+		fetchSpy.mockReset().mockImplementation(async (url) => respond(String(url)))
+		vi.mocked(getVideoFirstFrame).mockReset().mockResolvedValue(frame)
+		vi.spyOn(console, 'warn').mockImplementation(() => {})
+	})
+
+	afterAll(() => fetchSpy.mockRestore())
+
+	it("saves a video's first frame under the video's name, with the same access check", async () => {
+		const { src, meta } = await store.upload(asset, video)
+		expect(src).toMatch(/^https:\/\/tldrawusercontent\.com\/[\w-]+-holiday-mp4$/)
+		expect(meta).toEqual({ fileId: 'file-1' })
+		await vi.waitFor(() => expect(uploads()).toHaveLength(2))
+		expect(uploads()).toEqual([
+			{ url: `${src}?fileId=file-1`, body: video, authorization: 'Bearer token' },
+			{ url: `${src}-frame?fileId=file-1`, body: frame, authorization: 'Bearer token' },
+		])
+	})
+
+	it('saves no frame for an image', async () => {
+		await store.upload(asset, new File(['image'], 'photo.png', { type: 'image/png' }))
+		expect(getVideoFirstFrame).not.toHaveBeenCalled()
+		expect(uploads()).toHaveLength(1)
+	})
+
+	it("doesn't wait for the frame", async () => {
+		vi.mocked(getVideoFirstFrame).mockReturnValue(new Promise(() => {}))
+		await expect(store.upload(asset, video)).resolves.toMatchObject({ meta: { fileId: 'file-1' } })
+	})
+
+	it('keeps the video when its frame cannot be made or saved', async () => {
+		vi.mocked(getVideoFirstFrame).mockRejectedValueOnce(new Error('no frame'))
+		await expect(store.upload(asset, video)).resolves.toHaveProperty('src')
+		await vi.waitFor(() => expect(console.warn).toHaveBeenCalledTimes(1))
+
+		respond = (url) => new Response('{}', { status: url.includes('-frame') ? 500 : 200 })
+		await expect(store.upload(asset, video)).resolves.toHaveProperty('src')
+		await vi.waitFor(() => expect(console.warn).toHaveBeenCalledTimes(2))
+	})
+
+	it('saves no frame for a video that failed to upload', async () => {
+		respond = () => new Response('{}', { status: 403 })
+		await expect(store.upload(asset, video)).rejects.toThrow('Failed to upload asset')
+		expect(getVideoFirstFrame).not.toHaveBeenCalled()
+	})
+
+	it("leaves room for the frame's suffix in a long name", async () => {
+		const long = new File(['video'], `${'a'.repeat(2000)}.mp4`, { type: 'video/mp4' })
+		const { src } = await store.upload(asset, long)
+		expect(`${src.split('/').pop()}-frame`).toHaveLength(1024)
 	})
 })
