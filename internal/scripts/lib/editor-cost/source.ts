@@ -9,10 +9,16 @@ export type Fn =
 	| ts.FunctionDeclaration
 	| ts.ArrowFunction
 	| ts.FunctionExpression
-export interface Helper {
+interface Definition {
 	name: string
 	file: string
 	fn: Fn
+}
+
+interface Target extends Definition {
+	id: string
+	kind: 'method' | 'helper'
+	dependencies: Set<string>
 }
 
 const files = new WeakMap<ts.SourceFile, string>()
@@ -36,7 +42,7 @@ export function isComputed(method: ts.MethodDeclaration) {
 	)
 }
 
-async function implementation(symbol: TsSymbol, checker: Checker): Promise<Helper | undefined> {
+async function implementation(symbol: TsSymbol, checker: Checker): Promise<Definition | undefined> {
 	if (symbol.flags & SymbolFlags.Alias) symbol = await checker.getAliasedSymbol(symbol)
 	for (const handle of symbol.declarations) {
 		if (
@@ -72,21 +78,28 @@ async function implementation(symbol: TsSymbol, checker: Checker): Promise<Helpe
 // Resolve references in batches while the compiler snapshot is open. Using the
 // symbol at each use handles aliases, barrels, overloads and same-named helpers.
 async function resolveHelpers(methods: Map<string, ts.MethodDeclaration>, checker: Checker) {
-	const references = new Map<ts.Node, Helper>()
-	const helpers = new Map<Fn, Helper>()
-	const seen = new Map<number, Helper | undefined>()
-	const dependencies = new Map<Fn, Set<string>>()
-	const roots = new Map<Fn, string>([...methods].map(([name, fn]) => [fn, name]))
-	let pending = [...roots.keys()]
+	const references = new Map<ts.Node, Fn>()
+	const seen = new Map<number, Definition | undefined>()
+	const targets = new Map<Fn, Target>()
+	let pending: Target[] = []
+	function register(definition: Definition, kind: Target['kind']) {
+		const { fn, file, name } = definition
+		const id = kind === 'method' ? name : file + '#' + name
+		const target: Target = { ...definition, id, kind, dependencies: new Set() }
+		targets.set(fn, target)
+		pending.push(target)
+		return target
+	}
+	for (const [name, fn] of methods) register({ name, fn, file: editorPath }, 'method')
 	while (pending.length) {
-		const uses: { id: ts.Identifier; owner: Fn }[] = []
+		const uses: { id: ts.Identifier; owner: Target }[] = []
 		for (const owner of pending) {
 			function collect(node: ts.Node) {
 				if (ts.isTypeNode(node)) return
 				if (ts.isIdentifier(node)) uses.push({ id: node, owner })
 				else node.forEachChild(collect)
 			}
-			if (owner.body) collect(owner.body)
+			if (owner.fn.body) collect(owner.fn.body)
 		}
 		pending = []
 		const symbols = await checker.getSymbolAtLocation(uses.map((use) => use.id))
@@ -103,18 +116,12 @@ async function resolveHelpers(methods: Map<string, ts.MethodDeclaration>, checke
 			const helper = seen.get(symbol.id)
 			if (!helper) continue
 			const { owner, id } = uses[i]
-			if (!dependencies.has(owner)) dependencies.set(owner, new Set())
-			const editorMethod = roots.get(helper.fn)
-			dependencies.get(owner)!.add(editorMethod ?? helper.file + '#' + helper.name)
-			references.set(id, helper)
-			if (editorMethod) continue
-			if (!helpers.has(helper.fn)) {
-				helpers.set(helper.fn, helper)
-				pending.push(helper.fn)
-			}
+			const target = targets.get(helper.fn) ?? register(helper, 'helper')
+			owner.dependencies.add(target.id)
+			references.set(id, target.fn)
 		}
 	}
-	return { references, helpers, dependencies }
+	return { references, targets }
 }
 
 export async function parseEditor(files: Record<string, string>) {

@@ -14,6 +14,10 @@ export function summary(estimate: Estimate) {
 	return { time: time(estimate), collectionEntries: format(estimate.entries) }
 }
 
+function reasons(estimate: Estimate) {
+	return [...new Set(estimate.unknown.map((x) => x.replace(/L\d+\)$/, ')')))].sort()
+}
+
 const modes = ['warm', 'cold'] as const
 export function compare(before: Method[], after: Method[]) {
 	const previous = new Map(before.map((m) => [m.id, m]))
@@ -40,16 +44,16 @@ export function compare(before: Method[], after: Method[]) {
 						after: metric === 'time' ? time(b) : format(b.entries),
 					})
 			}
-			const reasons = (estimate: Estimate) =>
-				[...new Set(estimate.unknown.map((x) => x.replace(/L\d+\)$/, ')')))].sort()
-			if (JSON.stringify(reasons(a)) !== JSON.stringify(reasons(b))) {
+			const oldReasons = reasons(a)
+			const newReasons = reasons(b)
+			if (JSON.stringify(oldReasons) !== JSON.stringify(newReasons)) {
 				changes.push({
 					name: method.id,
 					mode,
 					metric: 'uncertainty',
 					change: 'changed',
-					before: reasons(a).join(', '),
-					after: reasons(b).join(', '),
+					before: oldReasons.join(', '),
+					after: newReasons.join(', '),
 				})
 			}
 		}

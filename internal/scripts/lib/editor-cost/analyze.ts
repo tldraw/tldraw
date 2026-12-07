@@ -1,6 +1,13 @@
 import * as ts from 'typescript/unstable/ast'
 import { Work } from './cost'
-import { copies, fixedCalls, propertySizes, resultSizes, scans } from './model'
+import {
+	collectionCopies,
+	collectionWrites,
+	fixedCalls,
+	propertySizes,
+	resultSizes,
+	scans,
+} from './model'
 import {
 	type EditorSource,
 	type Fn,
@@ -36,6 +43,10 @@ interface Context {
 	env: Map<string, Value>
 	work: Work
 	frame: Frame
+}
+
+function isLocalFunction(node: ts.Node) {
+	return ts.isFunctionDeclaration(node) || ts.isFunctionExpression(node) || ts.isArrowFunction(node)
 }
 
 function isLoop(node: ts.Node) {
@@ -159,12 +170,13 @@ class Analysis {
 
 	private invoke(closure: Closure, args: Value[], caller: Context, site: ts.Node): Value {
 		const { fn } = closure
+		const target = this.source.targets.get(fn)
 		const name =
-			this.source.helpers.get(fn)?.name ??
+			target?.name ??
 			((!ts.isArrowFunction(fn) && fn.name?.getText()) ||
 				(ts.isCallExpression(site) ? label(site.expression) : 'callback'))
 		const cached = ts.isMethodDeclaration(fn) && isComputed(fn) && this.warm
-		const size = this.source.methods.get(name) === fn ? resultSizes.get(name) : undefined
+		const size = target?.kind === 'method' ? resultSizes.get(name) : undefined
 		if (cached && size !== undefined) return { size }
 		const active = this.active.get(fn)
 		if (active) {
@@ -203,23 +215,26 @@ class Analysis {
 			work: new Work(),
 			frame: { caches: new Map() },
 		}
-		if (ts.isMethodDeclaration(fn))
-			ctx.env.set('this', { editor: this.source.methods.get(name) === fn })
+		if (ts.isMethodDeclaration(fn)) ctx.env.set('this', { editor: target?.kind === 'method' })
 		this.active.set(fn, ctx.frame)
 		fn.parameters.forEach((param, i) => {
 			const key = param.name.getText()
-			const dimension = name === 'deselect' && key === 'shapes' ? 'removed' : key
-			const fallback = () => {
-				const initial = this.visit(param.initializer, ctx)
-				if (param.initializer && site !== fn) return initial
-				return { ...initial, size: dimension, editor: param.type?.getText() === 'Editor' }
-			}
-			const arg = ts.isCallExpression(site) ? site.arguments[i] : undefined
 			if (param.dotDotDotToken && ts.isCallExpression(site)) {
+				const arg = site.arguments[i]
 				ctx.env.set(key, arg && ts.isSpreadElement(arg) ? args[i] : { size: '' })
-			} else {
-				ctx.env.set(key, args[i] ?? fallback())
+				return
 			}
+			if (args[i]) {
+				ctx.env.set(key, args[i])
+				return
+			}
+			const initial = this.visit(param.initializer, ctx)
+			if (param.initializer && site !== fn) {
+				ctx.env.set(key, initial)
+				return
+			}
+			const size = name === 'deselect' && key === 'shapes' ? 'removed' : key
+			ctx.env.set(key, { ...initial, size, editor: param.type?.getText() === 'Editor' })
 		})
 		if (fn.body) {
 			const value = this.visit(fn.body, ctx)
@@ -256,7 +271,7 @@ class Analysis {
 		if (ts.isIdentifier(node)) {
 			const local = ctx.env.get(node.text)
 			if (local) return local
-			const helper = this.source.references.get(node)?.fn
+			const helper = this.source.references.get(node)
 			return helper ? { callback: { fn: helper, env: new Map() } } : {}
 		}
 		if (
@@ -272,11 +287,7 @@ class Analysis {
 			for (const statement of node.statements) this.visit(statement, local)
 			return {}
 		}
-		if (
-			ts.isFunctionDeclaration(node) ||
-			ts.isFunctionExpression(node) ||
-			ts.isArrowFunction(node)
-		) {
+		if (isLocalFunction(node)) {
 			const value = { callback: { fn: node, env: ctx.env } }
 			if (!ts.isArrowFunction(node) && node.name) ctx.env.set(node.name.getText(), value)
 			return value
@@ -316,7 +327,7 @@ class Analysis {
 		if (ts.isPropertyAccessExpression(node)) {
 			const receiver = this.visit(node.expression, ctx)
 			const helper = this.source.references.get(node.name)
-			if (helper) return { callback: { fn: helper.fn, env: new Map() } }
+			if (helper) return { callback: { fn: helper, env: new Map() } }
 			const key = node.name.text
 			if (key === 'typeName' && node.expression.kind === ts.SyntaxKind.ThisKeyword)
 				return { size: '' }
@@ -427,17 +438,11 @@ class Analysis {
 	// A collection read early in a loop can contain everything appended by earlier
 	// iterations, even if its initializer was empty (e.g. the reading-order rows).
 	private inferGrowth(node: ts.Node, ctx: Context, bound: string) {
-		if (
-			ts.isArrowFunction(node) ||
-			ts.isFunctionExpression(node) ||
-			ts.isFunctionDeclaration(node) ||
-			isLoop(node)
-		)
-			return
+		if (isLocalFunction(node) || isLoop(node)) return
 		if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
 			const target = ctx.env.get(node.expression.expression.getText())
 			const op = node.expression.name.text
-			if (target?.size === '' && ['push', 'add', 'set'].includes(op)) {
+			if (target?.size === '' && collectionWrites.has(op)) {
 				// An accumulator outside multiple loops can grow by their product.
 				// A single collection dimension cannot express that bound.
 				if (this.allocatedIn.get(target) !== ctx.work) {
@@ -515,7 +520,7 @@ class Analysis {
 		if (full === 'this.store.get' || full === 'InstancePageStateRecordType.createId') return {}
 		if (name === 'startsWith' && params[0] && ts.isStringLiteral(params[0])) return {}
 		if (ts.isNewExpression(node) && ['Box', 'Mat', 'Vec'].includes(full)) return {}
-		const helper = member ? this.source.references.get(member.name)?.fn : undefined
+		const helper = member ? this.source.references.get(member.name) : undefined
 		if (helper) return this.invoke({ fn: helper, env: new Map() }, args, ctx, node)
 		if (!member && receiver.callback) return this.invoke(receiver.callback, args, ctx, node)
 		if (
@@ -526,19 +531,11 @@ class Analysis {
 			)
 		)
 			return {}
-		if (name === 'push' || name === 'add' || name === 'set') {
+		if (collectionWrites.has(name)) {
 			ctx.work.add([], via, true)
 			return {}
 		}
-		if (
-			full === 'Array.from' ||
-			full === 'Array' ||
-			full === 'Set' ||
-			full === 'Map' ||
-			full === 'Object.keys' ||
-			full === 'Object.values' ||
-			full === 'Object.entries'
-		) {
+		if (collectionCopies.has(full)) {
 			const indexed = full === 'Map' || full === 'Set'
 			if (!params.length) {
 				const result = { size: '', indexed }
@@ -551,36 +548,17 @@ class Analysis {
 				this.callback(args[1], node, ctx, [size], args[0].item)
 			return { size, indexed }
 		}
-		if (member && scans.has(name)) {
+		const scan = scans.get(name)
+		if (member && scan) {
 			const size = this.sizeOf(receiver, member.expression, ctx)
-			const sort = name === 'sort' || name === 'toSorted'
-			const factors = sort && size ? [size, 'log(' + size + ')'] : [size]
+			const factors = scan.sort && size ? [size, 'log(' + size + ')'] : [size]
 			ctx.work.add(factors, via)
-			if (copies.has(name)) ctx.work.add([size], via, true)
-			if (
-				params[0] &&
-				(sort ||
-					[
-						'map',
-						'flatMap',
-						'filter',
-						'forEach',
-						'find',
-						'findIndex',
-						'findLast',
-						'findLastIndex',
-						'some',
-						'every',
-						'reduce',
-						'reduceRight',
-					].includes(name))
-			) {
-				this.callback(args[0], node, ctx, factors, receiver.item)
-			}
+			if (scan.copy) ctx.work.add([size], via, true)
+			if (scan.callback && params[0]) this.callback(args[0], node, ctx, factors, receiver.item)
 			if (name === 'flat' || name === 'flatMap') {
 				if (!receiver.partition) ctx.work.unknown.add(at(node, 'Unknown flattened output size'))
 			}
-			if (copies.has(name) || sort || name === 'reverse') return { size }
+			if (scan.copy || scan.sort || name === 'reverse') return { size }
 			if (name === 'find') return receiver.item ?? {}
 			return {}
 		}
@@ -614,25 +592,18 @@ export async function analyze(
 	{ names = [], includeHelpers = false }: { names?: string[]; includeHelpers?: boolean } = {}
 ) {
 	const tree = await parseEditor(typeof input === 'string' ? { [editorPath]: input } : input)
-	const targets = [...tree.methods].map(([name, fn]) => ({
-		name,
-		fn,
-		file: editorPath,
-		kind: 'method' as const,
-	}))
-	const helpers = [...tree.helpers.values()].map((h) => ({ ...h, kind: 'helper' as const }))
-	return [...targets, ...helpers]
+	return [...tree.targets.values()]
 		.filter(({ name, file, kind }) =>
 			names.length
 				? names.includes(name) || names.includes(file + '#' + name)
 				: kind === 'method' || includeHelpers
 		)
-		.map(({ name, fn, file, kind }) => ({
+		.map(({ name, fn, file, kind, id, dependencies }) => ({
 			name,
 			file,
 			kind,
-			dependencies: [...(tree.dependencies.get(fn) ?? [])].sort(),
-			id: kind === 'method' ? name : file + '#' + name,
+			dependencies: [...dependencies].sort(),
+			id,
 			line: line(ts.isMethodDeclaration(fn) ? fn.name : fn),
 			computed: ts.isMethodDeclaration(fn) && isComputed(fn),
 			warm: new Analysis(tree, true).run(fn),
