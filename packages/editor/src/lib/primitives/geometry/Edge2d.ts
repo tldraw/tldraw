@@ -1,6 +1,15 @@
 import { Vec, VecLike } from '../Vec'
 import { Geometry2d } from './Geometry2d'
 
+export class EdgeSnapshot {
+	constructor(
+		readonly start: Vec,
+		readonly end: Vec,
+		readonly dx: number,
+		readonly dy: number
+	) {}
+}
+
 /** @public */
 export class Edge2d extends Geometry2d {
 	private _start: Vec
@@ -16,9 +25,13 @@ export class Edge2d extends Geometry2d {
 		this._start = start
 		this._end = end
 
-		// Precomputed segment delta and squared length (replaces Vec.Sub(end, start) and Vec.Len2)
-		this._dx = end.x - start.x
-		this._dy = end.y - start.y
+		if (config instanceof EdgeSnapshot) {
+			this._dx = config.dx
+			this._dy = config.dy
+		} else {
+			this._dx = end.x - start.x
+			this._dy = end.y - start.y
+		}
 		this._len2 = this._dx * this._dx + this._dy * this._dy
 	}
 
@@ -43,31 +56,32 @@ export class Edge2d extends Geometry2d {
 	}
 
 	override distanceToPoint(point: VecLike, _hitInside = false): number {
-		// Inlined: Vec.Dist(point, this.nearestPoint(point))
-		// Finds nearest point via parametric t-projection then returns scalar distance directly,
-		// avoiding the Vec allocation that nearestPoint would create.
-		const { _start: start, _end: end, _dx: dx, _dy: dy, _len2: len2 } = this
-		if (len2 === 0) return Vec.Dist(point, start)
-
-		const t = ((point.x - start.x) * dx + (point.y - start.y) * dy) / len2
-		let nx: number, ny: number
-		if (t <= 0) {
-			nx = start.x
-			ny = start.y
-		} else if (t >= 1) {
-			nx = end.x
-			ny = end.y
-		} else {
-			nx = start.x + dx * t
-			ny = start.y + dy * t
-		}
-		const ex = point.x - nx
-		const ey = point.y - ny
-		return Math.sqrt(ex * ex + ey * ey)
+		return Math.sqrt(
+			distanceToEdgeSquared(this._start, this._end, point, this._dx, this._dy, this._len2)
+		)
 	}
 
 	getSvgPathData(first = true) {
 		const { _start: start, _end: end } = this
 		return `${first ? `M${start}` : ``} L${end}`
 	}
+}
+
+// At either endpoint use its exact coordinates. Reconstructing the end as start + delta can
+// round differently and turn an exact hit into a miss.
+export function distanceToEdgeSquared(
+	start: VecLike,
+	end: VecLike,
+	point: VecLike,
+	dx: number,
+	dy: number,
+	len2 = dx * dx + dy * dy
+) {
+	if (len2 === 0) return Vec.Dist2(point, start)
+	const t = ((point.x - start.x) * dx + (point.y - start.y) * dy) / len2
+	if (t <= 0) return Vec.Dist2(point, start)
+	if (t >= 1) return Vec.Dist2(point, end)
+	const ex = point.x - (start.x + dx * t)
+	const ey = point.y - (start.y + dy * t)
+	return ex * ex + ey * ey
 }

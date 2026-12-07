@@ -1,12 +1,19 @@
+import { linesIntersect } from '../intersect'
 import { pointInPolygon } from '../utils'
 import { Vec, VecLike } from '../Vec'
-import { Edge2d } from './Edge2d'
+import { distanceToEdgeSquared, Edge2d, EdgeSnapshot } from './Edge2d'
 import { Geometry2d, Geometry2dOptions } from './Geometry2d'
+
+interface SegmentSnapshot {
+	points: Vec[]
+	deltas: Float64Array
+}
 
 /** @public */
 export class Polyline2d extends Geometry2d {
 	private _points: Vec[]
 	private _segments?: Edge2d[]
+	private _snapshot?: SegmentSnapshot
 
 	constructor(config: Omit<Geometry2dOptions, 'isFilled' | 'isClosed'> & { points: Vec[] }) {
 		super({ isClosed: false, isFilled: false, ...config })
@@ -18,27 +25,65 @@ export class Polyline2d extends Geometry2d {
 		}
 	}
 
+	// Keep references to the original endpoints and a copy of the deltas, just as Edge2d
+	// would. Replacing a vertex and moving an existing Vec have different effects.
+	private getSegmentSnapshot() {
+		if (this._segments || hasCustomSegments(this)) return
+		if (this._snapshot) return this._snapshot
+
+		const points = this.vertices.slice()
+		if (points.length < 2) return
+		if (this.isClosed) points.push(points[0])
+
+		const deltas = new Float64Array((points.length - 1) * 2)
+		for (let i = 0; i < points.length - 1; i++) {
+			const start = points[i]
+			const end = points[i + 1]
+			if (!start || !end) return
+			deltas[2 * i] = end.x - start.x
+			deltas[2 * i + 1] = end.y - start.y
+		}
+		this._snapshot = { points, deltas }
+		return this._snapshot
+	}
+
 	// eslint-disable-next-line tldraw/no-setter-getter
 	protected get segments() {
-		if (!this._segments) {
-			this._segments = []
-			const { vertices } = this
-			for (let i = 0, n = vertices.length - 1; i < n; i++) {
-				const start = vertices[i]
-				const end = vertices[i + 1]
-				this._segments.push(new Edge2d({ start, end }))
-			}
+		if (this._segments) return this._segments
 
+		this._segments = []
+		if (this._snapshot) {
+			const { points, deltas } = this._snapshot
+			for (let i = 0; i < points.length - 1; i++) {
+				const edge = new EdgeSnapshot(points[i], points[i + 1], deltas[2 * i], deltas[2 * i + 1])
+				this._segments.push(new Edge2d(edge))
+			}
+			this._snapshot = undefined
+		} else {
+			const { vertices } = this
+			for (let i = 0; i < vertices.length - 1; i++) {
+				this._segments.push(new Edge2d({ start: vertices[i], end: vertices[i + 1] }))
+			}
 			if (this.isClosed) {
 				this._segments.push(new Edge2d({ start: vertices[vertices.length - 1], end: vertices[0] }))
 			}
 		}
-
 		return this._segments
 	}
 
 	override getLength() {
-		return this.segments.reduce((acc, segment) => acc + segment.length, 0)
+		const snapshot = this.getSegmentSnapshot()
+		if (!snapshot) {
+			return this.segments.reduce((acc, segment) => acc + segment.length, 0)
+		}
+		const { deltas } = snapshot
+		let length = 0
+		for (let i = 0; i < deltas.length; i += 2) {
+			const dx = deltas[i]
+			const dy = deltas[i + 1]
+			length += Math.sqrt(dx * dx + dy * dy)
+		}
+		return length
 	}
 
 	getVertices() {
@@ -98,11 +143,16 @@ export class Polyline2d extends Geometry2d {
 	}
 
 	override distanceToPoint(point: VecLike, hitInside = false): number {
-		const { segments } = this
 		let minDist = Infinity
-		for (let i = 0; i < segments.length; i++) {
-			const d = segments[i].distanceToPoint(point)
-			if (d < minDist) minDist = d
+		const snapshot = this.getSegmentSnapshot()
+		if (!snapshot) {
+			const { segments } = this
+			for (let i = 0; i < segments.length; i++) {
+				const d = segments[i].distanceToPoint(point)
+				if (d < minDist) minDist = d
+			}
+		} else {
+			minDist = distanceToSegments(snapshot, point)
 		}
 		if (this.isClosed && (this.isFilled || hitInside) && pointInPolygon(point, this.vertices)) {
 			return -minDist
@@ -111,11 +161,31 @@ export class Polyline2d extends Geometry2d {
 	}
 
 	hitTestLineSegment(A: VecLike, B: VecLike, distance = 0): boolean {
-		const { segments } = this
-		for (let i = 0, n = segments.length; i < n; i++) {
-			if (segments[i].hitTestLineSegment(A, B, distance)) {
+		const snapshot = this.getSegmentSnapshot()
+		if (!snapshot || !Number.isFinite(distance)) {
+			const { segments } = this
+			for (let i = 0, n = segments.length; i < n; i++) {
+				if (segments[i].hitTestLineSegment(A, B, distance)) return true
+			}
+			return false
+		}
+		const { points } = snapshot
+
+		// A point query measures distance to each edge. A line query tests crossings and the
+		// distance of each vertex to AB, even when AB passes closer to an edge (#10556).
+		if (Vec.Equals(A, B)) return distanceToSegments(snapshot, A) <= distance
+
+		let previous = Vec.DistanceToLineSegment(A, B, points[0])
+		for (let i = 1; i < points.length; i++) {
+			const current = Vec.DistanceToLineSegment(A, B, points[i])
+			if (linesIntersect(A, B, points[i - 1], points[i])) {
+				if (distance >= 0) return true
+			} else if (!Number.isFinite(previous) && !Number.isFinite(current)) {
+				throw Error('nearest point not found')
+			} else if (previous <= distance || current <= distance) {
 				return true
 			}
+			previous = current
 		}
 		return false
 	}
@@ -128,4 +198,30 @@ export class Polyline2d extends Geometry2d {
 			return `${acc} L ${vertex.x} ${vertex.y}`
 		}, '')
 	}
+}
+
+// The protected getter is an extension point. A subclass can supply edges unrelated to its
+// vertices, including through an intermediate base class.
+function hasCustomSegments(polyline: Polyline2d) {
+	let prototype: object = polyline
+	while (prototype !== Polyline2d.prototype) {
+		if (Object.hasOwn(prototype, 'segments')) return true
+		prototype = Object.getPrototypeOf(prototype)
+	}
+	return false
+}
+
+function distanceToSegments({ points, deltas }: SegmentSnapshot, point: VecLike) {
+	let minDist2 = Infinity
+	for (let i = 0; i < points.length - 1; i++) {
+		const d = distanceToEdgeSquared(
+			points[i],
+			points[i + 1],
+			point,
+			deltas[2 * i],
+			deltas[2 * i + 1]
+		)
+		if (d < minDist2) minDist2 = d
+	}
+	return Math.sqrt(minDist2)
 }

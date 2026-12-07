@@ -1,4 +1,5 @@
 import { Vec } from '../Vec'
+import { Edge2d } from './Edge2d'
 import { Polygon2d } from './Polygon2d'
 import { Polyline2d } from './Polyline2d'
 
@@ -30,6 +31,66 @@ describe('Polyline2d.getVertices', () => {
 	it('returns the points as given', () => {
 		const pts = points()
 		expect(new Polyline2d({ points: pts }).vertices).toBe(pts)
+	})
+})
+
+describe('Polyline2d subclasses', () => {
+	it('preserves the original endpoints and deltas after replacing and moving vertices', () => {
+		class InspectableLine extends Polyline2d {
+			getSegments() {
+				return this.segments
+			}
+		}
+		const start = new Vec(0, 0)
+		const end = new Vec(10, 0)
+		const line = new InspectableLine({ points: [start, end] })
+		expect(line.distanceToPoint(new Vec(5, 0))).toBe(0)
+		line.vertices[0] = new Vec(100, 100)
+		end.set(10, 10)
+		line.isClosed = true
+
+		expect(line.getLength()).toBe(10)
+		expect(line.distanceToPoint(new Vec(5, 0))).toBe(0)
+		expect(line.hitTestLineSegment(new Vec(5, 0), new Vec(5, 0))).toBe(true)
+		expect(line.hitTestLineSegment(new Vec(4, 5), new Vec(6, 5))).toBe(true)
+		const edges = line.getSegments()
+		expect(edges).toHaveLength(1)
+		expect(edges[0].vertices[0]).toBe(start)
+		expect(edges[0].vertices[1]).toBe(end)
+		expect(edges[0].length).toBe(10)
+		expect(edges[0].nearestPoint(new Vec(5, 0))).toEqual(new Vec(5, 0))
+		expect(line.getSegments()).toBe(edges)
+
+		edges.length = 0
+		expect(line.getLength()).toBe(0)
+		expect(line.distanceToPoint(start)).toBe(Infinity)
+		expect(line.hitTestLineSegment(start, end)).toBe(false)
+	})
+
+	it('uses the vertices returned by the subclass for segment queries', () => {
+		class OffsetLine extends Polyline2d {
+			override getVertices() {
+				return [new Vec(20, 20), new Vec(20, 30)]
+			}
+		}
+		const line = new OffsetLine({ points: points() })
+		expect(line.length).toBe(10)
+		expect(line.distanceToPoint(new Vec(23, 25))).toBe(3)
+		expect(line.hitTestLineSegment(new Vec(10, 25), new Vec(30, 25))).toBe(true)
+	})
+
+	it('honours inherited overrides of the protected segments getter', () => {
+		class CustomLine extends Polyline2d {
+			// eslint-disable-next-line tldraw/no-setter-getter
+			protected override get segments() {
+				return [new Edge2d({ start: new Vec(20, 20), end: new Vec(20, 30) })]
+			}
+		}
+		class Child extends CustomLine {}
+		const line = new Child({ points: points() })
+		expect(line.length).toBe(10)
+		expect(line.distanceToPoint(new Vec(23, 25))).toBe(3)
+		expect(line.hitTestLineSegment(new Vec(10, 25), new Vec(30, 25))).toBe(true)
 	})
 })
 
@@ -97,6 +158,13 @@ describe('Polyline2d.nearestPoint', () => {
 })
 
 describe('Polyline2d.distanceToPoint', () => {
+	it('returns zero at an endpoint even when subtracting then adding the start loses precision', () => {
+		const end = new Vec(1, 0)
+		const line = new Polyline2d({ points: [new Vec(1e17, 0), end] })
+		expect(line.distanceToPoint(end)).toBe(0)
+		expect(line.hitTestLineSegment(end, end)).toBe(true)
+	})
+
 	it('is the distance to the nearest segment', () => {
 		expect(polyline().distanceToPoint(new Vec(50, 10))).toBe(10)
 		expect(polyline().distanceToPoint(new Vec(50, 50))).toBe(50)
@@ -125,6 +193,21 @@ describe('Polyline2d.hitTestPoint', () => {
 })
 
 describe('Polyline2d.hitTestLineSegment', () => {
+	it('treats coincident query endpoints as a point, including within the equality tolerance', () => {
+		const a = new Vec(50, 5)
+		expect(polyline().hitTestLineSegment(a, a, 5)).toBe(true)
+		expect(polyline().hitTestLineSegment(a, new Vec(50.00001, 5), 5)).toBe(true)
+		expect(polyline().hitTestLineSegment(a, new Vec(50.00001, 5), 4)).toBe(false)
+	})
+
+	it('uses unsigned edge distances even for a query inside a filled polygon', () => {
+		const polygon = new Polygon2d({ points: points(), isFilled: true })
+		const a = new Vec(80, 20)
+		expect(polygon.hitTestLineSegment(a, a, 1)).toBe(false)
+		expect(polygon.hitTestLineSegment(a, new Vec(80, 30), 1)).toBe(false)
+		expect(polygon.hitTestLineSegment(a, new Vec(110, 20), -1)).toBe(false)
+	})
+
 	it('hits a segment crossing the line', () => {
 		expect(polyline().hitTestLineSegment(new Vec(50, -10), new Vec(50, 10))).toBe(true)
 		expect(polyline().hitTestLineSegment(new Vec(90, 50), new Vec(110, 50))).toBe(true)
