@@ -60,6 +60,10 @@
 			"translation": "Zamknij"
 		},
 		{
+			"term": "Close (panel)",
+			"translation": "Zamknij"
+		},
+		{
 			"term": "color names",
 			"translation": "masculine adjective (Czarny, Niebieski, Jasnoniebieski…)",
 			"note": "agrees with 'kolor'"
@@ -306,6 +310,10 @@
 			"translation": "Mysz"
 		},
 		{
+			"term": "Move up (reorder)",
+			"translation": "Przesuń w górę"
+		},
+		{
 			"term": "multiplayer (file)",
 			"translation": "wspólny",
 			"note": "Not 'wieloosobowy' or 'do gry wieloosobowej'."
@@ -380,6 +388,11 @@
 			"term": "Remove (from file, non-destructive)",
 			"translation": "Odłącz",
 			"note": "Avoid 'Usuń z pliku', which collides with delete"
+		},
+		{
+			"term": "remove (library)",
+			"translation": "odłączyć",
+			"note": "Keep distinct from delete = usunąć"
 		},
 		{
 			"term": "Rename",
@@ -531,6 +544,10 @@
 		{
 			"term": "Tool lock",
 			"translation": "Blokada narzędzia"
+		},
+		{
+			"term": "tooltip",
+			"translation": "podpowiedź"
 		},
 		{
 			"term": "Trackpad",

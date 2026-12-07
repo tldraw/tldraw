@@ -98,6 +98,11 @@
 			"note": "Not สื่อมวลชน (the press)"
 		},
 		{
+			"term": "Move down (reorder)",
+			"translation": "ย้ายลง",
+			"note": "เลื่อนลง reads as scroll down"
+		},
+		{
 			"term": "Oval",
 			"translation": "รูปไข่"
 		},

@@ -203,6 +203,10 @@
 			"translation": "Bật/tắt"
 		},
 		{
+			"term": "tooltip",
+			"translation": "chú giải công cụ"
+		},
+		{
 			"term": "Undo",
 			"translation": "Hoàn tác"
 		},
