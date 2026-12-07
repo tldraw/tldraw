@@ -1,5 +1,44 @@
 # Performance testing
 
+## SDK microbenchmarks
+
+Run `pnpm bench:micro` from the repository root with Google Chrome installed. It bundles the local SDK in production mode and times synchronous operations in headless Chrome without mounting the React canvas. It covers the editor (bounds, arrow bindings, hit testing, spatial queries, shape edits and camera paths), signals, the store (writes, snapshots and schema validation) and sync. Use `pnpm bench` for interaction and frame timings.
+
+```sh
+pnpm bench:micro --quick
+pnpm bench:micro --time-only
+pnpm bench:micro --filter "spatial index" --repeat 25
+pnpm bench:micro --compare .bench/<before>/micro.json .bench/<after>/micro.json
+```
+
+By default the runner finishes all speed measurements before it enables memory profiling. Both passes report the median and median absolute deviation (MAD) across 15 batches per case, or five with `--quick`. Use `--repeat` to set the batch count for both passes. Repeat close comparisons on the same machine and Chrome version.
+
+The speed pass warms up each case. Small operations use calibrated batches of alternating inputs. Larger edits and camera paths run once per sample with separate setup and checks. It reports nanoseconds per operation, with setup and result checks outside the timer. Use `--time-only` to stop here.
+
+The memory pass creates fresh fixtures, warms them up and reuses the calibrated batch sizes. It reports two different measurements in bytes per operation.
+
+- **Estimated allocations** cover the JavaScript objects allocated on the benchmark call stack, including temporary objects that Chrome collects during the batch. Chrome samples roughly every 16 KiB and weights the samples to estimate total bytes. A zero median can mean sampling missed small allocations. The profiler does not give an exact object count.
+- **Post-GC heap change** measures the whole page's live JavaScript heap after forced garbage collection before and after each batch, with the fixture still alive. Browser activity and cache cleanup can affect this number, and it can be negative. Look for repeatable growth before investigating a leak. Native and GPU memory are outside the measurement.
+
+Each run saves individual samples, environment and revision locally in `.bench/<timestamp>/micro.json`. Comparisons match cases by name and still accept timing-only reports. A negative percentage means less time or fewer allocated bytes. The runner adds each completed report to the local dashboard. To import an older report, run `pnpm bench:feed .bench/<timestamp>/micro.json`.
+
+Use `pnpm bench:micro --filter editor` for reading order, deselection, ancestor checks and keyboard navigation on boards of 100, 1,000 and 10,000 shapes.
+
+Use `pnpm bench:micro --filter arrows` to measure binding work. Each move keeps every arrow’s geometry observed, so the editor can update any affected arrow. The suite compares three graphs and a layout command.
+
+- A hub connects directly to 10, 100 or 500 shapes.
+- Two connected rings have the same number of spokes. Each inner shape also connects to both neighbors and its outer counterpart. The outer shapes connect around their own ring. The largest case has 1,001 shapes joined by 2,000 arrows.
+- A ring grows while the moving shape keeps four connections.
+- The layout case stacks independent pairs of shapes, each joined by an arrow.
+
+Use `pnpm bench:micro --filter shapes` for batches of 10, 500 and 1,000 rectangles. Each sample times one create, move, resize, delete, undo or redo. Resize doubles the combined bounds in one transaction. Undo and redo apply to a deletion. The runner restores the inputs before each sample and checks the resulting geometry afterwards.
+
+Use `pnpm bench:micro --filter sync` for 1 to 10,000 changed shapes. The diff case builds the network diff a client sends for a store change. The room case pushes that change from one session to an in-memory room and broadcasts it to a second session, including JSON serialization of every message. The runner prepares alternating diffs before timing, flushes each push without waiting for the debounce timer, and checks the replies after timing. This case has a new name because earlier runs included diff construction and reply verification.
+
+Use `pnpm bench:micro --filter camera` to pan and zoom across fixed scenes of 100, 1,000 and 3,500 shapes. Each sample follows a 60-step path in a 1,280 × 720 viewport. Every step sets the camera, resolves culling and reads the rendering list. Results are per step. No React canvas is mounted, so input scheduling, painting and rasterization are excluded.
+
+To add a case, register it in [cases.ts](../../bench/micro/cases.ts). The dashboard groups names of the form `category / operation / 100 shapes` and treats the final size as optional. Use `createBatch` for alternating inputs or return a `SingleSample` when each measurement needs fresh inputs. Keep setup and checks outside the measured operation. Give the case a new name if the work being measured changes.
+
 ## Local canvas benchmarks
 
 Run these commands from the repository root with dependencies and Google Chrome installed. Keep the machine awake, close busy applications and use the same power settings across runs.
@@ -27,8 +66,10 @@ The driver creates a seeded mixed board at 1280 × 720 and schedules 90 browser 
 - `zoom` uses Ctrl-wheel to zoom in and back out.
 - `drag` moves one selected rectangle along a fixed path.
 - `drag-many` follows the same path with 100 shapes selected.
+- `resize` and `resize-many` drag the bottom-right selection handle along the same path.
+- `rotate` and `rotate-many` drag the bottom-right rotation handle along the same path.
 
-The drag cases replace one generated shape with a solid rectangle so every run starts on the same target. The driver resets positions, selection and camera before each repetition and checks the resulting editor events and board state.
+The pointer cases replace one generated shape with a solid rectangle so every run starts on the same target. Resize and rotate center the camera on the handle so it stays on screen with 100 shapes selected. The driver resets shapes, selection and camera before each repetition and checks the resulting editor events and board state. Runs recorded before resize and rotate were added only include the first four scenarios.
 
 ### Reading results
 
@@ -39,27 +80,33 @@ The table shows the median of each per-run metric and its median absolute deviat
 - `--details` adds elapsed time, script, style and layout durations, heap sizes in MiB, visible shape counts, delivered inputs, long animation frame counts and other frame statistics. Heap readings fluctuate with garbage collection.
 - `--trace` repeats each case separately under profiling. Open the compressed trace or CPU profile in Chrome DevTools. The user timing measure named `canvas interaction` isolates the workload from setup. Profiled repetitions are excluded from the summary.
 
-Run the statistics tests with `pnpm --dir apps/examples test run bench/report.test.ts`.
+Run the statistics tests with `pnpm --dir apps/examples test run bench`.
 
 ## SDK performance dashboard
 
-Run `pnpm bench:feed .bench/<timestamp>/working.json` from the repository root after a full run. Open `/perf` in the local dotcom app. Development and preview servers read the generated feed in `.bench/public` and fall back to the CDN for missing files.
+Open `/perf`. The sidebar has two sections: **Interactions** from `pnpm bench` and **Microbenchmarks** from `pnpm bench:micro`.
 
-The machine filter starts on the latest runner and applies to both run pickers and the history charts. Select **All machines** for cross-machine comparisons. Each runner stores a random ID in `~/.config/tldraw/benchmark-machine-id`. Keep this file across checkouts and leave it out of machine images. Runs from before machine IDs are grouped by CPU and marked **CPU only**. The feed includes the ID, CPU model, logical CPU count, memory, OS, Chrome version and viewport. It omits hostnames and serial numbers.
+Each interaction shows every stat as a chart, with the minimap closed and open as two lines. Choose the number of shapes on the board, and for resize, rotate and translate, whether one or 100 shapes are selected. **History** plots the stats over time. Hover or use the arrow keys to inspect a run across all charts, and click or press Enter to select it. **Board size** compares the sizes within the selected run. The measurements table lists every stat for the selected case.
 
-History plots each interaction over time. Hover or use the arrow keys to inspect a run across all four charts. Click or press Enter to select it. Changes are relative to the first visible result on the same machine. Board size compares workloads within the selected run.
+For microbenchmarks, choose time, estimated allocations or post-GC heap change. Each chart tracks one operation over time, with a line for each input size. The ± value is the median absolute deviation. The ≈ marker flags changes within twice the larger deviation. Filtered runs contribute only to cases they measured.
 
-When the feed includes historical builds, the sidebar lets you switch between recorded runs and historical commits. The historical series plots the commit date and keeps the actual measurement time in Run details. Compare results within each series because historical builds used a fixed test page and reconstructed dependencies. Before May 19, 2024, the editor limited shape creation to 2,000 per page. For those builds the harness loads the 3,500-shape stress case in batches through the store before measuring interactions.
+Both sections compare against the previous run with a matching environment by default. Use **Compare with** to choose a different reference. Press ⌘/ or Ctrl+/, or use the button in the header, to switch between light and dark mode. The dashboard remembers the choice separately from the editor's theme.
+
+After a full canvas run, run `pnpm bench:feed .bench/<timestamp>/working.json` from the repository root to add it to the local dashboard. Development and preview servers combine the local history in `.bench/public` with published runs from the CDN, counting each run ID once. Local runs remain available if the CDN is offline. Nothing is uploaded by viewing the dashboard.
+
+The machine filter starts on **All machines** and applies to the run pickers and the history charts. Each runner stores a random ID in `~/.config/tldraw/benchmark-machine-id`. Keep this file across checkouts and leave it out of machine images. Runs from before machine IDs are grouped by CPU and marked **CPU only**. The feed includes the ID, CPU model, logical CPU count, memory, OS, Chrome version and viewport. It omits hostnames and serial numbers.
+
+Historical builds appear in the same timeline as recorded runs, plotted at their commit date. Run details keep the actual measurement time. Historical canvas builds used a fixed test page and reconstructed dependencies, so check the machine and browser in Run details before comparing one with a recorded run. Before May 19, 2024, the editor limited shape creation to 2,000 per page. For those builds the harness loads the 3,500-shape stress case in batches through the store before measuring interactions.
 
 The tldraw.com app loads the dashboard code and styles on demand at `/perf`. Opening it fetches the history of medians, cached for an hour in production. Expanding individual measurements fetches one immutable file for the selected run. Raw events, profiles and working tree paths stay local.
 
-Expand **Historical microbenchmarks** in the historical series to compare validation throughput. The dashboard loads `micro.json` on demand. The reference Mac tests 13 dictionary cases and five numeric validators against historical SDK sources in production mode. Each trial runs in a fresh Node process, warms up for 100 batches and measures another 100. Dictionary batches contain 2,000 operations and numeric batches contain 100,000. The table shows all three trials and their median. Unchanged validation and utility sources with the same resolved dependencies share a measurement.
+When the canvas history includes historical builds, expand **Historical microbenchmarks** below the measurements to compare validation throughput. The dashboard loads `micro.json` on demand. The reference Mac tests 13 dictionary cases and five numeric validators against historical SDK sources in production mode. Each trial runs in a fresh Node process, warms up for 100 batches and measures another 100. Dictionary batches contain 2,000 operations and numeric batches contain 100,000. The table shows all three trials and their median. Unchanged validation and utility sources with the same resolved dependencies share a measurement.
 
 ### Nightly runs on macOS
 
-Schedule `internal/scripts/nightly-perf.sh` with launchd, using a dedicated checkout of `main` as the working directory. The job fast-forwards the checkout, installs dependencies and waits up to an hour for low CPU and memory pressure. It skips runs when the SDK, its runtime dependencies, the benchmark inputs, Chrome version and publishing mode match the last successful run. Remove `.bench/nightly-inputs` to force a fresh measurement. It saves results locally by default. Check the job log for skipped or failed runs.
+Schedule `internal/scripts/nightly-perf.sh` with launchd, using a dedicated checkout of `main` as the working directory. The job fast-forwards the checkout, installs dependencies and waits up to an hour for low CPU and memory pressure. It skips runs when the SDK, its runtime dependencies, the benchmark inputs, Chrome version and publishing mode match the last successful run. Remove `.bench/nightly-inputs` to force a fresh measurement. Otherwise it runs the SDK microbenchmarks followed by the canvas suite and saves both locally by default. Check the job log for skipped or failed runs.
 
-To publish nightly results, supply `PERF_R2_ACCESS_KEY_ID` and `PERF_R2_SECRET_ACCESS_KEY` to the job and set `PERF_PUBLISH=1`. Use dedicated credentials for the CDN bucket. For a single clean reference run, add `--publish` to the feed command. It writes measurements before updating `perf/v1/history.json`. If another writer changed the index, retry the same command.
+To publish after deployment, supply `PERF_R2_ACCESS_KEY_ID` and `PERF_R2_SECRET_ACCESS_KEY` to the job and set `PERF_PUBLISH=1`. Use dedicated credentials for the CDN bucket. For a single clean reference run, add `--publish` to the feed command. Both suites write individual measurements before updating their indexes. SDK microbenchmarks use `perf/v1/sdk.json` and canvas interactions use `perf/v1/history.json`. If another writer changed the index, retry the same command.
 
 ## CI performance tests
 

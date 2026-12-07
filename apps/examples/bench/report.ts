@@ -1,7 +1,16 @@
 import { log } from 'node:console'
 import { readFileSync } from 'node:fs'
 
-export const scenarios = ['pan', 'zoom', 'drag', 'drag-many'] as const
+export const scenarios = [
+	'pan',
+	'zoom',
+	'drag',
+	'drag-many',
+	'resize',
+	'resize-many',
+	'rotate',
+	'rotate-many',
+] as const
 export type Scenario = (typeof scenarios)[number]
 export interface Workload {
 	scenario: Scenario
