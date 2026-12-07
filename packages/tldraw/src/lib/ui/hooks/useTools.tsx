@@ -8,6 +8,7 @@ import {
 	TLShapeId,
 	toRichText,
 	useMaybeEditor,
+	useValue,
 	warnOnce,
 } from '@tldraw/editor'
 import * as React from 'react'
@@ -84,7 +85,14 @@ export interface TLUiToolItem<
 	 * symbols to denote cmd/alt/shift, using `!` for shift, `$` for cmd, and `?` for alt.
 	 */
 	kbd?: string
+	/** When `true`, the tool stays available while the editor is readonly. Defaults to `false`. */
 	readonlyOk?: boolean
+	/**
+	 * Whether the tool exists for the user right now, for example for their role. When false, the
+	 * toolbar and menus hide the tool and its shortcut does nothing. Readonly mode hides every tool
+	 * that isn't `readonlyOk` in the same way. Runs reactively, so read editor state or atoms here.
+	 */
+	isAvailable?(editor: Editor): boolean
 	meta?: {
 		[key: string]: any
 	}
@@ -388,6 +396,21 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 	}, [overrides, editor, helpers, onToolSelect, trackEvent])
 
 	return <ToolsContext.Provider value={tools}>{children}</ToolsContext.Provider>
+}
+
+/** @internal */
+export function isToolAvailable(editor: Editor, tool: TLUiToolItem) {
+	if (editor.getIsReadonly() && !tool.readonlyOk) return false
+	return !tool.isAvailable || tool.isAvailable(editor)
+}
+
+/** @internal */
+export function useIsToolAvailable(tool: TLUiToolItem | undefined) {
+	const editor = useMaybeEditor()
+	return useValue('is tool available', () => !!tool && (!editor || isToolAvailable(editor, tool)), [
+		editor,
+		tool,
+	])
 }
 
 /** @public */

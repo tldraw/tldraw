@@ -21,7 +21,7 @@ import { useActions } from '../context/actions'
 import { splitKbd } from '../kbd-utils'
 import { useCommentingEnabled } from './useCommentingEnabled'
 import { useReadonly } from './useReadonly'
-import { useTools } from './useTools'
+import { isToolAvailable, useTools } from './useTools'
 
 /** @internal */
 export const SKIP_KBDS = [
@@ -82,9 +82,7 @@ export function useKeyboardShortcuts() {
 		}
 
 		for (const tool of Object.values(tools)) {
-			if (!tool.kbd || (!tool.readonlyOk && editor.getIsReadonly())) {
-				continue
-			}
+			if (!tool.kbd) continue
 
 			if (SKIP_KBDS.includes(tool.id)) continue
 
@@ -92,7 +90,7 @@ export function useKeyboardShortcuts() {
 			if (tool.id === 'comment' && !commentingEnabled) continue
 
 			register(getHotkeysStringFromKbd(tool.kbd), (event) => {
-				if (areShortcutsDisabled(editor)) return
+				if (areShortcutsDisabled(editor) || !isToolAvailable(editor, tool)) return
 				preventDefault(event)
 				tool.onSelect('kbd')
 			})
