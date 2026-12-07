@@ -168,13 +168,10 @@ export function SdkDashboard({ feed, mode, nav }: { feed: MicroRun[]; mode: Mode
 					)}
 				</div>
 			</div>
-			<p className="description">
+			<p className="metric-description">
 				{groupDescriptions[group] ?? ''}
 				{descriptions[measure]}
 			</p>
-			{timeline.some((r) => r.historicalCommitDate) && (
-				<p>The timeline uses commit dates. Run details include the measurement date.</p>
-			)}
 			{warning && (
 				<p id="warning" role="status">
 					These runs may use different environments. Check the machine and browser before comparing
@@ -191,29 +188,18 @@ export function SdkDashboard({ feed, mode, nav }: { feed: MicroRun[]; mode: Mode
 					<code>--time-only</code>, or select Time.
 				</p>
 			) : (
-				<>
-					{other && (
-						<p className="spread-note">
-							≈ marks a change that may be measurement noise. Repeat the benchmark to check.
-						</p>
-					)}
+				<div className="micro">
 					<MicroTrends
 						runs={timeline}
 						title={groupTitle(group)}
 						{...{ active, other, measure, charts, label }}
+						choices={choices}
+						onCompare={(compare) => change({ compare })}
 						onSelect={selectRun}
 					/>
-					<div className="heading">
-						<h2>Measurements</h2>
-						<Menu
-							name="Compare with"
-							value={other?.id ?? ''}
-							items={[['', 'Compare with…'], ...choices.filter(([id]) => id !== active.id)]}
-							onChange={(compare) => change({ compare })}
-						/>
-					</div>
+					<h2>Measurements</h2>
 					<MicroMeasurements active={active} other={other} measure={measure} charts={charts} />
-				</>
+				</div>
 			)}
 		</Shell>
 	)
