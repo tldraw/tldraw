@@ -23,16 +23,11 @@ The SDK handles bookkeeping for you: when you delete a shape, its bindings are c
 
 ## How it works
 
-When you create a binding, the editor stores it as a record with `fromId` and `toId` fields pointing to shape IDs. The editor maintains an index of all bindings touching each shape. When either shape changes position, transforms, or gets deleted, the binding's [BindingUtil](?) receives callbacks that can update the bound shapes accordingly.
+When you create a binding, the editor stores it as a record with `fromId` and `toId` fields pointing to shape IDs. The editor updates its index of bindings as they change, so it can look up a shape's bindings without scanning the whole store.
 
-The system handles several scenarios automatically:
+When either shape moves, resizes, rotates, or gets deleted, the editor calls the binding's [BindingUtil](?). For example, when you move a box, an arrow bound to the box can update its endpoint.
 
-- When a shape is deleted, all its bindings are removed and their binding utils receive isolation and deletion callbacks
-- When shapes are copied, only bindings between copied shapes are duplicated
-- When shapes are moved to different pages, cross-page bindings are automatically removed
-- When both bound shapes are copied or duplicated together, the binding is copied with them
-
-The bindings index is a computed value that updates incrementally as bindings change. Lookups are fast and never scan all records.
+The editor removes bindings when you delete either shape or move the two shapes to different pages. When you copy or duplicate shapes, the editor includes a binding only if both shapes are in the copy.
 
 ## Key concepts
 
@@ -58,20 +53,20 @@ interface TLBaseBinding<Type, Props> {
 }
 ```
 
-The `props` field holds binding-specific data. Arrow bindings store the normalized anchor point on the target shape and whether the attachment is "precise" or should snap to the shape's edge. Custom bindings can store any data appropriate to the relationship type.
+The `props` field holds binding-specific data. Arrow bindings store a normalized anchor point on the target shape. Two independent flags control the attachment. `isPrecise` tells the arrow to aim at that point. `isExact` lets the arrow extend into the target instead of stopping at its edge. Custom bindings can store any data appropriate to the relationship type.
 
 ### BindingUtil lifecycle
 
 Each binding type implements a [BindingUtil](?) class that responds to events throughout the binding's lifetime:
 
-| Hooks                                                                | When they fire                                                                                                                                                                         |
-| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `onBeforeCreate`, `onAfterCreate`, `onBeforeChange`, `onAfterChange` | The binding record itself is created or modified. The `onBefore*` hooks can return a replacement binding record.                                                                       |
-| `onAfterChangeFromShape`, `onAfterChangeToShape`                     | A bound shape changes. These are the most common hooks for keeping shapes synchronized. Arrow bindings use them to update the arrow's position and parent when the target shape moves. |
-| `onBeforeDelete`, `onAfterDelete`                                    | The binding record is removed.                                                                                                                                                         |
-| `onBeforeDeleteFromShape`, `onBeforeDeleteToShape`                   | A bound shape is about to be deleted.                                                                                                                                                  |
-| `onBeforeIsolateFromShape`, `onBeforeIsolateToShape`                 | The bound shapes are about to be separated (one is deleted, copied, or duplicated without the other). Use these to "bake in" the binding's current state before it disappears.         |
-| `onOperationComplete`                                                | All binding operations in a transaction have finished. Use it to compute aggregate updates across many related bindings.                                                               |
+| Hooks                                                                | When they fire                                                                                                                                                                 |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `onBeforeCreate`, `onAfterCreate`, `onBeforeChange`, `onAfterChange` | The binding record itself is created or modified. The `onBefore*` hooks can return a replacement binding record.                                                               |
+| `onAfterChangeFromShape`, `onAfterChangeToShape`                     | A bound shape changes. These are the most common hooks for keeping shapes synchronized. For example, an arrow can change parents when you drag a bound shape into a frame.     |
+| `onBeforeDelete`, `onAfterDelete`                                    | The binding record is removed.                                                                                                                                                 |
+| `onBeforeDeleteFromShape`, `onBeforeDeleteToShape`                   | A bound shape is about to be deleted.                                                                                                                                          |
+| `onBeforeIsolateFromShape`, `onBeforeIsolateToShape`                 | The bound shapes are about to be separated (one is deleted, copied, or duplicated without the other). Use these to "bake in" the binding's current state before it disappears. |
+| `onOperationComplete`                                                | All binding operations in a transaction have finished. Use it to compute aggregate updates across many related bindings.                                                       |
 
 ### Isolation vs deletion
 
@@ -85,7 +80,7 @@ Use isolation callbacks for consistency updates that should happen whenever shap
 
 ### Creating bindings
 
-Create bindings using [Editor#createBinding](?) or [Editor#createBindings](?). You must provide the binding type, `fromId`, and `toId`. The BindingUtil supplies default props for anything you leave out. The editor checks both shapes' `canBind()` first and skips the binding if either refuses.
+Create bindings using [Editor#createBinding](?) or [Editor#createBindings](?). Provide the binding type, `fromId`, `toId`, and any props that the [BindingUtil](?) doesn't supply by default. For an arrow, you need to specify which `terminal` to bind.
 
 ```typescript
 editor.createBinding({
@@ -110,50 +105,45 @@ The editor provides several methods for finding bindings: [Editor#getBinding](?)
 // Get a specific binding by ID
 const binding = editor.getBinding(bindingId)
 
-// Get all bindings where this shape is the source
+// Get arrow bindings where this shape is the source
 const outgoing = editor.getBindingsFromShape(shape.id, 'arrow')
 
-// Get all bindings where this shape is the target
+// Get arrow bindings where this shape is the target
 const incoming = editor.getBindingsToShape(shape.id, 'arrow')
 
 // Get all bindings involving this shape (either direction)
-const all = editor.getBindingsInvolvingShape(shape.id, 'arrow')
+const all = editor.getBindingsInvolvingShape(shape.id)
 ```
 
 ### Updating and deleting bindings
 
-Update bindings with [Editor#updateBinding](?), passing a partial with the binding's `id` and `type`:
+Pass the binding's `id`, `type`, and the changes to [Editor#updateBinding](?). To aim the arrow at a new anchor, set `isPrecise` to `true`.
 
 ```typescript
 editor.updateBinding({
-	id: binding.id,
+	id: bindingId,
 	type: 'arrow',
-	props: { normalizedAnchor: { x: 0.8, y: 0.2 } },
+	props: { normalizedAnchor: { x: 0.8, y: 0.2 }, isPrecise: true },
 })
 ```
 
 Delete bindings with [Editor#deleteBinding](?), or let the system remove them automatically when shapes are deleted. Pass `isolateShapes: true` to trigger isolation callbacks:
 
 ```typescript
-editor.deleteBinding(binding.id, { isolateShapes: true })
+editor.deleteBinding(bindingId, { isolateShapes: true })
 ```
 
 ### Controlling which shapes can bind
 
-Shapes control whether they accept bindings by implementing [ShapeUtil#canBind](?):
+Override [ShapeUtil#canBind](?) in your shape util to control which bindings it accepts. For example, `my-shape` only accepts arrow bindings where it's the target.
 
 ```typescript
-class MyShapeUtil extends ShapeUtil<MyShape> {
-	static override type = 'my-shape' as const
-
-	override canBind({ toShape, bindingType }: TLShapeUtilCanBindOpts) {
-		// Only allow arrow bindings where this shape is the target
-		return bindingType === 'arrow' && toShape.type === 'my-shape'
-	}
+override canBind({ fromShape, toShape, bindingType }: TLShapeUtilCanBindOpts) {
+	return bindingType === 'arrow' && fromShape.type === 'arrow' && toShape.type === 'my-shape'
 }
 ```
 
-The editor calls both shapes' `canBind()` methods before creating or updating a binding. If either returns false, the binding is skipped. Use [Editor#canBindShapes](?) to run the same check yourself.
+The editor creates or updates a binding only if both shape types allow it. Use [Editor#canBindShapes](?) to run the same check yourself.
 
 ## Extension points
 

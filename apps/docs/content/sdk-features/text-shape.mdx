@@ -18,11 +18,11 @@ status: published
 date: 1/31/2026
 ---
 
-The text shape displays formatted text on the canvas. It has two modes: auto-size, where the shape grows to fit its content, and fixed-width, where text wraps at a set width. The text tool creates text shapes. See [TextShapeUtil](?) and [TLTextShape](?).
+A [TLTextShape](?) displays [rich text](/sdk-features/rich-text) on the canvas. With the text tool (`T`), click for a label that grows as you type, or drag to set a width and wrap the text.
 
 ## Auto-size vs fixed-width
 
-Text shapes operate in two modes controlled by the `autoSize` property:
+Set `autoSize` to choose how [TextShapeUtil](?) sizes the shape.
 
 | Mode        | Behavior                                                         | Use case                                  |
 | ----------- | ---------------------------------------------------------------- | ----------------------------------------- |
@@ -61,7 +61,7 @@ editor.createShape({
 	props: {
 		richText: toRichText('This text will wrap when it reaches the specified width'),
 		autoSize: false,
-		w: 200, // Width in pixels
+		w: 200, // Width in page units
 	},
 })
 ```
@@ -72,11 +72,11 @@ To convert an auto-sized shape to fixed-width, drag its left or right edge handl
 
 The `textAlign` property controls horizontal text alignment:
 
-| Value    | Description                                    |
-| -------- | ---------------------------------------------- |
-| `start`  | Left-aligned (or right-aligned in RTL locales) |
-| `middle` | Center-aligned                                 |
-| `end`    | Right-aligned (or left-aligned in RTL locales) |
+| Value    | Description                                            |
+| -------- | ------------------------------------------------------ |
+| `start`  | Left-aligned (or right-aligned for right-to-left text) |
+| `middle` | Center-aligned                                         |
+| `end`    | Right-aligned (or left-aligned for right-to-left text) |
 
 ```tsx
 editor.createShape({
@@ -100,7 +100,7 @@ The text tool (`T` key) creates text shapes in two ways. Double-clicking empty c
 
 ### Click to create auto-sized text
 
-Click anywhere on the canvas to create an auto-sized text shape. The shape appears centered at your click position and immediately enters edit mode. Start typing to add content.
+Click the canvas and start typing. The text tool centers the first line vertically on your click. The shape's `textAlign` determines whether its left edge, center, or right edge lines up with the click.
 
 ### Drag to create fixed-width text
 
@@ -114,7 +114,7 @@ Hold and drag horizontally to create a fixed-width text shape. Once the pointer 
 | **Drag horizontally**      | Create fixed-width text with dragged width   |
 | **Enter** (shape selected) | Switch to the select tool and edit the shape |
 | **Escape**                 | Exit text tool, return to select tool        |
-| **Cmd/Ctrl+Enter**         | Confirm text and exit edit mode              |
+| **Cmd/Ctrl+Enter**         | Exit edit mode, or toggle the current task   |
 
 ## Editing text
 
@@ -124,7 +124,7 @@ Text shapes use the same [rich text](/sdk-features/rich-text) system as notes, g
 
 ### Empty text deletion
 
-When editing ends, the shape deletes itself if its text is empty or only trailing whitespace. This keeps invisible shapes off the canvas.
+When editing ends, tldraw deletes the shape if its text is empty or contains only whitespace.
 
 ## Scaling and resize
 
@@ -151,7 +151,7 @@ Dragging the left or right edge handles adjusts only the width. For auto-sized s
 
 ## Dynamic resize mode
 
-When `editor.user.getIsDynamicResizeMode()` is true, new text shapes are created with a scale inversely proportional to the current zoom level. At 200% zoom, new shapes get `scale: 0.5`; at 50% zoom, they get `scale: 2`. This keeps text visually consistent regardless of your zoom level when creating it. Use [Editor#getResizeScaleFactor](?) to get the same value:
+When `editor.user.getIsDynamicResizeMode()` is true, the text tool adjusts `scale` so new text looks the same size on screen at any zoom level. At 200% zoom, new shapes get `scale: 0.5`. At 50% zoom, they get `scale: 2`. To match the tool when you create a shape in code, use [Editor#getResizeScaleFactor](?).
 
 ```tsx
 const scale = editor.getResizeScaleFactor()
@@ -159,7 +159,7 @@ const scale = editor.getResizeScaleFactor()
 
 ## Arrow bindings
 
-Arrows can bind to text shapes just like other shapes. When an arrow with no arrowhead binds to a text shape, the shape's geometry is widened by `extraArrowHorizontalPadding` on each side (10 by default) so the bare line ends short of the glyphs. Arrows with arrowheads bind to the unpadded box. See [Configuration](#configuration) to change the padding.
+Each end of an arrow can bind to a text shape. For an end without an arrowhead, tldraw adds `extraArrowHorizontalPadding` (10 by default) to each side of the text box before applying the text shape's scale. This keeps the bare line clear of the glyphs. An end with an arrowhead uses the unpadded box. See [Configuration](#Configuration) to change the padding.
 
 ## Properties
 

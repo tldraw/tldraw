@@ -20,11 +20,11 @@ notes: 'Passive constructions ("is calculated", "are added") and formulaic trans
 
 The [InputsManager](?) class tracks pointer and keyboard state for the editor. It stores pointer positions in both screen space and page space, tracks pressed keys and buttons, detects device types (mouse, touch, pen), and calculates pointer velocity. Access it through `editor.inputs`.
 
-All input state is reactive. The manager stores values as atoms from `@tldraw/state`, so components that read input state automatically update when those values change. The manager updates on every input event, converting coordinates between screen space and page space.
+Read input state inside a `track` component or with `useValue` to update your UI as the user moves the pointer or presses a key.
 
 ## Pointer position tracking
 
-The manager tracks pointer positions in two coordinate spaces. Screen space is pixels relative to the canvas container's origin. Page space is the position on the infinite canvas, adjusted for camera position and zoom.
+The input manager's “screen” points are in [viewport space](/sdk-features/coordinates#Viewport-space), measured in pixels from the editor container's top-left corner. Page points are positions on the infinite canvas, adjusted for the camera's position and zoom.
 
 In each space, the manager keeps three positions: current, previous, and origin.
 
@@ -57,12 +57,14 @@ Tools use the origin to calculate drag distances and determine whether an intera
 
 ### Coordinate space conversion
 
-The manager converts screen coordinates to page coordinates using the camera's position and zoom:
+For an editor input event, read the page position directly with `editor.inputs.getCurrentPagePoint()`.
+
+If you're handling a native browser event, pass its client coordinates to [Editor#screenToPage](?). This method subtracts the container offset, so passing `getCurrentScreenPoint()` would subtract that offset twice.
 
 ```typescript
-// Screen to page conversion
-const pageX = screenX / camera.z - camera.x
-const pageY = screenY / camera.z - camera.y
+function getPagePoint(event: PointerEvent) {
+	return editor.screenToPage({ x: event.clientX, y: event.clientY })
+}
 ```
 
 ## Pointer velocity
@@ -79,13 +81,15 @@ Tools use velocity to distinguish between slow, precise interactions and fast fl
 
 ## Input device detection
 
-The manager tracks whether the most recent pointer event came from a pen (`pointerType === 'pen'`):
+Use `getIsPen()` to check whether the current input came from a pen (`pointerType === 'pen'`).
 
 ```typescript
 editor.inputs.getIsPen() // true for stylus input
 ```
 
-Pen mode ignores non-pen input to prevent accidental touch interactions while using a stylus. The editor only turns pen mode on automatically for direct-display pens (Apple Pencil, Surface Pen), flagged as `isPenDirect` on the pointer event; desktop graphics tablets still draw as pens without enabling it.
+In pen mode, you can rest your palm on the canvas while you draw. Only the pen can draw or select shapes, and you can still pan and zoom with two fingers.
+
+The editor turns on pen mode automatically when the pointer event has `isPenDirect` set, as with an Apple Pencil on an iPad. A graphics tablet connected to a computer without a touchscreen still sends pen input, but leaves pen mode off.
 
 ## Modifier keys and button states
 
@@ -96,10 +100,10 @@ editor.inputs.getShiftKey()
 editor.inputs.getAltKey()
 editor.inputs.getCtrlKey()
 editor.inputs.getMetaKey()
-editor.inputs.getAccelKey() // Cmd on Mac, Ctrl elsewhere
+editor.inputs.getAccelKey() // Cmd on Mac, Ctrl or Meta elsewhere
 ```
 
-The `getAccelKey()` method returns true for Command on macOS and Control on other platforms. Use this for cross-platform shortcuts.
+The `getAccelKey()` method checks for Command on macOS and Control or Meta on other platforms. Use this for cross-platform shortcuts.
 
 ### Button tracking
 
@@ -130,15 +134,16 @@ The manager tracks the current interaction state:
 
 ```typescript
 editor.inputs.getIsPointing() // Pointer button is down
-editor.inputs.getIsRightPointing() // Right button is down, before the drag threshold
+editor.inputs.getIsRightPointing() // Right button held with right-click panning enabled
 editor.inputs.getIsDragging() // Pointer moved beyond drag threshold while pointing
 editor.inputs.getIsPinching() // Two-finger pinch gesture active
-editor.inputs.getIsEditing() // Editing text or other content
 editor.inputs.getIsPanning() // Panning the canvas
 editor.inputs.getIsSpacebarPanning() // Panning via spacebar (vs. other panning modes)
 ```
 
 The editor sets these flags during event processing. For example, `isPointing` becomes true on `pointer_down` and false on `pointer_up`. The `isDragging` flag becomes true when the pointer moves beyond the drag distance threshold (`dragDistanceSquared` or `coarseDragDistanceSquared` in the editor's [options](/sdk-features/options)) while pointing.
+
+To check whether the user is editing a shape, use [Editor#getEditingShapeId](?).
 
 ## Event processing flow
 
@@ -146,11 +151,11 @@ When an input event occurs, the editor processes it through these stages:
 
 1. The browser fires a native DOM event
 2. The canvas event handlers transform it into a typed event info object and call [Editor#dispatch](?)
-3. `pointer_move`, `wheel`, and `pinch` events are queued and flushed once per frame; other events flush immediately
+3. The editor queues `pointer_move`, wheel, and pinch events until the next frame. Other events flush the whole queue immediately
 4. The editor emits `before-event`, then updates modifier key state
 5. For pointer, pinch, and wheel events, the editor calls `updateFromEvent()` on the `InputsManager`
 6. For pointer events, the editor updates buttons and interaction flags, then hands the event to the `ClickManager` for double-click detection
-7. The editor sends the event to the state machine via `root.handleEvent()`, which propagates it through active tool states, then emits `event`
+7. The editor sends events to the active tool states via `root.handleEvent()`, then emits `event`. The editor handles pinch gestures itself and emits `event` without sending them to tools
 
 See [Events](/sdk-features/events) for subscribing to `before-event` and `event`.
 
@@ -164,13 +169,13 @@ The typed event info objects are:
 | Wheel events    | `TLWheelEventInfo`    |
 | Pinch events    | `TLPinchEventInfo`    |
 
-In collaborative sessions, `updateFromEvent()` also updates the user's pointer presence record in the store, broadcasting pointer position to other users.
+When other people are in the room, the editor writes the pointer position to a local session record. [getDefaultUserPresence](?) reads that position to share the user's cursor.
 
 ## Input normalization
 
 The editor listens to Pointer Events, so mouse, touch, and pen input arrive through the same handlers, and the manager tracks the device type through the `isPen` flag.
 
-Pointer positions include a `z` coordinate carrying the pointer event's pressure; synthetic events without a `z` default to 0.5. The manager subtracts the container's screen bounds from client coordinates, so the editor works correctly in nested layouts and scrolled containers.
+The page point's `z` coordinate carries the pointer pressure. It defaults to 0.5 when an event has no `z` value.
 
 ## State serialization
 

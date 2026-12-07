@@ -19,7 +19,7 @@ accuracy: 9
 notes: Consider linking to an i18n example if one exists.
 ---
 
-Tldraw's UI supports 49 languages out of the box, including right-to-left languages like Arabic, Hebrew, Farsi, and Urdu. The translation system loads language files on demand, detects the user's browser language, and lets you override any translation string or add custom ones.
+Tldraw detects the user's browser language and loads translations on demand. The UI supports [right-to-left languages](#Right-to-left-support) like Arabic and Hebrew. You can also override individual messages or add translations for your own UI.
 
 ## Setting the locale
 
@@ -144,9 +144,9 @@ function LocaleInfo() {
 
 The [TLUiTranslation](?) object contains a `locale` code (e.g., `'fr'`), a `label` in the native script (e.g., `'Français'`), a `messages` record with all translation strings, and a `dir` indicating text direction (`'ltr'` or `'rtl'`).
 
-### Generated message ids
+### Generated message IDs
 
-The SDK's own messages have hand-written ids, because an app overrides by id and an id has to survive a reworded English string. An app's own messages needn't: if you use [@formatjs/unplugin](https://formatjs.github.io/docs/tooling/bundler-plugins) with an `idInterpolationPattern`, your bundler derives each id from the message's own text, and you can leave it out.
+The SDK gives each message a stable ID so your overrides keep working when the English wording changes. For your own messages, you can generate IDs from the message text. Configure [@formatjs/unplugin](https://formatjs.github.io/docs/tooling/unplugin/) with an `idInterpolationPattern` and omit the ID in your code.
 
 ```tsx
 import { defineMessages, F } from 'tldraw'
@@ -161,7 +161,7 @@ function Greeting() {
 }
 ```
 
-Where no plugin ran either — a unit test, normally — the English stands in as the id. It matches nothing in any catalogue, so the message renders as that English rather than failing.
+If the plugin doesn't run, for example in a unit test, tldraw uses the English message as its ID. If that ID has no translation, the component displays the English message.
 
 ## Overriding translations
 
@@ -208,7 +208,7 @@ msg('comments.replies', { count: 1 }) // "1 reply"
 msg('comments.replies', { count: 4 }) // "4 replies"
 ```
 
-This matters beyond English. A language picks between its own plural categories, which is why one string per number doesn't travel: Arabic has six, Polish four, Russian three. ICU asks the locale which category a number falls into, so the translator writes each form their language needs and the right one is chosen at runtime.
+Languages have different plural categories. For example, English uses `one` and `other`, while Arabic has six categories. Translators can supply a form for each category their language uses. ICU chooses the form at runtime.
 
 `select` chooses between fixed options rather than numbers:
 
@@ -229,7 +229,7 @@ Numbers and dates are formatted for the locale as well:
 
 > Use `#` inside a plural to print the number being matched. Outside a plural it's a literal `#`.
 
-A message's `defaultMessage` is its English, and it's formatted as English. The translation from the catalog is what gets the user's locale and its plural categories, so a locale missing a string falls back to readable English rather than to English grammar applied to another language.
+Write `defaultMessage` in English. When a translation is missing, tldraw formats the fallback using English plural rules, even if the user has selected another language.
 
 ### Translation keys
 
@@ -264,8 +264,6 @@ function LanguageSelector() {
 ```
 
 Each entry in `LANGUAGES` is a [TLLanguage](?) with a `locale` code and a `label` in that language's native script. Translation files are only loaded for locales in this list, so you can't add a new language by supplying a translation file alone.
-
-The supported languages include: English, Spanish, French, German, Italian, Portuguese (Brazilian and European), Dutch, Russian, Polish, Czech, Danish, Finnish, Swedish, Hungarian, Norwegian, Romanian, Turkish, Ukrainian, Greek, Croatian, Slovenian, Arabic, Hebrew, Farsi, Urdu, Hindi, Tamil, Telugu, Malayalam, Kannada, Bengali, Gujarati, Nepali, Marathi, Punjabi, Thai, Khmer, Vietnamese, Indonesian, Malay, Filipino, Somali, Japanese, Korean, Simplified Chinese, Traditional Chinese (Taiwan), Catalan, and Galician.
 
 ## Right-to-left support
 
@@ -318,24 +316,22 @@ The language change applies immediately without a page reload. The preference pe
 
 Translations load asynchronously when the locale changes. The system:
 
-1. Fetches the translation JSON file for the selected locale
-2. Merges it with English translations (ensuring all keys have values)
-3. Applies any custom overrides
-4. Updates the translation context
+1. Fetches the selected locale's JSON file if needed. English messages ship with the SDK.
+2. Starts with the declared English messages and your English overrides.
+3. Applies the locale's translations, then your overrides for that locale.
+4. Updates the translation context.
 
 During loading, the UI uses the previous translations to avoid flicker. If loading fails, English remains as the fallback.
 
-Each locale's file is fetched once per page. Any UI that mounts after it has loaded, such as a second editor or a remounted one, renders in that language from its first frame.
+Tldraw caches translations by URL. A second editor that uses the same file renders in that language from its first frame. If a fetch fails, the next mount retries it.
 
-On first load, the UI shows English until the file arrives. To avoid that, call [preloadTranslation](?) as soon as you know the user's locale. Await it if you'd rather render nothing than briefly show English:
+On first load, the UI shows English until the file arrives. To avoid this, call [preloadTranslation](?) with the user's preferred locale and wait for it before mounting the editor. Preloading fetches the messages without changing the user's preference.
 
 ```tsx
-import { preloadTranslation, Tldraw } from 'tldraw'
+import { preloadTranslation } from 'tldraw'
 
+// If the user's locale is French, load its messages before mounting <Tldraw />.
 await preloadTranslation('fr')
-
-// Later: the UI renders in French from its first frame
-<Tldraw />
 ```
 
 If you pass `assetUrls` to `Tldraw`, pass the same object to `preloadTranslation`, so both request the same file.

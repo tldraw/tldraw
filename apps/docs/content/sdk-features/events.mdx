@@ -18,7 +18,7 @@ accuracy: 9
 notes: Input events table could mention TLEventInfo link more prominently. Add API links for types like HistoryEntry.
 ---
 
-The editor emits events for input, store changes, and lifecycle moments. Subscribe with `editor.on()` and unsubscribe with `editor.off()`. Use events to build analytics, sync external state, or extend editor behavior.
+The editor emits events for input, store changes, and lifecycle transitions. Subscribe with `editor.on()` and unsubscribe with `editor.off()`. Use events to build analytics, sync external state, or extend editor behavior.
 
 ## Subscribing to events
 
@@ -63,7 +63,9 @@ useEffect(() => {
 	}
 
 	editor.on('change', handleChange)
-	return () => editor.off('change', handleChange)
+	return () => {
+		editor.off('change', handleChange)
+	}
 }, [editor])
 ```
 
@@ -71,7 +73,7 @@ useEffect(() => {
 
 ### Input events
 
-The `event` and `before-event` events fire for every event the editor dispatches: user input plus the `misc` events (`cancel`, `complete`, `interrupt`, `tick`) that tools use internally. Each receives a [TLEventInfo](?) object describing the event.
+Listen to `before-event` for incoming events and `event` for processed events. Both receive a [TLEventInfo](?). The streams can differ. For example, the editor can turn two pointer downs into an additional `double_click` event.
 
 ```tsx
 editor.on('event', (info) => {
@@ -81,7 +83,7 @@ editor.on('event', (info) => {
 })
 ```
 
-`before-event` fires before the event reaches the tool state machine, and `event` fires after the tools have handled it.
+The editor sends regular tool ticks directly to the state machine. For per-frame updates, [listen to `tick`](#Frame-events) on the editor itself.
 
 Events have different types:
 
@@ -94,15 +96,19 @@ Events have different types:
 | `pinch`    | `pinch_start`, `pinch`, `pinch_end`                                                       | Two-finger pinch gestures           |
 | `misc`     | `cancel`, `complete`, `interrupt`, `tick`                                                 | Internal tool lifecycle events      |
 
-Pointer events include the target—what the pointer is over: `canvas`, `shape`, `selection`, `handle`, or `overlay`.
+Pointer events have a `target` of `canvas`, `shape`, `selection`, `handle`, or `overlay`. The canvas dispatches pointer events with `target: 'canvas'` even when you click a shape.
+
+The select tool does its own hit testing. In an event listener, use [Editor#getShapeAtPoint](?) to find the shape under the pointer.
 
 ```tsx
 editor.on('event', (info) => {
 	if (info.type === 'pointer' && info.name === 'pointer_down') {
 		switch (info.target) {
-			case 'canvas':
-				console.log('Clicked empty canvas')
+			case 'canvas': {
+				const shape = editor.getShapeAtPoint(editor.inputs.getCurrentPagePoint())
+				console.log('Shape under pointer:', shape?.id)
 				break
+			}
 			case 'shape':
 				console.log('Clicked shape:', info.shape.id)
 				break
@@ -169,12 +175,12 @@ editor.on('change', (entry) => {
 })
 ```
 
-The `source` property indicates where the change originated:
+The `source` property distinguishes local changes, including calls to the editor API, from changes applied with `store.mergeRemoteChanges()`. A source of `'user'` doesn't imply a physical input event.
 
 ```tsx
 editor.on('change', (entry) => {
 	if (entry.source === 'user') {
-		// Change from local user interaction
+		// Local change
 		scheduleAutosave()
 	} else if (entry.source === 'remote') {
 		// Change from collaboration sync

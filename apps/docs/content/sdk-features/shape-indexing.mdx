@@ -17,7 +17,7 @@ accuracy: 10
 notes: 'Minor repetition in collaboration section about jittering.'
 ---
 
-Every shape in tldraw has an `index` property that determines its visual stacking order (z-order) on the canvas. Shapes with higher index values appear in front of shapes with lower values. The index system uses string-based fractional indexing, which allows efficient reordering and supports real-time collaboration.
+A shape's `index` controls its stacking order among siblings. Higher indices draw in front of lower ones. Shapes in different groups or frames belong to different stacks, so compare indices only when the shapes share a parent.
 
 ## Why fractional indexing?
 
@@ -62,9 +62,11 @@ const shapes = [{ index: 'a2' as IndexKey }, { index: 'a1' as IndexKey }]
 shapes.sort(sortByIndex) // [{ index: 'a1' }, { index: 'a2' }]
 ```
 
-The algorithm jitters (randomizes) the generated keys, so the exact values above vary between calls. This reduces conflicts in collaborative environments: when two users insert shapes at the same position simultaneously, they generate different indices instead of identical ones, and both operations merge cleanly. Jittering is disabled when `NODE_ENV` is `test` so tests are deterministic.
+The algorithm adds randomness to generated keys to reduce the chance that collaborators inserting shapes in the same place pick the same index. When `NODE_ENV` is `test`, it generates deterministic keys.
 
-`getIndices(n, start?)` returns the starting index (default `'a1'`) followed by `n` indices above it. `ZERO_INDEX_KEY` is the first index, `'a0'`. To find the next free index in a parent, use [Editor#getHighestIndexForParent](?) with `getIndexAbove`.
+`getIndices(n, start?)` returns the starting index (default `'a1'`) followed by `n` indices above it. `ZERO_INDEX_KEY` is `'a0'`. You can generate keys on either side of it.
+
+[Editor#getHighestIndexForParent](?) returns a **new** index above the last child. You can use it directly when inserting a shape at the front.
 
 ## Reordering shapes
 
@@ -74,8 +76,8 @@ The [Editor](?) provides four methods for changing shape z-order. You can pass e
 
 ```ts
 // Move shapes to the very back or front
-editor.sendToBack(['shape:abc123' as TLShapeId, 'shape:def456' as TLShapeId])
-editor.bringToFront(['shape:abc123' as TLShapeId])
+editor.sendToBack(editor.getSelectedShapeIds())
+editor.bringToFront(editor.getSelectedShapeIds())
 ```
 
 These move shapes to the bottom or top of the z-order within their parent.
@@ -84,8 +86,8 @@ These move shapes to the bottom or top of the z-order within their parent.
 
 ```ts
 // Move shapes one step back or forward
-editor.sendBackward(['shape:abc123' as TLShapeId])
-editor.bringForward(['shape:abc123' as TLShapeId])
+editor.sendBackward(editor.getSelectedShapeIds())
+editor.bringForward(editor.getSelectedShapeIds())
 ```
 
 By default, these methods only move shapes past other shapes whose page bounds overlap theirs. This makes keyboard shortcuts feel intuitive: pressing "send backward" moves a shape behind the shape it's actually covering, not behind some distant shape.
@@ -93,7 +95,7 @@ By default, these methods only move shapes past other shapes whose page bounds o
 To move past any shape regardless of overlap:
 
 ```ts
-editor.sendBackward(['shape:abc123' as TLShapeId], { considerAllShapes: true })
+editor.sendBackward(editor.getSelectedShapeIds(), { considerAllShapes: true })
 ```
 
 ### Order preservation

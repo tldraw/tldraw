@@ -17,15 +17,18 @@ accuracy: 10
 notes: Add links to examples. Could use more casual contractions where "doesn't" opportunities exist.
 ---
 
-Locked shapes can't be selected, moved, resized, edited, or deleted through normal interactions. Lock a shape when you want it to stay exactly where it is: background elements, reference images, or layout guides that shouldn't move while you work on other parts of the canvas.
+Lock a background image, reference shape, or layout guide to keep it in place while you work. By default, left-clicks and drags pass through locked shapes. You can still right-click one to unlock it.
 
 ## The isLocked property
 
 Every [shape](/docs/shapes) has an `isLocked` boolean property. When `true`, the shape is protected from most modifications:
 
 ```typescript
-// Create a locked shape
+import { createShapeId } from 'tldraw'
+
+const shapeId = createShapeId()
 editor.createShape({
+	id: shapeId,
 	type: 'geo',
 	x: 100,
 	y: 100,
@@ -35,7 +38,7 @@ editor.createShape({
 
 // Check if a shape is locked
 const shape = editor.getShape(shapeId)
-if (shape.isLocked) {
+if (shape?.isLocked) {
 	// Shape is locked
 }
 ```
@@ -52,7 +55,7 @@ editor.toggleLock(editor.getSelectedShapeIds())
 editor.toggleLock([shapeId1, shapeId2])
 ```
 
-When you lock shapes that were all previously unlocked, they automatically deselect. This prevents accidentally manipulating them while they're protected.
+Locking shapes with `toggleLock` clears the selection. If every shape you pass is already locked, the method unlocks them instead.
 
 ## What locking prevents
 
@@ -78,7 +81,9 @@ Lock state inherits through the shape hierarchy. If a shape's ancestor is locked
 const isProtected = editor.isShapeOrAncestorLocked(shape)
 ```
 
-Locking a frame or group protects its children from pointer interactions and [Editor#updateShapes](?) without locking each shape individually. Bulk operations such as [Editor#deleteShapes](?) only check each shape's own `isLocked`, so a child of a locked frame can still be deleted programmatically.
+Locking a frame or group protects its children without changing their own `isLocked` flags. The editor checks ancestors when updating, deleting, duplicating, grouping, and ungrouping shapes. Unlock the parent and each child keeps its original lock state.
+
+Locking a child doesn't protect its parent. If you delete or duplicate an unlocked frame, you also delete or duplicate its locked children.
 
 ## Bypassing locks programmatically
 
@@ -95,9 +100,7 @@ editor.run(
 )
 ```
 
-This bypasses the lock check for all operations inside the callback.
-
-Even with `ignoreShapeLock: true`, some behaviors remain unchanged: locked shapes still can't be selected by clicking, pointer events still pass through to the canvas, and `selectAll()` still skips locked shapes. The flag affects [Editor#updateShapes](?), [Editor#deleteShapes](?), [Editor#duplicateShapes](?), [Editor#groupShapes](?), and [Editor#ungroupShapes](?), not the selection and interaction model.
+This option applies to editor operations inside the callback. It leaves pointer and selection behavior unchanged.
 
 ## Shapes that can be edited while locked
 
@@ -107,13 +110,17 @@ Some shapes have interactive content that should remain usable even when locked.
 
 ```typescript
 class MyInteractiveShapeUtil extends ShapeUtil<MyShape> {
-	override canEditWhileLocked(shape: MyShape): boolean {
+	override canEdit() {
+		return true
+	}
+
+	override canEditWhileLocked() {
 		return true
 	}
 }
 ```
 
-When this returns `true`, [Editor#canEditShape](?) allows the shape to enter edit mode while locked, so users can interact with its content without moving or resizing it. It doesn't make the shape hit-testable on its own: with default options a double-click on a locked shape still passes through to the canvas. The shape enters edit mode when you call [Editor#setEditingShape](?), or when the user selects it (for example with `selectLockedShapes` enabled) and presses Enter or double-clicks.
+When both methods return `true`, [Editor#canEditShape](?) allows the shape to enter edit mode while locked, so users can interact with its content without moving or resizing it. It doesn't make the shape hit-testable on its own: with default options a double-click on a locked shape still passes through to the canvas. The shape enters edit mode when you call [Editor#setEditingShape](?), or when the user selects it (for example with `selectLockedShapes` enabled) and presses Enter or double-clicks.
 
 ## Locking in the UI
 

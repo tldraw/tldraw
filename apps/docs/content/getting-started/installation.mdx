@@ -8,19 +8,19 @@ keywords:
   - hello world
 ---
 
-To use the tldraw SDK, first install the `tldraw` package:
+Install the `tldraw` package in your React project. You'll need matching versions of React and React DOM (`^18.2.0` or `^19.2.1`).
 
 ```bash
 npm install tldraw
 ```
 
-Now import and use the [Tldraw](?) component inside of any React component. You will need React 18 or 19.
+Import the [Tldraw](?) component and its stylesheet.
 
 ```tsx
 import { Tldraw } from 'tldraw'
 import 'tldraw/tldraw.css'
 
-export default function () {
+export default function App() {
 	return (
 		<div style={{ position: 'fixed', inset: 0 }}>
 			<Tldraw />
@@ -31,11 +31,11 @@ export default function () {
 
 ### Wrapper
 
-The [Tldraw](?) component must be wrapped in a parent container with an explicit size. Its height and width are set to `100%`, so it will fill its parent container.
+The [Tldraw](?) component fills its parent (`width: 100%` and `height: 100%`), so make sure the parent has a height. In this example, `position: fixed` and `inset: 0` make the parent fill the browser window.
 
 ### Accessing the editor
 
-Use the `onMount` prop to access the [Editor](?) instance when it's ready:
+Use `onMount` to access the [Editor](?) when it's ready. For example, you can start with the draw tool selected.
 
 ```tsx
 function App() {
@@ -43,8 +43,7 @@ function App() {
 		<div style={{ position: 'fixed', inset: 0 }}>
 			<Tldraw
 				onMount={(editor) => {
-					// Do something with the editor
-					editor.selectAll()
+					editor.setCurrentTool('draw')
 				}}
 			/>
 		</div>
@@ -56,19 +55,11 @@ The callback can return a cleanup function that runs when the editor unmounts.
 
 ### CSS
 
-In addition to the [Tldraw](?) component itself, you should also import the `tldraw.css` file from the `tldraw` package.
-
-```tsx
-import 'tldraw/tldraw.css'
-```
-
-You can alternatively import this file inside of another CSS file using the `@import` syntax.
+You only need to load the stylesheet once. If you prefer to import it from your app's CSS, use this rule in place of the JavaScript import above.
 
 ```css
 @import url('tldraw/tldraw.css');
 ```
-
-If you'd like to deeply change the way that tldraw looks, you can copy the `tldraw.css` file into a new CSS file, make your changes, and import that instead.
 
 ### Fonts
 
@@ -96,113 +87,79 @@ Without these viewport options, some features like safe area positioning won't w
 
 ## License
 
-If you have a [license key](https://tldraw.dev/pricing), you can pass your key to the `licenseKey` prop.
+You can develop locally without a key. For production, [get a license](/community/license) and pass the public key to `licenseKey`.
 
 ```tsx
 <Tldraw licenseKey={YOUR_LICENSE_KEY} />
 ```
 
-To learn more about the license and license key, visit [our pricing page](https://tldraw.dev/pricing).
-
 ## Static assets
 
-To use the [Tldraw](?) component, the app must be able to find certain assets. These are contained in the `embed-icons`, `fonts`, `icons`, and `translations` folders. We offer a few different ways of making these assets available to your app.
-
-### Using a bundler
-
-If you're using a bundler like webpack or rollup, you can import the assets directly from the `@tldraw/assets` package. Your bundler will copy the assets with your bundle and insert the correct URLs in their place.
-
-There are three options:
-
-- `import {getAssetUrlsByImport} from '@tldraw/assets/imports'`: import asset files using import statements. You'll need to configure your bundler to treat imports of .svg, .png, .json, and .woff2 files as external assets.
-- `import {getAssetUrlsByImport} from '@tldraw/assets/imports.vite'`: import asset files, appending `?url` to the asset path. This works correctly with [vite](https://vitejs.dev/guide/assets#explicit-url-imports) without any extra configuration needed.
-- `import {getAssetUrlsByMetaUrl} from '@tldraw/assets/urls'`: get asset urls using `new URL(path, import.meta.url)`. This is a standards-based approach that works natively in most modern browsers & bundlers.
-
-Call the function, and pass the resulting `assetUrls` into the `Tldraw` component:
-
-```tsx
-import { getAssetUrlsByMetaUrl } from '@tldraw/assets/urls'
-
-const assetUrls = getAssetUrlsByMetaUrl()
-
-<Tldraw assetUrls={assetUrls} />
-```
+By default, tldraw loads its icons, fonts, and translations from our CDN. You can override individual URLs, bundle the assets with your app, or serve them yourself.
 
 ### Using a public CDN
 
-By default, we serve these assets from a public CDN. This works without configuration and is a good starting point.
-
-If you would like to customize some of the assets you can pass the customizations to our [Tldraw](?) component. For example, to use a custom icon for the `hand` tool you can do the following:
+Pass just the URLs you want to change. For example, this replaces the hand tool icon and keeps the CDN defaults for everything else.
 
 ```tsx
-const assetUrls = {
-    icons: {
-        'tool-hand': './custom-tool-hand.svg',
-    },
-}
+<Tldraw assetUrls={{ icons: { 'tool-hand': '/custom-tool-hand.svg' } }} />
+```
 
+### Using a bundler
+
+For bundled or self-hosted assets, install the version of `@tldraw/assets` that matches your `tldraw` version. If you just installed the latest SDK, run `npm install @tldraw/assets`.
+
+Choose the helper that matches how your bundler resolves asset URLs.
+
+| Import from                   | Helper                  | How it works                                                                                     |
+| ----------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------ |
+| `@tldraw/assets/imports.vite` | `getAssetUrlsByImport`  | Adds Vite's `?url` suffix to each import.                                                        |
+| `@tldraw/assets/imports`      | `getAssetUrlsByImport`  | Uses regular imports. Configure your bundler to return URLs for SVG, PNG, JSON, and WOFF2 files. |
+| `@tldraw/assets/urls`         | `getAssetUrlsByMetaUrl` | Resolves each path with `new URL(path, import.meta.url)`.                                        |
+
+If you're using [Vite](https://vite.dev/guide/assets#explicit-url-imports), you can import the assets without any extra configuration.
+
+```tsx
+import { getAssetUrlsByImport } from '@tldraw/assets/imports.vite'
+
+const assetUrls = getAssetUrlsByImport()
+```
+
+Pass the resulting URLs to `Tldraw`.
+
+```tsx
 <Tldraw assetUrls={assetUrls} />
 ```
 
-This will use the custom icon for the `hand` tool and the default assets for everything else.
-
 ### Self-hosting assets
 
-You can also host these assets yourself:
+Copy the `embed-icons`, `fonts`, `icons`, and `translations` folders from the installed `@tldraw/assets` package into your public directory. Keep the folder structure intact and refresh the files when you upgrade the SDK.
 
-1. Download the `embed-icons`, `fonts`, `icons`, and `translations` folders from the [assets folder](https://github.com/tldraw/tldraw/tree/main/assets) of the tldraw repository.
-2. Place the folders in your project's public path.
-3. Pass `assetUrls` prop to our `<Tldraw/>` component to let the component know where the assets live.
-
-You can use our `getAssetUrls` helper function from the `@tldraw/assets` package to generate these urls for you.
+If you serve those folders from `/static/tldraw/`, define `assetUrls` like this and pass it to `<Tldraw>` as above.
 
 ```tsx
 import { getAssetUrls } from '@tldraw/assets/selfHosted'
 
-const assetUrls = getAssetUrls()
-
-<Tldraw assetUrls={assetUrls} />
+const assetUrls = getAssetUrls({ baseUrl: '/static/tldraw' })
 ```
 
-While these files must be available, you can overwrite the individual files: for example, by placing different icons under the same name or by modifying or adding translations.
+Omit `baseUrl` to serve the folders from the site root, or set it to an absolute URL to use your own CDN.
 
-If you use a CDN for hosting these files you can specify the base url of your assets. To recreate the above option of serving the assets from our CDN you would do the following:
-
-```ts
-import { getDefaultCdnBaseUrl } from 'tldraw'
-
-const assetUrls = getAssetUrls({
-	baseUrl: getDefaultCdnBaseUrl(),
-})
-```
+The built-in icons share a single SVG file. To replace just the hand tool icon, set `assetUrls.icons['tool-hand'] = '/custom-tool-hand.svg'` before passing `assetUrls` to `Tldraw`.
 
 ## Subcomponents
 
-The [Tldraw](?) component combines two lower-level components: [TldrawEditor](?) and [TldrawUi](?). If you want more granular control, you can use those lower-level components directly. See the [exploded example](/examples/configuration/exploded) for reference.
+The [Tldraw](?) component combines two lower-level components: [TldrawEditor](?) and [TldrawUi](?). If you want more granular control, you can use those lower-level components directly. See the [exploded example](/examples/exploded) for reference.
 
 ### Customizing components
 
-You can customize the appearance of the tldraw editor and UI using the [Tldraw](?) (or [TldrawEditor](?)) component's `components` prop. This prop accepts a [TLComponents](?) object, which combines [TLEditorComponents](?) (canvas-level components like the background and grid) with [TLUiComponents](?) (UI elements like toolbar, menus, and panels).
+Pass a [TLComponents](?) object to the `components` prop on [Tldraw](?) to replace parts of the canvas and UI. It combines [TLEditorComponents](?) (such as the background and grid) and [TLUiComponents](?) (such as the toolbar and menus). When using [TldrawEditor](?) on its own, pass only the canvas components.
 
 ```tsx
-import { TLComponents } from 'tldraw'
-
-const components: TLComponents = {
-	// Editor components
-	Background: YourCustomBackground,
-	Grid: YourCustomGrid,
-
-	// UI components
-	Toolbar: YourCustomToolbar,
-	MainMenu: YourCustomMainMenu,
-	StylePanel: YourCustomStylePanel,
-	ContextMenu: YourCustomContextMenu,
-}
-
-<Tldraw components={components} />
+<Tldraw components={{ Background: YourCustomBackground, Toolbar: YourCustomToolbar }} />
 ```
 
-Canvas overlay elements like the selection foreground, brush, snap indicators, and scribble are rendered via the [OverlayUtil](?) system rather than React components. You can customize them by extending the built-in overlay utils and passing them via the `overlayUtils` prop.
+For canvas overlays such as the selection foreground, brush, snap indicators, and scribbles, extend the relevant [OverlayUtil](?) and pass it in the `overlayUtils` prop.
 
 See the [TLEditorComponents](?) and [TLUiComponents](?) type definitions for the complete list of customizable components.
 
