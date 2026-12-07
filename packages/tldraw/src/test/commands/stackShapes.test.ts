@@ -17,7 +17,7 @@ beforeEach(() => {
 	editor = new TestEditor()
 })
 
-describe('distributeShapes command', () => {
+describe('stackShapes command', () => {
 	beforeEach(() => {
 		editor.selectAll()
 		editor.deleteShapes(editor.getSelectedShapeIds())
@@ -50,7 +50,7 @@ describe('distributeShapes command', () => {
 	})
 
 	describe('when less than three shapes are selected', () => {
-		it('does nothing', () => {
+		it('leaves an already flush pair unchanged', () => {
 			editor.setSelectedShapes([ids.boxA, ids.boxB])
 			const fn = vi.fn()
 			editor.store.listen(fn)

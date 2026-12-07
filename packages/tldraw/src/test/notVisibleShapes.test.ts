@@ -370,7 +370,7 @@ describe('notVisibleShapes - multiple pages', () => {
 		expect(notVisible.has(page2Shape2)).toBe(false)
 	})
 
-	it('should maintain separate spatial indexes per page', () => {
+	it('isolates shape visibility by page', () => {
 		const page1 = editor.getCurrentPageId()
 
 		// Create many shapes on page 1

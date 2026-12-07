@@ -124,6 +124,7 @@ describe('Locked shapes', () => {
 
 		editor.pointerUp()
 		editor.expectToBeIn('select.idle')
+		expect(editor.getShape(ids.lockedShapeA)).toEqual(shape)
 	})
 
 	it('Cannot be selected with select all', () => {
@@ -281,6 +282,7 @@ describe('When forced', () => {
 
 				editor.pointerUp()
 				editor.expectToBeIn('select.idle')
+				expect(editor.getShape(ids.lockedShapeA)).toEqual(shape)
 			},
 			{ ignoreShapeLock: true }
 		)

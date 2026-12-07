@@ -141,16 +141,21 @@ it('Throws out all shapes if any shape is invalid', () => {
 
 	expect(editor.getCurrentPageShapeIds().size).toBe(n + 1)
 
-	console.error = vi.fn()
+	const records = editor.getCurrentPageShapes()
+	const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+	try {
+		// But these will need to be thrown out
+		expect(() => {
+			editor.createShapes([
+				{ id: ids.box3, type: 'geo', x: 3 },
+				// @ts-expect-error
+				{ id: ids.box4, type: 'geo', x: 'three' }, // invalid x
+			])
+		}).toThrow()
 
-	// But these will need to be thrown out
-	expect(() => {
-		editor.createShapes([
-			{ id: ids.box3, type: 'geo', x: 3 },
-			// @ts-expect-error
-			{ id: ids.box4, type: 'geo', x: 'three' }, // invalid x
-		])
-	}).toThrow()
-
-	expect(editor.getCurrentPageShapeIds().size).toBe(n + 1)
+		expect(editor.getCurrentPageShapeIds().size).toBe(n + 1)
+		expect(editor.getCurrentPageShapes()).toEqual(records)
+	} finally {
+		spy.mockRestore()
+	}
 })

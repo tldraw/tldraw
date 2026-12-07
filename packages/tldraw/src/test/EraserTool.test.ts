@@ -186,7 +186,7 @@ describe('When clicking', () => {
 		expect(shapesAfterCount).toBe(shapesBeforeCount)
 	})
 
-	it('Stops erasing when it reaches a frame when the frame was not was the top-most hovered shape', () => {
+	it('erases box4 while retaining its containing frame', () => {
 		editor.setCurrentTool('eraser')
 
 		const shapesBeforeCount = editor.getCurrentPageShapes().length
@@ -215,12 +215,14 @@ describe('When clicking', () => {
 		const shapesAfterCount = editor.getCurrentPageShapes().length
 		expect(shapesAfterCount).toBe(shapesBeforeCount)
 
-		// Erases BOTH the frame and its child
 		expect(editor.getShape(ids.box4)).toBeDefined()
 		expect(editor.getShape(ids.frame1)).toBeDefined()
+		editor.click(300, 25)
+		expect(editor.getShape(ids.frame1)).toBeUndefined()
+		expect(editor.getShape(ids.box4)).toBeUndefined()
 	})
 
-	it('Only erases masked shapes when pointer is inside the mask', () => {
+	it('preserves the masked child and frame when clicking outside the mask', () => {
 		editor.setCurrentTool('eraser')
 
 		const shapesBeforeCount = editor.getCurrentPageShapes().length

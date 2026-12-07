@@ -76,7 +76,7 @@ describe(TextShapeTool, () => {
 })
 
 describe('When selecting the tool', () => {
-	it('starts in idle, transitions to pointing and dragging', () => {
+	it('enters the text tool in text.idle', () => {
 		editor.setCurrentTool('text')
 		editor.expectToBeIn('text.idle')
 	})
@@ -245,7 +245,7 @@ describe('When in the pointing state', () => {
 		})
 	})
 
-	it('on pointer up, preserves the center when the text has a auto width (left aligned)', () => {
+	it('anchors auto-width text at its left edge and centers it vertically on release', () => {
 		editor.setCurrentTool('text')
 		editor.setStyleForNextShapes(DefaultTextAlignStyle, 'start')
 		const x = 0
@@ -260,7 +260,7 @@ describe('When in the pointing state', () => {
 		})
 	})
 
-	it('on pointer up, preserves the center when the text has a auto width (right aligned)', () => {
+	it('anchors auto-width text at its right edge and centers it vertically on release', () => {
 		editor.setCurrentTool('text')
 		editor.setStyleForNextShapes(DefaultTextAlignStyle, 'end')
 		const x = 0
@@ -288,7 +288,7 @@ describe('When resizing', () => {
 		expect(editor.getCurrentPageShapes().length).toBe(0)
 	})
 
-	it('does not bails on interrupt while resizing', () => {
+	it('interrupt keeps the pending text shape during resize', () => {
 		editor.setCurrentTool('text')
 		editor.pointerDown(0, 0)
 		vi.advanceTimersByTime(200)

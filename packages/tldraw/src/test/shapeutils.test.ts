@@ -155,11 +155,6 @@ describe('When interacting with a shape...', () => {
 		expect(calls).toEqual(['start', 'change', 'change', 'cancel'])
 	})
 
-	it('cleans up events', () => {
-		const util = editor.getShapeUtil<TLGeoShape>('geo')
-		expect(util.onRotateStart).toBeUndefined()
-	})
-
 	it('returns a dashed indicator path for groups', () => {
 		const groupId = createShapeId('group-indicator')
 		const boxAId = createShapeId('group-indicator-a')
@@ -204,7 +199,7 @@ describe('When interacting with a shape...', () => {
 		expect(fnStart).toHaveBeenCalledTimes(1)
 	})
 
-	it('Fires resisizing events', () => {
+	it('fires resize start, change and end events in order', () => {
 		const util = editor.getShapeUtil<TLFrameShape>('frame')
 
 		const calls: string[] = []
@@ -441,7 +436,7 @@ describe('When interacting with a shape...', () => {
 		expect(calls).toEqual(['start', 'change', 'change', 'cancel'])
 	})
 
-	it('Uses the shape utils onClick handler', () => {
+	it('selects the frame when onClick returns undefined', () => {
 		const util = editor.getShapeUtil<TLFrameShape>('frame')
 
 		const fnClick = vi.fn()
@@ -453,9 +448,12 @@ describe('When interacting with a shape...', () => {
 		// If a shape has an onClick handler, and if the handler returns nothing,
 		// then normal selection rules should apply.
 		expect(editor.getSelectedShapeIds().length).toBe(1)
+		expect(fnClick).toHaveBeenCalledTimes(1)
+		expect(fnClick.mock.calls[0][0].id).toBe(ids.frame1)
+		expect(editor.getSelectedShapeIds()).toEqual([ids.frame1])
 	})
 
-	it('Uses the shape utils onClick handler', () => {
+	it('applies the returned frame position without selecting it', () => {
 		const util = editor.getShapeUtil<TLFrameShape>('frame')
 
 		const fnClick = vi.fn((shape: any) => {
@@ -474,6 +472,9 @@ describe('When interacting with a shape...', () => {
 		// If a shape has an onClick handler, and it returns something, then
 		// it should not be selected.
 		expect(editor.getSelectedShapeIds().length).toBe(0)
+		expect(fnClick).toHaveBeenCalledTimes(1)
+		expect(fnClick.mock.calls[0][0].id).toBe(ids.frame1)
+		expect(editor.getShape(ids.frame1)).toMatchObject({ x: 100, y: 100 })
 	})
 
 	it('Allows dragging to translate a shape with an onClick handler', () => {

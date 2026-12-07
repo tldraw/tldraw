@@ -27,22 +27,15 @@ beforeEach(() => {
 	editor = new TestEditor()
 })
 
-it('requires a move to begin drawing', () => {
-	editor.pointerMove(0, 0)
-	editor.pointerDown()
-	editor.pointerMove(2, 0)
-
+it('starts dragging an arrow only after crossing the movement threshold', () => {
+	editor.setCurrentTool('arrow').pointerDown(0, 0).pointerMove(2, 0)
 	expect(editor.inputs.getIsDragging()).toBe(false)
+	editor.pointerMove(20, 0)
+	expect(editor.inputs.getIsDragging()).toBe(true)
+	expect(arrow()).toMatchObject({ type: 'arrow', props: { end: { x: 20, y: 0 } } })
 })
 
 describe('Making an arrow on the page', () => {
-	it('creates an arrow on pointer down ', () => {
-		editor.setCurrentTool('arrow')
-		editor.pointerMove(0, 0)
-		editor.pointerDown()
-		expect(editor.getCurrentPageShapes().length).toBe(1)
-	})
-
 	it('cleans up the arrow if the user did not start dragging', () => {
 		// with click
 		editor.setCurrentTool('arrow')
@@ -73,11 +66,19 @@ describe('Making an arrow on the page', () => {
 		editor.pointerMove(0, 0)
 		editor.pointerDown()
 		editor.pointerMove(100, 0)
+		editor.pointerUp()
+		const [created] = editor.getCurrentPageShapes()
+		expect(editor.getCurrentPageShapes()).toMatchObject([{ type: 'arrow' }])
+		editor.undo()
+		expect(editor.getCurrentPageShapes()).toEqual([])
+		editor.redo()
+		expect(editor.getCurrentPageShapes()).toEqual([created])
 	})
 
 	it('creates the arrow with the expected properties', () => {
 		editor.setCurrentTool('arrow')
 		editor.pointerDown(0, 0)
+		expect(editor.getCurrentPageShapes()).toMatchObject([{ type: 'arrow' }])
 		editor.pointerMove(100, 0)
 		const arrow1 = editor.getCurrentPageShapes()[0]
 
@@ -372,7 +373,7 @@ describe('When starting an arrow inside of multiple shapes', () => {
 		})
 	})
 
-	it('always creates the arrow with an imprecise start point', () => {
+	it('starts an immediate drag with a centered imprecise arrow anchor', () => {
 		editor.setCurrentTool('arrow')
 		editor.pointerDown(20, 20) // upper left
 		expect(editor.getCurrentPageShapes().length).toBe(1)
@@ -445,7 +446,7 @@ describe('When starting an arrow inside of multiple shapes', () => {
 
 	it('starts the shape inside of the smallest hollow shape when hovering only hollow shapes', () => {
 		editor.sendToBack([ids.box2])
-		// box1 is bigger and is below box2
+		// box1 is bigger and above box2
 
 		editor.setCurrentTool('arrow')
 		editor.pointerDown(25, 25)
@@ -476,9 +477,9 @@ describe('When starting an arrow inside of multiple shapes', () => {
 		})
 	})
 
-	it('starts the shape inside of the smallest hollow shape regardless of which is above when hovering only hollow shapes', () => {
-		editor.sendToBack([ids.box2])
-		// box1 is bigger and is above box2
+	it('starts the shape inside of the smallest hollow shape when it is above the larger shape', () => {
+		editor.sendToBack([ids.box1])
+		// box2 is smaller and above box1
 
 		editor.setCurrentTool('arrow')
 		editor.pointerDown(25, 25)
@@ -612,9 +613,14 @@ describe('When starting an arrow inside of multiple shapes', () => {
 	})
 })
 
-it.todo(
-	'after creating an arrow while tool lock is enabled, pressing enter will begin editing that shape'
-)
+it('edits a newly created arrow on Enter while the arrow tool is locked', () => {
+	editor.updateInstanceState({ isToolLocked: true })
+	editor.setCurrentTool('arrow').pointerDown(0, 0).pointerMove(200, 0).pointerUp()
+	const [created] = editor.getCurrentPageShapes()
+	expect(created.type).toBe('arrow')
+	editor.keyDown('Enter').keyUp('Enter')
+	expect(editor.getEditingShapeId()).toBe(created.id)
+})
 
 describe('When binding an arrow to an ancestor', () => {
 	it('binds precisely from child to parent', () => {

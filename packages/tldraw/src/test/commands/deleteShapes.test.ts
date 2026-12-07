@@ -65,7 +65,7 @@ beforeEach(() => {
 })
 
 describe('Editor.deleteShapes', () => {
-	it('Deletes a shape', () => {
+	it('deletes the selected pair, clears selection and restores both shapes on undo', () => {
 		editor.select(ids.box3, ids.box4)
 		editor.markHistoryStoppingPoint('before deleting')
 		editor.deleteShapes(editor.getSelectedShapeIds()) // delete the selected shapes
