@@ -218,7 +218,7 @@ it('opens a library’s menu on a long press on its header', async () => {
 	expect(toggle.getAttribute('aria-expanded')).toBe('true')
 })
 
-it('takes a keyboard press after a long press whose touchend could not be prevented', async () => {
+it('accepts a later synthetic click after a long press with a noncancelable touchend', async () => {
 	const { editor } = await renderPanel({ forceMobile: true })
 	const toggle = await vi.waitFor(() => {
 		const el = document.querySelector<HTMLButtonElement>('.tlui-libraries-panel__toggle')
@@ -491,9 +491,16 @@ it('closes the whole sheet from Browse on Escape', async () => {
 
 it('has a close button for screen readers', async () => {
 	const { editor } = await renderPanel({ forceMobile: true })
-	const close = [...sheet()!.querySelectorAll('button')].find(
-		(button) => button.textContent === 'Close libraries'
+	const close = [
+		...sheet()!.querySelectorAll<HTMLButtonElement>('button:not([role]), button[role="button"]'),
+	].find(
+		(button) => (button.getAttribute('aria-label') ?? button.textContent) === 'Close libraries'
 	)!
+	expect(close.closest('[hidden], [inert], [aria-hidden="true"]')).toBeNull()
+	expect(getComputedStyle(close).visibility).toBe('visible')
+	for (let el: Element | null = close; el; el = el.parentElement) {
+		expect(getComputedStyle(el).display).not.toBe('none')
+	}
 	act(() => close.click())
 	expect(librariesPanelOpen.get(editor)).toBe(false)
 })

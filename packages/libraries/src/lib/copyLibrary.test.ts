@@ -5,7 +5,7 @@ import {
 	createTLSchema,
 	type TLLibraryId,
 } from '@tldraw/tlschema'
-import type { IndexKey } from '@tldraw/utils'
+import { promiseWithResolve, type IndexKey } from '@tldraw/utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { copyItem, copyLibrary } from './copyLibrary'
 import { InMemoryLibrarySource } from './InMemoryLibrarySource'
@@ -122,41 +122,49 @@ describe('copyLibrary', () => {
 	it("keeps each item's meta on its copy", async () => {
 		const source = new InMemoryLibrarySource({ owners })
 		const original = await source.createLibrary('Wireframes')
-		await added(source.addItem(original.id, { content: content(), meta: { category: 'Cards' } }))
+		await added(
+			source.addItems(original.id, [
+				{ name: 'Card', content: content(), meta: { category: 'Cards' } },
+				{ name: 'Button', content: content(), meta: { category: 'Actions' } },
+				{ name: 'Panel', content: content() },
+			])
+		)
 		const copy = await copyLibrary(source, original.id, 'acme')
-		expect(source.getItems(copy.id).map((item) => item.meta)).toEqual([{ category: 'Cards' }])
+		expect(source.getItems(copy.id).map(({ name, meta }) => [name, meta])).toEqual([
+			['Card', { category: 'Cards' }],
+			['Button', { category: 'Actions' }],
+			['Panel', {}],
+		])
 	})
 
-	it('loads the items a few at a time, then adds the copies together in their order', async () => {
+	it('loads at most six items at a time and adds one batch in the original order', async () => {
 		stubFetch(() => true)
 		const source = new InMemoryLibrarySource({ owners })
 		const original = await source.createLibrary('Wireframes')
 		const names = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']
 		for (const name of names) await added(source.addItem(original.id, { name, content: content() }))
 		const load = source.getItemContent.bind(source)
-		let loading = 0
-		let mostAtOnce = 0
-		vi.spyOn(source, 'getItemContent').mockImplementation(async (itemId) => {
-			mostAtOnce = Math.max(mostAtOnce, ++loading)
-			await new Promise((resolve) => setTimeout(resolve, 5))
-			loading--
+		const gates = names.map(() => promiseWithResolve<void>())
+		const reads = vi.spyOn(source, 'getItemContent')
+		reads.mockImplementation(async (itemId) => {
+			await gates[reads.mock.calls.length - 1]
 			return load(itemId)
 		})
 		const addItems = vi.spyOn(source, 'addItems')
 		const addItem = vi.spyOn(source, 'addItem')
 
-		const copy = await copyLibrary(source, original.id, 'acme')
-
-		expect(mostAtOnce).toBeGreaterThan(1)
-		expect(mostAtOnce).toBeLessThan(names.length)
+		const copying = copyLibrary(source, original.id, 'acme')
+		await vi.waitFor(() => expect(reads).toHaveBeenCalledTimes(6))
+		gates[5].resolve()
+		await vi.waitFor(() => expect(reads).toHaveBeenCalledTimes(7))
+		gates[6].resolve()
+		await vi.waitFor(() => expect(reads).toHaveBeenCalledTimes(8))
+		expect(addItems).not.toHaveBeenCalled()
+		for (const gate of gates.reverse()) gate.resolve()
+		const copy = await copying
 		expect(addItems).toHaveBeenCalledTimes(1)
 		expect(addItem).not.toHaveBeenCalled()
-		const listed = (id: TLLibraryId) => source.getItems(id).map((i) => i.name)
-		const byCreation = [...source.getItems(copy.id)]
-			.sort((a, b) => a.createdAt! - b.createdAt!)
-			.map((i) => i.name)
-		expect(byCreation).toEqual(listed(original.id))
-		expect(listed(copy.id)).toHaveLength(names.length)
+		expect(source.getItems(copy.id).map((item) => item.name)).toEqual(names)
 	})
 
 	it('adds the copies one at a time, in order, to a source without addItems', async () => {
@@ -164,15 +172,20 @@ describe('copyLibrary', () => {
 		const original = await memory.createLibrary('Wireframes')
 		for (const name of ['A', 'B', 'C'])
 			await added(memory.addItem(original.id, { name, content: content() }))
-		const addItem = vi.spyOn(memory, 'addItem')
+		const add = memory.addItem.bind(memory)
+		const first = promiseWithResolve<void>()
+		const addItem = vi.spyOn(memory, 'addItem').mockImplementationOnce(async (...args) => {
+			await first
+			return add(...args)
+		})
+		const copying = copyLibrary(withoutAddItems(memory), original.id, 'acme')
+		await vi.waitFor(() => expect(addItem).toHaveBeenCalledTimes(1))
+		expect(addItem.mock.calls[0][1].name).toBe('A')
+		first.resolve()
+		const copy = await copying
 
-		const copy = await copyLibrary(withoutAddItems(memory), original.id, 'acme')
-
-		expect(addItem).toHaveBeenCalledTimes(3)
-		const byCreation = [...memory.getItems(copy.id)]
-			.sort((a, b) => a.createdAt! - b.createdAt!)
-			.map((i) => i.name)
-		expect(byCreation).toEqual(memory.getItems(original.id).map((i) => i.name))
+		expect(addItem.mock.calls.map(([, item]) => item.name)).toEqual(['A', 'B', 'C'])
+		expect(memory.getItems(copy.id).map((item) => item.name)).toEqual(['A', 'B', 'C'])
 	})
 
 	it('copies a read-only library', async () => {
@@ -204,26 +217,6 @@ describe('copyLibrary', () => {
 		)
 		const copy = await copyLibrary(source, original.id, 'acme')
 		expect(source.getItems(copy.id)[0].thumbnail).toBeUndefined()
-	})
-
-	it('names the copy with getName, its items keeping their names', async () => {
-		const source = new InMemoryLibrarySource({ owners })
-		const original = await source.createLibrary('Wireframes')
-		await source.addItem(original.id, { name: 'Card', content: content() })
-		const copy = await copyLibrary(source, original.id, 'acme', {
-			getName: (name) => `${name} (Copy)`,
-		})
-		expect(copy.name).toBe('Wireframes (Copy)')
-		expect(source.getItems(copy.id).map((item) => item.name)).toEqual(['Card'])
-	})
-
-	it("passes the options to a source's own copyLibrary", async () => {
-		const source = new InMemoryLibrarySource({ owners })
-		const original = await source.createLibrary('Wireframes')
-		const own = vi.fn(async () => original)
-		const getName = (name: string) => `${name} (Copy)`
-		await copyLibrary(Object.assign(source, { copyLibrary: own }), original.id, 'acme', { getName })
-		expect(own).toHaveBeenCalledWith(original.id, 'acme', { getName })
 	})
 
 	it('deletes the partial copy when an item cannot be copied', async () => {

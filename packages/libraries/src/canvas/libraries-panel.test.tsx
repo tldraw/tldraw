@@ -466,6 +466,7 @@ it('asks a source to load the items of unfolded libraries only, and shows none w
 	const container = await renderPanel(source, undefined, [folded.library.id])
 
 	await vi.waitFor(() => expect(source.requested).toEqual([open.library.id]))
+	expect(tileLabels(container)).toEqual([])
 	expect(container.textContent).not.toContain('No items yet.')
 
 	act(() => source.finish(open.library.id))
@@ -520,7 +521,7 @@ it("loads an unfolded library once it scrolls near the panel's view, with one ob
 	}
 })
 
-it("renders a preview only for an item whose tile has come near the panel's view", async () => {
+it("requests preview content only when a tile comes near the panel's view", async () => {
 	const observed = new Map<Element, (entries: Partial<IntersectionObserverEntry>[]) => void>()
 	vi.stubGlobal(
 		'IntersectionObserver',
@@ -1341,14 +1342,20 @@ describe('a burst of changes', () => {
 				expect(container.querySelector('.tlui-libraries-section button[data-state]')).toBeNull()
 			)
 
+			const names = () =>
+				[...container.querySelectorAll('.tlui-libraries-panel__toggle')]
+					.map((el) => el.textContent)
+					.sort()
 			await oneMicrotaskApart(60, (i) => void source.createLibrary(`Library ${i}`))
-			expect(container.querySelector('.tlui-libraries-panel')).not.toBeNull()
+			expect(names()).toEqual(
+				['Icons', ...Array.from({ length: 60 }, (_, i) => `Library ${i}`)].sort()
+			)
 			const libraries = source.getLibraries()
 			await oneMicrotaskApart(
 				libraries.length,
 				(i) => void source.renameLibrary(libraries[i].id, `Renamed ${i}`)
 			)
-			expect(container.querySelector('.tlui-libraries-panel')).not.toBeNull()
+			expect(names()).toEqual(Array.from({ length: 61 }, (_, i) => `Renamed ${i}`).sort())
 		}
 	)
 
@@ -1399,7 +1406,7 @@ describe('the header search', () => {
 		return input
 	}
 
-	it('hands focus back to the search button when cleared with the ✕', async () => {
+	it('returns focus to search when the empty input blurs to the clear button', async () => {
 		const container = await renderPanel(
 			makeSource(InMemoryLibrarySource, [makeLibrary('Shapes', [])])
 		)

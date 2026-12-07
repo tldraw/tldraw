@@ -9,6 +9,7 @@ import {
 	defaultShapeUtils,
 	defaultTools,
 	Editor,
+	getIndices,
 	PageRecordType,
 	TLShapeId,
 } from 'tldraw'
@@ -62,10 +63,22 @@ describe('commentTargetShapeAt', () => {
 
 	it('hits a line shape near its segment', () => {
 		const id = createShapeId()
-		editor.createShape({ id, type: 'line', x: 100, y: 100 })
-
-		const bounds = editor.getShapePageBounds(id)!
-		expect(commentTargetShapeAt(editor, { x: bounds.center.x, y: bounds.center.y })?.id).toBe(id)
+		const [start, end] = getIndices(2)
+		editor.createShape({
+			id,
+			type: 'line',
+			x: 100,
+			y: 100,
+			props: {
+				points: {
+					[start]: { id: start, index: start, x: 0, y: 0 },
+					[end]: { id: end, index: end, x: 200, y: 0 },
+				},
+			},
+		})
+		expect(commentTargetShapeAt(editor, { x: 200, y: 100 })?.id).toBe(id)
+		expect(commentTargetShapeAt(editor, { x: 200, y: 102 })?.id).toBe(id)
+		expect(commentTargetShapeAt(editor, { x: 200, y: 130 })).toBeUndefined()
 	})
 
 	it('hits inside a hollow shape', () => {

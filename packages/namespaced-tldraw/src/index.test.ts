@@ -1,6 +1,6 @@
 import * as tldraw from './index'
 
-it('exports things from tldraw', () => {
+it('exports Tldraw and constructs a Vec at the origin', () => {
 	expect(tldraw).toHaveProperty('Tldraw')
 	expect(new tldraw.Vec()).toMatchObject({ x: 0, y: 0 })
 })

@@ -18,6 +18,12 @@ describe('getThumbnailContext', () => {
 	})
 
 	it('passes the colour mode and network through', () => {
+		expect(getThumbnailContext({ ...base, tileWidth: 102, colorMode: 'light' })).toEqual({
+			colorMode: 'light',
+			width: 128,
+			dpr: 1,
+			networkEffectiveType: '4g',
+		})
 		expect(getThumbnailContext({ ...base, tileWidth: 102, networkEffectiveType: null })).toEqual({
 			colorMode: 'dark',
 			width: 128,
