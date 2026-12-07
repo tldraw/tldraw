@@ -4,6 +4,7 @@ import {
 	Editor,
 	GeoShapeGeoStyle,
 	getIndicesBetween,
+	react,
 	TLPointerEventInfo,
 	TLShapeId,
 	toRichText,
@@ -93,6 +94,12 @@ export interface TLUiToolItem<
 	 * that isn't `readonlyOk` in the same way. Runs reactively, so read editor state or atoms here.
 	 */
 	isAvailable?(editor: Editor): boolean
+	/**
+	 * Whether the tool can be used now. While it returns false, the toolbar and menus show the tool
+	 * as disabled, its shortcut does nothing, and a user who is in the tool goes back to select. Runs
+	 * reactively, so read editor state or atoms here.
+	 */
+	isEnabled?(editor: Editor): boolean
 	meta?: {
 		[key: string]: any
 	}
@@ -395,6 +402,26 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 		return tools
 	}, [overrides, editor, helpers, onToolSelect, trackEvent])
 
+	// A tool can become unavailable or disabled while it is selected, for example when readonly mode
+	// turns on. Leave the tool when that happens, or the user stays in a tool that the toolbar hides
+	// or disables. Only a change counts: code can still select such a tool on purpose.
+	React.useEffect(() => {
+		if (!editor) return
+		let prev: { itemId: string; usable: boolean } | null = null
+		return react('leave an unusable tool', () => {
+			const toolId = editor.getCurrentToolId()
+			// One tool item for each geo style, all on the geo tool
+			const itemId = toolId === 'geo' ? editor.getStyleForNextShape(GeoShapeGeoStyle) : toolId
+			const item = tools[itemId]
+			const usable = !item || (isToolAvailable(editor, item) && isToolEnabled(editor, item))
+			const wasUsable = prev?.itemId === itemId && prev.usable
+			prev = { itemId, usable }
+			if (wasUsable && !usable) {
+				editor.setCurrentTool('select')
+			}
+		})
+	}, [editor, tools])
+
 	return <ToolsContext.Provider value={tools}>{children}</ToolsContext.Provider>
 }
 
@@ -402,6 +429,11 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 export function isToolAvailable(editor: Editor, tool: TLUiToolItem) {
 	if (editor.getIsReadonly() && !tool.readonlyOk) return false
 	return !tool.isAvailable || tool.isAvailable(editor)
+}
+
+/** @internal */
+export function isToolEnabled(editor: Editor, tool: TLUiToolItem) {
+	return !tool.isEnabled || tool.isEnabled(editor)
 }
 
 /** @internal */

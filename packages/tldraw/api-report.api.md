@@ -5984,6 +5984,7 @@ export interface TLUiToolItem<TranslationKey extends string = string, IconType e
     // (undocumented)
     id: string;
     isAvailable?(editor: Editor): boolean;
+    isEnabled?(editor: Editor): boolean;
     kbd?: string;
     // (undocumented)
     label: TranslationKey;

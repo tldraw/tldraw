@@ -29,8 +29,12 @@ describe('tool availability', () => {
 		)
 		expect(button('draw')).not.toBeNull()
 
+		pressD()
+		expect(editor.getCurrentToolId()).toBe('draw')
+
 		act(() => drawAllowed.set(false))
 		expect([button('draw'), button('select')]).toEqual([null, expect.anything()])
+		expect(editor.getCurrentToolId()).toBe('select')
 		pressD()
 		expect(editor.getCurrentToolId()).toBe('select')
 
@@ -45,12 +49,36 @@ describe('tool availability', () => {
 			(onMount) => <Tldraw onMount={onMount} />,
 			{ waitForPatterns: false }
 		)
+		act(() => editor.setCurrentTool('draw'))
 		act(() => editor.updateInstanceState({ isReadonly: true }))
+		expect(editor.getCurrentToolId()).toBe('select')
 		expect([button('draw'), button('select'), button('hand')]).toEqual([
 			null,
 			expect.anything(),
 			expect.anything(),
 		])
+		pressD()
+		expect(editor.getCurrentToolId()).toBe('select')
+	})
+
+	it('disables a tool, ignores its shortcut and leaves it while isEnabled returns false', async () => {
+		const drawAllowed = atom('draw allowed', true)
+		const overrides: TLUiOverrides = {
+			tools(_editor, tools) {
+				tools.draw = { ...tools.draw, isEnabled: () => drawAllowed.get() }
+				return tools
+			},
+		}
+		const { editor } = await renderTldrawComponentWithEditor(
+			(onMount) => <Tldraw onMount={onMount} overrides={overrides} />,
+			{ waitForPatterns: false }
+		)
+		const drawButton = () => button('draw') as HTMLButtonElement
+		pressD()
+		expect([editor.getCurrentToolId(), drawButton().disabled]).toEqual(['draw', false])
+
+		act(() => drawAllowed.set(false))
+		expect([editor.getCurrentToolId(), drawButton().disabled]).toEqual(['select', true])
 		pressD()
 		expect(editor.getCurrentToolId()).toBe('select')
 	})

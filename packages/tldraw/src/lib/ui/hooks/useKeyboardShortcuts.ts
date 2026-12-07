@@ -21,7 +21,7 @@ import { useActions } from '../context/actions'
 import { splitKbd } from '../kbd-utils'
 import { useCommentingEnabled } from './useCommentingEnabled'
 import { useReadonly } from './useReadonly'
-import { isToolAvailable, useTools } from './useTools'
+import { isToolAvailable, isToolEnabled, useTools } from './useTools'
 
 /** @internal */
 export const SKIP_KBDS = [
@@ -92,6 +92,7 @@ export function useKeyboardShortcuts() {
 			register(getHotkeysStringFromKbd(tool.kbd), (event) => {
 				if (areShortcutsDisabled(editor) || !isToolAvailable(editor, tool)) return
 				preventDefault(event)
+				if (!isToolEnabled(editor, tool)) return
 				tool.onSelect('kbd')
 			})
 		}
