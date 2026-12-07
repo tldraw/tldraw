@@ -11,9 +11,11 @@ import {
 	ComputedCache,
 	RecordType,
 	StoreSideEffects,
+	RecordsDiff,
 	StoreSnapshot,
 	UnknownRecord,
 	reverseRecordsDiff,
+	squashRecordDiffs,
 } from '@tldraw/store'
 import {
 	CameraRecordType,
@@ -406,6 +408,12 @@ export class Editor extends EventEmitter<TLEventMap> {
 				this.crash(error)
 			},
 		})
+
+		this.disposables.add(
+			store.addHistoryInterceptor((entry, source) => {
+				if (this._draftMarkId !== null && source === 'user') this._draftChanges.push(entry.changes)
+			})
+		)
 
 		this.snaps = new SnapManager(this)
 
@@ -11133,6 +11141,63 @@ export class Editor extends EventEmitter<TLEventMap> {
 	}
 
 	_flushEventForTick(info: TLEventInfo) {
+		this._handleEventForTick(info)
+		// after the tool has handled the release, so the check sees the drop as well
+		if (this._draftMarkId !== null && !this.inputs.getIsDragging()) this._endDraft()
+		return this
+	}
+
+	private _draftMarkId: string | null = null
+	private _draftChanges: RecordsDiff<TLRecord>[] = []
+	private _draftCheck: ((diff: RecordsDiff<TLRecord>) => boolean) | null = null
+	private readonly _isDrafting = atom('isDrafting', false)
+
+	/**
+	 * Whether the user is in a drag whose changes are a draft. A draft is checked when the drag
+	 * ends; if the check rejects it, the editor rewinds to the drag start and emits
+	 * `'draft-rejected'`.
+	 *
+	 * @public
+	 */
+	getIsDrafting() {
+		return this._isDrafting.get()
+	}
+
+	/**
+	 * Stands in for `onBeforeCommit` from the permissions stack. `true` accepts the draft.
+	 *
+	 * @internal
+	 */
+	_setDraftCheck(check: ((diff: RecordsDiff<TLRecord>) => boolean) | null) {
+		this._draftCheck = check
+	}
+
+	private _startDraft() {
+		// Store listeners (a sync client) must get the changes from before the draft while the
+		// flag is still off, or they would send them as draft changes.
+		this.store._flushHistory()
+		this._draftMarkId = this.markHistoryStoppingPoint('draft')
+		this._draftChanges = []
+		this._isDrafting.set(true)
+	}
+
+	private _endDraft() {
+		const markId = this._draftMarkId!
+		this._draftMarkId = null
+		// Same as in _startDraft: the draft ticks must reach listeners as draft changes.
+		this.store._flushHistory()
+		this._isDrafting.set(false)
+		const changes = this.store.filterChangesByScope(
+			squashRecordDiffs(this._draftChanges),
+			'document'
+		)
+		this._draftChanges = []
+		if (!changes || !this._draftCheck || this._draftCheck(changes)) return
+		this.bailToMark(markId)
+		this.emit('draft-rejected')
+	}
+
+	private _handleEventForTick(info: TLEventInfo) {
 		// prevent us from spamming similar event errors if we're crashed.
 		// todo: replace with new readonly mode?
 		if (this.getCrashingError()) return this
@@ -11543,6 +11608,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 						) {
 							// Start dragging
 							inputs.setIsDragging(true)
+							this._startDraft()
 							this.timers.clearTimeout(this._longPressTimeout)
 						}
 						break

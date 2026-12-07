@@ -404,6 +404,8 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 	/** Separate scheduler instance for network sync operations */
 	private readonly fpsScheduler: FpsScheduler
 
+	private readonly sendUnsentChangesNow: () => void
+
 	/** Send any unsent push requests to the server */
 	private readonly sendUnsentChanges: {
 		(): void
@@ -425,6 +427,12 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 	readonly presenceState: Signal<R | null> | undefined
 	/** @internal */
 	readonly presenceMode: Signal<TLPresenceMode> | undefined
+
+	private readonly isDrafting: Signal<boolean> | undefined
+	// whether `unsentChanges.nextDiff` was made while drafting
+	private unsentDiffIsDraft = false
+	// the server keeps the draft open until a push without the draft flag arrives
+	private lastPushWasDraft = false
 
 	// isOnline is true when we have an open socket connection and we have
 	// established a connection with the server room (i.e. we have received a 'connect' message)
@@ -494,6 +502,8 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 		socket: TLPersistentClientSocket<any, any>
 		presence: Signal<R | null>
 		presenceMode?: Signal<TLPresenceMode>
+		/** Whether the user is drafting (see `Editor.getIsDrafting`). Pushes made while drafting are sent as drafts. */
+		isDrafting?: Signal<boolean>
 		onLoad(self: TLSyncClient<R, S>): void
 		onSyncError(reason: string): void
 		onCustomMessageReceived?: TLCustomMessageHandler
@@ -512,7 +522,7 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 		this.fpsScheduler = new FpsScheduler(COLLABORATIVE_MODE_FPS)
 
 		// Initialize throttled methods after throttle instance is created
-		this.sendUnsentChanges = this.fpsScheduler.fpsThrottle(() => {
+		this.sendUnsentChangesNow = () => {
 			this.debug('sending unsent changes', {
 				isConnectedToRoom: this.isConnectedToRoom,
 				unsentChanges: this.unsentChanges,
@@ -520,7 +530,9 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 			if (!this.isConnectedToRoom || this.store.isPossiblyCorrupted()) {
 				return
 			}
-			if (!this.unsentChanges.nextDiff && !this.unsentChanges.nextPresence) {
+			const draft = this.unsentChanges.nextDiff ? this.unsentDiffIsDraft : this.getIsDrafting()
+			const mustEndDraft = this.lastPushWasDraft && !draft
+			if (!this.unsentChanges.nextDiff && !this.unsentChanges.nextPresence && !mustEndDraft) {
 				return
 			}
 			const diff = this.unsentChanges.nextDiff
@@ -530,7 +542,7 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 				? getPresenceOp<R>(this.lastPushedPresenceState, this.unsentChanges.nextPresence)
 				: undefined
 
-			if (!diff && !presence) {
+			if (!diff && !presence && !mustEndDraft) {
 				return
 			}
 
@@ -540,6 +552,8 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 				diff,
 				presence,
 			}
+			if (draft) pushRequest.draft = true
+			this.lastPushWasDraft = draft
 
 			this.debug('sending push request', pushRequest)
 			this.socket.sendMessage(pushRequest)
@@ -551,7 +565,8 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 			this.pendingPushRequests.push(pushRequest)
 			this.unsentChanges.nextDiff = undefined
 			this.unsentChanges.nextPresence = undefined
-		})
+		}
+		this.sendUnsentChanges = this.fpsScheduler.fpsThrottle(this.sendUnsentChangesNow)
 
 		this.scheduleRebase = this.fpsScheduler.fpsThrottle(this.rebase)
 
@@ -567,6 +582,7 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 
 		this.presenceState = config.presence
 		this.presenceMode = config.presenceMode
+		this.isDrafting = config.isDrafting
 
 		this.disposables.push(
 			// when local 'user' changes are made, send them to the server
@@ -676,6 +692,22 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 			)
 		}
 
+		if (this.isDrafting) {
+			let wasDrafting = false
+			this.disposables.push(
+				react('endDraft', () => {
+					const isDrafting = this.isDrafting!.get()
+					// A release with no changes of its own still has to end the draft on the server,
+					// or the draft stays open (and unchecked) until the next push.
+					if (wasDrafting && !isDrafting) {
+						this.store._flushHistory()
+						this.sendUnsentChanges()
+					}
+					wasDrafting = isDrafting
+				})
+			)
+		}
+
 		// if the socket is already online before this client was instantiated
 		// then we should send a connect message right away
 		if (this.socket.connectionStatus === 'online') {
@@ -720,6 +752,8 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 			})
 		}
 		this.lastPushedPresenceState = null
+		// the server rewinds a draft when the session ends
+		this.lastPushWasDraft = false
 		this.isConnectedToRoom = false
 		this.firstUnansweredPingAt = null
 		this.pendingPushRequests = []
@@ -913,6 +947,10 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 		squashRecordDiffsMutable(this.speculativeChanges, [change])
 		// in offline mode, we only accumulate in speculativeChanges
 		if (!this.isConnectedToRoom) return
+		const draft = this.getIsDrafting()
+		// one push must not mix draft and non-draft changes: the server checks them differently
+		if (this.unsentChanges.nextDiff && this.unsentDiffIsDraft !== draft) this.sendUnsentChangesNow()
+		this.unsentDiffIsDraft = draft
 		if (!this.unsentChanges.nextDiff) {
 			this.unsentChanges.nextDiff = { added: {} as any, updated: {} as any, removed: {} as any }
 		}
@@ -920,6 +958,10 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 		// squash gives nextDiff its own containers and tuples without deep-cloning records
 		squashRecordDiffsMutable(this.unsentChanges.nextDiff, [change])
 		this.sendUnsentChanges()
+	}
+
+	private getIsDrafting() {
+		return this.isDrafting?.__unsafe__getWithoutCapture() ?? false
 	}
 
 	/** Get the target FPS for network operations based on presence mode */

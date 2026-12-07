@@ -440,6 +440,7 @@ export interface TLPushRequest<R extends UnknownRecord> {
     clientClock: number;
     // (undocumented)
     diff?: NetworkDiff<R>;
+    draft?: true;
     // (undocumented)
     presence?: [typeof RecordOpType.Patch, ObjectDiff] | [typeof RecordOpType.Put, R];
     // (undocumented)
@@ -655,6 +656,7 @@ export type TLSqliteRow = Record<string, TLSqliteOutputValue>;
 // @public
 export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>> {
     constructor(config: {
+        isDrafting?: Signal<boolean>;
         didCancel?(): boolean;
         onAfterConnect?(self: TLSyncClient<R, S>, details: {
             isReadonly: boolean;

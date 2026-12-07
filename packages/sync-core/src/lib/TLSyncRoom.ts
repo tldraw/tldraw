@@ -289,6 +289,10 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 
 	readonly presenceStore = new PresenceStore<R>()
 
+	// For each session with an open draft: every record the draft touched, as it was before the
+	// draft (null if the draft created it). See `TLPushRequest.draft`.
+	private readonly draftBases = new Map<string, Map<string, R | null>>()
+
 	private disposables: Array<() => void> = []
 
 	private _isClosed = false
@@ -581,6 +585,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 
 		this.sessions.delete(sessionId)
 		this.clearDebounceTimer(session)
+		this.endDraft(sessionId, null)
 
 		try {
 			if (fatalReason) {
@@ -633,6 +638,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 			requiresLegacyRejection: session.requiresLegacyRejection,
 			supportsStringAppend: session.supportsStringAppend,
 		})
+		this.endDraft(sessionId, null)
 
 		try {
 			session.socket.close()
@@ -1250,6 +1256,8 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 		}
 
 		const legacyAppendMode = !this.getCanEmitStringAppend()
+		// a draft is authorized as a whole when it ends, see `endDraft`
+		const isDraft = !!session && message.draft === true
 
 		interface ActualChanges {
 			diffs: {
@@ -1506,7 +1514,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 								// Per-type authorizer: stamp/veto the write from the session's identity.
 								// Client pushes only; runs inside `stagePut`, on the up-migrated record.
 								let authorize: ((prev: R | null, next: R) => R | null) | undefined
-								if (session && this.authorizeRecord) {
+								if (session && !isDraft && this.authorizeRecord) {
 									const authorizePut = this.authorizerFor(record.typeName)
 									if (authorizePut) {
 										authorize = (prevRec, next) => {
@@ -1542,7 +1550,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 								if (!canWrite(doc.typeName)) continue
 								// Per-type authorizer (update, allow/veto only): runs inside `stagePatch`
 								// on the committed candidate, never on a raw client-version preview.
-								const authorizePatch = session && this.authorizerFor(doc.typeName)
+								const authorizePatch = session && !isDraft && this.authorizerFor(doc.typeName)
 								const authorize = authorizePatch
 									? (prev: R, next: R) => {
 											const result = authorizePatch({
@@ -1578,7 +1586,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 								if (!canWrite(doc.typeName)) continue
 								// Per-type authorizer (delete): veto deletes the session isn't allowed to make,
 								// e.g. deleting someone else's comment. Allow/veto only.
-								const authorizeRemove = session && this.authorizerFor(doc.typeName)
+								const authorizeRemove = session && !isDraft && this.authorizerFor(doc.typeName)
 								if (
 									authorizeRemove &&
 									!authorizeRemove({ session: authSession!, type: 'delete', prev: doc, next: null })
@@ -1597,6 +1605,11 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 								break
 							}
 						}
+					}
+					if (isDraft) {
+						let base = this.draftBases.get(session!.sessionId)
+						if (!base) this.draftBases.set(session!.sessionId, (base = new Map()))
+						for (const change of staged) if (!base.has(change.id)) base.set(change.id, change.prev)
 					}
 					// the whole push is staged and nothing has been written
 					for (let i = 0; i < staged.length; i++) applyChange(txn, docChanges, staged[i])
@@ -1693,6 +1706,74 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 				}
 			})
 		}
+
+		if (session && !isDraft) {
+			this.endDraft(session.sessionId, {
+				sessionId: session.sessionId,
+				isReadonly: session.isReadonly,
+				meta: session.meta,
+			})
+		}
+	}
+
+	/**
+	 * Ends a session's draft. With `authSession` (commit), each drafted record's net change since
+	 * the draft started is authorized; without it (the session ended), every record is rewound.
+	 * A rewound record gets its base value back even if another session changed it during the
+	 * draft: keeping that edit would keep state that was built on the unchecked draft.
+	 */
+	private endDraft(
+		sessionId: string,
+		authSession: { sessionId: string; isReadonly: boolean; meta: SessionMeta } | null
+	) {
+		const base = this.draftBases.get(sessionId)
+		if (!base) return
+		this.draftBases.delete(sessionId)
+
+		const { documentClock, changes } = this.storage.transaction(
+			(txn) => {
+				this.broadcastChanges(txn)
+				for (const [id, prev] of base) {
+					const current = (txn.get(id) as R | undefined) ?? null
+					if (isEqual(prev, current)) continue
+					if (authSession) {
+						const authorize = this.authorizerFor((current ?? prev)!.typeName)
+						if (!authorize) continue
+						const result = !prev
+							? authorize({ session: authSession, type: 'create', prev: null, next: current! })
+							: current
+								? authorize({ session: authSession, type: 'update', prev, next: current })
+								: authorize({ session: authSession, type: 'delete', prev, next: null })
+						if (result) {
+							// a create stores the authorizer's (stamped) record, as a non-draft push does
+							if (!prev && !isEqual(result, current)) {
+								validateRecord(
+									result,
+									assertExists(getOwnProperty(this.schema.types, result.typeName))
+								)
+								txn.set(id, result)
+							}
+							continue
+						}
+						this.log?.warn?.('authorizer vetoed draft', id, 'session:', sessionId)
+					}
+					if (prev) txn.set(id, prev)
+					else txn.delete(id)
+				}
+			},
+			{ id: this.internalTxnId, emitChanges: 'always' }
+		)
+		this.lastDocumentClock = documentClock
+		if (!changes || (Object.keys(changes.puts).length === 0 && changes.deletes.length === 0)) return
+		// to the drafting session too, so that it rebases onto the rewound records
+		this.broadcastPatch(changes)
+		queueMicrotask(() => {
+			try {
+				this.onCommittedChanges?.({ diff: changes, documentClock })
+			} catch (e) {
+				this.log?.error?.('onCommittedChanges threw', e)
+			}
+		})
 	}
 
 	/**

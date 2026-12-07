@@ -1260,7 +1260,7 @@ export class Editor extends EventEmitter<TLEventMap> {
     findShapeAncestor(shape: TLShape | TLShapeId, predicate: (parent: TLShape) => boolean): TLShape | undefined;
     flipShapes(shapes: TLShape[] | TLShapeId[], operation: 'horizontal' | 'vertical'): this;
     // (undocumented)
-    _flushEventForTick(info: TLEventInfo): this | undefined;
+    _flushEventForTick(info: TLEventInfo): this;
     focus({ focusContainer }?: {
         focusContainer?: boolean | undefined;
     }): this;
@@ -1358,6 +1358,7 @@ export class Editor extends EventEmitter<TLEventMap> {
     getInitialMetaForShape(_shape: TLShape): JsonObject;
     getInitialZoom(): number;
     getInstanceState(): TLInstance;
+    getIsDrafting(): boolean;
     // (undocumented)
     getIsFocused(): boolean;
     getIsMounted(): boolean;
@@ -1615,6 +1616,8 @@ export class Editor extends EventEmitter<TLEventMap> {
     setCurrentTheme(id: TLThemeId): this;
     setCurrentTool(id: string, info?: {}): this;
     setCursor(cursor: Partial<TLCursor>): this;
+    // @internal
+    _setDraftCheck(check: ((diff: RecordsDiff<TLRecord>) => boolean) | null): void;
     setEditingShape(shape: null | TLShape | TLShapeId): this;
     setErasingShapes(shapes: TLShape[] | TLShapeId[]): this;
     setFocusedGroup(shape: null | TLGroupShape | TLShapeId): this;
@@ -4175,6 +4178,8 @@ export interface TLEventMap {
     'created-shapes': [TLRecord[]];
     // (undocumented)
     'deleted-shapes': [TLShapeId[]];
+    // (undocumented)
+    'draft-rejected': [];
     // (undocumented)
     'edited-shapes': [TLRecord[]];
     // (undocumented)

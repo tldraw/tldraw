@@ -205,6 +205,12 @@ export interface TLPushRequest<R extends UnknownRecord> {
 	clientClock: number
 	diff?: NetworkDiff<R>
 	presence?: [typeof RecordOpType.Patch, ObjectDiff] | [typeof RecordOpType.Put, R]
+	/**
+	 * Set on each push made while the client is drafting (dragging). The server applies and
+	 * broadcasts a draft push without authorizing it, and authorizes the net change of the draft
+	 * when the session's next push without this flag arrives, or rewinds it if the session ends.
+	 */
+	draft?: true
 }
 
 /**
