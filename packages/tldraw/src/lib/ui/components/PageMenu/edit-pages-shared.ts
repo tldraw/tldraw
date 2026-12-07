@@ -38,7 +38,7 @@ export function canDuplicatePage(editor: Editor, pageId: TLPageId) {
 
 export function canEditPage(editor: Editor, pageId: TLPageId) {
 	const page = editor.getPage(pageId)
-	return !!page && editor.can('edit-pages', { page })
+	return !!page && editor.can('edit-pages', { pages: [page] })
 }
 
 export function canDeletePage(editor: Editor, pageId: TLPageId) {
@@ -46,7 +46,7 @@ export function canDeletePage(editor: Editor, pageId: TLPageId) {
 	return (
 		!!page &&
 		editor.getPages().length > 1 &&
-		editor.can('delete-pages', { page }) &&
+		editor.can('delete-pages', { pages: [page] }) &&
 		editor.can('delete-shapes', { shapes: getPageShapes(editor, pageId) })
 	)
 }

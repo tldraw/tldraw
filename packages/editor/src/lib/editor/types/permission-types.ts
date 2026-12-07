@@ -13,8 +13,8 @@ export interface TLPermissions {
 	'edit-shapes': { shapes: TLShape[] }
 	'delete-shapes': { shapes: TLShape[] }
 	'create-pages': null
-	'edit-pages': { page: TLPage }
-	'delete-pages': { page: TLPage }
+	'edit-pages': { pages: TLPage[] }
+	'delete-pages': { pages: TLPage[] }
 }
 
 /** @public */

@@ -4636,7 +4636,7 @@ export interface TLPermissions {
     };
     // (undocumented)
     'delete-pages': {
-        page: TLPage;
+        pages: TLPage[];
     };
     // (undocumented)
     'delete-shapes': {
@@ -4644,7 +4644,7 @@ export interface TLPermissions {
     };
     // (undocumented)
     'edit-pages': {
-        page: TLPage;
+        pages: TLPage[];
     };
     // (undocumented)
     'edit-shapes': {
