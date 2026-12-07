@@ -28,6 +28,7 @@ import {
 	type LibraryItemPlacer,
 	type TLLibraryItemPlacement,
 } from './place-item'
+import { activeLibraryId, librariesPanelOpen, librariesSearchQuery } from './state'
 import { useLibraryItemDrag, type LibraryItemDragOptions } from './use-item-drag'
 import { useLibraryActions } from './use-library-actions'
 import { useLibraryDrop } from './use-library-drop'
@@ -407,6 +408,41 @@ describe('useSaveSelectionToLibrary', () => {
 		act(() => save().saveSelection(icons.id))
 		await flush()
 		expect(source.getItems(icons.id)).toHaveLength(1)
+	})
+
+	function saveBoxToIcons(source: InMemoryLibrarySource) {
+		const id = createShapeId()
+		editor.createShapes([{ id, type: 'geo', x: 0, y: 0, props: { w: 10, h: 10 } }])
+		editor.select(id)
+		const save = renderHook(() => ({
+			toasts: useToasts().toasts,
+			...useSaveSelectionToLibrary(source),
+		}))
+		act(() => save().saveSelection(icons.id))
+		return save
+	}
+
+	it('brings the library into view with the panel open', async () => {
+		const { source } = await makeSource()
+		librariesPanelOpen.set(editor, true)
+		const save = saveBoxToIcons(source)
+		await flush()
+		expect(save().toasts.get()).toEqual([])
+		expect(activeLibraryId.get(editor)).toBe(icons.id)
+	})
+
+	it('confirms with a toast while the panel is searching, whose Open clears the search', async () => {
+		const { source } = await makeSource()
+		librariesPanelOpen.set(editor, true)
+		librariesSearchQuery.set(editor, 'circle')
+		const save = saveBoxToIcons(source)
+		await flush()
+		const [toast] = save().toasts.get()
+		expect(toast).toMatchObject({ description: 'Added to Icons.' })
+		expect(activeLibraryId.get(editor)).toBeNull()
+		act(() => toast.actions![0].onClick())
+		expect(librariesSearchQuery.get(editor)).toBe('')
+		expect(activeLibraryId.get(editor)).toBe(icons.id)
 	})
 
 	it('does nothing without a selection', async () => {

@@ -254,6 +254,7 @@ function LibrariesPanelContent({
 					getItemProps={getItemProps}
 					placeItem={placeItemOnClick}
 					prepareItemContent={prepareItemContent}
+					dropTarget={dropTarget}
 				/>
 			)
 		}

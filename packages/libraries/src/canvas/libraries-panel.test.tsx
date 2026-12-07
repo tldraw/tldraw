@@ -444,6 +444,15 @@ it('finds an empty library by its name, with its + tile to save into it', async 
 	expect(container.querySelector('[aria-label="Add selection"]')).not.toBeNull()
 })
 
+it('lists search results under libraries a drag can drop on', async () => {
+	const shapes = makeLibrary('Shapes', ['Box'])
+	const container = await renderPanel(makeSource(InMemoryLibrarySource, [shapes]))
+	act(() => librariesSearchQuery.set(panelEditor!, 'box'))
+	await vi.waitFor(() => expect(tileLabels(container)).toEqual(['Box']))
+	const section = container.querySelector<HTMLElement>('.tlui-libraries-section')!
+	expect(section.dataset.libraryId).toBe(shapes.library.id)
+})
+
 it('searches a folded library, and leaves it folded once the search is cleared', async () => {
 	const shapes = makeLibrary('Shapes', ['Box', 'Circle'])
 	const container = await renderPanel(makeSource(InMemoryLibrarySource, [shapes]), undefined, [

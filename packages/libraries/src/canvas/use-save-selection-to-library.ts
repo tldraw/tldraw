@@ -11,8 +11,14 @@ import {
 import type { LibrarySource } from '../lib/LibrarySource'
 import { saveErrorMessages } from '../lib/saveErrorMessages'
 import { createNewLibrary } from './new-library'
+import { normalizeQuery } from './panel-search'
 import { saveShapesToLibrary, type PrepareItemContent } from './save-shapes'
-import { activeLibraryId, librariesPanelOpen, renamingLibraryId } from './state'
+import {
+	activeLibraryId,
+	librariesPanelOpen,
+	librariesSearchQuery,
+	renamingLibraryId,
+} from './state'
 
 const messages = defineMessages({
 	savedTitle: { id: 'libraries.saved.title', defaultMessage: 'Added to library' },
@@ -26,6 +32,7 @@ const messages = defineMessages({
 })
 
 function showLibrary(editor: Editor, libraryId: TLLibraryId) {
+	librariesSearchQuery.set(editor, '')
 	activeLibraryId.set(editor, libraryId)
 	librariesPanelOpen.set(editor, true)
 }
@@ -33,8 +40,9 @@ function showLibrary(editor: Editor, libraryId: TLLibraryId) {
 /** @public */
 export interface SaveSelectionToLibrary {
 	/**
-	 * Saves the selected shapes to a library as one item. With the {@link LibrariesPanel} open, the
-	 * panel brings that library into view; otherwise a toast confirms the save and can open it.
+	 * Saves the selected shapes to a library as one item. With the {@link LibrariesPanel} open and
+	 * not searching, the panel brings that library into view; otherwise a toast confirms the save
+	 * and can open it.
 	 */
 	saveSelection(libraryId: TLLibraryId): void
 	/**
@@ -69,7 +77,9 @@ export function useSaveSelectionToLibrary(
 					severity: 'error',
 				})
 			saveShapesToLibrary(editor, source, libraryId, shapeIds, { prepareItemContent }).then(() => {
-				if (librariesPanelOpen.get(editor)) {
+				// A search may not match the new item, so the panel can't be relied on to show it.
+				const searching = normalizeQuery(librariesSearchQuery.get(editor)) !== ''
+				if (librariesPanelOpen.get(editor) && !searching) {
 					activeLibraryId.set(editor, libraryId)
 					return
 				}
