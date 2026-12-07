@@ -1295,6 +1295,68 @@ describe('Snap-next-to behavior', () => {
 		expect(pointLines).toHaveLength(3)
 	})
 
+	it('stops an equal-spacing guide when the next shape only touches the shared range', () => {
+		editor.createShapes([
+			box(ids.boxX, 0, 50),
+			box(ids.box1, 50, 0, 10, 20),
+			box(ids.box2, 100, 0, 10, 20),
+			box(ids.line1, 150, 0),
+		])
+
+		editor.pointerDown(5, 55, ids.boxX).pointerMove(6, 15, { ctrlKey: true })
+
+		expect(editor.getShape(ids.boxX)).toMatchObject({ x: 0, y: 10 })
+		const { gapLines } = getGapAndPointLines(editor.snaps.getIndicators())
+		expect(gapLines).toHaveLength(1)
+		expect(gapLines[0].gaps.map((gap) => gap.startEdge[0].x)).toEqual([10, 60])
+	})
+
+	it('extends an equal-spacing guide through a horizontal line', () => {
+		editor.createShapes([
+			box(ids.boxX, 0, 50),
+			box(ids.box1, 50, 0),
+			{
+				id: ids.line1,
+				type: 'line',
+				x: 100,
+				y: 5,
+				props: {
+					points: {
+						a1: { id: 'a1', index: 'a1' as IndexKey, x: 0, y: 0 },
+						a2: { id: 'a2', index: 'a2' as IndexKey, x: 10, y: 0 },
+					},
+				},
+			},
+			box(ids.box2, 150, 0),
+		])
+
+		editor.pointerDown(5, 55, ids.boxX).pointerMove(6, 5, { ctrlKey: true })
+
+		const { gapLines } = getGapAndPointLines(editor.snaps.getIndicators())
+		expect(gapLines).toHaveLength(1)
+		expect(gapLines[0].gaps.map((gap) => gap.startEdge[0].x)).toEqual([10, 60, 110])
+	})
+
+	it('keeps gaps reachable by a wider path without repeating shared gaps', () => {
+		editor.createShapes([
+			box(ids.boxX, 0, 50, 10, 20),
+			box(ids.box1, 50, 0, 10, 20),
+			box(ids.box2, 100, 0, 10, 20),
+			box(ids.line1, 150, 0),
+			box(ids.boxD, 150, 0, 10, 20),
+			box(ids.boxE, 200, 0, 10, 20),
+			box(ids.boxF, 250, 0),
+			box(ids.boxG, 250, 10),
+		])
+
+		editor.pointerDown(5, 55, ids.boxX).pointerMove(6, 5, { ctrlKey: true })
+
+		const { gapLines } = getGapAndPointLines(editor.snaps.getIndicators())
+		expect(gapLines).toHaveLength(1)
+		const lastGaps = gapLines[0].gaps.filter((gap) => gap.startEdge[0].x === 210)
+		expect(lastGaps.map((gap) => gap.endEdge[0].y).sort((a, b) => a - b)).toEqual([0, 10])
+	})
+
 	it('snaps a shape to the right of two others, matching the gap size', () => {
 		//                             ┌───┐
 		//                             │ X │

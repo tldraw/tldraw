@@ -72,7 +72,12 @@ export class SnapManager {
 		const collectSnappableShapesFromParent = (parentId: TLParentId) => {
 			if (isShapeId(parentId)) {
 				const parent = editor.getShape(parentId)
-				if (parent && editor.isShapeFrameLike(parent) && !editor.isShapeHidden(parent)) {
+				if (
+					parent &&
+					editor.isShapeFrameLike(parent) &&
+					!editor.isShapeHidden(parent) &&
+					editor.getShapeUtil(parent).canSnap(parent)
+				) {
 					snappableShapes.add(parentId)
 				}
 			}
