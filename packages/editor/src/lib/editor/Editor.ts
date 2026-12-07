@@ -1077,6 +1077,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 						// Only the document changes go back. Inputs and the tool's state are kept:
 						// states can't be un-entered, and the pointer really did move.
 						revert(diff)
+						this.history._revertTransaction()
 						// Emitted after the operation: a listener that writes would join it.
 						queueMicrotask(() => {
 							if (this.isDisposed) {
