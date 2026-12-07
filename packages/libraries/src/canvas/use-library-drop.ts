@@ -1,5 +1,6 @@
 import { useCallback, useEffect } from 'react'
 import {
+	useAtom,
 	useEditor,
 	useValue,
 	type TLEventInfo,
@@ -8,9 +9,9 @@ import {
 	type VecLike,
 } from 'tldraw'
 import type { LibrarySource } from '../lib/LibrarySource'
-import { getLibraryDropTarget, type LibraryDropSection } from './library-drop-target'
+import { contains, getLibraryDropTarget, type LibraryDropSection } from './library-drop-target'
 import type { PrepareItemContent } from './save-shapes'
-import { collapsedLibraryIds, draggingLibraryItem } from './state'
+import { draggingLibraryItem } from './state'
 import { useSaveSelectionToLibrary } from './use-save-selection-to-library'
 
 const isRelease = (info: TLEventInfo): info is TLPointerEventInfo =>
@@ -30,6 +31,8 @@ export function useLibraryDrop(
 ) {
 	const editor = useEditor()
 	const { saveSelection } = useSaveSelectionToLibrary(source, prepareItemContent)
+	// Scrolling the list moves sections under a still pointer, which changes no input.
+	const scrolls = useAtom('library drop scrolls', 0)
 
 	const getTargetAt = useCallback(
 		(point: VecLike) => {
@@ -37,7 +40,10 @@ export function useLibraryDrop(
 			if (!editor.isIn('select.translating') || draggingLibraryItem.get(editor)) return undefined
 			const list = panel.querySelector('.tlui-libraries-sections')
 			if (!list) return undefined
-			const collapsed = collapsedLibraryIds.get(editor)
+			// Reading rects forces layout on every move of every drag, so read the sections' only
+			// when the pointer is over the list.
+			const listRect = list.getBoundingClientRect()
+			if (!contains(listRect, point)) return undefined
 			const sections = Array.from(
 				list.querySelectorAll<HTMLElement>('.tlui-libraries-section[data-library-id]'),
 				(element): LibraryDropSection => {
@@ -45,11 +51,11 @@ export function useLibraryDrop(
 					return {
 						libraryId,
 						rect: element.getBoundingClientRect(),
-						accepts: !collapsed.includes(libraryId) && source.can('addItem', libraryId),
+						accepts: source.can('addItem', libraryId),
 					}
 				}
 			)
-			return getLibraryDropTarget(point, list.getBoundingClientRect(), sections)
+			return getLibraryDropTarget(point, listRect, sections)
 		},
 		[editor, source, panel]
 	)
@@ -57,12 +63,21 @@ export function useLibraryDrop(
 	const target = useValue(
 		'library drop target',
 		() => {
+			scrolls.get()
 			const { x, y } = editor.inputs.getCurrentScreenPoint()
 			const screenBounds = editor.getViewportScreenBounds()
 			return getTargetAt({ x: x + screenBounds.x, y: y + screenBounds.y })
 		},
-		[editor, getTargetAt]
+		[editor, getTargetAt, scrolls]
 	)
+
+	useEffect(() => {
+		if (!panel) return
+		const onScroll = () => scrolls.update((n) => n + 1)
+		// Scroll events don't bubble, so a capturing listener on the panel hears the list's.
+		panel.addEventListener('scroll', onScroll, { capture: true, passive: true })
+		return () => panel.removeEventListener('scroll', onScroll, { capture: true })
+	}, [panel, scrolls])
 
 	useEffect(() => {
 		let dropOn: TLLibraryId | undefined

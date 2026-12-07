@@ -13,8 +13,9 @@ export interface LibraryDropSection {
 	accepts: boolean
 }
 
-const contains = ({ left, top, right, bottom }: ClientRect, { x, y }: VecLike) =>
-	x >= left && x <= right && y >= top && y <= bottom
+export function contains({ left, top, right, bottom }: ClientRect, { x, y }: VecLike) {
+	return x >= left && x <= right && y >= top && y <= bottom
+}
 
 /**
  * The library whose section is under `point`, if that library takes new items. `listRect` is the
