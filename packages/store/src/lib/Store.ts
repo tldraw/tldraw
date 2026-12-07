@@ -1304,12 +1304,14 @@ export class Store<R extends UnknownRecord = UnknownRecord, Props = unknown> {
 	createCache<Result, Record extends R = R>(
 		create: (id: IdOf<Record>, recordSignal: Signal<R>) => Signal<Result>
 	) {
-		const cache = new WeakCache<Atom<any>, Signal<Result>>()
+		// A dormant computed can retain a deleted record's atom until its next read.
+		// Keying by the map entry lets the cached signal be collected in the meantime.
+		const cache = new WeakCache<{ readonly atom: Signal<unknown> }, Signal<Result>>()
 		return {
 			get: (id: IdOf<Record>) => {
-				const atom = this.records.getAtom(id)
-				if (!atom) return undefined
-				return cache.get(atom, () => create(id, atom as Signal<R>)).get()
+				const entry = this.records.getEntry(id)
+				if (!entry) return undefined
+				return cache.get(entry, ({ atom }) => create(id, atom as Signal<R>)).get()
 			},
 		}
 	}

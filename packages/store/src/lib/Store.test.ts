@@ -1,4 +1,5 @@
-import { react } from '@tldraw/state'
+import { queryObjects } from 'node:v8'
+import { computed, react, transact, transaction } from '@tldraw/state'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BaseRecord, RecordId } from './BaseRecord'
 import { createMigrationSequence } from './migrate'
@@ -911,5 +912,71 @@ describe('computed caches after deletion (CC)', () => {
 		store.remove([author.id])
 		store.put([{ ...author, name: 'Pen name', isPseudonym: true }])
 		expect(seen.at(-1)).toBe('Pen name')
+	})
+
+	it('releases a cached value even when a dormant reader retains the deleted record signal', () => {
+		class CachedValue {}
+		const author = Author.create({ name: 'A' })
+		store.put([author])
+		const reader = computed('author', () => store.get(author.id))
+		reader.get()
+		const cache = store.createComputedCache('value', () => new CachedValue())
+		cache.get(author.id)
+
+		// queryObjects forces a full GC. Keep the reader and cache alive without
+		// refreshing the reader’s dependencies until after the second collection.
+		expect(queryObjects(CachedValue)).toBe(1)
+		store.remove([author.id])
+		expect(queryObjects(CachedValue)).toBe(0)
+		expect(reader.get()).toBeUndefined()
+		expect(cache.get(author.id)).toBeUndefined()
+	})
+
+	it('[CC5] restores the original cache on rollback and creates a new one on reinsertion', () => {
+		const author = Author.create({ name: 'A' })
+		store.put([author])
+		let created = 0
+		const cache = store.createCache((_id, signal) => {
+			created++
+			return signal
+		})
+		expect(cache.get(author.id)).toEqual(author)
+
+		transaction((rollback) => {
+			store.remove([author.id])
+			store.put([{ ...author, name: 'B' }])
+			expect(cache.get(author.id)).toEqual({ ...author, name: 'B' })
+			rollback()
+		})
+
+		expect(cache.get(author.id)).toEqual(author)
+		expect(created).toBe(2)
+		store.remove([author.id])
+		store.put([author])
+		expect(cache.get(author.id)).toEqual(author)
+		expect(created).toBe(3)
+	})
+
+	it('[CC6] updates independent caches when a record is replaced in one transaction', () => {
+		const author = Author.create({ name: 'A' })
+		store.put([author])
+		const names = store.createComputedCache('names', (record: Author) => record.name)
+		const lengths = store.createComputedCache('lengths', (record: Author) => record.name.length)
+		const seen: [string | undefined, number | undefined][] = []
+		const stop = react('reader', () => seen.push([names.get(author.id), lengths.get(author.id)]))
+		try {
+			transact(() => {
+				store.remove([author.id])
+				store.put([{ ...author, name: 'BB' }])
+			})
+			store.put([{ ...author, name: 'CCC' }])
+			expect(seen).toEqual([
+				['A', 1],
+				['BB', 2],
+				['CCC', 3],
+			])
+		} finally {
+			stop()
+		}
 	})
 })

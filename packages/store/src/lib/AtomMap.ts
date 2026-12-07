@@ -7,7 +7,7 @@ import { emptyMap, ImmutableMap } from './ImmutableMap'
  * @public
  */
 export class AtomMap<K, V> implements Map<K, V> {
-	private atoms: Atom<ImmutableMap<K, Atom<V | UNINITIALIZED>>>
+	private atoms: Atom<ImmutableMap<K, { readonly atom: Atom<V | UNINITIALIZED> }>>
 
 	/**
 	 * Creates a new AtomMap instance.
@@ -28,11 +28,11 @@ export class AtomMap<K, V> implements Map<K, V> {
 		private readonly name: string,
 		entries?: Iterable<readonly [K, V]>
 	) {
-		let atoms = emptyMap<K, Atom<V>>()
+		let atoms = emptyMap<K, { readonly atom: Atom<V | UNINITIALIZED> }>()
 		if (entries) {
 			atoms = atoms.withMutations((atoms) => {
 				for (const [k, v] of entries) {
-					atoms.set(k, atom(`${name}:${String(k)}`, v))
+					atoms.set(k, { atom: atom(`${name}:${String(k)}`, v) })
 				}
 			})
 		}
@@ -47,13 +47,23 @@ export class AtomMap<K, V> implements Map<K, V> {
 	 * @internal
 	 */
 	getAtom(key: K): Atom<V | UNINITIALIZED> | undefined {
-		const valueAtom = this.atoms.__unsafe__getWithoutCapture().get(key)
-		if (!valueAtom) {
+		return this.getEntry(key)?.atom
+	}
+
+	/**
+	 * The entry survives updates and transaction rollbacks. Deleting and reinserting
+	 * the same key creates a new entry.
+	 *
+	 * @internal
+	 */
+	getEntry(key: K) {
+		const entry = this.atoms.__unsafe__getWithoutCapture().get(key)
+		if (!entry) {
 			// if the value is missing, we want to track whether it's in the present keys set
 			this.atoms.get()
 			return undefined
 		}
-		return valueAtom
+		return entry
 	}
 
 	/**
@@ -90,7 +100,7 @@ export class AtomMap<K, V> implements Map<K, V> {
 	 * ```
 	 */
 	__unsafe__getWithoutCapture(key: K): V | undefined {
-		const valueAtom = this.atoms.__unsafe__getWithoutCapture().get(key)
+		const valueAtom = this.atoms.__unsafe__getWithoutCapture().get(key)?.atom
 		if (!valueAtom) return undefined
 		const value = valueAtom.__unsafe__getWithoutCapture()
 		assert(value !== UNINITIALIZED)
@@ -133,7 +143,7 @@ export class AtomMap<K, V> implements Map<K, V> {
 	 * ```
 	 */
 	__unsafe__hasWithoutCapture(key: K): boolean {
-		const valueAtom = this.atoms.__unsafe__getWithoutCapture().get(key)
+		const valueAtom = this.atoms.__unsafe__getWithoutCapture().get(key)?.atom
 		if (!valueAtom) return false
 		assert(valueAtom.__unsafe__getWithoutCapture() !== UNINITIALIZED)
 		return true
@@ -153,12 +163,12 @@ export class AtomMap<K, V> implements Map<K, V> {
 	 * ```
 	 */
 	set(key: K, value: V) {
-		const existingAtom = this.atoms.__unsafe__getWithoutCapture().get(key)
+		const existingAtom = this.atoms.__unsafe__getWithoutCapture().get(key)?.atom
 		if (existingAtom) {
 			existingAtom.set(value)
 		} else {
 			this.atoms.update((atoms) => {
-				return atoms.set(key, atom(`${this.name}:${String(key)}`, value))
+				return atoms.set(key, { atom: atom(`${this.name}:${String(key)}`, value) })
 			})
 		}
 		return this
@@ -222,7 +232,7 @@ export class AtomMap<K, V> implements Map<K, V> {
 	 * ```
 	 */
 	update(key: K, updater: (value: V) => V) {
-		const valueAtom = this.atoms.__unsafe__getWithoutCapture().get(key)
+		const valueAtom = this.atoms.__unsafe__getWithoutCapture().get(key)?.atom
 		if (!valueAtom) {
 			throw new Error(`AtomMap: key ${key} not found`)
 		}
@@ -245,7 +255,7 @@ export class AtomMap<K, V> implements Map<K, V> {
 	 * ```
 	 */
 	delete(key: K) {
-		const valueAtom = this.atoms.__unsafe__getWithoutCapture().get(key)
+		const valueAtom = this.atoms.__unsafe__getWithoutCapture().get(key)?.atom
 		if (!valueAtom) {
 			return false
 		}
@@ -277,7 +287,7 @@ export class AtomMap<K, V> implements Map<K, V> {
 			const deleted: [K, V][] = []
 			const newAtoms = this.atoms.__unsafe__getWithoutCapture().withMutations((atoms) => {
 				for (const key of keys) {
-					const valueAtom = atoms.get(key)
+					const valueAtom = atoms.get(key)?.atom
 					if (!valueAtom) continue
 					const oldValue = valueAtom.__unsafe__getWithoutCapture()
 					assert(oldValue !== UNINITIALIZED)
@@ -310,7 +320,7 @@ export class AtomMap<K, V> implements Map<K, V> {
 	 */
 	clear() {
 		return transact(() => {
-			for (const valueAtom of this.atoms.__unsafe__getWithoutCapture().values()) {
+			for (const { atom: valueAtom } of this.atoms.__unsafe__getWithoutCapture().values()) {
 				valueAtom.set(UNINITIALIZED)
 			}
 			this.atoms.set(emptyMap())
@@ -332,7 +342,7 @@ export class AtomMap<K, V> implements Map<K, V> {
 	 * ```
 	 */
 	*entries(): Generator<[K, V], undefined, unknown> {
-		for (const [key, valueAtom] of this.atoms.get()) {
+		for (const [key, { atom: valueAtom }] of this.atoms.get()) {
 			const value = valueAtom.get()
 			// The key set is a snapshot taken when iteration started, so a key deleted mid-iteration
 			// still appears in it; skip it, as `Map` skips entries deleted before they are visited.
@@ -356,7 +366,7 @@ export class AtomMap<K, V> implements Map<K, V> {
 	 * ```
 	 */
 	*keys(): Generator<K, undefined, unknown> {
-		for (const [key, valueAtom] of this.atoms.get()) {
+		for (const [key, { atom: valueAtom }] of this.atoms.get()) {
 			// see entries(): skip keys deleted mid-iteration
 			if (valueAtom.__unsafe__getWithoutCapture() === UNINITIALIZED) continue
 			yield key
@@ -378,7 +388,7 @@ export class AtomMap<K, V> implements Map<K, V> {
 	 * ```
 	 */
 	*values(): Generator<V, undefined, unknown> {
-		for (const valueAtom of this.atoms.get().values()) {
+		for (const { atom: valueAtom } of this.atoms.get().values()) {
 			const value = valueAtom.get()
 			// see entries(): skip keys deleted mid-iteration
 			if (value === UNINITIALIZED) continue

@@ -29,6 +29,10 @@ export class AtomMap<K, V> implements Map<K, V> {
     get(key: K): undefined | V;
     // @internal
     getAtom(key: K): Atom<UNINITIALIZED | V> | undefined;
+    // @internal
+    getEntry(key: K): {
+        readonly atom: Atom<UNINITIALIZED | V>;
+    } | undefined;
     getOrInsert(key: K, defaultValue: V): V;
     getOrInsertComputed(key: K, callback: (key: K) => V): V;
     has(key: K): boolean;
