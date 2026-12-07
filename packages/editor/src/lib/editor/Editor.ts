@@ -2441,25 +2441,13 @@ export class Editor extends EventEmitter<TLEventMap> {
 
 		const rows: Array<typeof shapesWithCenters> = []
 
-		// First, group shapes into rows based on y-coordinates.
+		// Centers are sorted by y, so every earlier row is at least as far away as the last one.
 		for (const shapeWithCenter of shapesWithCenters) {
-			let rowIndex = -1
-			for (let i = rows.length - 1; i >= 0; i--) {
-				const row = rows[i]
-				const lastShapeInRow = row[row.length - 1]
-
-				// If the shape is close enough vertically to the last shape in this row.
-				if (Math.abs(shapeWithCenter.center.y - lastShapeInRow.center.y) < ROW_THRESHOLD) {
-					rowIndex = i
-					break
-				}
-			}
-
-			// If no suitable row found, create a new row.
-			if (rowIndex === -1) {
-				rows.push([shapeWithCenter])
+			const row = last(rows)
+			if (row && shapeWithCenter.center.y - last(row)!.center.y < ROW_THRESHOLD) {
+				row.push(shapeWithCenter)
 			} else {
-				rows[rowIndex].push(shapeWithCenter)
+				rows.push([shapeWithCenter])
 			}
 		}
 
