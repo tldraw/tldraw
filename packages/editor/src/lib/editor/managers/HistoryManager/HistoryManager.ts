@@ -1,4 +1,10 @@
-import { atom, EMPTY_ARRAY, onTransactionAbort, transact } from '@tldraw/state'
+import {
+	atom,
+	EMPTY_ARRAY,
+	getValueBeforeTransaction,
+	onTransactionAbort,
+	transact,
+} from '@tldraw/state'
 import {
 	createEmptyRecordsDiff,
 	isRecordsDiffEmpty,
@@ -131,68 +137,71 @@ export class HistoryManager<R extends UnknownRecord> {
 		this.state = HistoryRecorderState.Paused
 		this._isReplaying = true
 		try {
-			let { undos, redos } = this.stacks.get()
+			// One transaction: a commit check that rejects the records must find the stacks unmoved.
+			transact(() => {
+				let { undos, redos } = this.stacks.get()
 
-			// start by collecting the pending diff (everything since the last mark).
-			// we'll accumulate the diff to undo in this variable so we can apply it atomically.
-			const pendingDiff = this.pendingDiff.clear()
-			const isPendingDiffEmpty = isRecordsDiffEmpty(pendingDiff)
-			const diffToUndo = reverseRecordsDiff(pendingDiff)
+				// start by collecting the pending diff (everything since the last mark).
+				// we'll accumulate the diff to undo in this variable so we can apply it atomically.
+				const pendingDiff = this.pendingDiff.clear()
+				const isPendingDiffEmpty = isRecordsDiffEmpty(pendingDiff)
+				const diffToUndo = reverseRecordsDiff(pendingDiff)
 
-			if (pushToRedoStack && !isPendingDiffEmpty) {
-				redos = redos.push({ type: 'diff', diff: pendingDiff })
-			}
+				if (pushToRedoStack && !isPendingDiffEmpty) {
+					redos = redos.push({ type: 'diff', diff: pendingDiff })
+				}
 
-			let didFindMark = false
-			if (isPendingDiffEmpty) {
-				// if nothing has happened since the last mark, pop any intermediate marks off the stack
-				while (undos.head?.type === 'stop') {
-					const mark = undos.head
-					undos = undos.tail
-					if (pushToRedoStack) {
-						redos = redos.push(mark)
-					}
-					if (mark.id === toMark) {
-						didFindMark = true
-						break
+				let didFindMark = false
+				if (isPendingDiffEmpty) {
+					// if nothing has happened since the last mark, pop any intermediate marks off the stack
+					while (undos.head?.type === 'stop') {
+						const mark = undos.head
+						undos = undos.tail
+						if (pushToRedoStack) {
+							redos = redos.push(mark)
+						}
+						if (mark.id === toMark) {
+							didFindMark = true
+							break
+						}
 					}
 				}
-			}
 
-			if (!didFindMark) {
-				loop: while (undos.head) {
-					const undo = undos.head
-					undos = undos.tail
+				if (!didFindMark) {
+					loop: while (undos.head) {
+						const undo = undos.head
+						undos = undos.tail
 
-					if (pushToRedoStack) {
-						redos = redos.push(undo)
-					}
+						if (pushToRedoStack) {
+							redos = redos.push(undo)
+						}
 
-					switch (undo.type) {
-						case 'diff':
-							squashRecordDiffsMutable(diffToUndo, [reverseRecordsDiff(undo.diff)])
-							break
-						case 'stop':
-							if (!toMark) break loop
-							if (undo.id === toMark) {
-								didFindMark = true
-								break loop
-							}
-							break
-						default:
-							exhaustiveSwitchError(undo)
+						switch (undo.type) {
+							case 'diff':
+								squashRecordDiffsMutable(diffToUndo, [reverseRecordsDiff(undo.diff)])
+								break
+							case 'stop':
+								if (!toMark) break loop
+								if (undo.id === toMark) {
+									didFindMark = true
+									break loop
+								}
+								break
+							default:
+								exhaustiveSwitchError(undo)
+						}
 					}
 				}
-			}
 
-			if (!didFindMark && toMark) {
-				// we didn't find the mark we were looking for — restore state and bail
-				this.pendingDiff.restore(pendingDiff)
-				return this
-			}
-			this.store.applyDiff(diffToUndo, { ignoreEphemeralKeys: true })
-			this.store.ensureStoreIsUsable()
-			this.stacks.set({ undos, redos })
+				if (!didFindMark && toMark) {
+					// we didn't find the mark we were looking for — restore state and bail
+					this.pendingDiff.restore(pendingDiff)
+					return
+				}
+				this.store.applyDiff(diffToUndo, { ignoreEphemeralKeys: true })
+				this.store.ensureStoreIsUsable()
+				this.stacks.set({ undos, redos })
+			})
 		} finally {
 			this._isReplaying = previousIsReplaying
 			this.state = previousState
@@ -213,42 +222,54 @@ export class HistoryManager<R extends UnknownRecord> {
 		this.state = HistoryRecorderState.Paused
 		this._isReplaying = true
 		try {
-			this.flushPendingDiff()
+			transact(() => {
+				this.flushPendingDiff()
 
-			let { undos, redos } = this.stacks.get()
-			if (redos.length === 0) {
-				return this
-			}
-
-			// ignore any intermediate marks - this should take us to the first `diff` entry
-			while (redos.head?.type === 'stop') {
-				undos = undos.push(redos.head)
-				redos = redos.tail
-			}
-
-			// accumulate diffs to be redone so they can be applied atomically
-			const diffToRedo = createEmptyRecordsDiff<R>()
-
-			while (redos.head) {
-				const redo = redos.head
-				undos = undos.push(redo)
-				redos = redos.tail
-
-				if (redo.type === 'diff') {
-					squashRecordDiffsMutable(diffToRedo, [redo.diff])
-				} else {
-					break
+				let { undos, redos } = this.stacks.get()
+				if (redos.length === 0) {
+					return
 				}
-			}
-			this.store.applyDiff(diffToRedo, { ignoreEphemeralKeys: true })
-			this.store.ensureStoreIsUsable()
-			this.stacks.set({ undos, redos })
+
+				// ignore any intermediate marks - this should take us to the first `diff` entry
+				while (redos.head?.type === 'stop') {
+					undos = undos.push(redos.head)
+					redos = redos.tail
+				}
+
+				// accumulate diffs to be redone so they can be applied atomically
+				const diffToRedo = createEmptyRecordsDiff<R>()
+
+				while (redos.head) {
+					const redo = redos.head
+					undos = undos.push(redo)
+					redos = redos.tail
+
+					if (redo.type === 'diff') {
+						squashRecordDiffsMutable(diffToRedo, [redo.diff])
+					} else {
+						break
+					}
+				}
+				this.store.applyDiff(diffToRedo, { ignoreEphemeralKeys: true })
+				this.store.ensureStoreIsUsable()
+				this.stacks.set({ undos, redos })
+			})
 		} finally {
 			this._isReplaying = previousIsReplaying
 			this.state = previousState
 		}
 
 		return this
+	}
+
+	/**
+	 * Puts the undo and redo stacks back to what they were before the open transaction.
+	 *
+	 * @internal
+	 */
+	_revertTransaction() {
+		this.pendingDiff.revertTransaction()
+		this.stacks.set(getValueBeforeTransaction(this.stacks))
 	}
 
 	bail() {
@@ -368,10 +389,34 @@ class PendingDiff<R extends UnknownRecord> {
 		const previousMayHaveAdded = this.mayHaveAdded
 		this.diff = diff
 		this.mayHaveAdded = mayHaveAdded
-		onTransactionAbort(() => {
+		this.registerUndo(() => {
 			this.diff = previous
 			this.mayHaveAdded = previousMayHaveAdded
 		})
+	}
+
+	// The undos of the open transaction's writes, newest first, for `revertTransaction`. Each
+	// transaction starts its own: the atom still has its value from before the transaction until
+	// the first write.
+	private undoLog = atom<Stack<() => void>>('PendingDiff.undoLog', stack())
+
+	registerUndo(undo: () => void) {
+		onTransactionAbort(undo)
+		const log = this.undoLog.__unsafe__getWithoutCapture()
+		const isFirstInTransaction = getValueBeforeTransaction(this.undoLog) === log
+		this.undoLog.set((isFirstInTransaction ? stack<() => void>() : log).push(undo))
+	}
+
+	/** Puts back what this held before the open transaction, and leaves the transaction open. */
+	revertTransaction() {
+		let log = this.undoLog.__unsafe__getWithoutCapture()
+		if (getValueBeforeTransaction(this.undoLog) === log) return
+		while (log.head) {
+			log.head()
+			log = log.tail
+		}
+		this.undoLog.set(stack())
+		this.isEmptyAtom.set(getValueBeforeTransaction(this.isEmptyAtom))
 	}
 
 	isEmpty() {
@@ -380,7 +425,7 @@ class PendingDiff<R extends UnknownRecord> {
 
 	apply(diff: RecordsDiff<R>) {
 		const hasAdded = hasAnyKey(diff.added)
-		undoSquashOnAbort(this.diff, diff, this.mayHaveAdded)
+		registerSquashUndo(this.diff, diff, this.mayHaveAdded, this)
 		if (hasAdded) this.mayHaveAdded = true
 		squashRecordDiffsMutable(this.diff, [diff])
 		// Recomputing emptiness from the accumulated diff is O(N) (for-in over a
@@ -402,10 +447,11 @@ class PendingDiff<R extends UnknownRecord> {
 
 // Squashing `incoming` into `target` only touches the records `incoming` names, so keeping what
 // `target` held for those is enough to undo it. Kept flat: this runs on every store change.
-function undoSquashOnAbort<R extends UnknownRecord>(
+function registerSquashUndo<R extends UnknownRecord>(
 	target: RecordsDiff<R>,
 	incoming: RecordsDiff<R>,
-	targetMayHaveAdded: boolean
+	targetMayHaveAdded: boolean,
+	pending: PendingDiff<R>
 ) {
 	// [tuple, to]: an update of a record that has an `updated` tuple and no `added` entry only
 	// overwrites the tuple's `to`, in place. This is every record on every tick of a drag.
@@ -427,7 +473,7 @@ function undoSquashOnAbort<R extends UnknownRecord>(
 	for (const id in incoming.removed) keep(id as R['id'])
 	if (overwritten.length === 0 && moved.length === 0) return
 
-	onTransactionAbort(() => {
+	pending.registerUndo(() => {
 		for (let i = moved.length - 4; i >= 0; i -= 4) {
 			const id = moved[i] as R['id']
 			setOrDelete(target.added, id, moved[i + 1] as R | undefined)

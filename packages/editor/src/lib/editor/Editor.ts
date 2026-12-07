@@ -3,6 +3,7 @@ import {
 	EMPTY_ARRAY,
 	atom,
 	computed,
+	getValueBeforeTransaction,
 	react,
 	transact,
 	unsafe__withoutCapture,
@@ -12,6 +13,7 @@ import {
 	RecordType,
 	StoreSideEffects,
 	StoreSnapshot,
+	RecordsDiff,
 	UnknownRecord,
 	reverseRecordsDiff,
 } from '@tldraw/store'
@@ -1059,19 +1061,22 @@ export class Editor extends EventEmitter<TLEventMap> {
 			)
 		}
 
+		let rejectedUser: TLUser | null = null
 		this.disposables.add(
 			react('sync current user record', () => {
 				const user = this.store.props.users.currentUser.get()
-				if (user) {
-					this._ensureUserRecord(user)
-				}
+				// A commit check that rejects the write puts the record back, which runs this
+				// again: without the second test it would write the same user without end.
+				if (!user || user === rejectedUser) return
+				this._ensureUserRecord(user)
+				rejectedUser = this._hasUserRecord(user) ? null : user
 			})
 		)
 
 		const { onBeforeCommit } = this.store.props
 		if (onBeforeCommit) {
 			this.disposables.add(
-				this.store.onBeforeCommit((changes, rollback) => {
+				this.store.onBeforeCommit((changes, revert) => {
 					const diff = this.store.filterChangesByScope(changes, 'document')
 					if (!diff) {
 						return
@@ -1091,9 +1096,34 @@ export class Editor extends EventEmitter<TLEventMap> {
 						(error) => console.error(error)
 					)
 					if (rejection) {
-						rollback()
-						// Emitted after the rollback: a listener runs inside this operation, so what it
-						// changed, for example a toast, would be rolled back too.
+						// Read first: the repair below clears an editing shape that the revert removed.
+						const shouldCancel = this._shouldCancelAfterRejection(diff)
+						if (this.history.isReplaying()) {
+							// Undo and redo only move records, so all of them go back.
+							revert(changes)
+						} else {
+							// Only the document changes go back. Inputs and the tool's state are kept:
+							// states can't be un-entered, and the pointer really did move. Session
+							// records the operation removed go back too, or a page whose delete was
+							// rejected would come back with a new camera and no selection.
+							const session = this.store.filterChangesByScope(changes, 'session')
+							revert(session ? { ...diff, removed: { ...diff.removed, ...session.removed } } : diff)
+							const instanceBefore = changes.updated[TLINSTANCE_ID]?.[0] as TLInstance | undefined
+							if (instanceBefore && instanceBefore.currentPageId in diff.removed) {
+								this.store.put([
+									{ ...this.getInstanceState(), currentPageId: instanceBefore.currentPageId },
+								])
+							}
+						}
+						this.store.ensureStoreIsUsable()
+						// After the repair, or its session writes would be left as an undo entry.
+						this.history._revertTransaction()
+						if (shouldCancel) {
+							this._rejectionCancels.update((n) => n + 1)
+							// The user changed nothing, so what they could redo stays.
+							this.run(() => this.cancel(), { history: 'record-preserveRedoStack' })
+						}
+						// Emitted after the operation: a listener that writes would join it.
 						queueMicrotask(() => {
 							if (this.isDisposed) {
 								return
@@ -1186,6 +1216,25 @@ export class Editor extends EventEmitter<TLEventMap> {
 			}
 		}
 		return true
+	}
+
+	// An atom, to tell whether the open transaction has changed it: the cancel's own writes are
+	// checked later in the same transaction.
+	private readonly _rejectionCancels = atom('rejection cancels', 0)
+
+	// An interaction whose write was rejected holds state that no longer matches the document, so
+	// it ends the way Escape ends it. Any rejection counts while the pointer is down: tools also
+	// write from timers. Once per operation: a cancel writes too, and a rejected one would cancel
+	// again.
+	private _shouldCancelAfterRejection(diff: RecordsDiff<TLRecord>) {
+		const cancels = this._rejectionCancels.__unsafe__getWithoutCapture()
+		if (getValueBeforeTransaction(this._rejectionCancels) !== cancels) return false
+		if (this.inputs.getIsPointing()) return true
+		const editingId = this.getEditingShapeId()
+		return (
+			!!editingId &&
+			(editingId in diff.added || editingId in diff.updated || editingId in diff.removed)
+		)
 	}
 
 	private readonly _getShapeVisibility?: TLEditorOptions['getShapeVisibility']
@@ -4651,6 +4700,17 @@ export class Editor extends EventEmitter<TLEventMap> {
 		return UserRecordType.parseId(user.id)
 	}
 
+	private _hasUserRecord(user: TLUser) {
+		const existing = this.store.get(user.id)
+		return (
+			!!existing &&
+			existing.name === user.name &&
+			existing.color === user.color &&
+			existing.imageUrl === user.imageUrl &&
+			existing.meta === user.meta
+		)
+	}
+
 	/**
 	 * Ensure a user record exists in the store for the given user,
 	 * updating it if the data has changed.
@@ -4658,16 +4718,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 * @internal
 	 */
 	_ensureUserRecord(user: TLUser): void {
-		const existing = this.store.get(user.id)
-		if (
-			existing &&
-			existing.name === user.name &&
-			existing.color === user.color &&
-			existing.imageUrl === user.imageUrl &&
-			existing.meta === user.meta
-		) {
-			return
-		}
+		if (this._hasUserRecord(user)) return
 		this.run(
 			() => {
 				this.store.put([user])

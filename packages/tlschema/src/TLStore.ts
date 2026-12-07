@@ -649,6 +649,10 @@ export function createIntegrityChecker(store: Store<TLRecord, TLStoreProps>): ()
 				store.put([{ ...pageState, focusedGroupId: null }])
 				return ensureStoreIsUsable()
 			}
+			if (pageState.editingShapeId && !store.has(pageState.editingShapeId)) {
+				store.put([{ ...pageState, editingShapeId: null }])
+				return ensureStoreIsUsable()
+			}
 			if (pageState.hoveredShapeId && !store.has(pageState.hoveredShapeId)) {
 				store.put([{ ...pageState, hoveredShapeId: null }])
 				return ensureStoreIsUsable()
