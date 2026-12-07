@@ -1044,12 +1044,15 @@ export class Editor extends EventEmitter<TLEventMap> {
 			)
 		}
 
+		let rejectedUser: TLUser | null = null
 		this.disposables.add(
 			react('sync current user record', () => {
 				const user = this.store.props.users.currentUser.get()
-				if (user) {
-					this._ensureUserRecord(user)
-				}
+				// A commit check that rejects the write puts the record back, which runs this
+				// again: without the second test it would write the same user without end.
+				if (!user || user === rejectedUser) return
+				this._ensureUserRecord(user)
+				rejectedUser = this._hasUserRecord(user) ? null : user
 			})
 		)
 
@@ -4599,6 +4602,17 @@ export class Editor extends EventEmitter<TLEventMap> {
 		return UserRecordType.parseId(user.id)
 	}
 
+	private _hasUserRecord(user: TLUser) {
+		const existing = this.store.get(user.id)
+		return (
+			!!existing &&
+			existing.name === user.name &&
+			existing.color === user.color &&
+			existing.imageUrl === user.imageUrl &&
+			existing.meta === user.meta
+		)
+	}
+
 	/**
 	 * Ensure a user record exists in the store for the given user,
 	 * updating it if the data has changed.
@@ -4606,16 +4620,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 * @internal
 	 */
 	_ensureUserRecord(user: TLUser): void {
-		const existing = this.store.get(user.id)
-		if (
-			existing &&
-			existing.name === user.name &&
-			existing.color === user.color &&
-			existing.imageUrl === user.imageUrl &&
-			existing.meta === user.meta
-		) {
-			return
-		}
+		if (this._hasUserRecord(user)) return
 		this.run(
 			() => {
 				this.store.put([user])

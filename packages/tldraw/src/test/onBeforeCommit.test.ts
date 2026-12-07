@@ -1,9 +1,13 @@
 import {
 	atom,
+	computed,
 	createShapeId,
+	createUserId,
 	PageRecordType,
 	TLOnBeforeCommit,
 	TLShape,
+	TLUser,
+	UserRecordType,
 } from '@tldraw/editor'
 import { TestEditor } from './TestEditor'
 
@@ -289,5 +293,30 @@ describe('onBeforeCommit in the editor', () => {
 		})
 		expect(editor.getSelectedShapeIds()).toEqual([])
 		expect(editor.getCanUndo()).toBe(false)
+	})
+
+	it('tries a rejected user record once, and puts an accepted one back', () => {
+		const alice = UserRecordType.create({ id: createUserId('alice'), name: 'Alice' })
+		const currentUser = atom<TLUser | null>('currentUser', null)
+		let checks = 0
+		const editor = new TestEditor(
+			{},
+			{
+				users: { currentUser, resolve: () => computed('resolve', () => null) },
+				onBeforeCommit: ({ diff }) => {
+					checks++
+					return !(alice.id in diff.added)
+				},
+			}
+		)
+
+		currentUser.set(alice)
+		expect(editor.store.get(alice.id)).toBeUndefined()
+		expect(checks).toBe(1)
+
+		const bob = UserRecordType.create({ id: createUserId('bob'), name: 'Bob' })
+		currentUser.set(bob)
+		editor.store.mergeRemoteChanges(() => editor.store.remove([bob.id]))
+		expect(editor.store.get(bob.id)).toMatchObject({ name: 'Bob' })
 	})
 })
