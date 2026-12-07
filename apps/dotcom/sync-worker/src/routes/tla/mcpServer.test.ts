@@ -1451,7 +1451,10 @@ describe('page tools', () => {
 				{ ok: false, reason: 'page_not_found', page: { kind: 'id', id: 'page:x' }, pageCount: 2 },
 				'No page with id "page:x"',
 			],
-			[{ ok: false, reason: 'position_out_of_range', pageCount: 2 }, 'the last position is 1'],
+			[
+				{ ok: false, reason: 'position_out_of_range', maxPosition: 1 },
+				'highest position this can take is 1',
+			],
 		]
 		for (const [refusal, message] of refusals) {
 			const result = await callTool(

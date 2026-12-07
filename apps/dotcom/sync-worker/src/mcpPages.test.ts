@@ -77,7 +77,7 @@ describe('planMcpPageEdit', () => {
 			expect(plan({ kind: 'create', name: null, position: 4 })).toEqual({
 				ok: false,
 				reason: 'position_out_of_range',
-				pageCount: 3,
+				maxPosition: 3,
 			})
 		})
 
@@ -139,6 +139,12 @@ describe('planMcpPageEdit', () => {
 			).toEqual(['Page 2', 'Notes', 'Page 1'])
 		})
 
+		it('moves between two pages that share an index instead of failing', () => {
+			const tied = [page('a', 'A', 'a1'), page('b', 'B', 'a1'), page('c', 'C', 'a2')]
+			const result = plan({ kind: 'move', page: { kind: 'id', id: 'page:c' }, position: 1 }, tied)
+			expect(result.ok).toBe(true)
+		})
+
 		it('changes only the moved page', () => {
 			const result = plan({ kind: 'move', page: { kind: 'ordinal', ordinal: 0 }, position: 1 })
 			expect(result).toMatchObject({ ok: true, puts: [{ id: 'page:a' }], deletes: [] })
@@ -148,7 +154,7 @@ describe('planMcpPageEdit', () => {
 			expect(plan({ kind: 'move', page: { kind: 'ordinal', ordinal: 0 }, position: 3 })).toEqual({
 				ok: false,
 				reason: 'position_out_of_range',
-				pageCount: 3,
+				maxPosition: 2,
 			})
 		})
 	})

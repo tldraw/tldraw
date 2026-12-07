@@ -9,7 +9,7 @@ import {
 	isPage,
 	isShape,
 } from '@tldraw/tlschema'
-import { IndexKey, getIndexBetween } from '@tldraw/utils'
+import { IndexKey, getIndexAbove, getIndexBetween } from '@tldraw/utils'
 import { PageEditRefusal } from './routes/tla/boardTools'
 
 export type PageEdit =
@@ -56,9 +56,13 @@ export function planMcpPageEdit({
 	if (pageList.length === 0) return { ok: false, reason: 'board_empty' }
 	const pages = sortPages(pageList)
 
-	const done = (page: TLPage, after: TLPage[], deletes: string[] = []) => ({
+	const done = (
+		page: TLPage,
+		after: TLPage[],
+		{ puts, deletes }: { puts: TLPage[]; deletes: string[] }
+	) => ({
 		ok: true as const,
-		puts: deletes.length > 0 ? [] : [page],
+		puts,
 		deletes,
 		page: { id: page.id, name: page.name },
 		pages: after.map((p, index) => ({ index, id: p.id, name: p.name })),
@@ -70,7 +74,7 @@ export function planMcpPageEdit({
 		}
 		const position = edit.position ?? pages.length
 		if (position > pages.length) {
-			return { ok: false, reason: 'position_out_of_range', pageCount: pages.length }
+			return { ok: false, reason: 'position_out_of_range', maxPosition: pages.length }
 		}
 		const page = PageRecordType.create({
 			name: getIncrementedName(
@@ -78,9 +82,8 @@ export function planMcpPageEdit({
 				pages.map((p) => p.name)
 			),
 			index: getIndexAt(pages, position),
-			meta: {},
 		})
-		return done(page, sortPages([...pages, page]))
+		return done(page, sortPages([...pages, page]), { puts: [page], deletes: [] })
 	}
 
 	const found = findPage(pages, edit.page)
@@ -93,16 +96,17 @@ export function planMcpPageEdit({
 			const page = { ...found, name: edit.name }
 			return done(
 				page,
-				pages.map((p) => (p.id === page.id ? page : p))
+				pages.map((p) => (p.id === page.id ? page : p)),
+				{ puts: [page], deletes: [] }
 			)
 		}
 		case 'move': {
 			const others = pages.filter((p) => p.id !== found.id)
 			if (edit.position > others.length) {
-				return { ok: false, reason: 'position_out_of_range', pageCount: pages.length }
+				return { ok: false, reason: 'position_out_of_range', maxPosition: others.length }
 			}
 			const page = { ...found, index: getIndexAt(others, edit.position) }
-			return done(page, sortPages([...others, page]))
+			return done(page, sortPages([...others, page]), { puts: [page], deletes: [] })
 		}
 		case 'delete': {
 			if (pages.length === 1) return { ok: false, reason: 'last_page' }
@@ -110,13 +114,16 @@ export function planMcpPageEdit({
 			return done(
 				found,
 				pages.filter((p) => p.id !== found.id),
-				[
-					found.id,
-					...deletedShapeIds,
-					...bindings
-						.filter((b) => deletedShapeIds.has(b.fromId) || deletedShapeIds.has(b.toId))
-						.map((b) => b.id),
-				]
+				{
+					puts: [],
+					deletes: [
+						found.id,
+						...deletedShapeIds,
+						...bindings
+							.filter((b) => deletedShapeIds.has(b.fromId) || deletedShapeIds.has(b.toId))
+							.map((b) => b.id),
+					],
+				}
 			)
 		}
 	}
@@ -132,7 +139,12 @@ function findPage(pages: TLPage[], selector: PageSelector): TLPage | undefined {
 
 /** An index that sorts a page into `position` among `pages`, which are in order. */
 function getIndexAt(pages: TLPage[], position: number): IndexKey {
-	return getIndexBetween(pages[position - 1]?.index, pages[position]?.index)
+	const below = pages[position - 1]?.index
+	const above = pages[position]?.index
+	// Two tabs creating a page at once can give both the same index, and getIndexBetween throws on
+	// equal bounds. Landing just after the pair is the nearest order we can express.
+	if (below && above && below >= above) return getIndexAbove(below)
+	return getIndexBetween(below, above)
 }
 
 /** Every shape on the page, nested ones included. */

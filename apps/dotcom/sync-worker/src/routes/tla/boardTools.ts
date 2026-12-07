@@ -2371,7 +2371,7 @@ export type PageEditRefusal =
 	| { reason: 'board_empty' }
 	| { reason: 'pages_forbidden' }
 	| { reason: 'page_not_found'; page: PageSelector; pageCount: number }
-	| { reason: 'position_out_of_range'; pageCount: number }
+	| { reason: 'position_out_of_range'; maxPosition: number }
 	| { reason: 'last_page' }
 	| { reason: 'too_many_pages'; maxPages: number }
 
@@ -2386,7 +2386,7 @@ export function getPageEditRefusalMessage(refusal: PageEditRefusal): string {
 		case 'page_not_found':
 			return getPageNotFoundMessage(refusal.page, refusal.pageCount)
 		case 'position_out_of_range':
-			return `position is past the end: the board has ${refusal.pageCount} page(s), so the last position is ${refusal.pageCount - 1}.`
+			return `position is past the end: the highest position this can take is ${refusal.maxPosition}.`
 		case 'last_page':
 			return 'A board must keep at least one page, so its only page cannot be deleted.'
 		case 'too_many_pages':
