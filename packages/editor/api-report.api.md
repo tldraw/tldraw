@@ -4791,6 +4791,12 @@ export interface TLShapeOperationPerfEvent {
 }
 
 // @public
+export interface TLShapeSvgParts {
+    background?: ReactNode;
+    foreground?: ReactNode;
+}
+
+// @public
 export interface TLShapeUtilCanBeLaidOutOpts {
     shapes?: TLShape[];
     type?: 'align' | 'distribute' | 'flip' | 'pack' | 'resize_to_bounds' | 'stack' | 'stretch';
@@ -4931,14 +4937,8 @@ export interface TLSvgExportOptions {
 }
 
 // @public
-export interface TLSvgExportShapeParts {
-    background?: ReactNode;
-    foreground?: ReactNode;
-}
-
-// @public
 export interface TLSvgJsxOptions extends TLSvgExportOptions {
-    renderShape?(shape: TLShape, context: SvgExportContext): Awaitable<TLSvgExportShapeParts | undefined>;
+    renderShape?(shape: TLShape, context: SvgExportContext): Awaitable<TLShapeSvgParts | undefined>;
     resolveAssetUrl?(assetId: TLAssetId, width: number): Promise<null | string>;
 }
 

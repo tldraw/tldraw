@@ -289,7 +289,7 @@ export {
 	type TLGetShapeAtPointOptions,
 	type TLImageExportOptions,
 	type TLSvgExportOptions,
-	type TLSvgExportShapeParts,
+	type TLShapeSvgParts,
 	type TLSvgJsxOptions,
 	type TLUpdatePointerOptions,
 } from './lib/editor/types/misc-types'

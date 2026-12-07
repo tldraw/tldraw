@@ -31,7 +31,7 @@ import { Box } from '../primitives/Box'
 import { Mat } from '../primitives/Mat'
 import { ExportDelay } from './ExportDelay'
 
-interface SvgExportPlan {
+interface SvgExportProps {
 	bbox: Box
 	width: number
 	height: number
@@ -46,11 +46,11 @@ interface SvgExportPlan {
 	renderingShapes: TLRenderingShape[]
 }
 
-function getSvgExportPlan(
+function getSvgExportProps(
 	editor: Editor,
 	ids: TLShapeId[],
 	opts: TLSvgExportOptions = {}
-): SvgExportPlan | undefined {
+): SvgExportProps | undefined {
 	const {
 		scale = 1,
 		// should we include the background in the export? or is it transparent?
@@ -144,11 +144,11 @@ function getExportBackgroundColor(
 
 function createSvgExportContext(
 	editor: Editor,
-	plan: SvgExportPlan,
+	exportProps: SvgExportProps,
 	methods: Pick<SvgExportContext, 'addExportDef' | 'waitUntil'> &
 		Partial<Pick<SvgExportContext, 'resolveAssetUrl'>>
 ): SvgExportContext {
-	const { colorMode, scale, pixelRatio } = plan
+	const { colorMode, scale, pixelRatio } = exportProps
 	return {
 		isDarkMode: colorMode === 'dark',
 		colorMode,
@@ -172,19 +172,19 @@ function createSvgExportContext(
 }
 
 /**
- * Renders a plan's shapes to SVG elements in z-order, and the clip paths they use, by id. Defs that
+ * Renders the export's shapes to SVG elements in z-order, and the clip paths they use, by id. Defs that
  * shapes add through `context.addExportDef` go to the context, not here.
  */
-async function renderShapesForSvgExport(
+async function renderShapesToSvg(
 	editor: Editor,
-	plan: SvgExportPlan,
+	exportProps: SvgExportProps,
 	opts: {
 		context: SvgExportContext
 		idPrefix: SafeId
 		renderShape?: TLSvgJsxOptions['renderShape']
 	}
 ): Promise<{ elements: ReactElement[]; defs: Record<string, ReactElement> }> {
-	const { bbox, singleFrameShapeId, renderingShapes } = plan
+	const { bbox, singleFrameShapeId, renderingShapes } = exportProps
 	const { context, idPrefix, renderShape } = opts
 	const defs: Record<string, ReactElement> = {}
 
@@ -323,14 +323,14 @@ let idCounter = 1
 
 /** See {@link Editor.getSvgJsx}. */
 export async function getSvgJsx(editor: Editor, ids: TLShapeId[], opts: TLSvgJsxOptions = {}) {
-	const plan = getSvgExportPlan(editor, ids, opts)
-	if (!plan) return
+	const exportProps = getSvgExportProps(editor, ids, opts)
+	if (!exportProps) return
 
 	const exportDelay = new ExportDelay(editor.options.maxExportDelayMs)
 	const defsById = new Map<string, ReactNode>()
 	let isDone = false
 
-	const context = createSvgExportContext(editor, plan, {
+	const context = createSvgExportContext(editor, exportProps, {
 		// if the caller mounts the result, effects can still call this, and ExportDelay would throw
 		waitUntil: (promise) => {
 			if (!isDone) exportDelay.waitUntil(promise)
@@ -347,7 +347,7 @@ export async function getSvgJsx(editor: Editor, ids: TLShapeId[], opts: TLSvgJsx
 		resolveAssetUrl: opts.resolveAssetUrl,
 	})
 
-	const { elements, defs } = await renderShapesForSvgExport(editor, plan, {
+	const { elements, defs } = await renderShapesToSvg(editor, exportProps, {
 		context,
 		idPrefix: `export_jsx_${idCounter++}` as SafeId,
 		renderShape: opts.renderShape,
@@ -359,7 +359,7 @@ export async function getSvgJsx(editor: Editor, ids: TLShapeId[], opts: TLSvgJsx
 		jsx: (
 			<SvgExportRoot
 				editor={editor}
-				plan={plan}
+				exportProps={exportProps}
 				context={context}
 				defs={[...defsById, ...Object.entries(defs)]}
 				// a string render has no XMLSerializer to add this, and an SVG file isn't valid without it
@@ -368,9 +368,9 @@ export async function getSvgJsx(editor: Editor, ids: TLShapeId[], opts: TLSvgJsx
 				{elements}
 			</SvgExportRoot>
 		) as ReactElement,
-		width: plan.width,
-		height: plan.height,
-		trimPadding: plan.trimPadding,
+		width: exportProps.width,
+		height: exportProps.height,
+		trimPadding: exportProps.trimPadding,
 	}
 }
 
@@ -386,8 +386,8 @@ export function getMountableSvgJsx(
 	const editorDocument = editor.getContainerDocument()
 	if (!editorDocument) throw Error('No document')
 
-	const plan = getSvgExportPlan(editor, ids, opts)
-	if (!plan) return
+	const exportProps = getSvgExportProps(editor, ids, opts)
+	if (!exportProps) return
 
 	try {
 		editorDocument.body.focus?.() // weird but necessary
@@ -403,7 +403,7 @@ export function getMountableSvgJsx(
 	const svg = (
 		<SvgExport
 			editor={editor}
-			plan={plan}
+			exportProps={exportProps}
 			onMount={initialEffectPromise.resolve}
 			onError={exportDelay.fail}
 			waitUntil={exportDelay.waitUntil}
@@ -412,10 +412,10 @@ export function getMountableSvgJsx(
 
 	return {
 		jsx: svg,
-		width: plan.width,
-		height: plan.height,
+		width: exportProps.width,
+		height: exportProps.height,
 		exportDelay,
-		trimPadding: plan.trimPadding,
+		trimPadding: exportProps.trimPadding,
 	}
 }
 
@@ -491,18 +491,18 @@ export function getExportDefaultBounds(
 
 function SvgExport({
 	editor,
-	plan,
+	exportProps,
 	onMount,
 	onError,
 	waitUntil,
 }: {
 	editor: Editor
-	plan: SvgExportPlan
+	exportProps: SvgExportProps
 	onMount(): void
 	onError(error: unknown): void
 	waitUntil(promise: Promise<void>): void
 }) {
-	const { renderingShapes } = plan
+	const { renderingShapes } = exportProps
 	const masksId = useUniqueSafeId()
 
 	const stateAtom = useAtom<{
@@ -535,8 +535,8 @@ function SvgExport({
 	})
 
 	const exportContext = useMemo(
-		() => createSvgExportContext(editor, plan, { waitUntil, addExportDef }),
-		[editor, plan, waitUntil, addExportDef]
+		() => createSvgExportContext(editor, exportProps, { waitUntil, addExportDef }),
+		[editor, exportProps, waitUntil, addExportDef]
 	)
 
 	const didRenderRef = useRef(false)
@@ -548,7 +548,7 @@ function SvgExport({
 		// the promise is caught at the end: a throwing `toSvg` would otherwise leave `onMount`
 		// pending forever, so the export would wait out its max delay and snapshot an empty svg
 		;(async () => {
-			const { elements, defs } = await renderShapesForSvgExport(editor, plan, {
+			const { elements, defs } = await renderShapesToSvg(editor, exportProps, {
 				context: exportContext,
 				idPrefix: masksId,
 			})
@@ -563,7 +563,7 @@ function SvgExport({
 				})
 			})
 		})().catch(onError)
-	}, [editor, plan, exportContext, masksId, onError, stateAtom])
+	}, [editor, exportProps, exportContext, masksId, onError, stateAtom])
 
 	useEffect(() => {
 		const fontsInUse = new Set<TLFontFace>()
@@ -592,7 +592,7 @@ function SvgExport({
 	return (
 		<SvgExportRoot
 			editor={editor}
-			plan={plan}
+			exportProps={exportProps}
 			context={exportContext}
 			defs={Object.entries(defsById).map(([key, def]) => [key, def.pending ? null : def.element])}
 		>
@@ -603,32 +603,32 @@ function SvgExport({
 
 function SvgExportRoot({
 	editor,
-	plan,
+	exportProps,
 	context,
 	defs,
 	xmlns,
 	children,
 }: {
 	editor: Editor
-	plan: SvgExportPlan
+	exportProps: SvgExportProps
 	context: SvgExportContext
 	defs: [key: string, element: ReactNode][]
 	xmlns?: string
 	children: ReactNode
 }) {
-	const { bbox, colorMode } = plan
+	const { bbox, colorMode } = exportProps
 	return (
 		<SvgExportContextProvider editor={editor} context={context}>
 			<svg
 				xmlns={xmlns}
-				preserveAspectRatio={plan.preserveAspectRatio}
+				preserveAspectRatio={exportProps.preserveAspectRatio}
 				direction="ltr"
-				width={plan.width}
-				height={plan.height}
+				width={exportProps.width}
+				height={exportProps.height}
 				viewBox={`${bbox.minX} ${bbox.minY} ${bbox.width} ${bbox.height}`}
 				strokeLinecap="round"
 				strokeLinejoin="round"
-				style={{ backgroundColor: plan.backgroundColor }}
+				style={{ backgroundColor: exportProps.backgroundColor }}
 				data-color-mode={colorMode}
 				className={`tl-container tl-theme__force-sRGB ${colorMode === 'dark' ? 'tl-theme__dark' : 'tl-theme__light'}`}
 			>

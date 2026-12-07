@@ -87,7 +87,7 @@ export interface TLImageExportOptions extends TLSvgExportOptions {
  *
  * @public
  */
-export interface TLSvgExportShapeParts {
+export interface TLShapeSvgParts {
 	/** Drawn at the shape's place in the z-order, like the result of {@link ShapeUtil.toSvg}. */
 	foreground?: ReactNode
 	/** Drawn behind, like the result of {@link ShapeUtil.toBackgroundSvg}. */
@@ -104,10 +104,7 @@ export interface TLSvgJsxOptions extends TLSvgExportOptions {
 	 * Draws a shape in place of its util's `toSvg` and `toBackgroundSvg`, for example where those
 	 * need a browser. Return undefined to draw the shape as usual.
 	 */
-	renderShape?(
-		shape: TLShape,
-		context: SvgExportContext
-	): Awaitable<TLSvgExportShapeParts | undefined>
+	renderShape?(shape: TLShape, context: SvgExportContext): Awaitable<TLShapeSvgParts | undefined>
 
 	/**
 	 * Resolves the URL of an asset drawn `width` shape-pixels wide, in place of the editor's asset
