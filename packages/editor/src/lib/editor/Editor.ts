@@ -2218,6 +2218,10 @@ export class Editor extends EventEmitter<TLEventMap> {
 		return this.getCurrentPageState().selectedShapeIds
 	}
 
+	@computed private _getSelectedShapeIdSet(): ReadonlySet<TLShapeId> {
+		return new Set(this.getSelectedShapeIds())
+	}
+
 	/**
 	 * An array containing all of the currently selected shapes.
 	 *
@@ -2245,8 +2249,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 		return this.run(
 			() => {
 				const ids = shapes.map((shape) => (typeof shape === 'string' ? shape : shape.id))
-				const { selectedShapeIds: prevSelectedShapeIds } = this.getCurrentPageState()
-				const prevSet = new Set(prevSelectedShapeIds)
+				const prevSet = this._getSelectedShapeIdSet()
 
 				if (ids.length === prevSet.size && ids.every((id) => prevSet.has(id))) return null
 
@@ -2266,9 +2269,9 @@ export class Editor extends EventEmitter<TLEventMap> {
 	isAncestorSelected(shape: TLShape | TLShapeId): boolean {
 		const id = typeof shape === 'string' ? shape : (shape?.id ?? null)
 		const _shape = this.getShape(id)
-		if (!_shape) return false
-		const selectedShapeIds = this.getSelectedShapeIds()
-		return !!this.findShapeAncestor(_shape, (parent) => selectedShapeIds.includes(parent.id))
+		if (!_shape || isPageId(_shape.parentId)) return false
+		const selectedShapeIds = this._getSelectedShapeIdSet()
+		return !!this.findShapeAncestor(_shape, (parent) => selectedShapeIds.has(parent.id))
 	}
 
 	/**
@@ -2366,6 +2369,9 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 */
 	selectAdjacentShape(direction: TLAdjacentDirection) {
 		const selectedShapeIds = this.getSelectedShapeIds()
+		const isTab = direction === 'next' || direction === 'prev'
+		if (!isTab && !selectedShapeIds.length) return
+
 		const firstParentId = selectedShapeIds[0] ? this.getShape(selectedShapeIds[0])?.parentId : null
 		const isSelectedWithinContainer =
 			firstParentId &&
@@ -2374,27 +2380,26 @@ export class Editor extends EventEmitter<TLEventMap> {
 		const filteredShapes = this.getCurrentPageShapes().filter((shape) =>
 			isSelectedWithinContainer ? shape.parentId === firstParentId : isPageId(shape.parentId)
 		)
-		const readingOrderShapes = this.getShapesInReadingOrder(filteredShapes)
-		const currentShapeId: TLShapeId | undefined =
-			selectedShapeIds.length === 1
-				? selectedShapeIds[0]
-				: readingOrderShapes.find((shape) => selectedShapeIds.includes(shape.id))?.id
+		const readingOrderShapes =
+			isTab || selectedShapeIds.length > 1 ? this.getShapesInReadingOrder(filteredShapes) : []
+		const selected = this._getSelectedShapeIdSet()
+		const currentIndex = selected.size
+			? readingOrderShapes.findIndex((shape) => selected.has(shape.id))
+			: -1
 
 		let adjacentShapeId: TLShapeId
-		if (direction === 'next' || direction === 'prev') {
-			const shapeIds = readingOrderShapes.map((shape) => shape.id)
-			// Every candidate can be filtered out (e.g. every util returns false from canTabTo);
-			// indexing an empty list would hand getShape undefined
-			if (shapeIds.length === 0) return
+		if (isTab) {
+			// canTabTo can exclude every candidate, even on a nonempty page.
+			const count = readingOrderShapes.length
+			if (count === 0) return
 
-			const currentIndex = currentShapeId ? shapeIds.indexOf(currentShapeId) : -1
-			// With no current index, stepping from -1 makes 'prev' land one shape
-			// before the last; seed it from 0 so it wraps to the last shape. See #10559.
+			// With no current index, 'prev' must wrap to the last shape. See #10559.
 			const startIndex = currentIndex === -1 && direction === 'prev' ? 0 : currentIndex
-			const adjacentIndex =
-				(startIndex + (direction === 'next' ? 1 : -1) + shapeIds.length) % shapeIds.length
-			adjacentShapeId = shapeIds[adjacentIndex]
+			const adjacentIndex = (startIndex + (direction === 'next' ? 1 : -1) + count) % count
+			adjacentShapeId = readingOrderShapes[adjacentIndex].id
 		} else {
+			const currentShapeId =
+				selectedShapeIds.length === 1 ? selectedShapeIds[0] : readingOrderShapes[currentIndex]?.id
 			if (!currentShapeId) return
 			adjacentShapeId = this.getNearestAdjacentShape(filteredShapes, currentShapeId, direction)
 		}
@@ -5951,9 +5956,8 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 * @returns The top-most selected shape at the given point, or undefined if there is no shape at the point.
 	 */
 	getSelectedShapeAtPoint(point: VecLike): TLShape | undefined {
-		const selectedShapeIds = this.getSelectedShapeIds()
-		if (selectedShapeIds.length === 0) return undefined
-		const selectedShapeIdSet = new Set(selectedShapeIds)
+		const selectedShapeIdSet = this._getSelectedShapeIdSet()
+		if (selectedShapeIdSet.size === 0) return undefined
 		const margin = this.getHitTestMargin()
 		const sortedShapes = this.getCurrentPageShapesSorted()
 

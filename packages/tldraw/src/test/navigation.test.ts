@@ -117,6 +117,17 @@ describe('Shape navigation', () => {
 		expect(editor.getSelectedShapeIds()).toEqual([ids.box2])
 	})
 
+	it('starts directional navigation at the first selected shape in reading order', () => {
+		editor.createShapes([
+			{ id: ids.box1, type: 'geo', x: 0, y: 0 },
+			{ id: ids.box2, type: 'geo', x: 200, y: 0 },
+			{ id: ids.box3, type: 'geo', x: 400, y: 0 },
+		])
+		editor.select(ids.box3, ids.box1)
+		editor.selectAdjacentShape('right')
+		expect(editor.getSelectedShapeIds()).toEqual([ids.box2])
+	})
+
 	// 3. Test that it pans to offscreen shapes
 	it('pans to offscreen shapes when navigating', () => {
 		// Create an offscreen shape

@@ -14,6 +14,20 @@ beforeEach(() => {
 	editor.createShapes(createDefaultShapes())
 })
 
+afterEach(() => {
+	editor.dispose()
+})
+
+it('updates ancestor membership when the selection changes and when undo restores it', () => {
+	editor.select(ids.box2)
+	expect(editor.isAncestorSelected(ids.ellipse1)).toBe(true)
+	editor.markHistoryStoppingPoint()
+	editor.select(ids.box1)
+	expect(editor.isAncestorSelected(ids.ellipse1)).toBe(false)
+	editor.undo()
+	expect(editor.isAncestorSelected(ids.ellipse1)).toBe(true)
+})
+
 it('Sets selected shapes', () => {
 	expect(editor.getSelectedShapeIds()).toMatchObject([])
 	editor.setSelectedShapes([ids.box1, ids.box2])
