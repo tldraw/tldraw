@@ -4,6 +4,8 @@ import {
 	TLArrowShape,
 	TLShapeId,
 	createShapeId,
+	getIndexBetween,
+	getIndicesAbove,
 	toRichText,
 } from '@tldraw/editor'
 import { vi } from 'vitest'
@@ -490,6 +492,59 @@ describe('resizing', () => {
 				bend: 0,
 			},
 		})
+	})
+})
+
+describe('Bound arrow stacking', () => {
+	afterEach(() => editor.dispose())
+
+	it('updates a binding without reading every sibling on the page', () => {
+		const siblings = Array.from({ length: 128 }, () => ({
+			id: createShapeId(),
+			type: 'geo' as const,
+		}))
+		editor.createShapes(siblings)
+		const binding = bindings().end!
+		const normalizedAnchor = { x: 0.25, y: 0.5 }
+		const getShape = vi.spyOn(editor, 'getShape')
+		try {
+			editor.updateBinding({
+				id: binding.id,
+				type: 'arrow',
+				props: { normalizedAnchor },
+			})
+			expect(getShape.mock.calls.length).toBeLessThan(siblings.length)
+		} finally {
+			getShape.mockRestore()
+		}
+		expect(bindings().end!.props.normalizedAnchor).toEqual(normalizedAnchor)
+	})
+
+	it('inserts above all siblings tied with the target and below the first higher arrow', () => {
+		const targetIndex = editor.getShape(ids.box2)!.index
+		const [otherArrowIndex, coverIndex] = getIndicesAbove(targetIndex, 2)
+		editor.createShapes([
+			{ id: ids.box3, type: 'geo', index: targetIndex },
+			{ id: createShapeId(), type: 'arrow', index: otherArrowIndex },
+			{ id: ids.box4, type: 'geo', index: coverIndex },
+		])
+
+		editor.updateShape({ id: ids.arrow1, type: 'arrow', index: coverIndex })
+
+		expect(arrow().index).toBe(getIndexBetween(targetIndex, otherArrowIndex))
+	})
+
+	it('keeps the relative order of arrows already between the target and the next shape', () => {
+		const targetIndex = editor.getShape(ids.box2)!.index
+		const [otherArrowIndex, arrowIndex, coverIndex] = getIndicesAbove(targetIndex, 3)
+		editor.createShapes([
+			{ id: createShapeId(), type: 'arrow', index: otherArrowIndex },
+			{ id: ids.box3, type: 'geo', index: coverIndex },
+		])
+
+		editor.updateShape({ id: ids.arrow1, type: 'arrow', index: arrowIndex })
+
+		expect(arrow().index).toBe(arrowIndex)
 	})
 })
 
