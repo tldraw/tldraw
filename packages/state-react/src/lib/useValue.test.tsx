@@ -1,6 +1,6 @@
 import { RenderResult, act, render } from '@testing-library/react'
 import { Atom, Computed, atom } from '@tldraw/state'
-import { Component, ReactNode, useState } from 'react'
+import { Component, ReactNode, useLayoutEffect, useState } from 'react'
 import { vi } from 'vitest'
 import { useAtom } from './useAtom'
 import { useComputed } from './useComputed'
@@ -31,6 +31,37 @@ class TestErrorBoundary extends Component<
 		return this.props.children
 	}
 }
+
+test('useValue renders once when a computed is created or its dependencies change', () => {
+	const input = atom('input', 1)
+	const renders: number[] = []
+	function Reader({ offset }: { offset: number }) {
+		const value = useValue('sum', () => input.get() + offset, [offset])
+		renders.push(value)
+		return <>{value}</>
+	}
+
+	const view = render(<Reader offset={0} />)
+	view.rerender(<Reader offset={10} />)
+	act(() => {
+		input.set(2)
+	})
+	expect(renders).toEqual([1, 11, 12])
+})
+
+test('useValue picks up changes between render and subscription', () => {
+	const input = atom('input', 1)
+	function Reader() {
+		const value = useValue('double', () => input.get() * 2, [])
+		useLayoutEffect(() => {
+			input.set(2)
+		}, [])
+		return <>{value}</>
+	}
+
+	const view = render(<Reader />)
+	expect(view.container.textContent).toBe('4')
+})
 
 test('useValue returns a value from a computed', async () => {
 	let theComputed = null as null | Computed<number>

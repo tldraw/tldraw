@@ -110,8 +110,10 @@ export function useLibraryItemActions(
 		},
 		[addToast]
 	)
+	// "Moved to …" and "Copied to …" say it all, so callers give a title only when the library's
+	// name is missing.
 	const showDone = useCallback(
-		(title: string, description: string | undefined, toLibraryId: TLLibraryId) => {
+		(title: string | undefined, description: string | undefined, toLibraryId: TLLibraryId) => {
 			addToast({
 				title,
 				description,
@@ -136,19 +138,21 @@ export function useLibraryItemActions(
 			return source.moveItem(itemId, toLibraryId).then(
 				(movedId) => {
 					showDone(
-						msg(messages.movedTitle),
+						target ? undefined : msg(messages.movedTitle),
 						target ? msg(messages.movedDescription, { name: target.name }) : undefined,
 						toLibraryId
 					)
 					return movedId
 				},
-				() => {
-					showChangeError(msg(messages.moveErrorTitle))
+				(error) => {
+					const tooNew = getContentTooNewToast(error, msg)
+					if (tooNew) addToast(tooNew)
+					else showChangeError(msg(messages.moveErrorTitle))
 					return undefined
 				}
 			)
 		},
-		[source, moveTargets, msg, showDone, showChangeError]
+		[source, moveTargets, addToast, msg, showDone, showChangeError]
 	)
 	const copy = useCallback(
 		(itemId: TLLibraryItemId, toLibraryId: TLLibraryId) => {
@@ -160,7 +164,7 @@ export function useLibraryItemActions(
 			}).then(
 				() =>
 					showDone(
-						msg(messages.copiedTitle),
+						target ? undefined : msg(messages.copiedTitle),
 						target ? msg(messages.copiedDescription, { name: target.name }) : undefined,
 						toLibraryId
 					),
@@ -189,7 +193,10 @@ export function useLibraryItemActions(
 		(itemId: TLLibraryItemId) => {
 			const item = getItem(itemId)
 			if (!item) return
-			const library = source.getLibraries().find((c) => c.id === libraryId)?.name ?? ''
+			// The library may be one that isn't in the document yet, browsed before being added.
+			const available = source.getAvailableLibraries ? source.getAvailableLibraries() : []
+			const library =
+				[...source.getLibraries(), ...available].find((c) => c.id === libraryId)?.name ?? ''
 			addDialog({
 				component: ({ onClose }) => (
 					<ConfirmDeleteDialog

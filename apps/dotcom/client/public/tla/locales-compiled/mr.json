@@ -828,22 +828,30 @@
         "one": {
           "value": [
             {
+              "type": 0,
+              "value": "इतर "
+            },
+            {
               "type": 7
             },
             {
               "type": 0,
-              "value": " other"
+              "value": " व्यक्ती"
             }
           ]
         },
         "other": {
           "value": [
             {
+              "type": 0,
+              "value": "इतर "
+            },
+            {
               "type": 7
             },
             {
               "type": 0,
-              "value": " others"
+              "value": " जण"
             }
           ]
         }
@@ -854,7 +862,7 @@
     },
     {
       "type": 0,
-      "value": " यांनी प्रतिक्रिया दिली."
+      "value": " यांनी प्रतिक्रिया दिली"
     }
   ],
   "6832ac5936": [
@@ -1229,22 +1237,30 @@
         "one": {
           "value": [
             {
+              "type": 0,
+              "value": "इतर "
+            },
+            {
               "type": 7
             },
             {
               "type": 0,
-              "value": " other"
+              "value": " व्यक्ती"
             }
           ]
         },
         "other": {
           "value": [
             {
+              "type": 0,
+              "value": "इतर "
+            },
+            {
               "type": 7
             },
             {
               "type": 0,
-              "value": " others"
+              "value": " जण"
             }
           ]
         }

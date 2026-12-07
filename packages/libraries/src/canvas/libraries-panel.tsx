@@ -10,7 +10,7 @@ import {
 	type TLLibrary,
 	type TLLibraryItemId,
 } from 'tldraw'
-import type { LibrarySource } from '../lib/LibrarySource'
+import type { LibrarySource, TLLibraryOwner } from '../lib/LibrarySource'
 import { flattenLibraryTree, getLibraryTree } from '../lib/libraryTree'
 import { BrowseLibrariesDialog, type LibraryBrowseGroup } from './browse-libraries-dialog'
 import { BrowseMoreButton } from './browse-more-button'
@@ -20,7 +20,6 @@ import {
 	useLibrariesComponentOverrides,
 } from './libraries-components'
 import { LibrariesPanelHeader as DefaultLibrariesPanelHeader } from './libraries-panel-header'
-import { LibrariesSearch } from './libraries-search'
 import { LibrariesSheet } from './libraries-sheet'
 import { LibrarySection } from './library-section'
 import { useLibrariesEnabled } from './license'
@@ -28,12 +27,11 @@ import { NearViewProvider } from './near-view'
 import { NoDocumentLibraries as DefaultNoDocumentLibraries } from './no-document-libraries'
 import { NoLibraries as DefaultNoLibraries } from './no-libraries'
 import { normalizeQuery } from './panel-search'
-import { getEmptyThisFileOffers, getPanelSections } from './panel-sections'
+import { getPanelSections } from './panel-sections'
 import { defaultPlaceLibraryItem, type LibraryItemPlacer } from './place-item'
 import type { PrepareItemContent } from './save-shapes'
 import { SearchResults } from './search-results'
 import { librariesPanelOpen, librariesSearchQuery } from './state'
-import { SuggestedLibraries } from './suggested-libraries'
 import { useLibraryCreate } from './use-create-library'
 import { useIsPhone } from './use-is-phone'
 import { useLibraryItemDrag } from './use-item-drag'
@@ -74,6 +72,12 @@ export interface LibrariesPanelProps {
 	 * libraries to documents.
 	 */
 	getBrowseGroups?(): LibraryBrowseGroup[]
+	/**
+	 * What Browse says under an owner with no libraries, such as "No workspace libraries" where the
+	 * owners are workspaces. Called while rendering, so it can use the host's translations. Returns
+	 * `undefined` to keep the default, "No libraries yet".
+	 */
+	getNoLibrariesLabel?(owner: TLLibraryOwner): string | undefined
 }
 
 /**
@@ -125,6 +129,7 @@ function LibrariesPanelContent({
 	prepareItemContent,
 	placeItem,
 	getBrowseGroups,
+	getNoLibrariesLabel,
 }: Omit<LibrariesPanelProps, 'components'>) {
 	const editor = useEditor()
 	const {
@@ -149,21 +154,30 @@ function LibrariesPanelContent({
 		source,
 		libraries,
 	])
-	const offers = useValue(
-		'empty this file offers',
-		() => getEmptyThisFileOffers(sections, getBrowseGroups ? getBrowseGroups() : []),
-		[sections, getBrowseGroups]
-	)
 	const isPhone = useIsPhone()
 	const [browsing, setBrowsing] = useState(false)
 	if (browsing && (!open || !isPhone)) setBrowsing(false)
-	const browseMoreRef = useRef<HTMLButtonElement>(null)
 	const [sectionsElement, setSectionsElement] = useState<HTMLDivElement | null>(null)
+	const sectionsRef = useRef<HTMLDivElement | null>(null)
+	const sectionsCallbackRef = useCallback((element: HTMLDivElement | null) => {
+		sectionsRef.current = element
+		setSectionsElement(element)
+	}, [])
+	const browseMoreRef = useRef<HTMLButtonElement>(null)
+	const browsedFromFooter = useRef(false)
 	const backFromBrowse = useRef(false)
 	useLayoutEffect(() => {
 		if (browsing || !backFromBrowse.current) return
 		backFromBrowse.current = false
-		if (browseMoreRef.current) browseMoreRef.current.focus()
+		if (browsedFromFooter.current && browseMoreRef.current) {
+			browseMoreRef.current.focus()
+			return
+		}
+		// Browse also opens from the header's menu, which unmounts while browsing on a phone: put
+		// focus back on its trigger rather than dropping it on the body.
+		sectionsRef.current?.parentElement
+			?.querySelector<HTMLElement>('.tlui-libraries-panel__header [aria-haspopup="menu"]')
+			?.focus()
 	}, [browsing])
 	const placeAndClose = useMemo<LibraryItemPlacer | undefined>(() => {
 		if (!isPhone) return placeItem
@@ -185,7 +199,8 @@ function LibrariesPanelContent({
 
 	const canBrowse =
 		!!(source.getAvailableLibraries && source.addLibraryToDocument) || !!getBrowseGroups
-	const browse = () => {
+	const browse = ({ fromFooter = false }: { fromFooter?: boolean } = {}) => {
+		browsedFromFooter.current = fromFooter
 		trackEvent('open-browse-libraries', { source: 'libraries' })
 		if (isPhone) {
 			setBrowsing(true)
@@ -196,6 +211,7 @@ function LibrariesPanelContent({
 				<BrowseLibrariesDialog
 					source={source}
 					getBrowseGroups={getBrowseGroups}
+					getNoLibrariesLabel={getNoLibrariesLabel}
 					create={create}
 					onClose={onClose}
 				/>
@@ -239,21 +255,12 @@ function LibrariesPanelContent({
 		return sections ? (
 			<>
 				{renderSections(sections.defaults)}
-				<div
-					role="group"
-					className="tlui-libraries-panel__group"
-					aria-label={msg(messages.thisFile)}
-				>
+				<div role="group" aria-label={msg(messages.thisFile)}>
 					{renderSections(sections.document)}
 					{renderSections(sections.thisFile)}
 					{sections.document.length === 0 &&
 						sections.thisFile.length === 0 &&
-						NoDocumentLibraries && <NoDocumentLibraries offers={offers} />}
-					{sections.document.length > 0 && offers.length > 0 && (
-						<div className="tlui-libraries-panel__suggested">
-							<SuggestedLibraries offers={offers} />
-						</div>
-					)}
+						NoDocumentLibraries && <NoDocumentLibraries />}
 				</div>
 			</>
 		) : (
@@ -268,17 +275,16 @@ function LibrariesPanelContent({
 					menuItems={menuItems}
 					sort={libraries.length > 0 ? sort : undefined}
 					create={create}
-					onBrowse={canBrowse ? browse : undefined}
-				/>
-			)}
-			{libraries.length > 0 && (
-				<LibrariesSearch
-					label={msg(messages.search)}
-					placeholder={msg(messages.searchPlaceholder)}
+					onBrowse={canBrowse ? () => browse() : undefined}
+					search={
+						libraries.length > 0
+							? { label: msg(messages.search), placeholder: msg(messages.searchPlaceholder) }
+							: undefined
+					}
 				/>
 			)}
 			<div
-				ref={setSectionsElement}
+				ref={sectionsCallbackRef}
 				className="tlui-libraries-sections"
 				onScroll={() => editor.menus.clearOpenMenus()}
 			>
@@ -287,7 +293,9 @@ function LibrariesPanelContent({
 					{renderLists()}
 				</NearViewProvider>
 			</div>
-			{!searching && canBrowse && <BrowseMoreButton ref={browseMoreRef} onBrowse={browse} />}
+			{!searching && canBrowse && (
+				<BrowseMoreButton ref={browseMoreRef} onBrowse={() => browse({ fromFooter: true })} />
+			)}
 		</>
 	)
 
@@ -298,6 +306,7 @@ function LibrariesPanelContent({
 					<BrowseLibrariesDialog
 						source={source}
 						getBrowseGroups={getBrowseGroups}
+						getNoLibrariesLabel={getNoLibrariesLabel}
 						create={create}
 						onBack={leaveBrowse}
 					/>

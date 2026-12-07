@@ -285,6 +285,10 @@ function createMockTx(
 			const ast = query.ast ?? query
 			// Apply where conditions
 			const rows = applyCondition([...store[ast.table as keyof TableStore]], ast.where)
+			for (const [field, direction] of [...(ast.orderBy ?? [])].reverse()) {
+				const sign = direction === 'desc' ? -1 : 1
+				rows.sort((a, b) => (a[field] === b[field] ? 0 : a[field] < b[field] ? -sign : sign))
+			}
 			// If the query was `.one()`, return first or null
 			return ast.limit === 1 ? (rows[0] ?? null) : rows
 		},
@@ -1755,6 +1759,7 @@ describe('libraries', () => {
 	): TlaLibraryItem => ({
 		id,
 		libraryId: inLibrary,
+		index: 'a1',
 		name: null,
 		thumbnail: null,
 		createdBy: me,
@@ -1799,6 +1804,7 @@ describe('libraries', () => {
 			() => mutators.library.delete(tx, { id: libraryId }),
 			() => mutators.library_item.update(tx, { id: itemId, name: 'x' }),
 			() => mutators.library_item.move(tx, { id: itemId, libraryId: 'coll_cccc11112222dddd' }),
+			() => mutators.library_item.reorder(tx, { id: itemId, index: 'a5' }),
 			() => mutators.library_item.delete(tx, { id: itemId }),
 			() => mutators.library.ensureDefault(tx, { id: 'coll_dddd11112222eeee', name: 'x' }),
 			() => mutators.file_library.add(tx, { fileId: 'file_a', libraryId }),
@@ -1920,8 +1926,14 @@ describe('libraries', () => {
 				{
 					library: [makeLibrary({ id: libraryId, owningGroupId: W })],
 					file_library: [
-						{ fileId: 'file_a', libraryId, addedBy: me, addedAt: 1 },
-						{ fileId: 'file_a', libraryId: 'coll_elsewhere0000000', addedBy: me, addedAt: 1 },
+						{ fileId: 'file_a', libraryId, addedBy: me, addedAt: 1, sortIndex: null },
+						{
+							fileId: 'file_a',
+							libraryId: 'coll_elsewhere0000000',
+							addedBy: me,
+							addedAt: 1,
+							sortIndex: null,
+						},
 					],
 				},
 				'client'
@@ -2023,6 +2035,22 @@ describe('libraries', () => {
 			expect(store.library_item).toEqual([])
 		})
 
+		it('puts a moved item after the items of the library it moves to', async () => {
+			const { store, tx, mutators } = setup({
+				library: [
+					makeLibrary({ id: libraryId, owningGroupId: W }),
+					makeLibrary({ id: otherLibrary, owningGroupId: me }),
+				],
+				library_item: [
+					makeItem(itemId, libraryId, { index: 'a1' }),
+					makeItem('item_aaaa000011112222', otherLibrary, { index: 'a3' }),
+					makeItem('item_bbbb000011112222', otherLibrary, { index: 'a7' }),
+				],
+			})
+			await mutators.library_item.move(tx, { id: itemId, libraryId: otherLibrary })
+			expect(store.library_item[0]).toMatchObject({ libraryId: otherLibrary, index: 'a8' })
+		})
+
 		describe('on a pack copy', () => {
 			const packCopy = (id: string) =>
 				makeLibrary({ id, owningGroupId: W, meta: { packId: 'math', packVersion: 2 } })
@@ -2036,6 +2064,10 @@ describe('libraries', () => {
 					(m) => m.mutators.library_item.update(m.tx, { id: itemId, meta: { starred: true } }),
 				],
 				['deleting an item', (m) => m.mutators.library_item.delete(m.tx, { id: itemId })],
+				[
+					'reordering an item',
+					(m) => m.mutators.library_item.reorder(m.tx, { id: itemId, index: 'a5' }),
+				],
 				[
 					'renaming the library',
 					(m) => m.mutators.library.rename(m.tx, { id: libraryId, name: 'x' }),
@@ -2140,6 +2172,50 @@ describe('libraries', () => {
 			)
 			expect(store.library_item.map((i) => i.libraryId)).toEqual([libraryId, otherLibrary])
 		})
+
+		it('reorders an item by giving it a new index', async () => {
+			const { store, tx, mutators } = setup({
+				library: [makeLibrary({ id: libraryId, owningGroupId: W })],
+				library_item: [makeItem(itemId, libraryId, { index: 'a1' })],
+			})
+			await mutators.library_item.reorder(tx, { id: itemId, index: 'a0V' })
+			expect(store.library_item[0].index).toBe('a0V')
+		})
+
+		it('refuses an index another item in the library has', async () => {
+			const { store, tx, mutators } = setup({
+				library: [makeLibrary({ id: libraryId, owningGroupId: W })],
+				library_item: [
+					makeItem(itemId, libraryId, { index: 'a1' }),
+					makeItem('item_aaaa000011112222', libraryId, { index: 'a2' }),
+				],
+			})
+			await expectBadRequest(() => mutators.library_item.reorder(tx, { id: itemId, index: 'a2' }))
+			await mutators.library_item.reorder(tx, { id: itemId, index: 'a1' })
+			expect(store.library_item.map((i) => i.index)).toEqual(['a1', 'a2'])
+		})
+
+		it("refuses an index that isn't one, and an item in a workspace I'm not in", async () => {
+			const { store, tx, mutators } = setup({
+				library: [
+					makeLibrary({ id: libraryId, owningGroupId: W }),
+					makeLibrary({ id: otherLibrary, owningGroupId: X }),
+				],
+				library_item: [
+					makeItem(itemId, libraryId),
+					makeItem('item_x000111122223333', otherLibrary),
+				],
+			})
+			// 'a~' and 'a1~' have the shape of a key but sort above every key that can be made.
+			const tooLong = 'a' + '1'.repeat(256)
+			for (const index of ['', 'a10', 'nope', 'a~', 'a1~', 'a 1', 'a1é', tooLong, 5 as any]) {
+				await expectBadRequest(() => mutators.library_item.reorder(tx, { id: itemId, index }))
+			}
+			await expectForbidden(() =>
+				mutators.library_item.reorder(tx, { id: 'item_x000111122223333', index: 'a5' })
+			)
+			expect(store.library_item.map((i) => i.index)).toEqual(['a1', 'a1'])
+		})
 	})
 
 	describe('library.ensureDefault', () => {
@@ -2229,12 +2305,25 @@ describe('libraries', () => {
 
 		it("can't add a library from a workspace I'm not in, even one already added elsewhere", async () => {
 			const { store, tx, mutators } = setupFiles({
-				file_library: [{ fileId: fileShared, libraryId: libraryX, addedBy: other, addedAt: 1 }],
+				file_library: [
+					{ fileId: fileShared, libraryId: libraryX, addedBy: other, addedAt: 1, sortIndex: null },
+				],
 			})
 			await expectForbidden(() =>
 				mutators.file_library.add(tx, { fileId: fileW, libraryId: libraryX })
 			)
 			expect(store.file_library).toHaveLength(1)
+		})
+
+		it("can't add my default library, which would show it to everyone on the file", async () => {
+			const stash = 'coll_home11112222333'
+			const { store, tx, mutators } = setupFiles({
+				library: [makeLibrary({ id: stash, owningGroupId: me, isDefault: true })],
+			})
+			await expectForbidden(() =>
+				mutators.file_library.add(tx, { fileId: fileW, libraryId: stash })
+			)
+			expect(store.file_library).toEqual([])
 		})
 
 		it("rejects a file or library that doesn't exist, or a deleted file", async () => {
@@ -2247,11 +2336,51 @@ describe('libraries', () => {
 			await expectBadRequest(() => m2.file_library.add(tx2, { fileId: fileW, libraryId: 'nope' }))
 		})
 
+		it('orders the libraries of a file I can edit as listed, leaving out the ones it lacks', async () => {
+			const { store, tx, mutators } = setupFiles({
+				file_library: [
+					{ fileId: fileW, libraryId, addedBy: me, addedAt: 1, sortIndex: null },
+					{ fileId: fileW, libraryId: libraryX, addedBy: other, addedAt: 1, sortIndex: null },
+					{ fileId: fileShared, libraryId, addedBy: other, addedAt: 1, sortIndex: null },
+				],
+			})
+			await mutators.file_library.reorder(tx, {
+				fileId: fileW,
+				libraryIds: [libraryX, 'nope', libraryX, libraryId],
+			})
+			expect(store.file_library.map((r) => [r.fileId, r.libraryId, r.sortIndex])).toEqual([
+				[fileW, libraryId, 'a1'],
+				[fileW, libraryX, 'a0'],
+				[fileShared, libraryId, null],
+			])
+		})
+
+		it('leaves libraries already in the listed order as they are', async () => {
+			const { tx, mutators, mutations } = setupFiles({
+				file_library: [
+					{ fileId: fileW, libraryId, addedBy: me, addedAt: 1, sortIndex: 'a5' },
+					{ fileId: fileW, libraryId: libraryX, addedBy: other, addedAt: 1, sortIndex: 'a2' },
+				],
+			})
+			await mutators.file_library.reorder(tx, { fileId: fileW, libraryIds: [libraryX, libraryId] })
+			expect(mutations.filter((m) => m.op === 'update')).toEqual([])
+		})
+
+		it("can't reorder the libraries of a file I can only view, and rejects a bad list", async () => {
+			const { tx, mutators } = setupFiles()
+			await expectForbidden(() =>
+				mutators.file_library.reorder(tx, { fileId: fileShared, libraryIds: [libraryId] })
+			)
+			await expectBadRequest(() =>
+				mutators.file_library.reorder(tx, { fileId: fileW, libraryIds: [1] as any })
+			)
+		})
+
 		it('removes a library from a file I can edit, whoever added it', async () => {
 			const { store, tx, mutators } = setupFiles({
 				file_library: [
-					{ fileId: fileW, libraryId: libraryX, addedBy: other, addedAt: 1 },
-					{ fileId: fileShared, libraryId: libraryX, addedBy: other, addedAt: 1 },
+					{ fileId: fileW, libraryId: libraryX, addedBy: other, addedAt: 1, sortIndex: null },
+					{ fileId: fileShared, libraryId: libraryX, addedBy: other, addedAt: 1, sortIndex: null },
 				],
 			})
 			await mutators.file_library.remove(tx, { fileId: fileW, libraryId: libraryX })
@@ -2269,7 +2398,7 @@ describe('libraries', () => {
 
 			it('deletes the library when it has no items', async () => {
 				const { store, tx, mutations, mutators } = setupFiles({
-					file_library: [{ fileId: fileW, libraryId, addedBy: me, addedAt: 1 }],
+					file_library: [{ fileId: fileW, libraryId, addedBy: me, addedAt: 1, sortIndex: null }],
 				})
 				await remove(mutators, tx, libraryId)
 				expect(store.file_library).toEqual([])
@@ -2283,7 +2412,7 @@ describe('libraries', () => {
 
 			it('only removes it from the file when it has an item', async () => {
 				const { store, tx, mutators } = setupFiles({
-					file_library: [{ fileId: fileW, libraryId, addedBy: me, addedAt: 1 }],
+					file_library: [{ fileId: fileW, libraryId, addedBy: me, addedAt: 1, sortIndex: null }],
 					library_item: [makeItem('item_1111222233334444', libraryId)],
 				})
 				await remove(mutators, tx, libraryId)
@@ -2295,7 +2424,7 @@ describe('libraries', () => {
 			it('only removes my default library from the file', async () => {
 				const { store, tx, mutators } = setupFiles({
 					library: [makeLibrary({ id: libraryId, owningGroupId: me, isDefault: true })],
-					file_library: [{ fileId: fileW, libraryId, addedBy: me, addedAt: 1 }],
+					file_library: [{ fileId: fileW, libraryId, addedBy: me, addedAt: 1, sortIndex: null }],
 				})
 				await remove(mutators, tx, libraryId)
 				expect(store.file_library).toEqual([])
@@ -2305,7 +2434,7 @@ describe('libraries', () => {
 			it('deletes an unchanged pack copy when no other file shows it', async () => {
 				const { store, tx, mutators } = setupFiles({
 					library: [packCopy],
-					file_library: [{ fileId: fileW, libraryId, addedBy: me, addedAt: 1 }],
+					file_library: [{ fileId: fileW, libraryId, addedBy: me, addedAt: 1, sortIndex: null }],
 					library_item: [makeItem('item_1111222233334444', libraryId)],
 				})
 				await remove(mutators, tx, libraryId)
@@ -2317,8 +2446,8 @@ describe('libraries', () => {
 				const { store, tx, mutators } = setupFiles({
 					library: [packCopy],
 					file_library: [
-						{ fileId: fileW, libraryId, addedBy: me, addedAt: 1 },
-						{ fileId: fileShared, libraryId, addedBy: other, addedAt: 1 },
+						{ fileId: fileW, libraryId, addedBy: me, addedAt: 1, sortIndex: null },
+						{ fileId: fileShared, libraryId, addedBy: other, addedAt: 1, sortIndex: null },
 					],
 					library_item: [makeItem('item_1111222233334444', libraryId)],
 				})
@@ -2339,8 +2468,8 @@ describe('libraries', () => {
 						}),
 					],
 					file_library: [
-						{ fileId: fileW, libraryId, addedBy: me, addedAt: 1 },
-						{ fileId: fileW, libraryId: libraryX, addedBy: me, addedAt: 1 },
+						{ fileId: fileW, libraryId, addedBy: me, addedAt: 1, sortIndex: null },
+						{ fileId: fileW, libraryId: libraryX, addedBy: me, addedAt: 1, sortIndex: null },
 					],
 					library_item: [
 						makeItem('item_1111222233334444', libraryId),
@@ -2355,7 +2484,9 @@ describe('libraries', () => {
 
 			it("only removes a library from a workspace I'm not in from the file", async () => {
 				const { store, tx, mutators } = setupFiles({
-					file_library: [{ fileId: fileW, libraryId: libraryX, addedBy: other, addedAt: 1 }],
+					file_library: [
+						{ fileId: fileW, libraryId: libraryX, addedBy: other, addedAt: 1, sortIndex: null },
+					],
 				})
 				await remove(mutators, tx, libraryX)
 				expect(store.file_library).toEqual([])
@@ -2365,7 +2496,9 @@ describe('libraries', () => {
 
 		it("can't remove a library from a file I can only view, or can't access", async () => {
 			const { store, tx, mutators } = setupFiles({
-				file_library: [{ fileId: fileShared, libraryId: libraryX, addedBy: other, addedAt: 1 }],
+				file_library: [
+					{ fileId: fileShared, libraryId: libraryX, addedBy: other, addedAt: 1, sortIndex: null },
+				],
 			})
 			await expectForbidden(() =>
 				mutators.file_library.remove(tx, { fileId: fileShared, libraryId: libraryX })
@@ -2378,7 +2511,9 @@ describe('libraries', () => {
 
 		it("leaves a file's added libraries to their workspaces' members to change", async () => {
 			const { tx, mutators } = setupFiles({
-				file_library: [{ fileId: fileShared, libraryId: libraryX, addedBy: other, addedAt: 1 }],
+				file_library: [
+					{ fileId: fileShared, libraryId: libraryX, addedBy: other, addedAt: 1, sortIndex: null },
+				],
 				library_item: [makeItem('item_1111222233334444', libraryX)],
 			})
 			await expectForbidden(() => mutators.library.rename(tx, { id: libraryX, name: 'Mine' }))

@@ -56,7 +56,7 @@ const canAccessLibraryFile =
 
 /** A library's first items, to preview it without syncing the rest. */
 const previewItems = (items: Query<'library_item', TlaSchema>) =>
-	items.orderBy('createdAt', 'asc').limit(LIBRARY_PREVIEW_ITEM_COUNT)
+	items.orderBy('index', 'asc').orderBy('id', 'asc').limit(LIBRARY_PREVIEW_ITEM_COUNT)
 
 /** The access gate as the deprecated `comments` query reaches it, through `file`. */
 const legacyCanAccessFile = (userId: string) => (file: Query<'file', TlaSchema>) =>
@@ -182,7 +182,7 @@ export const queries = defineQueries({
 					exists('fileLibraries', (fl) => fl.where(canAccessLibraryFile(ctx.userId)))
 				)
 			)
-			.related('items', (items) => items.orderBy('createdAt', 'asc'))
+			.related('items', (items) => items.orderBy('index', 'asc').orderBy('id', 'asc'))
 			.one()
 	),
 

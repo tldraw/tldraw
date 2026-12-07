@@ -1,9 +1,12 @@
 import { createBuilder, type CustomMutatorDefs, type Transaction } from '@rocicorp/zero'
 import {
 	assert,
+	getIndexAbove,
 	getIndexBelow,
+	getIndicesAbove,
 	IndexKey,
 	type JsonObject,
+	validateIndexKey,
 	sortByIndex,
 	sortByMaybeIndex,
 	uniqueId,
@@ -258,6 +261,28 @@ async function assertWorkspaceHasRoomForLibrary(tx: Tx, owningGroupId: string) {
 	assert(count < MAX_NUMBER_OF_LIBRARIES, ZErrorCode.max_libraries_reached)
 }
 
+// Longer than any key reordering makes: a key grows by about a character each time an item is put
+// between the same two neighbours.
+const MAX_LIBRARY_ITEM_INDEX_LENGTH = 256
+
+/**
+ * Whether the value is an index a library item may be given. validateIndexKey checks a key's shape
+ * but not its characters, and a key with one outside the base-62 digits, such as 'a~', sorts above
+ * every other in its library, where no key can be made above it: nothing could then be added or
+ * moved into that library.
+ */
+function isIndexKey(value: string) {
+	if (value.length > MAX_LIBRARY_ITEM_INDEX_LENGTH || !/^[A-Za-z][0-9A-Za-z]+$/.test(value)) {
+		return false
+	}
+	try {
+		validateIndexKey(value)
+		return true
+	} catch {
+		return false
+	}
+}
+
 /** Refuses another item in a library that has {@link MAX_NUMBER_OF_LIBRARY_ITEMS}. */
 async function assertLibraryHasRoomForItem(tx: Tx, libraryId: string) {
 	const count =
@@ -443,6 +468,14 @@ export function createMutators(userId: string, options: MutatorOptions = {}) {
 			 */
 			ensureDefault: async (tx: Tx, { id, name }: { id: string; name: string }) => {
 				await assertLibrariesEnabled(tx, options)
+				if (tx.location === 'server') {
+					// Tabs that race each send this. Without the lock both find no default and the second
+					// insert fails library_one_default_per_user_idx; with it the second waits for the
+					// first to commit, then finds its library.
+					await tx.dbTransaction.query(`select 1 from "group" where "id" = $1 for no key update`, [
+						userId,
+					])
+				}
 				const current = await tx.run(
 					zql.library.where('owningGroupId', '=', userId).where('isDefault', '=', true).one()
 				)
@@ -506,6 +539,29 @@ export function createMutators(userId: string, options: MutatorOptions = {}) {
 				await tx.mutate.library_item.delete({ id })
 				await clearPackId(tx, libraryId)
 			},
+			/**
+			 * Gives an item a new index, moving it among its library's items. Refuses one another item
+			 * in the library has: no two share one.
+			 */
+			reorder: async (tx: Tx, { id, index }: { id: string; index: string }) => {
+				await assertLibrariesEnabled(tx, options)
+				const { libraryId } = await assertCanManageLibraryItem(tx, userId, id)
+				assert(typeof index === 'string' && isIndexKey(index), ZErrorCode.bad_request)
+				if (tx.location === 'server') {
+					// As when adding or moving items in: without it two writers can both find the index
+					// free and the second fails library_item_library_id_index_idx.
+					await tx.dbTransaction.query(
+						`select 1 from "library" where "id" = $1 for no key update`,
+						[libraryId]
+					)
+				}
+				const taken = await tx.run(
+					zql.library_item.where('libraryId', '=', libraryId).where('index', '=', index).one()
+				)
+				assert(!taken || taken.id === id, ZErrorCode.bad_request)
+				await tx.mutate.library_item.update({ id, index, updatedAt: Date.now() })
+				await clearPackId(tx, libraryId)
+			},
 			/** Moves an item to another library, which may belong to another workspace. */
 			move: async (tx: Tx, { id, libraryId }: { id: string; libraryId: string }) => {
 				await assertLibrariesEnabled(tx, options)
@@ -513,7 +569,11 @@ export function createMutators(userId: string, options: MutatorOptions = {}) {
 				if (fromLibraryId === libraryId) return
 				await assertCanManageLibrary(tx, userId, libraryId)
 				await assertLibraryHasRoomForItem(tx, libraryId)
-				await tx.mutate.library_item.update({ id, libraryId, updatedAt: Date.now() })
+				const last = await tx.run(
+					zql.library_item.where('libraryId', '=', libraryId).orderBy('index', 'desc').one()
+				)
+				const index = getIndexAbove(last?.index as IndexKey | undefined)
+				await tx.mutate.library_item.update({ id, libraryId, index, updatedAt: Date.now() })
 				await clearPackId(tx, fromLibraryId)
 				await clearPackId(tx, libraryId)
 			},
@@ -529,6 +589,9 @@ export function createMutators(userId: string, options: MutatorOptions = {}) {
 				const library = await tx.run(zql.library.where('id', '=', libraryId).one())
 				assert(library, ZErrorCode.bad_request)
 				assert(isRole(await getRole(tx, userId, library.owningGroupId)), ZErrorCode.forbidden)
+				// A default library is private to its owner, who sees it on every board without a link;
+				// a link would show it to everyone with access to the file.
+				assert(!library.isDefault, ZErrorCode.forbidden)
 				const existing = await tx.run(
 					zql.file_library.where('fileId', '=', fileId).where('libraryId', '=', libraryId).one()
 				)
@@ -539,6 +602,33 @@ export function createMutators(userId: string, options: MutatorOptions = {}) {
 					addedBy: userId,
 					addedAt: Date.now(),
 				})
+			},
+			/**
+			 * Orders the libraries added to a file the user can edit, as `libraryIds` lists them. A
+			 * library added since the client listed them isn't in the list, and keeps its place after
+			 * the rest; ids of libraries the file doesn't have are ignored.
+			 */
+			reorder: async (tx: Tx, { fileId, libraryIds }: { fileId: string; libraryIds: string[] }) => {
+				await assertLibrariesEnabled(tx, options)
+				const file = await tx.run(zql.file.where('id', '=', fileId).one())
+				await assertUserCanUpdateFile(tx, userId, file!)
+				assert(
+					Array.isArray(libraryIds) && libraryIds.every((id) => typeof id === 'string'),
+					ZErrorCode.bad_request
+				)
+				const added = await tx.run(zql.file_library.where('fileId', '=', fileId))
+				const current = new Map(added.map((row) => [row.libraryId, row.sortIndex ?? null]))
+				const ordered = [...new Set(libraryIds)].filter((libraryId) => current.has(libraryId))
+				const keys = ordered.map((libraryId) => current.get(libraryId))
+				if (keys.every((key, i) => key != null && (i === 0 || key > keys[i - 1]!))) return
+				const sortIndexes = getIndicesAbove(null, ordered.length)
+				for (let i = 0; i < ordered.length; i++) {
+					await tx.mutate.file_library.update({
+						fileId,
+						libraryId: ordered[i],
+						sortIndex: sortIndexes[i],
+					})
+				}
 			},
 			/**
 			 * Removes a library from a file. With `deleteIfDisposable`, also deletes the library if

@@ -1,6 +1,7 @@
 import { McpAgentClient } from '@tldraw/dotcom-shared'
 import { IRequest } from 'itty-router'
 import {
+	MCP_COMMENTS_PER_USER_RATE_LIMIT,
 	MCP_RATE_LIMIT_WINDOW_MS,
 	MCP_CREATE_PER_USER_RATE_LIMIT,
 	MCP_FEEDBACK_PER_USER_RATE_LIMIT,
@@ -190,6 +191,10 @@ function tabRateLimitKey(userId: string) {
 
 function feedbackRateLimitKey(userId: string) {
 	return `feedback:${userId}`
+}
+
+function commentsRateLimitKey(userId: string) {
+	return `comments:${userId}`
 }
 
 // Clerk's getUser has no timeout of its own, and the report waits on this lookup.
@@ -960,9 +965,7 @@ async function callReadPageCommentsTool(
 	const input = parsed.input
 
 	try {
-		// Shares search_boards' budget, like list_workspaces: a Postgres read and an R2 read, and no
-		// Browser Run.
-		const refusal = await checkSearchRateLimit(env, userId, mcpTelemetryWriter(env))
+		const refusal = await checkCommentsRateLimit(env, userId, mcpTelemetryWriter(env))
 		if (refusal) return refusal
 
 		// The snapshot names the page and the shapes threads are pinned to; the threads themselves
@@ -1502,6 +1505,29 @@ async function checkRenameRateLimit(
 	return toolError(
 		`Rate limited. Renaming boards is limited to about ${MCP_RENAME_PER_USER_RATE_LIMIT} per minute per account.`,
 		'rate_limited_rename'
+	)
+}
+
+async function checkCommentsRateLimit(
+	env: Environment,
+	userId: string,
+	telemetry: McpTelemetryWriter
+): Promise<ToolCallResult | undefined> {
+	if (
+		!(await isRateLimited(env.MCP_SERVER_COMMENTS_RATE_LIMITER, commentsRateLimitKey(userId), {
+			fallbackLimit: MCP_COMMENTS_PER_USER_RATE_LIMIT,
+		}))
+	) {
+		return undefined
+	}
+	telemetry({
+		rateLimitAllowed: false,
+		failureReason: 'rate_limited_comments',
+		callerHash: await sha256(userId),
+	})
+	return toolError(
+		'Reading board comments rate limited. In order to increase your limits, email hello@tldraw.com with your use case.',
+		'rate_limited_comments'
 	)
 }
 

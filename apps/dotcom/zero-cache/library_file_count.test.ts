@@ -141,6 +141,19 @@ describeMaybe('library fileCount', () => {
 		])
 	})
 
+	it('uncounts a file marked deleted, which is how the app deletes one', async () => {
+		await addToFile(db.client, 'f1', 'c1')
+		await addToFile(db.client, 'f2', 'c1')
+		await addToFile(db.client, 'f2', 'c2')
+		await db.client.query(`UPDATE file SET "isDeleted" = true WHERE "id" = 'f2'`)
+		expect(await fileCounts(db.client)).toEqual([
+			{ id: 'c1', fileCount: 1 },
+			{ id: 'c2', fileCount: 0 },
+		])
+		const { rows } = await db.client.query(`SELECT "fileId", "libraryId" FROM file_library`)
+		expect(rows).toEqual([{ fileId: 'f1', libraryId: 'c1' }])
+	})
+
 	it('deletes a library added to files, leaving the others counted', async () => {
 		await addToFile(db.client, 'f1', 'c1')
 		await addToFile(db.client, 'f2', 'c1')
@@ -156,5 +169,37 @@ describeMaybe('library fileCount', () => {
 			{ id: 'c1', fileCount: 0 },
 			{ id: 'c2', fileCount: 1 },
 		])
+	})
+})
+
+describeMaybe('library fileCount of files marked deleted before 059', () => {
+	const db = useDatabase('library_file_count_backfill')
+	const CLEANUP_MIGRATION = '059_cleanup_deleted_file_libraries.sql'
+
+	it('uncounts them and deletes their rows', async () => {
+		await migrate(
+			db.client,
+			MIGRATION_FILES.filter((f) => f < CLEANUP_MIGRATION)
+		)
+		await seed(db.client)
+		await addToFile(db.client, 'f1', 'c1')
+		await addToFile(db.client, 'f2', 'c1')
+		await addToFile(db.client, 'f2', 'c2')
+		await db.client.query(`UPDATE file SET "isDeleted" = true WHERE "id" = 'f2'`)
+		expect(await fileCounts(db.client)).toEqual([
+			{ id: 'c1', fileCount: 2 },
+			{ id: 'c2', fileCount: 1 },
+		])
+
+		await migrate(
+			db.client,
+			MIGRATION_FILES.filter((f) => f >= CLEANUP_MIGRATION)
+		)
+		expect(await fileCounts(db.client)).toEqual([
+			{ id: 'c1', fileCount: 1 },
+			{ id: 'c2', fileCount: 0 },
+		])
+		const { rows } = await db.client.query(`SELECT "fileId", "libraryId" FROM file_library`)
+		expect(rows).toEqual([{ fileId: 'f1', libraryId: 'c1' }])
 	})
 })

@@ -397,7 +397,6 @@
 	"libraries.library-error.title": "ライブラリを変更できませんでした",
 	"libraries.library-menu.add-to-document": "ファイルに追加",
 	"libraries.library-menu.copy": "コピー先",
-	"libraries.library-menu.create": "新規ライブラリ",
 	"libraries.library-menu.delete": "削除",
 	"libraries.library-menu.remove-from-document": "ファイルから外す",
 	"libraries.library-menu.rename": "名前を変更",

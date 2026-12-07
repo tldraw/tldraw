@@ -684,6 +684,11 @@
 			"translation": "Gruppierung auflösen"
 		},
 		{
+			"term": "Unpin (file)",
+			"translation": "lösen",
+			"note": "Opposite of anheften"
+		},
+		{
 			"term": "Untitled",
 			"translation": "Ohne Titel"
 		},

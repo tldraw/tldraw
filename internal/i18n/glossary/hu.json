@@ -589,6 +589,11 @@
 			"translation": "tulajdonos"
 		},
 		{
+			"term": "Pack (arrange)",
+			"translation": "Szoros elrendezés",
+			"note": "Not Tömörítés (file compression) or Csomagolás"
+		},
+		{
 			"term": "page",
 			"translation": "oldal"
 		},

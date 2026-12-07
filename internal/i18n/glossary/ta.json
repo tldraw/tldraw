@@ -2,6 +2,10 @@
 	"register": "polite imperative (-வும்) for controls",
 	"terms": [
 		{
+			"term": "(fine)",
+			"translation": "(நுண்ணிய)"
+		},
+		{
 			"term": "align",
 			"translation": "சீரமை"
 		},
@@ -75,6 +79,10 @@
 			"translation": "உருப்படி"
 		},
 		{
+			"term": "Landscape (orientation)",
+			"translation": "கிடைமட்டம்"
+		},
+		{
 			"term": "library",
 			"translation": "நூலகம்"
 		},
@@ -105,6 +113,10 @@
 		{
 			"term": "paste",
 			"translation": "ஒட்டவும்"
+		},
+		{
+			"term": "Portrait (orientation)",
+			"translation": "செங்குத்து"
 		},
 		{
 			"term": "Rectangle",

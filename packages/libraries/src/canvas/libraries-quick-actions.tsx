@@ -1,22 +1,12 @@
 import {
 	DefaultQuickActions,
 	DefaultQuickActionsContent,
-	defineMessages,
 	TldrawUiButtonIcon,
 	TldrawUiToolbarButton,
-	useEditor,
-	useTranslation,
-	useUiEvents,
-	useValue,
 	type TLUiQuickActionsProps,
 } from 'tldraw'
 import { LibraryIcon } from '../ui/library-icon'
-import { useLibrariesEnabled } from './license'
-import { librariesPanelOpen, toggleLibrariesPanel } from './state'
-
-const messages = defineMessages({
-	title: { id: 'libraries.title', defaultMessage: 'Libraries' },
-})
+import { useLibrariesPanelToggle } from './libraries-panel-button'
 
 /**
  * A `QuickActions` override: tldraw's quick actions followed by a button that opens and closes the
@@ -56,24 +46,17 @@ export function LibrariesQuickActions({ children }: TLUiQuickActionsProps) {
  * @public @react
  */
 export function LibrariesToolbarButton() {
-	const editor = useEditor()
-	const msg = useTranslation()
-	const trackEvent = useUiEvents()
-	const librariesEnabled = useLibrariesEnabled()
-	const open = useValue('libraries panel open', () => librariesPanelOpen.get(editor), [editor])
+	const { enabled, open, label, toggle } = useLibrariesPanelToggle()
 
-	if (!librariesEnabled) return null
+	if (!enabled) return null
 
 	return (
 		<TldrawUiToolbarButton
 			type="icon"
 			aria-pressed={open}
 			isActive={open}
-			title={msg(messages.title)}
-			onClick={() => {
-				trackEvent('toggle-libraries-panel', { source: 'libraries', open: !open })
-				toggleLibrariesPanel(editor)
-			}}
+			title={label}
+			onClick={toggle}
 		>
 			<TldrawUiButtonIcon icon={<LibraryIcon />} small />
 		</TldrawUiToolbarButton>
