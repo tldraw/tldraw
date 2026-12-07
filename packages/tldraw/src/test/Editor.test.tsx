@@ -163,6 +163,26 @@ it('Does not create an undo stack item when first clicking on an empty canvas', 
 })
 
 describe('Editor.sharedOpacity', () => {
+	it('keeps shared and mixed opacity stable when the selection moves', () => {
+		const a = createShapeId()
+		const b = createShapeId()
+		editor
+			.createShapes([
+				{ id: a, type: 'geo' },
+				{ id: b, type: 'geo' },
+			])
+			.select(a, b)
+		const shared = editor.getSharedOpacity()
+		editor.updateShape({ id: a, type: 'geo', x: 10 })
+		expect(editor.getSharedOpacity()).toBe(shared)
+
+		editor.updateShape({ id: b, type: 'geo', opacity: 0.5 })
+		const mixed = editor.getSharedOpacity()
+		expect(mixed).toEqual({ type: 'mixed' })
+		editor.updateShape({ id: b, type: 'geo', x: 20 })
+		expect(editor.getSharedOpacity()).toBe(mixed)
+	})
+
 	it('should return the current opacity', () => {
 		expect(editor.getSharedOpacity()).toStrictEqual({ type: 'shared', value: 1 })
 		editor.setOpacityForSelectedShapes(0.5)

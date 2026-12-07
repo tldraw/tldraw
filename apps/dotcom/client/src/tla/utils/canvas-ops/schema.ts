@@ -31,6 +31,11 @@ export const CanvasDashSchema = z.enum(['draw', 'solid', 'dashed', 'dotted'])
 export type CanvasDash = z.infer<typeof CanvasDashSchema>
 export const CanvasSizeSchema = z.enum(['s', 'm', 'l', 'xl'])
 export type CanvasSize = z.infer<typeof CanvasSizeSchema>
+export const CanvasFontSchema = z.enum(['draw', 'sans', 'serif', 'mono'])
+export type CanvasFont = z.infer<typeof CanvasFontSchema>
+// Named apart from the ops' `align`, which aligns a shape with its target rather than its text.
+export const CanvasTextAlignSchema = z.enum(['start', 'middle', 'end'])
+export type CanvasTextAlign = z.infer<typeof CanvasTextAlignSchema>
 
 export const CanvasGeoSchema = z.enum([
 	'rectangle',
@@ -101,6 +106,9 @@ export interface NewSubject {
 	fill?: CanvasFill
 	dash?: CanvasDash
 	size?: CanvasSize
+	font?: CanvasFont
+	textAlign?: CanvasTextAlign
+	verticalAlign?: CanvasTextAlign
 	id?: string
 }
 
@@ -129,6 +137,9 @@ export const CanvasOpSchema = z.discriminatedUnion('op', [
 		fill: CanvasFillSchema.optional(),
 		dash: CanvasDashSchema.optional(),
 		size: CanvasSizeSchema.optional(),
+		font: CanvasFontSchema.optional(),
+		textAlign: CanvasTextAlignSchema.optional(),
+		verticalAlign: CanvasTextAlignSchema.optional(),
 		relation: Relation.optional(),
 		target: RefSchema.optional(),
 		at: PointSchema.optional(),
@@ -150,6 +161,9 @@ export const CanvasOpSchema = z.discriminatedUnion('op', [
 		fill: CanvasFillSchema.optional(),
 		dash: CanvasDashSchema.optional(),
 		size: CanvasSizeSchema.optional(),
+		font: CanvasFontSchema.optional(),
+		textAlign: CanvasTextAlignSchema.optional(),
+		verticalAlign: CanvasTextAlignSchema.optional(),
 	}),
 	z.strictObject({
 		op: z.literal('label'),
@@ -184,6 +198,9 @@ export const CanvasOpSchema = z.discriminatedUnion('op', [
 		fill: CanvasFillSchema.optional(),
 		dash: CanvasDashSchema.optional(),
 		size: CanvasSizeSchema.optional(),
+		font: CanvasFontSchema.optional(),
+		textAlign: CanvasTextAlignSchema.optional(),
+		verticalAlign: CanvasTextAlignSchema.optional(),
 		like: RefSchema.optional(),
 	}),
 	z.strictObject({
@@ -226,6 +243,7 @@ export type OpsBatch = z.infer<typeof OpsBatchSchema>
 export const AttributionSchema = z.object({
 	runId: z.string().max(200).optional(),
 	userId: z.string().max(200).optional(),
+	batchKey: z.string().max(200).optional(),
 })
 export type Attribution = z.infer<typeof AttributionSchema>
 
@@ -245,14 +263,13 @@ export interface OpResult {
 	ok: boolean
 	shapeIds: string[]
 	message: string
-	/** What the op did beyond the literal request (a nudge, a shrink, an inherited style), if anything */
+	/** What the op did beyond the literal request (a nudge, a shrink, an inherited style), or a warning about its neighbours, if anything */
 	adjusted?: string
 }
 
 export interface ApplyOpsResult {
 	batchId: string
 	applied: number
-	createdIds: string[]
 	errors: string[]
 	results: OpResult[]
 }
@@ -265,6 +282,12 @@ interface StyleFields {
 	fill?: CanvasFill
 	dash?: CanvasDash
 	size?: CanvasSize
+}
+
+interface TextStyleFields {
+	font?: CanvasFont
+	textAlign?: CanvasTextAlign
+	verticalAlign?: CanvasTextAlign
 }
 
 /**
@@ -288,6 +311,8 @@ export type CanvasAction =
 			y: number
 			color?: CanvasColor
 			size?: CanvasSize
+			font?: CanvasFont
+			textAlign?: CanvasTextAlign
 	  }
 	| ({
 			type: 'create_shape'
@@ -299,8 +324,16 @@ export type CanvasAction =
 			h: number
 			text?: string
 			align?: 'start' | 'end'
-	  } & StyleFields)
-	| { type: 'create_note'; id?: string; text: string; x: number; y: number; color?: CanvasColor }
+	  } & StyleFields &
+			TextStyleFields)
+	| ({
+			type: 'create_note'
+			id?: string
+			text: string
+			x: number
+			y: number
+			color?: CanvasColor
+	  } & TextStyleFields)
 	| {
 			type: 'create_arrow'
 			id?: string
@@ -318,5 +351,6 @@ export type CanvasAction =
 			w?: number
 			h?: number
 			text?: string
-	  } & StyleFields)
+	  } & StyleFields &
+			TextStyleFields)
 	| { type: 'delete_shapes'; shapeIds: string[] }

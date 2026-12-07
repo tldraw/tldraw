@@ -1,7 +1,6 @@
 import { ContextMenu as _ContextMenu } from 'radix-ui'
-import { createContext, type PointerEvent, type ReactNode, type RefObject, useContext } from 'react'
+import { createContext, type ReactNode, type RefObject, useContext } from 'react'
 import {
-	defineMessages,
 	preventDefault,
 	TldrawUiDropdownMenuCheckboxItem,
 	TldrawUiDropdownMenuGroup,
@@ -9,14 +8,7 @@ import {
 	TldrawUiDropdownMenuSub,
 	TldrawUiDropdownMenuSubContent,
 	TldrawUiDropdownMenuSubTrigger,
-	TldrawUiIcon,
-	useTranslation,
 } from 'tldraw'
-import type { TLLibraryOwner } from '../lib/LibrarySource'
-
-const messages = defineMessages({
-	other: { id: 'libraries.tabs.other', defaultMessage: 'Other' },
-})
 
 const InContextMenuContext = createContext(false)
 
@@ -47,20 +39,13 @@ function MenuItemRoot({ noClose, children }: { noClose?: boolean; children: Reac
 	)
 }
 
-function keepFocusWhile(holdFocus: boolean) {
-	return (e: PointerEvent) => {
-		if (holdFocus) e.preventDefault()
-	}
-}
-
 /** @public */
 export interface MenuItemProps {
 	buttonRef?: RefObject<HTMLButtonElement | null>
 	label: string
-	danger?: boolean
+	/** Muted text after the label, such as who a library belongs to. */
+	detail?: string
 	noClose?: boolean
-	/** Stops the menu moving focus to the item on hover, which would blur and commit a rename. */
-	holdFocus?: boolean
 	onClick(): void
 }
 
@@ -69,30 +54,12 @@ export interface MenuItemProps {
  * {@link LibrariesPanelProps.menuItems}.
  * @public @react
  */
-export function MenuItem({
-	buttonRef,
-	label,
-	danger,
-	noClose,
-	holdFocus = false,
-	onClick,
-}: MenuItemProps) {
-	const keepFocus = keepFocusWhile(holdFocus)
+export function MenuItem({ buttonRef, label, detail, noClose, onClick }: MenuItemProps) {
 	return (
 		<MenuItemRoot noClose={noClose}>
-			<button
-				ref={buttonRef}
-				type="button"
-				className={
-					danger
-						? 'tlui-libraries-menu__item tlui-libraries-menu__item--danger'
-						: 'tlui-libraries-menu__item'
-				}
-				onClick={onClick}
-				onPointerMove={keepFocus}
-				onPointerLeave={keepFocus}
-			>
+			<button ref={buttonRef} type="button" className="tlui-libraries-menu__item" onClick={onClick}>
 				<span>{label}</span>
+				{detail && <span className="tlui-libraries-menu__item-detail">{detail}</span>}
 			</button>
 		</MenuItemRoot>
 	)
@@ -118,27 +85,18 @@ export function MenuCheckboxItem({
 export function MenuSubmenu({
 	id,
 	label,
-	holdFocus = false,
 	children,
 }: {
 	id: string
 	label: string
-	/** As for {@link MenuItem}. */
-	holdFocus?: boolean
 	children: ReactNode
 }) {
-	// The submenu trigger takes no event handlers, so its wrapper does what MenuItem's holdFocus does.
-	const keepFocus = keepFocusWhile(holdFocus)
 	return (
 		<TldrawUiDropdownMenuSub id={id}>
-			<div
-				className="tlui-libraries-menu__submenu-trigger"
-				onPointerMoveCapture={keepFocus}
-				onPointerOutCapture={keepFocus}
-			>
+			<div className="tlui-libraries-menu__submenu-trigger">
 				<TldrawUiDropdownMenuSubTrigger label={label} />
 			</div>
-			<TldrawUiDropdownMenuSubContent alignOffset={-4} sideOffset={0}>
+			<TldrawUiDropdownMenuSubContent alignOffset={-2} sideOffset={0}>
 				<TldrawUiDropdownMenuGroup className="tlui-libraries-menu__submenu">
 					{children}
 				</TldrawUiDropdownMenuGroup>
@@ -151,17 +109,11 @@ export function MenuSubmenu({
 export interface LibraryMenuTarget {
 	id: string
 	name: string
-	/**
-	 * Who the library belongs to. Targets spanning two or more owners are listed under their
-	 * owners' names.
-	 */
-	owner?: TLLibraryOwner
+	/** Muted text after the name, such as its owner's name where the name alone is ambiguous. */
+	detail?: string
 }
 
-/**
- * Menu items for libraries to send something to, in the order given. Targets spanning two or more
- * owners are listed under each owner's name, and icon if it has one.
- */
+/** Menu items for libraries to send something to, in the order given. */
 export function MenuTargetItems({
 	targets,
 	onSelect,
@@ -169,28 +121,12 @@ export function MenuTargetItems({
 	targets: LibraryMenuTarget[]
 	onSelect(libraryId: string): void
 }) {
-	const msg = useTranslation()
-	const groups: { owner?: TLLibraryOwner; targets: LibraryMenuTarget[] }[] = []
-	for (const target of targets) {
-		const last = groups[groups.length - 1]
-		if (last && last.owner?.id === target.owner?.id) last.targets.push(target)
-		else groups.push({ owner: target.owner, targets: [target] })
-	}
-	const items = (list: LibraryMenuTarget[]) =>
-		list.map((target) => (
-			<MenuItem key={target.id} label={target.name} onClick={() => onSelect(target.id)} />
-		))
-	if (groups.length < 2) return items(targets)
-	return groups.map(({ owner, targets: list }) => {
-		const label = owner ? owner.name : msg(messages.other)
-		return (
-			<div key={owner?.id ?? ''} role="group" aria-label={label}>
-				<div className="tlui-libraries-menu-heading" role="presentation">
-					{owner?.icon && <TldrawUiIcon icon={owner.icon} label="" small />}
-					<span>{label}</span>
-				</div>
-				{items(list)}
-			</div>
-		)
-	})
+	return targets.map((target) => (
+		<MenuItem
+			key={target.id}
+			label={target.name}
+			detail={target.detail}
+			onClick={() => onSelect(target.id)}
+		/>
+	))
 }

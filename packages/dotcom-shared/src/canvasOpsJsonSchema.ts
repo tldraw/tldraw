@@ -160,6 +160,9 @@ export const CANVAS_OPS_BATCH_JSON_SCHEMA = {
 							fill: { type: 'string', enum: ['none', 'semi', 'solid', 'pattern', 'fill'] },
 							dash: { type: 'string', enum: ['draw', 'solid', 'dashed', 'dotted'] },
 							size: { type: 'string', enum: ['s', 'm', 'l', 'xl'] },
+							font: { type: 'string', enum: ['draw', 'sans', 'serif', 'mono'] },
+							textAlign: { type: 'string', enum: ['start', 'middle', 'end'] },
+							verticalAlign: { type: 'string', enum: ['start', 'middle', 'end'] },
 							relation: {
 								type: 'string',
 								enum: ['above', 'below', 'left_of', 'right_of', 'inside', 'centered_on'],
@@ -330,6 +333,9 @@ export const CANVAS_OPS_BATCH_JSON_SCHEMA = {
 							fill: { type: 'string', enum: ['none', 'semi', 'solid', 'pattern', 'fill'] },
 							dash: { type: 'string', enum: ['draw', 'solid', 'dashed', 'dotted'] },
 							size: { type: 'string', enum: ['s', 'm', 'l', 'xl'] },
+							font: { type: 'string', enum: ['draw', 'sans', 'serif', 'mono'] },
+							textAlign: { type: 'string', enum: ['start', 'middle', 'end'] },
+							verticalAlign: { type: 'string', enum: ['start', 'middle', 'end'] },
 						},
 						required: ['op', 'subject'],
 						additionalProperties: false,
@@ -705,6 +711,9 @@ export const CANVAS_OPS_BATCH_JSON_SCHEMA = {
 							fill: { type: 'string', enum: ['none', 'semi', 'solid', 'pattern', 'fill'] },
 							dash: { type: 'string', enum: ['draw', 'solid', 'dashed', 'dotted'] },
 							size: { type: 'string', enum: ['s', 'm', 'l', 'xl'] },
+							font: { type: 'string', enum: ['draw', 'sans', 'serif', 'mono'] },
+							textAlign: { type: 'string', enum: ['start', 'middle', 'end'] },
+							verticalAlign: { type: 'string', enum: ['start', 'middle', 'end'] },
 							like: {
 								anyOf: [
 									{ type: 'string', minLength: 1, maxLength: 200 },

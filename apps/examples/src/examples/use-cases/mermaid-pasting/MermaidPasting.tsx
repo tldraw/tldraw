@@ -1,11 +1,16 @@
+import { MermaidClassShapeUtil, MermaidEndLabelBindingUtil } from '@tldraw/mermaid'
 import { useEffect } from 'react'
 import { Tldraw, defaultHandleExternalTextContent, useEditor, useToasts } from 'tldraw'
 import 'tldraw/tldraw.css'
 
+// Optional: without them, class diagrams fall back to rectangles and folded labels.
+const shapeUtils = [MermaidClassShapeUtil]
+const bindingUtils = [MermaidEndLabelBindingUtil]
+
 export default function MermaidPastingExample() {
 	return (
 		<div className="tldraw__editor">
-			<Tldraw>
+			<Tldraw shapeUtils={shapeUtils} bindingUtils={bindingUtils}>
 				<MermaidPasteHandler />
 			</Tldraw>
 		</div>
@@ -130,6 +135,6 @@ so we prefer that when it looks like a diagram.
 
 [3]
 `createMermaidDiagram` creates native shapes for flowcharts, state diagrams, sequence
-diagrams, and mind maps. For other diagram types it calls `onUnsupportedDiagram` with
-Mermaid's SVG, which we drop onto the canvas as an image via `putExternalContent`.
+diagrams, and mind maps. For other diagram types it calls `onUnsupportedDiagram` with the
+diagram rendered as SVG, which we drop onto the canvas as an image via `putExternalContent`.
 */

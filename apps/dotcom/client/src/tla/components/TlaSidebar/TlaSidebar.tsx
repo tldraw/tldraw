@@ -13,6 +13,7 @@ import {
 import { TlaSidebarCreateFileButton } from './components/TlaSidebarCreateFileButton'
 import { TlaSidebarDotDevLink } from './components/TlaSidebarDotDevLink'
 import { TlaSidebarFeedbackButton } from './components/TlaSidebarFeedbackButton'
+import { TlaSidebarMcpLink } from './components/TlaSidebarMcpLink'
 import { TlaSidebarNotificationsButton } from './components/TlaSidebarNotificationsButton'
 import { TlaSidebarRecentFiles } from './components/TlaSidebarRecentFiles'
 import { TlaUserSettingsMenu } from './components/TlaSidebarUserSettingsMenu'
@@ -80,10 +81,7 @@ export const TlaSidebar = memo(function TlaSidebar() {
 			>
 				<div className={styles.sidebarTopRow}>
 					<TlaSidebarWorkspaceLink />
-					<div style={{ display: 'flex', alignItems: 'center' }}>
-						<TlaSidebarNotificationsButton />
-						<TlaSidebarCreateFileButton />
-					</div>
+					<TlaSidebarCreateFileButton />
 				</div>
 				{/* The workspace switcher is fixed; only the file list below it scrolls. */}
 				<TlaSidebarWorkspaceSwitcher />
@@ -97,10 +95,12 @@ export const TlaSidebar = memo(function TlaSidebar() {
 				</div>
 				<div className={styles.sidebarBottomArea}>
 					<div className={styles.sidebarDivider} />
+					<TlaSidebarMcpLink />
 					<TlaSidebarDotDevLink />
-					<TlaSidebarFeedbackButton />
 					<div className={styles.sidebarBottomRow}>
 						<TlaUserSettingsMenu />
+						<TlaSidebarFeedbackButton />
+						<TlaSidebarNotificationsButton />
 					</div>
 				</div>
 			</div>

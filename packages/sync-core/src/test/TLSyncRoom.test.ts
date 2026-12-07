@@ -1020,6 +1020,69 @@ describe('23. Connect handshake (HS)', () => {
 		expect(socket.__lastMessage?.type).toBe('connect')
 	})
 
+	it('[HS7] emits session_connected once, after the connect reply is sent', () => {
+		const { room } = makeRoom()
+		const connected = vi.fn()
+		const sentBeforeEmit: string[][] = []
+		room.events.on('session_connected', (args) => {
+			connected(args)
+			const socket = room.sessions.get(args.sessionId)!.socket as MockSocket
+			sentBeforeEmit.push(sentMessages(socket).map((m) => m.type))
+		})
+		connectSession(room, 's1', { clear: false })
+
+		expect(connected).toHaveBeenCalledTimes(1)
+		expect(connected).toHaveBeenCalledWith({ sessionId: 's1', meta: undefined })
+		expect(sentBeforeEmit).toEqual([['connect']])
+	})
+
+	it('[HS7] logs a throwing session_connected listener without rejecting the session', () => {
+		const log = { warn: vi.fn(), error: vi.fn() }
+		const { room } = makeRoom({ log })
+		const error = new Error('listener failed')
+		room.events.on('session_connected', () => {
+			throw error
+		})
+
+		const socket = connectSession(room, 's1', { clear: false })
+
+		expect(log.error).toHaveBeenCalledWith('session_connected listener threw', error)
+		expect(socket.close).not.toHaveBeenCalled()
+		expect(room.sessions.get('s1')?.state).toBe(RoomSessionState.Connected)
+		expect(sentMessages(socket).map((m) => m.type)).toEqual(['connect'])
+	})
+
+	it('[HS7] does not emit session_connected for a rejected connect request', () => {
+		const { room } = makeRoom()
+		const connected = vi.fn()
+		room.events.on('session_connected', connected)
+
+		const socket = connectSession(room, 'too-old', { protocolVersion: 4, clear: false })
+
+		expect(socket.close).toHaveBeenCalled()
+		expect(connected).not.toHaveBeenCalled()
+	})
+
+	it('[HS7] does not emit session_connected when the socket closed before the reply', () => {
+		const { room } = makeRoom()
+		const connected = vi.fn()
+		room.events.on('session_connected', connected)
+
+		const socket = makeSocket()
+		room.handleNewSession({ sessionId: 's1', socket, meta: undefined, isReadonly: false })
+		socket.isOpen = false
+		room.handleMessage('s1', {
+			type: 'connect',
+			connectRequestId: 'connect-s1',
+			lastServerClock: 0,
+			protocolVersion: getTlsyncProtocolVersion(),
+			schema: room.serializedSchema,
+		} satisfies TLConnectRequest)
+
+		expect(room.sessions.get('s1')?.state).toBe(RoomSessionState.AwaitingRemoval)
+		expect(connected).not.toHaveBeenCalled()
+	})
+
 	it('[RC5][HS6] a wipeAll during a handshake closes connected sessions but hydrates the connecting one', async () => {
 		const { room, storage } = makeRoom()
 		const socketA = connectSession(room, 'a')
@@ -1747,6 +1810,71 @@ describe('24. Push handling (RP)', () => {
 		} finally {
 			consoleSpy.mockRestore()
 		}
+	})
+
+	it('[RP12] a push with an invalid record writes nothing, not even the valid records before it', () => {
+		const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+		try {
+			const { room, storage, socketA } = setupTwoSessions()
+			// record every write the room makes to storage, including ones a rollback would undo
+			const writes: string[] = []
+			const transaction = storage.transaction.bind(storage)
+			vi.spyOn(storage, 'transaction').mockImplementation((callback, opts) =>
+				transaction((txn) => {
+					const set = txn.set.bind(txn)
+					const del = txn.delete.bind(txn)
+					txn.set = (id, record) => (writes.push(id), set(id, record))
+					txn.delete = (id) => (writes.push(id), del(id))
+					return callback(txn)
+				}, opts)
+			)
+			const valid = makePage('valid', 'Valid')
+
+			room.handleMessage('a', {
+				type: 'push',
+				clientClock: 1,
+				diff: {
+					[valid.id]: ['put', valid],
+					'unknown:record': ['put', { id: 'unknown:record', typeName: 'unknown_type' } as any],
+				},
+			} as TLPushRequest<TLRecord>)
+
+			expect(writes).toEqual([])
+			expect(storage.documents.get(valid.id)).toBeUndefined()
+			expect(socketA.close).toHaveBeenCalledWith(
+				TLSyncErrorCloseEventCode,
+				TLSyncErrorCloseEventReason.INVALID_RECORD
+			)
+		} finally {
+			consoleSpy.mockRestore()
+		}
+	})
+
+	it('[RP3][RP5][RP6][RP8] applies a create, an update and a delete from one push, in the order of the push', () => {
+		const doomed = makePage('doomed', 'Doomed', 'a3' as IndexKey)
+		const { room, storage } = makeRoom({ snapshot: makeSnapshot([...records, doomed]) })
+		connectSession(room, 'a')
+		const socketB = connectSession(room, 'b')
+		const created = makePage('created', 'Created', 'a4' as IndexKey)
+
+		room.handleMessage('a', {
+			type: 'push',
+			clientClock: 1,
+			diff: {
+				[created.id]: ['put', created],
+				[pageRecord.id]: ['patch', { name: ['put', 'Renamed'] }],
+				[doomed.id]: ['remove'],
+			},
+		} as TLPushRequest<TLRecord>)
+
+		expect(Object.entries(combinedPatchDiff(socketB))).toEqual([
+			[created.id, ['put', created]],
+			[pageRecord.id, ['patch', { name: ['put', 'Renamed'] }]],
+			[doomed.id, ['remove']],
+		])
+		expect(storage.documents.get(created.id)?.state).toEqual(created)
+		expect(storage.documents.get(pageRecord.id)?.state).toEqual({ ...pageRecord, name: 'Renamed' })
+		expect(storage.documents.get(doomed.id)).toBeUndefined()
 	})
 
 	it('[RP13] when storage modifies a pushed change, the pusher is rebased with the storage actual changes and others receive them', () => {

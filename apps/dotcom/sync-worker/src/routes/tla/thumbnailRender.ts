@@ -1,15 +1,18 @@
 import {
 	DEFAULT_THUMBNAIL_HEIGHT,
 	DEFAULT_THUMBNAIL_WIDTH,
+	RENDER_PUSH_BUDGET_BYTES,
 	THUMBNAIL_RENDER_GLOBAL,
 	THUMBNAIL_RENDER_PATH,
 	THUMBNAIL_RENDER_TIMEOUT_MS,
 	getThumbnailContentRequestBody,
 	getThumbnailScreenshotRequestBody,
+	renderPushByteLength,
+	renderPushScript,
 } from '@tldraw/dotcom-shared'
 import { RoomSnapshot } from '@tldraw/sync-core'
 import { AssetRecordType, isShape, isShapeId } from '@tldraw/tlschema'
-import { RENDER_PUSH_FALLBACK_TTL_MS, THUMBNAIL_RENDER_TOKEN_TTL_MS } from '../../config'
+import { THUMBNAIL_RENDER_TOKEN_TTL_MS } from '../../config'
 import { getR2KeyForRoom } from '../../r2'
 import {
 	Environment,
@@ -18,7 +21,6 @@ import {
 	ThumbnailBoardKind,
 	ThumbnailBoardRef,
 	ThumbnailRenderSurface,
-	envFlagWord,
 } from '../../types'
 import { writeDataPoint } from '../../utils/analytics'
 import { arrayBufferToBase64, base64ToArrayBuffer } from '../../utils/base64'
@@ -43,6 +45,7 @@ import {
 	BoardSnapshotReadError,
 	BrowserRenderError,
 	RenderPageError,
+	RenderWorkerError,
 	classifyScreenshotFailure,
 } from './thumbnailShared'
 
@@ -195,23 +198,20 @@ async function mintRecordedRenderToken(env: Environment, job: ThumbnailRenderJob
 
 /**
  * How a session's page gets its records. `push` sends them in the screenshot request, so the page
- * never fetches. `pull` leaves the page to fetch them with its token: push is off, the caller had no
- * snapshot, or the job is an error the snapshot route reports. `push_fallback` had the records and
- * sent none: too big for the RPC message, or a push of this board timed out recently.
+ * never fetches. `pull` leaves the page to fetch them with its token: the caller had no snapshot, or
+ * the job is an error the snapshot route reports.
  */
 type RenderTransport =
-	| { kind: 'pull' | 'push_fallback'; pushChars: number }
-	| { kind: 'push'; pushChars: number; script: string; board: ThumbnailBoardRef }
+	| { kind: 'pull'; pushChars: number }
+	| { kind: 'push'; pushChars: number; script: string }
 
 const PULL: RenderTransport = { kind: 'pull', pushChars: 0 }
 
-async function renderTransportFor(
-	env: Environment,
+function renderTransportFor(
 	snapshot: RoomSnapshot | undefined,
 	job: ThumbnailRenderJob
-): Promise<RenderTransport> {
-	if (!snapshot || !(await isPushRolledOutFor(env, job))) return PULL
-	if (await didPushTimeOutRecently(env, job)) return { kind: 'push_fallback', pushChars: 0 }
+): RenderTransport {
+	if (!snapshot) return PULL
 	// Built by the snapshot route's own function, so a pushed render and a fetched one cannot differ.
 	const body = thumbnailSnapshotBodyFor(snapshot, job)
 	if (body.error) return PULL
@@ -219,58 +219,23 @@ async function renderTransportFor(
 	// into its prototype, so a board that loads by fetch would fail validation by push. addScriptTag
 	// sets the script's text rather than parsing it as HTML, so board text cannot close the tag early.
 	const script = `window.${THUMBNAIL_RENDER_GLOBAL}=JSON.parse(${JSON.stringify(JSON.stringify(body))})`
-	if (script.length > PUSH_SCRIPT_BUDGET_CHARS) {
-		return { kind: 'push_fallback', pushChars: script.length }
-	}
-	return { kind: 'push', pushChars: script.length, script, board: job }
+	return { kind: 'push', pushChars: script.length, script }
 }
 
-// The OG percentage is bucketed per board, not per render: otherwise a board's retries would flip
-// between transports and the per-board push-fallback marker would stop meaning anything.
-async function isPushRolledOutFor(env: Environment, job: ThumbnailRenderJob) {
-	if (envFlagWord(env.THUMBNAIL_RENDER_PUSH) === 'true') return true
-	if (job.surface === 'mcp') {
-		return evaluateFlagForUser(
-			await getFeatureFlagValue(env, 'mcp_render_push'),
-			'mcp_render_push',
-			null
-		)
-	}
-	const flag = await getFeatureFlagValue(env, 'thumbnail_render_push')
-	return evaluateFlagForUser(flag, 'thumbnail_render_push', `${job.kind}/${job.slug}`)
+// Bucketed per board: a board whose retries moved between the two render paths would be compared
+// against itself rather than against the other path.
+async function isRenderWorkerRolledOutFor(env: Environment, job: ThumbnailRenderJob) {
+	const flag = await getFeatureFlagValue(env, 'thumbnail_render_worker')
+	return evaluateFlagForUser(flag, 'thumbnail_render_worker', `${job.kind}/${job.slug}`)
 }
 
-// The page waits for a push as long as the capture lasts, so a push that never lands is a
-// browser_timeout. One switches the board to fetching for RENDER_PUSH_FALLBACK_TTL_MS, so the next
-// attempt (the OG queue's retry, an agent's next call) falls back. Per board, not per surface: the
-// cause is the board's payload. THUMBNAILS has no lifecycle rule, so deleteBoardThumbnails removes it.
-export function getRenderPushFallbackKey(board: ThumbnailBoardRef) {
-	return `push-fallback/${board.kind}/${board.slug}`
-}
-
-async function didPushTimeOutRecently(env: Environment, board: ThumbnailBoardRef) {
-	// Fails open to pushing: a marker that cannot be read costs at most one more timeout.
-	const marker = await env.THUMBNAILS?.head(getRenderPushFallbackKey(board)).catch(() => null)
-	const expiresAt = Number(marker?.customMetadata?.expiresAt)
-	return Number.isFinite(expiresAt) && expiresAt > Date.now()
-}
-
-async function markPushTimedOut(env: Environment, board: ThumbnailBoardRef) {
-	await env.THUMBNAILS?.put(getRenderPushFallbackKey(board), new Uint8Array(), {
-		customMetadata: { expiresAt: String(Date.now() + RENDER_PUSH_FALLBACK_TTL_MS) },
-	}).catch(() => {})
-}
-
-// The binding serializes the whole request into one RPC message, capped at 32 MiB (measured
-// 2026-08-21: 25.6 MB pushes, 32 MB is refused). A script with any non-Latin-1 character serializes
-// at two bytes a character, so this budget can still overshoot; isRpcOversizeError catches that, and
-// the refusal comes before any session exists.
-const PUSH_SCRIPT_BUDGET_CHARS = 31 * 1024 * 1024
-
-// A plain Error, so the message is all there is to match. Kept narrow: nothing else may be mistaken
-// for "too big" and silently downgraded to a fetch.
-function isRpcOversizeError(error: unknown) {
-	return error instanceof Error && /Serialized RPC .*limited to/i.test(error.message)
+// OG and thumbnail renders only, where the volume and the Browser Run spend are; MCP is left out so a
+// tool call never adds load to someone's session. Bucketed per board, like push, so a board's renders
+// are either all compared or none are.
+async function isHeadlessScreenshotShadowFor(env: Environment, job: ThumbnailRenderJob) {
+	if (!env.HEADLESS_WORKER || job.surface === 'mcp') return false
+	const flag = await getFeatureFlagValue(env, 'headless_shadow')
+	return evaluateFlagForUser(flag, 'headless_shadow', `${job.kind}/${job.slug}`)
 }
 
 export function buildThumbnailRenderUrl(renderOrigin: string, token: string) {
@@ -307,6 +272,7 @@ export async function captureThumbnailScreenshot(
 		capture,
 		content,
 		snapshot,
+		lastAttempt,
 	}: {
 		/** Which pipeline is asking. Signed into the job; namespaces the minted-token record. */
 		surface: ThumbnailRenderSurface
@@ -339,6 +305,8 @@ export async function captureThumbnailScreenshot(
 		content?: RenderContentSummary
 		/** The board the caller already read, to push into the page; see renderTransportFor. */
 		snapshot?: RoomSnapshot
+		/** False when the caller will retry a failure; see ScreenshotRequest in the render worker. */
+		lastAttempt?: boolean
 	}
 ): Promise<{ base64: string; durationMs: number }> {
 	const job: ThumbnailRenderJob = {
@@ -364,6 +332,39 @@ export async function captureThumbnailScreenshot(
 		theme,
 		exp: Date.now() + THUMBNAIL_RENDER_TOKEN_TTL_MS,
 	}
+
+	// Hand-off to the private render worker (apps/dotcom/render-worker), for the boards its flag has
+	// rolled out to, where it is bound; it renders instead of the local path below. Push-only, so it
+	// needs the snapshot the caller read — without one there is nothing to push, so fall through to
+	// the local path. The worker writes browser_run_session and reports detail to its own Sentry; a failure
+	// returns as a bounded reason, re-thrown as RenderWorkerError so this function's callers keep the
+	// same throw/catch and request-level telemetry. See the render worker's api.ts.
+	if (env.RENDER_WORKER && snapshot && (await isRenderWorkerRolledOutFor(env, job))) {
+		const body = thumbnailSnapshotBodyFor(snapshot, job)
+		// The same page/shape re-check the snapshot route does; with no pull path, a vanished page or
+		// shape fails the render rather than falling back to a fetch.
+		if (body.error) throw new Error(body.message)
+		// Refuse a page too large to push before spending any RPC (decision #1: no pull fallback). The
+		// push carries only the records the chosen page draws, so this measures the page, not the board.
+		// The injected script is the larger of the two 32 MiB hops, so measuring it covers both.
+		if (renderPushByteLength(renderPushScript(body)) > RENDER_PUSH_BUDGET_BYTES) {
+			throw new RenderWorkerError('page_too_large')
+		}
+		const result = await env.RENDER_WORKER.screenshot({
+			payload: body,
+			telemetry: {
+				source: telemetry.source,
+				reason: telemetry.reason,
+				content: content ?? EMPTY_CONTENT_SUMMARY,
+			},
+			shadow: await isHeadlessScreenshotShadowFor(env, job),
+			lastAttempt,
+		})
+		if (!result.ok) throw new RenderWorkerError(result.reason, { reportedByWorker: true })
+		// Callers read only `base64`; render time now lives on the worker's ledger, not here.
+		return { base64: arrayBufferToBase64(result.png.buffer as ArrayBuffer), durationMs: 0 }
+	}
+
 	// Minted even for a push: the page still beacons with it.
 	const token = await mintRecordedRenderToken(env, job)
 	try {
@@ -379,7 +380,7 @@ export async function captureThumbnailScreenshot(
 					reason: telemetry.reason,
 					capture,
 				},
-				transport: await renderTransportFor(env, snapshot, job),
+				transport: renderTransportFor(snapshot, job),
 				content,
 				pageReached: (since) => wasRenderTokenServedSince(env, job, token, since),
 			}
@@ -597,7 +598,7 @@ async function runRenderSession(
 		width,
 		height,
 		session,
-		transport: plannedTransport,
+		transport,
 		content,
 		pageReached,
 	}: {
@@ -612,8 +613,7 @@ async function runRenderSession(
 ): Promise<{ buffer: ArrayBuffer; durationMs: number }> {
 	const action: BrowserRunAction = session.mode === 'measure' ? 'content' : 'screenshot'
 	// Built by one function and handed to whichever transport runs, so the wait strategy, capture
-	// target and timeout cannot drift between Browser Run and its development stand-in, or between a
-	// pushed request and its fallback.
+	// target and timeout cannot drift between Browser Run and its development stand-in.
 	const requestBody = (injectedScript?: string) =>
 		(action === 'content' ? getThumbnailContentRequestBody : getThumbnailScreenshotRequestBody)({
 			renderUrl,
@@ -622,8 +622,6 @@ async function runRenderSession(
 			timeoutMs: THUMBNAIL_RENDER_TIMEOUT_MS,
 			injectedScript,
 		})
-	let transport = plannedTransport
-
 	// Local dev has no route to Browser Run, so it points this at a screenshot service instead (the
 	// client's dev server, which can drive Playwright). Selected on the var being set rather than on
 	// an environment name, so only an environment that configures one can take this path.
@@ -634,25 +632,15 @@ async function runRenderSession(
 			? callLocalScreenshotService(env.LOCAL_SCREENSHOT_SERVICE_URL, action, body)
 			: callBrowserRun(env, action, body)
 	try {
-		// The binding refuses an oversize request before any browser session exists, so falling back
-		// to the fetch costs nothing. Only that refusal falls back; any other error is the render's.
-		const capture =
-			plannedTransport.kind === 'push'
-				? callCapture(requestBody(plannedTransport.script)).catch((error) => {
-						if (!isRpcOversizeError(error)) throw error
-						transport = { kind: 'push_fallback', pushChars: plannedTransport.pushChars }
-						return callCapture(requestBody())
-					})
-				: callCapture(requestBody())
+		const capture = callCapture(
+			requestBody(transport.kind === 'push' ? transport.script : undefined)
+		)
 		timed = await abandonAtRenderTimeout(capture, startedAt)
 	} catch (error) {
 		// A BrowserRenderError is a session that existed and died, so it lands on the ledger with the
 		// time it held its browser. Anything else never created a session and records nothing.
 		if (error instanceof BrowserRenderError) {
 			const outcome = classifyScreenshotFailure(error)
-			if (transport.kind === 'push' && outcome === 'browser_timeout') {
-				await markPushTimedOut(env, transport.board)
-			}
 			writeBrowserRunSessionTelemetry(env, session, {
 				outcome,
 				durationMs: error.durationMs,
@@ -999,9 +987,10 @@ export function writeScreenshotTelemetry(
 		 * What the PNG cache did for this request. `none` when the request never consulted it: the
 		 * info tools have no cache at all, and a screenshot request refused before the cache read
 		 * (bad input, rate-limited caller, unresolvable board) says nothing about cache health.
-		 * Excluding `none` is what keeps a hit-rate-by-source panel honest.
+		 * Excluding `none` is what keeps a hit-rate-by-source panel honest. `unchanged` is a queue job
+		 * whose board moved but whose image didn't need to: the edit was to records it doesn't draw.
 		 */
-		cacheStatus: 'hit' | 'stale' | 'miss' | 'none'
+		cacheStatus: 'hit' | 'stale' | 'miss' | 'unchanged' | 'none'
 		/**
 		 * Hashed identity of whoever asked, for surfaces that have one. Recorded only on rate-limited
 		 * rows — see below.

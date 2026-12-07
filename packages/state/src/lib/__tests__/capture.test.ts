@@ -7,7 +7,8 @@ import {
 	unsafe__withoutCapture,
 } from '../capture'
 import { computed } from '../Computed'
-import { react, reactor } from '../EffectScheduler'
+import { GLOBAL_START_EPOCH } from '../constants'
+import { EffectScheduler, react, reactor } from '../EffectScheduler'
 import { advanceGlobalEpoch, getGlobalEpoch } from '../transactions'
 import { Child } from '../types'
 
@@ -65,7 +66,7 @@ describe('dependency capture (CAP)', () => {
 		stop()
 	})
 
-	it('[CAP4] capture contexts nest: an effect captures a computed, not its parents', () => {
+	it('[CAP4][CAP8] capture contexts nest: an effect captures a computed, not its parents', () => {
 		const a = atom('a', 1)
 		const double = computed('double', () => a.get() * 2)
 
@@ -76,6 +77,8 @@ describe('dependency capture (CAP)', () => {
 
 		expect(r.scheduler.parents).toEqual([double])
 		expect(double.parents).toEqual([a])
+		expect(double.parentEpochs).toBe(a.lastChangedEpoch)
+		expect(r.scheduler.parentEpochs).toBe(double.lastChangedEpoch)
 		r.stop()
 	})
 
@@ -100,6 +103,35 @@ describe('dependency capture (CAP)', () => {
 
 		expect(a.children.isEmpty).toBe(true)
 		expect(c.children.isEmpty).toBe(true)
+	})
+
+	it('[CAP2] rechecks a replacement dependency after a parent refresh runs the reader', () => {
+		const trigger = atom('trigger', false)
+		const replacement = atom('replacement', 0)
+		// The original computed and its replacement must have different observed epochs.
+		advanceGlobalEpoch()
+		let switched = false
+		const seen: number[] = []
+		const first = computed('first', () => {
+			if (trigger.get()) {
+				switched = true
+				reader.execute()
+			}
+			return -1
+		})
+		const reader = new EffectScheduler('reader', () => {
+			if (!switched) {
+				seen.push(first.get())
+				return
+			}
+			seen.push(replacement.get())
+			replacement.set(1)
+		})
+		reader.attach()
+		reader.execute()
+		trigger.set(true)
+		reader.detach()
+		expect(seen).toEqual([-1, 0, 1])
 	})
 
 	it('[CAP6] dereferencing signals outside a capture context captures nothing', () => {
@@ -210,7 +242,7 @@ describe('unsafe__withoutCapture (CAP5)', () => {
 
 const emptyChild = (props: Partial<Child> = {}) =>
 	({
-		parentEpochs: [],
+		parentEpochs: GLOBAL_START_EPOCH,
 		parents: [],
 		parentSet: new ArraySet(),
 		isActivelyListening: false,
@@ -219,27 +251,32 @@ const emptyChild = (props: Partial<Child> = {}) =>
 	}) as Child
 
 describe('capturing parents (CAP8, internal)', () => {
-	it('[CAP8] can be started and stopped', () => {
+	it('[CAP8] keeps one epoch inline across repeated reads and empty captures', () => {
 		const a = atom('', 1)
-		const startEpoch = getGlobalEpoch()
-
 		const child = emptyChild()
-		const originalParentEpochs = child.parentEpochs
-		const originalParents = child.parents
+		const firstEpoch = a.lastChangedEpoch
+
+		startCapturingParents(child)
+		maybeCaptureParent(a)
+		a.set(2)
+		maybeCaptureParent(a)
+		stopCapturingParents()
+
+		expect(child.parents).toEqual([a])
+		expect(child.parentEpochs).toBe(firstEpoch)
+
+		startCapturingParents(child)
+		stopCapturingParents()
+		expect(child.parents).toEqual([])
+		expect(child.parentEpochs).toBe(GLOBAL_START_EPOCH)
 
 		startCapturingParents(child)
 		maybeCaptureParent(a)
 		stopCapturingParents()
-
-		// the parents should be kept because no sharing is possible and we don't want to reallocate
-		// when parents change
-		expect(child.parentEpochs).toBe(originalParentEpochs)
-		expect(child.parents).toBe(originalParents)
-		expect(child.parentEpochs).toEqual([startEpoch])
-		expect(child.parents).toEqual([a])
+		expect(child.parentEpochs).toBe(a.lastChangedEpoch)
 	})
 
-	it('[CAP8] can handle several parents', () => {
+	it('[CAP8] preserves the first epoch when a second parent needs an array', () => {
 		const atomA = atom('', 1)
 		const atomAEpoch = getGlobalEpoch()
 		advanceGlobalEpoch() // let's say time has passed
@@ -254,18 +291,15 @@ describe('capturing parents (CAP8, internal)', () => {
 
 		const child = emptyChild()
 
-		const originalParentEpochs = child.parentEpochs
 		const originalParents = child.parents
 
 		startCapturingParents(child)
 		maybeCaptureParent(atomA)
+		atomA.set(2)
 		maybeCaptureParent(atomB)
 		maybeCaptureParent(atomC)
 		stopCapturingParents()
 
-		// the parents should be kept because no sharing is possible and we don't want to reallocate
-		// when parents change
-		expect(child.parentEpochs).toBe(originalParentEpochs)
 		expect(child.parents).toBe(originalParents)
 
 		expect(child.parentEpochs).toEqual([atomAEpoch, atomBEpoch, atomCEpoch])
@@ -319,7 +353,6 @@ describe('capturing parents (CAP8, internal)', () => {
 		const child = emptyChild()
 
 		const originalParents = child.parents
-		const originalParentEpochs = child.parentEpochs
 
 		startCapturingParents(child)
 		maybeCaptureParent(atomA)
@@ -327,6 +360,7 @@ describe('capturing parents (CAP8, internal)', () => {
 		maybeCaptureParent(atomC)
 		stopCapturingParents()
 
+		const originalParentEpochs = child.parentEpochs
 		expect(child.parents).toEqual([atomA, atomB, atomC])
 		expect(child.parents).toBe(originalParents)
 

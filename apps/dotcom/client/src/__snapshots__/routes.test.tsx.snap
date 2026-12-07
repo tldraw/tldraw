@@ -63,6 +63,10 @@ exports[`the_routes 1`] = `
     "vercelRouterPattern": "^/p/[^/]*/?$",
   },
   {
+    "reactRouterPattern": "/perf",
+    "vercelRouterPattern": "^/perf/?$",
+  },
+  {
     "reactRouterPattern": "/preview",
     "vercelRouterPattern": "^/preview/?$",
   },

@@ -10,7 +10,7 @@ import path from 'path'
 //   pnpm i18n-extract --check      # write nothing; exit non-zero if either would change (for CI)
 //   pnpm i18n-extract --project=sdk|dotcom
 //
-// Both catalogues are committed: each is what gets uploaded to Lokalise, and the SDK's is a
+// Both catalogues are committed: each is the English the translate skill works from, and the SDK's is a
 // published asset (`assetUrls.translations.main`) that self-hosters fetch. --check is what keeps
 // them from parting ways with the source, and so what makes "generated" true rather than a habit.
 //
@@ -43,7 +43,7 @@ function tmp(name: string) {
 }
 
 const MAIN_JSON = path.join(REPO_ROOT, 'assets/translations/main.json')
-const SDK_PACKAGES = ['tldraw', 'commenting', 'mentions', 'editor']
+const SDK_PACKAGES = ['tldraw', 'commenting', 'mentions', 'editor', 'libraries']
 
 interface Extracted {
 	[id: string]: { defaultMessage: string; description?: string }
@@ -180,8 +180,8 @@ const DOTCOM_COMPILED = 'public/tla/locales-compiled'
 
 /**
  * Extracts dotcom's English, then compiles every locale to AST for the runtime. The compile reads
- * the whole locales folder, so it picks up what Lokalise last sent down as well as the English
- * just written.
+ * the whole locales folder, so it picks up the latest translations as well as the English just
+ * written.
  */
 function extractDotcom(mode: Mode): boolean {
 	const enOut = mode === 'write' ? path.join(DOTCOM, DOTCOM_EN) : tmp('dotcom-en.json')
@@ -235,7 +235,7 @@ function extractDotcom(mode: Mode): boolean {
 	console.log(`  en.json differs  : ${enDiffers}`)
 
 	// The compiled folder is what the app serves, so it needs the same guard. It can drift on its
-	// own: a Lokalise download updates a locale in `locales/` and nobody recompiles, and every
+	// own: someone edits a locale in `locales/` and nobody recompiles, and every
 	// check above still passes while production serves the stale strings.
 	const committedDir = path.join(DOTCOM, DOTCOM_COMPILED)
 	const names = new Set([...readdirSync(compiledOut), ...readdirSync(committedDir)])

@@ -24,6 +24,8 @@ export type TLUiEventSource =
 	| 'rich-text-menu'
 	| 'image-toolbar'
 	| 'video-toolbar'
+	| 'command-palette'
+	| 'libraries'
 	| 'unknown'
 
 /** @public */
@@ -101,6 +103,8 @@ export interface TLUiEventMap {
 	'toggle-snap-mode': null
 	'toggle-tool-lock': null
 	'toggle-grid-mode': null
+	'toggle-minimap': null
+	'crop-image': null
 	'toggle-wrap-mode': null
 	'toggle-focus-mode': null
 	'input-mode': { value: string }
@@ -111,6 +115,7 @@ export interface TLUiEventMap {
 	'toggle-lock': null
 	'toggle-reduce-motion': null
 	'toggle-keyboard-shortcuts': null
+	'toggle-tooltips': null
 	'enhanced-a11y-mode': null
 	'toggle-edge-scrolling': null
 	'color-scheme': { value: string }
@@ -134,6 +139,7 @@ export interface TLUiEventMap {
 	'image-replace': null
 	'video-replace': null
 	'open-kbd-shortcuts': null
+	'open-command-palette': null
 	'rich-text': {
 		operation:
 			| 'bold'
@@ -147,6 +153,7 @@ export interface TLUiEventMap {
 			| 'link-remove'
 			| 'heading'
 			| 'bulletList'
+			| 'taskList'
 	}
 	edit: null
 	'copy-hovered-styles': null

@@ -2,6 +2,7 @@ import { defineMessages } from '@tldraw/editor'
 import { useActions } from '../../context/actions'
 import { AccessibilityMenu } from '../AccessibilityMenu'
 import { ColorSchemeMenu } from '../ColorSchemeMenu'
+import { CommandPaletteMenuItem } from '../CommandPalette/CommandPaletteMenuItem'
 import { KeyboardShortcutsMenuItem } from '../HelpMenu/DefaultHelpMenuContent'
 import { InputModeMenu } from '../InputModeMenu'
 import { LanguageMenu } from '../LanguageMenu'
@@ -26,6 +27,7 @@ import {
 	TogglePasteAtCursorItem,
 	ToggleSnapModeItem,
 	ToggleToolLockItem,
+	ToggleTooltipsItem,
 	ToggleTransparentBgMenuItem,
 	ToggleWrapModeItem,
 	UngroupMenuItem,
@@ -174,6 +176,7 @@ export function PreferencesGroup() {
 					<ToggleEdgeScrollingItem />
 					<ToggleDynamicSizeModeItem />
 					<TogglePasteAtCursorItem />
+					<ToggleTooltipsItem />
 					<ToggleDebugModeItem />
 				</TldrawUiMenuGroup>
 				<TldrawUiMenuGroup id="user-interface-submenus">
@@ -184,6 +187,7 @@ export function PreferencesGroup() {
 			</TldrawUiMenuSubmenu>
 			<LanguageMenu />
 			<KeyboardShortcutsMenuItem />
+			<CommandPaletteMenuItem />
 		</TldrawUiMenuGroup>
 	)
 }

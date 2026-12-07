@@ -7,6 +7,7 @@ export interface TlaRouteHandle {
 }
 
 export const ROUTES = {
+	perf: '/perf',
 	tlaOptIn: '/preview',
 
 	tlaRoot: `/`,
