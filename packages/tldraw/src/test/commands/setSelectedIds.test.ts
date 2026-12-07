@@ -70,6 +70,15 @@ it('Deleting the parent also deletes descendants', () => {
 	expect(editor.getShape(ids.ellipse1)).toBeUndefined()
 })
 
+it('removes repeated shape arguments and preserves the remaining selection order', () => {
+	const third = createShapeId()
+	editor.createShape({ id: third, type: 'geo' })
+	editor.select(third, ids.box2, ids.box1)
+	const box = editor.getShape(ids.box2)!
+	editor.deselect(box, box, editor.getShape(ids.ellipse1)!)
+	expect(editor.getSelectedShapeIds()).toEqual([third, ids.box1])
+})
+
 it('preserves the redo stack', () => {
 	editor.markHistoryStoppingPoint()
 	editor.select(ids.box1)

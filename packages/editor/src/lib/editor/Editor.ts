@@ -2306,8 +2306,12 @@ export class Editor extends EventEmitter<TLEventMap> {
 	deselect(...shapes: TLShapeId[] | TLShape[]): this {
 		const ids = toShapeIds(shapes)
 		const selectedShapeIds = this.getSelectedShapeIds()
-		if (selectedShapeIds.length > 0 && ids.length > 0) {
-			this.setSelectedShapes(selectedShapeIds.filter((id) => !ids.includes(id)))
+		if (!selectedShapeIds.length || !ids.length) return this
+		if (ids.length === 1) {
+			this.setSelectedShapes(selectedShapeIds.filter((id) => id !== ids[0]))
+		} else {
+			const removed = new Set(ids)
+			this.setSelectedShapes(selectedShapeIds.filter((id) => !removed.has(id)))
 		}
 		return this
 	}
