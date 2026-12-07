@@ -62,5 +62,8 @@ describe('LibrariesToolbarButton', () => {
 		act(() => button.click())
 		expect(librariesPanelOpen.get(editor)).toBe(true)
 		expect(button.getAttribute('aria-pressed')).toBe('true')
+		act(() => button.click())
+		expect(librariesPanelOpen.get(editor)).toBe(false)
+		expect(button.getAttribute('aria-pressed')).toBe('false')
 	})
 })

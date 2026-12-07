@@ -191,11 +191,11 @@ Properties:
 | `points` | `Record<string, TLLineShapePoint>` | Dictionary of control points with IDs, indices, and positions |
 | `scale`  | `number`                           | Scale factor applied to the shape                             |
 
-Line shapes don't have configuration options.
+Use `LineShapeUtil.configure` with `getCustomDisplayValues` to override `strokeColor` and `strokeWidth`.
 
 ### Highlight
 
-The highlight shape works like draw but renders semi-transparently for marking up content. It draws two passes with configurable opacities to imitate a highlighter pen. Like draw shapes, highlights support pressure-sensitive input and automatic shape splitting for long strokes.
+The highlight shape works like draw but renders semi-transparently for marking up content. It draws two passes with configurable opacities to imitate a highlighter pen. Highlights record pen pressure but render at a constant width. Like draw shapes, they split long freehand strokes into multiple shapes.
 
 ```tsx
 import { b64Vecs } from 'tldraw'
@@ -239,9 +239,9 @@ Properties:
 
 Configuration options:
 
-| Option              | Type     | Default | Description                                                               |
-| ------------------- | -------- | ------- | ------------------------------------------------------------------------- |
-| `maxPointsPerShape` | `number` | `600`   | Maximum points before starting a new shape. Same behavior as draw shapes. |
+| Option              | Type     | Default | Description                                                      |
+| ------------------- | -------- | ------- | ---------------------------------------------------------------- |
+| `maxPointsPerShape` | `number` | `600`   | Maximum points per freehand segment before starting a new shape. |
 
 The highlight's `underlayOpacity` (default `0.82`) and `overlayOpacity` (default `0.35`) are display values that can be overridden via `getCustomDisplayValues`:
 
@@ -258,7 +258,7 @@ const ConfiguredHighlightUtil = HighlightShapeUtil.configure({
 
 ### Image
 
-The image shape displays raster images with support for cropping and flipping. Images link to asset records that store the actual image data (either as base64 or URLs). The shape maintains aspect ratio during resize and supports circular cropping.
+The image shape displays raster images and SVGs. Set `assetId` to an existing [image asset](/sdk-features/assets) to supply the image. Set `url` separately if you want a clickable link. The shape maintains aspect ratio during resize and supports circular cropping.
 
 ```tsx
 editor.createShape({
@@ -281,23 +281,23 @@ editor.createShape({
 
 Properties:
 
-| Property  | Type                  | Description                                                                                           |
-| --------- | --------------------- | ----------------------------------------------------------------------------------------------------- |
-| `w`       | `number`              | Display width in pixels                                                                               |
-| `h`       | `number`              | Display height in pixels                                                                              |
-| `assetId` | `TLAssetId \| null`   | Reference to asset record containing image data                                                       |
-| `url`     | `string`              | Direct URL (used when no asset)                                                                       |
-| `crop`    | `TLShapeCrop \| null` | Crop region with `topLeft`, `bottomRight` (0-1), and `isCircle`                                       |
-| `flipX`   | `boolean`             | Mirror the image horizontally                                                                         |
-| `flipY`   | `boolean`             | Mirror the image vertically                                                                           |
-| `playing` | `boolean`             | Whether animated images (GIFs) should play (stored on the record; the default util always plays them) |
-| `altText` | `string`              | Accessibility description                                                                             |
+| Property  | Type                  | Description                                                                                         |
+| --------- | --------------------- | --------------------------------------------------------------------------------------------------- |
+| `w`       | `number`              | Display width in pixels                                                                             |
+| `h`       | `number`              | Display height in pixels                                                                            |
+| `assetId` | `TLAssetId \| null`   | Reference to asset record containing image data                                                     |
+| `url`     | `string`              | Optional hyperlink on the image                                                                     |
+| `crop`    | `TLShapeCrop \| null` | Crop region with `topLeft`, `bottomRight` (0-1), and `isCircle`                                     |
+| `flipX`   | `boolean`             | Mirror the image horizontally                                                                       |
+| `flipY`   | `boolean`             | Mirror the image vertically                                                                         |
+| `playing` | `boolean`             | Stored playback flag. The default util uses the reduced motion preference to pause animated images. |
+| `altText` | `string`              | Accessibility description                                                                           |
 
 Image shapes don't have configuration options. Image handling behavior is controlled through the editor's asset management system.
 
 ### Video
 
-The video shape displays video content with playback controls. Like images, videos link to asset records. Videos autoplay by default and respect the user's `prefers-reduced-motion` setting. The `time` and `playing` props are stored on the record, but the default util does not drive playback from them.
+The video shape displays video content with playback controls. Set `assetId` to an existing video asset. As with images, `url` adds a separate hyperlink. Videos autoplay by default and respect the user's `prefers-reduced-motion` setting. The `time` and `playing` props are stored on the record, but the default util does not drive playback from them.
 
 ```tsx
 editor.createShape({
@@ -319,16 +319,16 @@ editor.createShape({
 
 Properties:
 
-| Property   | Type                | Description                            |
-| ---------- | ------------------- | -------------------------------------- |
-| `w`        | `number`            | Display width in pixels                |
-| `h`        | `number`            | Display height in pixels               |
-| `assetId`  | `TLAssetId \| null` | Reference to asset record              |
-| `url`      | `string`            | Direct URL (used when no asset)        |
-| `time`     | `number`            | Current playback position in seconds   |
-| `playing`  | `boolean`           | Whether the video is currently playing |
-| `autoplay` | `boolean`           | Whether to start playing automatically |
-| `altText`  | `string`            | Accessibility description              |
+| Property   | Type                | Description                                                    |
+| ---------- | ------------------- | -------------------------------------------------------------- |
+| `w`        | `number`            | Display width in pixels                                        |
+| `h`        | `number`            | Display height in pixels                                       |
+| `assetId`  | `TLAssetId \| null` | Reference to asset record                                      |
+| `url`      | `string`            | Optional hyperlink on the video                                |
+| `time`     | `number`            | Stored time in seconds. The default player ignores this value. |
+| `playing`  | `boolean`           | Stored playback flag. The default player ignores this value.   |
+| `autoplay` | `boolean`           | Whether to start playing automatically                         |
+| `altText`  | `string`            | Accessibility description                                      |
 
 Configuration options:
 
@@ -344,7 +344,7 @@ const ConfiguredVideoUtil = VideoShapeUtil.configure({
 
 ### Bookmark
 
-The bookmark shape displays a URL as a card with metadata including title, description, and preview image. The editor creates a bookmark when you paste a URL onto the canvas. It fetches metadata from the URL and stores it in an associated asset record. Bookmark shapes have fixed dimensions and can't be resized.
+The bookmark shape displays a URL as a card with metadata including title, description, and preview image. When you paste a URL onto empty canvas, tldraw creates a bookmark unless it handles that URL as an embed. The URL asset handler supplies preview metadata when available. The card's height depends on the available metadata. Users can't resize it.
 
 ```tsx
 editor.createShape({
@@ -367,7 +367,7 @@ Properties:
 | `url`     | `string`            | The bookmarked URL                                      |
 | `assetId` | `TLAssetId \| null` | Reference to asset containing title, description, image |
 | `w`       | `number`            | Width (fixed, not user-resizable)                       |
-| `h`       | `number`            | Height (fixed, not user-resizable)                      |
+| `h`       | `number`            | Height based on the available preview metadata          |
 
 Bookmark shapes don't have configuration options. URL metadata fetching is handled by the editor's external content handlers.
 
@@ -470,7 +470,7 @@ Group shapes don't have configuration options. For a complete guide, see [Groups
 
 ### Arrow
 
-The arrow shape creates lines that can bind to other shapes. Arrows update automatically when their connected shapes move. They support two routing modes: `arc` for smooth curves controlled by a bend parameter, and `elbow` for right-angle routing that navigates around obstacles. Arrows can display text labels positioned along their length, and offer multiple arrowhead styles for both terminals.
+The arrow shape creates lines that can bind to other shapes. Arrows update automatically when their connected shapes move. They support two routing modes: `arc` for smooth curves controlled by a bend parameter, and `elbow` for straight segments joined at right angles. Arrows can display text labels positioned along their length, and offer multiple arrowhead styles for both terminals.
 
 The arrow binding system creates connections automatically when arrow terminals are dragged near other shapes. Bindings can be "precise" (connecting to a specific point) or "imprecise" (connecting to the shape's center or edge).
 
@@ -528,7 +528,7 @@ Configuration options control snap behavior, timing, and rendering:
 | Option                                      | Type                                              | Default                              | Description                                                                                          |
 | ------------------------------------------- | ------------------------------------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------- |
 | `expandElbowLegLength`                      | `Record<TLDefaultSizeStyle, number>`              | `{ s: 28, m: 36, l: 44, xl: 66 }`    | How far elbow arrows extend from target shapes, per size.                                            |
-| `minElbowLegLength`                         | `Record<TLDefaultSizeStyle, number>`              | Based on stroke width × 3            | Minimum length of an elbow arrow's leg segment.                                                      |
+| `minElbowLegLength`                         | `Record<TLDefaultSizeStyle, number>`              | `{ s: 6, m: 10.5, l: 15, xl: 30 }`   | Minimum length of an elbow arrow's leg segment.                                                      |
 | `minElbowHandleDistance`                    | `number`                                          | `16`                                 | Minimum screen pixels between two elbow handles. Closer handles are hidden.                          |
 | `arcArrowCenterSnapDistance`                | `number`                                          | `16`                                 | Screen pixels at which arc arrows snap to target shape centers. Set to 0 to disable.                 |
 | `elbowArrowCenterSnapDistance`              | `number`                                          | `24`                                 | Screen pixels at which elbow arrows snap to target shape centers.                                    |
@@ -556,18 +556,19 @@ const ConfiguredArrowUtil = ArrowShapeUtil.configure({
 All shapes share base properties defined in `TLBaseShape`:
 
 ```typescript
-interface TLBaseShape {
-	id: TLShapeId
-	type: string
+interface TLBaseShape<Type extends string, Props extends object> {
+	readonly id: TLShapeId
+	readonly typeName: 'shape'
+	type: Type
 	x: number // Position relative to parent
 	y: number
 	rotation: number // Rotation in radians
 	index: IndexKey // Fractional index for z-ordering
 	parentId: TLParentId // Page ID or parent shape ID
 	isLocked: boolean
-	opacity: number // 0-1
-	props: object // Shape-specific properties
-	meta: object // Custom metadata (for your application)
+	opacity: TLOpacityType // 0-1
+	props: Props // Shape-specific properties
+	meta: JsonObject // Custom metadata (for your application)
 }
 ```
 

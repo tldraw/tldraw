@@ -1,3 +1,4 @@
+import { MENTIONABLE_VISITORS_LIMIT } from '@tldraw/dotcom-shared'
 import { UnknownRecord } from '@tldraw/store'
 import {
 	TLComment,
@@ -227,12 +228,28 @@ describe('resolveCommentMentions', () => {
 	// The rules of tldraw.com's own synced queries: members only for a member of the owning
 	// workspace, visitors only for someone who has opened the file, never the caller as a visitor.
 	it('looks up only the mentioned ids, under the caller’s own roster rules', async () => {
-		const { fake, result } = resolve('@[Ada](user_a) @[Eve](user_eve)')
-		await result
+		const { fake, result } = resolve('@[Ada](user_a) @[Eve](user_eve)', {
+			members: [{ id: 'user_a', name: 'Ada' }],
+		})
+		expect(await result).toEqual({ ok: false, reason: 'unknown_mention', userIds: ['user_eve'] })
 		const [query] = fake.queries
 		expect(query.sql).toContain('"group_user" as "caller"')
 		expect(query.sql).toContain('"file_state"')
 		expect(query.sql).toMatch(/"userId" != \$\d+/)
-		expect(query.parameters).toEqual(expect.arrayContaining([FILE, ME, 'user_a', 'user_eve']))
+		expect(query.sql).toContain('"group_user"."userId" in ($3, $4)')
+		expect(query.sql).toContain('"recent"."id" in ($10, $11)')
+		expect(query.parameters).toEqual([
+			FILE,
+			ME,
+			'user_a',
+			'user_eve',
+			FILE,
+			ME,
+			FILE,
+			ME,
+			MENTIONABLE_VISITORS_LIMIT,
+			'user_a',
+			'user_eve',
+		])
 	})
 })

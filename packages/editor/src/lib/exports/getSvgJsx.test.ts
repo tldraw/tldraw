@@ -154,10 +154,14 @@ describe('getExportDefaultBounds', () => {
 
 		const result = getExportDefaultBounds(editor, [testShape], 32, null)
 
-		expect(result.box).toBeInstanceOf(Box)
-		// The rotated shape should have expanded bounds, plus padding
-		expect(result.box!.w).toBeGreaterThan(50 + 64)
-		expect(result.box!.h).toBeGreaterThan(40 + 64)
+		// At 45 degrees each half-axis contributes its projection to both extents.
+		const extent = (25 + 20) * Math.SQRT1_2 + 32
+		expect(result.box).toMatchObject({
+			x: expect.closeTo(50 - extent, 6),
+			y: expect.closeTo(55 - extent, 6),
+			w: expect.closeTo(2 * extent, 6),
+			h: expect.closeTo(2 * extent, 6),
+		})
 	})
 
 	it('handles multiple overlapping shapes correctly', () => {
@@ -251,7 +255,7 @@ describe('getExportDefaultBounds', () => {
 		expect(result.box!.h).toBe(140 + 64) // 204 (height + 32px on each side)
 	})
 
-	it('handles empty rendering shapes array after filtering', () => {
+	it('ignores editor shapes omitted from the rendering list', () => {
 		// Create a shape but don't include it in rendering shapes
 		const shapeId = createShapeId('test1')
 		editor.createShape({
@@ -480,27 +484,24 @@ describe('getExportDefaultBounds', () => {
 				props: { w: 100, h: 100, x: 0, y: 0, isContainer: true },
 			})
 
-			// Shape inside container
 			editor.createShape({
 				id: shapeId,
 				type: 'test-shape',
-				x: 10,
+				x: 90,
 				y: 10,
 				props: { w: 20, h: 20, x: 0, y: 0, isContainer: false },
 			})
-
-			const renderingShapes = editor.getUnorderedRenderingShapes(false)
-			const testShapes = renderingShapes.filter((s) => [containerId, shapeId].includes(s.id))
-
-			// Single frame shape logic takes precedence over container logic
-			const result = getExportDefaultBounds(editor, testShapes, 32, containerId)
-
-			expect(result.box).toBeInstanceOf(Box)
-			// Should use total bounds without padding (single frame overrides container)
-			expect(result.box?.x).toBe(0)
-			expect(result.box?.y).toBe(0)
-			expect(result.box?.w).toBe(100)
-			expect(result.box?.h).toBe(100)
+			const shapes = editor
+				.getUnorderedRenderingShapes(false)
+				.filter((s) => [containerId, shapeId].includes(s.id))
+			expect(getExportDefaultBounds(editor, shapes, 32, null)).toMatchObject({
+				box: { x: -32, y: -32, w: 174, h: 164 },
+				paddingApplied: true,
+			})
+			expect(getExportDefaultBounds(editor, shapes, 32, containerId)).toMatchObject({
+				box: { x: 0, y: 0, w: 110, h: 100 },
+				paddingApplied: false,
+			})
 		})
 
 		it('handles containers with inner shapes correctly', () => {
@@ -539,75 +540,38 @@ describe('getExportDefaultBounds', () => {
 			expect(result.box?.h).toBe(120)
 		})
 
-		it('handles order sensitivity - container processed first', () => {
-			const containerId = createShapeId('container')
-			const shapeId = createShapeId('shape')
+		it.each(['container', 'shape'])(
+			'skips padding with the %s first in the rendering list',
+			(first) => {
+				const containerId = createShapeId('container')
+				const shapeId = createShapeId('shape')
 
-			// Create container first (will be processed first due to creation order)
-			editor.createShape({
-				id: containerId,
-				type: 'test-shape',
-				x: 0,
-				y: 0,
-				props: { w: 100, h: 100, x: 0, y: 0, isContainer: true },
-			})
+				editor.createShape({
+					id: containerId,
+					type: 'test-shape',
+					x: 0,
+					y: 0,
+					props: { w: 100, h: 100, x: 0, y: 0, isContainer: true },
+				})
 
-			// Create regular shape second
-			editor.createShape({
-				id: shapeId,
-				type: 'test-shape',
-				x: 20,
-				y: 20,
-				props: { w: 30, h: 30, x: 0, y: 0, isContainer: false },
-			})
+				editor.createShape({
+					id: shapeId,
+					type: 'test-shape',
+					x: 20,
+					y: 20,
+					props: { w: 30, h: 30, x: 0, y: 0, isContainer: false },
+				})
 
-			const renderingShapes = editor.getUnorderedRenderingShapes(false)
-			const testShapes = renderingShapes.filter((s) => [containerId, shapeId].includes(s.id))
-
-			const result = getExportDefaultBounds(editor, testShapes, 32, null)
-
-			expect(result.box).toBeInstanceOf(Box)
-			// Container should contain regular shape, no padding applied
-			expect(result.box?.x).toBe(0)
-			expect(result.box?.y).toBe(0)
-			expect(result.box?.w).toBe(100)
-			expect(result.box?.h).toBe(100)
-		})
-
-		it('handles order sensitivity - regular shape processed first', () => {
-			const shapeId = createShapeId('shape')
-			const containerId = createShapeId('container')
-
-			// Create regular shape first (will be processed first due to creation order)
-			editor.createShape({
-				id: shapeId,
-				type: 'test-shape',
-				x: 20,
-				y: 20,
-				props: { w: 30, h: 30, x: 0, y: 0, isContainer: false },
-			})
-
-			// Create container second
-			editor.createShape({
-				id: containerId,
-				type: 'test-shape',
-				x: 0,
-				y: 0,
-				props: { w: 100, h: 100, x: 0, y: 0, isContainer: true },
-			})
-
-			const renderingShapes = editor.getUnorderedRenderingShapes(false)
-			const testShapes = renderingShapes.filter((s) => [shapeId, containerId].includes(s.id))
-
-			const result = getExportDefaultBounds(editor, testShapes, 32, null)
-
-			expect(result.box).toBeInstanceOf(Box)
-			// Container should still contain regular shape, no padding applied
-			expect(result.box?.x).toBe(0)
-			expect(result.box?.y).toBe(0)
-			expect(result.box?.w).toBe(100)
-			expect(result.box?.h).toBe(100)
-		})
+				const renderingShapes = editor.getUnorderedRenderingShapes(false)
+				const container = renderingShapes.find((s) => s.id === containerId)!
+				const shape = renderingShapes.find((s) => s.id === shapeId)!
+				const ordered = first === 'container' ? [container, shape] : [shape, container]
+				expect(getExportDefaultBounds(editor, ordered, 32, null)).toMatchObject({
+					box: { x: 0, y: 0, w: 100, h: 100 },
+					paddingApplied: false,
+				})
+			}
+		)
 
 		it('multiple containers - only one that contains all others skips padding', () => {
 			const smallContainerId = createShapeId('smallContainer')
@@ -809,7 +773,7 @@ describe('getExportDefaultBounds', () => {
 			expect(result.box?.h).toBe(100)
 		})
 
-		it('container-only shapes should not skip padding', () => {
+		it('pads two containers when neither encloses the other', () => {
 			const container1Id = createShapeId('container1')
 			const container2Id = createShapeId('container2')
 
@@ -898,8 +862,16 @@ describe('exporting a single frame-like shape', () => {
 		const id = createShapeId('frame-like')
 		editor.createShape({ id, type: FRAME_LIKE_TYPE, x: 0, y: 0, props: { w: 100, h: 100 } } as any)
 
-		const result = await editor.getSvgElement([id], { background: true })
-		expect(result?.svg.style.backgroundColor).not.toBe('')
-		expect(result?.svg.style.backgroundColor).not.toBe('transparent')
+		try {
+			const result = await editor.getSvgElement([id], { background: true })
+			expect(result).not.toBeNull()
+			const color = result!.svg.style.backgroundColor
+			const swatch = document.createElement('div')
+			swatch.style.backgroundColor = editor.getCurrentTheme().colors.light.solid
+			expect(swatch.style.backgroundColor).toBeTruthy()
+			expect(color).toBe(swatch.style.backgroundColor)
+		} finally {
+			editor.dispose()
+		}
 	})
 })

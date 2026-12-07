@@ -138,14 +138,15 @@ function AttributionLabel({ userId }: { userId: string }) {
 Add attribution tracking to your own shapes by storing a user ID in your shape's props and overriding [ShapeUtil#getReferencedUserIds](?):
 
 ```tsx
-import { ShapeUtil, T, TLBaseShape } from 'tldraw'
+import { ShapeUtil, T, TLShape } from 'tldraw'
 
-type MyShape = TLBaseShape<
-	'my-shape',
-	{
-		createdBy: string | null
+declare module 'tldraw' {
+	export interface TLGlobalShapePropsMap {
+		'my-shape': { createdBy: string | null }
 	}
->
+}
+
+type MyShape = TLShape<'my-shape'>
 
 class MyShapeUtil extends ShapeUtil<MyShape> {
 	static override type = 'my-shape' as const
@@ -161,7 +162,7 @@ class MyShapeUtil extends ShapeUtil<MyShape> {
 }
 ```
 
-When shapes are copied to the clipboard or exported, the editor includes the `user:` records returned by `getReferencedUserIds`. Display names then remain available on the other side.
+When you copy shapes or export them as JSON, the editor includes any `user:` records in the store for the IDs that `getReferencedUserIds` returns. This preserves display names even if the destination can't look up those users.
 
 To stamp the current user when creating shapes:
 

@@ -2,6 +2,7 @@ import { TLExternalContent, createShapeId, defaultTldrawOptions } from '@tldraw/
 import { vi } from 'vitest'
 import {
 	handleNativeOrMenuCopy,
+	handlePasteFromClipboardApi,
 	putPastedExternalContent,
 	resolvePasteModifiers,
 } from '../../lib/ui/hooks/useClipboardEvents'
@@ -122,6 +123,24 @@ describe('handleNativeOrMenuCopy', () => {
 		return written
 	}
 
+	async function expectOnlyBox1(blob: Blob) {
+		const paste = vi.spyOn(editor, 'putExternalContent').mockResolvedValue()
+		try {
+			const item = { types: ['text/html'], getType: async () => blob } as unknown as ClipboardItem
+			await handlePasteFromClipboardApi({
+				editor,
+				clipboardItems: [item],
+				clipboardPasteSource: 'clipboard-read',
+			})
+			expect(paste).toHaveBeenCalledTimes(1)
+			expect(paste.mock.calls[0][0]).toMatchObject({
+				type: 'tldraw',
+				content: { shapes: [{ id: ids.box1 }], rootShapeIds: [ids.box1] },
+			})
+		} finally {
+			paste.mockRestore()
+		}
+	}
 	it('writes to clipboard when no hook is set', async () => {
 		doMockClipboard()
 		editor = new TestEditor()
@@ -194,7 +213,7 @@ describe('handleNativeOrMenuCopy', () => {
 	})
 
 	it('uses modified content when hook returns a new object via Promise', async () => {
-		doMockClipboard()
+		const written = doMockClipboard()
 		editor = new TestEditor({
 			options: {
 				onBeforeCopyToClipboard: async ({ content }) => ({
@@ -211,11 +230,12 @@ describe('handleNativeOrMenuCopy', () => {
 		editor.selectAll()
 
 		await handleNativeOrMenuCopy(editor)
-		expect(window.navigator.clipboard.write).toHaveBeenCalled()
+		expect(written).toHaveLength(1)
+		await expectOnlyBox1(written[0][0]['text/html'])
 	})
 
 	it('uses modified content when hook returns a new object', async () => {
-		doMockClipboard()
+		const written = doMockClipboard()
 		editor = new TestEditor({
 			options: {
 				onBeforeCopyToClipboard: ({ content }) => ({
@@ -232,7 +252,8 @@ describe('handleNativeOrMenuCopy', () => {
 		editor.selectAll()
 
 		await handleNativeOrMenuCopy(editor)
-		expect(window.navigator.clipboard.write).toHaveBeenCalled()
+		expect(written).toHaveLength(1)
+		await expectOnlyBox1(written[0][0]['text/html'])
 	})
 
 	it('writes empty text when nothing is selected', async () => {
@@ -240,6 +261,8 @@ describe('handleNativeOrMenuCopy', () => {
 		editor = new TestEditor()
 		await handleNativeOrMenuCopy(editor)
 		expect(window.navigator.clipboard.write).not.toHaveBeenCalled()
+		expect(window.navigator.clipboard.writeText).toHaveBeenCalledTimes(1)
+		expect(window.navigator.clipboard.writeText).toHaveBeenCalledWith('')
 	})
 })
 
@@ -334,7 +357,11 @@ describe('editor modifier delay vs native modifier state', () => {
 		// causing a plain text paste when the user wanted a regular paste.
 
 		// After 150ms, the editor finally catches up
-		vi.advanceTimersByTime(150)
+		vi.advanceTimersByTime(149)
+		expect(editor.inputs.getShiftKey()).toBe(true)
+		const event = new KeyboardEvent('keydown', { key: 'v', shiftKey: false, metaKey: true })
+		expect(resolvePasteModifiers(event.shiftKey, event.altKey, false).isPlainText).toBe(false)
+		vi.advanceTimersByTime(1)
 		expect(editor.inputs.getShiftKey()).toBe(false)
 	})
 })

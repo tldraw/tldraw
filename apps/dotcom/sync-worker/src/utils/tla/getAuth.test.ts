@@ -333,6 +333,7 @@ describe('getZeroAuth', () => {
 	})
 
 	it('refuses an OAuth access token Clerk does not verify, with no session fallback', async () => {
+		verifyToken.mockResolvedValue({ purpose: 'zero', sub: 'user_2' })
 		authenticateRequest.mockResolvedValue({
 			isAuthenticated: false,
 			reason: 'token-invalid',
@@ -342,6 +343,8 @@ describe('getZeroAuth', () => {
 		await expect(getZeroAuth(request(accessToken), env)).resolves.toBeNull()
 		// Only the OAuth check ran: getAuth would have been a second authenticateRequest.
 		expect(authenticateRequest).toHaveBeenCalledTimes(1)
+
+		expect(verifyToken).not.toHaveBeenCalled()
 	})
 
 	it('still takes a zero-template token the way it always has', async () => {

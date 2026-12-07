@@ -108,6 +108,9 @@ describe('shouldReportLoad', () => {
 	it('does not report anonymous loads unless the flag says so', () => {
 		expect(shouldReportLoad({ email: null, flagEnabled: false })).toBe(false)
 		expect(shouldReportLoad({ email: undefined, flagEnabled: false })).toBe(false)
+
+		expect(shouldReportLoad({ email: null, flagEnabled: true })).toBe(true)
+		expect(shouldReportLoad({ email: undefined, flagEnabled: true })).toBe(true)
 	})
 	it('is not fooled by a tldraw.com substring elsewhere in the address', () => {
 		expect(shouldReportLoad({ email: 'tldraw.com@example.com', flagEnabled: false })).toBe(false)

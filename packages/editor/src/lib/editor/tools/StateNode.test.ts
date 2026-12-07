@@ -79,7 +79,7 @@ describe('StateNode.addChild', () => {
 	})
 
 	it('should add a child to a root state node', () => {
-		const rootState = editor.root.children!['root'] as RootState
+		const rootState = new RootState(editor)
 
 		// Initially should have one child
 		expect(Object.keys(rootState.children!)).toHaveLength(1)
@@ -203,7 +203,7 @@ describe('StateNode.addChild', () => {
 	})
 
 	it('should throw an error when trying to add a child with a duplicate ID to a root state', () => {
-		const rootState = editor.root.children!['root'] as RootState
+		const rootState = new RootState(editor)
 
 		// Initially should have one child
 		expect(Object.keys(rootState.children!)).toHaveLength(1)
@@ -343,7 +343,10 @@ describe('current tool id mask', () => {
 	})
 
 	it('masks the current tool id', () => {
+		toolMaskEditor.setCurrentTool('B')
+		expect(toolMaskEditor.getCurrentToolId()).toBe('B')
 		toolMaskEditor.setCurrentTool('C')
+		expect(toolMaskEditor.getCurrentTool()).toBeInstanceOf(ToolC)
 		expect(toolMaskEditor.getCurrentToolId()).toBe('A')
 	})
 })

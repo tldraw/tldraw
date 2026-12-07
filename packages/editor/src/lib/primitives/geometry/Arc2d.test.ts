@@ -52,12 +52,12 @@ describe('Arc2d.getLength', () => {
 		expect(threeQuarter().length).toBeCloseTo(((3 * Math.PI) / 2) * 10)
 	})
 
-	it('is half a circumference for a semicircle in either direction', () => {
+	it.each([0, 1] as const)('is half a circumference for sweep flag %i', (sweepFlag) => {
 		const semi = new Arc2d({
 			center: new Vec(25, 25),
 			start: new Vec(25, 50),
 			end: new Vec(25, 0),
-			sweepFlag: 1,
+			sweepFlag,
 			largeArcFlag: 1,
 		})
 		expect(semi.length).toBeCloseTo(Math.PI * 25)
@@ -193,13 +193,13 @@ describe('Arc2d.hitTestLineSegment', () => {
 		expect(quarter().hitTestLineSegment(new Vec(1, 1), new Vec(2, 2))).toBe(false)
 	})
 
-	// Locks in current behaviour, see #10555.
-	it('hits crossings just beyond the end points (known quirk)', () => {
-		// (5, -8.66) is at -60°, off the quarter arc, but getPointInArcT clamps it to the start
-		expect(quarter().hitTestLineSegment(new Vec(5, -20), new Vec(5, 0))).toBe(true)
+	// The off-arc crossing at −60° is clamped to the start of the arc (#10554, related to #10555).
+	const offArcHit = quarter().hitTestLineSegment(new Vec(5, -20), new Vec(5, 0))
+	it.fails('misses a crossing outside the quarter arc', () => {
+		expect(offArcHit).toBe(false)
 	})
 
-	it('checks both directions of the long arc', () => {
+	it('distinguishes opposite sides of the long arc at x = 5', () => {
 		expect(threeQuarter().hitTestLineSegment(new Vec(5, -20), new Vec(5, 0))).toBe(true)
 		expect(threeQuarter().hitTestLineSegment(new Vec(5, 0), new Vec(5, 20))).toBe(false)
 	})

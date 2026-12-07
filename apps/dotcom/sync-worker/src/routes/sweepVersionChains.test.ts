@@ -8,6 +8,7 @@ import { writeVersionChainEntry } from '../versionChainWrite'
 import { sweepVersionChains } from './sweepVersionChains'
 
 const files = vi.hoisted(() => ({ rows: [] as Array<{ id: string; updatedAt: number }> }))
+const verified = vi.hoisted(() => [] as string[])
 const destroy = vi.hoisted(() => vi.fn())
 // Lets one test spend the whole read budget on a single room. Reaching 800 reads for real would
 // mean seeding ~800 versions; everything else runs the real verifier.
@@ -17,8 +18,10 @@ vi.mock('./verifyVersionChain', async (importOriginal) => {
 	const actual = await importOriginal<typeof import('./verifyVersionChain')>()
 	return {
 		...actual,
-		verifyRoomVersions: async (args: any) =>
-			verifier.stub ? verifier.stub() : actual.verifyRoomVersions(args),
+		verifyRoomVersions: async (args: any) => {
+			verified.push(args.roomKey)
+			return verifier.stub ? verifier.stub() : actual.verifyRoomVersions(args)
+		},
 	}
 })
 
@@ -26,15 +29,50 @@ vi.mock('./verifyVersionChain', async (importOriginal) => {
 // the builder methods that page uses.
 vi.mock('../postgres', () => ({
 	createPostgresConnectionPool: () => {
+		type Row = (typeof files.rows)[number]
+		type Predicate = (row: Row) => boolean
+		const eb = Object.assign(
+			(column: keyof Row, op: string, value: string | number): Predicate =>
+				(row) => {
+					if (op === '=') return row[column] === value
+					if (op === '<') return row[column] < value
+					throw new Error('Unexpected operator ' + op)
+				},
+			{
+				and:
+					(ps: Predicate[]): Predicate =>
+					(row) =>
+						ps.every((p) => p(row)),
+				or:
+					(ps: Predicate[]): Predicate =>
+					(row) =>
+						ps.some((p) => p(row)),
+			}
+		)
+		const order: (keyof Row)[] = []
+		let filter: Predicate = () => true
 		const builder: any = {
 			select: () => builder,
-			where: () => builder,
-			orderBy: () => builder,
+			where: (clause: string | ((expr: typeof eb) => Predicate)) => {
+				if (typeof clause === 'function') filter = clause(eb)
+				return builder
+			},
+			orderBy: (key: keyof Row, direction: string) => {
+				expect(direction).toBe('desc')
+				order.push(key)
+				return builder
+			},
 			limit: (n: number) => {
 				builder._limit = n
 				return builder
 			},
-			execute: async () => files.rows.slice(0, builder._limit ?? files.rows.length),
+			execute: async () => {
+				expect(order).toEqual(['updatedAt', 'id'])
+				return files.rows
+					.filter(filter)
+					.sort((a, b) => b.updatedAt - a.updatedAt || b.id.localeCompare(a.id))
+					.slice(0, builder._limit)
+			},
 		}
 		return { selectFrom: () => builder, destroy }
 	},
@@ -83,6 +121,7 @@ const versions = [snapshot(1, ['shape:a']), snapshot(2, ['shape:a', 'shape:b'])]
 describe('sweepVersionChains', () => {
 	beforeEach(() => {
 		files.rows = []
+		verified.length = 0
 		destroy.mockClear()
 		verifier.stub = null
 	})
@@ -156,6 +195,7 @@ describe('sweepVersionChains', () => {
 		const chainBucket = createFakeR2()
 		await seedChain(chainBucket, 'app_rooms/file1', versions)
 		files.rows = [
+			{ id: 'file0', updatedAt: 200 },
 			{ id: 'file1', updatedAt: 200 },
 			{ id: 'file2', updatedAt: 100 },
 		]
@@ -168,6 +208,15 @@ describe('sweepVersionChains', () => {
 
 		expect(first.swept).toBe(1)
 		expect(first.nextCursor).toBe('200_file1')
+
+		const next = await sweepVersionChains({
+			env: env(chainBucket),
+			rooms: 3,
+			readsPerRoom: 50,
+			cursor: first.nextCursor!,
+		})
+		expect(next.nextCursor).toBeNull()
+		expect(verified).toEqual(['app_rooms/file1', 'app_rooms/file0', 'app_rooms/file2'])
 	})
 
 	it('resumes at the room the read budget stopped on rather than past it', async () => {
@@ -195,6 +244,16 @@ describe('sweepVersionChains', () => {
 		// file2 was never looked at, and continuation excludes the cursor: pointing it at file2 would
 		// drop that room from the sweep for good.
 		expect(result.nextCursor).toBe('300_file1')
+
+		verifier.stub = null
+		const next = await sweepVersionChains({
+			env: env(chainBucket),
+			rooms: 3,
+			readsPerRoom: 50,
+			cursor: result.nextCursor!,
+		})
+		expect(next.nextCursor).toBeNull()
+		expect(verified).toEqual(['app_rooms/file1', 'app_rooms/file2', 'app_rooms/file3'])
 	})
 
 	it('keeps the cursor when the budget stops the walk on the last page', async () => {

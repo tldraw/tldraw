@@ -6,7 +6,7 @@ const library = (id: string) =>
 	LibraryRecordType.create({ id: LibraryRecordType.createId(id), name: id })
 const names = (list: { name: string }[]) => list.map((l) => l.name)
 
-it("lists a source that doesn't place its libraries as it comes", () => {
+it('returns undefined for a source without library placements', () => {
 	const source = new InMemoryLibrarySource({
 		initial: { libraries: [library('a'), library('b')], items: [], contents: {} },
 	})

@@ -21,37 +21,27 @@ accuracy: 10
 notes: ''
 ---
 
-Tools in tldraw define how the editor responds to user input. Each tool handles one interaction mode: selecting shapes, drawing, panning the canvas. The editor has a single active tool at any time and routes all input events through it. When you click the hand icon in the toolbar, the editor transitions from the select tool to the hand tool, and the canvas starts responding to drags by panning.
+Tools in tldraw define how the editor responds to user input. The editor has one active tool at a time. For example, when you switch from the draw tool to the hand tool, dragging on the canvas pans the camera.
 
-You implement tools as state machines using the [StateNode](?) class. Multi-step interactions map onto child states: when you resize a shape with the select tool, the tool moves through `idle`, `pointing_resize_handle`, and `resizing`. Each state handles different events and can transition to other states.
+Each tool is a [StateNode](?). A simple tool can handle events directly. For a multi-step interaction, split the tool into child states. For example, the select tool moves through `idle`, `pointing_resize_handle`, and `resizing` as you resize a shape.
 
 ## How it works
 
-Tools are organized in a hierarchical state machine where each node can handle events and contain child states. The editor creates a root state that contains all tools as children. When an input event occurs, it flows down from the root through the currently active tool and its active child state.
-
-Each state node has an id, optional children, and methods for handling events. State nodes come in three types: root nodes that contain tools, branch nodes that have child states, and leaf nodes that perform actual work. Tools themselves are typically branch nodes with child states representing different phases of an interaction.
-
-When a state becomes active, its `onEnter` method runs. When it becomes inactive, its `onExit` method runs. Between these lifecycle events, the state handles input through event methods like `onPointerDown`, `onPointerMove`, and `onKeyDown`. A state that doesn't implement a handler skips the event, and the event still continues down to the active child state, so a parent and its child can both respond.
-
-You trigger transitions between states explicitly through [StateNode#transition](?). When the select tool's idle state detects a pointer down on a shape, it calls `this.parent.transition('pointing_shape', info)` to move to the pointing state. The transition runs the old state's `onExit` and the new state's `onEnter`.
-
-## Key concepts
-
 ### State hierarchy
 
-Tools exist in a tree structure starting from a root node. The root contains all available tools like select, hand, eraser, and draw. Each tool can contain child states for different phases of its interaction. For example, the select tool has children including `idle`, `pointing_shape`, `translating`, `resizing`, and `rotating`. When the select tool is active and the user starts dragging a shape, the active path becomes `select.translating`.
+The root state contains the registered tools. The editor sends events down the active path, from the root to the current tool and its active child states. For example, while you move a shape, the active tool is `select` and its active child is `translating`.
 
-The hierarchy lets a tool share behavior across its child states. The select tool's `onEnter` and `onExit` set up and tear down state that every child uses, while the child states handle pointer and keyboard interactions.
+A parent and child can both handle the same event. Put shared behavior on the parent and keep logic for each phase in its child state. Use `onEnter` to set up a state and `onExit` to clean up when you leave it.
 
 ### Event handling
 
-State nodes implement event handler methods that match input event types. The handlers receive an info object containing event details like pointer position, keyboard modifiers, and the event target. The full set is `onPointerDown`, `onPointerMove`, `onPointerUp`, `onLongPress`, `onDoubleClick`, `onRightClick`, `onMiddleClick`, `onKeyDown`, `onKeyUp`, `onKeyRepeat`, `onWheel`, `onCancel`, `onComplete`, `onInterrupt`, and `onTick` for animation frame updates.
+State nodes implement event handler methods that match input event types. The handlers receive an info object containing event details like pointer position, keyboard modifiers, and the event target. Handlers include `onPointerDown`, `onPointerMove`, `onPointerUp`, `onLongPress`, `onDoubleClick`, `onRightClick`, `onMiddleClick`, `onKeyDown`, `onKeyUp`, `onKeyRepeat`, `onWheel`, `onCancel`, `onComplete`, `onInterrupt`, and `onTick` for animation frame updates.
 
 The hand tool's dragging state implements `onPointerMove` to update the camera position as the user drags.
 
 ### State transitions
 
-You can transition to a direct child using just its id, or to deeper descendants using dot notation like `'crop.pointing_crop_handle'`.
+Call [StateNode#transition](?) with a child ID or a path such as `'crop.pointing_crop_handle'`. To move to a sibling, call it on the parent, for example `this.parent.transition('pointing_shape', info)`.
 
 Transitions carry information through their second parameter. When transitioning from idle to pointing, the pointer event info passes along so the pointing state knows where the interaction started. This data is available in both the exit handler of the old state and the enter handler of the new state.
 
@@ -59,7 +49,7 @@ Transitions carry information through their second parameter. When transitioning
 
 Tools are registered with the editor through the root state. The `@tldraw/editor` package provides only the root state with no tools. The `tldraw` package adds its full suite of tools. Custom tools are added through the `tools` prop, described below.
 
-[Editor#setCurrentTool](?) transitions the root state to a different tool by id. [Editor#getCurrentTool](?) returns the active tool state node, and [Editor#getCurrentToolId](?) returns its id.
+Use [Editor#setCurrentTool](?) to switch tools by ID. [Editor#getCurrentTool](?) returns the active state node, and [Editor#getCurrentToolId](?) returns the tool ID shown in the UI. These can differ. While you drag out a rectangle, the select tool handles the resize, but the toolbar still shows the geo tool as active.
 
 ### Event targets
 
@@ -100,7 +90,7 @@ if (this.editor.getInstanceState().isToolLocked) {
 To create a custom tool, extend the [StateNode](?) class and implement the static properties and event handlers you need. The simplest tool has no child states and handles events directly. Register it with the `tools` prop:
 
 ```tsx
-import { StateNode, TLPointerEventInfo, Tldraw } from 'tldraw'
+import { StateNode, Tldraw, Vec } from 'tldraw'
 import 'tldraw/tldraw.css'
 
 class MeasureTool extends StateNode {
@@ -110,13 +100,10 @@ class MeasureTool extends StateNode {
 		this.editor.setCursor({ type: 'cross', rotation: 0 })
 	}
 
-	override onPointerDown(info: TLPointerEventInfo) {
-		const start = this.editor.inputs.getCurrentPagePoint()
-		// Start measuring from this point
-	}
-
-	override onPointerUp(info: TLPointerEventInfo) {
-		// Finalize measurement and return to select tool
+	override onPointerUp() {
+		const { inputs } = this.editor
+		const distance = Vec.Dist(inputs.getOriginPagePoint(), inputs.getCurrentPagePoint())
+		console.log('Distance in page units', distance)
 		this.editor.setCurrentTool('select')
 	}
 }
@@ -126,11 +113,13 @@ const customTools = [MeasureTool]
 export default function App() {
 	return (
 		<div style={{ position: 'fixed', inset: 0 }}>
-			<Tldraw tools={customTools} />
+			<Tldraw tools={customTools} initialState="measure" />
 		</div>
 	)
 }
 ```
+
+Drag on the canvas and release to log the distance in page units. The example starts in the measure tool and switches to select after one measurement. Call `editor.setCurrentTool('measure')` to use it again.
 
 Define the tools array once, outside the component or in a `useMemo`, so the editor isn't recreated on each render.
 
@@ -186,7 +175,7 @@ You can remove tools from the UI, add custom tools to it, or register and unregi
 
 Use the `overrides` prop ([TLUiOverrides](?)) to modify which tools appear in the UI. The `tools` function receives the current tools object and returns a modified version:
 
-```typescript
+```tsx
 import { Tldraw, TLUiOverrides } from 'tldraw'
 
 const overrides: TLUiOverrides = {
@@ -206,35 +195,41 @@ This removes the tool from the toolbar, its keyboard shortcut, and the menus, si
 
 ### Adding custom tools to the toolbar
 
-When you create a custom tool, you need to add it both to the editor's state machine and to the UI. The `tools` prop registers the tool with the state machine, while `overrides.tools` adds a [TLUiToolItem](?) to the UI context. The `kbd` you set here is what registers the keyboard shortcut:
+The `tools` prop registers the tool with the editor's state machine. To make it available in the UI, use `overrides.tools` to add a [TLUiToolItem](?) to the UI context. Set `kbd` to register the keyboard shortcut.
 
-```typescript
-import { Tldraw, TLUiOverrides, StateNode } from 'tldraw'
+Render a [ToolbarItem](?) in a custom toolbar to show the tool and highlight it when it's active. This example reuses `MeasureTool` from above and a built-in icon.
 
-class MyTool extends StateNode {
-	static override id = 'my-tool'
-	// ... implementation
-}
+```tsx
+import { DefaultToolbar, DefaultToolbarContent, Tldraw, TLUiOverrides, ToolbarItem } from 'tldraw'
 
 const overrides: TLUiOverrides = {
-	tools(editor, tools, helpers) {
-		tools['my-tool'] = {
-			id: 'my-tool',
-			icon: 'my-icon',
-			label: 'My Tool',
+	tools(editor, tools) {
+		tools.measure = {
+			id: 'measure',
+			icon: 'tool-line',
+			label: 'Measure',
 			kbd: 'm',
-			onSelect: () => editor.setCurrentTool('my-tool'),
+			onSelect: () => editor.setCurrentTool('measure'),
 		}
 		return tools
 	},
 }
 
+function Toolbar() {
+	return (
+		<DefaultToolbar>
+			<ToolbarItem tool="measure" />
+			<DefaultToolbarContent />
+		</DefaultToolbar>
+	)
+}
+
 function App() {
-	return <Tldraw tools={[MyTool]} overrides={overrides} />
+	return <Tldraw tools={customTools} overrides={overrides} components={{ Toolbar }} />
 }
 ```
 
-The `icon` is a key into the UI's asset URLs; a custom icon needs an `assetUrls` override, or you can reuse a built-in icon name. To make the tool appear in the toolbar, override the `Toolbar` component and include your tool item. See the [add a tool to the toolbar example](/examples/ui/add-tool-to-toolbar) for the complete implementation.
+For a custom icon, supply an `assetUrls` override. See the [add a tool to the toolbar example](/examples/ui/add-tool-to-toolbar).
 
 ### Dynamic tool registration
 
@@ -248,7 +243,14 @@ import 'tldraw/tldraw.css'
 class HeartTool extends StateNode {
 	static override id = 'heart'
 	override onPointerDown() {
-		// Create a heart shape at click position
+		const { x, y } = this.editor.inputs.getCurrentPagePoint()
+		this.editor.markHistoryStoppingPoint()
+		this.editor.createShape({
+			type: 'geo',
+			x: x - 50,
+			y: y - 50,
+			props: { geo: 'heart', w: 100, h: 100 },
+		})
 	}
 }
 
@@ -266,6 +268,7 @@ function App() {
 			editor.removeTool(HeartTool)
 		} else {
 			editor.setTool(HeartTool)
+			editor.setCurrentTool(HeartTool.id)
 		}
 		setIsEnabled(!isEnabled)
 	}

@@ -88,16 +88,37 @@ describe('TldrawUiTranslationProvider', () => {
 	// An override is local data. Merging it used to live in the same effect as the fetch, so a
 	// changed override only landed after another round trip — and an app assembling its overrides
 	// as it loads its own strings refetched this catalogue on every identity change.
-	it('applies a changed override without refetching', () => {
-		const { result, rerender } = renderHook(() => useTranslation(), {
-			wrapper: withLocale('en', { en: { 'app.title': 'First' } }),
-		})
-		expect(result.current('app.title')).toBe('First')
-		rerender()
-		const { result: second } = renderHook(() => useTranslation(), {
-			wrapper: withLocale('en', { en: { 'app.title': 'Second' } }),
-		})
-		expect(second.current('app.title')).toBe('Second')
+	it('applies a changed override without refetching', async () => {
+		const fetchSpy = vi
+			.spyOn(window, 'fetch')
+			.mockImplementation(
+				async () => ({ ok: true, json: async () => ({ 'action.copy': 'Copier' }) }) as Response
+			)
+		function Title() {
+			const msg = useTranslation()
+			return (
+				<span>
+					{msg('action.copy')} {msg('app.title')}
+				</span>
+			)
+		}
+		const tree = (title: string) => (
+			<AssetUrlsProvider assetUrls={defaultUiAssetUrls}>
+				<TldrawUiTranslationProvider locale="fr" overrides={{ fr: { 'app.title': title } }}>
+					<Title />
+				</TldrawUiTranslationProvider>
+			</AssetUrlsProvider>
+		)
+		try {
+			const mounted = render(tree('First'))
+			await screen.findByText('Copier First')
+			expect(fetchSpy).toHaveBeenCalledTimes(1)
+			mounted.rerender(tree('Second'))
+			await screen.findByText('Copier Second')
+			expect(fetchSpy).toHaveBeenCalledTimes(1)
+		} finally {
+			fetchSpy.mockRestore()
+		}
 	})
 
 	// A locale the SDK ships nothing for falls back to English, and its overrides still have to

@@ -135,11 +135,15 @@ describe('When flipping horizontally', () => {
 		editor.updateShapes([{ id: ids.boxA, type: 'geo', rotation: PI }])
 		editor.select(ids.boxB, ids.boxC)
 		const a = editor.getSelectionPageBounds()
+		const before = editor.getShapePageBounds(ids.boxB)!.center
 		editor.markHistoryStoppingPoint('flipped')
 		editor.flipShapes(editor.getSelectedShapeIds(), 'horizontal')
 
 		const b = editor.getSelectionPageBounds()
 		expect(a).toCloselyMatchObject(b!)
+		const after = editor.getShapePageBounds(ids.boxB)!.center
+		expect(after.x).toBeCloseTo(2 * a!.center.x - before.x)
+		expect(after.y).toBeCloseTo(before.y)
 	})
 })
 
@@ -214,11 +218,15 @@ describe('When flipping vertically', () => {
 		editor.updateShapes([{ id: ids.boxA, type: 'geo', rotation: PI }])
 		editor.select(ids.boxB, ids.boxC)
 		const a = editor.getSelectionPageBounds()
+		const before = editor.getShapePageBounds(ids.boxB)!.center
 		editor.markHistoryStoppingPoint('flipped')
 		editor.flipShapes(editor.getSelectedShapeIds(), 'vertical')
 
 		const b = editor.getSelectionPageBounds()
 		expect(a).toCloselyMatchObject(b!)
+		const after = editor.getShapePageBounds(ids.boxB)!.center
+		expect(after.y).toBeCloseTo(2 * a!.center.y - before.y)
+		expect(after.x).toBeCloseTo(before.x)
 	})
 })
 
@@ -282,10 +290,25 @@ it('Does, undoes and redoes', () => {
 })
 
 describe('When multiple shapes are selected', () => {
-	it.todo('Flips the shape positions according to the selection rotation')
+	it.each([0, PI / 2])(
+		'reflects both page centers when the second shape has rotation %s',
+		(rotation) => {
+			editor.updateShape({ id: ids.boxB, type: 'geo', rotation })
+			editor.select(ids.boxA, ids.boxB)
+			const centerX = editor.getSelectionPageBounds()!.center.x
+			const before = editor
+				.getSelectedShapes()
+				.map((s) => ({ id: s.id, center: editor.getShapePageBounds(s)!.center }))
+			editor.flipShapes(editor.getSelectedShapeIds(), 'horizontal')
+			for (const { id, center } of before) {
+				expect(editor.getShapePageBounds(id)!.center).toCloselyMatchObject({
+					x: 2 * centerX - center.x,
+					y: center.y,
+				})
+			}
+		}
+	)
 	it.todo('Flips using the selection rotation when the shapes have a common selection rotation')
-	it.todo('Flips using the main axis when shapes do not have a common selection rotation')
-	it.todo('Flips when shapes have different parents')
 })
 
 describe('When one shape is selected', () => {
@@ -343,7 +366,31 @@ describe('When one shape is selected', () => {
 		)
 	})
 
-	it.todo('Flips line and arrow shapes when their parent group is flipped')
+	it('reflects line and arrow vertices when flipping their group', () => {
+		const line = createShapeId(),
+			arrow = createShapeId()
+		editor.createShapes([
+			{ id: line, type: 'line', x: 500, y: 50 },
+			{ id: arrow, type: 'arrow', x: 700, y: 150, props: { end: { x: 100, y: 60 } } },
+		])
+		editor.groupShapes([line, arrow])
+		const centerX = editor.getSelectionPageBounds()!.center.x
+		function vertices(id: TLShapeId) {
+			const transform = editor.getShapePageTransform(id)
+			return editor
+				.getShapeHandles(id)!
+				.filter((h) => h.type === 'vertex')
+				.map((h) => transform.applyToPoint(h))
+		}
+		const before = [line, arrow].map((id) => ({ id, points: vertices(id) }))
+		editor.flipShapes(editor.getSelectedShapeIds(), 'horizontal')
+		for (const { id, points } of before) {
+			expect(points).toHaveLength(2)
+			expect(vertices(id)).toCloselyMatchObject(
+				points.map((p) => ({ x: 2 * centerX - p.x, y: p.y }))
+			)
+		}
+	})
 })
 
 describe('flipping rotated shapes', () => {
@@ -613,10 +660,29 @@ describe('When flipping shapes that include arrows', () => {
 			.deleteShapes(editor.getSelectedShapeIds())
 			.createShapes(shapes)
 			.createBindings(bindings)
+			.selectAll()
+		const id = shapes[5].id!
+		expect(editor.getSelectedShapeIds()).toContain(id)
+		const endpoints = () =>
+			editor
+				.getShapeHandles(id)!
+				.filter((h) => h.type === 'vertex')
+				.map((h) => editor.getShapePageTransform(id).applyToPoint(h))
+		const before = endpoints()
+		expect(before).toHaveLength(2)
+		const center = editor.getSelectionPageBounds()!.center
 
 		const boundsBefore = editor.getSelectionRotatedPageBounds()!
 		editor.flipShapes(editor.getSelectedShapeIds(), 'horizontal')
 		expect(editor.getSelectionRotatedPageBounds()).toCloselyMatchObject(boundsBefore)
+		const after = endpoints()
+		for (const [i, p] of before.entries()) {
+			expect(after[i].x).toBeCloseTo(2 * center.x - p.x)
+		}
+		expect(getArrowBindings(editor, editor.getShape<TLArrowShape>(id)!)).toMatchObject({
+			start: { toId: shapes[0].id },
+			end: { toId: shapes[2].id },
+		})
 	})
 
 	it('Flips vertically', () => {
@@ -625,10 +691,29 @@ describe('When flipping shapes that include arrows', () => {
 			.deleteShapes(editor.getSelectedShapeIds())
 			.createShapes(shapes)
 			.createBindings(bindings)
+			.selectAll()
+		const id = shapes[5].id!
+		expect(editor.getSelectedShapeIds()).toContain(id)
+		const endpoints = () =>
+			editor
+				.getShapeHandles(id)!
+				.filter((h) => h.type === 'vertex')
+				.map((h) => editor.getShapePageTransform(id).applyToPoint(h))
+		const before = endpoints()
+		expect(before).toHaveLength(2)
+		const center = editor.getSelectionPageBounds()!.center
 
 		const boundsBefore = editor.getSelectionRotatedPageBounds()!
 		editor.flipShapes(editor.getSelectedShapeIds(), 'vertical')
 		expect(editor.getSelectionRotatedPageBounds()).toCloselyMatchObject(boundsBefore)
+		const after = endpoints()
+		for (const [i, p] of before.entries()) {
+			expect(after[i].y).toBeCloseTo(2 * center.y - p.y)
+		}
+		expect(getArrowBindings(editor, editor.getShape<TLArrowShape>(id)!)).toMatchObject({
+			start: { toId: shapes[0].id },
+			end: { toId: shapes[2].id },
+		})
 	})
 })
 
@@ -646,7 +731,15 @@ it('Updates the image shape flip properties when flipped', () => {
 it('Restores flipped shape positions when shape is rotated', () => {
 	editor.selectAll().rotateSelection(PI / 2.5)
 	const before = editor.getSelectedShapes()
+	const id = ids.boxA
+	const beforeCenter = editor.getShapePageBounds(id)!.center
+	const centerX = editor.getSelectionPageBounds()!.center.x
+	expect(beforeCenter.x).not.toBeCloseTo(centerX)
 	editor.flipShapes(editor.getSelectedShapeIds(), 'horizontal')
+	expect(editor.getShapePageBounds(id)!.center).toCloselyMatchObject({
+		x: 2 * centerX - beforeCenter.x,
+		y: beforeCenter.y,
+	})
 	editor.flipShapes(editor.getSelectedShapeIds(), 'horizontal')
 	const after = editor.getSelectedShapes()
 	expect(after.length).toBe(before.length)
@@ -667,7 +760,15 @@ it('Restores flipped shape positions with draw shapes when shape is rotated', ()
 
 	editor.selectAll().rotateSelection(PI / 2.5)
 	const before = editor.getSelectedShapes()
+	const id = editor.getCurrentPageShapes().find((s) => s.type === 'draw')!.id
+	const beforeCenter = editor.getShapePageBounds(id)!.center
+	const centerX = editor.getSelectionPageBounds()!.center.x
+	expect(beforeCenter.x).not.toBeCloseTo(centerX)
 	editor.flipShapes(editor.getSelectedShapeIds(), 'horizontal')
+	expect(editor.getShapePageBounds(id)!.center).toCloselyMatchObject({
+		x: 2 * centerX - beforeCenter.x,
+		y: beforeCenter.y,
+	})
 	editor.flipShapes(editor.getSelectedShapeIds(), 'horizontal')
 	const after = editor.getSelectedShapes()
 	expect(after.length).toBe(before.length)

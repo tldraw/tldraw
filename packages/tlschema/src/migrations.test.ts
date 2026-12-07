@@ -224,8 +224,9 @@ describe('Store removing Icon and Code shapes', () => {
 				} as any),
 			].map((shape) => [shape.id, shape])
 		)
-		const fixed = up(snapshot)
-		expect(Object.entries(fixed)).toHaveLength(1)
+		const geo = Object.values(snapshot).find((shape) => shape.type === 'geo')!
+		const page = { id: 'page:one', typeName: 'page', name: 'One', index: 'a1', meta: {} }
+		expect(up({ ...snapshot, [page.id]: page })).toEqual({ [geo.id]: geo, [page.id]: page })
 	})
 })
 
@@ -317,14 +318,14 @@ describe('Renaming asset props', () => {
 		['video shape', getTestMigration(videoAssetVersions.RenameWidthHeight)],
 	] as const) {
 		test(`${name}: up works as expected`, () => {
-			const before = { props: { width: 100, height: 100 } }
-			const after = { props: { w: 100, h: 100 } }
+			const before = { props: { width: 100, height: 47 } }
+			const after = { props: { w: 100, h: 47 } }
 			expect(up(before)).toEqual(after)
 		})
 
 		test(`${name}: down works as expected`, () => {
-			const before = { props: { w: 100, h: 100 } }
-			const after = { props: { width: 100, height: 100 } }
+			const before = { props: { w: 100, h: 47 } }
+			const after = { props: { width: 100, height: 47 } }
 			expect(down(before)).toEqual(after)
 		})
 	}
@@ -481,7 +482,7 @@ describe('Adding croppingShapeId to instancePageState', () => {
 
 describe('Renaming properties in instancePageState', () => {
 	const { up, down } = getTestMigration(instancePageStateVersions.RenameProperties)
-	test('up works as expected', () => {
+	test('upgrade preserves the current page-state property names', () => {
 		expect(
 			up({
 				selectedShapeIds: [],
@@ -509,7 +510,7 @@ describe('Renaming properties in instancePageState', () => {
 		})
 	})
 
-	test('down works as expected', () => {
+	test('downgrade preserves the current page-state property names', () => {
 		expect(
 			down({
 				selectedShapeIds: [],
@@ -543,25 +544,25 @@ describe('Renaming properties again in instancePageState', () => {
 	test('up works as expected', () => {
 		expect(
 			up({
-				selectedIds: [],
-				hintingIds: [],
-				erasingIds: [],
-				hoveredId: null,
-				editingId: null,
-				croppingId: null,
-				focusLayerId: null,
+				selectedIds: ['shape:selected'],
+				hintingIds: ['shape:hinting'],
+				erasingIds: ['shape:erasing'],
+				hoveredId: 'shape:hovered',
+				editingId: 'shape:editing',
+				croppingId: 'shape:cropping',
+				focusLayerId: 'shape:group',
 				meta: {
 					name: 'hallo',
 				},
 			})
 		).toEqual({
-			selectedShapeIds: [],
-			hintingShapeIds: [],
-			erasingShapeIds: [],
-			hoveredShapeId: null,
-			editingShapeId: null,
-			croppingShapeId: null,
-			focusedGroupId: null,
+			selectedShapeIds: ['shape:selected'],
+			hintingShapeIds: ['shape:hinting'],
+			erasingShapeIds: ['shape:erasing'],
+			hoveredShapeId: 'shape:hovered',
+			editingShapeId: 'shape:editing',
+			croppingShapeId: 'shape:cropping',
+			focusedGroupId: 'shape:group',
 			meta: {
 				name: 'hallo',
 			},
@@ -571,25 +572,25 @@ describe('Renaming properties again in instancePageState', () => {
 	test('down works as expected', () => {
 		expect(
 			down({
-				selectedShapeIds: [],
-				hintingShapeIds: [],
-				erasingShapeIds: [],
-				hoveredShapeId: null,
-				editingShapeId: null,
-				croppingShapeId: null,
-				focusedGroupId: null,
+				selectedShapeIds: ['shape:selected'],
+				hintingShapeIds: ['shape:hinting'],
+				erasingShapeIds: ['shape:erasing'],
+				hoveredShapeId: 'shape:hovered',
+				editingShapeId: 'shape:editing',
+				croppingShapeId: 'shape:cropping',
+				focusedGroupId: 'shape:group',
 				meta: {
 					name: 'hallo',
 				},
 			})
 		).toEqual({
-			selectedIds: [],
-			hintingIds: [],
-			erasingIds: [],
-			hoveredId: null,
-			editingId: null,
-			croppingId: null,
-			focusLayerId: null,
+			selectedIds: ['shape:selected'],
+			hintingIds: ['shape:hinting'],
+			erasingIds: ['shape:erasing'],
+			hoveredId: 'shape:hovered',
+			editingId: 'shape:editing',
+			croppingId: 'shape:cropping',
+			focusLayerId: 'shape:group',
 			meta: {
 				name: 'hallo',
 			},
@@ -650,8 +651,9 @@ describe('Add crop=null to image shapes', () => {
 describe('Adding instance_presence to the schema', () => {
 	const { up } = getTestMigration(storeVersions.AddInstancePresenceType)
 
-	test('up works as expected', () => {
-		expect(up({})).toEqual({})
+	test('adding the presence record type preserves existing pages', () => {
+		const page = { id: 'page:one', typeName: 'page', name: 'One', index: 'a1', meta: {} }
+		expect(up({ [page.id]: page })).toEqual({ [page.id]: page })
 	})
 })
 
@@ -670,7 +672,7 @@ describe('Adding name to document', () => {
 describe('Adding check-box to geo shape', () => {
 	const { up } = getTestMigration(geoShapeVersions.AddCheckBox)
 
-	test('up works as expected', () => {
+	test('upgrade preserves an existing rectangle', () => {
 		expect(up({ props: { geo: 'rectangle' } })).toEqual({ props: { geo: 'rectangle' } })
 	})
 })
@@ -746,7 +748,7 @@ describe('Migrate NoteShape legacy horizontal alignment', () => {
 describe('Adds delay to scribble', () => {
 	const { up } = getTestMigration(instanceVersions.AddScribbleDelay)
 
-	test('up has no effect when scribble is null', () => {
+	test('instance upgrade keeps a null scribble', () => {
 		expect(
 			up({
 				scribble: null,
@@ -754,7 +756,7 @@ describe('Adds delay to scribble', () => {
 		).toEqual({ scribble: null })
 	})
 
-	test('up adds the delay property', () => {
+	test('instance upgrade adds a scribble delay', () => {
 		expect(
 			up({
 				scribble: {
@@ -781,7 +783,7 @@ describe('Adds delay to scribble', () => {
 describe('Adds delay to scribble', () => {
 	const { up } = getTestMigration(instancePresenceVersions.AddScribbleDelay)
 
-	test('up has no effect when scribble is null', () => {
+	test('presence upgrade keeps a null scribble', () => {
 		expect(
 			up({
 				scribble: null,
@@ -789,7 +791,7 @@ describe('Adds delay to scribble', () => {
 		).toEqual({ scribble: null })
 	})
 
-	test('up adds the delay property', () => {
+	test('presence upgrade adds a scribble delay', () => {
 		expect(
 			up({
 				scribble: {
@@ -826,6 +828,7 @@ describe('user config refactor', () => {
 				id: 'user_presence:123',
 				typeName: 'user_presence',
 			},
+			'user_something:abc': { id: 'user_something:abc', typeName: 'user_something' },
 			'instance:123': {
 				id: 'instance:123',
 				typeName: 'instance',
@@ -833,6 +836,7 @@ describe('user config refactor', () => {
 		}
 
 		const nextSnapshot = {
+			'user_something:abc': { id: 'user_something:abc', typeName: 'user_something' },
 			'instance:123': {
 				id: 'instance:123',
 				typeName: 'instance',
@@ -1050,7 +1054,9 @@ describe('Removes does resize from embed', () => {
 describe('Removes tmpOldUrl from embed', () => {
 	const { up } = getTestMigration(embedShapeVersions.RemoveTmpOldUrl)
 	test('up works as expected', () => {
-		expect(up({ props: { url: 'https://tldraw.com', tmpOldUrl: 'https://tldraw.com' } })).toEqual({
+		expect(
+			up({ props: { url: 'https://tldraw.com', tmpOldUrl: 'https://example.org/old' } })
+		).toEqual({
 			props: {
 				url: 'https://tldraw.com',
 			},
@@ -1151,17 +1157,15 @@ describe('adds lonely properties', () => {
 describe('rename isReadOnly to isReadonly', () => {
 	const { up } = getTestMigration(instanceVersions.ReadOnlyReadonly)
 
-	test('up works as expected', () => {
-		expect(up({ isReadOnly: false })).toEqual({
-			isReadonly: false,
-		})
+	test.each([true, false])('preserves isReadOnly=%s under the new spelling', (isReadOnly) => {
+		expect(up({ isReadOnly })).toEqual({ isReadonly: isReadOnly })
 	})
 })
 
 describe('Renames selectedShapeIds in presence', () => {
 	const { up } = getTestMigration(instancePresenceVersions.RenameSelectedShapeIds)
 
-	test('up adds the chatMessage property', () => {
+	test('upgrade preserves selected shape IDs', () => {
 		expect(up({ selectedShapeIds: [] })).toEqual({ selectedShapeIds: [] })
 	})
 })
@@ -1228,7 +1232,7 @@ describe('add isHoveringCanvas to TLInstance', () => {
 	})
 })
 
-describe('add isInset to TLInstance', () => {
+describe('add the four inset flags to TLInstance', () => {
 	const { up, down } = getTestMigration(instanceVersions.AddInset)
 
 	test('up works as expected', () => {
@@ -1421,6 +1425,8 @@ describe('Make urls valid for all the shapes', () => {
 		it(`works for ${shapeName}`, () => {
 			const shape = { props: { url: invalidUrl } }
 			expect(up(shape)).toEqual({ props: { url: validUrl } })
+			const safe = { props: { url: 'https://example.org/a?q=b' } }
+			expect(up(safe)).toEqual(safe)
 			expect(down(shape)).toEqual(shape)
 		})
 	}
@@ -1537,6 +1543,8 @@ describe('Make urls valid for all the assets', () => {
 		it(`works for ${assetName}`, () => {
 			const asset = { props: { src: invalidUrl } }
 			expect(up(asset)).toEqual({ props: { src: validUrl } })
+			const safe = { props: { src: 'https://example.org/a?q=b' } }
+			expect(up(safe)).toEqual(safe)
 			expect(down(asset)).toEqual(asset)
 		})
 	}
@@ -1673,14 +1681,14 @@ describe('Remove extra handle props', () => {
 
 describe('Restore some handle props', () => {
 	const { up, down } = getTestMigration(lineShapeVersions.HandlesToPoints)
-	it('up works as expected', () => {
+	it('orders points by handle index regardless of insertion order', () => {
 		expect(
 			up({
 				props: {
 					handles: {
+						a2: { x: 190, y: -62 },
 						a1: { x: 0, y: 0 },
 						a1V: { x: 76, y: 60 },
-						a2: { x: 190, y: -62 },
 					},
 				},
 			})
@@ -1769,14 +1777,15 @@ describe('add white', () => {
 	test('up works as expected', () => {
 		expect(
 			up({
-				props: {},
+				props: { color: 'blue' },
 			})
 		).toEqual({
-			props: {},
+			props: { color: 'blue' },
 		})
 	})
 
 	test('down works as expected', () => {
+		expect(down({ props: { color: 'blue' } })).toEqual({ props: { color: 'blue' } })
 		expect(
 			down({
 				props: {
@@ -1853,11 +1862,11 @@ describe('Add text align to text shapes', () => {
 	const { up, down } = getTestMigration(textShapeVersions.AddTextAlign)
 
 	test('up works as expected', () => {
-		expect(up({ props: { align: 'middle' } })).toEqual({ props: { textAlign: 'middle' } })
+		expect(up({ props: { align: 'end' } })).toEqual({ props: { textAlign: 'end' } })
 	})
 
 	test('down works as expected', () => {
-		expect(down({ props: { textAlign: 'middle' } })).toEqual({ props: { align: 'middle' } })
+		expect(down({ props: { textAlign: 'end' } })).toEqual({ props: { align: 'end' } })
 	})
 })
 
@@ -2363,23 +2372,23 @@ describe('Add elbow kind to arrow shape', () => {
 	})
 })
 
-describe('Add side to arrow binding', () => {
+describe('Add snap to arrow binding', () => {
 	const { up, down } = getTestMigration(arrowBindingVersions.AddSnap)
 
-	test('up works as expected', () => {
+	test('defaults arrow binding snap to none', () => {
 		expect(up({ props: {} })).toEqual({ props: { snap: 'none' } })
 	})
 
-	test('down works as expected', () => {
+	test('removes snap for both none and edge bindings', () => {
 		expect(down({ props: { snap: 'none' } })).toEqual({ props: {} })
 		expect(down({ props: { snap: 'edge' } })).toEqual({ props: {} })
 	})
 })
 
-describe('TLVideoAsset AddAutoplay', () => {
+describe('TLVideoShape AddAutoplay', () => {
 	const { up, down } = getTestMigration(videoShapeVersions.AddAutoplay)
 
-	test('down works as expected', () => {
+	test('adds autoplay by default and removes it on downgrade', () => {
 		expect(up({ props: {} })).toEqual({ props: { autoplay: true } })
 		expect(down({ props: { autoplay: true } })).toEqual({ props: {} })
 	})
@@ -2388,101 +2397,69 @@ describe('TLVideoAsset AddAutoplay', () => {
 describe('Base64 encoding for draw shape', () => {
 	const { up, down } = getTestMigration(drawShapeVersions.Base64)
 
-	test('up converts VecModel[] array directly to delta-encoded path', () => {
-		const legacySegments = [
-			{
-				type: 'free',
-				points: [
-					{ x: 0, y: 0, z: 0.5 },
-					{ x: 10, y: 10, z: 0.6 },
-				],
-			},
+	test('encodes every coordinate and pressure and defaults both scales', () => {
+		const points = [
+			{ x: 2, y: -3, z: 0.5 },
+			{ x: 10, y: 7, z: 0.75 },
 		]
-		const result = up({ props: { segments: legacySegments } })
-
-		expect(result.props.scaleX).toBe(1)
-		expect(result.props.scaleY).toBe(1)
-		expect(typeof result.props.segments[0].path).toBe('string')
-		expect(result.props.segments[0].points).toBeUndefined()
-
-		const decodedPoints = b64Vecs.decodePoints(result.props.segments[0].path)
-		expect(decodedPoints.length).toBe(2)
-		expect(decodedPoints[0].x).toBeCloseTo(0, 0)
-		expect(decodedPoints[1].x).toBeCloseTo(10, 0)
+		const { props } = up({ props: { segments: [{ type: 'free', points }] } })
+		expect(props).toMatchObject({ scaleX: 1, scaleY: 1 })
+		expect(props.segments).toEqual([{ type: 'free', path: expect.any(String) }])
+		expect(b64Vecs.decodePoints(props.segments[0].path)).toEqual(points)
 	})
 
-	test('down converts path back to VecModel[] array in points', () => {
-		const path = b64Vecs.encodePoints([
-			{ x: 0, y: 0, z: 0.5 },
-			{ x: 10, y: 10, z: 0.6 },
-		])
-		const result = down({
-			props: {
-				scaleX: 1,
-				scaleY: 1,
-				segments: [{ type: 'free', path }],
-			},
-		})
-
-		expect(result.props.scaleX).toBeUndefined()
-		expect(result.props.scaleY).toBeUndefined()
-		expect(Array.isArray(result.props.segments[0].points)).toBe(true)
-		expect(result.props.segments[0].points.length).toBe(2)
-		expect(result.props.segments[0].path).toBeUndefined()
+	test('restores each point and pressure and removes path and scale fields', () => {
+		const points = [
+			{ x: 2, y: -3, z: 0.5 },
+			{ x: 10, y: 7, z: 0.75 },
+		]
+		const path = b64Vecs.encodePoints(points)
+		const { props } = down({ props: { scaleX: 1, scaleY: 1, segments: [{ type: 'free', path }] } })
+		expect(props).toEqual({ segments: [{ type: 'free', points }] })
 	})
 })
 
 describe('LegacyPointsConversion migration for draw shape', () => {
 	const { up, down } = getTestMigration(drawShapeVersions.LegacyPointsConversion)
 
-	test('up converts legacy points (absolute base64) to path', () => {
-		// Data that was already migrated to v3 with the old absolute Float16 format
-		const absoluteBase64 = b64Vecs._legacyEncodePoints([
-			{ x: 0, y: 0, z: 0.5 },
-			{ x: 10, y: 10, z: 0.6 },
-		])
-		const result = up({ props: { segments: [{ type: 'free', points: absoluteBase64 }] } })
-
-		expect(result.props.segments[0].path).toBeDefined()
-		expect(result.props.segments[0].points).toBeUndefined()
-
-		const decodedPoints = b64Vecs.decodePoints(result.props.segments[0].path)
-		expect(decodedPoints.length).toBe(2)
-		expect(decodedPoints[0].x).toBeCloseTo(0, 0)
-		expect(decodedPoints[1].x).toBeCloseTo(10, 0)
+	test('converts legacy absolute samples to a delta path without losing pressure', () => {
+		const points = [
+			{ x: 2, y: -3, z: 0.5 },
+			{ x: 10, y: 7, z: 0.75 },
+		]
+		const legacy = b64Vecs._legacyEncodePoints(points)
+		const { props } = up({ props: { segments: [{ type: 'free', points: legacy }] } })
+		expect(props.segments[0].points).toBeUndefined()
+		expect(b64Vecs.decodePoints(props.segments[0].path)).toEqual(points)
 	})
 
-	test('up converts legacy b64 string with multiple segments', () => {
-		// Test with multiple segments containing legacy absolute Float16 data
-		const legacyPoints1 = b64Vecs._legacyEncodePoints([
-			{ x: 0, y: 0, z: 0.5 },
-			{ x: 10, y: 10, z: 0.6 },
-		])
-		const legacyPoints2 = b64Vecs._legacyEncodePoints([
-			{ x: 20, y: 20, z: 0.5 },
-			{ x: 30, y: 30, z: 0.7 },
-		])
-		const result = up({
-			props: {
-				segments: [
-					{ type: 'free', points: legacyPoints1 },
-					{ type: 'straight', points: legacyPoints2 },
+	test('preserves the order, type and samples of each legacy segment', () => {
+		const segments = [
+			{
+				type: 'free',
+				points: [
+					{ x: 2, y: -3, z: 0.5 },
+					{ x: 10, y: 7, z: 0.75 },
 				],
 			},
-		})
-
-		expect(result.props.segments[0].path).toBeDefined()
-		expect(result.props.segments[0].points).toBeUndefined()
-		expect(result.props.segments[1].path).toBeDefined()
-		expect(result.props.segments[1].points).toBeUndefined()
-
-		const decoded1 = b64Vecs.decodePoints(result.props.segments[0].path)
-		expect(decoded1[0].x).toBeCloseTo(0, 0)
-		expect(decoded1[1].x).toBeCloseTo(10, 0)
-
-		const decoded2 = b64Vecs.decodePoints(result.props.segments[1].path)
-		expect(decoded2[0].x).toBeCloseTo(20, 0)
-		expect(decoded2[1].x).toBeCloseTo(30, 0)
+			{
+				type: 'straight',
+				points: [
+					{ x: 20, y: -4, z: 0.25 },
+					{ x: 30, y: 12, z: 0.5 },
+				],
+			},
+		]
+		const legacy = segments.map(({ type, points }) => ({
+			type,
+			points: b64Vecs._legacyEncodePoints(points),
+		}))
+		const { props } = up({ props: { segments: legacy } })
+		expect(props.segments).toHaveLength(2)
+		for (const [i, segment] of segments.entries()) {
+			expect(props.segments[i]).toEqual({ type: segment.type, path: expect.any(String) })
+			expect(b64Vecs.decodePoints(props.segments[i].path)).toEqual(segment.points)
+		}
 	})
 
 	test('up handles empty points gracefully', () => {
@@ -2523,7 +2500,7 @@ describe('LegacyPointsConversion migration for draw shape', () => {
 		const result = down({ props: { segments: [{ type: 'free', path: deltaPath }] } })
 
 		// LegacyPointsConversion.down is a no-op; Base64.down handles the conversion
-		expect(result.props.segments[0].path).toBe(deltaPath)
+		expect(result).toEqual({ props: { segments: [{ type: 'free', path: deltaPath }] } })
 	})
 
 	test('migration converts legacy Float16 data to delta encoding format', () => {
@@ -2546,33 +2523,16 @@ describe('LegacyPointsConversion migration for draw shape', () => {
 
 		// Verify the new format is decodable and produces valid data
 		const decoded = b64Vecs.decodePoints(result.props.segments[0].path)
-		expect(decoded).toHaveLength(3)
-
-		// Data is valid (not NaN, not Infinity)
-		expect(Number.isFinite(decoded[0].x)).toBe(true)
-		expect(Number.isFinite(decoded[1].x)).toBe(true)
-		expect(Number.isFinite(decoded[2].x)).toBe(true)
+		expect(decoded).toEqual([
+			{ x: 10000, y: 10000, z: 0.5 },
+			{ x: 10000, y: 10000, z: 0.5 },
+			{ x: 10000, y: 10000, z: 0.60009765625 },
+		])
 	})
 })
 
 describe('Base64 migration handles scaleX and scaleY', () => {
 	const { up } = getTestMigration(drawShapeVersions.Base64)
-
-	test('up adds scaleX and scaleY when missing', () => {
-		const legacySegments = [
-			{
-				type: 'free',
-				points: [
-					{ x: 0, y: 0, z: 0.5 },
-					{ x: 10, y: 10, z: 0.6 },
-				],
-			},
-		]
-		const result = up({ props: { segments: legacySegments } })
-
-		expect(result.props.scaleX).toBe(1)
-		expect(result.props.scaleY).toBe(1)
-	})
 
 	test('up preserves existing scaleX and scaleY', () => {
 		const legacySegments = [
@@ -2594,80 +2554,69 @@ describe('Base64 migration handles scaleX and scaleY', () => {
 describe('Base64 encoding for highlight shape', () => {
 	const { up, down } = getTestMigration(highlightShapeVersions.Base64)
 
-	test('up converts VecModel[] array directly to delta-encoded path', () => {
-		const legacySegments = [
-			{
-				type: 'free',
-				points: [
-					{ x: 0, y: 0, z: 0.5 },
-					{ x: 10, y: 10, z: 0.6 },
-				],
-			},
+	test('encodes every coordinate and pressure and defaults both scales', () => {
+		const points = [
+			{ x: 2, y: -3, z: 0.5 },
+			{ x: 10, y: 7, z: 0.75 },
 		]
-		const result = up({ props: { segments: legacySegments } })
-
-		expect(result.props.scaleX).toBe(1)
-		expect(result.props.scaleY).toBe(1)
-		expect(typeof result.props.segments[0].path).toBe('string')
-		expect(result.props.segments[0].points).toBeUndefined()
+		const { props } = up({ props: { segments: [{ type: 'free', points }] } })
+		expect(props).toMatchObject({ scaleX: 1, scaleY: 1 })
+		expect(props.segments).toEqual([{ type: 'free', path: expect.any(String) }])
+		expect(b64Vecs.decodePoints(props.segments[0].path)).toEqual(points)
 	})
 
-	test('down converts path back to VecModel[] array in points', () => {
-		const path = b64Vecs.encodePoints([
-			{ x: 0, y: 0, z: 0.5 },
-			{ x: 10, y: 10, z: 0.6 },
-		])
-		const result = down({
-			props: {
-				scaleX: 1,
-				scaleY: 1,
-				segments: [{ type: 'free', path }],
-			},
-		})
-
-		expect(result.props.scaleX).toBeUndefined()
-		expect(result.props.scaleY).toBeUndefined()
-		expect(Array.isArray(result.props.segments[0].points)).toBe(true)
-		expect(result.props.segments[0].path).toBeUndefined()
+	test('restores each point and pressure and removes path and scale fields', () => {
+		const points = [
+			{ x: 2, y: -3, z: 0.5 },
+			{ x: 10, y: 7, z: 0.75 },
+		]
+		const path = b64Vecs.encodePoints(points)
+		const { props } = down({ props: { scaleX: 1, scaleY: 1, segments: [{ type: 'free', path }] } })
+		expect(props).toEqual({ segments: [{ type: 'free', points }] })
 	})
 })
 
 describe('LegacyPointsConversion migration for highlight shape', () => {
 	const { up, down } = getTestMigration(highlightShapeVersions.LegacyPointsConversion)
 
-	test('up converts legacy points (absolute base64) to path', () => {
-		const absoluteBase64 = b64Vecs._legacyEncodePoints([
-			{ x: 0, y: 0, z: 0.5 },
-			{ x: 10, y: 10, z: 0.6 },
-		])
-		const result = up({ props: { segments: [{ type: 'free', points: absoluteBase64 }] } })
-
-		expect(result.props.segments[0].path).toBeDefined()
-		expect(result.props.segments[0].points).toBeUndefined()
+	test('converts legacy absolute samples to a delta path without losing pressure', () => {
+		const points = [
+			{ x: 2, y: -3, z: 0.5 },
+			{ x: 10, y: 7, z: 0.75 },
+		]
+		const legacy = b64Vecs._legacyEncodePoints(points)
+		const { props } = up({ props: { segments: [{ type: 'free', points: legacy }] } })
+		expect(props.segments[0].points).toBeUndefined()
+		expect(b64Vecs.decodePoints(props.segments[0].path)).toEqual(points)
 	})
 
-	test('up converts legacy b64 string with multiple segments', () => {
-		const legacyPoints1 = b64Vecs._legacyEncodePoints([
-			{ x: 0, y: 0, z: 0.5 },
-			{ x: 10, y: 10, z: 0.6 },
-		])
-		const legacyPoints2 = b64Vecs._legacyEncodePoints([{ x: 20, y: 20, z: 0.5 }])
-		const result = up({
-			props: {
-				segments: [
-					{ type: 'free', points: legacyPoints1 },
-					{ type: 'free', points: legacyPoints2 },
+	test('preserves the order, type and samples of each legacy segment', () => {
+		const segments = [
+			{
+				type: 'free',
+				points: [
+					{ x: 2, y: -3, z: 0.5 },
+					{ x: 10, y: 7, z: 0.75 },
 				],
 			},
-		})
-
-		expect(result.props.segments[0].path).toBeDefined()
-		expect(result.props.segments[0].points).toBeUndefined()
-		expect(result.props.segments[1].path).toBeDefined()
-
-		const decoded1 = b64Vecs.decodePoints(result.props.segments[0].path)
-		expect(decoded1[0].x).toBeCloseTo(0, 0)
-		expect(decoded1[1].x).toBeCloseTo(10, 0)
+			{
+				type: 'free',
+				points: [
+					{ x: 20, y: -4, z: 0.25 },
+					{ x: 30, y: 12, z: 0.5 },
+				],
+			},
+		]
+		const legacy = segments.map(({ type, points }) => ({
+			type,
+			points: b64Vecs._legacyEncodePoints(points),
+		}))
+		const { props } = up({ props: { segments: legacy } })
+		expect(props.segments).toHaveLength(2)
+		for (const [i, segment] of segments.entries()) {
+			expect(props.segments[i]).toEqual({ type: segment.type, path: expect.any(String) })
+			expect(b64Vecs.decodePoints(props.segments[i].path)).toEqual(segment.points)
+		}
 	})
 
 	test('up leaves already-converted path unchanged', () => {
@@ -2688,7 +2637,7 @@ describe('LegacyPointsConversion migration for highlight shape', () => {
 		const result = down({ props: { segments: [{ type: 'free', path: deltaPath }] } })
 
 		// LegacyPointsConversion.down is a no-op; Base64.down handles the conversion
-		expect(result.props.segments[0].path).toBe(deltaPath)
+		expect(result).toEqual({ props: { segments: [{ type: 'free', path: deltaPath }] } })
 	})
 })
 
@@ -2768,9 +2717,7 @@ describe('OmitNonPressureZ migration for draw shape', () => {
 
 		expect(result.props.segments[0].dim).toBeUndefined()
 		const decoded = b64Vecs.decodePoints(result.props.segments[0].path)
-		expect(decoded.length).toBe(3)
-		expect(decoded[2].x).toBeCloseTo(20, 0)
-		expect(decoded[0].z).toBe(0.5)
+		expect(decoded).toEqual(points)
 	})
 
 	test('down leaves a 3D segment (no dim) unchanged', () => {
@@ -2811,7 +2758,10 @@ describe('OmitNonPressureZ migration for draw shape', () => {
 		})
 		expect(result.props.segments[0]).toEqual({ type: 'free', path: path3D })
 		expect(result.props.segments[1].dim).toBeUndefined()
-		expect(b64Vecs.decodePoints(result.props.segments[1].path).length).toBe(2)
+		expect(b64Vecs.decodePoints(result.props.segments[1].path)).toEqual([
+			{ x: 5, y: 6, z: 0.5 },
+			{ x: 7, y: 8, z: 0.5 },
+		])
 	})
 })
 
@@ -2834,7 +2784,10 @@ describe('OmitNonPressureZ migration for highlight shape', () => {
 		])
 		const result = down({ props: { segments: [{ type: 'free', path: path2D, dim: 2 }] } })
 		expect(result.props.segments[0].dim).toBeUndefined()
-		expect(b64Vecs.decodePoints(result.props.segments[0].path).length).toBe(2)
+		expect(b64Vecs.decodePoints(result.props.segments[0].path)).toEqual([
+			{ x: 5, y: 6, z: 0.5 },
+			{ x: 12, y: 9, z: 0.5 },
+		])
 	})
 })
 
@@ -2851,7 +2804,7 @@ describe('DrawShapeSegment dim validation', () => {
 /* ---  PUT YOUR MIGRATIONS TESTS ABOVE HERE --- */
 
 // check that all migrator fns were called at least once
-describe('all migrator fns were called at least once', () => {
+describe('migration coverage across the full file (run all migration tests together)', () => {
 	for (const migration of testSchema.sortedMigrations) {
 		it(`migration ${migration.id}`, () => {
 			expect(wasMigratorCalled(migration.id, 'up')).toBe(true)

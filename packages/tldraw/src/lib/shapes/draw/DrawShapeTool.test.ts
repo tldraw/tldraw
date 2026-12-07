@@ -38,7 +38,7 @@ describe('When in the drawing state', () => {
 		editor.expectToBeIn('draw.idle')
 	})
 
-	it('Returns to idle on complete', () => {
+	it('returns to idle on pointer release after a click or drag', () => {
 		editor.setCurrentTool('draw')
 		editor.pointerDown(50, 50)
 		editor.pointerUp(50, 50)
@@ -53,37 +53,12 @@ describe('When in the drawing state', () => {
 })
 
 describe('zoomOnEnter', () => {
-	it('Captures the zoom level when entering the drawing state', () => {
-		editor.setCamera({ x: 0, y: 0, z: 2 })
-		editor.setCurrentTool('draw')
-		editor.pointerDown(50, 50)
-
+	it.each([1, 2, 3])('keeps the entry zoom of %i after zooming mid-stroke', (z) => {
+		editor.setCamera({ x: 0, y: 0, z }).setCurrentTool('draw').pointerDown(50, 50)
 		const drawing = getDrawingState()
-		expect(drawing.zoomOnEnter).toBe(2)
-	})
-
-	it('Uses the zoom level at entry, not the current zoom level', () => {
-		editor.setCamera({ x: 0, y: 0, z: 3 })
-		editor.setCurrentTool('draw')
-		editor.pointerDown(50, 50)
-
-		const drawing = getDrawingState()
-		expect(drawing.zoomOnEnter).toBe(3)
-
-		// Change zoom mid-stroke
-		editor.setCamera({ x: 0, y: 0, z: 1 })
-		editor.pointerMove(60, 60)
-
-		// zoomOnEnter should still reflect the zoom at entry
-		expect(drawing.zoomOnEnter).toBe(3)
-	})
-
-	it('Defaults to 1 when zoom is at default level', () => {
-		editor.setCurrentTool('draw')
-		editor.pointerDown(50, 50)
-
-		const drawing = getDrawingState()
-		expect(drawing.zoomOnEnter).toBe(1)
+		expect(drawing.zoomOnEnter).toBe(z)
+		editor.setCamera({ x: 0, y: 0, z: 4 }).pointerMove(60, 60)
+		expect(drawing.zoomOnEnter).toBe(z)
 	})
 })
 
@@ -159,17 +134,15 @@ describe('Close threshold with zoom', () => {
 		expect(shape.props.isClosed).toBe(false)
 	})
 
-	it('Uses a different threshold formula when dynamic resize mode is enabled', () => {
-		editor.user.updateUserPreferences({ isDynamicSizeMode: true })
-
-		// In dynamic resize mode, threshold = (strokeWidth + 2) * scale
-		// where scale = 1/zoom. At zoom=0.1, scale=10, strokeWidth(m)=3.5
-		// threshold = (3.5+2)*10 = 55 page units
-		// Screen gap of 3px at zoom=0.1 = 30 page units < 55 → CLOSED
-		editor.setCamera({ x: 0, y: 0, z: 0.1 })
-		const shapeAtLowZoom = drawNearlyClosedShape(3)
-		expect(shapeAtLowZoom.props.isClosed).toBe(true)
-	})
+	it.each([true, false])(
+		'uses the low-zoom close threshold for dynamic sizing = %s',
+		(isDynamicSizeMode) => {
+			editor.user.updateUserPreferences({ isDynamicSizeMode })
+			editor.setCamera({ x: 0, y: 0, z: 0.1 })
+			// A 70 page-unit gap lies between the dynamic (55) and fixed (95) thresholds.
+			expect(drawNearlyClosedShape(7).props.isClosed).toBe(!isDynamicSizeMode)
+		}
+	)
 
 	it('Closes on the straight segment that returns to the start, not one update later', () => {
 		const shift = { shiftKey: true }
@@ -220,7 +193,7 @@ describe('Close threshold with zoom', () => {
 		expect(shape.props.isClosed).toBe(true)
 	})
 
-	it('Does not close highlight shapes regardless of zoom', () => {
+	it('omits isClosed on a highlight drawn at 0.1 zoom', () => {
 		editor.setCamera({ x: 0, y: 0, z: 0.1 })
 		editor.setCurrentTool('highlight')
 		editor.pointerDown(100, 100)

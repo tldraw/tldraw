@@ -18,8 +18,11 @@ beforeEach(() => {
 describe('Highlight shape', () => {
 	it('can be selected by clicking its side', () => {
 		editor.setCurrentTool('highlight').pointerDown(60, 60).pointerUp()
-		editor.setCurrentTool('select').pointerDown(70, 70).pointerUp()
+		const id = editor.getLastCreatedShape()!.id
+		editor.setCurrentTool('select').selectNone().click(100, 100)
+		expect(editor.getSelectedShapeIds()).toEqual([])
+		editor.click(70, 70)
 
-		expect(editor.getSelectedShapes()).toHaveLength(1)
+		expect(editor.getSelectedShapeIds()).toEqual([id])
 	})
 })

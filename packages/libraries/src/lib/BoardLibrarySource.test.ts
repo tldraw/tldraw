@@ -230,7 +230,7 @@ describe('BoardLibrarySource', () => {
 		expect(source.getLibraries()).toEqual([])
 	})
 
-	it('allows changes only to libraries it has', async () => {
+	it('allows addItem only for a library on the board', async () => {
 		const source = new BoardLibrarySource(makeEditor())
 		const library = await source.createLibrary('Kit')
 		expect(source.can('addItem', library.id)).toBe(true)
@@ -768,12 +768,7 @@ describe('BoardLibrarySource', () => {
 			const library = await source.createLibrary('Photos')
 			const listings: string[][] = []
 			const stop = react('listing', () => {
-				listings.push(
-					source
-						.getItems(library.id)
-						.map((item) => item.name ?? '')
-						.sort()
-				)
+				listings.push(source.getItems(library.id).map((item) => item.name ?? ''))
 			})
 
 			const items = await source.addItems(library.id, [
@@ -783,7 +778,11 @@ describe('BoardLibrarySource', () => {
 			])
 			await whenItemsStored(items.map((item) => item.id))
 			await vi.waitFor(() =>
-				expect(source.getItems(library.id)[0].thumbnail).toMatch(/\?resolved$/)
+				expect(source.getItems(library.id).map((item) => item.thumbnail)).toEqual([
+					expect.stringMatching(/\?resolved$/),
+					undefined,
+					expect.stringMatching(/\?resolved$/),
+				])
 			)
 			stop()
 
@@ -791,7 +790,7 @@ describe('BoardLibrarySource', () => {
 			// Listed again as their thumbnails upload and resolve, but never some without the others.
 			expect(listings[0]).toEqual([])
 			expect(listings.length).toBeGreaterThan(2)
-			for (const listing of listings.slice(1)) expect(listing).toEqual(['One', 'Three', 'Two'])
+			for (const listing of listings.slice(1)) expect(listing).toEqual(['One', 'Two', 'Three'])
 			expect(items[0].thumbnail).toMatch(/^blob:/)
 			expect(items[1].thumbnail).toBeUndefined()
 			expect(items[0].createdAt).toBeLessThan(items[2].createdAt!)
@@ -923,13 +922,15 @@ describe('BoardLibrarySource', () => {
 		const imageId = addImage(editor)
 		editor.markHistoryStoppingPoint()
 		const library = await source.createLibrary('Photos')
-		await added(source.addItem(library.id, { content: contentOf(editor, [imageId]) }))
+		const item = await added(source.addItem(library.id, { content: contentOf(editor, [imageId]) }))
+		expect(editor.getShape(imageId)?.type).toBe('image')
 		editor.undo()
-		expect(source.getLibraries()).toHaveLength(1)
-		expect(source.getItems(library.id)).toHaveLength(1)
+		expect(editor.getShape(imageId)).toBeUndefined()
+		expect(source.getLibraries()).toEqual([library])
+		expect(source.getItems(library.id)).toEqual([item])
 	})
 
-	it('allows no changes while the editor is read-only', async () => {
+	it('disables create and add and rejects renaming in a read-only editor', async () => {
 		const editor = makeEditor()
 		const source = new BoardLibrarySource(editor)
 		const library = await source.createLibrary('Photos')
@@ -1008,6 +1009,8 @@ describe('BoardLibrarySource', () => {
 			expect(source.can('renameLibrary', own.id)).toBe(false)
 			expect(source.can('deleteLibrary', own.id)).toBe(false)
 			expect(source.can('createLibrary')).toBe(false)
+			await expect(source.renameLibrary(own.id, 'Renamed')).rejects.toThrow(LibraryPermissionError)
+			expect(source.getLibraries()).toMatchObject([{ id: own.id, name: documentLibrary.name }])
 			await expect(source.deleteLibrary(own.id)).rejects.toThrow(LibraryPermissionError)
 			await expect(source.createLibrary('Kit')).rejects.toThrow(LibraryPermissionError)
 		})
@@ -1041,13 +1044,14 @@ describe('BoardLibrarySource', () => {
 			editor.updateInstanceState({ isReadonly: true })
 			expect(source.getLibraries()).toEqual([])
 			editor.updateInstanceState({ isReadonly: false })
-			const item = await added(
-				source.addItem(own.id, { content: contentOf(editor, [addImage(editor)]) })
-			)
+			const content = contentOf(editor, [addImage(editor)])
+			const item = await added(source.addItem(own.id, { content }))
 			editor.updateInstanceState({ isReadonly: true })
 			expect(source.getLibraries()).toEqual([own])
 			expect(source.getItems(own.id)).toEqual([item])
 			expect(source.can('addItem', own.id)).toBe(false)
+			await expect(source.addItem(own.id, { content })).rejects.toThrow(LibraryPermissionError)
+			expect(source.getItems(own.id)).toEqual([item])
 		})
 	})
 })

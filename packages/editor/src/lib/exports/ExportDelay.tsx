@@ -49,12 +49,22 @@ export class ExportDelay {
 	}
 
 	async resolve() {
-		const timeoutPromise = sleep(this.maxDelayTimeMs).then(() => 'timeout' as const)
+		// eslint-disable-next-line no-restricted-globals
+		let timer: ReturnType<typeof setTimeout> | undefined
+		const timeoutPromise = new Promise<'timeout'>((resolve) => {
+			// eslint-disable-next-line no-restricted-globals
+			timer = setTimeout(() => resolve('timeout'), this.maxDelayTimeMs)
+		})
 		const resolvePromise = this.resolvePromises().then(() => 'resolved' as const)
 
-		const result = await Promise.race([timeoutPromise, resolvePromise, this.failure])
-		if (result === 'timeout') {
-			console.warn(`[tldraw] Export delay timed out after ${this.maxDelayTimeMs}ms`)
+		try {
+			const result = await Promise.race([timeoutPromise, resolvePromise, this.failure])
+			if (result === 'timeout') {
+				console.warn(`[tldraw] Export delay timed out after ${this.maxDelayTimeMs}ms`)
+			}
+		} finally {
+			// A pending timer keeps a server's process alive after the export is done.
+			clearTimeout(timer)
 		}
 
 		this.isResolved = true

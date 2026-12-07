@@ -12,7 +12,7 @@ vi.mock('@tldraw/utils', async (importOriginal) => {
 // NOTE: setupVitest.js replaces the global WebSocket with the 'ws' package's WebSocket,
 // matching the WebSocketServer the tests connect to.
 import { WebSocketServer, WebSocket as WsWebSocket } from 'ws'
-import { MAX_ASSEMBLED_MESSAGE_CHARS } from './chunk'
+import { JsonChunkAssembler, MAX_ASSEMBLED_MESSAGE_CHARS } from './chunk'
 import {
 	ACTIVE_MAX_DELAY,
 	ACTIVE_MIN_DELAY,
@@ -134,6 +134,9 @@ describe('ClientWebSocketAdapter', () => {
 				await waitFor(() => dynamicAdapter._ws?.readyState === WebSocket.OPEN)
 				expect(uriCallCount).toBeGreaterThanOrEqual(1)
 				const countAfterFirstConnect = uriCallCount
+				expect(new URL(dynamicAdapter._ws!.url).searchParams.get('attempt')).toBe(
+					String(countAfterFirstConnect)
+				)
 
 				// force a reconnection: getUri must be consulted again (e.g. for fresh auth tokens)
 				dynamicAdapter.restart()
@@ -143,6 +146,9 @@ describe('ClientWebSocketAdapter', () => {
 						uriCallCount > countAfterFirstConnect
 				)
 				expect(uriCallCount).toBeGreaterThan(countAfterFirstConnect)
+				expect(new URL(dynamicAdapter._ws!.url).searchParams.get('attempt')).toBe(
+					String(uriCallCount)
+				)
 			} finally {
 				dynamicAdapter.close()
 			}
@@ -229,26 +235,24 @@ describe('ClientWebSocketAdapter', () => {
 			expect(adapter.connectionStatus).toBe('offline')
 		})
 
-		it('[CW2][CW3] notifies status listeners across repeated connection cycles', async () => {
+		it('[CW2][CW3] reports every reconnect and disconnect in order', async () => {
 			const onStatusChange = vi.fn()
 			adapter.onStatusChange(onStatusChange)
-
+			for (let i = 0; i < 2; i++) {
+				await waitFor(() => adapter._ws?.readyState === WebSocket.OPEN)
+				connectedServerSocket.terminate()
+				await waitFor(() => adapter._ws?.readyState === WebSocket.CLOSED)
+			}
 			await waitFor(() => adapter._ws?.readyState === WebSocket.OPEN)
-			expect(onStatusChange).toHaveBeenCalledWith({ status: 'online' })
-			connectedServerSocket.terminate()
-			await waitFor(() => adapter._ws?.readyState === WebSocket.CLOSED)
-			expect(onStatusChange).toHaveBeenCalledWith({ status: 'offline' })
-
-			await waitFor(() => adapter._ws?.readyState === WebSocket.OPEN)
-			expect(onStatusChange).toHaveBeenCalledWith({ status: 'online' })
-			connectedServerSocket.terminate()
-			await waitFor(() => adapter._ws?.readyState === WebSocket.CLOSED)
-			expect(onStatusChange).toHaveBeenCalledWith({ status: 'offline' })
-
-			await waitFor(() => adapter._ws?.readyState === WebSocket.OPEN)
-			expect(onStatusChange).toHaveBeenCalledWith({ status: 'online' })
-			adapter._ws?.onerror?.({} as any)
-			expect(onStatusChange).toHaveBeenCalledWith({ status: 'offline' })
+			adapter._ws!.onerror?.({} as Event)
+			expect(onStatusChange.mock.calls.map(([event]) => event)).toEqual([
+				{ status: 'online' },
+				{ status: 'offline' },
+				{ status: 'online' },
+				{ status: 'offline' },
+				{ status: 'online' },
+				{ status: 'offline' },
+			])
 		})
 
 		it('[CW4] does not re-notify listeners when the status does not change', async () => {
@@ -366,29 +370,22 @@ describe('ClientWebSocketAdapter', () => {
 			const message = { ...connectMessage(), largeData: 'x'.repeat(300000) } as any
 			adapter.sendMessage(message)
 
-			const getParts = () => onMessage.mock.calls.map((call) => call[0].toString())
-			const reassemble = (parts: string[]) => parts.map((p) => p.replace(/^\d+_/, '')).join('')
-			await waitFor(() => {
-				const parts = getParts()
-				if (parts.length < 2) return false
-				try {
-					JSON.parse(reassemble(parts))
-					return true
-				} catch {
-					return false
-				}
+			await waitFor(() => onMessage.mock.calls.length >= 2)
+			const assembler = new JsonChunkAssembler()
+			const parts = onMessage.mock.calls.map(([part]) => part.toString())
+			for (const part of parts.slice(0, -1)) {
+				expect(assembler.handleMessage(part)).toBeNull()
+			}
+			expect(assembler.handleMessage(parts.at(-1)!)).toEqual({
+				data: message,
+				stringified: JSON.stringify(message),
 			})
-
-			const parts = getParts()
-			expect(parts.length).toBeGreaterThan(1)
-			// each chunk carries the <n>_ countdown prefix
-			expect(parts[0]).toMatch(/^\d+_/)
-			expect(JSON.parse(reassemble(parts))).toEqual(message)
 		})
 
 		it('[CW6] warns and drops the message when the socket exists but is not online', async () => {
 			await waitFor(() => adapter._ws?.readyState === WebSocket.OPEN)
 
+			const send = vi.spyOn(adapter._ws!, 'send')
 			// synthetic close: the adapter goes offline but keeps its socket reference
 			adapter._ws!.onclose?.({ code: 1000, reason: '' } satisfies Partial<CloseEvent> as any)
 			expect(adapter.connectionStatus).toBe('offline')
@@ -396,18 +393,16 @@ describe('ClientWebSocketAdapter', () => {
 
 			adapter.sendMessage(connectMessage())
 
+			expect(send).not.toHaveBeenCalled()
 			expect(consoleWarnSpy).toHaveBeenCalledWith(
 				expect.stringContaining('Tried to send message while')
 			)
 		})
 
 		it('[CW6] refuses to send a message the server would reject as too large', async () => {
-			const onMessage = vi.fn()
-			connectMock.mockImplementationOnce((ws: any) => {
-				ws.on('message', onMessage)
-			})
 			await waitFor(() => adapter._ws?.readyState === WebSocket.OPEN)
 
+			const send = vi.spyOn(adapter._ws!, 'send')
 			const onStatusChange = vi.fn()
 			adapter.onStatusChange(onStatusChange)
 
@@ -419,7 +414,7 @@ describe('ClientWebSocketAdapter', () => {
 
 			// nothing goes on the wire: sending would only earn a close and a reconnect that
 			// re-sends the same message
-			expect(onMessage).not.toHaveBeenCalled()
+			expect(send).not.toHaveBeenCalled()
 			expect(adapter.connectionStatus).toBe('error')
 			expect(onStatusChange).toHaveBeenCalledWith({
 				status: 'error',
@@ -495,8 +490,13 @@ describe('ClientWebSocketAdapter', () => {
 			unsubscribe()
 			onMessage.mockClear()
 
+			// Wait for real delivery before checking that the removed listener stayed silent.
+			const received = vi.fn()
+			const stop = adapter.onReceiveMessage(received)
 			connectedServerSocket.send('{ "type": "test", "data": "second" }')
-			vi.advanceTimersByTime(200)
+			await waitFor(() => received.mock.calls.length === 1)
+			stop()
+			expect(received).toHaveBeenCalledWith({ type: 'test', data: 'second' })
 			expect(onMessage).not.toHaveBeenCalled()
 		})
 
@@ -565,8 +565,10 @@ describe('ClientWebSocketAdapter', () => {
 
 		it('[CW9] close is idempotent', async () => {
 			await waitFor(() => adapter._ws?.readyState === WebSocket.OPEN)
+			const close = vi.spyOn(adapter._ws!, 'close')
 			adapter.close()
-			expect(() => adapter.close()).not.toThrow()
+			adapter.close()
+			expect(close).toHaveBeenCalledTimes(1)
 		})
 
 		it('[CW9][RM5] closing immediately does not start another getUri call', async () => {
@@ -611,11 +613,9 @@ describe('ClientWebSocketAdapter', () => {
 	})
 
 	describe('orphaned sockets (CW10)', () => {
-		it('[CW10] ignores events from orphaned sockets', async () => {
+		it('[CW10] ignores close and error events from orphaned sockets', async () => {
 			const onStatusChange = vi.fn()
-			const onMessage = vi.fn()
 			adapter.onStatusChange(onStatusChange)
-			adapter.onReceiveMessage(onMessage)
 
 			await waitFor(() => adapter._ws?.readyState === WebSocket.OPEN)
 			const originalSocket = adapter._ws!
@@ -625,7 +625,6 @@ describe('ClientWebSocketAdapter', () => {
 			await waitFor(() => adapter._ws?.readyState === WebSocket.OPEN)
 
 			onStatusChange.mockClear()
-			onMessage.mockClear()
 
 			// events on the orphaned socket must not change the adapter's status
 			originalSocket.onclose?.({ code: 1000, reason: 'test' } as CloseEvent)
@@ -633,7 +632,6 @@ describe('ClientWebSocketAdapter', () => {
 			// (onmessage on an orphaned socket asserts by design, so it is not triggered here)
 
 			expect(onStatusChange).not.toHaveBeenCalled()
-			expect(onMessage).not.toHaveBeenCalled()
 			expect(adapter.connectionStatus).toBe('online')
 		})
 	})
@@ -649,6 +647,7 @@ describe('ReconnectManager', () => {
 
 	// See the note on the other suite's port: bound per test on an OS-assigned port.
 	let port: number
+	const getUri = vi.fn(() => `ws://localhost:${port}`)
 
 	let consoleWarnSpy: ReturnType<typeof vi.spyOn>
 	beforeEach(async () => {
@@ -660,7 +659,8 @@ describe('ReconnectManager', () => {
 			wsServer.once('error', reject)
 		})
 		port = (wsServer.address() as { port: number }).port
-		adapter = new ClientWebSocketAdapter(() => `ws://localhost:${port}`)
+		getUri.mockClear()
+		adapter = new ClientWebSocketAdapter(getUri)
 	})
 
 	afterEach(() => {
@@ -774,41 +774,29 @@ describe('ReconnectManager', () => {
 		expect(adapter.connectionStatus).toBe('offline')
 	})
 
-	it('[RM4] the window online event resets the backoff for an immediate reconnect attempt', async () => {
-		await waitFor(() => adapter._ws?.readyState === WebSocket.OPEN)
-
-		connectedServerSocket.close()
-		await waitFor(() => adapter._ws?.readyState !== WebSocket.OPEN)
-
-		// close server to prevent an automatic reconnection winning the race
-		wsServer.close()
-
-		const manager = adapter._reconnectManager
-		manager.intendedDelay = ACTIVE_MAX_DELAY
-		// a recent attempt keeps maybeReconnected in the "honour the min delay" branch
-		;(manager as any).lastAttemptStart = Date.now()
-
-		window.dispatchEvent(new Event('online'))
-
-		expect(manager.intendedDelay).toBe(ACTIVE_MIN_DELAY)
-	})
-
-	it('[RM1][RM4] the document becoming visible triggers an early reconnect attempt', async () => {
-		await waitFor(() => adapter._ws?.readyState === WebSocket.OPEN)
-		const hiddenMock = vi.spyOn(document, 'hidden', 'get')
-		hiddenMock.mockReturnValue(true)
-		// it's necessary to close the socket, as otherwise the websocket might stay half-open
-		connectedServerSocket.close()
-		wsServer.close()
-		await waitFor(() => adapter.connectionStatus === 'offline')
-		expect(adapter._reconnectManager.intendedDelay).toBeGreaterThanOrEqual(INACTIVE_MIN_DELAY)
-
-		hiddenMock.mockReturnValue(false)
-		document.dispatchEvent(new Event('visibilitychange'))
-
-		expect(adapter._reconnectManager.intendedDelay).toBeLessThan(INACTIVE_MIN_DELAY)
-		hiddenMock.mockRestore()
-	})
+	it.each(['online', 'visibilitychange'])(
+		'[RM1][RM4] %s brings a hidden-tab retry forward to the active deadline',
+		async (event) => {
+			await waitFor(() => adapter._ws?.readyState === WebSocket.OPEN)
+			const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+			try {
+				// waitFor switches clocks while the WebSocket opens. Anchor the retry to the current fake time.
+				;(adapter._reconnectManager as any).lastAttemptStart = Date.now()
+				adapter._closeSocket()
+				expect(adapter._reconnectManager.intendedDelay).toBe(INACTIVE_MIN_DELAY)
+				getUri.mockClear()
+				vi.advanceTimersByTime(ACTIVE_MIN_DELAY - 1)
+				expect(getUri).not.toHaveBeenCalled()
+				hidden.mockReturnValue(false)
+				const target = event === 'online' ? window : document
+				target.dispatchEvent(new Event(event))
+				vi.advanceTimersByTime(1)
+				expect(getUri).toHaveBeenCalledTimes(1)
+			} finally {
+				hidden.mockRestore()
+			}
+		}
+	)
 
 	it('[RM4] a socket that is already OPEN is left alone', async () => {
 		await waitFor(() => adapter._ws?.readyState === WebSocket.OPEN)
@@ -860,10 +848,13 @@ describe('ReconnectManager', () => {
 		adapter._setNewSocket(fake)
 		;(adapter._reconnectManager as any).lastAttemptStart = Date.now() - ATTEMPT_TIMEOUT - 100
 
+		getUri.mockClear()
 		adapter._reconnectManager.maybeReconnected()
 
 		expect(fake.close).toHaveBeenCalled()
 		expect(adapter._ws).toBeNull()
+		vi.advanceTimersByTime(ACTIVE_MIN_DELAY)
+		expect(getUri).toHaveBeenCalledTimes(1)
 	})
 
 	it.each(['throws', 'rejects'])(
@@ -881,6 +872,14 @@ describe('ReconnectManager', () => {
 				return `ws://localhost:${port}`
 			})
 			try {
+				await vi.advanceTimersByTimeAsync(ACTIVE_MIN_DELAY - 1)
+				expect(attempts).toBe(1)
+				await vi.advanceTimersByTimeAsync(1)
+				expect(attempts).toBe(2)
+				await vi.advanceTimersByTimeAsync(ACTIVE_MIN_DELAY * DELAY_EXPONENT - 1)
+				expect(attempts).toBe(2)
+				await vi.advanceTimersByTimeAsync(1)
+				expect(attempts).toBe(3)
 				await waitFor(() => testAdapter._ws?.readyState === WebSocket.OPEN)
 				expect(attempts).toBe(3)
 				expect(consoleErrorSpy).toHaveBeenCalledTimes(2)
@@ -892,22 +891,38 @@ describe('ReconnectManager', () => {
 		}
 	)
 
-	it('[RM5] close cancels timers and removes the reconnect event listeners', () => {
+	it('[RM5] close cancels pending retries and removes the registered reconnect listeners', () => {
+		const addedWindow = vi.spyOn(window, 'addEventListener')
+		const removedWindow = vi.spyOn(window, 'removeEventListener')
+		const addedDocument = vi.spyOn(document, 'addEventListener')
+		const removedDocument = vi.spyOn(document, 'removeEventListener')
+		const baseline = vi.getTimerCount()
 		const testAdapter = new ClientWebSocketAdapter(() => `ws://localhost:${port}`)
-		const manager = testAdapter._reconnectManager
+		try {
+			const manager = testAdapter._reconnectManager
+			testAdapter._setNewSocket(mockSocket())
+			;(manager as any).lastAttemptStart = Date.now()
+			manager.maybeReconnected()
+			expect(vi.getTimerCount()).toBeGreaterThan(baseline)
+			testAdapter.close()
+			expect(vi.getTimerCount()).toBe(baseline)
 
-		testAdapter.close()
-
-		// with the listeners removed, reconnect hints no longer touch the manager
-		manager.intendedDelay = 12345
-		window.dispatchEvent(new Event('online'))
-		document.dispatchEvent(new Event('visibilitychange'))
-		window.dispatchEvent(new Event('offline'))
-		expect(manager.intendedDelay).toBe(12345)
-		expect(testAdapter._ws).toBeNull()
-
-		// closing again is safe
-		expect(() => manager.close()).not.toThrow()
+			for (const event of ['online', 'offline']) {
+				const listener = addedWindow.mock.calls.find(([name]) => name === event)?.[1]
+				expect(listener).toBeTypeOf('function')
+				expect(removedWindow).toHaveBeenCalledWith(event, listener)
+			}
+			const listener = addedDocument.mock.calls.find(([name]) => name === 'visibilitychange')?.[1]
+			expect(listener).toBeTypeOf('function')
+			expect(removedDocument).toHaveBeenCalledWith('visibilitychange', listener)
+			manager.close()
+		} finally {
+			testAdapter.close()
+			addedWindow.mockRestore()
+			removedWindow.mockRestore()
+			addedDocument.mockRestore()
+			removedDocument.mockRestore()
+		}
 	})
 
 	it('[RM4] reconnect hints and the disconnect handler survive an undefined WebSocket global', async () => {

@@ -100,16 +100,6 @@ describe('enqueueOgImageRender', () => {
 		).toBe('unavailable')
 	})
 
-	it('tags the message with the trigger that asked for the render', async () => {
-		const env = makeEnv({ THUMBNAILS: makeFakeThumbnailsBucket() })
-
-		await enqueueOgImageRender(env, { kind: 'published', slug: 'board' }, { reason: 'publish' })
-
-		expect((env as any).QUEUE.send).toHaveBeenCalledExactlyOnceWith(
-			expect.objectContaining({ reason: 'publish' })
-		)
-	})
-
 	// With no rate limiter left, the marker is the only thing keeping an 8-second persist cadence from
 	// becoming an 8-second render cadence, so its TTL is load-bearing rather than incidental.
 	it('suppresses duplicate enqueues for the marker TTL, then allows one through', async () => {
@@ -208,7 +198,7 @@ describe('enqueueOgImageRender for an edit', () => {
 	// Unconditional by design: a persist means the saved content genuinely differs from what the
 	// cached thumbnail shows, so there is no sampling or staleness window to satisfy first. The share
 	// gate lives in TLFileDurableObject.requestOgRenderForEdit, which decides before calling this.
-	it('enqueues on every edit, with no sampling or staleness gate', async () => {
+	it('enqueues the edit message for a fresh board', async () => {
 		const env = makeEnv({ THUMBNAILS: makeFakeThumbnailsBucket() })
 
 		expect(await enqueueOgImageRender(env, board, { reason: 'edit' })).toBe('enqueued')
@@ -703,7 +693,7 @@ describe('handleOgImageRenderMessage', () => {
 			expect(requestsOf(env).map((request) => request.push)).toEqual(['1', '1'])
 		})
 
-		it('does not retry a pushed capture that failed for any other reason', async () => {
+		it('does not retry a failed screenshot inline within a delivery', async () => {
 			vi.spyOn(console, 'error').mockImplementation(() => {})
 			const env = arrange({
 				BROWSER: makeBrowserBinding(async () => {

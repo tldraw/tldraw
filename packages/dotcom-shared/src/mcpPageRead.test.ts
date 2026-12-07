@@ -131,6 +131,7 @@ describe('readMcpPage', () => {
 
 	it('summarises every cluster but sends no records unless asked', () => {
 		const page = read()
+		expect(page.clusters).toHaveLength(2)
 		expect(page.clusters.map((c) => [c.numberOfShapes, c.bounds])).toEqual(
 			expect.arrayContaining([
 				[3, { x: 0, y: 0, w: 60, h: 10 }],
@@ -145,11 +146,17 @@ describe('readMcpPage', () => {
 		const page = read([arrowCluster.id])
 
 		expect(page.details.map((c) => c.id)).toEqual([arrowCluster.id])
+		expect(page.details[0].shapes.map((s) => s.id).sort()).toEqual([
+			'shape:arrow',
+			'shape:left',
+			'shape:right',
+		])
 		expect(page.clusters).toEqual([])
 		expect(page.bindings.map((b) => b.id)).toEqual(['binding:1', 'binding:2'])
 		expect(page.arrows).toEqual({ 'shape:arrow': measurements['shape:arrow'].arrow })
 
 		const framed = read([clusterOf('shape:child').id])
+		expect(framed.details[0].shapes.map((s) => s.id).sort()).toEqual(['shape:child', 'shape:frame'])
 		const child = framed.details[0].shapes.find((s) => s.id === 'shape:child')
 		expect(child).toMatchObject({ plainText: 'Inside' })
 		expect(framed.bindings).toEqual([])

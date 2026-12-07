@@ -379,7 +379,7 @@ for (const toolType of ['draw', 'highlight'] as const) {
 	})
 }
 
-it('Draws a bunch', () => {
+it('serializes a freehand stroke from recorded screen points at 1×', () => {
 	editor.setCurrentTool('draw').setCamera({ x: 0, y: 0, z: 1 })
 
 	const [first, ...rest] = TEST_DRAW_SHAPE_SCREEN_POINTS

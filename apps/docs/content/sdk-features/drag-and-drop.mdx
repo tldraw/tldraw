@@ -14,7 +14,7 @@ date: 2/4/2026
 
 The drag and drop system lets shapes respond when other shapes are dragged over them. Frames use this to reparent shapes when you drag them inside. You can use the same callbacks in your [ShapeUtil](?) to build custom container shapes or any shape that should react to shapes being dragged over it.
 
-If you want frame-like behavior (accept children, reparent them on drag in and out, clip them), extend [BaseFrameLikeShapeUtil](?), which implements all of the callbacks below. Implement them yourself when you need something different.
+For frame-like behavior, extend [BaseFrameLikeShapeUtil](?). It handles reparenting and clipping for you. Implement the drag callbacks yourself when you need something different.
 
 ## Drag callbacks
 
@@ -31,7 +31,7 @@ The callbacks receive the target shape (the one being dragged over), an array of
 
 ### onDragShapesIn
 
-Called once when shapes first enter this shape's bounds. Use it to reparent shapes into a container:
+Called when the pointer enters a target that accepts one or more of the dragged shapes. It also fires if the drag starts over that target. Use it to reparent shapes into a container:
 
 ```typescript
 override onDragShapesIn(shape: MyContainerShape, draggingShapes: TLShape[]) {
@@ -123,7 +123,7 @@ All info types share these common properties:
 | Property                     | Description                                           |
 | ---------------------------- | ----------------------------------------------------- |
 | `initialDraggingOverShapeId` | The shape that was under the cursor when drag started |
-| `initialParentIds`           | Map of each shape's parent ID at drag start           |
+| `initialParentIds`           | Original parent shape IDs, excluding page IDs         |
 | `initialIndices`             | Map of each shape's z-index at drag start             |
 
 Some callbacks have additional properties:
@@ -133,11 +133,11 @@ Some callbacks have additional properties:
 | `prevDraggingOverShapeId` | `onDragShapesIn`  | The previous shape that was dragged over |
 | `nextDraggingOverShapeId` | `onDragShapesOut` | The next shape being dragged into        |
 
-The `initialParentIds` and `initialIndices` maps let you restore shapes to their original positions. Frames use them to preserve z-ordering when shapes are dragged back to their original parent.
+The `initialParentIds` and `initialIndices` maps let you restore each shape's original parent and stacking order. Frames use them to preserve z-ordering when shapes are dragged back to their original parent.
 
 ## Determining what's under the cursor
 
-[Editor#getDraggingOverShape](?) determines which shape is being dragged over by checking which shape's geometry contains the cursor point. It tests shapes from front to back, skipping locked shapes, hidden shapes, and the shapes being dragged, and returns the first hit.
+[Editor#getDraggingOverShape](?) determines which shape is being dragged over by checking which shape's geometry contains the cursor point. It tests shapes from front to back and returns the first eligible target. It skips locked and hidden shapes, the dragged shapes, and all their descendants.
 
 Only shapes that implement drag callbacks are considered as drop targets. If your shape util doesn't override any drag callbacks, shapes will pass through it when being dragged. While shapes are dragged over a target that accepts them, the editor hints the target with [Editor#setHintingShapes](?).
 
@@ -169,20 +169,18 @@ The default is `true`, so children can be dragged out of any container unless th
 
 ## Example: slot container
 
-Here's a complete example of a slot-based container that accepts dropped shapes:
+This container accepts geo and text shapes. The slots are visual guides. Dropping a shape reparents it without changing its page position.
 
 ```tsx
-import {
-	HTMLContainer,
-	Rectangle2d,
-	ShapeUtil,
-	TLBaseShape,
-	TLDragShapesOutInfo,
-	TLShape,
-	T,
-} from 'tldraw'
+import { HTMLContainer, Rectangle2d, ShapeUtil, TLDragShapesOutInfo, TLShape, T } from 'tldraw'
 
-type SlotContainerShape = TLBaseShape<'slot-container', { slots: number }>
+declare module 'tldraw' {
+	export interface TLGlobalShapePropsMap {
+		'slot-container': { slots: number }
+	}
+}
+
+type SlotContainerShape = TLShape<'slot-container'>
 
 class SlotContainerShapeUtil extends ShapeUtil<SlotContainerShape> {
 	static override type = 'slot-container' as const
@@ -226,6 +224,8 @@ class SlotContainerShapeUtil extends ShapeUtil<SlotContainerShape> {
 		return (
 			<HTMLContainer
 				style={{
+					width: shape.props.slots * 100,
+					height: 100,
 					backgroundColor: '#f0f0f0',
 					border: '2px dashed #ccc',
 					display: 'grid',

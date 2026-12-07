@@ -10,6 +10,7 @@ import {
 } from '@tldraw/utils'
 import { areShapesContentEqual } from '../../../utils/areShapesContentEqual'
 import type { Editor } from '../../Editor'
+import { hasCustomFontFaces } from '../../shapes/ShapeUtil'
 
 interface FontState {
 	readonly state: 'loading' | 'ready' | 'error'
@@ -84,7 +85,9 @@ export class FontManager {
 	async loadRequiredFontsForCurrentPage(limit = Infinity) {
 		const neededFonts = new Set<TLFontFace>()
 		for (const shapeId of this.editor.getCurrentPageShapeIds()) {
-			for (const font of this.getShapeFontFaces(this.editor.getShape(shapeId)!)) {
+			const shape = this.editor.getShape(shapeId)!
+			if (!hasCustomFontFaces(this.editor.getShapeUtil(shape))) continue
+			for (const font of this.getShapeFontFaces(shape)) {
 				neededFonts.add(font)
 			}
 		}

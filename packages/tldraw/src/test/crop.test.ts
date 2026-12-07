@@ -7,6 +7,7 @@ import {
 	getCroppedImageDataForReplacedImage,
 	getCroppedImageDataWhenZooming,
 	isImageAspectRatioChecked,
+	MAX_ZOOM,
 	MIN_CROP_SIZE,
 } from '../lib/shapes/shared/crop'
 import { TestEditor } from './TestEditor'
@@ -342,7 +343,7 @@ describe('Circle crop preservation during resize', () => {
 		expect(results?.props.crop?.isCircle).toBe(true)
 	})
 
-	it('preserves circle crop when resizing false', () => {
+	it('preserves an explicit isCircle=false during resize', () => {
 		const circleShape: TLImageShape = {
 			...shape,
 			props: {
@@ -877,55 +878,28 @@ describe('Resizing crop box when not aspect-ratio locked', () => {
 		})
 	})
 
-	it('When overlapping edges, does not produce a result with < 0 or > 1 for x or y crop dimensions', () => {
-		// Test dragging top edge down beyond bottom edge
-		const results1 = getCropBox(shape, {
-			handle: 'top',
-			change: new Vec(0, 150), // Try to drag top edge past bottom
-			crop: initialCrop,
-			uncroppedSize: initialSize,
-			initialShape: shape,
-			aspectRatioLocked: false,
-		})
-		if (results1?.props.crop) {
-			expect(results1.props.crop.topLeft.y).toBeGreaterThanOrEqual(0)
-			expect(results1.props.crop.topLeft.y).toBeLessThan(results1.props.crop.bottomRight.y)
-			expect(results1.props.crop.bottomRight.y).toBeLessThanOrEqual(1)
+	it.each([
+		['top', new Vec(0, 150), 100, MIN_CROP_SIZE],
+		['left', new Vec(150, 0), MIN_CROP_SIZE, 100],
+		['top_left', new Vec(150, 150), MIN_CROP_SIZE, MIN_CROP_SIZE],
+	] as const)(
+		'stops the %s handle at the minimum size when edges overlap',
+		(handle, change, w, h) => {
+			const result = getCropBox(shape, {
+				handle,
+				change,
+				crop: initialCrop,
+				uncroppedSize: initialSize,
+				initialShape: shape,
+				aspectRatioLocked: false,
+			})
+			expect(result?.props).toCloselyMatchObject({
+				w,
+				h,
+				crop: { topLeft: { x: 1 - w / 100, y: 1 - h / 100 }, bottomRight: { x: 1, y: 1 } },
+			})
 		}
-
-		// Test dragging left edge right beyond right edge
-		const results2 = getCropBox(shape, {
-			handle: 'left',
-			change: new Vec(150, 0), // Try to drag left edge past right
-			crop: initialCrop,
-			uncroppedSize: initialSize,
-			initialShape: shape,
-			aspectRatioLocked: false,
-		})
-		if (results2?.props.crop) {
-			expect(results2.props.crop.topLeft.x).toBeGreaterThanOrEqual(0)
-			expect(results2.props.crop.topLeft.x).toBeLessThan(results2.props.crop.bottomRight.x)
-			expect(results2.props.crop.bottomRight.x).toBeLessThanOrEqual(1)
-		}
-
-		// Test dragging corner to extreme position
-		const results3 = getCropBox(shape, {
-			handle: 'top_left',
-			change: new Vec(150, 150), // Try to drag top-left corner beyond bottom-right
-			crop: initialCrop,
-			uncroppedSize: initialSize,
-			initialShape: shape,
-			aspectRatioLocked: false,
-		})
-		if (results3?.props.crop) {
-			expect(results3.props.crop.topLeft.x).toBeGreaterThanOrEqual(0)
-			expect(results3.props.crop.topLeft.y).toBeGreaterThanOrEqual(0)
-			expect(results3.props.crop.topLeft.x).toBeLessThan(results3.props.crop.bottomRight.x)
-			expect(results3.props.crop.topLeft.y).toBeLessThan(results3.props.crop.bottomRight.y)
-			expect(results3.props.crop.bottomRight.x).toBeLessThanOrEqual(1)
-			expect(results3.props.crop.bottomRight.y).toBeLessThanOrEqual(1)
-		}
-	})
+	)
 })
 
 describe('Resizing crop box from the center', () => {
@@ -1069,306 +1043,38 @@ describe('Resizing crop box from the center', () => {
 })
 
 describe('Resizing crop box when aspect-ratio locked', () => {
-	// When resizing from a corner, the opposite corner should be preserved
-	// When resizing from an edge, the opposite edge's mid point should be preserved
-	// The result should have the same aspect ratio as the initial crop
-	// The result should never have any dimension < 0 or > 1
-
-	it('Resizes from the top left corner', () => {
-		const testCrop = {
-			topLeft: { x: 0.2, y: 0.3 },
-			bottomRight: { x: 0.8, y: 0.7 },
+	it.each([
+		// The opposite corner or edge midpoint stays fixed.
+		['top_left', 10, 15, 30, 70 - 50 / 1.5, 80, 70],
+		['top_right', -10, 15, 20, 70 - 50 / 1.5, 70, 70],
+		['bottom_right', -10, -15, 20, 30, 70, 30 + 50 / 1.5],
+		['bottom_left', 10, -15, 30, 30, 80, 30 + 50 / 1.5],
+		['top', 0, 15, 31.25, 45, 68.75, 70],
+		['right', 15, 0, 20, 25, 95, 75],
+		['bottom', 0, 10, 12.5, 30, 87.5, 80],
+		['left', 15, 0, 35, 35, 80, 65],
+	] as const)(
+		'resizes from %s and anchors the opposite side',
+		(handle, dx, dy, left, top, right, bottom) => {
+			const crop = { topLeft: { x: 0.2, y: 0.3 }, bottomRight: { x: 0.8, y: 0.7 } }
+			const result = getCropBox(shape, {
+				handle,
+				change: new Vec(dx, dy),
+				crop,
+				uncroppedSize: initialSize,
+				initialShape: shape,
+				aspectRatioLocked: true,
+			})
+			expect(result?.props).toCloselyMatchObject({
+				w: right - left,
+				h: bottom - top,
+				crop: {
+					topLeft: { x: left / 100, y: top / 100 },
+					bottomRight: { x: right / 100, y: bottom / 100 },
+				},
+			})
 		}
-		const initialAspectRatio =
-			(testCrop.bottomRight.x - testCrop.topLeft.x) / (testCrop.bottomRight.y - testCrop.topLeft.y)
-
-		const results = getCropBox(shape, {
-			handle: 'top_left',
-			change: new Vec(10, 15),
-			crop: testCrop,
-			uncroppedSize: initialSize,
-			initialShape: shape,
-			aspectRatioLocked: true,
-		})
-
-		if (results?.props.crop) {
-			// Bottom right corner should be preserved
-			expect(results.props.crop.bottomRight.x).toBeCloseTo(testCrop.bottomRight.x, 5)
-			expect(results.props.crop.bottomRight.y).toBeCloseTo(testCrop.bottomRight.y, 5)
-
-			// Aspect ratio should be maintained
-			const newAspectRatio =
-				(results.props.crop.bottomRight.x - results.props.crop.topLeft.x) /
-				(results.props.crop.bottomRight.y - results.props.crop.topLeft.y)
-			expect(newAspectRatio).toBeCloseTo(initialAspectRatio, 5)
-
-			// All coordinates should be within valid bounds
-			expect(results.props.crop.topLeft.x).toBeGreaterThanOrEqual(0)
-			expect(results.props.crop.topLeft.y).toBeGreaterThanOrEqual(0)
-			expect(results.props.crop.bottomRight.x).toBeLessThanOrEqual(1)
-			expect(results.props.crop.bottomRight.y).toBeLessThanOrEqual(1)
-		}
-	})
-
-	it('Resizes from the top right corner', () => {
-		const testCrop = {
-			topLeft: { x: 0.2, y: 0.3 },
-			bottomRight: { x: 0.8, y: 0.7 },
-		}
-		const initialAspectRatio =
-			(testCrop.bottomRight.x - testCrop.topLeft.x) / (testCrop.bottomRight.y - testCrop.topLeft.y)
-
-		const results = getCropBox(shape, {
-			handle: 'top_right',
-			change: new Vec(-10, 15),
-			crop: testCrop,
-			uncroppedSize: initialSize,
-			initialShape: shape,
-			aspectRatioLocked: true,
-		})
-
-		if (results?.props.crop) {
-			// Bottom left corner should be preserved
-			expect(results.props.crop.topLeft.x).toBeCloseTo(testCrop.topLeft.x, 5)
-			expect(results.props.crop.bottomRight.y).toBeCloseTo(testCrop.bottomRight.y, 5)
-
-			// Aspect ratio should be maintained
-			const newAspectRatio =
-				(results.props.crop.bottomRight.x - results.props.crop.topLeft.x) /
-				(results.props.crop.bottomRight.y - results.props.crop.topLeft.y)
-			expect(newAspectRatio).toBeCloseTo(initialAspectRatio, 5)
-
-			// All coordinates should be within valid bounds
-			expect(results.props.crop.topLeft.x).toBeGreaterThanOrEqual(0)
-			expect(results.props.crop.topLeft.y).toBeGreaterThanOrEqual(0)
-			expect(results.props.crop.bottomRight.x).toBeLessThanOrEqual(1)
-			expect(results.props.crop.bottomRight.y).toBeLessThanOrEqual(1)
-		}
-	})
-
-	it('Resizes from the bottom right corner', () => {
-		const testCrop = {
-			topLeft: { x: 0.2, y: 0.3 },
-			bottomRight: { x: 0.8, y: 0.7 },
-		}
-		const initialAspectRatio =
-			(testCrop.bottomRight.x - testCrop.topLeft.x) / (testCrop.bottomRight.y - testCrop.topLeft.y)
-
-		const results = getCropBox(shape, {
-			handle: 'bottom_right',
-			change: new Vec(-10, -15),
-			crop: testCrop,
-			uncroppedSize: initialSize,
-			initialShape: shape,
-			aspectRatioLocked: true,
-		})
-
-		if (results?.props.crop) {
-			// Top left corner should be preserved
-			expect(results.props.crop.topLeft.x).toBeCloseTo(testCrop.topLeft.x, 5)
-			expect(results.props.crop.topLeft.y).toBeCloseTo(testCrop.topLeft.y, 5)
-
-			// Aspect ratio should be maintained
-			const newAspectRatio =
-				(results.props.crop.bottomRight.x - results.props.crop.topLeft.x) /
-				(results.props.crop.bottomRight.y - results.props.crop.topLeft.y)
-			expect(newAspectRatio).toBeCloseTo(initialAspectRatio, 5)
-
-			// All coordinates should be within valid bounds
-			expect(results.props.crop.topLeft.x).toBeGreaterThanOrEqual(0)
-			expect(results.props.crop.topLeft.y).toBeGreaterThanOrEqual(0)
-			expect(results.props.crop.bottomRight.x).toBeLessThanOrEqual(1)
-			expect(results.props.crop.bottomRight.y).toBeLessThanOrEqual(1)
-		}
-	})
-
-	it('Resizes from the bottom left corner', () => {
-		const testCrop = {
-			topLeft: { x: 0.2, y: 0.3 },
-			bottomRight: { x: 0.8, y: 0.7 },
-		}
-		const initialAspectRatio =
-			(testCrop.bottomRight.x - testCrop.topLeft.x) / (testCrop.bottomRight.y - testCrop.topLeft.y)
-
-		const results = getCropBox(shape, {
-			handle: 'bottom_left',
-			change: new Vec(10, -15),
-			crop: testCrop,
-			uncroppedSize: initialSize,
-			initialShape: shape,
-			aspectRatioLocked: true,
-		})
-
-		if (results?.props.crop) {
-			// Top right corner should be preserved
-			expect(results.props.crop.bottomRight.x).toBeCloseTo(testCrop.bottomRight.x, 5)
-			expect(results.props.crop.topLeft.y).toBeCloseTo(testCrop.topLeft.y, 5)
-
-			// Aspect ratio should be maintained
-			const newAspectRatio =
-				(results.props.crop.bottomRight.x - results.props.crop.topLeft.x) /
-				(results.props.crop.bottomRight.y - results.props.crop.topLeft.y)
-			expect(newAspectRatio).toBeCloseTo(initialAspectRatio, 5)
-
-			// All coordinates should be within valid bounds
-			expect(results.props.crop.topLeft.x).toBeGreaterThanOrEqual(0)
-			expect(results.props.crop.topLeft.y).toBeGreaterThanOrEqual(0)
-			expect(results.props.crop.bottomRight.x).toBeLessThanOrEqual(1)
-			expect(results.props.crop.bottomRight.y).toBeLessThanOrEqual(1)
-		}
-	})
-
-	it('Resizes from the top edge', () => {
-		const testCrop = {
-			topLeft: { x: 0.2, y: 0.3 },
-			bottomRight: { x: 0.8, y: 0.7 },
-		}
-		const initialAspectRatio =
-			(testCrop.bottomRight.x - testCrop.topLeft.x) / (testCrop.bottomRight.y - testCrop.topLeft.y)
-		const initialCenterX = (testCrop.topLeft.x + testCrop.bottomRight.x) / 2
-
-		const results = getCropBox(shape, {
-			handle: 'top',
-			change: new Vec(0, 15),
-			crop: testCrop,
-			uncroppedSize: initialSize,
-			initialShape: shape,
-			aspectRatioLocked: true,
-		})
-
-		if (results?.props.crop) {
-			// Bottom edge and horizontal center should be preserved
-			expect(results.props.crop.bottomRight.y).toBeCloseTo(testCrop.bottomRight.y, 5)
-			const newCenterX = (results.props.crop.topLeft.x + results.props.crop.bottomRight.x) / 2
-			expect(newCenterX).toBeCloseTo(initialCenterX, 5)
-
-			// Aspect ratio should be maintained
-			const newAspectRatio =
-				(results.props.crop.bottomRight.x - results.props.crop.topLeft.x) /
-				(results.props.crop.bottomRight.y - results.props.crop.topLeft.y)
-			expect(newAspectRatio).toBeCloseTo(initialAspectRatio, 5)
-
-			// All coordinates should be within valid bounds
-			expect(results.props.crop.topLeft.x).toBeGreaterThanOrEqual(0)
-			expect(results.props.crop.topLeft.y).toBeGreaterThanOrEqual(0)
-			expect(results.props.crop.bottomRight.x).toBeLessThanOrEqual(1)
-			expect(results.props.crop.bottomRight.y).toBeLessThanOrEqual(1)
-		}
-	})
-
-	it('Resizes from the right edge', () => {
-		const testCrop = {
-			topLeft: { x: 0.2, y: 0.3 },
-			bottomRight: { x: 0.8, y: 0.7 },
-		}
-		const initialAspectRatio =
-			(testCrop.bottomRight.x - testCrop.topLeft.x) / (testCrop.bottomRight.y - testCrop.topLeft.y)
-		const initialCenterY = (testCrop.topLeft.y + testCrop.bottomRight.y) / 2
-
-		const results = getCropBox(shape, {
-			handle: 'right',
-			change: new Vec(-15, 0),
-			crop: testCrop,
-			uncroppedSize: initialSize,
-			initialShape: shape,
-			aspectRatioLocked: true,
-		})
-
-		if (results?.props.crop) {
-			// Left edge and vertical center should be preserved
-			expect(results.props.crop.topLeft.x).toBeCloseTo(testCrop.topLeft.x, 5)
-			const newCenterY = (results.props.crop.topLeft.y + results.props.crop.bottomRight.y) / 2
-			expect(newCenterY).toBeCloseTo(initialCenterY, 5)
-
-			// Aspect ratio should be maintained
-			const newAspectRatio =
-				(results.props.crop.bottomRight.x - results.props.crop.topLeft.x) /
-				(results.props.crop.bottomRight.y - results.props.crop.topLeft.y)
-			expect(newAspectRatio).toBeCloseTo(initialAspectRatio, 5)
-
-			// All coordinates should be within valid bounds
-			expect(results.props.crop.topLeft.x).toBeGreaterThanOrEqual(0)
-			expect(results.props.crop.topLeft.y).toBeGreaterThanOrEqual(0)
-			expect(results.props.crop.bottomRight.x).toBeLessThanOrEqual(1)
-			expect(results.props.crop.bottomRight.y).toBeLessThanOrEqual(1)
-		}
-	})
-
-	it('Resizes from the bottom edge', () => {
-		const testCrop = {
-			topLeft: { x: 0.2, y: 0.3 },
-			bottomRight: { x: 0.8, y: 0.7 },
-		}
-		const initialAspectRatio =
-			(testCrop.bottomRight.x - testCrop.topLeft.x) / (testCrop.bottomRight.y - testCrop.topLeft.y)
-		const initialCenterX = (testCrop.topLeft.x + testCrop.bottomRight.x) / 2
-
-		const results = getCropBox(shape, {
-			handle: 'bottom',
-			change: new Vec(0, -15),
-			crop: testCrop,
-			uncroppedSize: initialSize,
-			initialShape: shape,
-			aspectRatioLocked: true,
-		})
-
-		if (results?.props.crop) {
-			// Top edge and horizontal center should be preserved
-			expect(results.props.crop.topLeft.y).toBeCloseTo(testCrop.topLeft.y, 5)
-			const newCenterX = (results.props.crop.topLeft.x + results.props.crop.bottomRight.x) / 2
-			expect(newCenterX).toBeCloseTo(initialCenterX, 5)
-
-			// Aspect ratio should be maintained
-			const newAspectRatio =
-				(results.props.crop.bottomRight.x - results.props.crop.topLeft.x) /
-				(results.props.crop.bottomRight.y - results.props.crop.topLeft.y)
-			expect(newAspectRatio).toBeCloseTo(initialAspectRatio, 5)
-
-			// All coordinates should be within valid bounds
-			expect(results.props.crop.topLeft.x).toBeGreaterThanOrEqual(0)
-			expect(results.props.crop.topLeft.y).toBeGreaterThanOrEqual(0)
-			expect(results.props.crop.bottomRight.x).toBeLessThanOrEqual(1)
-			expect(results.props.crop.bottomRight.y).toBeLessThanOrEqual(1)
-		}
-	})
-
-	it('Resizes from the left edge', () => {
-		const testCrop = {
-			topLeft: { x: 0.2, y: 0.3 },
-			bottomRight: { x: 0.8, y: 0.7 },
-		}
-		const initialAspectRatio =
-			(testCrop.bottomRight.x - testCrop.topLeft.x) / (testCrop.bottomRight.y - testCrop.topLeft.y)
-		const initialCenterY = (testCrop.topLeft.y + testCrop.bottomRight.y) / 2
-
-		const results = getCropBox(shape, {
-			handle: 'left',
-			change: new Vec(15, 0),
-			crop: testCrop,
-			uncroppedSize: initialSize,
-			initialShape: shape,
-			aspectRatioLocked: true,
-		})
-
-		if (results?.props.crop) {
-			// Right edge and vertical center should be preserved
-			expect(results.props.crop.bottomRight.x).toBeCloseTo(testCrop.bottomRight.x, 5)
-			const newCenterY = (results.props.crop.topLeft.y + results.props.crop.bottomRight.y) / 2
-			expect(newCenterY).toBeCloseTo(initialCenterY, 5)
-
-			// Aspect ratio should be maintained
-			const newAspectRatio =
-				(results.props.crop.bottomRight.x - results.props.crop.topLeft.x) /
-				(results.props.crop.bottomRight.y - results.props.crop.topLeft.y)
-			expect(newAspectRatio).toBeCloseTo(initialAspectRatio, 5)
-
-			// All coordinates should be within valid bounds
-			expect(results.props.crop.topLeft.x).toBeGreaterThanOrEqual(0)
-			expect(results.props.crop.topLeft.y).toBeGreaterThanOrEqual(0)
-			expect(results.props.crop.bottomRight.x).toBeLessThanOrEqual(1)
-			expect(results.props.crop.bottomRight.y).toBeLessThanOrEqual(1)
-		}
-	})
+	)
 
 	it('When overlapping edges, does not produce a result with < 0 or > 1 for x or y crop dimensions and maintains the aspect ratio', () => {
 		const testCrop = {
@@ -1388,125 +1094,47 @@ describe('Resizing crop box when aspect-ratio locked', () => {
 			aspectRatioLocked: true,
 		})
 
-		if (results?.props.crop) {
-			// All coordinates should be within valid bounds
-			expect(results.props.crop.topLeft.x).toBeGreaterThanOrEqual(0)
-			expect(results.props.crop.topLeft.y).toBeGreaterThanOrEqual(0)
-			expect(results.props.crop.bottomRight.x).toBeLessThanOrEqual(1)
-			expect(results.props.crop.bottomRight.y).toBeLessThanOrEqual(1)
+		expect(results?.props.w).toBeCloseTo(MIN_CROP_SIZE)
+		const resized = results!.props.crop!
+		// All coordinates should be within valid bounds
+		expect(resized.topLeft.x).toBeGreaterThanOrEqual(0)
+		expect(resized.topLeft.y).toBeGreaterThanOrEqual(0)
+		expect(resized.bottomRight.x).toBeLessThanOrEqual(1)
+		expect(resized.bottomRight.y).toBeLessThanOrEqual(1)
 
-			// Crop should have positive dimensions
-			const cropWidth = results.props.crop.bottomRight.x - results.props.crop.topLeft.x
-			const cropHeight = results.props.crop.bottomRight.y - results.props.crop.topLeft.y
-			expect(cropWidth).toBeGreaterThan(0)
-			expect(cropHeight).toBeGreaterThan(0)
+		// Crop should have positive dimensions
+		const cropWidth = resized.bottomRight.x - resized.topLeft.x
+		const cropHeight = resized.bottomRight.y - resized.topLeft.y
+		expect(cropWidth).toBeGreaterThan(0)
+		expect(cropHeight).toBeGreaterThan(0)
 
-			// Aspect ratio should be maintained
-			const newAspectRatio = cropWidth / cropHeight
-			expect(newAspectRatio).toBeCloseTo(initialAspectRatio, 5)
-		}
+		// Aspect ratio should be maintained
+		const newAspectRatio = cropWidth / cropHeight
+		expect(newAspectRatio).toBeCloseTo(initialAspectRatio, 5)
 	})
 
 	// 1. Boundary collision tests
 	describe('Boundary collision scenarios', () => {
-		it('Handles crop starting at left boundary (x=0)', () => {
-			const boundaryTestCrop = {
-				topLeft: { x: 0, y: 0.3 },
-				bottomRight: { x: 0.4, y: 0.7 },
+		it.each([
+			['left', 0, 0.3, 0.4, 0.7, -50, 0],
+			['right', 0.6, 0.3, 1, 0.7, 50, 0],
+			['top', 0.3, 0, 0.7, 0.4, 0, -50],
+		] as const)(
+			'ignores an outward drag at the %s boundary',
+			(handle, x, y, right, bottom, dx, dy) => {
+				const crop = { topLeft: { x, y }, bottomRight: { x: right, y: bottom } }
+				expect(
+					getCropBox(shape, {
+						handle,
+						change: new Vec(dx, dy),
+						crop,
+						uncroppedSize: initialSize,
+						initialShape: shape,
+						aspectRatioLocked: true,
+					})
+				).toBeUndefined()
 			}
-			const initialAspectRatio =
-				(boundaryTestCrop.bottomRight.x - boundaryTestCrop.topLeft.x) /
-				(boundaryTestCrop.bottomRight.y - boundaryTestCrop.topLeft.y)
-
-			const results = getCropBox(shape, {
-				handle: 'left',
-				change: new Vec(-50, 0), // Try to move left edge beyond boundary
-				crop: boundaryTestCrop,
-				uncroppedSize: initialSize,
-				initialShape: shape,
-				aspectRatioLocked: true,
-			})
-
-			if (results?.props.crop) {
-				// Left edge should stay at boundary
-				expect(results.props.crop.topLeft.x).toBe(0)
-
-				// Aspect ratio should be maintained
-				const newAspectRatio =
-					(results.props.crop.bottomRight.x - results.props.crop.topLeft.x) /
-					(results.props.crop.bottomRight.y - results.props.crop.topLeft.y)
-				expect(newAspectRatio).toBeCloseTo(initialAspectRatio, 5)
-
-				// Should not exceed boundaries
-				expect(results.props.crop.bottomRight.x).toBeLessThanOrEqual(1)
-				expect(results.props.crop.bottomRight.y).toBeLessThanOrEqual(1)
-			}
-		})
-
-		it('Handles crop starting at right boundary (x=1)', () => {
-			const boundaryTestCrop = {
-				topLeft: { x: 0.6, y: 0.3 },
-				bottomRight: { x: 1, y: 0.7 },
-			}
-			const initialAspectRatio =
-				(boundaryTestCrop.bottomRight.x - boundaryTestCrop.topLeft.x) /
-				(boundaryTestCrop.bottomRight.y - boundaryTestCrop.topLeft.y)
-
-			const results = getCropBox(shape, {
-				handle: 'right',
-				change: new Vec(50, 0), // Try to move right edge beyond boundary
-				crop: boundaryTestCrop,
-				uncroppedSize: initialSize,
-				initialShape: shape,
-				aspectRatioLocked: true,
-			})
-
-			if (results?.props.crop) {
-				// Right edge should stay at boundary
-				expect(results.props.crop.bottomRight.x).toBe(1)
-
-				// Aspect ratio should be maintained
-				const newAspectRatio =
-					(results.props.crop.bottomRight.x - results.props.crop.topLeft.x) /
-					(results.props.crop.bottomRight.y - results.props.crop.topLeft.y)
-				expect(newAspectRatio).toBeCloseTo(initialAspectRatio, 5)
-
-				// Should not go below boundaries
-				expect(results.props.crop.topLeft.x).toBeGreaterThanOrEqual(0)
-				expect(results.props.crop.topLeft.y).toBeGreaterThanOrEqual(0)
-			}
-		})
-
-		it('Handles crop starting at top boundary (y=0)', () => {
-			const boundaryTestCrop = {
-				topLeft: { x: 0.3, y: 0 },
-				bottomRight: { x: 0.7, y: 0.4 },
-			}
-			const initialAspectRatio =
-				(boundaryTestCrop.bottomRight.x - boundaryTestCrop.topLeft.x) /
-				(boundaryTestCrop.bottomRight.y - boundaryTestCrop.topLeft.y)
-
-			const results = getCropBox(shape, {
-				handle: 'top',
-				change: new Vec(0, -50), // Try to move top edge beyond boundary
-				crop: boundaryTestCrop,
-				uncroppedSize: initialSize,
-				initialShape: shape,
-				aspectRatioLocked: true,
-			})
-
-			if (results?.props.crop) {
-				// Top edge should stay at boundary
-				expect(results.props.crop.topLeft.y).toBe(0)
-
-				// Aspect ratio should be maintained
-				const newAspectRatio =
-					(results.props.crop.bottomRight.x - results.props.crop.topLeft.x) /
-					(results.props.crop.bottomRight.y - results.props.crop.topLeft.y)
-				expect(newAspectRatio).toBeCloseTo(initialAspectRatio, 5)
-			}
-		})
-
+		)
 		it('Handles aspect ratio constraint conflicting with boundary constraints', () => {
 			// Start with a very wide crop near the top-left corner
 			const conflictTestCrop = {
@@ -1526,23 +1154,23 @@ describe('Resizing crop box when aspect-ratio locked', () => {
 				aspectRatioLocked: true,
 			})
 
-			if (results?.props.crop) {
-				// Should respect boundaries
-				expect(results.props.crop.topLeft.x).toBeGreaterThanOrEqual(0)
-				expect(results.props.crop.topLeft.y).toBeGreaterThanOrEqual(0)
-				expect(results.props.crop.bottomRight.x).toBeLessThanOrEqual(1)
-				expect(results.props.crop.bottomRight.y).toBeLessThanOrEqual(1)
+			expect(results?.props.w).toBeCloseTo(95)
+			const resized = results!.props.crop!
+			// Should respect boundaries
+			expect(resized.topLeft.x).toBeGreaterThanOrEqual(0)
+			expect(resized.topLeft.y).toBeGreaterThanOrEqual(0)
+			expect(resized.bottomRight.x).toBeLessThanOrEqual(1)
+			expect(resized.bottomRight.y).toBeLessThanOrEqual(1)
 
-				// Should maintain positive dimensions
-				const cropWidth = results.props.crop.bottomRight.x - results.props.crop.topLeft.x
-				const cropHeight = results.props.crop.bottomRight.y - results.props.crop.topLeft.y
-				expect(cropWidth).toBeGreaterThan(0)
-				expect(cropHeight).toBeGreaterThan(0)
+			// Should maintain positive dimensions
+			const cropWidth = resized.bottomRight.x - resized.topLeft.x
+			const cropHeight = resized.bottomRight.y - resized.topLeft.y
+			expect(cropWidth).toBeGreaterThan(0)
+			expect(cropHeight).toBeGreaterThan(0)
 
-				// Should attempt to maintain aspect ratio where possible
-				const newAspectRatio = cropWidth / cropHeight
-				expect(newAspectRatio).toBeCloseTo(initialAspectRatio, 2) // Less precision due to boundary conflicts
-			}
+			// Should attempt to maintain aspect ratio where possible
+			const newAspectRatio = cropWidth / cropHeight
+			expect(newAspectRatio).toBeCloseTo(initialAspectRatio, 2) // Less precision due to boundary conflicts
 		})
 	})
 
@@ -1571,14 +1199,14 @@ describe('Resizing crop box when aspect-ratio locked', () => {
 			)
 
 			// Should clamp to minimum size constraints
-			if (results?.props.crop) {
-				const cropWidth = results.props.crop.bottomRight.x - results.props.crop.topLeft.x
-				const cropHeight = results.props.crop.bottomRight.y - results.props.crop.topLeft.y
+			expect(results?.props.w).toBeCloseTo(25)
+			const resized = results!.props.crop!
+			const cropWidth = resized.bottomRight.x - resized.topLeft.x
+			const cropHeight = resized.bottomRight.y - resized.topLeft.y
 
-				// Minimum size should be respected
-				expect(cropWidth * initialSize.w).toBeGreaterThanOrEqual(25)
-				expect(cropHeight * initialSize.h).toBeGreaterThanOrEqual(25)
-			}
+			// Minimum size should be respected
+			expect(cropWidth * initialSize.w).toBeGreaterThanOrEqual(25)
+			expect(cropHeight * initialSize.h).toBeGreaterThanOrEqual(25)
 		})
 
 		it('Respects minimum width constraint while maintaining aspect ratio', () => {
@@ -1593,8 +1221,8 @@ describe('Resizing crop box when aspect-ratio locked', () => {
 			const results = getCropBox(
 				shape,
 				{
-					handle: 'right',
-					change: new Vec(-25, 0), // Try to make it narrower
+					handle: 'left',
+					change: new Vec(25, 0), // Try to make it narrower
 					crop: testCrop,
 					uncroppedSize: initialSize,
 					initialShape: shape,
@@ -1606,16 +1234,16 @@ describe('Resizing crop box when aspect-ratio locked', () => {
 				}
 			)
 
-			if (results?.props.crop) {
-				// Width should respect minimum
-				const cropWidth = results.props.crop.bottomRight.x - results.props.crop.topLeft.x
-				expect(cropWidth * initialSize.w).toBeGreaterThanOrEqual(20)
+			expect(results?.props.w).toBeCloseTo(20)
+			const resized = results!.props.crop!
+			// Width should respect minimum
+			const cropWidth = resized.bottomRight.x - resized.topLeft.x
+			expect(cropWidth * initialSize.w).toBeCloseTo(20)
 
-				// Aspect ratio should be maintained
-				const cropHeight = results.props.crop.bottomRight.y - results.props.crop.topLeft.y
-				const newAspectRatio = cropWidth / cropHeight
-				expect(newAspectRatio).toBeCloseTo(initialAspectRatio, 5)
-			}
+			// Aspect ratio should be maintained
+			const cropHeight = resized.bottomRight.y - resized.topLeft.y
+			const newAspectRatio = cropWidth / cropHeight
+			expect(newAspectRatio).toBeCloseTo(initialAspectRatio, 5)
 		})
 
 		it('Respects minimum height constraint while maintaining aspect ratio', () => {
@@ -1630,8 +1258,8 @@ describe('Resizing crop box when aspect-ratio locked', () => {
 			const results = getCropBox(
 				shape,
 				{
-					handle: 'bottom',
-					change: new Vec(0, -25), // Try to make it shorter
+					handle: 'top',
+					change: new Vec(0, 25), // Try to make it shorter
 					crop: testCrop,
 					uncroppedSize: initialSize,
 					initialShape: shape,
@@ -1643,16 +1271,16 @@ describe('Resizing crop box when aspect-ratio locked', () => {
 				}
 			)
 
-			if (results?.props.crop) {
-				// Height should respect minimum
-				const cropHeight = results.props.crop.bottomRight.y - results.props.crop.topLeft.y
-				expect(cropHeight * initialSize.h).toBeGreaterThanOrEqual(20)
+			expect(results?.props.h).toBeCloseTo(20)
+			const resized = results!.props.crop!
+			// Height should respect minimum
+			const cropHeight = resized.bottomRight.y - resized.topLeft.y
+			expect(cropHeight * initialSize.h).toBeCloseTo(20)
 
-				// Aspect ratio should be maintained
-				const cropWidth = results.props.crop.bottomRight.x - results.props.crop.topLeft.x
-				const newAspectRatio = cropWidth / cropHeight
-				expect(newAspectRatio).toBeCloseTo(initialAspectRatio, 5)
-			}
+			// Aspect ratio should be maintained
+			const cropWidth = resized.bottomRight.x - resized.topLeft.x
+			const newAspectRatio = cropWidth / cropHeight
+			expect(newAspectRatio).toBeCloseTo(initialAspectRatio, 5)
 		})
 	})
 
@@ -1677,12 +1305,12 @@ describe('Resizing crop box when aspect-ratio locked', () => {
 				aspectRatioLocked: true,
 			})
 
-			if (results?.props.crop) {
-				const cropWidth = results.props.crop.bottomRight.x - results.props.crop.topLeft.x
-				const cropHeight = results.props.crop.bottomRight.y - results.props.crop.topLeft.y
-				const newAspectRatio = cropWidth / cropHeight
-				expect(newAspectRatio).toBeCloseTo(initialAspectRatio, 5)
-			}
+			expect(results?.props.w).toBeCloseTo(60)
+			const resized = results!.props.crop!
+			const cropWidth = resized.bottomRight.x - resized.topLeft.x
+			const cropHeight = resized.bottomRight.y - resized.topLeft.y
+			const newAspectRatio = cropWidth / cropHeight
+			expect(newAspectRatio).toBeCloseTo(initialAspectRatio, 5)
 		})
 
 		it('Maintains very tall aspect ratio (1:4)', () => {
@@ -1704,12 +1332,12 @@ describe('Resizing crop box when aspect-ratio locked', () => {
 				aspectRatioLocked: true,
 			})
 
-			if (results?.props.crop) {
-				const cropWidth = results.props.crop.bottomRight.x - results.props.crop.topLeft.x
-				const cropHeight = results.props.crop.bottomRight.y - results.props.crop.topLeft.y
-				const newAspectRatio = cropWidth / cropHeight
-				expect(newAspectRatio).toBeCloseTo(initialAspectRatio, 5)
-			}
+			expect(results?.props.h).toBeCloseTo(60)
+			const resized = results!.props.crop!
+			const cropWidth = resized.bottomRight.x - resized.topLeft.x
+			const cropHeight = resized.bottomRight.y - resized.topLeft.y
+			const newAspectRatio = cropWidth / cropHeight
+			expect(newAspectRatio).toBeCloseTo(initialAspectRatio, 5)
 		})
 
 		it('Maintains perfect square aspect ratio (1:1)', () => {
@@ -1723,20 +1351,20 @@ describe('Resizing crop box when aspect-ratio locked', () => {
 			expect(initialAspectRatio).toBe(1) // Verify it's actually 1:1
 
 			const results = getCropBox(shape, {
-				handle: 'right',
-				change: new Vec(-15, 0),
+				handle: 'left',
+				change: new Vec(15, 0),
 				crop: squareCrop,
 				uncroppedSize: initialSize,
 				initialShape: shape,
 				aspectRatioLocked: true,
 			})
 
-			if (results?.props.crop) {
-				const cropWidth = results.props.crop.bottomRight.x - results.props.crop.topLeft.x
-				const cropHeight = results.props.crop.bottomRight.y - results.props.crop.topLeft.y
-				const newAspectRatio = cropWidth / cropHeight
-				expect(newAspectRatio).toBeCloseTo(1, 5)
-			}
+			expect(results?.props.w).toBeCloseTo(35)
+			const resized = results!.props.crop!
+			const cropWidth = resized.bottomRight.x - resized.topLeft.x
+			const cropHeight = resized.bottomRight.y - resized.topLeft.y
+			const newAspectRatio = cropWidth / cropHeight
+			expect(newAspectRatio).toBeCloseTo(1, 5)
 		})
 
 		it('Maintains extreme wide aspect ratio (16:1)', () => {
@@ -1751,19 +1379,19 @@ describe('Resizing crop box when aspect-ratio locked', () => {
 
 			const results = getCropBox(shape, {
 				handle: 'left',
-				change: new Vec(20, 0),
+				change: new Vec(80, 0),
 				crop: extremeWideCrop,
-				uncroppedSize: initialSize,
+				uncroppedSize: { w: 400, h: 400 },
 				initialShape: shape,
 				aspectRatioLocked: true,
 			})
 
-			if (results?.props.crop) {
-				const cropWidth = results.props.crop.bottomRight.x - results.props.crop.topLeft.x
-				const cropHeight = results.props.crop.bottomRight.y - results.props.crop.topLeft.y
-				const newAspectRatio = cropWidth / cropHeight
-				expect(newAspectRatio).toBeCloseTo(initialAspectRatio, 3) // Less precision for extreme ratios
-			}
+			expect(results?.props.w).toBeCloseTo(240)
+			const resized = results!.props.crop!
+			const cropWidth = resized.bottomRight.x - resized.topLeft.x
+			const cropHeight = resized.bottomRight.y - resized.topLeft.y
+			const newAspectRatio = cropWidth / cropHeight
+			expect(newAspectRatio).toBeCloseTo(initialAspectRatio, 3) // Less precision for extreme ratios
 		})
 
 		it('Maintains extreme tall aspect ratio (1:16)', () => {
@@ -1778,24 +1406,38 @@ describe('Resizing crop box when aspect-ratio locked', () => {
 
 			const results = getCropBox(shape, {
 				handle: 'top',
-				change: new Vec(0, 20),
+				change: new Vec(0, 80),
 				crop: extremeTallCrop,
-				uncroppedSize: initialSize,
+				uncroppedSize: { w: 400, h: 400 },
 				initialShape: shape,
 				aspectRatioLocked: true,
 			})
 
-			if (results?.props.crop) {
-				const cropWidth = results.props.crop.bottomRight.x - results.props.crop.topLeft.x
-				const cropHeight = results.props.crop.bottomRight.y - results.props.crop.topLeft.y
-				const newAspectRatio = cropWidth / cropHeight
-				expect(newAspectRatio).toBeCloseTo(initialAspectRatio, 3) // Less precision for extreme ratios
-			}
+			expect(results?.props.h).toBeCloseTo(240)
+			const resized = results!.props.crop!
+			const cropWidth = resized.bottomRight.x - resized.topLeft.x
+			const cropHeight = resized.bottomRight.y - resized.topLeft.y
+			const newAspectRatio = cropWidth / cropHeight
+			expect(newAspectRatio).toBeCloseTo(initialAspectRatio, 3) // Less precision for extreme ratios
 		})
 	})
 })
 
 describe('getCroppedImageDataForReplacedImage', () => {
+	function expectValidReplacement({
+		w,
+		h,
+		crop,
+	}: ReturnType<typeof getCroppedImageDataForReplacedImage>) {
+		expect(Number.isFinite(w)).toBe(true)
+		expect(Number.isFinite(h)).toBe(true)
+		for (const axis of ['x', 'y'] as const) {
+			expect(crop.topLeft[axis]).toBeGreaterThanOrEqual(0)
+			expect(crop.topLeft[axis]).toBeLessThan(crop.bottomRight[axis])
+			expect(crop.bottomRight[axis]).toBeLessThanOrEqual(1)
+		}
+	}
+
 	it('preserves aspect ratio when replacing with a wider image', () => {
 		// Original: 100x100 square image with a 80x60 crop (4:3 aspect ratio)
 		const originalShape: TLImageShape = {
@@ -1936,7 +1578,7 @@ describe('getCroppedImageDataForReplacedImage', () => {
 		expect(result.crop.isCircle).toBe(true)
 	})
 
-	it('handles the user example case', () => {
+	it('replaces an off-center portrait crop with an 800 by 1200 image', () => {
 		// Based on the user's example
 		const originalShape: TLImageShape = {
 			...shape,
@@ -2023,29 +1665,25 @@ describe('getCroppedImageDataForReplacedImage', () => {
 		expect(result.crop.bottomRight.y).toBeLessThanOrEqual(1)
 	})
 
-	it('handles zero-width or zero-height images', () => {
-		const originalShape: TLImageShape = {
-			...shape,
-			props: {
-				...shape.props,
-				w: 100,
-				h: 100,
-				crop: {
-					topLeft: { x: 0, y: 0 },
-					bottomRight: { x: 1, y: 1 },
-				},
-			},
-		}
+	it('keeps the display width and crop for a replacement with zero width', () => {
+		const result = getCroppedImageDataForReplacedImage(shape, 0, 100)
+		expect(result.w).toBe(initialSize.w)
+		expect(result.crop).toMatchObject(initialCrop)
+	})
 
-		// Test zero width
-		const resultZeroWidth = getCroppedImageDataForReplacedImage(originalShape, 0, 100)
-		expect(resultZeroWidth.w).toBeGreaterThanOrEqual(0)
-		expect(resultZeroWidth.h).toBeGreaterThan(0)
+	// The current aspect-ratio calculation divides by zero and returns an infinite height.
+	it.fails('returns finite geometry for a zero-width replacement', () => {
+		const { x, y, w, h } = getCroppedImageDataForReplacedImage(shape, 0, 100)
+		expect([x, y, w, h].every(Number.isFinite)).toBe(true)
+	})
 
-		// Test zero height
-		const resultZeroHeight = getCroppedImageDataForReplacedImage(originalShape, 100, 0)
-		expect(resultZeroHeight.w).toBeGreaterThan(0)
-		expect(resultZeroHeight.h).toBeGreaterThanOrEqual(0)
+	it('keeps the geometry finite and centered for a zero-height replacement', () => {
+		const result = getCroppedImageDataForReplacedImage(shape, 100, 0)
+		expectValidReplacement(result)
+		expect(result.h).toBeGreaterThanOrEqual(0)
+		expect(result.w).toBe(initialSize.w)
+		expect(result.x + result.w / 2).toBe(shape.x + shape.props.w / 2)
+		expect(result.y + result.h / 2).toBe(shape.y + shape.props.h / 2)
 	})
 
 	it('handles invalid crop values (outside 0-1 bounds)', () => {
@@ -2063,42 +1701,34 @@ describe('getCroppedImageDataForReplacedImage', () => {
 		}
 
 		const result = getCroppedImageDataForReplacedImage(originalShape, 200, 200)
-
-		// Should clamp crop values to valid bounds
-		expect(result.crop.topLeft.x).toBeGreaterThanOrEqual(0)
-		expect(result.crop.topLeft.y).toBeGreaterThanOrEqual(0)
-		expect(result.crop.bottomRight.x).toBeLessThanOrEqual(1)
-		expect(result.crop.bottomRight.y).toBeLessThanOrEqual(1)
+		expectValidReplacement(result)
 	})
 
-	it('handles inverted crop values (topLeft > bottomRight)', () => {
-		const originalShape: TLImageShape = {
-			...shape,
-			props: {
-				...shape.props,
-				w: 100,
-				h: 100,
-				crop: {
-					topLeft: { x: 0.8, y: 0.8 },
-					bottomRight: { x: 0.2, y: 0.2 },
-				},
-			},
+	function replaceWithInvertedCrop() {
+		const crop = { topLeft: { x: 0.8, y: 0.8 }, bottomRight: { x: 0.2, y: 0.2 } }
+		return getCroppedImageDataForReplacedImage(
+			{ ...shape, props: { ...shape.props, crop } },
+			200,
+			200
+		)
+	}
+
+	it('keeps the display bounds and clamps both corners of an inverted crop', () => {
+		const result = replaceWithInvertedCrop()
+		expect(result).toMatchObject({ x: shape.x, y: shape.y, ...initialSize })
+		for (const corner of [result.crop.topLeft, result.crop.bottomRight]) {
+			for (const coordinate of [corner.x, corner.y]) {
+				expect(coordinate).toBeGreaterThanOrEqual(0)
+				expect(coordinate).toBeLessThanOrEqual(1)
+			}
 		}
+	})
 
-		const result = getCroppedImageDataForReplacedImage(originalShape, 200, 200)
-
-		// Inverted crop values result in negative dimensions, which getUncroppedSize handles
-		// The function should still return valid dimensions and position
-		expect(result.w).toBeGreaterThan(0)
-		expect(result.h).toBeGreaterThan(0)
-		expect(Number.isFinite(result.x)).toBe(true)
-		expect(Number.isFinite(result.y)).toBe(true)
-
-		// Crop bounds should be valid
-		expect(result.crop.topLeft.x).toBeGreaterThanOrEqual(0)
-		expect(result.crop.topLeft.y).toBeGreaterThanOrEqual(0)
-		expect(result.crop.bottomRight.x).toBeLessThanOrEqual(1)
-		expect(result.crop.bottomRight.y).toBeLessThanOrEqual(1)
+	// Inverted input currently collapses both corners to the center.
+	it.fails('leaves a visible image area after replacing an inverted crop', () => {
+		const { topLeft, bottomRight } = replaceWithInvertedCrop().crop
+		expect(bottomRight.x).toBeGreaterThan(topLeft.x)
+		expect(bottomRight.y).toBeGreaterThan(topLeft.y)
 	})
 
 	it('preserves zoom level when replacing with same aspect ratio', () => {
@@ -2146,17 +1776,15 @@ describe('getCroppedImageDataForReplacedImage', () => {
 
 		// Replace with extremely wide image
 		const resultWide = getCroppedImageDataForReplacedImage(originalShape, 1000, 10)
+		expectValidReplacement(resultWide)
 		expect(resultWide.w).toBeGreaterThan(0)
 		expect(resultWide.h).toBeGreaterThan(0)
-		expect(resultWide.crop.topLeft.x).toBeGreaterThanOrEqual(0)
-		expect(resultWide.crop.bottomRight.x).toBeLessThanOrEqual(1)
 
 		// Replace with extremely tall image
 		const resultTall = getCroppedImageDataForReplacedImage(originalShape, 10, 1000)
+		expectValidReplacement(resultTall)
 		expect(resultTall.w).toBeGreaterThan(0)
 		expect(resultTall.h).toBeGreaterThan(0)
-		expect(resultTall.crop.topLeft.y).toBeGreaterThanOrEqual(0)
-		expect(resultTall.crop.bottomRight.y).toBeLessThanOrEqual(1)
 	})
 
 	it('handles default crop (full image)', () => {
@@ -2184,11 +1812,7 @@ describe('getCroppedImageDataForReplacedImage', () => {
 		})
 	})
 
-	it.skip('handles crop with zero width or height', () => {
-		// This test is skipped because zero-dimension crops represent invalid input
-		// that can cause division by zero and produce NaN values in the current implementation.
-		// This is an edge case that would require additional input validation to handle properly.
-
+	it('keeps display dimensions and position finite for a zero-area crop', () => {
 		const originalShape: TLImageShape = {
 			...shape,
 			props: {
@@ -2203,8 +1827,6 @@ describe('getCroppedImageDataForReplacedImage', () => {
 		}
 
 		const result = getCroppedImageDataForReplacedImage(originalShape, 200, 200)
-
-		// This would be the ideal behavior if we added input validation:
 		expect(Number.isFinite(result.w)).toBe(true)
 		expect(Number.isFinite(result.h)).toBe(true)
 		expect(Number.isFinite(result.x)).toBe(true)
@@ -2227,17 +1849,14 @@ describe('getCroppedImageDataForReplacedImage', () => {
 		}
 
 		// Replace with image that would exceed MAX_ZOOM
-		const result = getCroppedImageDataForReplacedImage(originalShape, 50, 50)
+		const result = getCroppedImageDataForReplacedImage(originalShape, 100, 50)
 
 		// Should respect MAX_ZOOM constraint where applicable
 		const cropWidth = result.crop.bottomRight.x - result.crop.topLeft.x
 		const cropHeight = result.crop.bottomRight.y - result.crop.topLeft.y
 
-		// Ensure crop dimensions are valid (within bounds and positive)
-		expect(cropWidth).toBeGreaterThan(0)
-		expect(cropWidth).toBeLessThanOrEqual(1)
-		expect(cropHeight).toBeGreaterThan(0)
-		expect(cropHeight).toBeLessThanOrEqual(1)
+		expect(cropHeight).toBeCloseTo(1 / MAX_ZOOM)
+		expect(cropWidth).toBeCloseTo(1 / (2 * MAX_ZOOM))
 	})
 
 	it('preserves visual center position on page', () => {
@@ -2271,7 +1890,7 @@ describe('getCroppedImageDataForReplacedImage', () => {
 		expect(newCenterY).toBeCloseTo(originalCenterY, 1)
 	})
 
-	it('handles null/undefined crop gracefully', () => {
+	it('falls back to the full image for a null crop', () => {
 		const originalShape: TLImageShape = {
 			...shape,
 			props: {
@@ -2291,7 +1910,7 @@ describe('getCroppedImageDataForReplacedImage', () => {
 		})
 	})
 
-	it('handles real-world image replacement example', () => {
+	it('preserves the 1816 by 712 landscape display while adjusting the vertical crop', () => {
 		// Real example from user: Bernie Sanders image being replaced with Twitter yeast image
 		const originalShape: TLImageShape = {
 			...shape,
@@ -2344,7 +1963,7 @@ describe('getCroppedImageDataForReplacedImage', () => {
 		expect(result.crop.bottomRight.y).toBeLessThanOrEqual(1)
 	})
 
-	it('handles real-world image replacement example 2', () => {
+	it('preserves the 205 by 327 portrait display while adjusting the horizontal crop', () => {
 		// Second real example: Twitter yeast image being replaced with screenshot
 		const originalShape: TLImageShape = {
 			...shape,

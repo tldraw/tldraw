@@ -134,10 +134,10 @@ describe('dependency capture (CAP)', () => {
 		expect(seen).toEqual([-1, 0, 1])
 	})
 
-	it('[CAP6] dereferencing signals outside a capture context captures nothing', () => {
-		expect(() => {
-			maybeCaptureParent(atom('', 1))
-		}).not.toThrow()
+	it('[CAP6] reading outside a capture leaves the signal without subscribers', () => {
+		const a = atom('', 1)
+		expect(a.get()).toBe(1)
+		expect(a.children.isEmpty).toBe(true)
 	})
 })
 

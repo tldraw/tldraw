@@ -139,12 +139,18 @@ describe('planClaimedBatch', () => {
 	})
 
 	it('lets a key run again a day after its batch landed', () => {
+		const day = 24 * 60 * 60 * 1000
 		const resolved = { ...claim, resolvedAt: NOW, applied }
-		expect(planClaimedBatch(resolved, 'ops', false, NOW + BATCH_CLAIM_TTL_MS)).toEqual({
+		expect(isExpiredBatchClaim(resolved, NOW + day - 1)).toBe(false)
+		expect(planClaimedBatch(resolved, 'ops', false, NOW + day - 1)).toEqual({
+			kind: 'answer',
+			outcome: applied,
+		})
+		expect(planClaimedBatch(resolved, 'ops', false, NOW + day)).toEqual({
 			kind: 'run',
 		})
-		expect(isExpiredBatchClaim(resolved, NOW + BATCH_CLAIM_TTL_MS)).toBe(true)
-		expect(isExpiredBatchClaim(claim, NOW + 30 * BATCH_CLAIM_TTL_MS)).toBe(false)
+		expect(isExpiredBatchClaim(resolved, NOW + day)).toBe(true)
+		expect(isExpiredBatchClaim(claim, NOW + 30 * day)).toBe(false)
 	})
 })
 
@@ -237,7 +243,9 @@ describe('TabRenderBroker', () => {
 		const onFirstReply = vi.fn()
 		void broker.dispatch(['a', 'b'], read, ['job-a', 'job-b'], () => {}, onFirstReply)
 
+		expect(onFirstReply).not.toHaveBeenCalled()
 		broker.receive('job-a', { status: 'accepted' })
+		expect(onFirstReply).toHaveBeenCalledOnce()
 		broker.receive('job-b', { status: 'accepted' })
 
 		expect(onFirstReply).toHaveBeenCalledTimes(1)
@@ -254,7 +262,11 @@ describe('TabRenderBroker', () => {
 	// cost the ack window rather than the whole work timeout.
 	it('gives up after the ack window when no tab acknowledges', async () => {
 		const { result } = dispatch(['a'])
-		await vi.advanceTimersByTimeAsync(TAB_RENDER_ACK_TIMEOUT_MS)
+		const settled = vi.fn()
+		void result.then(settled)
+		await vi.advanceTimersByTimeAsync(TAB_RENDER_ACK_TIMEOUT_MS - 1)
+		expect(settled).not.toHaveBeenCalled()
+		await vi.advanceTimersByTimeAsync(1)
 		await expect(result).resolves.toEqual({ status: 'ack_timeout' })
 	})
 
@@ -265,7 +277,11 @@ describe('TabRenderBroker', () => {
 		await vi.advanceTimersByTimeAsync(TAB_RENDER_ACK_TIMEOUT_MS + 1)
 		expect(broker.receive(jobIds.get('a')!, { status: 'accepted' })).toBe(true)
 
-		await vi.advanceTimersByTimeAsync(TAB_RENDER_WORK_TIMEOUT_MS.read)
+		const settled = vi.fn()
+		void result.then(settled)
+		await vi.advanceTimersByTimeAsync(TAB_RENDER_WORK_TIMEOUT_MS.read - 2)
+		expect(settled).not.toHaveBeenCalled()
+		await vi.advanceTimersByTimeAsync(1)
 		await expect(result).resolves.toEqual({ status: 'work_timeout' })
 	})
 
@@ -293,7 +309,11 @@ describe('TabRenderBroker', () => {
 	it('stops at the ack window when the only other tab never answered', async () => {
 		const { broker, jobIds, result } = dispatch(['a', 'b'])
 		broker.receive(jobIds.get('a')!, { status: 'declined', reason: 'page_not_current' })
-		await vi.advanceTimersByTimeAsync(TAB_RENDER_ACK_TIMEOUT_MS)
+		const settled = vi.fn()
+		void result.then(settled)
+		await vi.advanceTimersByTimeAsync(TAB_RENDER_ACK_TIMEOUT_MS - 1)
+		expect(settled).not.toHaveBeenCalled()
+		await vi.advanceTimersByTimeAsync(1)
 		await expect(result).resolves.toEqual({ status: 'declined', reason: 'page_not_current' })
 	})
 

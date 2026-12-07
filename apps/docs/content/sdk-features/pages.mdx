@@ -17,19 +17,18 @@ accuracy: 9
 notes: Add API link syntax for automatic linking. Tighten wording in a few places.
 ---
 
-The pages system provides multiple independent sub-documents within a single tldraw document. Each page acts as a separate scene graph root with its own shapes, camera position, and selection state.
-
-When you switch pages, the editor preserves your camera position and selected shapes on the previous page and restores the state you left on the new page. In collaborative sessions, users can see which pages their collaborators are viewing and follow them across page boundaries.
+A document can have several pages, each with its own shapes. Switch pages and the editor remembers where you were looking and which shapes you had selected.
 
 ## How it works
 
-Each page is a [TLPage](?) record in the store with a unique ID, a name for display, an index for ordering, and a `meta` object for your own data. Pages belong to the document scope: they persist across sessions and sync in collaborative environments. When you create a page, the editor automatically creates associated records for the camera position and instance page state.
+Each [TLPage](?) record has an ID, a name, an `index` that determines page order, and a `meta` object for your own data. Collaborators share these records.
 
-The camera record associated with a page tracks viewport position and zoom for that page only. When you navigate to a different page, the editor switches to the camera for that page, so each user keeps their own view of each page. Camera options and constraints are editor-wide, not per page; they apply to whichever page is current.
+Each session also has two records per page.
 
-The instance page state record tracks selection, editing state, focused groups, and other transient UI state unique to both a page and a browser session. This state belongs to the session scope and doesn't sync in collaborative environments. Each user maintains their own instance page state for each page they visit.
+- The camera stores your position and zoom. Camera options and constraints apply across all pages.
+- The [page state](/sdk-features/instance-state) stores your selection, focused group, and other interaction state.
 
-Pages are ordered. As with shapes, the page record's `index` property determines its order among other pages.
+This lets collaborators view different parts of the same page or work on separate pages. They can also [follow each other](/sdk-features/user-following) across pages.
 
 ## Page methods
 
@@ -45,10 +44,8 @@ const currentPageId = editor.getCurrentPageId()
 Access any page by ID with [Editor#getPage](?), or list them all with [Editor#getPages](?):
 
 ```typescript
-import { TLPageId } from 'tldraw'
-
-const page = editor.getPage('page:page1' as TLPageId)
 const allPages = editor.getPages()
+const page = editor.getPage(currentPageId)
 ```
 
 ### Navigation
@@ -56,7 +53,8 @@ const allPages = editor.getPages()
 Switch to a different page using [Editor#setCurrentPage](?):
 
 ```typescript
-editor.setCurrentPage('page:page2' as TLPageId)
+const [firstPage] = editor.getPages()
+editor.setCurrentPage(firstPage)
 ```
 
 When switching pages, the editor completes any in-progress interactions and stops following other users. The camera constraints are reapplied to ensure the new page's camera respects its configured bounds.
@@ -74,7 +72,7 @@ The editor enforces a maximum page count through the `maxPages` option (see [Tld
 Delete pages with [Editor#deletePage](?):
 
 ```typescript
-editor.deletePage('page:page1' as TLPageId)
+editor.deletePage(editor.getCurrentPageId())
 ```
 
 When deleting the current page, the editor switches to an adjacent page automatically. The last remaining page cannot be deleted. When a page is deleted, all shapes on that page are removed and the associated camera and instance page state records are cleaned up. If a collaborator deletes the page you're viewing, the editor moves you to another page.
@@ -84,23 +82,23 @@ When deleting the current page, the editor switches to an adjacent page automati
 Use [Editor#duplicatePage](?) to copy an entire page including all its shapes and camera position:
 
 ```typescript
-editor.duplicatePage('page:main' as TLPageId)
+editor.duplicatePage(editor.getCurrentPageId())
 ```
 
-The duplicated page receives a copy of all shapes from the source page, preserving their positions, properties, and bindings between copied shapes. The camera position is copied from the source page and the editor switches to the new page. The new page's name appends " Copy" to the original page name. Like `createPage`, this respects `maxPages`.
+The editor switches to the new page, keeping the same camera position. The copied shapes keep their positions and bindings to one another. The new page's name appends " Copy" to the original page name. Like `createPage`, this respects `maxPages`.
 
 ### Renaming and updating pages
 
 Rename a page with [Editor#renamePage](?):
 
 ```typescript
-editor.renamePage('page:page1' as TLPageId, 'New Name')
+editor.renamePage(editor.getCurrentPageId(), 'New Name')
 ```
 
 For other updates, like changing the page's `meta`, use [Editor#updatePage](?):
 
 ```typescript
-editor.updatePage({ id: 'page:page1' as TLPageId, meta: { description: 'Main design page' } })
+editor.updatePage({ id: editor.getCurrentPageId(), meta: { description: 'Main design page' } })
 ```
 
 ## Working with shapes across pages
@@ -117,27 +115,25 @@ const shapeIds = editor.getCurrentPageShapeIds()
 Get shape IDs from any page with [Editor#getPageShapeIds](?):
 
 ```typescript
-const pageShapeIds = editor.getPageShapeIds('page:page2' as TLPageId)
+const pageShapeIds = editor.getPageShapeIds(pageId)
 ```
 
-These queries return only the top-level and nested shapes that belong to the specified page. Shapes are parented to pages through their `parentId` field.
+These queries return only the top-level and nested shapes that belong to the specified page. A top-level shape's `parentId` is the page ID. A nested shape's `parentId` is its parent shape's ID.
 
 ### Moving shapes between pages
 
 Transfer shapes from one page to another using [Editor#moveShapesToPage](?):
 
 ```typescript
-import { TLShapeId } from 'tldraw'
-
-editor.moveShapesToPage(
-	['shape:rect1' as TLShapeId, 'shape:circle2' as TLShapeId],
-	'page:page2' as TLPageId
-)
+const destination = editor.getPages().find((page) => page.id !== editor.getCurrentPageId())
+if (destination) {
+	editor.moveShapesToPage(editor.getSelectedShapeIds(), destination.id)
+}
 ```
 
 The operation removes the shapes from the source page, switches to the destination page, and puts them there at the same position and with the same IDs. It then matches the source page's zoom, centers the camera on the moved shapes, and selects them.
 
-Bindings between moved shapes are preserved. Bindings to shapes that stay behind are removed, and their binding utils receive `onBeforeIsolateFromShape` callbacks. If the move would push the destination page over the `maxShapesPerPage` option, nothing moves and the editor emits a `max-shapes` event.
+Bindings between moved shapes are preserved. The editor removes bindings to shapes that stay behind and calls the binding util's `onBeforeIsolateFromShape` and `onBeforeIsolateToShape` callbacks. If the move would push the destination page over the `maxShapesPerPage` option, nothing moves and the editor emits a `max-shapes` event.
 
 ## Collaboration and pages
 
