@@ -192,6 +192,38 @@ describe('editor cost analysis', () => {
 		expect(m.nested.cold.unknown.join()).toContain('Nested collection growth')
 	})
 
+	it('counts a page traversal once and keeps subtree traversals relative to their root', async () => {
+		const m = await fixture(`
+			getCurrentPageId() { return 'page:one' }
+			getSortedChildIdsForParent(id) { return [] }
+			visitDescendants(id, visit) {
+				for (const child of this.getSortedChildIdsForParent(id)) {
+					visit(child)
+					this.visitDescendants(child, visit)
+				}
+			}
+			page(xs) {
+				const root = this.getCurrentPageId()
+				this.visitDescendants(root, () => xs.includes(root))
+			}
+			subtree(id, xs) { this.visitDescendants(id, () => xs.includes(id)) }
+		`)
+		expect(time(m.page.cold)).toBe('O(page × xs)')
+		expect(time(m.subtree.cold)).toBe('O(descendants × xs)')
+	})
+
+	it('preserves collection size through iterators and charges materialization', async () => {
+		const m = await fixture(`
+			keysOnly(xs) { return xs.keys() }
+			copy(xs) { return Array.from(xs.keys()) }
+			consume(xs, ys) { for (const value of xs.values()) ys.includes(value) }
+		`)
+		expect(time(m.keysOnly.cold)).toBe('O(1)')
+		expect(time(m.copy.cold)).toBe('O(xs)')
+		expect(format(m.copy.cold.entries)).toBe('O(xs)')
+		expect(time(m.consume.cold)).toBe('O(xs × ys)')
+	})
+
 	it('uses editor dimensions for selection, hierarchy, cache lookups and page collections', async () => {
 		const methods = await analyze(workspaceFiles(), {
 			names: [
