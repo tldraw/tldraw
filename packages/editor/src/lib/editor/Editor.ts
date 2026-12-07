@@ -132,7 +132,7 @@ import { EASINGS } from '../primitives/easings'
 import { Geometry2d } from '../primitives/geometry/Geometry2d'
 import { Group2d } from '../primitives/geometry/Group2d'
 import { intersectPolygonPolygon } from '../primitives/intersect'
-import { Mat, MatLike } from '../primitives/Mat'
+import { getTransformedBounds, Mat, MatLike } from '../primitives/Mat'
 import {
 	HALF_PI,
 	approximately,
@@ -5571,8 +5571,9 @@ export class Editor extends EventEmitter<TLEventMap> {
 	/** @internal */
 	@computed private _getShapePageBoundsCache(): ComputedCache<Box, TLShape> {
 		return this.store.createComputedCache<Box, TLShape>('pageBoundsCache', (shape) => {
-			return Box.FromPoints(
-				this.getShapePageTransform(shape).applyToPoints(this.getShapeGeometry(shape).boundsVertices)
+			return getTransformedBounds(
+				this.getShapePageTransform(shape),
+				this.getShapeGeometry(shape).boundsVertices
 			)
 		})
 	}
