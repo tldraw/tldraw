@@ -1103,6 +1103,32 @@ describe('Snap-between behavior', () => {
 		expect(pointLines[1].points).toHaveLength(6)
 	})
 
+	it.each(['horizontal', 'vertical'])('preserves the first equally close %s gap', (direction) => {
+		const horizontal = direction === 'horizontal'
+		const rect = (id: TLShapeId, x: number, y: number, height = 10) =>
+			horizontal ? box(id, x, y, 10, height) : box(id, y, x, height, 10)
+
+		// The two gaps have centers at 152 and 148. The one at 148 starts
+		// further along the perpendicular axis but comes first along the snap axis.
+		editor.createShapes([
+			rect(ids.box1, 80, 0),
+			rect(ids.box2, 214, 0),
+			rect(ids.line1, 40, 90),
+			rect(ids.boxD, 246, 90),
+			rect(ids.boxX, 400, 0, 100),
+		])
+
+		if (horizontal) {
+			editor.pointerDown(405, 50, ids.boxX).pointerMove(150, 50, { ctrlKey: true })
+		} else {
+			editor.pointerDown(50, 405, ids.boxX).pointerMove(50, 150, { ctrlKey: true })
+		}
+
+		expect(editor.getShape(ids.boxX)).toMatchObject(
+			horizontal ? { x: 143, y: 0 } : { x: 0, y: 143 }
+		)
+	})
+
 	it('shows both horizontal snap-betweens when their breadths only touch', () => {
 		// ┌───┐       ┌───┐
 		// │ A ├──┼──┤ B │  ┌───┐

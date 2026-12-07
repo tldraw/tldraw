@@ -1,6 +1,6 @@
 import { computed } from '@tldraw/state'
 import { TLShape, TLShapeId, VecModel } from '@tldraw/tlschema'
-import { assertExists, dedupe, groupBy, uniqueId } from '@tldraw/utils'
+import { assertExists, dedupe, uniqueId } from '@tldraw/utils'
 import {
 	Box,
 	SelectionCorner,
@@ -123,16 +123,78 @@ const round = (x: number) => {
 	return Math.round(x * 10 ** decimalPlacesTolerance) / 10 ** decimalPlacesTolerance
 }
 
-function indexGaps(gaps: Gap[]) {
-	return {
-		all: gaps,
-		forward: groupBy(gaps, (gap) => gap.startNode.id),
-		backward: groupBy(gaps, (gap) => gap.endNode.id),
+function collectGaps(along: GapNode[], across: GapNode[], direction: 'horizontal' | 'vertical') {
+	const horizontal = direction === 'horizontal'
+	const active = new Set<{
+		node: GapNode
+		start: number
+		end: number
+		min: number
+		max: number
+	}>()
+	const backward: Record<TLShapeId, Gap[]> = {}
+
+	// Sweep perpendicular to the gaps. Once a shape ends at or before the sweep
+	// line, it can't overlap any later shape.
+	for (const node of across) {
+		const { minX, maxX, minY, maxY } = node.pageBounds
+		const current = horizontal
+			? { node, start: minX, end: maxX, min: minY, max: maxY }
+			: { node, start: minY, end: maxY, min: minX, max: maxX }
+
+		for (const other of active) {
+			if (other.max <= current.min) {
+				active.delete(other)
+				continue
+			}
+			// A zero-width or zero-height shape may start exactly on the other edge.
+			if (other.min >= current.max) continue
+
+			const otherFirst = other.start < current.start
+			const start = otherFirst ? other : current
+			const end = otherFirst ? current : other
+			const length = end.start - start.end
+			if (length <= 0) continue
+
+			const gaps = (backward[end.node.id] ??= [])
+			gaps.push({
+				startNode: start.node,
+				endNode: end.node,
+				startEdge: horizontal ? start.node.edges.right : start.node.edges.bottom,
+				endEdge: horizontal ? end.node.edges.left : end.node.edges.top,
+				length,
+				breadthIntersection: [current.min, Math.min(current.max, other.max)],
+			})
+		}
+		active.add(current)
 	}
+
+	// Equal-distance snaps use the first match. Visit ends and then starts in axis
+	// order to preserve the original tie order without sorting every gap.
+	const forward: Record<TLShapeId, Gap[]> = {}
+	for (const end of along) {
+		const gaps = backward[end.id]
+		if (!gaps) continue
+		for (const gap of gaps) {
+			const outgoing = (forward[gap.startNode.id] ??= [])
+			outgoing.push(gap)
+		}
+		gaps.length = 0
+	}
+	const all: Gap[] = []
+	for (const start of along) {
+		const gaps = forward[start.id]
+		if (!gaps) continue
+		for (const gap of gaps) {
+			all.push(gap)
+			backward[gap.endNode.id].push(gap)
+		}
+	}
+	return { all, forward, backward }
 }
 
 function findAdjacentGaps(
-	gaps: ReturnType<typeof indexGaps>,
+	gaps: ReturnType<typeof collectGaps>,
 	shapeId: TLShapeId,
 	gapLength: number,
 	direction: 'forward' | 'backward',
@@ -275,88 +337,12 @@ export class BoundsSnaps {
 			const pageBounds = assertExists(this.editor.getShapePageBounds(id))
 			return { id, pageBounds, edges: getSnapEdges(pageBounds) }
 		})
-		const horizontal: Gap[] = []
-		const vertical: Gap[] = []
-
-		let startNode: GapNode, endNode: GapNode
-
-		const sortedShapesOnCurrentPageHorizontal = nodes.sort((a, b) => {
-			return a.pageBounds.minX - b.pageBounds.minX
-		})
-
-		// Collect horizontal gaps
-		for (let i = 0; i < sortedShapesOnCurrentPageHorizontal.length; i++) {
-			startNode = sortedShapesOnCurrentPageHorizontal[i]
-			for (let j = i + 1; j < sortedShapesOnCurrentPageHorizontal.length; j++) {
-				endNode = sortedShapesOnCurrentPageHorizontal[j]
-
-				if (
-					// is there space between the boxes
-					startNode.pageBounds.maxX < endNode.pageBounds.minX &&
-					// and they overlap in the y axis
-					rangesOverlap(
-						startNode.pageBounds.minY,
-						startNode.pageBounds.maxY,
-						endNode.pageBounds.minY,
-						endNode.pageBounds.maxY
-					)
-				) {
-					horizontal.push({
-						startNode,
-						endNode,
-						startEdge: startNode.edges.right,
-						endEdge: endNode.edges.left,
-						length: endNode.pageBounds.minX - startNode.pageBounds.maxX,
-						breadthIntersection: rangeIntersection(
-							startNode.pageBounds.minY,
-							startNode.pageBounds.maxY,
-							endNode.pageBounds.minY,
-							endNode.pageBounds.maxY
-						)!,
-					})
-				}
-			}
+		const byX = nodes.sort((a, b) => a.pageBounds.minX - b.pageBounds.minX)
+		const byY = [...byX].sort((a, b) => a.pageBounds.minY - b.pageBounds.minY)
+		return {
+			horizontal: collectGaps(byX, byY, 'horizontal'),
+			vertical: collectGaps(byY, byX, 'vertical'),
 		}
-
-		// Collect vertical gaps
-		const sortedShapesOnCurrentPageVertical = sortedShapesOnCurrentPageHorizontal.sort((a, b) => {
-			return a.pageBounds.minY - b.pageBounds.minY
-		})
-
-		for (let i = 0; i < sortedShapesOnCurrentPageVertical.length; i++) {
-			startNode = sortedShapesOnCurrentPageVertical[i]
-			for (let j = i + 1; j < sortedShapesOnCurrentPageVertical.length; j++) {
-				endNode = sortedShapesOnCurrentPageVertical[j]
-
-				if (
-					// is there space between the boxes
-					startNode.pageBounds.maxY < endNode.pageBounds.minY &&
-					// do they overlap in the x axis
-					rangesOverlap(
-						startNode.pageBounds.minX,
-						startNode.pageBounds.maxX,
-						endNode.pageBounds.minX,
-						endNode.pageBounds.maxX
-					)
-				) {
-					vertical.push({
-						startNode,
-						endNode,
-						startEdge: startNode.edges.bottom,
-						endEdge: endNode.edges.top,
-						length: endNode.pageBounds.minY - startNode.pageBounds.maxY,
-						breadthIntersection: rangeIntersection(
-							startNode.pageBounds.minX,
-							startNode.pageBounds.maxX,
-							endNode.pageBounds.minX,
-							endNode.pageBounds.maxX
-						)!,
-					})
-				}
-			}
-		}
-
-		return { horizontal: indexGaps(horizontal), vertical: indexGaps(vertical) }
 	}
 
 	snapTranslateShapes({
