@@ -340,6 +340,42 @@ export interface TLStoreProps {
 }
 
 /**
+ * Why a check rejected something, for example a permission.
+ *
+ * @public
+ */
+export interface TLRejection {
+	reason: string
+}
+
+/**
+ * Runs a check and maps its result to a rejection, or `null` to allow. Nothing, `null` and `true`
+ * allow; `false` and a {@link TLRejection} reject. A check that throws rejects with reason
+ * `error`: it fails closed.
+ *
+ * @internal
+ */
+export function getRejection(
+	check: () => void | null | boolean | TLRejection,
+	onError: (error: unknown) => void
+): TLRejection | null {
+	let result: ReturnType<typeof check>
+	try {
+		result = check()
+	} catch (error) {
+		onError(error)
+		return { reason: 'error' }
+	}
+	if (result === undefined || result === null || result === true) {
+		return null
+	}
+	if (result === false) {
+		return { reason: 'rejected' }
+	}
+	return result
+}
+
+/**
  * The main tldraw store type, representing a reactive database of tldraw records
  * with associated store properties. This is the central data structure that holds
  * all shapes, assets, pages, and user state.

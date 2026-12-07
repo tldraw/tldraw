@@ -11,6 +11,9 @@ export class Idle extends StateNode {
 	}
 
 	override onPointerDown() {
+		if (!this.editor.can('create-shapes', { shapes: [{ type: 'line' }] })) {
+			return
+		}
 		this.parent.transition('pointing', { shapeId: this.shapeId })
 	}
 

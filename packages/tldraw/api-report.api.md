@@ -824,7 +824,7 @@ export function CommandPalettePinned({ children }: TLUiCommandPalettePinnedProps
 export function CommandPalettePreferencesGroup(): JSX.Element;
 
 // @public
-export function CommandPalettePromptItem<TranslationKey extends string = string>({ id, label, placeholder, initialValue, readonlyOk, onSubmit, }: TLUiCommandPalettePromptItemProps<TranslationKey>): JSX.Element | null;
+export function CommandPalettePromptItem<TranslationKey extends string = string>({ id, label, placeholder, initialValue, readonlyOk, disabled, onSubmit, }: TLUiCommandPalettePromptItemProps<TranslationKey>): JSX.Element | null;
 
 // @public
 export function CommandPaletteSelectionGroup(): JSX.Element;
@@ -4827,6 +4827,7 @@ export type TLUiCommandPalettePosition = 'bottom' | 'center' | 'top';
 
 // @public (undocumented)
 export interface TLUiCommandPalettePromptItemProps<TranslationKey extends string = string> {
+    disabled?: boolean;
     id: string;
     initialValue?: string;
     label: {

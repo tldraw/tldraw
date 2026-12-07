@@ -6,6 +6,7 @@ import {
 	getIndexBetween,
 	IndexKey,
 	TLPageId,
+	TLShape,
 } from '@tldraw/editor'
 import { TLUiEventContextType } from '../../context/events'
 
@@ -19,6 +20,36 @@ export const pageItemContextMenuPoint = atom<{
 	x: number
 	y: number
 } | null>('page item context menu point', null)
+
+function getPageShapes(editor: Editor, pageId: TLPageId): TLShape[] {
+	return [...editor.getPageShapeIds(pageId)].map((id) => editor.getShape(id)!)
+}
+
+// The page menu and the command palette both use these, so a page action is disabled in both.
+// A page's shapes are created and deleted with it.
+
+export function canDuplicatePage(editor: Editor, pageId: TLPageId) {
+	return (
+		editor.getPages().length < editor.options.maxPages &&
+		editor.can('create-pages') &&
+		editor.can('create-shapes', { shapes: getPageShapes(editor, pageId) })
+	)
+}
+
+export function canEditPage(editor: Editor, pageId: TLPageId) {
+	const page = editor.getPage(pageId)
+	return !!page && editor.can('edit-pages', { page })
+}
+
+export function canDeletePage(editor: Editor, pageId: TLPageId) {
+	const page = editor.getPage(pageId)
+	return (
+		!!page &&
+		editor.getPages().length > 1 &&
+		editor.can('delete-pages', { page }) &&
+		editor.can('delete-shapes', { shapes: getPageShapes(editor, pageId) })
+	)
+}
 
 export function onMovePage(
 	editor: Editor,

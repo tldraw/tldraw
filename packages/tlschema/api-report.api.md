@@ -532,6 +532,9 @@ export function getDefaultUserPresence(store: TLStore, user: TLUser): {
 } | null;
 
 // @internal
+export function getRejection(check: () => boolean | null | TLRejection | void, onError: (error: unknown) => void): null | TLRejection;
+
+// @internal
 export function getShapePropKeysByStyle(props: Record<string, T.Validatable<any>>): Map<StyleProp<unknown>, string>;
 
 // @public
@@ -1849,6 +1852,12 @@ export interface TLPropsMigrations {
 
 // @public
 export type TLRecord = TLCustomRecord | TLDefaultRecord;
+
+// @public
+export interface TLRejection {
+    // (undocumented)
+    reason: string;
+}
 
 // @public
 export interface TLRemovedDefaultThemeColors {

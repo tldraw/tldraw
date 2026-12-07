@@ -1,5 +1,5 @@
 import { act } from '@testing-library/react'
-import { createShapeId, Editor } from '@tldraw/editor'
+import { allPermissions, createShapeId, Editor } from '@tldraw/editor'
 import { useEffect } from 'react'
 import { vi } from 'vitest'
 import { Tldraw } from '../../lib/Tldraw'
@@ -184,6 +184,51 @@ describe('every action gates itself', () => {
 			await actions()['open-kbd-shortcuts'].onSelect('kbd')
 		})
 		expect(onUiEvent).toHaveBeenCalledWith('open-kbd-shortcuts', { source: 'kbd' })
+	})
+
+	// Without this, a new action that writes could skip the permission checks. An action that
+	// changes the document must leave this list; one that only changes the user's UI may join it.
+	it('asks permissions in every default action that is not readonlyOk', async () => {
+		const { editor, actions } = await setup()
+		const runnable = () =>
+			Object.values(actions())
+				.filter((action) => action.id !== 'custom' && isActionRunnable(editor, action))
+				.map((action) => action.id)
+		const before = runnable()
+		act(() => {
+			for (const permission of allPermissions) {
+				editor.registerPermissionHandler(permission, () => false)
+			}
+		})
+		const unchecked = runnable().filter((id) => !actions()[id].readonlyOk && before.includes(id))
+		expect(unchecked.sort()).toEqual(
+			[
+				'copy-hovered-styles',
+				'select-geo-tool',
+				'toggle-dynamic-size-mode',
+				'toggle-paste-at-cursor',
+				'toggle-snap-mode',
+				'toggle-tool-lock',
+				'undo',
+			].sort()
+		)
+	})
+
+	it('keeps the permission check when an override replaces an action', async () => {
+		const { editor, actions, onUiEvent } = await setup(
+			withCustom((_editor, actions) => {
+				actions['delete'] = { ...actions['delete'], onSelect: customOnSelect }
+				return actions
+			})
+		)
+		act(() => {
+			editor.registerPermissionHandler('delete-shapes', () => false)
+		})
+		const w = watch(editor, onUiEvent)
+		await act(async () => {
+			await actions()['delete'].onSelect('kbd')
+		})
+		w.expectNothingRan('delete')
 	})
 
 	it('blocks every action an override disables', async () => {
