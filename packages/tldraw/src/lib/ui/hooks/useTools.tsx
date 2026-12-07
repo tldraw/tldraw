@@ -103,8 +103,9 @@ export function isToolEnabled(editor: Editor, tool: TLUiToolItem) {
 	return tool.isEnabled?.(editor) ?? true
 }
 
-function createOf(type: TLShape['type']) {
-	return (editor: Editor) => editor.can('create-shapes', { shapes: [{ type }] })
+function createOf(...types: TLShape['type'][]) {
+	return (editor: Editor) =>
+		types.every((type) => editor.can('create-shapes', { shapes: [{ type }] }))
 }
 
 /** @public */
@@ -343,7 +344,7 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 				label: messages.toolMedia.id,
 				icon: 'tool-media',
 				kbd: 'cmd+u,ctrl+u',
-				isEnabled: (editor) => editor.can('create-shapes'),
+				isEnabled: createOf('image', 'video'),
 				onSelect(source) {
 					helpers.insertMedia()
 					onToolSelect(source, this, 'media')
