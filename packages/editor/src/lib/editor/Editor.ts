@@ -7561,9 +7561,9 @@ export class Editor extends EventEmitter<TLEventMap> {
 				this.collectShapesViaArrowBindings({
 					bindings,
 					shapesById,
-					visited,
 					resultShapes: shapesMovingTogether,
 					resultBounds: boundsOfShapesMovingTogether,
+					visited,
 				})
 			}
 
@@ -7586,12 +7586,12 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 */
 	private collectShapesViaArrowBindings(info: {
 		shapesById: ReadonlyMap<TLShapeId, TLShape>
-		visited: Set<TLShapeId>
 		resultShapes: TLShape[]
 		resultBounds: Box[]
 		bindings: TLBinding[]
+		visited: Set<TLShapeId>
 	}) {
-		const { shapesById, visited, resultShapes, resultBounds, bindings } = info
+		const { shapesById, resultShapes, resultBounds, bindings, visited } = info
 		for (const binding of bindings) {
 			for (const id of [binding.fromId, binding.toId]) {
 				if (visited.has(id)) continue
