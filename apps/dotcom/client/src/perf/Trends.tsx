@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent, type MouseEvent } from 'react'
+import { useState, type KeyboardEvent } from 'react'
 import {
 	caseKey,
 	metrics,
@@ -7,10 +7,9 @@ import {
 	type Run,
 	type Workload,
 } from '../../../../../internal/shared/perf'
-import { canvasMetrics, change, chartDate, direction, fmt } from './data'
+import { canvasMetrics, change, direction, fmt } from './data'
+import { useTrendAxis } from './useTrendAxis'
 
-const left = 54
-const right = 424
 const day = 86400000
 function tick(time: number, span: number) {
 	const iso = new Date(time).toISOString()
@@ -42,10 +41,8 @@ export function Trends({
 	const ordered = [...runs].reverse()
 	const current = hover && ordered.includes(hover) ? hover : active
 	const index = ordered.indexOf(current)
-	const start = Date.parse(chartDate(ordered[0]))
-	const span = Date.parse(chartDate(ordered[ordered.length - 1])) - start
-	const x = (r: Run) =>
-		span ? left + ((right - left) * (Date.parse(chartDate(r)) - start)) / span : (left + right) / 2
+	const { measurePlot, viewBox, left, right, start, span, x, nearest, ticks } =
+		useTrendAxis(ordered)
 	const byMachine = new Map<string, Run[]>()
 	for (const r of ordered) {
 		const key = r.machineId ?? r.id
@@ -53,11 +50,6 @@ export function Trends({
 		byMachine.get(key)!.push(r)
 	}
 	const baseline = byMachine.get(current.machineId ?? current.id)![0]
-	function nearest(e: MouseEvent<SVGSVGElement>) {
-		const box = e.currentTarget.getBoundingClientRect()
-		const at = ((e.clientX - box.left) * 448) / box.width
-		return ordered.reduce((best, r) => (Math.abs(x(r) - at) < Math.abs(x(best) - at) ? r : best))
-	}
 	function onKeyDown(e: KeyboardEvent<SVGSVGElement>) {
 		if (e.key === 'Enter' || e.key === ' ') {
 			e.preventDefault()
@@ -78,7 +70,6 @@ export function Trends({
 			setHover(ordered[Math.max(0, Math.min(ordered.length - 1, next[e.key]))])
 		}
 	}
-	const ticks = !span ? [0.5] : span >= day && span < 2 * day ? [0, 1] : [0, 0.5, 1]
 	return (
 		<>
 			<div className="trend-summary">
@@ -97,7 +88,7 @@ export function Trends({
 						: 'Showing the first measurement for this machine in the selected range.'}
 			</p>
 			<div id="charts">
-				{canvasMetrics.map((metric: Metric) => {
+				{canvasMetrics.map((metric: Metric, chartIndex) => {
 					const budget = ['p50', 'p95', 'p99'].includes(metric) ? active.budget : 0
 					const value = (r: Run, open: boolean) => r.results[caseKey(scenario, size, open)][metric]
 					const peak = Math.max(
@@ -129,7 +120,8 @@ export function Trends({
 								))}
 							</div>
 							<svg
-								viewBox="0 0 448 178"
+								ref={chartIndex === 0 ? measurePlot : undefined}
+								viewBox={viewBox}
 								tabIndex={0}
 								role="slider"
 								aria-label={metrics[metric] + ' · ' + workloads[scenario]}

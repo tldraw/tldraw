@@ -18,15 +18,15 @@ function ensureThemesRegistered(editor: ReturnType<typeof globalEditor.get>) {
 	}
 }
 
-function applyProps(el: HTMLElement, props: Record<string, string>) {
-	for (const [key, value] of Object.entries(props)) {
-		el.style.setProperty(`--${key}`, value)
-	}
-}
-
-function clearProps(el: HTMLElement, keys: string[]) {
-	for (const key of keys) {
-		el.style.removeProperty(`--${key}`)
+export function uiThemeColors(variant: UIThemeVariant) {
+	const props = Object.entries({ ...variant.tl, ...variant.tla })
+	return {
+		apply(el: HTMLElement) {
+			for (const [key, value] of props) el.style.setProperty(`--${key}`, value)
+		},
+		clear(el: HTMLElement) {
+			for (const [key] of props) el.style.removeProperty(`--${key}`)
+		},
 	}
 }
 
@@ -58,12 +58,10 @@ export function useUITheme() {
 		if (!entry) return
 
 		const variant: UIThemeVariant = theme === 'dark' ? entry.dark : entry.light
-		const props = { ...variant.tl, ...variant.tla }
-		const keys = Object.keys(props)
-
+		const colors = uiThemeColors(variant)
 		const touched = new Set<HTMLElement>()
 		const apply = (el: HTMLElement) => {
-			applyProps(el, props)
+			colors.apply(el)
 			touched.add(el)
 		}
 
@@ -87,9 +85,7 @@ export function useUITheme() {
 
 		return () => {
 			observer.disconnect()
-			for (const el of touched) {
-				clearProps(el, keys)
-			}
+			for (const el of touched) colors.clear(el)
 		}
 	}, [colorTheme, theme])
 

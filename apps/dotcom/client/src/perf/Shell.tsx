@@ -5,7 +5,7 @@ import { TlaButton } from '../tla/components/TlaButton/TlaButton'
 import { TlaIcon } from '../tla/components/TlaIcon/TlaIcon'
 import { TlaSidebarWorkspaceLink } from '../tla/components/TlaSidebar/components/TlaSidebarWorkspaceLink'
 import { CopyLink, Menu, Popup, RunDetails, ThemeToggle } from './controls'
-import { machineKey, machineLabel } from './data'
+import { chartDate, machineKey, machineLabel, timestamp } from './data'
 import type { Mode } from './theme'
 import sidebar from '../tla/components/TlaSidebar/sidebar.module.css'
 
@@ -94,11 +94,13 @@ export function Shell({
 			<div className={sidebar.sidebarContent}>
 				{sections.map(({ title, items }) => (
 					<section key={title} className={sidebar.sidebarSection}>
-						<h2>{title}</h2>
+						<h2 className={sidebar.sidebarFileSectionTitle + ' tla-text_ui__medium'}>{title}</h2>
 						{items.map(([key, label]) => (
 							<button
 								key={key}
-								className={sidebar.sidebarActionButton + ' ' + sidebar.hoverable}
+								className={
+									sidebar.sidebarFileListItem + ' tla-text_ui__regular ' + sidebar.hoverable
+								}
 								data-active={selected === key}
 								aria-pressed={selected === key}
 								onClick={() => {
@@ -106,7 +108,7 @@ export function Shell({
 									setMobile(false)
 								}}
 							>
-								{label}
+								<span className={sidebar.sidebarFileListItemLabel}>{label}</span>
 							</button>
 						))}
 					</section>
@@ -117,7 +119,9 @@ export function Shell({
 				<Popup
 					title="How we measure"
 					trigger={
-						<button className={sidebar.sidebarActionButton + ' ' + sidebar.hoverable}>
+						<button
+							className={sidebar.sidebarActionButton + ' tla-text_ui__regular ' + sidebar.hoverable}
+						>
 							<TlaIcon icon="manual" />
 							How we measure
 						</button>
@@ -130,7 +134,7 @@ export function Shell({
 					</p>
 				</Popup>
 				<a
-					className={sidebar.sidebarActionButton + ' ' + sidebar.hoverable}
+					className={sidebar.sidebarActionButton + ' tla-text_ui__regular ' + sidebar.hoverable}
 					href="https://github.com/tldraw/tldraw/tree/main/apps/examples/bench"
 				>
 					<TlaIcon icon="external" />
@@ -170,7 +174,20 @@ export function Shell({
 					</Dialog.Root>
 					<strong>SDK performance</strong>
 					<TlaIcon icon="chevron-right" className="separator" />
-					<Menu name="Run" value={active.id} items={choices} onChange={onRun} />
+					<Menu
+						name="Run"
+						label={[
+							timestamp(chartDate(active)),
+							active.machine,
+							active.revision.slice(0, 8),
+							'localChanges' in active && active.localChanges && 'Local changes',
+						]
+							.filter(Boolean)
+							.join(' · ')}
+						value={active.id}
+						items={choices}
+						onChange={onRun}
+					/>
 					<div className="actions">
 						<ThemeToggle mode={mode} />
 						<RunDetails run={active} />
