@@ -88,6 +88,7 @@ export const cssRules = {
 	'text-justify': isInherited,
 	'text-shadow': isInherited,
 	'text-transform': isInherited,
+	'text-wrap-mode': isInherited,
 	visibility: isInherited,
 	'white-space': isInherited,
 	'white-space-collapse': isInherited,

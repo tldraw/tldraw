@@ -3,6 +3,7 @@ import { isDefaultStyle } from './cssRules'
 const defaultStyles = {
 	color: 'rgb(0, 0, 0)',
 	'font-weight': '400',
+	'text-wrap-mode': 'wrap',
 	'background-color': 'rgba(0, 0, 0, 0)',
 }
 
@@ -18,6 +19,7 @@ describe('isDefaultStyle', () => {
 	it.each([
 		['color', 'rgb(0, 0, 0)', 'rgb(255, 0, 0)'],
 		['font-weight', '400', '700'],
+		['text-wrap-mode', 'wrap', 'nowrap'],
 	])('keeps a default %s under an ancestor that sets another', (property, value, parentValue) => {
 		const parentStyles = { [property]: parentValue }
 		expect(isDefaultStyle(property, value, { defaultStyles, parentStyles })).toBe(false)
