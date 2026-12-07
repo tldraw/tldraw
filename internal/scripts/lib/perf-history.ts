@@ -1,6 +1,10 @@
 import { createHash } from 'node:crypto'
+import { memorySamples, stats, type MicroReport } from '../../../apps/examples/bench/micro/report'
 import {
 	caseKey,
+	type MicroDetails,
+	type MicroRun,
+	type BenchmarkRun,
 	metrics,
 	parseHistory,
 	benchmarkCases,
@@ -12,10 +16,11 @@ import {
 	type Workload,
 } from '../../shared/perf'
 
-interface Report {
+interface Metadata {
 	version: number
 	revision: string
-	dirty: string
+	historicalCommitDate?: string
+	dirty: string | boolean
 	environment: {
 		machineId?: string
 		cores?: number
@@ -23,8 +28,10 @@ interface Report {
 		cpu: string
 		chrome: string
 		os: string
-		viewport: string
+		viewport?: string
 	}
+}
+interface Report extends Metadata {
 	cases: {
 		scenario: Workload
 		size: number
@@ -46,8 +53,55 @@ function select(read: (key: Metric) => number): Values {
 	return Object.fromEntries((Object.keys(metrics) as Metric[]).map((k) => [k, read(k)])) as Values
 }
 
-export function normalize(report: Report, date: string) {
+function metadata(report: Metadata, date: string) {
 	const { machineId, cores, memory, cpu, chrome, os, viewport } = report.environment
+	return {
+		date: new Date(date).toISOString(),
+		revision: report.revision,
+		historicalCommitDate:
+			report.historicalCommitDate && new Date(report.historicalCommitDate).toISOString(),
+		machine: cpu,
+		machineId,
+		cores,
+		memory,
+		os,
+		chrome,
+		viewport: viewport ?? 'Unknown',
+	}
+}
+
+export function normalizeMicro(report: MicroReport) {
+	const repetitions = Object.values(report.cases)[0].nsPerOperation.length
+	const operations: MicroRun['operations'] = Object.create(null)
+	const details: MicroDetails = Object.create(null)
+	for (const [name, result] of Object.entries(report.cases)) {
+		const time = result.nsPerOperation
+		const memory = memorySamples(result)
+		if (time.length !== repetitions || (memory && memory.heap.length !== repetitions))
+			throw Error('Inconsistent sample counts')
+		details[name] = { time, ...memory }
+		operations[name] = {
+			operationsPerSample: result.operationsPerSample,
+			memoryOperationsPerSample: result.memory?.operationsPerSample,
+			time: stats(time),
+			...(memory && { allocated: stats(memory.allocated), heap: stats(memory.heap) }),
+		}
+	}
+	const data = {
+		...metadata(report, report.measuredAt),
+		localChanges: report.dirty,
+		repetitions,
+		operations,
+	}
+	const id = createHash('sha256')
+		.update(JSON.stringify([data, details]))
+		.digest('hex')
+	const run = { id, ...data }
+	parseHistory({ version: 1, runs: [run] }, 'sdk.json')
+	return { run, details }
+}
+
+export function normalize(report: Report, date: string) {
 	const repetitions = report.cases[0]?.samples.length
 	if (report.version !== 1 || repetitions < 5 || report.cases.length !== benchmarkCases.length)
 		throw Error('Expected a full benchmark matrix with at least five repetitions')
@@ -64,29 +118,23 @@ export function normalize(report: Report, date: string) {
 		})
 		results[key] = select((k) => median(c.samples.map((s) => s.metrics[k])))
 	}
-	const metadata = {
-		date: new Date(date).toISOString(),
-		revision: report.revision,
-		machine: cpu,
-		machineId,
-		cores,
-		memory,
-		chrome,
-		os,
-		viewport,
+	// The feed accepts older runs without resize and rotate, so check new runs here.
+	if (!benchmarkCases.every(({ key }) => key in results)) throw Error('Missing benchmark cases')
+	const data = {
+		...metadata(report, date),
 		budget: median(budgets),
 		repetitions,
 		results,
 	}
 	const id = createHash('sha256')
-		.update(JSON.stringify([metadata, details]))
+		.update(JSON.stringify([data, details]))
 		.digest('hex')
-	const run = { id, ...metadata }
+	const run = { id, ...data }
 	parseHistory({ version: 1, runs: [run] })
 	return { run, details }
 }
 
-export function append(history: History, run: Run): History {
+export function append<T extends BenchmarkRun>(history: History<T>, run: T): History<T> {
 	return {
 		version: 1,
 		runs: [...history.runs.filter((r) => r.id !== run.id), run].sort((a, b) =>

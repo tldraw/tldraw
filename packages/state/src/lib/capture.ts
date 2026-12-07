@@ -1,4 +1,5 @@
-import { attach, detach, singleton } from './helpers'
+import { GLOBAL_START_EPOCH } from './constants'
+import { attach, detach, getParentEpoch, singleton } from './helpers'
 import { isComputed } from './isComputed'
 import type { Child, Signal } from './types'
 
@@ -111,7 +112,8 @@ export function stopCapturingParents() {
 		}
 
 		child.parents.length = offset
-		child.parentEpochs.length = offset
+		if (typeof child.parentEpochs === 'number') child.parentEpochs = GLOBAL_START_EPOCH
+		else child.parentEpochs.length = offset
 	}
 
 	if (maybeRemoved) {
@@ -179,7 +181,12 @@ export function maybeCaptureParent(p: Signal<any, any>) {
 	}
 
 	child.parents[stack.offset] = p
-	child.parentEpochs[stack.offset] = p.lastChangedEpoch
+	const epochs = child.parentEpochs
+	if (typeof epochs === 'number') {
+		child.parentEpochs = stack.offset === 0 ? p.lastChangedEpoch : [epochs, p.lastChangedEpoch]
+	} else {
+		epochs[stack.offset] = p.lastChangedEpoch
+	}
 	stack.offset++
 }
 
@@ -215,7 +222,7 @@ export function whyAmIRunning() {
 function captureAncestorEpochs(child: Child, ancestorEpochs: Map<Signal<any>, number>) {
 	for (let i = 0; i < child.parents.length; i++) {
 		const parent = child.parents[i]
-		ancestorEpochs.set(parent, child.parentEpochs[i])
+		ancestorEpochs.set(parent, getParentEpoch(child, i))
 		if (isComputed(parent)) {
 			captureAncestorEpochs(parent as any, ancestorEpochs)
 		}

@@ -1,34 +1,41 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { GetObjectCommand, NoSuchKey, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
-import { parseHistory, type History } from '../shared/perf'
-import { append, normalize } from './lib/perf-history'
+import { validateReport } from '../../apps/examples/bench/micro/report'
+import { parseHistory, type BenchmarkRun, type History } from '../shared/perf'
+import { append, normalize, normalizeMicro } from './lib/perf-history'
 
 const prefix = 'perf/v1/'
-const empty: History = { version: 1, runs: [] }
+const empty: History<BenchmarkRun> = { version: 1, runs: [] }
 async function main() {
 	const [file, mode, ...extra] = process.argv.slice(2)
 	if (!file || extra.length || (mode && mode !== '--publish'))
-		throw Error('Usage: pnpm bench:feed .bench/<timestamp>/working.json [--publish]')
+		throw Error('Usage: pnpm bench:feed <report.json> [--publish]')
 	const report = JSON.parse(await readFile(file, 'utf8'))
 	const date = path.basename(path.dirname(file)).replace(/T(\d\d)-(\d\d)-(\d\d)\./, 'T$1:$2:$3.')
-	const { run, details } = normalize(report, date)
+	const indexFile = report.kind === 'micro' ? 'sdk.json' : 'history.json'
+	const { run, details } =
+		indexFile === 'sdk.json' ? normalizeMicro(validateReport(report)) : normalize(report, date)
 	const detailKey = 'runs/' + run.id + '.json'
 	if (!mode) {
 		const dir = path.resolve('.bench/public')
 		await mkdir(path.join(dir, 'runs'), { recursive: true })
-		const index = path.join(dir, 'history.json')
+		const index = path.join(dir, indexFile)
 		const previous = await readFile(index, 'utf8').catch((e) => {
 			if (e.code === 'ENOENT') return JSON.stringify(empty)
 			throw e
 		})
 		await writeFile(path.join(dir, detailKey), JSON.stringify(details))
-		await writeFile(index + '.tmp', JSON.stringify(append(parseHistory(JSON.parse(previous)), run)))
+		await writeFile(
+			index + '.tmp',
+			JSON.stringify(append(parseHistory(JSON.parse(previous), indexFile), run))
+		)
 		await rename(index + '.tmp', index)
 		process.stdout.write('Local feed: ' + index + '\n')
 		return
 	}
-	if (report.dirty !== '') throw Error('Only publish clean reference builds')
+	if (indexFile === 'sdk.json' ? report.dirty !== false : report.dirty !== '')
+		throw Error('Only publish clean reference builds')
 	const { PERF_R2_ACCESS_KEY_ID: accessKeyId, PERF_R2_SECRET_ACCESS_KEY: secretAccessKey } =
 		process.env
 	if (!accessKeyId || !secretAccessKey) throw Error('Missing benchmark R2 credentials')
@@ -37,13 +44,13 @@ async function main() {
 		endpoint: 'https://c34edc4e76350954b63adebde86d5eb1.r2.cloudflarestorage.com',
 		credentials: { accessKeyId, secretAccessKey },
 	})
-	const index = { Bucket: 'cdn', Key: prefix + 'history.json' }
+	const index = { Bucket: 'cdn', Key: prefix + indexFile }
 	const existing = await client.send(new GetObjectCommand(index)).catch((e) => {
 		if (e instanceof NoSuchKey) return undefined
 		throw e
 	})
 	const history = existing
-		? parseHistory(JSON.parse(await existing.Body!.transformToString()))
+		? parseHistory(JSON.parse(await existing.Body!.transformToString()), indexFile)
 		: empty
 	await client.send(
 		new PutObjectCommand({

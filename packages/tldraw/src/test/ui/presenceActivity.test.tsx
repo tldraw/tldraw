@@ -24,13 +24,15 @@ it('updates a peer avatar for a name change but skips cursor movements', async (
 		userName: 'Alice',
 		currentPageId: editor.getCurrentPageId(),
 	})
-	act(() => editor.store.put([peer]))
+	await act(async () => editor.store.put([peer]))
 	expect(rendered.getByText('A')).toBeTruthy()
 	onRender.mockClear()
-	act(() => editor.store.put([{ ...peer, cursor: { type: 'default', x: 10, y: 10, rotation: 0 } }]))
+	await act(async () =>
+		editor.store.put([{ ...peer, cursor: { type: 'default', x: 10, y: 10, rotation: 0 } }])
+	)
 	expect(onRender).not.toHaveBeenCalled()
 
-	act(() => editor.store.put([{ ...peer, userName: 'Bob' }]))
+	await act(async () => editor.store.put([{ ...peer, userName: 'Bob' }]))
 	expect(rendered.getByText('B')).toBeTruthy()
 })
 
