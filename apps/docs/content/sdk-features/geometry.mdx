@@ -130,6 +130,8 @@ new Polyline2d({
 
 Polylines are never filled since they don't enclose an area. Polygon2d extends Polyline2d but sets `isClosed` to true.
 
+If you subclass `Polyline2d`, use adjacent pairs in `this.vertices` to visit the segments. For a closed path, include the segment from the last vertex back to the first. If you previously overrode `segments` or the `vertices` getter, move your outline to `getVertices()` so length and hit tests use the same points. Create a new geometry when the outline changes so cached values such as bounds and length stay consistent.
+
 ### Edge2d
 
 A single line segment between two points.
