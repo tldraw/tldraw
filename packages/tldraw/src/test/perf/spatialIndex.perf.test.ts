@@ -58,7 +58,13 @@ describe.runIf(process.env.SPATIAL_BENCH)('spatial index performance', () => {
 				editor.updateShapes(
 					shapes.slice(size / 2).map(({ id, type }) => ({ id, type, x: -500, y: 0 }))
 				)
-				times.denseTopHit = measure(10, () => editor.getShapeAtPoint({ x: -450, y: 50 }))
+				const densePoint = { x: -450, y: 50 }
+				times.denseTopHit = measure(10, () => editor.getShapeAtPoint(densePoint))
+				editor.select(shapes[size - 1].id)
+				times.denseOneSelected = measure(10, () => editor.getSelectedShapeAtPoint(densePoint))
+				editor.selectAll()
+				times.denseAllSelected = measure(10, () => editor.getSelectedShapeAtPoint(densePoint))
+				times.sparseAllSelected = measure(1, () => editor.getSelectedShapeAtPoint(point(0)))
 				process.stdout.write(JSON.stringify({ size, ...times }) + '\n')
 			} finally {
 				editor.dispose()
