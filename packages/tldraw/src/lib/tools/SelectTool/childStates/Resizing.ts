@@ -4,6 +4,7 @@ import {
 	SelectionCorner,
 	SelectionEdge,
 	StateNode,
+	TLDraft,
 	TLPointerEventInfo,
 	TLShape,
 	TLShapeId,
@@ -42,6 +43,9 @@ export class Resizing extends StateNode {
 
 	markId = ''
 
+	// Null while creating: the creating tool owns the mark, and the shape was made before it
+	private draft: TLDraft | null = null
+
 	// A switch to detect when the user is holding ctrl
 	private didHoldCommand = false
 
@@ -64,6 +68,7 @@ export class Resizing extends StateNode {
 		this.didHoldCommand = false
 		this.didFinish = false
 		this.markId = ''
+		this.draft = null
 
 		if (typeof info.onInteractionEnd === 'string') {
 			this.parent.setCurrentToolIdMask(info.onInteractionEnd)
@@ -92,7 +97,8 @@ export class Resizing extends StateNode {
 				}
 			}
 		} else {
-			this.markId = this.editor.markHistoryStoppingPoint('starting resizing')
+			this.draft = this.editor.startDraft('starting resizing')
+			this.markId = this.draft.markId
 		}
 
 		if (isCreating) {
@@ -150,7 +156,11 @@ export class Resizing extends StateNode {
 			}
 		})
 
-		this.editor.bailToMark(this.markId)
+		if (this.draft) {
+			this.draft.cancel()
+		} else {
+			this.editor.bailToMark(this.markId)
+		}
 
 		const { onInteractionEnd } = this.info
 		if (onInteractionEnd) {
@@ -170,6 +180,7 @@ export class Resizing extends StateNode {
 		kickoutOccludedShapes(this.editor, this.snapshot.selectedShapeIds)
 
 		this.handleResizeEnd()
+		this.draft?.commit()
 
 		if (this.info.isCreating && this.info.onCreate) {
 			this.info.onCreate?.(this.editor.getOnlySelectedShape())
@@ -575,6 +586,10 @@ export class Resizing extends StateNode {
 	}
 
 	override onExit() {
+		// Left without complete() or cancel(): keep the changes as main does, but only if the
+		// check accepts them
+		this.draft?.commit()
+		this.draft = null
 		this.changeTracker.stop()
 		this.parent.setCurrentToolIdMask(undefined)
 		this.editor.setCursor({ type: 'default', rotation: 0 })

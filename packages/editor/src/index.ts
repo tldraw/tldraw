@@ -274,6 +274,7 @@ export {
 	type TLUrlExternalContent,
 } from './lib/editor/types/external-content'
 export {
+	type TLDraft,
 	type TLHistoryBatchOptions,
 	type TLHistoryDiff,
 	type TLHistoryEntry,

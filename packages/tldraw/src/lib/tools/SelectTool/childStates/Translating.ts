@@ -8,6 +8,7 @@ import {
 	TLNoteShape,
 	TLPointerEventInfo,
 	TLShape,
+	TLDraft,
 	TLShapePartial,
 	TLTickEventInfo,
 	Vec,
@@ -44,6 +45,9 @@ export class Translating extends StateNode {
 	snapshot: TranslatingSnapshot = {} as any
 
 	markId = ''
+
+	// Null while creating: the creating tool owns the mark, and the shape was made before it
+	private draft: TLDraft | null = null
 
 	isCloning = false
 	isCreating = false
@@ -82,7 +86,7 @@ export class Translating extends StateNode {
 				}
 			}
 		} else {
-			this.markId = this.editor.markHistoryStoppingPoint('translating')
+			this.startDraft('translating')
 		}
 
 		this.onCreate = onCreate
@@ -110,6 +114,10 @@ export class Translating extends StateNode {
 	}
 
 	override onExit() {
+		// Left without complete() or cancel(), e.g. by a tool shortcut mid-drag: keep the changes
+		// as main does, but only if the check accepts them
+		this.draft?.commit()
+		this.draft = null
 		this.changeTracker.stop()
 		this.parent.setCurrentToolIdMask(undefined)
 		this.selectionSnapshot = {} as any
@@ -170,7 +178,7 @@ export class Translating extends StateNode {
 
 		this.isCloning = true
 		this.reset()
-		this.markId = this.editor.markHistoryStoppingPoint('translate cloning')
+		this.startDraft('translate cloning')
 
 		this.editor.duplicateShapes(Array.from(this.editor.getSelectedShapeIds()))
 
@@ -188,14 +196,24 @@ export class Translating extends StateNode {
 		this.snapshot = this.selectionSnapshot
 		this.changeTracker.setTrackedShapeIds(this.snapshot.shapeSnapshots.map((s) => s.shape.id))
 		this.reset()
-		this.markId = this.editor.markHistoryStoppingPoint('translate')
+		this.startDraft('translate')
 		// Same as in startCloning: the manager is still tracking the (now deleted) clones
 		this.dragAndDropManager.clear()
 		this.updateShapes()
 	}
 
+	private startDraft(name: string) {
+		this.draft = this.editor.startDraft(name)
+		this.markId = this.draft.markId
+	}
+
 	reset() {
-		this.editor.bailToMark(this.markId)
+		if (this.draft) {
+			this.draft.cancel()
+			this.draft = null
+		} else {
+			this.editor.bailToMark(this.markId)
+		}
 		// Bailing restores the shapes to their snapshot positions, so any
 		// previously applied drag offset no longer reflects the current shapes,
 		// and the bail itself isn't an external change to react to.
@@ -211,6 +229,8 @@ export class Translating extends StateNode {
 			this.editor,
 			this.snapshot.movingShapes.map((s) => s.id)
 		)
+		this.draft?.commit()
+		this.draft = null
 
 		const { onInteractionEnd } = this.info
 		if (onInteractionEnd) {

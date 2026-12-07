@@ -10,6 +10,7 @@ import {
 import {
 	ComputedCache,
 	RecordType,
+	RecordsDiff,
 	StoreSideEffects,
 	StoreSnapshot,
 	UnknownRecord,
@@ -199,7 +200,7 @@ import { TLContent } from './types/clipboard-types'
 import { TLEventMap } from './types/emit-types'
 import { TLEventInfo, TLPointerEventInfo } from './types/event-types'
 import { TLExternalAsset, TLExternalContent } from './types/external-content'
-import { TLHistoryBatchOptions } from './types/history-types'
+import { TLDraft, TLHistoryBatchOptions } from './types/history-types'
 import {
 	OptionalKeys,
 	RequiredKeys,
@@ -1782,6 +1783,114 @@ export class Editor extends EventEmitter<TLEventMap> {
 	bailToMark(id: string): this {
 		this.history.bailToMark(id)
 		return this
+	}
+
+	// Stands in for `onBeforeCommit` from the permissions stack.
+	private _draftCheck: ((diff: RecordsDiff<TLRecord>) => boolean) | null = null
+
+	/** @internal */
+	_setDraftCheck(check: ((diff: RecordsDiff<TLRecord>) => boolean) | null): void {
+		this._draftCheck = check
+	}
+
+	private _openDraft = atom<{ markId: string; stopListening(): void } | null>('openDraft', null)
+	private _isDraftRejected = atom('isDraftRejected', false)
+
+	/**
+	 * Whether a draft is open. See {@link Editor.startDraft}.
+	 *
+	 * @public
+	 */
+	@computed getIsDrafting(): boolean {
+		return this._openDraft.get() !== null
+	}
+
+	/**
+	 * Whether the open draft would be rejected if it were committed now. Use it to preview a
+	 * drop that will fail. False when no draft is open.
+	 *
+	 * @public
+	 */
+	getIsDraftRejected(): boolean {
+		return this._isDraftRejected.get()
+	}
+
+	private _checkDraftDiff(markId: string) {
+		const diff = this.history.getDiffSinceMark(markId)
+		// The mark is gone, e.g. the draft's changes were undone from outside the draft
+		if (!diff) return null
+		const documentDiff = this.store.filterChangesByScope(diff, 'document')
+		if (!documentDiff || !this._draftCheck) return true
+		return this._draftCheck(documentDiff)
+	}
+
+	/**
+	 * Start a draft: an interaction whose changes go to the store as usual, but are checked as a
+	 * whole when the draft is committed. While the draft is open, {@link Editor.getIsDraftRejected}
+	 * says whether a commit would be rejected. A rejected commit rewinds every change since the
+	 * draft started, so the interaction can do odd things mid-way and only its end result counts.
+	 *
+	 * The draft starts with a history mark, which the tool can use like the mark from
+	 * {@link Editor.markHistoryStoppingPoint}. Only one draft can be open at a time.
+	 *
+	 * @example
+	 * ```ts
+	 * const draft = editor.startDraft('translating')
+	 * // ... move shapes on each pointer move
+	 * if (!draft.commit()) {
+	 * 	// the shapes are back where they started
+	 * }
+	 * ```
+	 *
+	 * @param name - The name of the draft's history mark.
+	 * @public
+	 */
+	startDraft(name = 'draft'): TLDraft {
+		if (this._openDraft.get()) {
+			throw Error('A draft is already open. Commit or cancel it before starting another.')
+		}
+		const markId = this.markHistoryStoppingPoint(name)
+		const stopListening = this.store.onBeforeCommit((changes) => {
+			if (this._openDraft.get()?.markId !== markId) return
+			if (!this.store.filterChangesByScope(changes, 'document')) return
+			const result = this._checkDraftDiff(markId)
+			if (result === null) {
+				close()
+				return
+			}
+			this._isDraftRejected.set(!result)
+		})
+		const open = { markId, stopListening }
+		const close = () => {
+			if (this._openDraft.get() !== open) return false
+			open.stopListening()
+			transact(() => {
+				this._openDraft.set(null)
+				this._isDraftRejected.set(false)
+			})
+			return true
+		}
+		this._openDraft.set(open)
+		this._isDraftRejected.set(false)
+
+		return {
+			markId,
+			commit: () => {
+				if (this._openDraft.get() !== open) return false
+				const result = this._checkDraftDiff(markId)
+				close()
+				if (result === false) {
+					this.bailToMark(markId)
+					this.emit('draft-rejected')
+					return false
+				}
+				return true
+			},
+			cancel: () => {
+				if (!close()) return
+				this.bailToMark(markId)
+			},
+		}
 	}
 
 	private _shouldIgnoreShapeLock = false

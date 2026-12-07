@@ -1358,6 +1358,8 @@ export class Editor extends EventEmitter<TLEventMap> {
     getInitialMetaForShape(_shape: TLShape): JsonObject;
     getInitialZoom(): number;
     getInstanceState(): TLInstance;
+    getIsDrafting(): boolean;
+    getIsDraftRejected(): boolean;
     // (undocumented)
     getIsFocused(): boolean;
     getIsMounted(): boolean;
@@ -1615,6 +1617,8 @@ export class Editor extends EventEmitter<TLEventMap> {
     setCurrentTheme(id: TLThemeId): this;
     setCurrentTool(id: string, info?: {}): this;
     setCursor(cursor: Partial<TLCursor>): this;
+    // @internal (undocumented)
+    _setDraftCheck(check: ((diff: RecordsDiff<TLRecord>) => boolean) | null): void;
     setEditingShape(shape: null | TLShape | TLShapeId): this;
     setErasingShapes(shapes: TLShape[] | TLShapeId[]): this;
     setFocusedGroup(shape: null | TLGroupShape | TLShapeId): this;
@@ -1641,6 +1645,7 @@ export class Editor extends EventEmitter<TLEventMap> {
     readonly snaps: SnapManager;
     squashToMark(markId: string): this;
     stackShapes(shapes: TLShape[] | TLShapeId[], operation: 'horizontal' | 'vertical', gap?: number): this;
+    startDraft(name?: string): TLDraft;
     startFollowingUser(userId: TLUserId): this;
     stopCameraAnimation(): this;
     stopFollowingUser(): this;
@@ -2233,6 +2238,8 @@ export class HistoryManager<R extends UnknownRecord> {
     };
     // (undocumented)
     readonly dispose: () => void;
+    // @internal
+    getDiffSinceMark(id: string): null | RecordsDiff<R>;
     // @internal (undocumented)
     getMarkIdMatching(idSubstring: string): null | string;
     // (undocumented)
@@ -3762,6 +3769,13 @@ export interface TLDeepLinkOptions {
     param?: string;
 }
 
+// @public
+export interface TLDraft {
+    cancel(): void;
+    commit(): boolean;
+    readonly markId: string;
+}
+
 // @public (undocumented)
 export interface TLDragShapesInInfo {
     // (undocumented)
@@ -4175,6 +4189,8 @@ export interface TLEventMap {
     'created-shapes': [TLRecord[]];
     // (undocumented)
     'deleted-shapes': [TLShapeId[]];
+    // (undocumented)
+    'draft-rejected': [];
     // (undocumented)
     'edited-shapes': [TLRecord[]];
     // (undocumented)

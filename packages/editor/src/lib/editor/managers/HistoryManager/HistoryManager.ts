@@ -4,6 +4,7 @@ import {
 	isRecordsDiffEmpty,
 	RecordsDiff,
 	reverseRecordsDiff,
+	squashRecordDiffs,
 	squashRecordDiffsMutable,
 	Store,
 	UnknownRecord,
@@ -300,6 +301,25 @@ export class HistoryManager<R extends UnknownRecord> {
 		return this
 	}
 
+	/**
+	 * Everything recorded since the mark, squashed into one diff, or null if the mark is not on
+	 * the undo stack.
+	 *
+	 * @internal
+	 */
+	getDiffSinceMark(id: string): RecordsDiff<R> | null {
+		const diffs: RecordsDiff<R>[] = []
+		let top = this.stacks.get().undos
+		while (top.head && !(top.head.type === 'stop' && top.head.id === id)) {
+			if (top.head.type === 'diff') diffs.push(top.head.diff)
+			top = top.tail
+		}
+		if (!top.head) return null
+		diffs.reverse()
+		diffs.push(this.pendingDiff.peek())
+		return squashRecordDiffs(diffs)
+	}
+
 	/** @internal */
 	_mark(id: string) {
 		transact(() => {
@@ -356,6 +376,10 @@ class PendingDiff<R extends UnknownRecord> {
 		this.replace(createEmptyRecordsDiff<R>(), false)
 		this.isEmptyAtom.set(true)
 		return diff
+	}
+
+	peek(): RecordsDiff<R> {
+		return this.diff
 	}
 
 	restore(diff: RecordsDiff<R>) {
