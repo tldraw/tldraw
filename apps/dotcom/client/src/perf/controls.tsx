@@ -17,11 +17,13 @@ import sidebar from '../tla/components/TlaSidebar/sidebar.module.css'
 
 export function Menu({
 	name,
+	label,
 	value,
 	items,
 	onChange,
 }: {
 	name: string
+	label?: string
 	value: string
 	items: [string, string][]
 	onChange(value: string): void
@@ -30,7 +32,7 @@ export function Menu({
 		<TlaMenuSelect
 			id={useId()}
 			aria-label={name}
-			label={items.find(([id]) => id === value)?.[1] ?? name}
+			label={label ?? items.find(([id]) => id === value)?.[1] ?? name}
 			value={value || 'none'}
 			options={items.map(([id, label]) => ({ value: id || 'none', label }))}
 			onChange={(id) => onChange(id === 'none' ? '' : id)}

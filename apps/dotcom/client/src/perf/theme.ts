@@ -1,6 +1,9 @@
 import { getFromLocalStorage, setInLocalStorage } from '@tldraw/utils'
 import { useEffect, useSyncExternalStore } from 'react'
 import { useIsDark } from '../tla/hooks/useIsDark'
+import { uiThemeColors } from '../tla/hooks/useUITheme'
+import { UI_THEMES } from '../tla/themes/ui-themes'
+import { getLocalSessionState } from '../tla/utils/local-session-state'
 
 export type Mode = 'light' | 'dark'
 // Kept apart from the app session so flipping the dashboard doesn't change the editor's theme.
@@ -25,6 +28,14 @@ export function toggleMode(current: Mode) {
 export function useMode(): Mode {
 	const app = useIsDark() ? 'dark' : 'light'
 	const mode = useSyncExternalStore(subscribe, override) ?? app
+	useEffect(() => {
+		const { colorTheme } = getLocalSessionState()
+		const theme = UI_THEMES.find((entry) => entry.id === colorTheme)
+		if (!theme) return
+		const colors = uiThemeColors(theme[mode])
+		colors.apply(document.body)
+		return () => colors.clear(document.body)
+	}, [mode])
 	useEffect(() => {
 		// theme-init.js paints the root from the app's theme before React loads, and
 		// globals.css falls back to the OS scheme unless data-theme matches.
