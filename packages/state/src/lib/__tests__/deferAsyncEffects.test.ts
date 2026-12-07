@@ -154,99 +154,88 @@ describe('deferAsyncEffects (AT)', () => {
 		expect(b.get()).toBe(0)
 	})
 
-	it('[AT4] nested async transactions join the outer one', async () => {
+	it('[AT4] nested writes notify observers only when the outer transaction commits', async () => {
 		const a = atom('', 0)
-
+		const seen: number[] = []
+		const stop = react('', () => {
+			seen.push(a.get())
+		})
 		await deferAsyncEffects(async () => {
 			a.set(1)
 			await deferAsyncEffects(async () => {
 				a.set(2)
 			})
 			expect(a.get()).toBe(2)
+			expect(seen).toEqual([0])
 		})
-		expect(a.get()).toBe(2)
+		expect(seen).toEqual([0, 2])
+		stop()
 	})
 
-	it('[AT4] concurrent async transactions are merged', async () => {
+	it('[AT4] overlapping transactions share writes and defer effects until both finish', async () => {
 		const a = atom('', 0)
-		const b = atom('', 0)
-		const results: number[] = []
-
-		const tx1 = deferAsyncEffects(async () => {
+		const seen: number[] = []
+		const stop = react('', () => {
+			seen.push(a.get())
+		})
+		const release = promiseWithResolve()
+		const first = deferAsyncEffects(async () => {
 			a.set(1)
-			await sleep(10)
-			results.push(a.get())
-			return 'tx1'
+			await release
+			return a.get()
 		})
-
-		const tx2 = deferAsyncEffects(async () => {
-			b.set(2)
-			await sleep(5)
-			results.push(b.get())
-			return 'tx2'
+		const second = deferAsyncEffects(async () => {
+			expect(a.get()).toBe(1)
+			a.set(2)
+			return 'second'
 		})
-
-		const [result1, result2] = await Promise.all([tx1, tx2])
-
-		expect(result1).toBe('tx1')
-		expect(result2).toBe('tx2')
-		expect(a.get()).toBe(1)
-		expect(b.get()).toBe(2)
-		expect(results).toEqual([2, 1])
+		expect(await second).toBe('second')
+		expect(seen).toEqual([0])
+		release.resolve(undefined)
+		expect(await first).toBe(2)
+		expect(seen).toEqual([0, 2])
+		stop()
 	})
 
-	it('[AT4] overlapping transactions leak state to each other but group their effects', async () => {
+	it('[AT4] a nested transaction can outlive its caller without flushing effects early', async () => {
 		const a = atom('', 0)
-
-		let txp = null
-
-		const p = deferAsyncEffects(async () => {
+		const seen: number[] = []
+		const stop = react('', () => {
+			seen.push(a.get())
+		})
+		const release = promiseWithResolve()
+		let inner!: Promise<void>
+		await deferAsyncEffects(async () => {
 			a.set(1)
-			const x = promiseWithResolve()
-			txp = deferAsyncEffects(async () => {
+			inner = deferAsyncEffects(async () => {
 				a.set(2)
-				x.resolve(null)
-				await sleep(10)
+				await release
 				a.set(3)
-				return 'inner'
 			})
-			await x
-			// inner transactions leak, this can't be avoided without AsyncContext
-			// but at least we can group effects.
 			expect(a.get()).toBe(2)
-			return 'outer'
 		})
-
-		await expect(p).resolves.toBe('outer')
-		await expect(txp).resolves.toBe('inner')
-		expect(a.get()).toBe(3)
+		expect(seen).toEqual([0])
+		release.resolve(undefined)
+		await inner
+		expect(seen).toEqual([0, 3])
+		stop()
 	})
 
-	it('[AT5] waits for the reaction phase to finish if kicked off during a reaction', async () => {
+	it('[AT5] enters the async callback after the triggering reaction returns', async () => {
 		const a = atom('', 0)
-		const b = atom('', 0)
-
-		let txp: any = null
-
-		react('', () => {
-			a.get()
-			txp = deferAsyncEffects(async () => {
-				await sleep(1)
-				b.set(a.get() + 1)
+		const events: string[] = []
+		let pending!: Promise<void>
+		const stop = react('', () => {
+			if (a.get() === 0) return
+			pending = deferAsyncEffects(async () => {
+				events.push('entered')
 			})
+			events.push('reaction finished')
 		})
-
-		await txp
-
-		expect(a.get()).toBe(0)
-		expect(b.get()).toBe(1)
-
 		a.set(1)
-
-		await txp
-
-		expect(a.get()).toBe(1)
-		expect(b.get()).toBe(2)
+		await pending
+		expect(events).toEqual(['reaction finished', 'entered'])
+		stop()
 	})
 
 	it('[AT6] resolves to the return value of the function', async () => {
