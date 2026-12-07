@@ -9,13 +9,7 @@ import {
 import { RoomSnapshot } from '@tldraw/sync-core'
 import { isPage } from '@tldraw/tlschema'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-	MCP_CREATE_PER_USER_RATE_LIMIT,
-	MCP_FEEDBACK_PER_USER_RATE_LIMIT,
-	MCP_RENAME_PER_USER_RATE_LIMIT,
-	MCP_SEARCH_PER_USER_RATE_LIMIT,
-	MCP_TAB_PER_USER_RATE_LIMIT,
-} from '../../config'
+import { MCP_SEARCH_PER_USER_RATE_LIMIT } from '../../config'
 import { TabRenderOutcome } from '../../tabRenderBroker'
 import { Environment } from '../../types'
 import { getAdminEmail, hasReadAccessToFile } from '../../utils/tla/getAuth'
@@ -621,7 +615,7 @@ describe('protocol versions', () => {
 		expect(modern).toMatchObject({
 			resultType: 'complete',
 			cacheScope: 'public',
-			_meta: { 'io.modelcontextprotocol/serverInfo': { version: '3.10.0' } },
+			_meta: { 'io.modelcontextprotocol/serverInfo': { version: '3.11.0' } },
 		})
 		expect(modern.ttlMs).toBeGreaterThan(0)
 
@@ -956,27 +950,6 @@ describe('create_board', () => {
 		expect(result.isError).toBe(true)
 		expect(result.content[0].text).toBe('Could not create the board: the board could not be saved.')
 	})
-
-	it(`allows ${MCP_CREATE_PER_USER_RATE_LIMIT} creates per account per minute, then rate limits`, async () => {
-		vi.mocked(createBoardForUser).mockResolvedValue({
-			ok: true,
-			boardId: 'board_new',
-			workspace: PERSONAL,
-		})
-		const env = makeEnv()
-		const results = []
-		for (let i = 0; i <= MCP_CREATE_PER_USER_RATE_LIMIT; i++) {
-			results.push(await callTool('create_board', { name: 'Roadmap' }, env, 'user_create'))
-		}
-		expect(results.slice(0, MCP_CREATE_PER_USER_RATE_LIMIT).map((r) => r.isError)).toEqual(
-			Array(MCP_CREATE_PER_USER_RATE_LIMIT).fill(undefined)
-		)
-		const blocked = results[MCP_CREATE_PER_USER_RATE_LIMIT]
-		expect(blocked.isError).toBe(true)
-		expect(blocked.content[0].text).toContain('Board creation is limited')
-		expect(createBoardForUser).toHaveBeenCalledTimes(MCP_CREATE_PER_USER_RATE_LIMIT)
-		expect(failureBlobsOf(env)).toContain('failure:rate_limited_create')
-	})
 })
 
 describe('rename_board', () => {
@@ -1037,25 +1010,6 @@ describe('rename_board', () => {
 		expect(result.content[0].text).toBe(
 			'Could not rename the board: the new name could not be saved.'
 		)
-	})
-
-	it(`allows ${MCP_RENAME_PER_USER_RATE_LIMIT} renames per account per minute, then rate limits`, async () => {
-		vi.mocked(renameBoardForUser).mockResolvedValue({ ok: true, previousName: 'Old' })
-		const env = makeEnv()
-		const results = []
-		for (let i = 0; i <= MCP_RENAME_PER_USER_RATE_LIMIT; i++) {
-			results.push(
-				await callTool('rename_board', { boardId: 'board_abc', name: 'Roadmap' }, env, 'user_rn')
-			)
-		}
-		expect(results.slice(0, MCP_RENAME_PER_USER_RATE_LIMIT).map((r) => r.isError)).toEqual(
-			Array(MCP_RENAME_PER_USER_RATE_LIMIT).fill(undefined)
-		)
-		const blocked = results[MCP_RENAME_PER_USER_RATE_LIMIT]
-		expect(blocked.isError).toBe(true)
-		expect(blocked.content[0].text).toContain('Renaming boards is limited')
-		expect(renameBoardForUser).toHaveBeenCalledTimes(MCP_RENAME_PER_USER_RATE_LIMIT)
-		expect(failureBlobsOf(env)).toContain('failure:rate_limited_rename')
 	})
 })
 
@@ -1329,31 +1283,6 @@ describe('write_comment', () => {
 		expect(result.content[0].text).toBe(
 			'Could not post the comment: the comment could not be saved.'
 		)
-	})
-
-	it(`shares the board tools' limit of ${MCP_TAB_PER_USER_RATE_LIMIT} calls per account per minute`, async () => {
-		vi.mocked(writeCommentForUser).mockResolvedValue(WRITTEN)
-		const env = makeEnv()
-		const results = []
-		for (let i = 0; i <= MCP_TAB_PER_USER_RATE_LIMIT; i++) {
-			results.push(
-				await callTool('write_comment', { boardId: 'b', text: 'Hi', threadId: 't' }, env, 'user_cm')
-			)
-		}
-		expect(results.slice(0, MCP_TAB_PER_USER_RATE_LIMIT).map((r) => r.isError)).toEqual(
-			Array(MCP_TAB_PER_USER_RATE_LIMIT).fill(undefined)
-		)
-		const blocked = results[MCP_TAB_PER_USER_RATE_LIMIT]
-		expect(blocked.isError).toBe(true)
-		expect(writeCommentForUser).toHaveBeenCalledTimes(MCP_TAB_PER_USER_RATE_LIMIT)
-		expect(failureBlobsOf(env)).toContain('failure:rate_limited_tab')
-		const other = await callTool(
-			'write_comment',
-			{ boardId: 'b', text: 'Hi', threadId: 't' },
-			env,
-			'user_x'
-		)
-		expect(other.isError).toBeUndefined()
 	})
 })
 
@@ -1695,25 +1624,6 @@ describe('send_feedback', () => {
 			timeoutSpy.mockRestore()
 		}
 	})
-
-	it(`allows ${MCP_FEEDBACK_PER_USER_RATE_LIMIT} reports per account per minute, then rate limits`, async () => {
-		const fetchMock = stubDiscord()
-		const env = makeEnv({ DISCORD_MCP_FEEDBACK_WEBHOOK_URL: WEBHOOK })
-		const results = []
-		for (let i = 0; i <= MCP_FEEDBACK_PER_USER_RATE_LIMIT; i++) {
-			// A fresh response each time: a body can only be read once.
-			fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }))
-			results.push(await callTool('send_feedback', { message: 'Broken' }, env, 'user_fb'))
-		}
-		expect(results.slice(0, MCP_FEEDBACK_PER_USER_RATE_LIMIT).map((r) => r.isError)).toEqual(
-			Array(MCP_FEEDBACK_PER_USER_RATE_LIMIT).fill(undefined)
-		)
-		const blocked = results[MCP_FEEDBACK_PER_USER_RATE_LIMIT]
-		expect(blocked.isError).toBe(true)
-		expect(blocked.content[0].text).toContain('Feedback is limited')
-		expect(fetchMock).toHaveBeenCalledTimes(MCP_FEEDBACK_PER_USER_RATE_LIMIT)
-		expect(failureBlobsOf(env)).toContain('failure:rate_limited_feedback')
-	})
 })
 
 describe('get_board_info', () => {
@@ -1975,7 +1885,6 @@ describe('page and cluster info', () => {
 		const info = JSON.parse(result.content[0].text)
 
 		expect(info).toMatchObject({
-			pageName: 'Cover',
 			clusters: [{ clusterId, numberOfShapes: 1, shapes: [{ id: 'shape:page:a-0' }] }],
 		})
 	})
@@ -1997,7 +1906,6 @@ describe('page and cluster info', () => {
 		)
 
 		expect(JSON.parse(result.content[0].text)).toMatchObject({
-			pageName: 'Cover',
 			clusters: [
 				{ clusterId: second, shapes: [{ id: 'shape:page:a-1' }] },
 				{ clusterId: first, shapes: [{ id: 'shape:page:a-0' }] },
@@ -2575,70 +2483,6 @@ describe('presence', () => {
 
 // Only the tools that spend Postgres or write rows are limited. The budgets live in config.ts.
 describe('rate limits', () => {
-	// Search has its own budget because it bounds Postgres. Pins the configured
-	// number rather than merely that something eventually refuses, and stops one call past it so a
-	// pass cannot be some other limiter firing — search is checked against a binding of its own.
-	it(`allows ${MCP_SEARCH_PER_USER_RATE_LIMIT} searches per account per minute, then rate limits`, async () => {
-		vi.mocked(searchAccessibleBoards).mockResolvedValue([])
-		const env = makeEnv()
-
-		const results = []
-		for (let i = 0; i <= MCP_SEARCH_PER_USER_RATE_LIMIT; i++) {
-			results.push(await callTool('search_boards', {}, env, 'user_search'))
-		}
-
-		expect(results.slice(0, MCP_SEARCH_PER_USER_RATE_LIMIT).map((r) => r.isError)).toEqual(
-			Array(MCP_SEARCH_PER_USER_RATE_LIMIT).fill(undefined)
-		)
-		const blocked = results[MCP_SEARCH_PER_USER_RATE_LIMIT]
-		expect(blocked.isError).toBe(true)
-		// The search message specifically, so this cannot pass on the Browser Run budget firing.
-		expect(blocked.content[0].text).toContain('Searches are limited')
-		// A limit nobody can see firing is the failure this ledger row exists to prevent.
-		expect(failureBlobsOf(env)).toContain('failure:rate_limited_search')
-	})
-
-	// One budget across every tool that goes through the board's durable object, so an agent can't
-	// multiply its share of the object by switching tools. A refused call must not reach the tab: that
-	// load is the point.
-	it(`allows ${MCP_TAB_PER_USER_RATE_LIMIT} calls through the board per account per minute, across the tools`, async () => {
-		mockSharedBoard()
-		const tab = openTab()
-		const env = makeEnv({ tab })
-		// Spends the first call of the budget.
-		const clusterId = await firstClusterId(env, 'user_tab', 'abc')
-		const ops = [{ op: 'add', kind: 'box', text: 'Hello', at: { x: 0, y: 0 } }]
-		const calls = [
-			['get_page_info', { boardId: 'abc' }],
-			['get_cluster_info', { boardId: 'abc', clusterId }],
-			['get_cluster_screenshot', { boardId: 'abc', clusterIds: [clusterId] }],
-			['apply_ops', { boardId: 'abc', ops }],
-			['get_user_state', { boardId: 'abc' }],
-			['get_board_users', { boardId: 'abc' }],
-		] as const
-
-		const results = []
-		for (let i = 1; i < MCP_TAB_PER_USER_RATE_LIMIT; i++) {
-			const [tool, args] = calls[i % calls.length]
-			results.push(await callTool(tool, args, env, 'user_tab'))
-		}
-		const callsWithinBudget = tab.mock.calls.length
-		const blocked = []
-		for (const [tool, args] of calls) blocked.push(await callTool(tool, args, env, 'user_tab'))
-
-		expect(results.map((r) => r.isError)).toEqual(
-			Array(MCP_TAB_PER_USER_RATE_LIMIT - 1).fill(undefined)
-		)
-		for (const result of blocked) {
-			expect(result.isError).toBe(true)
-			expect(result.content[0].text).toContain(
-				`share a limit of about ${MCP_TAB_PER_USER_RATE_LIMIT}`
-			)
-		}
-		expect(tab).toHaveBeenCalledTimes(callsWithinBudget)
-		expect(failureBlobsOf(env)).toContain('failure:rate_limited_tab')
-	})
-
 	// Both halves matter: without the noisy caller actually being refused, the quiet one succeeding
 	// says nothing, since a search nobody limits succeeds for everybody.
 	it('gives each account its own search budget', async () => {

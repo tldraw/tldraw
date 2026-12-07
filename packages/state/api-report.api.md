@@ -44,7 +44,7 @@ export interface Child {
     isActivelyListening: boolean;
     lastTraversedEpoch: number;
     readonly name: string;
-    readonly parentEpochs: number[];
+    parentEpochs: number | number[];
     readonly parents: Signal<any, any>[];
     readonly parentSet: ArraySet<Signal<any, any>>;
 }
@@ -53,7 +53,7 @@ export interface Child {
 export interface Computed<Value, Diff = unknown> extends Signal<Value, Diff> {
     readonly isActivelyListening: boolean;
     // @internal (undocumented)
-    readonly parentEpochs: number[];
+    readonly parentEpochs: number | number[];
     // @internal (undocumented)
     readonly parents: Signal<any, any>[];
     // @internal (undocumented)
@@ -105,7 +105,7 @@ export interface EffectScheduler<Result> {
     // (undocumented)
     readonly name: string;
     // @internal (undocumented)
-    readonly parentEpochs: number[];
+    readonly parentEpochs: number | number[];
     // @internal (undocumented)
     readonly parents: Signal<any, any>[];
     // @internal (undocumented)

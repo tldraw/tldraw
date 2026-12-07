@@ -348,7 +348,7 @@
     "translation": "नयाँ फाइल"
   },
   "68240daa8f": {
-    "translation": "<name>{a}</name>, <name>{b}</name> र {count, plural, one {# other} other {# others}} ले प्रतिक्रिया जनाए"
+    "translation": "<name>{a}</name>, <name>{b}</name> र {count, plural, one {अन्य # जना} other {अन्य # जना}}ले प्रतिक्रिया दिनुभयो"
   },
   "6832ac5936": {
     "translation": "आफ्नो इमेल ठेगाना प्रविष्ट गर्नुहोस्।"
@@ -492,7 +492,7 @@
     "translation": "तपाईं पहिले नै यो कार्यस्थानको सदस्य हुनुहुन्छ।"
   },
   "887479cb61": {
-    "translation": "<name>{author}</name> र {count, plural, one {# other} other {# others}} ले प्रतिक्रिया जनाए"
+    "translation": "<name>{author}</name> र {count, plural, one {अन्य # जना} other {अन्य # जना}}ले प्रतिक्रिया दिनुभयो"
   },
   "88bf6ab42c": {
     "translation": "यो निमन्त्रणा लिङ्कको म्याद सकिएको छ।"

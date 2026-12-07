@@ -18,6 +18,7 @@ import { nicelog } from '../../../../internal/scripts/lib/nicelog'
 import { csp, thumbnailRenderCsp } from '../src/utils/csp'
 import { reportBundleSize } from './measure-bundle-size'
 import { getMultiplayerServerURL } from './multiplayer-server-url'
+import { perfCdn, perfDataPattern } from './perf-data'
 import { Config } from './vercel-output-config'
 
 const commonSecurityHeaders = {
@@ -301,6 +302,7 @@ async function build() {
 						dest: '/index.html',
 						headers: { ...commonSecurityHeaders, Link: agentDiscoveryLinkHeader },
 					},
+					{ src: perfDataPattern, dest: perfCdn + '$1.json' },
 					// The render page's own entry (see pages/thumbnail-render.tsx), rewritten so the URL
 					// the sync-worker renders never moves. Must come before the SPA fallback below,
 					// which would otherwise answer with index.html.

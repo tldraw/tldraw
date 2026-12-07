@@ -29,10 +29,8 @@ const REMOVE = [
 	'apps/dotcom/client/public/tla/locales-compiled',
 	'packages/assets/translations',
 	'internal/i18n/translation-state.json',
-	// These quote translations: the Lokalise fix list, examples in skill docs and test fixtures,
+	// These quote translations: examples in skill docs and test fixtures,
 	// an e2e test that matches French UI text, and an SDK example with Spanish overrides.
-	'internal/scripts/i18n-fix-strings.ts',
-	'skills/review-translations',
 	'skills/translate/references/dispositions.md',
 	'skills/translate/scripts/pipeline.test.mjs',
 	'skills/translate/scripts/translation-state.test.mjs',

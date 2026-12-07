@@ -14,6 +14,20 @@ beforeEach(() => {
 	editor.createShapes(createDefaultShapes())
 })
 
+afterEach(() => {
+	editor.dispose()
+})
+
+it('updates ancestor membership when the selection changes and when undo restores it', () => {
+	editor.select(ids.box2)
+	expect(editor.isAncestorSelected(ids.ellipse1)).toBe(true)
+	editor.markHistoryStoppingPoint()
+	editor.select(ids.box1)
+	expect(editor.isAncestorSelected(ids.ellipse1)).toBe(false)
+	editor.undo()
+	expect(editor.isAncestorSelected(ids.ellipse1)).toBe(true)
+})
+
 it('Sets selected shapes', () => {
 	expect(editor.getSelectedShapeIds()).toMatchObject([])
 	editor.setSelectedShapes([ids.box1, ids.box2])
@@ -54,6 +68,15 @@ it('Deleting the parent also deletes descendants', () => {
 	expect(editor.getSelectedShapeIds()).toMatchObject([])
 	expect(editor.getShape(ids.box2)).toBeUndefined()
 	expect(editor.getShape(ids.ellipse1)).toBeUndefined()
+})
+
+it('removes repeated shape arguments and preserves the remaining selection order', () => {
+	const third = createShapeId()
+	editor.createShape({ id: third, type: 'geo' })
+	editor.select(third, ids.box2, ids.box1)
+	const box = editor.getShape(ids.box2)!
+	editor.deselect(box, box, editor.getShape(ids.ellipse1)!)
+	expect(editor.getSelectedShapeIds()).toEqual([third, ids.box1])
 })
 
 it('preserves the redo stack', () => {

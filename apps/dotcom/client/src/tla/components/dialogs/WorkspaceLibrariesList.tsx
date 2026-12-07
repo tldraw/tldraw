@@ -6,6 +6,8 @@ import {
 	type LibrarySource,
 	type TLLibrary,
 	type TLLibraryId,
+	type TLLibraryItem,
+	type TLLibraryThumbnailContext,
 } from '@tldraw/libraries'
 import { useMemo, useState } from 'react'
 import {
@@ -42,6 +44,31 @@ const messages = defineMessages({
 })
 
 const PREVIEW_COUNT = 4
+// The width to ask for, in CSS pixels: a power of two, as the panel asks for, no narrower than a
+// tile here.
+const THUMBNAIL_WIDTH = 128
+
+/**
+ * A tile's image, sized for it by the source as the libraries panel's are, so a tile doesn't load
+ * the full-size upload. The item's own thumbnail when the source has no sized one to give at once.
+ */
+function getThumbnailUrl(
+	source: LibrarySource,
+	item: TLLibraryItem,
+	colorMode: TLLibraryThumbnailContext['colorMode']
+) {
+	if (!item.thumbnail) return undefined
+	const resolved = source.resolveThumbnail?.(item, {
+		colorMode,
+		width: THUMBNAIL_WIDTH,
+		dpr: Math.min(window.devicePixelRatio || 1, 2),
+		networkEffectiveType:
+			(navigator as { connection?: { effectiveType?: string } }).connection?.effectiveType ?? null,
+	})
+	return typeof resolved === 'string'
+		? resolved
+		: getThumbnailForColorMode(item.thumbnail, colorMode)
+}
 
 export function WorkspaceLibrariesList({
 	source: userLibraries,
@@ -77,7 +104,7 @@ export function WorkspaceLibrariesList({
 						itemCount: getLibraryItemCount(userLibraries, library.id),
 						notInAnyFile: libraryRows.get(rowId(library.id))?.fileCount === 0,
 						thumbnailUrls: getLibraryPreviewItems(userLibraries, library.id, PREVIEW_COUNT).map(
-							(item) => item.thumbnail && getThumbnailForColorMode(item.thumbnail, colorMode)
+							(item) => getThumbnailUrl(userLibraries, item, colorMode)
 						),
 						canRename: source.can('renameLibrary', library.id),
 						canDelete: source.can('deleteLibrary', library.id),

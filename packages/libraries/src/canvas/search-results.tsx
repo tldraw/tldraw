@@ -101,7 +101,7 @@ function SearchResultGroup({
 	return (
 		<section ref={setElement} className="tlui-libraries-section" aria-label={library.name}>
 			<header className="tlui-libraries-panel__header">
-				<h3 className="tlui-libraries-panel__title">
+				<h3 className="tlui-libraries-panel__title tlui-libraries-panel__result-title">
 					<span className="tlui-libraries-panel__name">{library.name}</span>
 				</h3>
 			</header>

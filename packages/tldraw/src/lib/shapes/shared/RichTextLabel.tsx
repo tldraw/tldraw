@@ -91,17 +91,10 @@ export const RichTextLabel = React.memo(function RichTextLabel({
 	const { rInput, isEmpty, isEditing, isReadyForEditing, ...editableTextRest } =
 		useEditableRichText(shapeId, type, richText)
 
-	const html = useMemo(() => {
-		if (richText) {
-			return renderHtmlFromRichText(editor, richText)
-		}
-		return undefined
-	}, [editor, richText])
-
-	const selectToolActive = useValue(
-		'isSelectToolActive',
-		() => editor.getCurrentToolId() === 'select',
-		[editor]
+	// React can replace the entire label DOM when the wrapper object changes, even for identical HTML.
+	const html = useMemo(
+		() => ({ __html: richText ? renderHtmlFromRichText(editor, richText) : '' }),
+		[editor, richText]
 	)
 
 	useReactor(
@@ -124,7 +117,7 @@ export const RichTextLabel = React.memo(function RichTextLabel({
 			// This mousedown prevent default is to let dragging when over a link work.
 			preventDefault(e)
 
-			if (!selectToolActive) return
+			if (editor.getCurrentToolId() !== 'select') return
 			const link = e.target.closest('a')?.getAttribute('href') ?? ''
 			// We don't get the mouseup event later because we preventDefault
 			// so we have to do it manually.
@@ -165,7 +158,8 @@ export const RichTextLabel = React.memo(function RichTextLabel({
 	 */
 	const handleTaskItemPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
 		if (!richText || !richTextHasTaskList(richText)) return false
-		if (!selectToolActive || isEditing || !editor.canEditShape(shapeId)) return false
+		if (editor.getCurrentToolId() !== 'select' || isEditing || !editor.canEditShape(shapeId))
+			return false
 		// Modifiers mean selection: shift-click to add the shape, and so on.
 		if (e.button !== 0 || e.shiftKey || e.altKey || isAccelKey(e)) return false
 
@@ -262,9 +256,7 @@ export const RichTextLabel = React.memo(function RichTextLabel({
 					{richText && (
 						<div
 							className="tl-rich-text"
-							data-is-select-tool-active={selectToolActive}
-							// todo: see if I can abuse this
-							dangerouslySetInnerHTML={{ __html: html || '' }}
+							dangerouslySetInnerHTML={html}
 							onPointerDown={handlePointerDown}
 							onClick={handleLinkClick}
 							onAuxClick={handleLinkClick}

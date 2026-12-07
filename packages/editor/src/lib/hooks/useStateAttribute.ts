@@ -12,6 +12,7 @@ export function useStateAttribute() {
 			const container = editor.getContainer()
 			const instanceState = editor.getInstanceState()
 			container.setAttribute('data-state', editor.getPath())
+			container.toggleAttribute('data-select-tool-active', editor.getCurrentToolId() === 'select')
 			container.setAttribute('data-coarse', String(instanceState.isCoarsePointer))
 		})
 	}, [editor])

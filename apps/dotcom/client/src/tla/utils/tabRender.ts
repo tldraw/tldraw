@@ -288,7 +288,18 @@ async function readPage(editor: Editor, request: TabRenderReadRequest): Promise<
 	const pageId = lookup.page.id as TLPageId
 	const ids = [...editor.getPageShapeIds(pageId)]
 	const measurements = await measureShapes(editor, ids)
+	const read = readMeasuredPage(editor, lookup.page, ids, measurements, request.clusterIds)
+	return { status: 'page_read', read }
+}
 
+/** Clusters a page from shapes that are already measured. Synchronous, so a reactive view can run it. */
+export function readMeasuredPage(
+	editor: Editor,
+	page: { id: string; name: string },
+	ids: TLShapeId[],
+	measurements: Record<string, ThumbnailShapeMeasurement>,
+	clusterIds: readonly string[]
+) {
 	const shapes: TLShape[] = []
 	const bindings: TLArrowBinding[] = []
 	for (const id of ids) {
@@ -301,15 +312,14 @@ async function readPage(editor: Editor, request: TabRenderReadRequest): Promise<
 
 	// Clustering runs in one go rather than in slices. It is capped by MAX_CLUSTERING_ATOMS, and it is
 	// the caller's own tab that pays for it, where it used to block everyone on the board.
-	const read = readMcpPage({
-		pageId,
-		pageName: lookup.page.name,
+	return readMcpPage({
+		pageId: page.id,
+		pageName: page.name,
 		shapes,
 		bindings,
 		measurements: toShapeMeasurements(measurements),
-		clusterIds: request.clusterIds,
+		clusterIds,
 	})
-	return { status: 'page_read', read }
 }
 
 async function measureShapes(editor: Editor, ids: TLShapeId[]) {
