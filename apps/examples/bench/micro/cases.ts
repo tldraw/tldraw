@@ -25,7 +25,8 @@ import {
 	registerDefaultSideEffects,
 	transact,
 } from 'tldraw'
-import { cameraSample, shapeSample, shapeOperations } from './editor'
+import { moveHub, moveInRing, stackPairs } from './arrows'
+import { cameraSample, shapeOperations, shapeSample } from './editor'
 import { createBatch, measure, type Batch, type SingleSample } from './measure'
 
 type Benchmark = (cleanup: Array<() => void>) => Batch | SingleSample
@@ -307,6 +308,66 @@ function syncRoom(editor: Editor) {
 }
 
 register('editor', 'shape', [100, 1000, 10000], (size) => ({
+	'read shapes in separate rows': onBoard(size, (editor, ids) => {
+		editor.updateShapes(ids.map((id, i) => ({ id, type: 'geo', y: i * 120 })))
+		const shapes = ids.map((id) => editor.getShape(id)!).reverse()
+		// The computed page accessor would serve a cache hit after the first iteration.
+		return createBatch([1, 1], () => {
+			const ordered = editor.getShapesInReadingOrder(shapes)
+			return Number(
+				ordered.length === size &&
+					ordered[0].id === ids[0] &&
+					ordered[size - 1].id === ids[size - 1]
+			)
+		})
+	}),
+	'deselect half': onBoard(size, (editor, ids) => {
+		const remove = ids.filter((_, i) => i % 2 === 0)
+		return {
+			operationsPerSample: 1,
+			setup() {
+				editor.setSelectedShapes(ids)
+				editor.clearHistory()
+			},
+			run() {
+				editor.deselect(...remove)
+			},
+			check() {
+				const kept = editor.getSelectedShapeIds()
+				if (kept.length !== size / 2 || kept.some((id, i) => id !== ids[2 * i + 1]))
+					throw Error('Unexpected remaining selection')
+			},
+		}
+	}),
+	'check a selected ancestor': onBoard(size, (editor, ids) => {
+		const frames = ids.slice(-9)
+		editor.deleteShapes(frames)
+		editor.createShapes(
+			frames.map((id, i) => ({
+				id,
+				type: 'frame',
+				parentId: i ? frames[i - 1] : editor.getCurrentPageId(),
+			}))
+		)
+		editor.setSelectedShapes([...ids.slice(0, -frames.length), frames[0]])
+		return createBatch([1, 1], () => Number(editor.isAncestorSelected(frames[8])))
+	}),
+	'navigate from one selected shape': onBoard(size, (editor, ids) => {
+		editor.updateViewportScreenBounds(new Box(0, 0, 1280, 720))
+		return {
+			operationsPerSample: 1,
+			setup() {
+				editor.select(ids[0])
+				editor.clearHistory()
+			},
+			run() {
+				editor.selectAdjacentShape('right')
+			},
+			check() {
+				if (editor.getOnlySelectedShapeId() !== ids[1]) throw Error('Expected the right neighbor')
+			},
+		}
+	}),
 	'cached page bounds': onBoard(size, (editor, ids) =>
 		createBatch([0, 120], (i) => editor.getShapePageBounds(ids[i])!.x)
 	),
@@ -357,6 +418,18 @@ register('editor', 'shape', [100, 1000, 10000], (size) => ({
 			return editor.getShapeIdsInsideBounds(box).size
 		})
 	}),
+}))
+
+register('arrows', 'arrow', [10, 100, 500], (size) => ({
+	'move one shape bound to every arrow': (cleanup) => moveHub(createEditor(cleanup), size, 'star'),
+	'move one shape with four connections': (cleanup) => moveInRing(createEditor(cleanup), size),
+	'stack pairs connected by arrows': (cleanup) => stackPairs(createEditor(cleanup), size),
+}))
+
+// Match the star cases by spoke count. Each spoke adds four arrows across the two rings.
+register('arrows', 'arrow', [40, 400, 2000], (size) => ({
+	'move the hub of two connected rings': (cleanup) =>
+		moveHub(createEditor(cleanup), size / 4, 'two rings'),
 }))
 
 function shapeBatch(

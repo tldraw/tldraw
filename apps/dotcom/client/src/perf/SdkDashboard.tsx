@@ -30,6 +30,8 @@ const descriptions: Record<MicroMetric, string> = {
 	heap: 'Change in live JavaScript heap per operation after garbage collection. A negative value means less memory remained. Look for repeatable growth across runs.',
 }
 const groupDescriptions: Record<string, string> = {
+	arrows:
+		'Moves keep every arrow’s geometry observed, including arrows away from the moving shape. The stack case arranges connected pairs. Painting is excluded. ',
 	shapes: 'One operation edits the whole batch of rectangles. ',
 	store: 'Each operation writes, reads or validates the entire set of shapes. ',
 	sync: 'Each operation diffs or broadcasts the entire set of changed shapes. ',
@@ -62,7 +64,7 @@ export function SdkDashboard({ feed, mode, nav }: { feed: MicroRun[]; mode: Mode
 	if (!selected) return <Unavailable href="/perf?suite=sdk" />
 	const { all, runs, active, other, available, timeline, period, rangeFilters } = selected
 	const displayed = other ? [...timeline, other] : timeline
-	const charts = microCharts(catalog.get(group) ?? new Map(), sizes, displayed, measure)
+	const charts = microCharts(catalog.get(group) ?? new Map(), displayed, measure)
 		.map((chart) => ({
 			...chart,
 			lines: chart.lines.filter(
