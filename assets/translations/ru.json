@@ -233,7 +233,7 @@
 	"comments.reopen": "Открыть снова",
 	"comments.replies": "{count, plural, one {# ответ} few {# ответа} many {# ответов} other {# ответа}}",
 	"comments.reply-placeholder": "Ответить…",
-	"comments.resolve": "Решить",
+	"comments.resolve": "Отметить как решённое",
 	"comments.resolved": "Решено",
 	"comments.resolved-by": "Решено: {name}",
 	"comments.save": "Сохранить",

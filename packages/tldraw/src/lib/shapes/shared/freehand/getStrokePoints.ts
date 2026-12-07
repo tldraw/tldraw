@@ -55,3 +55,12 @@ export function getStrokePoints(
 	}
 	return strokePoints
 }
+
+export function getStrokeVertices(points: VecLike[], options: StrokeOptions): Vec[] {
+	ingest(points, options)
+	const vertices = new Array<Vec>(pointCount)
+	for (let i = 0; i < pointCount; i++) {
+		vertices[i] = new Vec(pointX[i], pointY[i], inputZ[i])
+	}
+	return vertices
+}

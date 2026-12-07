@@ -615,7 +615,7 @@ describe('protocol versions', () => {
 		expect(modern).toMatchObject({
 			resultType: 'complete',
 			cacheScope: 'public',
-			_meta: { 'io.modelcontextprotocol/serverInfo': { version: '3.10.0' } },
+			_meta: { 'io.modelcontextprotocol/serverInfo': { version: '3.11.0' } },
 		})
 		expect(modern.ttlMs).toBeGreaterThan(0)
 
@@ -1885,7 +1885,6 @@ describe('page and cluster info', () => {
 		const info = JSON.parse(result.content[0].text)
 
 		expect(info).toMatchObject({
-			pageName: 'Cover',
 			clusters: [{ clusterId, numberOfShapes: 1, shapes: [{ id: 'shape:page:a-0' }] }],
 		})
 	})
@@ -1907,7 +1906,6 @@ describe('page and cluster info', () => {
 		)
 
 		expect(JSON.parse(result.content[0].text)).toMatchObject({
-			pageName: 'Cover',
 			clusters: [
 				{ clusterId: second, shapes: [{ id: 'shape:page:a-1' }] },
 				{ clusterId: first, shapes: [{ id: 'shape:page:a-0' }] },

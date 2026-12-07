@@ -20,18 +20,25 @@ export function PatternFill({
 }) {
 	const editor = useEditor()
 	const svgExport = useSvgExportContext()
-	const zoomLevel = useValue('zoomLevel', () => editor.getEfficientZoomLevel(), [editor])
 	const colorMode = useColorMode()
 	const getHashPatternZoomName = useGetHashPatternZoomName()
 	const scaledPatternId = useUniqueSafeId()
 
-	const effectiveZoom = zoomLevel * scale
-	const teenyTiny = effectiveZoom <= 0.18
-	const sharedPatternId = getHashPatternZoomName(effectiveZoom, colorMode)
+	const sharedPatternId = useValue(
+		'fill pattern',
+		() => {
+			if (svgExport) return getHashPatternZoomName(1, colorMode)
+			const zoom = editor.getEfficientZoomLevel() * scale
+			return zoom <= 0.18 ? null : getHashPatternZoomName(zoom, colorMode)
+		},
+		[editor, svgExport, scale, colorMode, getHashPatternZoomName]
+	)
+	const needsScaledPattern = sharedPatternId && !svgExport && scale !== 1
+	const patternId = needsScaledPattern ? scaledPatternId : sharedPatternId
 
 	return (
 		<>
-			{!svgExport && !teenyTiny && scale !== 1 && (
+			{needsScaledPattern && (
 				<pattern
 					id={scaledPatternId}
 					href={`#${sharedPatternId}`}
@@ -39,18 +46,7 @@ export function PatternFill({
 				/>
 			)}
 			<path fill={fillColor} d={d} />
-			<path
-				fill={
-					svgExport
-						? `url(#${getHashPatternZoomName(1, colorMode)})`
-						: teenyTiny
-							? patternFillFallbackColor
-							: scale !== 1
-								? `url(#${scaledPatternId})`
-								: `url(#${sharedPatternId})`
-				}
-				d={d}
-			/>
+			<path fill={patternId ? `url(#${patternId})` : patternFillFallbackColor} d={d} />
 		</>
 	)
 }

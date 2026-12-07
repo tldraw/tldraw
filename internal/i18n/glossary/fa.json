@@ -434,6 +434,11 @@
 			"translation": "مالک"
 		},
 		{
+			"term": "Pack (arrange)",
+			"translation": "فشرده‌چینی",
+			"note": "Not بسته‌بندی"
+		},
+		{
 			"term": "page",
 			"translation": "برگه",
 			"note": "Page menu and context menu use برگه"
