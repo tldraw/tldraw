@@ -613,6 +613,7 @@ describe('useLibraryDrop', () => {
 	function renderPanel(source: InMemoryLibrarySource) {
 		const rect = () => new DOMRect(0, 0, 200, 200)
 		const panel = document.createElement('div')
+		panel.getBoundingClientRect = rect
 		const list = document.createElement('div')
 		list.className = 'tlui-libraries-sections'
 		list.getBoundingClientRect = rect
@@ -623,7 +624,8 @@ describe('useLibraryDrop', () => {
 		list.append(section)
 		panel.append(list)
 		container.append(panel)
-		renderHook(() => useLibraryDrop(source, panel))
+		const getTarget = renderHook(() => useLibraryDrop(source, panel))
+		return { getTarget, list, section }
 	}
 
 	function addBox() {
@@ -633,12 +635,24 @@ describe('useLibraryDrop', () => {
 		return editor.getShape(id)!
 	}
 
-	function drag(shape: TLShape, to: { x: number; y: number }) {
+	function dragTo(shape: TLShape, to: { x: number; y: number }) {
 		act(() => {
 			editor.dispatch(canvasPointer('pointer_down', 550, 550, shape))
 			editor.dispatch(canvasPointer('pointer_move', 400, 400, shape))
 			editor.dispatch(canvasPointer('pointer_move', to.x, to.y, shape))
+		})
+	}
+
+	function drag(shape: TLShape, to: { x: number; y: number }) {
+		dragTo(shape, to)
+		act(() => {
 			editor.dispatch(canvasPointer('pointer_up', to.x, to.y, shape))
+		})
+	}
+
+	function tick() {
+		act(() => {
+			editor.emit('tick', 16)
 		})
 	}
 
@@ -679,5 +693,69 @@ describe('useLibraryDrop', () => {
 		await flush()
 		expect(source.getItems(icons.id)).toHaveLength(0)
 		expect(editor.getShape(box.id)).toBeDefined()
+	})
+
+	it('highlights the library under a still pointer, and follows the sections when they move', async () => {
+		const { source } = await makeSource()
+		const { getTarget, section } = renderPanel(source)
+		const box = addBox()
+		dragTo(box, { x: 100, y: 100 })
+		tick()
+		expect(getTarget()).toBe(icons.id)
+		section.getBoundingClientRect = () => new DOMRect(0, 150, 200, 50)
+		tick()
+		expect(getTarget()).toBeUndefined()
+	})
+
+	it('scrolls the list while the drag is held near its edge', async () => {
+		const { source } = await makeSource()
+		const { list } = renderPanel(source)
+		let scrollTop = 100
+		Object.defineProperty(list, 'scrollTop', {
+			get: () => scrollTop,
+			set: (value: number) => {
+				scrollTop = value
+			},
+		})
+		const box = addBox()
+		dragTo(box, { x: 100, y: 100 })
+		tick()
+		expect(scrollTop).toBe(100)
+		act(() => {
+			editor.dispatch(canvasPointer('pointer_move', 100, 195, box))
+		})
+		tick()
+		expect(scrollTop).toBeGreaterThan(100)
+		act(() => {
+			editor.dispatch(canvasPointer('pointer_move', 100, 5, box))
+		})
+		tick()
+		tick()
+		expect(scrollTop).toBeLessThan(100)
+	})
+
+	it('ignores a palm lifted over a library while a pen moves shapes', async () => {
+		const { source } = await makeSource()
+		renderPanel(source)
+		const box = addBox()
+		editor.updateInstanceState({ isPenMode: true })
+		const pen = (name: 'pointer_down' | 'pointer_move' | 'pointer_up', x: number, y: number) => ({
+			...canvasPointer(name, x, y, box),
+			isPen: true,
+		})
+		act(() => {
+			editor.dispatch(pen('pointer_down', 550, 550))
+			editor.dispatch(pen('pointer_move', 400, 400))
+			editor.dispatch(pen('pointer_move', 100, 100))
+			editor.dispatch(canvasPointer('pointer_up', 100, 100, box))
+		})
+		await flush()
+		expect(source.getItems(icons.id)).toHaveLength(0)
+		expect(editor.isIn('select.translating')).toBe(true)
+		act(() => {
+			editor.dispatch(pen('pointer_up', 100, 100))
+		})
+		await flush()
+		expect(source.getItems(icons.id)).toHaveLength(1)
 	})
 })

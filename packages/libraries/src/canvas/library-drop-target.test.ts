@@ -1,5 +1,9 @@
 import type { TLLibraryId } from '@tldraw/tlschema'
-import { getLibraryDropTarget, type LibraryDropSection } from './library-drop-target'
+import {
+	getAutoScrollSpeed,
+	getLibraryDropTarget,
+	type LibraryDropSection,
+} from './library-drop-target'
 
 const list = { left: 0, top: 50, right: 260, bottom: 450 }
 
@@ -33,4 +37,30 @@ it('finds nothing between sections', () => {
 	expect(
 		getLibraryDropTarget({ x: 100, y: 210 }, list, [section('a', 50, 200), section('c', 220, 400)])
 	).toBeUndefined()
+})
+
+describe('getAutoScrollSpeed', () => {
+	it("doesn't scroll away from the list's edges", () => {
+		expect(getAutoScrollSpeed(list, { x: 100, y: 250 })).toBe(0)
+		expect(getAutoScrollSpeed(list, { x: 100, y: 66 })).toBe(0)
+	})
+
+	it('scrolls up near the top and down near the bottom', () => {
+		expect(getAutoScrollSpeed(list, { x: 100, y: 60 })).toBeLessThan(0)
+		expect(getAutoScrollSpeed(list, { x: 100, y: 440 })).toBeGreaterThan(0)
+	})
+
+	it('scrolls faster nearer the edge, up to full speed past it', () => {
+		const inside = getAutoScrollSpeed(list, { x: 100, y: 440 })
+		const atEdge = getAutoScrollSpeed(list, { x: 100, y: 450 })
+		const past = getAutoScrollSpeed(list, { x: 100, y: 500 })
+		const farPast = getAutoScrollSpeed(list, { x: 100, y: 600 })
+		expect(atEdge).toBeGreaterThan(inside)
+		expect(past).toBeGreaterThan(atEdge)
+		expect(farPast).toBe(past)
+	})
+
+	it("doesn't scroll beside the list", () => {
+		expect(getAutoScrollSpeed(list, { x: 300, y: 440 })).toBe(0)
+	})
 })
