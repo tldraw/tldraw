@@ -1373,6 +1373,8 @@ export class Editor extends EventEmitter<TLEventMap> {
     getPage(page: TLPage | TLPageId): TLPage | undefined;
     getPages(): TLPage[];
     getPageShapeIds(page: TLPage | TLPageId): Set<TLShapeId>;
+    // @internal
+    getPageShapeOrder(): ReadonlyMap<TLShapeId, number>;
     getPageStates(): TLInstancePageState[];
     getPath(): string;
     getPointInParentSpace(shape: TLShape | TLShapeId, point: VecLike): Vec;

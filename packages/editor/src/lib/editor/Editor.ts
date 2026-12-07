@@ -5961,13 +5961,19 @@ export class Editor extends EventEmitter<TLEventMap> {
 		const selectedShapeIdSet = this._getSelectedShapeIdSet()
 		if (selectedShapeIdSet.size === 0) return undefined
 		const margin = this.getHitTestMargin()
-		const sortedShapes = this.getCurrentPageShapesSorted()
 
-		// iterate from the top (highest z-index) to find the top-most matching shape
-		for (let i = sortedShapes.length - 1; i >= 0; i--) {
-			const shape = sortedShapes[i]
+		const ids: TLShapeId[] = []
+		for (const id of this._spatialIndex.getShapeIdsAtPoint(point, margin)) {
+			if (selectedShapeIdSet.has(id)) ids.push(id)
+		}
+		if (ids.length > 1) {
+			const order = this.getPageShapeOrder()
+			ids.sort((a, b) => order.get(b)! - order.get(a)!)
+		}
+
+		for (const id of ids) {
+			const shape = this.getShape(id)!
 			if (shape.type === 'group') continue
-			if (!selectedShapeIdSet.has(shape.id)) continue
 			if (
 				this.getShapeGeometry(shape).hitTestPoint(
 					this.getPointInShapeSpace(shape, point),
@@ -5982,9 +5988,13 @@ export class Editor extends EventEmitter<TLEventMap> {
 		return undefined
 	}
 
-	// Keep stacking order independent of shape records so moving a shape doesn't
-	// make the next pointer event walk the entire page again.
-	@computed private getPageShapeOrder() {
+	/**
+	 * Each shape's position in the current page's stacking order. This is independent of
+	 * shape records, so it stays cached while shapes move.
+	 *
+	 * @internal
+	 */
+	@computed getPageShapeOrder(): ReadonlyMap<TLShapeId, number> {
 		const order = new Map<TLShapeId, number>()
 		this.visitDescendants(this.getCurrentPageId(), (id) => {
 			order.set(id, order.size)
@@ -8682,9 +8692,6 @@ export class Editor extends EventEmitter<TLEventMap> {
 			// Make sure that each partial will become the child of either the
 			// page or another shape that exists (or that will exist) in this page.
 
-			// find last parent id
-			const currentPageShapesSorted = this.getCurrentPageShapesSorted()
-
 			const partials = shapes.map((partial) => {
 				if (!partial.id) {
 					partial = { id: createShapeId(), ...partial }
@@ -8707,22 +8714,13 @@ export class Editor extends EventEmitter<TLEventMap> {
 					// that position. If not, we'll assume the user isn't deliberately placing the
 					// shape and the positioning will be handled later by another system.
 					if (isPositioned) {
-						for (let i = currentPageShapesSorted.length - 1; i >= 0; i--) {
-							const parent = currentPageShapesSorted[i]
-							const util = this.getShapeUtil(parent)
+						// If no parent is provided, then we can treat the
+						// shape's provided x/y as being in the page's space.
+						const point = { x: partial.x ?? 0, y: partial.y ?? 0 }
+						for (const parent of this.getPointCandidates(point, 0)) {
 							if (
-								util.canReceiveNewChildrenOfType(parent, partial.type) &&
-								!this.isShapeHidden(parent) &&
-								this.isPointInShape(
-									parent,
-									// If no parent is provided, then we can treat the
-									// shape's provided x/y as being in the page's space.
-									{ x: partial.x ?? 0, y: partial.y ?? 0 },
-									{
-										margin: 0,
-										hitInside: true,
-									}
-								)
+								this.getShapeUtil(parent).canReceiveNewChildrenOfType(parent, partial.type) &&
+								this.isPointInShape(parent, point, { margin: 0, hitInside: true })
 							) {
 								parentId = parent.id
 								break
