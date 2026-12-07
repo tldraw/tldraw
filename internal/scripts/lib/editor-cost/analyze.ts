@@ -31,6 +31,7 @@ interface Value {
 	callback?: Closure
 	cache?: Closure
 	editor?: boolean
+	currentPageId?: boolean
 	indexed?: boolean
 	partition?: string
 }
@@ -217,6 +218,10 @@ class Analysis {
 		}
 		if (ts.isMethodDeclaration(fn)) ctx.env.set('this', { editor: target?.kind === 'method' })
 		this.active.set(fn, ctx.frame)
+		const pageTraversal = name === 'visitDescendants' && args[0]?.currentPageId
+		if (name === 'visitDescendants') {
+			this.inferCallbackGrowth(args[1]?.callback, caller, pageTraversal ? 'page' : 'descendants')
+		}
 		fn.parameters.forEach((param, i) => {
 			const key = param.name.getText()
 			if (param.dotDotDotToken && ts.isCallExpression(site)) {
@@ -225,7 +230,9 @@ class Analysis {
 				return
 			}
 			if (args[i]) {
-				ctx.env.set(key, args[i])
+				// Only the root is the page. Counting every recursive child list as page-sized
+				// would turn a single traversal into a quadratic scan.
+				ctx.env.set(key, pageTraversal && i === 0 ? {} : args[i])
 				return
 			}
 			const initial = this.visit(param.initializer, ctx)
@@ -243,11 +250,12 @@ class Analysis {
 		this.active.delete(fn)
 		if (!cached) {
 			const recursion = ctx.frame.recursion
-			if (recursion) ctx.work.add([], at(site, recursion + ' traversal'))
+			const extent = recursion === 'descendants' && pageTraversal ? 'page' : recursion
+			if (extent) ctx.work.add([], at(site, extent + ' traversal'))
 			caller.work.merge(
 				ctx.work,
 				at(site, name),
-				recursion ? [recursion] : [],
+				extent ? [extent] : [],
 				recursion === 'descendants' ? 'children' : undefined
 			)
 		}
@@ -489,12 +497,10 @@ class Analysis {
 		const fn = member && receiver.editor && this.source.methods.get(name)
 		if (fn) {
 			const value = this.invoke({ fn, env: new Map() }, args, ctx, node)
+			if (name === 'getCurrentPageId') return { currentPageId: true }
 			// Top-level subtrees are disjoint. Visiting every root and its descendants
 			// visits each page shape once, even on a deeply nested page.
-			if (
-				name === 'getSortedChildIdsForParent' &&
-				params[0]?.getText() === 'this.getCurrentPageId()'
-			) {
+			if (name === 'getSortedChildIdsForParent' && args[0]?.currentPageId) {
 				return { size: 'page', partition: 'descendants' }
 			}
 			return value
@@ -526,9 +532,7 @@ class Analysis {
 		if (
 			fixedCalls.has(full) ||
 			full.startsWith('Math.') ||
-			['has', 'delete', 'at', 'pop', 'keys', 'values', 'entries', 'translate', 'rotate'].includes(
-				name
-			)
+			['has', 'delete', 'at', 'pop', 'translate', 'rotate'].includes(name)
 		)
 			return {}
 		if (collectionWrites.has(name)) {
@@ -548,6 +552,7 @@ class Analysis {
 				this.callback(args[1], node, ctx, [size], args[0].item)
 			return { size, indexed }
 		}
+		if (member && ['keys', 'values', 'entries'].includes(name)) return { size: receiver.size }
 		const scan = scans.get(name)
 		if (member && scan) {
 			const size = this.sizeOf(receiver, member.expression, ctx)
@@ -566,6 +571,10 @@ class Analysis {
 		return {}
 	}
 
+	private inferCallbackGrowth(callback: Closure | undefined, ctx: Context, bound: string) {
+		if (callback?.fn.body) this.inferGrowth(callback.fn.body, { ...ctx, env: callback.env }, bound)
+	}
+
 	private callback(
 		value: Value,
 		node: ts.CallExpression | ts.NewExpression,
@@ -579,9 +588,7 @@ class Analysis {
 			return
 		}
 		const work = new Work()
-		if (value.callback.fn.body) {
-			this.inferGrowth(value.callback.fn.body, { ...ctx, env: value.callback.env }, factors[0])
-		}
+		this.inferCallbackGrowth(value.callback, ctx, factors[0])
 		this.invoke(value.callback, [item ?? {}], { ...ctx, work }, node)
 		ctx.work.merge(work, '', factors)
 	}
