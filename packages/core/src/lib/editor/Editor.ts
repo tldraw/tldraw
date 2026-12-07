@@ -135,7 +135,7 @@ import { userPreferencesCapability } from '../plugins/builtin/userPreferences'
 import { createCorePlugins } from '../plugins/corePlugins'
 import type { TLPlugin } from '../plugins/plugin'
 import { TLPluginHost } from '../plugins/PluginHost'
-import { resolvePluginRecords } from '../plugins/pluginRecords'
+import { assertStoreHasPluginRecords, resolvePluginRecords } from '../plugins/pluginRecords'
 import { Box, BoxLike } from '../primitives/Box'
 import { Geometry2d } from '../primitives/geometry/Geometry2d'
 import { Group2d } from '../primitives/geometry/Group2d'
@@ -425,6 +425,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 		this.markEventAsHandled = this.markEventAsHandled.bind(this)
 
 		const records = resolvePluginRecords(installedPlugins, { shapeUtils, bindingUtils, tools })
+		assertStoreHasPluginRecords(store.schema, installedPlugins)
 		const allShapeUtils = checkShapesAndAddCore(records.shapeUtils)
 
 		const _shapeUtils = {} as Record<string, ShapeUtil<any>>

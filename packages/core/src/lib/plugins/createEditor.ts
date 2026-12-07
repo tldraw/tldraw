@@ -1,6 +1,6 @@
 // This module is part of the headless core. It must not import React or touch the DOM.
-import type { TLStore } from '@tldraw/tlschema'
-import { createTLStore } from '../config/createTLStore'
+import type { TLStore, TLStoreSchema } from '@tldraw/tlschema'
+import { createTLSchemaFromUtils, createTLStore } from '../config/createTLStore'
 import { Editor, TLEditorOptions } from '../editor/Editor'
 import type { TLPlugin } from './plugin'
 import { resolvePluginRecords } from './pluginRecords'
@@ -17,8 +17,9 @@ export interface TLCreateEditorOptions extends Omit<
 	/** Everything that the editor can do beyond the core. Nothing else is installed. */
 	plugins: readonly TLPlugin[]
 	/**
-	 * The store. If not given, the editor creates an empty store whose schema has the shape and
-	 * binding utils of the plugins.
+	 * The store. If not given, the editor creates an empty store whose schema has the shapes,
+	 * bindings and other record types of the plugins. A store that you pass must have them too: see
+	 * {@link createTLSchemaFromPlugins}.
 	 */
 	store?: TLStore
 	/**
@@ -57,6 +58,7 @@ export function createEditor({
 			createTLStore({
 				shapeUtils: records.shapeUtils,
 				bindingUtils: records.bindingUtils,
+				records: records.records,
 			}),
 		shapeUtils: [],
 		bindingUtils: [],
@@ -68,4 +70,23 @@ export function createEditor({
 				throw Error('This editor has no container. Pass `getContainer` to createEditor.')
 			}),
 	})
+}
+
+/**
+ * The store schema for a list of plugins: the default records, plus the shapes, bindings and other
+ * record types that the plugins declare. An app that creates its own store, such as a synced one,
+ * builds the schema with this on the client and on the sync server, so that both have the same
+ * record types as the editor.
+ *
+ * @example
+ * ```ts
+ * const plugins = [...createTldrawPlugins(), ...createCommentingPlugins()]
+ * const store = useSync({ uri, assets, schema: createTLSchemaFromPlugins(plugins) })
+ * ```
+ *
+ * @public
+ */
+export function createTLSchemaFromPlugins(plugins: readonly TLPlugin[]): TLStoreSchema {
+	const { shapeUtils, bindingUtils, records } = resolvePluginRecords(plugins, {})
+	return createTLSchemaFromUtils({ shapeUtils, bindingUtils, records })
 }

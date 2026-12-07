@@ -88,6 +88,10 @@ export function useKeyboardShortcuts() {
 
 			if (SKIP_KBDS.includes(tool.id)) continue
 
+			// A tool item with the id of a command presents that command, whose key binding the
+			// keyboard shortcuts plugin already runs.
+			if (commands?.get(tool.id)) continue
+
 			// The comment tool is a licensed feature; skip its shortcut when commenting isn't enabled.
 			if (tool.id === 'comment' && !commentingEnabled) continue
 

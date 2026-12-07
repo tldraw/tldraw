@@ -45,8 +45,9 @@ function isAnchoredToShape(
  * Remote changes are ignored: the client that performed the operation runs this same maintenance
  * and syncs the result. Writes honour the {@link CommentingOptions.history} option.
  *
- * Registered by `CanvasComments` on mount; parts-built consumers can call this directly. Returns a
- * cleanup function that unregisters all handlers.
+ * Registered by `commentingPlugin` and by `CanvasComments` on mount; parts-built consumers can call
+ * this directly. Registering twice is safe: each handler acts on the thread's current anchor, so
+ * the second finds nothing left to do. Returns a cleanup function that unregisters all handlers.
  *
  * @public
  */

@@ -141,6 +141,13 @@ export {
 	useRevealThreadPending,
 	useSidebarFilters,
 } from './canvas/state'
+export {
+	commentingHostCapability,
+	commentingPlugin,
+	commentingViewPlugin,
+	createCommentingPlugins,
+	type TLCommentingHost,
+} from './canvas/plugins'
 export { anchorPagePoint, focusThread, shapeAnchorAt } from './canvas/thread-state'
 
 registerTldrawLibraryVersion(

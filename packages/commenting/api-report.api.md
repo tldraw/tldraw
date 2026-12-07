@@ -23,6 +23,8 @@ import { MentionSuggestionOptions } from '@tldraw/mentions';
 import { MouseEvent as MouseEvent_2 } from 'react';
 import { ReactNode } from 'react';
 import { StateNode } from 'tldraw';
+import { TLCapability } from 'tldraw';
+import { TLCommands } from 'tldraw';
 import { TLComment } from 'tldraw';
 import { TLCommentAnchor } from 'tldraw';
 import { TLCommentId } from 'tldraw';
@@ -31,6 +33,7 @@ import { TLCommentReactionId } from 'tldraw';
 import { TLCommentThread } from 'tldraw';
 import { TLCommentThreadId } from 'tldraw';
 import { TLHistoryBatchOptions } from 'tldraw';
+import { TLPlugin } from 'tldraw';
 import { TLRichText } from 'tldraw';
 import { TLShapeId } from 'tldraw';
 import { TLStateNodeConstructor } from 'tldraw';
@@ -177,6 +180,9 @@ export interface CommentingContext {
     resolveAuthor(id: string): CommentAuthor | undefined;
 }
 
+// @public (undocumented)
+export const commentingHostCapability: TLCapability<TLCommentingHost>;
+
 // @public
 export interface CommentingOptions {
     readonly allowMultipleReactions: boolean;
@@ -197,6 +203,15 @@ export interface CommentingOptions {
     isAllowedReaction(token: string): boolean;
     shouldBePrecise(editor: Editor, context: ShapeCommentPrecisionContext): boolean;
 }
+
+// @public
+export function commentingPlugin(options?: Partial<CommentingOptions>): TLPlugin;
+
+// @public
+export const commentingViewPlugin: TLPlugin<{
+    commands: TLCapability<TLCommands>;
+    host: TLCapability<TLCommentingHost>;
+}, {}, {}>;
 
 // @public
 export function CommentListItem({ id, author, preview, date, resolved, page, count, selected, reactions, href, renderAvatar, resolvedLabel, onSelect, }: CommentListItemRenderProps): JSX.Element;
@@ -364,6 +379,9 @@ export interface CountBadgeProps {
     count: number;
     open?: boolean;
 }
+
+// @public
+export function createCommentingPlugins(options?: Partial<CommentingOptions>): TLPlugin[];
 
 export { createMentionSuggestion }
 
@@ -652,6 +670,11 @@ export function startCommentAt(editor: Editor, point: VecLike): void;
 export function summarizeReactions(reactions: readonly ReactionSummaryInput[], currentUserId?: null | string, resolveName?: (userId: string) => string | undefined, opts?: {
     unknownAuthorName?: string;
 }): ReactionSummary[];
+
+// @public
+export interface TLCommentingHost {
+    getContext(): CommentingContext;
+}
 
 // @public
 export type TLCommentRecord = TLComment | TLCommentReaction | TLCommentThread;

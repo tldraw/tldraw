@@ -79,6 +79,7 @@ import { TLShapeId } from '@tldraw/tlschema';
 import { TLShapePartial } from '@tldraw/tlschema';
 import { TLStore } from '@tldraw/tlschema';
 import { TLStoreProps } from '@tldraw/tlschema';
+import type { TLStoreSchema } from '@tldraw/tlschema';
 import { TLStoreSnapshot } from '@tldraw/tlschema';
 import { TLTheme } from '@tldraw/tlschema';
 import { TLThemeColors } from '@tldraw/tlschema';
@@ -707,6 +708,9 @@ export function createTLCurrentUser(opts?: {
     setUserPreferences?: (userPreferences: TLUserPreferences) => void;
     userPreferences?: Signal<TLUserPreferences>;
 }): TLCurrentUser;
+
+// @public
+export function createTLSchemaFromPlugins(plugins: readonly TLPlugin[]): TLStoreSchema;
 
 // @public
 export function createTLSchemaFromUtils(opts: TLStoreSchemaOptions): StoreSchema<TLRecord, TLStoreProps>;
@@ -3120,7 +3124,7 @@ export function resizeScaled(shape: TLBaseShape<any, {
 export function resolveLineHeightPx(fontSize: number, lineHeight: number): number;
 
 // @internal
-export function resolvePluginRecords(plugins: readonly TLPlugin[], options: Partial<TLEditorRecords>): TLEditorRecords;
+export function resolvePluginRecords(plugins: readonly TLPlugin[], options: Partial<Omit<TLEditorRecords, 'records'>>): TLEditorRecords;
 
 // @public
 export function resolveThemes(themes?: Partial<TLThemes>): TLThemes;
@@ -4268,6 +4272,8 @@ export interface TLEditorRecords {
     // (undocumented)
     bindingUtils: readonly TLAnyBindingUtilConstructor[];
     // (undocumented)
+    records: Readonly<Record<string, CustomRecordInfo>>;
+    // (undocumented)
     shapeUtils: readonly TLAnyShapeUtilConstructor[];
     // (undocumented)
     tools: readonly TLStateNodeConstructor[];
@@ -4907,6 +4913,7 @@ export interface TLPlugin<R extends TLCapabilityMap = TLCapabilityMap, O extends
     readonly id: string;
     readonly optional?: O;
     readonly provides?: P;
+    readonly records?: Readonly<Record<string, CustomRecordInfo>>;
     readonly requires?: R;
     // (undocumented)
     setup?(ctx: TLPluginContext, deps: TLPluginDependencies<R, O>): TLPluginSetupResult<P>;

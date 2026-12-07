@@ -1,4 +1,5 @@
 // This module is part of the headless core. It must not import React or touch the DOM.
+import type { CustomRecordInfo } from '@tldraw/tlschema'
 import type { TLAnyBindingUtilConstructor } from '../config/defaultBindings'
 import type { TLAnyShapeUtilConstructor } from '../config/defaultShapes'
 import type { Editor, TLEditorOptions } from '../editor/Editor'
@@ -200,6 +201,13 @@ export interface TLPlugin<
 	readonly bindingUtils?: readonly TLAnyBindingUtilConstructor[]
 	/** Tools that this plugin adds to the editor's root state. */
 	readonly tools?: readonly TLStateNodeConstructor[]
+	/**
+	 * Record types that this plugin adds to the store schema, by type name, for data that is not a
+	 * shape, binding or asset. A store that the app creates must include them: build its schema
+	 * with {@link createTLSchemaFromPlugins}, on the client and on the sync server. If the store's
+	 * schema lacks one, the editor throws when it starts.
+	 */
+	readonly records?: Readonly<Record<string, CustomRecordInfo>>
 	setup?(ctx: TLPluginContext, deps: TLPluginDependencies<R, O>): TLPluginSetupResult<P>
 }
 

@@ -19,7 +19,7 @@ const editor = createEditor({
 
 A plugin (`definePlugin`) can:
 
-- declare **records** statically: `shapeUtils`, `bindingUtils`, `tools`. The store schema needs them before the store exists. `createEditor` builds the store from them.
+- declare **records** statically: `shapeUtils`, `bindingUtils`, `tools`, and `records` for other record types, such as comments. The store schema needs them before the store exists. `createEditor` and `<TldrawEditor>` build their own store from them. An app that creates its store, such as a synced one, builds the schema with `createTLSchemaFromPlugins(plugins)`, on the client and on the sync server. If a store lacks a record type that a plugin declares, the editor throws when it starts.
 - **provide a capability** (`defineCapability<T>`): a typed service, for example `textMeasurementCapability`. A plugin names what it provides, `provides: { camera: cameraCapability }`, and `setup` returns the implementations under the same names, `return { camera }`. Exactly one plugin provides each capability. Several plugins can implement the same capability, for example DOM and approximate text measurement.
 - **require** or **optionally use** capabilities, by name: `requires: { camera: cameraCapability }`. `setup` gets them as its second argument, `setup(ctx, { camera })`, typed from the declaration. An optional capability is `undefined` when no plugin provides it. The host sets up providers first. A missing provider, a duplicate id, two providers of one capability, and a dependency cycle all throw when the editor is created.
 - **contribute to a slot** (`defineSlot<T>`): an extension point. The plugin that owns a behavior owns its slot. Other plugins contribute to it, with `before` and `after` constraints on other plugin ids. The owner runs the contributions as a `pipe` (transform a value) or a `chain` (first handler that does not call `next` wins). Slots are reactive, so a computed that reads one updates when contributions change.
@@ -76,6 +76,8 @@ The old members are facades over the plugins. They stay plain fields. When no pl
 `@tldraw/editor` is the only package in this design that imports React. `reactRenderingPlugins` contributes the group shape view (`GroupShapeUtil` has no JSX) and provides SVG export.
 
 A shape view (`TLShapeView`, contributed to `shapeViewSlot`) draws one shape type: `component`, and optionally `backgroundComponent`, `toSvg`, `toBackgroundSvg` and `getCanvasSvgDefs`. Each gets the shape and its util. A util calls the view from its render methods with `this.getView()`. The renderers still call the util's methods, so a subclass that overrides a render method, or calls `super`, keeps working. Two views for the same type throw.
+
+A plugin draws a React layer in front of the canvas with `canvasLayerSlot`, for example comment pins. Layers render after the `InFrontOfTheCanvas` component, inside the editor's providers.
 
 In `tldraw`, each default shape is split this way. For example, `HighlightShapeUtil.ts` imports no React, and `HighlightShapeView.tsx` has `highlightShapeView` and `highlightShapeViewPlugin`. A test walks the imports of every default util. `shared/PathBuilder.tsx` is the one allowed `.tsx` import, because its public `toSvg` returns JSX. The default views are in `defaultShapeViewPlugins`. Importing `tldraw` adds them to `createDefaultPlugins` with `registerDefaultPlugins`, so an editor built from `shapeUtils={defaultShapeUtils}` without the tldraw plugins still draws them. This is a provisional seam, like `setDefaultEditorPlugins`.
 
@@ -148,3 +150,15 @@ The shape utils still import React for their components, so the shape plugins ar
 | SVG export and group rendering                                  | React plugins                                              | `reactRenderingPlugins`             |
 | Default shapes, with their tools and bindings                   | `tldraw` plugins                                           | `defaultShapePlugins`               |
 | Select, hand, eraser, laser and zoom tools                      | `tldraw` plugins                                           | `defaultToolPlugins`                |
+
+## Commenting as a plugin
+
+`@tldraw/commenting` exports `createCommentingPlugins(options)`, which is `commentingPlugin(options)` and `commentingViewPlugin`. The model plugin declares the comment record types, the configured comment tool, the `comment`, `toggle-comments` and `toggle-comments-sidebar` commands, and the anchor rules that keep threads on their shapes. It runs with no comments UI mounted. The view plugin draws `CanvasComments` in a canvas layer and adds the comment tool item. The app provides `commentingHostCapability`, which says who the viewer is. The `Commenting` example uses only plugins.
+
+Open gaps that this showed:
+
+- The schema is part of the plugin, so a sync server that imports a plugin for its records also imports its editor code. A data layer (records, migrations and server rules) that client and server share would fix this.
+- The tldraw UI shows the comment quick action and context-menu item by tool id `comment`, behind the license check. A quick-actions placement slot, and tool placements in the context menu, would replace that. dotcom still uses the old commenting wiring, so the built-in items stay for now.
+- The license check is React context, so the `comment` command cannot check it. The shortcut runs without a commenting license.
+- There is no slot for a side panel, so the app still renders `CanvasCommentsSidebar` itself.
+- `@tldraw/commenting` imports `tldraw` and React, so the model plugin is not headless in the package sense, even though it needs no UI to run.

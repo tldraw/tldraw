@@ -18,6 +18,7 @@ import { useFixSafariDoubleTapZoomPencilEvents } from '../../hooks/useFixSafariD
 import { useGestureEvents } from '../../hooks/useGestureEvents'
 import { useScreenBounds } from '../../hooks/useScreenBounds'
 import { ShapeCullingProvider, useShapeCulling } from '../../hooks/useShapeCulling'
+import { canvasLayerSlot } from '../../react/canvasLayers'
 import { getHtmlLayerTransform } from '../../utils/getHtmlLayerTransform'
 import { LiveCollaborators } from '../LiveCollaborators'
 import { MenuClickCapture } from '../MenuClickCapture'
@@ -168,7 +169,8 @@ export function DefaultCanvas({ className }: TLCanvasComponentProps) {
 function InFrontOfTheCanvasWrapper() {
 	const editor = useEditor()
 	const { InFrontOfTheCanvas } = useEditorComponents()
-	if (!InFrontOfTheCanvas) return null
+	const layers = useValue('canvas layers', () => editor.plugins.list(canvasLayerSlot), [editor])
+	if (!InFrontOfTheCanvas && layers.length === 0) return null
 	return (
 		<div
 			className="tl-canvas__in-front"
@@ -177,7 +179,10 @@ function InFrontOfTheCanvasWrapper() {
 			onTouchStart={editor.markEventAsHandled}
 			onTouchEnd={editor.markEventAsHandled}
 		>
-			<InFrontOfTheCanvas />
+			{InFrontOfTheCanvas && <InFrontOfTheCanvas />}
+			{layers.map(({ id, component: Layer }) => (
+				<Layer key={id} />
+			))}
 		</div>
 	)
 }

@@ -44,6 +44,7 @@ import { TLRecord } from '@tldraw/tlschema';
 import { TLSessionStateSnapshot } from '@tldraw/core';
 import { TLShape } from '@tldraw/tlschema';
 import { TLShapeId } from '@tldraw/tlschema';
+import { TLSlot } from '@tldraw/core';
 import { TLStateNodeConstructor } from '@tldraw/core';
 import { TLStore } from '@tldraw/tlschema';
 import { TLStoreBaseOptions } from '@tldraw/core';
@@ -60,6 +61,9 @@ import { TLUserId } from '@tldraw/tlschema';
 import { TLUserPreferences } from '@tldraw/core';
 import { VecLike } from '@tldraw/core';
 import { VecModel } from '@tldraw/tlschema';
+
+// @public
+export const canvasLayerSlot: TLSlot<TLCanvasLayer>;
 
 // @public (undocumented)
 export function ContainerProvider({ container, children }: ContainerProviderProps): JSX.Element;
@@ -336,6 +340,13 @@ export const Table: {
 export interface TLCanvasComponentProps {
     // (undocumented)
     className?: string;
+}
+
+// @public
+export interface TLCanvasLayer {
+    // (undocumented)
+    component: ComponentType;
+    id: string;
 }
 
 // @public (undocumented)

@@ -39,7 +39,11 @@ export {
 	type TLMeasureTextSpanOpts,
 	type TLTextMeasurer,
 } from './lib/plugins/builtin/textMeasurement'
-export { createEditor, type TLCreateEditorOptions } from './lib/plugins/createEditor'
+export {
+	createEditor,
+	createTLSchemaFromPlugins,
+	type TLCreateEditorOptions,
+} from './lib/plugins/createEditor'
 export { resolvePluginRecords, type TLEditorRecords } from './lib/plugins/pluginRecords'
 export {
 	defineCapability,

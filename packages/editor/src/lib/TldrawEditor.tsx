@@ -154,8 +154,9 @@ export interface TldrawEditorBaseProps {
 	 * own, pass `[...createDefaultPlugins(), ...yours]`. Their shape utils, binding utils and tools
 	 * are added to the ones above. A shape util, binding util or tool above replaces a plugin's
 	 * record of the same type or id. Keep the array stable between renders, because a new array
-	 * creates a new editor. If you pass your own `store`, create it with the plugins' shape and
-	 * binding utils too, or the store rejects records of those types.
+	 * creates a new editor. If you pass your own `store`, build its schema with
+	 * {@link @tldraw/core#createTLSchemaFromPlugins}, so that it has the plugins' shapes, bindings and
+	 * other record types.
 	 */
 	plugins?: readonly TLPlugin[]
 
@@ -439,6 +440,7 @@ function TldrawEditorWithOwnStore(
 	const syncedStore = useLocalStore({
 		shapeUtils: records.shapeUtils,
 		bindingUtils: records.bindingUtils,
+		records: records.records,
 		assetUtils,
 		initialData,
 		persistenceKey,

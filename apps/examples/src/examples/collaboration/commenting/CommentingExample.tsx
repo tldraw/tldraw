@@ -1,13 +1,11 @@
 import {
-	CanvasComments,
 	CommentAuthor,
-	CommentTool,
-	commentToolOverrides,
+	commentingHostCapability,
+	createCommentingPlugins,
 	filterMentionMembers,
 	MentionMember,
 } from '@tldraw/commenting'
-import { useMemo } from 'react'
-import { commentSchemaRecords, createTLSchema, createTLStore, TLComponents, Tldraw } from 'tldraw'
+import { createTldrawPlugins, definePlugin, Tldraw } from 'tldraw'
 import '@tldraw/commenting/commenting.css'
 import 'tldraw/tldraw.css'
 
@@ -32,42 +30,48 @@ const MEMBERS: MentionMember[] = [
 const AUTHORS: Record<string, CommentAuthor> = Object.fromEntries(MEMBERS.map((m) => [m.id, m]))
 const resolveAuthor = (id: string): CommentAuthor => AUTHORS[id] ?? { name: id }
 
-// Region comments are off by default. With `enableRegions`, dragging the comment tool out draws a
-// rectangle and anchors the comment to that area instead of a point or shape.
-const COMMENT_TOOLS = [CommentTool.configure({ enableRegions: true })]
+// [1]
+const hostPlugin = definePlugin({
+	id: 'exampleCommentingHost',
+	provides: { host: commentingHostCapability },
+	setup() {
+		return {
+			host: {
+				getContext: () => ({
+					currentUserId: 'me',
+					resolveAuthor,
+					getMentionSuggestions: (query: string) => filterMentionMembers(MEMBERS, query),
+				}),
+			},
+		}
+	},
+})
+
+// [2]
+const plugins = [
+	...createTldrawPlugins(),
+	...createCommentingPlugins({ enableRegions: true }),
+	hostPlugin,
+]
 
 export default function CommentingExample() {
-	// Comments are stored as `comment-thread` and `comment` records in the editor's own store.
-	// Registering `commentSchemaRecords` on the schema is all it takes to persist and sync them
-	// alongside shapes — no separate backend, so the whole flow runs in-memory here.
-	const store = useMemo(
-		() => createTLStore({ schema: createTLSchema({ records: commentSchemaRecords }) }),
-		[]
-	)
-
-	// `CanvasComments` reads those records reactively and draws the pins, threads, and composer.
-	// Mounting it in front of the canvas is the entire UI layer.
-	const components = useMemo<TLComponents>(
-		() => ({
-			InFrontOfTheCanvas: () => (
-				<CanvasComments
-					currentUserId="me"
-					resolveAuthor={resolveAuthor}
-					getMentionSuggestions={(query) => filterMentionMembers(MEMBERS, query)}
-				/>
-			),
-		}),
-		[]
-	)
-
 	return (
 		<div className="tldraw__editor">
-			<Tldraw
-				store={store}
-				tools={COMMENT_TOOLS}
-				overrides={[commentToolOverrides]}
-				components={components}
-			/>
+			<Tldraw plugins={plugins} />
 		</div>
 	)
 }
+
+/*
+[1]
+Only the app knows who is signed in, so it provides the commenting host: the viewer's id, how
+author ids become names, and the @-mention roster. `getContext` is reactive, so a real app can read
+its session signals here and commenting updates when the user signs in or out.
+
+[2]
+`createCommentingPlugins` is all of commenting. The model plugin adds the comment record types to
+the store, the comment tool with its options, the `comment` command on `c`, and the rules that keep
+threads on their shapes. The view plugin draws pins, threads and the composer in front of the canvas,
+and adds the comment tool to the quick actions and the context menu. Region comments are off by
+default; here `enableRegions` turns them on.
+*/

@@ -20,6 +20,7 @@ export * from '@tldraw/validate'
 export { DefaultBackground } from './lib/components/default-components/DefaultBackground'
 export { createDefaultPlugins, registerDefaultPlugins } from './lib/react/defaultPlugins'
 export { reactRenderingPlugins, reactSvgExportPlugin } from './lib/react/reactRenderingPlugins'
+export { canvasLayerSlot, type TLCanvasLayer } from './lib/react/canvasLayers'
 export { groupShapeViewPlugin } from './lib/react/groupShapeView'
 export {
 	DefaultCanvas,

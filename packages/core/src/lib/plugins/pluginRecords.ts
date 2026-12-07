@@ -1,4 +1,5 @@
 // This module is part of the headless core. It must not import React or touch the DOM.
+import type { CustomRecordInfo } from '@tldraw/tlschema'
 import { mergeArraysAndReplaceDefaults } from '@tldraw/utils'
 import type { TLAnyBindingUtilConstructor } from '../config/defaultBindings'
 import type { TLAnyShapeUtilConstructor } from '../config/defaultShapes'
@@ -6,7 +7,8 @@ import type { TLStateNodeConstructor } from '../editor/tools/StateNode'
 import type { TLPlugin } from './plugin'
 
 /**
- * The shape utils, binding utils and tools that an editor gets from its plugins and its options.
+ * The shape utils, binding utils and tools that an editor gets from its plugins and its options,
+ * and the other record types that its plugins declare.
  *
  * @internal
  */
@@ -14,6 +16,7 @@ export interface TLEditorRecords {
 	shapeUtils: readonly TLAnyShapeUtilConstructor[]
 	bindingUtils: readonly TLAnyBindingUtilConstructor[]
 	tools: readonly TLStateNodeConstructor[]
+	records: Readonly<Record<string, CustomRecordInfo>>
 }
 
 /**
@@ -27,7 +30,7 @@ export interface TLEditorRecords {
  */
 export function resolvePluginRecords(
 	plugins: readonly TLPlugin[],
-	options: Partial<TLEditorRecords>
+	options: Partial<Omit<TLEditorRecords, 'records'>>
 ): TLEditorRecords {
 	return {
 		shapeUtils: mergeArraysAndReplaceDefaults(
@@ -45,6 +48,46 @@ export function resolvePluginRecords(
 			options.tools ?? [],
 			uniquePluginRecords(plugins, 'tools', 'id', 'Tool id')
 		),
+		records: uniquePluginRecordTypes(plugins),
+	}
+}
+
+function uniquePluginRecordTypes(plugins: readonly TLPlugin[]) {
+	const owners = new Map<string, string>()
+	const records: Record<string, CustomRecordInfo> = {}
+	for (const plugin of plugins) {
+		for (const [typeName, info] of Object.entries(plugin.records ?? {})) {
+			const owner = owners.get(typeName)
+			if (owner !== undefined) {
+				throw Error(
+					`Record type "${typeName}" is declared by both plugin "${owner}" and plugin "${plugin.id}"`
+				)
+			}
+			owners.set(typeName, plugin.id)
+			records[typeName] = info
+		}
+	}
+	return records
+}
+
+/**
+ * Throw if the store's schema lacks a record type that a plugin declares. An app that passes its own
+ * store must build the schema from the same plugins, or records of that type would fail to load.
+ *
+ * @internal
+ */
+export function assertStoreHasPluginRecords(
+	schema: { types: Record<string, unknown> },
+	plugins: readonly TLPlugin[]
+) {
+	for (const plugin of plugins) {
+		for (const typeName of Object.keys(plugin.records ?? {})) {
+			if (!schema.types[typeName]) {
+				throw Error(
+					`Plugin "${plugin.id}" declares the record type "${typeName}", but the store's schema does not have it. Build the store's schema with createTLSchemaFromPlugins(plugins).`
+				)
+			}
+		}
 	}
 }
 
