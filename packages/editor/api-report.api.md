@@ -600,8 +600,6 @@ export class CubicBezier2d extends Polyline2d {
         start: Vec;
     });
     // (undocumented)
-    distanceToPoint(point: VecLike, _hitInside?: boolean): number;
-    // (undocumented)
     static GetAtT(segment: CubicBezier2d, t: number): Vec;
     // (undocumented)
     getLength(_filters?: Geometry2dFilters, precision?: number): number;
@@ -610,7 +608,7 @@ export class CubicBezier2d extends Polyline2d {
     // (undocumented)
     getVertices(): Vec[];
     // (undocumented)
-    nearestPoint(A: VecLike): Vec;
+    nearestPoint(point: VecLike): Vec;
 }
 
 // @public (undocumented)
@@ -2861,8 +2859,6 @@ export class Polyline2d extends Geometry2d {
     // (undocumented)
     distanceToPoint(point: VecLike, hitInside?: boolean): number;
     // (undocumented)
-    getLength(): number;
-    // (undocumented)
     getSvgPathData(): string;
     // (undocumented)
     getVertices(): Vec[];
@@ -2871,9 +2867,7 @@ export class Polyline2d extends Geometry2d {
     // (undocumented)
     hitTestPoint(point: VecLike, margin?: number, hitInside?: boolean): boolean;
     // (undocumented)
-    nearestPoint(A: VecLike): Vec;
-    // (undocumented)
-    protected get segments(): Edge2d[];
+    nearestPoint(point: VecLike): Vec;
 }
 
 // @public (undocumented)
