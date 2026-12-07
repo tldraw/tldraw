@@ -1,3 +1,4 @@
+import type { IndexKey } from '@tldraw/utils'
 import {
 	DEFAULT_THEME,
 	Editor,
@@ -97,6 +98,7 @@ it('renders each source’s own item when two sources use the same item id', asy
 	const shared = LibraryItemRecordType.create({
 		id: LibraryItemRecordType.createId('shared'),
 		libraryId: library.id,
+		index: 'a1' as IndexKey,
 	})
 	const sourceWith = (marker: string) =>
 		new InMemoryLibrarySource({

@@ -23,8 +23,8 @@ export interface TLI18n {
 	 * Translate `message` in the current locale, substituting `values` into its ICU placeholders.
 	 *
 	 * Takes the whole message rather than its id so an implementation can fall back to the English
-	 * and still substitute into it. A message absent from the catalog — anything not yet through
-	 * Lokalise — would otherwise have to come back as its own source text, placeholders and all.
+	 * and still substitute into it. A message absent from the catalog — anything not yet
+	 * translated — would otherwise have to come back as its own source text, placeholders and all.
 	 */
 	translate(message: TLI18nMessage, values?: TLI18nValues): string
 }

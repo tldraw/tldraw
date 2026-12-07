@@ -13,7 +13,7 @@ import {
 	TldrawUiButton,
 	TldrawUiIcon,
 	TldrawUiTooltip,
-	useContainer,
+	useContainerIfExists,
 	useShowTooltips,
 	useTranslation,
 } from 'tldraw'
@@ -126,6 +126,7 @@ export function TlaMenuSelect<T extends string>({
 	onChange,
 	options,
 	actions,
+	'aria-label': ariaLabel,
 	'data-testid': dataTestId,
 }: {
 	id: string
@@ -145,9 +146,10 @@ export function TlaMenuSelect<T extends string>({
 		// Shown on hover when the action is disabled (e.g. why it can't be used).
 		tooltip?: ReactNode
 	}[]
+	'aria-label'?: string
 	'data-testid'?: string
 }) {
-	const container = useContainer()
+	const container = useContainerIfExists()
 	const handleChange = useCallback(
 		(value: string) => {
 			const action = actions?.find((a) => a.id === value)
@@ -167,7 +169,7 @@ export function TlaMenuSelect<T extends string>({
 					id={id}
 					className={styles.menuSelectTrigger}
 					disabled={disabled}
-					aria-label={label}
+					aria-label={ariaLabel ?? label}
 					data-testid={dataTestId}
 				>
 					<_Select.Value asChild>

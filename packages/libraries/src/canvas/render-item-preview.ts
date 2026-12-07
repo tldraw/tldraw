@@ -31,18 +31,19 @@ export async function renderItemPreview(
 	container.setAttribute('aria-hidden', 'true')
 	container.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;overflow:hidden'
 	doc.body.appendChild(container)
-	const editor = new Editor({
-		store: createTLStore({ schema: host.store.schema, assets: host.store.props.assets }),
-		shapeUtils: constructorsOf(host.shapeUtils),
-		bindingUtils: constructorsOf(host.bindingUtils),
-		assetUtils: constructorsOf(host.assetUtils),
-		tools: [],
-		getContainer: () => container,
-		fontAssetUrls,
-		themes: host.getThemes(),
-		options: host.options,
-	})
+	let editor: Editor | undefined
 	try {
+		editor = new Editor({
+			store: createTLStore({ schema: host.store.schema, assets: host.store.props.assets }),
+			shapeUtils: constructorsOf(host.shapeUtils),
+			bindingUtils: constructorsOf(host.bindingUtils),
+			assetUtils: constructorsOf(host.assetUtils),
+			tools: [],
+			getContainer: () => container,
+			fontAssetUrls,
+			themes: host.getThemes(),
+			options: host.options,
+		})
 		editor.setCurrentTheme(themeId)
 		editor.putContentOntoCurrentPage(content, { select: true })
 		const shapeIds = editor.getSelectedShapeIds()
@@ -51,7 +52,7 @@ export async function renderItemPreview(
 		const { blob } = await editor.toImage(ids, { ...options, darkMode })
 		return blob
 	} finally {
-		editor.dispose()
+		if (editor) editor.dispose()
 		container.remove()
 	}
 }

@@ -397,7 +397,6 @@
 	"libraries.library-error.title": "Kunne ikke endre biblioteket",
 	"libraries.library-menu.add-to-document": "Legg til i filen",
 	"libraries.library-menu.copy": "Kopier til",
-	"libraries.library-menu.create": "Nytt bibliotek",
 	"libraries.library-menu.delete": "Slett",
 	"libraries.library-menu.remove-from-document": "Fjern fra filen",
 	"libraries.library-menu.rename": "Gi nytt navn",

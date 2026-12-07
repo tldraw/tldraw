@@ -786,6 +786,32 @@ type = "ratelimit"
 namespace_id = "1036"
 simple = { limit = 5, period = 60 }
 
+# MCP server per-account `read_page_comments` guard. Bounds clients polling a board for comments — see
+# MCP_COMMENTS_PER_USER_RATE_LIMIT in config.ts before changing this.
+[[env.dev.unsafe.bindings]]
+name = "MCP_SERVER_COMMENTS_RATE_LIMITER"
+type = "ratelimit"
+namespace_id = "1037"
+simple = { limit = 20, period = 60 }
+
+[[env.preview.unsafe.bindings]]
+name = "MCP_SERVER_COMMENTS_RATE_LIMITER"
+type = "ratelimit"
+namespace_id = "1038"
+simple = { limit = 20, period = 60 }
+
+[[env.staging.unsafe.bindings]]
+name = "MCP_SERVER_COMMENTS_RATE_LIMITER"
+type = "ratelimit"
+namespace_id = "1039"
+simple = { limit = 20, period = 60 }
+
+[[env.production.unsafe.bindings]]
+name = "MCP_SERVER_COMMENTS_RATE_LIMITER"
+type = "ratelimit"
+namespace_id = "1040"
+simple = { limit = 20, period = 60 }
+
 #################### Queues ####################
 [[env.dev.queues.producers]]
 queue = "tldraw-multiplayer-queue-dev"

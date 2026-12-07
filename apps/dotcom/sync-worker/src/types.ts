@@ -115,6 +115,8 @@ export interface Environment {
 	MCP_SERVER_TAB_RATE_LIMITER: RateLimit | undefined
 	/** Per-account `send_feedback` calls. Bounds posts to the feedback channel. */
 	MCP_SERVER_FEEDBACK_RATE_LIMITER: RateLimit | undefined
+	/** Per-account `read_page_comments` calls. Bounds clients polling a board for comments. */
+	MCP_SERVER_COMMENTS_RATE_LIMITER: RateLimit | undefined
 
 	QUEUE: Queue<QueueMessage>
 

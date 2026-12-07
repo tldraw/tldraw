@@ -1,4 +1,11 @@
-import { HALF_PI, TLArrowShape, TLShapeId, createShapeId, toRichText } from '@tldraw/editor'
+import {
+	Group2d,
+	HALF_PI,
+	TLArrowShape,
+	TLShapeId,
+	createShapeId,
+	toRichText,
+} from '@tldraw/editor'
 import { vi } from 'vitest'
 import { TestEditor } from '../../../test/TestEditor'
 import { getArrowInfo } from './getArrowInfo'
@@ -66,6 +73,21 @@ beforeEach(() => {
 		normalizedAnchor: { x: 0.5, y: 0.5 },
 		snap: 'none',
 	})
+})
+
+it('keeps arrow geometry when editing another shape and adds a label when editing the arrow', () => {
+	const geometry = () => editor.getShapeGeometry<Group2d>(ids.arrow1)
+	const original = geometry()
+	expect(original.children).toHaveLength(1)
+
+	editor.setEditingShape(ids.box1)
+	expect(geometry()).toBe(original)
+
+	editor.setEditingShape(ids.arrow1)
+	expect(geometry().children[1].isLabel).toBe(true)
+
+	editor.setEditingShape(null)
+	expect(geometry().children).toHaveLength(1)
 })
 
 describe('When translating a bound shape', () => {

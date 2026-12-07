@@ -1,6 +1,5 @@
 import {
 	AddToLibraryMenuItem,
-	BoardIcon,
 	CompositeLibrarySource,
 	InMemoryLibrarySource,
 	LibrariesPanel,
@@ -10,7 +9,6 @@ import {
 import { DefaultContextMenu, DefaultContextMenuContent, TLComponents, Tldraw } from 'tldraw'
 import '@tldraw/libraries/libraries.css'
 import 'tldraw/tldraw.css'
-import { ArchiveIcon, HomeIcon, PeopleIcon } from '../../../libraries-fixtures/owner-icons'
 import { PACKS, packSource } from '../../../libraries-fixtures/packs'
 
 // [1]
@@ -19,23 +17,23 @@ const source = new CompositeLibrarySource({
 	defaultOwnerId: 'personal',
 	parts: [
 		{
-			owner: { id: 'board', name: 'This file', icon: <BoardIcon /> },
+			owner: { id: 'board', name: 'This file' },
 			source: new InMemoryLibrarySource({ id: 'libraries-owners-board' }),
 		},
 		{
-			owner: { id: 'personal', name: 'Private to you', icon: <HomeIcon /> },
+			owner: { id: 'personal', name: 'Private to you' },
 			source: new InMemoryLibrarySource({ id: 'libraries-owners-personal' }),
 		},
 		{
-			owner: { id: 'shared', name: 'Shared', icon: <PeopleIcon /> },
+			owner: { id: 'shared', name: 'Shared' },
 			source: packSource('libraries-owners-shared', [PACKS.wireframing]),
 		},
 		{
-			owner: { id: 'design-team', name: 'Design team', icon: <PeopleIcon /> },
+			owner: { id: 'design-team', name: 'Design team' },
 			source: packSource('libraries-owners-design-team', [PACKS.diagramming]),
 		},
 		{
-			owner: { id: 'packs', name: 'Packs', icon: <ArchiveIcon /> },
+			owner: { id: 'packs', name: 'Packs' },
 			// [2]
 			source: packSource('libraries-owners-packs', [PACKS.tldrawCharacters], { can: () => false }),
 		},
@@ -68,10 +66,11 @@ export default function LibrariesOwnersExample() {
 
 /*
 [1]
-`CompositeLibrarySource` joins several sources into one, each under an owner. The panel shows a
-tab per owner, and "New library" in its header creates one for the active tab's owner. Other new
-libraries go to `defaultOwnerId`. In a real app each part would be backed by a different store: the
-board, the user's account, a team.
+`CompositeLibrarySource` joins several sources into one, each under an owner. The panel lists every
+owner's libraries together, and "Create library" in its menu asks which owner the new library is
+for. A library created without choosing an owner, such as "New library" under "Add to library",
+goes to `defaultOwnerId`. In a real app each part would be backed by a different store: the board,
+the user's account, a team.
 
 [2]
 `can` decides what the user may do with a source. Refusing everything makes it read-only: its

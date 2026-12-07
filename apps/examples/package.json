@@ -66,7 +66,7 @@
 		"d3-geo": "^3.1.1",
 		"katex": "^0.18.1",
 		"lodash": "^4.17.21",
-		"mermaid": "11.16.1",
+		"pele": "1.13.0",
 		"pdf-lib": "^1.17.1",
 		"pdfjs-dist": "^4.10.38",
 		"radix-ui": "^1.4.2",
@@ -101,6 +101,7 @@
 		"remark-frontmatter": "^5.0.0",
 		"remark-html": "^16.0.1",
 		"vfile-matter": "^5.0.0",
+		"vitest": "^5.0.0",
 		"webdriverio": "^9.0.0"
 	},
 	"type": "module"

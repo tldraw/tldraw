@@ -33,5 +33,10 @@ export const renamingLibraryId = new EditorAtom<TLLibraryId | null>('renamingLib
  */
 export const collapsedLibraryIds = new EditorAtom<TLLibraryId[]>('collapsedLibraryIds', () => [])
 
-/** What the panel's search field holds, kept while the panel is closed. */
+/**
+ * What the {@link LibrariesPanel}'s search field holds, kept while the panel is closed. The panel
+ * shows the items that match it in place of its libraries, or all of them while it's empty. Scoped
+ * per editor, like {@link librariesPanelOpen}.
+ * @public
+ */
 export const librariesSearchQuery = new EditorAtom<string>('librariesSearchQuery', () => '')

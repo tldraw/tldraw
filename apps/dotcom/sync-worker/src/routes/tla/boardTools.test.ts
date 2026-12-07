@@ -840,7 +840,7 @@ describe('getClusterInfo', () => {
 		if (!info.ok) throw new Error('Expected the clusters to resolve')
 		const answer = JSON.parse(textOf(info.result))
 
-		expect(answer.pageName).toBe('Cover')
+		expect(Object.keys(answer)).toEqual(['clusters'])
 		expect(answer.clusters.map((c: any) => c.clusterId)).toEqual(ids)
 		expect(answer.clusters.map((c: any) => c.shapes.map((s: any) => s.id))).toEqual([
 			['shape:three'],
