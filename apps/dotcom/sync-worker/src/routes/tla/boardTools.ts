@@ -56,7 +56,7 @@ export const MCP_PROTOCOL_VERSION = '2025-11-25'
 export const MCP_SERVER_INFO = {
 	name: 'tldraw-boards',
 	title: 'tldraw boards',
-	version: '3.10.0',
+	version: '3.11.0',
 }
 
 /**
@@ -1271,7 +1271,7 @@ export type ClusterInfoResult =
 	| { ok: false; reason: 'cluster_not_found' | 'invalid_input'; result: ToolResult }
 
 export function getClusterInfo(
-	{ pageName, details, ancestors, bindings, arrows, dimensions }: McpPageRead,
+	{ details, ancestors, bindings, arrows, dimensions }: McpPageRead,
 	clusterIds: string[],
 	selector: PageSelector,
 	cursor: ClusterInfoCursor | null = null
@@ -1316,7 +1316,6 @@ export function getClusterInfo(
 		clusterIds
 	)
 	let size = JSON.stringify({
-		pageName,
 		clusters: [],
 		nextCursor: longestCursor,
 	}).length
@@ -1355,7 +1354,6 @@ export function getClusterInfo(
 	return {
 		ok: true,
 		result: toolJsonResult({
-			pageName,
 			clusters: answered,
 			...(next ? { nextCursor: encodeClusterInfoCursor(next, clusterIds) } : null),
 		}),
@@ -2634,11 +2632,11 @@ function getApplyOpsToolDefinition() {
 	return {
 		name: APPLY_OPS_TOOL_NAME,
 		title: 'Apply ops to a tldraw board',
-		description: `Edit a board by applying a batch of canvas ops as the user. The board and page in question must be open in the user's browser tab, in view (not a background tab or minimised window). If they are not, ask the user to open it or switch to it.
+		description: `Edit a board by applying a batch of canvas ops as the user. The board and page in question must be open in the user's active browser tab (not a background tab or minimised window). If they are not, ask the user to open it or switch to it.
 
-A failing op is reported and the rest still run. The result says what each op did, where shapes landed and what was adjusted. Split large work across calls. Page coordinates: y grows downward.
+If an op in a batch fails, the rest will still run. You'll be told the result of each op (where shapes were placed, what was adjusted, etc). Split large work across calls. +y is down.
 
-Each op is an object whose \`op\` names it, with only the fields its schema lists (for example {"op": "add", "kind": "box", "id": "a", "text": "Start", "at": {"x": 0, "y": 0}}). Ops:
+Different types of ops are delineated by the \`op\` field. Different ops have different schemas (for example {"op": "add", "kind": "box", "id": "a", "text": "Start", "at": {"x": 0, "y": 0}}). Ops:
 - add: a new shape whose \`kind\` is label (text), note, box, ellipse or shape (any \`geo\`), with its \`text\`, at \`at\` (top-left) or relative to a \`target\` (\`relation\`, \`gap\`, \`align\`). A box sizes to its text unless given \`w\`/\`h\`. Its text is its label, drawn inside it; use \\n for line breaks.
 - place: move a \`subject\` shape (\`at\`, or \`relation\` + \`target\`) and/or change its \`w\`, \`h\`, \`text\` and style.
 - label: a \`text\` label on a \`target\` shape or page point, optionally with an \`arrow\`.
@@ -2647,7 +2645,9 @@ Each op is an object whose \`op\` names it, with only the fields its schema list
 - path: a polyline or curve through page \`points\`. \`closed\`: true makes a fillable outline.
 - duplicate: copy a \`subject\` shape to \`at\`.
 
-Refer to shapes by id, {text}, {description}, {selected: true} or {created: "last" | index}. Give new shapes short ids so later ops can refer to them.
+Style fields on add, place and restyle: \`color\`, \`fill\`, \`dash\`, \`size\`, \`font\` (draw, sans, serif or mono), and \`textAlign\` / \`verticalAlign\` (start, middle or end; start is left or top) to place a shape's text inside it, e.g. both start for top-left text in a box given \`w\`/\`h\`. \`label\` shapes don't take \`verticalAlign\`. Don't confuse with the \`align\` field on add and place, which aligns shapes with a \`target\`. Place and restyle change only the fields given. A shape added relative to a \`target\` of its same kind (all geo shapes count as one kind) takes the target's color, size, font, alignment, fill, and dash unless given, and restyle \`like\` copies the same.
+
+Refer to shapes by id, {text}, {description}, {selected: true} or {created: "last" | index}. Give new shapes short ids if you want later ops to refer to them.
 
 Put a card's words in the box's own text, not in labels laid over it. Keep shapes from overlapping unless one sits inside another. Change only what the request asks for.`,
 		inputSchema: {

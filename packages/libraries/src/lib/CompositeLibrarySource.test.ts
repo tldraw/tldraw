@@ -6,6 +6,7 @@ import {
 	type TLLibraryId,
 	type TLLibraryItemId,
 } from '@tldraw/tlschema'
+import { getIndexBelow, type IndexKey } from '@tldraw/utils'
 import { describe, expect, it, vi } from 'vitest'
 import { CompositeLibrarySource } from './CompositeLibrarySource'
 import { copyLibrary } from './copyLibrary'
@@ -59,8 +60,16 @@ const wireframing = LibraryRecordType.createId('wireframing')
 
 // A read-only part, as a host's shared kits might be.
 const shared = () => {
-	const button = LibraryItemRecordType.create({ libraryId: wireframing, name: 'Button' })
-	const card = LibraryItemRecordType.create({ libraryId: wireframing, name: 'Card' })
+	const button = LibraryItemRecordType.create({
+		libraryId: wireframing,
+		index: 'a1' as IndexKey,
+		name: 'Button',
+	})
+	const card = LibraryItemRecordType.create({
+		libraryId: wireframing,
+		index: 'a2' as IndexKey,
+		name: 'Card',
+	})
 	return new InMemoryLibrarySource({
 		can: () => false,
 		initial: {
@@ -125,7 +134,11 @@ describe('CompositeLibrarySource', () => {
 		const big = await counted.createLibrary('Big')
 		const small = await listed.createLibrary('Small')
 		await added(listed.addItem(small.id, { name: 'One', content: content('one') }))
-		const preview = LibraryItemRecordType.create({ libraryId: big.id, name: 'First' })
+		const preview = LibraryItemRecordType.create({
+			libraryId: big.id,
+			index: 'a1' as IndexKey,
+			name: 'First',
+		})
 		Object.assign(counted, {
 			getItemCount: () => 40,
 			getPreviewItems: () => [preview],
@@ -293,6 +306,66 @@ describe('CompositeLibrarySource', () => {
 		await source.moveItem!(item.id, to.id)
 		expect(team.getItems(to.id).map((i) => i.name)).toEqual(['Star'])
 		await vi.waitFor(() => expect(mine.getItems(from.id)).toEqual([]))
+	})
+
+	it('puts an item moved between parts after the items of the library it joins', async () => {
+		const { source, mine, team } = setUp()
+		const from = await source.createLibrary('Kit', { ownerId: 'home' })
+		const to = await source.createLibrary('Team kit', { ownerId: 'acme' })
+		const item = await added(source.addItem(from.id, { name: 'Star', content: content('star') }))
+		await added(
+			source.addItems!(to.id, [
+				{ name: 'Moon', content: content('moon') },
+				{ name: 'Sun', content: content('sun') },
+			])
+		)
+		await source.moveItem!(item.id, to.id)
+		const listed = team.getItems(to.id)
+		expect(listed.map((i) => i.name)).toEqual(['Moon', 'Sun', 'Star'])
+		const indices = listed.map((i) => i.index)
+		expect(new Set(indices).size).toBe(3)
+		await vi.waitFor(() => expect(mine.getItems(from.id)).toEqual([]))
+	})
+
+	it("reorders an item in its own part's library", async () => {
+		const { source, team } = setUp()
+		const kit = await source.createLibrary('Team kit', { ownerId: 'acme' })
+		const [star, moon] = await added(
+			source.addItems!(kit.id, [
+				{ name: 'Star', content: content('star') },
+				{ name: 'Moon', content: content('moon') },
+			])
+		)
+		await source.reorderItem!(moon.id, getIndexBelow(star.index))
+		expect(team.getItems(kit.id).map((i) => i.name)).toEqual(['Moon', 'Star'])
+	})
+
+	it("refuses to reorder an item of a part that can't, leaving it where it is", async () => {
+		const fixed = new InMemoryLibrarySource({ id: 'fixed' })
+		const withoutReorderItem: LibrarySource = new Proxy(fixed, {
+			get: (target, key) => {
+				if (key === 'reorderItem') return undefined
+				const value = Reflect.get(target, key)
+				return typeof value === 'function' ? value.bind(target) : value
+			},
+		})
+		const source = new CompositeLibrarySource({
+			parts: [
+				{ owner: personal, source: new InMemoryLibrarySource({ id: 'mine' }) },
+				{ owner: acme, source: withoutReorderItem },
+			],
+		})
+		const kit = await source.createLibrary('Team kit', { ownerId: 'acme' })
+		const [star, moon] = await added(
+			source.addItems(kit.id, [
+				{ name: 'Star', content: content('star') },
+				{ name: 'Moon', content: content('moon') },
+			])
+		)
+		await expect(source.reorderItem!(moon.id, getIndexBelow(star.index))).rejects.toThrow(
+			LibraryPermissionError
+		)
+		expect(source.getItems(kit.id).map((i) => i.name)).toEqual(['Star', 'Moon'])
 	})
 
 	it("keeps an item's meta when moving it between parts", async () => {
@@ -475,10 +548,27 @@ describe('CompositeLibrarySource', () => {
 		expect(withoutMoving.moveItem).toBeUndefined()
 	})
 
+	it("refuses to move an item within a part that can't move items", async () => {
+		const unmovable = Object.assign(new InMemoryLibrarySource({ id: 'unmovable' }), {
+			moveItem: undefined,
+		})
+		const source = new CompositeLibrarySource({
+			parts: [
+				{ owner: personal, source: unmovable },
+				{ owner: acme, source: new InMemoryLibrarySource({ id: 'team' }) },
+			],
+		})
+		const from = await source.createLibrary('Kit', { ownerId: 'home' })
+		const to = await source.createLibrary('Other kit', { ownerId: 'home' })
+		const item = await added(source.addItem(from.id, { name: 'Star', content: content('star') }))
+		await expect(source.moveItem!(item.id, to.id)).rejects.toThrow(LibraryPermissionError)
+	})
+
 	describe('resolveThumbnail', () => {
 		const icons = LibraryRecordType.createId('icons')
 		const star = LibraryItemRecordType.create({
 			libraryId: icons,
+			index: 'a1' as IndexKey,
 			name: 'Star',
 			thumbnail: { light: 'https://x/star-light.png', dark: 'https://x/star-dark.png' },
 		})
@@ -566,7 +656,7 @@ describe('CompositeLibrarySource shown in a document', () => {
 
 		await source.addLibraryToDocument!(kit)
 		expect(workspaces.getLibraryPlacement!(kit)).toBe('added')
-		expect(source.getLibraries().map((c) => c.name)).toEqual(['Kit', 'My stash', 'Wireframing'])
+		expect(source.getLibraries().map((c) => c.name)).toEqual(['My stash', 'Kit', 'Wireframing'])
 		expect(source.getAvailableLibraries!()).toEqual([])
 
 		await source.removeLibraryFromDocument!(kit)
@@ -592,6 +682,16 @@ describe('CompositeLibrarySource shown in a document', () => {
 		await expect(source.removeLibraryFromDocument!(wireframing)).rejects.toThrow(
 			LibraryPermissionError
 		)
+	})
+
+	it("never offers moving, adding or removing a library through a part that can't", () => {
+		const permissive = Object.assign(shared(), { can: () => true })
+		const source = new CompositeLibrarySource({ parts: [{ owner: tldraw, source: permissive }] })
+		expect(source.can('renameLibrary', wireframing)).toBe(true)
+		expect(source.can('moveLibraryUp', wireframing)).toBe(false)
+		expect(source.can('moveLibraryDown', wireframing)).toBe(false)
+		expect(source.can('addLibraryToDocument', wireframing)).toBe(false)
+		expect(source.can('removeLibraryFromDocument', wireframing)).toBe(false)
 	})
 
 	it("lists each part's owners for new libraries, a fixed-owner part as its owner", () => {

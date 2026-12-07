@@ -1,10 +1,11 @@
 import { OAuthConsent, Show, useUser } from '@clerk/react'
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { Helmet } from 'react-helmet-async'
 import { useNavigate } from 'react-router-dom'
 import { routes } from '../../routeDefs'
 import { bootedOnOAuthConsent } from '../../utils/clerkUi'
 import { TlaLogo } from '../components/TlaLogo/TlaLogo'
+import { useIsDark } from '../hooks/useIsDark'
 import { hasNotAcceptedLegal } from '../utils/auth'
 import { getStoredThemePreference } from '../utils/local-session-state'
 import { OPEN_SIGN_IN, setRedirect } from '../utils/redirect'
@@ -36,24 +37,6 @@ export function Component() {
 			</Show>
 		</div>
 	)
-}
-
-// Keeps the Clerk card's theme in step with the page: the stored preference when there is one, else
-// the OS preference read live, so flipping OS appearance updates the card as well as the page CSS.
-function useIsDark() {
-	const [prefersDark, setPrefersDark] = useState(
-		() =>
-			typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-color-scheme: dark)').matches
-	)
-	useEffect(() => {
-		const query = window.matchMedia?.('(prefers-color-scheme: dark)')
-		if (!query) return
-		const onChange = () => setPrefersDark(query.matches)
-		query.addEventListener('change', onChange)
-		return () => query.removeEventListener('change', onChange)
-	}, [])
-	const storedTheme = getStoredThemePreference()
-	return storedTheme ? storedTheme === 'dark' : prefersDark
 }
 
 // The legal terms dialog lives in the app's providers, which this route sits outside, so a new

@@ -1,5 +1,6 @@
 import { computed, type Computed } from '@tldraw/state'
 import type { TLLibrary, TLLibraryId, TLLibraryItemId } from '@tldraw/tlschema'
+import type { IndexKey } from '@tldraw/utils'
 import { addItemsToLibrary } from './addItemsToLibrary'
 import { copyLibraryItems, copyItem } from './copyLibrary'
 import {
@@ -56,10 +57,7 @@ interface Part extends CompositeLibrarySourcePart {
 /**
  * One source made of several, such as the user's libraries and the ones an app ships. Each
  * read and write goes to the part holding the library or item, and new libraries to the part
- * of the owner they name. Moving a library to another part's owner copies it there, then
- * deletes the original, so it needs the original's part to allow deleting it. Such a move resolves
- * once the copy is listed; the original is deleted once the copy is saved, and stays if saving
- * fails.
+ * of the owner they name.
  * @public
  */
 export class CompositeLibrarySource implements LibrarySource {
@@ -72,6 +70,12 @@ export class CompositeLibrarySource implements LibrarySource {
 		itemId: TLLibraryItemId,
 		toLibraryId: TLLibraryId
 	) => Promise<TLLibraryItemId>
+	/**
+	 * Present when any part can reorder items. The item's part reorders it; for an item of a part
+	 * that can't, it rejects with a `LibraryPermissionError`, as nothing says which libraries'
+	 * items can be reordered.
+	 */
+	readonly reorderItem?: (itemId: TLLibraryItemId, index: IndexKey) => Promise<void>
 	/**
 	 * Present when any part has it, listing each part's in order. A part with a fixed owner lists
 	 * that owner when its source lists any; a part without it lists none.
@@ -99,6 +103,16 @@ export class CompositeLibrarySource implements LibrarySource {
 	readonly getItemDetails?: (item: TLLibraryItem) => TLLibraryItemDetails
 	/** Present when any part has it. */
 	readonly removeLibraryFromDocument?: (libraryId: TLLibraryId) => Promise<void>
+	/** Present when any part has it. A part without it never deletes on removing. */
+	readonly removeDeletesLibrary?: (libraryId: TLLibraryId) => boolean
+	/**
+	 * Present when any part has it. A library moves among its own part's libraries, so never past
+	 * another part's.
+	 */
+	readonly moveLibraryInDocument?: (
+		libraryId: TLLibraryId,
+		direction: 'up' | 'down'
+	) => Promise<void>
 	private readonly parts: Part[]
 	private readonly defaultOwnerId: string | undefined
 
@@ -153,6 +167,13 @@ export class CompositeLibrarySource implements LibrarySource {
 		})
 		if (this.parts.some((part) => part.source.moveItem)) {
 			this.moveItem = (itemId, toLibraryId) => this.moveItemBetweenParts(itemId, toLibraryId)
+		}
+		if (this.parts.some((part) => part.source.reorderItem)) {
+			this.reorderItem = async (itemId, index) => {
+				const { part, item } = this.getItemPart(itemId)
+				if (!part.source.reorderItem) throw new LibraryPermissionError('updateItem', item.libraryId)
+				return part.source.reorderItem(itemId, index)
+			}
 		}
 		if (this.parts.some((part) => part.source.getNewLibraryOwnerIds)) {
 			this.getNewLibraryOwnerIds = () =>
@@ -225,6 +246,24 @@ export class CompositeLibrarySource implements LibrarySource {
 				return source.removeLibraryFromDocument(libraryId)
 			}
 		}
+		if (this.parts.some((part) => part.source.removeDeletesLibrary)) {
+			this.removeDeletesLibrary = (libraryId) => {
+				const source = this.partByLibrary$.get().get(libraryId)?.source
+				return source?.removeDeletesLibrary ? source.removeDeletesLibrary(libraryId) : false
+			}
+		}
+		if (this.parts.some((part) => part.source.moveLibraryInDocument)) {
+			this.moveLibraryInDocument = async (libraryId, direction) => {
+				const { source } = this.getLibraryPart(libraryId)
+				if (!source.moveLibraryInDocument) {
+					throw new LibraryPermissionError(
+						direction === 'up' ? 'moveLibraryUp' : 'moveLibraryDown',
+						libraryId
+					)
+				}
+				return source.moveLibraryInDocument(libraryId, direction)
+			}
+		}
 	}
 
 	getLibraries() {
@@ -253,7 +292,18 @@ export class CompositeLibrarySource implements LibrarySource {
 	can(action: TLLibraryAction, target?: TLLibraryTarget) {
 		if (target === undefined) return this.getDefaultPart()?.source.can(action) ?? false
 		if (typeof target === 'string') {
-			return this.partByLibrary$.get().get(target)?.source.can(action, target) ?? false
+			const source = this.partByLibrary$.get().get(target)?.source
+			if (!source) return false
+			// A part may say yes to a change it has no way to make.
+			if (
+				(action === 'moveLibraryUp' || action === 'moveLibraryDown') &&
+				!source.moveLibraryInDocument
+			) {
+				return false
+			}
+			if (action === 'addLibraryToDocument' && !source.addLibraryToDocument) return false
+			if (action === 'removeLibraryFromDocument' && !source.removeLibraryFromDocument) return false
+			return source.can(action, target)
 		}
 		const part = this.findOwnerPart(target.ownerId)
 		if (!part) return false
@@ -352,7 +402,7 @@ export class CompositeLibrarySource implements LibrarySource {
 		const { part: from, item } = this.getItemPart(itemId)
 		const to = this.getLibraryPart(toLibraryId)
 		if (from === to) {
-			if (!from.source.moveItem) throw new Error(`Source ${from.source.id} can't move items`)
+			if (!from.source.moveItem) throw new LibraryPermissionError('updateItem', item.libraryId)
 			return from.source.moveItem(itemId, toLibraryId)
 		}
 		if (!from.source.can('deleteItem', item.libraryId)) {

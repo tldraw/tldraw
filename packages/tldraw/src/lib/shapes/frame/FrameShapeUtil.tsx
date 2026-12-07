@@ -301,7 +301,7 @@ export class FrameShapeUtil extends BaseFrameLikeShapeUtil<TLFrameShape> {
 		const labelSide = getFrameHeadingSide(this.editor, shape)
 		const isVertical = labelSide % 2 === 1
 		const rotatedTopEdgeWidth = isVertical ? shape.props.h : shape.props.w
-		const labelTranslate = getFrameHeadingTranslation(shape, labelSide, true)
+		const labelTranslate = getFrameHeadingTranslation(shape.props, labelSide, true)
 
 		// Truncate with ellipsis
 		const opts: TLCreateTextJsxFromSpansOpts = getFrameHeadingOpts(rotatedTopEdgeWidth - 12, true)

@@ -11,6 +11,7 @@
 // rounded integers, they sum back to the rounded absolute positions exactly: no drift.
 
 let buf = new Uint8Array(65536)
+let view = new DataView(buf.buffer)
 let pos = 0
 const decoder = new TextDecoder()
 
@@ -19,6 +20,7 @@ function ensure(n: number) {
 		const next = new Uint8Array(buf.length * 2)
 		next.set(buf)
 		buf = next
+		view = new DataView(buf.buffer)
 	}
 }
 
@@ -35,61 +37,64 @@ export function writeStr(s: string) {
 	}
 }
 
+// Most relative coordinates fit in two fragments of up to three ASCII bytes each.
+// The high byte holds the length. Overlapping writes discard it and any unused bytes.
+function pack(s: string) {
+	let word = s.length << 24
+	for (let i = 0; i < s.length; i++) word |= s.charCodeAt(i) << (8 * i)
+	return word
+}
+
+const integers = new Uint32Array(200)
+const fractions = new Uint32Array(100)
+for (let i = 0; i < 100; i++) {
+	// Separate entries for negative and positive zero keep the sign in `-.5`.
+	const digits = i === 0 ? '' : String(i)
+	integers[99 - i] = pack('-' + digits)
+	integers[100 + i] = pack(digits)
+	fractions[i] = pack(i === 0 ? '' : '.' + String(i).padStart(2, '0').replace(/0$/, ''))
+}
+
+function writePacked(word: number) {
+	view.setUint32(pos, word, true)
+	pos += word >>> 24
+}
+
+function writeDigits(n: number) {
+	if (n >= 10) writeDigits((n / 10) | 0)
+	buf[pos++] = 48 + (n % 10)
+}
+
+function writeCoordinate(n: number) {
+	if (n === 0) {
+		buf[pos++] = 48 // '0'
+		return
+	}
+	const whole = (n / 100) | 0
+	if (whole > -100 && whole < 100) {
+		writePacked(integers[100 + whole - Number(n < 0)])
+	} else {
+		if (whole < 0) buf[pos++] = 45 // '-'
+		writeDigits(Math.abs(whole))
+	}
+	writePacked(fractions[Math.abs(n - whole * 100)])
+}
+
 /**
  * Append a value given in integer hundredths, e.g. 255 as `2.55`, -30 as `-.3`, 0 as `0`.
  * Assumes |n| < 2^31, which holds for canvas coordinates (|v| < ~21 million px).
  */
 export function writeC(n: number) {
 	ensure(16)
-	if (n < 0) {
-		buf[pos++] = 45 // '-'
-		n = -n
-	}
-	const i = (n / 100) | 0
-	const f = n - i * 100
-	if (i === 0) {
-		if (f === 0) {
-			buf[pos++] = 48 // '0'
-			return
-		}
-	} else if (i < 10) {
-		buf[pos++] = 48 + i
-	} else if (i < 100) {
-		buf[pos++] = 48 + ((i / 10) | 0)
-		buf[pos++] = 48 + (i % 10)
-	} else {
-		const start = pos
-		let m = i
-		while (m > 0) {
-			buf[pos++] = 48 + (m % 10)
-			m = (m / 10) | 0
-		}
-		// digits came out least-significant first; reverse them
-		let lo = start
-		let hi = pos - 1
-		while (lo < hi) {
-			const t = buf[lo]
-			buf[lo] = buf[hi]
-			buf[hi] = t
-			lo++
-			hi--
-		}
-	}
-	if (f !== 0) {
-		buf[pos++] = 46 // '.'
-		const d2 = f % 10
-		buf[pos++] = 48 + ((f / 10) | 0)
-		if (d2 !== 0) {
-			buf[pos++] = 48 + d2
-		}
-	}
+	writeCoordinate(n)
 }
 
 /** Append a coordinate pair given in integer hundredths as `x,y `. */
 export function writeCPair(nx: number, ny: number) {
-	writeC(nx)
+	ensure(32)
+	writeCoordinate(nx)
 	buf[pos++] = 44 // ','
-	writeC(ny)
+	writeCoordinate(ny)
 	buf[pos++] = 32 // ' '
 }
 

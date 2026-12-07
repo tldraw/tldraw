@@ -397,7 +397,6 @@
 	"libraries.library-error.title": "No s'ha pogut canviar la biblioteca",
 	"libraries.library-menu.add-to-document": "Afegeix al fitxer",
 	"libraries.library-menu.copy": "Copia a",
-	"libraries.library-menu.create": "Biblioteca nova",
 	"libraries.library-menu.delete": "Suprimeix",
 	"libraries.library-menu.remove-from-document": "Elimina del fitxer",
 	"libraries.library-menu.rename": "Canvia el nom",

@@ -31,6 +31,7 @@ export class TrackedLibrarySource implements LibrarySource {
 	readonly id: string
 	readonly addItems?: LibrarySource['addItems']
 	readonly moveItem?: LibrarySource['moveItem']
+	readonly reorderItem?: LibrarySource['reorderItem']
 	readonly copyLibrary?: LibrarySource['copyLibrary']
 	readonly getLibraryOwners?: LibrarySource['getLibraryOwners']
 	readonly getDefaultOwnerId?: LibrarySource['getDefaultOwnerId']
@@ -46,6 +47,8 @@ export class TrackedLibrarySource implements LibrarySource {
 	readonly getAvailableLibraries?: LibrarySource['getAvailableLibraries']
 	readonly addLibraryToDocument?: LibrarySource['addLibraryToDocument']
 	readonly removeLibraryFromDocument?: LibrarySource['removeLibraryFromDocument']
+	readonly removeDeletesLibrary?: LibrarySource['removeDeletesLibrary']
+	readonly moveLibraryInDocument?: LibrarySource['moveLibraryInDocument']
 	private readonly fileId: string | undefined
 	private readonly eventSource: TLAppUiEventSource
 
@@ -87,6 +90,13 @@ export class TrackedLibrarySource implements LibrarySource {
 				)
 				this.track('move-library-item')
 				return movedId
+			}
+		}
+		if (source.reorderItem) {
+			const reorderItem = source.reorderItem.bind(source)
+			this.reorderItem = async (itemId, index) => {
+				await this.watch({ action: 'reorder-library-item' }, reorderItem(itemId, index))
+				this.track('reorder-library-item')
 			}
 		}
 		if (source.copyLibrary) {
@@ -141,6 +151,19 @@ export class TrackedLibrarySource implements LibrarySource {
 				const action = deletesOnRemove?.(libraryId) ? 'delete-library' : 'remove-library-from-file'
 				await this.watch({ action }, removeLibraryFromDocument(libraryId))
 				this.track(action)
+			}
+		}
+		if (source.removeDeletesLibrary) {
+			this.removeDeletesLibrary = source.removeDeletesLibrary.bind(source)
+		}
+		if (source.moveLibraryInDocument) {
+			const moveLibraryInDocument = source.moveLibraryInDocument.bind(source)
+			this.moveLibraryInDocument = async (libraryId, direction) => {
+				await this.watch(
+					{ action: 'reorder-file-libraries' },
+					moveLibraryInDocument(libraryId, direction)
+				)
+				this.track('reorder-file-libraries')
 			}
 		}
 	}
@@ -218,8 +241,10 @@ export class TrackedLibrarySource implements LibrarySource {
 			| 'rename-library-item'
 			| 'delete-library-item'
 			| 'move-library-item'
+			| 'reorder-library-item'
 			| 'add-library-to-file'
 			| 'remove-library-from-file'
+			| 'reorder-file-libraries'
 	) {
 		this.app.trackEvent(name, { source: this.eventSource })
 	}

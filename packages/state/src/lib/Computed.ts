@@ -203,7 +203,7 @@ export interface Computed<Value, Diff = unknown> extends Signal<Value, Diff> {
 	/** @internal */
 	readonly parents: Signal<any, any>[]
 	/** @internal */
-	readonly parentEpochs: number[]
+	readonly parentEpochs: number | number[]
 }
 
 /**
@@ -224,7 +224,7 @@ class __UNSAFE__Computed<Value, Diff = unknown> implements Computed<Value, Diff>
 
 	parentSet = new ArraySet<Signal<any, any>>()
 	parents: Signal<any, any>[] = []
-	parentEpochs: number[] = []
+	parentEpochs: number | number[] = GLOBAL_START_EPOCH
 
 	children = new ArraySet<Child>()
 

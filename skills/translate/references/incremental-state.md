@@ -18,7 +18,7 @@ Omit the locale argument to plan every supported non-English locale. `--all` inc
 - `missing`: no nonempty target text, regardless of review state. Generate a translation.
 - `unverified`: existing text without review state. Review for retention first; absence of state is not evidence of a bad translation.
 - `sourceChanged`: source text or metadata differs from the reviewed source. Review meaning and retranslate only when needed.
-- `translationChanged`: source still matches, but target text or metadata was changed externally. Review the new value; do not silently overwrite a contributor's or Lokalise edit.
+- `translationChanged`: source still matches, but target text or metadata was changed externally. Review the new value; do not silently overwrite a contributor's edit.
 - `current`: both hashes match the accepted pair. Preserve in incremental mode; it is counted but omitted unless `--all` is used. Matching hashes mean unchanged inputs, not correct terminology.
 - `unsupported`: locale catalog files outside the supported list, excluding known source, metadata and `xx-` debug files. Report without translating or deleting.
 - `obsolete`: target key no longer appears in English. Report it separately and retain it unless cleanup was requested.

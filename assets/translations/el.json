@@ -397,7 +397,6 @@
 	"libraries.library-error.title": "Δεν ήταν δυνατή η ενημέρωση της βιβλιοθήκης",
 	"libraries.library-menu.add-to-document": "Προσθήκη στο αρχείο",
 	"libraries.library-menu.copy": "Αντιγραφή σε",
-	"libraries.library-menu.create": "Νέα βιβλιοθήκη",
 	"libraries.library-menu.delete": "Διαγραφή",
 	"libraries.library-menu.remove-from-document": "Αφαίρεση από το αρχείο",
 	"libraries.library-menu.rename": "Μετονομασία",

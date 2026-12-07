@@ -118,6 +118,11 @@
 			"translation": "بيضاوي"
 		},
 		{
+			"term": "Pack (arrange)",
+			"translation": "رصّ",
+			"note": "Not حزمة (bundle)"
+		},
+		{
 			"term": "Paste",
 			"translation": "لصق"
 		},
@@ -181,6 +186,10 @@
 		{
 			"term": "workspace",
 			"translation": "مساحة العمل"
+		},
+		{
+			"term": "X box (shape)",
+			"translation": "مربع بعلامة X"
 		}
 	]
 }

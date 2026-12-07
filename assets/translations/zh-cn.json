@@ -397,7 +397,6 @@
 	"libraries.library-error.title": "无法修改库",
 	"libraries.library-menu.add-to-document": "添加到文件",
 	"libraries.library-menu.copy": "复制到",
-	"libraries.library-menu.create": "新建库",
 	"libraries.library-menu.delete": "删除",
 	"libraries.library-menu.remove-from-document": "从文件中移除",
 	"libraries.library-menu.rename": "重命名",
