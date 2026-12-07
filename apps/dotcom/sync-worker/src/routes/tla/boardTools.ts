@@ -20,6 +20,7 @@ import {
 	toThousandths,
 	type TLShapeWithPlainText,
 } from '@tldraw/dotcom-shared'
+import { UnknownRecord } from '@tldraw/store'
 import { RoomSnapshot } from '@tldraw/sync-core'
 import {
 	BoxModel,
@@ -34,7 +35,7 @@ import {
 	isPage,
 	isShape,
 } from '@tldraw/tlschema'
-import { getDocumentNameFromSnapshot } from '../getDocumentNameFromSnapshot'
+import { cleanName } from '../getDocumentNameFromSnapshot'
 
 // Everything about this MCP server that a model can perceive: the protocol handshake and its
 // instructions, the tool names, titles and descriptions, how arguments are parsed and how bad ones
@@ -163,7 +164,10 @@ export interface EnumeratedPage {
 // against. A page "has content" when at least one shape sits directly on it (nested shapes always
 // have a top-level ancestor on their page, so checking direct children is sufficient).
 export function enumerateBoardPages(snapshot: RoomSnapshot): EnumeratedPage[] {
-	const records = snapshot.documents.map((d) => d.state)
+	return enumeratePages(snapshot.documents.map((d) => d.state))
+}
+
+function enumeratePages(records: UnknownRecord[]): EnumeratedPage[] {
 	const parentIdsWithShapes = new Set<string>(records.filter(isShape).map((s) => s.parentId))
 	return orderMcpPages(records.filter(isPage)).map((page) => ({
 		...page,
@@ -174,7 +178,14 @@ export function enumerateBoardPages(snapshot: RoomSnapshot): EnumeratedPage[] {
 // The shapes belonging to one page, in snapshot order. Nested shapes carry their ancestor's id as
 // `parentId`, so membership is resolved by walking up to a top-level shape whose parent is the page.
 export function getShapesOnPage(snapshot: RoomSnapshot, pageId: string): TLShape[] {
-	const shapes = snapshot.documents.map((d) => d.state).filter(isShape)
+	return getRecordShapesOnPage(
+		snapshot.documents.map((d) => d.state),
+		pageId
+	)
+}
+
+function getRecordShapesOnPage(records: UnknownRecord[], pageId: string): TLShape[] {
+	const shapes = records.filter(isShape)
 	const byId = new Map(shapes.map((s) => [s.id, s]))
 	return shapes.filter((shape) => {
 		let current: TLShape | undefined = shape
@@ -933,14 +944,13 @@ export function getReportedBoardName(name: string | null | undefined): string {
 // substitute for a file board: the room copies the row's name onto it only when the row is
 // updated (renamed, shared, published, moved), so it stays empty until then.
 export function getBoardInfo(
-	snapshot: RoomSnapshot,
+	{ pages, documentName }: Pick<BoardOutline, 'pages' | 'documentName'>,
 	fileName: string | null,
 	/** Who comments on the board can mention; null for a published board, which has no comments. */
 	people: (MentionableUser & { isCurrentUser: boolean })[] | null = null
 ): ToolResult {
-	const pages = enumerateBoardPages(snapshot)
 	return toolJsonResult({
-		name: getReportedBoardName(fileName ?? getDocumentNameFromSnapshot(snapshot)),
+		name: getReportedBoardName(fileName ?? documentName),
 		pageCount: pages.length,
 		// `id` is the stable handle: it survives page reordering, `index` does not. Either can be
 		// passed as `page` to the other tools.
@@ -1114,16 +1124,56 @@ export function resolveSnapshotPage(
 	snapshot: RoomSnapshot,
 	page: PageSelector
 ): { ok: true; page: SnapshotPage } | Extract<PageReadResult, { ok: false }> {
-	const lookup = findMcpPage(snapshot.documents.map((d) => d.state).filter(isPage), page)
-	if (!lookup.ok) return pageLookupFailure(lookup, page)
+	const lookup = findSnapshotPage(
+		snapshot.documents.map((d) => d.state),
+		page
+	)
+	return lookup.ok ? lookup : pageLookupFailure(lookup, page)
+}
+
+export type SnapshotPageLookup =
+	| { ok: true; page: SnapshotPage }
+	| Extract<McpPageLookup, { ok: false }>
+
+function findSnapshotPage(records: UnknownRecord[], page: PageSelector): SnapshotPageLookup {
+	const lookup = findMcpPage(records.filter(isPage), page)
+	if (!lookup.ok) return lookup
 	return {
 		ok: true,
 		page: {
 			pageId: lookup.page.id,
 			pageName: lookup.page.name,
-			shapes: getShapesOnPage(snapshot, lookup.page.id),
+			shapes: getRecordShapesOnPage(records, lookup.page.id),
 		},
 	}
+}
+
+/**
+ * What get_board_info and read_page_comments read of a board: its pages, and the shapes of the one
+ * page asked for. Kept to that so the board's durable object can send it back from live storage
+ * without sending the whole board, which can run to the room size limit.
+ */
+export interface BoardOutline {
+	documentName: string | null
+	pages: EnumeratedPage[]
+	/** The page asked for, with its shapes, or why it was not found. Null when none was asked for. */
+	page: SnapshotPageLookup | null
+}
+
+export function getBoardOutline(records: UnknownRecord[], page: PageSelector | null): BoardOutline {
+	const document = records.find((r) => r.typeName === 'document') as { name?: string } | undefined
+	return {
+		documentName: cleanName(document?.name),
+		pages: enumeratePages(records),
+		page: page ? findSnapshotPage(records, page) : null,
+	}
+}
+
+export function getSnapshotOutline(snapshot: RoomSnapshot, page: PageSelector | null) {
+	return getBoardOutline(
+		snapshot.documents.map((d) => d.state),
+		page
+	)
 }
 
 /**

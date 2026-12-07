@@ -1,4 +1,5 @@
 import {
+	PageSelector,
 	TabRenderReadRequest,
 	TabRenderRequest,
 	TabRenderScreenshotRequest,
@@ -23,6 +24,7 @@ import {
 	parseClusterScreenshotInput,
 	encodePageInfoCursor,
 	parsePageInfoInput,
+	getSnapshotOutline,
 	readSnapshotPage,
 } from './boardTools'
 import { createBoardForUser } from './createBoard'
@@ -156,6 +158,7 @@ function makeEnv({
 		ROOMS: makeFakeRoomsBucket(),
 		TLDR_DOC: makeFakeFileDurableObjectNamespace(tab, {
 			getMcpBoardUsers: async () => ({ status: 'ok', users: boardUsers, anonymousViewers: 0 }),
+			readMcpBoardOutline: readOutlineInRoom,
 		}),
 		...overrides,
 	})
@@ -192,6 +195,13 @@ function openTab(shapes: Record<string, ThumbnailShapeMeasurement> = {}): FakeTa
 				}
 		}
 	})
+}
+
+// What the room's storage holds is the same snapshot mock the tab reads.
+async function readOutlineInRoom({ page }: { page: PageSelector | null }) {
+	const snapshot = await getSharedFileRoomSnapshot({} as Environment, 'abc', { access: 'render' })
+	if (!snapshot) return { ok: false, reason: 'board_empty' }
+	return { ok: true, outline: getSnapshotOutline(snapshot, page) }
 }
 
 // What the tab would read, worked out from the board the test mocked: the same snapshot mock the
@@ -1799,24 +1809,23 @@ describe('get_board_info', () => {
 		expect(info.pages.length).toBeGreaterThan(0)
 	})
 
-	// Every tool call already dials Postgres twice — once for the access check, once to resolve the
-	// board. The snapshot read must not make it three: getSharedFileRoomSnapshot falls back to its own
-	// getSharedFileInfo when no row is handed to it, so the resolved row is passed through instead.
-	// Asserted on the argument rather than a call count, because these tests mock the room-snapshot
-	// reader outright and its internal fallback never runs here.
-	it('hands the resolved file row to the snapshot read instead of re-fetching it', async () => {
-		const file = { id: 'f1', name: 'My Board', shared: true, isDeleted: false }
+	// The persisted snapshot is seconds behind the room, so an agent reading straight after a page
+	// edit would miss it.
+	it('reads a file board from its room, not the persisted snapshot', async () => {
 		grantReadAccess()
-		vi.mocked(getSharedFileInfo).mockResolvedValue(file)
-		vi.mocked(getSharedFileRoomSnapshot).mockResolvedValue(makeSnapshot(PAGES))
+		const readMcpBoardOutline = vi.fn(async ({ page }: { page: PageSelector | null }) => ({
+			ok: true,
+			outline: getSnapshotOutline(makeSnapshot(PAGES), page),
+		}))
+		const env = makeEnv({
+			TLDR_DOC: makeFakeFileDurableObjectNamespace(openTab(), { readMcpBoardOutline }),
+		})
 
-		await callTool('get_board_info', { boardId: 'f1' }, makeEnv({ ROOMS: makeFakeRoomsBucket() }))
+		const result = await callTool('get_board_info', { boardId: 'f1' }, env, 'user_2')
 
-		expect(getSharedFileRoomSnapshot).toHaveBeenCalledWith(
-			expect.anything(),
-			'f1',
-			expect.objectContaining({ file })
-		)
+		expect(JSON.parse(result.content[0].text).pageCount).toBe(3)
+		expect(readMcpBoardOutline).toHaveBeenCalledWith({ fileId: 'f1', userId: 'user_2', page: null })
+		expect(getSharedFileRoomSnapshot).not.toHaveBeenCalled()
 	})
 
 	// The snapshot's `document` name is a mirror the room writes only when the file row is updated, so
@@ -1906,14 +1915,9 @@ describe('get_board_info', () => {
 
 	it('errors for a shared file with no saved content', async () => {
 		grantReadAccess()
-		vi.mocked(getSharedFileInfo).mockResolvedValue({ id: 'e', shared: true, isDeleted: false })
+		vi.mocked(getSharedFileRoomSnapshot).mockResolvedValueOnce(undefined as never)
 
-		const result = await callTool(
-			'get_board_info',
-			{ boardId: 'e' },
-			makeEnv({ ROOMS: makeFakeRoomsBucket(null) }),
-			'user_9'
-		)
+		const result = await callTool('get_board_info', { boardId: 'e' }, makeEnv(), 'user_9')
 
 		expect(result.isError).toBe(true)
 		expect(result.content[0].text).toContain('no saved content')
@@ -1923,25 +1927,20 @@ describe('get_board_info', () => {
 		expect(getPublishedFileInfo).not.toHaveBeenCalled()
 	})
 
-	// A board un-shared between the resolve and the snapshot read trips the gate the reader
-	// re-checks. That is not told apart from any other read failure here — the race is a few
-	// milliseconds wide — so the caller gets the same bounded read-failure message, and Sentry gets
-	// the original.
-	it('reports a board that goes private mid-request as a read failure', async () => {
+	// The room checks access again itself, and a board un-shared in between is not told apart from one
+	// that never existed.
+	it('reports a board the room refuses as not found', async () => {
 		grantReadAccess()
-		vi.mocked(getSharedFileInfo).mockResolvedValue({ id: 'f', shared: true, isDeleted: false })
-		vi.mocked(getSharedFileRoomSnapshot).mockRejectedValueOnce(new Error('not shared'))
+		vi.mocked(getPublishedFileInfo).mockResolvedValue(null)
+		const env = makeEnv({
+			TLDR_DOC: makeFakeFileDurableObjectNamespace(openTab(), {
+				readMcpBoardOutline: async () => ({ ok: false, reason: 'not_found' }),
+			}),
+		})
 
-		const result = await callTool(
-			'get_board_info',
-			{ boardId: 'f' },
-			makeEnv({ ROOMS: makeFakeRoomsBucket() }),
-			'user_5'
-		)
+		const result = await callTool('get_board_info', { boardId: 'f' }, env, 'user_5')
 		expect(result.isError).toBe(true)
-		expect(result.content[0].text).toBe(
-			"Could not read board info: the board's saved content could not be read."
-		)
+		expect(result.content[0].text).toContain('No board was found with this id')
 	})
 })
 

@@ -23,6 +23,7 @@ import {
 	can,
 	getBatchKeyMetaEntry,
 	type McpAgentClient,
+	type PageSelector,
 	type Role,
 	type RoomOpenMode,
 } from '@tldraw/dotcom-shared'
@@ -117,7 +118,9 @@ import {
 	AddImageRefusal,
 	PageEditRefusal,
 	CommentTarget,
+	BoardOutline,
 	CommentWriteRefusal,
+	getBoardOutline,
 	getBoardUsers,
 } from './routes/tla/boardTools'
 import { getPublishedRoomSnapshot } from './routes/tla/getPublishedFile'
@@ -3815,7 +3818,7 @@ export class TLFileDurableObject extends DurableObject {
 		  }
 		| ({ ok: false } & CommentWriteRefusal)
 	> {
-		const access = await this.checkMcpWriteAccess(fileId, userId)
+		const access = await this.checkMcpAccess(fileId, userId)
 		if (!access.ok) return access
 		const { file } = access
 		// planMcpComment refuses this too, but by then the agent would be registered on a board it
@@ -3826,7 +3829,7 @@ export class TLFileDurableObject extends DurableObject {
 		if (!resolved.ok) return resolved
 		const { body } = resolved
 
-		const opened = await this.openMcpWriteStorage(file)
+		const opened = await this.openMcpStorage(file, 'write')
 		if (!opened.ok) return opened
 		const { storage } = opened
 
@@ -3905,11 +3908,11 @@ export class TLFileDurableObject extends DurableObject {
 		  }
 		| ({ ok: false } & AddImageRefusal)
 	> {
-		const access = await this.checkMcpWriteAccess(fileId, userId)
+		const access = await this.checkMcpAccess(fileId, userId)
 		if (!access.ok) return access
 		if (access.readOnly) return { ok: false, reason: 'image_forbidden' }
 
-		const opened = await this.openMcpWriteStorage(access.file)
+		const opened = await this.openMcpStorage(access.file, 'write')
 		if (!opened.ok) return opened
 		const { storage } = opened
 
@@ -3949,11 +3952,11 @@ export class TLFileDurableObject extends DurableObject {
 		userId: string
 		edit: PageEdit
 	}): Promise<({ ok: true } & PageEditOutcome) | ({ ok: false } & PageEditRefusal)> {
-		const access = await this.checkMcpWriteAccess(fileId, userId)
+		const access = await this.checkMcpAccess(fileId, userId)
 		if (!access.ok) return access
 		if (access.readOnly) return { ok: false, reason: 'pages_forbidden' }
 
-		const opened = await this.openMcpWriteStorage(access.file)
+		const opened = await this.openMcpStorage(access.file, 'write')
 		if (!opened.ok) return opened
 		const { storage } = opened
 
@@ -3972,12 +3975,38 @@ export class TLFileDurableObject extends DurableObject {
 	}
 
 	/**
-	 * Whether `userId` may write to this board through an MCP tool. Every MCP write checks this
-	 * first; `readOnly` is left to the caller so each can refuse with its own reason. One refusal for
-	 * missing, deleted and inaccessible boards: a board id is something the caller types, so telling
-	 * them apart would say which ids exist.
+	 * The board's pages, and the shapes on `page`, from live storage, for get_board_info and
+	 * read_page_comments. The R2 snapshot is persisted on a throttle, so reading it right after a
+	 * page edit can miss the edit. Reading storage doesn't start the room.
 	 */
-	private async checkMcpWriteAccess(
+	async readMcpBoardOutline({
+		fileId,
+		userId,
+		page,
+	}: {
+		fileId: string
+		userId: string
+		page: PageSelector | null
+	}): Promise<
+		{ ok: true; outline: BoardOutline } | { ok: false; reason: 'not_found' | 'board_empty' }
+	> {
+		const access = await this.checkMcpAccess(fileId, userId)
+		if (!access.ok) return access
+		const opened = await this.openMcpStorage(access.file, 'read')
+		if (!opened.ok) return opened
+		const outline = opened.storage.transaction((txn) =>
+			getBoardOutline([...txn.values()], page)
+		).result
+		return { ok: true, outline }
+	}
+
+	/**
+	 * Whether `userId` may use this board through an MCP tool. Every MCP read and write of the room
+	 * checks this first; `readOnly` is left to writers so each can refuse with its own reason. One
+	 * refusal for missing, deleted and inaccessible boards: a board id is something the caller types,
+	 * so telling them apart would say which ids exist.
+	 */
+	private async checkMcpAccess(
 		fileId: string,
 		userId: string
 	): Promise<{ ok: true; file: TlaFile; readOnly: boolean } | { ok: false; reason: 'not_found' }> {
@@ -4002,11 +4031,12 @@ export class TLFileDurableObject extends DurableObject {
 	}
 
 	/**
-	 * The room's storage, ready for an MCP tool to write to directly, so the write works with nobody
-	 * on the board and reaches the tabs that are.
+	 * The room's storage, for an MCP tool to read or write directly, so it works with nobody on the
+	 * board, and a write reaches the tabs that are.
 	 */
-	private async openMcpWriteStorage(
-		file: TlaFile
+	private async openMcpStorage(
+		file: TlaFile,
+		use: 'read' | 'write'
 	): Promise<
 		{ ok: true; storage: TLSyncStorage<TLRecord> } | { ok: false; reason: 'board_empty' }
 	> {
@@ -4022,7 +4052,7 @@ export class TLFileDurableObject extends DurableObject {
 			// doesn't. Writing without one, the tabs never hear of the change: the room that boots
 			// later starts from a clock that already includes it, so nothing replays it until they
 			// reconnect.
-			if (this.state.getWebSockets().length > 0) await this.getRoom()
+			if (use === 'write' && this.state.getWebSockets().length > 0) await this.getRoom()
 			return { ok: true, storage: await this.getStorage() }
 		} catch (error) {
 			if (error instanceof RoomNotFoundError) return { ok: false, reason: 'board_empty' }

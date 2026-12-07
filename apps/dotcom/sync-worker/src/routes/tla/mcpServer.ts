@@ -86,7 +86,8 @@ import {
 	parseSearchBoardsInput,
 	parseSendFeedbackInput,
 	pageLookupFailure,
-	resolveSnapshotPage,
+	getSnapshotOutline,
+	type BoardOutline,
 	parseUserStateInput,
 	parseWriteCommentInput,
 	pickClusterShapes,
@@ -999,15 +1000,17 @@ async function callReadPageCommentsTool(
 		const refusal = await checkCommentsRateLimit(env, userId, mcpTelemetryWriter(env))
 		if (refusal) return refusal
 
-		// The snapshot names the page and the shapes threads are pinned to; the threads themselves
+		// The room names the page and the shapes threads are pinned to; the threads themselves
 		// live in Postgres, under the file's id, which for a file is its board id.
-		const loaded = await loadBoardForTool(env, input.boardId, userId)
+		const loaded = await loadBoardForTool(env, input.boardId, userId, input.page)
 		if (!loaded.ok) return loaded.result
 		// A published board has no comments, and its slug names no file to read them under.
 		if (!loaded.isFile) {
 			return toolError(COMMENTS_ON_PUBLISHED_BOARD_MESSAGE, 'comments_unavailable')
 		}
-		const resolved = resolveSnapshotPage(loaded.snapshot, input.page)
+		const lookup = loaded.outline.page
+		if (!lookup) throw new Error('The board was read without the page asked for')
+		const resolved = lookup.ok ? lookup : pageLookupFailure(lookup, input.page)
 		if (!resolved.ok) return withTelemetryReason(resolved.result, resolved.reason)
 		if (input.cursor && input.cursor.pageId !== resolved.page.pageId) {
 			return toolError(COMMENT_CURSOR_WRONG_PAGE_MESSAGE, 'invalid_input')
@@ -1276,13 +1279,13 @@ async function callBoardInfoTool(
 		return null
 	})
 	try {
-		const loaded = await loadBoardForTool(env, input.boardId, userId)
+		const loaded = await loadBoardForTool(env, input.boardId, userId, null)
 		if (!loaded.ok) return loaded.result
 		// A published copy has no comments, so it lists none.
 		const roster = loaded.isFile ? await peopleRead : null
 		const people =
 			roster?.map((person) => ({ ...person, isCurrentUser: person.id === userId })) ?? null
-		return getBoardInfo(loaded.snapshot, loaded.fileName, people)
+		return getBoardInfo(loaded.outline, loaded.fileName, people)
 	} catch (error) {
 		// No `telemetry`: this tool isn't on the screenshot ledger.
 		return toolFailure(error, {
@@ -1346,45 +1349,47 @@ type LoadedBoard =
 	| {
 			ok: true
 			fileName: string | null
-			snapshot: import('@tldraw/sync-core').RoomSnapshot
+			outline: BoardOutline
 			/** A file the caller can open, rather than a published copy. */
 			isFile: boolean
 	  }
 	| { ok: false; result: ToolCallResult }
 
+/**
+ * A file board is read from its durable object's live storage, so an agent sees a page it has just
+ * created: the R2 snapshot is persisted on a throttle, seconds behind. A published board has no room
+ * behind it, so it is read from its published snapshot.
+ */
 async function loadBoardForTool(
 	env: Environment,
 	boardId: string,
-	userId: string
+	userId: string,
+	page: PageSelector | null
 ): Promise<LoadedBoard> {
-	const resolved = await resolveSharedBoardForUser(env, boardId, userId)
-	if (!resolved.ok) {
-		return {
-			ok: false,
-			result:
-				resolved.reason === 'board_empty'
-					? toolError(BOARD_EMPTY_MESSAGE, 'board_empty')
-					: toolError(BOARD_NOT_FOUND_MESSAGE, 'not_found'),
+	const readAccess = await hasReadAccessToFile(env, userId, boardId)
+	if (readAccess.ok) {
+		const read = await getRoomDurableObject(env, boardId).readMcpBoardOutline({
+			fileId: boardId,
+			userId,
+			page,
+		})
+		if (read.ok) {
+			return { ok: true, fileName: readAccess.file.name, outline: read.outline, isFile: true }
+		}
+		// An empty file is still the caller's board, so it does not fall through to the published
+		// lookup and get misreported as not found.
+		if (read.reason === 'board_empty') {
+			return { ok: false, result: toolError(BOARD_EMPTY_MESSAGE, 'board_empty') }
 		}
 	}
 
-	// Read under the gate the board resolved under, not a fixed one, so a private file the caller
-	// owns is readable and a published board is still held to the published check.
-	//
-	// `file` is the row the resolve above already gated on, handed back so this read re-applies the
-	// gate without asking Postgres the same question a second time. Safe here because the two are
-	// microseconds apart inside one function.
-	const snapshot = await loadBoardSnapshot(env, resolved.board, {
-		access: resolved.board.access,
-		file: resolved.board.file,
-	})
-	if (!snapshot) return { ok: false, result: toolError(BOARD_EMPTY_MESSAGE, 'board_empty') }
-	return {
-		ok: true,
-		fileName: resolved.fileName,
-		snapshot,
-		isFile: resolved.board.access === 'render',
+	const published = await resolveThumbnailBoard(env, 'published', boardId, { access: 'public' })
+	if (!published.ok) {
+		return { ok: false, result: toolError(BOARD_NOT_FOUND_MESSAGE, 'not_found') }
 	}
+	const snapshot = await loadBoardSnapshot(env, published.board, { access: 'public' })
+	if (!snapshot) return { ok: false, result: toolError(BOARD_EMPTY_MESSAGE, 'board_empty') }
+	return { ok: true, fileName: null, outline: getSnapshotOutline(snapshot, page), isFile: false }
 }
 
 type BoardPageRead = { ok: true; read: McpPageRead } | { ok: false; result: ToolCallResult }
