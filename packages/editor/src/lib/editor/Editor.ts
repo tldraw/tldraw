@@ -1074,9 +1074,25 @@ export class Editor extends EventEmitter<TLEventMap> {
 						(error) => console.error(error)
 					)
 					if (rejection) {
-						// Only the document changes go back. Inputs and the tool's state are kept:
-						// states can't be un-entered, and the pointer really did move.
-						revert(diff)
+						if (this.history.isReplaying()) {
+							// Undo and redo only move records, so all of them go back.
+							revert(changes)
+						} else {
+							// Only the document changes go back. Inputs and the tool's state are kept:
+							// states can't be un-entered, and the pointer really did move. Session
+							// records the operation removed go back too, or a page whose delete was
+							// rejected would come back with a new camera and no selection.
+							const session = this.store.filterChangesByScope(changes, 'session')
+							revert(session ? { ...diff, removed: { ...diff.removed, ...session.removed } } : diff)
+							const instanceBefore = changes.updated[TLINSTANCE_ID]?.[0] as TLInstance | undefined
+							if (instanceBefore && instanceBefore.currentPageId in diff.removed) {
+								this.store.put([
+									{ ...this.getInstanceState(), currentPageId: instanceBefore.currentPageId },
+								])
+							}
+						}
+						this.store.ensureStoreIsUsable()
+						// After the repair, or its session writes would be left as an undo entry.
 						this.history._revertTransaction()
 						// Emitted after the operation: a listener that writes would join it.
 						queueMicrotask(() => {
