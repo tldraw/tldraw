@@ -986,8 +986,17 @@ input,
 	text-decoration: underline;
 }
 
-.tl-rich-text[data-is-select-tool-active='false'] a {
-	cursor: inherit;
+/* Reset at each editor boundary so nested editors can use different tools. */
+.tl-container {
+	--tl-rich-text-link-cursor: initial;
+}
+
+.tl-container[data-select-tool-active] {
+	--tl-rich-text-link-cursor: pointer;
+}
+
+.tl-rich-text[data-is-ready-for-editing] a[href] {
+	cursor: var(--tl-rich-text-link-cursor, inherit);
 }
 
 .tl-rich-text code {
