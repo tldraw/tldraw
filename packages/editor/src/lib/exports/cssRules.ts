@@ -1,3 +1,5 @@
+import { getOwnProperty } from '@tldraw/utils'
+
 export type Styles = { [K in string]?: string }
 export type ReadonlyStyles = { readonly [K in string]?: string }
 
@@ -124,3 +126,18 @@ export const cssRules = {
 	'border-block-start-width': isExcludedBorder('block-start'),
 	'border-inline-end-width': isExcludedBorder('inline-end'),
 } satisfies Record<string, CanSkipRule>
+
+/**
+ * Whether a style can be left out because it's the element's default. An inherited property can't
+ * be if an ancestor sets it to something else: black text in a red box would export as red.
+ */
+export function isDefaultStyle(
+	property: string,
+	value: string,
+	{ defaultStyles, parentStyles }: { defaultStyles: ReadonlyStyles; parentStyles: ReadonlyStyles }
+) {
+	if (defaultStyles[property] !== value) return false
+	const inherited = property === 'color' || getOwnProperty(cssRules, property) === isInherited
+	const parentValue = parentStyles[property]
+	return !inherited || parentValue === undefined || parentValue === value
+}
