@@ -22,11 +22,10 @@ import {
 	useColorMode,
 	useValue,
 } from '@tldraw/editor'
-import { getHighlightFreehandSettings, getPointsFromDrawSegments } from '../draw/getPath'
+import { getHighlightFreehandSettings, getFreehandPoints } from '../draw/getPath'
 import { FONT_SIZES } from '../shared/default-shape-constants'
 import { getStroke } from '../shared/freehand/getStroke'
-import { getStrokePoints } from '../shared/freehand/getStrokePoints'
-import { getSvgPathFromStrokePoints } from '../shared/freehand/svg'
+import { getStrokePath } from '../shared/freehand/svg'
 import type { ShapeOptionsWithDisplayValues } from '../shared/getDisplayValues'
 import { getDisplayValues } from '../shared/getDisplayValues'
 import { interpolateSegments } from '../shared/interpolate-props'
@@ -114,16 +113,12 @@ export class HighlightShapeUtil extends ShapeUtil<TLHighlightShape> {
 			})
 		}
 
-		const allPointsFromSegments = getPointsFromDrawSegments(
-			shape.props.segments,
-			shape.props.scaleX,
-			shape.props.scaleY
-		)
+		const points = getFreehandPoints(shape.props)
 		const showAsComplete = shape.props.isComplete || last(shape.props.segments)?.type === 'straight'
 		const opts = getHighlightFreehandSettings({ strokeWidth, showAsComplete })
 
 		return new Polygon2d({
-			points: getStroke(allPointsFromSegments, opts),
+			points: getStroke(points, opts),
 			isFilled: true,
 		})
 	}
@@ -262,15 +257,11 @@ function getHighlightPath(shape: TLHighlightShape, strokeWidth: number, forceSol
 	if (cached && cached.strokeWidth === strokeWidth && cached.forceSolid === forceSolid)
 		return cached
 
-	const allPointsFromSegments = getPointsFromDrawSegments(
-		shape.props.segments,
-		shape.props.scaleX,
-		shape.props.scaleY
-	)
+	const points = getFreehandPoints(shape.props)
 	const showAsComplete = shape.props.isComplete || last(shape.props.segments)?.type === 'straight'
 
 	let sw = strokeWidth
-	if (!forceSolid && !shape.props.isPen && allPointsFromSegments.length === 1) {
+	if (!forceSolid && !shape.props.isPen && points.length === 1) {
 		sw += rng(shape.id)() * (strokeWidth / 6)
 	}
 
@@ -279,10 +270,9 @@ function getHighlightPath(shape: TLHighlightShape, strokeWidth: number, forceSol
 		showAsComplete,
 	})
 
-	const strokePoints = getStrokePoints(allPointsFromSegments, options)
-
-	const dot = strokePoints.length < 2 ? (allPointsFromSegments[0] ?? { x: 0, y: 0 }) : null
-	const d = dot ? getDotPath(dot, 0.1) : getSvgPathFromStrokePoints(strokePoints, false)
+	const centerline = getStrokePath(points, options)
+	const dot = centerline ? null : (points[0] ?? { x: 0, y: 0 })
+	const d = dot ? getDotPath(dot, 0.1) : centerline
 	const path = { strokeWidth, forceSolid, d, dot, renderedWidth: sw }
 	highlightPaths.set(shape, path)
 	return path

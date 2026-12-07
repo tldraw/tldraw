@@ -102,6 +102,30 @@ export function getFreehandOptions(
 	return { ...solidSettings(strokeWidth), last }
 }
 
+function decodeSegment(segment: TLDrawShapeSegment, scaleX: number, scaleY: number) {
+	const points = b64Vecs.decodePoints(segment.path, segment.dim)
+	if (scaleX !== 1 || scaleY !== 1) {
+		for (const point of points) {
+			point.x *= scaleX
+			point.y *= scaleY
+		}
+	}
+
+	return points
+}
+
+export function getFreehandPoints({
+	segments,
+	scaleX,
+	scaleY,
+}: Pick<TLDrawShape['props'], 'segments' | 'scaleX' | 'scaleY'>) {
+	// A single free segment needs neither straight-line interpolation nor a second array of Vec copies.
+	if (segments.length === 1 && segments[0].type === 'free') {
+		return decodeSegment(segments[0], scaleX, scaleY)
+	}
+	return getPointsFromDrawSegments(segments, scaleX, scaleY)
+}
+
 /** @public */
 export function getPointsFromDrawSegment(
 	segment: TLDrawShapeSegment,
@@ -109,15 +133,7 @@ export function getPointsFromDrawSegment(
 	scaleY: number,
 	points: Vec[] = []
 ) {
-	const _points = b64Vecs.decodePoints(segment.path, segment.dim)
-
-	// Apply scale factors (used for lazy resize and flipping)
-	if (scaleX !== 1 || scaleY !== 1) {
-		for (const point of _points) {
-			point.x *= scaleX
-			point.y *= scaleY
-		}
-	}
+	const _points = decodeSegment(segment, scaleX, scaleY)
 
 	if (segment.type === 'free' || _points.length < 2) {
 		points.push(..._points.map(Vec.From))
