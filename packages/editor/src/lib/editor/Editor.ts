@@ -121,6 +121,7 @@ import {
 import { getOwnerWindow } from '../exports/domUtils'
 import { exportToSvg } from '../exports/exportToSvg'
 import { getSvgAsImageWithOptions, trimSvgToContent } from '../exports/getSvgAsImage'
+import { getSvgJsx } from '../exports/getSvgJsx'
 import { registerMountedEditor, unregisterMountedEditor } from '../globals/editors'
 import { tlmenus } from '../globals/menus'
 import { tltime } from '../globals/time'
@@ -203,6 +204,7 @@ import {
 	TLGetShapeAtPointOptions,
 	TLImageExportOptions,
 	TLSvgExportOptions,
+	TLSvgJsxOptions,
 	TLUpdatePointerOptions,
 } from './types/misc-types'
 import { TLAdjacentDirection, TLResizeHandle } from './types/selection-types'
@@ -10265,6 +10267,39 @@ export class Editor extends EventEmitter<TLEventMap> {
 			height: result.height,
 			trimPadding: result.trimPadding,
 		}
+	}
+
+	/**
+	 * Get an exported SVG of the given shapes as a React element, without mounting anything in the
+	 * DOM. Use this to export where mounting is slow or impossible, such as on a server.
+	 *
+	 * Unlike {@link Editor.getSvgString}, this doesn't load fonts before measuring text, or embed them
+	 * in the SVG. Shapes without a `toSvg` method are drawn as HTML in a `<foreignObject>`, without
+	 * their styles inlined; use the `renderShape` option to draw them another way.
+	 *
+	 * @example
+	 * ```ts
+	 * import { renderToStaticMarkup } from 'react-dom/server'
+	 *
+	 * const result = await editor.getSvgJsx(editor.getCurrentPageShapes())
+	 * if (result) {
+	 *   const svg = renderToStaticMarkup(result.jsx)
+	 * }
+	 * ```
+	 *
+	 * @param shapes - The shapes (or shape ids) to export.
+	 * @param opts - Options for the export.
+	 *
+	 * @returns The SVG as a React element and its size, or undefined if there is nothing to export.
+	 *
+	 * @public
+	 */
+	async getSvgJsx(shapes: TLShapeId[] | TLShape[], opts: TLSvgJsxOptions = {}) {
+		const ids = shapes.length === 0 ? this.getCurrentPageShapeIdsSorted() : toShapeIds(shapes)
+
+		if (ids.length === 0) return undefined
+
+		return getSvgJsx(this, ids, opts)
 	}
 
 	/**

@@ -18,7 +18,7 @@ import { InnerShape, InnerShapeBackground } from '../components/Shape'
 import type { Editor, TLRenderingShape } from '../editor/Editor'
 import { getColorValue } from '../editor/managers/ThemeManager/defaultThemes'
 import { ShapeUtil } from '../editor/shapes/ShapeUtil'
-import { TLImageExportOptions, TLSvgExportOptions } from '../editor/types/misc-types'
+import { TLSvgExportOptions, TLSvgJsxOptions } from '../editor/types/misc-types'
 import {
 	SvgExportContext,
 	SvgExportContextProvider,
@@ -31,48 +31,26 @@ import { Box } from '../primitives/Box'
 import { Mat } from '../primitives/Mat'
 import { ExportDelay } from './ExportDelay'
 
-/**
- * What an SVG export covers: its area, size and colors, and the shapes it draws. Worked out from the
- * editor's state alone, so making one needs no DOM.
- *
- * @public
- */
-export interface TLSvgExportPlan {
-	/** The area of the page the export covers. */
+interface SvgExportPlan {
 	bbox: Box
-	/** The SVG's width in pixels: the bbox's width times `scale`. */
 	width: number
-	/** The SVG's height in pixels: the bbox's height times `scale`. */
 	height: number
-	/** How much the SVG is scaled up from page units. */
 	scale: number
-	/** Raster pixels per SVG pixel, for downscaling images. Null for an SVG export. */
 	pixelRatio: number | null
-	/** The SVG's `preserveAspectRatio`. */
 	preserveAspectRatio?: string
-	/** Whether the export draws in light or dark mode. */
 	colorMode: 'light' | 'dark'
-	/** The SVG's background color. `transparent` when the export has no background. */
 	backgroundColor: string
-	/** The padding, in page units, that an export with `padding: 'auto'` may trim back to the content. */
 	trimPadding: number
 	/** Set when the export is one frame-like shape: the frame isn't drawn, and its color is the background. */
 	singleFrameShapeId: TLShapeId | null
-	/** The shapes to draw, in no order: each carries its own z-index. */
 	renderingShapes: TLRenderingShape[]
 }
 
-/**
- * Plans an SVG export of shapes and their descendants. Returns undefined when there is nothing to
- * draw.
- *
- * @public
- */
-export function getSvgExportPlan(
+function getSvgExportPlan(
 	editor: Editor,
 	ids: TLShapeId[],
 	opts: TLSvgExportOptions = {}
-): TLSvgExportPlan | undefined {
+): SvgExportPlan | undefined {
 	const {
 		scale = 1,
 		// should we include the background in the export? or is it transparent?
@@ -164,52 +142,47 @@ function getExportBackgroundColor(
 	return typeof color === 'string' ? getColorValue(colors, color, 'frameFill') : colors.solid
 }
 
-/**
- * A shape's SVG for an export, as {@link TLRenderShapesForSvgExportOptions.renderShape} gives it.
- *
- * @public
- */
-export interface TLSvgExportShapeParts {
-	/** Drawn at the shape's z-index. */
-	foreground?: ReactNode
-	/** Drawn at the shape's background z-index. */
-	background?: ReactNode
-}
-
-/**
- * Options for {@link renderShapesForSvgExport}.
- *
- * @public
- */
-export interface TLRenderShapesForSvgExportOptions {
-	/** The context passed to each shape's `toSvg`. */
-	context: SvgExportContext
-	/** Makes the export's clip-path ids unique. */
-	idPrefix: SafeId
-	/**
-	 * Draws a shape in place of its util's `toSvg` and `toBackgroundSvg`, for example where those
-	 * need a browser. Return undefined to draw the shape as usual.
-	 */
-	renderShape?(
-		shape: TLShape,
-		context: SvgExportContext
-	): Promise<TLSvgExportShapeParts | undefined> | TLSvgExportShapeParts | undefined
-}
-
-/**
- * Renders a plan's shapes to SVG elements, as an SVG export draws them: each shape's `toSvg` placed
- * with its page transform, opacity and frame mask, in z-order. Shapes without `toSvg` draw their
- * HTML in a `<foreignObject>`. Needs no DOM: the elements can be mounted, or rendered to a string.
- *
- * Returns the elements in z-order, and the clip paths that go in the SVG's `<defs>`, by id. Defs
- * that shapes add through `context.addExportDef` go to the context, not here.
- *
- * @public
- */
-export async function renderShapesForSvgExport(
+function createSvgExportContext(
 	editor: Editor,
-	plan: TLSvgExportPlan,
-	opts: TLRenderShapesForSvgExportOptions
+	plan: SvgExportPlan,
+	methods: Pick<SvgExportContext, 'addExportDef' | 'waitUntil'> &
+		Partial<Pick<SvgExportContext, 'resolveAssetUrl'>>
+): SvgExportContext {
+	const { colorMode, scale, pixelRatio } = plan
+	return {
+		isDarkMode: colorMode === 'dark',
+		colorMode,
+		scale,
+		pixelRatio,
+		addExportDef: methods.addExportDef,
+		waitUntil: methods.waitUntil,
+		resolveAssetUrl:
+			methods.resolveAssetUrl ??
+			(async (assetId, width) => {
+				const asset = editor.getAsset(assetId)
+				if (!asset || (asset.type !== 'image' && asset.type !== 'video')) return null
+
+				return await editor.resolveAssetUrl(assetId, {
+					screenScale: scale * (width / asset.props.w),
+					shouldResolveToOriginal: pixelRatio === null,
+					dpr: pixelRatio ?? undefined,
+				})
+			}),
+	}
+}
+
+/**
+ * Renders a plan's shapes to SVG elements in z-order, and the clip paths they use, by id. Defs that
+ * shapes add through `context.addExportDef` go to the context, not here.
+ */
+async function renderShapesForSvgExport(
+	editor: Editor,
+	plan: SvgExportPlan,
+	opts: {
+		context: SvgExportContext
+		idPrefix: SafeId
+		renderShape?: TLSvgJsxOptions['renderShape']
+	}
 ): Promise<{ elements: ReactElement[]; defs: Record<string, ReactElement> }> {
 	const { bbox, singleFrameShapeId, renderingShapes } = plan
 	const { context, idPrefix, renderShape } = opts
@@ -346,7 +319,70 @@ export async function renderShapesForSvgExport(
 	}
 }
 
-export function getSvgJsx(editor: Editor, ids: TLShapeId[], opts: TLImageExportOptions = {}) {
+let idCounter = 1
+
+/** See {@link Editor.getSvgJsx}. */
+export async function getSvgJsx(editor: Editor, ids: TLShapeId[], opts: TLSvgJsxOptions = {}) {
+	const plan = getSvgExportPlan(editor, ids, opts)
+	if (!plan) return
+
+	const exportDelay = new ExportDelay(editor.options.maxExportDelayMs)
+	const defsById = new Map<string, ReactNode>()
+	let isDone = false
+
+	const context = createSvgExportContext(editor, plan, {
+		// if the caller mounts the result, effects can still call this, and ExportDelay would throw
+		waitUntil: (promise) => {
+			if (!isDone) exportDelay.waitUntil(promise)
+		},
+		addExportDef: (def) => {
+			if (isDone || defsById.has(def.key)) return
+			defsById.set(def.key, null)
+			exportDelay.waitUntil(
+				Promise.resolve(def.getElement()).then((element) => {
+					if (!isDone) defsById.set(def.key, element)
+				})
+			)
+		},
+		resolveAssetUrl: opts.resolveAssetUrl,
+	})
+
+	const { elements, defs } = await renderShapesForSvgExport(editor, plan, {
+		context,
+		idPrefix: `export_jsx_${idCounter++}` as SafeId,
+		renderShape: opts.renderShape,
+	})
+	await exportDelay.resolve()
+	isDone = true
+
+	return {
+		jsx: (
+			<SvgExportRoot
+				editor={editor}
+				plan={plan}
+				context={context}
+				defs={[...defsById, ...Object.entries(defs)]}
+				// a string render has no XMLSerializer to add this, and an SVG file isn't valid without it
+				xmlns="http://www.w3.org/2000/svg"
+			>
+				{elements}
+			</SvgExportRoot>
+		) as ReactElement,
+		width: plan.width,
+		height: plan.height,
+		trimPadding: plan.trimPadding,
+	}
+}
+
+/**
+ * The export as a component that collects its shapes once it's mounted. Unlike {@link getSvgJsx}, it
+ * embeds fonts, and shapes drawn as HTML can delay the export from their effects.
+ */
+export function getMountableSvgJsx(
+	editor: Editor,
+	ids: TLShapeId[],
+	opts: TLSvgExportOptions = {}
+) {
 	const editorDocument = editor.getContainerDocument()
 	if (!editorDocument) throw Error('No document')
 
@@ -461,13 +497,12 @@ function SvgExport({
 	waitUntil,
 }: {
 	editor: Editor
-	plan: TLSvgExportPlan
+	plan: SvgExportPlan
 	onMount(): void
 	onError(error: unknown): void
 	waitUntil(promise: Promise<void>): void
 }) {
-	const { bbox, scale, pixelRatio, colorMode, renderingShapes } = plan
-	const isDarkMode = colorMode === 'dark'
+	const { renderingShapes } = plan
 	const masksId = useUniqueSafeId()
 
 	const stateAtom = useAtom<{
@@ -500,25 +535,8 @@ function SvgExport({
 	})
 
 	const exportContext = useMemo(
-		(): SvgExportContext => ({
-			isDarkMode,
-			colorMode,
-			waitUntil,
-			addExportDef,
-			scale,
-			pixelRatio,
-			async resolveAssetUrl(assetId, width) {
-				const asset = editor.getAsset(assetId)
-				if (!asset || (asset.type !== 'image' && asset.type !== 'video')) return null
-
-				return await editor.resolveAssetUrl(assetId, {
-					screenScale: scale * (width / asset.props.w),
-					shouldResolveToOriginal: pixelRatio === null,
-					dpr: pixelRatio ?? undefined,
-				})
-			},
-		}),
-		[isDarkMode, colorMode, waitUntil, addExportDef, scale, pixelRatio, editor]
+		() => createSvgExportContext(editor, plan, { waitUntil, addExportDef }),
+		[editor, plan, waitUntil, addExportDef]
 	)
 
 	const didRenderRef = useRef(false)
@@ -572,8 +590,37 @@ function SvgExport({
 	}, [onMount, shapeElements])
 
 	return (
-		<SvgExportContextProvider editor={editor} context={exportContext}>
+		<SvgExportRoot
+			editor={editor}
+			plan={plan}
+			context={exportContext}
+			defs={Object.entries(defsById).map(([key, def]) => [key, def.pending ? null : def.element])}
+		>
+			{shapeElements}
+		</SvgExportRoot>
+	)
+}
+
+function SvgExportRoot({
+	editor,
+	plan,
+	context,
+	defs,
+	xmlns,
+	children,
+}: {
+	editor: Editor
+	plan: SvgExportPlan
+	context: SvgExportContext
+	defs: [key: string, element: ReactNode][]
+	xmlns?: string
+	children: ReactNode
+}) {
+	const { bbox, colorMode } = plan
+	return (
+		<SvgExportContextProvider editor={editor} context={context}>
 			<svg
+				xmlns={xmlns}
 				preserveAspectRatio={plan.preserveAspectRatio}
 				direction="ltr"
 				width={plan.width}
@@ -582,15 +629,15 @@ function SvgExport({
 				strokeLinecap="round"
 				strokeLinejoin="round"
 				style={{ backgroundColor: plan.backgroundColor }}
-				data-color-mode={isDarkMode ? 'dark' : 'light'}
-				className={`tl-container tl-theme__force-sRGB ${isDarkMode ? 'tl-theme__dark' : 'tl-theme__light'}`}
+				data-color-mode={colorMode}
+				className={`tl-container tl-theme__force-sRGB ${colorMode === 'dark' ? 'tl-theme__dark' : 'tl-theme__light'}`}
 			>
 				<defs>
-					{Object.entries(defsById).map(([key, def]) =>
-						def.pending ? null : <Fragment key={key}>{def.element}</Fragment>
-					)}
+					{defs.map(([key, element]) => (
+						<Fragment key={key}>{element}</Fragment>
+					))}
 				</defs>
-				{shapeElements}
+				{children}
 			</svg>
 		</SvgExportContextProvider>
 	)

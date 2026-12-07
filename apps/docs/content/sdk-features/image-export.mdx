@@ -58,7 +58,7 @@ The `pixelRatio` option controls output resolution. The default of 2 is sharp on
 
 ## Export options
 
-SVG export methods (`getSvgElement`, `getSvgString`) accept [TLSvgExportOptions](?). Raster export methods (`toImage`, `toImageDataUrl`) accept [TLImageExportOptions](?), which extends `TLSvgExportOptions` with format-specific options.
+SVG export methods (`getSvgElement`, `getSvgString`) accept [TLSvgExportOptions](?). `getSvgJsx` accepts [TLSvgJsxOptions](?), which extends it. Raster export methods (`toImage`, `toImageDataUrl`) accept [TLImageExportOptions](?), which extends `TLSvgExportOptions` with format-specific options.
 
 **Shared options (all export methods):**
 
@@ -83,7 +83,7 @@ In `'auto'` padding mode the editor renders with `editor.options.defaultSvgPaddi
 
 ## Editor export methods
 
-The [Editor](?) class provides four methods for exporting shapes. All methods accept either shape IDs or shape objects, and an empty array exports all shapes on the current page.
+The [Editor](?) class provides five methods for exporting shapes. All methods accept either shape IDs or shape objects, and an empty array exports all shapes on the current page.
 
 ### getSvgElement
 
@@ -106,6 +106,27 @@ if (result) {
 	console.log(result.svg) // SVG markup as string
 }
 ```
+
+### getSvgJsx
+
+[Editor#getSvgJsx](?) returns the SVG as a React element, without mounting anything in the DOM. Use this to export on a server, where the other methods are slow or don't work.
+
+```tsx
+import { renderToStaticMarkup } from 'react-dom/server'
+
+const result = await editor.getSvgJsx(shapes, {
+	// Draw videos as a gray box, because their `toSvg` needs a browser
+	renderShape: (shape) =>
+		editor.isShapeOfType(shape, 'video')
+			? { foreground: <rect width={shape.props.w} height={shape.props.h} fill="gray" /> }
+			: undefined,
+})
+if (result) {
+	const svg = renderToStaticMarkup(result.jsx)
+}
+```
+
+It doesn't load or embed fonts, so load the fonts your shapes use before you call it, and make them available wherever you display the SVG. Shapes without a [ShapeUtil#toSvg](?) method are drawn as HTML without their styles inlined; use `renderShape` to draw them another way. To load images from somewhere other than your asset store, pass `resolveAssetUrl`.
 
 ### toImage
 
@@ -137,7 +158,7 @@ img.src = result.url
 
 ## Error handling
 
-The SVG methods ([Editor#getSvgElement](?) and [Editor#getSvgString](?)) return `undefined` when there's nothing to export. Check the result before using it:
+The SVG methods ([Editor#getSvgElement](?), [Editor#getSvgString](?) and [Editor#getSvgJsx](?)) return `undefined` when there's nothing to export. Check the result before using it:
 
 ```typescript
 const result = await editor.getSvgString(shapes)
