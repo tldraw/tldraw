@@ -874,7 +874,8 @@
 .tlui-button.tlui-libraries-browse__action {
 	flex-shrink: 0;
 	gap: 6px;
-	margin-inline-end: -8px;
+	/* Out by the button's 12px padding, so its icon lines up with the strip's right edge. */
+	margin-inline-end: -12px;
 	color: var(--tl-color-primary);
 	white-space: nowrap;
 }
@@ -915,19 +916,20 @@
 }
 
 /* With a pointer that hovers, a row's action rests as a muted + or "Added ✓" until the row is hovered
-   or has focus. Touch shows the action itself. */
+   or has keyboard focus. Not :focus-within, as a clicked action keeps focus and would stay revealed.
+   Touch shows the action itself. */
 @media (hover: hover) {
-	.tlui-libraries-browse__row:not(:hover, :focus-within)
+	.tlui-libraries-browse__row:not(:hover, :has(:focus-visible))
 		.tlui-libraries-browse__action[data-reveal] {
 		color: var(--tl-color-text-3);
 	}
 
-	.tlui-libraries-browse__row[data-empty]:not(:hover, :focus-within)
+	.tlui-libraries-browse__row[data-empty]:not(:hover, :has(:focus-visible))
 		.tlui-libraries-browse__action[data-reveal] {
 		color: var(--tl-color-text-1);
 	}
 
-	.tlui-libraries-browse__row:not(:hover, :focus-within)
+	.tlui-libraries-browse__row:not(:hover, :has(:focus-visible))
 		.tlui-libraries-browse__action[data-reveal]
 		> .tlui-button__label {
 		position: absolute;
@@ -937,7 +939,7 @@
 		clip-path: inset(50%);
 	}
 
-	.tlui-libraries-browse__row:not(:hover, :focus-within)
+	.tlui-libraries-browse__row:not(:hover, :has(:focus-visible))
 		.tlui-libraries-browse__action[data-reveal]
 		> .tlui-libraries-browse__action-rest {
 		display: flex;

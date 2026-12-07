@@ -47,7 +47,6 @@ export const DefaultToolbar = memo(function DefaultToolbar({
 	const msg = useTranslation()
 	const breakpoint = useBreakpoint()
 	const isReadonlyMode = useReadonly()
-	const activeToolId = useValue('current tool id', () => editor.getCurrentToolId(), [editor])
 
 	const ref = useRef<HTMLDivElement>(null)
 	usePassThroughWheelEvents(ref)
@@ -84,7 +83,7 @@ export const DefaultToolbar = memo(function DefaultToolbar({
 										{ActionsMenu && <ActionsMenu />}
 									</TldrawUiToolbar>
 								)}
-								<ToggleToolLockedButton activeToolId={activeToolId} />
+								<ActiveToolLockButton />
 							</div>
 						)}
 						<OverflowingToolbar
@@ -108,3 +107,9 @@ export const DefaultToolbar = memo(function DefaultToolbar({
 		</TldrawUiOrientationProvider>
 	)
 })
+
+function ActiveToolLockButton() {
+	const editor = useEditor()
+	const activeToolId = useValue('current tool id', () => editor.getCurrentToolId(), [editor])
+	return <ToggleToolLockedButton activeToolId={activeToolId} />
+}

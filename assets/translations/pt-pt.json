@@ -129,7 +129,7 @@
 	"action.toggle-paste-at-cursor.menu": "Colar no cursor",
 	"action.toggle-reduce-motion": "Alternar reduzir movimento",
 	"action.toggle-reduce-motion.menu": "Reduzir movimento",
-	"action.toggle-snap-mode": "Mostrar Pontos de Ajuste",
+	"action.toggle-snap-mode": "Alternar alinhar sempre",
 	"action.toggle-snap-mode.menu": "Alinhar sempre",
 	"action.toggle-tool-lock": "Alternar bloqueio de ferramentas",
 	"action.toggle-tool-lock.menu": "Bloqueio de ferramentas",
