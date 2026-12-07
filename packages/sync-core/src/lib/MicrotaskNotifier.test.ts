@@ -18,14 +18,17 @@ describe('MicrotaskNotifier', () => {
 	})
 
 	describe('deferred delivery (MN1)', () => {
-		it('[MN1] does not call listeners synchronously', () => {
+		it('[MN1] does not call listeners synchronously', async () => {
 			const notifier = new MicrotaskNotifier<[string]>()
 			const listener = vi.fn()
 
 			notifier.register(listener)
+			await flushMicrotasks()
 			notifier.notify('hello')
 
 			expect(listener).not.toHaveBeenCalled()
+			await flushMicrotasks()
+			expect(listener).toHaveBeenCalledExactlyOnceWith('hello')
 		})
 
 		it('[MN1] delivers the notification arguments to every listener on a microtask', async () => {
@@ -169,7 +172,7 @@ describe('MicrotaskNotifier', () => {
 			expect(listener).not.toHaveBeenCalled()
 		})
 
-		it('[MN3] registering the same function twice', async () => {
+		it('[MN3] deduplicates callbacks and removes them on the first unsubscribe', async () => {
 			const notifier = new MicrotaskNotifier<[string]>()
 			const listener = vi.fn()
 

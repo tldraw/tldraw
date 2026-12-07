@@ -12,7 +12,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TestServer } from '../test/TestServer'
 import { TestSocketPair } from '../test/TestSocketPair'
-import { NetworkDiff, RecordOpType, ValueOpType } from './diff'
+import { applyObjectDiff, NetworkDiff, RecordOpType, ValueOpType } from './diff'
 import {
 	TLConnectRequest,
 	TLPushRequest,
@@ -284,7 +284,7 @@ describe('TLSyncClient', () => {
 			expect(socket.getLastSentMessage().type).toBe('connect')
 		})
 
-		it('[CL2] connect message carries a fresh request id, the serialized schema, protocol version 8, and lastServerClock -1', () => {
+		it('[CL2] the initial handshake carries the current request ID, schema, protocol version 8 and lastServerClock -1', () => {
 			client = createClient()
 			const msg = socket.getLastSentMessage() as TLConnectRequest
 			expect(msg.type).toBe('connect')
@@ -308,7 +308,7 @@ describe('TLSyncClient', () => {
 			expect(second).toBe(client.latestConnectRequestId)
 		})
 
-		it('[CL3] fires onLoad on the first message received from the server, of any type', () => {
+		it('[CL3] a pong before connect fires onLoad exactly once', () => {
 			client = createClient()
 			expect(onLoad).not.toHaveBeenCalled()
 
@@ -422,7 +422,9 @@ describe('TLSyncClient', () => {
 
 				const serverDiff = documentScopeDiff()
 				delete serverDiff[localPage.id] // the server never saw it
+				expect(listenerThrown).toBe(false)
 				socket.mockServerMessage(createConnectMessage({ diff: serverDiff }))
+				expect(listenerThrown).toBe(true)
 				vi.advanceTimersByTime(100)
 
 				expect(client.isConnectedToRoom).toBe(true)
@@ -625,18 +627,34 @@ describe('TLSyncClient', () => {
 			socket.clearSentMessages()
 
 			const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
-			socket.mockServerMessage(
-				createConnectMessage({ hydrationType: 'wipe_presence', serverClock: 2, diff: {} })
-			)
-			vi.advanceTimersByTime(100)
+			try {
+				socket.mockServerMessage(
+					createConnectMessage({ hydrationType: 'wipe_presence', serverClock: 2, diff: {} })
+				)
+				vi.advanceTimersByTime(100)
 
-			// the pending push queue was emptied by the reset (no internal error logged)
-			expect(errorSpy).not.toHaveBeenCalled()
-			expect(client.isConnectedToRoom).toBe(true)
-			// the still-speculative change is pushed again
-			const pushWithPage = getSentPushes().find((msg) => msg.diff?.[page.id])
-			expect(pushWithPage).toBeDefined()
-			errorSpy.mockRestore()
+				const pushes = getSentPushes()
+				expect(pushes).toHaveLength(1)
+				expect(pushes[0].diff).toEqual({ [page.id]: [RecordOpType.Put, page] })
+				socket.mockServerMessage({
+					type: 'data',
+					data: [
+						{
+							type: 'push_result',
+							action: 'commit',
+							clientClock: pushes[0].clientClock,
+							serverClock: 3,
+						},
+					],
+				})
+				vi.advanceTimersByTime(100)
+				expect(errorSpy).not.toHaveBeenCalled()
+				expect(client.isConnectedToRoom).toBe(true)
+				expect(store.get(page.id)).toEqual(page)
+				expect(getSentPushes()).toHaveLength(1)
+			} finally {
+				errorSpy.mockRestore()
+			}
 		})
 
 		it('[CL8] fires onSyncError and closes permanently when the socket reports an error', () => {
@@ -648,6 +666,10 @@ describe('TLSyncClient', () => {
 			expect(onSyncError).toHaveBeenCalledWith('Connection failed')
 			// the client closed itself
 			expect((globalThis as any).tlsync).toBeUndefined()
+			socket.clearSentMessages()
+			socket.mockConnectionStatus('online')
+			vi.advanceTimersByTime(30_000)
+			expect(socket.getSentMessages()).toEqual([])
 		})
 
 		it('[CL8] handles rapid connection status changes ending in an error', () => {
@@ -778,7 +800,8 @@ describe('TLSyncClient', () => {
 			expect((globalThis as any).tlsync).toBe(client)
 
 			cancelled = true
-			socket.mockServerMessage({ type: 'pong' })
+			socket.mockServerMessage({ type: 'custom', data: { text: 'ignored' } })
+			expect(onCustomMessageReceived).not.toHaveBeenCalled()
 
 			// the client closed itself instead of processing the event
 			expect((globalThis as any).tlsync).toBeUndefined()
@@ -829,8 +852,7 @@ describe('TLSyncClient', () => {
 
 			const pushes = getSentPushes()
 			expect(pushes).toHaveLength(1)
-			expect(pushes[0].diff).toBeDefined()
-			expect(pushes[0].diff![page.id]).toBeDefined()
+			expect(pushes[0].diff).toEqual({ [page.id]: [RecordOpType.Put, page] })
 		})
 
 		it('[CP1] does not push changes made with a remote source', () => {
@@ -854,20 +876,6 @@ describe('TLSyncClient', () => {
 			vi.advanceTimersByTime(100)
 
 			expect(socket.getSentMessages()).toHaveLength(0)
-		})
-
-		it('[CP3] accumulates changes while offline without sending anything', () => {
-			connectClient()
-			socket.mockConnectionStatus('offline')
-			socket.clearSentMessages()
-
-			const page = makePage('Offline Page')
-			store.put([page])
-			vi.advanceTimersByTime(100)
-
-			expect(socket.getSentMessages()).toHaveLength(0)
-			// but the page exists locally
-			expect(store.has(page.id)).toBe(true)
 		})
 
 		it('[CP4] increments the client clock by exactly one per sent push', () => {
@@ -982,19 +990,9 @@ describe('TLSyncClient', () => {
 			store.put([page])
 			vi.advanceTimersByTime(2000)
 
-			const docPushes = getSentPushes().filter((msg) => msg.diff?.[page.id])
-			expect(docPushes.length).toBeGreaterThan(0)
-		})
-
-		it('[CP6] drops the network throttle from 30fps to 1fps in solo mode', () => {
-			client = createClient()
-			expect((client as any).fpsScheduler.targetFps).toBe(30)
-
-			presenceMode.set('solo')
-			expect((client as any).fpsScheduler.targetFps).toBe(1)
-
-			presenceMode.set('full')
-			expect((client as any).fpsScheduler.targetFps).toBe(30)
+			expect(getSentPushes().map((msg) => msg.diff)).toEqual([
+				{ [page.id]: [RecordOpType.Put, page] },
+			])
 		})
 
 		it('[CP7] stops sending pushes when the store reports possible corruption', () => {
@@ -1070,6 +1068,36 @@ describe('TLSyncClient', () => {
 				// @ts-expect-error - testing flag
 				delete globalThis.__FORCE_RAF_IN_TESTS__
 				vi.unstubAllGlobals()
+			})
+
+			it('[CP6] delays successive pushes in solo mode and restores fast delivery in full mode', () => {
+				for (const mode of ['full', 'solo', 'full'] as const) {
+					presenceMode.set(mode)
+					// The first frame after switching modes can send immediately.
+					store.put([makePage()])
+					flushThrottle()
+					expect(getSentPushes()).toHaveLength(1)
+					socket.clearSentMessages()
+
+					const page = makePage()
+					store.put([page])
+					// One frame delivers the store history, the next can deliver the network push.
+					for (let i = 0; i < 3; i++) {
+						vi.advanceTimersByTime(16)
+						flushOneRaf()
+					}
+					if (mode === 'solo') {
+						vi.advanceTimersByTime(750)
+						flushOneRaf()
+						expect(getSentPushes()).toEqual([])
+						vi.advanceTimersByTime(202)
+						flushOneRaf()
+					}
+					expect(getSentPushes().map((msg) => msg.diff)).toEqual([
+						{ [page.id]: [RecordOpType.Put, page] },
+					])
+					socket.clearSentMessages()
+				}
 			})
 
 			it('[CP2] coalesces 5 store.put() calls into 1 push request', () => {
@@ -1235,48 +1263,26 @@ describe('TLSyncClient', () => {
 				// Should have exactly ONE push with final presence as a Patch
 				const messages = getSentPushes()
 				expect(messages).toHaveLength(1)
-				expect(messages[0].presence).toBeDefined()
-				// Subsequent presence updates should be Patches (only changed fields)
-				expect(messages[0].presence![0]).toBe(RecordOpType.Patch)
-				// The patch should contain the cursor update
-				expect((messages[0].presence![1] as any).cursor).toBeDefined()
+				expect(messages[0].presence).toEqual([
+					RecordOpType.Patch,
+					{ cursor: [ValueOpType.Put, { x: 100, y: 100 }] },
+				])
 			})
 
-			it('[CP2][CP5] coalesces document changes + presence into 1 push request', () => {
-				const pageId = PageRecordType.createId()
-
-				// Document change
-				store.put([
-					PageRecordType.create({
-						id: pageId,
-						name: 'Test Page',
-						index: 'a1' as any,
-					}),
-				])
-
-				// Presence change
-				presence.set({
-					id: 'presence:u1' as any,
-					typeName: 'instance_presence',
-					cursor: { x: 42, y: 42 },
-				} as any)
-
-				// Before throttle fires: no messages
-				expect(socket.getSentMessages()).toHaveLength(0)
-
-				// Flush the throttle
+			it('[CP2][CP5] coalesces a page and presence into one push', () => {
+				const page = makePage()
+				const nextPresence = {
+					...makePeerPresence(),
+					cursor: { x: 42, y: 42, type: 'default' as const, rotation: 0 },
+				}
+				store.put([page])
+				presence.set(nextPresence)
+				expect(socket.getSentMessages()).toEqual([])
 				flushThrottle()
-
-				// Should have exactly ONE push with both document and presence
 				const messages = getSentPushes()
 				expect(messages).toHaveLength(1)
-
-				// Has document diff
-				expect(messages[0].diff).toBeDefined()
-				expect(messages[0].diff![pageId]).toBeDefined()
-
-				// Has presence
-				expect(messages[0].presence).toBeDefined()
+				expect(messages[0].diff).toEqual({ [page.id]: [RecordOpType.Put, page] })
+				expect(messages[0].presence).toEqual([RecordOpType.Put, nextPresence])
 			})
 		})
 
@@ -1396,30 +1402,26 @@ describe('TLSyncClient', () => {
 				const presenceSignal = atom('', presence)
 
 				const t = new TestInstance(presenceSignal, 'solo')
-				t.socketPair.connect()
+				const send = vi.spyOn(t.socketPair.clientSocket, 'sendMessage')
 				t.flush()
-
-				const session = t.server.room.sessions.values().next().value
-				expect(session).toBeDefined()
-				expect(session?.presenceId).toBeDefined()
-				expect(t.server.room.presenceStore.get(session!.presenceId!)).toMatchObject({
-					name: 'bob',
-					age: 10,
-				})
-
-				presenceSignal.set(IntegrationPresenceType.create({ name: 'bob', age: 11 }))
-				t.flush()
-				expect(t.server.room.presenceStore.get(session!.presenceId!)).not.toMatchObject({
-					name: 'bob',
-					age: 11,
-				})
-
-				presenceSignal.set(IntegrationPresenceType.create({ name: 'bob', age: 12 }))
-				t.flush()
-				expect(t.server.room.presenceStore.get(session!.presenceId!)).not.toMatchObject({
-					name: 'bob',
-					age: 12,
-				})
+				const session = t.server.room.sessions.get(t.socketPair.id)!
+				expect(session.presenceId).toBeDefined()
+				function expectInitialPresence() {
+					expect(
+						send.mock.calls.filter(([msg]) => msg.type === 'push' && msg.presence)
+					).toHaveLength(1)
+					expect(t.server.room.presenceStore.get(session.presenceId!)).toEqual({
+						...presence,
+						id: session.presenceId,
+					})
+				}
+				expectInitialPresence()
+				for (const age of [11, 12]) {
+					presenceSignal.set({ ...presence, age })
+					vi.advanceTimersByTime(1000)
+					t.flush()
+					expectInitialPresence()
+				}
 			})
 		})
 	})
@@ -1752,36 +1754,40 @@ describe('TLSyncClient', () => {
 			expect(removeMsg).toBeDefined()
 		})
 
-		it('[CR6] handles delete-then-recreate of a server record with the same id', () => {
+		it('[CR6] sends enough information to recreate a deleted server page with the same ID', () => {
 			connectClient()
-
-			// create a page via server
-			const pageId = PageRecordType.createId()
+			const original = makePage('Original')
+			const recreated = { ...original, name: 'Recreated' }
 			socket.mockServerMessage({
 				type: 'data',
 				data: [
-					{
-						type: 'patch',
-						serverClock: 2,
-						diff: {
-							[pageId]: [
-								RecordOpType.Put,
-								PageRecordType.create({ id: pageId, name: 'Original', index: 'a1' as any }),
-							],
-						},
-					},
+					{ type: 'patch', serverClock: 2, diff: { [original.id]: [RecordOpType.Put, original] } },
 				],
 			})
 			vi.advanceTimersByTime(100)
 			socket.clearSentMessages()
-
-			// delete then recreate with same ID
-			store.remove([pageId])
-			store.put([PageRecordType.create({ id: pageId, name: 'Recreated', index: 'a1' as any })])
+			store.remove([original.id])
+			store.put([recreated])
 			vi.advanceTimersByTime(100)
-
-			// page should exist with new name
-			expect(store.get(pageId)?.name).toBe('Recreated')
+			let serverPage: TLRecord | undefined = original
+			for (const { diff } of getSentPushes()) {
+				const op = diff?.[original.id]
+				if (!op) continue
+				switch (op[0]) {
+					case RecordOpType.Put:
+						serverPage = op[1]
+						break
+					case RecordOpType.Remove:
+						serverPage = undefined
+						break
+					case RecordOpType.Patch:
+						expect(serverPage).toBeDefined()
+						serverPage = applyObjectDiff(serverPage!, op[1])
+						break
+				}
+			}
+			expect(serverPage).toEqual(recreated)
+			expect(store.get(original.id)).toEqual(recreated)
 		})
 
 		it('[CR6] sends patches (not full puts) for updates to server records', () => {
@@ -1811,13 +1817,9 @@ describe('TLSyncClient', () => {
 			store.update(pageId, (p) => ({ ...p, name: 'Local Name' }))
 			vi.advanceTimersByTime(100)
 
-			// should send a Patch operation (not Put)
-			const pushWithPage = getSentPushes().find((msg) => msg.diff?.[pageId])
-			expect(pushWithPage).toBeDefined()
-
-			const op = pushWithPage!.diff![pageId]
-			expect(op[0]).toBe(RecordOpType.Patch)
-			expect((op[1] as any).name).toBeDefined()
+			expect(getSentPushes().map((msg) => msg.diff)).toEqual([
+				{ [pageId]: [RecordOpType.Patch, { name: [ValueOpType.Put, 'Local Name'] }] },
+			])
 		})
 
 		it('[CR7] invokes onCustomMessageReceived with this bound to null', () => {
