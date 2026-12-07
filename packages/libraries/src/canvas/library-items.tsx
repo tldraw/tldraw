@@ -210,11 +210,15 @@ function NearViewTile({
 	)
 	useEffect(() => {
 		if (!isActive || !element) return
-		element.scrollIntoView({
-			block: 'nearest',
-			behavior: editor.user.getAnimationSpeed() > 0 ? 'smooth' : 'auto',
+		// A frame later, so this scroll lands after its section's, which would otherwise cut it short.
+		const frame = editor.timers.requestAnimationFrame(() => {
+			activeLibraryItemId.set(editor, null)
+			element.scrollIntoView({
+				block: 'nearest',
+				behavior: editor.user.getAnimationSpeed() > 0 ? 'smooth' : 'auto',
+			})
 		})
-		activeLibraryItemId.set(editor, null)
+		return () => editor.timers.cancelAnimationFrame(frame)
 	}, [editor, isActive, element])
 	return <li ref={setElement}>{children}</li>
 }

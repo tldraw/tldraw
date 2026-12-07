@@ -18,7 +18,7 @@ import { LibrarySectionHeader as DefaultLibrarySectionHeader } from './library-s
 import { useLongPress } from './long-press'
 import { useHasBeenNearView, useStuckMarker } from './near-view'
 import type { PrepareItemContent } from './save-shapes'
-import { activeLibraryId, activeLibraryItemId, collapsedLibraryIds } from './state'
+import { activeLibraryId, collapsedLibraryIds } from './state'
 import { useItemOrdering } from './use-item-ordering'
 import { useLibraryActions } from './use-library-actions'
 import { useLibraryCollapsed } from './use-library-collapsed'
@@ -64,25 +64,17 @@ export function LibrarySection({
 		editor,
 		libraryId,
 	])
-	// Read while rendering, not in the effect: the tile's effect runs first and clears it.
-	const isItemActive = useValue(
-		'library item targeted',
-		() => activeLibraryItemId.get(editor) !== null,
-		[editor]
-	)
 	useEffect(() => {
 		if (!isActive) return
 		collapsedLibraryIds.update(editor, (ids) => ids.filter((id) => id !== libraryId))
-		// An item's tile scrolls itself into view, and scrolling this section after it would cut
-		// that scroll short.
-		if (ref.current && !isItemActive) {
+		if (ref.current) {
 			ref.current.scrollIntoView({
 				block: 'nearest',
 				behavior: editor.user.getAnimationSpeed() > 0 ? 'smooth' : 'auto',
 			})
 		}
 		activeLibraryId.set(editor, null)
-	}, [editor, isActive, isItemActive, libraryId])
+	}, [editor, isActive, libraryId])
 
 	const nearView = useHasBeenNearView(element)
 	useEffect(() => {

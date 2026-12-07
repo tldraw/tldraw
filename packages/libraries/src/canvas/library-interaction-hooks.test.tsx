@@ -437,7 +437,7 @@ describe('useSaveSelectionToLibrary', () => {
 		expect(activeLibraryItemId.get(editor)).toBe(source.getItems(icons.id)[0].id)
 	})
 
-	it('confirms with a toast while the panel is searching, whose Open clears the search', async () => {
+	it('confirms with a toast while the panel is searching, whose Open clears the search and shows the new item', async () => {
 		const { source } = await makeSource()
 		librariesPanelOpen.set(editor, true)
 		librariesSearchQuery.set(editor, 'circle')
@@ -449,6 +449,7 @@ describe('useSaveSelectionToLibrary', () => {
 		act(() => toast.actions![0].onClick())
 		expect(librariesSearchQuery.get(editor)).toBe('')
 		expect(activeLibraryId.get(editor)).toBe(icons.id)
+		expect(activeLibraryItemId.get(editor)).toBe(source.getItems(icons.id)[0].id)
 	})
 
 	it('does nothing without a selection', async () => {

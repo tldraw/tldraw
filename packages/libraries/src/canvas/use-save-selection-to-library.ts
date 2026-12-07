@@ -7,6 +7,7 @@ import {
 	useTranslation,
 	type Editor,
 	type TLLibraryId,
+	type TLLibraryItemId,
 } from 'tldraw'
 import type { LibrarySource } from '../lib/LibrarySource'
 import { saveErrorMessages } from '../lib/saveErrorMessages'
@@ -32,9 +33,10 @@ const messages = defineMessages({
 	},
 })
 
-function showLibrary(editor: Editor, libraryId: TLLibraryId) {
+function showLibrary(editor: Editor, libraryId: TLLibraryId, itemId?: TLLibraryItemId) {
 	librariesSearchQuery.set(editor, '')
 	activeLibraryId.set(editor, libraryId)
+	if (itemId) activeLibraryItemId.set(editor, itemId)
 	librariesPanelOpen.set(editor, true)
 }
 
@@ -97,7 +99,7 @@ export function useSaveSelectionToLibrary(
 							{
 								label: msg(messages.savedOpen),
 								type: 'primary',
-								onClick: () => showLibrary(editor, libraryId),
+								onClick: () => showLibrary(editor, libraryId, item.id),
 							},
 						],
 					})
