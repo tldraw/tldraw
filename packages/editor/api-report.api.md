@@ -1447,6 +1447,12 @@ export class Editor extends EventEmitter<TLEventMap> {
         trimPadding: number;
         width: number;
     } | undefined>;
+    getSvgJsx(shapes: TLShape[] | TLShapeId[], opts?: TLSvgJsxOptions): Promise<{
+        height: number;
+        jsx: ReactElement;
+        trimPadding: number;
+        width: number;
+    } | undefined>;
     getSvgString(shapes: TLShape[] | TLShapeId[], opts?: TLSvgExportOptions): Promise<{
         height: number;
         svg: string;
@@ -3402,6 +3408,13 @@ export interface SvgExportContext {
     waitUntil(promise: Promise<void>): void;
 }
 
+// @public
+export function SvgExportContextProvider({ context, editor, children, }: {
+    children: ReactNode;
+    context: SvgExportContext;
+    editor: Editor;
+}): JSX.Element;
+
 // @public (undocumented)
 export interface SvgExportDef {
     // (undocumented)
@@ -4778,6 +4791,12 @@ export interface TLShapeOperationPerfEvent {
 }
 
 // @public
+export interface TLShapeSvgParts {
+    background?: ReactNode;
+    foreground?: ReactNode;
+}
+
+// @public
 export interface TLShapeUtilCanBeLaidOutOpts {
     shapes?: TLShape[];
     type?: 'align' | 'distribute' | 'flip' | 'pack' | 'resize_to_bounds' | 'stack' | 'stretch';
@@ -4915,6 +4934,12 @@ export interface TLSvgExportOptions {
     pixelRatio?: number;
     preserveAspectRatio?: React.SVGAttributes<SVGSVGElement>['preserveAspectRatio'];
     scale?: number;
+}
+
+// @public
+export interface TLSvgJsxOptions extends TLSvgExportOptions {
+    renderShape?(shape: TLShape, context: SvgExportContext): Awaitable<TLShapeSvgParts | undefined>;
+    resolveAssetUrl?(assetId: TLAssetId, width: number): Promise<null | string>;
 }
 
 // @public (undocumented)
