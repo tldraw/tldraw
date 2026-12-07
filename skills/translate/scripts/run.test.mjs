@@ -15,6 +15,8 @@ const FAKE_CLAUDE = `#!/usr/bin/env node
 const { existsSync } = require('node:fs')
 const args = process.argv.slice(2)
 const schema = JSON.parse(args[args.indexOf('--json-schema') + 1])
+// --bare leaves only Read of the tools asked for, so no agent could search the code.
+if (args.includes('--bare')) process.exit(5)
 let stdin = ''
 process.stdin.on('data', (d) => (stdin += d)).on('end', () => {
 	const input = JSON.parse(stdin.slice(stdin.indexOf('Input (JSON):') + 'Input (JSON):'.length))
@@ -229,7 +231,12 @@ test('score mode back-translates and scores unverified entries without changing 
 	const out = join(root, '..', `${root.split('/').pop()}-out`)
 	t.after(() => rmSync(out, { recursive: true, force: true }))
 	process.env.CLAUDE_BIN = join(root, 'bin/claude')
-	t.after(() => delete process.env.CLAUDE_BIN)
+	// CI has an API key, which used to switch on --bare.
+	process.env.ANTHROPIC_API_KEY = 'test'
+	t.after(() => {
+		delete process.env.CLAUDE_BIN
+		delete process.env.ANTHROPIC_API_KEY
+	})
 	mkdirSync(join(root, 'internal/i18n/context'), { recursive: true })
 	writeFileSync(
 		join(root, 'internal/i18n/context/sdk.json'),

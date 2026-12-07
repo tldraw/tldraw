@@ -243,19 +243,16 @@ function claudeArgs(model, budget, tools) {
 		'--no-session-persistence',
 		'--max-budget-usd',
 		budget.toFixed(2),
+		// No settings files, hooks (the repo has a Stop hook that formats files) or MCP servers.
+		// Not --bare: it sets CLAUDE_CODE_SIMPLE=1, which leaves only Read of the tools asked for,
+		// so in CI (the only place with an API key) agents couldn't search and context notes came
+		// back with no call sites.
+		'--setting-sources',
+		'',
+		'--settings',
+		'{"disableAllHooks":true}',
+		'--strict-mcp-config',
 	]
-	// --bare skips every hook, plugin and settings file (the repo has a Stop hook that formats
-	// files), but it needs an API key. Without one (a local keychain login), turn the same
-	// things off by hand.
-	if (process.env.ANTHROPIC_API_KEY) args.push('--bare')
-	else
-		args.push(
-			'--setting-sources',
-			'',
-			'--settings',
-			'{"disableAllHooks":true}',
-			'--strict-mcp-config'
-		)
 	return args
 }
 
@@ -408,6 +405,7 @@ async function writeContextNotes(root, keys, budget, concurrency, log) {
 	const pending = contextPlan(root).pending.filter((p) => wanted.has(messageId(p)))
 	if (!pending.length) return
 	log(`context: ${pending.length} notes to write`)
+	let recorded = 0
 	const batches = chunk(pending, ENTRIES_PER_CALL.context)
 	await pool(batches, concurrency, async (batch) => {
 		const payload = batch.map(({ project, key, english, description }) => ({
@@ -427,12 +425,20 @@ async function writeContextNotes(root, keys, budget, concurrency, log) {
 		for (const note of notes) {
 			try {
 				recordContext(root, [note])
+				recorded++
 			} catch (error) {
 				log(`context: skipped ${messageId(note)}: ${error.message}`)
 			}
 		}
 		return true
 	})
+	// Without Grep and Glob (--bare dropped them) the agent can't find
+	// call sites, and every note is skipped while the run carries on with less context.
+	if (recorded < pending.length / 2) {
+		log(
+			`::warning::Only ${recorded} of ${pending.length} context notes were written. If they lack call sites, check that Claude's Grep and Glob tools work.`
+		)
+	}
 }
 
 export async function run(
