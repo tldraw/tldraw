@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { collectAssetAssociationChanges } from './assetAssociation'
+import { describe, expect, it, vi } from 'vitest'
+import { AssetToReplace, collectAssetAssociationChanges, copyVideoFrame } from './assetAssociation'
 
 const SLUG = 'file-slug-123'
 const USER_CONTENT = 'https://tldrawusercontent.com'
@@ -116,5 +116,56 @@ describe('collectAssetAssociationChanges', () => {
 			},
 		])
 		expect(result).toEqual({ assetsToReplace: [], assetsToMigrate: [] })
+	})
+})
+
+describe('copyVideoFrame', () => {
+	const [video] = collect([
+		imageAsset({ type: 'video', src: `${USER_CONTENT}/abc123-holiday-mp4`, fileId: 'other-file' }),
+	]).assetsToReplace
+
+	/** An uploads bucket holding `names`. */
+	function makeUploads(...names: string[]) {
+		return {
+			get: vi.fn(async (name: string) =>
+				names.includes(name)
+					? { body: `body of ${name}`, httpMetadata: { contentType: 'image/jpeg' } }
+					: null
+			),
+			put: vi.fn(),
+		}
+	}
+	const copy = (uploads: ReturnType<typeof makeUploads>, asset: AssetToReplace) =>
+		copyVideoFrame(uploads as unknown as R2Bucket, asset)
+
+	it("copies a video's frame under the name of the video's copy", async () => {
+		const uploads = makeUploads('abc123-holiday-mp4-frame')
+		expect(await copy(uploads, video)).toBe(`${video.newObjectName}-frame`)
+		expect(uploads.put.mock.calls).toEqual([
+			[
+				`${video.newObjectName}-frame`,
+				'body of abc123-holiday-mp4-frame',
+				{ httpMetadata: { contentType: 'image/jpeg' } },
+			],
+		])
+	})
+
+	it('copies nothing for a video with no frame saved', async () => {
+		const uploads = makeUploads()
+		expect(await copy(uploads, video)).toBe(null)
+		expect(uploads.put).not.toHaveBeenCalled()
+	})
+
+	it("doesn't look for an image's frame", async () => {
+		const uploads = makeUploads('abc123-png-frame')
+		const [image] = collect([imageAsset({ src: `${USER_CONTENT}/abc123-png` })]).assetsToReplace
+		expect(await copy(uploads, image)).toBe(null)
+		expect(uploads.get).not.toHaveBeenCalled()
+	})
+
+	it("doesn't ask R2 for a frame whose name would be too long", async () => {
+		const uploads = makeUploads()
+		expect(await copy(uploads, { ...video, objectName: 'a'.repeat(1024) })).toBe(null)
+		expect(uploads.get).not.toHaveBeenCalled()
 	})
 })

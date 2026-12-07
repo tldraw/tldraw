@@ -69,7 +69,7 @@ import { DurableObject } from 'cloudflare:workers'
 import { IRequest, Router, StatusError } from 'itty-router'
 import { Kysely, PostgresDialect } from 'kysely'
 import PQueue from 'p-queue'
-import { collectAssetAssociationChanges } from './assetAssociation'
+import { collectAssetAssociationChanges, copyVideoFrame } from './assetAssociation'
 import { SessionMeta, authorizeFileRecord, getFileRoomAccess } from './authorizeFileRecord'
 import {
 	CommentLoadResult,
@@ -2158,6 +2158,12 @@ export class TLFileDurableObject extends DurableObject {
 						await this.env.UPLOADS.put(asset.newObjectName, currentAsset.body, {
 							httpMetadata: currentAsset.httpMetadata,
 						})
+						// Before the asset points at the copy, so a thumbnail of the new src finds its frame. A
+						// video without one is fine, so failing to copy it doesn't fail the video.
+						const frameName = await copyVideoFrame(this.env.UPLOADS, asset).catch((e) => {
+							this.reportError(e)
+							return null
+						})
 
 						storage.transaction((txn) => {
 							const assetRecord = txn.get(asset.assetId) as TLAsset | undefined
@@ -2171,6 +2177,8 @@ export class TLFileDurableObject extends DurableObject {
 							objectName: asset.newObjectName,
 							fileId: slug,
 						})
+						// Its own row, so deleting the file deletes it too.
+						if (frameName) rows.push({ objectName: frameName, fileId: slug })
 					} catch (e) {
 						this.reportError(e)
 					}

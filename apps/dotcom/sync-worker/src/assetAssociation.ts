@@ -1,3 +1,4 @@
+import { videoFrameObjectName } from '@tldraw/dotcom-shared'
 import { uniqueId } from '@tldraw/utils'
 import { isValidR2ObjectName } from '@tldraw/worker-shared'
 
@@ -6,6 +7,8 @@ export interface AssetToReplace {
 	newObjectName: string
 	newSrc: string
 	assetId: string
+	/** Set for a video, whose first frame may be stored beside it (see videoFrameObjectName). */
+	isVideo?: true
 }
 
 export interface AssetToMigrate {
@@ -80,7 +83,28 @@ export function collectAssetAssociationChanges(
 			newObjectName,
 			assetId: asset.id,
 			newSrc: `${userContentUrl}/${newObjectName}`,
+			...(asset.type === 'video' ? { isVideo: true as const } : null),
 		})
 	}
 	return { assetsToReplace, assetsToMigrate }
+}
+
+/**
+ * Copies a video's first frame to go with the video's copy: it's found by the video's name, which is
+ * new. Returns the copy's name, or null for an asset that isn't a video or has no frame saved, which
+ * includes every video uploaded before frames were.
+ */
+export async function copyVideoFrame(
+	uploads: Pick<R2Bucket, 'get' | 'put'>,
+	{ isVideo, objectName, newObjectName }: AssetToReplace
+): Promise<string | null> {
+	if (!isVideo) return null
+	const frameName = videoFrameObjectName(objectName)
+	// A video's own name can be as long as R2 allows, if it's from before names left room for this.
+	if (!isValidR2ObjectName(frameName)) return null
+	const frame = await uploads.get(frameName)
+	if (!frame) return null
+	const newFrameName = videoFrameObjectName(newObjectName)
+	await uploads.put(newFrameName, frame.body, { httpMetadata: frame.httpMetadata })
+	return newFrameName
 }
