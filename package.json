@@ -54,6 +54,7 @@
 		"format-current": "tsx internal/scripts/lint.ts --fix --current",
 		"lint-current": "tsx internal/scripts/lint.ts --current",
 		"typecheck": "turbo run build-types",
+		"editor-cost": "tsx internal/scripts/editor-cost.ts",
 		"profile-typescript": "tsx internal/scripts/profile-typescript.ts",
 		"profile-tsserver": "tsx internal/scripts/profile-tsserver.ts",
 		"check-packages": "tsx internal/scripts/check-packages.ts",
