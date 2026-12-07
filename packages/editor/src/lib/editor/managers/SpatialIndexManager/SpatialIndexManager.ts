@@ -1,10 +1,4 @@
-import {
-	Computed,
-	RESET_VALUE,
-	computed,
-	isUninitialized,
-	unsafe__withoutCapture,
-} from '@tldraw/state'
+import { RESET_VALUE, computed, isUninitialized, unsafe__withoutCapture } from '@tldraw/state'
 import { TLShapeId } from '@tldraw/tlschema'
 import type { Box } from '../../../primitives/Box'
 import type { Editor } from '../../Editor'
@@ -20,20 +14,20 @@ import { getShapeBoundsChangesSince } from './shapeBoundsChanges'
  */
 export class SpatialIndexManager {
 	private readonly rbush = new RBushIndex()
-	private readonly spatialIndexComputed: Computed<number>
-
-	constructor(public readonly editor: Editor) {
-		// Prop-only edits with unchanged bounds shouldn't invalidate spatial queries.
-		this.spatialIndexComputed = computed<number>('spatialIndex', (prevEpoch, lastComputedEpoch) => {
-			const changes = getShapeBoundsChangesSince(editor, prevEpoch, lastComputedEpoch)
+	private readonly spatialIndexComputed = computed<number>(
+		'spatialIndex',
+		(prevEpoch, lastComputedEpoch) => {
+			const changes = getShapeBoundsChangesSince(this.editor, prevEpoch, lastComputedEpoch)
 			const epoch = isUninitialized(prevEpoch) ? 0 : prevEpoch
 			if (!changes) return epoch
 
-			// The change history already tracks dependencies for all affected shapes.
+			// History tracks the affected shapes. Only invalidate queries when their bounds change.
 			const changed = unsafe__withoutCapture(() => this.update(changes))
 			return changed ? epoch + 1 : epoch
-		})
-	}
+		}
+	)
+
+	constructor(public readonly editor: Editor) {}
 
 	private update(changes: ShapesWithDirtyBounds | RESET_VALUE): boolean {
 		const page = this.editor.getCurrentPageShapeIds()
@@ -86,12 +80,8 @@ export class SpatialIndexManager {
 	 */
 	getShapeIdsInsideBounds(bounds: Box): Set<TLShapeId> {
 		this.spatialIndexComputed.get()
-		return this.rbush.search({
-			minX: bounds.minX,
-			minY: bounds.minY,
-			maxX: bounds.maxX,
-			maxY: bounds.maxY,
-		})
+		const { minX, minY, maxX, maxY } = bounds
+		return this.rbush.search({ minX, minY, maxX, maxY })
 	}
 
 	/**

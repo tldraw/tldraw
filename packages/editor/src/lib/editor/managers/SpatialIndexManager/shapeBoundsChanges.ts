@@ -1,5 +1,4 @@
 import {
-	Computed,
 	RESET_VALUE,
 	computed,
 	isUninitialized,
@@ -7,7 +6,7 @@ import {
 	withDiff,
 } from '@tldraw/state'
 import type { TLShapeId } from '@tldraw/tlschema'
-import { WeakCache } from '@tldraw/utils'
+import { areArraysShallowEqual, WeakCache } from '@tldraw/utils'
 import type { Editor } from '../../Editor'
 import { ShapesWithDirtyBounds, getShapesWithDirtyBounds } from './getShapesWithDirtyBounds'
 
@@ -15,7 +14,7 @@ import { ShapesWithDirtyBounds, getShapesWithDirtyBounds } from './getShapesWith
 // let readers that fall behind rebuild from the current page.
 const HISTORY_LENGTH = 16
 
-const trackers = new WeakCache<Editor, Computed<unknown[], ShapesWithDirtyBounds>>()
+const trackers = new WeakCache<Editor, ReturnType<typeof createTracker>>()
 
 function createTracker(editor: Editor) {
 	const shapeHistory = editor.store.query.filterHistory('shape')
@@ -37,7 +36,7 @@ function createTracker(editor: Editor) {
 				isUninitialized(prevRebuildKey) ||
 				shapeDiff === RESET_VALUE ||
 				bindingDiff === RESET_VALUE ||
-				rebuildKey.some((value, i) => value !== prevRebuildKey[i])
+				!areArraysShallowEqual(rebuildKey, prevRebuildKey)
 			) {
 				// A new value without a diff clears the history, which readers see as RESET_VALUE.
 				return rebuildKey
