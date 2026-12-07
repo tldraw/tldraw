@@ -408,8 +408,9 @@ function createAny(editor: Editor) {
 	return editor.can('create-shapes')
 }
 
-function createOf(type: TLShape['type']) {
-	return (editor: Editor) => editor.can('create-shapes', { shapes: [{ type }] })
+function createOf(...types: TLShape['type'][]) {
+	return (editor: Editor) =>
+		types.every((type) => editor.can('create-shapes', { shapes: [{ type }] }))
 }
 
 function createSelectionCopies(editor: Editor) {
@@ -636,7 +637,7 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 			},
 			{
 				id: 'insert-media',
-				isEnabled: createAny,
+				isEnabled: createOf('image', 'video'),
 				label: messages.actionInsertMedia.id,
 				kbd: 'cmd+u,ctrl+u',
 				readonlyOk: false,
