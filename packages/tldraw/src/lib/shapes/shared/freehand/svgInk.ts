@@ -37,16 +37,10 @@ import { StrokeOptions } from './types'
  * @public
  */
 export function svgInk(rawInputPoints: VecLike[], options: StrokeOptions = {}) {
-	prepareInk(rawInputPoints, options)
-	return renderInk(options)
+	return getInkPaths(rawInputPoints, options).outline
 }
 
-export function svgInkWithFill(points: VecLike[], options: StrokeOptions) {
-	prepareInk(points, options)
-	return { fill: getCurrentCenterlinePath(true), outline: renderInk(options) }
-}
-
-function prepareInk(points: VecLike[], options: StrokeOptions) {
+export function getInkPaths(points: VecLike[], options: StrokeOptions, includeFill = false) {
 	const { start = {}, end = {} } = options
 	const { cap: capStart = true } = start
 	const { cap: capEnd = true } = end
@@ -55,13 +49,11 @@ function prepareInk(points: VecLike[], options: StrokeOptions) {
 	assert(capStart && capEnd, 'cap must be true')
 
 	ingest(points, options)
-}
-
-function renderInk(options: StrokeOptions) {
+	const fill = includeFill ? getCurrentCenterlinePath(true) : null
 	computeRadii(options)
 	resetPath()
 	partitionAtElbows(options)
-	return finishPath()
+	return { fill, outline: finishPath() }
 }
 
 /**

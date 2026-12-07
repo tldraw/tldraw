@@ -61,6 +61,10 @@ function ensurePointCapacity(n: number) {
 	radii = new Float64Array(pointCapacity)
 }
 
+function distanceSquared(ax: number, ay: number, bx: number, by: number) {
+	return (ax - bx) ** 2 + (ay - by) ** 2
+}
+
 /** The z of a raw input point as `Vec.From` plus the pressure clamp would produce it. */
 function zOf(p: VecLike, clampZ: boolean): number {
 	const z = p.z === undefined ? 1 : p.z
@@ -105,9 +109,7 @@ export function ingest(rawInputPoints: VecLike[], options: StrokeOptions = {}): 
 	let startIdx = 1
 	while (startIdx < rawLen) {
 		const pt = rawInputPoints[startIdx]
-		const dx = pt.x - first.x
-		const dy = pt.y - first.y
-		if (dx * dx + dy * dy > minDist2) break
+		if (distanceSquared(pt.x, pt.y, first.x, first.y) > minDist2) break
 		firstZ = Math.max(firstZ, zOf(pt, clampZ))
 		startIdx++
 	}
@@ -125,40 +127,26 @@ export function ingest(rawInputPoints: VecLike[], options: StrokeOptions = {}): 
 		m++
 	}
 
-	// Strip points that are too close to the last point. This can consume the whole
-	// sequence, leaving just the last point.
-	let pointsRemovedFromNearEnd = 0
-	if (m > 1) {
-		const lastX = inX[m - 1]
-		const lastY = inY[m - 1]
-		let j = m - 2
-		while (j >= 0) {
-			const dx = inX[j] - lastX
-			const dy = inY[j] - lastY
-			if (dx * dx + dy * dy > minDist2) break
-			j--
-			pointsRemovedFromNearEnd++
-		}
-		if (j < m - 2) {
-			inX[j + 1] = lastX
-			inY[j + 1] = lastY
-			inZ[j + 1] = inZ[m - 1]
-			m = j + 2
-		}
+	// Keep the last sample, even if it replaces every earlier point.
+	const last = m - 1
+	let endDistance2 = Infinity
+	while (m > 1) {
+		endDistance2 = distanceSquared(inX[m - 2], inY[m - 2], inX[last], inY[last])
+		if (endDistance2 > minDist2) break
+		m--
+	}
+	const trimmedEnd = m - 1 !== last
+	if (trimmedEnd) {
+		inX[m - 1] = inX[last]
+		inY[m - 1] = inY[last]
+		inZ[m - 1] = inZ[last]
 	}
 
-	const isComplete =
-		options.last ||
-		!options.simulatePressure ||
-		(m > 1 &&
-			(inX[m - 1] - inX[m - 2]) * (inX[m - 1] - inX[m - 2]) +
-				(inY[m - 1] - inY[m - 2]) * (inY[m - 1] - inY[m - 2]) <
-				size ** 2) ||
-		pointsRemovedFromNearEnd > 0
+	const isComplete = options.last || !simulatePressure || trimmedEnd || endDistance2 < size ** 2
 
 	// Add extra points between the two, to help avoid "dash" lines for strokes with
 	// tapered start and ends.
-	if (m === 2 && options.simulatePressure) {
+	if (m === 2 && simulatePressure) {
 		const x0 = inX[0]
 		const y0 = inY[0]
 		const z0 = inZ[0]
@@ -179,7 +167,6 @@ export function ingest(rawInputPoints: VecLike[], options: StrokeOptions = {}): 
 	const press = pressures
 	const dists = distances
 	const runs = runningLengths
-	const rads = radii
 
 	// The first point needs no adjustment.
 	ptX[0] = inX[0]
@@ -187,7 +174,6 @@ export function ingest(rawInputPoints: VecLike[], options: StrokeOptions = {}): 
 	press[0] = simulatePressure ? 0.5 : inZ[0]
 	dists[0] = 0
 	runs[0] = 0
-	rads[0] = 1
 	let count = 1
 
 	if (isComplete && streamline > 0) {
@@ -219,7 +205,7 @@ export function ingest(rawInputPoints: VecLike[], options: StrokeOptions = {}): 
 		if (Math.abs(prevX - x) < 0.0001 && Math.abs(prevY - y) < 0.0001) continue
 
 		// How far is the new point from the previous point?
-		const distance = ((y - prevY) ** 2 + (x - prevX) ** 2) ** 0.5
+		const distance = Math.sqrt(distanceSquared(x, y, prevX, prevY))
 
 		// Add this distance to the total "running length" of the line.
 		totalLength += distance
@@ -236,7 +222,6 @@ export function ingest(rawInputPoints: VecLike[], options: StrokeOptions = {}): 
 		press[count] = simulatePressure ? 0.5 : inZ[i]
 		dists[count] = distance
 		runs[count] = totalLength
-		rads[count] = 1
 		count++
 		prevX = x
 		prevY = y

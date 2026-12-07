@@ -4,7 +4,7 @@ import {
 	getStrokeVertices,
 } from '../../lib/shapes/shared/freehand/getStrokePoints'
 import { getStrokePath, getSvgPathFromStrokePoints } from '../../lib/shapes/shared/freehand/svg'
-import { svgInk, svgInkWithFill } from '../../lib/shapes/shared/freehand/svgInk'
+import { getInkPaths, svgInk } from '../../lib/shapes/shared/freehand/svgInk'
 import { StrokePoint } from '../../lib/shapes/shared/freehand/types'
 import { realPressureSettings } from './corpus/presets'
 import { CORPUS } from './corpus/strokes'
@@ -17,12 +17,18 @@ function pt(x: number, y: number): StrokePoint {
 // cover this branch; keep a direct check on its output.
 describe('getSvgPathFromStrokePoints', () => {
 	it('renders a two-point stroke as a single relative line', () => {
-		expect(getSvgPathFromStrokePoints([pt(0, 0), pt(10.5, 20.25)])).toBe('M0,0 l10.5,20.25 ')
+		const points = [pt(0, 0), pt(10.5, 20.25)]
+		expect(getSvgPathFromStrokePoints(points)).toBe('M0,0 l10.5,20.25 ')
+		expect(getSvgPathFromStrokePoints(points, true)).toBe('M0,0 l10.5,20.25 ')
 	})
 
 	it('renders nothing for fewer than two points', () => {
 		expect(getSvgPathFromStrokePoints([])).toBe('')
 		expect(getSvgPathFromStrokePoints([pt(5, 5)])).toBe('')
+	})
+
+	it('ends a single open curve without an empty smooth curve command', () => {
+		expect(getSvgPathFromStrokePoints([pt(0, 0), pt(2, 4), pt(6, 0)])).toBe('M0,0 q2,4 4,2 l2,-2 ')
 	})
 
 	it('joins closed curves at the first midpoint and open curves at the endpoints', () => {
@@ -51,6 +57,15 @@ describe('getSvgPathFromStrokePoints', () => {
 })
 
 describe('freehand output', () => {
+	it('keeps the last sample when trimming the end removes every other point', () => {
+		const points = [
+			{ x: 0, y: 0 },
+			{ x: 2, y: 0 },
+			{ x: 1, y: 0, z: 0.7 },
+		]
+		expect(getStrokeVertices(points, { size: 3 })).toEqual([points[2]])
+	})
+
 	it('keeps pressure aligned when trimming the ends and skipping duplicate samples', () => {
 		const points = [
 			{ x: 0, y: 0, z: 0.1 },
@@ -69,7 +84,7 @@ describe('freehand output', () => {
 		const stroke = getStrokePoints(points, options)
 		expect(getStrokeVertices(points, options)).toEqual(stroke.map((p) => p.point))
 		expect(getStrokePath(points, options)).toBe(getSvgPathFromStrokePoints(stroke))
-		expect(svgInkWithFill(points, options)).toEqual({
+		expect(getInkPaths(points, options, true)).toEqual({
 			fill: getSvgPathFromStrokePoints(stroke, true),
 			outline: svgInk(points, options),
 		})

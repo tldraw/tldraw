@@ -114,7 +114,11 @@ function decodeSegment(segment: TLDrawShapeSegment, scaleX: number, scaleY: numb
 	return points
 }
 
-export function getFreehandPoints(segments: TLDrawShapeSegment[], scaleX: number, scaleY: number) {
+export function getFreehandPoints({
+	segments,
+	scaleX,
+	scaleY,
+}: Pick<TLDrawShape['props'], 'segments' | 'scaleX' | 'scaleY'>) {
 	// A single free segment needs neither straight-line interpolation nor a second array of Vec copies.
 	if (segments.length === 1 && segments[0].type === 'free') {
 		return decodeSegment(segments[0], scaleX, scaleY)

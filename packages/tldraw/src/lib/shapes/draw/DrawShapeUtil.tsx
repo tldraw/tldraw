@@ -26,7 +26,7 @@ import { DEFAULT_FILL_COLOR_NAMES } from '../shared/defaultFills'
 import { getFillDefForCanvas, getFillDefForExport } from '../shared/defaultStyleDefs'
 import { getStrokeVertices } from '../shared/freehand/getStrokePoints'
 import { getStrokePath } from '../shared/freehand/svg'
-import { svgInk, svgInkWithFill } from '../shared/freehand/svgInk'
+import { getInkPaths } from '../shared/freehand/svgInk'
 import { ShapeOptionsWithDisplayValues, getDisplayValues } from '../shared/getDisplayValues'
 import { interpolateSegments } from '../shared/interpolate-props'
 import { PatternFill } from '../shared/PatternFill'
@@ -107,7 +107,7 @@ export class DrawShapeUtil extends ShapeUtil<TLDrawShape> {
 	}
 
 	getGeometry(shape: TLDrawShape) {
-		const points = getFreehandPoints(shape.props.segments, shape.props.scaleX, shape.props.scaleY)
+		const points = getFreehandPoints(shape.props)
 
 		const sw = (getDisplayValues(this, shape).strokeWidth + 1) * shape.props.scale
 
@@ -174,31 +174,22 @@ export class DrawShapeUtil extends ShapeUtil<TLDrawShape> {
 	}
 
 	override getIndicatorPath(shape: TLDrawShape): Path2D {
-		const allPointsFromSegments = getFreehandPoints(
-			shape.props.segments,
-			shape.props.scaleX,
-			shape.props.scaleY
-		)
+		const points = getFreehandPoints(shape.props)
 
 		let sw = (getDisplayValues(this, shape).strokeWidth + 1) * shape.props.scale
 
 		const zoomLevel = this.editor.getEfficientZoomLevel()
 		const forceSolid = zoomLevel < 0.5 && zoomLevel < 1.5 / sw
 
-		if (
-			!forceSolid &&
-			!shape.props.isPen &&
-			shape.props.dash === 'draw' &&
-			allPointsFromSegments.length === 1
-		) {
+		if (!forceSolid && !shape.props.isPen && shape.props.dash === 'draw' && points.length === 1) {
 			sw += rng(shape.id)() * (sw / 6)
 		}
 
 		const showAsComplete = shape.props.isComplete || last(shape.props.segments)?.type === 'straight'
 		const options = getFreehandOptions(shape.props, sw, showAsComplete, true)
 		const solidStrokePath =
-			getStrokePath(allPointsFromSegments, options, shape.props.isClosed) ||
-			getDot(allPointsFromSegments[0] ?? { x: 0, y: 0 }, sw)
+			getStrokePath(points, options, shape.props.isClosed) ||
+			getDot(points[0] ?? { x: 0, y: 0 }, sw)
 
 		return new Path2D(solidStrokePath)
 	}
@@ -292,11 +283,7 @@ function DrawShapeSvg({
 }) {
 	const editor = useEditor()
 
-	const allPointsFromSegments = getFreehandPoints(
-		shape.props.segments,
-		shape.props.scaleX,
-		shape.props.scaleY
-	)
+	const points = getFreehandPoints(shape.props)
 
 	const showAsComplete = shape.props.isComplete || last(shape.props.segments)?.type === 'straight'
 
@@ -321,68 +308,45 @@ function DrawShapeSvg({
 		[editor, zoomOverride]
 	)
 
-	if (
-		!forceSolid &&
-		!shape.props.isPen &&
-		shape.props.dash === 'draw' &&
-		allPointsFromSegments.length === 1
-	) {
+	if (!forceSolid && !shape.props.isPen && shape.props.dash === 'draw' && points.length === 1) {
 		sw += rng(shape.id)() * (sw / 6)
 	}
 
 	const options = getFreehandOptions(shape.props, sw, showAsComplete, forceSolid)
 
+	const hasFill = shape.props.isClosed && shape.props.fill !== 'none'
+
+	function renderFill(d: string) {
+		return shape.props.fill === 'pattern' ? (
+			<PatternFill
+				d={d}
+				fillColor={fillColor}
+				patternFillFallbackColor={patternFillFallbackColor}
+				scale={shape.props.scale}
+			/>
+		) : (
+			<path fill={fillColor} d={d} />
+		)
+	}
+
 	if (!forceSolid && shape.props.dash === 'draw') {
-		const filled =
-			shape.props.isClosed && shape.props.fill !== 'none' && allPointsFromSegments.length > 1
-				? svgInkWithFill(allPointsFromSegments, options)
-				: null
+		const { fill, outline } = getInkPaths(points, options, hasFill && points.length > 1)
 		return (
 			<>
-				{filled &&
-					(shape.props.fill === 'pattern' ? (
-						<PatternFill
-							d={filled.fill}
-							fillColor={fillColor}
-							patternFillFallbackColor={patternFillFallbackColor}
-							scale={shape.props.scale}
-						/>
-					) : (
-						<path fill={fillColor} d={filled.fill} />
-					))}
-				<path
-					d={filled?.outline ?? svgInk(allPointsFromSegments, options)}
-					strokeLinecap="round"
-					fill={strokeColor}
-				/>
+				{fill !== null && renderFill(fill)}
+				<path d={outline} strokeLinecap="round" fill={strokeColor} />
 			</>
 		)
 	}
 
-	const path = getStrokePath(
-		allPointsFromSegments,
-		options,
-		shape.props.isClosed && shape.props.fill !== 'none'
-	)
+	const path = getStrokePath(points, options, hasFill)
 	const isDot = !path
-	const fill = isDot || shape.props.isClosed ? shape.props.fill : 'none'
-	const solidStrokePath = path || getDot(allPointsFromSegments[0] ?? { x: 0, y: 0 }, 0)
-
 	return (
 		<>
-			{isDot || !shape.props.isClosed || fill === 'none' ? null : fill === 'pattern' ? (
-				<PatternFill
-					d={solidStrokePath}
-					fillColor={fillColor}
-					patternFillFallbackColor={patternFillFallbackColor}
-					scale={shape.props.scale}
-				/>
-			) : (
-				<path fill={fillColor} d={solidStrokePath} />
-			)}
+			{hasFill && !isDot && renderFill(path)}
 			{shape.props.dash !== 'none' && (
 				<path
-					d={solidStrokePath}
+					d={path || getDot(points[0] ?? { x: 0, y: 0 }, 0)}
 					strokeLinecap="round"
 					fill={isDot ? strokeColor : 'none'}
 					stroke={strokeColor}

@@ -15,12 +15,7 @@ import { StrokeOptions, StrokePoint } from './types'
  * @public
  */
 export function getSvgPathFromStrokePoints(points: StrokePoint[], closed = false): string {
-	return writeCenterline(
-		points.length,
-		closed,
-		(i) => points[i].point.x,
-		(i) => points[i].point.y
-	)
+	return writeCenterline(points, closed)
 }
 
 export function getStrokePath(points: VecLike[], options: StrokeOptions, closed = false) {
@@ -30,64 +25,43 @@ export function getStrokePath(points: VecLike[], options: StrokeOptions, closed 
 
 // The fill and outline must both read the same smoothed points before the next ingest.
 export function getCurrentCenterlinePath(closed: boolean) {
-	return writeCenterline(
-		pointCount,
-		closed,
-		(i) => pointX[i],
-		(i) => pointY[i]
-	)
+	return writeCenterline(null, closed)
 }
 
-function writeCenterline(
-	len: number,
-	closed: boolean,
-	x: (i: number) => number,
-	y: (i: number) => number
-) {
+function writeCenterline(points: StrokePoint[] | null, closed: boolean) {
+	const len = points ? points.length : pointCount
 	if (len < 2) {
 		return ''
 	}
 
 	resetPath()
 
+	const x = (i: number) => (points ? points[i].point.x : pointX[i])
+	const y = (i: number) => (points ? points[i].point.y : pointY[i])
 	const firstX = x(0)
 	const firstY = y(0)
 	const secondX = x(1)
 	const secondY = y(1)
-	if (len === 2) {
-		const ax = toCenti(firstX)
-		const ay = toCenti(firstY)
-		writeStr('M')
-		writeCPair(ax, ay)
-		writeStr('l')
-		writeCPair(toCenti(secondX) - ax, toCenti(secondY) - ay)
-		return finishPath()
-	}
-
-	const m01x = Math.round((firstX + secondX) * 50)
-	const m01y = Math.round((firstY + secondY) * 50)
-	let prevX = x(2)
-	let prevY = y(2)
-
-	// Current position in integer hundredths
-	let cx = Math.round((secondX + prevX) * 50)
-	let cy = Math.round((secondY + prevY) * 50)
-
-	const startX = closed ? m01x : toCenti(firstX)
-	const startY = closed ? m01y : toCenti(firstY)
+	const loop = closed && len > 2
+	const startX = loop ? Math.round((firstX + secondX) * 50) : toCenti(firstX)
+	const startY = loop ? Math.round((firstY + secondY) * 50) : toCenti(firstY)
 	writeStr('M')
 	writeCPair(startX, startY)
-	writeStr('q')
+	writeStr(len === 2 ? 'l' : 'q')
 	writeCPair(toCenti(secondX) - startX, toCenti(secondY) - startY)
-	writeCPair(cx - startX, cy - startY)
-	if (closed || len > 3) writeStr('t')
+	if (len === 2) return finishPath()
 
-	for (let i = 3; i < len; i++) {
+	let cx = startX
+	let cy = startY
+	let prevX = secondX
+	let prevY = secondY
+	for (let i = 2; i < len; i++) {
 		const nextX = x(i)
 		const nextY = y(i)
 		const mx = Math.round((prevX + nextX) * 50)
 		const my = Math.round((prevY + nextY) * 50)
 		writeCPair(mx - cx, my - cy)
+		if (i === 2 && (closed || len > 3)) writeStr('t')
 		cx = mx
 		cy = my
 		prevX = nextX
@@ -99,7 +73,7 @@ function writeCenterline(
 		const mLastX = Math.round((prevX + firstX) * 50)
 		const mLastY = Math.round((prevY + firstY) * 50)
 		writeCPair(mLastX - cx, mLastY - cy)
-		writeCPair(m01x - mLastX, m01y - mLastY)
+		writeCPair(startX - mLastX, startY - mLastY)
 		writeStr('Z')
 	} else {
 		// Complete the curve with a line segment to the last point.
