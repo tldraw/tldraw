@@ -24,17 +24,13 @@ import {
 import { STROKE_SIZES } from '../shared/default-shape-constants'
 import { DEFAULT_FILL_COLOR_NAMES } from '../shared/defaultFills'
 import { getFillDefForCanvas, getFillDefForExport } from '../shared/defaultStyleDefs'
-import { getStrokePoints } from '../shared/freehand/getStrokePoints'
-import { getSvgPathFromStrokePoints } from '../shared/freehand/svg'
-import { svgInk } from '../shared/freehand/svgInk'
+import { getStrokeVertices } from '../shared/freehand/getStrokePoints'
+import { getStrokePath } from '../shared/freehand/svg'
+import { svgInk, svgInkWithFill } from '../shared/freehand/svgInk'
 import { ShapeOptionsWithDisplayValues, getDisplayValues } from '../shared/getDisplayValues'
 import { interpolateSegments } from '../shared/interpolate-props'
 import { PatternFill } from '../shared/PatternFill'
-import {
-	getDrawShapeStrokeDashArray,
-	getFreehandOptions,
-	getPointsFromDrawSegments,
-} from './getPath'
+import { getDrawShapeStrokeDashArray, getFreehandOptions, getFreehandPoints } from './getPath'
 
 /** @public */
 export interface DrawShapeUtilDisplayValues {
@@ -111,11 +107,7 @@ export class DrawShapeUtil extends ShapeUtil<TLDrawShape> {
 	}
 
 	getGeometry(shape: TLDrawShape) {
-		const points = getPointsFromDrawSegments(
-			shape.props.segments,
-			shape.props.scaleX,
-			shape.props.scaleY
-		)
+		const points = getFreehandPoints(shape.props.segments, shape.props.scaleX, shape.props.scaleY)
 
 		const sw = (getDisplayValues(this, shape).strokeWidth + 1) * shape.props.scale
 
@@ -138,20 +130,20 @@ export class DrawShapeUtil extends ShapeUtil<TLDrawShape> {
 			}
 		}
 
-		const strokePoints = getStrokePoints(
+		const vertices = getStrokeVertices(
 			points,
 			getFreehandOptions(shape.props, sw, shape.props.isPen, true)
-		).map((p) => p.point)
+		)
 
 		// A closed draw stroke
-		if (shape.props.isClosed && strokePoints.length > 2) {
+		if (shape.props.isClosed && vertices.length > 2) {
 			return new Polygon2d({
-				points: strokePoints,
+				points: vertices,
 				isFilled: shape.props.fill !== 'none',
 			})
 		}
 
-		if (strokePoints.length === 1) {
+		if (vertices.length === 1) {
 			return new Circle2d({
 				x: -sw,
 				y: -sw,
@@ -162,7 +154,7 @@ export class DrawShapeUtil extends ShapeUtil<TLDrawShape> {
 
 		// An open draw stroke
 		return new Polyline2d({
-			points: strokePoints,
+			points: vertices,
 		})
 	}
 
@@ -182,7 +174,7 @@ export class DrawShapeUtil extends ShapeUtil<TLDrawShape> {
 	}
 
 	override getIndicatorPath(shape: TLDrawShape): Path2D {
-		const allPointsFromSegments = getPointsFromDrawSegments(
+		const allPointsFromSegments = getFreehandPoints(
 			shape.props.segments,
 			shape.props.scaleX,
 			shape.props.scaleY
@@ -204,11 +196,9 @@ export class DrawShapeUtil extends ShapeUtil<TLDrawShape> {
 
 		const showAsComplete = shape.props.isComplete || last(shape.props.segments)?.type === 'straight'
 		const options = getFreehandOptions(shape.props, sw, showAsComplete, true)
-		const strokePoints = getStrokePoints(allPointsFromSegments, options)
 		const solidStrokePath =
-			strokePoints.length > 1
-				? getSvgPathFromStrokePoints(strokePoints, shape.props.isClosed)
-				: getDot(allPointsFromSegments[0] ?? { x: 0, y: 0 }, sw)
+			getStrokePath(allPointsFromSegments, options, shape.props.isClosed) ||
+			getDot(allPointsFromSegments[0] ?? { x: 0, y: 0 }, sw)
 
 		return new Path2D(solidStrokePath)
 	}
@@ -302,7 +292,7 @@ function DrawShapeSvg({
 }) {
 	const editor = useEditor()
 
-	const allPointsFromSegments = getPointsFromDrawSegments(
+	const allPointsFromSegments = getFreehandPoints(
 		shape.props.segments,
 		shape.props.scaleX,
 		shape.props.scaleY
@@ -343,42 +333,40 @@ function DrawShapeSvg({
 	const options = getFreehandOptions(shape.props, sw, showAsComplete, forceSolid)
 
 	if (!forceSolid && shape.props.dash === 'draw') {
+		const filled =
+			shape.props.isClosed && shape.props.fill !== 'none' && allPointsFromSegments.length > 1
+				? svgInkWithFill(allPointsFromSegments, options)
+				: null
 		return (
 			<>
-				{shape.props.isClosed &&
-					shape.props.fill !== 'none' &&
-					allPointsFromSegments.length > 1 &&
+				{filled &&
 					(shape.props.fill === 'pattern' ? (
 						<PatternFill
-							d={getSvgPathFromStrokePoints(
-								getStrokePoints(allPointsFromSegments, options),
-								shape.props.isClosed
-							)}
+							d={filled.fill}
 							fillColor={fillColor}
 							patternFillFallbackColor={patternFillFallbackColor}
 							scale={shape.props.scale}
 						/>
 					) : (
-						<path
-							fill={fillColor}
-							d={getSvgPathFromStrokePoints(
-								getStrokePoints(allPointsFromSegments, options),
-								shape.props.isClosed
-							)}
-						/>
+						<path fill={fillColor} d={filled.fill} />
 					))}
-				<path d={svgInk(allPointsFromSegments, options)} strokeLinecap="round" fill={strokeColor} />
+				<path
+					d={filled?.outline ?? svgInk(allPointsFromSegments, options)}
+					strokeLinecap="round"
+					fill={strokeColor}
+				/>
 			</>
 		)
 	}
 
-	const strokePoints = getStrokePoints(allPointsFromSegments, options)
-	const isDot = strokePoints.length < 2
+	const path = getStrokePath(
+		allPointsFromSegments,
+		options,
+		shape.props.isClosed && shape.props.fill !== 'none'
+	)
+	const isDot = !path
 	const fill = isDot || shape.props.isClosed ? shape.props.fill : 'none'
-
-	const solidStrokePath = isDot
-		? getDot(allPointsFromSegments[0] ?? { x: 0, y: 0 }, 0)
-		: getSvgPathFromStrokePoints(strokePoints, shape.props.isClosed && fill !== 'none')
+	const solidStrokePath = path || getDot(allPointsFromSegments[0] ?? { x: 0, y: 0 }, 0)
 
 	return (
 		<>
