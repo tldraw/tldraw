@@ -116,7 +116,7 @@ const devSpaRoutes = getSpaRoutes(createAppRouter({ includeDevRoutes: true }))
 
 const allVercelRouterPatterns = spaRoutes.map((route) => route.vercelRouterPattern)
 
-test('the_routes', () => {
+test('pins the production SPA route and Vercel pattern pairs', () => {
 	expect(spaRoutes).toMatchSnapshot()
 })
 
@@ -137,12 +137,13 @@ test('the thumbnail render page is not an SPA route', () => {
 	expect(spaRoutes.map((route) => route.reactRouterPattern)).not.toContain('/__thumbnail-render')
 })
 
-test('all React routes match', () => {
+test('each concrete SPA URL matches only its intended Vercel route', () => {
 	for (const route of spaRoutes) {
-		expect(route.reactRouterPattern).toMatch(new RegExp(route.vercelRouterPattern))
+		const url = route.reactRouterPattern.replace(/:[^/]+/g, 'sample-123')
+		expect(url).toMatch(new RegExp(route.vercelRouterPattern))
 		for (const otherRoute of spaRoutes) {
 			if (route === otherRoute) continue
-			expect(route.reactRouterPattern).not.toMatch(new RegExp(otherRoute.vercelRouterPattern))
+			expect(url).not.toMatch(new RegExp(otherRoute.vercelRouterPattern))
 		}
 	}
 })
@@ -160,7 +161,7 @@ test("non-react routes don't match", () => {
 	expect('/static/css/index.css').not.toMatchAny(allVercelRouterPatterns)
 })
 
-test('convertReactToVercel', () => {
+test('rejects optional segments, wildcards, embedded colons and missing leading slashes', () => {
 	expect(() =>
 		convertReactToVercel('/r/:roomId/history?/:timestamp')
 	).toThrowErrorMatchingInlineSnapshot(

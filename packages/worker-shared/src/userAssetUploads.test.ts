@@ -1,9 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-	MAX_R2_OBJECT_NAME_BYTES,
-	handleUserAssetGet,
-	handleUserAssetUpload,
-} from './userAssetUploads'
+import { handleUserAssetGet, handleUserAssetUpload } from './userAssetUploads'
 
 describe('userAssetUploads', () => {
 	const match = vi.fn()
@@ -22,7 +18,7 @@ describe('userAssetUploads', () => {
 	})
 
 	describe('handleUserAssetGet', () => {
-		it('returns 400 without calling R2 when the object name is too long', async () => {
+		it('rejects a 1025-byte multibyte key before calling R2', async () => {
 			const bucket = {
 				head: vi.fn(),
 				get: vi.fn(),
@@ -31,7 +27,7 @@ describe('userAssetUploads', () => {
 			const response = await handleUserAssetGet({
 				request: new Request('https://example.com/assets/too-long') as any,
 				bucket,
-				objectName: 'a'.repeat(MAX_R2_OBJECT_NAME_BYTES + 1),
+				objectName: 'é'.repeat(512) + 'a',
 				context: { waitUntil: vi.fn() } as any,
 			})
 
@@ -41,7 +37,7 @@ describe('userAssetUploads', () => {
 			expect(match).not.toHaveBeenCalled()
 		})
 
-		it('returns 400 when R2 rejects a valid-looking object name as invalid', async () => {
+		it('reaches R2 for a 1024-byte key and handles its invalid-name error', async () => {
 			const bucket = {
 				head: vi.fn(),
 				get: vi
@@ -52,7 +48,7 @@ describe('userAssetUploads', () => {
 			const response = await handleUserAssetGet({
 				request: new Request('https://example.com/assets/test') as any,
 				bucket,
-				objectName: 'test',
+				objectName: 'é'.repeat(512),
 				context: { waitUntil: vi.fn() } as any,
 			})
 
@@ -63,7 +59,7 @@ describe('userAssetUploads', () => {
 	})
 
 	describe('handleUserAssetUpload', () => {
-		it('returns 400 without calling R2 when the object name is too long', async () => {
+		it('rejects a 1025-byte multibyte key before calling R2', async () => {
 			const bucket = {
 				head: vi.fn(),
 				get: vi.fn(),
@@ -73,7 +69,7 @@ describe('userAssetUploads', () => {
 				body: null,
 				headers: new Headers(),
 				bucket,
-				objectName: 'a'.repeat(MAX_R2_OBJECT_NAME_BYTES + 1),
+				objectName: 'é'.repeat(512) + 'a',
 			})
 
 			expect(response.status).toBe(400)
@@ -82,7 +78,7 @@ describe('userAssetUploads', () => {
 			expect(bucket.put).not.toHaveBeenCalled()
 		})
 
-		it('returns 400 when R2 rejects a valid-looking object name as invalid', async () => {
+		it('reaches R2 for a 1024-byte key and handles its invalid-name error', async () => {
 			const bucket = {
 				head: vi
 					.fn()
@@ -94,7 +90,7 @@ describe('userAssetUploads', () => {
 				body: null,
 				headers: new Headers(),
 				bucket,
-				objectName: 'test',
+				objectName: 'é'.repeat(512),
 			})
 
 			expect(response.status).toBe(400)

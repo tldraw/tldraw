@@ -45,7 +45,7 @@ afterEach(() => {
 })
 
 describe('tl_attribution consent gate', () => {
-	test('writes nothing while the visitor has not chosen, or after they opt out', async () => {
+	test('writes no attribution cookie before consent or after opt-out', async () => {
 		await loadAnalytics({ requiresConsent: true })
 		await vi.waitFor(() => expect(document.querySelector('[data-action="accept"]')).not.toBeNull())
 		expect(readAttribution()).toBeNull()

@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`the_routes 1`] = `
+exports[`pins the production SPA route and Vercel pattern pairs 1`] = `
 [
   {
     "reactRouterPattern": "/",

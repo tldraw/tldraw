@@ -1,6 +1,6 @@
 import { UnknownRecord } from '@tldraw/store'
 import { RoomSnapshot } from '@tldraw/sync-core'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { SEGMENT_CAP } from './config'
 import { createFakeR2 } from './test/fakeR2'
 import { segmentCustomMetadata, versionKey } from './versionChain'
@@ -639,6 +639,7 @@ describe('listVersionTimestamps with a limit', () => {
 		await seedChain(chainBucket, [snapshot(1, ['shape:a']), snapshot(2, ['shape:a', 'shape:b'])])
 		const { entries: index } = await loadChainIndex(chainBucket, roomKey)
 
+		const list = vi.spyOn(chainBucket, 'list')
 		const capped = await listVersionTimestamps({
 			chainBucket,
 			roomKey,
@@ -648,6 +649,8 @@ describe('listVersionTimestamps with a limit', () => {
 		})
 
 		expect(capped).toEqual([isoAt(1)])
+
+		expect(list).not.toHaveBeenCalled()
 	})
 })
 

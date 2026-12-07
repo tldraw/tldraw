@@ -190,6 +190,19 @@ test('incremental runs skip unverified entries and take only missing and changed
 	process.env.CLAUDE_BIN = join(root, 'bin/claude')
 	t.after(() => delete process.env.CLAUDE_BIN)
 
+	const accepted = accept(root, [
+		scored('es', 'copy', 9, 'Copy', 'Copiar'),
+		scored('es', 'cut', 9, 'Cut', 'Cortar'),
+	])
+	assert.deepEqual(accepted, { accepted: 2, stale: 0 })
+	writeFileSync(
+		join(root, 'assets/translations/main.json'),
+		JSON.stringify({ copy: 'Copy selection', cut: 'Cut', paste: 'Paste' })
+	)
+	writeFileSync(
+		join(root, 'assets/translations/es.json'),
+		JSON.stringify({ copy: 'Copiar', cut: 'Recortar' })
+	)
 	const summary = await run(root, {
 		mode: 'incremental',
 		locales: ['es', 'pl'],
@@ -198,11 +211,15 @@ test('incremental runs skip unverified entries and take only missing and changed
 		log: () => {},
 		validate: () => ({}),
 	})
-	// es copy/cut, pl copy and dotcom es abc are unverified; the rest are missing.
-	assert.equal(summary.pending, 4)
+	assert.equal(summary.pending, 6)
+	const { entries } = JSON.parse(readFileSync(join(out, 'dispositions.json'), 'utf8'))
+	assert.deepEqual(
+		entries.map((e) => `${e.project}:${e.locale}:${e.key}`).sort(),
+		['dotcom:pl:abc', 'sdk:es:copy', 'sdk:es:cut', 'sdk:es:paste', 'sdk:pl:cut', 'sdk:pl:paste']
+	)
 	assert.deepEqual(JSON.parse(readFileSync(join(root, 'assets/translations/es.json'), 'utf8')), {
 		copy: 'Copiar',
-		cut: 'Cortar',
+		cut: 'Recortar',
 		paste: 'Paste-es',
 	})
 })

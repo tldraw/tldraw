@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'fs'
 import { dirname, join } from 'path'
 import { fileURLToPath } from 'url'
 import pg from 'pg'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 // Integration test for migration 058, which gives every library item a fractional index. It runs
 // the migrations before it, adds items, then runs 058 over them, in a throwaway database. Opt-in:
@@ -79,6 +79,12 @@ describeMaybe('library_item index (058)', () => {
 		for (const filename of MIGRATION_FILES.filter((f) => f >= INDEX_MIGRATION)) await run(filename)
 	})
 
+	beforeEach(async () => {
+		await client.query('BEGIN')
+	})
+	afterEach(async () => {
+		await client.query('ROLLBACK')
+	})
 	afterAll(async () => {
 		if (client) await client.end()
 		if (adminClient) {
@@ -142,6 +148,8 @@ describeMaybe('library_item index (058)', () => {
 	})
 
 	it('puts an item moved without a new index, as a mutator deployed before the column moves it, last', async () => {
+		await addItem('existing-last', 'small', 0)
+		expect((await indexes('small')).at(-1)?.index).toBe('a2V')
 		await client.query(`UPDATE library_item SET "libraryId" = 'small' WHERE "id" = 'big-0'`)
 		expect((await indexes('small')).at(-1)).toEqual({ id: 'big-0', index: 'a2VV' })
 	})
@@ -159,13 +167,17 @@ describeMaybe('library_item index (058)', () => {
 		).rejects.toThrow(/library_item_library_id_index_idx/)
 	})
 
-	it('replaces the index on "libraryId" alone', async () => {
-		const { rows } = await client.query<{ indexname: string }>(
-			`SELECT indexname FROM pg_indexes WHERE tablename = 'library_item' ORDER BY indexname`
-		)
-		expect(rows.map((row) => row.indexname)).toEqual([
-			'library_item_library_id_index_idx',
-			'library_item_pkey',
+	it('replaces the libraryId index with a unique index on libraryId then index', async () => {
+		const { rows } = await client.query(`
+ SELECT idx.relname AS name, i.indisunique AS "unique",
+ ARRAY(SELECT a.attname::text FROM unnest(i.indkey) WITH ORDINALITY AS k(attnum,ord)
+ JOIN pg_attribute a ON a.attrelid=i.indrelid AND a.attnum=k.attnum ORDER BY k.ord) AS columns
+ FROM pg_index i JOIN pg_class idx ON idx.oid=i.indexrelid
+ WHERE i.indrelid='public.library_item'::regclass
+ AND idx.relname IN ('library_item_library_id_index_idx','library_item_library_id_idx')
+ `)
+		expect(rows).toEqual([
+			{ name: 'library_item_library_id_index_idx', unique: true, columns: ['libraryId', 'index'] },
 		])
 	})
 })

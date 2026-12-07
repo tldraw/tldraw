@@ -31,7 +31,7 @@ const require = createRequire(import.meta.url)
 describe('agents SDK assumptions behind the getEventStore() override', () => {
 	const mcpDist = readFileSync(require.resolve('agents/mcp'), 'utf8')
 
-	test('the transport optional-chains the event store, so disabling it still sends', () => {
+	test('SDK source contains an optional storeEvent call', () => {
 		// `await this._eventStore?.storeEvent(...)` — with no store, the message goes
 		// straight to the wire. If the SDK ever makes the store mandatory, the
 		// override stops being a fix and this line changes shape.
@@ -41,7 +41,12 @@ describe('agents SDK assumptions behind the getEventStore() override', () => {
 	test('the SSE keepalive clears itself when a write rejects (the #10010 leak fix)', () => {
 		// First shipped in agents 0.14.0. A downgrade below that re-introduces the
 		// leaked 30s interval that pinned abandoned sessions' durable objects awake.
-		expect(mcpDist).toContain('.catch(() => clearInterval')
+		const keepalive = mcpDist.match(
+			/function startKeepalive\(writer, encoder\) \{([\s\S]*?)\n\}/
+		)?.[1]
+		expect(keepalive).toMatch(
+			/const (\w+) = setInterval\(\(\) => \{\s*writer\.write\(encoder\.encode\(KEEPALIVE_FRAME\)\)\.catch\(\(\) => clearInterval\(\1\)\);/
+		)
 	})
 
 	test('TldrawMCP disables the event store', () => {

@@ -34,10 +34,10 @@ describe('multiplayerAssetStore.resolve', () => {
 		).toBe('http://assets.tldraw.dev/video.mp4')
 	})
 
-	it('should return the original src for non-tldraw assets', async () => {
+	it('should return the original src for images on external hosts', async () => {
 		const asset = {
-			type: 'video',
-			props: { src: 'http://assets.not-tldraw.dev/video.mp4', fileSize: FILE_SIZE },
+			type: 'image',
+			props: { src: 'http://assets.not-tldraw.dev/image.jpg', w: 100, fileSize: 1000 },
 		}
 		expect(
 			await resolver(asset as TLAsset, {
@@ -47,7 +47,7 @@ describe('multiplayerAssetStore.resolve', () => {
 				networkEffectiveType: '4g',
 				shouldResolveToOriginal: false,
 			})
-		).toBe('http://assets.not-tldraw.dev/video.mp4')
+		).toBe('http://assets.not-tldraw.dev/image.jpg')
 	})
 
 	it('should return a transformed URL for images at natural size', async () => {
@@ -158,7 +158,7 @@ describe('multiplayerAssetStore.resolve', () => {
 		}
 	)
 
-	it('should return the original src for if original is asked for', async () => {
+	it('returns the original image URL when requested', async () => {
 		const asset = { type: 'image', props: { src: 'http://assets.tldraw.dev/image.jpg', w: 100 } }
 		expect(
 			await resolver(asset as TLAsset, {
@@ -232,7 +232,7 @@ describe('multiplayerAssetStore.resolve', () => {
 		).toBe('https://tldrawusercontent.com/vector.svg')
 	})
 
-	it("should return null if the asset type is not 'image'", async () => {
+	it('returns null for an unsupported document asset', async () => {
 		const asset = {
 			type: 'document',
 			props: { src: 'http://assets.tldraw.dev/doc.pdf', w: 100, fileSize: FILE_SIZE },

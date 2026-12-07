@@ -77,7 +77,7 @@ describe('server card paths', () => {
 	// The `.well-known` alias sits outside the /api/* route pattern, so it only reaches this worker
 	// because wrangler.toml carries a route for the prefix. Getting the path wrong here is invisible
 	// until a request 404s in production.
-	it('places the canonical card under the MCP endpoint and the alias at the origin', () => {
+	it('defines the canonical and well-known server-card paths', () => {
 		expect(MCP_SERVER_CARD_PATH).toBe('/app/mcp/server-card')
 		expect(MCP_SERVER_CARD_WELL_KNOWN_PATH).toBe('/.well-known/mcp/server-card.json')
 	})

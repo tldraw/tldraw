@@ -61,7 +61,7 @@ describe('generateSnapshotChunks', () => {
 		expect(parsed).toEqual(snapshot)
 	})
 
-	test('generates chunks correctly', () => {
+	test('emits multiple Uint8Array chunks', () => {
 		const schema = createTLSchema()
 		const documentRecord = schema.types.document.create({ name: 'Test' })
 

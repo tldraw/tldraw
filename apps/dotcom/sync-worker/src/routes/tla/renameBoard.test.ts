@@ -101,7 +101,7 @@ describe('renameBoardForUser', () => {
 		expect(updates).toEqual([{ id: BOARD_ID, name: 'Roadmap' }])
 	})
 
-	it('reads a missing or deleted board as not found', async () => {
+	it('returns not found when the access query yields no file', async () => {
 		mockPool([[]])
 		const renamed = await renameBoardForUser(env, USER_ID, { boardId: BOARD_ID, name: 'Roadmap' })
 		expect(renamed).toMatchObject({ ok: false, reason: 'board_not_found' })

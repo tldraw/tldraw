@@ -61,6 +61,10 @@ describe('public benchmark feed', () => {
 		const invalid = fixture()
 		invalid.cases[0].samples[0].metrics.budgetMs = NaN
 		expect(() => normalize(invalid, '2026-01-02')).toThrow()
+
+		const missing = fixture()
+		Reflect.deleteProperty(missing.cases[0].samples[0].metrics, 'budgetMs')
+		expect(() => normalize(missing, '2026-01-02')).toThrow()
 	})
 	it('reads runs recorded before resize and rotate, but publishes only full runs', () => {
 		const { run, details } = normalize(fixture(), '2026-01-02')

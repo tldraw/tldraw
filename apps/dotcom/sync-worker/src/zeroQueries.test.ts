@@ -1,5 +1,6 @@
+import { mustGetQuery } from '@rocicorp/zero'
 import { handleQueryRequest } from '@rocicorp/zero/server'
-import { schema } from '@tldraw/dotcom-shared'
+import { queries, schema } from '@tldraw/dotcom-shared'
 import { describe, expect, it } from 'vitest'
 import { getQueryForUser } from './zeroQueries'
 
@@ -9,11 +10,13 @@ const ME = 'user_aaaa11112222bbbb'
 async function transformed(
 	name: string,
 	args: Record<string, string> | undefined,
-	canUseLibraries: boolean
+	canUseLibraries: boolean | 'canonical'
 ) {
 	const response = await handleQueryRequest({
 		handler: (queryName, queryArgs) =>
-			getQueryForUser(queryName, queryArgs, ME, { canUseLibraries }),
+			canUseLibraries === 'canonical'
+				? mustGetQuery(queries, queryName).fn({ args: queryArgs, ctx: { userId: ME } })
+				: getQueryForUser(queryName, queryArgs, ME, { canUseLibraries }),
 		schema,
 		body: ['transform', [{ id: 'q1', name, args: args === undefined ? [] : [args] }]],
 		query: {},
@@ -47,14 +50,19 @@ describe('getQueryForUser', () => {
 		'answers %s as defined when the flag is on for me',
 		async (name, args) => {
 			const ast = await transformed(name, args, true)
+			expect(ast).toEqual(await transformed(name, args, 'canonical'))
+			expect(JSON.stringify(ast)).toContain(ME)
+			for (const id of Object.values(args ?? {})) expect(JSON.stringify(ast)).toContain(id)
 			expect(ast.table).toBe('library')
 			expect(JSON.stringify(ast)).not.toContain(JSON.stringify(matchesNothing))
 		}
 	)
 
-	it('leaves other queries as defined when the flag is off', async () => {
-		expect(await transformed('user', undefined, false)).toEqual(
-			await transformed('user', undefined, true)
-		)
+	it('preserves the canonical user scope with either flag value', async () => {
+		const user = await transformed('user', undefined, 'canonical')
+		expect(user.table).toBe('user')
+		expect(JSON.stringify(user.where)).toContain(ME)
+		for (const flag of [false, true])
+			expect(await transformed('user', undefined, flag)).toEqual(user)
 	})
 })

@@ -93,20 +93,9 @@ describe('simpleMermaidStringTest', () => {
 
 		it('strips fence and preserves inner boilerplate', () => {
 			const text = '```mermaid\n%%{init: {"theme":"dark"}}%%\nflowchart LR\n  A --> B\n```'
-			expect(simpleMermaidStringTest(text)).toBe(true)
-		})
-
-		it('does not consume later non-mermaid fences in the same paste', () => {
-			const text = [
-				'```mermaid',
-				'flowchart TD',
-				'  A --> B',
-				'```',
-				'',
-				'```javascript',
-				'const x = 1',
-				'```',
-			].join('\n')
+			expect(stripMarkdownMermaidFence(text)).toBe(
+				'%%{init: {"theme":"dark"}}%%\nflowchart LR\n  A --> B'
+			)
 			expect(simpleMermaidStringTest(text)).toBe(true)
 		})
 
@@ -239,19 +228,13 @@ describe('stripMarkdownMermaidFence', () => {
 		expect(stripMarkdownMermaidFence(text)).toBe('gantt\n  title Plan')
 	})
 
-	it('stops at the first closing fence when more blocks follow', () => {
-		const text = [
-			'```mermaid',
-			'flowchart TD',
-			'  A --> B',
-			'```',
-			'',
-			'# More',
-			'',
-			'```js',
-			'x',
-			'```',
-		].join('\n')
+	it.each([
+		['# More', '', '```js', 'x'],
+		['```javascript', 'const x = 1'],
+	])('stops at the first closing fence before %s', (...following) => {
+		const text = ['```mermaid', 'flowchart TD', '  A --> B', '```', '', ...following, '```'].join(
+			'\n'
+		)
 		expect(stripMarkdownMermaidFence(text)).toBe('flowchart TD\n  A --> B')
 	})
 

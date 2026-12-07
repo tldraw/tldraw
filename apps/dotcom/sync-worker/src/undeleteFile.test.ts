@@ -1,5 +1,5 @@
 import { TlaFile } from '@tldraw/dotcom-shared'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { undeleteFile } from './undeleteFile'
 
 function makeFile(overrides: Partial<TlaFile> = {}): TlaFile {
@@ -103,6 +103,7 @@ describe('undeleteFile', () => {
 	})
 
 	it('bumps lastPublished when restoring a published file, to trigger a republish', async () => {
+		using clock = vi.spyOn(Date, 'now').mockReturnValue(1700000000000)
 		const file = makeFile({ published: true, lastPublished: 123 })
 		const { db, updates } = makeFakeDb(file)
 		await undeleteFile(db, file.id)
@@ -111,12 +112,12 @@ describe('undeleteFile', () => {
 				table: 'file',
 				values: {
 					isDeleted: false,
-					updatedAt: expect.any(Number),
-					lastPublished: expect.any(Number),
+					updatedAt: 1700000000000,
+					lastPublished: 1700000000000,
 				},
 			},
 		])
-		expect(updates[0].values.lastPublished).not.toBe(123)
+		expect(clock).toHaveBeenCalled()
 	})
 
 	it('restores the group_file link for a group-owned file', async () => {

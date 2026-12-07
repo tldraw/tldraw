@@ -525,11 +525,21 @@ describe('authentication', () => {
 		mockPublishedBoard()
 		const env = makeEnv()
 
-		await mcpServer(makeToolCall('get_cluster_screenshot', { boardId: 'abc' }), env)
+		const args = { boardId: 'abc', clusterIds: ['cluster:example'] }
+		const response = await mcpServer(makeToolCall('get_cluster_screenshot', args), env)
+		expect(response.status).toBe(401)
 
 		expect(getPublishedFileInfo).not.toHaveBeenCalled()
 		expect(getSharedFileInfo).not.toHaveBeenCalled()
 		expect(hasReadAccessToFile).not.toHaveBeenCalled()
+
+		vi.mocked(authenticateMcpRequest).mockResolvedValue({
+			ok: true,
+			userId: 'user_control',
+			clientId: null,
+		})
+		await mcpServer(makeToolCall('get_cluster_screenshot', args), env)
+		expect(hasReadAccessToFile).toHaveBeenCalled()
 	})
 
 	// The per-call event is written by the tools/call dispatcher, which a refused request never
@@ -547,7 +557,7 @@ describe('authentication', () => {
 })
 
 describe('request shape', () => {
-	it('answers anything but POST with 405', async () => {
+	it('returns 405 for GET', async () => {
 		const response = await mcpServer(
 			new Request('https://sync.tldraw.xyz/app/mcp', { method: 'GET' }) as any,
 			makeEnv()
@@ -749,6 +759,10 @@ describe('search_boards', () => {
 		const result = await callTool('search_boards', { cursor: 'not-a-cursor' })
 		expect(result.isError).toBe(true)
 		expect(result.content[0].text).toContain('cursor is not valid')
+
+		expect(result.content[0].text).toContain(
+			'Omit it to start from the first page, or pass the nextCursor'
+		)
 	})
 
 	// initialize is read before any tool call, so instructions promising name search are acted on
@@ -847,7 +861,7 @@ describe('search_boards', () => {
 })
 
 describe('list_workspaces', () => {
-	it('lists every workspace, personal first, with its role', async () => {
+	it('lists workspaces with recognized roles, personal first', async () => {
 		vi.mocked(listWorkspacesForUser).mockResolvedValue([
 			{ id: 'group_b', name: 'Beta', role: 'member' },
 			{ id: 'user_abc', name: 'My workspace', role: 'owner' },
@@ -890,6 +904,11 @@ describe('list_workspaces', () => {
 		vi.mocked(listWorkspacesForUser).mockRejectedValue(new Error('pool timeout'))
 		const result = await callTool('list_workspaces', {})
 		expect(result.isError).toBe(true)
+
+		expect(listWorkspacesForUser).toHaveBeenCalledWith(expect.anything(), 'user_default')
+		expect(result.content[0].text).toBe(
+			'Could not list workspaces: the board database could not be reached.'
+		)
 	})
 })
 
@@ -1702,7 +1721,7 @@ describe('get_board_info', () => {
 	// getSharedFileInfo when no row is handed to it, so the resolved row is passed through instead.
 	// Asserted on the argument rather than a call count, because these tests mock the room-snapshot
 	// reader outright and its internal fallback never runs here.
-	it('hands the resolved file row to the snapshot read instead of re-fetching it', async () => {
+	it('passes the resolved file to the snapshot reader', async () => {
 		const file = { id: 'f1', name: 'My Board', shared: true, isDeleted: false }
 		grantReadAccess()
 		vi.mocked(getSharedFileInfo).mockResolvedValue(file)
@@ -1730,15 +1749,12 @@ describe('get_board_info', () => {
 			return JSON.parse(result.content[0].text).name
 		}
 
-		it('reports the name a board was created with, before any rename', async () => {
-			expect(await boardInfoName('Q4 planning scratch', '')).toBe('Q4 planning scratch')
-		})
-
-		// tldraw.com stores this on the row for a board nobody named, so it is the board's real name.
-		it('reports the default name tldraw.com stored for an unnamed board', async () => {
-			expect(await boardInfoName('Wed 5:38 PM', '')).toBe('Wed 5:38 PM')
-		})
-
+		it.each(['Q4 planning scratch', 'Wed 5:38 PM'])(
+			'reports the stored board name %s before the first rename',
+			async (name) => {
+				expect(await boardInfoName(name, '')).toBe(name)
+			}
+		)
 		// The mirror catches up only once the room persists; the row is right as soon as it commits.
 		it('reports a rename from the file row, not the mirror', async () => {
 			expect(await boardInfoName('Renamed', 'Old name')).toBe('Renamed')
@@ -1896,7 +1912,8 @@ describe('page and cluster info', () => {
 		// Listed in a different env, so this one has nothing cached and has to measure.
 		const listed = await callTool('get_page_info', { boardId: 'abc' }, makeEnv(), 'user_7b')
 		const [first, second] = JSON.parse(listed.content[0].text).clusters.map((c: any) => c.id)
-		const env = makeEnv()
+		const tab = openTab()
+		const env = makeEnv({ tab })
 
 		const result = await callTool(
 			'get_cluster_info',
@@ -1911,6 +1928,12 @@ describe('page and cluster info', () => {
 				{ clusterId: first, shapes: [{ id: 'shape:page:a-0' }] },
 			],
 		})
+
+		expect(tab).toHaveBeenCalledOnce()
+		expect(tab).toHaveBeenCalledWith(
+			'user_7b',
+			expect.objectContaining({ mode: 'read', clusterIds: [second, first] })
+		)
 	})
 
 	it('refuses the whole call when any cluster id is unknown, naming the missing ones', async () => {
@@ -2021,10 +2044,19 @@ describe('the open tab', () => {
 			.clusters.slice(0, 2)
 			.map((cluster: any) => cluster.id)
 
-		await callTool('get_cluster_screenshot', { boardId: 'abc', clusterIds }, env, 'user_tab')
+		const result = await callTool(
+			'get_cluster_screenshot',
+			{ boardId: 'abc', clusterIds },
+			env,
+			'user_tab'
+		)
 
 		const request = tab.mock.lastCall![1] as TabRenderScreenshotRequest
-		expect(request.shapeIds).toHaveLength(2)
+		expect([...request.shapeIds!].sort()).toEqual(['shape:page:a-0', 'shape:page:a-1'])
+		expect(tab.mock.calls.filter(([, job]) => job.mode === 'screenshot')).toHaveLength(1)
+		expect(result.content.filter((block: any) => block.type === 'image')).toEqual([
+			{ type: 'image', data: PNG, mimeType: 'image/png' },
+		])
 	})
 
 	describe('sizing to the clusters', () => {
@@ -2166,11 +2198,15 @@ describe('the open tab', () => {
 	it('records how each attempt went, with no board or user identity', async () => {
 		const env = makeEnv({ tab: tabAnswering({ status: 'declined', reason: 'page_missing' }) })
 
-		await callTool('get_page_info', { boardId: 'abc' }, env, 'user_tab')
+		await callTool('get_page_info', { boardId: 'board_private_marker' }, env, 'user_private_marker')
 
 		expect(datapointsNamed(env, 'mcp_tab_render').map((d: any) => d.blobs.slice(2))).toEqual([
 			['mode:read', 'outcome:declined', 'reason:page_missing', 'tool:get_page_info', 'client:none'],
 		])
+
+		const serialized = JSON.stringify(datapointsNamed(env, 'mcp_tab_render'))
+		expect(serialized).not.toContain('board_private_marker')
+		expect(serialized).not.toContain('user_private_marker')
 	})
 
 	it('records where the time went, and keeps it out of the tool result', async () => {
@@ -2184,7 +2220,7 @@ describe('the open tab', () => {
 		expect(datapointsNamed(env, 'mcp_tab_render').map((d: any) => d.doubles.slice(1))).toEqual([
 			[40, 120, 2],
 		])
-		expect(JSON.stringify(result)).not.toContain('roomMs')
+		for (const key of Object.keys(stats)) expect(JSON.stringify(result)).not.toContain(key)
 	})
 })
 
@@ -2243,9 +2279,22 @@ describe('apply_ops', () => {
 	it('works on a board with nothing persisted yet', async () => {
 		vi.mocked(getSharedFileRoomSnapshot).mockRejectedValue(new Error('should not be read'))
 
-		const result = await callTool('apply_ops', { boardId: 'abc', ops: OPS }, makeEnv(), 'user_tab')
+		const tab = openTab()
+		const result = await callTool(
+			'apply_ops',
+			{ boardId: 'abc', ops: OPS },
+			makeEnv({ tab }),
+			'user_tab'
+		)
 
 		expect(result.isError).toBeUndefined()
+
+		expect(tab).toHaveBeenCalledWith(
+			'user_tab',
+			expect.objectContaining({ mode: 'apply_ops', ops: OPS })
+		)
+		expect(JSON.parse(result.content[0].text)).toMatchObject({ applied: 1, errors: [] })
+		expect(getSharedFileRoomSnapshot).not.toHaveBeenCalled()
 	})
 
 	// A retry on a write that did land would apply it twice, so the agent has to hear the difference
@@ -2326,7 +2375,7 @@ describe('apply_ops', () => {
 		expect(result.content[0].text).toContain('Invalid op "add"')
 	})
 
-	it('answers the same for an inaccessible board as for a missing one', async () => {
+	it('hides inaccessible boards behind a not-found message', async () => {
 		denyReadAccess()
 		vi.mocked(getPublishedFileInfo).mockResolvedValue(null)
 		const tab = openTab()
@@ -2382,12 +2431,19 @@ describe('live reads', () => {
 	// An agent reading back what it just drew would otherwise wait out the persist interval.
 	it('lists what the room holds now, not what R2 last saved', async () => {
 		const persisted = vi.fn()
-		const env = makeEnv({ ROOMS: { get: persisted, head: persisted } })
+		const env = makeEnv({
+			tab: openTab({ 'shape:page:a-0': { x: 0, y: 0, w: 10, h: 10, text: 'Unsaved note' } }),
+			ROOMS: { get: persisted, head: persisted },
+		})
 
 		const result = await callTool('get_page_info', { boardId: 'abc' }, env, 'user_tab')
 
 		expect(result.isError).toBeUndefined()
 		expect(persisted).not.toHaveBeenCalled()
+
+		expect(JSON.parse(result.content[0].text).clusters).toContainEqual(
+			expect.objectContaining({ label: 'Unsaved note' })
+		)
 	})
 })
 
@@ -2470,7 +2526,7 @@ describe('presence', () => {
 		expect(result.content[0].text).toContain('not on this board')
 	})
 
-	it('answers the same for a board the caller cannot see as for a missing one', async () => {
+	it('hides inaccessible boards behind a not-found message', async () => {
 		denyReadAccess()
 		vi.mocked(getPublishedFileInfo).mockResolvedValue(null)
 
@@ -2488,11 +2544,14 @@ describe('rate limits', () => {
 	it('gives each account its own search budget', async () => {
 		vi.mocked(searchAccessibleBoards).mockResolvedValue([])
 		const env = makeEnv()
-		let noisy
-		for (let i = 0; i <= MCP_SEARCH_PER_USER_RATE_LIMIT; i++) {
-			noisy = await callTool('search_boards', {}, env, 'user_search_noisy')
+		for (let i = 0; i < MCP_SEARCH_PER_USER_RATE_LIMIT; i++) {
+			expect(
+				(await callTool('search_boards', {}, env, 'user_search_noisy')).isError
+			).toBeUndefined()
 		}
-		expect(noisy?.isError).toBe(true)
+		const noisy = await callTool('search_boards', {}, env, 'user_search_noisy')
+		expect(noisy.isError).toBe(true)
+		expect(noisy.content[0].text).toContain('Rate limited. Searches are limited')
 		expect((await callTool('search_boards', {}, env, 'user_search_quiet')).isError).toBeUndefined()
 	})
 })
@@ -2500,15 +2559,21 @@ describe('rate limits', () => {
 describe('shape screenshots', () => {
 	it('rejects unknown cluster ids rather than rendering a subset', async () => {
 		mockSharedBoard()
-		const env = makeEnv()
+		const tab = openTab()
+		const env = makeEnv({ tab })
+		const listed = await callTool('get_page_info', { boardId: 'abc' }, env, 'user_62')
+		const known = JSON.parse(listed.content[0].text).clusters[0].id
 
 		const missing = await callTool(
 			'get_cluster_screenshot',
-			{ boardId: 'abc', clusterIds: ['cluster:nope'] },
+			{ boardId: 'abc', clusterIds: [known, 'cluster:nope'] },
 			env,
 			'user_62'
 		)
 		expect(missing.isError).toBe(true)
+		expect(missing.content[0].text).toContain('cluster:nope')
+
+		expect(tab.mock.calls.filter(([, job]) => job.mode === 'screenshot')).toHaveLength(0)
 	})
 
 	it('writes a telemetry row when get_page_info cannot resolve the board', async () => {
@@ -2525,7 +2590,8 @@ describe('shape screenshots', () => {
 
 	it('errors when the page is out of range, without spending a render', async () => {
 		mockSharedBoard()
-		const env = makeEnv()
+		const tab = openTab()
+		const env = makeEnv({ tab })
 
 		const result = await callTool(
 			'get_cluster_screenshot',
@@ -2538,6 +2604,8 @@ describe('shape screenshots', () => {
 		// The documented reason vocabulary keeps selector mistakes distinct from missing boards —
 		// `failure:not_found` here would send a dashboard reader hunting for deleted boards.
 		expect(failureBlobsOf(env)).toContain('failure:page_not_found')
+
+		expect(tab.mock.calls.filter(([, job]) => job.mode === 'screenshot')).toHaveLength(0)
 	})
 
 	it('reports a board with no pages as board_empty in telemetry', async () => {
@@ -2641,6 +2709,11 @@ const INITIALIZE_EVENT = 'mcp_server_initialize'
 describe('protocol telemetry', () => {
 	it('records one datapoint per tool call, with the tool, outcome and duration', async () => {
 		mockSharedBoard()
+		vi.useFakeTimers({ toFake: ['Date'] })
+		vi.mocked(getSharedFileRoomSnapshot).mockImplementationOnce(async () => {
+			vi.setSystemTime(Date.now() + 37)
+			return makeSnapshot(PAGES)
+		})
 		const env = makeEnv()
 		await callTool('get_board_info', { boardId: 'abc' }, env)
 
@@ -2649,7 +2722,7 @@ describe('protocol telemetry', () => {
 		expect(blobValuesOf(env, TOOL_CALL_EVENT, 'tool')).toEqual(['get_board_info'])
 		expect(blobValuesOf(env, TOOL_CALL_EVENT, 'outcome')).toEqual(['ok'])
 		expect(blobValuesOf(env, TOOL_CALL_EVENT, 'reason')).toEqual(['none'])
-		expect(points[0].doubles![0]).toBeGreaterThanOrEqual(0)
+		expect(points[0].doubles![0]).toBe(37)
 	})
 
 	it('records who called and the arguments they sent', async () => {

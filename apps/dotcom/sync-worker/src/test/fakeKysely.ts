@@ -54,3 +54,22 @@ export function createFakeKysely(resultSets: (unknown[] | Error)[] = []) {
 	})
 	return { db, queries, destroy }
 }
+
+/** Read a parameterized multi-row insert by its column names so values cannot migrate between items. */
+export function insertedRows(query: CompiledQuery) {
+	const columns = query.sql.match(/^insert into "[^"]+" \(([^)]+)\) values /)?.[1]
+	if (!columns) throw new Error('Expected a parameterized insert: ' + query.sql)
+	const names = columns.split(', ').map((column) => column.replaceAll('"', ''))
+	const values = query.sql.split(' values ')[1].split(' on conflict ')[0].split(' returning ')[0]
+	return [...values.matchAll(/\(([^)]+)\)/g)].map(([, row]) => {
+		const params = row.split(', ')
+		if (params.length !== names.length) throw new Error('Expected one parameter per column')
+		return Object.fromEntries(
+			names.map((name, i) => {
+				const match = params[i].match(/^\$(\d+)$/)
+				if (!match) throw new Error('Expected a bound parameter, got ' + params[i])
+				return [name, query.parameters[Number(match[1]) - 1]]
+			})
+		)
+	})
+}
