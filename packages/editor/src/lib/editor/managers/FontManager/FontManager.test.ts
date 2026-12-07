@@ -9,6 +9,7 @@ import {
 import { IndexKey } from '@tldraw/utils'
 import { Mock, Mocked, vi } from 'vitest'
 import { Editor } from '../../Editor'
+import { ShapeUtil } from '../../shapes/ShapeUtil'
 import { clearFontFaceCacheForTests, FontManager } from './FontManager'
 
 // Mock the Editor class
@@ -240,6 +241,17 @@ describe('FontManager', () => {
 	describe('loadRequiredFontsForCurrentPage', () => {
 		it('should complete without error when no fonts needed', async () => {
 			await expect(fontManager.loadRequiredFontsForCurrentPage()).resolves.toBeUndefined()
+		})
+
+		it('only queries the font cache for utils that can supply fonts', async () => {
+			const plain = createMockShape(createShapeId('plain'))
+			const custom = createMockShape(createShapeId('custom'))
+			editor.getCurrentPageShapeIds.mockReturnValue(new Set([plain.id, custom.id]))
+			editor.getShape.mockReturnValueOnce(plain).mockReturnValueOnce(custom)
+			editor.getShapeUtil.mockReturnValueOnce(ShapeUtil.prototype)
+
+			await fontManager.loadRequiredFontsForCurrentPage()
+			expect(mockShapeFontFacesCacheGet.mock.calls).toEqual([[custom.id]])
 		})
 
 		it('should respect font limit', async () => {

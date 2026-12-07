@@ -186,6 +186,7 @@ import { UserPreferencesManager } from './managers/UserPreferencesManager/UserPr
 import { OverlayManager } from './overlays/OverlayManager'
 import { TLAnyOverlayUtilConstructor } from './overlays/OverlayUtil'
 import {
+	hasCustomFontFaces,
 	ShapeUtil,
 	TLEditStartInfo,
 	TLGeometryOpts,
@@ -976,9 +977,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 			})
 		)
 
-		this._currentPageShapeIds = deriveShapeIdsInCurrentPage(this.store, () =>
-			this.getCurrentPageId()
-		)
+		this._currentPageShapeIds = deriveShapeIdsInCurrentPage(this)
 		this._parentIdsToChildIds = parentsToChildren(this.store)
 
 		this.disposables.add(
@@ -5446,8 +5445,11 @@ export class Editor extends EventEmitter<TLEventMap> {
 			this._shapeGeometryCaches[context] = this.store.createComputedCache(
 				'bounds',
 				(shape) => {
-					this.fonts.trackFontsForShape(shape)
-					return this.getShapeUtil(shape).getGeometry(shape, opts)
+					const util = this.getShapeUtil(shape)
+					if (hasCustomFontFaces(util)) {
+						this.fonts.trackFontsForShape(shape)
+					}
+					return util.getGeometry(shape, opts)
 				},
 				{ areRecordsEqual: areShapesContentEqual }
 			)
@@ -5986,6 +5988,112 @@ export class Editor extends EventEmitter<TLEventMap> {
 		return undefined
 	}
 
+	// Keep stacking order independent of shape records so moving a shape doesn't
+	// make the next pointer event walk the entire page again.
+	@computed private getPageShapeOrder() {
+		const order = new Map<TLShapeId, number>()
+		this.visitDescendants(this.getCurrentPageId(), (id) => {
+			order.set(id, order.size)
+		})
+		return order
+	}
+
+	@computed private getPossibleFrameIds() {
+		// Frame labels can lie outside the indexed bounds. A custom util may decide
+		// per shape (or reactively), so only rule out types using the default method.
+		const page = this.getCurrentPageShapeIds()
+		const byType = this.store.query.index('shape', 'type').get()
+		const ids = new Set<TLShapeId>()
+		for (const [type, util] of Object.entries(this.shapeUtils)) {
+			if (!util || util.isFrameLike === ShapeUtil.prototype.isFrameLike) continue
+			for (const id of byType.get(type) ?? []) {
+				if (page.has(id)) ids.add(id)
+			}
+		}
+		return ids
+	}
+
+	@computed private getPossibleRenderingFrameIds() {
+		const frames = this.getPossibleFrameIds()
+		if (!frames.size) return frames
+		const culled = this.getCulledShapes()
+		if (!culled.size) return frames
+		const ids = new Set<TLShapeId>()
+		for (const id of frames) {
+			if (!culled.has(id)) ids.add(id)
+		}
+		return ids
+	}
+
+	// Walk front to back so a top hit can stop the search before we ask custom
+	// shape utils about frame labels further down the stack.
+	private *getPointCandidates(
+		point: VecLike,
+		margin: number,
+		opts: { renderingOnly?: boolean } = {}
+	) {
+		const hits = this._spatialIndex.getShapeIdsAtPoint(point, margin)
+		const frames = opts.renderingOnly
+			? this.getPossibleRenderingFrameIds()
+			: this.getPossibleFrameIds()
+		const shapes =
+			this.sortSparseSpatialHits(hits, opts, frames) ?? this.getPageShapesForHitTest(opts)
+
+		for (let i = shapes.length - 1; i >= 0; i--) {
+			const shape = shapes[i]
+			const indexed = hits.has(shape.id)
+			if (!indexed && !frames.has(shape.id)) continue
+			if (this.isShapeHidden(shape)) continue
+			if (indexed || this.isShapeFrameLike(shape)) yield shape
+		}
+	}
+
+	private getPageShapesForHitTest({ renderingOnly }: { renderingOnly?: boolean }) {
+		return renderingOnly
+			? this.getCurrentPageRenderingShapesSorted()
+			: this.getCurrentPageShapesSorted()
+	}
+
+	/**
+	 * Shapes whose indexed bounds intersect the box, in stacking order.
+	 * @internal
+	 */
+	getSortedShapesInBounds(bounds: Box, opts: { renderingOnly?: boolean } = {}): readonly TLShape[] {
+		const ids = this.getShapeIdsInsideBounds(bounds)
+		const matches = this.sortSparseSpatialHits(ids, opts)
+		if (matches) return matches
+
+		const shapes = this.getPageShapesForHitTest(opts)
+		return ids.size === this.getPageShapeOrder().size
+			? shapes
+			: shapes.filter((shape) => ids.has(shape.id))
+	}
+
+	private sortSparseSpatialHits(
+		ids: ReadonlySet<TLShapeId>,
+		opts: { renderingOnly?: boolean },
+		frames?: ReadonlySet<TLShapeId>
+	) {
+		const count = ids.size + (frames?.size ?? 0)
+		if (!count) return []
+		const order = this.getPageShapeOrder()
+		// For dense hits, let the caller scan the existing order instead of sorting.
+		if (count * Math.log2(count + 1) >= order.size) return null
+
+		const culled = opts.renderingOnly ? this.getCulledShapes() : undefined
+		const shapes: TLShape[] = []
+		for (const id of ids) {
+			if (culled && (culled.has(id) || this.isShapeHidden(id))) continue
+			shapes.push(this.getShape(id)!)
+		}
+		if (frames) {
+			for (const id of frames) {
+				if (!ids.has(id)) shapes.push(this.getShape(id)!)
+			}
+		}
+		return shapes.sort((a, b) => order.get(a.id)! - order.get(b.id)!)
+	}
+
 	/**
 	 * Get the shape at the current point.
 	 *
@@ -6015,23 +6123,8 @@ export class Editor extends EventEmitter<TLEventMap> {
 
 		// Use larger margin for spatial search to account for edge distance checks
 		const searchMargin = Math.max(innerMargin, outerMargin, this.getHitTestMargin())
-		const candidateIds = this._spatialIndex.getShapeIdsAtPoint(point, searchMargin)
-
-		const shapesToCheck = opts.renderingOnly
-			? this.getCurrentPageRenderingShapesSorted()
-			: this.getCurrentPageShapesSorted()
-
-		for (let i = shapesToCheck.length - 1; i >= 0; i--) {
-			const shape = shapesToCheck[i]
-			// Frame-like shapes have labels positioned above the shape (outside bounds), so always include them
-			if (!candidateIds.has(shape.id) && !this.isShapeFrameLike(shape)) continue
-			if (
-				(shape.isLocked && !hitLocked) ||
-				this.isShapeHidden(shape) ||
-				this.isShapeOfType(shape, 'group')
-			) {
-				continue
-			}
+		for (const shape of this.getPointCandidates(point, searchMargin, opts)) {
+			if ((shape.isLocked && !hitLocked) || this.isShapeOfType(shape, 'group')) continue
 			const pageMask = this.getShapeMask(shape)
 			if (pageMask && !pointInPolygon(point, pageMask)) continue
 			if (filter && !filter(shape)) continue
@@ -6222,18 +6315,8 @@ export class Editor extends EventEmitter<TLEventMap> {
 		point: VecLike,
 		opts = {} as { margin?: number; hitInside?: boolean }
 	): TLShape[] {
-		const margin = opts.margin ?? 0
-		const candidateIds = this._spatialIndex.getShapeIdsAtPoint(point, margin)
-
-		// Get all page shapes in z-index order and filter to candidates that pass isPointInShape.
-		// Frame-like shapes are always checked because their labels can be outside their bounds.
-		// Iterate backwards so the result is pre-sorted in reverse z-index order (top-most first).
-		const sorted = this.getCurrentPageShapesSorted()
 		const result: TLShape[] = []
-		for (let i = sorted.length - 1; i >= 0; i--) {
-			const shape = sorted[i]
-			if (this.isShapeHidden(shape)) continue
-			if (!candidateIds.has(shape.id) && !this.isShapeFrameLike(shape)) continue
+		for (const shape of this.getPointCandidates(point, opts.margin ?? 0)) {
 			if (this.isPointInShape(shape, point, opts)) result.push(shape)
 		}
 		return result
@@ -6355,14 +6438,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 * @public
 	 */
 	@computed getCurrentPageShapesSorted(): TLShape[] {
-		const result: TLShape[] = []
-		const topLevelShapes = this.getSortedChildIdsForParent(this.getCurrentPageId())
-
-		for (let i = 0, n = topLevelShapes.length; i < n; i++) {
-			pushShapeWithDescendants(this, topLevelShapes[i], result)
-		}
-
-		return result
+		return Array.from(this.getPageShapeOrder().keys(), (id) => this.getShape(id)!)
 	}
 
 	/**
@@ -11806,16 +11882,6 @@ function applyPartialToRecordWithProps<
 	}
 	if (!next) return prev
 	return next
-}
-
-function pushShapeWithDescendants(editor: Editor, id: TLShapeId, result: TLShape[]): void {
-	const shape = editor.getShape(id)
-	if (!shape) return
-	result.push(shape)
-	const childIds = editor.getSortedChildIdsForParent(id)
-	for (let i = 0, n = childIds.length; i < n; i++) {
-		pushShapeWithDescendants(editor, childIds[i], result)
-	}
 }
 
 /**

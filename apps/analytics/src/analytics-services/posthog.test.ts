@@ -11,8 +11,14 @@ vi.mock('posthog-js', () => ({
 		identify: vi.fn(),
 		capture: vi.fn(),
 		get_property: vi.fn(),
+		get_distinct_id: vi.fn(),
+		has_opted_out_capturing: vi.fn(),
 	},
 }))
+
+beforeEach(() => {
+	vi.mocked(posthog.has_opted_out_capturing).mockReturnValue(false)
+})
 
 const submission = {
 	enquiry_type: 'business-license',
@@ -24,6 +30,51 @@ const submission = {
 afterEach(() => {
 	posthogService.disable()
 	vi.resetAllMocks()
+})
+
+describe('copy identity snapshot', () => {
+	test('omits identity when SDK consent changed outside the analytics service', () => {
+		posthogService.enable()
+		vi.mocked(posthog.has_opted_out_capturing).mockReturnValue(true)
+		expect(posthogService.getCopyIdentity()).toBeUndefined()
+		expect(posthog.get_distinct_id).not.toHaveBeenCalled()
+	})
+
+	test('reads the current SDK identity only while consent is enabled', () => {
+		vi.mocked(posthog.get_distinct_id).mockReturnValue('019b82ce-69f3-74f6-9e12-7c1de184c1dc')
+		expect(posthogService.getCopyIdentity()).toBeUndefined()
+		expect(posthog.get_distinct_id).not.toHaveBeenCalled()
+		posthogService.enable()
+		expect(posthogService.getCopyIdentity()).toEqual({
+			posthog_distinct_id: '019b82ce-69f3-74f6-9e12-7c1de184c1dc',
+			posthog_is_identified: false,
+		})
+		vi.mocked(posthog.get_property).mockReturnValue('signed-in-account')
+		vi.mocked(posthog.get_distinct_id).mockReturnValue('signed-in-account')
+		expect(posthogService.getCopyIdentity()).toEqual({
+			posthog_distinct_id: 'signed-in-account',
+			posthog_is_identified: true,
+		})
+		posthogService.disable()
+		expect(posthogService.getCopyIdentity()).toBeUndefined()
+	})
+
+	test.each(['', 'person@example.com', 'https://example.com/', ' ID ', 'a'.repeat(201)])(
+		'ignores unsafe or unavailable SDK IDs: %s',
+		(distinctId) => {
+			posthogService.enable()
+			vi.mocked(posthog.get_distinct_id).mockReturnValue(distinctId)
+			expect(posthogService.getCopyIdentity()).toBeUndefined()
+		}
+	)
+
+	test('allows copy delivery to continue when the SDK is not ready', () => {
+		posthogService.enable()
+		vi.mocked(posthog.get_distinct_id).mockImplementation(() => {
+			throw new Error('SDK not ready')
+		})
+		expect(posthogService.getCopyIdentity()).toBeUndefined()
+	})
 })
 
 describe('PostHog consent transitions', () => {
@@ -52,6 +103,7 @@ describe('posthogService.trackFormSubmission', () => {
 
 		expect(posthog.identify).toHaveBeenCalledWith(submission.prospectId, {
 			email: 'jane@example.com',
+			analytics_consent: true,
 		})
 		expect(posthog.capture).toHaveBeenCalledWith('form submitted', { form: 'business-license' })
 	})
@@ -61,6 +113,22 @@ describe('posthogService.trackFormSubmission', () => {
 
 		expect(posthog.identify).not.toHaveBeenCalled()
 		expect(posthog.capture).toHaveBeenCalledWith('form submitted', { form: 'business-license' })
+	})
+
+	test('refreshes consent metadata for a returning prospect after consent is granted again', () => {
+		posthogService.enable()
+		posthogService.trackFormSubmission(submission)
+		posthogService.disable('opted-out')
+		expect(posthog.setPersonProperties).toHaveBeenLastCalledWith({ analytics_consent: false })
+
+		vi.mocked(posthog.get_property).mockReturnValue(submission.prospectId)
+		posthogService.enable()
+		posthogService.trackFormSubmission(submission)
+
+		expect(posthog.identify).toHaveBeenLastCalledWith(submission.prospectId, {
+			email: 'jane@example.com',
+			analytics_consent: true,
+		})
 	})
 })
 
