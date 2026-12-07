@@ -1,4 +1,4 @@
-import { createShapeId } from '@tldraw/editor'
+import { Vec, createShapeId } from '@tldraw/editor'
 import { vi } from 'vitest'
 import { defaultOverlayUtils } from '../../lib/defaultOverlayUtils'
 import { SelectionForegroundOverlayUtil } from '../../lib/overlays/SelectionForegroundOverlayUtil'
@@ -34,20 +34,20 @@ describe('SelectionForegroundOverlayUtil', () => {
 			expect(util.isActive()).toBe(true)
 		})
 
-		it('returns true in select.brushing', () => {
-			expect(true).toBe(true)
-		})
-
-		it('returns true in select.pointing_resize_handle', () => {
-			expect(true).toBe(true)
-		})
-
-		it('returns true in crop states', () => {
-			expect(true).toBe(true)
-		})
-
-		it('returns false when there are no selection bounds', () => {
-			expect(true).toBe(true)
+		it('remains active while pointing at a crop handle', () => {
+			editor
+				.createShape({ id: ids.image1, type: 'image', props: { w: 100, h: 100 } })
+				.select(ids.image1)
+			const util =
+				editor.overlays.getOverlayUtil<SelectionForegroundOverlayUtil>('selection_foreground')
+			editor.setCroppingShape(ids.image1).setCurrentTool('select.crop.idle')
+			editor.expectToBeIn('select.crop.idle')
+			expect(util.isActive()).toBe(true)
+			editor.pointerDownOnHandle('top_left').expectToBeIn('select.crop.pointing_crop_handle')
+			expect(util.isActive()).toBe(true)
+			editor.pointerUp().cancel()
+			editor.expectToBeIn('select.idle')
+			expect(editor.getCroppingShapeId()).toBeNull()
 		})
 	})
 
@@ -64,8 +64,12 @@ describe('SelectionForegroundOverlayUtil', () => {
 			const util =
 				editor.overlays.getOverlayUtil<SelectionForegroundOverlayUtil>('selection_foreground')
 			const overlays = util.getOverlays()
-			// Should include at least the top_left resize handle
-			expect(overlays.some((o) => o.id === 'selection_fg:top_left')).toBe(true)
+			expect(
+				overlays
+					.filter((o) => o.props.overlayType === 'resize_handle' && o.props.handle.includes('_'))
+					.map((o) => o.props.handle)
+					.sort()
+			).toEqual(['bottom_left', 'bottom_right', 'top_left', 'top_right'])
 		})
 
 		it('includes resize edge handles', () => {
@@ -151,6 +155,11 @@ describe('SelectionForegroundOverlayUtil', () => {
 			editor.select(ids.box1)
 			const util =
 				editor.overlays.getOverlayUtil<SelectionForegroundOverlayUtil>('selection_foreground')
+			editor
+				.createShape({ id: ids.image1, type: 'image', props: { w: 100, h: 100 } })
+				.select(ids.image1)
+			expect(util.getOverlays().some((o) => o.props.overlayType === 'rotate_handle')).toBe(true)
+			editor.select(ids.box1)
 			const idsSet = new Set(util.getOverlays().map((o) => o.id))
 			expect([...idsSet].some((id) => id.includes('rotate'))).toBe(false)
 		})
@@ -160,6 +169,11 @@ describe('SelectionForegroundOverlayUtil', () => {
 			editor.select(ids.box1)
 			const util =
 				editor.overlays.getOverlayUtil<SelectionForegroundOverlayUtil>('selection_foreground')
+			editor
+				.createShape({ id: ids.image1, type: 'image', props: { w: 100, h: 100 } })
+				.select(ids.image1)
+			expect(util.getOverlays().some((o) => o.props.overlayType === 'resize_handle')).toBe(true)
+			editor.select(ids.box1)
 			const idsSet = new Set(util.getOverlays().map((o) => o.id))
 			expect(
 				[...idsSet].some(
@@ -176,17 +190,29 @@ describe('SelectionForegroundOverlayUtil', () => {
 			).toBe(false)
 		})
 
-		it('shows crop handles in crop mode', () => {
-			// Enter crop mode by setting croppingShapeId
-			editor.createShapes([{ id: ids.box1, type: 'geo', x: 0, y: 0, props: { w: 100, h: 60 } }])
-			editor.select(ids.box1)
-			editor.updateCurrentPageState({ croppingShapeId: ids.box1 })
+		it('renders crop marks instead of square resize handles in image crop mode', () => {
+			editor
+				.createShape({ id: ids.image1, type: 'image', props: { w: 100, h: 100 } })
+				.select(ids.image1)
 			const util =
 				editor.overlays.getOverlayUtil<SelectionForegroundOverlayUtil>('selection_foreground')
-			const overlays = util.getOverlays()
-			// In crop mode, still uses 'resize_handle' overlay type but draws crop marks in render;
-			// ensure handles exist at corners at least
-			expect(overlays.some((o) => o.id === 'selection_fg:top_left')).toBe(true)
+			editor.setCroppingShape(ids.image1).setCurrentTool('select.crop.idle')
+			const ctx = {
+				save: vi.fn(),
+				restore: vi.fn(),
+				translate: vi.fn(),
+				rotate: vi.fn(),
+				strokeRect: vi.fn(),
+				fillRect: vi.fn(),
+				beginPath: vi.fn(),
+				moveTo: vi.fn(),
+				lineTo: vi.fn(),
+				stroke: vi.fn(),
+			} as unknown as CanvasRenderingContext2D
+			util.render(ctx, util.getOverlays())
+			expect(ctx.moveTo).toHaveBeenCalledTimes(8)
+			expect(ctx.lineTo).toHaveBeenCalledTimes(12)
+			expect(ctx.fillRect).not.toHaveBeenCalled()
 		})
 
 		it('hides crop edge targets when alternate crop handles are hidden', () => {
@@ -254,6 +280,7 @@ describe('SelectionForegroundOverlayUtil', () => {
 			const util =
 				editor.overlays.getOverlayUtil<SelectionForegroundOverlayUtil>('selection_foreground')
 			const idsSet = new Set(util.getOverlays().map((o) => o.id))
+			expect(idsSet.has('selection_fg:top_left')).toBe(true)
 			expect(idsSet.has('selection_fg:top')).toBe(false)
 			expect(idsSet.has('selection_fg:right')).toBe(false)
 			expect(idsSet.has('selection_fg:bottom')).toBe(false)
@@ -262,24 +289,38 @@ describe('SelectionForegroundOverlayUtil', () => {
 	})
 
 	describe('getGeometry', () => {
+		function selectBox() {
+			editor.createShape({ id: ids.box1, type: 'geo', props: { w: 100, h: 100 } }).select(ids.box1)
+			const util =
+				editor.overlays.getOverlayUtil<SelectionForegroundOverlayUtil>('selection_foreground')
+			return (handle: string) =>
+				util.getGeometry(util.getOverlays().find((o) => o.props.handle === handle)!)!
+		}
+
 		it('returns a geometry for handles', () => {
 			editor.createShapes([{ id: ids.box1, type: 'geo', x: 0, y: 0, props: { w: 100, h: 100 } }])
 			editor.select(ids.box1)
 			const util =
 				editor.overlays.getOverlayUtil<SelectionForegroundOverlayUtil>('selection_foreground')
-			for (const o of util.getOverlays()) {
-				const geom = util.getGeometry(o)
-				if (
-					o.props.overlayType === 'resize_handle' ||
-					o.props.overlayType === 'rotate_handle' ||
-					o.props.overlayType === 'mobile_rotate'
-				) {
-					expect(geom).toBeTruthy()
-				}
-			}
+			const overlays = util.getOverlays()
+			expect(overlays.map((o) => o.props.handle).sort()).toEqual([
+				'bottom',
+				'bottom_left',
+				'bottom_left_rotate',
+				'bottom_right',
+				'bottom_right_rotate',
+				'left',
+				'right',
+				'top',
+				'top_left',
+				'top_left_rotate',
+				'top_right',
+				'top_right_rotate',
+			])
+			for (const overlay of overlays) expect(util.getGeometry(overlay)).not.toBeNull()
 		})
 
-		it('returns a circle-like geometry for rotate handles', () => {
+		it('desktop rotation target includes its outer corner and excludes points past it', () => {
 			editor.updateInstanceState({ isCoarsePointer: false })
 			editor.createShapes([{ id: ids.box1, type: 'geo', x: 0, y: 0, props: { w: 100, h: 100 } }])
 			editor.select(ids.box1)
@@ -287,12 +328,12 @@ describe('SelectionForegroundOverlayUtil', () => {
 				editor.overlays.getOverlayUtil<SelectionForegroundOverlayUtil>('selection_foreground')
 			const rot = util.getOverlays().find((o) => o.id === 'selection_fg:top_left_rotate')!
 			const geom = util.getGeometry(rot)!
-			// Circle geometry produces a square bounding box
-			const b = geom.getBounds()
-			expect(Math.abs(b.width - b.height)).toBeLessThan(0.001)
+			expect(geom.hitTestPoint(new Vec(-7, -7))).toBe(true)
+			expect(geom.hitTestPoint(new Vec(-14, -14))).toBe(true)
+			expect(geom.hitTestPoint(new Vec(-16, -16))).toBe(false)
 		})
 
-		it('returns a polygon for mobile rotate handle', () => {
+		it('mobile rotation target includes the near edge and excludes points past it', () => {
 			editor.updateInstanceState({ isCoarsePointer: true })
 			editor.createShapes([{ id: ids.box1, type: 'geo', x: 0, y: 0, props: { w: 60, h: 60 } }])
 			editor.select(ids.box1)
@@ -300,24 +341,48 @@ describe('SelectionForegroundOverlayUtil', () => {
 				editor.overlays.getOverlayUtil<SelectionForegroundOverlayUtil>('selection_foreground')
 			const mob = util.getOverlays().find((o) => o.id === 'selection_fg:mobile_rotate')!
 			const geom = util.getGeometry(mob)!
-			// Polygon2d duck-typing: no radius, but has vertices/points via bounds defined
-			expect((geom as any).radius).toBeUndefined()
+			expect(geom.hitTestPoint(new Vec(30, -16))).toBe(true)
+			expect(geom.hitTestPoint(new Vec(49, -16))).toBe(true)
+			expect(geom.hitTestPoint(new Vec(51, -16))).toBe(false)
 		})
 
 		it('transforms geometry to page space with selection rotation', () => {
-			expect(true).toBe(true)
+			const getGeometry = selectBox()
+			editor.rotateSelection(Math.PI / 2)
+			const geometry = getGeometry('top_right')
+			expect(geometry.hitTestPoint(new Vec(100, 100))).toBe(true)
+			expect(geometry.hitTestPoint(new Vec(100, 0))).toBe(false)
+			expect(geometry.hitTestPoint(new Vec(200, 0))).toBe(false)
 		})
 
 		it('accounts for expanded selection outline', () => {
-			expect(true).toBe(true)
+			const getGeometry = selectBox()
+			const expansion = vi
+				.spyOn(editor.getShapeUtil('geo'), 'expandSelectionOutlinePx')
+				.mockReturnValue(20)
+			try {
+				const geometry = getGeometry('top')
+				expect(geometry.hitTestPoint(new Vec(50, -20))).toBe(true)
+				expect(geometry.hitTestPoint(new Vec(50, 0))).toBe(false)
+			} finally {
+				expansion.mockRestore()
+			}
 		})
 
 		it('scales hit areas with zoom level', () => {
-			expect(true).toBe(true)
+			const getGeometry = selectBox()
+			const width = getGeometry('top_left').getBounds().width
+			expect(width).toBeGreaterThan(0)
+			editor.setCamera({ x: 0, y: 0, z: 2 })
+			expect(getGeometry('top_left').getBounds().width * 2).toBeCloseTo(width)
 		})
 
 		it('enlarges hit areas for coarse pointer', () => {
-			expect(true).toBe(true)
+			const getGeometry = selectBox()
+			const point = new Vec(12, 0)
+			expect(getGeometry('top_left').hitTestPoint(point)).toBe(false)
+			editor.updateInstanceState({ isCoarsePointer: true })
+			expect(getGeometry('top_left').hitTestPoint(point)).toBe(true)
 		})
 	})
 
@@ -344,6 +409,7 @@ describe('SelectionForegroundOverlayUtil', () => {
 				translate: vi.fn(),
 			} as unknown as CanvasRenderingContext2D
 
+			expect(util.isActive()).toBe(true)
 			util.render(ctx, [])
 
 			expect(ctx.strokeRect).toHaveBeenCalledWith(0, 0, 460, 200)

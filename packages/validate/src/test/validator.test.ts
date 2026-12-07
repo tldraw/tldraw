@@ -48,7 +48,10 @@ describe('§3 The validator core', () => {
 		})
 
 		expect(counting.validateUsingKnownGoodVersion(42, 42)).toBe(42)
+		expect(counting.validateUsingKnownGoodVersion(NaN, NaN)).toBeNaN()
 		expect(calls).toBe(0)
+		expect(counting.validateUsingKnownGoodVersion(0, -0)).toBe(-0)
+		expect(calls).toBe(1)
 	})
 
 	it('[V5] validateUsingKnownGoodVersion falls back to a full validate without a known-good implementation', () => {

@@ -254,6 +254,9 @@ describe('listeners (H)', () => {
 			store.listen(secondListener)
 
 			expect(firstListener).toHaveBeenCalledTimes(1)
+			expect(Object.keys(firstListener.mock.calls[0][0].changes.added)).toEqual([
+				Author.createId('chips'),
+			])
 			expect(secondListener).toHaveBeenCalledTimes(0)
 
 			await new Promise((resolve) => requestAnimationFrame(resolve))
@@ -443,9 +446,10 @@ describe('applying diffs (H)', () => {
 		})
 
 		it('applies updates for missing records, and added records, in full', () => {
+			const other = { ...visit(), id: Visit.createId('other'), lastActive: 321 }
 			store.applyDiff(
 				{
-					added: {},
+					added: { [other.id]: other },
 					updated: {
 						[visitId]: [visit(), { ...visit(), visitorName: 'Janet', lastActive: 999 }],
 					},
@@ -454,6 +458,7 @@ describe('applying diffs (H)', () => {
 				{ ignoreEphemeralKeys: true }
 			)
 
+			expect(store.get(other.id)).toEqual(other)
 			const result = store.get(visitId) as Visit
 			expect(result.visitorName).toBe('Janet')
 			expect(result.lastActive).toBe(999)
@@ -684,7 +689,8 @@ describe('listeners: flushing inside an open operation (H)', () => {
 		const removeOther = store.listen(() => {})
 
 		expect(() => transact(() => (store.put([tolkein()]), flush(removeOther), boom()))).toThrow()
-		transaction((rollback) => (store.put([hobbit()]), flush(removeOther), rollback()))
+		const removeSecond = store.listen(() => {})
+		transaction((rollback) => (store.put([hobbit()]), flush(removeSecond), rollback()))
 		store._flushHistory()
 
 		expect(added(listener)).toEqual([])
@@ -758,7 +764,8 @@ describe('listeners: flushing inside an open operation (H)', () => {
 	it('[H5] a late listener removed by another listener during the flush is not called', () => {
 		const late = vi.fn()
 		let removeLate = () => {}
-		store.listen(() => removeLate())
+		const remove = vi.fn(() => removeLate())
+		store.listen(remove)
 
 		transact(() => {
 			store.put([tolkein()])
@@ -767,6 +774,7 @@ describe('listeners: flushing inside an open operation (H)', () => {
 		})
 		store._flushHistory()
 
+		expect(remove).toHaveBeenCalledTimes(1)
 		expect(late).not.toHaveBeenCalled()
 	})
 })

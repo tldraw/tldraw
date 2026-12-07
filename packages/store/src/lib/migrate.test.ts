@@ -182,7 +182,9 @@ describe('migration authoring (M)', () => {
 		expect(
 			migration.filter?.({ id: 'shape-2', typeName: 'shape', shapeType: 'circle' } as any)
 		).toBe(false)
-		expect(migration.filter?.({ id: 'user-1', typeName: 'user' } as any)).toBe(false)
+		expect(
+			migration.filter?.({ id: 'user-1', typeName: 'user', shapeType: 'rectangle' } as any)
+		).toBe(false)
 	})
 })
 
@@ -320,6 +322,7 @@ describe('sortMigrations (MS)', () => {
 			m('app/1'),
 		])
 
+		expect([...sorted].sort()).toEqual(['app/1', 'app/2', 'lib/1', 'lib/2', 'plugin/1'])
 		expect(sorted.indexOf('app/1')).toBeLessThan(sorted.indexOf('app/2'))
 		expect(sorted.indexOf('lib/1')).toBeLessThan(sorted.indexOf('lib/2'))
 		expect(sorted.indexOf('app/1')).toBeLessThan(sorted.indexOf('lib/1'))
@@ -327,14 +330,14 @@ describe('sortMigrations (MS)', () => {
 		expect(sorted.indexOf('lib/1')).toBeLessThan(sorted.indexOf('plugin/1'))
 	})
 
-	it('[MS3] schedules dependents close to their dependencies', () => {
+	it('[MS3] finishes the dependent bar sequence before the independent foo/2', () => {
 		// bar/3 depends on foo/1 — the bar sequence runs immediately after foo/1
 		expect(
 			sort([m('foo/2'), m('bar/3', { dependsOn: ['foo/1'] }), m('foo/1'), m('bar/1'), m('bar/2')])
 		).toEqual(['foo/1', 'bar/1', 'bar/2', 'bar/3', 'foo/2'])
 	})
 
-	it('[MS3] minimizes total distance for multiple explicit dependencies', () => {
+	it('[MS3] runs both dependents of foo/1 before continuing with foo/2', () => {
 		expect(
 			sort([
 				m('foo/2'),

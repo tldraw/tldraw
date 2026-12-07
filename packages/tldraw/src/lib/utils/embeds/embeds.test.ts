@@ -72,6 +72,9 @@ describe('getCorrectedEmbedSize', () => {
 
 	test('returns null when the resolved ratio already matches (within epsilon)', () => {
 		expect(getCorrectedEmbedSize({ w: 640, h: 360, resolvedRatio: 640 / 360 })).toBeNull()
+		expect(getCorrectedEmbedSize({ w: 640, h: 360, resolvedRatio: 640 / 360 + 0.0005 })).toBeNull()
+		const corrected = getCorrectedEmbedSize({ w: 640, h: 360, resolvedRatio: 640 / 360 + 0.002 })!
+		expect(corrected.w / corrected.h).toBeCloseTo(640 / 360 + 0.002, 6)
 	})
 
 	test('applies a new ratio regardless of the current ratio (e.g. after a url change)', () => {
@@ -864,15 +867,13 @@ for (const testDef of MATCH_EMBED_TEST_URLS) {
 			expect(result).toBeUndefined()
 		}
 	})
-
-	test(`getEmbedInfo("${testDef.embedUrl}")`, () => {
-		const result = matchEmbedUrl(DEFAULT_EMBED_DEFINITIONS, testDef.embedUrl)
-		if (testDef.match) {
-			expect(result).toBeDefined()
-			expect(result?.definition.type).toBe(testDef.output.type)
-			expect(result?.url).toBe(testDef.output.url)
-		} else {
-			expect(result).toBeUndefined()
-		}
-	})
 }
+
+test('getEmbedInfo recovers the watch URL and start time from a YouTube embed', () => {
+	const embedUrl = 'https://www.youtube.com/embed/u1016UnJIgA?start=16'
+	expect(getEmbedInfo(DEFAULT_EMBED_DEFINITIONS, embedUrl, TEST_EMBED_CONFIG)).toMatchObject({
+		definition: { type: 'youtube' },
+		url: 'https://www.youtube.com/watch?v=u1016UnJIgA&t=16',
+		embedUrl,
+	})
+})

@@ -25,7 +25,14 @@ it('zooms to fit selection when already at 100%', () => {
 	editor.setSelectedShapes([ids.box1, ids.box2])
 	editor.zoomToSelection()
 	// Should now be zoomed to fit the selection bounds (greater than 100% for small selection)
-	expect(editor.getZoomLevel()).toBeGreaterThan(1)
+	const bounds = editor.getSelectionPageBounds()!
+	const viewport = editor.getViewportScreenBounds()
+	const padding = editor.options.zoomToFitPadding
+	expect(editor.getZoomLevel()).toBeCloseTo(
+		Math.min((viewport.w - padding) / bounds.w, (viewport.h - padding) / bounds.h)
+	)
+	expect(editor.getViewportPageBounds().center).toCloselyMatchObject(bounds.center)
+	expect(editor.getViewportPageBounds().contains(bounds)).toBe(true)
 })
 
 it('does not zoom past max', () => {
@@ -52,7 +59,7 @@ it('does not zoom to selection when camera is frozen', () => {
 	expect(editor.getCamera()).toMatchObject(cameraBefore)
 })
 
-it('is ignored by undo/redo', () => {
+it('undo preserves the resulting camera', () => {
 	editor.markHistoryStoppingPoint()
 	editor.setSelectedShapes([ids.box1, ids.box2])
 	editor.zoomToSelection()

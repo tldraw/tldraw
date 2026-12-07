@@ -100,7 +100,7 @@ describe('Maximum shapes behavior', () => {
 				})
 			})
 
-			it('should properly handle cancellation during pointing state', () => {
+			it('cancelling from note idle at capacity switches to select', () => {
 				// With the fix, the note tool immediately cancels when max shapes reached,
 				// so we test cancellation when the tool is in idle state
 				editor.setCurrentTool('note')
@@ -115,7 +115,7 @@ describe('Maximum shapes behavior', () => {
 				editor.expectToBeIn('select.idle')
 			})
 
-			it('should properly handle interruption during pointing state', () => {
+			it('interrupting note idle at capacity leaves the note tool idle', () => {
 				// With the fix, the note tool immediately cancels when max shapes reached,
 				// so we test interruption when the tool is in idle state
 				editor.setCurrentTool('note')

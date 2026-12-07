@@ -59,6 +59,9 @@ test('sends metadata only after consent and removes the visitor ID on withdrawal
 	commonRoomService.trackCopyCode(event)
 	expect(fetch).toHaveBeenCalledTimes(1)
 	const body = JSON.parse(vi.mocked(fetch).mock.calls[0][1]!.body as string)
+	const visitorId = Cookies.get('tl_copy_visitor')
+	expect(visitorId).toMatch(/\S/)
+	expect(body.visitor_id).toBe(visitorId)
 	expect(body).toMatchObject({
 		event_id: event.event_id,
 		event: 'click_copy_code',

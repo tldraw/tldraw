@@ -217,10 +217,10 @@ describe('When translating the arrow', () => {
 })
 
 describe('Other cases when arrow are moved', () => {
-	it('nudge', () => {
+	it('nudging the arrow alone makes both retained bindings precise', () => {
 		editor.select(ids.arrow1, ids.box2)
 
-		// When box one is not selected, unbinds box1 and keeps binding to box2
+		// Moving the arrow with box2 keeps both bindings imprecise.
 		editor.nudgeShapes(editor.getSelectedShapeIds(), { x: 0, y: -1 })
 		expect(bindings()).toMatchObject({
 			start: { toId: ids.box1, props: { isPrecise: false } },
@@ -237,10 +237,10 @@ describe('Other cases when arrow are moved', () => {
 		})
 	})
 
-	it('align', () => {
+	it('aligning to the top makes the start binding precise and detaches the end', () => {
 		editor.createShapes([{ id: ids.box3, type: 'geo', x: 500, y: 300, props: { w: 100, h: 100 } }])
 
-		// When box one is not selected, unbinds box1 and keeps binding to box2
+		// Moving the arrow with box2 keeps both bindings imprecise.
 		editor.select(ids.arrow1, ids.box2, ids.box3)
 		editor.alignShapes(editor.getSelectedShapeIds(), 'right')
 		vi.advanceTimersByTime(1000)
@@ -261,13 +261,13 @@ describe('Other cases when arrow are moved', () => {
 		})
 	})
 
-	it('distribute', () => {
+	it('distribution preserves bindings until the arrow moves away from its targets', () => {
 		editor.createShapes([
 			{ id: ids.box3, type: 'geo', x: 0, y: 300, props: { w: 100, h: 100 } },
 			{ id: ids.box4, type: 'geo', x: 0, y: 600, props: { w: 100, h: 100 } },
 		])
 
-		// When box one is not selected, unbinds box1 and keeps binding to box2
+		// Moving the arrow with box2 keeps both bindings imprecise.
 		editor.select(ids.arrow1, ids.box2, ids.box3)
 		editor.distributeShapes(editor.getSelectedShapeIds(), 'horizontal')
 		vi.advanceTimersByTime(1000)
@@ -1036,7 +1036,7 @@ describe('Arrow terminal positioning bug fix', () => {
 		},
 	}
 
-	it('should position straight arrow terminals on shape boundary, not text label boundary', () => {
+	it('keeps both terminals at their precise anchors inside the same labeled rectangle', () => {
 		// Create a geo shape with text label
 		editor.loadSnapshot(data as any)
 
@@ -1049,8 +1049,18 @@ describe('Arrow terminal positioning bug fix', () => {
 		})
 
 		const info = getArrowInfo(editor, arrow)
-		expect(info?.start.handle).toEqual(info?.start.point)
-		expect(info?.end.handle).toEqual(info?.end.point)
+		expect(info).toBeDefined()
+		const transform = editor.getShapePageTransform(arrow)
+		const rect = data.document.store['shape:1Hm61DGAsY0uqEO-kt75l']
+		for (const terminal of ['start', 'end'] as const) {
+			const binding = getArrowBindings(editor, arrow)[terminal]!
+			const anchor = binding.props.normalizedAnchor
+			expect(transform.applyToPoint(info![terminal].point)).toCloselyMatchObject({
+				x: rect.x + anchor.x * rect.props.w,
+				y: rect.y + anchor.y * rect.props.h,
+			})
+			expect(info![terminal].handle).toEqual(info![terminal].point)
+		}
 	})
 })
 

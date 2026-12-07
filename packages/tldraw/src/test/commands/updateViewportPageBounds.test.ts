@@ -15,7 +15,7 @@ beforeEach(() => {
 })
 
 describe('When resizing', () => {
-	it('sets the viewport bounds with Editor.resize', () => {
+	it('setScreenBounds updates viewport screen bounds', () => {
 		editor.setScreenBounds({ x: 100, y: 200, w: 700, h: 600 })
 		expect(editor.getViewportScreenBounds()).toMatchObject({
 			x: 100,
@@ -38,7 +38,7 @@ describe('When resizing', () => {
 		})
 	})
 
-	it('clamps bounds to minimim h/w of 1,1', () => {
+	it('clamps both viewport dimensions to at least 1', () => {
 		editor.setScreenBounds({ x: -100, y: -200, w: -700, h: 0 })
 		expect(editor.getViewportScreenBounds()).toMatchObject({
 			x: -100,

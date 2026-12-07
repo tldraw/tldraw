@@ -79,6 +79,11 @@ describe('copy identity snapshot', () => {
 
 describe('PostHog consent transitions', () => {
 	test('starts cookieless capture when a new visitor rejects cookies', () => {
+		posthogService.initialize()
+		expect(posthog.init).toHaveBeenCalledWith(
+			expect.any(String),
+			expect.objectContaining({ cookieless_mode: 'on_reject' })
+		)
 		posthogService.disable('opted-out')
 		expect(posthog.opt_out_capturing).toHaveBeenCalledOnce()
 		expect(posthog.setPersonProperties).not.toHaveBeenCalled()
@@ -90,9 +95,15 @@ describe('PostHog consent transitions', () => {
 		expect(posthog.opt_out_capturing).not.toHaveBeenCalled()
 	})
 
-	test('does not identify a visitor without consent', () => {
+	test('identifies an account only after consent', () => {
 		posthogService.identify('account-123', { email: 'jane@example.com' })
 		expect(posthog.identify).not.toHaveBeenCalled()
+		posthogService.enable()
+		posthogService.identify('account-123', { email: 'jane@example.com' })
+		expect(posthog.identify).toHaveBeenCalledWith('account-123', {
+			email: 'jane@example.com',
+			analytics_consent: true,
+		})
 	})
 })
 
@@ -140,7 +151,7 @@ test.each([undefined, 'jane@example.com', 'invalid'])(
 		expect(posthog.identify).not.toHaveBeenCalled()
 	}
 )
-test('preserves an existing account identity when a form email differs', () => {
+test('does not replace a different signed-in user ID with the prospect ID', () => {
 	posthogService.enable()
 	vi.mocked(posthog.get_property).mockReturnValue('account-123')
 	posthogService.trackFormSubmission(submission)

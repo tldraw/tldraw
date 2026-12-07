@@ -26,7 +26,7 @@ describe('hasOwnProperty', () => {
 })
 
 describe('objectMapKeys', () => {
-	it('should return typed keys preserving order', () => {
+	it('returns keys in insertion order', () => {
 		const obj = { z: 1, a: 2, m: 3 }
 		const keys = objectMapKeys(obj)
 		expect(keys).toEqual(['z', 'a', 'm'])
@@ -34,7 +34,7 @@ describe('objectMapKeys', () => {
 })
 
 describe('objectMapValues', () => {
-	it('should return typed values preserving order', () => {
+	it('returns values in key order', () => {
 		const obj = { first: 'a', second: 'b', third: 'c' }
 		const values = objectMapValues(obj)
 		expect(values).toEqual(['a', 'b', 'c'])
@@ -42,7 +42,7 @@ describe('objectMapValues', () => {
 })
 
 describe('objectMapEntries', () => {
-	it('should return typed entries preserving order', () => {
+	it('returns key-value pairs in insertion order', () => {
 		const obj = { z: 1, a: 2 }
 		const entries = objectMapEntries(obj)
 		expect(entries).toEqual([
@@ -78,7 +78,7 @@ describe('objectMapEntriesIterable', () => {
 })
 
 describe('objectMapFromEntries', () => {
-	it('should create typed object from entries', () => {
+	it('reconstructs an object from entries', () => {
 		const entries: Array<['name' | 'age', string | number]> = [
 			['name', 'Alice'],
 			['age', 30],

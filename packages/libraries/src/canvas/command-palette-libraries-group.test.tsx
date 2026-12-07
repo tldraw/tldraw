@@ -30,7 +30,10 @@ async function makeSource({ readOnly = false } = {}) {
 	const shapeId = createShapeId()
 	editor.createShape({ id: shapeId, type: 'geo' })
 	const content = editor.getContentFromCurrentPage([shapeId])!
-	editor.deleteShape(shapeId)
+	const starId = createShapeId()
+	editor.createShape({ id: starId, type: 'geo', props: { geo: 'star' } })
+	const star = editor.getContentFromCurrentPage([starId])!
+	editor.deleteShapes([shapeId, starId])
 	let seeding = true
 	const source = new InMemoryLibrarySource({
 		id: 'test',
@@ -42,7 +45,7 @@ async function makeSource({ readOnly = false } = {}) {
 	await add(shapes.id, 'Box')
 	await add(shapes.id, 'Big box')
 	await add(shapes.id, 'Circle')
-	await add(icons.id, 'Star')
+	await source.addItem(icons.id, { name: 'Star', content: { formatVersion: 1, content: star } })
 	await add(icons.id, 'Heart')
 	seeding = false
 	return source
@@ -253,7 +256,7 @@ describe('CommandPaletteLibrariesGroup', () => {
 		await act(async () => row.click())
 
 		expect(editor.getCurrentPageShapes()).toHaveLength(1)
-		expect(editor.getSelectedShapeIds()).toHaveLength(1)
+		expect(editor.getSelectedShapes()).toMatchObject([{ type: 'geo', props: { geo: 'star' } }])
 		expect(onUiEvent).toHaveBeenCalledWith('place-library-item', {
 			source: 'command-palette',
 			method: 'click',

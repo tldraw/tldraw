@@ -224,6 +224,10 @@ describe(HistoryManager, () => {
 		expect(editor.getCount()).toBe(5)
 
 		expect(editor.history.getNumUndos()).toBe(3)
+		editor.history.undo()
+		expect(editor.getCount()).toBe(1)
+		editor.history.redo()
+		expect(editor.getCount()).toBe(5)
 	})
 	it('allows ignore commands that do not affect the stack', () => {
 		editor.increment()
@@ -465,7 +469,7 @@ describe('history options', () => {
 		expect(getState()).toMatchObject({ a: 3, b: 2 })
 	})
 
-	it('squashToMark works', () => {
+	it('squashes changes across marks into one reversible step', () => {
 		manager._mark('a')
 		setA(1)
 		manager._mark('b')
@@ -515,25 +519,12 @@ describe('HistoryManager constructor and lifecycle', () => {
 		store.put([testSchema.types.test.create({ id: ids.a, value: 0 })])
 	})
 
-	it('should initialize with store reference', () => {
+	it('stops recording store changes after disposal', () => {
 		const manager = new HistoryManager({ store })
-		expect(manager).toBeDefined()
+		manager.dispose()
+		store.update(ids.a, (s) => ({ ...s, value: 1 }))
+		expect(store.get(ids.a)?.value).toBe(1)
 		expect(manager.getNumUndos()).toBe(0)
-		expect(manager.getNumRedos()).toBe(0)
-	})
-
-	it('should initialize with optional annotateError callback', () => {
-		const mockAnnotateError = vi.fn()
-		const manager = new HistoryManager({ store, annotateError: mockAnnotateError })
-		expect(manager).toBeDefined()
-	})
-
-	it('should properly dispose and cleanup', () => {
-		const manager = new HistoryManager({ store })
-		expect(typeof manager.dispose).toBe('function')
-
-		// Should not throw when disposing
-		expect(() => manager.dispose()).not.toThrow()
 	})
 
 	it('should handle errors in batch operations with annotateError', () => {
@@ -677,9 +668,10 @@ describe('HistoryManager getters and utilities', () => {
 			manager._mark('second-mark')
 			store.update(ids.a, (s) => ({ ...s, value: 2 }))
 
-			// After undo, marks should still be findable in the undo stack
+			manager.undo()
+			expect(store.get(ids.a)?.value).toBe(1)
 			expect(manager.getMarkIdMatching('initial')).toBe('initial-mark')
-			expect(manager.getMarkIdMatching('second')).toBe('second-mark')
+			expect(manager.getMarkIdMatching('second')).toBeNull()
 		})
 	})
 
@@ -689,6 +681,8 @@ describe('HistoryManager getters and utilities', () => {
 			manager._mark('test-mark')
 			store.update(ids.a, (s) => ({ ...s, value: 2 }))
 
+			manager.undo()
+			expect(manager.getNumRedos()).toBeGreaterThan(0)
 			expect(manager.getNumUndos()).toBeGreaterThan(0)
 
 			manager.clear()
@@ -723,14 +717,17 @@ describe('HistoryManager getters and utilities', () => {
 			manager._mark('test-mark')
 			store.update(ids.a, (s) => ({ ...s, value: 2 }))
 
-			const debug = manager.debug()
-
-			expect(debug).toHaveProperty('undos')
-			expect(debug).toHaveProperty('redos')
-			expect(debug).toHaveProperty('pendingDiff')
-			expect(debug).toHaveProperty('state')
-			expect(Array.isArray(debug.undos)).toBe(true)
-			expect(Array.isArray(debug.redos)).toBe(true)
+			expect(manager.debug()).toMatchObject({
+				undos: [
+					{ type: 'stop', id: 'test-mark' },
+					{ type: 'diff', diff: { updated: { [ids.a]: [{ value: 0 }, { value: 1 }] } } },
+				],
+				redos: [],
+				pendingDiff: {
+					isEmpty: false,
+					diff: { updated: { [ids.a]: [{ value: 1 }, { value: 2 }] } },
+				},
+			})
 		})
 
 		it('should show correct state information', () => {
@@ -742,8 +739,14 @@ describe('HistoryManager getters and utilities', () => {
 			store.update(ids.a, (s) => ({ ...s, value: 1 }))
 			manager.undo()
 
-			const debug = manager.debug()
-			expect(debug.redos.length).toBeGreaterThan(0)
+			const { redos } = manager.debug()
+			expect(redos).toMatchObject([
+				{ type: 'diff', diff: { updated: { [ids.a]: [{ value: 0 }, { value: 1 }] } } },
+			])
+			expect(store.get(ids.a)?.value).toBe(0)
+			manager.redo()
+			expect(manager.debug()).toMatchObject({ undos: redos, redos: [] })
+			expect(store.get(ids.a)?.value).toBe(1)
 		})
 	})
 })
@@ -775,18 +778,28 @@ describe('HistoryManager error scenarios and edge cases', () => {
 		it('should handle empty stack when squashing', () => {
 			const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
 
-			manager.squashToMark('non-existent')
-
-			expect(consoleSpy).toHaveBeenCalled()
-			consoleSpy.mockRestore()
+			try {
+				manager.squashToMark('non-existent')
+				expect(consoleSpy).toHaveBeenCalledWith(
+					'Could not find mark to squash to: ',
+					'non-existent'
+				)
+				expect(manager.debug()).toMatchObject({
+					undos: [],
+					redos: [],
+					pendingDiff: { isEmpty: true },
+				})
+			} finally {
+				consoleSpy.mockRestore()
+			}
 		})
 
 		it('should return early when no changes to squash', () => {
 			manager._mark('test-mark')
 
-			// No operations between marks
-			const result = manager.squashToMark('test-mark')
-			expect(result).toBe(manager) // Should return manager instance
+			const before = structuredClone(manager.debug())
+			expect(manager.squashToMark('test-mark')).toBe(manager)
+			expect(manager.debug()).toEqual(before)
 		})
 	})
 
@@ -859,35 +872,35 @@ describe('HistoryManager error scenarios and edge cases', () => {
 
 			expect(callCount).toBe(2)
 			expect(store.get(ids.a)!.value).toBe(2)
+			manager.undo()
+			expect(store.get(ids.a)?.value).toBe(0)
+			expect(manager.getNumUndos()).toBe(0)
 		})
 
-		it('should maintain batch state correctly during errors', () => {
-			const mockAnnotateError = vi.fn()
-			const errorManager = new HistoryManager({ store, annotateError: mockAnnotateError })
-
-			try {
-				errorManager.batch(() => {
+		it('records an undoable batch after another batch throws', () => {
+			expect(() =>
+				manager.batch(() => {
 					store.update(ids.a, (s) => ({ ...s, value: 1 }))
 					throw new Error('Test error')
 				})
-			} catch (_e) {
-				// Expected to throw
-			}
-
-			// Should be able to perform normal operations after error
-			expect(() => {
-				errorManager.batch(() => {
-					store.update(ids.a, (s) => ({ ...s, value: 2 }))
-				})
-			}).not.toThrow()
+			).toThrow('Test error')
+			const before = store.get(ids.a)?.value
+			manager._mark('after-error')
+			manager.batch(() => {
+				store.update(ids.a, (s) => ({ ...s, value: 2 }))
+			})
+			expect(store.get(ids.a)?.value).toBe(2)
+			manager.undo()
+			expect(store.get(ids.a)?.value).toBe(before)
 		})
 
-		it('should handle batch with undefined history option', () => {
-			expect(() => {
-				manager.batch(() => {
-					store.update(ids.a, (s) => ({ ...s, value: 1 }))
-				}, undefined)
-			}).not.toThrow()
+		it('records an undoable write with undefined batch options', () => {
+			manager.batch(() => {
+				store.update(ids.a, (s) => ({ ...s, value: 1 }))
+			}, undefined)
+			expect(store.get(ids.a)?.value).toBe(1)
+			manager.undo()
+			expect(store.get(ids.a)?.value).toBe(0)
 		})
 	})
 
@@ -899,17 +912,10 @@ describe('HistoryManager error scenarios and edge cases', () => {
 				if (i % 3 === 0) manager._mark(`mark-${i}`)
 			}
 
-			const undoCount = manager.getNumUndos()
-			expect(undoCount).toBeGreaterThan(3)
-
-			// Undo some operations
-			const undosToPerform = 3
-			for (let i = 0; i < undosToPerform; i++) {
+			for (const expected of [9, 6, 3]) {
 				manager.undo()
+				expect(store.get(ids.a)?.value).toBe(expected)
 			}
-
-			// Due to marks, the redo count might be different
-			expect(manager.getNumRedos()).toBeGreaterThan(0)
 		})
 
 		it('should handle alternating undo/redo operations', () => {
@@ -917,13 +923,12 @@ describe('HistoryManager error scenarios and edge cases', () => {
 				store.update(ids.a, (s) => ({ ...s, value: i }))
 			}
 
-			// Alternate undo/redo
 			for (let i = 0; i < 5; i++) {
 				manager.undo()
+				expect(store.get(ids.a)?.value).toBe(0)
 				manager.redo()
+				expect(store.get(ids.a)?.value).toBe(10)
 			}
-
-			expect(store.get(ids.a)!.value).toBe(10)
 		})
 	})
 

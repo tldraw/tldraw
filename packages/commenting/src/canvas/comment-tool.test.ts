@@ -211,7 +211,7 @@ describe('commentToolOverrides', () => {
 		expect(pendingComment.get(editor)?.point).toEqual({ x: 400, y: 300 })
 	})
 
-	it('only enters the tool from other sources', () => {
+	it('enters comment.idle without a draft from quick actions', () => {
 		getCommentTool().onSelect('quick-actions')
 		expect(editor.isIn('comment.idle')).toBe(true)
 		expect(pendingComment.get(editor)).toBeNull()

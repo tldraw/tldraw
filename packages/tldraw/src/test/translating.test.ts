@@ -275,7 +275,7 @@ describe('When cloning...', () => {
 		expect(editor.getShape(newShape.id)).toBeUndefined() // And the new node should be gone!
 	})
 
-	it('clones multiple single shape and restores when stopping cloning', () => {
+	it('clones multiple shapes and restores originals when Alt is released', () => {
 		editor.select(ids.box1, ids.box2).pointerDown(50, 50, ids.box1).pointerMove(50, 40) // [0, -10]
 		expect(editor.getCurrentPageShapeIds().size).toBe(3)
 		editor.expectShapeToMatch({ id: ids.box1, x: 10, y: 0 }) // Translated A...
@@ -590,7 +590,7 @@ describe('snapping with single shapes', () => {
 		expect(getNumSnapPoints(editor.snaps.getIndicators()![0])).toBe(4)
 	})
 
-	it('shows all the horizonal lines + points where the bounding boxes align', () => {
+	it('shows three horizontal guides with two center points and four points on each edge', () => {
 		// x─────x────────────────────x─────x
 		// ┌─────┐                    ┌─────┐
 		// │  x──┼────────────────────┼──x  │
@@ -656,6 +656,10 @@ describe('snapping with single shapes', () => {
 
 		editor.pointerMove(5, 5, { ctrlKey: true })
 		expect(editor.snaps.getIndicators()!.length).toBe(0)
+		expect(editor.getShapePageBounds(ids.box2)).toMatchObject({ x: 0, y: 0 })
+		editor.updateShape({ id: ids.box1, type: 'geo', x: 1, y: 0 })
+		editor.pointerMove(6, 5, { ctrlKey: true })
+		expect(editor.snaps.getIndicators().length).toBeGreaterThan(0)
 	})
 
 	it('does not snap on the Y axis if the shift key is pressed', () => {
@@ -756,7 +760,7 @@ describe('snapping with multiple shapes', () => {
 		])
 	})
 
-	it("will not snap to inidivual shape's edges", () => {
+	it('ignores internal edges of a multi-shape selection when snapping', () => {
 		// 0      100    200    300
 		//               ┌──────┐      ┌──────┐
 		//               │  A   │      │  B   │
@@ -1707,6 +1711,10 @@ describe('translating a shape with a bound shape', () => {
 		editor.pointerDown(50, 50, ids.box1).pointerMove(84, 110, { ctrlKey: true })
 
 		expect(editor.snaps.getIndicators().length).toBe(0)
+		expect(editor.getShapePageBounds(ids.box1)).toMatchObject({ x: 34, y: 60 })
+		editor.pointerMove(84, 52, { ctrlKey: true })
+		expect(editor.snaps.getIndicators().length).toBeGreaterThan(0)
+		expect(editor.getShapePageBounds(ids.box1)!.y).toBeCloseTo(0)
 	})
 
 	it('should preserve arrow bindings', () => {
@@ -1988,7 +1996,7 @@ it('clones a single shape simply', () => {
 })
 
 describe('Moving the camera while panning', () => {
-	it('moves things while dragging', () => {
+	it('moves the dragged box another (10, 10) on each wheel pan', () => {
 		editor.createShape({
 			type: 'geo',
 			id: ids.box1,
@@ -2280,54 +2288,6 @@ describe('cancelling a translate operation', () => {
 	})
 
 	it('handles legacy creating:{shapeId} marks created with editor.mark', () => {
-		const shapeId = createShapeId()
-
-		editor
-			.createShape({
-				id: shapeId,
-				type: 'geo',
-				x: 0,
-				y: 0,
-				props: {
-					w: 100,
-					h: 100,
-				},
-			})
-			.select(shapeId)
-		const shape = editor.getOnlySelectedShape()!
-		editor.markHistoryStoppingPoint(`before`)
-		editor.updateShape({ ...shape, meta: { a: 'before' } })
-		editor.markHistoryStoppingPoint(`creating:${shapeId}`)
-		editor.updateShape({ ...shape, meta: { a: 'creating' } })
-		editor.markHistoryStoppingPoint(`after`)
-		editor.updateShape({ ...shape, meta: { a: 'after' } })
-		editor.pointerMove(0, 0)
-		editor.setCurrentTool('select.translating', {
-			type: 'pointer',
-			button: 0, // left mouse button
-			altKey: false,
-			ctrlKey: false,
-			metaKey: false,
-			accelKey: false,
-			isPen: false,
-			name: 'pointer_move',
-			point: { x: 0, y: 0 },
-			pointerId: 0,
-			shape: editor.getShape(shapeId)!,
-			shiftKey: false,
-			target: 'shape',
-			isCreating: true,
-		} satisfies TranslatingInfo)
-		expect(editor.getShapePageBounds(shapeId)?.center).toMatchObject({ x: 50, y: 50 })
-		editor.expectToBeIn('select.translating')
-		editor.pointerMove(100, 100)
-		expect(editor.getShapePageBounds(shapeId)?.center).toMatchObject({ x: 150, y: 150 })
-		expect(editor.getShape(shapeId)?.meta).toMatchObject({ a: 'after' })
-		editor.cancel()
-		expect(editor.getShape(shapeId)?.meta).toMatchObject({ a: 'before' })
-	})
-
-	it('handles legacy creating:{shapeId} marks created with editor.markHistoryStoppingPoint', () => {
 		const shapeId = createShapeId()
 
 		editor

@@ -2,6 +2,7 @@ import { TLDOCUMENT_ID, TLRecord } from '@tldraw/tlschema'
 import { describe, expect, it } from 'vitest'
 import {
 	contractRecords,
+	contractSchema,
 	makeContractSnapshot,
 	makePage,
 	registerStorageContractTests,
@@ -113,15 +114,22 @@ describe('InMemorySyncStorage', () => {
 				snapshot: makeContractSnapshot(contractRecords),
 			})
 			const page = makePage('mutable')
+			expect(Object.isFrozen(page)).toBe(false)
 			storage.transaction((txn) => txn.set(page.id, page))
-			expect(Object.isFrozen(storage.documents.get(page.id)?.state)).toBe(true)
+			const stored = storage.documents.get(page.id)?.state
+			expect(stored).toEqual(page)
+			expect(Object.isFrozen(stored)).toBe(true)
 		})
 
 		it('[IM4] freezes records loaded from the constructor snapshot', () => {
+			const records = structuredClone(contractRecords)
+			expect(Object.isFrozen(records[0])).toBe(false)
 			const storage = new InMemorySyncStorage<TLRecord>({
-				snapshot: makeContractSnapshot(contractRecords),
+				snapshot: makeContractSnapshot(records),
 			})
-			expect(Object.isFrozen(storage.documents.get(TLDOCUMENT_ID)?.state)).toBe(true)
+			const stored = storage.documents.get(TLDOCUMENT_ID)?.state
+			expect(stored).toEqual(records[0])
+			expect(Object.isFrozen(stored)).toBe(true)
 		})
 	})
 
@@ -130,9 +138,11 @@ describe('InMemorySyncStorage', () => {
 			const snapshot = makeContractSnapshot(contractRecords) as any
 			delete snapshot.schema
 			const storage = new InMemorySyncStorage<TLRecord>({ snapshot })
-			// the earliest serialized schema pins every sequence to version 0
-			const schema = storage.schema.get() as any
-			expect(Object.values(schema.sequences).every((v) => v === 0)).toBe(true)
+			const sequences = Object.keys(contractSchema.serialize().sequences)
+			expect(storage.schema.get()).toEqual({
+				schemaVersion: 2,
+				sequences: Object.fromEntries(sequences.map((id) => [id, 0])),
+			})
 		})
 	})
 

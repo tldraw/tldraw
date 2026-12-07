@@ -107,7 +107,9 @@ describe('Store: reading and writing (S)', () => {
 	it('[S1] records read from the store are frozen in dev/test builds', () => {
 		const author = Author.create({ name: 'J.R.R Tolkein' })
 		store.put([author])
-		expect(Object.isFrozen(store.get(author.id))).toBe(true)
+		const stored = store.get(author.id)
+		expect(stored).toEqual(author)
+		expect(Object.isFrozen(stored)).toBe(true)
 	})
 
 	it('[S2] put creates records and get/has read them', () => {
@@ -411,11 +413,12 @@ describe('Store: serialization and snapshots (S)', () => {
 		})
 		const existing = Book.create({ title: 'Keep me', author: Author.createId('x') })
 		store2.put([existing])
+		const before = store2.getStoreSnapshot()
 
 		expect(() => {
 			store2.loadStoreSnapshot(snapshot as any)
 		}).toThrow('Missing definition for record type author')
-		expect(store2.get(existing.id)).toEqual(existing)
+		expect(store2.getStoreSnapshot()).toEqual(before)
 		store2.dispose()
 	})
 
@@ -699,25 +702,29 @@ describe('computed caches (CC)', () => {
 		const book = Book.create({ title: 'The Hobbit', author: Author.createId('tolkien') })
 		store.put([book])
 		const first = cache.get(book.id)
+		expect(first).toEqual({ words: ['The', 'Hobbit'] })
 
 		// the record changed, but the derived result is "equal" -> same object back
 		store.update(book.id, (b) => ({ ...b, numPages: 999 }) as Book)
 		expect(cache.get(book.id)).toBe(first)
+		store.update(book.id, (b) => ({ ...b, title: 'Another Title' }))
+		expect(cache.get(book.id)).toEqual({ words: ['Another', 'Title'] })
 	})
 
-	it('[CC4] the standalone createComputedCache keys caches per context object', () => {
-		const derive = vi.fn((context: Store<LibraryType>, book: Book) => `${book.title}-${context.id}`)
+	it('[CC4] caches independently for two contexts sharing the same store', () => {
+		const derive = vi.fn(
+			(context: { store: Store<LibraryType>; label: string }, book: Book) =>
+				context.label + book.title
+		)
 		const cache = createComputedCache('standalone', derive)
-
-		const store2 = new Store({ props: {}, schema: schema() })
 		const book = Book.create({ title: 'The Hobbit', author: Author.createId('tolkien') })
 		store.put([book])
-		store2.put([book])
-
-		expect(cache.get(store, book.id)).toBe(`The Hobbit-${store.id}`)
-		expect(cache.get(store2, book.id)).toBe(`The Hobbit-${store2.id}`)
+		const a = { store, label: 'A ' }
+		const b = { store, label: 'B ' }
+		expect(cache.get(a, book.id)).toBe('A The Hobbit')
+		expect(cache.get(b, book.id)).toBe('B The Hobbit')
+		expect(cache.get(a, book.id)).toBe('A The Hobbit')
 		expect(derive).toHaveBeenCalledTimes(2)
-		store2.dispose()
 	})
 
 	it('[CC4] the standalone cache accepts objects containing a store', () => {
@@ -771,7 +778,8 @@ describe('integrity (IC)', () => {
 	})
 
 	it('[IC1] the integrity checker runs after mergeRemoteChanges', () => {
-		const integrityChecker = vi.fn()
+		const author = Author.create({ name: 'J.R.R. Tolkien' })
+		const integrityChecker = vi.fn(() => store.get(author.id))
 		const integritySchema = StoreSchema.create<LibraryType>(
 			{ book: Book, author: Author, visit: Visit, cursor: Cursor },
 			{ createIntegrityChecker: (() => integrityChecker) as any }
@@ -779,10 +787,10 @@ describe('integrity (IC)', () => {
 		const store = new Store({ props: {}, schema: integritySchema })
 
 		store.mergeRemoteChanges(() => {
-			store.put([Author.create({ name: 'J.R.R Tolkein' })])
+			store.put([author])
 		})
 
-		expect(integrityChecker).toHaveBeenCalled()
+		expect(integrityChecker).toHaveReturnedWith(author)
 		store.dispose()
 	})
 

@@ -49,7 +49,7 @@ class GeoPinningFrameShapeUtil extends FrameShapeUtil {
 }
 
 describe('creating frames', () => {
-	it('can be done', () => {
+	it('creates a selected frame at the drag bounds', () => {
 		editor.setCurrentTool('frame')
 		editor.pointerDown(100, 100).pointerMove(200, 200).pointerUp(200, 200)
 		expect(editor.getOnlySelectedShape()?.type).toBe('frame')
@@ -314,7 +314,7 @@ describe('frame shapes', () => {
 		editor.undo()
 	})
 
-	it('can be reiszied from the center', () => {
+	it('resizes from the center to a 50 by 50 frame at (125, 125)', () => {
 		editor.setCurrentTool('frame')
 		editor.pointerDown(100, 100).pointerMove(200, 200).pointerUp(200, 200)
 		editor.resizeSelection({ scaleX: 0.5, scaleY: 0.5 }, 'bottom_right', { altKey: true })
@@ -392,22 +392,26 @@ describe('frame shapes', () => {
 
 	it('moves children when resizing a parent frame', () => {
 		const rectId: TLShapeId = createRect({ size: [20, 20], pos: [10, 10] })
-		dragCreateFrame({ down: [10, 10], move: [100, 100], up: [100, 100] })
+		const frameId = dragCreateFrame({ down: [0, 0], move: [100, 100], up: [100, 100] })
+		expect(editor.getShape(rectId)?.parentId).toBe(frameId)
+		expect(editor.getShapePageBounds(rectId)).toMatchObject({ x: 10, y: 10 })
 		editor.pointerDown(0, 0, { target: 'selection', handle: 'top_left' })
-		expect(editor.getShape(rectId)?.y).toBe(10)
-		editor.pointerMove(-50, -50)
-		editor.pointerUp(-50, -50)
-		expect(editor.getShape(rectId)?.y).toBe(10)
+
+		editor.pointerMoveBy(-50, -50).pointerUp()
+		expect(editor.getShapePageBounds(frameId)).toMatchObject({ x: -50, y: -50 })
+		expect(editor.getShapePageBounds(rectId)).toMatchObject({ x: -40, y: -40 })
 	})
 
 	it('does not move children when resizing with cmd key held down', () => {
 		const rectId: TLShapeId = createRect({ size: [20, 20], pos: [10, 10] })
-		dragCreateFrame({ down: [0, 0], move: [100, 100], up: [100, 100] })
+		const frameId = dragCreateFrame({ down: [0, 0], move: [100, 100], up: [100, 100] })
+		expect(editor.getShape(rectId)?.parentId).toBe(frameId)
+		expect(editor.getShapePageBounds(rectId)).toMatchObject({ x: 10, y: 10 })
 		editor.pointerDown(0, 0, { target: 'selection', handle: 'top_left' })
 		editor.keyDown('Control')
-		editor.pointerMove(-50, -50)
-		editor.pointerUp(-50, -50)
-		expect(editor.getShape(rectId)?.x).toBe(60)
+		editor.pointerMoveBy(-50, -50).pointerUp()
+		expect(editor.getShapePageBounds(frameId)).toMatchObject({ x: -50, y: -50 })
+		expect(editor.getShapePageBounds(rectId)).toMatchObject({ x: 10, y: 10 })
 	})
 
 	it('can have shapes dragged on top and back out', () => {
@@ -835,18 +839,12 @@ describe('frame shapes', () => {
 		expect(editor.getOnlySelectedShape()!.id).toBe(frameId)
 	})
 
-	it('can be selected with scribble brushing only if the drag starts outside the frame', () => {
-		editor.setCurrentTool('frame')
-		editor.pointerDown(100, 100).pointerMove(200, 200).pointerUp(200, 200)
-		editor.expectToBeIn('select.idle')
-
-		// select from inside the frame
-		editor.selectNone()
-		editor.setCurrentTool('select')
-		editor.pointerDown(150, 150).pointerMove(250, 250)
-		editor.expectToBeIn('select.brushing')
-
-		expect(editor.getSelectedShapeIds()).toHaveLength(0)
+	it.each([150, 50])('scribble brushing over a frame from x=%i selects only from outside', (x) => {
+		const id = dragCreateFrame({ down: [100, 100], move: [200, 200], up: [200, 200] })
+		editor.selectNone().keyDown('Alt').pointerDown(x, 150).pointerMove(250, 150)
+		editor.expectToBeIn('select.scribble_brushing')
+		expect(editor.getSelectedShapeIds()).toEqual(x === 50 ? [id] : [])
+		editor.pointerUp()
 	})
 
 	it('children of a frame will not be selected from outside of the frame', () => {
@@ -909,6 +907,7 @@ describe('frame shapes', () => {
 
 		// Check if the arrow's handles remain points
 		let arrow = editor.getOnlySelectedShape()! as TLArrowShape
+		expect(getArrowBindings(editor, arrow).end).toBeUndefined()
 		expect(arrow.props.start).toMatchObject({ x: 0, y: 0 })
 		expect(arrow.props.end).toMatchObject({ x: -125, y: -125 })
 
@@ -1238,8 +1237,6 @@ it('Drags into a frame', () => {
 	expect(editor.getShape(box1)!.parentId).toBe(frame.id)
 })
 
-it.todo('Skips dragging into a frame if accel key is held, maybe')
-
 it('Allows dragging grouped shapes into frames if every shape in the group is in the frame', () => {
 	editor.createShape({ type: 'frame', x: 100, y: 100, props: { w: 500, h: 500 } })
 	editor.createShape({ type: 'geo', x: 1000, y: 1000, props: { w: 100, h: 100 } })
@@ -1263,15 +1260,21 @@ describe('When deleting/removing a frame', () => {
 	it('deletes a frame and its children', () => {
 		const rectId: TLShapeId = createRect({ size: [20, 20], pos: [10, 10] })
 		const frameId = dragCreateFrame({ down: [0, 0], move: [100, 100], up: [100, 100] })
+		expect(editor.getShape(rectId)?.parentId).toBe(frameId)
 		editor.deleteShape(frameId)
+		expect(editor.getShape(frameId)).toBeUndefined()
 		expect(editor.getShape(rectId)).toBeUndefined()
 	})
+
 	it('removes a frame but not its children', () => {
 		const rectId: TLShapeId = createRect({ size: [20, 20], pos: [10, 10] })
-		const frameId = dragCreateFrame({ down: [10, 10], move: [100, 100], up: [100, 100] })
+		const frameId = dragCreateFrame({ down: [0, 0], move: [100, 100], up: [100, 100] })
+		expect(editor.getShape(rectId)?.parentId).toBe(frameId)
 		removeFrame(editor, [frameId])
-		expect(editor.getShape(rectId)).toBeDefined()
+		expect(editor.getShape(frameId)).toBeUndefined()
+		expect(editor.getShape(rectId)?.parentId).toBe(editor.getCurrentPageId())
 	})
+
 	it('reparents the children of a frame when removing it', () => {
 		const rectId: TLShapeId = createRect({ size: [20, 20], pos: [10, 10] })
 		const frame1Id = dragCreateFrame({ down: [10, 10], move: [100, 100], up: [100, 100] })
@@ -1465,7 +1468,7 @@ describe('Unparenting behavior', () => {
 		expect(editor.getShape(rect.id)!.parentId).toBe(editor.getCurrentPageId())
 	})
 
-	it("drops a shape onto other frames when it's rotated out of a frame", () => {
+	it('reparents a shape to the page on release after rotating it out of its frame', () => {
 		dragCreateFrame({ down: [0, 0], move: [100, 100], up: [100, 100] })
 		dragCreateRect({ down: [95, 10], move: [200, 20], up: [200, 20] })
 		const [frame, rect] = editor.getLastCreatedShapes(2)
@@ -1746,8 +1749,12 @@ it('avoids crash when dragging into descendant', () => {
 	expect(editor.getShape(frame2id)?.parentId).toBe(frame1id)
 
 	editor.select(frame1id)
-	editor.pointerDown(25, 25)
-	editor.pointerMove(30, 30)
+	editor.pointerDown(25, 25, frame1id).pointerMove(75, 25)
+	editor.expectToBeIn('select.translating')
+	vi.advanceTimersByTime(1000)
+	editor.pointerUp().expectToBeIn('select.idle')
+	expect(editor.getShape(frame1id)?.parentId).toBe(editor.getCurrentPageId())
+	expect(editor.getShape(frame2id)?.parentId).toBe(frame1id)
 })
 
 it('unparents a frame dragged out of its parent by a point over its own nested child', () => {
@@ -1850,7 +1857,7 @@ describe('When dragging groups or shapes within a group', () => {
 		expect(editor.getShape(group.id)?.parentId).toBe(editor.getCurrentPageId())
 	})
 
-	it('drops the whole group out if one one child is dragged out', () => {
+	it('moves the intact group to the page when one child is dragged outside', () => {
 		dragCreateFrame({ down: [0, 0], move: [100, 100], up: [100, 100] })
 		const frame = editor.getLastCreatedShape()
 
@@ -1961,7 +1968,7 @@ it('drops into the top-most frame, if there is one', () => {
 	expect(editor.getShape(rect)?.parentId).toBe(editor.getCurrentPageId())
 })
 
-it('does not get drop children of nested frame if they are occluded from the outer frame', () => {
+it('keeps occluded children parented to the nested frame', () => {
 	const frame1Id = dragCreateFrame({ down: [100, 100], move: [300, 300], up: [300, 300] })
 	const frame2Id = dragCreateFrame({ down: [150, 150], move: [290, 290], up: [290, 290] })
 

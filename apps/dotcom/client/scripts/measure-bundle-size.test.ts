@@ -169,7 +169,17 @@ describe('measureBundleSize', () => {
 
 describe('getBundleSizeEvents', () => {
 	it('reports totals once and the largest assets individually', () => {
+		const large = Array.from({ length: 25 }, (_, i) => ({
+			fileName: `lazy-${i}.js`,
+			name: `lazy-${i}.js`,
+			category: 'js' as const,
+			bytes: 300,
+			gzipBytes: 100,
+			isInitial: false,
+		}))
 		const report = summarizeAssets([
+			...large,
+			{ ...large[0], name: 'small.js', fileName: 'small.js', bytes: 150, gzipBytes: 50 },
 			{
 				fileName: 'index-BdIhNi0J.js',
 				name: 'index.js',
@@ -187,15 +197,15 @@ describe('getBundleSizeEvents', () => {
 			distinctId: 'dotcom-bundle-size',
 			properties: {
 				git_commit: 'abc123',
-				total_bytes: 100,
-				total_gzip_bytes: 40,
-				total_count: 1,
+				total_bytes: 7750,
+				total_gzip_bytes: 2590,
+				total_count: 27,
 				initial_bytes: 100,
 				initial_gzip_bytes: 40,
 				initial_count: 1,
-				js_bytes: 100,
-				js_gzip_bytes: 40,
-				js_count: 1,
+				js_bytes: 7750,
+				js_gzip_bytes: 2590,
+				js_count: 27,
 				initial_js_bytes: 100,
 				initial_js_gzip_bytes: 40,
 				initial_js_count: 1,
@@ -231,7 +241,12 @@ describe('getBundleSizeEvents', () => {
 				initial_other_count: 0,
 			},
 		})
-		expect(assets).toEqual([
+		expect(assets.map((a) => a.event)).toEqual(Array(26).fill('dotcom_bundle_size_asset'))
+		expect(assets.map((a) => a.properties.asset_name)).toEqual([
+			...large.map((a) => a.name),
+			'index.js',
+		])
+		expect(assets.slice(-1)).toEqual([
 			{
 				event: 'dotcom_bundle_size_asset',
 				distinctId: 'dotcom-bundle-size',

@@ -95,6 +95,7 @@ describe('TLComment', () => {
 		expect(commentRecordConfig.validator.validate(comment)).toEqual(comment)
 		expect(comment).toMatchObject({
 			typeName: 'comment',
+			body: toRichText('hello'),
 			threadId,
 			pageId,
 			createdAt: 1000,
@@ -143,11 +144,12 @@ describe('TLComment', () => {
 })
 
 describe('schema registration', () => {
-	it('registers both record types via commentSchemaRecords', () => {
+	it('registers threads, comments and reactions via commentSchemaRecords', () => {
 		const schema = createTLSchema({ records: commentSchemaRecords })
 		// custom record types aren't part of the default TLRecord union, so index untyped
 		const types = schema.types as Record<string, { scope: string } | undefined>
 		expect(types['comment-thread']?.scope).toBe('document')
+		expect(types['comment-reaction']?.scope).toBe('document')
 		expect(types['comment']?.scope).toBe('document')
 	})
 })
@@ -181,12 +183,12 @@ describe('comment-thread migrations', () => {
 
 	it('leaves shape anchors that already have x/y unchanged', () => {
 		const anchor = { type: 'shape', shapeId, x: 0.25, y: 0.75, isPrecise: true }
-		expect(migration.up({ anchor })).toEqual({ anchor })
+		expect(migration.up({ anchor: { ...anchor } })).toEqual({ anchor })
 	})
 
 	it('leaves non-shape anchors untouched', () => {
 		const anchor = { type: 'point', x: 5, y: 6 }
-		expect(migration.up({ anchor })).toEqual({ anchor })
+		expect(migration.up({ anchor: { ...anchor } })).toEqual({ anchor })
 	})
 
 	it('down-migrates by dropping x/y', () => {
@@ -201,17 +203,19 @@ describe('comment-thread migrations', () => {
 describe('comment-reaction record', () => {
 	it('createCommentReaction derives its id from the comment, user, and emoji', () => {
 		const commentId = createCommentId('c1')
-		const make = (emoji: string) =>
+		const make = (emoji: string, userId = 'user1', id = commentId) =>
 			createCommentReaction({
-				commentId,
+				commentId: id,
 				threadId: createCommentThreadId('t1'),
 				pageId,
-				userId: 'user1',
+				userId,
 				emoji,
 			})
 		// same emoji → same record (re-picking toggles it); different emoji → its own record (multi)
 		expect(make('👍').id).toBe(make('👍').id)
 		expect(make('👍').id).not.toBe(make('🎉').id)
+		expect(make('👍').id).not.toBe(make('👍', 'user2').id)
+		expect(make('👍').id).not.toBe(make('👍', 'user1', createCommentId('c2')).id)
 		expect(isCommentReactionId(make('👍').id)).toBe(true)
 	})
 

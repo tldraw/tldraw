@@ -127,7 +127,7 @@ describe('NodeSqliteWrapper', () => {
 		})
 
 		describe('run()', () => {
-			it('[NW1] executes DML without returning results', () => {
+			it('[NW1] inserts a row with bound values', () => {
 				wrapper.prepare('INSERT INTO test (id, name, value) VALUES (?, ?, ?)').run(1, 'alice', 100)
 
 				// Verify the insert happened
@@ -215,22 +215,10 @@ describe('NodeSqliteWrapper', () => {
 				wrapper.prepare('INSERT INTO test (id, name, value) VALUES (?, ?, ?)').run(2, 'bob', 200)
 			})
 
-			const results = wrapper.prepare<{ id: number }>('SELECT id FROM test ORDER BY id').all()
+			const results = wrapper.transaction(() =>
+				wrapper.prepare<{ id: number }>('SELECT id FROM test ORDER BY id').all()
+			)
 			expect(results).toEqual([{ id: 1 }, { id: 2 }])
-		})
-
-		it('[NW2] rolls back on error', () => {
-			expect(() => {
-				wrapper.transaction(() => {
-					wrapper
-						.prepare('INSERT INTO test (id, name, value) VALUES (?, ?, ?)')
-						.run(1, 'alice', 100)
-					throw new Error('oops')
-				})
-			}).toThrow('oops')
-
-			const results = wrapper.prepare('SELECT * FROM test').all()
-			expect(results).toEqual([])
 		})
 
 		it('[NW2] returns the callback result', () => {
@@ -260,14 +248,18 @@ describe('NodeSqliteWrapper', () => {
 		it('[NW2] rolls back and rethrows the original error', () => {
 			const customError = new Error('custom error')
 
-			expect(() => {
+			let thrown: unknown
+			try {
 				wrapper.transaction(() => {
 					wrapper
 						.prepare('INSERT INTO test (id, name, value) VALUES (?, ?, ?)')
 						.run(1, 'alice', 100)
 					throw customError
 				})
-			}).toThrow(customError)
+			} catch (error) {
+				thrown = error
+			}
+			expect(thrown).toBe(customError)
 
 			// the write was rolled back
 			expect(wrapper.prepare('SELECT * FROM test').all()).toEqual([])

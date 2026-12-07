@@ -107,15 +107,24 @@ describeMaybe('effect_outbox trigger (file changes + group-delete cascade)', () 
 
 	async function seedFile(id: string, overrides: { owningGroupId?: string } = {}) {
 		const owningGroupId = overrides.owningGroupId ?? 'u1'
-		await client.query(
+		const { rows } = await client.query(
 			`INSERT INTO "file" ("id", "name", "owningGroupId", "thumbnail", "shared",
 			   "sharedLinkType", "published", "lastPublished", "publishedSlug", "createdAt",
 			   "updatedAt", "isEmpty")
-			 VALUES ($1, $1, $2, '', false, 'view', false, 0, $1, 0, 0, false)`,
+			 VALUES ($1, $1, $2, '', false, 'view', false, 0, $1, 0, 0, false) RETURNING to_jsonb("file") AS record`,
 			[id, owningGroupId]
 		)
+		// The AFTER INSERT trigger fills in ownerName in a separate update.
+		return rows[0].record
 	}
 
+	async function storedFile(id: string) {
+		const { rows } = await client.query(
+			'SELECT to_jsonb(f) AS record FROM "file" f WHERE id = $1',
+			[id]
+		)
+		return rows[0].record
+	}
 	interface OutboxRow {
 		tableName: string
 		entityId: string
@@ -139,13 +148,13 @@ describeMaybe('effect_outbox trigger (file changes + group-delete cascade)', () 
 
 	it('file INSERT produces one outbox row with the new row as payload and no prevPayload', async () => {
 		await seedUser('u1')
-		await seedFile('f1')
+		const inserted = await seedFile('f1')
 
 		const rows = await outboxRows('f1')
 		expect(rows).toHaveLength(1)
 		expect(rows[0].tableName).toBe('file')
 		expect(rows[0].command).toBe('insert')
-		expect(rows[0].payload.id).toBe('f1')
+		expect(rows[0].payload).toEqual(inserted)
 		expect(rows[0].prevPayload).toBeNull()
 	})
 
@@ -168,6 +177,7 @@ describeMaybe('effect_outbox trigger (file changes + group-delete cascade)', () 
 	it('an effect-relevant update (publish) produces an update row carrying the full OLD row as prevPayload', async () => {
 		await seedUser('u1')
 		await seedFile('f1')
+		const before = await storedFile('f1')
 
 		await client.query(
 			`UPDATE "file" SET "published" = true, "lastPublished" = 999 WHERE "id" = 'f1'`
@@ -176,6 +186,8 @@ describeMaybe('effect_outbox trigger (file changes + group-delete cascade)', () 
 		const rows = await outboxRows('f1')
 		expect(rows).toHaveLength(2)
 		const updateRow = rows[1]
+		expect(updateRow.prevPayload).toEqual(before)
+		expect(updateRow.payload).toEqual(await storedFile('f1'))
 		expect(updateRow.command).toBe('update')
 		expect(updateRow.payload.published).toBe(true)
 		expect(updateRow.payload.lastPublished).toBe(999)
@@ -191,6 +203,7 @@ describeMaybe('effect_outbox trigger (file changes + group-delete cascade)', () 
 	it('file DELETE produces a delete row with the OLD row as payload and no prevPayload', async () => {
 		await seedUser('u1')
 		await seedFile('f1')
+		const before = await storedFile('f1')
 
 		await client.query(`DELETE FROM "file" WHERE "id" = 'f1'`)
 
@@ -198,7 +211,7 @@ describeMaybe('effect_outbox trigger (file changes + group-delete cascade)', () 
 		expect(rows).toHaveLength(2)
 		const deleteRow = rows[1]
 		expect(deleteRow.command).toBe('delete')
-		expect(deleteRow.payload.id).toBe('f1')
+		expect(deleteRow.payload).toEqual(before)
 		expect(deleteRow.prevPayload).toBeNull()
 	})
 

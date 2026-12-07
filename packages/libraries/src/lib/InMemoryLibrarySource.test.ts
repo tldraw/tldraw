@@ -73,7 +73,10 @@ describe('InMemoryLibrarySource', () => {
 		)
 
 		expect(item).toMatchObject({ libraryId: library.id, name: 'Card', version: 1 })
-		expect(source.getItems(library.id)).toEqual([item])
+		expect(item).not.toHaveProperty('content')
+		const listed = source.getItems(library.id)
+		expect(listed).toEqual([item])
+		expect(listed[0]).not.toHaveProperty('content')
 		expect(await source.getItemContent(item.id)).toEqual(content())
 	})
 
@@ -166,27 +169,21 @@ describe('InMemoryLibrarySource', () => {
 		const library = await source.createLibrary('Wireframes')
 		const listings: string[][] = []
 		const stop = react('listing', () => {
-			listings.push(
-				source
-					.getItems(library.id)
-					.map((item) => item.name ?? '')
-					.sort()
-			)
+			listings.push(source.getItems(library.id).map((item) => item.name ?? ''))
 		})
 
 		const items = await added(
 			source.addItems(library.id, [
-				{ name: 'Button', content: content() },
+				{ name: 'Panel', content: content() },
 				{ name: 'Card', content: content(), thumbnail: png() },
 				{ name: 'Input', content: content() },
 			])
 		)
 		stop()
 
-		expect(items.map((item) => item.name)).toEqual(['Button', 'Card', 'Input'])
-		expect(source.getItems(library.id)).toHaveLength(3)
-		expect(source.getItems(library.id)).toEqual(expect.arrayContaining(items))
-		expect(listings).toEqual([[], ['Button', 'Card', 'Input']])
+		expect(items.map((item) => item.name)).toEqual(['Panel', 'Card', 'Input'])
+		expect(source.getItems(library.id)).toEqual(items)
+		expect(listings).toEqual([[], ['Panel', 'Card', 'Input']])
 		expect(items[0].createdAt).toBeLessThan(items[1].createdAt!)
 		expect(items[1].createdAt).toBeLessThan(items[2].createdAt!)
 		expect(items[1].thumbnail).toMatch(/^blob:/)
@@ -420,14 +417,14 @@ describe('InMemoryLibrarySource', () => {
 	})
 
 	it('reports a missing library as not found, not as forbidden', async () => {
-		const source = new InMemoryLibrarySource()
+		const source = new InMemoryLibrarySource({ can: () => false })
 		await expect(source.renameLibrary(missingLibrary, 'Name')).rejects.toThrow(LibraryNotFoundError)
 		await expect(source.addItem(missingLibrary, { name: 'A', content: content() })).rejects.toThrow(
 			LibraryNotFoundError
 		)
 	})
 
-	it('allows everything by default', () => {
+	it('allows creating and deleting libraries and adding items by default', () => {
 		const source = new InMemoryLibrarySource({
 			initial: { libraries: [prefabs()], items: [], contents: {} },
 		})
@@ -471,7 +468,7 @@ describe('InMemoryLibrarySource', () => {
 		)
 	})
 
-	it('refuses every write when read-only, but items stay usable', async () => {
+	it('refuses creation, updates and deletion while keeping read-only content accessible', async () => {
 		const source = new InMemoryLibrarySource({
 			can: () => false,
 			initial: {
@@ -523,7 +520,7 @@ describe('InMemoryLibrarySource', () => {
 		).toThrow(/no content/)
 	})
 
-	it('validates starting data', () => {
+	it('rejects an empty initial library name', () => {
 		expect(
 			() =>
 				new InMemoryLibrarySource({
@@ -533,7 +530,7 @@ describe('InMemoryLibrarySource', () => {
 						contents: {},
 					},
 				})
-		).toThrow()
+		).toThrow('Expected a non-empty string')
 	})
 
 	it('updates reactive readers when libraries change', async () => {
@@ -767,6 +764,14 @@ describe('InMemoryLibrarySource shown in a document', () => {
 		const source = setUp((action) => action !== 'addLibraryToDocument')
 		expect(source.can('addLibraryToDocument', pack)).toBe(false)
 		await expect(source.addLibraryToDocument!(pack)).rejects.toThrow(LibraryPermissionError)
+		expect(source.getLibraryPlacement!(pack)).toBeUndefined()
+
+		const pinned = setUp((action) => action !== 'removeLibraryFromDocument')
+		await pinned.addLibraryToDocument!(pack)
+		expect(pinned.getLibraryPlacement!(pack)).toBe('added')
+		expect(pinned.can('removeLibraryFromDocument', pack)).toBe(false)
+		await expect(pinned.removeLibraryFromDocument!(pack)).rejects.toThrow(LibraryPermissionError)
+		expect(pinned.getLibraryPlacement!(pack)).toBe('added')
 	})
 
 	it('adds new libraries to the document, and forgets deleted ones', async () => {
@@ -797,7 +802,7 @@ describe('InMemoryLibrarySource shown in a document', () => {
 				new InMemoryLibrarySource({
 					shownInDocument: [{ libraryId: missingLibrary, placement: 'added' }],
 				})
-		).toThrow()
+		).toThrow(`Shown library ${missingLibrary} is missing`)
 	})
 
 	it('has none of the document members without shownInDocument', () => {

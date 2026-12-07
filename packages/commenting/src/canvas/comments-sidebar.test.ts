@@ -16,10 +16,9 @@ function row(id: string, lastActivity: number, resolved = false) {
 }
 
 describe('sortSidebarRows', () => {
-	it('orders threads by their most recent comment, not their first', () => {
-		// t1 was started first but was just replied to; t2 has been quiet since it was created.
-		const sorted = sortSidebarRows([row('t1', 300), row('t2', 200)])
-		expect(sorted.map((r) => r.item.id)).toEqual(['t1', 't2'])
+	it('orders unresolved rows by descending activity', () => {
+		const sorted = sortSidebarRows([row('t1', 200), row('t2', 300)])
+		expect(sorted.map((r) => r.item.id)).toEqual(['t2', 't1'])
 	})
 
 	it('sinks resolved threads below unresolved ones however recent they are', () => {

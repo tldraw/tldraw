@@ -236,7 +236,7 @@ describe('buildSnapshotDelta / applySnapshotDelta', () => {
 		).not.toBe(versionEnvelopeHash(base))
 	})
 
-	it('computes both hashes in one pass, and a delta takes the envelope hash as given', () => {
+	it('returns both expected hashes and honors a supplied envelope hash', () => {
 		const prev = snapshot({ documents: [{ state: rec('shape:a'), lastChangedClock: 1 }] })
 		const next = snapshot({
 			clock: 2,
@@ -253,7 +253,7 @@ describe('buildSnapshotDelta / applySnapshotDelta', () => {
 		expect(buildSnapshotDelta(prev, next, { envelopeHash: 'as-given' }).hash).toBe('as-given')
 	})
 
-	it('head hash ignores documentClock and nothing else', () => {
+	it('ignores documentClock but includes tombstones and their history boundary', () => {
 		const base = snapshot({ documents: [{ state: rec('shape:a'), lastChangedClock: 1 }] })
 
 		expect(chainHeadHash(snapshot({ ...base, documentClock: 2 }))).toBe(chainHeadHash(base))

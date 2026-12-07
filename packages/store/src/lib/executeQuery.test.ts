@@ -1,3 +1,4 @@
+import { react } from '@tldraw/state'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { BaseRecord, RecordId } from './BaseRecord'
 import { executeQuery, objectMatchesQuery } from './executeQuery'
@@ -385,14 +386,17 @@ describe('objectMatchesQuery (QE)', () => {
 		})
 
 		it('should not match when any criteria is not satisfied', () => {
-			const book = books.dune // inStock: false, publishedYear: 1965, category: 'sci-fi'
+			const book = books.foundation // inStock: false, publishedYear: 1965, category: 'sci-fi'
 			const query = {
 				inStock: { eq: true }, // This will fail
 				publishedYear: { gt: 1950 },
 				category: { neq: 'romance' },
 			}
 
-			expect(objectMatchesQuery(query, book)).toBe(false)
+			expect(objectMatchesQuery(query, book)).toBe(true)
+			expect(objectMatchesQuery(query, { ...book, inStock: false })).toBe(false)
+			expect(objectMatchesQuery(query, { ...book, publishedYear: 1950 })).toBe(false)
+			expect(objectMatchesQuery(query, { ...book, category: 'romance' })).toBe(false)
 		})
 	})
 
@@ -415,15 +419,10 @@ describe('objectMatchesQuery (QE)', () => {
 			expect(objectMatchesQuery(query, books.dune)).toBe(true)
 		})
 
-		it('should return false when nested object is missing', () => {
-			const book = {
-				typeName: 'book',
-				id: 'book:custom',
-				metadata: {},
-			} as Book
+		it('rejects both a missing parent and a missing nested field', () => {
 			const query = { metadata: { sessionId: { eq: 'session:alpha' } } }
-
-			expect(objectMatchesQuery(query, book)).toBe(false)
+			expect(objectMatchesQuery(query, {})).toBe(false)
+			expect(objectMatchesQuery(query, { metadata: {} })).toBe(false)
 		})
 	})
 
@@ -517,12 +516,13 @@ describe('executeQuery (QE)', () => {
 	})
 
 	describe('[QE2] combined queries', () => {
-		it('should handle mixed query types', () => {
+		it('intersects stock, publication year and excluded category', () => {
 			const query = {
 				inStock: { eq: true },
 				publishedYear: { gt: 1950 },
 				category: { neq: 'romance' },
 			}
+			store.put([{ ...books.foundation, id: Book.createId(), category: 'romance' }])
 			const result = executeQuery(store.query, 'book', query)
 
 			const expectedIds = new Set([
@@ -551,9 +551,12 @@ describe('executeQuery (QE)', () => {
 				authorId: { eq: authors.asimov.id },
 				metadata: { sessionId: { eq: 'session:alpha' } },
 			}
+			store.put([
+				{ ...books.robots, metadata: { ...books.robots.metadata!, sessionId: 'session:beta' } },
+			])
 			const result = executeQuery(store.query, 'book', query)
 
-			const expectedIds = new Set([books.foundation.id, books.robots.id])
+			const expectedIds = new Set([books.foundation.id])
 
 			expect(result).toEqual(expectedIds)
 		})
@@ -563,15 +566,6 @@ describe('executeQuery (QE)', () => {
 			const result = executeQuery(store.query, 'book', query)
 
 			expect(result).toEqual(new Set([books.dune.id]))
-		})
-
-		it('should work with reactive ids queries', () => {
-			const query = { metadata: { sessionId: { eq: 'session:beta' } } }
-			const idsQuery = store.query.ids('book', () => query)
-
-			expect(idsQuery.get()).toEqual(
-				new Set([books.neuromancer.id, books.dune.id, books.fahrenheit451.id])
-			)
 		})
 	})
 
@@ -1215,6 +1209,13 @@ describe('reactive nested queries (QE3, QI5, QQ)', () => {
 					extras: { region: { eq: 'us' } },
 				},
 			}
+			store.put([
+				{
+					...books.foundation,
+					id: Book.createId(),
+					metadata: { ...books.foundation.metadata!, sessionId: 'session:gamma' },
+				},
+			])
 			const idsQuery = store.query.ids('book', () => query)
 
 			// Should include books with us region but not session:gamma
@@ -1252,33 +1253,37 @@ describe('reactive nested queries (QE3, QI5, QQ)', () => {
 			const idsQuery2 = store.query.ids('book', () => query)
 
 			// Both should be empty initially
-			expect(idsQuery1.get()).toEqual(new Set())
-			expect(idsQuery2.get()).toEqual(new Set())
-
-			// Add a matching book
-			const newBook = Book.create({
-				title: 'Test Book',
-				authorId: authors.asimov.id,
-				publishedYear: 2023,
-				inStock: true,
-				metadata: {
-					sessionId: 'session:theta',
-					extras: { region: 'us' },
-				},
+			const first: Set<string>[] = []
+			const second: Set<string>[] = []
+			const stopFirst = react('first', () => {
+				first.push(new Set(idsQuery1.get()))
 			})
+			const stopSecond = react('second', () => {
+				second.push(new Set(idsQuery2.get()))
+			})
+			try {
+				const newBook = Book.create({
+					title: 'Test Book',
+					authorId: authors.asimov.id,
+					publishedYear: 2023,
+					inStock: true,
+					metadata: {
+						sessionId: 'session:theta',
+						extras: { region: 'us' },
+					},
+				})
 
-			store.put([newBook])
+				store.put([newBook])
 
-			// Both should now include the new book
-			expect(idsQuery1.get()).toEqual(new Set([newBook.id]))
-			expect(idsQuery2.get()).toEqual(new Set([newBook.id]))
-
-			// Remove the book
-			store.remove([newBook.id])
-
-			// Both should be empty again
-			expect(idsQuery1.get()).toEqual(new Set())
-			expect(idsQuery2.get()).toEqual(new Set())
+				// Both should now include the new book
+				store.remove([newBook.id])
+				const expected = [new Set(), new Set([newBook.id]), new Set()]
+				expect(first).toEqual(expected)
+				expect(second).toEqual(expected)
+			} finally {
+				stopFirst()
+				stopSecond()
+			}
 		})
 
 		it('should handle different queries on same nested properties', () => {

@@ -94,7 +94,7 @@ describe('feed query shape', () => {
 		['mentionComments', {}, 0],
 		['reactions', {}, 0],
 		['fileComments', { fileId: 'file:1' }, 1],
-	])('keeps the file access gate one hop from the root: %s', (name, args, depth) => {
+	])('checks the expected file depth for each feed: %s', (name, args, depth) => {
 		const ast = astOf(name as keyof typeof queries, args)
 		expect(accessGateDepth(ast, 'file')).toBe(depth)
 	})
@@ -121,6 +121,12 @@ describe('feed query shape', () => {
 			expect(ast.where.type).toBe('and')
 			const ors = ast.where.conditions.filter((c: any) => c.type === 'or')
 			expect(ors).toHaveLength(1)
+			for (const branch of ors[0].conditions) {
+				expect(branch.related.correlation).toEqual({
+					parentField: ['fileId'],
+					childField: ['fileId'],
+				})
+			}
 			// nor one nested in a subquery: an OR of reasons inside `thread` has no single seek
 			expect(countOrs(ast)).toBe(1)
 			expect(ors[0].conditions.map((b: any) => [b.type, b.related?.subquery.table])).toEqual([
@@ -339,7 +345,9 @@ describe('feed query results', () => {
 		['mentionComments'],
 		['comments'],
 	] as const)('bounds %s to the most recent comments', (name) => {
-		expect(astOf(name).limit).toBe(50)
+		const ast = astOf(name)
+		expect(ast.limit).toBe(50)
+		expect(ast.orderBy[0]).toEqual(['createdAt', 'desc'])
 	})
 })
 

@@ -56,7 +56,9 @@ describe('useSyncDemo', () => {
 			useSyncDemo({ roomId: roomIdWithSpecialChars })
 
 			const useSyncCall = vi.mocked(useSync).mock.calls[0][0]
-			expect(useSyncCall.uri).toContain(encodeURIComponent(roomIdWithSpecialChars))
+			expect(useSyncCall.uri).toBe(
+				'https://demo.tldraw.xyz/connect/room%20with%20spaces%20%26%20symbols!'
+			)
 			expect(useSyncCall.roomId).toBe(roomIdWithSpecialChars)
 		})
 
@@ -68,7 +70,7 @@ describe('useSyncDemo', () => {
 			expect(useSyncCall.uri).toBe(`${customHost}/connect/test-room`)
 		})
 
-		it('should merge custom shape utils with defaults', () => {
+		it('appends a custom shape type after all default shape utils', () => {
 			const customShapeUtils = [{ type: 'custom-shape' } as any]
 			useSyncDemo({ roomId: 'test-room', shapeUtils: customShapeUtils } as any)
 
@@ -76,7 +78,7 @@ describe('useSyncDemo', () => {
 			expect((useSyncCall as any).shapeUtils).toEqual([...defaultShapeUtils, ...customShapeUtils])
 		})
 
-		it('should merge custom binding utils with defaults', () => {
+		it('appends a custom binding type after all default binding utils', () => {
 			const customBindingUtils = [{ type: 'custom-binding' } as any]
 			useSyncDemo({ roomId: 'test-room', bindingUtils: customBindingUtils } as any)
 
@@ -89,18 +91,22 @@ describe('useSyncDemo', () => {
 	})
 
 	describe('asset upload restrictions', () => {
-		it('should block uploads for tldraw domains', async () => {
-			useSyncDemo({ roomId: 'test-room', host: 'https://demo.tldraw.xyz' })
+		it.each(['https://demo.tldraw.xyz', 'https://demo.tldraw.com', 'tldraw.com', 'tldraw.xyz'])(
+			'blocks uploads to %s before sending any data',
+			async (host) => {
+				useSyncDemo({ roomId: 'test-room', host })
 
-			const useSyncCall = vi.mocked(useSync).mock.calls[0][0]
-			const assetStore = useSyncCall.assets
-			const file = new File(['test content'], 'test-file.jpg')
+				const useSyncCall = vi.mocked(useSync).mock.calls[0][0]
+				const assetStore = useSyncCall.assets
+				const file = new File(['test content'], 'test-file.jpg')
 
-			await expect(assetStore.upload({} as TLAsset, file)).rejects.toThrow(
-				'Uploading images is disabled in this demo.'
-			)
-			expect(alertSpy).toHaveBeenCalledWith('Uploading images is disabled in this demo.')
-		})
+				await expect(assetStore.upload({} as TLAsset, file)).rejects.toThrow(
+					'Uploading images is disabled in this demo.'
+				)
+				expect(mockFetch).not.toHaveBeenCalled()
+				expect(alertSpy).toHaveBeenCalledWith('Uploading images is disabled in this demo.')
+			}
+		)
 
 		it('should allow uploads for non-tldraw domains', async () => {
 			useSyncDemo({ roomId: 'test-room', host: 'https://demo.server.com' })
@@ -158,7 +164,7 @@ describe('useSyncDemo', () => {
 			{ mimeType: 'image/jpeg', w: 399, h: 400, fileSize: 1000, scale: 0.5, expected: '' },
 			{ mimeType: 'image/jpeg', w: 2000, h: 1500, fileSize: 1000, scale: 0.75, expected: '' },
 		])(
-			'should resize $mimeType at $w × $h and $scale scale',
+			'resolves $mimeType at $w × $h and $scale scale with query "$expected"',
 			async ({ expected, scale, ...props }) => {
 				useSyncDemo({ roomId: 'test-room', host: 'https://demo.server.com' })
 				expect(await resolveImage(props, scale)).toBe(
@@ -176,8 +182,12 @@ describe('useSyncDemo', () => {
 			const useSyncCall = vi.mocked(useSync).mock.calls[0][0]
 			useSyncCall.onMount!(mockEditor)
 
+			expect(mockEditor.registerExternalAssetHandler).toHaveBeenCalledExactlyOnceWith(
+				'url',
+				expect.any(Function)
+			)
 			const handlerFunction = mockEditor.registerExternalAssetHandler.mock.calls[0][1]
-			const testUrl = 'https://example.com'
+			const testUrl = 'https://example.com/path?q=one&other=two#section'
 			const mockMeta = { title: 'Example', description: 'Test' }
 
 			vi.mocked(mockFetch).mockResolvedValueOnce({
@@ -187,6 +197,11 @@ describe('useSyncDemo', () => {
 
 			const result = await handlerFunction({ url: testUrl })
 
+			expect(mockFetch).toHaveBeenCalledExactlyOnceWith(expect.any(URL), { method: 'POST' })
+			const [request] = mockFetch.mock.calls[0]
+			expect(request.origin + request.pathname).toBe('https://demo.server.com/bookmarks/unfurl')
+			expect(request.searchParams.getAll('url')).toEqual([testUrl])
+			expect(result.props.description).toBe('Test')
 			expect(result.type).toBe('bookmark')
 			expect(result.props.src).toBe(testUrl)
 			expect(result.props.title).toBe('Example')
@@ -208,8 +223,10 @@ describe('useSyncDemo', () => {
 			const result = await handlerFunction({ url: testUrl })
 
 			expect(consoleSpy).toHaveBeenCalledWith(expect.any(Error))
-			expect(result.props.title).toBe('')
-			expect(result.props.description).toBe('')
+			expect(result).toMatchObject({
+				type: 'bookmark',
+				props: { src: testUrl, title: '', description: '', image: '', favicon: '' },
+			})
 		})
 	})
 

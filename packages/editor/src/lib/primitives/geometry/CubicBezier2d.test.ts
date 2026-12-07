@@ -133,7 +133,7 @@ describe('CubicBezier2d.distanceToPoint', () => {
 		expect(straight().distanceToPoint(new Vec(20, 10))).toBeCloseTo(Math.hypot(5, 5))
 	})
 
-	it('is always positive, even under the arch with hitInside', () => {
+	it('returns a positive distance below the arch with hitInside', () => {
 		expect(arch().distanceToPoint(new Vec(50, 30), true)).toBeGreaterThan(0)
 	})
 })

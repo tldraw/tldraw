@@ -20,7 +20,7 @@ describe('When panning', () => {
 		editor.expectCameraToBe(400, 400, 1)
 	})
 
-	it('Updates the camera with panSpeed', () => {
+	it('moves the camera by (100, 100) at panSpeed 0.5', () => {
 		editor.setCameraOptions({ panSpeed: 0.5 })
 		editor.pan({ x: 200, y: 200 })
 		editor.expectCameraToBe(100, 100, 1)

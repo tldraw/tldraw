@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`creating new shapes > pencil > lines > will reisze the group appropriately if the new shape changes the group bounds > box shape after second resize 1`] = `
+exports[`creating new shapes > pencil > lines > expands group bounds to include the new shape > box shape after second resize 1`] = `
 {
   "h": 40,
   "w": 40,
@@ -9,7 +9,7 @@ exports[`creating new shapes > pencil > lines > will reisze the group appropriat
 }
 `;
 
-exports[`creating new shapes > pencil > lines > will reisze the group appropriately if the new shape changes the group bounds > group shape after second resize 1`] = `
+exports[`creating new shapes > pencil > lines > expands group bounds to include the new shape > group shape after second resize 1`] = `
 {
   "h": 120,
   "w": 120,
@@ -18,7 +18,7 @@ exports[`creating new shapes > pencil > lines > will reisze the group appropriat
 }
 `;
 
-exports[`creating new shapes > pencil > lines > will reisze the group appropriately if the new shape changes the group bounds > group with line shape 1`] = `
+exports[`creating new shapes > pencil > lines > expands group bounds to include the new shape > group with line shape 1`] = `
 Box {
   "h": 110,
   "w": 110,

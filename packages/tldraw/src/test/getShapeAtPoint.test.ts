@@ -89,7 +89,9 @@ describe('with default options', () => {
 	})
 
 	it('hits solid shape behind overlapping hollow shape', () => {
+		editor.updateShape({ id: ids.box2, type: 'geo', x: 80, y: -30, props: { w: 40, h: 80 } })
 		expect(editor.getShapeAtPoint({ x: 90, y: 10 }, opts)?.id).toBe(ids.box4)
+		expect(editor.getShapeAtPoint({ x: 80, y: 10 }, { ...opts, margin: 1 })?.id).toBe(ids.box2)
 	})
 
 	it('missed overlapping shapes', () => {
@@ -129,7 +131,9 @@ describe('with hitInside=true', () => {
 	})
 
 	it('hits solid shape behind overlapping hollow shape', () => {
+		editor.updateShape({ id: ids.box2, type: 'geo', x: 80, y: -30, props: { w: 40, h: 80 } })
 		expect(editor.getShapeAtPoint({ x: 90, y: 10 }, opts)?.id).toBe(ids.box4)
+		expect(editor.getShapeAtPoint({ x: 80, y: 10 }, { ...opts, margin: 1 })?.id).toBe(ids.box2)
 	})
 
 	it('hits overlapping shape', () => {
@@ -160,7 +164,7 @@ describe('with hitFrameInside=true', () => {
 		expect(editor.getShapeAtPoint({ x: 125, y: 125 }, opts)?.id).toBe(undefined)
 	})
 
-	it('does not hit frame inside', () => {
+	it('hits the frame interior with hitFrameInside enabled', () => {
 		expect(editor.getShapeAtPoint({ x: 50, y: 550 }, opts)?.id).toBe(ids.frame1)
 	})
 })

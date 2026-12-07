@@ -1,5 +1,5 @@
 import { TlaEffectOutbox, TlaFile } from '@tldraw/dotcom-shared'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { FileEffectDeps, getPublishTransition, processFileEffect } from './fileEffects'
 
 function file(partial: Partial<TlaFile>): TlaFile {
@@ -150,6 +150,7 @@ describe('processFileEffect', () => {
 	it('notifies with the freshly-read row, not the outbox payload', async () => {
 		const current = file({ id: 'f1', name: 'newest' })
 		const deps = makeFileDeps({ f1: current })
+		const notify = vi.spyOn(deps, 'notifyUpdate')
 		await processFileEffect(
 			deps,
 			effectRow({
@@ -158,6 +159,7 @@ describe('processFileEffect', () => {
 				prevPayload: file({ id: 'f1' }),
 			})
 		)
+		expect(notify).toHaveBeenCalledWith(current)
 		expect(deps.calls).toEqual(['update:f1'])
 	})
 

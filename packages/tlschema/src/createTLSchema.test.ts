@@ -1,4 +1,4 @@
-import { createMigrationSequence, MigrationSequence, StoreSchema } from '@tldraw/store'
+import { createMigrationSequence, StoreSchema } from '@tldraw/store'
 import { T } from '@tldraw/validate'
 import { describe, expect, it } from 'vitest'
 import { createTLSchema, defaultBindingSchemas, defaultShapeSchemas } from './createTLSchema'
@@ -34,30 +34,9 @@ describe('defaultShapeSchemas', () => {
 		}
 	})
 
-	it('should contain style properties in shape props', () => {
-		// Test a few known shapes that should have style properties
-		const geoProps = defaultShapeSchemas.geo.props
-		const arrowProps = defaultShapeSchemas.arrow.props
-
-		// Check that some props are StyleProp instances
-		let hasStyleProp = false
-		for (const prop of Object.values(geoProps || {})) {
-			if (prop instanceof StyleProp) {
-				hasStyleProp = true
-				break
-			}
-		}
-		expect(hasStyleProp).toBe(true)
-
-		// Check arrow props too
-		hasStyleProp = false
-		for (const prop of Object.values(arrowProps || {})) {
-			if (prop instanceof StyleProp) {
-				hasStyleProp = true
-				break
-			}
-		}
-		expect(hasStyleProp).toBe(true)
+	it('uses the shared color style for geo and arrow shapes', () => {
+		expect(defaultShapeSchemas.geo.props?.color).toBe(DefaultColorStyle)
+		expect(defaultShapeSchemas.arrow.props?.color).toBe(DefaultColorStyle)
 	})
 })
 
@@ -76,12 +55,25 @@ describe('defaultBindingSchemas', () => {
 })
 
 describe('createTLSchema', () => {
-	it('should create a valid schema with default parameters', () => {
-		const schema = createTLSchema()
+	const group = {
+		id: 'shape:one',
+		typeName: 'shape',
+		type: 'group',
+		parentId: 'page:one',
+		index: 'a1',
+		x: 0,
+		y: 0,
+		rotation: 0,
+		isLocked: false,
+		opacity: 1,
+		props: {},
+		meta: {},
+	}
 
-		expect(schema).toBeInstanceOf(StoreSchema)
-		expect(schema.types).toBeDefined()
-		expect(schema.migrations).toBeDefined()
+	it('validates group shapes and rejects invalid coordinates by default', () => {
+		const schema = createTLSchema()
+		expect(schema.types.shape.validate(group)).toEqual(group)
+		expect(() => schema.types.shape.validate({ ...group, x: 'invalid' })).toThrow()
 	})
 
 	it('should create schema with custom shapes', () => {
@@ -104,7 +96,11 @@ describe('createTLSchema', () => {
 		const schema = createTLSchema({ shapes: customShapes })
 
 		expect(schema).toBeInstanceOf(StoreSchema)
-		expect(schema.types.shape).toBeDefined()
+		const shape = { ...group, type: 'custom', props: { customProp: 'hello', color: 'blue' } }
+		expect(schema.types.shape.validate(shape)).toEqual(shape)
+		expect(() =>
+			schema.types.shape.validate({ ...shape, props: { ...shape.props, customProp: 42 } })
+		).toThrow()
 	})
 
 	it('should create schema with custom bindings', () => {
@@ -126,21 +122,30 @@ describe('createTLSchema', () => {
 		const schema = createTLSchema({ bindings: customBindings })
 
 		expect(schema).toBeInstanceOf(StoreSchema)
-		expect(schema.types.binding).toBeDefined()
+		const binding = {
+			id: 'binding:one',
+			typeName: 'binding',
+			type: 'custom',
+			fromId: 'shape:one',
+			toId: 'shape:two',
+			props: { customProp: 42 },
+			meta: {},
+		}
+		expect(schema.types.binding.validate(binding)).toEqual(binding)
+		expect(() =>
+			schema.types.binding.validate({ ...binding, props: { customProp: 'invalid' } })
+		).toThrow()
 	})
 
-	it('should create schema with additional migrations', () => {
-		const additionalMigrations: MigrationSequence[] = [
+	it('registers additional migrations in the serialized schema', () => {
+		const migrations = [
 			createMigrationSequence({
 				sequenceId: 'com.test.additional',
-				sequence: [],
+				sequence: [{ id: 'com.test.additional/1', scope: 'store', up: () => {} }],
 			}),
 		]
-
-		const schema = createTLSchema({ migrations: additionalMigrations })
-
-		expect(schema).toBeInstanceOf(StoreSchema)
-		expect(schema.migrations).toBeDefined()
+		const schema = createTLSchema({ migrations })
+		expect(schema.serialize().sequences['com.test.additional']).toBe(1)
 	})
 
 	it('should create schema with only specific shapes', () => {
@@ -153,7 +158,7 @@ describe('createTLSchema', () => {
 		const schema = createTLSchema({ shapes: minimalShapes })
 
 		expect(schema).toBeInstanceOf(StoreSchema)
-		expect(schema.types.shape).toBeDefined()
+		expect(() => schema.types.shape.validate(group)).toThrow(/group/)
 	})
 
 	describe('style property collection and validation', () => {

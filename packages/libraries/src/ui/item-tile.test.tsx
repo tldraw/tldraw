@@ -76,7 +76,7 @@ it('shows the item’s name in place of a thumbnail', () => {
 	act(() =>
 		root.render(
 			<TldrawUiTooltipProvider>
-				<ItemTile name="Star" accessibleLabel="Star" />
+				<ItemTile name="Star" accessibleLabel="Place Star" />
 			</TldrawUiTooltipProvider>
 		)
 	)
@@ -85,7 +85,7 @@ it('shows the item’s name in place of a thumbnail', () => {
 
 it('shows an icon in place of an unnamed item’s thumbnail', () => {
 	act(() => root.render(<ItemTile accessibleLabel="Unnamed item" />))
-	expect(placeholder()?.querySelector('.tlui-icon')).not.toBeNull()
+	expect(container.querySelector('.tlui-libraries-tile__placeholder .tlui-icon')).not.toBeNull()
 })
 
 it('shows no placeholder once the item has a thumbnail', () => {
@@ -101,7 +101,7 @@ it('shows the placeholder in place of an image that fails to load', () => {
 		container.querySelector('img')!.dispatchEvent(new Event('error'))
 	})
 	expect(images()).toEqual([])
-	expect(placeholder()?.querySelector('.tlui-icon')).not.toBeNull()
+	expect(container.querySelector('.tlui-libraries-tile__placeholder .tlui-icon')).not.toBeNull()
 })
 
 it('tries an image that failed to load again once the URL comes back to it', () => {

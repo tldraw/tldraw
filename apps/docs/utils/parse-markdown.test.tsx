@@ -1,6 +1,6 @@
 import { parseMarkdown } from './parse-markdown'
 
-test('approximately', () => {
+test('extracts linked prose and parameter descriptions while omitting the API signature', () => {
 	expect(
 		parseMarkdown(
 			`
@@ -109,7 +109,7 @@ boolean
 	`)
 })
 
-test('BaseRecord', () => {
+test('omits the table of contents and indexes record property headings', () => {
 	expect(
 		parseMarkdown(
 			`
@@ -202,7 +202,7 @@ readonly typeName: TypeName
 	`)
 })
 
-test('TLAssetStore', () => {
+test('separates introductory text from method parameters and return descriptions', () => {
 	expect(
 		parseMarkdown(
 			`

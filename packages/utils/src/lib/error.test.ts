@@ -41,7 +41,7 @@ describe('annotateError', () => {
 		})
 	})
 
-	it('should handle non-object inputs gracefully', () => {
+	it('annotating null or a string does not throw', () => {
 		expect(() => annotateError(null, { tags: { test: 'value' } })).not.toThrow()
 		expect(() => annotateError('string error', { tags: { test: 'value' } })).not.toThrow()
 	})

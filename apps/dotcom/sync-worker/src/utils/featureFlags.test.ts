@@ -54,7 +54,7 @@ describe('hashToPercentage', () => {
 })
 
 describe('evaluateFlagForUser', () => {
-	it('returns false when flag is disabled regardless of type', () => {
+	it('returns false for disabled boolean and percentage flags', () => {
 		expect(
 			evaluateFlagForUser({ type: 'boolean', enabled: false, description: '' }, 'test', 'user-1')
 		).toBe(false)
@@ -145,7 +145,10 @@ describe('evaluateFlagForUser', () => {
 		const at50 = new Set(users.filter((u) => evaluateFlagForUser(makeFlag(50), flag, u)))
 		const at100 = new Set(users.filter((u) => evaluateFlagForUser(makeFlag(100), flag, u)))
 
-		// Every user in a smaller bucket must also be in every larger bucket
+		expect(at10.size).toBeGreaterThan(0)
+		expect(at25.size).toBeGreaterThan(at10.size)
+		expect(at50.size).toBeGreaterThan(at25.size)
+		expect(at100.size).toBe(users.length)
 		for (const u of at10) expect(at25.has(u)).toBe(true)
 		for (const u of at25) expect(at50.has(u)).toBe(true)
 		for (const u of at50) expect(at100.has(u)).toBe(true)

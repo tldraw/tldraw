@@ -134,18 +134,16 @@ describe('squashing diffs (D)', () => {
 		expect(first).toEqual(diff({ 'book:1': v2 }))
 	})
 
-	it('[D4] squashRecordDiffsMutable agrees with squashRecordDiffs', () => {
-		const added = book('book:1', 'Book 1')
+	it('[D4] mutable squash folds an edit into the target addition and retains other updates', () => {
+		const added = book('book:1', 'First')
+		const edited = book('book:1', 'Revised')
 		const from = book('book:2', 'Old')
 		const to = book('book:2', 'New')
-
-		const diffs = [diff({ 'book:1': added }), diff({}, { 'book:2': [from, to] })]
-
-		const immutableResult = squashRecordDiffs(diffs)
-		const mutableTarget = createEmptyRecordsDiff<Book>()
-		squashRecordDiffsMutable(mutableTarget, diffs)
-
-		expect(mutableTarget).toEqual(immutableResult)
+		const target = diff({ 'book:1': added })
+		squashRecordDiffsMutable(target, [
+			diff({}, { 'book:1': [added, edited], 'book:2': [from, to] }),
+		])
+		expect(target).toEqual(diff({ 'book:1': edited }, { 'book:2': [from, to] }))
 	})
 })
 
@@ -153,6 +151,9 @@ describe('diff ownership (D)', () => {
 	it('[D2] reverseRecordsDiff does not share its collections with the input', () => {
 		const input = diff({ 'book:1': book('book:1', 'Added') })
 		const reversed = reverseRecordsDiff(input)
+		expect(reversed.added).not.toBe(input.removed)
+		expect(reversed.removed).not.toBe(input.added)
+		expect(reversed.updated).not.toBe(input.updated)
 		squashRecordDiffsMutable(reversed, [diff({ 'book:1': book('book:1', 'Older') })])
 		expect(input).toEqual(diff({ 'book:1': book('book:1', 'Added') }))
 	})
