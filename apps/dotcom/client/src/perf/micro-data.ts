@@ -26,7 +26,7 @@ export function groupTitle(group: string) {
 	return capitalize(group)
 }
 
-const priority = ['editor', 'shapes', 'camera', 'state', 'store', 'sync']
+const priority = ['editor', 'shapes', 'arrows', 'camera', 'state', 'store', 'sync']
 export function orderedGroups(catalog: Map<string, unknown>) {
 	const rank = (k: string) => (priority.includes(k) ? priority.indexOf(k) : priority.length)
 	return [...catalog.keys()].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))
@@ -39,7 +39,7 @@ export function microGroups(runs: MicroRun[]) {
 	for (const key of keys) {
 		const [first, ...rest] = key.split(' / ')
 		const group = rest.length ? first : 'other'
-		const suffix = rest.length > 1 && /^(\d+) (shape|signal)s?$/.exec(rest[rest.length - 1])
+		const suffix = rest.length > 1 && /^(\d+) (shape|signal|arrow)s?$/.exec(rest[rest.length - 1])
 		const size = suffix ? Number(suffix[1]) : undefined
 		if (suffix) rest.pop()
 		const name = capitalize(rest.join(' / ') || key)
@@ -53,7 +53,6 @@ export function microGroups(runs: MicroRun[]) {
 
 export function microCharts(
 	group: Map<string, Line[]>,
-	sizes: number[],
 	runs: MicroRun[],
 	measure: MicroMetric
 ): Chart[] {
@@ -78,9 +77,9 @@ export function microCharts(
 			name,
 			unit,
 			scale,
-			lines: lines
-				.map((line) => ({ ...line, color: line.size ? sizes.indexOf(line.size) % 4 : 0 }))
-				.sort((a, b) => (a.size ?? 0) - (b.size ?? 0)),
+			lines: [...lines]
+				.sort((a, b) => (a.size ?? 0) - (b.size ?? 0))
+				.map((line, i) => ({ ...line, color: i % 4 })),
 		}
 	})
 }

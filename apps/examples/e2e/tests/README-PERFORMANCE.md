@@ -22,6 +22,15 @@ The memory pass creates fresh fixtures, warms them up and reuses the calibrated 
 
 Each run saves individual samples, environment and revision locally in `.bench/<timestamp>/micro.json`. Comparisons match cases by name and still accept timing-only reports. A negative percentage means less time or fewer allocated bytes. The runner adds each completed report to the local dashboard. To import an older report, run `pnpm bench:feed .bench/<timestamp>/micro.json`.
 
+Use `pnpm bench:micro --filter editor` for reading order, deselection, ancestor checks and keyboard navigation on boards of 100, 1,000 and 10,000 shapes.
+
+Use `pnpm bench:micro --filter arrows` to measure binding work. Each move keeps every arrow’s geometry observed, so the editor can update any affected arrow. The suite compares three graphs and a layout command.
+
+- A hub connects directly to 10, 100 or 500 shapes.
+- Two connected rings have the same number of spokes. Each inner shape also connects to both neighbors and its outer counterpart. The outer shapes connect around their own ring. The largest case has 1,001 shapes joined by 2,000 arrows.
+- A ring grows while the moving shape keeps four connections.
+- The layout case stacks independent pairs of shapes, each joined by an arrow.
+
 Use `pnpm bench:micro --filter shapes` for batches of 10, 500 and 1,000 rectangles. Each sample times one create, move, resize, delete, undo or redo. Resize doubles the combined bounds in one transaction. Undo and redo apply to a deletion. The runner restores the inputs before each sample and checks the resulting geometry afterwards.
 
 Use `pnpm bench:micro --filter sync` for 1 to 10,000 changed shapes. The diff case builds the network diff a client sends for a store change. The room case pushes that change from one session to an in-memory room and broadcasts it to a second session, including JSON serialization of every message. The runner prepares alternating diffs before timing, flushes each push without waiting for the debounce timer, and checks the replies after timing. This case has a new name because earlier runs included diff construction and reply verification.
