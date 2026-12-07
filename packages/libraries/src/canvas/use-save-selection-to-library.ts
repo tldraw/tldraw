@@ -15,6 +15,7 @@ import { normalizeQuery } from './panel-search'
 import { saveShapesToLibrary, type PrepareItemContent } from './save-shapes'
 import {
 	activeLibraryId,
+	activeLibraryItemId,
 	librariesPanelOpen,
 	librariesSearchQuery,
 	renamingLibraryId,
@@ -76,27 +77,33 @@ export function useSaveSelectionToLibrary(
 					title: msg(saveErrorMessages.saveErrorTitle),
 					severity: 'error',
 				})
-			saveShapesToLibrary(editor, source, libraryId, shapeIds, { prepareItemContent }).then(() => {
-				// A search may not match the new item, so the panel can't be relied on to show it.
-				const searching = normalizeQuery(librariesSearchQuery.get(editor)) !== ''
-				if (librariesPanelOpen.get(editor) && !searching) {
-					activeLibraryId.set(editor, libraryId)
-					return
-				}
-				const library = source.getLibraries().find(({ id }) => id === libraryId)
-				// "Added to …" says it all, so the title is only for when the library's name is missing.
-				addToast({
-					title: library ? undefined : msg(messages.savedTitle),
-					description: library ? msg(messages.savedDescription, { name: library.name }) : undefined,
-					actions: [
-						{
-							label: msg(messages.savedOpen),
-							type: 'primary',
-							onClick: () => showLibrary(editor, libraryId),
-						},
-					],
-				})
-			}, showSaveError)
+			saveShapesToLibrary(editor, source, libraryId, shapeIds, { prepareItemContent }).then(
+				(item) => {
+					// A search may not match the new item, so the panel can't be relied on to show it.
+					const searching = normalizeQuery(librariesSearchQuery.get(editor)) !== ''
+					if (librariesPanelOpen.get(editor) && !searching) {
+						activeLibraryId.set(editor, libraryId)
+						activeLibraryItemId.set(editor, item.id)
+						return
+					}
+					const library = source.getLibraries().find(({ id }) => id === libraryId)
+					// "Added to …" says it all, so the title is only for when the library's name is missing.
+					addToast({
+						title: library ? undefined : msg(messages.savedTitle),
+						description: library
+							? msg(messages.savedDescription, { name: library.name })
+							: undefined,
+						actions: [
+							{
+								label: msg(messages.savedOpen),
+								type: 'primary',
+								onClick: () => showLibrary(editor, libraryId),
+							},
+						],
+					})
+				},
+				showSaveError
+			)
 		},
 		[editor, source, prepareItemContent, msg, addToast]
 	)

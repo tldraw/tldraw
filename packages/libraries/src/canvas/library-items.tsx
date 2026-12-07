@@ -2,6 +2,7 @@ import {
 	type ButtonHTMLAttributes,
 	type ReactNode,
 	useCallback,
+	useEffect,
 	useLayoutEffect,
 	useMemo,
 	useState,
@@ -31,6 +32,7 @@ import { useLibrariesComponentOverrides } from './libraries-components'
 import { useLongPress, withHandlers } from './long-press'
 import { useHasBeenNearView } from './near-view'
 import type { PrepareItemContent } from './save-shapes'
+import { activeLibraryItemId } from './state'
 import { useLibraryCan } from './use-library-can'
 import { useLibraryItemActions } from './use-library-item-actions'
 import { useLibraryItems } from './use-library-items'
@@ -195,10 +197,24 @@ function NearViewTile({
 	onNear(itemId: TLLibraryItemId): void
 	children: ReactNode
 }) {
+	const editor = useEditor()
 	const [element, setElement] = useState<HTMLLIElement | null>(null)
 	const near = useHasBeenNearView(element)
 	useLayoutEffect(() => {
 		if (near) onNear(itemId)
 	}, [near, itemId, onNear])
+	const isActive = useValue(
+		'library item active',
+		() => activeLibraryItemId.get(editor) === itemId,
+		[editor, itemId]
+	)
+	useEffect(() => {
+		if (!isActive || !element) return
+		element.scrollIntoView({
+			block: 'nearest',
+			behavior: editor.user.getAnimationSpeed() > 0 ? 'smooth' : 'auto',
+		})
+		activeLibraryItemId.set(editor, null)
+	}, [editor, isActive, element])
 	return <li ref={setElement}>{children}</li>
 }
