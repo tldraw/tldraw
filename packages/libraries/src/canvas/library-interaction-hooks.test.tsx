@@ -16,6 +16,8 @@ import {
 	useDialogs,
 	useToasts,
 	type TLLibraryItemId,
+	type TLPointerEventInfo,
+	type TLShape,
 	type TLUiDialog,
 } from 'tldraw'
 import { vi } from 'vitest'
@@ -28,6 +30,7 @@ import {
 } from './place-item'
 import { useLibraryItemDrag, type LibraryItemDragOptions } from './use-item-drag'
 import { useLibraryActions } from './use-library-actions'
+import { useLibraryDrop } from './use-library-drop'
 import { useLibraryItemActions } from './use-library-item-actions'
 import { useSaveSelectionToLibrary } from './use-save-selection-to-library'
 
@@ -575,5 +578,106 @@ describe('useLibraryActions', () => {
 		const copied = source.getLibraries().find((l) => l.id !== library.id)!
 		expect(copied).toMatchObject({ name: 'Shapes (Copy)', ownerId: 'acme' })
 		expect(source.getItems(copied.id).map((i) => i.name)).toEqual(['Box'])
+	})
+})
+
+describe('useLibraryDrop', () => {
+	beforeEach(() => {
+		editor.toImage = async () => ({ blob: new Blob(), width: 1, height: 1 })
+	})
+
+	function canvasPointer(
+		name: 'pointer_down' | 'pointer_move' | 'pointer_up',
+		x: number,
+		y: number,
+		shape: TLShape
+	): TLPointerEventInfo {
+		return {
+			type: 'pointer',
+			name,
+			target: 'shape',
+			shape,
+			point: { x, y, z: 0.5 },
+			pointerId: 1,
+			button: 0,
+			isPen: false,
+			shiftKey: false,
+			altKey: false,
+			ctrlKey: false,
+			metaKey: false,
+			accelKey: false,
+		}
+	}
+
+	/** A panel listing Icons in a section that covers 0,0 to 200,200 on screen. */
+	function renderPanel(source: InMemoryLibrarySource) {
+		const rect = () => new DOMRect(0, 0, 200, 200)
+		const panel = document.createElement('div')
+		const list = document.createElement('div')
+		list.className = 'tlui-libraries-sections'
+		list.getBoundingClientRect = rect
+		const section = document.createElement('section')
+		section.className = 'tlui-libraries-section'
+		section.dataset.libraryId = icons.id
+		section.getBoundingClientRect = rect
+		list.append(section)
+		panel.append(list)
+		container.append(panel)
+		renderHook(() => useLibraryDrop(source, panel))
+	}
+
+	function addBox() {
+		const id = createShapeId()
+		editor.createShapes([{ id, type: 'geo', x: 500, y: 500, props: { w: 100, h: 100 } }])
+		editor.select(id)
+		return editor.getShape(id)!
+	}
+
+	function drag(shape: TLShape, to: { x: number; y: number }) {
+		act(() => {
+			editor.dispatch(canvasPointer('pointer_down', 550, 550, shape))
+			editor.dispatch(canvasPointer('pointer_move', 400, 400, shape))
+			editor.dispatch(canvasPointer('pointer_move', to.x, to.y, shape))
+			editor.dispatch(canvasPointer('pointer_up', to.x, to.y, shape))
+		})
+	}
+
+	it('saves shapes released over a library, and puts them back with nothing to redo', async () => {
+		const { source } = await makeSource()
+		renderPanel(source)
+		const box = addBox()
+		drag(box, { x: 100, y: 100 })
+		await flush()
+		expect(source.getItems(icons.id)).toHaveLength(1)
+		expect(editor.getShape(box.id)).toMatchObject({ x: 500, y: 500 })
+		expect(editor.isIn('select.idle')).toBe(true)
+		expect(editor.getCanRedo()).toBe(false)
+	})
+
+	it('moves shapes released outside the library as usual', async () => {
+		const { source } = await makeSource()
+		renderPanel(source)
+		const box = addBox()
+		drag(box, { x: 300, y: 300 })
+		await flush()
+		expect(source.getItems(icons.id)).toHaveLength(0)
+		expect(editor.getShape(box.id)).toMatchObject({ x: 250, y: 250 })
+	})
+
+	it("doesn't save shapes the drag created", async () => {
+		const { source } = await makeSource()
+		renderPanel(source)
+		const box = addBox()
+		act(() => {
+			editor.setCurrentTool('select.translating', {
+				...canvasPointer('pointer_move', 550, 550, box),
+				isCreating: true,
+			})
+			editor.dispatch(canvasPointer('pointer_move', 100, 100, box))
+			editor.dispatch(canvasPointer('pointer_up', 100, 100, box))
+		})
+		await flush()
+		expect(source.getItems(icons.id)).toHaveLength(0)
+		expect(editor.getShape(box.id)).toBeDefined()
 	})
 })

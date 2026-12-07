@@ -3,6 +3,8 @@ import {
 	useAtom,
 	useEditor,
 	useValue,
+	type Editor,
+	type StateNode,
 	type TLEventInfo,
 	type TLLibraryId,
 	type TLPointerEventInfo,
@@ -11,17 +13,29 @@ import {
 import type { LibrarySource } from '../lib/LibrarySource'
 import { contains, getLibraryDropTarget, type LibraryDropSection } from './library-drop-target'
 import type { PrepareItemContent } from './save-shapes'
-import { draggingLibraryItem } from './state'
 import { useSaveSelectionToLibrary } from './use-save-selection-to-library'
 
 const isRelease = (info: TLEventInfo): info is TLPointerEventInfo =>
 	info.type === 'pointer' && info.name === 'pointer_up'
 
 /**
+ * Whether the editor is moving shapes that existed before the drag. A move that created its
+ * shapes, dragged from the toolbar or out of the libraries panel, is excluded: cancelling it
+ * deletes them, so there would be nothing left to save.
+ */
+function isMovingExistingShapes(editor: Editor) {
+	if (!editor.isIn('select.translating')) return false
+	const translating = editor.getStateDescendant<StateNode & { isCreating?: boolean }>(
+		'select.translating'
+	)
+	return !translating?.isCreating
+}
+
+/**
  * Lets shapes dragged on the canvas be dropped on a library's section in `panel` to save a copy
- * of them there. Returns the library the drag is over. Releasing over it puts the shapes back
- * where they were and saves them as "Add to library" does. The canvas holds the pointer for the
- * whole drag, so the panel gets no pointer events and the pointer is checked against the
+ * of them there. Returns the library the drag is over. Releasing over it cancels the move, as
+ * Escape does, and saves the shapes as "Add to library" does. The canvas holds the pointer for
+ * the whole drag, so the panel gets no pointer events and the pointer is checked against the
  * sections' rects instead.
  */
 export function useLibraryDrop(
@@ -37,7 +51,7 @@ export function useLibraryDrop(
 	const getTargetAt = useCallback(
 		(point: VecLike) => {
 			if (!panel) return undefined
-			if (!editor.isIn('select.translating') || draggingLibraryItem.get(editor)) return undefined
+			if (!isMovingExistingShapes(editor)) return undefined
 			const list = panel.querySelector('.tlui-libraries-sections')
 			if (!list) return undefined
 			// Reading rects forces layout on every move of every drag, so read the sections' only
@@ -80,22 +94,19 @@ export function useLibraryDrop(
 	}, [panel, scrolls])
 
 	useEffect(() => {
-		let dropOn: TLLibraryId | undefined
 		const beforeEvent = (info: TLEventInfo) => {
-			dropOn = isRelease(info) ? getTargetAt(info.point) : undefined
-		}
-		const afterEvent = (info: TLEventInfo) => {
-			if (!dropOn || !isRelease(info)) return
-			const libraryId = dropOn
-			dropOn = undefined
-			editor.bail()
+			if (!isRelease(info)) return
+			const libraryId = getTargetAt(info.point)
+			if (!libraryId) return
+			// Cancelling before the release reaches Translating means the move never completes:
+			// letting it complete and undoing it after leaves behind what completing does outside
+			// the store, such as callbacks and tool changes.
+			editor.cancel()
 			saveSelection(libraryId)
 		}
 		editor.on('before-event', beforeEvent)
-		editor.on('event', afterEvent)
 		return () => {
 			editor.off('before-event', beforeEvent)
-			editor.off('event', afterEvent)
 		}
 	}, [editor, getTargetAt, saveSelection])
 
