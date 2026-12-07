@@ -2250,6 +2250,8 @@ export class HistoryManager<R extends UnknownRecord> {
     _mark(id: string): void;
     // (undocumented)
     redo(): this;
+    // @internal
+    removeMark(id: string): void;
     // (undocumented)
     squashToMark(id: string): this;
     // (undocumented)

@@ -11192,7 +11192,11 @@ export class Editor extends EventEmitter<TLEventMap> {
 			'document'
 		)
 		this._draftChanges = []
-		if (!changes || !this._draftCheck || this._draftCheck(changes)) return
+		if (!changes || !this._draftCheck || this._draftCheck(changes)) {
+			// A kept mark splits the tool's undo step in two, and makes a click that changed nothing undoable.
+			this.history.removeMark(markId)
+			return
+		}
 		this.bailToMark(markId)
 		this.emit('draft-rejected')
 	}
