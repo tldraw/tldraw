@@ -95,6 +95,7 @@ import { Logger } from './Logger'
 import { ensureMcpAgentTables, getOrCreateAgent } from './mcpAgentStorage'
 import { planMcpComment, resolveCommentMentions } from './mcpCommentWrite'
 import { StoredImage, planMcpImage } from './mcpImage'
+import { PageEdit, PageEditOutcome, planMcpPageEdit } from './mcpPages'
 import { TLPostgresPool, getPostgresConnection } from './postgres'
 import { pruneUnusedAssetsForTldr } from './pruneUnusedAssets'
 import {
@@ -114,6 +115,7 @@ import {
 } from './roomEffectHelpers'
 import {
 	AddImageRefusal,
+	PageEditRefusal,
 	CommentTarget,
 	CommentWriteRefusal,
 	getBoardUsers,
@@ -3988,6 +3990,68 @@ export class TLFileDurableObject extends DurableObject {
 		if (!planned.ok) return planned
 
 		const { records: _records, ...written } = planned
+		return written
+	}
+
+	/**
+	 * Creates, renames, deletes or moves a page, for the MCP server's page tools. A storage write like
+	 * writeMcpImage's, so it works with nobody on the board, and tabs that are on it see the change.
+	 */
+	async writeMcpPageEdit({
+		fileId,
+		userId,
+		edit,
+	}: {
+		fileId: string
+		userId: string
+		edit: PageEdit
+	}): Promise<({ ok: true } & PageEditOutcome) | ({ ok: false } & PageEditRefusal)> {
+		if (this._documentInfo) {
+			const info = this._documentInfo
+			if (info.deleted || !info.isApp || info.slug !== fileId) {
+				return { ok: false, reason: 'not_found' }
+			}
+		}
+
+		const fileWithRole = this._documentInfo
+			? await this.getAppFileRecordWithRole(userId)
+			: await getFileRecordWithRole(this.db, fileId, userId)
+		if (!fileWithRole || fileWithRole.file.isDeleted) return { ok: false, reason: 'not_found' }
+		const { file, role } = fileWithRole
+		if (isTestFile(file.id) && !(await canAccessTestProductionFile(this.env, { userId }))) {
+			return { ok: false, reason: 'not_found' }
+		}
+		const access = getFileRoomAccess(file, role)
+		if (access === 'none') return { ok: false, reason: 'not_found' }
+		if (access === 'read') return { ok: false, reason: 'pages_forbidden' }
+
+		// As appFileRecordCreated does for an object that has never been opened.
+		if (!this._documentInfo) {
+			this._fileRecordCache = file
+			this.setDocumentInfo({ slug: file.id, isApp: true, deleted: false })
+		}
+
+		let storage: TLSyncStorage<TLRecord>
+		try {
+			// See writeMcpComment: connected tabs only hear of a write a running room broadcasts.
+			if (this.state.getWebSockets().length > 0) await this.getRoom()
+			storage = await this.getStorage()
+		} catch (error) {
+			if (error instanceof RoomNotFoundError) return { ok: false, reason: 'board_empty' }
+			throw error
+		}
+
+		const planned = storage.transaction((txn) => {
+			const plan = planMcpPageEdit({ records: txn.values(), edit })
+			if (plan.ok) {
+				for (const id of plan.deletes) txn.delete(id as TLRecord['id'])
+				for (const record of plan.puts) txn.set(record.id, record as TLRecord)
+			}
+			return plan
+		}).result
+		if (!planned.ok) return planned
+
+		const { puts: _puts, deletes: _deletes, ...written } = planned
 		return written
 	}
 

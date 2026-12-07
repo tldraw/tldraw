@@ -9,9 +9,11 @@ import {
 	MCP_TAB_PER_USER_RATE_LIMIT,
 	MCP_SEARCH_PER_USER_RATE_LIMIT,
 } from '../../config'
+import { PageEdit } from '../../mcpPages'
 import { Environment, envFlagWord } from '../../types'
 import { writeDataPoint } from '../../utils/analytics'
 import { base64ToArrayBuffer } from '../../utils/base64'
+import { getRoomDurableObject } from '../../utils/durableObjects'
 import { getPublicOrigin } from '../../utils/getPublicOrigin'
 import { sha256 } from '../../utils/hash'
 import { getAdminEmail, hasReadAccessToFile } from '../../utils/tla/getAuth'
@@ -38,6 +40,15 @@ import {
 	SEARCH_BOARDS_TOOL_NAME,
 	SEND_FEEDBACK_TOOL_NAME,
 	ADD_IMAGE_TOOL_NAME,
+	CREATE_PAGE_TOOL_NAME,
+	DELETE_PAGE_TOOL_NAME,
+	MOVE_PAGE_TOOL_NAME,
+	RENAME_PAGE_TOOL_NAME,
+	getPageEditRefusalMessage,
+	parseCreatePageInput,
+	parseDeletePageInput,
+	parseMovePageInput,
+	parseRenamePageInput,
 	CREATE_IMAGE_UPLOAD_TOOL_NAME,
 	getAddImageRefusalMessage,
 	getAddImageResult,
@@ -514,6 +525,26 @@ const TOOL_HANDLERS = new Map<
 	[SEND_FEEDBACK_TOOL_NAME, callSendFeedbackTool],
 	[CREATE_IMAGE_UPLOAD_TOOL_NAME, callCreateImageUploadTool],
 	[ADD_IMAGE_TOOL_NAME, callAddImageTool],
+	[
+		CREATE_PAGE_TOOL_NAME,
+		pageEditTool(parseCreatePageInput, ({ name, position }) => ({
+			kind: 'create',
+			name,
+			position,
+		})),
+	],
+	[
+		RENAME_PAGE_TOOL_NAME,
+		pageEditTool(parseRenamePageInput, ({ page, name }) => ({ kind: 'rename', page, name })),
+	],
+	[
+		DELETE_PAGE_TOOL_NAME,
+		pageEditTool(parseDeletePageInput, ({ page }) => ({ kind: 'delete', page })),
+	],
+	[
+		MOVE_PAGE_TOOL_NAME,
+		pageEditTool(parseMovePageInput, ({ page, position }) => ({ kind: 'move', page, position })),
+	],
 ])
 
 export async function mcpServer(
@@ -1126,6 +1157,50 @@ async function callAddImageTool(
 			summary: 'Could not add the image',
 			recordAs: () => 'image_write_error',
 		})
+	}
+}
+
+/** One handler shape for the four page tools: they differ only in what they parse. */
+function pageEditTool<T extends { boardId: string }>(
+	parse: (input: unknown) => T,
+	toEdit: (input: T) => PageEdit
+) {
+	return async (
+		argumentsValue: unknown,
+		request: Request,
+		env: Environment,
+		userId: string,
+		ctx?: ExecutionContext
+	): Promise<ToolCallResult> => {
+		const parsed = parseToolInput(() => parse(argumentsValue))
+		if (!parsed.ok) return parsed.result
+		const input = parsed.input
+		const edit = toEdit(input)
+
+		try {
+			// The budget every tool that goes through the board's durable object shares.
+			const limited = await checkTabRateLimit(env, userId, mcpTelemetryWriter(env))
+			if (limited) return limited
+
+			const written = await getRoomDurableObject(env, input.boardId).writeMcpPageEdit({
+				fileId: input.boardId,
+				userId,
+				edit,
+			})
+			if (!written.ok) return toolError(getPageEditRefusalMessage(written), written.reason)
+			const { ok: _ok, ...outcome } = written
+			return toolJsonResult(outcome)
+		} catch (error) {
+			return toolFailure(error, {
+				env,
+				request,
+				ctx,
+				surface: 'mcp_page_edit',
+				extras: { boardId: input.boardId, edit: edit.kind },
+				summary: `Could not ${edit.kind} the page`,
+				recordAs: recordAsBoardLookupError,
+			})
+		}
 	}
 }
 

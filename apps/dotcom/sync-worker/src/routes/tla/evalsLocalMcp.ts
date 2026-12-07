@@ -5,6 +5,10 @@ import { Environment } from '../../types'
 import { getDocumentNameFromSnapshot } from '../getDocumentNameFromSnapshot'
 import {
 	APPLY_OPS_TOOL_NAME,
+	CREATE_PAGE_TOOL_NAME,
+	DELETE_PAGE_TOOL_NAME,
+	MOVE_PAGE_TOOL_NAME,
+	RENAME_PAGE_TOOL_NAME,
 	BOARD_INFO_TOOL_NAME,
 	BOARD_NOT_FOUND_MESSAGE,
 	BOARD_USERS_TOOL_NAME,
@@ -250,6 +254,13 @@ async function callFixtureTool(
 			case BOARD_USERS_TOOL_NAME:
 				return toolError(
 					`${HARNESS_GAP_MARKER} Fixtures have nobody on them. Run against staging or production to test presence.`
+				)
+			case CREATE_PAGE_TOOL_NAME:
+			case RENAME_PAGE_TOOL_NAME:
+			case DELETE_PAGE_TOOL_NAME:
+			case MOVE_PAGE_TOOL_NAME:
+				return toolError(
+					`${HARNESS_GAP_MARKER} Pages cannot be edited on fixtures. Run against staging or production to test page edits.`
 				)
 			case APPLY_OPS_TOOL_NAME:
 				return toolError(

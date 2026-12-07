@@ -463,6 +463,10 @@ describe('MCP server', () => {
 			'create_board',
 			'rename_board',
 			'get_board_info',
+			'create_page',
+			'rename_page',
+			'delete_page',
+			'move_page',
 			'get_page_info',
 			'get_cluster_info',
 			'get_cluster_screenshot',
@@ -1363,6 +1367,101 @@ describe('image tools', () => {
 		const result = await callTool('add_image', { boardId: 'b', uploadId: 'nope' }, makeEnv())
 		expect(result.isError).toBe(true)
 		expect(result.content[0].text).toContain('No uploaded image for uploadId "nope"')
+	})
+})
+
+describe('page tools', () => {
+	function pageEnv(writeMcpPageEdit: (...args: any[]) => Promise<unknown>) {
+		return makeEnv({
+			TLDR_DOC: makeFakeFileDurableObjectNamespace(openTab(), { writeMcpPageEdit }),
+		})
+	}
+	const written = {
+		ok: true,
+		page: { id: 'page:new', name: 'Ideas' },
+		pages: [
+			{ index: 0, id: 'page:a', name: 'Page 1' },
+			{ index: 1, id: 'page:new', name: 'Ideas' },
+		],
+	}
+
+	it('passes each tool’s edit to the board and returns the pages afterwards', async () => {
+		const cases: Array<[string, Record<string, unknown>, unknown]> = [
+			['create_page', { name: 'Ideas' }, { kind: 'create', name: 'Ideas', position: null }],
+			['create_page', { position: 0 }, { kind: 'create', name: null, position: 0 }],
+			[
+				'rename_page',
+				{ page: 'page:a', name: ' Intro ' },
+				{ kind: 'rename', page: { kind: 'id', id: 'page:a' }, name: 'Intro' },
+			],
+			['delete_page', { page: 1 }, { kind: 'delete', page: { kind: 'ordinal', ordinal: 1 } }],
+			[
+				'move_page',
+				{ page: 'page:a', position: 1 },
+				{ kind: 'move', page: { kind: 'id', id: 'page:a' }, position: 1 },
+			],
+		]
+		for (const [tool, args, edit] of cases) {
+			const write = vi.fn(async () => written)
+			const result = await callTool(
+				tool,
+				{ boardId: 'board_abc', ...args },
+				pageEnv(write),
+				'user_abc'
+			)
+			expect(write).toHaveBeenCalledWith({ fileId: 'board_abc', userId: 'user_abc', edit })
+			expect(JSON.parse(result.content[0].text)).toEqual({
+				page: written.page,
+				pages: written.pages,
+			})
+		}
+	})
+
+	it('refuses an edit with no page before reaching the board', async () => {
+		const write = vi.fn(async () => written)
+		for (const [tool, args] of [
+			['delete_page', {}],
+			['rename_page', { name: 'X' }],
+			['move_page', { position: 0 }],
+		] as const) {
+			const result = await callTool(tool, { boardId: 'b', ...args }, pageEnv(write))
+			expect(result.isError).toBe(true)
+			expect(result.content[0].text).toContain('page is required')
+		}
+		const blank = await callTool(
+			'rename_page',
+			{ boardId: 'b', page: 0, name: '  ' },
+			pageEnv(write)
+		)
+		expect(blank.content[0].text).toContain('name must be a non-empty string')
+		const negative = await callTool(
+			'move_page',
+			{ boardId: 'b', page: 0, position: -1 },
+			pageEnv(write)
+		)
+		expect(negative.content[0].text).toContain('position must be a non-negative integer')
+		expect(write).not.toHaveBeenCalled()
+	})
+
+	it('tells the model why the board refused the edit', async () => {
+		const refusals: Array<[unknown, string]> = [
+			[{ ok: false, reason: 'last_page' }, 'must keep at least one page'],
+			[{ ok: false, reason: 'pages_forbidden' }, 'view-only link'],
+			[
+				{ ok: false, reason: 'page_not_found', page: { kind: 'id', id: 'page:x' }, pageCount: 2 },
+				'No page with id "page:x"',
+			],
+			[{ ok: false, reason: 'position_out_of_range', pageCount: 2 }, 'the last position is 1'],
+		]
+		for (const [refusal, message] of refusals) {
+			const result = await callTool(
+				'delete_page',
+				{ boardId: 'b', page: 0 },
+				pageEnv(async () => refusal)
+			)
+			expect(result.isError).toBe(true)
+			expect(result.content[0].text).toContain(message)
+		}
 	})
 })
 
