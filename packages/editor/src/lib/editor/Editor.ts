@@ -185,6 +185,7 @@ import { UserPreferencesManager } from './managers/UserPreferencesManager/UserPr
 import { OverlayManager } from './overlays/OverlayManager'
 import { TLAnyOverlayUtilConstructor } from './overlays/OverlayUtil'
 import {
+	hasCustomFontFaces,
 	ShapeUtil,
 	TLEditStartInfo,
 	TLGeometryOpts,
@@ -5442,8 +5443,11 @@ export class Editor extends EventEmitter<TLEventMap> {
 			this._shapeGeometryCaches[context] = this.store.createComputedCache(
 				'bounds',
 				(shape) => {
-					this.fonts.trackFontsForShape(shape)
-					return this.getShapeUtil(shape).getGeometry(shape, opts)
+					const util = this.getShapeUtil(shape)
+					if (hasCustomFontFaces(util)) {
+						this.fonts.trackFontsForShape(shape)
+					}
+					return util.getGeometry(shape, opts)
 				},
 				{ areRecordsEqual: areShapesContentEqual }
 			)
