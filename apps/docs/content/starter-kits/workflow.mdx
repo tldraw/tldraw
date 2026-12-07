@@ -5,7 +5,7 @@ status: published
 author: tldraw
 date: 9/16/2024
 order: 2
-description: Build a visual programming editor. Connect nodes on the canvas, run the workflow, and pass each result to the next node.
+description: The workflow starter kit turns the canvas into a visual programming editor. It comes with a set of math nodes and an execution engine you can replace with your own logic.
 embed: workflow
 githubLink: https://github.com/tldraw/tldraw/tree/main/templates/workflow
 keywords:
@@ -15,7 +15,7 @@ keywords:
   - flowchart
 ---
 
-Run this command to create your project.
+## Getting started
 
 ```bash
 npm create tldraw@latest -- --template workflow
@@ -39,7 +39,7 @@ In the project directory, run `npm install` and `npm run dev`. Open the local UR
 
 A node represents one step in a workflow. Each node definition specifies its input and output ports. A connection is a separate shape with a binding at each end, so it stays attached when you move a node.
 
-Drag between ports to connect two existing nodes. Click an output port to pick a new node and connect it in one step. The template adds `PointingPort` to the select tool to handle these interactions.
+Drag between ports to connect two existing nodes. Click an output port to pick a new node and connect it in one step. In `src/App.tsx`, the kit adds [`PointingPort`](https://github.com/tldraw/tldraw/blob/main/templates/workflow/src/ports/PointingPort.tsx) as a child state of the [select tool](/docs/tools). That's where you can change what happens when someone clicks or drags a port.
 
 ### Running a workflow
 

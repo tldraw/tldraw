@@ -13,11 +13,13 @@ keywords:
   - generative
 ---
 
-A model can generate content for the canvas, run as a node in a visual workflow, or act on a drawing through editor commands. To give the model context, [export an image or read shape data](#Reading-canvas-content).
+You can use language models to read the tldraw canvas and to create shapes on it. For example, you could sketch a website and have a model [preview it next to your sketch](#Custom-preview-shapes), or ask an [agent](#AI-agents) to rearrange a diagram.
 
-For other integrations, see [giving the docs to a model](/docs/llm-docs), [importing Mermaid diagrams](/docs/mermaid), and [simulating user input](/docs/driver).
+To show a model what's on the canvas, [export an image or read the shape data](#Reading-canvas-content).
 
 ## Canvas as output
+
+The simplest way to put generated content on the canvas is to create a shape for it. Use an embed for a hosted website, an image shape for a generated image, or a custom shape if you want to control how the preview works.
 
 ### Embedding generated content
 
@@ -36,7 +38,7 @@ editor.createShape({
 })
 ```
 
-Embeds from hosts that aren't in the util's embed definitions render in a restricted sandbox. To allow a host of your own, use `EmbedShapeUtil.configure({ embedDefinitions })`. For content you generate yourself, a custom shape (below) is usually the better fit.
+If [EmbedShapeUtil](?) doesn't recognize the host, it renders the embed in a restricted sandbox. To allow a host of your own, use `EmbedShapeUtil.configure({ embedDefinitions })`. For content you generate yourself, a custom shape (below) is usually the better fit.
 
 For an image you've already uploaded, use [AssetRecordType](?) to store its URL and dimensions, then reference the asset from an image shape. Use a URL that will still work when someone reopens the drawing. For file uploads, see [Assets](/docs/assets).
 
@@ -71,7 +73,9 @@ editor.createShape({
 
 ### Custom preview shapes
 
-To preview generated HTML next to the original drawing, render it in a sandboxed iframe inside a [custom shape](/docs/shapes). This excerpt uses `HTMLContainer` from `tldraw` in the shape util's rendering method. The preview leaves pointer events to the canvas so users can select and move the shape.
+Suppose your model returns HTML for the website you sketched. You can put that HTML in a sandboxed iframe inside a [custom shape](/docs/shapes).
+
+Here's the `component` method of a shape util that stores the HTML in `shape.props.html`. Import `HTMLContainer` from `tldraw`. By default, it leaves pointer events to the canvas so you can select and move the preview.
 
 ```tsx
 component(shape: PreviewShape) {
@@ -98,11 +102,13 @@ The kit's [node definitions](https://github.com/tldraw/tldraw/blob/main/template
 
 ## AI agents
 
-The [Agent starter kit](/starter-kits/agent) is a complete implementation. The agent gathers context from screenshots and structured shape data, applies the model's responses through a set of typed actions, and streams results onto the canvas as they arrive. Chat history carries across prompts.
+In the [Agent starter kit](/starter-kits/agent), you can ask the agent to draw a flowchart, then select part of it and ask for changes. The agent sees a screenshot and a list of shapes. As the model responds, you can watch the agent edit the drawing.
 
 ### Using the agent programmatically
 
-In a component under the starter kit's `client/` directory, inside `TldrawAgentAppProvider`, call `useAgent()` to get the active agent. Send prompts from an event handler so rendering the component doesn't submit a request. Pass a string for a simple prompt or include page bounds to focus on a region. Disable the button while the agent is working because it accepts one prompt at a time.
+Call `useAgent()` inside `TldrawAgentAppProvider` to get the active agent. For a simple prompt, call `agent.prompt('Draw a flowchart showing user authentication')` from a click handler.
+
+Want the agent to work on just part of the page? Pass the bounds along with your message. Here's a button you can add to the starter kit's `client/` directory. It disables itself while the agent is busy because the agent accepts one prompt at a time.
 
 ```tsx
 import { useValue } from 'tldraw'
@@ -139,7 +145,9 @@ The agent builds context from multiple sources:
 
 ### How agents manipulate the canvas
 
-The model returns typed actions. For example, [CreateActionUtil](https://github.com/tldraw/tldraw/blob/main/templates/agent/client/actions/CreateActionUtil.ts) checks IDs, translates coordinates back to page space, and converts the model's simplified shape into a tldraw shape. For arrows it also creates the bindings that attach the ends to other shapes.
+The model returns typed actions. For example, ask the agent to connect two boxes and it might send a `create` action for an arrow. [CreateActionUtil](https://github.com/tldraw/tldraw/blob/main/templates/agent/client/actions/CreateActionUtil.ts) checks that both boxes exist, translates the coordinates back to page space, and creates the arrow and its bindings.
+
+You can [add your own actions](/starter-kits/agent#Change-what-the-agent-can-do) to teach the agent how to work with your app's shapes.
 
 ## Reading canvas content
 
@@ -177,12 +185,13 @@ If you send both, use the same region for each. The image shows layout and styli
 
 We provide several starter kits for AI integrations:
 
-| Kit                                            | Description                                                      |
-| ---------------------------------------------- | ---------------------------------------------------------------- |
-| [Agent](/starter-kits/agent)                   | Full agent system with visual context and canvas manipulation    |
-| [Chat](/starter-kits/chat)                     | Canvas for sketching and annotation as context for chat          |
-| [Branching chat](/starter-kits/branching-chat) | Visual conversation trees with AI responses                      |
-| [Workflow](/starter-kits/workflow)             | Node-based visual programming that can incorporate AI operations |
+| Kit                                            | Description                                                   |
+| ---------------------------------------------- | ------------------------------------------------------------- |
+| [Agent](/starter-kits/agent)                   | Full agent system with visual context and canvas manipulation |
+| [Chat](/starter-kits/chat)                     | Canvas for sketching and annotation as context for chat       |
+| [Branching chat](/starter-kits/branching-chat) | Visual conversation trees with AI responses                   |
+| [Workflow](/starter-kits/workflow)             | Connect nodes and run them in dependency order                |
+| [Image pipeline](/starter-kits/image-pipeline) | Generate and edit images with a visual workflow               |
 
 ## Related
 

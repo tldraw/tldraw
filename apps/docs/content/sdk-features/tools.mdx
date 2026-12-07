@@ -21,7 +21,7 @@ accuracy: 10
 notes: ''
 ---
 
-A tool decides what a gesture does. Dragging with the hand tool pans the canvas. Dragging with the draw tool creates a stroke.
+Tools in tldraw define how the editor responds to user input. The editor has one active tool at a time. For example, when you switch from the draw tool to the hand tool, dragging on the canvas pans the camera.
 
 Each tool is a [StateNode](?). A simple tool can handle events directly. For a multi-step interaction, split the tool into child states. For example, the select tool moves through `idle`, `pointing_resize_handle`, and `resizing` as you resize a shape.
 

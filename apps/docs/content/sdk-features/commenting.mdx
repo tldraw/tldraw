@@ -271,7 +271,7 @@ Each reaction is its own `comment-reaction` record, one per (comment, user, emoj
 
 Reactions are multi-select by default, where each emoji toggles independently. Set `allowMultipleReactions: false` for single-select, where a new emoji replaces your existing one.
 
-You can use your own reaction tokens, such as custom emoji IDs. Provide a picker and renderer for them.
+The layer stores each reaction's emoji as a string, syncs it, and hands it to a renderer. You can use your own tokens, such as custom emoji IDs, if you provide a picker and renderer for them.
 
 ```tsx
 CommentTool.configure({
@@ -541,7 +541,9 @@ These helpers look up the latest version of the record by ID. If someone moved a
 
 `deleteComment` and `deleteThread` set `isDeleted` on the record. The UI hides deleted comments, deleted threads, and threads with no live comments. Deletes always skip undo.
 
-If you want to remove the data permanently, implement cleanup on your server. For a deleted comment, remove its reactions and prune its thread if empty. For a deleted thread, remove all its comments and reactions too. A server can clean up records that belong to several authors without giving clients permission to delete each other's data.
+If you want to remove the data permanently, implement cleanup on your server. For a deleted comment, remove its reactions and prune its thread if empty. For a deleted thread, remove all its comments and reactions too.
+
+Why leave this to the server? A reaction belongs to whoever left it. Deleting your own comment shouldn't require permission to delete someone else's reaction.
 
 `createCommentAuthorizers` prevents clients from clearing the flag or removing comment records directly. Reserve `removeCommentRecords` for local stores where you manage deletion yourself.
 

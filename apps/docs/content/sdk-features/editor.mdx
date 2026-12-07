@@ -17,7 +17,9 @@ accuracy: 10
 notes: ''
 ---
 
-Use the [Editor](?) to read and change the canvas. For example, call [Editor#createShapes](?) to add shapes, [Editor#getCurrentPageShapesSorted](?) to read them in stacking order, and [Editor#deleteShapes](?) to remove them. The editor also manages selection, history, the camera, and user input.
+The [Editor](?) class is the main way of controlling tldraw's editor. By design, the editor's surface area is very large. Almost everything is available through it, from the current selection to the position of the camera.
+
+Need to create some shapes? Use [Editor#createShapes](?). Need to delete them? Use [Editor#deleteShapes](?). Want all the shapes on the current page in stacking order, including nested shapes? Use [Editor#getCurrentPageShapesSorted](?).
 
 ## Accessing the editor
 

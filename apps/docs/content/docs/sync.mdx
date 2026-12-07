@@ -20,22 +20,24 @@ accuracy: 8
 notes: 'Thorough sync architecture coverage with good code examples. Migration sections are comprehensive but lengthy.'
 ---
 
-**tldraw sync** keeps a document in sync across clients and shares presence such as cursors and selections. It's what we use on [tldraw.com](https://tldraw.com).
+**tldraw sync** is our library for real-time multiplayer collaboration. It keeps everyone's copy of the document up to date and shares presence information like cursors and selections. It's what we use on [tldraw.com](https://tldraw.com).
 
-For a prototype, try the [hosted demo](/docs/collaboration). Anyone with the room ID can join, and the server deletes old rooms. For production, host your own server.
+Our [hosted demo](/docs/collaboration) is great for prototyping. Anyone with the room ID can join, and the server deletes rooms after about a day. For production, you'll need to host tldraw sync yourself.
 
 ## Deploying tldraw sync
 
-Start with the [multiplayer starter kit](/starter-kits/multiplayer) on Cloudflare, or add sync to an existing JavaScript backend.
+We recommend starting with the [multiplayer starter kit](/starter-kits/multiplayer) on Cloudflare. If you already have a JavaScript backend, you can also [add sync to it](#Integrate-tldraw-sync-into-your-own-backend).
 
 ### Use our Cloudflare template
 
-The [Cloudflare template](https://github.com/tldraw/tldraw/tree/main/templates/sync-cloudflare) uses two services.
+The [Cloudflare template](https://github.com/tldraw/tldraw/tree/main/templates/sync-cloudflare) uses the same two services we use on tldraw.com.
 
 - [Durable Objects](https://developers.cloudflare.com/durable-objects/) to provide a unique WebSocket server per room. Room state is persisted automatically to the durable object's built-in SQLite storage.
 - [R2](https://developers.cloudflare.com/r2/) to store large binary assets like images and videos.
 
-The template lets anyone with the room URL edit the document. Before storing private data, authenticate users and check access to rooms and assets. Set upload size and rate limits for your app. If you need room search or version history, add an index or save snapshots separately. See [deployment concerns](#Deployment-concerns) before upgrading.
+The template lets anyone with the room URL edit the document. Before storing private data, you'll need to authenticate users and check who can access each room and its assets. We also recommend setting size and rate limits on uploads.
+
+There are a few other features you might want to add yourself, like searching for rooms or saving snapshots for version history. See [deployment concerns](#Deployment-concerns) before you roll out an update.
 
 ### Integrate tldraw sync into your own backend
 
@@ -49,7 +51,9 @@ A backend for tldraw sync consists of two or three parts:
 - An **asset storage** provider for large binary files like images and videos.
 - An optional **unfurling service** to fetch titles, descriptions, and preview images for bookmarks.
 
-On the client, pass the room URL and asset store to [useSync](?). This example assumes your app provides an upload function that returns a URL and a bookmark handler that fetches metadata.
+On the client, [useSync](?) manages the WebSocket connection and returns a store you can pass to `Tldraw`. Give it the URL of your room and an asset store.
+
+In this example, your app supplies two functions. `uploadFileAndReturnUrl` uploads a file and returns its URL. `convertUrlToBookmarkAsset` fetches metadata for [bookmark previews](#Unfurling-service).
 
 ```tsx
 import { Tldraw, TLAssetStore, Editor } from 'tldraw'
@@ -234,7 +238,9 @@ export class TldrawDurableObject extends DurableObject {
 }
 ```
 
-On connect, save the session ID in the socket attachment and add the socket to `sessionIdToWs`. If the same session reconnects, clear the old socket's snapshot so it can't replace the new session on wake. Only sockets with a saved snapshot can resume this way.
+The trick is to save each session's snapshot on the WebSocket itself. The socket survives hibernation, so when the object wakes up, `handleSocketResume` can restore the session without asking the client to reconnect.
+
+In your connection handler, save the session ID in the socket attachment and add the socket to `sessionIdToWs`. If the same session reconnects, clear the old socket's snapshot so it can't replace the new session when the object wakes up.
 
 The template configures Cloudflare to answer pings without waking the object. In that setup, set `clientTimeout: Infinity` so the room doesn't disconnect healthy clients whose pings it never sees.
 

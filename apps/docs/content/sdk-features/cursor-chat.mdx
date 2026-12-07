@@ -135,7 +135,9 @@ The presence derivation includes the local user's `chatMessage` from instance st
 To replace the local chat UI, set `components.CursorChatBubble` on [Tldraw](?). Your component needs to handle input and decide when to clear the message. For example, this version shares text as you type and clears it as soon as you leave the input.
 
 ```tsx
-import { TLUiComponents, useEditor, track } from 'tldraw'
+import { useSyncDemo } from '@tldraw/sync'
+import { Tldraw, TLUiComponents, useEditor, track } from 'tldraw'
+import 'tldraw/tldraw.css'
 
 const CustomCursorChat = track(function CustomCursorChat() {
 	const editor = useEditor()
@@ -158,7 +160,18 @@ const CustomCursorChat = track(function CustomCursorChat() {
 	)
 })
 
-const components: TLUiComponents = { CursorChatBubble: CustomCursorChat }
+const components: TLUiComponents = {
+	CursorChatBubble: CustomCursorChat,
+}
+
+export default function App() {
+	const store = useSyncDemo({ roomId: 'my-cursor-chat-room' })
+	return (
+		<div style={{ position: 'fixed', inset: 0 }}>
+			<Tldraw store={store} components={components} />
+		</div>
+	)
+}
 ```
 
 Remote users' chat messages render as part of the collaborator cursor, in the DOM cursor layer. To customize how they appear, replace the `CollaboratorCursor` component. See [Cursors](/sdk-features/cursors#Rendering-collaborator-cursors) for details.

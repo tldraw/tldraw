@@ -11,7 +11,7 @@ keywords:
   - snapping
 ---
 
-Drag a handle to change part of a shape. Arrows have handles at their endpoints, lines have handles at each vertex, and notes have clone handles for quick duplication.
+A handle is a control point you can drag on a shape. Arrows have handles at their endpoints, lines have handles at each vertex, and notes have clone handles for quick duplication.
 
 ## Handle basics
 
@@ -188,7 +188,7 @@ The result is `undefined` if the shape is missing or its util doesn't implement 
 
 ## Complete example
 
-Register this [custom shape](/docs/shapes) in `shapeUtils`, then call `editor.createShape({ type: 'speech-bubble' })`. Select the bubble and drag the handle at the tip of its tail.
+Here's a speech bubble with a draggable tail. To try it, register the [custom shape](/docs/shapes) in `shapeUtils`, then call `editor.createShape({ type: 'speech-bubble' })`. Select the bubble and drag the handle at the tip of its tail.
 
 ```tsx
 import {

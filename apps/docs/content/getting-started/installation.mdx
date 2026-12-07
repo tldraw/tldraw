@@ -8,7 +8,7 @@ keywords:
   - hello world
 ---
 
-Install `tldraw` in your React project. Use matching versions of React and React DOM (18.x from 18.2.0, or 19.x from 19.2.1).
+Install the `tldraw` package in your React project. You'll need matching versions of React and React DOM (`^18.2.0` or `^19.2.1`).
 
 ```bash
 npm install tldraw
@@ -31,7 +31,7 @@ export default function App() {
 
 ### Wrapper
 
-Give the parent container a width and height. The canvas fills that space. In the example above, `position: fixed` and `inset: 0` make the container fill the viewport.
+The [Tldraw](?) component sets its width and height to `100%`, so it fills its parent. In this example, `position: fixed` and `inset: 0` make the parent fill the browser window.
 
 ### Accessing the editor
 
@@ -117,7 +117,7 @@ Choose the helper that matches how your bundler resolves asset URLs.
 | `@tldraw/assets/imports`      | `getAssetUrlsByImport`  | Uses regular imports. Configure your bundler to return URLs for SVG, PNG, JSON, and WOFF2 files. |
 | `@tldraw/assets/urls`         | `getAssetUrlsByMetaUrl` | Resolves each path with `new URL(path, import.meta.url)`.                                        |
 
-For example, in a Vite app, add the following to the component file above.
+If you're using [Vite](https://vite.dev/guide/assets#explicit-url-imports), you can import the assets without any extra configuration.
 
 ```tsx
 import { getAssetUrlsByImport } from '@tldraw/assets/imports.vite'
@@ -125,7 +125,7 @@ import { getAssetUrlsByImport } from '@tldraw/assets/imports.vite'
 const assetUrls = getAssetUrlsByImport()
 ```
 
-Then pass the result to the canvas.
+Pass the resulting URLs to `Tldraw`.
 
 ```tsx
 <Tldraw assetUrls={assetUrls} />
@@ -144,6 +144,8 @@ const assetUrls = getAssetUrls({ baseUrl: '/static/tldraw' })
 ```
 
 Omit `baseUrl` to serve the folders from the site root, or set it to an absolute URL to use your own CDN.
+
+You can replace individual files, too. For example, to change an icon, put your own SVG at the same path.
 
 ## Subcomponents
 

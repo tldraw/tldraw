@@ -5,7 +5,7 @@ status: published
 author: tldraw
 date: 2/8/2026
 order: 5
-description: Connect prompts, models, and image processing steps on a tldraw canvas. Run the pipeline through a Cloudflare Worker and preview the results.
+description: The image pipeline starter kit lets you build an image generator by connecting nodes on the canvas. You can change the prompt, swap models, or branch the pipeline to compare two versions of the same image.
 embed: image-pipeline
 githubLink: https://github.com/tldraw/tldraw/tree/main/templates/image-pipeline
 keywords:
@@ -17,7 +17,7 @@ keywords:
   - comfyui
 ---
 
-Run this command to create your project.
+## Getting started
 
 ```bash
 npm create tldraw@latest -- --template image-pipeline
@@ -60,6 +60,22 @@ For example, connect one generated image to two Adjust nodes with different sett
 ## Customization
 
 ### Adding custom nodes
+
+The Adjust node is a good starting point for an image filter. Its validator describes what gets saved on the canvas.
+
+```ts
+import { T } from 'tldraw'
+
+export const AdjustNode = T.object({
+	type: T.literal('adjust'),
+	brightness: T.number,
+	contrast: T.number,
+	saturation: T.number,
+	lastResultUrl: T.string.nullable(),
+})
+```
+
+The three numbers come from the sliders. When the node runs, `execute` applies the filter and saves the image in `lastResultUrl` so the node can show a preview between runs.
 
 1. Copy [`AdjustNode.tsx`](https://github.com/tldraw/tldraw/blob/main/templates/image-pipeline/src/nodes/types/AdjustNode.tsx) in `src/nodes/types/`. Give the copy a unique type in both its validator and its definition's static `type`.
 2. Update `getDefault` and the React component for the new settings. Use `getPorts` to define the input and output types.

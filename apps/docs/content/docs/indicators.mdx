@@ -42,8 +42,6 @@ See [Shapes](/docs/shapes) for the rest of the ShapeUtil.
 
 ## When indicators appear
 
-The default overlay draws three kinds of indicators.
-
 | State    | Description                                                                                                        |
 | -------- | ------------------------------------------------------------------------------------------------------------------ |
 | Selected | The shape is in the current selection                                                                              |
@@ -52,7 +50,7 @@ The default overlay draws three kinds of indicators.
 
 The overlay hides selection and hover outlines during style changes and outside the supported select tool states. Hints can still appear, for example when drawing an arrow over a possible binding target. Locked shapes have no outline.
 
-The overlay batches plain `Path2D` outlines by stroke width.
+For plain `Path2D` indicators, the overlay draws all the selected and hovered outlines in one stroke. It draws hints in a second, thicker stroke.
 
 ## Complex canvas indicators
 

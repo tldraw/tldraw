@@ -5,7 +5,7 @@ status: published
 author: tldraw
 date: 9/16/2024
 order: 3
-description: Add a whiteboard to a chat app. Users can sketch or annotate an image, send a PNG to the model, and reopen the drawing to edit individual shapes.
+description: The chat starter kit shows how to add a whiteboard to an existing chat app. You can sketch or mark up an image, send it to the model, and come back later to edit the drawing.
 embed: chat
 githubLink: https://github.com/tldraw/tldraw/tree/main/templates/chat
 keywords:
@@ -15,7 +15,7 @@ keywords:
   - communication
 ---
 
-Run this command to create your project.
+## Getting started
 
 ```bash
 npm create tldraw@latest -- --template chat
@@ -42,6 +42,8 @@ In the project directory, run `npm install` and `npm run dev`. Open the local UR
 Try attaching an image to a message. The app opens a tldraw editor so you can crop the image, draw on it, or add labels before sending it.
 
 ![A screenshot of a chat interface with labels pointing to different features. The interface includes a text box with two previously added sketches/images, and icons to upload and annotate an image, create a whiteboard sketch, and send a message. Red arrows with labels point to features: “Start a new chat,” “Message history,” “Previously added images & sketches,” “Upload & annotate an image,” “Create a whiteboard sketch,” and “Send message.”](/images/starter-kits/chat-screenshot.png)
+
+The app uses [Vercel's `useChat` hook](https://ai-sdk.dev/docs/reference/ai-sdk-ui/use-chat) to manage the conversation.
 
 ### Editing an attachment
 

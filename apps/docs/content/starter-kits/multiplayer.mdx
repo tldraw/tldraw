@@ -5,7 +5,7 @@ status: published
 author: tldraw
 date: 9/16/2024
 order: 7
-description: Host a shared tldraw canvas on Cloudflare. Each room uses a Durable Object with SQLite storage. The Worker stores uploaded images and videos in R2.
+description: The multiplayer starter kit shows how to host your own tldraw sync server on Cloudflare. It includes a React client and a Worker that keeps each room in sync and stores uploaded files.
 embed: multiplayer
 githubLink: https://github.com/tldraw/tldraw/tree/main/templates/sync-cloudflare
 keywords:
@@ -15,7 +15,7 @@ keywords:
   - real-time
 ---
 
-Run this command to create your project.
+## Getting started
 
 ```bash
 npm create tldraw@latest -- --template multiplayer
@@ -35,9 +35,9 @@ In the project directory, run `npm install` and `npm run dev`. Open the local UR
 
 The app opens a room for you. Copy its link and open it in a second window. Draw in either window to see edits appear in both.
 
-The Worker routes WebSocket connections for the same room ID to one Durable Object. Its `TLSocketRoom` validates changes and sends updates to connected clients.
+The Worker runs a [tldraw sync](/docs/sync) server. It routes WebSocket connections for the same room ID to one Durable Object. Its `TLSocketRoom` validates changes and sends updates to connected clients.
 
-[`worker/TldrawDurableObject.ts`](https://github.com/tldraw/tldraw/blob/main/templates/sync-cloudflare/worker/TldrawDurableObject.ts) uses `SQLiteSyncStorage` to save the document. It also saves session snapshots on WebSockets so it can resume connections after hibernation.
+[`worker/TldrawDurableObject.ts`](https://github.com/tldraw/tldraw/blob/main/templates/sync-cloudflare/worker/TldrawDurableObject.ts) uses `SQLiteSyncStorage` to save the document. When everyone in a room goes idle, Cloudflare can put the Durable Object to sleep while keeping the WebSockets open. The Worker saves a session snapshot on each socket so `getOrCreateRoom()` can restore the sessions when someone starts drawing again.
 
 The client uploads files to the Worker, which stores them in R2. The document contains the asset URL, so each client can fetch the file when it needs it.
 
@@ -107,7 +107,7 @@ If you change the stored props later, share the [shape migrations](/docs/sync#Cu
 
 ### Asset upload customization
 
-In `client/multiplayerAssetStore.tsx`, `upload` posts the file and returns the URL to store in the shared document. `resolve` turns that URL into a download URL for the current viewer.
+In `client/multiplayerAssetStore.tsx`, `upload` posts the file and returns the URL to store in the shared document. By default, `resolve` returns the same URL for every viewer.
 
 For private files, check permissions in `worker/assetUploads.ts` or the routes in `worker/worker.ts`. Keep credentials out of shared asset records. For example, use a session cookie on same-origin requests, or have `resolve` request a short-lived download URL after the server checks access. Make sure cached responses respect those permissions.
 

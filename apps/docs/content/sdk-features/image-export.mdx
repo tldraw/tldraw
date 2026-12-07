@@ -17,7 +17,7 @@ accuracy: 10
 notes: ''
 ---
 
-Use [exportAs](?) to download an image of the selection. If nothing is selected, passing an empty array exports the whole page.
+You can export shapes as SVG, PNG, JPEG, or WebP images. Here's how to download a PNG of the selection with [exportAs](?). If nothing is selected, the empty array tells the editor to export the whole page.
 
 ```ts
 import { exportAs } from 'tldraw'
@@ -25,7 +25,7 @@ import { exportAs } from 'tldraw'
 await exportAs(editor, editor.getSelectedShapeIds(), { format: 'png', name: 'drawing' })
 ```
 
-If you need the image data in your app, use [Editor#toImage](?) for a blob or [Editor#toImageDataUrl](?) for a data URL. Both support SVG, PNG, JPEG, and WebP.
+If you need the image data in your app, use [Editor#toImage](?) for a blob or [Editor#toImageDataUrl](?) for a data URL.
 
 ## How it works
 

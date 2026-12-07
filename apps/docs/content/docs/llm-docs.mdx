@@ -15,7 +15,7 @@ keywords:
   - agent
 ---
 
-To give a coding assistant one article, choose **Copy markdown** in the article header. For a broader question, use one of the text files below.
+You can give a coding assistant the tldraw docs as plain text. [Copy a single article](#Copy-markdown-button) or use one of the files below to share a whole section.
 
 ## llms.txt
 
@@ -31,11 +31,17 @@ We publish [tldraw.dev/llms.txt](https://tldraw.dev/llms.txt), following the [ll
 
 The bundles omit the guides under `/docs`, starter kits, community articles, and generated API reference. Copy individual pages when you need those details.
 
-If your assistant can fetch URLs, include the smallest relevant file in your prompt.
+### Using llms.txt with AI assistants
+
+If your assistant can fetch URLs, include the relevant file in your prompt. For example, if you're upgrading an app, point it to `llms-releases.txt`. For a question about shapes, try `llms-docs.txt`.
 
 ```
 Read https://tldraw.dev/llms-docs.txt, then add a custom shape to my app.
 ```
+
+## Copy markdown button
+
+Click **Copy markdown** in an article's header to copy the headings, links, and code blocks without the site navigation. On an example page, you also get the source files. Paste the result into your conversation along with your question.
 
 ## Related
 

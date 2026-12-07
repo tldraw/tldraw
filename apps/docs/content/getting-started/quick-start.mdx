@@ -11,9 +11,15 @@ keywords:
   - installation
 ---
 
-Add a tldraw canvas to a React app, save your drawing in the browser, then try editing with another person. If you need a React app, start with a [Vite template](https://vitejs.dev/guide/#scaffolding-your-first-vite-project).
+Have five minutes? Run this command in your terminal to try one of our [starter kits](/starter-kits).
 
-To start from a complete [starter kit](/starter-kits), run `npm create tldraw@latest` and choose a project.
+```bash
+npm create tldraw@latest
+```
+
+Have a little more time? Let's try out the tldraw SDK in a React project.
+
+If you're new to React, we recommend using a [Vite template](https://vitejs.dev/guide/#scaffolding-your-first-vite-project) as a starter. We'll assume your project is already running locally.
 
 ## Getting started
 
@@ -23,7 +29,7 @@ First, install the `tldraw` package from npm:
 npm install tldraw
 ```
 
-Import the component and its stylesheet in your app. The canvas fills its parent, so this example sizes the parent to the full browser window.
+Next, import the `Tldraw` component and its stylesheet. The canvas fills its parent, so we'll give it a container that fills the browser window.
 
 ```tsx
 import { Tldraw } from 'tldraw'
@@ -38,11 +44,11 @@ export default function App() {
 }
 ```
 
-Try drawing a shape. You can already use the default [shapes](/docs/shapes), [tools](/docs/tools), and [user interface](/docs/user-interface). If you refresh the page, the drawing disappears.
+That's pretty much it! You've got a working single-user canvas. Try drawing a few shapes, dropping in an image, or undoing your last change. You can customize all of the default [shapes](/docs/shapes), [tools](/docs/tools), and [user interface](/docs/user-interface).
 
 ## Local persistence
 
-Add a `persistenceKey` to save the drawing locally.
+If you refresh the page, you'll lose your drawing. Let's save it in the browser by passing a `persistenceKey` to `Tldraw`.
 
 <FocusLines lines={[4]}>
 
@@ -58,7 +64,9 @@ export default function App() {
 
 </FocusLines>
 
-Draw another shape and refresh. tldraw restores the document from IndexedDB. Open the app in a second tab in the same browser profile. Tabs on the same origin that use the same key share edits.
+Draw another shape and refresh. This time, tldraw restores your drawing from IndexedDB.
+
+Try opening your app in a second tab and drawing in both. Tabs in the same browser profile share edits when they use the same origin and `persistenceKey`.
 
 ## Real-time collaboration
 
@@ -72,7 +80,7 @@ First, install the `@tldraw/sync` package:
 npm install @tldraw/sync
 ```
 
-Replace the example room ID with your own string. Use the same ID on every device that should join the room.
+Call `useSyncDemo` with a room ID of your own and pass the store it returns to `Tldraw`. Anyone who uses the same ID joins the same room.
 
 <FocusLines lines={[2,6,10]}>
 
@@ -94,11 +102,15 @@ export default function App() {
 
 </FocusLines>
 
-Open the app in a private window or on another device. Move your pointer or draw a shape and watch the change appear in the other window. For production, [deploy your own sync server](/docs/sync).
+Try opening the app in a private window or on another device. You'll see each other's cursors as you draw. You can even [follow a collaborator](/sdk-features/user-following) around the canvas or press `/` to start a [cursor chat](/sdk-features/cursor-chat).
+
+For production, [deploy your own sync server](/docs/sync).
 
 ## Controlling the canvas
 
-Use the `onMount` callback to access the [Editor](?) when the canvas is ready. This example starts with an empty canvas again so you can see the editor create a text shape, select it, and zoom in.
+You can also control the canvas from JavaScript. The `Tldraw` component gives you an [Editor](?) instance in its `onMount` callback.
+
+Let's take out the sync code so we start with an empty canvas again. We'll use the editor to create a text shape, select it, then slowly zoom in on it.
 
 ```tsx
 import { type Editor, Tldraw, toRichText } from 'tldraw'

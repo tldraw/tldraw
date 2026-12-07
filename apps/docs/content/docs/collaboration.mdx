@@ -52,7 +52,9 @@ The demo server is great for prototyping, but data is deleted after about a day 
 
 ## Comments
 
-To add comment threads to a shared document, install `@tldraw/commenting` and connect to your own sync server. Pass the signed-in user's ID and your app's author lookup to `CanvasComments`. This example assumes you've set up [asset storage](/docs/assets) as `myAssetStore`.
+Collaborators can pin a comment to a point on the canvas or to a shape. If you move the shape, the conversation moves with it.
+
+To try this in a shared document, install `@tldraw/commenting` and connect to your own sync server. Pass the signed-in user's ID and your app's author lookup to `CanvasComments`. The example below uses the [asset store](/docs/assets) from the assets guide.
 
 ```tsx
 import {
@@ -100,7 +102,9 @@ function MyApp({
 }
 ```
 
-Register `commentSchemaRecords` on the server too. If viewers should be able to comment on a read-only document, configure [separate permissions for comments](/docs/sync#Comments-and-the-object-store-lane). Enforce authorship on the server.
+Register `commentSchemaRecords` on the server too. When someone posts a comment, check that the author ID matches the signed-in user. For edits and deletions, check that the user has permission to change that comment.
+
+Want viewers to be able to comment on a read-only document? Set up [separate permissions for comments](/docs/sync#Comments-and-the-object-store-lane).
 
 Production use requires a license that includes commenting. See the [commenting overview](/docs/commenting) for a local example and the [commenting reference](/sdk-features/commenting) for anchors, permissions, and the optional sidebar.
 
@@ -108,9 +112,8 @@ Production use requires a license that includes commenting. See the [commenting 
 
 While [tldraw sync](/docs/sync) is our recommended solution, the tldraw SDK works with any real-time data backend. For example, [Liveblocks offers a tldraw integration](https://liveblocks.io/examples/tldraw-whiteboard), and many teams have connected tldraw to their own infrastructure.
 
-Your backend needs to handle two kinds of data.
+Your backend needs to save changes to the document and send them to the other clients in the room. See [Persistence](/docs/persistence) for how to save and load a document, and [Collaboration](/sdk-features/collaboration) for how to apply remote changes to the [store](/sdk-features/store).
 
-- **Document changes.** Send local edits to the server, persist them, and apply remote edits to the [store](/sdk-features/store). See [Persistence](/docs/persistence).
-- **Presence.** Share temporary state such as cursors, selections, and viewports. See [Collaboration](/sdk-features/collaboration) for the data model, [Cursors](/sdk-features/cursors) for rendering, and [User following](/sdk-features/user-following) for tracking another user's viewport.
+You'll also want to share temporary state like cursor positions, selections, and viewports. We call this _presence_. It's what lets you see [other people's cursors](/sdk-features/cursors) and [follow someone around the canvas](/sdk-features/user-following).
 
-The visual side is handled by the default UI. Override components like `SharePanel` through [UI components](/sdk-features/ui-components). The [OverlayUtil](?) system renders collaborator cursors, brushes, scribbles, and selection indicators; see [Overlay utils](/sdk-features/overlay-utils).
+The default UI renders each collaborator's cursor with the `CollaboratorCursor` component. You can [replace it](/sdk-features/ui-components) like any other component. To customize brushes, scribbles, and selection indicators, see [Overlay utils](/sdk-features/overlay-utils).

@@ -13,11 +13,13 @@ keywords:
   - localstorage
 ---
 
-By default, a drawing lasts until you close or reload the page. Use `persistenceKey` to keep it in the browser, save snapshots to your own storage, or use [sync](/docs/sync) to share a live document.
+Persistence means saving the editor's state so you can restore it later. By default, a drawing lasts until you close or reload the page.
+
+The simplest way to save a drawing is to pass a `persistenceKey` to `Tldraw`. If you want to use your own storage, you can save and load snapshots.
 
 ## Local persistence
 
-Pass a stable key for each document. With the default asset store, tldraw saves the document and uploaded files to IndexedDB.
+Use a different key for each document. With the default asset store, tldraw saves the document and any uploaded [assets](/docs/assets) to IndexedDB.
 
 ```tsx
 import { Tldraw } from 'tldraw'
@@ -32,7 +34,7 @@ export default function App() {
 }
 ```
 
-Tabs on the same origin in the same browser profile share changes when they use the same key. Each tab keeps its own camera and selection. To start a separate drawing, use a different key.
+Tabs on the same origin in the same browser profile share changes when they use the same key. Each tab keeps its own camera and selection.
 
 ## Snapshots
 

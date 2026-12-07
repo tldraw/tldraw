@@ -20,7 +20,7 @@ accuracy: 10
 notes: ''
 ---
 
-Use `persistenceKey` to save a drawing in the browser and reopen it on the next visit. If your app stores drawings elsewhere, use snapshots to save the shared document and each user's session separately.
+In tldraw, persistence means saving the editor's state and restoring it later. You can save a drawing in the browser automatically or use snapshots to store it in your own database. [Migrations](#Migrations) bring older drawings up to date when the schema changes.
 
 ## The persistenceKey prop
 

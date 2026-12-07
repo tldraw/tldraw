@@ -17,7 +17,7 @@ keywords:
   - visualization
 ---
 
-Use `@tldraw/mermaid` to turn [Mermaid](https://mermaid.js.org/) text into editable tldraw shapes. Users can move nodes, restyle them, and reconnect arrows.
+You can turn [Mermaid](https://mermaid.js.org/) diagrams into editable tldraw shapes with the `@tldraw/mermaid` package. For example, import a flowchart and you can move the boxes around, change their labels, and reconnect the arrows.
 
 The package uses [pele](https://pele.run) to parse and lay out each diagram. Spacing and routing can differ from Mermaid's own renderer.
 
@@ -89,7 +89,9 @@ Without a callback, `createMermaidDiagram` throws a [MermaidDiagramError](?) for
 
 ## Handling pasted Mermaid text
 
-This handler looks for a diagram keyword at the start of pasted text. It imports the package only when it finds a match. Ordinary text and diagrams that fail to parse go through the default text handler.
+Want users to be able to paste Mermaid diagrams straight onto the canvas? Register an [external content handler](/sdk-features/external-content) for text.
+
+The handler below only loads `@tldraw/mermaid` if the text starts with a diagram keyword. Ordinary text and diagrams that fail to parse go through the default text handler.
 
 ```tsx
 import { useEffect } from 'react'

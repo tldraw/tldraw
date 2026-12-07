@@ -11,7 +11,11 @@ keywords:
   - class
 ---
 
-Use the [Editor](?) to change the document, control the camera and tools, and respond to user input. For example, [Editor#createShapes](?) adds shapes to the page, [Editor#deleteShapes](?) removes them, and [Editor#getCurrentPageShapesSorted](?) lists them in stacking order, including nested shapes.
+The [Editor](?) class is the main way of controlling tldraw's editor. You can use it to change the document, control the camera and tools, and respond to user input.
+
+By design, the editor's surface area is very large. Almost everything is available through it.
+
+Need to create some shapes? Use [Editor#createShapes](?). Need to delete them? Use [Editor#deleteShapes](?). Want all the shapes on the current page in stacking order, including nested shapes? Use [Editor#getCurrentPageShapesSorted](?).
 
 ## Accessing the editor
 
@@ -19,7 +23,7 @@ You can access the editor in two ways:
 
 ### The onMount callback
 
-Use the [Tldraw](?) component's `onMount` callback to set up the editor. If you return a function, tldraw calls it when the editor unmounts.
+The [Tldraw](?) component's `onMount` callback provides the editor as the first argument. If you return a function, tldraw calls it when the editor unmounts.
 
 ```tsx
 import { Tldraw } from 'tldraw'
@@ -30,7 +34,7 @@ function App() {
 		<div style={{ position: 'fixed', inset: 0 }}>
 			<Tldraw
 				onMount={(editor) => {
-					editor.zoomToFit()
+					editor.setCurrentTool('draw')
 				}}
 			/>
 		</div>
@@ -63,7 +67,7 @@ function App() {
 
 ## Reactive state
 
-An editor getter returns the value at the time you call it. To keep a React component up to date, read the getter inside [track](?) or [useValue](?). For example, the count below updates when the selection changes, and the tool name updates when the user switches tools.
+The editor's state is reactive. When you call [Editor#getSelectedShapeIds](?), you get the selection at that moment. Want a React component to update whenever the selection changes? Call the method inside a component wrapped in [track](?) or use the [useValue](?) hook.
 
 ```tsx
 import { track, useEditor, useValue } from 'tldraw'

@@ -26,6 +26,8 @@ Measurements depend on which fonts have loaded. For custom fonts, [declare the f
 
 ## How text measurement works
 
+The editor reuses the same hidden element for `measureText` and `measureHtml`. It restores the element's styles after each measurement, so a label's font and padding won't affect the next one.
+
 ### Measuring text
 
 The `measureText` method calculates text dimensions. Pass in text content and [TLMeasureTextOpts](?), and it returns a box model with width and height.

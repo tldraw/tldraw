@@ -15,7 +15,7 @@ keywords:
   - collaboration
 ---
 
-A pin marks a conversation on the canvas. Each thread contains comments, and each comment stores an author ID that your app resolves to a name.
+In tldraw, a comment is a message pinned to a place on the canvas. Comments form threads, one conversation per pin. Each comment stores an author ID that your app resolves to a name.
 
 Use `CanvasComments` from `@tldraw/commenting` to display pins, threads, and reply boxes. You can replace individual components or build your own interface with the package's hooks.
 
@@ -23,7 +23,7 @@ Commenting is a licensed feature. It runs in development without a key. In produ
 
 ## Quick start
 
-Install `@tldraw/commenting` alongside `tldraw`. This local example registers the comment records and tool, then renders the comments in front of the canvas.
+Once you've installed `@tldraw/commenting` alongside `tldraw`, you'll need to register the comment records and the comment tool, then render `CanvasComments` in front of the canvas.
 
 ```tsx
 import {
@@ -66,9 +66,11 @@ Replace `"me"` with the signed-in user's ID. Pass `null` for a viewer who can on
 
 ## Comments are records
 
-The example keeps comments in memory. To keep them across reloads, [save and restore snapshots](/docs/persistence) of that store or [connect it to sync](#Syncing). Passing a store to `<Tldraw>` puts your app in charge of persistence, so adding `persistenceKey` to the example won't save it.
+Comment threads, comments, and reactions are records in the editor's store, just like shapes. They're optional, so you register them with `commentSchemaRecords` when you create the store.
 
-`commentSchemaRecords` adds threads, comments, and reactions to the schema. These types sit outside the `TLRecord` union. Use the package's typed helpers and hooks to work with them. For example, this component counts unresolved threads.
+In the example above, comments disappear when you refresh. That's because we passed our own store to `<Tldraw>`, so `persistenceKey` doesn't apply. To keep your comments, [save and restore snapshots](/docs/persistence) or [connect to sync](#Syncing).
+
+Comment records aren't part of the `TLRecord` union, so use the package's typed helpers and hooks to work with them. Here's how to count unresolved threads.
 
 ```tsx
 import { useCommentThreads } from '@tldraw/commenting'
@@ -91,14 +93,12 @@ Shape-anchored threads outlive their shape. Delete the shape and the thread conv
 
 ## What you get
 
-The package includes these features.
-
 | Feature      | Description                                                             |
 | ------------ | ----------------------------------------------------------------------- |
-| Threads      | Pins on the canvas, opening to replies, edit, resolve, and delete.      |
+| Threads      | Click a pin to read replies, add your own, or resolve the thread.       |
 | Shortcuts    | `C` picks the tool, `Shift+C` hides the pins, `Escape` closes a thread. |
 | Mentions     | `@`-mentions in composers, resolved against a roster you supply.        |
-| Reactions    | Emoji reactions on comments, with a pluggable palette.                  |
+| Reactions    | Use the default emoji palette or supply your own.                       |
 | A sidebar    | Render `CanvasCommentsSidebar` separately for a filterable thread list. |
 | Clustering   | Nearby pins fold into count badges as you zoom out.                     |
 | Unread state | Pin badges and an unread filter, driven by your app's read data.        |
@@ -119,7 +119,9 @@ By default, comment writes skip undo history (`history: 'ignore'`). This keeps a
 
 ## Permissions
 
-`canComment` controls whether the viewer sees the composer and comment actions. Use `canModifyComment` to change who can edit or delete a comment or delete a thread. By default, only the comment author or thread creator can modify their respective records. For example, you could also let workspace admins delete comments.
+`canComment` controls whether the viewer sees the composer and comment actions. By default, only the author can edit or delete a comment, and only the person who started a thread can delete it.
+
+Use `canModifyComment` to change those rules. For example, you could let workspace admins delete anyone's comments.
 
 These callbacks control the UI. Enforce permissions on the server too. Check incoming writes against the signed-in session because clients supply the author ID.
 

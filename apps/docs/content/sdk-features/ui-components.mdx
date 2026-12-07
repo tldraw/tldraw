@@ -17,7 +17,7 @@ accuracy: 10
 notes: ''
 ---
 
-Use the `components` prop to replace individual parts of the tldraw UI. For example, you can add a document title, hide the page menu, or replace the entire toolbar.
+The tldraw UI is made up of React components that you can replace or hide one at a time. For example, here's how to put your own `DocumentTitle` component in the top panel and hide the page menu.
 
 ```tsx
 <Tldraw components={{ TopPanel: DocumentTitle, PageMenu: null }} />

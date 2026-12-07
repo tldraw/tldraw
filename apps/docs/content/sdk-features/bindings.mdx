@@ -23,7 +23,9 @@ The SDK handles bookkeeping for you: when you delete a shape, its bindings are c
 
 ## How it works
 
-When you create a binding, the editor stores it as a record with `fromId` and `toId` fields pointing to shape IDs. The editor maintains an index of all bindings touching each shape. When either shape changes position, transforms, or gets deleted, the binding's [BindingUtil](?) receives callbacks that can update the bound shapes accordingly.
+When you create a binding, the editor stores it as a record with `fromId` and `toId` fields pointing to shape IDs. The editor updates its index of bindings as they change, so it can look up a shape's bindings without scanning the whole store.
+
+When either shape moves, resizes, rotates, or gets deleted, the editor calls the binding's [BindingUtil](?). For example, when you move a box, an arrow bound to the box can update its endpoint.
 
 The editor removes bindings when you delete either shape or move the two shapes to different pages. When you copy or duplicate shapes, the editor includes a binding only if both shapes are in the copy.
 

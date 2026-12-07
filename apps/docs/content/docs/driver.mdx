@@ -15,7 +15,7 @@ keywords:
   - simulation
 ---
 
-Use [Driver](?) from `@tldraw/driver` to simulate input in scripts and tests. It sends events directly to the [Editor](?), so you can exercise tools without dispatching browser events or clicking toolbar buttons.
+You can drive the tldraw editor programmatically with the `@tldraw/driver` package. The [Driver](?) sends input directly to the [Editor](?), so you can try out a tool from a REPL or write a test without dispatching browser events.
 
 ## Quick start
 
@@ -25,7 +25,7 @@ Install the package alongside `tldraw`:
 npm install @tldraw/driver
 ```
 
-Wrap an [Editor](?) instance with a [Driver](?) and dispatch input:
+Here's how to draw a stroke and switch back to the select tool.
 
 ```tsx
 import { Driver } from '@tldraw/driver'
@@ -51,7 +51,7 @@ export default function App() {
 }
 ```
 
-The example draws a stroke and switches back to the select tool. You can chain input methods because each returns the driver. Coordinates default to the current pointer position when omitted, which is why `pointerUp()` needs none. Call `dispose` when you're done so the driver can clean up its side-effect handlers.
+Each input method returns `this`, so you can chain calls. Coordinates default to the current pointer position, which is why `pointerUp()` needs none. Call `dispose` when you're done so the driver can clean up its side-effect handlers.
 
 ## Simulating input
 
@@ -85,7 +85,9 @@ The driver emits ticks as it dispatches input. If a tool needs more frames to fi
 
 ## Manipulating the selection
 
-Select at least one shape before calling these helpers. This sequence moves the selection 50 page units to the right, rotates it by 45 degrees, and drags the bottom-right handle to double the width.
+The selection helpers work in page coordinates. The driver converts them to screen coordinates and works out where to drag each handle for you.
+
+Select a shape, then try moving it 50 page units to the right, rotating it by 45 degrees, and doubling its width.
 
 ```ts
 driver.translateSelection(50, 0)
