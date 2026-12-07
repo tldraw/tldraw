@@ -138,6 +138,36 @@ describe('the default tools ask permissions', () => {
 		expect([button('rectangle').disabled, button('draw').disabled]).toEqual([true, false])
 	})
 
+	it('disables the media tool and action while images or videos are rejected', async () => {
+		let actions: TLUiActionsContextType = {}
+		function ActionCapturer() {
+			const a = useActions()
+			useEffect(() => {
+				actions = a
+			}, [a])
+			return null
+		}
+		const { editor } = await renderTldrawComponentWithEditor(
+			(onMount) => (
+				<Tldraw onMount={onMount}>
+					<ActionCapturer />
+				</Tldraw>
+			),
+			{ waitForPatterns: false }
+		)
+		const media = () => ({
+			tool: (document.querySelector('[data-testid="tools.asset"]') as HTMLButtonElement).disabled,
+			action: getActionState(editor, actions['insert-media']).enabled,
+		})
+		expect(media()).toEqual({ tool: false, action: true })
+		act(() => {
+			editor.registerPermissionHandler('create-shapes', (data) =>
+				data?.shapes.every((shape) => shape.type !== 'video')
+			)
+		})
+		expect(media()).toEqual({ tool: true, action: false })
+	})
+
 	it('does not drag a shape out of the toolbar without create-shapes', async () => {
 		const { editor } = await renderTldrawComponentWithEditor(
 			(onMount) => <Tldraw onMount={onMount} />,
