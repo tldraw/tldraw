@@ -57,7 +57,7 @@ export interface TLStoreBaseOptions {
 
 	/**
 	 * Your diff check. The editor runs it on the document changes of each operation, and reverts
-	 * an operation that it rejects.
+	 * the document changes of an operation that it rejects.
 	 */
 	onBeforeCommit?: TLOnBeforeCommit
 }

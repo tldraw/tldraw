@@ -14,7 +14,7 @@ function setup(onBeforeCommit: TLOnBeforeCommit) {
 }
 
 describe('onBeforeCommit in the editor', () => {
-	it('reverts a rejected operation as a whole and emits rejected', async () => {
+	it('reverts the document changes of a rejected operation and emits rejected', async () => {
 		const { editor, rejected } = setup(({ diff }) => {
 			if (ids.b in diff.added) {
 				return { reason: 'no b' }
