@@ -7529,6 +7529,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 		const clusters: { shapes: TLShape[]; pageBounds: Box }[] = []
 		const allBounds: Box[] = []
 		const visited = new Set<TLShapeId>()
+		let shapesById: Map<TLShapeId, TLShape> | undefined
 
 		for (const shape of freshShapes) {
 			if (visited.has(shape.id)) continue
@@ -7551,13 +7552,20 @@ export class Editor extends EventEmitter<TLEventMap> {
 
 			// Seed with bindings in both directions, otherwise an arrow visited before the shapes it
 			// binds ends up in a cluster of its own and the result depends on input order
-			this.collectShapesViaArrowBindings({
-				bindings: this.getBindingsInvolvingShape(shape.id, 'arrow'),
-				initialShapes: freshShapes,
-				resultShapes: shapesMovingTogether,
-				resultBounds: boundsOfShapesMovingTogether,
-				visited,
-			})
+			const bindings = this.getBindingsInvolvingShape(shape.id, 'arrow')
+			if (bindings.length) {
+				if (!shapesById) {
+					shapesById = new Map()
+					for (const candidate of freshShapes) shapesById.set(candidate.id, candidate)
+				}
+				this.collectShapesViaArrowBindings({
+					bindings,
+					shapesById,
+					visited,
+					resultShapes: shapesMovingTogether,
+					resultBounds: boundsOfShapesMovingTogether,
+				})
+			}
 
 			const commonPageBounds = Box.Common(boundsOfShapesMovingTogether)
 			if (!commonPageBounds) continue
@@ -7577,29 +7585,27 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 * @internal
 	 */
 	private collectShapesViaArrowBindings(info: {
-		initialShapes: TLShape[]
+		shapesById: ReadonlyMap<TLShapeId, TLShape>
+		visited: Set<TLShapeId>
 		resultShapes: TLShape[]
 		resultBounds: Box[]
 		bindings: TLBinding[]
-		visited: Set<TLShapeId>
 	}) {
-		const { initialShapes, resultShapes, resultBounds, bindings, visited } = info
+		const { shapesById, visited, resultShapes, resultBounds, bindings } = info
 		for (const binding of bindings) {
 			for (const id of [binding.fromId, binding.toId]) {
-				if (!visited.has(id)) {
-					const aligningShape = initialShapes.find((s) => s.id === id)
-					if (aligningShape && !visited.has(aligningShape.id)) {
-						visited.add(aligningShape.id)
-						const shapePageBounds = this.getShapePageBounds(aligningShape)
-						if (!shapePageBounds) continue
-						resultShapes.push(aligningShape)
-						resultBounds.push(shapePageBounds)
-						this.collectShapesViaArrowBindings({
-							...info,
-							bindings: this.getBindingsInvolvingShape(aligningShape, 'arrow'),
-						})
-					}
-				}
+				if (visited.has(id)) continue
+				const shape = shapesById.get(id)
+				if (!shape) continue
+				visited.add(id)
+				const shapePageBounds = this.getShapePageBounds(shape)
+				if (!shapePageBounds) continue
+				resultShapes.push(shape)
+				resultBounds.push(shapePageBounds)
+				this.collectShapesViaArrowBindings({
+					...info,
+					bindings: this.getBindingsInvolvingShape(shape, 'arrow'),
+				})
 			}
 		}
 	}
