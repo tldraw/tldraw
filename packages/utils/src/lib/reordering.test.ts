@@ -12,6 +12,11 @@ import {
 	validateIndexKey,
 } from './reordering'
 
+function expectOrderedKeys(keys: IndexKey[], count: number) {
+	expect(keys).toHaveLength(count)
+	for (const key of keys) validateIndexKey(key)
+	for (let i = 1; i < keys.length; i++) expect(keys[i - 1] < keys[i]).toBe(true)
+}
 describe('reordering', () => {
 	describe('validateIndexKey', () => {
 		it('should accept valid index keys', () => {
@@ -30,17 +35,19 @@ describe('reordering', () => {
 	describe('getIndicesBetween', () => {
 		it('should generate indices between two indices', () => {
 			const indices = getIndicesBetween('a0' as IndexKey, 'a2' as IndexKey, 2)
-			expect(indices).toHaveLength(2)
-			expect(indices.every((index) => index > 'a0' && index < 'a2')).toBe(true)
+			expectOrderedKeys(indices, 2)
+			expect('a0' < indices[0]).toBe(true)
+
+			expect(indices[1] < 'a2').toBe(true)
 		})
 
-		it('should handle null/undefined parameters', () => {
+		it('orders keys with either bound open', () => {
 			const indices1 = getIndicesBetween(null, 'a2' as IndexKey, 2)
-			expect(indices1).toHaveLength(2)
+			expectOrderedKeys(indices1, 2)
 			expect(indices1.every((index) => index < 'a2')).toBe(true)
 
 			const indices2 = getIndicesBetween('a0' as IndexKey, null, 2)
-			expect(indices2).toHaveLength(2)
+			expectOrderedKeys(indices2, 2)
 			expect(indices2.every((index) => index > 'a0')).toBe(true)
 		})
 	})
@@ -48,26 +55,26 @@ describe('reordering', () => {
 	describe('getIndicesAbove', () => {
 		it('should generate indices above a given index', () => {
 			const indices = getIndicesAbove('a0' as IndexKey, 3)
-			expect(indices).toHaveLength(3)
+			expectOrderedKeys(indices, 3)
 			expect(indices.every((index) => index > 'a0')).toBe(true)
 		})
 
-		it('should handle null/undefined parameters', () => {
+		it('orders keys with no lower bound', () => {
 			const indices = getIndicesAbove(null, 3)
-			expect(indices).toHaveLength(3)
+			expectOrderedKeys(indices, 3)
 		})
 	})
 
 	describe('getIndicesBelow', () => {
 		it('should generate indices below a given index', () => {
 			const indices = getIndicesBelow('a5' as IndexKey, 3)
-			expect(indices).toHaveLength(3)
+			expectOrderedKeys(indices, 3)
 			expect(indices.every((index) => index < 'a5')).toBe(true)
 		})
 
-		it('should handle null/undefined parameters', () => {
+		it('orders keys with no upper bound', () => {
 			const indices = getIndicesBelow(null, 3)
-			expect(indices).toHaveLength(3)
+			expectOrderedKeys(indices, 3)
 		})
 	})
 
@@ -77,7 +84,7 @@ describe('reordering', () => {
 			expect(index > 'a0' && index < 'a2').toBe(true)
 		})
 
-		it('should handle null/undefined parameters', () => {
+		it('accepts either open bound', () => {
 			const index1 = getIndexBetween(null, 'a2' as IndexKey)
 			expect(index1 < 'a2').toBe(true)
 
@@ -92,9 +99,11 @@ describe('reordering', () => {
 			expect(index > 'a0').toBe(true)
 		})
 
-		it('should handle null/undefined/no parameters', () => {
+		it('returns a usable key when the bound is omitted', () => {
 			const index = getIndexAbove()
-			expect(typeof index).toBe('string')
+			validateIndexKey(index)
+			expect(getIndexBelow(index) < index).toBe(true)
+			expect(getIndexAbove(index) > index).toBe(true)
 		})
 	})
 
@@ -104,23 +113,24 @@ describe('reordering', () => {
 			expect(index < 'a5').toBe(true)
 		})
 
-		it('should handle null/undefined/no parameters', () => {
+		it('returns a usable key when the bound is omitted', () => {
 			const index = getIndexBelow()
-			expect(typeof index).toBe('string')
+			validateIndexKey(index)
+			expect(getIndexBelow(index) < index).toBe(true)
+			expect(getIndexAbove(index) > index).toBe(true)
 		})
 	})
 
 	describe('getIndices', () => {
 		it('should generate indices starting from given index', () => {
-			const indices = getIndices(3, 'a1' as IndexKey)
-			expect(indices).toHaveLength(4) // start + n additional
-			expect(indices[0]).toBe('a1')
-			expect(indices.every((index) => index >= 'a1')).toBe(true)
+			const indices = getIndices(3, 'a5' as IndexKey)
+			expectOrderedKeys(indices, 4) // start + n additional
+			expect(indices[0]).toBe('a5')
 		})
 
 		it('should use default start index when not provided', () => {
 			const indices = getIndices(3)
-			expect(indices).toHaveLength(4)
+			expectOrderedKeys(indices, 4)
 			expect(indices[0]).toBe('a1')
 		})
 	})

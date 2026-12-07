@@ -48,14 +48,9 @@ function createWebpBuffer(size: number, animated = false): ArrayBuffer {
 }
 
 describe('isWebpAnimated', () => {
-	it('should return false for non-WebP data', () => {
-		const buffer = new ArrayBuffer(25)
-		const view = new Uint8Array(buffer)
-		view[8] = 80 // Not WebP signature
-		view[9] = 78
-		view[10] = 71
-		view[11] = 0
-
+	it('rejects an animated header with a damaged WebP signature', () => {
+		const buffer = createWebpBuffer(100, true)
+		new Uint8Array(buffer)[8] = 0
 		expect(isWebpAnimated(buffer)).toBe(false)
 	})
 

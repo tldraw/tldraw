@@ -33,6 +33,15 @@ describe('isGIF', () => {
 })
 
 describe('isGifAnimated', () => {
+	it('distinguishes a still GIF from one that alternates black and white frames', () => {
+		const still = 'R0lGODlhAQABAIAAAAAAAP///yH5BAAKAAAALAAAAAABAAEAAAICRAEAOw=='
+		const animated =
+			'R0lGODlhAQABAIAAAAAAAP///yH5BAAKAAAALAAAAAABAAEAAAICRAEAIfkEAAoAAAAsAAAAAAEAAQAAAgJMAQA7'
+		const decode = (data: string) => Uint8Array.from(atob(data), (c) => c.charCodeAt(0)).buffer
+		expect(isGifAnimated(decode(still))).toBe(false)
+		expect(isGifAnimated(decode(animated))).toBe(true)
+	})
+
 	it('should return false for non-GIF data', () => {
 		const buffer = new ArrayBuffer(20)
 		const view = new Uint8Array(buffer)
