@@ -24,7 +24,13 @@ import type { LibrarySource } from '../lib/LibrarySource'
 import { LibraryItemRecordType, type TLLibraryItemContent } from '../lib/schema'
 import type { LibraryBrowseGroup } from './browse-libraries-dialog'
 import { LibrariesPanel, type LibrariesPanelProps } from './libraries-panel'
-import { collapsedLibraryIds, librariesPanelOpen, librariesSearchQuery } from './state'
+import {
+	activeLibraryId,
+	activeLibraryItemId,
+	collapsedLibraryIds,
+	librariesPanelOpen,
+	librariesSearchQuery,
+} from './state'
 
 beforeAll(() => {
 	globalThis.ResizeObserver ??= class {
@@ -426,6 +432,26 @@ const toggles = (container: Element) =>
 	[...container.querySelectorAll('.tlui-libraries-panel__toggle')].map(
 		(el) => `${el.textContent}:${el.getAttribute('aria-expanded')}`
 	)
+
+it("scrolls to an item brought into view rather than to its library's section", async () => {
+	const shapes = makeLibrary('Shapes', ['Box', 'Circle'])
+	const container = await renderPanel(makeSource(InMemoryLibrarySource, [shapes]))
+	await vi.waitFor(() => expect(tileLabels(container)).toEqual(['Box', 'Circle']))
+	const scrolled: Element[] = []
+	const scrollIntoView = vi
+		.spyOn(Element.prototype, 'scrollIntoView')
+		.mockImplementation(function (this: Element) {
+			scrolled.push(this)
+		})
+	act(() => {
+		activeLibraryId.set(panelEditor!, shapes.library.id)
+		activeLibraryItemId.set(panelEditor!, shapes.items[1].id)
+	})
+	const circle = container.querySelector('[aria-label="Circle"]')!.closest('li')
+	expect(scrolled).toEqual([circle])
+	expect(activeLibraryItemId.get(panelEditor!)).toBeNull()
+	scrollIntoView.mockRestore()
+})
 
 it('finds an empty library by its name, with its + tile to save into it', async () => {
 	const shapes = makeLibrary('Shapes', ['Box'])

@@ -28,7 +28,12 @@ import {
 	type LibraryItemPlacer,
 	type TLLibraryItemPlacement,
 } from './place-item'
-import { activeLibraryId, librariesPanelOpen, librariesSearchQuery } from './state'
+import {
+	activeLibraryId,
+	activeLibraryItemId,
+	librariesPanelOpen,
+	librariesSearchQuery,
+} from './state'
 import { useLibraryItemDrag, type LibraryItemDragOptions } from './use-item-drag'
 import { useLibraryActions } from './use-library-actions'
 import { useLibraryDrop } from './use-library-drop'
@@ -422,13 +427,14 @@ describe('useSaveSelectionToLibrary', () => {
 		return save
 	}
 
-	it('brings the library into view with the panel open', async () => {
+	it('brings the library and its new item into view with the panel open', async () => {
 		const { source } = await makeSource()
 		librariesPanelOpen.set(editor, true)
 		const save = saveBoxToIcons(source)
 		await flush()
 		expect(save().toasts.get()).toEqual([])
 		expect(activeLibraryId.get(editor)).toBe(icons.id)
+		expect(activeLibraryItemId.get(editor)).toBe(source.getItems(icons.id)[0].id)
 	})
 
 	it('confirms with a toast while the panel is searching, whose Open clears the search', async () => {
