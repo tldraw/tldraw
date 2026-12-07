@@ -239,6 +239,7 @@ describe('TLSyncClient', () => {
 				details: { isReadonly: boolean }
 			): void
 			didCancel?(): boolean
+			holdPushes?: Signal<boolean>
 		}> = {}
 	): TLSyncClient<TestRecord, Store<TestRecord, any>> {
 		return new TLSyncClient<TestRecord, Store<TestRecord, any>>({
@@ -1005,6 +1006,29 @@ describe('TLSyncClient', () => {
 			vi.advanceTimersByTime(100)
 
 			expect(socket.getSentMessages()).toHaveLength(0)
+		})
+
+		it('holds document changes while holdPushes is true and sends their net diff after', () => {
+			const holdPushes = atom('holdPushes', false)
+			client = createClient({ holdPushes })
+			socket.mockServerMessage(createConnectMessage())
+			socket.clearSentMessages()
+
+			const page = makePage('Held')
+			holdPushes.set(true)
+			store.put([page])
+			vi.advanceTimersByTime(100)
+			store.put([{ ...page, name: 'Held twice' }])
+			vi.advanceTimersByTime(100)
+			expect(getSentPushes()).toHaveLength(0)
+
+			holdPushes.set(false)
+			vi.advanceTimersByTime(100)
+			const pushes = getSentPushes()
+			expect(pushes).toHaveLength(1)
+			expect(pushes[0].diff).toEqual({
+				[page.id]: [RecordOpType.Put, { ...page, name: 'Held twice' }],
+			})
 		})
 
 		describe('push coalescing (multiple push() calls become a single network message)', () => {

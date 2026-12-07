@@ -308,12 +308,22 @@ export function useSync(opts: UseSyncOptions & TLStoreSchemaOptions): RemoteTLSt
 
 		const syncMode = atom('sync mode', 'readwrite' as 'readonly' | 'readwrite')
 
+		const mountedEditor = atom<Editor | null>('mounted editor', null)
+
 		const store = createTLStore({
 			id: storeId,
 			schema,
 			assets,
 			users,
-			onMount,
+			onMount: (editor) => {
+				mountedEditor.set(editor)
+				// the store's onMount may return a cleanup, though `UseSyncOptions` types it as void
+				const unmount = onMount?.(editor) as void | (() => void)
+				return () => {
+					mountedEditor.set(null)
+					unmount?.()
+				}
+			},
 			collaboration: {
 				status: collaborationStatusSignal,
 				mode: syncMode,
@@ -378,6 +388,8 @@ export function useSync(opts: UseSyncOptions & TLStoreSchemaOptions): RemoteTLSt
 			onCustomMessageReceived,
 			presence,
 			presenceMode,
+			// others see a rejected draft stop at its last accepted state, not the rejected one
+			holdPushes: computed('holdPushes', () => mountedEditor.get()?.getIsDraftRejected() ?? false),
 		})
 
 		return () => {

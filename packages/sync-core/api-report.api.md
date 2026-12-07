@@ -656,6 +656,7 @@ export type TLSqliteRow = Record<string, TLSqliteOutputValue>;
 export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>> {
     constructor(config: {
         didCancel?(): boolean;
+        holdPushes?: Signal<boolean>;
         onAfterConnect?(self: TLSyncClient<R, S>, details: {
             isReadonly: boolean;
             objectAccess: TLObjectStoreAccess;

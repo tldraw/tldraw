@@ -300,6 +300,43 @@ export class HistoryManager<R extends UnknownRecord> {
 		return this
 	}
 
+	/**
+	 * The changes since the mark, as one diff, or null if the mark is not on the undo stack.
+	 *
+	 * @internal
+	 */
+	getDiffSinceMark(id: string): RecordsDiff<R> | null {
+		const popped: Array<RecordsDiff<R>> = []
+		let top = this.stacks.get().undos
+		while (top.head && !(top.head.type === 'stop' && top.head.id === id)) {
+			if (top.head.type === 'diff') popped.push(top.head.diff)
+			top = top.tail
+		}
+		if (!top.head) return null
+
+		const diff = createEmptyRecordsDiff<R>()
+		squashRecordDiffsMutable(diff, [...popped.reverse(), this.pendingDiff.peek()])
+		return diff
+	}
+
+	/**
+	 * Remove a mark without touching the changes around it, so they undo as if it was never set.
+	 *
+	 * @internal
+	 */
+	removeMark(id: string) {
+		const above: TLHistoryEntry<R>[] = []
+		let top = this.stacks.get().undos
+		while (top.head && !(top.head.type === 'stop' && top.head.id === id)) {
+			above.push(top.head)
+			top = top.tail
+		}
+		if (!top.head) return
+		top = top.tail
+		for (let i = above.length - 1; i >= 0; i--) top = top.push(above[i])
+		this.stacks.update(({ redos }) => ({ undos: top, redos }))
+	}
+
 	/** @internal */
 	_mark(id: string) {
 		transact(() => {
@@ -376,6 +413,10 @@ class PendingDiff<R extends UnknownRecord> {
 
 	isEmpty() {
 		return this.isEmptyAtom.get()
+	}
+
+	peek(): RecordsDiff<R> {
+		return this.diff
 	}
 
 	apply(diff: RecordsDiff<R>) {

@@ -1358,6 +1358,8 @@ export class Editor extends EventEmitter<TLEventMap> {
     getInitialMetaForShape(_shape: TLShape): JsonObject;
     getInitialZoom(): number;
     getInstanceState(): TLInstance;
+    getIsDrafting(): boolean;
+    getIsDraftRejected(): boolean;
     // (undocumented)
     getIsFocused(): boolean;
     getIsMounted(): boolean;
@@ -1615,6 +1617,8 @@ export class Editor extends EventEmitter<TLEventMap> {
     setCurrentTheme(id: TLThemeId): this;
     setCurrentTool(id: string, info?: {}): this;
     setCursor(cursor: Partial<TLCursor>): this;
+    // @internal
+    _setDraftCheck(check: ((diff: RecordsDiff<TLRecord>) => boolean) | null): void;
     setEditingShape(shape: null | TLShape | TLShapeId): this;
     setErasingShapes(shapes: TLShape[] | TLShapeId[]): this;
     setFocusedGroup(shape: null | TLGroupShape | TLShapeId): this;
@@ -2233,6 +2237,8 @@ export class HistoryManager<R extends UnknownRecord> {
     };
     // (undocumented)
     readonly dispose: () => void;
+    // @internal
+    getDiffSinceMark(id: string): null | RecordsDiff<R>;
     // @internal (undocumented)
     getMarkIdMatching(idSubstring: string): null | string;
     // (undocumented)
@@ -2247,6 +2253,8 @@ export class HistoryManager<R extends UnknownRecord> {
     _mark(id: string): void;
     // (undocumented)
     redo(): this;
+    // @internal
+    removeMark(id: string): void;
     // (undocumented)
     squashToMark(id: string): this;
     // (undocumented)
@@ -4175,6 +4183,8 @@ export interface TLEventMap {
     'created-shapes': [TLRecord[]];
     // (undocumented)
     'deleted-shapes': [TLShapeId[]];
+    // (undocumented)
+    'draft-rejected': [];
     // (undocumented)
     'edited-shapes': [TLRecord[]];
     // (undocumented)

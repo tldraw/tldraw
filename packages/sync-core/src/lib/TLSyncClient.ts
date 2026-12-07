@@ -488,6 +488,8 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 	 *   - self - The TLSyncClient instance
 	 *   - details - Connection details including readonly status
 	 *   - didCancel - Optional function to check if sync should be cancelled
+	 *   - holdPushes - Optional signal; while true, document changes are kept locally and sent
+	 *     as one net diff when it becomes false. Presence is still sent.
 	 */
 	constructor(config: {
 		store: S
@@ -502,6 +504,7 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 			details: { isReadonly: boolean; objectAccess: TLObjectStoreAccess }
 		): void
 		didCancel?(): boolean
+		holdPushes?: Signal<boolean>
 	}) {
 		this.didCancel = config.didCancel
 
@@ -523,9 +526,11 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 			if (!this.unsentChanges.nextDiff && !this.unsentChanges.nextPresence) {
 				return
 			}
-			const diff = this.unsentChanges.nextDiff
-				? (getNetworkDiff(this.unsentChanges.nextDiff) ?? undefined)
-				: undefined
+			const isHeld = config.holdPushes?.__unsafe__getWithoutCapture() ?? false
+			const diff =
+				this.unsentChanges.nextDiff && !isHeld
+					? (getNetworkDiff(this.unsentChanges.nextDiff) ?? undefined)
+					: undefined
 			const presence = this.unsentChanges.nextPresence
 				? getPresenceOp<R>(this.lastPushedPresenceState, this.unsentChanges.nextPresence)
 				: undefined
@@ -549,7 +554,7 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 			}
 			this.clientClock++
 			this.pendingPushRequests.push(pushRequest)
-			this.unsentChanges.nextDiff = undefined
+			if (!isHeld) this.unsentChanges.nextDiff = undefined
 			this.unsentChanges.nextPresence = undefined
 		})
 
@@ -663,6 +668,15 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 				this.resetConnection()
 			}, PING_INTERVAL * 2)
 		)
+
+		const { holdPushes } = config
+		if (holdPushes) {
+			this.disposables.push(
+				react('holdPushes', () => {
+					if (!holdPushes.get()) this.sendUnsentChanges()
+				})
+			)
+		}
 
 		if (this.presenceState) {
 			this.disposables.push(

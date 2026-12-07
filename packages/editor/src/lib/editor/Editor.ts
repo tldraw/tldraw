@@ -10,6 +10,7 @@ import {
 import {
 	ComputedCache,
 	RecordType,
+	RecordsDiff,
 	StoreSideEffects,
 	StoreSnapshot,
 	UnknownRecord,
@@ -984,6 +985,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 			})
 		)
 		this.disposables.add(this.history.dispose)
+		this.disposables.add(this.store.onBeforeCommit(() => this._updateDraftPreview()))
 
 		this.run(
 			() => {
@@ -1782,6 +1784,75 @@ export class Editor extends EventEmitter<TLEventMap> {
 	bailToMark(id: string): this {
 		this.history.bailToMark(id)
 		return this
+	}
+
+	// A draft is one drag: its writes go to the store and sync as usual, and the draft check
+	// decides on release whether they stay. The id is the history mark at the drag start.
+	private _draftMarkId = atom<string | null>('draftMarkId', null)
+	private _isDraftRejected = atom('isDraftRejected', false)
+	private _draftCheck: ((diff: RecordsDiff<TLRecord>) => boolean) | null = null
+
+	/**
+	 * Whether a drag is in progress whose changes the editor will check when it ends.
+	 *
+	 * @public
+	 */
+	getIsDrafting(): boolean {
+		return this._draftMarkId.get() !== null
+	}
+
+	/**
+	 * Whether the current draft would be rejected if it ended now. While this is true, the
+	 * changes stay on the canvas, and are rewound if the drag ends in this state.
+	 *
+	 * @public
+	 */
+	getIsDraftRejected(): boolean {
+		return this._isDraftRejected.get()
+	}
+
+	/**
+	 * Stands in for `onBeforeCommit` from the permissions stack. Return true to accept.
+	 *
+	 * @internal
+	 */
+	_setDraftCheck(check: ((diff: RecordsDiff<TLRecord>) => boolean) | null) {
+		this._draftCheck = check
+	}
+
+	private _isDraftAccepted(markId: string) {
+		if (!this._draftCheck) return true
+		const diff = this.history.getDiffSinceMark(markId)
+		const documentDiff = diff && this.store.filterChangesByScope(diff, 'document')
+		return documentDiff ? this._draftCheck(documentDiff) : true
+	}
+
+	private _startDraft() {
+		if (this._draftMarkId.__unsafe__getWithoutCapture()) return
+		this._draftMarkId.set(this.markHistoryStoppingPoint('draft'))
+		this._isDraftRejected.set(false)
+	}
+
+	private _updateDraftPreview() {
+		const markId = this._draftMarkId.__unsafe__getWithoutCapture()
+		if (!markId || !this._draftCheck) return
+		this._isDraftRejected.set(!this._isDraftAccepted(markId))
+	}
+
+	// Runs after the operation, not in the commit listener: the release tick often writes
+	// nothing, and then the commit listener does not run.
+	private _settleDraft() {
+		const markId = this._draftMarkId.__unsafe__getWithoutCapture()
+		if (!markId || this.inputs.getIsDragging()) return
+		const isAccepted = this._isDraftAccepted(markId)
+		transact(() => {
+			this._draftMarkId.set(null)
+			this._isDraftRejected.set(false)
+			// a kept draft mark would split the tool's own undo step in two
+			if (isAccepted) this.history.removeMark(markId)
+			else this.history.bailToMark(markId)
+		})
+		if (!isAccepted) this.emit('draft-rejected')
 	}
 
 	private _shouldIgnoreShapeLock = false
@@ -10518,6 +10589,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 
 		if (options?.immediate) {
 			this._flushEventForTick(event)
+			this._settleDraft()
 		} else {
 			this.dispatch(event)
 		}
@@ -11130,6 +11202,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 			}
 			this.scribbles.tick(elapsed)
 		})
+		this._settleDraft()
 	}
 
 	_flushEventForTick(info: TLEventInfo) {
@@ -11543,6 +11616,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 						) {
 							// Start dragging
 							inputs.setIsDragging(true)
+							this._startDraft()
 							this.timers.clearTimeout(this._longPressTimeout)
 						}
 						break
