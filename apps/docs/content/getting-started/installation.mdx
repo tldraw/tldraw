@@ -145,7 +145,7 @@ const assetUrls = getAssetUrls({ baseUrl: '/static/tldraw' })
 
 Omit `baseUrl` to serve the folders from the site root, or set it to an absolute URL to use your own CDN.
 
-You can replace individual files, too. For example, to change an icon, put your own SVG at the same path.
+The built-in icons share a single SVG file. To replace just the hand tool icon, set `assetUrls.icons['tool-hand'] = '/custom-tool-hand.svg'` before passing `assetUrls` to `Tldraw`.
 
 ## Subcomponents
 

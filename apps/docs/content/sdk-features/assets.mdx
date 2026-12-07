@@ -237,7 +237,7 @@ const assetStore: TLAssetStore = {
 		})
 
 		if (!response.ok) throw new Error(`Upload failed: ${response.status}`)
-		const { url, uploadedAt } = await response.json()
+		const { url, uploadedAt } = (await response.json()) as { url: string; uploadedAt: string }
 		return {
 			src: url,
 			meta: { uploadedAt }, // Custom metadata gets merged into the asset

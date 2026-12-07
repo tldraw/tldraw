@@ -162,7 +162,7 @@ class MyShapeUtil extends ShapeUtil<MyShape> {
 }
 ```
 
-When shapes are copied to the clipboard or exported, the editor includes the `user:` records for the IDs that `getReferencedUserIds` returns. This preserves display names even if the destination can't look up those users.
+When you copy shapes or export them as JSON, the editor includes any `user:` records in the store for the IDs that `getReferencedUserIds` returns. This preserves display names even if the destination can't look up those users.
 
 To stamp the current user when creating shapes:
 

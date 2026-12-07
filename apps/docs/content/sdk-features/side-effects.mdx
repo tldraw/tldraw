@@ -66,7 +66,7 @@ const cleanup = editor.sideEffects.registerBeforeCreateHandler('shape', (shape, 
 cleanup()
 ```
 
-To register several handlers at once, pass an object keyed by type name to `editor.sideEffects.register({ shape: { afterCreate, beforeDelete } })`; it returns a single cleanup function.
+If you register several handlers, keep the cleanup function from each call and run them all when you're done.
 
 ### Execution order
 

@@ -344,7 +344,7 @@ const ConfiguredVideoUtil = VideoShapeUtil.configure({
 
 ### Bookmark
 
-The bookmark shape displays a URL as a card with metadata including title, description, and preview image. When you paste a URL onto empty canvas, tldraw creates a bookmark unless it handles that URL as an embed. The URL asset handler supplies preview metadata when available. Bookmark shapes have fixed dimensions and can't be resized.
+The bookmark shape displays a URL as a card with metadata including title, description, and preview image. When you paste a URL onto empty canvas, tldraw creates a bookmark unless it handles that URL as an embed. The URL asset handler supplies preview metadata when available. The card's height depends on the available metadata. Users can't resize it.
 
 ```tsx
 editor.createShape({
@@ -367,7 +367,7 @@ Properties:
 | `url`     | `string`            | The bookmarked URL                                      |
 | `assetId` | `TLAssetId \| null` | Reference to asset containing title, description, image |
 | `w`       | `number`            | Width (fixed, not user-resizable)                       |
-| `h`       | `number`            | Height (fixed, not user-resizable)                      |
+| `h`       | `number`            | Height based on the available preview metadata          |
 
 Bookmark shapes don't have configuration options. URL metadata fetching is handled by the editor's external content handlers.
 

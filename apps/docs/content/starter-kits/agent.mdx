@@ -53,7 +53,7 @@ With its default configuration, the agent can perform the following actions:
 - Write out its thinking and send messages to the user.
 - Keep track of its task by writing and updating a todo list.
 - Move its viewport to look at different parts of the canvas.
-- Count shapes matching a given expression.
+- Count the shapes on the current page.
 - Schedule further work and reviews to be carried out in follow-up requests.
 - Call external APIs.
 
@@ -66,7 +66,7 @@ The browser gathers context, the Worker calls the model, and the browser applies
 1. **Gather context.** Each `PromptPartUtil` collects one part of the request. The default mode includes the user's message and selection, recent edits, chat history, and any shapes or areas the user attached. It also includes a screenshot of the agent's viewport, shape data, and a summary of shapes outside that view.
 2. **Call the model.** The Worker turns the prompt parts into messages and tells the model which actions are available in the current mode.
 3. **Apply actions.** The browser routes each streamed tool call to an `AgentActionUtil`. Some actions can show partial results as they arrive. Others, such as deleting a shape, wait for the complete call.
-4. **Check the result.** The browser sends tool results and an updated view of the canvas in a follow-up request. The agent can also schedule work, such as reviewing a drawing. A turn allows up to 20 follow-up requests.
+4. **Check the result.** The browser sends tool results and an updated view of the canvas in a follow-up request. The agent can also schedule work, such as reviewing a drawing. The template limits these follow-ups to 20 per turn. A mode's `onPromptEnd` hook can still schedule more work, for example to finish a todo.
 
 ## Use the agent programmatically
 
@@ -105,7 +105,7 @@ The `TldrawAgent` class also lets you control a task while it runs.
 
 - `agent.cancel()` - Cancel the agent's current task.
 - `agent.reset()` - Reset the agent's chat and memory.
-- `agent.request(input)` - Send a single request and handle its response. Use `prompt` when you want the agent to follow up on tool results.
+- `agent.request(input)` - Send a single request while the agent is in an active mode. Use `prompt` to start from `idling` or follow up on tool results.
 
 ---
 
@@ -118,7 +118,13 @@ The template starts in `idling` mode and switches to `working` when a prompt sta
 - `parts` controls what context the model receives.
 - `actions` controls which tools the model can call.
 
-Edit these lists or add a mode for a specific task. For example, a review mode could read shapes and report issues without editing the canvas.
+Edit these lists or add a mode for a specific task. For example, a review mode could read shapes and report issues without editing the canvas. Keep `ModePartUtil.type` in every active mode's `parts` so the Worker knows which actions to offer.
+
+If you restrict the actions in a mode, TypeScript can infer too narrow a type for `availableActions.includes()`. In `client/agent/TldrawAgent.ts`, give the existing `availableActions` variable an explicit type.
+
+```ts
+const availableActions: AgentAction['_type'][] = modeDefinition.actions
+```
 
 Call `agent.mode.setMode(modeType)` to change modes during a prompt. To control each mode's lifecycle, implement any of the lifecycle hooks in `client/modes/AgentModeChart.ts`:
 
@@ -127,6 +133,8 @@ Call `agent.mode.setMode(modeType)` to change modes during a prompt. To control 
 - `onPromptStart(agent, request)` - runs when a prompt starts.
 - `onPromptEnd(agent, request)` - runs when a prompt ends.
 - `onPromptCancel(agent, request)` - runs when a prompt is canceled.
+
+When a prompt finishes or is canceled, the agent expects to be in an inactive mode. For a review mode, call `agent.mode.setMode('idling')` in both `onPromptEnd` and `onPromptCancel` once there's no more work to schedule.
 
 ### Change what the agent can see
 
@@ -225,21 +233,22 @@ override getInfo() {
 }
 ```
 
-You can make an action collapsible by adding a `summary` property.
+The chat panel shows actions that change the canvas alongside a preview of the changes. For actions without canvas changes, you can return a `summary` to make the entry collapsible. Here's how to do that in `MessageActionUtil`.
 
 ```tsx
-override getInfo() {
+override getInfo(action: Streaming<MessageAction>) {
 	return {
-		summary: 'Cleared the canvas',
-		description: 'Removed shapes from the current page.',
+		summary: 'Message from the agent',
+		description: action.text ?? '',
+		canGroup: () => false,
 	}
 }
 ```
 
-To customize an action's appearance via CSS, define styles for the `agent-action-type-{TYPE}` class where `{TYPE}` is the type of the action.
+The expanded entry has a CSS class based on the action's `_type`. This rule changes the color of a message.
 
 ```css
-.agent-action-type-clear {
+.agent-action-type-message {
 	color: red;
 }
 ```
@@ -306,13 +315,13 @@ agent.schedule('Check for spelling mistakes.')
 Use `interrupt` to replace the current request. You can also change modes. This example assumes you have added a `reviewing` mode and an action that supplies the bounds to review.
 
 ```tsx
-override applyAction(action: Streaming<EnterReviewingModeAction>) {
+override applyAction(action: Streaming<EnterReviewingModeAction>, helpers: AgentHelpers) {
 	if (!action.complete) return
 	this.agent.interrupt({
 		mode: 'reviewing',
 		input: {
 			message: 'Review the new area thoroughly for any mistakes',
-			bounds: action.bounds,
+			bounds: helpers.removeOffsetFromBox(action.bounds),
 		},
 	})
 }
@@ -342,7 +351,7 @@ override getResult() {
 }
 ```
 
-When the model asks for something that cannot be done, throw an `ActionFailedError` from `applyAction`. Its message becomes the result, so the model can correct its mistake.
+When a request can't be carried out, throw an `ActionFailedError` from a synchronous `applyAction`. Its message becomes the result, so the model can correct its mistake. The template handles rejected promises separately.
 
 ```ts
 if (!existingShape) {
@@ -416,7 +425,7 @@ override getPart(_request: AgentRequest, helpers: AgentHelpers): RandomShapePart
 
 ### Limit usage before you deploy
 
-The follow-up limit caps the length of a turn. Users can still start new turns billed to your API keys. Before a public deployment, enforce a per-user request or spending limit on the server.
+The follow-up limit still allows users to start as many turns as they like, all billed to your API keys. Before a public deployment, enforce a per-user request or spending limit on the server.
 
 ### Change the system prompt
 

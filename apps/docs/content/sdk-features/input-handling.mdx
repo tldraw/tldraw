@@ -166,7 +166,7 @@ The typed event info objects are:
 | Wheel events    | `TLWheelEventInfo`    |
 | Pinch events    | `TLPinchEventInfo`    |
 
-In collaborative sessions, `updateFromEvent()` also updates the user's pointer presence record in the store, broadcasting pointer position to other users.
+The editor stores the pointer position in a local session record. In multiplayer, [getDefaultUserPresence](?) reads that position to share the user's cursor with other people in the room.
 
 ## Input normalization
 

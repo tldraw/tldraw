@@ -101,7 +101,7 @@ const myAssetStore: TLAssetStore = {
 			body: file,
 		})
 		if (!response.ok) throw new Error(`Upload failed: ${response.status}`)
-		const { url } = await response.json()
+		const { url } = (await response.json()) as { url: string }
 		return { src: url }
 	},
 }
@@ -114,6 +114,7 @@ See the [Assets](/docs/assets) documentation for more on implementing asset stor
 By default, tldraw reads the user's identity from locally stored preferences. To use your own directory, pass a [TLUserStore](?) as `users`. Its `currentUser` signal should identify the signed-in user. The example uses a fixed ID for illustration.
 
 ```tsx
+import { useSyncDemo } from '@tldraw/sync'
 import { computed, UserRecordType, createUserId } from 'tldraw'
 
 const currentUser = computed('currentUser', () =>
@@ -124,12 +125,9 @@ const currentUser = computed('currentUser', () =>
 	})
 )
 
-const store = useSyncDemo({
-	roomId: 'my-room',
-	users: {
-		currentUser,
-	},
-})
+function useRoomStore() {
+	return useSyncDemo({ roomId: 'my-room', users: { currentUser } })
+}
 ```
 
 The `users` store is also used for shape attribution — the same `currentUser` signal stamps shapes with user IDs. See the [Attribution](/sdk-features/attribution) page for details on tracking which users create or edit shapes. Provide a `resolve` method to look up other users by ID:
@@ -211,28 +209,31 @@ The connection status reflects the WebSocket connection state. When offline, cha
 The presence system controls what information is shared with other users. By default, it includes cursor position, selected shapes, and viewport bounds. You can customize this with `getUserPresence`, starting from [getDefaultUserPresence](?):
 
 ```tsx
+import { useSyncDemo } from '@tldraw/sync'
 import { getDefaultUserPresence } from 'tldraw'
 
-const store = useSyncDemo({
-	roomId: 'my-room',
-	getUserPresence(store, user) {
-		const defaults = getDefaultUserPresence(store, user)
-		if (!defaults) return null
+function useRoomStore() {
+	return useSyncDemo({
+		roomId: 'my-room',
+		getUserPresence(store, user) {
+			const defaults = getDefaultUserPresence(store, user)
+			if (!defaults) return null
 
-		return {
-			...defaults,
-			camera: null,
-			screenBounds: null,
-		}
-	},
-})
+			return {
+				...defaults,
+				camera: null,
+				screenBounds: null,
+			}
+		},
+	})
+}
 ```
 
 Return `null` from `getUserPresence` to hide this user's presence entirely. This is useful for spectator modes where you want a user to observe without appearing in the room.
 
 ## Authentication
 
-Generate the WebSocket URI when connecting. On the server, verify the token and check that the user has access to the requested room.
+In your component's `useSync` call, generate the WebSocket URI when connecting. On the server, verify the token and check that the user has access to the requested room.
 
 ```tsx
 const store = useSync({

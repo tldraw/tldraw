@@ -159,7 +159,7 @@ const scale = editor.getResizeScaleFactor()
 
 ## Arrow bindings
 
-Arrows can bind to text shapes just like other shapes. When an arrow with no arrowhead binds to a text shape, the shape's geometry is widened by `extraArrowHorizontalPadding` on each side (10 by default) so the bare line ends short of the glyphs. Arrows with arrowheads bind to the unpadded box. See [Configuration](#Configuration) to change the padding.
+Each end of an arrow can bind to a text shape. For an end without an arrowhead, tldraw adds `extraArrowHorizontalPadding` (10 by default) to each side of the text box before applying the text shape's scale. This keeps the bare line clear of the glyphs. An end with an arrowhead uses the unpadded box. See [Configuration](#Configuration) to change the padding.
 
 ## Properties
 

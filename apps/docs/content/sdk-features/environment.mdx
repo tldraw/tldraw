@@ -53,11 +53,10 @@ tlenv.isTouchDevice // true if the device has a touch screen
 **Platform-specific keyboard shortcuts:**
 
 ```typescript
-import { isAccelKey } from 'tldraw'
+import { tlenv } from 'tldraw'
 
-// Cmd on Mac, Ctrl elsewhere
-if (isAccelKey(e)) {
-	// Handle the shortcut
+function isShortcutModifierPressed(event: KeyboardEvent) {
+	return tlenv.isDarwin ? event.metaKey : event.ctrlKey || event.metaKey
 }
 ```
 
@@ -127,8 +126,6 @@ Read `ownerDocument` from the editor's container or the DOM node you're working 
 const doc = editor.getContainer().ownerDocument
 const win = doc.defaultView
 ```
-
-The editor also exposes `getContainerDocument()` and `getContainerWindow()` for internal use. Their signatures may change.
 
 ## Browser quirks we handle
 

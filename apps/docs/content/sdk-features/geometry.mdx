@@ -439,13 +439,17 @@ The `isInternal` flag marks geometry that exists for internal calculations but s
 ```typescript
 // Mark geometry as a label
 new Rectangle2d({
-	// ...
+	width: 80,
+	height: 24,
+	isFilled: true,
 	isLabel: true,
 })
 
 // Mark geometry as internal (not part of main outline)
 new Rectangle2d({
-	// ...
+	width: 20,
+	height: 20,
+	isFilled: false,
 	isInternal: true,
 })
 ```
@@ -490,7 +494,9 @@ new Group2d({
 	children: [
 		mainGeometry,
 		new Rectangle2d({
-			// ...
+			width: 20,
+			height: 20,
+			isFilled: false,
 			ignore: true, // won't participate in group operations
 		}),
 	],

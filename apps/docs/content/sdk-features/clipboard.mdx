@@ -85,7 +85,7 @@ Cut combines copy and delete. The editor first copies the selected shapes to the
 
 ### Pasting a link onto a shape
 
-Pasting a URL normally creates a bookmark or an embed. If you've selected a single shape that supports links, such as a geo, note, image, video, or bookmark, the paste updates its link instead. Embed shapes use `url` for the embedded content itself, so this shortcut skips them.
+Pasting a URL normally creates a bookmark or an embed. If you've selected a single shape that supports links, such as a geo, note, image, video, or bookmark, the paste updates its link instead, unless the shape or one of its ancestors is locked. Embed shapes use `url` for the embedded content itself, so this shortcut skips them.
 
 A custom `url` external content handler receives the selected shape's ID in `shapeId` when this shortcut applies. Use it to update the shape, or ignore it if your handler should always create new content.
 

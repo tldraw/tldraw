@@ -41,7 +41,9 @@ In the project directory, run `npm install` and `npm run dev`. Open the local UR
 
 ## How it works
 
-The starter pipeline connects a model and a text prompt to a Generate node. Run it to send the prompt and model settings to `/api/generate`. The Cloudflare Worker calls Replicate and returns an image URL, which flows to the Preview node.
+The kit starts with four unconnected nodes. Drag from the Model and Prompt outputs to the matching inputs on Generate. Connect the Generate output to the Image input on Preview.
+
+Press play on the connected group to send the prompt and model settings to `/api/generate`. The Cloudflare Worker calls Replicate and returns an image URL, which flows to the Preview node.
 
 ### Nodes and connections
 

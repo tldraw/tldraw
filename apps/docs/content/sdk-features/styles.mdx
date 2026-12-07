@@ -89,7 +89,7 @@ const myShapeProps: RecordProps<TLMyShape> = {
 }
 ```
 
-When you create a shape, provide the actual style values. If you omit a style prop, the editor uses the value set for new shapes, falling back to the style default.
+Set `static override props = myShapeProps` on your [shape util](/docs/shapes) and register it in `shapeUtils` before creating a styled box. If you omit a style prop, the editor uses the value set for new shapes, falling back to the style default.
 
 ```typescript
 editor.createShape({

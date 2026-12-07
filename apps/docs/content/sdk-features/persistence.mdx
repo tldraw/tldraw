@@ -265,11 +265,10 @@ editor.store.listen(handleChanges, { source: 'all', scope: 'document' })
 
 ### Throttled auto-save
 
-Here's a pattern for auto-saving with throttling (`lodash` isn't a tldraw dependency, so bring your own throttle):
+Use `throttle` from `tldraw` to save at most once every 500 milliseconds. Call `cleanup` to stop listening and flush any pending save.
 
 ```ts
-import { throttle } from 'lodash'
-import { getSnapshot } from 'tldraw'
+import { getSnapshot, throttle } from 'tldraw'
 
 const saveToStorage = throttle(() => {
 	const snapshot = getSnapshot(editor.store)

@@ -80,7 +80,9 @@ SVG export methods (`getSvgElement`, `getSvgString`) accept [TLSvgExportOptions]
 | `darkMode`            | Whether to render in dark mode. Defaults to the current theme setting.                                                                                                                                 |
 | `preserveAspectRatio` | The SVG `preserveAspectRatio` attribute.                                                                                                                                                               |
 
-With `'auto'` padding, the editor allows `editor.options.defaultSvgPadding` (32 by default) around the shapes. `toImage` and `toImageDataUrl` then trim the result to the visible content. `getSvgElement` and `getSvgString` return the untrimmed SVG and the amount of padding in `trimPadding`. A numeric value adds fixed padding and clips overflow beyond it; `0` means no padding and no trimming. Padding is skipped when exporting a single frame, and when a shape whose [ShapeUtil#isExportBoundsContainer](?) returns true (images and frames by default) contains every other exported shape.
+With `'auto'` padding, the editor allows `editor.options.defaultSvgPadding` (32 by default) around the shapes. `toImage` and `toImageDataUrl` then trim the result to the visible content. `getSvgElement` and `getSvgString` return the untrimmed SVG and the amount of padding in `trimPadding`. A numeric value adds fixed padding and clips overflow beyond it. Use `0` for no padding and no trimming.
+
+When the editor calculates the bounds, it skips padding for a single frame or when a shape whose [ShapeUtil#isExportBoundsContainer](?) returns `true` (images and frames by default) contains all other exported shapes. If you pass `bounds` explicitly, `'auto'` uses those exact bounds and numeric padding expands them.
 
 **`toImage` and `toImageDataUrl` options:**
 

@@ -39,7 +39,7 @@ In the project directory, run `npm install` and `npm run dev`. Open the local UR
 
 A node represents one step in a workflow. Each node definition specifies its input and output ports. A connection is a separate shape with a binding at each end, so it stays attached when you move a node.
 
-Drag between ports to connect two existing nodes. Click an output port to pick a new node and connect it in one step. In `src/App.tsx`, the kit adds [`PointingPort`](https://github.com/tldraw/tldraw/blob/main/templates/workflow/src/ports/PointingPort.tsx) as a child state of the [select tool](/docs/tools). That's where you can change what happens when someone clicks or drags a port.
+Drag between ports to connect two existing nodes. Click an unconnected output port to pick a new node and connect it in one step. In `src/App.tsx`, the kit adds [`PointingPort`](https://github.com/tldraw/tldraw/blob/main/templates/workflow/src/ports/PointingPort.tsx) as a child state of the [select tool](/docs/tools). That's where you can change what happens when someone clicks or drags a port.
 
 ### Running a workflow
 
@@ -103,13 +103,13 @@ For a node with inputs, see `src/nodes/types/MultiplyNode.tsx`. Input ports have
 
 ### Data fetching and integrations
 
-A node can fetch data in `execute`. For example, `src/nodes/types/EarthquakeNode.tsx` fetches recent earthquakes from the [USGS API](https://earthquake.usgs.gov/fdsnws/event/1/), picks one at random, and outputs its magnitude.
+A node can fetch data in `execute`. For example, `src/nodes/types/EarthquakeNode.tsx` fetches recent earthquakes from the [USGS earthquake feed](https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson), picks one at random, and outputs its magnitude.
 
 It saves the result in the node's `earthquakeData` prop. The React component and `getOutputInfo` can then read it between runs without fetching it again.
 
 ### Extending execution
 
-Nodes pass numbers between ports. A conditional node can return `STOP_EXECUTION` to stop a branch. To pass other data, change `WorkflowValue` in `src/nodes/types/shared.tsx` and update nodes and controls that expect numbers.
+Nodes pass numbers between ports. A conditional node can return `STOP_EXECUTION` to stop a branch. To pass other data, change `WorkflowValue` in `src/nodes/types/shared.tsx`. Use `InputValues` for the `inputs` in `src/execution/ExecutionGraph.tsx` and `src/nodes/nodeTypes.tsx`, then update the nodes and controls that expect numbers.
 
 To change how workflows run, start in `src/execution/ExecutionGraph.tsx`. For example, you could send the graph to a server to run it after the user closes the app.
 

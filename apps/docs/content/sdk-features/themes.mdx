@@ -299,16 +299,23 @@ declare module '@tldraw/tlschema' {
 }
 ```
 
-Then omit those colors when building your theme object:
+The built-in palettes still contain those colors at runtime. Remove them from copies of both palettes and pass the result to `<Tldraw themes={themes} />`.
 
 ```typescript
-const {
-	'light-violet': _,
-	'light-blue': __,
-	'light-green': ___,
-	'light-red': ____,
-	...kept
-} = DEFAULT_THEME.colors.light
+import { DEFAULT_THEME } from 'tldraw'
+
+const colors = {
+	light: { ...DEFAULT_THEME.colors.light },
+	dark: { ...DEFAULT_THEME.colors.dark },
+}
+
+for (const palette of Object.values(colors)) {
+	for (const key of ['light-violet', 'light-blue', 'light-green', 'light-red']) {
+		Reflect.deleteProperty(palette, key)
+	}
+}
+
+const themes = { default: { ...DEFAULT_THEME, colors } }
 ```
 
 Colors that are absent from every registered theme are removed from the color style and won't appear in the style panel. The UI colors listed in [TLThemeUiColorKeys](?) cannot be removed.

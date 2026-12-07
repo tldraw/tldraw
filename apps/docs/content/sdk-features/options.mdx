@@ -114,16 +114,16 @@ See [Edge scrolling](/sdk-features/edge-scrolling) for details on how these opti
 
 Control camera movement and viewport behavior:
 
-| Option                    | Default                  | Description                                                                       |
-| ------------------------- | ------------------------ | --------------------------------------------------------------------------------- |
-| `cameraSlideFriction`     | 0.09                     | Friction applied to camera momentum                                               |
-| `cameraMovingTimeoutMs`   | 64                       | Time before camera is considered stopped                                          |
-| `followChaseViewportSnap` | 2                        | Snap threshold when following collaborators                                       |
-| `spacebarPanning`         | true                     | Enable spacebar to activate pan mode                                              |
-| `rightClickPanning`       | true                     | Enable right-click and drag to pan the camera                                     |
-| `zoomToFitPadding`        | 128                      | Padding around content when zooming to fit bounds                                 |
-| `camera`                  | `DEFAULT_CAMERA_OPTIONS` | Initial [TLCameraOptions](?); change at runtime with [Editor#setCameraOptions](?) |
-| `deepLinks`               | undefined                | Sync camera state with the URL: `true` or a [TLDeepLinkOptions](?) object         |
+| Option                    | Default                       | Description                                                                       |
+| ------------------------- | ----------------------------- | --------------------------------------------------------------------------------- |
+| `cameraSlideFriction`     | 0.09                          | Friction applied to camera momentum                                               |
+| `cameraMovingTimeoutMs`   | 64                            | Time before camera is considered stopped                                          |
+| `followChaseViewportSnap` | 2                             | Snap threshold when following collaborators                                       |
+| `spacebarPanning`         | true                          | Enable spacebar to activate pan mode                                              |
+| `rightClickPanning`       | true                          | Enable right-click and drag to pan the camera                                     |
+| `zoomToFitPadding`        | 128                           | Padding around content when zooming to fit bounds                                 |
+| `camera`                  | `defaultTldrawOptions.camera` | Initial [TLCameraOptions](?); change at runtime with [Editor#setCameraOptions](?) |
+| `deepLinks`               | undefined                     | Sync camera state with the URL: `true` or a [TLDeepLinkOptions](?) object         |
 
 The `camera` and `deepLinks` options replace the deprecated `cameraOptions` and `deepLinks` props on the component. See [Camera](/sdk-features/camera) for the camera options.
 
@@ -333,22 +333,22 @@ See [Embed shape](/sdk-features/embed-shape#Custom-embed-definitions) for the fu
 
 These props configure how the editor initializes:
 
-| Prop                 | Type                                                    | Description                                                                                          |
-| -------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `autoFocus`          | `boolean`                                               | Automatically focus the editor on mount                                                              |
-| `initialState`       | `string`                                                | Initial tool state (`<Tldraw>` defaults to `'select'`)                                               |
-| `shapeUtils`         | `TLAnyShapeUtilConstructor[]`                           | Custom shape utilities                                                                               |
-| `bindingUtils`       | `TLAnyBindingUtilConstructor[]`                         | Custom binding utilities                                                                             |
-| `overlayUtils`       | `TLAnyOverlayUtilConstructor[]`                         | Custom [overlay utilities](/sdk-features/overlay-utils)                                              |
-| `tools`              | `TLStateNodeConstructor[]`                              | Custom tools                                                                                         |
-| `onMount`            | `TLOnMountHandler`                                      | Callback when editor mounts                                                                          |
-| `getShapeVisibility` | `(shape, editor) => 'visible' \| 'hidden' \| 'inherit'` | Conditionally hide shapes                                                                            |
-| `user`               | `TLCurrentUser`                                         | Current user information                                                                             |
-| `colorScheme`        | `'light' \| 'dark' \| 'system'`                         | Color scheme (defaults to `'light'`)                                                                 |
-| `licenseKey`         | `string`                                                | [License key](/sdk-features/license-key) for production                                              |
-| `themes`             | `Partial<TLThemes>`                                     | Named themes for the editor                                                                          |
-| `initialTheme`       | `TLThemeId`                                             | Initially active theme (defaults to `'default'`)                                                     |
-| `locale`             | `string`                                                | Loading UI locale. Set the editor language in [user preferences](/sdk-features/internationalization) |
+| Prop                 | Type                                                                         | Description                                                                                          |
+| -------------------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `autoFocus`          | `boolean`                                                                    | Automatically focus the editor on mount                                                              |
+| `initialState`       | `string`                                                                     | Initial tool state (`<Tldraw>` defaults to `'select'`)                                               |
+| `shapeUtils`         | `readonly TLAnyShapeUtilConstructor[]`                                       | Custom shape utilities                                                                               |
+| `bindingUtils`       | `readonly TLAnyBindingUtilConstructor[]`                                     | Custom binding utilities                                                                             |
+| `overlayUtils`       | `readonly TLAnyOverlayUtilConstructor[]`                                     | Custom [overlay utilities](/sdk-features/overlay-utils)                                              |
+| `tools`              | `readonly TLStateNodeConstructor[]`                                          | Custom tools                                                                                         |
+| `onMount`            | `TLOnMountHandler`                                                           | Callback when editor mounts                                                                          |
+| `getShapeVisibility` | `(shape, editor) => 'visible' \| 'hidden' \| 'inherit' \| null \| undefined` | Conditionally hide shapes                                                                            |
+| `user`               | `TLCurrentUser`                                                              | Current user information                                                                             |
+| `colorScheme`        | `'light' \| 'dark' \| 'system'`                                              | Color scheme (defaults to `'light'`)                                                                 |
+| `licenseKey`         | `string`                                                                     | [License key](/sdk-features/license-key) for production                                              |
+| `themes`             | `Partial<TLThemes>`                                                          | Named themes for the editor                                                                          |
+| `initialTheme`       | `TLThemeId`                                                                  | Initially active theme (defaults to `'default'`)                                                     |
+| `locale`             | `string`                                                                     | Loading UI locale. Set the editor language in [user preferences](/sdk-features/internationalization) |
 
 The `cameraOptions`, `deepLinks`, `textOptions`, and `embeds` props are deprecated. Use `options.camera`, `options.deepLinks`, `options.text`, and `EmbedShapeUtil.configure` instead.
 

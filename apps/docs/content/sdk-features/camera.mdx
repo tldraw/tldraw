@@ -116,9 +116,11 @@ The `behavior` option controls how the bounds constrain camera movement:
 Set behavior per axis for asymmetric constraints:
 
 ```typescript
-behavior: {
-  x: 'free',    // Horizontal panning unrestricted
-  y: 'inside',  // Limit vertical panning to the bounds
+import { TLCameraConstraints } from 'tldraw'
+
+const behavior: TLCameraConstraints['behavior'] = {
+	x: 'free', // Horizontal panning unrestricted
+	y: 'inside', // Limit vertical panning to the bounds
 }
 ```
 
