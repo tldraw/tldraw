@@ -1,5 +1,5 @@
 import { act } from '@testing-library/react'
-import { atom, GeoShapeGeoStyle } from '@tldraw/editor'
+import { atom, createShapeId, GeoShapeGeoStyle, TLPointerEventInfo } from '@tldraw/editor'
 import { onTestFinished, vi } from 'vitest'
 import { Tldraw } from '../../lib/Tldraw'
 import { TLUiToolsContextType, useTools } from '../../lib/ui/hooks/useTools'
@@ -85,7 +85,7 @@ describe('tool availability', () => {
 		expect(editor.getCurrentToolId()).toBe('select')
 	})
 
-	it('ignores onSelect and onDragStart of a tool that is not enabled, however they are called', async () => {
+	it('ignores onSelect of a tool that is not enabled when it is called directly', async () => {
 		const drawAllowed = atom('draw allowed', false)
 		const overrides: TLUiOverrides = {
 			tools(_editor, tools) {
@@ -114,6 +114,74 @@ describe('tool availability', () => {
 		act(() => drawAllowed.set(true))
 		act(() => tools.draw.onSelect('toolbar'))
 		expect(editor.getCurrentToolId()).toBe('draw')
+	})
+
+	// Custom UI can call onDragStart without going through the toolbar button, which is what drops
+	// pointer events for a disabled tool. Without the gate, such a call creates the shape anyway.
+	it('ignores onDragStart of a tool that is not available or not enabled when it is called directly', async () => {
+		const arrowEnabled = atom('arrow enabled', false)
+		const rectangleAvailable = atom('rectangle available', false)
+		const overrides: TLUiOverrides = {
+			tools(_editor, tools) {
+				tools.arrow = { ...tools.arrow, isEnabled: () => arrowEnabled.get() }
+				tools.rectangle = { ...tools.rectangle, isAvailable: () => rectangleAvailable.get() }
+				return tools
+			},
+		}
+		let tools: TLUiToolsContextType = {}
+		function GrabTools() {
+			tools = useTools()
+			return null
+		}
+		const { editor } = await renderTldrawComponentWithEditor(
+			(onMount) => (
+				<Tldraw
+					onMount={onMount}
+					overrides={overrides}
+					components={{ InFrontOfTheCanvas: GrabTools }}
+				/>
+			),
+			{ waitForPatterns: false }
+		)
+		const info: TLPointerEventInfo = {
+			type: 'pointer',
+			target: 'canvas',
+			name: 'pointer_move',
+			point: { x: 100, y: 100 },
+			pointerId: 1,
+			button: 0,
+			isPen: false,
+			shiftKey: false,
+			altKey: false,
+			ctrlKey: false,
+			metaKey: false,
+			accelKey: false,
+		}
+		const existing = createShapeId('existing')
+		act(() => {
+			editor.createShape({ id: existing, type: 'geo' })
+			editor.select(existing)
+		})
+		const snapshot = () => ({
+			tool: editor.getPath(),
+			selected: editor.getSelectedShapeIds(),
+			shapes: editor.getCurrentPageShapeIds().size,
+		})
+		const before = snapshot()
+
+		act(() => tools.arrow.onDragStart!('toolbar', info))
+		act(() => tools.rectangle.onDragStart!('toolbar', info))
+		expect(snapshot()).toEqual(before)
+
+		act(() => arrowEnabled.set(true))
+		act(() => tools.arrow.onDragStart!('toolbar', info))
+		const [arrow] = editor.getSelectedShapes()
+		expect({ ...snapshot(), type: arrow?.type }).toEqual({
+			tool: 'select.translating',
+			selected: [arrow.id],
+			shapes: 2,
+			type: 'arrow',
+		})
 	})
 
 	it('disables a tool whose predicate throws, without breaking the editor', async () => {
