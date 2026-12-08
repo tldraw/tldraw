@@ -1,4 +1,5 @@
-import type { TLOnBeforeCommit, TLRejection } from '@tldraw/tlschema'
+import type { RecordsDiff, UnknownRecord } from '@tldraw/store'
+import type { TLRejection } from '@tldraw/tlschema'
 import { can } from './roles'
 import type { TlaFile } from './tlaSchema'
 
@@ -24,15 +25,14 @@ export function canEditFile(fileRole: string | null): boolean {
 	return fileRole === 'editor'
 }
 
-/**
- * The file's diff check, run by the editor on each operation; the room enforces with `isReadonly`.
- * An editor's commit passes, and anyone else's is rejected.
- */
-export function checkFileCommit({
+/** The rule the editor runs before each commit: a viewer changes nothing but their own `user` record. */
+export function onBeforeCommit({
 	diff,
 	userId,
 	role,
-}: Pick<Parameters<TLOnBeforeCommit<any>>[0], 'diff' | 'userId'> & {
+}: {
+	diff: RecordsDiff<UnknownRecord>
+	userId: string | null
 	role: string | null
 }): TLRejection | null {
 	// Not told a role, as in a legacy room; `isReadonly` gates those.

@@ -3,7 +3,7 @@ import {
 	TAB_FROZEN_CLOSE_CODE,
 	TAB_RENDER_PARAM,
 	TLCustomServerEvent,
-	checkFileCommit,
+	onBeforeCommit,
 } from '@tldraw/dotcom-shared'
 import { UseSyncConnectFn, useSync } from '@tldraw/sync'
 import { ClientWebSocketAdapter } from '@tldraw/sync-core'
@@ -144,8 +144,8 @@ export function TlaFileSyncHost({ fileSlug, children }: { fileSlug: string; chil
 	// Null until the room says. A legacy room never says, and locks its viewers by read-only.
 	const role = useAtom<FileRole | null>('file role', null)
 	// The room enforces; this copy undoes an edit that skips the UI before it is sent.
-	const onBeforeCommit = useCallback<TLOnBeforeCommit>(
-		({ diff, userId }) => checkFileCommit({ diff, userId, role: role.get() }),
+	const beforeCommit = useCallback<TLOnBeforeCommit>(
+		({ diff, userId }) => onBeforeCommit({ diff, userId, role: role.get() }),
 		[role]
 	)
 
@@ -154,7 +154,7 @@ export function TlaFileSyncHost({ fileSlug, children }: { fileSlug: string; chil
 		assets,
 		users,
 		records: fileSchemaRecords,
-		onBeforeCommit,
+		onBeforeCommit: beforeCommit,
 		onCustomMessageReceived: useCallback(
 			(message: TLCustomServerEvent) => {
 				if (message.type === 'file_role') {

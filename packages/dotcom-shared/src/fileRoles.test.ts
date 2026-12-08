@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canEditFile, checkFileCommit, getFileRole } from './fileRoles'
+import { canEditFile, getFileRole, onBeforeCommit } from './fileRoles'
 
 describe('getFileRole', () => {
 	const file = (shared: boolean, sharedLinkType: string) => ({ shared, sharedLinkType })
@@ -30,7 +30,7 @@ describe('canEditFile', () => {
 	})
 })
 
-describe('checkFileCommit', () => {
+describe('onBeforeCommit', () => {
 	const diff = (part: 'added' | 'updated' | 'removed', typeName: string) => {
 		const r = { id: `${typeName}:a`, typeName }
 		return {
@@ -45,7 +45,7 @@ describe('checkFileCommit', () => {
 		typeName: string,
 		role: string | null,
 		userId: string | null = 'a'
-	) => checkFileCommit({ diff: diff(part, typeName), userId, role })
+	) => onBeforeCommit({ diff: diff(part, typeName), userId, role })
 	const types = ['shape', 'asset', 'page', 'document', 'binding', 'comment', 'other']
 	const rejected = { reason: 'read-only' }
 
@@ -75,7 +75,7 @@ describe('checkFileCommit', () => {
 	it('rejects a signed-out viewer a record named for no one', () => {
 		const r = { id: 'user:null', typeName: 'user' }
 		const added = { added: { [r.id]: r }, updated: {}, removed: {} } as any
-		expect(checkFileCommit({ diff: added, userId: null, role: 'viewer' })).toEqual(rejected)
+		expect(onBeforeCommit({ diff: added, userId: null, role: 'viewer' })).toEqual(rejected)
 	})
 
 	it('rejects a role it does not know', () => {
