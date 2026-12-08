@@ -1,4 +1,5 @@
 import { BoxModel, TLArrowBinding, TLShape } from '@tldraw/tlschema'
+import { IndexKey, sortByIndex } from '@tldraw/utils'
 import {
 	ClusterBounds,
 	ClusterMeasurement,
@@ -38,10 +39,10 @@ export interface McpPageEntry {
  * sort lexicographically, so a plain string sort matches the editor's ordering.
  */
 export function orderMcpPages(
-	pages: ReadonlyArray<{ id: string; name: string; index: string }>
+	pages: ReadonlyArray<{ id: string; name: string; index: IndexKey }>
 ): McpPageEntry[] {
 	return [...pages]
-		.sort((a, b) => (a.index < b.index ? -1 : a.index > b.index ? 1 : 0))
+		.sort(sortByIndex)
 		.slice(0, MAX_THUMBNAIL_PAGES)
 		.map((page, index) => ({
 			index,
@@ -55,7 +56,7 @@ export type McpPageLookup =
 	| { ok: false; reason: 'no_pages' | 'page_out_of_range'; pageCount: number }
 
 export function findMcpPage(
-	pages: ReadonlyArray<{ id: string; name: string; index: string }>,
+	pages: ReadonlyArray<{ id: string; name: string; index: IndexKey }>,
 	selector: PageSelector
 ): McpPageLookup {
 	const ordered = orderMcpPages(pages)

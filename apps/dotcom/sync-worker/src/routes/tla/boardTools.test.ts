@@ -18,6 +18,7 @@ import {
 	compareBoardSearchOrder,
 	getClusterInfo,
 	getBoardInfo,
+	getSnapshotOutline,
 	getBoardSearchResults,
 	getPageInfo,
 	isAfterBoardSearchCursor,
@@ -45,6 +46,7 @@ import {
 	getMcpServerInstructions,
 	getToolDefinitions,
 	resolveSnapshotPage,
+	getBoardOutline,
 	COMMENT_MENTION_MAX,
 	commentTextToRichText,
 	getTextMentionIds,
@@ -438,21 +440,27 @@ describe('getBoardInfo', () => {
 
 	// The snapshot only mirrors the row after an update, so a board created with a name is blank there.
 	it('takes the name from the file row over the snapshot', () => {
-		expect(nameOf(getBoardInfo(makeSnapshot(PAGES, ''), 'Q4 planning scratch'))).toBe(
-			'Q4 planning scratch'
-		)
-		expect(nameOf(getBoardInfo(makeSnapshot(PAGES, 'Old'), 'Renamed'))).toBe('Renamed')
+		expect(
+			nameOf(getBoardInfo(getSnapshotOutline(makeSnapshot(PAGES, ''), null), 'Q4 planning scratch'))
+		).toBe('Q4 planning scratch')
+		expect(
+			nameOf(getBoardInfo(getSnapshotOutline(makeSnapshot(PAGES, 'Old'), null), 'Renamed'))
+		).toBe('Renamed')
 	})
 
 	// Not null: an unnamed board reads the same here as it does in search_boards.
 	it('reports a blank file name as blank, not as the mirror', () => {
-		expect(nameOf(getBoardInfo(makeSnapshot(PAGES, 'Stale'), '  '))).toBe('')
+		expect(nameOf(getBoardInfo(getSnapshotOutline(makeSnapshot(PAGES, 'Stale'), null), '  '))).toBe(
+			''
+		)
 	})
 
 	// A published copy carries the name it was published under; eval fixtures have no row.
 	it('falls back to the snapshot when no file row name is given', () => {
-		expect(nameOf(getBoardInfo(makeSnapshot(PAGES, 'Published'), null))).toBe('Published')
-		expect(nameOf(getBoardInfo(makeSnapshot(PAGES, null), null))).toBe('')
+		expect(
+			nameOf(getBoardInfo(getSnapshotOutline(makeSnapshot(PAGES, 'Published'), null), null))
+		).toBe('Published')
+		expect(nameOf(getBoardInfo(getSnapshotOutline(makeSnapshot(PAGES, null), null), null))).toBe('')
 	})
 })
 
@@ -1674,6 +1682,37 @@ describe('commentBodyToPlainText', () => {
 				],
 			})
 		).toBe('Hey @Ada, look\none\ntwo')
+	})
+})
+
+describe('getBoardOutline', () => {
+	const records = makeSnapshot([
+		{ id: 'page:b', index: 'a2', name: 'Second', shapes: 0 },
+		{ id: 'page:a', index: 'a1', name: 'First', shapes: 2 },
+	]).documents.map((d: { state: unknown }) => d.state)
+
+	it('lists the pages in order, with the shapes of only the page asked for', () => {
+		const outline = getBoardOutline(records, { kind: 'id', id: 'page:a' })
+		expect(outline.documentName).toBe('My Board')
+		expect(outline.pages).toEqual([
+			{ index: 0, id: 'page:a', name: 'First', hasContent: true },
+			{ index: 1, id: 'page:b', name: 'Second', hasContent: false },
+		])
+		expect(outline.page).toMatchObject({ ok: true, page: { pageId: 'page:a', pageName: 'First' } })
+		if (!outline.page?.ok) throw new Error()
+		expect(outline.page.page.shapes.map((shape) => shape.id)).toEqual([
+			'shape:page:a-0',
+			'shape:page:a-1',
+		])
+	})
+
+	it('says why a page was not found, and reads none when none is asked for', () => {
+		expect(getBoardOutline(records, { kind: 'ordinal', ordinal: 2 }).page).toEqual({
+			ok: false,
+			reason: 'page_out_of_range',
+			pageCount: 2,
+		})
+		expect(getBoardOutline(records, null).page).toBeNull()
 	})
 })
 
