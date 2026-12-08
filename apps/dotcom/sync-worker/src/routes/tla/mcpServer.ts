@@ -13,6 +13,7 @@ import { PageEdit } from '../../mcpPages'
 import { Environment, envFlagWord } from '../../types'
 import { writeDataPoint } from '../../utils/analytics'
 import { base64ToArrayBuffer } from '../../utils/base64'
+import { readRequestColo } from '../../utils/connectRouting'
 import { getRoomDurableObject } from '../../utils/durableObjects'
 import { getPublicOrigin } from '../../utils/getPublicOrigin'
 import { sha256 } from '../../utils/hash'
@@ -427,6 +428,9 @@ function writeMcpToolCallTelemetry(
 			`user:${data.userId}`,
 			// `stream` drops a multi-byte character the cut lands inside, instead of decoding it as U+FFFD.
 			`params:${new TextDecoder().decode(params.subarray(0, MAX_TOOL_PARAMS_BYTES), { stream: true })}`,
+			// The data centre that took the call. Last, so the blob positions existing queries read stay
+			// where they were.
+			`colo:${readRequestColo(request) ?? 'none'}`,
 		],
 		// The untruncated size, so a row whose params were cut can be told from one that fits.
 		doubles: [data.durationMs, params.byteLength],
