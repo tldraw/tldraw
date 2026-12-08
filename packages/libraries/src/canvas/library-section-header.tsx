@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
-import type { TLLibrary } from 'tldraw'
+import { TldrawUiIcon, type TLLibrary } from 'tldraw'
 import type { LibrarySource } from '../lib/LibrarySource'
-import { CaretDownIcon } from '../ui/caret-down-icon'
 import { RenameInput } from '../ui/rename-input'
 
 /** @public */
@@ -14,7 +13,7 @@ export interface LibrarySectionHeaderProps {
 	onToggleCollapsed(): void
 	/**
 	 * The library's menu: the `LibraryMenu` slot, wired to rename, delete, copy and remove the
-	 * library from the file as the source allows. It has no button of its own: it opens on a
+	 * library from the file as the source allows. It opens from its own ⋯ button, and on a
 	 * right-click, a long press on touch, or the context menu key or Shift+F10 on the header, over
 	 * the header, so render it inside the header. It stays while renaming.
 	 */
@@ -61,7 +60,13 @@ export function LibrarySectionHeader({
 					onClick={onToggleCollapsed}
 				>
 					<span className="tlui-libraries-panel__name">{library.name}</span>
-					<CaretDownIcon className="tlui-libraries-chevron" />
+					<TldrawUiIcon
+						icon="chevron-down"
+						label=""
+						small
+						aria-hidden
+						className="tlui-libraries-chevron"
+					/>
 				</button>
 			)}
 			<div className="tlui-libraries-panel__header-actions">{menu}</div>

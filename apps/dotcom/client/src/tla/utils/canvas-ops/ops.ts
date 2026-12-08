@@ -65,7 +65,7 @@ function fmt(r: Rect) {
 const CLEARANCE = 20
 /** The least margin worth having on each side of something squeezed into a gap. */
 const MIN_MARGIN = 8
-/** How far an arrow's tail starts from the edge of its label. */
+/** How far an arrow's tail is assumed to start from the edge of its label when scoring placements. */
 const ARROW_TAIL_GAP = 8
 /** Clear space between two rects that do not overlap (negative when they do). */
 function gapBetween(a: Rect, b: Rect): number {
@@ -582,6 +582,8 @@ function materialise(
 				y: at.y,
 				color: subject.color,
 				size: subject.size,
+				font: subject.font,
+				textAlign: subject.textAlign,
 			})
 			break
 		case 'note':
@@ -592,6 +594,9 @@ function materialise(
 				x: at.x,
 				y: at.y,
 				color: subject.color,
+				font: subject.font,
+				textAlign: subject.textAlign,
+				verticalAlign: subject.verticalAlign,
 			})
 			if (subject.w !== undefined || subject.h !== undefined || subject.size !== undefined) {
 				ctx.apply({
@@ -617,7 +622,7 @@ function materialise(
 			const size = subject.size ?? 'm'
 			// Size new boxes from a real measurement of their label so words do not wrap; ellipses need
 			// extra room because the label must fit inside the inscribed area.
-			const measured = text ? measureLabel(ctx.editor, text, size) : { w: 0, h: 0 }
+			const measured = text ? measureLabel(ctx.editor, text, size, subject.font) : { w: 0, h: 0 }
 			const roomFactor = geo === 'ellipse' ? 1.35 : 1
 			const w =
 				subject.w ?? Math.max(120, Math.ceil(measured.w * roomFactor) + 2 * LABEL_PADDING + 8)
@@ -636,6 +641,9 @@ function materialise(
 				dash: subject.dash,
 				size,
 				align,
+				font: subject.font,
+				textAlign: subject.textAlign,
+				verticalAlign: subject.verticalAlign,
 			})
 			break
 		}
@@ -645,7 +653,8 @@ function materialise(
 
 /**
  * A new shape placed relative to one of its own kind (a box beside a box, a label under a label)
- * takes that shape's colour, fill, text size, and for boxes its dimensions, unless the op sets them.
+ * takes that shape's colour, fill, font, text size and alignment, and for boxes its dimensions, unless
+ * the op sets them.
  * Siblings that match is what a collaborator expects; anything deliberate is said in the op.
  */
 function inheritStyle(
@@ -666,6 +675,10 @@ function inheritStyle(
 		fill?: NewSubject['fill']
 		dash?: NewSubject['dash']
 		size?: CanvasSize
+		font?: NewSubject['font']
+		align?: NewSubject['textAlign']
+		textAlign?: NewSubject['textAlign']
+		verticalAlign?: NewSubject['verticalAlign']
 		w?: number
 		h?: number
 		geo?: string
@@ -679,6 +692,21 @@ function inheritStyle(
 	if (spec.color === undefined && p.color) {
 		spec.color = p.color
 		notes.push(`color ${p.color}`)
+	}
+	if (spec.font === undefined && p.font) {
+		spec.font = p.font
+		if (p.font !== 'draw') notes.push(`font ${p.font}`)
+	}
+	// Geo shapes and notes call it align, text shapes textAlign; text has no verticalAlign.
+	const textAlign = p.textAlign ?? p.align
+	if (spec.textAlign === undefined && textAlign) {
+		spec.textAlign = textAlign
+		if (textAlign !== (target.type === 'text' ? 'start' : 'middle'))
+			notes.push(`textAlign ${textAlign}`)
+	}
+	if (spec.verticalAlign === undefined && p.verticalAlign) {
+		spec.verticalAlign = p.verticalAlign
+		if (p.verticalAlign !== 'middle') notes.push(`verticalAlign ${p.verticalAlign}`)
 	}
 	if (target.type === 'geo') {
 		if (spec.fill === undefined && p.fill) {
@@ -695,7 +723,7 @@ function inheritStyle(
 				kind === 'box' ? 'rectangle' : kind === 'ellipse' ? 'ellipse' : (spec.geo ?? 'rectangle')
 			const roomFactor = geo === 'ellipse' ? 1.35 : 1
 			const needed = spec.text
-				? Math.ceil(measureLabel(editor, spec.text, spec.size ?? 'm').w * roomFactor) +
+				? Math.ceil(measureLabel(editor, spec.text, spec.size ?? 'm', spec.font).w * roomFactor) +
 					2 * LABEL_PADDING +
 					8
 				: 0
@@ -732,7 +760,7 @@ function resolveTargetRect(
 	return { rect: rectOf(ctx.editor, id), id }
 }
 
-/** Where an arrow from `from` towards `to` starts: the middle of the facing edge, a small consistent distance clear of it. */
+/** Roughly where an arrow from `from` towards `to` will start, for scoring placements: the middle of the facing edge, a little clear of it. */
 function arrowTail(from: Rect, to: Rect): { x: number; y: number } {
 	const c = center(to)
 	const fc = center(from)
@@ -894,6 +922,9 @@ function applyOp(ctx: OpContext, op: CanvasOp, index: number): OpResult {
 				fill: op.fill,
 				dash: op.dash,
 				size: op.size,
+				font: op.font,
+				textAlign: op.textAlign,
+				verticalAlign: op.verticalAlign,
 			}
 			if (op.at || !op.target) {
 				const pos = op.at ? { x: op.at.x, y: op.at.y } : { x: 100, y: 100 }
@@ -940,7 +971,10 @@ function applyOp(ctx: OpContext, op: CanvasOp, index: number): OpResult {
 				op.color !== undefined ||
 				op.fill !== undefined ||
 				op.dash !== undefined ||
-				op.size !== undefined
+				op.size !== undefined ||
+				op.font !== undefined ||
+				op.textAlign !== undefined ||
+				op.verticalAlign !== undefined
 			) {
 				ctx.apply({
 					type: 'update_shape',
@@ -952,6 +986,9 @@ function applyOp(ctx: OpContext, op: CanvasOp, index: number): OpResult {
 					fill: op.fill,
 					dash: op.dash,
 					size: op.size,
+					font: op.font,
+					textAlign: op.textAlign,
+					verticalAlign: op.verticalAlign,
 				})
 			}
 			if (op.at) {
@@ -991,7 +1028,11 @@ function applyOp(ctx: OpContext, op: CanvasOp, index: number): OpResult {
 				{ kind: 'label', text: op.text, color: op.color, size, id: op.id },
 				{ x: target.x, y: target.y - 10_000 }
 			)
-			if (targetId && labelFitsInside(editor, targetId, measured)) {
+			// Centring inside an empty shape is only a default: an explicit side, gap or arrow asks for
+			// a callout outside, and overriding it lays the label over whatever the shape contains.
+			const placementIsOpen =
+				(op.side === undefined || op.side === 'auto') && op.gap === undefined && op.arrow !== true
+			if (targetId && placementIsOpen && labelFitsInside(editor, targetId, measured)) {
 				const label = rectOf(editor, labelId)
 				moveTo(
 					ctx,
@@ -1002,7 +1043,7 @@ function applyOp(ctx: OpContext, op: CanvasOp, index: number): OpResult {
 				return ok(
 					[labelId],
 					`label "${op.text}" centred inside ${fromShapeId(targetId)} at ${fmt(rectOf(editor, labelId))}, without an arrow`,
-					`placed inside because the padded label fits and the target has no text of its own${wantArrow ? '; omitted the requested arrow' : ''}`
+					`placed inside because the padded label fits and the target has no text of its own`
 				)
 			}
 			const gap = op.gap ?? (wantArrow ? (isPoint ? 60 : 40) : 16)
@@ -1053,11 +1094,11 @@ function applyOp(ctx: OpContext, op: CanvasOp, index: number): OpResult {
 			const ids = [labelId]
 			let arrowAdjustment: string | undefined
 			if (wantArrow) {
-				const from = arrowTail(rectOf(editor, labelId), target)
+				// Bound to the label, not a point beside it, so the arrow follows when the label moves.
 				const arrowId = ctx.apply({
 					type: 'create_arrow',
 					id: op.id ? `${op.id}-arrow` : undefined,
-					from,
+					from: { shapeId: fromShapeId(labelId) },
 					to: targetId ? { shapeId: fromShapeId(targetId) } : { x: target.x, y: target.y },
 					color: op.color,
 				})
@@ -1187,11 +1228,28 @@ function applyOp(ctx: OpContext, op: CanvasOp, index: number): OpResult {
 		}
 		case 'restyle': {
 			const ids = resolveRefList(editor, op.targets, ctx.refs)
-			let like: { color?: string; fill?: string; dash?: string; size?: string } = {}
+			interface Like {
+				color?: string
+				fill?: string
+				dash?: string
+				size?: string
+				font?: string
+				textAlign?: string
+				verticalAlign?: string
+			}
+			let like: Like = {}
 			if (op.like) {
 				const ref = editor.getShape(resolveRef(editor, op.like, ctx.refs))!
-				const p = ref.props as typeof like
-				like = { color: p.color, fill: p.fill, dash: p.dash, size: p.size }
+				const p = ref.props as Like & { align?: string }
+				like = {
+					color: p.color,
+					fill: p.fill,
+					dash: p.dash,
+					size: p.size,
+					font: p.font,
+					textAlign: p.textAlign ?? p.align,
+					verticalAlign: p.verticalAlign,
+				}
 			}
 			for (const id of ids) {
 				ctx.apply({
@@ -1201,6 +1259,9 @@ function applyOp(ctx: OpContext, op: CanvasOp, index: number): OpResult {
 					fill: (op.fill ?? like.fill) as never,
 					dash: (op.dash ?? like.dash) as never,
 					size: (op.size ?? like.size) as never,
+					font: (op.font ?? like.font) as never,
+					textAlign: (op.textAlign ?? like.textAlign) as never,
+					verticalAlign: (op.verticalAlign ?? like.verticalAlign) as never,
 				})
 			}
 			return ok(ids, `restyled ${ids.length} shape(s)`)

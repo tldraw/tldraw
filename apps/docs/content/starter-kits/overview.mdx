@@ -11,19 +11,17 @@ keywords:
   - examples
 ---
 
-Starter kits provide example implementations of common canvas-based use cases. Use them to prototype ideas or as the foundation for new projects. The source code is yours to hack on.
-
----
+Starter kits are working tldraw apps. Use them to prototype ideas or as the foundation for new projects. The source code is yours to hack on.
 
 ## Create with tldraw
 
-You can access starter kits using the `npm create tldraw@latest` command:
+Run the following command and choose a kit, or browse the [templates on GitHub](https://github.com/tldraw/tldraw/tree/main/templates).
 
 ```bash
 npm create tldraw@latest
 ```
 
-Or by using a template repository on [GitHub](https://github.com/orgs/tldraw/repositories).
+Each guide below explains how to run the kit, which credentials you need, and where to change the code.
 
 ---
 
@@ -31,7 +29,7 @@ Or by using a template repository on [GitHub](https://github.com/orgs/tldraw/rep
 
 ### [Workflow](/starter-kits/workflow)
 
-Build visual tools where users drag, connect, and execute nodes on the canvas. Includes node and connection shapes, automatic connection routing, and a replaceable execution engine.
+Build visual tools where users connect nodes on the canvas and press play to run a workflow. The kit includes custom shapes for nodes and connections, plus an execution engine you can replace.
 
 <StarterKitBento
 	type="workflow"
@@ -61,7 +59,7 @@ An AI agent that interprets and manipulates drawings and other elements on the c
 
 ### [Image pipeline](/starter-kits/image-pipeline)
 
-Visual node-based builder for AI image generation pipelines. Chain prompts, models, and processing steps to create complex image workflows with real-time preview.
+Connect prompts, models, and image processing steps. Run the pipeline and preview the output on the canvas.
 
 <StarterKitBento
 	type="image-pipeline"
@@ -71,7 +69,7 @@ Visual node-based builder for AI image generation pipelines. Chain prompts, mode
 
 ### [Branching chat](/starter-kits/branching-chat)
 
-A visual branching conversation interface for creating interactive chat trees with AI integration.
+Try several follow-up questions from the same point in an AI conversation. Each branch keeps its own history.
 
 <StarterKitBento
 	type="branching"
@@ -101,36 +99,8 @@ WebGL shader backgrounds that respond to shapes and interactions on the canvas.
 
 ---
 
-## Why build with starter kits
+## Before you deploy
 
-<CheckItem>Complete starter code built around the tldraw SDK</CheckItem>
-<CheckItem>Ready for real-time collaboration</CheckItem>
-<CheckItem>Custom shape systems and tool implementations</CheckItem>
+Check the license in the kit you choose. The [tldraw SDK license](/community/license) applies to the SDK even when the template code has an MIT license. You need a license key to use the SDK in production.
 
-<br />
-
-<div className="flex flex-col gap-4">
-	<Feature icon="bolt" title="Ship features in weeks, not months">
-    Skip the months of research and implementation. Each kit provides tested solutions for complex canvas interactions.
-</Feature>
-
-    <Feature icon="cube" title="Production-ready from day one">
-    Start further, prototype faster. Get extra features, patterns, and components relevant to your use-case.
-
-  </Feature>
-
-    <Feature icon="wrench" title="Built for customization">
-    Use as a reference or the foundation for something new. The starter kit code is MIT licensed and free to hack with.
-
-  </Feature>
-
-    <Feature icon="shield" title="Validated by engineering teams">
-    Built around common use cases. Every component uses the SDK's extensible APIs. Add custom shapes, tools, and behaviors on top.
-
-  </Feature>
-
-  </div>
-
----
-
-Starter kits use the same [license](/community/license) as the tldraw SDK.
+If your app calls a paid API, keep the credentials on the server and limit who can make requests. For shared documents, see the [multiplayer starter kit](/starter-kits/multiplayer) and plan how you'll control access to rooms and uploads.

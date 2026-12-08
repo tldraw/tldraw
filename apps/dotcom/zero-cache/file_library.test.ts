@@ -118,8 +118,11 @@ describeMaybe('file_library and default libraries', () => {
 		await expect(addToFile('f1', 'nope')).rejects.toThrow(/file_library_library_id_fkey/)
 	})
 
-	it('makes an existing library not the default', async () => {
-		const res = await client.query(`SELECT "isDefault" FROM library WHERE "id" = 'c1'`)
+	it('defaults isDefault to false when omitted from an insert', async () => {
+		await client.query(
+			`INSERT INTO library ("id","name","owningGroupId","createdBy","createdAt","updatedAt") VALUES ('implicit','Kit','g1','u1',0,0)`
+		)
+		const res = await client.query(`SELECT "isDefault" FROM library WHERE "id" = 'implicit'`)
 		expect(res.rows).toEqual([{ isDefault: false }])
 	})
 

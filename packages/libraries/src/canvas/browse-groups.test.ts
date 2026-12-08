@@ -50,9 +50,8 @@ const labelOf = (listed: BrowseListedLibrary) => {
 		: `${listed.library.name} (as ${listed.entryId})`
 }
 
-const summarize = ({ thisFile, owners, hosts }: BrowseSections) => {
+const summarize = ({ owners, hosts }: BrowseSections) => {
 	return {
-		thisFile: thisFile.map(labelOf),
 		owners: owners.map((group) => [group.ownerName, group.libraries.map((l) => l.name)]),
 		hosts: hosts.map((group) => [group.label, group.libraries.map(labelOf)]),
 	}
@@ -69,33 +68,42 @@ const entry = (name: string, state: Partial<LibraryBrowseEntry> = {}): LibraryBr
 	...state,
 })
 
-it("lists what the file has added first, then the default owner's libraries to add, then the rest by owner, by name, without the user's default library", () => {
+it("lists the default owner's libraries first, then the rest by owner, each by name, added or not, without the user's default library", () => {
 	const { source } = setUp()
 	expect(summary(source)).toEqual({
-		thisFile: ['Arrows'],
 		owners: [
-			['Home', ['Icons']],
+			['Home', ['Arrows', 'Icons']],
 			['Acme', ['Diagrams', 'Wireframes']],
 		],
 		hosts: [],
 	})
 })
 
-it('moves a library to "In this file" once added, and leaves out those housed in the document', async () => {
+it('keeps a library in its group once added, and leaves out those housed in the document', async () => {
 	const { source, id } = setUp()
 	await source.addLibraryToDocument!(id('Diagrams'))
-	expect(summary(source)).toMatchObject({
-		thisFile: ['Arrows', 'Diagrams'],
-		owners: [
-			['Home', ['Icons']],
-			['Acme', ['Wireframes']],
-		],
-	})
+	expect(summary(source).owners).toEqual([
+		['Home', ['Arrows', 'Icons']],
+		['Acme', ['Diagrams', 'Wireframes']],
+	])
 	await source.removeLibraryFromDocument!(id('Diagrams'))
 	expect(summary(source).owners[1]).toEqual(['Acme', ['Diagrams', 'Wireframes']])
 })
 
-it("lists a host's added entries in this file, once, as the source's library they're added as where it lists one, and leaves the group the rest", () => {
+it("lists the default owner's group even when it has no libraries, and leaves out other empty groups", () => {
+	const source = new InMemoryLibrarySource({
+		owners,
+		defaultOwnerId: 'home',
+		initial: { libraries: [library('Diagrams', 'acme')], items: [], contents: {} },
+		shownInDocument: [],
+	})
+	expect(summary(source).owners).toEqual([
+		['Home', []],
+		['Acme', ['Diagrams']],
+	])
+})
+
+it("lists a host's entries in its group, added or not, once, as the source's library they're added as where it lists one", () => {
 	const { source, id } = setUp()
 	const packs = {
 		id: 'packs',
@@ -106,14 +114,12 @@ it("lists a host's added entries in this file, once, as the source's library the
 			entry('Badges', { added: true }),
 		],
 	}
-	const empty = { id: 'empty', label: 'Shipped', entries: [entry('Kit', { added: true })] }
-	expect(summary(source, [packs, empty])).toEqual({
-		thisFile: ['Arrows (as Arrows pack)', 'Badges (host)', 'Kit (host)'],
+	expect(summary(source, [packs])).toEqual({
 		owners: [
 			['Home', ['Icons']],
 			['Acme', ['Diagrams', 'Wireframes']],
 		],
-		hosts: [['Public libraries', ['Doodles (host)']]],
+		hosts: [['Public libraries', ['Doodles (host)', 'Arrows (as Arrows pack)', 'Badges (host)']]],
 	})
 })
 
@@ -122,16 +128,15 @@ it("lists only a host's entries for a source that doesn't add libraries to docum
 		initial: { libraries: [library('Icons', 'home')], items: [], contents: {} },
 		owners,
 	})
-	expect(summary(source)).toEqual({ thisFile: [], owners: [], hosts: [] })
+	expect(summary(source)).toEqual({ owners: [], hosts: [] })
 	expect(summary(source, [{ id: 'packs', label: 'Packs', entries: [entry('Doodles')] }])).toEqual({
-		thisFile: [],
 		owners: [],
 		hosts: [['Packs', ['Doodles (host)']]],
 	})
 })
 
 describe('keepBrowsePlacement', () => {
-	it('keeps a library added or removed while browsing in the group it was shown in', async () => {
+	it('keeps a library added or removed while browsing where it was shown', async () => {
 		const { source, id } = setUp()
 		const shown = getBrowseSections(source)
 		await source.addLibraryToDocument!(id('Diagrams'))
@@ -176,10 +181,9 @@ describe('keepBrowsePlacement', () => {
 			const shown = getBrowseSections(source, packs())
 			const copy = await source.createLibrary('Copy', { ownerId: 'home' })
 			const kept = keepBrowsePlacement(shown, getBrowseSections(source, packs(copy.id)))
-			expect(summarize(kept)).toMatchObject({
-				thisFile: ['Arrows'],
-				hosts: [['Public libraries', ['Copy (as Arrows pack)', 'Badges (host)']]],
-			})
+			expect(summarize(kept).hosts).toEqual([
+				['Public libraries', ['Copy (as Arrows pack)', 'Badges (host)']],
+			])
 		})
 
 		it("takes the entry's place even where the library was listed as available to add first", async () => {
@@ -188,7 +192,7 @@ describe('keepBrowsePlacement', () => {
 			const copy = await source.createLibrary('Copy', { ownerId: 'home' })
 			await source.removeLibraryFromDocument!(copy.id)
 			const listedFirst = keepBrowsePlacement(shown, getBrowseSections(source, packs()))
-			expect(summarize(listedFirst).owners[0]).toEqual(['Home', ['Icons', 'Copy']])
+			expect(summarize(listedFirst).owners[0]).toEqual(['Home', ['Arrows', 'Icons', 'Copy']])
 
 			await source.addLibraryToDocument!(copy.id)
 			const kept = keepBrowsePlacement(listedFirst, getBrowseSections(source, packs(copy.id)))
@@ -197,24 +201,19 @@ describe('keepBrowsePlacement', () => {
 			])
 		})
 
-		it("gives the entry its place back once the library is gone, and keeps it while it's there", async () => {
+		it("keeps the library in the entry's place once it's no longer the entry's, and gives the entry its place back once the library is gone", async () => {
 			const { source } = setUp()
 			const copy = await source.createLibrary('Copy', { ownerId: 'home' })
 			const shown = getBrowseSections(source, packs(copy.id))
-			expect(summarize(shown).thisFile).toEqual(['Arrows', 'Copy (as Arrows pack)'])
-
-			const changed = keepBrowsePlacement(shown, getBrowseSections(source, packs()))
-			expect(summarize(changed)).toMatchObject({
-				thisFile: ['Arrows', 'Copy'],
-				hosts: [['Public libraries', ['Badges (host)', 'Arrows pack (host)']]],
-			})
+			expect(summarize(shown).hosts).toEqual([
+				['Public libraries', ['Copy (as Arrows pack)', 'Badges (host)']],
+			])
 
 			await source.deleteLibrary(copy.id)
 			const removed = keepBrowsePlacement(shown, getBrowseSections(source, packs()))
-			expect(summarize(removed)).toMatchObject({
-				thisFile: ['Arrows', 'Arrows pack (host)'],
-				hosts: [['Public libraries', ['Badges (host)']]],
-			})
+			expect(summarize(removed).hosts).toEqual([
+				['Public libraries', ['Arrows pack (host)', 'Badges (host)']],
+			])
 		})
 	})
 
@@ -223,11 +222,24 @@ describe('keepBrowsePlacement', () => {
 		const shown = getBrowseSections(source)
 		const added = await source.createLibrary('Badges', { ownerId: 'acme' })
 		await source.deleteLibrary(id('Icons'))
-		const kept = summarize(keepBrowsePlacement(shown, getBrowseSections(source)))
-		expect(kept).toMatchObject({
-			thisFile: ['Arrows', added.name],
-			owners: [['Acme', ['Diagrams', 'Wireframes']]],
+		expect(summarize(keepBrowsePlacement(shown, getBrowseSections(source))).owners).toEqual([
+			['Home', ['Arrows']],
+			['Acme', ['Diagrams', 'Wireframes', added.name]],
+		])
+	})
+
+	it("keeps the default owner's group once its last library is gone", async () => {
+		const source = new InMemoryLibrarySource({
+			owners,
+			defaultOwnerId: 'home',
+			initial: { libraries: [library('Icons', 'home')], items: [], contents: {} },
+			shownInDocument: [],
 		})
+		const shown = getBrowseSections(source)
+		await source.deleteLibrary(LibraryRecordType.createId('Icons'))
+		expect(summarize(keepBrowsePlacement(shown, getBrowseSections(source))).owners).toEqual([
+			['Home', []],
+		])
 	})
 
 	it('groups as usual when nothing has been shown yet', () => {
@@ -251,9 +263,8 @@ it('lists only top-level libraries, added or available, the ones inside them com
 		},
 		shownInDocument: [{ libraryId: added.id, placement: 'added' }],
 	})
-	const { thisFile, owners: groups } = getBrowseSections(source)
-	expect(thisFile.map((l) => (l.kind === 'source' ? l.library.name : l.entry.name))).toEqual([
+	expect(getBrowseSections(source).owners.flatMap((g) => g.libraries.map((l) => l.name))).toEqual([
+		'Forms',
 		'Kit',
 	])
-	expect(groups.flatMap((g) => g.libraries.map((l) => l.name))).toEqual(['Forms'])
 })

@@ -46,33 +46,18 @@ describe('Inner/Outer Margin Shape Detection', () => {
 			})
 		})
 
-		it('should support inner/outer margin options', () => {
-			// Test that the new margin options are accepted
-			const point = { x: 150, y: 150 }
-
-			// Test with array margin [innerMargin, outerMargin]
-			const arrayMarginHit = editor.getShapeAtPoint(point, {
-				hitInside: true,
-				margin: [8, 4],
-			})
-			expect(arrayMarginHit).toBeDefined()
-
-			// Test with insideMargin option
-			const insideMarginHit = editor.getShapeAtPoint(point, {
-				hitInside: true,
-			})
-			expect(insideMarginHit).toBeDefined()
-
-			// Test with single number margin (should use same for both)
-			const singleMarginHit = editor.getShapeAtPoint(point, {
-				hitInside: true,
-				margin: 8,
-			})
-			expect(singleMarginHit).toBeDefined()
+		it('distinguishes inner and outer margins six pixels from a hollow edge', () => {
+			const hit = (x: number, margin: [number, number] | number) =>
+				editor.getShapeAtPoint({ x, y: 150 }, { margin, hitInside: true })?.id
+			expect(hit(131, [8, 4])).toBe(ids.hollowShape)
+			expect(hit(119, [8, 4])).toBe(ids.solidShape)
+			expect(hit(131, [4, 8])).toBe(ids.solidShape)
+			expect(hit(119, [4, 8])).toBe(ids.hollowShape)
+			expect(hit(119, 8)).toBe(ids.hollowShape)
 		})
 
 		it('should respect hitInside option for hollow shapes', () => {
-			const point = { x: 150, y: 150 }
+			const point = { x: 131, y: 150 }
 
 			// Without hitInside, should not hit hollow shape
 			const noHitInsideHit = editor.getShapeAtPoint(point, {
@@ -85,7 +70,7 @@ describe('Inner/Outer Margin Shape Detection', () => {
 				hitInside: true,
 				margin: [8, 0],
 			})
-			expect(withHitInsideHit).toBeDefined()
+			expect(withHitInsideHit?.id).toBe(ids.hollowShape)
 		})
 
 		it('should handle edge cases correctly', () => {
@@ -96,7 +81,10 @@ describe('Inner/Outer Margin Shape Detection', () => {
 				hitInside: true,
 				margin: [8, 8],
 			})
-			expect(edgeHit).toBeDefined()
+			expect(edgeHit?.id).toBe(ids.hollowShape)
+			expect(
+				editor.getShapeAtPoint({ x: 116, y: 150 }, { hitInside: true, margin: [8, 8] })?.id
+			).toBe(ids.solidShape)
 		})
 	})
 
@@ -129,25 +117,11 @@ describe('Inner/Outer Margin Shape Detection', () => {
 			})
 		})
 
-		it('should create arrow bindings with inner/outer margin support', () => {
-			editor.setCurrentTool('arrow')
-
-			// Start arrow outside both shapes
-			editor.pointerDown(50, 150)
-
-			// Move to center of hollow shape (which overlaps solid shape)
-			editor.pointerMove(150, 150)
-			editor.pointerUp()
-
-			const createdArrow = editor
-				.getCurrentPageShapes()
-				.find((s) => s.type === 'arrow') as TLArrowShape
-			expect(createdArrow).toBeDefined()
-
-			const arrowBindings = getArrowBindings(editor, createdArrow)
-			expect(arrowBindings.end).toBeDefined()
-			// The binding should be to one of the shapes
-			expect([ids.solidShape, ids.hollowShape]).toContain(arrowBindings.end?.toId)
+		it('switches the arrow binding from the hollow margin to the underlying solid shape', () => {
+			editor.setCurrentTool('arrow').pointerDown(50, 150).pointerMove(131, 150)
+			expect(getArrowBindings(editor, _arrow()).end?.toId).toBe(ids.hollowShape)
+			editor.pointerMove(150, 150).pointerUp()
+			expect(getArrowBindings(editor, _arrow()).end?.toId).toBe(ids.solidShape)
 		})
 
 		it('should bind to solid shape when no hollow shape is present', () => {
@@ -222,9 +196,10 @@ describe('Inner/Outer Margin Shape Detection', () => {
 				hitInside: true,
 				margin: [8, 8],
 			})
-			expect(hit).toBeDefined()
-			// Should hit one of the shapes
-			expect([ids.solidShape, ids.hollowShape, hollowShape2]).toContain(hit?.id)
+			expect(hit?.id).toBe(ids.solidShape)
+			expect(
+				editor.getShapeAtPoint({ x: 140, y: 150 }, { hitInside: true, margin: [8, 8] })?.id
+			).toBe(hollowShape2)
 		})
 
 		it('should handle shapes with different geometries', () => {
@@ -262,15 +237,15 @@ describe('Inner/Outer Margin Shape Detection', () => {
 				hitInside: true,
 				margin: [8, 8],
 			})
-			expect(hit).toBeDefined()
-			// Should hit one of the shapes
-			expect([ids.solidShape, ids.hollowShape]).toContain(hit?.id)
+			expect(hit?.id).toBe(ids.solidShape)
+			expect(
+				editor.getShapeAtPoint({ x: 125, y: 150 }, { hitInside: true, margin: [8, 8] })?.id
+			).toBe(ids.hollowShape)
 		})
 	})
 
 	describe('Regression tests for the original bug', () => {
 		it('should support binding to hollow shapes when overlapping solid shapes', () => {
-			// This test verifies that the infrastructure exists for the bug fix
 			// Create a solid shape
 			editor.createShape({
 				id: ids.solidShape,
@@ -304,12 +279,8 @@ describe('Inner/Outer Margin Shape Detection', () => {
 			const solidHit = editor.getShapeAtPoint(point)
 			expect(solidHit?.id).toBe(ids.solidShape)
 
-			// Should be able to hit the hollow shape with hitInside and inner margin
-			const hollowHit = editor.getShapeAtPoint(point, {
-				hitInside: true,
-				margin: [8, 0],
-			})
-			expect(hollowHit).toBeDefined()
+			editor.setCurrentTool('arrow').pointerDown(50, 150).pointerMove(131, 150).pointerUp()
+			expect(getArrowBindings(editor, _arrow()).end?.toId).toBe(ids.hollowShape)
 		})
 	})
 })

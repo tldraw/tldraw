@@ -20,12 +20,14 @@ let kv: Map<string, string>
 
 /** Stands in for the `user` table lookups both the save and the admin GET make. */
 function mockUsers(rows: Array<{ id: string; email: string }>) {
+	const where = vi.fn(() => ({ execute: async () => rows }))
 	vi.mocked(createPostgresConnectionPool).mockReturnValue({
 		selectFrom: () => ({
-			select: () => ({ where: () => ({ execute: async () => rows }) }),
+			select: () => ({ where }),
 		}),
 		destroy: async () => {},
 	} as any)
+	return where
 }
 
 function makeEnv() {
@@ -92,14 +94,21 @@ describe('POST /app/admin/feature-flags', () => {
 	// The admin panel used to count these differently from the worker and report "1 user" for five.
 	it('accepts a comma-separated paste as several addresses', async () => {
 		const env = makeEnv()
-		mockUsers([
+		const where = mockUsers([
 			{ id: 'user_1', email: 'one@tldraw.com' },
 			{ id: 'user_2', email: 'two@tldraw.com' },
 		])
 
 		await post(env, { flag: 'libraries', emails: 'one@tldraw.com, two@tldraw.com' })
 
-		expect(storedFlag('libraries').users).toHaveLength(2)
+		expect(where).toHaveBeenCalledWith(expect.anything(), 'in', [
+			'one@tldraw.com',
+			'two@tldraw.com',
+		])
+		expect(storedFlag('libraries').users).toEqual([
+			{ userId: 'user_1', email: 'one@tldraw.com' },
+			{ userId: 'user_2', email: 'two@tldraw.com' },
+		])
 	})
 
 	// An address with no account would be stored as an entry that looks like a grant and matches

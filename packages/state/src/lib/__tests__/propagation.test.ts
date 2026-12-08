@@ -64,7 +64,7 @@ describe('change propagation (P)', () => {
 })
 
 describe('setting atoms during the reaction phase (P)', () => {
-	it('[P4] works', () => {
+	it('[P4] an initial reaction writes a derived value to another atom', () => {
 		const a = atom('', 0)
 		const b = atom('', 0)
 
@@ -98,7 +98,7 @@ describe('setting atoms during the reaction phase (P)', () => {
 		)
 	})
 
-	it('[P4][P6] works with a transaction running', () => {
+	it('[P4][P6] transactional self-updates stop at ten', () => {
 		const a = atom('', 0)
 
 		react('', () => {
@@ -112,7 +112,7 @@ describe('setting atoms during the reaction phase (P)', () => {
 		expect(a.get()).toBe(10)
 	})
 
-	it('[P7][regression 1] should allow computeds to be updated properly', () => {
+	it('[P7][regression 1] a reaction reads a fresh computed immediately after writing its parent', () => {
 		const a = atom('', 0)
 		const b = atom('', 0)
 		const c = computed('', () => b.get() * 2)
@@ -134,7 +134,7 @@ describe('setting atoms during the reaction phase (P)', () => {
 		expect(cValue).toBe(4)
 	})
 
-	it('[P7][regression 2] should allow computeds to be updated properly', () => {
+	it('[P7][regression 2] an intervening write to a third atom preserves the fresh computed value', () => {
 		const a = atom('', 0)
 		const b = atom('', 1)
 		const c = atom('', 0)
@@ -366,6 +366,7 @@ describe('actively-listening computeds stay fresh (C2)', () => {
 			a.set(1)
 		})
 
+		expect(deferred).toHaveLength(1)
 		const z = atom('', 0)
 		const seen: number[] = []
 		react('', () => {

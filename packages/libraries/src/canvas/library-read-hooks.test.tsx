@@ -1,4 +1,5 @@
-import { act } from 'react'
+import { getIndexAbove, promiseWithResolve, ZERO_INDEX_KEY } from '@tldraw/utils'
+import { act, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import {
 	atom,
@@ -6,6 +7,7 @@ import {
 	defaultBindingUtils,
 	defaultShapeUtils,
 	Editor,
+	AssetUrlsProvider,
 	EditorContext,
 	LibraryRecordType,
 	setInLocalStorage,
@@ -14,6 +16,7 @@ import {
 import { InMemoryLibrarySource } from '../lib/InMemoryLibrarySource'
 import type { LibrarySource } from '../lib/LibrarySource'
 import { LibraryItemRecordType, type TLLibraryItem, type TLLibraryItemContent } from '../lib/schema'
+import { getItemPreviewUrl } from './item-previews'
 import { collapsedLibraryIds } from './state'
 import { useLibraries } from './use-libraries'
 import { useLibraryCan } from './use-library-can'
@@ -22,14 +25,29 @@ import { useLibraryItemOrder } from './use-library-item-order'
 import { useLibraryItems } from './use-library-items'
 import { useLibraryThumbnailUrls } from './use-library-thumbnail-urls'
 
+const assetUrls = {
+	fonts: { tldraw_draw: 'https://fonts.example/draw.woff2' },
+	icons: {},
+	embedIcons: {},
+	translations: {},
+} as any
+
+const renderItemPreview = vi.hoisted(() =>
+	vi.fn(async (..._args: unknown[]): Promise<Blob | null> => null)
+)
+vi.mock('./render-item-preview', () => ({ renderItemPreview }))
+
 const library = LibraryRecordType.create({ name: 'Shapes' })
 const content: TLLibraryItemContent = {
 	formatVersion: 1,
 	content: { shapes: [], bindings: [], rootShapeIds: [], assets: [], schema: {} as any },
 }
 
+let lastIndex = ZERO_INDEX_KEY
 function makeItem(name: string, createdAt: number, partial: Partial<TLLibraryItem> = {}) {
-	return LibraryItemRecordType.create({ libraryId: library.id, name, createdAt, ...partial })
+	lastIndex = getIndexAbove(lastIndex)
+	const index = lastIndex
+	return LibraryItemRecordType.create({ libraryId: library.id, index, name, createdAt, ...partial })
 }
 
 function makeSource(items: TLLibraryItem[], options: { can?(): boolean; id?: string } = {}) {
@@ -85,9 +103,13 @@ function renderHook<T>(useHook: () => T) {
 	}
 	act(() => {
 		root.render(
-			<EditorContext.Provider value={editor}>
-				<Probe />
-			</EditorContext.Provider>
+			<AssetUrlsProvider assetUrls={assetUrls}>
+				<AssetUrlsProvider assetUrls={assetUrls}>
+					<EditorContext.Provider value={editor}>
+						<Probe />
+					</EditorContext.Provider>
+				</AssetUrlsProvider>
+			</AssetUrlsProvider>
 		)
 	})
 	return () => result.current as T
@@ -166,6 +188,132 @@ describe('useLibraryThumbnailUrls', () => {
 		expect(urls()).toEqual({ [withThumb.id]: 'https://x/light.png', [without.id]: undefined })
 		act(() => editor.user.updateUserPreferences({ colorScheme: 'dark' }))
 		expect(urls()[withThumb.id]).toBe('https://x/dark.png')
+	})
+
+	it('renders a preview for an item without a thumbnail, and only for that item', async () => {
+		renderItemPreview.mockResolvedValue(new Blob(['png']))
+		URL.createObjectURL = vi.fn(() => 'blob:preview')
+		const withThumb = makeItem('Box', 1, { thumbnail: 'https://x/box.png' })
+		const without = makeItem('Bare', 2)
+		const source = makeSource([withThumb, without])
+		const urls = renderHook(() => useLibraryThumbnailUrls(source, [withThumb, without]))
+		await vi.waitFor(async () => {
+			await act(async () => {})
+			expect(urls()[without.id]).toBe('blob:preview')
+		})
+		expect(urls()[withThumb.id]).toBe('https://x/box.png')
+		expect(renderItemPreview).toHaveBeenCalledTimes(1)
+		expect(renderItemPreview).toHaveBeenCalledWith(editor, content.content, {
+			darkMode: editor.getColorMode() === 'dark',
+			themeId: editor.getCurrentThemeId(),
+			fontAssetUrls: assetUrls.fonts,
+		})
+		renderItemPreview.mockResolvedValue(null)
+	})
+
+	it('stops rendering previews once nobody is showing them', async () => {
+		renderItemPreview.mockClear()
+		const first = promiseWithResolve<Blob | null>()
+		renderItemPreview.mockReturnValueOnce(first)
+		const items = [makeItem('A', 1), makeItem('B', 2), makeItem('C', 3), makeItem('D', 4)]
+		const last = makeItem('Queue marker', 5)
+		const source = makeSource([...items, last])
+		renderHook(() => useLibraryThumbnailUrls(source, items))
+		await vi.waitFor(() => expect(renderItemPreview).toHaveBeenCalledTimes(1))
+		act(() => root.render(null))
+		first.resolve(null)
+		// This job runs after all of the unmounted hook's requests have left the queue.
+		const done = vi.fn(async () => null)
+		await getItemPreviewUrl(
+			editor,
+			source,
+			last,
+			{ theme: editor.getCurrentTheme(), darkMode: false },
+			done
+		)
+		expect(done).toHaveBeenCalledTimes(1)
+		expect(renderItemPreview).toHaveBeenCalledTimes(1)
+	})
+
+	it("drops one source's previews when the hook switches to another source", async () => {
+		let next = 0
+		URL.createObjectURL = vi.fn(() => `blob:${++next}`)
+		renderItemPreview.mockClear()
+		renderItemPreview.mockResolvedValueOnce(new Blob(['a'])).mockResolvedValue(null)
+		const item = makeItem('Bare', 1)
+		const sourceA = makeSource([item])
+		const sourceB = makeSource([item])
+		let result: Record<string, string | undefined> = {}
+		let setSource!: (source: LibrarySource) => void
+		function Probe() {
+			const [source, set] = useState<LibrarySource>(sourceA)
+			setSource = set
+			result = useLibraryThumbnailUrls(source, [item])
+			return null
+		}
+		act(() => {
+			root.render(
+				<AssetUrlsProvider assetUrls={assetUrls}>
+					<EditorContext.Provider value={editor}>
+						<Probe />
+					</EditorContext.Provider>
+				</AssetUrlsProvider>
+			)
+		})
+		await vi.waitFor(async () => {
+			await act(async () => {})
+			expect(result[item.id]).toBe('blob:1')
+		})
+		act(() => setSource(sourceB))
+		await vi.waitFor(() => expect(renderItemPreview).toHaveBeenCalledTimes(2))
+		await act(async () => {})
+		expect(result[item.id]).toBeUndefined()
+		renderItemPreview.mockReset()
+		renderItemPreview.mockResolvedValue(null)
+	})
+
+	it("renders previews again when the active theme's definition changes under the same id", async () => {
+		renderItemPreview.mockClear()
+		renderItemPreview.mockResolvedValue(new Blob(['png']))
+		URL.createObjectURL = vi.fn(() => 'blob:preview')
+		const item = makeItem('Bare', 1)
+		const source = makeSource([item])
+		renderHook(() => useLibraryThumbnailUrls(source, [item]))
+		await vi.waitFor(() => expect(renderItemPreview).toHaveBeenCalledTimes(1))
+		const id = editor.getCurrentThemeId()
+		act(() =>
+			editor.updateThemes((themes) => ({
+				...themes,
+				[id]: { ...themes[id]!, fontSize: 99 } as any,
+			}))
+		)
+		await vi.waitFor(async () => {
+			await act(async () => {})
+			expect(renderItemPreview).toHaveBeenCalledTimes(2)
+		})
+		renderItemPreview.mockResolvedValue(null)
+	})
+
+	it('clears the light preview URL when rendering in dark mode fails', async () => {
+		renderItemPreview.mockReset()
+		renderItemPreview.mockImplementation(async (_editor, _content, options) =>
+			(options as { darkMode: boolean }).darkMode ? null : new Blob(['light'])
+		)
+		URL.createObjectURL = vi.fn(() => 'blob:light')
+		editor.user.updateUserPreferences({ colorScheme: 'light' })
+		const item = makeItem('Bare', 1)
+		const source = makeSource([item])
+		const urls = renderHook(() => useLibraryThumbnailUrls(source, [item]))
+		await vi.waitFor(async () => {
+			await act(async () => {})
+			expect(urls()[item.id]).toBe('blob:light')
+		})
+		act(() => editor.user.updateUserPreferences({ colorScheme: 'dark' }))
+		await vi.waitFor(() => expect(renderItemPreview).toHaveBeenCalledTimes(2))
+		await act(async () => {})
+		expect(urls()[item.id]).toBeUndefined()
+		renderItemPreview.mockReset()
+		renderItemPreview.mockResolvedValue(null)
 	})
 
 	function makeResolvingSource() {

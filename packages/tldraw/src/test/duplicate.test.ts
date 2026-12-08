@@ -83,7 +83,7 @@ it("doesn't duplicate locked shapes", () => {
 	expect(editor.getLastCreatedShape()).toMatchObject({ x: 10, y: 10 })
 })
 
-it('creates new bindings for arrows when pasting', async () => {
+it('duplicating a bound arrow reconnects both terminals to the copied boxes', async () => {
 	editor
 		.selectAll()
 		.deleteShapes(editor.getSelectedShapeIds())
@@ -304,7 +304,11 @@ describe('When duplicating shapes that include arrows', () => {
 			.selectAll()
 
 		const boundsBefore = editor.getSelectionRotatedPageBounds()!
-		editor.duplicateShapes(editor.getSelectedShapeIds())
+		const originals = editor.getSelectedShapeIds()
+		expect(originals.length).toBeGreaterThan(0)
+		editor.duplicateShapes(originals)
+		expect(editor.getSelectedShapeIds()).toHaveLength(originals.length)
+		for (const id of editor.getSelectedShapeIds()) expect(originals).not.toContain(id)
 		expect(editor.getSelectionRotatedPageBounds()).toCloselyMatchObject(boundsBefore)
 	})
 
@@ -322,7 +326,11 @@ describe('When duplicating shapes that include arrows', () => {
 			)
 
 		const boundsBefore = editor.getSelectionRotatedPageBounds()!
-		editor.duplicateShapes(editor.getSelectedShapeIds())
+		const originals = editor.getSelectedShapeIds()
+		expect(originals.length).toBeGreaterThan(0)
+		editor.duplicateShapes(originals)
+		expect(editor.getSelectedShapeIds()).toHaveLength(originals.length)
+		for (const id of editor.getSelectedShapeIds()) expect(originals).not.toContain(id)
 		const boundsAfter = editor.getSelectionRotatedPageBounds()!
 
 		// It's not exactly exact, but close enough is plenty close

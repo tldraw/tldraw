@@ -164,10 +164,14 @@ it('updates shapes', () => {
 })
 
 describe('When a shape has a different shape as a parent...', () => {
-	it("Prevents updateShapes from updating a shape's parentId", () => {
-		editor.updateShapes([
-			{ id: ids.ellipse1, type: 'geo', parentId: ids.box1, props: { geo: 'ellipse' } },
-		])
+	it('updates the parent and restores the original parent on undo', () => {
+		const originalParent = createShapeId('box2')
+		expect(editor.getShape(ids.ellipse1)?.parentId).toBe(originalParent)
+		editor.markHistoryStoppingPoint('reparent')
+		editor.updateShapes([{ id: ids.ellipse1, type: 'geo', parentId: ids.box1 }])
+		expect(editor.getShape(ids.ellipse1)?.parentId).toBe(ids.box1)
+		editor.undo()
+		expect(editor.getShape(ids.ellipse1)?.parentId).toBe(originalParent)
 	})
 })
 

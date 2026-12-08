@@ -45,6 +45,7 @@ describe('version utilities', () => {
 			mockConsoleLog.mockClear()
 
 			clearRegisteredVersionsForTests()
+			clearRegisteredVersionsForTests()
 
 			// After clearing, same conflicting versions should trigger warning again
 			registerTldrawLibraryVersion('@tldraw/editor', '2.0.0', 'esm')
@@ -55,64 +56,33 @@ describe('version utilities', () => {
 			expect(mockConsoleLog).toHaveBeenCalled()
 		})
 
-		it('should clear scheduled timeout', () => {
-			const clearTimeoutSpy = vi.spyOn(global, 'clearTimeout')
+		it('cancels the pending conflict check when cleared', () => {
 			registerTldrawLibraryVersion('@tldraw/editor', '2.0.0', 'esm')
-
+			registerTldrawLibraryVersion('@tldraw/editor', '1.9.0', 'esm')
+			expect(vi.getTimerCount()).toBe(1)
 			clearRegisteredVersionsForTests()
-
-			expect(clearTimeoutSpy).toHaveBeenCalled()
-		})
-
-		it('should handle multiple calls without error', () => {
-			clearRegisteredVersionsForTests()
-			clearRegisteredVersionsForTests()
-			clearRegisteredVersionsForTests()
-
-			expect(() => clearRegisteredVersionsForTests()).not.toThrow()
-		})
-
-		it('should handle clearing when no timeout is scheduled', () => {
-			const _clearTimeoutSpy = vi.spyOn(global, 'clearTimeout')
-			clearRegisteredVersionsForTests()
-
-			// Should not throw when clearing empty state
-			expect(() => clearRegisteredVersionsForTests()).not.toThrow()
+			expect(vi.getTimerCount()).toBe(0)
+			vi.runAllTimers()
+			expect(mockConsoleLog).not.toHaveBeenCalled()
 		})
 	})
 
 	describe('registerTldrawLibraryVersion', () => {
-		it('should register a library version with valid parameters', () => {
-			expect(() => registerTldrawLibraryVersion('@tldraw/editor', '2.0.0', 'esm')).not.toThrow()
-
-			// Should schedule a timeout check
-			expect(vi.getTimerCount()).toBeGreaterThan(0)
-		})
-
-		it('should handle missing name parameter', () => {
-			expect(() => registerTldrawLibraryVersion(undefined, '2.0.0', 'esm')).not.toThrow()
-
-			// Should not schedule timeout when parameters are missing
-			expect(vi.getTimerCount()).toBe(0)
-		})
-
-		it('should handle missing version parameter', () => {
-			expect(() => registerTldrawLibraryVersion('@tldraw/editor', undefined, 'esm')).not.toThrow()
-
-			expect(vi.getTimerCount()).toBe(0)
-		})
-
-		it('should handle missing modules parameter', () => {
-			expect(() => registerTldrawLibraryVersion('@tldraw/editor', '2.0.0', undefined)).not.toThrow()
-
-			expect(vi.getTimerCount()).toBe(0)
-		})
-
-		it('should handle all missing parameters', () => {
-			expect(() => registerTldrawLibraryVersion()).not.toThrow()
-
-			expect(vi.getTimerCount()).toBe(0)
-		})
+		it.each([
+			[undefined, '2.0.0', 'esm'],
+			['@tldraw/editor', undefined, 'esm'],
+			['@tldraw/editor', '2.0.0', undefined],
+			[undefined, undefined, undefined],
+		] as const)(
+			'ignores incomplete development registration (%s, %s, %s)',
+			(name, version, modules) => {
+				registerTldrawLibraryVersion(name, version, modules)
+				expect(vi.getTimerCount()).toBe(0)
+				registerTldrawLibraryVersion('@tldraw/editor', '1.0.0', 'esm')
+				vi.runAllTimers()
+				expect(mockConsoleLog).not.toHaveBeenCalled()
+			}
+		)
 
 		it('should throw error in build environment when parameters missing', () => {
 			const originalBuildFlag = (globalThis as any).TLDRAW_LIBRARY_IS_BUILD
@@ -180,6 +150,9 @@ describe('version utilities', () => {
 			expect(mockConsoleLog).toHaveBeenCalled()
 			const logMessage = mockConsoleLog.mock.calls[0][0]
 			expect(logMessage).toContain('multiple instances')
+			expect(logMessage).toContain('bundler is misconfigured')
+			expect(logMessage).toContain('ES Modules')
+			expect(logMessage).toContain('CommonJS')
 		})
 
 		it('should warn only once per session', () => {
@@ -193,7 +166,7 @@ describe('version utilities', () => {
 			// Register more conflicting versions
 			registerTldrawLibraryVersion('@tldraw/tldraw', '1.8.0', 'esm')
 
-			// Should not trigger another warning since didWarn is true
+			vi.runAllTimers()
 			expect(mockConsoleLog).toHaveBeenCalledTimes(1)
 		})
 
@@ -218,36 +191,27 @@ describe('version utilities', () => {
 
 			vi.runAllTimers()
 
-			expect(mockConsoleLog).toHaveBeenCalled()
+			const warning = mockConsoleLog.mock.calls[0][0]
+			expect(warning).toContain('v2.0.0-alpha.1')
+			expect(warning).toContain('v2.0.0-beta.1')
 		})
 
-		it('should sort versions correctly', () => {
-			registerTldrawLibraryVersion('@tldraw/editor', '1.0.0', 'esm')
-			registerTldrawLibraryVersion('@tldraw/editor', '2.0.0', 'esm')
-			registerTldrawLibraryVersion('@tldraw/editor', '1.5.0', 'esm')
-
+		it('reports the numerically newest version even when registered in the middle', () => {
+			registerTldrawLibraryVersion('@tldraw/editor', '2.9.0', 'esm')
+			registerTldrawLibraryVersion('@tldraw/store', '2.10.0', 'esm')
+			registerTldrawLibraryVersion('@tldraw/utils', '2.8.0', 'esm')
 			vi.runAllTimers()
-
-			expect(mockConsoleLog).toHaveBeenCalled()
-			const logMessage = mockConsoleLog.mock.calls[0][0]
-			// Latest version should be 2.0.0
-			expect(logMessage).toContain('v2.0.0')
+			const message = mockConsoleLog.mock.calls[0][0] as string
+			expect(message).toMatch(/latest version you have installed is .*v2\.10\.0/)
 		})
 
 		it('should handle invalid version formats gracefully', () => {
 			registerTldrawLibraryVersion('@tldraw/editor', 'invalid-version', 'esm')
 			registerTldrawLibraryVersion('@tldraw/editor', 'also-invalid', 'esm')
 
-			expect(() => vi.runAllTimers()).not.toThrow()
-		})
-
-		it('should handle empty version list', () => {
-			registerTldrawLibraryVersion('@tldraw/editor', '2.0.0', 'esm')
-
-			// Clear versions but let timer run
-			clearRegisteredVersionsForTests()
-
-			expect(() => vi.runAllTimers()).not.toThrow()
+			vi.runAllTimers()
+			expect(mockConsoleLog.mock.calls[0][0]).toContain('vinvalid-version')
+			expect(mockConsoleLog.mock.calls[0][0]).toContain('valso-invalid')
 		})
 
 		it('should format console output with colors', () => {
@@ -262,7 +226,7 @@ describe('version utilities', () => {
 			expect(logMessage).toContain('\x1B[')
 		})
 
-		it('should show both version mismatches and module duplicates in output', () => {
+		it('lists matching and outdated libraries in separate groups', () => {
 			registerTldrawLibraryVersion('@tldraw/editor', '2.0.0', 'esm')
 			registerTldrawLibraryVersion('@tldraw/tldraw', '1.9.0', 'esm')
 
@@ -270,8 +234,13 @@ describe('version utilities', () => {
 
 			expect(mockConsoleLog).toHaveBeenCalled()
 			const logMessage = mockConsoleLog.mock.calls[0][0]
-			expect(logMessage).toContain('latest version')
-			expect(logMessage).toContain('not on the latest version')
+			const [current, outdated] = logMessage.split(
+				'The following libraries are not on the latest version'
+			)
+			expect(current).toContain('@tldraw/editor')
+			expect(current).not.toContain('@tldraw/tldraw')
+			expect(outdated).toContain('@tldraw/tldraw')
+			expect(outdated).not.toContain('@tldraw/editor')
 		})
 	})
 
@@ -325,19 +294,6 @@ describe('version utilities', () => {
 			expect(logMessage).toContain('multiple instances')
 		})
 
-		it('should handle bundler misconfiguration scenario', () => {
-			registerTldrawLibraryVersion('@tldraw/editor', '2.0.0', 'esm')
-			registerTldrawLibraryVersion('@tldraw/editor', '2.0.0', 'cjs')
-
-			vi.runAllTimers()
-
-			expect(mockConsoleLog).toHaveBeenCalled()
-			const logMessage = mockConsoleLog.mock.calls[0][0]
-			expect(logMessage).toContain('bundler is misconfigured')
-			expect(logMessage).toContain('ES Modules')
-			expect(logMessage).toContain('CommonJS')
-		})
-
 		it('should handle mixed version and module conflicts', () => {
 			registerTldrawLibraryVersion('@tldraw/editor', '2.0.0', 'esm')
 			registerTldrawLibraryVersion('@tldraw/editor', '2.0.0', 'cjs')
@@ -371,17 +327,15 @@ describe('version utilities', () => {
 	})
 
 	describe('edge cases and error handling', () => {
-		it('should handle extremely long package names', () => {
-			const longName = '@tldraw/' + 'x'.repeat(1000)
-
-			expect(() => registerTldrawLibraryVersion(longName, '2.0.0', 'esm')).not.toThrow()
-		})
-
-		it('should handle special characters in package names', () => {
-			const specialName = '@tldraw/test-特殊字符-🎨'
-
-			expect(() => registerTldrawLibraryVersion(specialName, '2.0.0', 'esm')).not.toThrow()
-		})
+		it.each(['@tldraw/' + 'x'.repeat(1000), '@tldraw/test-特殊字符-🎨'])(
+			'preserves the package name in warnings (case %#)',
+			(name) => {
+				registerTldrawLibraryVersion(name, '1.0.0', 'esm')
+				registerTldrawLibraryVersion('@tldraw/editor', '2.0.0', 'esm')
+				vi.runAllTimers()
+				expect(mockConsoleLog.mock.calls[0][0]).toContain(name)
+			}
+		)
 
 		it('should handle unusual version strings', () => {
 			const versions = [
@@ -393,16 +347,19 @@ describe('version utilities', () => {
 			]
 
 			versions.forEach((version) => {
-				expect(() => registerTldrawLibraryVersion('@tldraw/test', version, 'esm')).not.toThrow()
+				registerTldrawLibraryVersion('@tldraw/test', version, 'esm')
 			})
+			vi.runAllTimers()
+			for (const version of versions)
+				expect(mockConsoleLog.mock.calls[0][0]).toContain('v' + version)
 		})
 
-		it('should handle unusual module system values', () => {
-			const moduleSystems = ['esm', 'cjs', 'umd', 'amd', 'custom']
-
-			moduleSystems.forEach((modules) => {
-				expect(() => registerTldrawLibraryVersion('@tldraw/test', '2.0.0', modules)).not.toThrow()
-			})
+		it('reports duplicate registrations even for custom module labels', () => {
+			registerTldrawLibraryVersion('@tldraw/test', '2.0.0', 'umd')
+			registerTldrawLibraryVersion('@tldraw/test', '2.0.0', 'custom')
+			vi.runAllTimers()
+			expect(mockConsoleLog.mock.calls[0][0]).toContain('multiple instances')
+			expect(mockConsoleLog.mock.calls[0][0]).toContain('@tldraw/test')
 		})
 
 		it('should handle very large number of registrations', () => {
@@ -410,31 +367,21 @@ describe('version utilities', () => {
 				registerTldrawLibraryVersion(`@tldraw/package-${i}`, '2.0.0', 'esm')
 			}
 
-			expect(() => vi.runAllTimers()).not.toThrow()
-		})
-
-		it('should handle global object pollution', () => {
-			// This test checks that the system is robust against different global contexts
-			// We can't easily pollute the global object due to property descriptors,
-			// but we can test that the system works with different global contexts
-			expect(() => registerTldrawLibraryVersion('@tldraw/editor', '2.0.0', 'esm')).not.toThrow()
-
-			// Register a different library to verify state tracking works
-			expect(() => registerTldrawLibraryVersion('@tldraw/tldraw', '2.0.0', 'esm')).not.toThrow()
-
+			registerTldrawLibraryVersion('@tldraw/editor', '1.0.0', 'esm')
 			vi.runAllTimers()
-
-			// Should not warn for same versions
-			expect(mockConsoleLog).not.toHaveBeenCalled()
+			const names = mockConsoleLog.mock.calls[0][0].match(/@tldraw\/package-\d+/g)
+			expect(new Set(names).size).toBe(100)
 		})
 	})
 
 	describe('timeout behavior', () => {
-		it('should use 100ms delay for setTimeout', () => {
-			const setTimeoutSpy = vi.spyOn(global, 'setTimeout')
+		it('batches registrations for 100 ms before warning', () => {
 			registerTldrawLibraryVersion('@tldraw/editor', '2.0.0', 'esm')
-
-			expect(setTimeoutSpy).toHaveBeenCalledWith(expect.any(Function), 100)
+			registerTldrawLibraryVersion('@tldraw/editor', '1.9.0', 'esm')
+			vi.advanceTimersByTime(99)
+			expect(mockConsoleLog).not.toHaveBeenCalled()
+			vi.advanceTimersByTime(1)
+			expect(mockConsoleLog).toHaveBeenCalledTimes(1)
 		})
 
 		it('should clear timeout after execution', () => {
@@ -447,23 +394,6 @@ describe('version utilities', () => {
 			registerTldrawLibraryVersion('@tldraw/tldraw', '2.0.0', 'esm')
 
 			expect(vi.getTimerCount()).toBe(1)
-		})
-
-		it('should not schedule new timeout if one is already pending', () => {
-			registerTldrawLibraryVersion('@tldraw/editor', '2.0.0', 'esm')
-			registerTldrawLibraryVersion('@tldraw/tldraw', '2.0.0', 'esm')
-			registerTldrawLibraryVersion('@tldraw/store', '2.0.0', 'esm')
-
-			expect(vi.getTimerCount()).toBe(1)
-		})
-
-		it('should handle timeout clearing correctly', () => {
-			const clearTimeoutSpy = vi.spyOn(global, 'clearTimeout')
-			registerTldrawLibraryVersion('@tldraw/editor', '2.0.0', 'esm')
-
-			clearRegisteredVersionsForTests()
-
-			expect(clearTimeoutSpy).toHaveBeenCalled()
 		})
 	})
 

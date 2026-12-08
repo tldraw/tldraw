@@ -18,6 +18,10 @@
 			"translation": "Handlinger"
 		},
 		{
+			"term": "Added to file (library status)",
+			"translation": "Tilføjet til filen"
+		},
+		{
 			"term": "align",
 			"translation": "juster"
 		},
@@ -882,6 +886,10 @@
 		{
 			"term": "Tools",
 			"translation": "Værktøjer"
+		},
+		{
+			"term": "tooltip",
+			"translation": "værktøjstip"
 		},
 		{
 			"term": "trackpad",

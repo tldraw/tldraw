@@ -228,7 +228,7 @@ describe('when shape is filled', () => {
 		expect(editor.getSelectedShapeIds()).toEqual([box1.id])
 	})
 
-	it('hits on pointer down over shape margin (inside', () => {
+	it('selects a filled shape on pointer down at its inner margin', () => {
 		editor.pointerMove(95, 50)
 		expect(editor.getHoveredShapeId()).toBe(box1.id)
 		editor.pointerDown()
@@ -358,7 +358,7 @@ describe('when shape is hollow', () => {
 		expect(editor.getSelectedShapeIds()).toEqual([])
 	})
 
-	it('drags draw shape child', () => {
+	it('points at the empty area of the selected drawing bounds before and after rotation', () => {
 		editor
 			.selectAll()
 			.deleteShapes(editor.getSelectedShapeIds())
@@ -408,22 +408,19 @@ describe('when shape is hollow', () => {
 
 		expect(editor.getSelectedShapeIds().length).toBe(1)
 
-		// Not inside of the shape but inside of the selection bounds
-		editor.pointerMove(510, 590)
-		expect(editor.getHoveredShapeId()).toBe(null)
-
-		// Arrow shapes have `hideSelectionBoundsBg` set to true
-		editor.pointerDown()
-		editor.expectToBeIn('select.pointing_canvas')
-
-		editor.selectAll()
-		editor.rotateSelection(Math.PI)
-		editor.setCurrentTool('select')
-		editor.pointerMove(590, 510)
-
-		editor.pointerDown()
-		editor.expectToBeIn('select.pointing_canvas')
-		editor.pointerUp()
+		const id = editor.getOnlySelectedShapeId()!
+		for (const [x, y] of [
+			[510, 590],
+			[590, 510],
+		]) {
+			const before = editor.getShape(id)!
+			editor.pointerMove(x, y)
+			expect(editor.getHoveredShapeId()).toBeNull()
+			editor.pointerDown().expectToBeIn('select.pointing_canvas')
+			editor.pointerMove(x + 15, y + 15).pointerUp()
+			expect(editor.getShape(id)).toMatchObject({ x: before.x, y: before.y })
+			if (x === 510) editor.select(id).rotateSelection(Math.PI)
+		}
 	})
 
 	it('does not drag line shape', () => {
@@ -440,22 +437,19 @@ describe('when shape is hollow', () => {
 
 		expect(editor.getSelectedShapeIds().length).toBe(1)
 
-		// Not inside of the shape but inside of the selection bounds
-		editor.pointerMove(510, 590)
-		expect(editor.getHoveredShapeId()).toBe(null)
-
-		// Line shapes have `hideSelectionBoundsBg` set to true
-		editor.pointerDown()
-		editor.expectToBeIn('select.pointing_canvas')
-
-		editor.selectAll()
-		editor.rotateSelection(Math.PI)
-		editor.setCurrentTool('select')
-		editor.pointerMove(590, 510)
-
-		editor.pointerDown()
-		editor.expectToBeIn('select.pointing_canvas')
-		editor.pointerUp()
+		const id = editor.getOnlySelectedShapeId()!
+		for (const [x, y] of [
+			[510, 590],
+			[590, 510],
+		]) {
+			const before = editor.getShape(id)!
+			editor.pointerMove(x, y)
+			expect(editor.getHoveredShapeId()).toBeNull()
+			editor.pointerDown().expectToBeIn('select.pointing_canvas')
+			editor.pointerMove(x + 15, y + 15).pointerUp()
+			expect(editor.getShape(id)).toMatchObject({ x: before.x, y: before.y })
+			if (x === 510) editor.select(id).rotateSelection(Math.PI)
+		}
 	})
 })
 
@@ -466,7 +460,7 @@ describe('when shape is a frame', () => {
 		frame1 = editor.getShape<TLFrameShape>(ids.frame1)!
 	})
 
-	it('misses on pointer down over shape, hits on pointer up', () => {
+	it('clicking the frame interior leaves selection empty', () => {
 		editor.pointerMove(50, 50)
 		expect(editor.getHoveredShapeId()).toBe(null)
 		editor.pointerDown()
@@ -578,11 +572,11 @@ describe('when shape is inside of a frame', () => {
 		expect(editor.getSelectedShapeIds()).toEqual([])
 	})
 
-	it('misses on pointer down over shape, hit on pointer up on the edge', () => {
+	it('selects the child on pointer down at its edge and keeps it selected on release', () => {
 		editor.pointerMove(25, 25)
 		editor.pointerDown() // on the edge of box1 (which is empty)
 		expect(editor.getSelectedShapeIds()).toEqual([ids.box1])
-		editor.pointerUp() // does not select because inside of hollow shape
+		editor.pointerUp()
 		expect(editor.getSelectedShapeIds()).toEqual([ids.box1])
 	})
 
@@ -631,7 +625,7 @@ describe('when shape is inside of a frame', () => {
 		expect(editor.getSelectedShapeIds()).toEqual([frame1.id])
 	})
 
-	it('hits frame on pointer down over shape margin where intersecting child shape margin (inside)', () => {
+	it('selects the child where its inner margin overlaps the frame margin', () => {
 		editor.pointerMove(96, 25)
 		expect(editor.getHoveredShapeId()).toBe(box1.id)
 		editor.pointerDown() // in margin of box1 AND frame1
@@ -832,7 +826,7 @@ describe('when a frame has multiple children', () => {
 })
 
 describe('when shape is selected', () => {
-	it('hits on pointer down over shape, misses on pointer up', () => {
+	it('keeps the selected hollow box selected through a click in its interior', () => {
 		editor.createShapes([{ id: ids.box1, type: 'geo', props: { fill: 'none' } }])
 		editor.select(ids.box1)
 		editor.pointerMove(75, 75)
@@ -993,7 +987,7 @@ describe('Selects inside of groups', () => {
 		editor.selectNone()
 	})
 
-	it('cretes the group with the correct bounds', () => {
+	it('creates a group with 300 by 100 local bounds', () => {
 		expect(editor.getShapeGeometry(ids.group1).bounds).toMatchObject({
 			x: 0,
 			y: 0,
@@ -1002,7 +996,7 @@ describe('Selects inside of groups', () => {
 		})
 	})
 
-	it('does not selects the group when clicking over the group but between grouped shapes bounds', () => {
+	it('clicking between grouped children leaves selection empty', () => {
 		editor.pointerMove(150, 50)
 		expect(editor.getHoveredShapeId()).toBe(null)
 		editor.pointerDown()
@@ -1011,7 +1005,7 @@ describe('Selects inside of groups', () => {
 		expect(editor.getSelectedShapeIds()).toEqual([])
 	})
 
-	it('selects on page down when over an edge of shape in th group children', () => {
+	it('selects the parent group on pointer down at a child edge', () => {
 		editor.pointerMove(0, 50)
 		expect(editor.getHoveredShapeId()).toBe(ids.group1)
 		editor.pointerDown()
@@ -1020,7 +1014,7 @@ describe('Selects inside of groups', () => {
 		expect(editor.getSelectedShapeIds()).toEqual([ids.group1])
 	})
 
-	it('selects on page down when over a filled shape in group children', () => {
+	it('selects the parent group on pointer down inside a filled child', () => {
 		editor.pointerMove(250, 50)
 		expect(editor.getHoveredShapeId()).toBe(ids.group1)
 		editor.pointerDown()
@@ -1236,6 +1230,7 @@ describe('when selecting behind selection', () => {
 	})
 
 	it('can drag the selection', () => {
+		const before = [ids.box1, ids.box2, ids.box3].map((id) => editor.getShape(id)!)
 		editor.pointerMove(175, 75)
 		expect(editor.getHoveredShapeId()).toBe(ids.box1)
 		editor.pointerDown() // inside of box 1
@@ -1245,6 +1240,10 @@ describe('when selecting behind selection', () => {
 		editor.pointerMove(150, 50)
 		editor.pointerUp()
 		expect(editor.getSelectedShapeIds()).toEqual([ids.box2, ids.box3])
+		for (const { id, x, y } of before) {
+			const delta = id === ids.box1 ? 0 : -25
+			expect(editor.getShape(id)).toMatchObject({ x: x + delta, y: y + delta })
+		}
 	})
 })
 
@@ -1293,12 +1292,14 @@ for (const key of ['Shift', 'Control']) {
 			editor.pointerMove(450, 50) // above box 3
 			expect(editor.getHoveredShapeId()).toBe(ids.box3)
 			editor.doubleClick()
+			expect(editor.getEditingShapeId()).toBeNull()
 			expect(editor.getSelectedShapeIds()).toEqual([ids.box1, ids.box3])
 			editor.doubleClick()
+			expect(editor.getEditingShapeId()).toBeNull()
 			expect(editor.getSelectedShapeIds()).toEqual([ids.box1])
 		})
 
-		it('adds how shape to selection on pointer down when pointing margin', () => {
+		it('adds a hollow shape on pointer down at its margin', () => {
 			editor.keyDown(key)
 			editor.pointerMove(202, 50) // inside of box 2 margin
 			expect(editor.getHoveredShapeId()).toBe(ids.box2)
@@ -1331,7 +1332,7 @@ for (const key of ['Shift', 'Control']) {
 			expect(editor.getSelectedShapeIds()).toEqual([ids.box1])
 		})
 
-		it('does not add hollow shape to selection on pointer up when over the edge/label, but select on pointer up', () => {
+		it('keeps box1 selected on press and adds box2 on release over its label', () => {
 			expect(editor.getSelectedShapeIds()).toEqual([ids.box1])
 			editor.keyDown(key)
 			editor.pointerMove(250, 50) // above box 2's label
@@ -1349,10 +1350,12 @@ for (const key of ['Shift', 'Control']) {
 			editor.pointerDown()
 			expect(editor.getSelectedShapeIds()).toEqual([ids.box1])
 			editor.pointerUp()
+			expect(editor.getEditingShapeId()).toBeNull()
 			expect(editor.getSelectedShapeIds()).toEqual([ids.box1])
 			editor.pointerDown()
 			expect(editor.getSelectedShapeIds()).toEqual([ids.box1])
 			editor.pointerUp()
+			expect(editor.getEditingShapeId()).toBeNull()
 			expect(editor.getSelectedShapeIds()).toEqual([ids.box1])
 		})
 
@@ -1361,8 +1364,10 @@ for (const key of ['Shift', 'Control']) {
 			editor.pointerMove(215, 75) // above box 2, empty space
 			expect(editor.getHoveredShapeId()).toBe(null)
 			editor.doubleClick()
+			expect(editor.getEditingShapeId()).toBeNull()
 			expect(editor.getSelectedShapeIds()).toEqual([ids.box1])
 			editor.doubleClick()
+			expect(editor.getEditingShapeId()).toBeNull()
 			expect(editor.getSelectedShapeIds()).toEqual([ids.box1])
 		})
 
@@ -1377,7 +1382,7 @@ for (const key of ['Shift', 'Control']) {
 			editor.expectToBeIn('select.idle')
 		})
 
-		it('does not remove a selected shape from the selection on pointer up when alt is also held', () => {
+		it('Alt-clicking selected box3 leaves only box3 selected on release', () => {
 			editor.select(ids.box1, ids.box3)
 			editor.keyDown(key)
 			editor.keyDown('Alt')
@@ -1390,7 +1395,7 @@ for (const key of ['Shift', 'Control']) {
 			expect(editor.getSelectedShapeIds()).toEqual([ids.box3])
 		})
 
-		it('does not add a selected shape to the selection on pointer up when alt is also held', () => {
+		it('Alt-clicking unselected box3 replaces box1 with box3 on release', () => {
 			editor.keyDown(key)
 			editor.keyDown('Alt')
 			editor.pointerMove(450, 50) // inside of box 3
@@ -1535,13 +1540,13 @@ describe('When children / descendants of a group are selected', () => {
 		expect(editor.getFocusedGroupId()).toBe(editor.getCurrentPageId())
 	})
 
-	it('picks the highest common focus layer id', () => {
+	it('focuses group3 for box1 and box4', () => {
 		editor.select(ids.box1, ids.box4) // child of group1, child of group 2
 		expect(editor.getSelectedShapeIds()).toEqual([ids.box1, ids.box4])
 		expect(editor.getFocusedGroupId()).toBe(ids.group3)
 	})
 
-	it('picks the highest common focus layer id', () => {
+	it('focuses the page for box1 and box5 in separate branches', () => {
 		editor.select(ids.box1, ids.box5) // child of group1 and child of the page
 		expect(editor.getSelectedShapeIds()).toEqual([ids.box1, ids.box5])
 		expect(editor.getFocusedGroupId()).toBe(editor.getCurrentPageId())
@@ -1866,16 +1871,13 @@ describe('creating text on double click', () => {
 	it('creates text on double click', () => {
 		editor.doubleClick()
 		expect(editor.getCurrentPageShapes().length).toBe(1)
+		const [text] = editor.getCurrentPageShapes()
+		expect(text.type).toBe('text')
+		expect(editor.getEditingShapeId()).toBe(text.id)
 		editor.pointerMove(0, 100)
 		editor.click()
 	})
 })
-
-it.todo('maybe? does not select a hollow closed shape that contains the viewport?')
-it.todo('maybe? does not select a hollow closed shape if the negative distance is more than X?')
-it.todo(
-	'maybe? does not edit a hollow geo shape when double clicking inside of it unless it already has a label OR the double click is in the middle of the shape'
-)
 
 it('selects one of the selected shapes on pointer up', () => {
 	editor.createShapes([
@@ -2038,6 +2040,10 @@ describe('When brushing close to the edges of the screen', () => {
 		editor.pointerMove(0, 0)
 		expect(editor.getSelectedShapeIds()).toEqual([ids.box1])
 		vi.advanceTimersByTime(100)
+		for (let tick = 0; tick < 5; tick++) {
+			editor.forceTick()
+			expect(editor.getCamera()).toMatchObject({ x: 0, y: 0 })
+		}
 		expect(editor.getSelectedShapeIds()).toEqual([ids.box1])
 		editor.pointerUp()
 	})
@@ -2261,9 +2267,57 @@ describe('control pointing', () => {
 		editor.expectToBeIn('select.brushing')
 	})
 
-	it.todo('pointing arrow label, should do the same behavior as pointing the shape')
-	it.todo('pointing handle, should do the same behavior as pointing the shape')
-	it.todo('pointing crop handle should go directly to cropping')
+	it('Control-drag from the arrow label starts brushing', () => {
+		const id = createShapeId()
+		editor
+			.createShape({
+				id,
+				type: 'arrow',
+				x: 700,
+				y: 100,
+				props: { end: { x: 200, y: 0 }, richText: toRichText('label') },
+			})
+			.select(id)
+		const shape = editor.getShape(id)!
+		editor.keyDown('Control')
+		editor.pointerDown(800, 100, { target: 'shape', shape })
+		editor.expectToBeIn('select.pointing_shape')
+		editor.pointerMove(920, 150).expectToBeIn('select.brushing')
+		expect(editor.getSelectedShapeIds()).toEqual([])
+		editor.pointerUp()
+	})
+	it('Control-drag from the arrow end handle starts brushing', () => {
+		const id = createShapeId()
+		editor
+			.createShape({
+				id,
+				type: 'arrow',
+				x: 700,
+				y: 100,
+				props: { end: { x: 200, y: 0 }, richText: toRichText('label') },
+			})
+			.select(id)
+		const shape = editor.getShape(id)!
+		editor.keyDown('Control')
+		const handle = editor.getShapeHandles(shape)!.find((h) => h.id === 'end')!
+		editor.pointerDown(900, 100, { target: 'handle', shape, handle })
+		editor.expectToBeIn('select.pointing_handle')
+		editor.pointerMove(920, 150).expectToBeIn('select.brushing')
+		expect(editor.getSelectedShapeIds()).toEqual([])
+		editor.pointerUp()
+	})
+	it('Control-dragging a crop handle crops the selected image', () => {
+		const id = createShapeId()
+		editor.createShape({ id, type: 'image', x: 700, y: 100, props: { w: 200, h: 200 } }).select(id)
+		editor.setCroppingShape(id).setCurrentTool('select.crop.idle')
+		editor
+			.keyDown('Control')
+			.pointerDown(700, 100, { target: 'selection', handle: 'top_left' })
+			.pointerMoveBy(30, 30)
+		editor.expectToBeIn('select.crop.cropping')
+		expect(editor.getCroppingShapeId()).toBe(id)
+		editor.pointerUp()
+	})
 
 	it('double clicks into label', () => {
 		// while selecting box 1...
@@ -2341,15 +2395,10 @@ describe('control pointing', () => {
 })
 
 describe('long press', () => {
-	it('works correctly with screenbounds offset', () => {
+	it('subtracts the viewport offset only once during a long press', () => {
 		editor.updateViewportScreenBounds(new Box(100, 100, 800, 600))
 		editor.pointerDown(201, 202)
 		expect(editor.inputs.getCurrentScreenPoint()).toMatchObject({ x: 101, y: 102 })
-	})
-
-	it('works correctly with screenbounds offset', () => {
-		editor.updateViewportScreenBounds(new Box(100, 100, 800, 600))
-		editor.pointerDown(201, 202)
 		vi.advanceTimersByTime(1000)
 		// without the fix added in this PR, it would have been 1, 2
 		expect(editor.inputs.getCurrentScreenPoint()).toMatchObject({ x: 101, y: 102 })

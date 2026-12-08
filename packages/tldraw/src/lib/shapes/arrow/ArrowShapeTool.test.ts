@@ -801,7 +801,7 @@ describe('precision timeout configuration', () => {
 })
 
 describe('line bug', () => {
-	it('works as expected when binding to a straight line', () => {
+	it('binds the arrow end to a vertical line while holding Shift', () => {
 		editor.selectAll().deleteShapes(editor.getSelectedShapeIds())
 
 		expect(editor.getCurrentPageShapes().length).toBe(0)
@@ -836,17 +836,18 @@ describe('line bug', () => {
 			.setCurrentTool('line')
 			.pointerMove(0, 0)
 			.pointerDown()
-			.pointerMove(0, 100)
+			.pointerMove(100, 0)
 			.pointerUp()
 			.setCurrentTool('arrow')
 			.pointerMove(50, 50)
 			.pointerDown()
-			.pointerMove(0, 50)
+			.pointerMove(50, 0)
 			.pointerUp()
 
 		expect(editor.getCurrentPageShapes().length).toBe(2)
 		const bindings = getArrowBindings(editor, editor.getCurrentPageShapes()[1] as TLArrowShape)
-		expect(bindings.end).toBeDefined()
+		const line = editor.getCurrentPageShapes().find((shape) => shape.type === 'line')!
+		expect(bindings.end?.toId).toBe(line.id)
 	})
 })
 

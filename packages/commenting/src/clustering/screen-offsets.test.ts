@@ -52,6 +52,7 @@ describe('computeClusterTable without screen offsets (the guarantee)', () => {
 
 	it('never emits a zSplit override on the offset-free path', () => {
 		const table = computeClusterTable(randomLeaves(20, 5), { ...ZOOM_BOUNDS }, new Map())
+		expect(table.events.length).toBeGreaterThan(0)
 		for (const event of table.events) {
 			// finalize always derives ratio splits when no override was carried
 			expect(event.zSplit).toBeCloseTo(event.zMerge * 1.2, 10)
@@ -123,6 +124,13 @@ describe('offset-aware pricing', () => {
 		expect(table.events).toHaveLength(1)
 		expect(table.events[0].zMerge).toBe(5)
 		expect(table.events[0].zSplit).toBe(6)
+
+		const separated = computeClusterTable(
+			[leaf('a', 50, 50), leaf('b', 50, 50)],
+			{ ...EXACT_OPTS, maxSplitZoom: 6 },
+			offsets({ a: { x: 30, y: 0 } })
+		)
+		expect(separated.events).toEqual([])
 	})
 
 	it("dilutes a cluster's mean offset as precise members fold in", () => {

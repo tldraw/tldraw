@@ -302,6 +302,11 @@ class Analytics {
 		user_last_name?: string
 		user_phone_number?: string
 	}) {
+		if (
+			data.previousCopyVisitorId !== undefined &&
+			data.previousCopyVisitorId !== commonRoomService.getCopyVisitorId()
+		)
+			return
 		for (const service of this.services) {
 			service.trackFormSubmission?.(data)
 		}

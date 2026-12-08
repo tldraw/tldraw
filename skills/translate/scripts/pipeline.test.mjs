@@ -247,7 +247,6 @@ test('snapshot keeps English, code and context notes but no translations or glos
 	write('internal/i18n/context/sdk.json', {})
 	write('internal/i18n/translation-state.json', { version: 1, entries: {} })
 	write('apps/dotcom/client/public/tla/locales-compiled/es.json', {})
-	write('skills/review-translations/SKILL.md', 'pl: Wróć')
 	write('apps/dotcom/client/e2e/tests/homepage.spec.ts', "'Charger un média'")
 	const git = (...args) => execFileSync('git', args, { cwd: root, stdio: 'ignore' })
 	git('init', '-q')
@@ -269,7 +268,7 @@ test('snapshot keeps English, code and context notes but no translations or glos
 			compiled: has('apps/dotcom/client/public/tla/locales-compiled'),
 			ledger: has('internal/i18n/translation-state.json'),
 			glossary: has('internal/i18n/glossary'),
-			examples: has('skills/review-translations') || has('apps/dotcom/client/e2e'),
+			examples: has('apps/dotcom/client/e2e'),
 		},
 		{
 			main: true,

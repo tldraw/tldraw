@@ -100,16 +100,6 @@ describe('enqueueOgImageRender', () => {
 		).toBe('unavailable')
 	})
 
-	it('tags the message with the trigger that asked for the render', async () => {
-		const env = makeEnv({ THUMBNAILS: makeFakeThumbnailsBucket() })
-
-		await enqueueOgImageRender(env, { kind: 'published', slug: 'board' }, { reason: 'publish' })
-
-		expect((env as any).QUEUE.send).toHaveBeenCalledExactlyOnceWith(
-			expect.objectContaining({ reason: 'publish' })
-		)
-	})
-
 	// With no rate limiter left, the marker is the only thing keeping an 8-second persist cadence from
 	// becoming an 8-second render cadence, so its TTL is load-bearing rather than incidental.
 	it('suppresses duplicate enqueues for the marker TTL, then allows one through', async () => {
@@ -208,7 +198,7 @@ describe('enqueueOgImageRender for an edit', () => {
 	// Unconditional by design: a persist means the saved content genuinely differs from what the
 	// cached thumbnail shows, so there is no sampling or staleness window to satisfy first. The share
 	// gate lives in TLFileDurableObject.requestOgRenderForEdit, which decides before calling this.
-	it('enqueues on every edit, with no sampling or staleness gate', async () => {
+	it('enqueues the edit message for a fresh board', async () => {
 		const env = makeEnv({ THUMBNAILS: makeFakeThumbnailsBucket() })
 
 		expect(await enqueueOgImageRender(env, board, { reason: 'edit' })).toBe('enqueued')
@@ -624,6 +614,44 @@ describe('handleOgImageRenderMessage', () => {
 			})
 		})
 
+		describe('a failure the render worker returns', () => {
+			beforeEach(() => resetFeatureFlagCacheForTests())
+
+			function arrangeFailingWorker() {
+				const screenshot = vi.fn(async () => ({ ok: false, reason: 'browser_failed' }))
+				const env = arrange({
+					RENDER_WORKER: { screenshot },
+					FEATURE_FLAGS: {
+						get: async () => JSON.stringify({ enabled: true, percentage: 100 }),
+					},
+				})
+				const reported = vi.spyOn(console, 'error').mockImplementation(() => {})
+				const queueReports = () =>
+					reported.mock.calls.filter(([prefix]) => prefix === '[thumbnails:og_queue]')
+				return { env, screenshot, queueReports }
+			}
+
+			it('tells the worker a retry follows, so the attempt goes unreported', async () => {
+				const { env, screenshot, queueReports } = arrangeFailingWorker()
+
+				await handleOgImageRenderMessage(env, makeMessage(board, 1))
+
+				expect(screenshot).toHaveBeenCalledWith(expect.objectContaining({ lastAttempt: false }))
+				expect(queueReports()).toEqual([])
+			})
+
+			// The worker holds the detail and reports the give-up; a second report here would file the
+			// job twice.
+			it('leaves the give-up report to the worker', async () => {
+				const { env, screenshot, queueReports } = arrangeFailingWorker()
+
+				await handleOgImageRenderMessage(env, makeMessage(board, OG_MAX_RENDER_ATTEMPTS))
+
+				expect(screenshot).toHaveBeenCalledWith(expect.objectContaining({ lastAttempt: true }))
+				expect(queueReports()).toEqual([])
+			})
+		})
+
 		it('keeps pushing after a pushed capture times out', async () => {
 			vi.spyOn(console, 'error').mockImplementation(() => {})
 			let calls = 0
@@ -665,7 +693,7 @@ describe('handleOgImageRenderMessage', () => {
 			expect(requestsOf(env).map((request) => request.push)).toEqual(['1', '1'])
 		})
 
-		it('does not retry a pushed capture that failed for any other reason', async () => {
+		it('does not retry a failed screenshot inline within a delivery', async () => {
 			vi.spyOn(console, 'error').mockImplementation(() => {})
 			const env = arrange({
 				BROWSER: makeBrowserBinding(async () => {

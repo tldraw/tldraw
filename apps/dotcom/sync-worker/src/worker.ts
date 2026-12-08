@@ -1,6 +1,5 @@
 /// <reference no-default-lib="true"/>
 /// <reference types="@cloudflare/workers-types" />
-import { mustGetQuery } from '@rocicorp/zero'
 import { getMutation, handleMutateRequest, handleQueryRequest } from '@rocicorp/zero/server'
 import { zeroPostgresJS } from '@rocicorp/zero/server/adapters/postgresjs'
 import {
@@ -10,7 +9,6 @@ import {
 	ROOM_OPEN_MODE,
 	ROOM_PREFIX,
 	createMutators,
-	queries,
 	schema,
 } from '@tldraw/dotcom-shared'
 import { exhaustiveSwitchError } from '@tldraw/utils'
@@ -73,10 +71,11 @@ import { verifyVersionChainRoute } from './routes/verifyVersionChain'
 import { testRoutes } from './testRoutes'
 import { Environment, OgImageRenderQueueMessage, QueueMessage, isDebugLogging } from './types'
 import { getFileEffectProcessor, getLogger } from './utils/durableObjects'
-import { getFeatureFlags, isFeatureFlagEnabledForUser } from './utils/featureFlags'
+import { canUseLibraries, getFeatureFlags, isFeatureFlagEnabledForUser } from './utils/featureFlags'
 import { getAuth, getZeroAuth, getMcpTokenAuth } from './utils/tla/getAuth'
 import { hasWriteAccessToFile } from './utils/tla/hasWriteAccessToFile'
 import { createMcpMutators } from './utils/tla/mcpMutators'
+import { getQueryForUser } from './zeroQueries'
 export { TLFileDurableObject } from './TLFileDurableObject'
 export { TLFileEffectProcessor } from './TLFileEffectProcessor'
 export { TLLoggerDurableObject } from './TLLoggerDurableObject'
@@ -283,11 +282,11 @@ const router = createRouter<Environment>()
 		if (!auth) {
 			return Response.json({ error: 'Unauthorized' }, { status: 401 })
 		}
+		// Read before the handler, which can't wait for it.
+		const libraries = await canUseLibraries(env, auth.userId)
 		const result = await handleQueryRequest({
-			handler: (name, args) => {
-				const query = mustGetQuery(queries, name)
-				return query.fn({ args, ctx: { userId: auth.userId } })
-			},
+			handler: (name, args) =>
+				getQueryForUser(name, args, auth.userId, { canUseLibraries: libraries }),
 			schema,
 			request: req,
 			userID: auth.userId,

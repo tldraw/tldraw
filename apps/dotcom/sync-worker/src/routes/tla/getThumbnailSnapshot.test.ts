@@ -223,10 +223,12 @@ describe('getThumbnailSnapshot', () => {
 		// No ctx is passed, so reportThumbnailError logs instead of reaching Sentry.
 		const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
 
-		vi.mocked(getPublishedRoomSnapshot).mockRejectedValue(new Error('connection terminated'))
+		const cause = new Error('connection terminated')
+		vi.mocked(getPublishedRoomSnapshot).mockRejectedValue(cause)
 		expect((await getThumbnailSnapshot(makeRequest(await mintToken()), env)).status).toBe(404)
 		expect(logged).toHaveBeenCalledTimes(1)
 
+		expect(logged).toHaveBeenCalledWith('[thumbnails:thumbnail_snapshot]', expect.anything(), cause)
 		logged.mockRestore()
 	})
 

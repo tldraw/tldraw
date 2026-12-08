@@ -7,7 +7,7 @@ import { getGlobalEpoch } from '../transactions'
 // Rule IDs like [EP3] in test names refer to that document.
 
 describe('the epoch clock (EP)', () => {
-	it('[EP1] is shared by all atoms', () => {
+	it('[EP1][EP3] advances once per changed write across atoms', () => {
 		const startEpoch = getGlobalEpoch()
 		const a = atom('a', 1)
 		const b = atom('b', 1)
@@ -24,13 +24,6 @@ describe('the epoch clock (EP)', () => {
 		atom('a', 3)
 		computed('c', () => 1)
 		expect(getGlobalEpoch()).toBe(startEpoch)
-	})
-
-	it('[EP3] advances by exactly one when an atom is set to a new value', () => {
-		const startEpoch = getGlobalEpoch()
-		const a = atom('a', 3)
-		a.set(4)
-		expect(getGlobalEpoch()).toBe(startEpoch + 1)
 	})
 
 	it('[EP4] does not advance when an atom is set to an equal value', () => {
@@ -65,6 +58,9 @@ describe('equality (EQ)', () => {
 
 		const n = atom('n', NaN)
 		n.set(NaN)
+		const zero = atom<number>('zero', 0)
+		zero.set(-0)
+		expect(zero.get()).toBe(0)
 		expect(getGlobalEpoch()).toBe(startEpoch)
 	})
 
@@ -144,26 +140,21 @@ describe('equality (EQ)', () => {
 })
 
 describe('atoms (A)', () => {
-	it('[A1] contain data', () => {
+	it('[A1][A2] reads the initial value and subsequent writes', () => {
 		const a = atom('', 1)
-
 		expect(a.get()).toBe(1)
-	})
-
-	it('[A2] can be updated with set', () => {
-		const a = atom('', 1)
 
 		a.set(2)
 
 		expect(a.get()).toBe(2)
 	})
 
-	it('[A3] set returns the value of the atom after the call', () => {
-		const a = atom('', 1)
-
-		expect(a.set(2)).toBe(2)
-		// setting an equal value returns the unchanged current value
-		expect(a.set(2)).toBe(2)
+	it('[A3] set returns the stored reference even when a distinct input compares equal', () => {
+		const a = atom('', { id: 1 }, { isEqual: (a, b) => a.id === b.id })
+		const next = { id: 2 }
+		expect(a.set(next)).toBe(next)
+		expect(a.set({ id: 2 })).toBe(next)
+		expect(a.get()).toBe(next)
 	})
 
 	it('[A4] update(fn) sets the atom to fn(currentValue)', () => {
@@ -179,12 +170,13 @@ describe('atoms (A)', () => {
 	it('[A5] __unsafe__getWithoutCapture returns the value without capturing a dependency', () => {
 		const a = atom('a', 1)
 		const effect = vi.fn(() => {
-			a.__unsafe__getWithoutCapture()
+			return a.__unsafe__getWithoutCapture()
 		})
 		const stop = react('r', effect)
 
 		expect(effect).toHaveBeenCalledTimes(1)
 
+		expect(effect).toHaveReturnedWith(1)
 		a.set(2)
 
 		expect(effect).toHaveBeenCalledTimes(1)

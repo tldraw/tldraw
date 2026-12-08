@@ -1079,6 +1079,11 @@ export abstract class ShapeUtil<Shape extends TLShape = TLShape> {
 	onReleaseAppOwnedElement?(shape: Shape, element: HTMLElement): void
 }
 
+export function hasCustomFontFaces(util: ShapeUtil) {
+	// An override can return no fonts today and depend on a font after an edit.
+	return util.getFontFaces !== ShapeUtil.prototype.getFontFaces
+}
+
 /**
  * Info about a crop.
  * @param handle - The handle being dragged.

@@ -48,7 +48,13 @@ function mockWelcomeTemplateRow(row: { publishedSlug: string } | undefined | (()
 	} as any)
 }
 
-afterEach(() => vi.clearAllMocks())
+afterEach(() => {
+	try {
+		expect(destroy).toHaveBeenCalledOnce()
+	} finally {
+		vi.clearAllMocks()
+	}
+})
 
 describe('resolveWelcomeSnapshot', () => {
 	it('uses the committed default — silently — when no welcome template is set', async () => {
@@ -110,12 +116,6 @@ describe('resolveWelcomeSnapshot', () => {
 		vi.mocked(loadDefaultWelcomeSnapshot).mockRejectedValueOnce(error)
 		expect(await resolveWelcomeSnapshot(env, reportError)).toBe(DEFAULT_INITIAL_SNAPSHOT)
 		expect(reportError).toHaveBeenCalledExactlyOnceWith(error)
-	})
-
-	it('destroys the Postgres pool on every path (DO hibernation hygiene)', async () => {
-		mockWelcomeTemplateRow(undefined)
-		await resolveWelcomeSnapshot(env)
-		expect(destroy).toHaveBeenCalledOnce()
 	})
 
 	it('works without a reportError callback', async () => {

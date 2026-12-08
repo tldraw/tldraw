@@ -124,8 +124,12 @@ describe('CollaboratorCursorOverlayUtil', () => {
 				editor.overlays.getOverlayUtil<CollaboratorCursorOverlayUtil>('collaborator_cursor')
 			const overlays = util.getOverlays()
 			expect(overlays).toHaveLength(2)
-			expect(overlays[0].props).toHaveProperty('x')
-			expect(overlays[0].props).toHaveProperty('y')
+			expect(overlays.map((o) => o.props)).toEqual(
+				expect.arrayContaining([
+					expect.objectContaining({ name: 'Alice', x: 10, y: 10 }),
+					expect.objectContaining({ name: 'Bob', x: 20, y: 20 }),
+				])
+			)
 		})
 
 		it('includes cursors outside the main viewport so they can render on the minimap', () => {
@@ -184,7 +188,7 @@ describe('CollaboratorCursorOverlayUtil', () => {
 				editor.overlays.getOverlayUtil<CollaboratorCursorOverlayUtil>('collaborator_cursor')
 			const overlays = util.getOverlays()
 			// 2 visible (idle + active)
-			expect(overlays.length).toBe(2)
+			expect(overlays.map((o) => o.props.name).sort()).toEqual(['Active', 'Idle'])
 		})
 
 		it('shows inactive collaborators when following them', () => {

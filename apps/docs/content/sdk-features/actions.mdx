@@ -25,8 +25,8 @@ import { Tldraw, TLUiOverrides } from 'tldraw'
 import 'tldraw/tldraw.css'
 
 const overrides: TLUiOverrides = {
+	translations: { en: { 'action.show-selection-count': 'Show selection count' } },
 	actions(editor, actions, helpers) {
-		// Add a custom action
 		actions['show-selection-count'] = {
 			id: 'show-selection-count',
 			label: 'action.show-selection-count',
@@ -49,7 +49,7 @@ export default function App() {
 }
 ```
 
-The `tldraw` package includes nearly 100 default actions covering editing, arrangement, export, zoom, and preferences. You can override any of these or add your own through the `overrides` prop, typed as [TLUiOverrides](?).
+Press Shift+C with the editor focused to see the selection count. The override registers the shortcut and supplies an English label for use in menus. Use the same [TLUiOverrides](?) object to customize built-in actions.
 
 ## How actions work
 
@@ -74,13 +74,13 @@ The [TLUiActionItem](?) interface defines what an action contains:
 | Property               | Description                                                                                                                                                                                                 |
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `id`                   | Unique identifier for the action (e.g., `'duplicate'`, `'zoom-in'`)                                                                                                                                         |
-| `label`                | Translation key for display text. Can be a string or an object mapping contexts to different keys (see [Context-sensitive labels](#context-sensitive-labels))                                               |
+| `label`                | Translation key for display text. Can be a string or an object mapping contexts to different keys (see [Context-sensitive labels](#Context-sensitive-labels))                                               |
 | `icon`                 | Icon name from tldraw's icon set, or a custom React element                                                                                                                                                 |
-| `kbd`                  | Keyboard shortcut string. Use commas to bind several combinations, e.g. `'cmd+g,ctrl+g'` (see [Keyboard shortcuts](#keyboard-shortcuts))                                                                    |
+| `kbd`                  | Keyboard shortcut string. Use commas to bind several combinations, e.g. `'cmd+g,ctrl+g'` (see [Keyboard shortcuts](#Keyboard-shortcuts))                                                                    |
 | `readonlyOk`           | When `true`, the action runs in readonly mode; otherwise it doesn't run, however it's triggered. Defaults to `false`                                                                                        |
-| `checkbox`             | When `true`, renders as a toggle with a checkmark indicator in menus                                                                                                                                        |
+| `checkbox`             | Marks the action as a toggle in `CommandPaletteActionGroup`. In other menus, use [TldrawUiMenuActionCheckboxItem](?).                                                                                       |
 | `isRequiredA11yAction` | When `true`, the keyboard shortcut works even when shortcuts are normally disabled (e.g., while editing a shape). Used for accessibility actions                                                            |
-| `isAvailable`          | Optional `(editor) => boolean`. When it returns `false`, menus hide the action, and the action doesn't run (see [Enabling and checking actions](#enabling-and-checking-actions))                            |
+| `isAvailable`          | Optional `(editor) => boolean`. When it returns `false`, menus hide the action, and the action doesn't run (see [Enabling and checking actions](#Enabling-and-checking-actions))                            |
 | `isEnabled`            | Optional `(editor) => boolean`. When it returns `false`, menus disable or hide the action, and the action doesn't run                                                                                       |
 | `isChecked`            | Optional `(editor) => boolean`. For checkbox actions, whether the item shows as checked                                                                                                                     |
 | `commandPalette`       | Optional. `false` leaves the action out of the command palette; `{ group }` lists it in that `CommandPaletteActionGroup` when one is rendered. Otherwise, and without a group, the catch-all group lists it |
@@ -90,17 +90,13 @@ The [TLUiActionItem](?) interface defines what an action contains:
 
 Use the [useActions](?) hook to get all registered actions:
 
-```typescript
+```tsx
 import { useActions } from 'tldraw'
 
 function MyComponent() {
 	const actions = useActions()
 
-	return (
-		<button onClick={() => actions['undo'].onSelect('toolbar')}>
-			Undo
-		</button>
-	)
+	return <button onClick={() => actions['undo'].onSelect('toolbar')}>Undo</button>
 }
 ```
 
@@ -110,7 +106,7 @@ The hook returns a record mapping action IDs to action objects. You can iterate 
 
 The default actions cover most editing operations you'd expect in a canvas application. Some common ones, by category:
 
-| Category    | Action ids                                                                                                                                                                 |
+| Category    | Action IDs                                                                                                                                                                 |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Editing     | `undo`, `redo`, `duplicate`, `delete`, `copy`, `cut`, `paste`                                                                                                              |
 | Grouping    | `group`, `ungroup`, `toggle-group`                                                                                                                                         |
@@ -126,7 +122,7 @@ The full list is in the [default actions source](https://github.com/tldraw/tldra
 
 Pass an `overrides` prop to customize actions. The override function receives the editor, the default actions, and helper utilities:
 
-```typescript
+```tsx
 import { Tldraw, TLUiOverrides } from 'tldraw'
 
 const overrides: TLUiOverrides = {
@@ -174,7 +170,7 @@ You can call the original handler before or after your custom logic, or replace 
 
 ### Adding custom actions
 
-Add new actions by inserting them into the actions record. The `actions` map passed to `overrides` isn't gated yet, so calling a built-in's `onSelect` on it from inside a custom action skips the readonly check, `isAvailable` and `isEnabled`. Before you call it, check `editor.getIsReadonly()` (unless it's `readonlyOk`) and whichever of `isAvailable` and `isEnabled` it defines. Actions you get from `useActions()` in component code are gated.
+Add your action to the `actions` object and return it. If your handler calls another action from this object, check that action's `isAvailable`, `isEnabled`, and `readonlyOk` conditions yourself. The editor applies those checks after your override returns, so they're automatic for actions you get from `useActions()` in a component.
 
 ```typescript
 const overrides: TLUiOverrides = {
@@ -195,7 +191,7 @@ const overrides: TLUiOverrides = {
 }
 ```
 
-Custom actions integrate with the keyboard shortcut system automatically. To add them to menus, override the menu components; see [Actions in menus](#actions-in-menus) and the [custom menus example](/examples/ui/custom-menus).
+Custom actions integrate with the keyboard shortcut system automatically. To add them to menus, override the menu components; see [Actions in menus](#Actions-in-menus) and the [custom menus example](/examples/ui/custom-menus).
 
 ### Using helper utilities
 
@@ -222,26 +218,26 @@ const overrides: TLUiOverrides = {
 
 Available helpers:
 
-| Helper                  | Description                          |
-| ----------------------- | ------------------------------------ |
-| `addToast`              | Show a toast notification            |
-| `removeToast`           | Remove a specific toast              |
-| `clearToasts`           | Remove all toasts                    |
-| `addDialog`             | Open a dialog                        |
-| `removeDialog`          | Close a specific dialog              |
-| `clearDialogs`          | Close all dialogs                    |
-| `msg`                   | Get a translated string by key       |
-| `isMobile`              | Boolean indicating mobile breakpoint |
-| `insertMedia`           | Open file picker and insert media    |
-| `replaceImage`          | Replace selected image with new file |
-| `replaceVideo`          | Replace selected video with new file |
-| `printSelectionOrPages` | Print selection or all pages         |
-| `cut`                   | Cut selected shapes to clipboard     |
-| `copy`                  | Copy selected shapes to clipboard    |
-| `paste`                 | Paste from clipboard                 |
-| `copyAs`                | Copy shapes as SVG or PNG            |
-| `exportAs`              | Export shapes as SVG, PNG, or JSON   |
-| `getEmbedDefinition`    | Get embed info for a URL             |
+| Helper                  | Description                              |
+| ----------------------- | ---------------------------------------- |
+| `addToast`              | Show a toast notification                |
+| `removeToast`           | Remove a specific toast                  |
+| `clearToasts`           | Remove all toasts                        |
+| `addDialog`             | Open a dialog                            |
+| `removeDialog`          | Close a specific dialog                  |
+| `clearDialogs`          | Close all dialogs                        |
+| `msg`                   | Get a translated string by key           |
+| `isMobile`              | Boolean indicating mobile breakpoint     |
+| `insertMedia`           | Open file picker and insert media        |
+| `replaceImage`          | Replace selected image with new file     |
+| `replaceVideo`          | Replace selected video with new file     |
+| `printSelectionOrPages` | Print selection or all pages             |
+| `cut`                   | Cut selected shapes to clipboard         |
+| `copy`                  | Copy selected shapes to clipboard        |
+| `paste`                 | Paste from clipboard                     |
+| `copyAs`                | Copy shapes as SVG, PNG, or JSON         |
+| `exportAs`              | Export shapes as SVG, PNG, JPEG, or WebP |
+| `getEmbedDefinition`    | Get embed info for a URL                 |
 
 ## Keyboard shortcuts
 
@@ -257,15 +253,20 @@ Modifiers are `cmd` (alias `meta`), `ctrl`, `shift`, and `alt` (alias `option`).
 
 To bind the `+` key itself, double the trailing plus: `cmd++`. That matches an unshifted `+` key (German, Nordic and similar layouts, or the numpad). On layouts where `+` is shift plus another key, such as US, write `cmd+shift++`, which is the same binding as `cmd+shift+=`.
 
-Shortcuts match the character the browser reports for the key press, not the physical keycap, with two exceptions: shifted number-row keys match by position, so write them as `shift+<digit>` on every layout, and when the reported character is non-ASCII (Cyrillic, Greek, macOS Option dead keys) matching falls back to the physical key's US QWERTY character, so `cmd+z` still works on a Russian layout. With shift held, the shifted and unshifted US spellings are the same binding, so `shift+:` and `shift+;` both fire when the browser reports `:` with shift held. Bind what the keyboard emits, not what the keycap says: on French AZERTY the `:` key emits `/` with shift held, so bind `shift+/`; on Japanese JIS the `^` key emits `~`, so bind `shift+~`. The characters `!`, `?` and `$` are reserved as legacy modifier markers and cannot be used as keys.
+Shortcuts usually match the character the browser reports. Keep these rules in mind for different keyboard layouts.
 
-Shortcuts only fire while the editor is focused and the key event does not target a text input. They are also disabled when a menu is open, a shape is being edited, the editor has a crashing error, or the user has disabled keyboard shortcuts in preferences. In readonly mode, only actions with `readonlyOk` are bound. Actions marked with `isRequiredA11yAction: true` bypass the disabled check for accessibility purposes.
+- With Shift held, number-row keys match by position. Write `shift+<digit>` on every layout.
+- For non-ASCII characters and dead keys, tldraw also checks the physical key's US QWERTY equivalent. For example, `cmd+z` still works on a Russian layout.
+- For shifted punctuation, use the character the key produces with Shift held. On French AZERTY, bind `shift+/` for the key marked `:`. The shifted and unshifted US spellings also match each other, so `shift+:` and `shift+;` are equivalent.
+- The characters `!`, `?`, and `$` are reserved as legacy modifier markers.
+
+Shortcuts only fire while the editor is focused and the key event does not target a text input. They are also disabled when a menu is open, a shape is being edited, the editor has a crashing error, or the user has disabled keyboard shortcuts in preferences. In readonly mode, only actions with `readonlyOk` are bound. Delete still works when users turn off shortcuts. Required accessibility actions (`isRequiredA11yAction: true`) also bypass the menu, editing, and error checks.
 
 ## Actions in menus
 
 The default UI uses [TldrawUiMenuActionItem](?) to render actions in menus:
 
-```typescript
+```tsx
 import { TldrawUiMenuActionItem, TldrawUiMenuGroup } from 'tldraw'
 
 function CustomMenu() {
@@ -279,7 +280,11 @@ function CustomMenu() {
 }
 ```
 
-This component looks up the action by ID and renders it with the correct label, icon, and shortcut hint. If the action defines `isEnabled`, the item disables itself when it returns false. Pass `whenDisabled="hide"` to hide it instead, whether it's disabled by `isEnabled` or by your own `disabled` prop. In the context menu, a disabled `TldrawUiMenuActionItem` is hidden either way. For toggle actions, use [TldrawUiMenuActionCheckboxItem](?); it reads `checked` from the action's `isChecked` unless you pass `checked`.
+This component looks up the action by ID and renders it with the correct label, icon, and shortcut hint. If the action defines `isEnabled`, the item disables itself when it returns false. Pass `whenDisabled="hide"` to hide it instead, whether it's disabled by `isEnabled` or by your own `disabled` prop.
+
+The context menu always hides a disabled `TldrawUiMenuActionItem`. The command palette still shows disabled items at the end of search results, even with `whenDisabled="hide"`.
+
+For toggle actions, use [TldrawUiMenuActionCheckboxItem](?). It reads `checked` from the action's `isChecked` unless you pass `checked`.
 
 ## Context-sensitive labels
 
@@ -313,7 +318,9 @@ actions['make-red'] = {
 }
 ```
 
-Menus, keyboard shortcuts and `onSelect` calls on actions from `useActions()` all respect `isEnabled`, so `onSelect` doesn't need to check it again. The gate comes from the action as `overrides` returned it, so changing `isEnabled` on a copy of an action from `useActions()` doesn't change when it runs; override it instead. The exception is the copy, cut and paste shortcuts: they come from native clipboard events, which don't check the action's `isEnabled`.
+Menus, keyboard shortcuts, and `onSelect` calls on actions from `useActions()` all respect `isEnabled`, so `onSelect` doesn't need to check it again. The copy, cut, and paste shortcuts are the exception because they use native clipboard events.
+
+To change when an action can run, set `isEnabled` in `overrides.actions`. If you copy an action from `useActions()`, its `onSelect` still checks the original action's `isEnabled`.
 
 When you change a built-in action, spread the original so it keeps its `isAvailable`, `isEnabled` and `isChecked`:
 
@@ -321,7 +328,7 @@ When you change a built-in action, spread the original so it keeps its `isAvaila
 actions['group'] = { ...actions['group'], onSelect: myGroup }
 ```
 
-Replacing an action with a new object drops them, along with `readonlyOk`: menus show it as always enabled, a checkbox item for it always shows as unchecked, shortcuts and `onSelect` calls run it whatever the selection, and if the built-in was `readonlyOk`, it stops running while the editor is readonly.
+If you omit these properties, the action defaults to available and enabled, and checkbox items default to unchecked. Keep `readonlyOk` too if the action should work in readonly mode.
 
 Use `isAvailable` instead when the action doesn't exist in the current context at all, rather than being blocked right now. Every menu item hides an unavailable action, whatever `whenDisabled` says; only the keyboard shortcuts dialog still lists it. The built-in paste (without clipboard read access), copy as PNG (without clipboard write access), copy as JSON (outside debug mode), cursor chat (on touch), exit pen mode, stop following, and back to content work this way.
 

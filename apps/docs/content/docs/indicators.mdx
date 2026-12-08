@@ -16,7 +16,7 @@ Indicators are the outlines that appear around shapes when they're selected or h
 
 ## How indicators work
 
-Indicators are drawn on a canvas overlay in the theme's selection color, separate from the shape's own rendering. Each [ShapeUtil](?) defines its indicator by implementing the required [ShapeUtil#getIndicatorPath](?) method. It returns a `Path2D` in the shape's local coordinate space; the [ShapeIndicatorOverlayUtil](?) included with `<Tldraw>` transforms it into page space and strokes it. Return `undefined` to draw no indicator for a shape.
+Implement [ShapeUtil#getIndicatorPath](?) to tell tldraw what to outline. Return a `Path2D` in the shape's local coordinates, or `undefined` to skip the indicator. [ShapeIndicatorOverlayUtil](?) positions the path and strokes it in the theme's selection color on a separate canvas overlay.
 
 ```tsx
 class CardShapeUtil extends ShapeUtil<CardShape> {
@@ -42,17 +42,15 @@ See [Shapes](/docs/shapes) for the rest of the ShapeUtil.
 
 ## When indicators appear
 
-The select tool shows indicators in these situations:
-
 | State    | Description                                                                                                        |
 | -------- | ------------------------------------------------------------------------------------------------------------------ |
 | Selected | The shape is in the current selection                                                                              |
 | Hovered  | The pointer is over the shape while the select tool is idle or editing a shape (fine pointers only, not touch)     |
 | Hinting  | The shape is in [Editor#getHintingShapeIds](?), set with [Editor#setHintingShapes](?); drawn with a thicker stroke |
 
-Indicators are hidden while the user is changing styles, while another tool is active, and for locked shapes.
+The overlay hides selection and hover outlines during style changes and outside the supported select tool states. Hints can still appear, for example when you drag a shape over a drop target. Locked shapes have no outline.
 
-All plain `Path2D` indicators are batched into a single stroke call, so many selected shapes stay cheap to draw.
+For plain `Path2D` indicators, the overlay draws all the selected and hovered outlines in one stroke. It draws hints in a second, thicker stroke.
 
 ## Complex canvas indicators
 

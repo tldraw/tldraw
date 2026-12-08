@@ -695,6 +695,23 @@ li.examples__sidebar__item {
 	color: hsl(0, 0%, 18%);
 	user-select: text;
 	-webkit-user-select: text;
+	scrollbar-width: none;
+	/* Dividers that only show while content is scrolled out of view on that edge */
+	--cover: linear-gradient(hsl(0, 0%, 99%), hsl(0, 0%, 99%));
+	--divider: linear-gradient(hsl(0, 0%, 0%, 10%), hsl(0, 0%, 0%, 10%));
+	background:
+		var(--cover) top / 100% 1px no-repeat local,
+		var(--cover) bottom / 100% 1px no-repeat local,
+		var(--divider) top / 100% 1px no-repeat scroll,
+		var(--divider) bottom / 100% 1px no-repeat scroll;
+}
+
+.example__dialog__body::-webkit-scrollbar {
+	display: none;
+}
+
+.example__dialog__markdown + .example__dialog__markdown:not(:empty) {
+	margin-top: 12px;
 }
 
 .example__dialog__markdown {

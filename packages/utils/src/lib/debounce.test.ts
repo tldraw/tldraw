@@ -1,3 +1,4 @@
+import { setImmediate } from 'node:timers/promises'
 import { vi } from 'vitest'
 import { debounce } from './debounce'
 
@@ -118,7 +119,8 @@ describe(debounce, () => {
 			debounced()
 			debounced.cancel()
 
-			await new Promise(process.nextTick)
+			// Node reports unhandled rejections after the current turn.
+			await setImmediate()
 
 			expect(handler).not.toHaveBeenCalled()
 		} finally {

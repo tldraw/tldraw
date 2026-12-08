@@ -60,7 +60,7 @@ export function DefaultNoteShapeAttribution({
 	}
 
 	return (
-		<TldrawUiTooltip content={name} side="bottom">
+		<TldrawUiTooltip content={name} side="bottom" informative>
 			<div
 				className="tl-note__attribution"
 				style={{

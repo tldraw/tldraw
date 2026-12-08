@@ -60,6 +60,10 @@
 			"translation": "Cancelar"
 		},
 		{
+			"term": "Close",
+			"translation": "Fechar"
+		},
+		{
 			"term": "Command palette",
 			"translation": "Paleta de comandos"
 		},
@@ -202,6 +206,10 @@
 			"translation": "mouse"
 		},
 		{
+			"term": "Move up (reorder)",
+			"translation": "Mover para cima"
+		},
+		{
 			"term": "Pack (arrange)",
 			"translation": "Compactar"
 		},
@@ -323,6 +331,10 @@
 		{
 			"term": "Tools",
 			"translation": "Ferramentas"
+		},
+		{
+			"term": "tooltip",
+			"translation": "dica de ferramenta"
 		},
 		{
 			"term": "trackpad",

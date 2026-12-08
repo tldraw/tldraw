@@ -61,8 +61,15 @@ describe('ArrowHintOverlayUtil', () => {
 			const util = editor.overlays.getOverlayUtil<ArrowHintOverlayUtil>('arrow_hint')
 			const overlays = util.getOverlays()
 			expect(overlays).toHaveLength(1)
-			expect(overlays[0].props).toHaveProperty('targetId')
-			expect(overlays[0].props).toHaveProperty('handles')
+			expect(overlays[0].props).toMatchObject({
+				targetId: ids.box1,
+				handles: {
+					top: { x: 150, y: 100 },
+					bottom: { x: 150, y: 200 },
+					left: { x: 100, y: 150 },
+					right: { x: 200, y: 150 },
+				},
+			})
 		})
 
 		it('sets showEdgeHints to true for non-exact elbow arrows', () => {

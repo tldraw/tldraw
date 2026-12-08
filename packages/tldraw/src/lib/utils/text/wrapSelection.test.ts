@@ -60,7 +60,11 @@ const selectHello = { from: 1, to: 6 }
 
 describe('WrapSelectionExtension', () => {
 	it('wraps the selection in a symmetrical pair', () => {
-		expect(typeCharacter('<p>hello</p>', selectHello, '(').html).toBe('<p dir="auto">(hello)</p>')
+		expect(typeCharacter('<p>hello</p>', selectHello, '(')).toMatchObject({
+			html: '<p dir="auto">(hello)</p>',
+			selectedText: 'hello',
+			htmlAfterUndo: '<p dir="auto">hello</p>',
+		})
 		expect(typeCharacter('<p>hello</p>', selectHello, '«').html).toBe('<p dir="auto">«hello»</p>')
 	})
 
@@ -78,11 +82,6 @@ describe('WrapSelectionExtension', () => {
 		expect(typeCharacter('<p>hello world</p>', { from: 7, to: 12 }, '“').html).toBe(
 			'<p dir="auto">hello “world”</p>'
 		)
-	})
-
-	it('keeps the original text selected so wraps can be stacked', () => {
-		const { selectedText } = typeCharacter('<p>hello</p>', selectHello, '(')
-		expect(selectedText).toBe('hello')
 	})
 
 	it('wraps in the whole pair when the closing character is typed', () => {
@@ -194,12 +193,6 @@ describe('WrapSelectionExtension', () => {
 
 	it('turns code back into plain text when a backtick is typed over it', () => {
 		expect(typeCharacter('<p><code>hello</code></p>', selectHello, '`').html).toBe(
-			'<p dir="auto">hello</p>'
-		)
-	})
-
-	it('wraps in one undo step', () => {
-		expect(typeCharacter('<p>hello</p>', selectHello, '(').htmlAfterUndo).toBe(
 			'<p dir="auto">hello</p>'
 		)
 	})

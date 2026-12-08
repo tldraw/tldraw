@@ -24,7 +24,7 @@ describe('fadeNodeMarkerThreadId', () => {
 	})
 
 	it('resolves a coincident stack to its owner', () => {
-		expect(fadeNodeMarkerThreadId(node(['t1', 't2']), 't1', null)).toBe('t1')
+		expect(fadeNodeMarkerThreadId(node(['t1', 't2']), 't2', null)).toBe('t2')
 		expect(fadeNodeMarkerThreadId(node(['t1', 't2']), 't1', 't2')).toBe('t1')
 	})
 

@@ -16,7 +16,7 @@ status: published
 date: 1/31/2026
 ---
 
-The embed shape displays interactive content from external services within an iframe. When you paste a URL from a supported service onto the canvas, tldraw converts it to an embed with the appropriate dimensions and settings. See [EmbedShapeUtil](?) and [TLEmbedShape](?).
+The embed shape displays interactive content from external services within an iframe. When you paste a supported URL onto empty canvas, the service's [embed definition](#Embed-on-paste-behavior) determines whether you get an embed or a bookmark. See [EmbedShapeUtil](?) and [TLEmbedShape](?).
 
 ## Creating embeds
 
@@ -39,9 +39,9 @@ The embed system recognizes URLs from supported services and converts them to th
 
 ### Pasting iframe code
 
-You can also paste raw `<iframe>` HTML directly onto the canvas to create an embed shape, even when the source URL doesn't match a known provider. tldraw extracts the iframe's `src` attribute and creates an embed pointing at it. For size, it reads the `width` and `height` attributes, then pixel values from the `style` attribute, and otherwise uses 425×350.
+You can also paste raw `<iframe>` HTML directly onto the canvas to create an embed shape, even when the source URL doesn't match a known provider. The iframe's `src` must be an absolute HTTP or HTTPS URL. To size the embed, tldraw checks the `width` and `height` attributes, then pixel values in the `style` attribute. The fallback size is 425×350.
 
-This covers services tldraw doesn't know about (OpenStreetMap, SoundCloud, Loom, internal tools) without a custom embed definition. Iframes pasted this way receive a stricter sandbox than the built-in providers ([unknownEmbedShapePermissionOverrides](?): no `allow-same-origin`, no forms, no popups), since tldraw can't make any safety guarantees about the source.
+This covers services tldraw doesn't know about (OpenStreetMap, SoundCloud, Loom, internal tools) without a custom embed definition. Iframes from unknown providers receive a stricter sandbox ([unknownEmbedShapePermissionOverrides](?): no `allow-same-origin`, no forms, no popups), since tldraw can't make any safety guarantees about the source.
 
 ## Supported services
 
@@ -65,7 +65,9 @@ This covers services tldraw doesn't know about (OpenStreetMap, SoundCloud, Loom,
 | Desmos          | desmos.com                                  | Yes       | No                  |
 | Canva           | canva.com                                   | Yes       | No                  |
 
-Each service has default dimensions appropriate for its content type. YouTube embeds default to 800×450 (16:9), while Spotify defaults to 720×500. Vimeo starts at 640×360 and corrects itself to the video's real aspect ratio after creation (`sizeToContentAspectRatio`). Google Maps takes an API key through `EmbedShapeUtil.configure({ embedConfig: { google_maps: { apiKey } } })`.
+YouTube embeds default to 800×450 (16:9), while Spotify defaults to 720×500. Vimeo starts at 640×360. If your URL asset handler returns a bookmark with `meta.imageWidth` and `meta.imageHeight`, tldraw uses those dimensions to adjust the aspect ratio (`sizeToContentAspectRatio`).
+
+Google Maps takes an API key through `EmbedShapeUtil.configure({ embedConfig: { google_maps: { apiKey } } })`.
 
 ## Interacting with embeds
 
@@ -88,19 +90,18 @@ The shape stores the original URL and renders the embed version.
 
 When you paste a URL that no embed definition recognizes, the default URL handler creates a [bookmark shape](/sdk-features/default-shapes#Bookmark) instead of an embed. An existing embed shape whose URL doesn't match any definition still renders the URL in an iframe, using the stricter sandbox for unknown sources.
 
-Use [getEmbedInfo](?) to check whether a URL is embeddable before creating a shape:
+Use [getEmbedInfo](?) to check whether a definition recognizes a URL. Also check `embedOnPaste` if you want to match the default paste behavior.
 
 ```tsx
 import { getEmbedInfo, DEFAULT_EMBED_DEFINITIONS } from 'tldraw'
 
 const embedInfo = getEmbedInfo(DEFAULT_EMBED_DEFINITIONS, 'https://youtube.com/watch?v=abc123')
 
-if (embedInfo) {
-	// URL is embeddable
+if (embedInfo && embedInfo.definition.embedOnPaste !== false) {
 	console.log(embedInfo.definition.title) // "YouTube"
 	console.log(embedInfo.embedUrl) // "https://www.youtube.com/embed/abc123"
 } else {
-	// URL is not embeddable, will render as bookmark
+	// Pasting this URL on empty canvas would create a bookmark.
 }
 ```
 
@@ -125,7 +126,7 @@ Embeds run in sandboxed iframes with restricted permissions. The defaults live i
 | `allow-top-navigation-by-user-activation` | No      | Block navigating away, even on user gesture       |
 | `allow-storage-access-by-user-activation` | No      | Block access to parent storage                    |
 
-Individual embed definitions override these defaults with `overridePermissions`. YouTube and Google Maps allow `allow-presentation` for fullscreen; YouTube, Google Calendar, and Google Slides allow `allow-popups-to-escape-sandbox`; tldraw embeds allow `allow-top-navigation` so users can open rooms in new tabs.
+Individual embed definitions override these defaults with `overridePermissions`. YouTube and Google Maps enable the Presentation API. YouTube, Google Calendar, and Google Slides allow popups to escape the sandbox. Tldraw embeds can navigate the top-level page.
 
 GitHub Gist embeds receive special handling: they use `srcDoc` instead of `src` to load the gist script, drop `allow-same-origin`, and restrict gist IDs to hexadecimal characters. This prevents JSONP callback attacks. See the [embed permissions example](/examples/configuration/embed-permissions).
 
@@ -192,8 +193,8 @@ export default function App() {
 | `isAspectRatioLocked`      | `boolean`                              | No       | Lock aspect ratio when resizing                                           |
 | `canEditWhileLocked`       | `boolean`                              | No       | Allow interaction when shape is locked (default: true)                    |
 | `overridePermissions`      | `TLEmbedShapePermissions`              | No       | Custom iframe sandbox permissions                                         |
-| `sizeToContentAspectRatio` | `boolean`                              | No       | Correct the size to the content's real aspect ratio after creation        |
-| `icon`                     | `string`                               | No       | Icon URL for the Insert embed dialog (`CustomEmbedDefinition` only)       |
+| `sizeToContentAspectRatio` | `boolean`                              | No       | Adjust the aspect ratio if the URL asset handler returns dimensions       |
+| `icon`                     | `string`                               | Yes      | Icon URL for the Insert embed dialog (`CustomEmbedDefinition` only)       |
 | `backgroundColor`          | `string`                               | No       | Background color for the embed container                                  |
 | `overrideOutlineRadius`    | `number`                               | No       | Custom border radius (Spotify uses 12px)                                  |
 | `embedOnPaste`             | `boolean`                              | No       | When true, URLs are auto-converted to embeds on paste                     |

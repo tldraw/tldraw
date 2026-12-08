@@ -39,25 +39,25 @@ function makeState(fileId: string, overrides: Partial<any> = {}) {
 
 describe('getFileRecencyDate', () => {
 	it('prefers lastVisitAt over lastEditAt, firstVisitAt, and createdAt', () => {
-		const state = { lastVisitAt: 4, lastEditAt: 3, firstVisitAt: 2 } as any
-		expect(getFileRecencyDate(state, { createdAt: 1 } as any)).toBe(4)
+		const state = { lastVisitAt: 4, lastEditAt: 50, firstVisitAt: 70 } as any
+		expect(getFileRecencyDate(state, { createdAt: 90 } as any)).toBe(4)
 	})
 
 	it('falls through lastEditAt, then firstVisitAt, then createdAt, then 0', () => {
 		expect(
-			getFileRecencyDate({ lastEditAt: 3, firstVisitAt: 2 } as any, { createdAt: 1 } as any)
-		).toBe(3)
-		expect(getFileRecencyDate({ firstVisitAt: 2 } as any, { createdAt: 1 } as any)).toBe(2)
-		expect(getFileRecencyDate({} as any, { createdAt: 1 } as any)).toBe(1)
+			getFileRecencyDate({ lastEditAt: 50, firstVisitAt: 70 } as any, { createdAt: 90 } as any)
+		).toBe(50)
+		expect(getFileRecencyDate({ firstVisitAt: 70 } as any, { createdAt: 90 } as any)).toBe(70)
+		expect(getFileRecencyDate({} as any, { createdAt: 90 } as any)).toBe(90)
 		expect(getFileRecencyDate(undefined, undefined)).toBe(0)
 	})
 })
 
 describe('getFileVisitDate', () => {
-	it('returns the most recent visit/edit, or undefined when never opened', () => {
-		expect(getFileVisitDate({ lastVisitAt: 4, lastEditAt: 3, firstVisitAt: 2 } as any)).toBe(4)
-		expect(getFileVisitDate({ lastEditAt: 3, firstVisitAt: 2 } as any)).toBe(3)
-		expect(getFileVisitDate({ firstVisitAt: 2 } as any)).toBe(2)
+	it('prefers the last visit, then the edit, then the first visit', () => {
+		expect(getFileVisitDate({ lastVisitAt: 4, lastEditAt: 50, firstVisitAt: 70 } as any)).toBe(4)
+		expect(getFileVisitDate({ lastEditAt: 50, firstVisitAt: 70 } as any)).toBe(50)
+		expect(getFileVisitDate({ firstVisitAt: 70 } as any)).toBe(70)
 		// Never opened: createdAt is not a visit and must not appear here.
 		expect(getFileVisitDate({} as any)).toBeUndefined()
 		expect(getFileVisitDate(undefined)).toBeUndefined()
@@ -65,7 +65,7 @@ describe('getFileVisitDate', () => {
 })
 
 describe('getMostRecentFileId', () => {
-	it('returns the globally most recent file across all workspaces', () => {
+	it('chooses the latest visit from the unscoped file states', () => {
 		const app = createAppStub({
 			fileStates: [
 				makeState('file:a', { lastVisitAt: 100 }),

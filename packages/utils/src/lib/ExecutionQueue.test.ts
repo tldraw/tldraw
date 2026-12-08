@@ -1,3 +1,4 @@
+import { vi } from 'vitest'
 import { promiseWithResolve, sleep } from './control'
 import { ExecutionQueue } from './ExecutionQueue'
 
@@ -68,28 +69,27 @@ describe('ExecutionQueue', () => {
 		await expect(result).rejects.toThrow('oh no')
 	})
 
-	it('handles constructor with timeout', async () => {
-		const queue = new ExecutionQueue(10) // 10ms delay
-		const executionOrder: string[] = []
+	it('waits the configured interval between tasks', async () => {
+		vi.useFakeTimers()
+		try {
+			const queue = new ExecutionQueue(10)
+			const order: string[] = []
+			const first = queue.push(async () => {
+				order.push('A')
+			})
+			const second = queue.push(async () => {
+				order.push('B')
+			})
 
-		const startTime = Date.now()
-
-		// Add first task
-		queue.push(async () => {
-			executionOrder.push('A')
-		})
-
-		// Add second task
-		queue.push(async () => {
-			executionOrder.push('B')
-		})
-
-		// Wait for both tasks to complete
-		await new Promise((resolve) => setTimeout(resolve, 50))
-
-		expect(executionOrder).toEqual(['A', 'B'])
-		// Should have taken at least 10ms due to timeout delay
-		expect(Date.now() - startTime).toBeGreaterThanOrEqual(10)
+			await vi.advanceTimersByTimeAsync(9)
+			expect(order).toEqual(['A'])
+			await vi.advanceTimersByTimeAsync(1)
+			expect(order).toEqual(['A', 'B'])
+			await vi.runAllTimersAsync()
+			await Promise.all([first, second])
+		} finally {
+			vi.useRealTimers()
+		}
 	})
 
 	it('isEmpty returns correct state', async () => {
@@ -113,58 +113,21 @@ describe('ExecutionQueue', () => {
 		expect(queue.isEmpty()).toBe(true)
 	})
 
-	it('close clears pending tasks', async () => {
+	it('close lets the running task finish, discards pending tasks and accepts new work', async () => {
 		const queue = new ExecutionQueue()
-		const executionOrder: string[] = []
-		const promise = promiseWithResolve()
-
-		// Add first task that will run
-		queue.push(async () => {
-			await promise
-			executionOrder.push('A')
+		const gate = promiseWithResolve()
+		const order: string[] = []
+		const running = queue.push(async () => {
+			await gate
+			order.push('running')
 		})
-
-		// Add second task that should be cleared
-		queue.push(async () => {
-			executionOrder.push('B')
-		})
-
-		// Add third task that should be cleared
-		queue.push(async () => {
-			executionOrder.push('C')
-		})
-
-		// Close the queue - this should clear pending tasks
+		queue.push(() => order.push('pending 1'))
+		queue.push(() => order.push('pending 2'))
 		queue.close()
-
-		// Resolve the first task
-		promise.resolve(undefined)
-		await sleep(10)
-
-		// Only the first task should have executed
-		expect(executionOrder).toEqual(['A'])
-	})
-
-	it('allows adding tasks after close', async () => {
-		const queue = new ExecutionQueue()
-		const executionOrder: string[] = []
-
-		// Close the queue
-		queue.close()
-
-		// Add tasks after closing
-		queue.push(async () => {
-			executionOrder.push('A')
-		})
-
-		queue.push(async () => {
-			executionOrder.push('B')
-		})
-
-		await sleep(10)
-
-		// Tasks should still execute
-		expect(executionOrder).toEqual(['A', 'B'])
+		const next = queue.push(() => order.push('new'))
+		gate.resolve(undefined)
+		await Promise.all([running, next])
+		expect(order).toEqual(['running', 'new'])
 	})
 
 	it('handles multiple rapid push calls', async () => {
@@ -186,35 +149,5 @@ describe('ExecutionQueue', () => {
 
 		// Should execute in order
 		expect(executionOrder).toEqual([0, 1, 2, 3, 4])
-	})
-
-	it('handles close while task is running', async () => {
-		const queue = new ExecutionQueue()
-		const executionOrder: string[] = []
-		const promise = promiseWithResolve()
-
-		// Start a task that will take time
-		const runningTask = queue.push(async () => {
-			await promise
-			executionOrder.push('running')
-		})
-
-		// Add a task that will be queued
-		queue.push(async () => {
-			executionOrder.push('queued')
-		})
-
-		// Close while first task is still running
-		queue.close()
-
-		// Resolve the running task
-		promise.resolve(undefined)
-		await runningTask
-
-		// Wait a bit to ensure no other tasks run
-		await sleep(10)
-
-		// Only the running task should have executed
-		expect(executionOrder).toEqual(['running'])
 	})
 })

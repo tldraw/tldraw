@@ -130,3 +130,6 @@ todo.md
 # Yarn leftovers from before the pnpm switch
 yarn.lock
 .yarn/
+
+# Local browser benchmarks
+/.bench/

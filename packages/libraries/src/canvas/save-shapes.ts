@@ -69,7 +69,7 @@ const MAX_RENDER_SIZE = 4096
 // Exported alone, a frame draws only its contents, cropped like a slide (#5993), but a thumbnail
 // should show what gets placed: the frame, border and name. That rule only applies to a single id,
 // so the frame is passed twice (it's drawn once).
-function getThumbnailExport(
+export function getThumbnailExport(
 	editor: Editor,
 	shapeIds: TLShapeId[]
 ): TLImageExportOptions & { ids: TLShapeId[] } {
@@ -80,16 +80,18 @@ function getThumbnailExport(
 		? getFrameOutline(editor, frame)
 		: (editor.getShapesPageBounds(shapeIds) ?? undefined)
 	const longest = bounds && Math.max(bounds.w, bounds.h)
+	// Zero for shapes with no size exported without padding, which have no ratio to zoom by.
+	const padded = longest === undefined ? 0 : longest + padding * 2
 	const options: TLImageExportOptions = {
 		format: 'png',
 		background: false,
 		pixelRatio:
-			longest === undefined
+			longest === undefined || padded === 0
 				? undefined
 				: Math.min(
 						// A frame keeps its padding; anything else is trimmed down to its content.
-						THUMBNAIL_SIZE / (frame ? longest + padding * 2 : longest),
-						MAX_RENDER_SIZE / (longest + padding * 2)
+						THUMBNAIL_SIZE / (frame ? padded : longest),
+						MAX_RENDER_SIZE / padded
 					),
 	}
 	if (!frame) return { ...options, ids: shapeIds }

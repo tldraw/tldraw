@@ -190,7 +190,7 @@ name = "tldraw-multiplayer"
 workers_dev = false
 
 [env.production.vars]
-HEALTH_CHECK_DB_SIZE_THRESHOLD_GB = "10"
+HEALTH_CHECK_DB_SIZE_THRESHOLD_GB = "15"
 HEALTH_CHECK_CHANGELOG_SIZE_THRESHOLD_MB = "1024"
 HEALTH_CHECK_WAL_SIZE_THRESHOLD_MB = "2048"
 MCP_SCREENSHOT_RENDER_ORIGIN = "https://www.tldraw.com"
@@ -786,6 +786,32 @@ name = "MCP_SERVER_FEEDBACK_RATE_LIMITER"
 type = "ratelimit"
 namespace_id = "1036"
 simple = { limit = 5, period = 60 }
+
+# MCP server per-account `read_page_comments` guard. Bounds clients polling a board for comments — see
+# MCP_COMMENTS_PER_USER_RATE_LIMIT in config.ts before changing this.
+[[env.dev.unsafe.bindings]]
+name = "MCP_SERVER_COMMENTS_RATE_LIMITER"
+type = "ratelimit"
+namespace_id = "1037"
+simple = { limit = 20, period = 60 }
+
+[[env.preview.unsafe.bindings]]
+name = "MCP_SERVER_COMMENTS_RATE_LIMITER"
+type = "ratelimit"
+namespace_id = "1038"
+simple = { limit = 20, period = 60 }
+
+[[env.staging.unsafe.bindings]]
+name = "MCP_SERVER_COMMENTS_RATE_LIMITER"
+type = "ratelimit"
+namespace_id = "1039"
+simple = { limit = 20, period = 60 }
+
+[[env.production.unsafe.bindings]]
+name = "MCP_SERVER_COMMENTS_RATE_LIMITER"
+type = "ratelimit"
+namespace_id = "1040"
+simple = { limit = 20, period = 60 }
 
 #################### Queues ####################
 [[env.dev.queues.producers]]

@@ -266,7 +266,7 @@ describe('record types unknown to older clients', () => {
 	})
 })
 
-it('[MG2] the server can handle receiving v1 stuff from the client', () => {
+it('[MG2] upgrades a v1 user to v2 before storage and broadcast', () => {
 	const t = new TestInstance()
 	t.oldSocketPair.connect()
 	t.newSocketPair.connect()
@@ -280,19 +280,16 @@ it('[MG2] the server can handle receiving v1 stuff from the client', () => {
 		name: 'bob',
 		birthdate: null,
 	})
-	expect(t.server.storage.documents.get(user.id)?.state).not.toMatchObject({
-		name: 'bob',
-		age: 10,
-	})
+	expect(t.server.storage.documents.get(user.id)?.state).not.toHaveProperty('age')
 
 	expect(t.newClient.store.get(user.id as any)).toMatchObject({
 		name: 'bob',
 		birthdate: null,
 	})
-	expect(t.newClient.store.get(user.id as any)).not.toMatchObject({ name: 'bob', age: 10 })
+	expect(t.newClient.store.get(user.id as any)).not.toHaveProperty('age')
 })
 
-it('[MG1] the server can send v2 stuff to the v1 client', () => {
+it('[MG1] downgrades a v2 user for the v1 client', () => {
 	const t = new TestInstance()
 	t.oldSocketPair.connect()
 	t.newSocketPair.connect()
@@ -311,10 +308,7 @@ it('[MG1] the server can send v2 stuff to the v1 client', () => {
 		name: 'bob',
 		age: 0,
 	})
-	expect(t.oldClient.store.get(user.id as any)).not.toMatchObject({
-		name: 'bob',
-		birthdate: '2022-01-09',
-	})
+	expect(t.oldClient.store.get(user.id as any)).not.toHaveProperty('birthdate')
 })
 
 it('[RC3] the server will run schema migrations on a snapshot', () => {
@@ -1285,7 +1279,7 @@ describe('record authorizers see server-schema records', () => {
 		expect(seen[0].next).not.toHaveProperty('age')
 	})
 
-	it('a stamp applied on create survives — no migration runs after the authorizer', () => {
+	it('the server persists the birthdate stamped by the authorizer on a v1 create', () => {
 		const t = makeInstance((args: any) =>
 			args.type === 'create' ? { ...args.next, birthdate: '2001-02-03' } : args.next
 		)
@@ -1332,7 +1326,9 @@ describe('record authorizers see server-schema records', () => {
 
 	it('vetoes based on the server-schema record', () => {
 		const t = makeInstance((args: any) =>
-			args.type === 'update' && args.next.name === 'forged' ? null : args.next
+			args.type === 'update' && args.next.birthdate === null && !('age' in args.next)
+				? null
+				: args.next
 		)
 		t.oldSocketPair.connect()
 		t.newSocketPair.connect()
@@ -1342,9 +1338,22 @@ describe('record authorizers see server-schema records', () => {
 		t.newClient.store.put([user])
 		t.flush()
 
-		t.oldClient.store.update(user.id as any, (u: any) => ({ ...u, name: 'forged' }))
+		const allowed = { ...user, name: 'renamed' }
+		t.newClient.store.put([allowed])
 		t.flush()
+		expect(t.server.storage.documents.get(user.id)?.state).toEqual(allowed)
 
-		expect(t.server.storage.documents.get(user.id)?.state).toMatchObject({ name: 'bob' })
+		t.oldClient.store.update(user.id as any, (u: any) => ({ ...u, name: 'forged' }))
+		t.oldSocketPair.flushClientSentEvents()
+		t.server.flushDebouncingMessages()
+		expect(t.oldSocketPair.serverSentEventQueue).toContainEqual({
+			type: 'data',
+			data: expect.arrayContaining([
+				expect.objectContaining({ type: 'push_result', action: 'discard' }),
+			]),
+		})
+		t.flush()
+		expect(t.server.storage.documents.get(user.id)?.state).toEqual(allowed)
+		expect(t.oldClient.store.get(user.id as any)).toMatchObject({ name: 'renamed' })
 	})
 })

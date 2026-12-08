@@ -33,7 +33,12 @@ describe('parseLibraryPack', () => {
 		['an item without content', { ...pack, items: [{ id: 'a' }] }],
 		[
 			'an item whose content has no shapes',
-			{ ...pack, items: [{ id: 'a', content: { formatVersion: 1, content: {} } }] },
+			{
+				...pack,
+				items: [
+					{ id: 'a', content: { ...content, content: { ...content.content, shapes: undefined } } },
+				],
+			},
 		],
 		['a blank thumbnail', { ...pack, items: [{ id: 'a', content, thumbnail: ' ' }] }],
 		[

@@ -1,4 +1,3 @@
-import { StatusError } from 'itty-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { changeUserEmail } from './changeUserEmail'
 import { Environment } from './types'
@@ -168,6 +167,13 @@ describe('changeUserEmail', () => {
 	})
 
 	it('refuses something that is not an email', async () => {
-		await expect(changeUserEmail(env, 'user_1', 'nope')).rejects.toBeInstanceOf(StatusError)
+		await expect(changeUserEmail(env, 'user_1', 'nope')).rejects.toMatchObject({
+			status: 400,
+			message: 'Not an email address: nope',
+		})
+
+		expect(getClerkClient).not.toHaveBeenCalled()
+		expect(createPostgresConnectionPool).not.toHaveBeenCalled()
+		expect(dbUpdates).toEqual([])
 	})
 })

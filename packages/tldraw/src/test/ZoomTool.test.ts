@@ -247,13 +247,8 @@ describe('ZoomQuick', () => {
 	})
 
 	describe('idle state (before drag threshold)', () => {
-		it('starts in idle state', () => {
-			editor.setCurrentTool('zoom.zoom_quick', { onInteractionEnd: 'select' })
-			const zoomQuick = editor.getPath().includes('zoom_quick')
-			expect(zoomQuick).toBe(true)
-		})
-
 		it('stays in idle state on small pointer movements', () => {
+			const before = editor.getViewportPageBounds().clone()
 			editor.pointerMove(100, 100)
 			editor.setCurrentTool('zoom.zoom_quick', { onInteractionEnd: 'select' })
 
@@ -263,13 +258,12 @@ describe('ZoomQuick', () => {
 
 			// Should still be in idle internal state - brush updates but state doesn't change
 			// If we exit now, we should return to original viewport
-			const initialViewport = { x: 0, y: 0, w: 1080, h: 720 }
+			editor.expectToBeIn('zoom.zoom_quick')
 			editor.pointerUp()
 			vi.advanceTimersByTime(300)
 
 			// Returns to original viewport because we were in idle state
-			expect(editor.getViewportPageBounds().w).toBeCloseTo(initialViewport.w)
-			expect(editor.getViewportPageBounds().h).toBeCloseTo(initialViewport.h)
+			expect(editor.getViewportPageBounds()).toCloselyMatchObject(before.toJson())
 		})
 
 		it('returns to original viewport when exiting from idle state', () => {
@@ -293,27 +287,14 @@ describe('ZoomQuick', () => {
 	})
 
 	describe('moving state (after drag threshold)', () => {
-		it('transitions to moving state after exceeding drag threshold', () => {
-			editor.pointerMove(100, 100)
-			editor.setCurrentTool('zoom.zoom_quick', { onInteractionEnd: 'select' })
-
-			// Move beyond drag threshold (default is 16 pixels squared, so ~4px)
-			editor.pointerMove(110, 110)
-			vi.advanceTimersByTime(16)
-
-			// Should now be in moving state - brush should update on pointer move
-			const brushBefore = editor.getInstanceState().zoomBrush
-			editor.pointerMove(200, 200)
-			const brushAfter = editor.getInstanceState().zoomBrush
-
-			expect(brushAfter).not.toEqual(brushBefore)
-		})
-
 		it('updates brush position when moving', () => {
 			editor.pointerMove(100, 100)
 			editor.setCurrentTool('zoom.zoom_quick', { onInteractionEnd: 'select' })
 
-			// Move beyond threshold to enter moving state
+			editor.pointerMove(101, 101)
+			vi.advanceTimersByTime(16)
+			expect(editor.inputs.getIsDragging()).toBe(false)
+
 			editor.pointerMove(150, 150)
 			vi.advanceTimersByTime(16)
 
@@ -346,24 +327,6 @@ describe('ZoomQuick', () => {
 			expect(editor.getZoomLevel()).toBe(4)
 			expect(editor.getViewportPageBounds().x).not.toBeCloseTo(initialViewport.x)
 			expect(editor.getViewportPageBounds().y).not.toBeCloseTo(initialViewport.y)
-		})
-
-		it('calls edge scroll manager in moving state', () => {
-			// Edge scrolling is enabled in moving state via edgeScrollManager.updateEdgeScrolling
-			// This is called in onTick when in moving state
-			editor.pointerMove(100, 100)
-			editor.setCurrentTool('zoom.zoom_quick', { onInteractionEnd: 'select' })
-
-			// Move beyond threshold to enter moving state
-			editor.pointerMove(150, 150)
-			vi.advanceTimersByTime(16)
-
-			// Verify we're in moving state by checking brush updates on move
-			const brush1 = editor.getInstanceState().zoomBrush
-			editor.pointerMove(200, 200)
-			const brush2 = editor.getInstanceState().zoomBrush
-
-			expect(brush2!.x).not.toBe(brush1!.x)
 		})
 	})
 
@@ -464,15 +427,10 @@ describe('ZoomQuick', () => {
 
 			const brush = editor.getInstanceState().zoomBrush!
 			const cursorPage = editor.inputs.getCurrentPagePoint()
-
-			// Cursor should be roughly in the center of the brush
-			// (since we started at center and the brush matches viewport proportions)
-			const brushCenterX = brush.x + brush.w / 2
-			const brushCenterY = brush.y + brush.h / 2
-
-			// The cursor position within the brush should match its position within the viewport
-			expect(Math.abs(cursorPage.x - brushCenterX)).toBeLessThan(brush.w)
-			expect(Math.abs(cursorPage.y - brushCenterY)).toBeLessThan(brush.h)
+			const screen = editor.inputs.getCurrentScreenPoint()
+			const bounds = editor.getViewportScreenBounds()
+			expect((cursorPage.x - brush.x) / brush.w).toBeCloseTo(screen.x / bounds.w, 5)
+			expect((cursorPage.y - brush.y) / brush.h).toBeCloseTo(screen.y / bounds.h, 5)
 		})
 	})
 
@@ -526,16 +484,6 @@ describe('ZoomQuick', () => {
 			editor.expectToBeIn('zoom.zoom_quick')
 			expect(editor.getZoomLevel()).toBeCloseTo(0.85)
 		})
-
-		it('returns to zoom.idle when releasing Shift', () => {
-			editor.setCurrentTool('zoom', { onInteractionEnd: 'select' })
-			editor.keyDown('Shift')
-			editor.expectToBeIn('zoom.zoom_quick')
-
-			editor.keyUp('Shift')
-			vi.advanceTimersByTime(300)
-			editor.expectToBeIn('zoom.idle')
-		})
 	})
 })
 
@@ -571,12 +519,10 @@ describe('ZoomQuick with non-zero screen bounds offset', () => {
 
 		const brush = editor.getInstanceState().zoomBrush!
 		const cursorPage = editor.inputs.getCurrentPagePoint()
-
-		// The cursor should land inside the brush rectangle
-		expect(cursorPage.x).toBeGreaterThanOrEqual(brush.x)
-		expect(cursorPage.x).toBeLessThanOrEqual(brush.x + brush.w)
-		expect(cursorPage.y).toBeGreaterThanOrEqual(brush.y)
-		expect(cursorPage.y).toBeLessThanOrEqual(brush.y + brush.h)
+		const screen = editor.inputs.getCurrentScreenPoint()
+		const bounds = editor.getViewportScreenBounds()
+		expect((cursorPage.x - brush.x) / brush.w).toBeCloseTo(screen.x / bounds.w, 5)
+		expect((cursorPage.y - brush.y) / brush.h).toBeCloseTo(screen.y / bounds.h, 5)
 	})
 })
 

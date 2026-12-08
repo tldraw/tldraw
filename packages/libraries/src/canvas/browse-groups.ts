@@ -27,72 +27,58 @@ export interface BrowseHostGroup {
 }
 
 export interface BrowseSections {
-	/** What the document already has added, by name. */
-	thisFile: BrowseListedLibrary[]
-	/** The source's libraries available to add, a group per owner. */
+	/**
+	 * The source's libraries, added to the document or available to add, a group per owner. The
+	 * default owner's group is listed even with none, to say so.
+	 */
 	owners: BrowseOwnerGroup[]
-	/** The host's groups, with only the entries not yet added. */
+	/** The host's groups, with their entries whether added or not. */
 	hosts: BrowseHostGroup[]
 }
 
 /**
- * The libraries to browse, by whether the document has them: first those it has added, from the
- * source and the host alike, then the source's libraries available to add, a group per owner, then
- * the host's groups' entries not yet added. Only top-level libraries are listed, as only they are
- * added. A host entry added as one of the source's libraries is listed once, as that library, so
- * it has the library's own actions; one whose library the source doesn't list is listed as the
- * entry. The user's default isn't listed: it's shown in every document, never added or removed.
- * The default owner's group comes first, then the others in the owners' order, then libraries
- * without a known owner. Empty groups are left out, and so are the source's libraries for a source
- * without `getAvailableLibraries`.
+ * The libraries to browse, each in the group it belongs to whether or not the document has it:
+ * the source's libraries by owner, then the host's groups. Only top-level libraries are listed, as
+ * only they are added. A host entry added as one of the source's libraries is listed once, in the
+ * entry's place, as that library, so it has the library's own actions; one whose library the
+ * source doesn't list is listed as the entry. The user's default isn't listed: it's shown in every
+ * document, never added or removed, and neither are libraries housed in the document. The default
+ * owner's group comes first, then the others in the owners' order, then libraries without a known
+ * owner, each by name. Empty groups are left out, but for the default owner's, and so are the
+ * source's libraries for a source without `getAvailableLibraries`.
  */
 export function getBrowseSections(
 	source: LibrarySource,
 	hostGroups: LibraryBrowseGroup[] = []
 ): BrowseSections {
 	const shown = source.getLibraries()
-	const addedEntries: BrowseListedLibrary[] = hostGroups.flatMap((group) =>
-		group.entries.flatMap((entry): BrowseListedLibrary[] => {
-			if (!entry.added) return []
-			const library = shown.find((l) => l.id === entry.libraryId)
-			return [library ? { kind: 'source', library, entryId: entry.id } : { kind: 'host', entry }]
-		})
-	)
 	const listedAsEntry = new Set(
 		hostGroups.flatMap((group) => group.entries.map((entry) => entry.added && entry.libraryId))
 	)
-	const addedLibraries = source.getAvailableLibraries
+	const added = source.getAvailableLibraries
 		? shown.filter(
 				(library) =>
 					library.parentId === undefined &&
 					!listedAsEntry.has(library.id) &&
-					source.getLibraryPlacement !== undefined &&
-					source.getLibraryPlacement(library.id) === 'added'
+					isAddedToDocument(source, library.id)
 			)
 		: []
-	const thisFile: BrowseListedLibrary[] = [
-		...addedLibraries.map((library) => ({ kind: 'source' as const, library })),
-		...addedEntries,
-	].sort((a, b) => nameOf(a).localeCompare(nameOf(b)))
 	return {
-		thisFile,
-		owners: getOwnerGroups(source),
+		owners: getOwnerGroups(source, added),
 		hosts: hostGroups.flatMap((group) => {
-			const libraries = group.entries
-				.filter((entry) => !entry.added)
-				.map((entry) => ({ kind: 'host' as const, entry }))
+			const libraries = group.entries.map((entry): BrowseListedLibrary => {
+				const library = entry.added ? shown.find((l) => l.id === entry.libraryId) : undefined
+				return library ? { kind: 'source', library, entryId: entry.id } : { kind: 'host', entry }
+			})
 			return libraries.length === 0 ? [] : [{ id: group.id, label: group.label, libraries }]
 		}),
 	}
 }
 
-const nameOf = (listed: BrowseListedLibrary) =>
-	listed.kind === 'source' ? listed.library.name : listed.entry.name
-
-function getOwnerGroups(source: LibrarySource): BrowseOwnerGroup[] {
+function getOwnerGroups(source: LibrarySource, added: TLLibrary[]): BrowseOwnerGroup[] {
 	if (!source.getAvailableLibraries) return []
 	const owners = source.getLibraryOwners ? source.getLibraryOwners() : []
-	const defaultOwnerId = getDefaultOwnerId(source)
+	const defaultOwnerId = getDefaultOwnerId(source) ?? owners[0]?.id
 	const groups = new Map<string | undefined, BrowseOwnerGroup>()
 	const ordered = [
 		...owners.filter((owner) => owner.id === defaultOwnerId),
@@ -101,7 +87,8 @@ function getOwnerGroups(source: LibrarySource): BrowseOwnerGroup[] {
 	for (const owner of ordered) {
 		groups.set(owner.id, { ownerId: owner.id, ownerName: owner.name, libraries: [] })
 	}
-	for (const library of source.getAvailableLibraries()) {
+	if (owners.length === 0) groups.set(undefined, { libraries: [] })
+	for (const library of [...source.getAvailableLibraries(), ...added]) {
 		if (library.parentId !== undefined) continue
 		const key =
 			library.ownerId !== undefined && groups.has(library.ownerId) ? library.ownerId : undefined
@@ -112,14 +99,15 @@ function getOwnerGroups(source: LibrarySource): BrowseOwnerGroup[] {
 		}
 		group.libraries.push(library)
 	}
+	const [first] = groups.values()
 	return [...groups.values()].flatMap((group) =>
-		group.libraries.length === 0
+		group.libraries.length === 0 && group !== first
 			? []
 			: [{ ...group, libraries: group.libraries.sort((a, b) => a.name.localeCompare(b.name)) }]
 	)
 }
 
-/** Whether the document has the source's library added, as listed under "In this file". */
+/** Whether the document has the source's library added. */
 export function isAddedToDocument(source: LibrarySource, libraryId: TLLibrary['id']) {
 	return (
 		source.getLibraryPlacement !== undefined && source.getLibraryPlacement(libraryId) === 'added'
@@ -128,7 +116,6 @@ export function isAddedToDocument(source: LibrarySource, libraryId: TLLibrary['i
 
 type Listed = BrowseListedLibrary & { key: string; slot: string }
 
-const THIS_FILE = 'this-file'
 const ownerSlot = (ownerId: string | undefined) => `owner:${ownerId ?? ''}`
 const hostSlot = (groupId: string) => `host:${groupId}`
 
@@ -147,7 +134,6 @@ function listAll(sections: BrowseSections): Listed[] {
 		slot,
 	})
 	return [
-		...sections.thisFile.map(inSlot(THIS_FILE)),
 		...sections.owners.flatMap((group) =>
 			group.libraries.map((library) =>
 				inSlot(ownerSlot(group.ownerId))({ kind: 'source', library })
@@ -158,11 +144,12 @@ function listAll(sections: BrowseSections): Listed[] {
 }
 
 /**
- * `next`, with each library where `shown` lists it and in the same order: one added or removed
- * while Browse is open stays in its group rather than moving between "In this file" and the rest.
- * A host's entry added as one of the source's libraries takes the entry's place, and the entry
- * takes the library's place again once the library is gone. Libraries `shown` doesn't list go
- * where `next` puts them, after those it does; ones `next` doesn't list are left out.
+ * `next`, with each library where `shown` lists it and in the same order, so nothing moves while
+ * Browse is open. A host's entry added as one of the source's libraries takes the entry's place,
+ * and the entry takes the library's place again once the library is gone; a copy listed among the
+ * owner's libraries for a moment before it's added doesn't stay there. Libraries `shown` doesn't
+ * list go where `next` puts them, after those it does; ones `next` doesn't list are left out, and
+ * so are groups left empty, but for those `next` lists empty.
  */
 export function keepBrowsePlacement(
 	shown: BrowseSections | undefined,
@@ -207,13 +194,17 @@ export function keepBrowsePlacement(
 	const hostGroups = [...next.hosts, ...shown.hosts]
 		.filter((group, i, all) => all.findIndex((g) => g.id === group.id) === i)
 		.sort((a, b) => hostOrder.indexOf(a.id) - hostOrder.indexOf(b.id))
+	const listedEmpty = new Set(
+		next.owners.filter((group) => group.libraries.length === 0).map((group) => group.ownerId)
+	)
 	return {
-		thisFile: inSlot(THIS_FILE).map(unslot),
 		owners: ownerGroups.flatMap((group) => {
 			const libraries = inSlot(ownerSlot(group.ownerId)).flatMap((listed) =>
 				listed.kind === 'source' ? [listed.library] : []
 			)
-			return libraries.length === 0 ? [] : [{ ...group, libraries }]
+			return libraries.length === 0 && !listedEmpty.has(group.ownerId)
+				? []
+				: [{ ...group, libraries }]
 		}),
 		hosts: hostGroups.flatMap((group) => {
 			const libraries = inSlot(hostSlot(group.id)).map(unslot)

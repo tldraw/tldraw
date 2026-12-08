@@ -1,0 +1,2 @@
+ALTER TABLE public."user"
+ADD COLUMN "showTooltips" BOOLEAN DEFAULT NULL;

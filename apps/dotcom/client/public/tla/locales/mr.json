@@ -242,6 +242,9 @@
   "4d1c8263ba": {
     "translation": "रीलोड करा"
   },
+  "4ef134d6f6": {
+    "translation": "वर्कस्पेस लायब्ररी नाहीत"
+  },
   "5097d89907": {
     "translation": "असमर्थित आकृती, त्याऐवजी SVG तयार केले जाईल."
   },
@@ -348,7 +351,7 @@
     "translation": "नवीन फाईल"
   },
   "68240daa8f": {
-    "translation": "<name>{a}</name>, <name>{b}</name> आणि {count, plural, one {# other} other {# others}} यांनी प्रतिक्रिया दिली."
+    "translation": "<name>{a}</name>, <name>{b}</name> आणि {count, plural, one {इतर # व्यक्ती} other {इतर # जण}} यांनी प्रतिक्रिया दिली"
   },
   "6832ac5936": {
     "translation": "तुमचा ईमेल पत्ता प्रविष्ट करा"
@@ -492,7 +495,7 @@
     "translation": "तुम्ही आधीच या वर्कस्पेसचे सदस्य आहात"
   },
   "887479cb61": {
-    "translation": "<name>{author}</name> आणि {count, plural, one {# other} other {# others}} यांनी प्रतिक्रिया दिली"
+    "translation": "<name>{author}</name> आणि {count, plural, one {इतर # व्यक्ती} other {इतर # जण}} यांनी प्रतिक्रिया दिली"
   },
   "88bf6ab42c": {
     "translation": "या आमंत्रण लिंकची मुदत संपली आहे"

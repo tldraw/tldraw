@@ -242,6 +242,9 @@
   "4d1c8263ba": {
     "translation": "మళ్లీ లోడ్ చేయండి"
   },
+  "4ef134d6f6": {
+    "translation": "వర్క్‌స్పేస్ లైబ్రరీలు లేవు"
+  },
   "5097d89907": {
     "translation": "మద్దతు లేని రేఖాచిత్రం, బదులుగా SVGని రూపొందిస్తుంది"
   },
@@ -348,7 +351,7 @@
     "translation": "కొత్త ఫైల్"
   },
   "68240daa8f": {
-    "translation": "<name>{a}</name>, <name>{b}</name> మరియు {count, plural, one {# other} other {# others}} స్పందించారు"
+    "translation": "<name>{a}</name>, <name>{b}</name> మరియు {count, plural, one {మరో # వ్యక్తి} other {మరో # మంది}} ప్రతిస్పందించారు"
   },
   "6832ac5936": {
     "translation": "మీ ఇమెయిల్ చిరునామాను నమోదు చేయండి"
@@ -384,7 +387,7 @@
     "translation": "tldraw కోసం ఏదైనా బగ్, సమస్య లేదా ఆలోచన ఉందా? మాకు తెలియజేయండి!"
   },
   "73ab799383": {
-    "translation": "ఈ tldra సంస్కరణకు ఇకపై మద్దతు లేదు."
+    "translation": "tldraw యొక్క ఈ వెర్షన్‌కు ఇకపై మద్దతు లేదు."
   },
   "7408cf0d7b": {
     "translation": "దయచేసి పేజీని మళ్లీ లోడ్ చేయండి"
@@ -492,7 +495,7 @@
     "translation": "మీరు ఇప్పటికే ఈ కార్యస్థలంలో సభ్యులుగా ఉన్నారు"
   },
   "887479cb61": {
-    "translation": "<name>{author}</name> మరియు {count, plural, one {# other} other {# others}} స్పందించారు"
+    "translation": "<name>{author}</name> మరియు {count, plural, one {మరో # వ్యక్తి} other {మరో # మంది}} ప్రతిస్పందించారు"
   },
   "88bf6ab42c": {
     "translation": "ఈ ఆహ్వాన లింక్ గడువు ముగిసింది"
@@ -832,7 +835,7 @@
     "translation": "మీ శోధనకు సరిపోలే ఫైళ్లు ఏవీ లేవు."
   },
   "ed75712b0e": {
-    "translation": "నకిలీ"
+    "translation": "డూప్లికేట్ చేయండి"
   },
   "ede55d955f": {
     "translation": "మరింత తెలుసుకోవడానికి మా <a>కుకీ పాలసీ</a> చదవండి."

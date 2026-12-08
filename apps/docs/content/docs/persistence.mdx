@@ -13,11 +13,13 @@ keywords:
   - localstorage
 ---
 
-Persistence means storing the editor's state to a database and restoring it later. The simplest option is the `persistenceKey` prop, which saves to the browser automatically. Snapshots and the `store` prop give you more control, and migrations bring old data up to date.
+Persistence means saving the editor's state so you can restore it later. By default, a drawing lasts until you close or reload the page.
+
+The simplest way to save a drawing is to pass a `persistenceKey` to `Tldraw`. If you want to use your own storage, you can save and load snapshots.
 
 ## Local persistence
 
-The simplest approach is the `persistenceKey` prop. This automatically saves the document and any uploaded [assets](/docs/assets) to IndexedDB and syncs across browser tabs:
+Use a different key for each document. With the default asset store, tldraw saves the document and any uploaded [assets](/docs/assets) to IndexedDB.
 
 ```tsx
 import { Tldraw } from 'tldraw'
@@ -32,7 +34,7 @@ export default function App() {
 }
 ```
 
-Each unique key represents a separate document. Two editors with the same key share the same document and stay synchronized.
+Tabs on the same origin in the same browser profile share changes when they use the same key. Each tab keeps its own camera and selection.
 
 ## Snapshots
 
@@ -42,25 +44,29 @@ For custom storage backends, use [getSnapshot](?) and [loadSnapshot](?) to save 
 import { getSnapshot, loadSnapshot } from 'tldraw'
 
 // Save
-const { document, session } = getSnapshot(editor.store)
-await saveToDatabase(document)
+const snapshot = getSnapshot(editor.store)
+await saveToDatabase(snapshot.document)
 
 // Load
 const saved = await loadFromDatabase()
 loadSnapshot(editor.store, { document: saved })
 ```
 
-The snapshot has two parts: `document` (shapes, pages, bindings) which you typically save to a server, and `session` (camera, selection, UI state) which you keep per-user locally. Loading a snapshot replaces the current document.
+A snapshot separates shared data from the user's view.
+
+- `document` contains pages, shapes, bindings, and asset records. Loading it replaces the current document. If your asset records point to files in IndexedDB or on a server, you need to keep those files available separately.
+- `session` contains the camera, selection, and other local state. Save it per user if you want to restore their view. Pass `{ session }` to `loadSnapshot` to restore just that view.
 
 To load a snapshot once on startup, pass it to the `snapshot` prop of `<Tldraw>` instead. See [Persistence](/sdk-features/persistence) for complete coverage of snapshots, async loading with [TLStoreWithStatus](?), and auto-save patterns.
 
 ## The store
 
-The editor's [store](/sdk-features/store) is a reactive database that holds all records. You can create a standalone store with [createTLStore](?), load data into it, and pass it to the editor:
+If your app owns the [store](/sdk-features/store), create it once with [createTLStore](?) and pass it to `<Tldraw>`. Your app is then responsible for saving changes. This example reads an existing snapshot on startup. See the [local storage example](/examples/data/assets/local-storage) for autosave.
 
 ```tsx
 import { useState } from 'react'
 import { createTLStore, loadSnapshot, Tldraw } from 'tldraw'
+import 'tldraw/tldraw.css'
 
 export default function App() {
 	const [store] = useState(() => {
@@ -72,7 +78,11 @@ export default function App() {
 		return store
 	})
 
-	return <Tldraw store={store} />
+	return (
+		<div style={{ position: 'fixed', inset: 0 }}>
+			<Tldraw store={store} />
+		</div>
+	)
 }
 ```
 
@@ -85,14 +95,19 @@ For real-time collaboration, use the `@tldraw/sync` package and its [useSyncDemo
 ```tsx
 import { useSyncDemo } from '@tldraw/sync'
 import { Tldraw } from 'tldraw'
+import 'tldraw/tldraw.css'
 
 export default function App() {
 	const store = useSyncDemo({ roomId: 'my-room-id' })
-	return <Tldraw store={store} />
+	return (
+		<div style={{ position: 'fixed', inset: 0 }}>
+			<Tldraw store={store} />
+		</div>
+	)
 }
 ```
 
-See [Collaboration](/sdk-features/collaboration) for production setup, custom presence, authentication, and building custom sync solutions.
+Demo rooms are public and temporary. Use test data and choose a unique room ID. For production, [host a sync server](/docs/sync) or [connect your own backend](/sdk-features/collaboration).
 
 ## Migrations
 

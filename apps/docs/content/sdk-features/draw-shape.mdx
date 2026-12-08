@@ -18,7 +18,7 @@ status: published
 date: 1/31/2026
 ---
 
-The draw shape captures freehand strokes and straight line segments. The draw tool produces pressure-sensitive strokes from pens and styluses, snaps straight lines to 15° angles when you hold Shift, and closes shapes automatically when a stroke ends near its start. Its keyboard shortcuts are D, B, and X, and holding Ctrl (or Cmd) while pressing down switches temporarily to the eraser.
+The draw shape captures freehand strokes and straight line segments. The draw tool produces pressure-sensitive strokes from pens and styluses, snaps straight lines to 15° angles when you hold Shift, and closes shapes automatically when a stroke ends near its start. Its keyboard shortcuts are D, B, and X, and holding Ctrl (Cmd on Mac) without Shift when you press down switches temporarily to the eraser.
 
 ## Drawing modes
 
@@ -39,7 +39,9 @@ The stroke appearance depends on the dash style. The `draw` style uses the freeh
 
 ### Straight line mode
 
-Hold Shift while drawing to create straight line segments. The line snaps to 15° angle increments (24 divisions of a full circle) relative to the previous point, which covers horizontal and vertical lines, 45° diagonals, and the 30° and 60° angles used in isometric drawings. Hold Ctrl to disable angle snapping temporarily.
+Hold Shift while drawing to create straight line segments. The line snaps to 15° angle increments (24 divisions of a full circle) relative to the previous point, which covers horizontal and vertical lines, 45° diagonals, and the 30° and 60° angles used in isometric drawings.
+
+While holding Shift, add Ctrl (Cmd on Mac) to turn off angle snapping. If you hold Ctrl or Cmd without Shift when you start a stroke, you erase instead.
 
 Release Shift to continue with freehand drawing from the current endpoint. The transition creates a smooth connection between the straight segment and the freehand stroke.
 
@@ -47,7 +49,7 @@ Release Shift to continue with freehand drawing from the current endpoint. The t
 
 If you've already drawn a stroke and want to continue from it, hold Shift and click to connect. The draw tool creates a straight line segment from the previous stroke's endpoint to your click position. Continue holding Shift and drag to extend with more straight segments, or release Shift to switch to freehand.
 
-This connect-the-dots behavior only activates when you Shift+click after completing a previous stroke with the same draw tool session. It won't connect across different shapes or after switching tools.
+This works only if your last stroke is on the current page and you haven't switched tools since drawing it.
 
 ## Pen and stylus support
 
@@ -71,7 +73,7 @@ The shape closes when:
 - The path length exceeds 4× the scaled stroke width
 - The endpoint is within a small distance of the starting point (roughly the stroke width plus a margin, boosted at low zoom levels)
 
-When a shape closes, the shape sets `isClosed` to true and fills according to its fill style. Highlight shapes don't support closing.
+When the stroke closes, the tool sets `isClosed` to true and applies the shape's fill style. Highlight shapes don't support closing.
 
 ## Line snapping
 
@@ -121,9 +123,9 @@ Each segment has a `type` of `'free'` or `'straight'`, a `path` containing the e
 
 Configure [DrawShapeUtil](?) to adjust behavior:
 
-| Option              | Type     | Default | Description                                              |
-| ------------------- | -------- | ------- | -------------------------------------------------------- |
-| `maxPointsPerShape` | `number` | `600`   | Maximum points before automatically starting a new shape |
+| Option              | Type     | Default | Description                                                     |
+| ------------------- | -------- | ------- | --------------------------------------------------------------- |
+| `maxPointsPerShape` | `number` | `600`   | Maximum points per freehand segment before starting a new shape |
 
 ```tsx
 import { DrawShapeUtil } from 'tldraw'
@@ -133,7 +135,7 @@ const ConfiguredDrawUtil = DrawShapeUtil.configure({
 })
 ```
 
-When a stroke exceeds the maximum point count, the draw tool completes the current shape and creates a new one at the current position. This prevents performance issues with very long strokes.
+When a freehand segment exceeds the maximum point count, the draw tool completes the current shape and creates a new one at the current position. This prevents performance issues with very long strokes.
 
 ## Creating draw shapes programmatically
 
@@ -175,13 +177,18 @@ editor.createShape({
 })
 ```
 
-[b64Vecs](?)`.encodePoints` converts an array of point objects to the delta-encoded base64 format; pass `2` as the second argument to store x and y only. Use `b64Vecs.decodePoints(segment.path, segment.dim)` to read points back.
+Use [b64Vecs](?) to encode and decode points. To omit pressure, set both the encoder's second argument and the segment's `dim` to `2`. Otherwise the decoder expects three values per point.
+
+```ts
+const segment = { type: 'free', dim: 2, path: b64Vecs.encodePoints(points, 2) } as const
+const decoded = b64Vecs.decodePoints(segment.path, segment.dim)
+```
 
 ## Stroke rendering
 
 The draw shape uses a freehand stroke algorithm to render organic-looking lines. Streamlining reduces jitter by interpolating each new point toward the previous one, smoothing rounds the outline, and thinning varies stroke width by velocity (for mouse) or pressure (for pen).
 
-When `dash` is set to `'draw'`, the shape renders using the full freehand algorithm. Other dash styles use simpler uniform-width strokes with the appropriate dash pattern.
+When `dash` is set to `'draw'`, the shape renders using the full freehand algorithm. The `solid`, `dashed`, and `dotted` styles use uniform-width strokes. Set `dash` to `'none'` to hide the stroke and show only the fill.
 
 At low zoom levels, the shape switches to solid rendering for performance. This happens when the zoom level is below 50% and also below a threshold based on the scaled stroke width.
 

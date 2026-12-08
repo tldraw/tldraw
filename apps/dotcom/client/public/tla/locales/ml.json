@@ -242,6 +242,9 @@
   "4d1c8263ba": {
     "translation": "വീണ്ടും ലോഡുചെയ്യുക"
   },
+  "4ef134d6f6": {
+    "translation": "വർക്ക്‌സ്‌പേസ് ലൈബ്രറികളില്ല"
+  },
   "5097d89907": {
     "translation": "പിന്തുണയ്ക്കാത്ത ഡയഗ്രം, പകരം SVG സൃഷ്ടിക്കും."
   },
@@ -348,7 +351,7 @@
     "translation": "പുതിയ ഫയൽ"
   },
   "68240daa8f": {
-    "translation": "<name>{a}</name>, <name>{b}</name>, {count, plural, one {# other} other {# others}} എന്നിവ പ്രതികരിച്ചു"
+    "translation": "<name>{a}</name>, <name>{b}</name>, {count, plural, one {മറ്റ് # ആൾ} other {മറ്റ് # പേർ}} എന്നിവർ പ്രതികരിച്ചു"
   },
   "6832ac5936": {
     "translation": "നിങ്ങളുടെ ഇമെയിൽ വിലാസം നൽകുക"
@@ -384,7 +387,7 @@
     "translation": "tldraw-യിൽ എന്തെങ്കിലും ബഗ്, പ്രശ്നം അല്ലെങ്കിൽ ആശയം ഉണ്ടോ? ഞങ്ങളെ അറിയിക്കൂ!"
   },
   "73ab799383": {
-    "translation": "tldra-യുടെ ഈ പതിപ്പ് ഇനി പിന്തുണയ്‌ക്കില്ല."
+    "translation": "tldraw-ന്റെ ഈ പതിപ്പിന് ഇനി പിന്തുണയില്ല."
   },
   "7408cf0d7b": {
     "translation": "പേജ് വീണ്ടും ലോഡുചെയ്യുക"
@@ -492,7 +495,7 @@
     "translation": "നിങ്ങൾ ഇതിനകം തന്നെ ഈ വർക്ക്‌സ്‌പെയ്‌സിലെ അംഗമാണ്."
   },
   "887479cb61": {
-    "translation": "<name>{author}</name> ഉം {count, plural, one {# other} other {# others}} ഉം പ്രതികരിച്ചു"
+    "translation": "<name>{author}</name>, {count, plural, one {മറ്റ് # ആൾ} other {മറ്റ് # പേർ}} എന്നിവർ പ്രതികരിച്ചു"
   },
   "88bf6ab42c": {
     "translation": "ഈ ക്ഷണ ലിങ്കിന്റെ കാലാവധി കഴിഞ്ഞു"
@@ -784,7 +787,7 @@
     "translation": "ഉള്ളടക്കം കാണാൻ ഇവിടെ പോകുക"
   },
   "dbbebf3c03": {
-    "translation": "ക്ഷണിക്കുക മാത്രം"
+    "translation": "ക്ഷണിക്കപ്പെട്ടവർക്ക് മാത്രം"
   },
   "dbf9b24193": {
     "translation": "വർക്ക്‌സ്‌പെയ്‌സ് വിടുക"

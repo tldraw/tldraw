@@ -20,7 +20,7 @@ accuracy: 10
 notes: ''
 ---
 
-In tldraw, persistence means storing the editor's state to a database and restoring it later. The SDK provides several approaches: automatic local persistence with a single prop, manual snapshots for custom storage backends, and a migration system for handling schema changes.
+In tldraw, persistence means saving the editor's state and restoring it later. You can save a drawing in the browser automatically or use snapshots to store it in your own database. [Migrations](#Migrations) bring older drawings up to date when the schema changes.
 
 ## The persistenceKey prop
 
@@ -39,20 +39,13 @@ export default function App() {
 }
 ```
 
-With this prop, the editor saves to IndexedDB whenever it changes and loads from IndexedDB on mount. It also stores assets alongside the document and keeps tabs with the same key in sync. Under the hood this is the internal `useLocalStore` hook.
+With this prop, the editor loads the document from IndexedDB on mount and saves changes automatically. The default asset store saves uploaded files alongside the document.
 
-Each persistence key represents a separate document:
-
-```tsx
-<Tldraw persistenceKey="document-a" />
-<Tldraw persistenceKey="document-b" />
-```
-
-Two editors with the same key share the same document and stay in sync. Each editor still maintains its own session state (camera position, selection, current page), saved per tab under the `sessionId` prop, which defaults to a unique id for the tab.
+Use a different key for each document. Tabs on the same origin in the same browser profile stay in sync when they use the same key. Each tab keeps its own camera, selection, and current page. The `sessionId` prop identifies this session and defaults to a unique ID for the tab.
 
 ## Snapshots
 
-For custom storage backends, use snapshots to save and load editor state. A snapshot is a JSON-serializable object containing the full document.
+For custom storage backends, use snapshots to save and load editor state. A snapshot contains JSON records, including asset metadata and URLs. If those URLs point to files in IndexedDB or on a server, store the files separately so you can still resolve them when you load the snapshot.
 
 ### Getting a snapshot
 
@@ -91,8 +84,8 @@ Call [loadSnapshot](?) (or [Editor#loadSnapshot](?)) to restore state into an ex
 ```ts
 import { loadSnapshot } from 'tldraw'
 
-const saved = JSON.parse(localStorage.getItem('my-drawing'))
-loadSnapshot(editor.store, saved)
+const saved = localStorage.getItem('my-drawing')
+if (saved) loadSnapshot(editor.store, JSON.parse(saved))
 ```
 
 You can load document and session separately:
@@ -103,13 +96,13 @@ const document = await fetchFromServer(documentId)
 loadSnapshot(editor.store, { document })
 
 // Optionally load session from local storage
-const session = JSON.parse(localStorage.getItem(`session-${documentId}`))
-if (session) {
-	loadSnapshot(editor.store, { session })
+const savedSession = localStorage.getItem(`session-${documentId}`)
+if (savedSession) {
+	loadSnapshot(editor.store, { session: JSON.parse(savedSession) })
 }
 ```
 
-Loading a `document` on its own preserves the editor's current session state. Pass `{ forceOverwriteSessionState: true }` as a third argument to replace it with the snapshot's session instead.
+Loading just `document` keeps the current session where possible. Include `session` to restore the saved page, cameras, and selections. By default, settings such as grid and debug mode keep their current values. To restore those settings too, pass `{ forceOverwriteSessionState: true }` as the third argument to `loadSnapshot`.
 
 ### Initial state
 
@@ -200,7 +193,7 @@ export default function App() {
 				const store = createTLStore()
 				loadSnapshot(store, snapshot)
 
-				setStoreWithStatus({ status: 'synced-local', store })
+				setStoreWithStatus({ status: 'not-synced', store })
 			} catch (error) {
 				if (cancelled) return
 				setStoreWithStatus({ status: 'error', error: error as Error })
@@ -272,18 +265,22 @@ editor.store.listen(handleChanges, { source: 'all', scope: 'document' })
 
 ### Throttled auto-save
 
-Here's a pattern for auto-saving with throttling (`lodash` isn't a tldraw dependency, so bring your own throttle):
+Use `throttle` from `tldraw` to save at most once every 500 milliseconds. Call `cleanup` to stop listening and flush any pending save.
 
 ```ts
-import { throttle } from 'lodash'
-import { getSnapshot } from 'tldraw'
+import { getSnapshot, throttle } from 'tldraw'
 
 const saveToStorage = throttle(() => {
 	const snapshot = getSnapshot(editor.store)
 	localStorage.setItem('my-drawing', JSON.stringify(snapshot))
 }, 500)
 
-const cleanup = editor.store.listen(saveToStorage)
+const unsubscribe = editor.store.listen(saveToStorage)
+
+function cleanup() {
+	unsubscribe()
+	saveToStorage.flush()
+}
 ```
 
 ## Remote changes

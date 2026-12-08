@@ -5,7 +5,7 @@ status: published
 author: tldraw
 date: 9/16/2024
 order: 4
-description: The Agent Starter Kit demonstrates how to build an AI agent that can interpret and manipulate the [tldraw canvas](https://github.com/tldraw/tldraw). It features a chat panel on the righthand side of the screen where the user can communicate with the agent, add context and see chat history. It works as a foundation to create diagram generators, drawing assistants, or visual AI applications.
+description: The agent starter kit gives you a chat panel alongside the canvas. You can attach shapes to a prompt, watch the agent draw, and look back through the conversation.
 embed: agent
 githubLink: https://github.com/tldraw/tldraw/tree/main/templates/agent
 keywords:
@@ -13,13 +13,9 @@ keywords:
   - agent
   - artificial intelligence
   - automation
-readability: 7
-voice: 6
-completeness: 9
-accuracy: 9
 ---
 
-To build with an agent starter kit, run this command in your terminal:
+## Getting started
 
 ```bash
 npm create tldraw@latest -- --template agent
@@ -33,15 +29,17 @@ GOOGLE_API_KEY=<your key>
 OPENAI_API_KEY=<your key>
 ```
 
-We recommend Anthropic for best results. Get an API key from the [Anthropic dashboard](https://console.anthropic.com/settings/keys).
+The default model uses Anthropic. Get a key from the [Anthropic dashboard](https://console.anthropic.com/settings/keys), or select a model that matches the provider key you supplied.
 
 To use one [OpenRouter](https://openrouter.ai) key for every model instead, set `OPENROUTER_API_KEY`. The provider keys are then not used.
+
+In the project directory, run `npm install` and `npm run dev`. Open the local URL printed in your terminal.
 
 ---
 
 ## Use cases
 
-Use the agent starter kit to build visual AI assistants that read and modify drawings, diagram generators that turn text descriptions into flowcharts or architecture diagrams, and tools that convert hand-drawn sketches into structured digital content.
+Try asking the agent to draw a flowchart. Select a few shapes, then ask it to label or rearrange them. You can also attach a sketch and ask the agent to redraw it with editable shapes.
 
 ## How it works
 
@@ -55,7 +53,7 @@ With its default configuration, the agent can perform the following actions:
 - Write out its thinking and send messages to the user.
 - Keep track of its task by writing and updating a todo list.
 - Move its viewport to look at different parts of the canvas.
-- Count shapes matching a given expression.
+- Count the shapes on the current page.
 - Schedule further work and reviews to be carried out in follow-up requests.
 - Call external APIs.
 
@@ -63,64 +61,37 @@ With its default configuration, the agent can perform the following actions:
 
 ![Flowchart showing how user input is processed by an agent, which gathers a canvas screenshot, analyzes shapes, and builds context. These feed into an AI model, which performs further shape analysis, updates the canvas, and produces results that go back to the user as feedback.](/images/starter-kits/chart-agent.png)
 
-### 1. User input
+The browser gathers context, the Worker calls the model, and the browser applies the resulting actions to the editor. The agent can look at a different area of the canvas while the user keeps working.
 
-To make decisions on what to do, the agent gathers information from various sources:
+1. **Gather context.** Each `PromptPartUtil` collects one part of the request. The default mode includes the user's message and selection, recent edits, chat history, and any shapes or areas the user attached. It also includes a screenshot of the agent's viewport, shape data, and a summary of shapes outside that view.
+2. **Call the model.** The Worker turns the prompt parts into messages and tells the model which actions are available in the current mode.
+3. **Apply actions.** The Worker turns the model's text and tool calls into a stream of actions. The browser routes each action to an `AgentActionUtil`. The agent can show text as it arrives, but waits for the complete call before deleting a shape.
+4. **Check the result.** After a tool call, the browser sends the result and an updated view of the canvas back to the model. The loop ends when the model replies without calling a tool and there's no more work scheduled.
 
-- The user's message.
-- The user's current selection of shapes.
-- What the user can currently see on their screen.
-- Any additional context the user has provided, such as specific shapes or a particular position or area on the canvas.
-- Actions the user has recently taken.
-- A screenshot of the agent's current view of the canvas.
-- A simplified format of all shapes within the agent's viewport.
-- Information about clusters of shapes outside the agent's viewport.
-- The history of the current session, including the user's messages and all of the agent's actions.
-- Lints identifying potential issues with shapes on the canvas.
-
-### 2. Visual context system: Canvas understanding
-
-The agent captures both visual screenshots and structured shape data from the canvas. This dual approach means the model understands both the visual layout and the underlying data structure, including spatial relationships between shapes.
-
-The agent's "eyes" are defined by `PromptPartUtil` classes that gather different types of context, from user messages and canvas screenshots to shape data and interaction history.
-
-### 3. Action system: Canvas manipulation
-
-The agent performs canvas operations through a modular action system. Each action type handles a specific kind of canvas modification, from creating shapes to multi-step operations like aligning or distributing groups of shapes. Every action includes its own validation, execution, and chat-panel presentation logic.
-
-The agent's "hands" are defined by `AgentActionUtil` classes that specify what operations the agent can perform on the canvas.
-
-### 4. Mode system: Contextual capabilities
-
-The agent operates in one of several modes, each with its own set of capabilities tailored to a specific kind of task. The default `working` mode has full access to the canvas. A narrower mode might strip away drawing actions and add critique-specific ones for reviewing work, or swap in different tools for a planning phase. Modes let the same agent take on different roles at different points in a task.
-
-### 5. Streaming system: Real-time AI responses
-
-AI responses stream in real time. Users see the agent's thinking and its canvas modifications as they happen. Shapes get created, updated, and deleted incrementally as each action finishes streaming, so the canvas stays responsive throughout long, multi-step tasks.
-
-### 6. Manager architecture: State decomposition
-
-The agent's state is organized into focused managers, each responsible for a single concern: chat history, model selection, contextual shapes, the todo list, mode transitions, and more. This decomposition keeps the agent's behavior easy to reason about as the template grows, and adding a new capability means adding a new manager rather than expanding a monolith.
-
-### 7. Integration system: Model flexibility
-
-This starter kit supports multiple AI providers (Anthropic, OpenAI, Google) with consistent interfaces. The system abstracts provider differences, so you can switch models or use different providers for different operations. Adding support for a new provider doesn't require changes to the rest of the system.
+The template allows up to 20 follow-up requests per turn, including work the agent schedules itself. A mode's `onPromptEnd` hook can still schedule more work, for example to finish a todo.
 
 ## Use the agent programmatically
 
-Aside from using the chat panel UI, you can also prompt the agent programmatically.
-
-Call the `prompt()` method to start an agentic loop. The agent will continue until it has finished the task you've given it.
-
-Each action is a tool call. The browser carries out the tool calls as they stream in, then sends their results back to the model in a follow-up request, with a new view of the canvas. The loop ends when the model replies without tool calls. A turn has at most 20 follow-up requests, and near that limit the model is told how many steps it has left.
+Call `agent.prompt()` from an event handler. Here's a button you can put in `client/` and render inside `TldrawAgentAppProvider`. The template's `useAgent` hook returns the default agent.
 
 ```tsx
-// Inside a component wrapped by TldrawAgentAppProvider
-const agent = useAgent()
-agent.prompt('Draw a cat')
+import { useAgent } from './agent/TldrawAgentAppProvider'
+
+export function DrawButton() {
+	const agent = useAgent()
+	return (
+		<button
+			onClick={() => {
+				if (!agent.requests.isGenerating()) agent.prompt('Draw a cat')
+			}}
+		>
+			Draw a cat
+		</button>
+	)
+}
 ```
 
-You can optionally specify further details about the request in the form of an `AgentInput` object:
+Pass an `AgentInput` object with `bounds` to set the agent's initial view. The agent can still edit shapes outside those bounds.
 
 ```tsx
 agent.prompt({
@@ -134,90 +105,82 @@ agent.prompt({
 })
 ```
 
-There are more methods on the `TldrawAgent` class that can help when building an agentic app:
+The `TldrawAgent` class also has methods for canceling tasks and sending individual requests.
 
 - `agent.cancel()` - Cancel the agent's current task.
 - `agent.reset()` - Reset the agent's chat and memory.
-- `agent.request(input)` - Send a single request to the agent and handle its response _without_ entering into an agentic loop.
+- `agent.request(input)` - Send a single request from an active mode when no other request is running. Use `prompt()` to start from `idling` and follow up on tool results.
 
 ---
 
 ## Customize the agent
 
-The agent's behavior is defined in `client/modes/AgentModeDefinitions.ts`. The `AGENT_MODE_DEFINITIONS` array contains mode definitions. Each mode has two arrays:
-
-- `parts` determine what the agent can **see**.
-- `actions` determine what the agent can **do**.
-
-Add, edit or remove an entry in either array to change what the agent can see or do in a given mode.
-
 ### The mode system
 
-Modes control which parts and actions the agent has access to at any given time. They're defined in `client/modes/AgentModeDefinitions.ts`.
+The template starts in `idling` mode and switches to `working` when a prompt starts. In `client/modes/AgentModeDefinitions.ts`, each active mode has two lists.
 
-The default `working` mode includes all standard capabilities. You can create additional modes with different subsets of parts and actions.
+- `parts` controls what context the model receives.
+- `actions` controls which tools the model can call.
 
-Call `agent.mode.setMode(modeType)` to change modes during a prompt. To control each mode's lifecycle, implement any of the lifecycle hooks in `client/modes/AgentModeChart.ts`:
+Edit these lists or add a mode for a specific task. For example, a review mode could read shapes and report issues without editing the canvas. Keep `ModePartUtil.type` in every active mode's `parts` so the Worker knows which actions to offer.
+
+If you restrict the actions in a mode, TypeScript can infer too narrow a type for `availableActions.includes()`. In `client/agent/TldrawAgent.ts`, give the existing `availableActions` variable an explicit type.
+
+```ts
+const availableActions: AgentAction['_type'][] = modeDefinition.actions
+```
+
+Before switching to a new mode with `agent.mode.setMode(modeType)`, add an entry for it in `client/modes/AgentModeChart.ts`. The agent calls the hooks you define there as it changes modes and handles prompts.
 
 - `onEnter(agent, fromMode)` - runs when the agent enters a mode.
 - `onExit(agent, toMode)` - runs when the agent exits a mode.
-- `onPromptStart(agent, request)` - runs when a prompt commences.
+- `onPromptStart(agent, request)` - runs when a prompt starts.
 - `onPromptEnd(agent, request)` - runs when a prompt ends.
 - `onPromptCancel(agent, request)` - runs when a prompt is canceled.
 
+When a prompt finishes or is canceled, the agent expects to be in an inactive mode. For a review mode, call `agent.mode.setMode('idling')` in both `onPromptEnd` and `onPromptCancel` once there's no more work to schedule.
+
 ### Change what the agent can see
 
-**Change what the agent can see by adding, editing or removing a prompt part.**
+A prompt part pairs a client utility that gathers data with a definition that turns the data into messages on the Worker. The kit already includes a `time` part. Use it as a pattern and choose a unique `type` for each new part.
 
-Prompt parts assemble the prompt that the model receives, with each part adding a different piece of information. This includes the user's message, the model name, the system prompt, chat history and more.
+In `shared/schema/PromptPartDefinitions.ts`, export the type and its definition. The template discovers definitions from this file's exports.
 
-A prompt part has two pieces: a `PromptPartUtil` class on the client that gathers data, and a `PromptPartDefinition` on the worker that turns that data into messages.
-
-This example shows how to let the model see what the current time is.
-
-First, define a prompt part type:
-
-```tsx
-interface TimePart extends BasePromptPart<'time'> {
+```ts
+export interface TimePart {
+	type: 'time'
 	time: string
+}
+
+export const TimePartDefinition: PromptPartDefinition<TimePart> = {
+	type: 'time',
+	priority: -100,
+	buildContent({ time }) {
+		return [`The user's current time is ${time}`]
+	},
 }
 ```
 
-Then, create a prompt part util in `client/parts/`:
+In `client/parts/TimePartUtil.ts`, the client reads the user's local time for each request.
 
-```tsx
+```ts
+import type { TimePart } from '../../shared/schema/PromptPartDefinitions'
+import { PromptPartUtil, registerPromptPartUtil } from './PromptPartUtil'
+
 export const TimePartUtil = registerPromptPartUtil(
 	class TimePartUtil extends PromptPartUtil<TimePart> {
 		static override type = 'time' as const
 
 		override getPart(): TimePart {
-			return {
-				type: 'time',
-				time: new Date().toLocaleTimeString(),
-			}
+			return { type: 'time', time: new Date().toLocaleTimeString() }
 		}
 	}
 )
 ```
 
-Next, create the prompt part definition in `shared/schema/PromptPartDefinitions.ts`:
+For a new part, import its utility in `client/modes/AgentModeDefinitions.ts` and add its `type` to the appropriate mode's `parts` array.
 
-```tsx
-export const TimePartDefinition: PromptPartDefinition<TimePart> = {
-	type: 'time',
-	priority: -100,
-	buildContent({ time }: TimePart) {
-		return [`The user's current time is: ${time}`]
-	},
-}
-```
-
-To enable the prompt part, import its util in `client/modes/AgentModeDefinitions.ts` and add `TimePartUtil.type` to a mode's `parts` array. Its methods will be used to assemble its data and send it to the model.
-
-- `getPart()` - Gather any data needed to construct the prompt.
-- `buildContent()` - Turn the data into messages to send to the model.
-
-There are other fields available on the `PromptPartDefinition` interface that you can override for more granular control.
+Use these optional fields on `PromptPartDefinition` to control how the Worker uses a part.
 
 - `priority` - Control where this prompt part will appear in the list of messages sent to the model. Higher priority appears later in the prompt.
 - `getModelName()` - Determine which AI model to use.
@@ -225,66 +188,45 @@ There are other fields available on the `PromptPartDefinition` interface that yo
 
 ### Change what the agent can do
 
-**Change what the agent can do by adding, editing or removing an `AgentActionUtil`.**
+Each action pairs a schema that describes the tool call with an `AgentActionUtil` that runs it. The built-in `clear` action is a short example. Use a new `_type` when adding your own action.
 
-Agent action utils define which actions the agent can perform. Each `AgentActionUtil` adds a different capability.
-
-This example shows how to allow the agent to clear the screen.
-
-First, define an agent action by creating a schema for it in `shared/schema/AgentActionSchemas.ts`:
+In `shared/schema/AgentActionSchemas.ts`, export the schema and its TypeScript type.
 
 ```tsx
-export const ClearAction = z
-	// All agent actions must have a _type field
-	// The underscore encourages the model to put this field first
-	.object({
-		_type: z.literal('clear'),
-	})
-	// A title and description tell the model what the action does
-	.meta({
-		title: 'Clear',
-		description: 'The agent deletes all shapes on the canvas.',
-	})
+export const ClearAction = z.object({ _type: z.literal('clear') }).meta({
+	title: 'Clear',
+	description: 'Delete shapes on the current page.',
+})
 
-// Infer the action's type
 export type ClearAction = z.infer<typeof ClearAction>
 ```
 
-Then, create an agent action util in `client/actions/`:
+In `client/actions/ClearActionUtil.ts`, wait for the complete tool call before deleting anything.
 
-```tsx
+```ts
 export const ClearActionUtil = registerActionUtil(
 	class ClearActionUtil extends AgentActionUtil<ClearAction> {
 		static override type = 'clear' as const
 
 		override applyAction(action: Streaming<ClearAction>) {
-			// Don't do anything until the action has finished streaming
 			if (!action.complete) return
-
-			// Get the editor
-			const { editor } = this
-
-			// Delete all shapes on the page
-			const shapes = editor.getCurrentPageShapes()
-			editor.deleteShapes(shapes)
+			this.editor.deleteShapes(this.editor.getCurrentPageShapes())
 		}
 	}
 )
 ```
 
-To enable the agent action, import its util in `client/modes/AgentModeDefinitions.ts` and add `ClearActionUtil.type` to a mode's `actions` array. Its method will be used to execute the action.
+For a new action, import its utility in `client/modes/AgentModeDefinitions.ts` and add its `type` to the appropriate mode's `actions` array.
 
-- `applyAction()` - Execute the action.
-
-There are other methods available on the `AgentActionUtil` class that you can override for more granular control.
+Override these methods on `AgentActionUtil` to control how the client handles a call.
 
 - `getInfo()` - Determine how the action gets displayed in the chat panel UI.
-- `savesToHistory()` - Control whether actions get saved to chat history or not.
+- `savesToHistory()` - Return `false` to omit the action from chat history. This also leaves its result out of the next prompt.
 - `sanitizeAction()` - Apply transformations to the action before saving it to history and applying it. More details on transformations below.
 
 ### Change how actions appear in chat history
 
-**Configure the icon and description of an action in the chat panel UI using the `getInfo()` method.**
+Use `getInfo()` to set the icon and description in the chat panel.
 
 ```tsx
 override getInfo() {
@@ -295,44 +237,35 @@ override getInfo() {
 }
 ```
 
-You can make an action collapsible by adding a `summary` property.
+The chat panel shows actions that change the canvas alongside a preview of the changes. For actions without canvas changes, you can return a `summary` to make the entry collapsible. Here's how to do that in `MessageActionUtil`.
 
 ```tsx
-override getInfo() {
+override getInfo(action: Streaming<MessageAction>) {
 	return {
-		summary: 'Cleared the canvas',
-		description: 'After much consideration, the agent decided to clear the canvas',
+		summary: 'Message from the agent',
+		description: action.text ?? '',
+		canGroup: () => false,
 	}
 }
 ```
 
-To customize an action's appearance via CSS, define styles for the `agent-action-type-{TYPE}` class where `{TYPE}` is the type of the action.
+The expanded entry has a CSS class based on the action's `_type`. This rule changes the color of a message.
 
 ```css
-.agent-action-type-clear {
+.agent-action-type-message {
 	color: red;
 }
 ```
 
 ### Managers
 
-Managers are classes that extend `TldrawAgent` or `TldrawAgentApp` with a focused responsibility, such as chat history, model selection, or context management. They're available as properties on the agent instance, for example `agent.chat`, `agent.modelName`, and `agent.context`.
+Each agent has managers for its chat history (`agent.chat`), model selection (`agent.modelName`), context (`agent.context`), and other state.
 
-To add a custom manager, extend `BaseAgentManager` or `BaseAgentAppManager` and attach it to the agent in `client/agent/TldrawAgent.ts`.
+For state that belongs to one agent, extend `BaseAgentManager` and attach the manager to `client/agent/TldrawAgent.ts`. For state shared across agents, extend `BaseAgentAppManager` and attach it to `client/agent/TldrawAgentApp.ts`. Follow the existing managers' cleanup in `dispose()`.
 
 ### Registering utils
 
-Utils use a self-registration pattern. When you create a new `PromptPartUtil` or `AgentActionUtil`, wrap it with a registration function:
-
-```tsx
-export const MyPartUtil = registerPromptPartUtil(
-	class MyPartUtil extends PromptPartUtil<MyPart> {
-		// ...
-	}
-)
-```
-
-This ensures the util is discovered automatically when its module is imported in `AgentModeDefinitions.ts`.
+Wrap prompt part classes in `registerPromptPartUtil` and action classes in `registerActionUtil`. These functions run when you import the module. If a new utility never runs, check both the import in `AgentModeDefinitions.ts` and the active mode's list of parts or actions.
 
 ### Mode-scoped actions
 
@@ -358,14 +291,11 @@ See the [template README](https://github.com/tldraw/tldraw/blob/main/templates/a
 
 ### Schedule further work
 
-You can let the agent work over multiple turns by scheduling further work using the `schedule` method as part of an action.
-
-This example shows how to schedule an extra step for adding detail to the canvas.
+Inside an action, call `schedule()` to add work to the next request. Calling `prompt()` while the agent is applying an action throws an error.
 
 ```tsx
 override applyAction(action: Streaming<AddDetailAction>) {
 	if (!action.complete) return
-	if (!this.agent) return
 	this.agent.schedule('Add more detail to the canvas.')
 }
 ```
@@ -379,23 +309,23 @@ agent.schedule({
 })
 ```
 
-You can schedule multiple things by calling the `schedule()` method more than once.
+Calls to `schedule()` during the same request merge into one follow-up. Messages and data accumulate. If you pass bounds more than once, the last bounds win.
 
 ```tsx
 agent.schedule('Add more detail to the canvas.')
 agent.schedule('Check for spelling mistakes.')
 ```
 
-To interrupt the agent with a new prompt instead of waiting for the current prompt to end, use the `interrupt` method. `interrupt` also lets you specify a mode to transition into.
+Use `interrupt` to replace the current request. You can also change modes. This example assumes you have added a `reviewing` mode and an action that supplies the bounds to review.
 
 ```tsx
-override applyAction(action: Streaming<EnterReviewingModeAction>) {
+override applyAction(action: Streaming<EnterReviewingModeAction>, helpers: AgentHelpers) {
 	if (!action.complete) return
 	this.agent.interrupt({
 		mode: 'reviewing',
 		input: {
 			message: 'Review the new area thoroughly for any mistakes',
-			bounds: action.bounds,
+			bounds: helpers.removeOffsetFromBox(action.bounds),
 		},
 	})
 }
@@ -403,17 +333,14 @@ override applyAction(action: Streaming<EnterReviewingModeAction>) {
 
 ### Retrieve data from an external API
 
-To let the agent retrieve information from an external API, fetch the data within `applyAction` and schedule a follow-up request with any data you want the agent to have access to.
+The client calls `getResult()` before it awaits an asynchronous `applyAction()`. To give the model the response from an external API, fetch the data in `applyAction()` and schedule it for the next request.
 
 ```tsx
 override async applyAction(action: Streaming<CountryInfoAction>) {
 	if (!action.complete) return
-	if (!this.agent) return
 
-	// Fetch from the external API
 	const data = await fetchCountryInfo(action.code)
 
-	// Schedule a follow-up request with the data
 	this.agent.schedule({ data: [data] })
 }
 ```
@@ -428,7 +355,7 @@ override getResult() {
 }
 ```
 
-When the model asks for something that cannot be done, throw an `ActionFailedError` from `applyAction`. Its message becomes the result, so the model can correct its mistake.
+When a request can't be carried out, throw an `ActionFailedError` from a synchronous `applyAction`. Its message becomes the result, so the model can correct its mistake. If an asynchronous `applyAction` rejects, the client calls `onError` instead.
 
 ```ts
 if (!existingShape) {
@@ -438,9 +365,7 @@ if (!existingShape) {
 
 ### Sanitize data received from the model
 
-The model can make mistakes. Sometimes this is due to hallucinations, and sometimes this is due to the canvas changing since the last time the model saw it. Either way, an incoming action might contain invalid data by the time you receive it.
-
-To correct incoming mistakes, apply fixes in the `sanitizeAction()` method of an action util. They'll get carried out before the action is applied to the editor or saved to chat history.
+The canvas can change while the model is responding. An action might refer to a shape that someone has already deleted. Use `sanitizeAction()` to correct the action or return `null` to reject it before the agent applies it.
 
 For example, ensure that a shape ID received from the model refers to an existing shape by using the `ensureShapeIdExists()` method.
 
@@ -448,113 +373,63 @@ For example, ensure that a shape ID received from the model refers to an existin
 override sanitizeAction(action: Streaming<DeleteAction>, helpers: AgentHelpers) {
 	if (!action.complete) return action
 
-	// Ensure the shape ID refers to an existing shape
-	action.shapeId = helpers.ensureShapeIdExists(action.shapeId)
+	const shapeId = helpers.ensureShapeIdExists(action.shapeId)
+	if (!shapeId) return null
 
-	// If the shape ID doesn't refer to an existing shape, cancel the action
-	if (!action.shapeId) return null
-
+	action.shapeId = shapeId
 	return action
 }
 ```
 
-The `AgentHelpers` class contains more helpers for sanitizing data received from the model.
-
-- `ensureShapeIdExists()` - Ensure that a shape ID refers to a real shape. Useful for interacting with existing shapes.
-- `ensureShapeIdIsUnique()` - Ensure that a shape ID is unique. Useful for creating new shapes.
-- `ensureValueIsVec()`, `ensureValueIsNumber()` - Ensure that a value is a certain type. Useful for more complex actions where the model is more likely to make mistakes.
+For new shapes, use `ensureShapeIdIsUnique()` to avoid reusing an existing ID. For coordinates and other numeric input, check the result of `ensureValueIsVec()` or `ensureValueIsNumber()`. Both can return `null` for invalid input.
 
 ### Send positions to and from the model
 
-By default, every position sent to the model is offset by the starting position of the current chat.
+The model works in coordinates relative to the chat's origin. Convert page positions before sending them to the model, and convert them back before editing the canvas.
 
-**To apply this offset to a position sent to the model, use the `applyOffsetToVec` method.**
+For example, a custom prompt part can send the center of the user's viewport.
 
-```tsx
-override getPart(request: AgentRequest, helpers: AgentHelpers): ViewportCenterPart {
-	if (!this.editor) return { part: 'user-viewport-center', center: null }
-
-	// Get the center of the user's viewport
-	const viewportCenter = this.editor.getViewportBounds().center
-
-	// Apply the chat's offset to the vector
-	const offsetViewportCenter = helpers.applyOffsetToVec(viewportCenter)
-
-	// Return the prompt part
+```ts
+override getPart(_request: AgentRequest, helpers: AgentHelpers): ViewportCenterPart {
+	const center = this.editor.getViewportPageBounds().center
 	return {
-		part: 'user-viewport-center',
-		center: offsetViewportCenter,
+		type: 'user-viewport-center',
+		center: helpers.applyOffsetToVec(center),
 	}
 }
 ```
 
-**To remove the offset from a position received from the model, use the `removeOffsetFromVec` method.**
+In an action, use `helpers.removeOffsetFromVec({ x: action.x, y: action.y })` to recover the page position. If the shape has a parent such as a frame, convert that position to the parent's coordinates with `editor.getPointInParentSpace` before setting the shape's `x` and `y`.
 
-```tsx
-override applyAction(action: Streaming<MoveAction>, helpers: AgentHelpers) {
-	if (!action.complete) return
-
-	// Remove the offset from the position
-	const position = helpers.removeOffsetFromVec({ x: action.x, y: action.y })
-
-	// Do something with the position...
-}
-```
-
-It's a good idea to round numbers before sending them to the model. If you want to be able to restore the original number later, use the `roundAndSaveNumber` and `unroundAndRestoreNumber` methods.
-
-```tsx
-// In `getPart`...
-const roundedX = helpers.roundAndSaveNumber(x, 'my_key_x')
-const roundedY = helpers.roundAndSaveNumber(y, 'my_key_y')
-
-// In `applyAction`...
-const unroundedX = helpers.unroundAndRestoreNumber(x, 'my_key_x')
-const unroundedY = helpers.unroundAndRestoreNumber(y, 'my_key_y')
-```
-
-To round all the numbers on a shape, use the `roundShape` and `unroundShape` methods. See the [Send shapes to the model](#send-shapes-to-the-model) section below for more details.
+You can shorten coordinates with `helpers.roundShape()`. Keep the original values if your app needs exact positions later.
 
 ### Send shapes to the model
 
-By default, the agent converts tldraw shapes to various simplified formats to improve the model's understanding and performance.
+The conversion functions in `shared/format/` send different levels of detail depending on where the agent is looking.
 
-There are three main formats used in this starter:
+- `BlurryShape` gives the model an overview of a visible shape, including its ID, type, bounds, and any text.
+- `FocusedShape` includes details such as color, fill, and alignment for shapes in the agent's context. The model also uses this format to create and edit shapes.
+- `PeripheralShapeCluster` groups nearby shapes outside the agent's viewport. The model sees the group's bounds and shape count.
 
-- `BlurryShape` - The format for shapes within the agent's viewport. It contains a shape's bounds, its ID, its type, and any text it contains. The "blurry" name refers to the fact that the agent can't make out the details of shapes from this format. Instead, it gives the model an overview of what it's looking at.
-- `FocusedShape` - The format for shapes that the agent is focusing on, such as shapes you've manually added to its context. The format contains most of a shape's properties, including color, fill, alignment, and any other shape-specific information. This is also the format the model outputs when creating shapes.
-- `PeripheralShapeCluster` - The format for shapes outside the agent's viewport. Nearby shapes are grouped together into clusters, each with the group's bounds and a count of how many shapes are inside it. This is the least detailed format. Its role is to give the model an awareness of shapes elsewhere on the page.
+For example, a custom prompt part can send a random shape from the current page. Allow `null` in the part's `shape` field for an empty page.
 
-To send the model some shapes in one of these formats, use one of the conversion functions found within the `shared/format` folder, such as `convertTldrawShapeToFocusedShape()`.
-
-This example picks one random shape on the canvas and sends it to the model in the Focused format.
-
-```tsx
-override getPart(request: AgentRequest, helpers: AgentHelpers): RandomShapePart {
-	const { editor } = this
-	if (!this.editor) return { type: 'random-shape', shape: null}
-
-	// Get a random shape
-	const shapes = editor.getCurrentPageShapes()
+```ts
+override getPart(_request: AgentRequest, helpers: AgentHelpers): RandomShapePart {
+	const shapes = this.editor.getCurrentPageShapes()
 	const randomShape = shapes[Math.floor(Math.random() * shapes.length)]
+	if (!randomShape) return { type: 'random-shape', shape: null }
 
-	// Convert the shape to the Focused format
-	const focusedShape = convertTldrawShapeToFocusedShape(editor, randomShape)
-
-	// Normalize the shape's position
-	const offsetShape = helpers.applyOffsetToShape(focusedShape)
-	const roundedShape = helpers.roundShape(offsetShape)
-
+	const focusedShape = convertTldrawShapeToFocusedShape(this.editor, randomShape)
 	return {
 		type: 'random-shape',
-		shape: roundedShape,
+		shape: helpers.roundShape(helpers.applyOffsetToShape(focusedShape)),
 	}
 }
 ```
 
 ### Limit usage before you deploy
 
-The starter kit has no usage limits. A public deployment pays for every request with your API keys, so add a limit per user, such as a budget of requests or spend, enforced on your server, before you deploy it publicly.
+The follow-up limit still allows users to start as many turns as they like, all billed to your API keys. Before a public deployment, enforce a per-user request or spending limit on the server.
 
 ### Change the system prompt
 
@@ -564,32 +439,17 @@ The system prompt is rebuilt for each step in the agentic loop depending on whic
 
 ### Change to a different model
 
-You can set an agent's model by calling `setModelName` on the `modelName` manager.
+Set the model by calling `setModelName` on the `modelName` manager.
 
 ```tsx
 agent.modelName.setModelName('gemini-3.8-flash')
 ```
 
-To override an agent's model, specify a different model name with a request.
-
-```tsx
-agent.prompt({
-	modelName: 'gemini-3.8-flash',
-	message: 'Draw a diagram of a volcano.',
-})
-```
-
-You can conditionally override the model name by overriding the `getModelName()` method on any `PromptPartDefinition`.
-
-```tsx
-override getModelName(part: MyCustomPromptPart) {
-	return part.fastMode ? 'gemini-3.8-flash' : 'claude-sonnet-5'
-}
-```
+This sets the model for subsequent prompts. For conditional selection, edit `ModelNamePartDefinition.getModelName` in `shared/schema/PromptPartDefinitions.ts` and include any data it needs in the corresponding prompt part.
 
 ### Support a different model
 
-To add support for a different model, add the model's definition to `AGENT_MODEL_DEFINITIONS` in the `shared/models.ts` file.
+Add an entry to `AGENT_MODEL_DEFINITIONS` in `shared/models.ts`. For example, this is the existing entry for Claude Sonnet 5.
 
 ```tsx
 'claude-sonnet-5': {
@@ -609,24 +469,18 @@ If you need to add any extra setup or configuration for your provider, you can a
 
 ### Support custom shapes
 
-If your app includes [custom shapes](/docs/shapes#Custom-shapes), the agent will be able to see, move, delete, resize, rotate and arrange them with no extra setup. However, you might want to also let the agent create and edit them, and read their custom properties.
+The agent treats unrecognized [custom shapes](/docs/shapes#Custom-shapes) as `unknown` shapes. It can locate and move them, but it needs more information to create one or edit its custom props.
 
-To support custom shapes, you have two main options:
+- [Add an action](#Let-the-agent-create-a-custom-shape-with-an-action) for a specific operation, such as placing a sticker.
+- [Extend the shape schema](#Add-a-custom-shape-to-the-schema) so the built-in create and update actions can work with your shape.
 
-1. Add an action that lets the agent create your custom shape.
-
-   See the [Let the agent create custom shapes with an action](#let-the-agent-create-a-custom-shape-with-an-action) section below.
-
-2. Add your custom shape to the schema so that the agent read, edit and create it like any other shape.
-
-   See the [Add your custom shape to the schema](#add-a-custom-shape-to-the-schema) section below.
+Both examples assume you've registered a `sticker` shape with a `stickerType` prop that accepts `'❤️'` or `'⭐'`.
 
 #### Let the agent create a custom shape with an action
 
-To add partial support for a custom shape, let the agent create it with an [agent action](#change-what-the-agent-can-do). For example, this action lets the agent create a custom "sticker" shape:
+In `shared/schema/AgentActionSchemas.ts`, describe the sticker and where to place it.
 
-```tsx
-// In shared/schema/AgentActionSchemas.ts
+```ts
 export const StickerAction = z
 	.object({
 		_type: z.literal('sticker'),
@@ -642,34 +496,31 @@ export const StickerAction = z
 export type StickerAction = z.infer<typeof StickerAction>
 ```
 
-Define how the action gets applied to the canvas by creating an action util:
+Create `client/actions/StickerActionUtil.ts` to turn the model's coordinates into a page position and add the sticker.
 
-```tsx
-// In client/actions/StickerActionUtil.ts
+```ts
+import type { StickerAction } from '../../shared/schema/AgentActionSchemas'
+import type { Streaming } from '../../shared/types/Streaming'
+import type { AgentHelpers } from '../AgentHelpers'
+import { AgentActionUtil, registerActionUtil } from './AgentActionUtil'
+
 export const StickerActionUtil = registerActionUtil(
 	class StickerActionUtil extends AgentActionUtil<StickerAction> {
 		static override type = 'sticker' as const
 
-		// Tell the model how to display the action in chat history
-		override getInfo(action: Streaming<StickerAction>) {
+		override getInfo() {
 			return {
 				icon: 'pencil' as const,
 				description: 'Added a sticker',
 			}
 		}
 
-		// Execute the action
 		override applyAction(action: Streaming<StickerAction>, helpers: AgentHelpers) {
 			if (!action.complete) return
-			if (!this.editor) return
-
-			// Normalize the position
 			const position = helpers.removeOffsetFromVec({ x: action.x, y: action.y })
 
-			// Create the custom shape
 			this.editor.createShape({
 				type: 'sticker',
-				id: createShapeId(),
 				x: position.x,
 				y: position.y,
 				props: { stickerType: action.stickerType },
@@ -679,27 +530,24 @@ export const StickerActionUtil = registerActionUtil(
 )
 ```
 
+Import `StickerActionUtil` in `client/modes/AgentModeDefinitions.ts` and add `StickerActionUtil.type` to the working mode's `actions` array.
+
 #### Add a custom shape to the schema
 
-To let the agent see the custom properties of your custom shape, add it to the schema in `shared/format/FocusedShape.ts`.
+In `shared/format/FocusedShape.ts`, define the fields the agent can read and edit.
 
-For example, here's a schema for a custom sticker shape.
-
-```tsx
+```ts
 const FocusedStickerShape = z
 	.object({
-		// Required properties
 		_type: z.literal('sticker'),
 		note: z.string(),
-		shapeId: z.string(),
+		shapeId: SimpleShapeIdSchema,
 
-		// Custom properties
 		stickerType: z.enum(['❤️', '⭐']),
 		x: z.number(),
 		y: z.number(),
 	})
 	.meta({
-		// Information about the shape to give to the agent
 		title: 'Sticker Shape',
 		description:
 			'A sticker shape is a small symbol stamped onto the canvas. There are two types of stickers: heart and star.',
@@ -708,87 +556,62 @@ const FocusedStickerShape = z
 
 The `_type` and `shapeId` properties are required so that the app can identify your shape. The `note` property is also required. The agent uses it to leave notes for itself.
 
-For optional properties, it's worth considering how the agent should see your custom shape. You might want to leave out some properties and focus on showing the most important ones. It's also best to keep them in alphabetical order for better performance with Gemini models.
+Include only the props the model needs. Add `FocusedStickerShape` to `FOCUSED_SHAPES` in the same file. The template derives the `FocusedShape` union from that list.
 
-Enable your custom shape schema by adding it to the list of `FOCUSED_SHAPES` in the same file.
+Next, update both directions of conversion in `shared/format/`.
 
-```tsx
-const FOCUSED_SHAPES = [
-	FocusedDrawShape,
-	FocusedGeoShape,
-	FocusedLineShape,
-	FocusedTextShape,
-	FocusedArrowShape,
-	FocusedNoteShape,
-	FocusedUnknownShape,
+In `convertTldrawShapeToFocusedShape.ts`, return `sticker` for stickers in `convertTldrawShapeToFocusedType`. Add this case to the switch in `convertTldrawShapeToFocusedShape`.
 
-	// Our custom shape
-	FocusedStickerShape,
-] as const
-```
-
-Tell the app how to convert your custom shape into the `FocusedShape` format by adding a case in `shared/format/convertTldrawShapeToFocusedShape.ts`:
-
-```tsx
-export function convertTldrawShapeToFocusedShape(editor: Editor, shape: TLShape): FocusedShape {
-	switch (shape.type) {
-		// ...
-		case 'sticker':
-			const bounds = getShapeBounds(shape)
-			return {
-				_type: 'sticker',
-				note: (shape.meta.note as string) ?? '',
-				shapeId: convertTldrawIdToSimpleId(shape.id),
-				stickerType: shape.props.stickerType,
-				x: bounds.x,
-				y: bounds.y,
-			}
-		// ...
+```ts
+case 'sticker': {
+	const { x, y } = getSimpleBounds(editor, shape)
+	return {
+		_type: 'sticker',
+		note: (shape.meta.note as string) ?? '',
+		shapeId: convertTldrawIdToSimpleId(shape.id),
+		stickerType: shape.props.stickerType,
+		x,
+		y,
 	}
 }
 ```
 
-To allow the agent to edit your custom shape's properties, tell the app how to convert your shape from the `FocusedShape` format that the model outputs to the actual format of your shape:
+In `convertFocusedShapeToTldrawShape.ts`, add the reverse case to `convertFocusedShapeToTldrawShape`. For an existing sticker, keep its parent and stacking order. The action has already removed the chat offset, so convert the page position to the parent's coordinates. New stickers start on the current page.
 
-```tsx
-export function convertFocusedShapeToTldrawShape(
-	editor: Editor,
-	focusedShape: FocusedShape,
-	{ defaultShape }: { defaultShape: Partial<TLShape> }
-) {
-	switch (focusedShape._type) {
-		// ...
-		case 'sticker':
-			const shapeId = convertSimpleIdToTldrawId(focusedShape.shapeId)
-			return {
-				shape: {
-					id: shapeId,
-					x: focusedShape.x,
-					y: focusedShape.y,
-					// ...
-					props: {
-						// ...
-						stickerType: focusedShape.stickerType,
-					},
-					meta: {
-						note: focusedShape.note ?? '',
-					},
-				},
-			}
-		// ...
+```ts
+case 'sticker': {
+	const id = convertSimpleIdToTldrawId(focusedShape.shapeId)
+	const existing = editor.getShape(id)
+	const { x, y } = existing ? editor.getPointInParentSpace(existing, focusedShape) : focusedShape
+	const parentId = existing?.parentId ?? editor.getCurrentPageId()
+	return {
+		shape: {
+			typeName: 'shape',
+			type: 'sticker',
+			id,
+			x,
+			y,
+			parentId,
+			index: existing?.index ?? editor.getHighestIndexForParent(parentId),
+			rotation: defaultShape.rotation ?? 0,
+			opacity: defaultShape.opacity ?? 1,
+			isLocked: defaultShape.isLocked ?? false,
+			props: { stickerType: focusedShape.stickerType },
+			meta: { ...defaultShape.meta, note: focusedShape.note },
+		},
 	}
 }
 ```
+
+Test both directions. Ask the agent to create a star, then ask it to turn that same sticker into a heart. Check that the shape keeps its ID and position.
 
 ---
 
 ## Further reading
 
-- **[Multiplayer starter kit](/starter-kits/multiplayer)**: Use the tldraw multiplayer sync starter kit to build multi-user agent environments.
-
-- **[Shape utilities](/docs/shapes#Custom-shapes)**: Learn how to create custom shapes and extend tldraw's shape system with advanced geometry, rendering, and interaction patterns.
-
-- **[Editor state management](/docs/editor)**: Learn how to work with tldraw's reactive state system, editor lifecycle, and event handling for complex canvas applications.
+- [Host a shared canvas with the multiplayer starter kit](/starter-kits/multiplayer)
+- [Create custom shapes](/docs/shapes#Custom-shapes)
+- [Control the canvas with the editor](/docs/editor)
 
 ---
 

@@ -37,17 +37,15 @@ it('reparents a shape', () => {
 	expect(editor.getShape(ids.box2)!.parentId).toBe(editor.getCurrentPageId())
 })
 
-it('preserves shape page transfors', () => {
-	const before = editor.getShape(ids.box1)!
-	const A = editor.getShapePageTransform(ids.box1)
-	const A1 = editor.getShapeLocalTransform(before)
+it('preserves the child page transform when reparenting into a rotated shape', () => {
+	editor.updateShape({ id: ids.box1, type: 'geo', x: 120, y: 90, rotation: Math.PI / 2 })
+	const page = editor.getShapePageTransform(ids.box2)
+	const local = editor.getShapeLocalTransform(editor.getShape(ids.box2)!)
 	editor.reparentShapes([ids.box2], ids.box1)
-
-	const after = editor.getShape(ids.box1)!
-	const B = editor.getShapePageTransform(ids.box1)!
-	const B1 = editor.getShapeLocalTransform(after)
-	expect(A1).toMatchObject(B1)
-	expect(A).toMatchObject(B)
+	const child = editor.getShape(ids.box2)!
+	expect(child.parentId).toBe(ids.box1)
+	expect(editor.getShapeLocalTransform(child)).not.toEqual(local)
+	expect(editor.getShapePageTransform(child)).toCloselyMatchObject(page)
 })
 
 it('adds children to the top of the parents children by default', () => {

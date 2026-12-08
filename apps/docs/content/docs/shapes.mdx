@@ -32,7 +32,7 @@ You can create your own shapes by defining a shape type and a ShapeUtil class.
 Register your shape's props using TypeScript module augmentation:
 
 ```ts
-import { TLShape } from 'tldraw'
+import type { TLShape } from 'tldraw'
 
 const CARD_TYPE = 'card'
 
@@ -68,8 +68,12 @@ class CardShapeUtil extends ShapeUtil<CardShape> {
 		})
 	}
 
-	component(shape: CardShape) {
-		return <HTMLContainer>Hello</HTMLContainer>
+	component() {
+		return (
+			<HTMLContainer style={{ background: 'white', border: '1px solid black' }}>
+				Hello
+			</HTMLContainer>
+		)
 	}
 
 	getIndicatorPath(shape: CardShape) {
@@ -87,11 +91,16 @@ See [Geometry](/sdk-features/geometry) for available geometry classes.
 Pass your ShapeUtil to the [Tldraw](?) component:
 
 ```tsx
-export default function () {
+import { Tldraw } from 'tldraw'
+import 'tldraw/tldraw.css'
+
+const shapeUtils = [CardShapeUtil]
+
+export default function App() {
 	return (
 		<div style={{ position: 'fixed', inset: 0 }}>
 			<Tldraw
-				shapeUtils={[CardShapeUtil]}
+				shapeUtils={shapeUtils}
 				onMount={(editor) => {
 					editor.createShape({ type: 'card' })
 				}}
@@ -103,14 +112,16 @@ export default function () {
 
 ## Meta
 
-Every shape has a `meta` property for your own data. Tldraw stores and syncs this data but doesn't use it itself. It's an escape hatch for attaching extra information to shapes, like the name of the user who created a shape or the date it was last changed.
+Every shape has a `meta` property for your own data. Tldraw stores and syncs this data but doesn't use it itself. For example, you might want to store the name of the user who created a shape or the date it was last changed.
 
 Like `props`, the data in `meta` must be JSON-serializable. Shapes aren't the only records with a `meta` property: pages, bindings, assets, and the document record have one too.
 
-By default, a shape's `meta` is an empty object typed as `JsonObject`. To type your meta data, use an intersection:
+By default, a shape's `meta` is an empty object typed as `JsonObject`. If your app sets `createdBy` on some geo shapes, describe it with an optional field. The type argument to `getShape` only helps TypeScript. It doesn't validate existing records.
 
 ```ts
-type ShapeWithMyMeta = TLGeoShape & { meta: { createdBy: string } }
+import type { TLGeoShape } from 'tldraw'
+
+type ShapeWithMyMeta = TLGeoShape & { meta: { createdBy?: string } }
 
 const shape = editor.getShape<ShapeWithMyMeta>(myGeoShapeId)
 ```
@@ -151,7 +162,7 @@ editor.sideEffects.registerBeforeChangeHandler('shape', (_prev, next, source) =>
 	if (source !== 'user') return next
 	return {
 		...next,
-		meta: { updatedBy: editor.user.getExternalId(), updatedAt: Date.now() },
+		meta: { ...next.meta, updatedBy: editor.user.getExternalId(), updatedAt: Date.now() },
 	}
 })
 ```
@@ -162,7 +173,7 @@ Side effects can run on create, update, and delete for shapes and other records.
 
 ### Validating meta
 
-By default, the store accepts any JSON value in `meta`. To validate meta data at runtime, build your own schema with [createTLSchema](?) and pass validators for each shape type's meta:
+To validate metadata at runtime, pass a `meta` schema for the shape type to [createTLSchema](?). Keep `createdBy` optional so new shapes with the default empty `meta` still pass validation. The validator checks the whole object, so include every field you write.
 
 ```tsx
 import { useState } from 'react'
@@ -173,7 +184,12 @@ const schema = createTLSchema({
 		...defaultShapeSchemas,
 		geo: {
 			...defaultShapeSchemas.geo,
-			meta: { createdBy: T.string },
+			meta: {
+				createdBy: T.string.optional(),
+				lastModified: T.number.optional(),
+				updatedBy: T.string.optional(),
+				updatedAt: T.number.optional(),
+			},
 		},
 	},
 })

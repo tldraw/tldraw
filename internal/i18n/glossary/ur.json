@@ -2,6 +2,10 @@
 	"register": "Polite imperative ending in کریں for controls; no full stop on short labels",
 	"terms": [
 		{
+			"term": "(fine)",
+			"translation": "(باریک)"
+		},
+		{
 			"term": "Accessibility",
 			"translation": "رسائی"
 		},
@@ -25,6 +29,11 @@
 		{
 			"term": "Delete",
 			"translation": "حذف کریں"
+		},
+		{
+			"term": "Duplicate (verb)",
+			"translation": "ڈپلیکیٹ کریں",
+			"note": "Distinct from کاپی کریں"
 		},
 		{
 			"term": "Error",
@@ -59,6 +68,10 @@
 		{
 			"term": "Forget (remove file from own list)",
 			"translation": "بھول جائیں"
+		},
+		{
+			"term": "Highlighter (tool)",
+			"translation": "ہائی لائٹر"
 		},
 		{
 			"term": "Import file",
@@ -194,6 +207,10 @@
 			"term": "Toggle …",
 			"translation": "… ٹوگل کریں",
 			"note": "No trailing ۔ on short labels"
+		},
+		{
+			"term": "Trapezoid",
+			"translation": "ذوزنقہ"
 		},
 		{
 			"term": "Unlock",

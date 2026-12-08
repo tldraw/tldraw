@@ -14,15 +14,16 @@ import {
 	defineMessages,
 	TldrawUiButton,
 	TldrawUiButtonIcon,
+	TldrawUiButtonLabel,
 	TldrawUiDialogBody,
 	TldrawUiDialogCloseButton,
 	TldrawUiDialogFooter,
 	TldrawUiDialogHeader,
 	TldrawUiDialogTitle,
 	TldrawUiIcon,
-	useDialogs,
 	useDirection,
 	useEditor,
+	useShowTooltips,
 	useToasts,
 	useTranslation,
 	useValue,
@@ -30,7 +31,7 @@ import {
 	type TLLibraryId,
 	type TLLibraryThumbnail,
 } from 'tldraw'
-import type { LibrarySource } from '../lib/LibrarySource'
+import type { LibrarySource, TLLibraryOwner } from '../lib/LibrarySource'
 import { getLibraryItemCount, getLibraryPreviewItems } from '../lib/librarySummary'
 import { getThumbnailForColorMode, type TLLibraryItem } from '../lib/schema'
 import { getContextMenuHandlers, openContextMenu } from '../ui/context-menu'
@@ -38,6 +39,7 @@ import { getItemMenuId, ItemMenu, type ItemMenuProps } from '../ui/item-menu'
 import { ItemTile } from '../ui/item-tile'
 import { LibraryMenu, type LibraryMenuProps } from '../ui/library-menu'
 import { RenameInput } from '../ui/rename-input'
+import { useBrowseFolds } from './browse-folds'
 import {
 	type BrowseListedLibrary,
 	type BrowseSections,
@@ -46,7 +48,11 @@ import {
 	keepBrowsePlacement,
 } from './browse-groups'
 import { CreateLibraryButton } from './create-library-button'
-import { ItemDetailsDialog, ReadOnlyItemDetailsDialog } from './item-details-dialog'
+import {
+	ItemDetailsDialog,
+	ReadOnlyItemDetailsDialog,
+	type RenderItemDetailsHeader,
+} from './item-details-dialog'
 import { CreateLibraryItem, type LibrariesPanelHeaderCreate } from './libraries-panel-header'
 import { useLongPress, withHandlers } from './long-press'
 import { activeLibraryId, librariesPanelOpen } from './state'
@@ -55,14 +61,16 @@ import { useLibraryCan } from './use-library-can'
 import { useLibraryItemActions } from './use-library-item-actions'
 import { useLibraryThumbnailUrls } from './use-library-thumbnail-urls'
 
-/** Tiles in a row's strip. A library with more items shows one fewer, then a "+ N" tile. */
-const PREVIEW_COUNT = 5
+/** Tiles in a row's strip, two rows of five. A library with more items shows one fewer, then a "+ N" tile. */
+const PREVIEW_COUNT = 10
 
 const messages = defineMessages({
 	renameLibrary: { id: 'libraries.library-menu.rename', defaultMessage: 'Rename' },
 	title: { id: 'libraries.browse.title', defaultMessage: 'Browse libraries' },
 	empty: { id: 'libraries.browse.empty', defaultMessage: 'No libraries to add.' },
 	emptyLibrary: { id: 'libraries.browse.empty-library', defaultMessage: 'This library is empty.' },
+	noOwnLibraries: { id: 'libraries.browse.no-own-libraries', defaultMessage: 'No libraries yet' },
+	create: { id: 'libraries.panel.create-library', defaultMessage: 'Create library' },
 	more: { id: 'libraries.browse.more', defaultMessage: '{count, plural, other {+ #}}' },
 	moreLabel: {
 		id: 'libraries.browse.more-label',
@@ -76,7 +84,7 @@ const messages = defineMessages({
 		id: 'libraries.browse.load-error.title',
 		defaultMessage: "Couldn't load items",
 	},
-	added: { id: 'libraries.browse.added', defaultMessage: 'Added' },
+	added: { id: 'libraries.browse.added', defaultMessage: 'Added to file' },
 	addErrorTitle: {
 		id: 'libraries.browse.add-error.title',
 		defaultMessage: "Couldn't add library",
@@ -104,7 +112,7 @@ export interface LibraryBrowseEntry {
 	id: string
 	name: string
 	itemCount: number
-	/** Thumbnails of a few of its items. The first five are shown. */
+	/** Thumbnails of a few of its items. Up to the first ten are shown. */
 	previews: (TLLibraryThumbnail | undefined)[]
 	/**
 	 * Whether the document already shows it: listed with those added to the file as "Added", and
@@ -152,6 +160,12 @@ interface Viewing {
 export interface BrowseLibrariesDialogProps {
 	source: LibrarySource
 	getBrowseGroups?(): LibraryBrowseGroup[]
+	/**
+	 * What Browse says under an owner with no libraries, such as "No workspace libraries" where the
+	 * owners are workspaces. Called while rendering, so it can use the host's translations. Returns
+	 * `undefined` to keep the default, "No libraries yet".
+	 */
+	getNoLibrariesLabel?(owner: TLLibraryOwner): string | undefined
 	/** For "Create library" in the header's menu and the footer. Left out where it isn't allowed. */
 	create?: LibrariesPanelHeaderCreate
 	/** Closes the dialog, as creating a library does to show it in the panel. */
@@ -206,32 +220,37 @@ export function BrowseLibrariesDialog({ onBack, ...props }: BrowseLibrariesDialo
 
 type BrowseRowEntry = BrowseListedLibrary & { key: string }
 
-interface BrowseLists {
-	/** The source's libraries, and the host's entries added to the file: those added first. */
+/** A group as Browse shows it: under a header that folds it, where it has a name. */
+interface BrowseListGroup {
+	key: string
+	label?: string
 	rows: BrowseRowEntry[]
-	/** The host's groups, e.g. "Public libraries", each listed under its label. */
-	hostGroups: { id: string; label: string; rows: BrowseRowEntry[] }[]
+	/** For an owner's group with no libraries: who a library created there would belong to. */
+	empty?: { ownerId?: string; ownerName?: string }
 }
 
-/** The libraries `sections` lists, in its order. */
-function getBrowseLists(sections: BrowseSections): BrowseLists {
+/** The groups `sections` lists, in its order. */
+function getBrowseLists(sections: BrowseSections): BrowseListGroup[] {
 	const row = (listed: BrowseListedLibrary): BrowseRowEntry => ({
 		...listed,
 		key: listed.kind === 'source' ? `source:${listed.library.id}` : `host:${listed.entry.id}`,
 	})
-	return {
-		rows: [
-			...sections.thisFile.map(row),
-			...sections.owners.flatMap((group) =>
-				group.libraries.map((library) => row({ kind: 'source', library }))
-			),
-		],
-		hostGroups: sections.hosts.map((group) => ({
-			id: group.id,
+	return [
+		...sections.owners.map((group) => ({
+			key: `owner:${group.ownerId ?? ''}`,
+			label: group.ownerName,
+			rows: group.libraries.map((library) => row({ kind: 'source', library })),
+			empty:
+				group.libraries.length === 0
+					? { ownerId: group.ownerId, ownerName: group.ownerName }
+					: undefined,
+		})),
+		...sections.hosts.map((group) => ({
+			key: `host:${group.id}`,
 			label: group.label,
 			rows: group.libraries.map(row),
 		})),
-	}
+	]
 }
 
 /** The row `viewing` is of, as `rows` list it now. */
@@ -247,6 +266,7 @@ function findViewed(rows: BrowseRowEntry[], viewing: Viewing) {
 function BrowseLibraries({
 	source,
 	getBrowseGroups: getHostGroups,
+	getNoLibrariesLabel,
 	create,
 	onClose,
 }: Omit<BrowseLibrariesDialogProps, 'onBack'>) {
@@ -266,8 +286,9 @@ function BrowseLibraries({
 	useLayoutEffect(() => {
 		shownSections.current = sections
 	}, [sections])
-	const lists = useMemo(() => getBrowseLists(sections), [sections])
-	const rows = [...lists.rows, ...lists.hostGroups.flatMap((group) => group.rows)]
+	const groups = useMemo(() => getBrowseLists(sections), [sections])
+	const rows = groups.flatMap((group) => group.rows)
+	const [collapsed, toggleCollapsed] = useBrowseFolds(source.id)
 	const holdInView = useHoldInView()
 	const [viewing, setViewing] = useState<Viewing | null>(null)
 	const viewed = viewing ? findViewed(rows, viewing) : undefined
@@ -321,32 +342,80 @@ function BrowseLibraries({
 			<BrowseHeader
 				title={msg(messages.title)}
 				onBack={sheetBack}
+				hidesTitle={!!sheetBack}
 				menu={
 					createAndShow && (
 						<LibraryMenu id="libraries-browse-menu">
-							<CreateLibraryItem create={createAndShow} />
+							<CreateLibraryItem id="libraries-browse-menu-create" create={createAndShow} />
 						</LibraryMenu>
 					)
 				}
 			/>
-			<TldrawUiDialogBody className="tlui-libraries-browse">
-				<div ref={listRef}>
-					{rows.length === 0 && (
-						<p className="tlui-libraries-panel__empty">{msg(messages.empty)}</p>
+			<TldrawUiDialogBody className="tlui-libraries-browse tlui-libraries-browse--list">
+				<div ref={listRef} className="tlui-libraries-browse__groups">
+					{groups.length === 0 && (
+						<p className="tlui-libraries-browse__empty tlui-libraries-browse__empty--view">
+							{msg(messages.empty)}
+						</p>
 					)}
-					{lists.rows.length > 0 && (
-						<ul className="tlui-libraries-browse__rows">{lists.rows.map(renderRow)}</ul>
-					)}
-					{lists.hostGroups.map((group) => (
-						<section
-							key={group.id}
-							className="tlui-libraries-browse__group"
-							aria-label={group.label}
-						>
-							<h3 className="tlui-libraries-browse__group-label">{group.label}</h3>
-							<ul className="tlui-libraries-browse__rows">{group.rows.map(renderRow)}</ul>
-						</section>
-					))}
+					{groups.map((group) => {
+						const isCollapsed = group.label !== undefined && collapsed.has(group.key)
+						const canCreate =
+							!!createAndShow &&
+							(group.empty?.ownerId === undefined ||
+								createAndShow.owners.some((owner) => owner.id === group.empty?.ownerId))
+						return (
+							<section
+								key={group.key}
+								className="tlui-libraries-browse__group"
+								aria-label={group.label}
+							>
+								{group.label !== undefined && (
+									<TldrawUiButton
+										type="normal"
+										className="tlui-libraries-browse__group-toggle"
+										aria-expanded={!isCollapsed}
+										onClick={() => toggleCollapsed(group.key)}
+									>
+										<TldrawUiButtonLabel>{group.label}</TldrawUiButtonLabel>
+										<TldrawUiIcon
+											icon="chevron-down"
+											label=""
+											small
+											aria-hidden
+											className="tlui-libraries-chevron"
+										/>
+									</TldrawUiButton>
+								)}
+								{!isCollapsed && (
+									<ul className="tlui-libraries-browse__rows">
+										{group.rows.map(renderRow)}
+										{group.empty && (
+											<li className="tlui-libraries-browse__no-libraries">
+												<p className="tlui-libraries-browse__no-libraries-label">
+													{(group.empty.ownerId !== undefined &&
+														getNoLibrariesLabel?.({
+															id: group.empty.ownerId,
+															name: group.empty.ownerName ?? '',
+														})) ||
+														msg(messages.noOwnLibraries)}
+												</p>
+												{createAndShow && canCreate && (
+													<TldrawUiButton
+														type="normal"
+														className="tlui-libraries-browse__no-libraries-create"
+														onClick={() => createAndShow.onCreate(group.empty?.ownerId)}
+													>
+														<TldrawUiButtonLabel>{msg(messages.create)}</TldrawUiButtonLabel>
+													</TldrawUiButton>
+												)}
+											</li>
+										)}
+									</ul>
+								)}
+							</section>
+						)
+					})}
 				</div>
 			</TldrawUiDialogBody>
 			{createAndShow && (
@@ -366,12 +435,18 @@ function BrowseLibraries({
 function BrowseHeader({
 	title,
 	onBack,
+	hidesTitle,
 	menu,
 	rename,
 	onStartRename,
 }: {
 	title: string
 	onBack?(): void
+	/**
+	 * Hides the title, which is still there for screen readers. For the list of libraries in the
+	 * sheet, where going back matters more than its name.
+	 */
+	hidesTitle?: boolean
 	menu?: ReactNode
 	rename?: { onComplete(name: string): void; onCancel(): void }
 	/** Makes the title a button that starts renaming. */
@@ -379,17 +454,24 @@ function BrowseHeader({
 }) {
 	const msg = useTranslation()
 	const dir = useDirection()
+	const showTooltips = useShowTooltips()
 	const inSheet = useContext(SheetBackContext) !== undefined
 	const backRef = useRef<HTMLButtonElement>(null)
 	useLayoutEffect(() => {
 		if (inSheet && backRef.current) backRef.current.focus()
 	}, [inSheet])
 	return (
-		<TldrawUiDialogHeader className="tlui-libraries-browse__header">
+		<TldrawUiDialogHeader
+			className={
+				hidesTitle && onBack
+					? 'tlui-libraries-browse__header tlui-libraries-browse__header--hides-title'
+					: 'tlui-libraries-browse__header'
+			}
+		>
 			{onBack && (
 				<TldrawUiButton
 					ref={backRef}
-					type="icon"
+					type="normal"
 					className="tlui-libraries-browse__back"
 					onClick={onBack}
 					onTouchEnd={(e) => {
@@ -397,10 +479,9 @@ function BrowseHeader({
 						e.preventDefault()
 						onBack()
 					}}
-					tooltip={msg(messages.back)}
-					title={msg(messages.back)}
 				>
 					<TldrawUiButtonIcon icon={dir === 'rtl' ? 'chevron-right' : 'chevron-left'} small />
+					<TldrawUiButtonLabel>{msg(messages.back)}</TldrawUiButtonLabel>
 				</TldrawUiButton>
 			)}
 			{rename ? (
@@ -416,7 +497,7 @@ function BrowseHeader({
 						<button
 							type="button"
 							className="tlui-libraries-browse__title-rename"
-							title={msg(messages.renameLibrary)}
+							title={showTooltips ? msg(messages.renameLibrary) : undefined}
 							onDoubleClick={onStartRename}
 						>
 							{title}
@@ -432,7 +513,7 @@ function BrowseHeader({
 	)
 }
 
-export function useAdd(add: () => Promise<TLLibraryId>) {
+function useAdd(add: () => Promise<TLLibraryId>) {
 	const editor = useEditor()
 	const msg = useTranslation()
 	const { addToast } = useToasts()
@@ -760,10 +841,11 @@ function BrowseAction({
 	}
 	if (added) {
 		return (
-			<button
-				type="button"
+			<TldrawUiButton
+				type="normal"
 				className="tlui-libraries-browse__action"
 				data-reveal={reveal}
+				data-disabled={!onRemove || undefined}
 				aria-disabled={!onRemove}
 				onClick={onRemove}
 			>
@@ -773,21 +855,22 @@ function BrowseAction({
 						<TldrawUiIcon icon="check" label="" small />
 					</span>
 				)}
-				<span className="tlui-libraries-browse__action-label">{msg(messages.remove)}</span>
-			</button>
+				<TldrawUiButtonLabel>{msg(messages.remove)}</TldrawUiButtonLabel>
+			</TldrawUiButton>
 		)
 	}
 	return (
-		<button
-			type="button"
+		<TldrawUiButton
+			type="normal"
 			className="tlui-libraries-browse__action"
 			data-reveal={reveal}
+			data-disabled={!onAdd || undefined}
 			aria-disabled={!onAdd}
 			onClick={onAdd}
 		>
-			<span className="tlui-libraries-browse__action-label">{msg(messages.add)}</span>
-			<TldrawUiIcon icon="plus" label="" small />
-		</button>
+			<TldrawUiButtonLabel>{msg(messages.add)}</TldrawUiButtonLabel>
+			<TldrawUiButtonIcon icon="plus" small />
+		</TldrawUiButton>
 	)
 }
 
@@ -799,41 +882,39 @@ interface ViewedItem {
 
 /** What a library opened from Browse offers for each of its items. */
 interface ViewedItemActions {
-	/** The content of the Details dialog opened over Browse for the item. */
-	renderDetails(item: ViewedItem, onClose: () => void): ReactNode
+	/** The item's Details, shown in place of the library's items until `onClose`. */
+	renderDetails(
+		item: ViewedItem,
+		onClose: () => void,
+		renderHeader: RenderItemDetailsHeader
+	): ReactNode
 	/** The item menu's actions besides Details. */
 	getMenuProps?(item: ViewedItem): Omit<ItemMenuProps, 'id' | 'trigger' | 'onShowDetails'>
 }
 
 /**
- * An item of a library opened from Browse. Pressing it opens its Details over Browse, and
- * right-click, a long press, or the context menu key opens its menu. Focus returns to it once
- * Details closes.
+ * An item of a library opened from Browse. Pressing it shows its Details in Browse, and right-click,
+ * a long press, or the context menu key opens its menu.
  */
-function BrowseItemTile({ item, actions }: { item: ViewedItem; actions: ViewedItemActions }) {
+function BrowseItemTile({
+	item,
+	actions,
+	onShowDetails: showDetails,
+}: {
+	item: ViewedItem
+	actions: ViewedItemActions
+	onShowDetails(): void
+}) {
 	const editor = useEditor()
 	const msg = useTranslation()
-	const { addDialog } = useDialogs()
-	const tileRef = useRef<HTMLLIElement>(null)
 	const id = `browse-${item.id}`
 	const menuId = getItemMenuId(id)
-	const showDetails = () => {
-		const button = tileRef.current && tileRef.current.querySelector('button')
-		addDialog({
-			component: ({ onClose }) => actions.renderDetails(item, onClose),
-			onClose: () => {
-				editor.timers.requestAnimationFrame(() => {
-					if (button && button.isConnected) button.focus()
-				})
-			},
-		})
-	}
 	const contextMenu = getContextMenuHandlers((opener, point) =>
 		openContextMenu(editor, menuId, { opener, point })
 	)
 	const press = useLongPress(true)(() => openContextMenu(editor, menuId))
 	return (
-		<li ref={tileRef} className="tlui-libraries-browse__item">
+		<li className="tlui-libraries-browse__item" data-item-id={item.id}>
 			<ItemTile
 				name={item.name}
 				accessibleLabel={item.name ?? msg(messages.unnamedItem)}
@@ -855,7 +936,11 @@ function BrowseItemTile({ item, actions }: { item: ViewedItem; actions: ViewedIt
 	)
 }
 
-/** A library opened from Browse: all its items, with its menu above and its action below. */
+/**
+ * A library opened from Browse: all its items, with its menu above and its action below. An item's
+ * Details take the items' place, with a Back that returns to them where they were scrolled to and
+ * focuses the item's tile again.
+ */
 function LibraryView({
 	name,
 	items,
@@ -880,8 +965,11 @@ function LibraryView({
 	onStartRename?(): void
 	onBack(): void
 }) {
+	const editor = useEditor()
 	const msg = useTranslation()
 	const inSheet = useContext(SheetBackContext) !== undefined
+	const [detailsOf, setDetailsOf] = useState<ViewedItem | null>(null)
+	const returnTo = useRef<{ itemId: string; scrollTop: number } | null>(null)
 	const listRef = useRef<HTMLUListElement | null>(null)
 	const setListRef = useCallback(
 		(element: HTMLUListElement | null) => {
@@ -895,6 +983,43 @@ function LibraryView({
 		const content = listRef.current && listRef.current.closest('.tlui-dialog__content')
 		if (content instanceof HTMLElement) content.focus()
 	}, [inSheet])
+	useLayoutEffect(() => {
+		const target = returnTo.current
+		const list = listRef.current
+		if (detailsOf || !target || !list) return
+		returnTo.current = null
+		const body = list.closest('.tlui-dialog__body')
+		if (body) body.scrollTop = target.scrollTop
+		const tile = [...list.children].find(
+			(child) => child instanceof HTMLElement && child.dataset.itemId === target.itemId
+		)
+		const button = tile && tile.querySelector('button')
+		// After the dialog's focus scope has moved focus off the removed Back button.
+		editor.timers.requestAnimationFrame(() => {
+			if (button && button.isConnected) button.focus()
+		})
+	}, [detailsOf, editor])
+	const showDetails = (item: ViewedItem) => {
+		const body = listRef.current && listRef.current.closest('.tlui-dialog__body')
+		returnTo.current = { itemId: item.id, scrollTop: body ? body.scrollTop : 0 }
+		setDetailsOf(item)
+	}
+	const closeDetails = useCallback(() => setDetailsOf(null), [])
+	const footer = (
+		<TldrawUiDialogFooter className="tlui-libraries-browse__footer">
+			<BrowseAction placement={placement} />
+		</TldrawUiDialogFooter>
+	)
+	if (detailsOf) {
+		return (
+			<>
+				{itemActions.renderDetails(detailsOf, closeDetails, ({ itemName, menu }) => (
+					<BrowseHeader title={itemName} onBack={closeDetails} menu={menu} />
+				))}
+				{footer}
+			</>
+		)
+	}
 	return (
 		<>
 			<BrowseHeader
@@ -913,14 +1038,17 @@ function LibraryView({
 					<ul ref={setListRef} className="tlui-libraries-browse__items" aria-busy={!items}>
 						{items &&
 							items.map((item) => (
-								<BrowseItemTile key={item.id} item={item} actions={itemActions} />
+								<BrowseItemTile
+									key={item.id}
+									item={item}
+									actions={itemActions}
+									onShowDetails={() => showDetails(item)}
+								/>
 							))}
 					</ul>
 				)}
 			</TldrawUiDialogBody>
-			<TldrawUiDialogFooter className="tlui-libraries-browse__footer">
-				<BrowseAction placement={placement} />
-			</TldrawUiDialogFooter>
+			{footer}
 		</>
 	)
 }
@@ -939,6 +1067,11 @@ function SourceLibraryView({
 	useEffect(() => {
 		if (source.loadItems) source.loadItems(libraryId)
 	}, [source, libraryId])
+	const loading = useValue(
+		'library items loading',
+		() => !!source.isLoadingItems && source.isLoadingItems(libraryId),
+		[source, libraryId]
+	)
 	const [element, setElement] = useState<HTMLElement | null>(null)
 	const urls = useLibraryThumbnailUrls(source, items, { container: element })
 	const placement = useSourcePlacement(source, libraryId)
@@ -950,11 +1083,17 @@ function SourceLibraryView({
 	)
 	const byId = new Map<string, TLLibraryItem>(items.map((item) => [item.id, item]))
 	const itemActions: ViewedItemActions = {
-		renderDetails: ({ id }, onClose) => {
+		renderDetails: ({ id }, onClose, renderHeader) => {
 			const item = byId.get(id)
 			return (
 				item && (
-					<ItemDetailsDialog source={source} item={item} library={library} onClose={onClose} />
+					<ItemDetailsDialog
+						source={source}
+						item={item}
+						library={library}
+						onClose={onClose}
+						renderHeader={renderHeader}
+					/>
 				)
 			)
 		},
@@ -973,11 +1112,15 @@ function SourceLibraryView({
 	return (
 		<LibraryView
 			name={library.name}
-			items={items.map((item) => ({
-				id: item.id,
-				name: item.name,
-				thumbnailUrl: urls[item.id] ?? undefined,
-			}))}
+			items={
+				loading && items.length === 0
+					? undefined
+					: items.map((item) => ({
+							id: item.id,
+							name: item.name,
+							thumbnailUrl: urls[item.id] ?? undefined,
+						}))
+			}
 			itemActions={itemActions}
 			itemsRef={setElement}
 			placement={placement}
@@ -997,11 +1140,18 @@ function HostLibraryView({ entry, onBack }: { entry: LibraryBrowseEntry; onBack(
 	const colorMode = useValue('color mode', () => editor.getColorMode(), [editor])
 	const placement = useHostPlacement(entry)
 	const [loaded, setLoaded] = useState<LibraryBrowseEntryItem[]>()
-	const getItems = entry.getItems
+	// A host may hand over a new `getItems` each time it lists its groups, so the fetch is keyed on
+	// the library rather than on the function.
+	const getItems = useRef(entry.getItems)
+	useLayoutEffect(() => {
+		getItems.current = entry.getItems
+	})
+	const entryId = entry.id
+	const canGetItems = !!entry.getItems
 	useEffect(() => {
-		if (!getItems) return
+		if (!getItems.current) return
 		let cancelled = false
-		getItems().then(
+		getItems.current().then(
 			(items) => {
 				if (!cancelled) setLoaded(items)
 			},
@@ -1012,7 +1162,7 @@ function HostLibraryView({ entry, onBack }: { entry: LibraryBrowseEntry; onBack(
 		return () => {
 			cancelled = true
 		}
-	}, [getItems, addToast, msg])
+	}, [entryId, canGetItems, addToast, msg])
 	const items = useMemo(
 		() =>
 			loaded &&
@@ -1028,11 +1178,12 @@ function HostLibraryView({ entry, onBack }: { entry: LibraryBrowseEntry; onBack(
 		[loaded]
 	)
 	const itemActions: ViewedItemActions = {
-		renderDetails: (item) => (
+		renderDetails: (item, _onClose, renderHeader) => (
 			<ReadOnlyItemDetailsDialog
 				name={item.name}
 				libraryName={entry.name}
 				thumbnail={thumbnails.get(item.id)}
+				renderHeader={renderHeader}
 			/>
 		),
 	}

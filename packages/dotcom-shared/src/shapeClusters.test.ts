@@ -106,15 +106,17 @@ describe('getShapeClusters with bounds', () => {
 	// what lets one MCP call hand an id to the next.
 	it('gives the same ids on every call, and new ids when membership changes', () => {
 		const { shapes, bounds } = row({ a: 0, b: 20, far: 3000 })
-		const first = getShapeClusters(shapes, PAGE, bounds).map((c) => c.id)
+		const initial = getShapeClusters(shapes, PAGE, bounds)
+		expect(idsOf(initial)).toEqual(['a,b', 'far'])
+		const first = initial.map((c) => c.id)
 		expect(getShapeClusters(shapes, PAGE, bounds).map((c) => c.id)).toEqual(first)
 
 		const regrouped = getShapeClusters(shapes, PAGE, { ...bounds, far: box(40, 0) })
 		expect(regrouped).toHaveLength(1)
-		expect(regrouped[0].id).not.toBe(first[0])
+		expect(first).not.toContain(regrouped[0].id)
 	})
 
-	it('returns atoms unmerged past the cap rather than doing the O(n²) work', () => {
+	it('returns separate atoms above the cap', () => {
 		const positions: Record<string, number> = {}
 		for (let i = 0; i <= MAX_CLUSTERING_ATOMS; i++) positions[`s${i}`] = i * 5
 		const { shapes, bounds } = row(positions)
@@ -149,8 +151,7 @@ describe('arrows do not bridge clusters', () => {
 	it('still gives the arrow a cluster of its own, so every shape stays addressable', () => {
 		const shapes = [shape('a'), arrow('link')]
 		const bounds = { a: box(0, 0), link: box(10, 0, 3000, 2) }
-		const all = getShapeClusters(shapes, PAGE, bounds).flatMap((c) => c.shapes.map((s) => s.id))
-		expect(all.sort()).toEqual(['a', 'link'])
+		expect(idsOf(getShapeClusters(shapes, PAGE, bounds))).toEqual(['a', 'link'])
 	})
 
 	// Arrows are left out of the threshold too: their long thin boxes sit on top of their endpoints
@@ -267,6 +268,14 @@ describe('bound arrows join what they connect', () => {
 		expect(getShapeClusters([...shapes].reverse(), PAGE, {}, bindings).map((c) => c.id)).toEqual(
 			first.map((c) => c.id)
 		)
+
+		expect(idsOf(first)).toEqual(['a,b,link'])
+		const changed = getShapeClusters([shape('a'), shape('c'), arrow('link')], PAGE, {}, [
+			bindings[0],
+			binding('link', 'end', 'c'),
+		])
+		expect(idsOf(changed)).toEqual(['a,c,link'])
+		expect(changed[0].id).not.toBe(first[0].id)
 	})
 })
 
@@ -276,16 +285,6 @@ describe('unbound arrows join what their ends are near', () => {
 		shapes.push(arrow('link'))
 		bounds.link = drawn({ x: 35, y: 5 }, { x: 2995, y: 3005 })
 		expect(idsOf(getShapeClusters(shapes, PAGE, bounds))).toEqual(['a1,a2,b1,b2,link', 'c1,c2'])
-	})
-
-	// What excluding arrows from proximity used to guard against: the arrow's box covers C entirely,
-	// so by box it would sit at distance zero from C, and contain it.
-	it('does not chain a group its box covers but its ends are far from', () => {
-		const { shapes, bounds } = threeGroups()
-		shapes.push(arrow('link'))
-		bounds.link = drawn({ x: 35, y: 5 }, { x: 2995, y: 3005 })
-		const clusters = idsOf(getShapeClusters(shapes, PAGE, bounds))
-		expect(clusters).toContain('c1,c2')
 	})
 
 	it('joins only the group at its end when the other points into empty space', () => {
@@ -314,30 +313,33 @@ describe('unbound arrows join what their ends are near', () => {
 		expect(idsOf(getShapeClusters(shapes, PAGE, bounds))).toContain('link')
 	})
 
-	it('leaves the threshold to the shapes', () => {
-		const { shapes, bounds } = threeGroups()
-		const without = idsOf(getShapeClusters(shapes, PAGE, bounds))
-		shapes.push(arrow('link'))
-		bounds.link = drawn({ x: 600, y: 600 }, { x: 900, y: 900 })
-		expect(idsOf(getShapeClusters(shapes, PAGE, bounds)).filter((k) => k !== 'link')).toEqual(
-			without
-		)
+	it('excludes arrow endpoints from the spacing threshold', () => {
+		const { shapes, bounds } = row({ a: 0, b: 100 })
+		// The 90-unit gap is within the shape spacing threshold. Counting both ends
+		// on top of a would shrink that threshold below the gap.
+		expect(
+			idsOf(
+				getShapeClusters([...shapes, arrow('link')], PAGE, {
+					...bounds,
+					link: drawn({ x: 1, y: 1 }, { x: 8, y: 8 }),
+				})
+			)
+		).toEqual(['a,b,link'])
 	})
 })
 
 describe('containment', () => {
-	it('pulls a shape fully inside another into its cluster', () => {
-		const shapes = [shape('outer'), shape('inner'), shape('far')]
+	it('pulls an arrow fully inside another into its cluster', () => {
+		const shapes = [shape('outer'), arrow('inner'), shape('far')]
 		const bounds = { outer: box(0, 0, 500, 500), inner: box(100, 100, 50, 50), far: box(9000, 0) }
 		expect(idsOf(getShapeClusters(shapes, PAGE, bounds))).toContain('inner,outer')
 	})
 
 	// Containment cannot bridge: a container only ever absorbs what it encloses.
-	it('does not merge two shapes that merely overlap', () => {
-		const shapes = [shape('a'), shape('b')]
+	it('does not absorb an arrow whose box only partially overlaps', () => {
+		const shapes = [shape('a'), arrow('b')]
 		const bounds = { a: box(0, 0, 100, 100), b: box(90, 0, 100, 100) }
-		// These two are adjacent, so proximity may merge them — but not via containment.
-		expect(getShapeClusters(shapes, PAGE, bounds).length).toBeLessThanOrEqual(2)
+		expect(idsOf(getShapeClusters(shapes, PAGE, bounds))).toEqual(['a', 'b'])
 	})
 })
 
@@ -361,9 +363,9 @@ describe('computeAutoEps', () => {
 		)
 	})
 
-	it('stays within its clamps', () => {
-		expect(computeAutoEps([box(0, 0), box(0, 0)])).toBeGreaterThanOrEqual(8)
-		expect(computeAutoEps([box(0, 0), box(1e6, 0)])).toBeLessThanOrEqual(5000)
+	it('uses the diagonal floor for coincident boxes and caps large distances', () => {
+		expect(computeAutoEps([box(0, 0), box(0, 0)])).toBeCloseTo(20 + 4 * Math.SQRT2)
+		expect(computeAutoEps([box(0, 0), box(1e6, 0)])).toBe(5000)
 	})
 })
 
@@ -475,9 +477,9 @@ describe('labelClusters', () => {
 	})
 
 	it('drops stopwords, short tokens and bare numbers', () => {
-		const [labelled] = labelClusters([[text('the and of a 42 ok signup')]])
+		const [labelled] = labelClusters([[text('the and of a 42 123456 ok signup')]])
 		expect(labelled.keywords).toContain('signup')
-		for (const noise of ['the', 'and', 'of', 'a', '42', 'ok']) {
+		for (const noise of ['the', 'and', 'of', 'a', '42', '123456', 'ok']) {
 			expect(labelled.keywords).not.toContain(noise)
 		}
 	})
@@ -489,11 +491,13 @@ describe('labelClusters', () => {
 		])
 		expect(labelled.keywords[0]).toBe('user research')
 		expect(labelled.keywords).not.toContain('user')
+
+		expect(labelled.keywords).not.toContain('research')
 	})
 
 	// Two unrelated labels sitting next to each other never wrote a phrase between them.
 	it('does not form bigrams across shape boundaries', () => {
-		expect(labelClusters([[text('alpha'), text('beta')]])[0].keywords).not.toContain('alpha beta')
+		expect(labelClusters([[text('alpha'), text('beta')]])[0].keywords).toEqual(['alpha', 'beta'])
 	})
 
 	it('is deterministic for the same input', () => {
@@ -622,16 +626,21 @@ describe('labels lead with the most prominent text', () => {
 describe('clusters carry their labels', () => {
 	it('labels each cluster relative to the others on the page', () => {
 		const shapes = [
-			{ id: 'a1', parentId: PAGE, type: 'text', props: { text: 'password reset' } },
+			{ id: 'a1', parentId: PAGE, type: 'text', props: { text: 'button' } },
 			{ id: 'a2', parentId: PAGE, type: 'text', props: { text: 'password' } },
-			{ id: 'b1', parentId: PAGE, type: 'text', props: { text: 'invoice total' } },
+			{ id: 'b1', parentId: PAGE, type: 'text', props: { text: 'button' } },
 			{ id: 'b2', parentId: PAGE, type: 'text', props: { text: 'invoice' } },
 		] as unknown as TLShape[]
 		const bounds = { a1: box(0, 0), a2: box(20, 0), b1: box(3000, 0), b2: box(3020, 0) }
 
 		const clusters = getShapeClusters(shapes, PAGE, bounds)
 		expect(clusters).toHaveLength(2)
-		// Each cluster's first text is its title, and covers every keyword it has.
-		expect(clusters.map((c) => c.label).sort()).toEqual(['invoice total', 'password reset'])
+		expect(clusters.map((c) => c.keywords)).toEqual([
+			['password', 'button'],
+			['invoice', 'button'],
+		])
+		const [alone] = getShapeClusters(shapes.slice(0, 2), PAGE, bounds)
+		expect(alone.keywords).toEqual(['button', 'password'])
+		expect(clusters.map((c) => c.label)).toEqual(['button · password', 'button · invoice'])
 	})
 })

@@ -170,7 +170,7 @@
   "12a6766ba1": [
     {
       "type": 0,
-      "value": "Sblocca il file"
+      "value": "Rimuovi file dai fissati"
     }
   ],
   "13cad4c2e8": [
@@ -575,6 +575,12 @@
     {
       "type": 0,
       "value": "Ricarica"
+    }
+  ],
+  "4ef134d6f6": [
+    {
+      "type": 0,
+      "value": "Nessuna libreria dell'area di lavoro"
     }
   ],
   "5097d89907": [

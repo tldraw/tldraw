@@ -57,22 +57,13 @@ async function loadModule(code: string) {
 
 const stubEditor = {} as Editor
 
-describe('the simulated brand check', () => {
-	it('throws Illegal invocation for object-method calls, like Chromium', () => {
-		const captured = { setTimeout: window.setTimeout }
-		expect(() => captured.setTimeout(() => {}, 1)).toThrow('Illegal invocation')
-	})
-
-	it('allows window-bound calls', () => {
-		const bound = window.setTimeout.bind(window)
-		const id = bound(() => {}, 1)
-		expect(id).toBeDefined()
-		clearTimeout(id)
-	})
-})
-
 describe('executeCode timeout race', () => {
 	it('completes async exec code (the case that used to report Illegal invocation)', async () => {
+		const captured = { setTimeout: window.setTimeout }
+		expect(() => captured.setTimeout(() => {}, 1)).toThrow('Illegal invocation')
+		const id = window.setTimeout.bind(window)(() => {}, 1)
+		expect(id).toBeDefined()
+		clearTimeout(id)
 		const result = await executeCode(
 			stubEditor,
 			'await new Promise((resolve) => queueMicrotask(resolve)); return 42',
@@ -91,9 +82,23 @@ describe('executeCode timeout race', () => {
 		expect(result).toEqual({ success: false, error: 'boom' })
 	})
 
-	it('restores the sandboxed globals after execution', async () => {
-		await executeCode(stubEditor, 'return 0', { loadModule })
-		expect(typeof window.setTimeout).toBe('function')
-		expect(typeof window.fetch).toBe('function')
-	})
+	it.each([false, true])(
+		'hides globals during execution and restores them afterward (failure: %s)',
+		async (fails) => {
+			const original = [window.setTimeout, window.setInterval, window.fetch, window.XMLHttpRequest]
+			const result = await executeCode(
+				stubEditor,
+				`
+ if([window.setTimeout,window.setInterval,window.fetch,window.XMLHttpRequest].some(value=>value!==undefined)) throw new Error('sandbox inactive')
+ ${fails ? 'throw new Error("expected failure")' : 'return 42'}
+ `,
+				{ loadModule }
+			)
+			expect(result).toEqual(
+				fails ? { success: false, error: 'expected failure' } : { success: true, result: 42 }
+			)
+			const restored = [window.setTimeout, window.setInterval, window.fetch, window.XMLHttpRequest]
+			original.forEach((value, i) => expect(restored[i]).toBe(value))
+		}
+	)
 })

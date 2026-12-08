@@ -42,6 +42,10 @@
 			"translation": "ईमेल पता"
 		},
 		{
+			"term": "End arrowhead / Start arrowhead",
+			"translation": "अंतिम तीर-शीर्ष / आरंभिक तीर-शीर्ष"
+		},
+		{
 			"term": "export",
 			"translation": "एक्सपोर्ट",
 			"note": "Loanword used throughout the locale"

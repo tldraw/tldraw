@@ -72,9 +72,21 @@ type NearestSnap =
 			nudge: number
 	  }
 
+function getSnapEdges(bounds: Box): Record<SelectionEdge, [Vec, Vec]> {
+	// Gap indicators need both ends of each edge in ascending order.
+	const [topLeft, topRight, bottomRight, bottomLeft] = bounds.corners
+	return {
+		top: [topLeft, topRight],
+		right: [topRight, bottomRight],
+		bottom: [bottomLeft, bottomRight],
+		left: [topLeft, bottomLeft],
+	}
+}
+
 interface GapNode {
 	id: TLShapeId
 	pageBounds: Box
+	edges: Record<SelectionEdge, [Vec, Vec]>
 }
 
 interface Gap {
@@ -111,52 +123,119 @@ const round = (x: number) => {
 	return Math.round(x * 10 ** decimalPlacesTolerance) / 10 ** decimalPlacesTolerance
 }
 
+function collectGaps(along: GapNode[], across: GapNode[], direction: 'horizontal' | 'vertical') {
+	const horizontal = direction === 'horizontal'
+	const active = new Set<{
+		node: GapNode
+		start: number
+		end: number
+		min: number
+		max: number
+	}>()
+	const backward: Record<TLShapeId, Gap[]> = {}
+
+	// Sweep perpendicular to the gaps. Once a shape ends at or before the sweep
+	// line, it can't overlap any later shape.
+	for (const node of across) {
+		const { minX, maxX, minY, maxY } = node.pageBounds
+		const current = horizontal
+			? { node, start: minX, end: maxX, min: minY, max: maxY }
+			: { node, start: minY, end: maxY, min: minX, max: maxX }
+
+		for (const other of active) {
+			if (other.max <= current.min) {
+				active.delete(other)
+				continue
+			}
+			// A zero-width or zero-height shape may start exactly on the other edge.
+			if (other.min >= current.max) continue
+
+			const otherFirst = other.start < current.start
+			const start = otherFirst ? other : current
+			const end = otherFirst ? current : other
+			const length = end.start - start.end
+			if (length <= 0) continue
+
+			const gaps = (backward[end.node.id] ??= [])
+			gaps.push({
+				startNode: start.node,
+				endNode: end.node,
+				startEdge: horizontal ? start.node.edges.right : start.node.edges.bottom,
+				endEdge: horizontal ? end.node.edges.left : end.node.edges.top,
+				length,
+				breadthIntersection: [current.min, Math.min(current.max, other.max)],
+			})
+		}
+		active.add(current)
+	}
+
+	// Equal-distance snaps use the first match. Visit ends and then starts in axis
+	// order to preserve the original tie order without sorting every gap.
+	const forward: Record<TLShapeId, Gap[]> = {}
+	for (const end of along) {
+		const gaps = backward[end.id]
+		if (!gaps) continue
+		for (const gap of gaps) {
+			const outgoing = (forward[gap.startNode.id] ??= [])
+			outgoing.push(gap)
+		}
+		gaps.length = 0
+	}
+	const all: Gap[] = []
+	for (const start of along) {
+		const gaps = forward[start.id]
+		if (!gaps) continue
+		for (const gap of gaps) {
+			all.push(gap)
+			backward[gap.endNode.id].push(gap)
+		}
+	}
+	return { all, forward, backward }
+}
+
 function findAdjacentGaps(
-	gaps: Gap[],
+	gaps: ReturnType<typeof collectGaps>,
 	shapeId: TLShapeId,
 	gapLength: number,
 	direction: 'forward' | 'backward',
 	intersection: [number, number]
 ): Gap[] {
-	// TODO: take advantage of the fact that gaps is sorted by starting position?
-	const matches = gaps.filter(
-		(gap) =>
-			(direction === 'forward' ? gap.startNode.id === shapeId : gap.endNode.id === shapeId) &&
-			round(gap.length) === round(gapLength) &&
-			rangeIntersection(
-				gap.breadthIntersection[0],
-				gap.breadthIntersection[1],
-				intersection[0],
-				intersection[1]
-			)
-	)
+	const adjacent = gaps[direction]
+	const length = round(gapLength)
+	const matches = new Set<Gap>()
+	const visited = new Map<TLShapeId, [number, number][]>()
+	const pending = [{ shapeId, intersection }]
 
-	if (matches.length === 0) return []
+	while (pending.length) {
+		const { shapeId, intersection } = pending.pop()!
+		const candidates = adjacent[shapeId]
+		if (!candidates) continue
 
-	const nextNodes = new Set<TLShapeId>()
+		// Paths can rejoin with different breadths. A wider path may reach more gaps.
+		const previous = visited.get(shapeId)
+		if (previous?.some(([min, max]) => min <= intersection[0] && max >= intersection[1])) continue
+		if (previous) previous.push(intersection)
+		else visited.set(shapeId, [intersection])
 
-	matches.forEach((match) => {
-		const node = direction === 'forward' ? match.endNode.id : match.startNode.id
-		if (!nextNodes.has(node)) {
-			nextNodes.add(node)
-			const foundGaps = findAdjacentGaps(
-				gaps,
-				node,
-				gapLength,
-				direction,
-				rangeIntersection(
-					match.breadthIntersection[0],
-					match.breadthIntersection[1],
-					intersection[0],
-					intersection[1]
-				)!
-			)
+		const next = []
+		for (const gap of candidates) {
+			if (round(gap.length) !== length) continue
+			const [min, max] = gap.breadthIntersection
+			// A line can collapse both breadths to the same point.
+			const samePoint = min === max && min === intersection[0] && min === intersection[1]
+			if (!samePoint && !rangesOverlap(min, max, intersection[0], intersection[1])) continue
 
-			matches.push(...foundGaps)
+			matches.add(gap)
+			next.push({
+				shapeId: direction === 'forward' ? gap.endNode.id : gap.startNode.id,
+				intersection: rangeIntersection(min, max, intersection[0], intersection[1])!,
+			})
 		}
-	})
+		// Preserve the order of overlapping guides when following branches on the stack.
+		pending.push(...next.reverse())
+	}
 
-	return matches
+	return Array.from(matches)
 }
 
 // Adjacent evenly spaced items produce many center snaps whose gaps cover the
@@ -253,108 +332,17 @@ export class BoundsSnaps {
 		return result
 	}
 
-	@computed private getSnappableGapNodes(): Array<GapNode> {
-		return Array.from(this.manager.getSnappableShapes(), (shapeId) => ({
-			id: shapeId,
-			pageBounds: assertExists(this.editor.getShapePageBounds(shapeId)),
-		}))
-	}
-
-	@computed private getVisibleGaps(): { horizontal: Gap[]; vertical: Gap[] } {
-		const horizontal: Gap[] = []
-		const vertical: Gap[] = []
-
-		let startNode: GapNode, endNode: GapNode
-
-		const sortedShapesOnCurrentPageHorizontal = this.getSnappableGapNodes().sort((a, b) => {
-			return a.pageBounds.minX - b.pageBounds.minX
+	@computed private getVisibleGaps() {
+		const nodes = Array.from(this.manager.getSnappableShapes(), (id) => {
+			const pageBounds = assertExists(this.editor.getShapePageBounds(id))
+			return { id, pageBounds, edges: getSnapEdges(pageBounds) }
 		})
-
-		// Collect horizontal gaps
-		for (let i = 0; i < sortedShapesOnCurrentPageHorizontal.length; i++) {
-			startNode = sortedShapesOnCurrentPageHorizontal[i]
-			for (let j = i + 1; j < sortedShapesOnCurrentPageHorizontal.length; j++) {
-				endNode = sortedShapesOnCurrentPageHorizontal[j]
-
-				if (
-					// is there space between the boxes
-					startNode.pageBounds.maxX < endNode.pageBounds.minX &&
-					// and they overlap in the y axis
-					rangesOverlap(
-						startNode.pageBounds.minY,
-						startNode.pageBounds.maxY,
-						endNode.pageBounds.minY,
-						endNode.pageBounds.maxY
-					)
-				) {
-					horizontal.push({
-						startNode,
-						endNode,
-						startEdge: [
-							new Vec(startNode.pageBounds.maxX, startNode.pageBounds.minY),
-							new Vec(startNode.pageBounds.maxX, startNode.pageBounds.maxY),
-						],
-						endEdge: [
-							new Vec(endNode.pageBounds.minX, endNode.pageBounds.minY),
-							new Vec(endNode.pageBounds.minX, endNode.pageBounds.maxY),
-						],
-						length: endNode.pageBounds.minX - startNode.pageBounds.maxX,
-						breadthIntersection: rangeIntersection(
-							startNode.pageBounds.minY,
-							startNode.pageBounds.maxY,
-							endNode.pageBounds.minY,
-							endNode.pageBounds.maxY
-						)!,
-					})
-				}
-			}
+		const byX = nodes.sort((a, b) => a.pageBounds.minX - b.pageBounds.minX)
+		const byY = [...byX].sort((a, b) => a.pageBounds.minY - b.pageBounds.minY)
+		return {
+			horizontal: collectGaps(byX, byY, 'horizontal'),
+			vertical: collectGaps(byY, byX, 'vertical'),
 		}
-
-		// Collect vertical gaps
-		const sortedShapesOnCurrentPageVertical = sortedShapesOnCurrentPageHorizontal.sort((a, b) => {
-			return a.pageBounds.minY - b.pageBounds.minY
-		})
-
-		for (let i = 0; i < sortedShapesOnCurrentPageVertical.length; i++) {
-			startNode = sortedShapesOnCurrentPageVertical[i]
-			for (let j = i + 1; j < sortedShapesOnCurrentPageVertical.length; j++) {
-				endNode = sortedShapesOnCurrentPageVertical[j]
-
-				if (
-					// is there space between the boxes
-					startNode.pageBounds.maxY < endNode.pageBounds.minY &&
-					// do they overlap in the x axis
-					rangesOverlap(
-						startNode.pageBounds.minX,
-						startNode.pageBounds.maxX,
-						endNode.pageBounds.minX,
-						endNode.pageBounds.maxX
-					)
-				) {
-					vertical.push({
-						startNode,
-						endNode,
-						startEdge: [
-							new Vec(startNode.pageBounds.minX, startNode.pageBounds.maxY),
-							new Vec(startNode.pageBounds.maxX, startNode.pageBounds.maxY),
-						],
-						endEdge: [
-							new Vec(endNode.pageBounds.minX, endNode.pageBounds.minY),
-							new Vec(endNode.pageBounds.maxX, endNode.pageBounds.minY),
-						],
-						length: endNode.pageBounds.minY - startNode.pageBounds.maxY,
-						breadthIntersection: rangeIntersection(
-							startNode.pageBounds.minX,
-							startNode.pageBounds.maxX,
-							endNode.pageBounds.minX,
-							endNode.pageBounds.maxX
-						)!,
-					})
-				}
-			}
-		}
-
-		return { horizontal, vertical }
 	}
 
 	snapTranslateShapes({
@@ -661,7 +649,7 @@ export class BoundsSnaps {
 	}) {
 		const { horizontal, vertical } = this.getVisibleGaps()
 
-		for (const gap of horizontal) {
+		for (const gap of horizontal.all) {
 			// ignore this gap if the selection doesn't overlap with it in the y axis
 			if (
 				!rangesOverlap(
@@ -676,7 +664,7 @@ export class BoundsSnaps {
 
 			// check for center match
 			const gapMidX = gap.startEdge[0].x + gap.length / 2
-			const centerNudge = gapMidX - selectionPageBounds.center.x
+			const centerNudge = gapMidX - selectionPageBounds.midX
 			const gapIsLargerThanSelection = gap.length > selectionPageBounds.width
 
 			if (gapIsLargerThanSelection && round(Math.abs(centerNudge)) <= round(minOffset.x)) {
@@ -786,8 +774,7 @@ export class BoundsSnaps {
 			}
 		}
 
-		for (const gap of vertical) {
-			// ignore this gap if the selection doesn't overlap with it in the y axis
+		for (const gap of vertical.all) {
 			if (
 				!rangesOverlap(
 					gap.breadthIntersection[0],
@@ -801,7 +788,7 @@ export class BoundsSnaps {
 
 			// check for center match
 			const gapMidY = gap.startEdge[0].y + gap.length / 2
-			const centerNudge = gapMidY - selectionPageBounds.center.y
+			const centerNudge = gapMidY - selectionPageBounds.midY
 
 			const gapIsLargerThanSelection = gap.length > selectionPageBounds.height
 
@@ -976,13 +963,7 @@ export class BoundsSnaps {
 	}): GapsSnapIndicator[] {
 		const { vertical, horizontal } = this.getVisibleGaps()
 
-		const selectionSides: Record<SelectionEdge, [Vec, Vec]> = {
-			top: selectionPageBounds.sides[0],
-			right: selectionPageBounds.sides[1],
-			// need bottom and left to be sorted asc, which .sides is not.
-			bottom: [selectionPageBounds.corners[3], selectionPageBounds.corners[2]],
-			left: [selectionPageBounds.corners[0], selectionPageBounds.corners[3]],
-		}
+		const selectionSides = getSnapEdges(selectionPageBounds)
 
 		const result: GapsSnapIndicator[] = []
 
@@ -1052,9 +1033,7 @@ export class BoundsSnaps {
 									? [
 											{
 												startEdge: selectionSides.right,
-												endEdge: startEdge.map((v) =>
-													v.clone().addXY(-startNode.pageBounds.width, 0)
-												) as [Vec, Vec],
+												endEdge: startNode.edges.left,
 											},
 											{ startEdge, endEdge },
 											...findAdjacentGaps(
@@ -1075,9 +1054,7 @@ export class BoundsSnaps {
 											),
 											{ startEdge, endEdge },
 											{
-												startEdge: endEdge.map((v) =>
-													v.clone().addXY(snap.gap.endNode.pageBounds.width, 0)
-												) as [Vec, Vec],
+												startEdge: endNode.edges.right,
 												endEdge: selectionSides.left,
 											},
 										],
@@ -1156,9 +1133,7 @@ export class BoundsSnaps {
 										? [
 												{
 													startEdge: selectionSides.bottom,
-													endEdge: startEdge.map((v) =>
-														v.clone().addXY(0, -startNode.pageBounds.height)
-													) as [Vec, Vec],
+													endEdge: startNode.edges.top,
 												},
 												{ startEdge, endEdge },
 												...findAdjacentGaps(
@@ -1179,9 +1154,7 @@ export class BoundsSnaps {
 												),
 												{ startEdge, endEdge },
 												{
-													startEdge: endEdge.map((v) =>
-														v.clone().addXY(0, endNode.pageBounds.height)
-													) as [Vec, Vec],
+													startEdge: endNode.edges.bottom,
 													endEdge: selectionSides.top,
 												},
 											],

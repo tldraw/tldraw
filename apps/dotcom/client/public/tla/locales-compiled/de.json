@@ -166,7 +166,7 @@
   "12a6766ba1": [
     {
       "type": 0,
-      "value": "Datei aufheben"
+      "value": "Datei lösen"
     }
   ],
   "13cad4c2e8": [
@@ -571,6 +571,12 @@
     {
       "type": 0,
       "value": "Neu laden"
+    }
+  ],
+  "4ef134d6f6": [
+    {
+      "type": 0,
+      "value": "Keine Arbeitsbereich-Bibliotheken"
     }
   ],
   "5097d89907": [

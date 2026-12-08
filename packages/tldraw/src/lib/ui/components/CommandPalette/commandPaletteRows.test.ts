@@ -95,6 +95,20 @@ describe('getCommandPaletteBrowseRows', () => {
 			['grid'],
 			'Recent'
 		)
+		expect(describeRows(rows)).toEqual([
+			'# Pinned',
+			'flag',
+			'---',
+			'star',
+			'---',
+			'# Recent',
+			'recent grid',
+			'---',
+			'# Edit',
+			'undo',
+			'# View',
+			'theme',
+		])
 		const keys = rows.map((row) => row.key)
 		expect(new Set(keys).size).toBe(keys.length)
 	})

@@ -35,6 +35,7 @@ import {
 	TogglePasteAtCursorItem,
 	ToggleSnapModeItem,
 	ToggleToolLockItem,
+	ToggleTooltipsItem,
 	ToggleWrapModeItem,
 	useDialogs,
 	useEditor,
@@ -522,6 +523,7 @@ function TlaPreferencesGroup() {
 					<ToggleEdgeScrollingItem />
 					<ToggleDynamicSizeModeItem />
 					<TogglePasteAtCursorItem />
+					<ToggleTooltipsItem />
 					<ToggleDebugModeItem />
 				</TldrawUiMenuGroup>
 				<TldrawUiMenuGroup id="user-interface-submenus">

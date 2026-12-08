@@ -17,11 +17,19 @@ accuracy: 10
 notes: ''
 ---
 
-The export system converts shapes to SVG and raster image formats for download, embedding, or integration with external tools. The editor handles the full pipeline from rendering shapes as SVG to converting those SVGs into PNG, JPEG, or WebP images. Exports are fully self-contained: the editor embeds fonts, inlines styles, and converts media elements to data URLs.
+You can export shapes as SVG, PNG, JPEG, or WebP images. Here's how to download a PNG of the selection with [exportAs](?). If nothing is selected, the empty array tells the editor to export the whole page.
+
+```ts
+import { exportAs } from 'tldraw'
+
+await exportAs(editor, editor.getSelectedShapeIds(), { format: 'png', name: 'drawing' })
+```
+
+If you need the image data in your app, use [Editor#toImage](?) for a blob or [Editor#toImageDataUrl](?) for a data URL.
 
 ## How it works
 
-Export has two stages: SVG generation and optional raster conversion. The SVG stage renders shapes into a self-contained SVG document, while the raster stage converts that SVG into a bitmap image.
+The editor first renders the shapes to SVG. For PNG, JPEG, and WebP, it then converts that SVG to a bitmap.
 
 ### SVG generation
 
@@ -42,23 +50,23 @@ The temporary render step is necessary because CSS and layout aren't computed un
 
 ### Making SVG self-contained
 
-SVG files must be self-contained to work outside the document. The editor processes the rendered SVG to embed all external resources:
+When the editor wraps a shape's HTML in a `<foreignObject>`, it inlines the styles and resources so the SVG works outside your app. If you return your own `<foreignObject>` from `toSvg`, you'll need to inline its styles and resources yourself.
 
-Fonts come first. The `FontEmbedder` finds `@font-face` declarations in the document's stylesheets, fetches the font files, and inlines them as data URLs, so text renders identically regardless of what the viewer has installed.
+The `FontEmbedder` finds `@font-face` declarations in the document's stylesheets, fetches the font files, and inlines them as data URLs. This lets viewers see the text without installing the fonts.
 
-Then styles. The `StyleEmbedder` reads computed styles from every element inside `<foreignObject>` sections and writes them as inline styles. Pseudo-elements like `::before` and `::after` can't be inlined, so their rules go into a `<style>` tag within the SVG.
+`embedMedia` converts images to data URLs, videos to a single captured frame, and canvas elements to images via `toDataURL()`.
 
-Finally media. `embedMedia` converts images to data URLs, videos to a single captured frame, and canvas elements to images via `toDataURL()`.
+The `StyleEmbedder` reads computed styles from the HTML elements and writes them as inline styles. Pseudo-elements like `::before` and `::after` can't be inlined, so their rules go into a `<style>` tag within the SVG.
 
 ### Raster conversion
 
 Once the editor generates the SVG, it can convert it to a raster image. The `getSvgAsImage` function loads the SVG into an `Image` element, draws it to a canvas at the requested resolution, and exports the canvas as a blob.
 
-The `pixelRatio` option controls output resolution. The default of 2 is sharp on high-DPI displays; raise it for print. The editor automatically clamps dimensions to browser canvas limits to avoid out-of-memory errors.
+The `pixelRatio` option controls output resolution. At the default of 2, a bitmap that's 1,000 pixels wide has a logical `width` of 500. The editor scales down very large images to fit the browser's canvas limits.
 
 ## Export options
 
-SVG export methods (`getSvgElement`, `getSvgString`) accept [TLSvgExportOptions](?). Raster export methods (`toImage`, `toImageDataUrl`) accept [TLImageExportOptions](?), which extends `TLSvgExportOptions` with format-specific options.
+SVG export methods (`getSvgElement`, `getSvgString`) accept [TLSvgExportOptions](?). `getSvgJsx` accepts [TLSvgJsxOptions](?), which extends it. Raster export methods (`toImage`, `toImageDataUrl`) accept [TLImageExportOptions](?), which extends `TLSvgExportOptions` with format-specific options.
 
 **Shared options (all export methods):**
 
@@ -72,18 +80,20 @@ SVG export methods (`getSvgElement`, `getSvgString`) accept [TLSvgExportOptions]
 | `darkMode`            | Whether to render in dark mode. Defaults to the current theme setting.                                                                                                                                 |
 | `preserveAspectRatio` | The SVG `preserveAspectRatio` attribute.                                                                                                                                                               |
 
-In `'auto'` padding mode the editor renders with `editor.options.defaultSvgPadding` (32px), then trims to the visual content bounds. This captures overflow like thick strokes and arrowheads without extra whitespace. A numeric value adds fixed padding and clips overflow beyond it; `0` means no padding and no trimming. Padding is skipped when exporting a single frame, and when a shape whose [ShapeUtil#isExportBoundsContainer](?) returns true (images and frames by default) contains every other exported shape.
+With `'auto'` padding, the editor allows `editor.options.defaultSvgPadding` (32 by default) around the shapes. `toImage` and `toImageDataUrl` then trim the result to the visible content. `getSvgElement` and `getSvgString` return the untrimmed SVG and the amount of padding in `trimPadding`. A numeric value adds fixed padding and clips overflow beyond it. Use `0` for no padding and no trimming.
+
+When the editor calculates the bounds, it skips padding for a single frame or when a shape whose [ShapeUtil#isExportBoundsContainer](?) returns `true` (images and frames by default) contains all other exported shapes. If you pass `bounds` explicitly, `'auto'` uses those exact bounds and numeric padding expands them.
 
 **`toImage` and `toImageDataUrl` options:**
 
-| Option    | Description                                                                                               |
-| --------- | --------------------------------------------------------------------------------------------------------- |
-| `format`  | Output format: `'png'`, `'jpeg'`, `'webp'`, or `'svg'`. Defaults to `'png'`. `'svg'` returns an SVG blob. |
-| `quality` | Compression quality for lossy formats (JPEG, WebP) as a number between 0 and 1.                           |
+| Option    | Description                                                                                                       |
+| --------- | ----------------------------------------------------------------------------------------------------------------- |
+| `format`  | Output format: `'png'`, `'jpeg'`, `'webp'`, or `'svg'`. Defaults to `'png'`. `'svg'` preserves the vector output. |
+| `quality` | Compression quality for lossy formats (JPEG, WebP) as a number between 0 and 1.                                   |
 
 ## Editor export methods
 
-The [Editor](?) class provides four methods for exporting shapes. All methods accept either shape IDs or shape objects, and an empty array exports all shapes on the current page.
+The [Editor](?) class provides five methods for exporting shapes. All methods accept either shape IDs or shape objects, and an empty array exports all shapes on the current page.
 
 ### getSvgElement
 
@@ -107,9 +117,30 @@ if (result) {
 }
 ```
 
+### getSvgJsx
+
+[Editor#getSvgJsx](?) returns the SVG as a React element, without mounting anything in the DOM. Use this to export on a server, where the other methods are slow or don't work.
+
+```tsx
+import { renderToStaticMarkup } from 'react-dom/server'
+
+const result = await editor.getSvgJsx(shapes, {
+	// Draw videos as a gray box, because their `toSvg` needs a browser
+	renderShape: (shape) =>
+		editor.isShapeOfType(shape, 'video')
+			? { foreground: <rect width={shape.props.w} height={shape.props.h} fill="gray" /> }
+			: undefined,
+})
+if (result) {
+	const svg = renderToStaticMarkup(result.jsx)
+}
+```
+
+It doesn't load or embed fonts, so load the fonts your shapes use before you call it, and make them available wherever you display the SVG. Shapes without a [ShapeUtil#toSvg](?) method are drawn as HTML without their styles inlined; use `renderShape` to draw them another way. To load images from somewhere other than your asset store, pass `resolveAssetUrl`.
+
 ### toImage
 
-[Editor#toImage](?) returns a blob of the exported image in the specified format. This is the primary method for raster images. For a ready-made download or copy-to-clipboard flow, use [exportAs](?) and [copyAs](?) from `tldraw`, which wrap it.
+[Editor#toImage](?) returns `{ blob, width, height }`. This is the primary method for raster images. For a ready-made download or copy-to-clipboard flow, use [exportAs](?) and [copyAs](?) from `tldraw`, which wrap it.
 
 ```typescript
 const result = await editor.toImage(shapes, {
@@ -123,11 +154,12 @@ const link = document.createElement('a')
 link.href = URL.createObjectURL(result.blob)
 link.download = 'export.png'
 link.click()
+URL.revokeObjectURL(link.href)
 ```
 
 ### toImageDataUrl
 
-[Editor#toImageDataUrl](?) returns the exported image as a data URL string. Use this when you need the image as a base64-encoded string, for example to display in an `<img>` element or store in a database.
+[Editor#toImageDataUrl](?) returns `{ url, width, height }`. Use this when you need the image as a base64-encoded string, for example to display in an `<img>` element or store in a database.
 
 ```typescript
 const result = await editor.toImageDataUrl(shapes, { format: 'png' })
@@ -137,7 +169,7 @@ img.src = result.url
 
 ## Error handling
 
-The SVG methods ([Editor#getSvgElement](?) and [Editor#getSvgString](?)) return `undefined` when there's nothing to export. Check the result before using it:
+The SVG methods ([Editor#getSvgElement](?), [Editor#getSvgString](?) and [Editor#getSvgJsx](?)) return `undefined` when there's nothing to export. Check the result before using it:
 
 ```typescript
 const result = await editor.getSvgString(shapes)
@@ -148,7 +180,7 @@ if (!result) {
 // result.svg is available
 ```
 
-The raster methods ([Editor#toImage](?) and [Editor#toImageDataUrl](?)) throw instead. Wrap them in a try/catch when the export might fail:
+The image methods ([Editor#toImage](?) and [Editor#toImageDataUrl](?)) throw instead. Wrap them in a try/catch when the export might fail:
 
 ```typescript
 try {

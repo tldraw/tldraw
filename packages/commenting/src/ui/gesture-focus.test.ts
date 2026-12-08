@@ -8,6 +8,7 @@ describe('focusOnGestureEnd', () => {
 	it('focuses on the release that ends the gesture the field was mounted during', () => {
 		const focus = vi.fn()
 		focusOnGestureEnd(document, focus)
+		expect(focus).not.toHaveBeenCalled()
 		pointer('pointerup')
 		expect(focus).toHaveBeenCalledTimes(1)
 	})

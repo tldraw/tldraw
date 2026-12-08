@@ -920,6 +920,8 @@ describe('group shortcut', () => {
 
 		const parent = editor.getShape(editor.getShape(a)!.parentId as any)
 		expect(parent?.type).toBe('group')
+		expect(editor.getShape(b)!.parentId).toBe(parent!.id)
+		expect(editor.getSortedChildIdsForParent(parent!.id)).toEqual([a, b])
 	})
 
 	it('does not ungroup when grouping a mixed selection is blocked', async () => {

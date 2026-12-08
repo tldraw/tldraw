@@ -137,7 +137,6 @@ function CustomShapeComponent({ shape }: { shape: ICustomShape }) {
 					isSelected={isOnlySelected}
 					labelColor={getColorValue(colors, props.color as any, 'solid')}
 					wrap
-					showTextOutline={false}
 				/>
 			</div>
 			{status === 'failed' && (

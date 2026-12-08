@@ -60,9 +60,9 @@ If a tab is still out of date right after reloading — for example, when a cach
 
 Cross-tab sync works within one browser on one origin. It doesn't sync between devices or users. For multiplayer collaboration, use [tldraw sync](/docs/sync) — see the [Collaboration](/sdk-features/collaboration) page.
 
-It also requires the `persistenceKey` prop. If you create your own store and pass it through the `store` prop, you won't get cross-tab sync or local persistence. See [custom persistence with store](/sdk-features/persistence#custom-persistence-with-store) for handling that yourself.
+Pass `persistenceKey` when tldraw creates your store. If you supply a store through the `store` prop, you manage [persistence](/sdk-features/persistence#Custom-persistence-with-store) and cross-tab sync yourself.
 
-There's no separate toggle: tabs that share a persistence key always sync. To keep tabs independent, give them different persistence keys.
+Live updates require `BroadcastChannel`. Without it, tabs still share the same IndexedDB database. To keep tabs independent, give them different persistence keys.
 
 ## Related articles
 

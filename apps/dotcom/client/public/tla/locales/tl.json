@@ -242,6 +242,9 @@
   "4d1c8263ba": {
     "translation": "I-reload"
   },
+  "4ef134d6f6": {
+    "translation": "Walang workspace library"
+  },
   "5097d89907": {
     "translation": "Hindi sinusuportahang diagram, bubuo na lang ng SVG"
   },
@@ -784,7 +787,7 @@
     "translation": "Pumunta dito upang makita ang nilalaman"
   },
   "dbbebf3c03": {
-    "translation": "Mag-imbita lang"
+    "translation": "Para sa mga imbitado lang"
   },
   "dbf9b24193": {
     "translation": "Umalis sa workspace"

@@ -271,7 +271,7 @@ describe('MCP CORS', () => {
 		expect(await response.json()).toEqual({ error: 'nope' })
 	})
 
-	it('answers a preflight with the same headers', () => {
+	it('allows any origin and the authorization header on preflight', () => {
 		const response = mcpCorsPreflight()
 
 		expect(response.status).toBe(204)
@@ -292,18 +292,6 @@ describe('authenticateMcpRequest', () => {
 		expect(response.headers.get('WWW-Authenticate')).toBe(
 			`Bearer resource_metadata="https://www.tldraw.com${MCP_PROTECTED_RESOURCE_METADATA_PATH}", ` +
 				`scope="openid profile email offline_access"`
-		)
-	})
-
-	// The scope list is what stops a client guessing. Claude's hosted connectors request every scope
-	// the authorization server advertises when the challenge names none, and Clerk advertises scopes
-	// it grants each client only a subset of — so an unnamed list is refused with `invalid_scope` at
-	// the authorization server, before consent and before any request reaches this worker.
-	it('names the scopes a client should ask for', async () => {
-		const result = await authenticateMcpRequest(makeRequest(), makeEnv())
-
-		expect(responseOf(result).headers.get('WWW-Authenticate')).toContain(
-			'scope="openid profile email offline_access"'
 		)
 	})
 
@@ -335,8 +323,14 @@ describe('authenticateMcpRequest', () => {
 		const secretKey = `sk_test_jwks_${secretKeyCounter++}`
 		const env = makeEnv({ CLERK_SECRET_KEY: secretKey })
 
-		await authenticateMcpRequest(bearer(await signToken()), env)
-		await authenticateMcpRequest(bearer(await signToken()), env)
+		expect(await authenticateMcpRequest(bearer(await signToken()), env)).toMatchObject({
+			ok: true,
+			userId: 'user_123',
+		})
+		expect(await authenticateMcpRequest(bearer(await signToken()), env)).toMatchObject({
+			ok: true,
+			userId: 'user_123',
+		})
 
 		expect(fetchMock).toHaveBeenCalledTimes(1)
 		const [url, init] = fetchMock.mock.calls[0]

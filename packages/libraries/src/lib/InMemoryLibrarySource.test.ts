@@ -1,5 +1,6 @@
 import { react } from '@tldraw/state'
 import { LibraryRecordType, createShapeId, createTLSchema } from '@tldraw/tlschema'
+import { getIndexBelow, type IndexKey } from '@tldraw/utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { InMemoryLibrarySource } from './InMemoryLibrarySource'
 import {
@@ -25,7 +26,8 @@ const missingLibrary = LibraryRecordType.createId('nope')
 const missingItem = LibraryItemRecordType.createId('nope')
 
 const prefabs = () => LibraryRecordType.create({ id: pack, name: 'Prefabs' })
-const cardItem = () => LibraryItemRecordType.create({ id: card, libraryId: pack, name: 'Card' })
+const cardItem = () =>
+	LibraryItemRecordType.create({ id: card, libraryId: pack, index: 'a1' as IndexKey, name: 'Card' })
 
 const png = () => new Blob(['png'], { type: 'image/png' })
 
@@ -71,7 +73,10 @@ describe('InMemoryLibrarySource', () => {
 		)
 
 		expect(item).toMatchObject({ libraryId: library.id, name: 'Card', version: 1 })
-		expect(source.getItems(library.id)).toEqual([item])
+		expect(item).not.toHaveProperty('content')
+		const listed = source.getItems(library.id)
+		expect(listed).toEqual([item])
+		expect(listed[0]).not.toHaveProperty('content')
 		expect(await source.getItemContent(item.id)).toEqual(content())
 	})
 
@@ -164,31 +169,73 @@ describe('InMemoryLibrarySource', () => {
 		const library = await source.createLibrary('Wireframes')
 		const listings: string[][] = []
 		const stop = react('listing', () => {
-			listings.push(
-				source
-					.getItems(library.id)
-					.map((item) => item.name ?? '')
-					.sort()
-			)
+			listings.push(source.getItems(library.id).map((item) => item.name ?? ''))
 		})
 
 		const items = await added(
 			source.addItems(library.id, [
-				{ name: 'Button', content: content() },
+				{ name: 'Panel', content: content() },
 				{ name: 'Card', content: content(), thumbnail: png() },
 				{ name: 'Input', content: content() },
 			])
 		)
 		stop()
 
-		expect(items.map((item) => item.name)).toEqual(['Button', 'Card', 'Input'])
-		expect(source.getItems(library.id)).toHaveLength(3)
-		expect(source.getItems(library.id)).toEqual(expect.arrayContaining(items))
-		expect(listings).toEqual([[], ['Button', 'Card', 'Input']])
+		expect(items.map((item) => item.name)).toEqual(['Panel', 'Card', 'Input'])
+		expect(source.getItems(library.id)).toEqual(items)
+		expect(listings).toEqual([[], ['Panel', 'Card', 'Input']])
 		expect(items[0].createdAt).toBeLessThan(items[1].createdAt!)
 		expect(items[1].createdAt).toBeLessThan(items[2].createdAt!)
 		expect(items[1].thumbnail).toMatch(/^blob:/)
 		expect(await source.getItemContent(items[2].id)).toEqual(content())
+	})
+
+	it("indexes added items after the library's others, and lists items by index", async () => {
+		const later = LibraryItemRecordType.create({ libraryId: pack, index: 'a5' as IndexKey })
+		const earlier = LibraryItemRecordType.create({ libraryId: pack, index: 'a2' as IndexKey })
+		const source = new InMemoryLibrarySource({
+			initial: {
+				libraries: [prefabs()],
+				items: [later, earlier],
+				contents: { [later.id]: content(), [earlier.id]: content() },
+			},
+		})
+		expect(source.getItems(pack).map((item) => item.index)).toEqual(['a2', 'a5'])
+
+		const items = await added(
+			source.addItems(pack, [
+				{ name: 'One', content: content() },
+				{ name: 'Two', content: content() },
+			])
+		)
+		expect(items.map((item) => item.index)).toEqual(['a6', 'a7'])
+		expect(source.getItems(pack).map((item) => item.index)).toEqual(['a2', 'a5', 'a6', 'a7'])
+	})
+
+	it('reorders an item within its library', async () => {
+		const source = new InMemoryLibrarySource()
+		const library = await source.createLibrary('Wireframes')
+		const [button, card] = await added(
+			source.addItems(library.id, [
+				{ name: 'Button', content: content() },
+				{ name: 'Card', content: content() },
+			])
+		)
+		await source.reorderItem(card.id, getIndexBelow(button.index))
+		expect(source.getItems(library.id).map((item) => item.name)).toEqual(['Card', 'Button'])
+		await expect(source.reorderItem(card.id, 'nope' as IndexKey)).rejects.toThrow()
+		await expect(source.reorderItem(missingItem, 'a1' as IndexKey)).rejects.toThrow(
+			LibraryNotFoundError
+		)
+	})
+
+	it("refuses to reorder an item in a library the user can't change", async () => {
+		const source = new InMemoryLibrarySource({
+			initial: { libraries: [prefabs()], items: [cardItem()], contents: { [card]: content() } },
+			can: (action) => action !== 'updateItem',
+		})
+		await expect(source.reorderItem(card, 'a5' as IndexKey)).rejects.toThrow(LibraryPermissionError)
+		expect(source.getItems(pack)[0].index).toBe('a1')
 	})
 
 	it('adds none of the items when one is refused', async () => {
@@ -255,14 +302,16 @@ describe('InMemoryLibrarySource', () => {
 		await expect(source.getItemContent(item.id)).rejects.toThrow(LibraryNotFoundError)
 	})
 
-	it('moves an item to another library, keeping its id and content', async () => {
+	it('moves an item to the end of another library, keeping its id and content', async () => {
 		const source = new InMemoryLibrarySource()
 		const from = await source.createLibrary('Wireframes')
 		const to = await source.createLibrary('Icons')
 		const item = await added(source.addItem(from.id, { name: 'Card', content: content() }))
+		const there = await added(source.addItem(to.id, { name: 'Icon', content: content() }))
 		await source.moveItem(item.id, to.id)
 		expect(source.getItems(from.id)).toEqual([])
-		expect(source.getItems(to.id).map((i) => i.id)).toEqual([item.id])
+		expect(source.getItems(to.id).map((i) => i.id)).toEqual([there.id, item.id])
+		expect(source.getItems(to.id)[1].index > there.index).toBe(true)
 		expect(await source.getItemContent(item.id)).toEqual(content())
 	})
 
@@ -368,14 +417,14 @@ describe('InMemoryLibrarySource', () => {
 	})
 
 	it('reports a missing library as not found, not as forbidden', async () => {
-		const source = new InMemoryLibrarySource()
+		const source = new InMemoryLibrarySource({ can: () => false })
 		await expect(source.renameLibrary(missingLibrary, 'Name')).rejects.toThrow(LibraryNotFoundError)
 		await expect(source.addItem(missingLibrary, { name: 'A', content: content() })).rejects.toThrow(
 			LibraryNotFoundError
 		)
 	})
 
-	it('allows everything by default', () => {
+	it('allows creating and deleting libraries and adding items by default', () => {
 		const source = new InMemoryLibrarySource({
 			initial: { libraries: [prefabs()], items: [], contents: {} },
 		})
@@ -419,7 +468,7 @@ describe('InMemoryLibrarySource', () => {
 		)
 	})
 
-	it('refuses every write when read-only, but items stay usable', async () => {
+	it('refuses creation, updates and deletion while keeping read-only content accessible', async () => {
 		const source = new InMemoryLibrarySource({
 			can: () => false,
 			initial: {
@@ -471,7 +520,7 @@ describe('InMemoryLibrarySource', () => {
 		).toThrow(/no content/)
 	})
 
-	it('validates starting data', () => {
+	it('rejects an empty initial library name', () => {
 		expect(
 			() =>
 				new InMemoryLibrarySource({
@@ -481,7 +530,7 @@ describe('InMemoryLibrarySource', () => {
 						contents: {},
 					},
 				})
-		).toThrow()
+		).toThrow('Expected a non-empty string')
 	})
 
 	it('updates reactive readers when libraries change', async () => {
@@ -619,7 +668,7 @@ describe('InMemoryLibrarySource shown in a document', () => {
 		expect(source.can('addLibraryToDocument', pack)).toBe(true)
 		expect(source.can('removeLibraryFromDocument', pack)).toBe(false)
 		await source.addLibraryToDocument!(pack)
-		expect(names(source.getLibraries())).toEqual(['Prefabs', 'My stash', 'Board'])
+		expect(names(source.getLibraries())).toEqual(['My stash', 'Prefabs', 'Board'])
 		expect(names(source.getAvailableLibraries!())).toEqual(['Kit'])
 		expect(source.getLibraryPlacement!(pack)).toBe('added')
 		expect(source.can('addLibraryToDocument', pack)).toBe(false)
@@ -632,6 +681,36 @@ describe('InMemoryLibrarySource shown in a document', () => {
 		expect(source.getItems(pack).map((item) => item.name)).toEqual(['Card'])
 	})
 
+	it('moves a library up and down among those in the document, never past the default', async () => {
+		const source = setUp()
+		await source.addLibraryToDocument!(pack)
+		await source.addLibraryToDocument!(kit)
+		expect(names(source.getLibraries())).toEqual(['My stash', 'Prefabs', 'Kit', 'Board'])
+		expect(source.can('moveLibraryUp', pack)).toBe(false)
+		expect(source.can('moveLibraryDown', board)).toBe(false)
+		expect(source.can('moveLibraryUp', mine)).toBe(false)
+		expect(source.can('moveLibraryDown', mine)).toBe(false)
+		await expect(source.moveLibraryInDocument!(pack, 'up')).rejects.toThrow(LibraryPermissionError)
+		await expect(source.moveLibraryInDocument!(mine, 'down')).rejects.toThrow(
+			LibraryPermissionError
+		)
+
+		await source.moveLibraryInDocument!(board, 'up')
+		expect(names(source.getLibraries()).filter((name) => name !== 'My stash')).toEqual([
+			'Prefabs',
+			'Board',
+			'Kit',
+		])
+		await source.moveLibraryInDocument!(pack, 'down')
+		expect(names(source.getLibraries()).filter((name) => name !== 'My stash')).toEqual([
+			'Board',
+			'Prefabs',
+			'Kit',
+		])
+		expect(source.can('moveLibraryUp', board)).toBe(false)
+		expect(source.can('moveLibraryDown', kit)).toBe(false)
+	})
+
 	it('removes only added libraries', async () => {
 		const source = setUp()
 		expect(source.can('removeLibraryFromDocument', board)).toBe(false)
@@ -641,18 +720,58 @@ describe('InMemoryLibrarySource shown in a document', () => {
 		await expect(source.addLibraryToDocument!(missingLibrary)).rejects.toThrow(LibraryNotFoundError)
 	})
 
-	it("never renames the user's default library", async () => {
+	it("never renames or deletes the user's default library", async () => {
 		const source = setUp()
 		expect(source.can('renameLibrary', mine)).toBe(false)
+		expect(source.can('deleteLibrary', mine)).toBe(false)
 		expect(source.can('renameLibrary', board)).toBe(true)
+		expect(source.can('deleteLibrary', board)).toBe(true)
 		await expect(source.renameLibrary(mine, 'Everything')).rejects.toThrow(LibraryPermissionError)
+		await expect(source.deleteLibrary(mine)).rejects.toThrow(LibraryPermissionError)
 		expect(names(source.getLibraries())).toContain('My stash')
+	})
+
+	it("never renames or deletes the document's own library", async () => {
+		const own = LibraryRecordType.createId('own')
+		const source = new InMemoryLibrarySource({
+			initial: {
+				libraries: [LibraryRecordType.create({ id: own, name: 'This file' })],
+				items: [],
+				contents: {},
+			},
+			shownInDocument: [{ libraryId: own, placement: 'document' }],
+		})
+		expect(source.can('renameLibrary', own)).toBe(false)
+		expect(source.can('deleteLibrary', own)).toBe(false)
+		expect(source.can('addItem', own)).toBe(true)
+		await expect(source.renameLibrary(own, 'That file')).rejects.toThrow(LibraryPermissionError)
+		await expect(source.deleteLibrary(own)).rejects.toThrow(LibraryPermissionError)
+		expect(names(source.getLibraries())).toEqual(['This file'])
+	})
+
+	it('lists a library removed and added again last, not where it was moved to', async () => {
+		const source = setUp()
+		await source.addLibraryToDocument!(pack)
+		await source.addLibraryToDocument!(kit)
+		await source.moveLibraryInDocument!(board, 'up')
+		expect(names(source.getLibraries())).toEqual(['My stash', 'Prefabs', 'Board', 'Kit'])
+		await source.removeLibraryFromDocument!(pack)
+		await source.addLibraryToDocument!(pack)
+		expect(names(source.getLibraries())).toEqual(['My stash', 'Board', 'Kit', 'Prefabs'])
 	})
 
 	it('asks can before adding or removing', async () => {
 		const source = setUp((action) => action !== 'addLibraryToDocument')
 		expect(source.can('addLibraryToDocument', pack)).toBe(false)
 		await expect(source.addLibraryToDocument!(pack)).rejects.toThrow(LibraryPermissionError)
+		expect(source.getLibraryPlacement!(pack)).toBeUndefined()
+
+		const pinned = setUp((action) => action !== 'removeLibraryFromDocument')
+		await pinned.addLibraryToDocument!(pack)
+		expect(pinned.getLibraryPlacement!(pack)).toBe('added')
+		expect(pinned.can('removeLibraryFromDocument', pack)).toBe(false)
+		await expect(pinned.removeLibraryFromDocument!(pack)).rejects.toThrow(LibraryPermissionError)
+		expect(pinned.getLibraryPlacement!(pack)).toBe('added')
 	})
 
 	it('adds new libraries to the document, and forgets deleted ones', async () => {
@@ -673,7 +792,7 @@ describe('InMemoryLibrarySource shown in a document', () => {
 		stop()
 		expect(seen).toEqual([
 			['My stash', 'Board'],
-			['Kit', 'My stash', 'Board'],
+			['My stash', 'Kit', 'Board'],
 		])
 	})
 
@@ -683,7 +802,7 @@ describe('InMemoryLibrarySource shown in a document', () => {
 				new InMemoryLibrarySource({
 					shownInDocument: [{ libraryId: missingLibrary, placement: 'added' }],
 				})
-		).toThrow()
+		).toThrow(`Shown library ${missingLibrary} is missing`)
 	})
 
 	it('has none of the document members without shownInDocument', () => {
@@ -692,6 +811,8 @@ describe('InMemoryLibrarySource shown in a document', () => {
 		expect(source.getLibraryPlacement).toBeUndefined()
 		expect(source.addLibraryToDocument).toBeUndefined()
 		expect(source.removeLibraryFromDocument).toBeUndefined()
+		expect(source.moveLibraryInDocument).toBeUndefined()
+		expect(source.can('moveLibraryUp', pack)).toBe(false)
 		expect(source.can('addLibraryToDocument', pack)).toBe(false)
 	})
 })

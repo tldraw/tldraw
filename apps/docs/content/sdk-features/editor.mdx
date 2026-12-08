@@ -17,15 +17,13 @@ accuracy: 10
 notes: ''
 ---
 
-The [Editor](?) class is the main way of controlling tldraw's editor. It has methods for creating, reading, updating, and deleting shapes, for managing selection and history, for controlling the camera, and for responding to user input. By design, the editor's surface area is very large: almost everything is available through it.
+The [Editor](?) class is the main way of controlling tldraw's editor. By design, the editor's surface area is very large. Almost everything is available through it, from the current selection to the position of the camera.
 
-Need to create some shapes? Use [Editor#createShapes](?). Need to delete them? Use [Editor#deleteShapes](?). Want a sorted array of every shape on the current page? Use [Editor#getCurrentPageShapesSorted](?). The editor is your primary interface for interacting with the canvas.
+Need to create some shapes? Use [Editor#createShapes](?). Need to delete them? Use [Editor#deleteShapes](?). Want all the shapes on the current page in stacking order, including nested shapes? Use [Editor#getCurrentPageShapesSorted](?).
 
 ## Accessing the editor
 
-You can access the editor in two ways:
-
-1. From the [Tldraw](?) component's `onMount` callback:
+To set up a canvas, use the [Tldraw](?) component's `onMount` callback. It receives the editor once it's ready.
 
 ```tsx
 import { Tldraw } from 'tldraw'
@@ -36,7 +34,6 @@ export default function App() {
 		<div style={{ position: 'fixed', inset: 0 }}>
 			<Tldraw
 				onMount={(editor) => {
-					// Your editor code here
 					editor.createShape({ type: 'geo', x: 100, y: 100 })
 				}}
 			/>
@@ -45,27 +42,28 @@ export default function App() {
 }
 ```
 
-2. Via the [useEditor](?) hook, which must be called from within the [Tldraw](?) component tree:
+Inside the `Tldraw` component tree, use [useEditor](?). For example, put a button in the top panel to fit all the shapes on screen.
 
 ```tsx
-function InsideOfContext() {
+import { Tldraw, useEditor } from 'tldraw'
+
+function FitButton() {
 	const editor = useEditor()
-	// Your editor code here
-	return null
+	return (
+		<button style={{ pointerEvents: 'all' }} onClick={() => editor.zoomToFit()}>
+			Fit to screen
+		</button>
+	)
 }
 
+const components = { TopPanel: FitButton }
+
 function App() {
-	return (
-		<Tldraw>
-			<InsideOfContext />
-		</Tldraw>
-	)
+	return <Tldraw components={components} />
 }
 ```
 
 ## Architecture overview
-
-The editor coordinates several interconnected systems.
 
 ### Store
 
@@ -87,7 +85,7 @@ See [Store](/sdk-features/store) for details on working with the store directly.
 
 ### Signals
 
-Tldraw uses a signals-based reactive system. The editor exposes many of its internal values as signals—methods like `editor.getSelectedShapeIds()` and `editor.getCurrentPageShapes()` return reactive values that update automatically when the underlying state changes.
+Editor getters such as `getSelectedShapeIds()` read signals. To keep a component up to date, read the value during a tracked render. Saving the result of a single call gives you the selection at that moment.
 
 ```tsx
 import { track, useEditor } from 'tldraw'
@@ -155,7 +153,7 @@ The editor delegates specialized functionality to manager classes:
 | [TextManager](?)            | Text measurement and layout                      |
 | [FontManager](?)            | Font loading and management                      |
 | [InputsManager](?)          | Pointer position and modifier key tracking       |
-| [ClickManager](?)           | Click, double-click, and long-press detection    |
+| [ClickManager](?)           | Double-click detection and timing                |
 | [ScribbleManager](?)        | Scribble trails (eraser, laser, scribble select) |
 | [EdgeScrollManager](?)      | Auto-scroll at viewport edges                    |
 | [UserPreferencesManager](?) | User settings persistence                        |
@@ -218,14 +216,14 @@ const selected = editor.getSelectedShapes()
 ### Updating shapes
 
 ```ts
-editor.updateShape({
-	id: shape.id,
-	type: shape.type, // Required
-	x: 200,
-	props: {
-		color: 'red',
-	},
-})
+if (shape?.type === 'geo') {
+	editor.updateShape({
+		id: shape.id,
+		type: shape.type,
+		x: 200,
+		props: { color: 'red' },
+	})
+}
 ```
 
 ### Deleting shapes
@@ -235,7 +233,7 @@ editor.updateShape({
 editor.deleteShapes([shapeId])
 
 // Delete by shape record
-editor.deleteShapes([shape])
+if (shape) editor.deleteShapes([shape])
 ```
 
 See [Shapes](/sdk-features/shapes) for the complete shape system.
@@ -285,17 +283,21 @@ See [History](/sdk-features/history) for the full history API.
 
 ## Transactions
 
-Use [Editor#run](?) to batch changes into a single transaction. This improves performance and reduces intermediate renders.
+Use [Editor#run](?) to batch changes so reactive listeners see the result together. A transaction doesn't create an undo boundary. To let users undo this batch separately from their previous edit, call [Editor#markHistoryStoppingPoint](?) first.
 
 ```ts
+import { createShapeId } from 'tldraw'
+
+const id = createShapeId()
+editor.markHistoryStoppingPoint('add background')
 editor.run(() => {
-	editor.createShapes(shapes)
-	editor.sendToBack(shapes)
+	editor.createShape({ id, type: 'geo', props: { w: 800, h: 600, fill: 'solid' } })
+	editor.sendToBack([id])
 	editor.selectNone()
 })
 ```
 
-The `run` method also accepts options for controlling history:
+You can also control whether `run` records changes in history or allows changes to locked shapes.
 
 ```ts
 // Ignore changes (don't add to undo stack)
@@ -319,7 +321,7 @@ See [History](/sdk-features/history) for more on how transactions interact with 
 
 ## Camera and viewport
 
-The editor manages a camera that determines which part of the infinite canvas is visible. The camera has x, y, and z (zoom) coordinates.
+The camera determines which part of the canvas is visible. Its `x` and `y` offsets place the page point `(-x, -y)` at the viewport's top-left corner. Its `z` value sets the zoom.
 
 ```ts
 // Move camera to specific coordinates
@@ -355,13 +357,13 @@ See [Camera](/sdk-features/camera) and [Coordinates](/sdk-features/coordinates) 
 
 ## Input state
 
-The [Editor#inputs](?) object tracks the user's current input state: cursor position, pressed keys, and drag state. All values on the inputs object are reactive signals. When you read them inside a tracked component or computed, your code re-runs when they change.
+The [Editor#inputs](?) object tracks the user's current input state: cursor position, pressed keys, and drag state. The getters below read signals. When you read them inside a tracked component or computed, your code re-runs when they change.
 
 ```ts
 // Cursor position in page coordinates (reactive)
 editor.inputs.getCurrentPagePoint()
 
-// Cursor position in screen coordinates (reactive)
+// Cursor position relative to the editor container (reactive)
 editor.inputs.getCurrentScreenPoint()
 
 // Where the current drag started (reactive)
@@ -406,7 +408,7 @@ const pageState = editor.getCurrentPageState()
 
 ## User preferences
 
-User preferences are shared across all editor instances. They control things like color scheme and locale.
+By default, editor instances on the same origin share user preferences. They control things like color scheme and locale.
 
 ```ts
 // Turn on dark mode
@@ -435,7 +437,7 @@ editor.sideEffects.registerAfterCreateHandler('shape', (shape) => {
 
 // Before a shape is deleted
 editor.sideEffects.registerBeforeDeleteHandler('shape', (shape) => {
-	// Return false to prevent deletion
+	if (shape.meta.protected === true) return false
 })
 ```
 
@@ -460,5 +462,5 @@ See [Events](/sdk-features/events) for event types.
 - **[Controlling the canvas](https://github.com/tldraw/tldraw/tree/main/apps/examples/src/examples/editor-api/api)** — Create and manipulate shapes, selection, and camera through the editor API.
 - **[Minimal editor](https://github.com/tldraw/tldraw/tree/main/apps/examples/src/examples/configuration/only-editor)** — Use `TldrawEditor` for a bare-bones editor without default shapes or UI.
 - **[Sublibraries](https://github.com/tldraw/tldraw/tree/main/apps/examples/src/examples/configuration/exploded)** — Compose tldraw from individual sublibraries for full customization.
-- **[Canvas events](https://github.com/tldraw/tldraw/tree/main/apps/examples/src/examples/events/canvas-events)** — Listen to editor events including pointer, keyboard, and shape changes.
+- **[Canvas events](https://github.com/tldraw/tldraw/tree/main/apps/examples/src/examples/events/canvas-events)** — Listen to pointer, keyboard, and other input events.
 - **[Editor focus](https://github.com/tldraw/tldraw/tree/main/apps/examples/src/examples/editor-api/editor-focus)** — Control editor focus state.

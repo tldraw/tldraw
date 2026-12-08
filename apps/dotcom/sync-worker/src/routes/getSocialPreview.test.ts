@@ -74,7 +74,7 @@ describe('renderSocialPreview', () => {
 		expect(html.match(/<script>/g)).toHaveLength(1)
 	})
 
-	test('redirects humans back to the board with the bypass param', () => {
+	test('embeds the no_preview guard and redirect script', () => {
 		// In-app browsers with a crawler token in their user-agent (WhatsApp, Pinterest) get routed
 		// here too. The script sends them back to the board; the param makes the Vercel crawler
 		// route not match on the second request.
