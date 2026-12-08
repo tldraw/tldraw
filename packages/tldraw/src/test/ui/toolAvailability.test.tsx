@@ -184,6 +184,48 @@ describe('tool availability', () => {
 		})
 	})
 
+	// An unavailable tool's key must reach the browser and any other handler, as if the tool didn't
+	// exist, while a disabled tool still owns its key, or pressing it would fall through to them.
+	it('lets the shortcut of an unavailable tool through but swallows a disabled one', async () => {
+		const drawState = atom<'unavailable' | 'disabled' | 'enabled'>('draw state', 'unavailable')
+		const overrides: TLUiOverrides = {
+			tools(_editor, tools) {
+				tools.draw = {
+					...tools.draw,
+					isAvailable: () => drawState.get() !== 'unavailable',
+					isEnabled: () => drawState.get() === 'enabled',
+				}
+				return tools
+			},
+		}
+		const { editor } = await renderTldrawComponentWithEditor(
+			(onMount) => <Tldraw onMount={onMount} overrides={overrides} />,
+			{ waitForPatterns: false }
+		)
+		const pressDIn = (state: 'unavailable' | 'disabled' | 'enabled') => {
+			act(() => {
+				editor.setCurrentTool('select')
+				drawState.set(state)
+			})
+			const event = new KeyboardEvent('keydown', {
+				key: 'd',
+				code: 'KeyD',
+				bubbles: true,
+				cancelable: true,
+			})
+			act(() => {
+				document.body.dispatchEvent(event)
+			})
+			return { prevented: event.defaultPrevented, tool: editor.getCurrentToolId() }
+		}
+
+		expect([pressDIn('unavailable'), pressDIn('disabled'), pressDIn('enabled')]).toEqual([
+			{ prevented: false, tool: 'select' },
+			{ prevented: true, tool: 'select' },
+			{ prevented: true, tool: 'draw' },
+		])
+	})
+
 	it('disables a tool whose predicate throws, without breaking the editor', async () => {
 		const error = vi.spyOn(console, 'error').mockImplementation(() => {})
 		const overrides: TLUiOverrides = {
