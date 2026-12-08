@@ -175,3 +175,17 @@ describe('the page checks that the page menu and the command palette share', () 
 		expect(canEditPage(editor, pageId)).toBe(true)
 	})
 })
+
+describe('a throwing permission handler', () => {
+	it('rejects, and logs once per handler', () => {
+		const editor = setupEditor()
+		const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+		editor.registerPermissionHandler('update-shapes', () => {
+			throw new Error('boom')
+		})
+		expect(editor.can('update-shapes')).toBe(false)
+		expect(editor.can('update-shapes')).toBe(false)
+		expect(error).toHaveBeenCalledTimes(1)
+		error.mockRestore()
+	})
+})

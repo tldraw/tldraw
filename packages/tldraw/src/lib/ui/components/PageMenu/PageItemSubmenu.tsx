@@ -57,15 +57,23 @@ export const PageItemSubmenu = track(function PageItemSubmenu({
 	const msg = useTranslation()
 	const trackEvent = useUiEvents()
 	const pageId = item.id as TLPageId
-	const canDuplicate = useValue('can duplicate page', () => canDuplicatePage(editor, pageId), [
-		editor,
-		pageId,
-	])
-	const canEdit = useValue('can edit page', () => canEditPage(editor, pageId), [editor, pageId])
-	const canDelete = useValue('can delete page', () => canDeletePage(editor, pageId), [
-		editor,
-		pageId,
-	])
+	const menuId = `page item submenu ${index}`
+	// These checks walk every shape on the page, so only run them while the menu is open.
+	const canDuplicate = useValue(
+		'can duplicate page',
+		() => editor.menus.isMenuOpen(menuId) && canDuplicatePage(editor, pageId),
+		[editor, menuId, pageId]
+	)
+	const canEdit = useValue(
+		'can edit page',
+		() => editor.menus.isMenuOpen(menuId) && canEditPage(editor, pageId),
+		[editor, menuId, pageId]
+	)
+	const canDelete = useValue(
+		'can delete page',
+		() => editor.menus.isMenuOpen(menuId) && canDeletePage(editor, pageId),
+		[editor, menuId, pageId]
+	)
 
 	const onDuplicate = useCallback(() => {
 		editor.markHistoryStoppingPoint('creating page')
@@ -89,7 +97,7 @@ export const PageItemSubmenu = track(function PageItemSubmenu({
 	}, [editor, item, trackEvent])
 
 	const contextMenuPoint = pageItemContextMenuPoint.get()
-	const isOpen = editor.menus.isMenuOpen(`page item submenu ${index}`)
+	const isOpen = editor.menus.isMenuOpen(menuId)
 	const point =
 		isOpen &&
 		contextMenuPoint &&
@@ -130,7 +138,7 @@ export const PageItemSubmenu = track(function PageItemSubmenu({
 	)
 
 	return (
-		<TldrawUiDropdownMenuRoot id={`page item submenu ${index}`}>
+		<TldrawUiDropdownMenuRoot id={menuId}>
 			{point ? (
 				<>
 					{button}

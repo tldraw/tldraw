@@ -1130,13 +1130,26 @@ export class Editor extends EventEmitter<TLEventMap> {
 			if (
 				getRejection(
 					() => handler(data),
-					(error) => console.error(error)
+					(error) => this._reportThrowingPermissionHandler(permission, handler, error)
 				)
 			) {
 				return false
 			}
 		}
 		return true
+	}
+
+	// can() runs in reactive and per-shape paths, so a throwing handler would flood the console.
+	private _reportedPermissionHandlers = new WeakSet<(...args: any[]) => unknown>()
+
+	private _reportThrowingPermissionHandler(
+		permission: TLPermission,
+		handler: (...args: any[]) => unknown,
+		error: unknown
+	) {
+		if (this._reportedPermissionHandlers.has(handler)) return
+		this._reportedPermissionHandlers.add(handler)
+		console.error(`A "${permission}" permission handler threw`, error)
 	}
 
 	private readonly _getShapeVisibility?: TLEditorOptions['getShapeVisibility']
