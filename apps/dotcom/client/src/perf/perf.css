@@ -559,17 +559,12 @@ body.perf-page
 			text-align: left;
 			padding: 4px 0;
 			display: grid;
-			grid-template-columns: 12px 1fr auto;
+			grid-template-columns: 1fr auto;
 			gap: 6px;
 			align-items: center;
 			align-self: stretch;
 			font-weight: 500;
 			overflow-wrap: anywhere;
-		}
-		.series-name .trend-toggle {
-			width: 12px;
-			height: 12px;
-			color: var(--perf-muted);
 		}
 		.series-name span:last-child {
 			color: var(--perf-muted);
@@ -698,14 +693,8 @@ body.perf-page
 				display: none;
 			}
 			.series-name {
-				grid-template-columns: 12px 1fr;
-				gap: 0 4px;
-			}
-			.series-name .trend-toggle {
-				grid-row: span 2;
-			}
-			.series-name span:last-child {
-				grid-column: 2;
+				grid-template-columns: 1fr;
+				gap: 0;
 			}
 		}
 		@container (max-width: 490px) {

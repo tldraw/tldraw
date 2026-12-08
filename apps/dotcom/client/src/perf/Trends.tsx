@@ -274,7 +274,6 @@ export function Trends<T extends BenchmarkRun>(
 										aria-label={name}
 										onClick={(e) => setDetailRow({ key: line.key, trigger: e.currentTarget })}
 									>
-										<TlaIcon className="trend-toggle" icon="chevron-right" />
 										<span>{i === 0 && group.name}</span>
 										<span>{[line.label, group.unit].filter(Boolean).join(' · ')}</span>
 									</button>
