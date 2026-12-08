@@ -75,6 +75,7 @@ beforeEach(() => {
 		headless_shadow: { enabled: false },
 		ui_v3: { enabled: false },
 		mcp_hidden_tab: { enabled: false },
+		mcp_mention_any_agent: { enabled: false },
 	} satisfies FeatureFlags)
 })
 

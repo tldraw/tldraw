@@ -452,6 +452,7 @@ export const FEATURE_FLAG_KEYS = [
 	'headless_shadow',
 	'ui_v3',
 	'mcp_hidden_tab',
+	'mcp_mention_any_agent',
 ] as const
 export type FeatureFlagKey = (typeof FEATURE_FLAG_KEYS)[number]
 

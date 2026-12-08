@@ -7,9 +7,9 @@ import {
 	filterMentionMembers,
 	MentionMember,
 } from '@tldraw/commenting'
-import { queries } from '@tldraw/dotcom-shared'
+import { McpMentionableAgent, queries } from '@tldraw/dotcom-shared'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { defineMessages, F, useDialogs, useEditor, useTranslation, useValue } from 'tldraw'
+import { defineMessages, F, fetch, useDialogs, useEditor, useTranslation, useValue } from 'tldraw'
 import { routes } from '../../../routeDefs'
 import { TldrawApp } from '../../app/TldrawApp'
 import { useMaybeApp } from '../../hooks/useAppState'
@@ -153,16 +153,24 @@ export function CommentsOnCanvas({ fileId }: { fileId: string }) {
 			})),
 		[fileVisitors, unknownAuthor]
 	)
+	const { agents, refreshAgents } = useMentionableAgents(app ? fileId : null)
 	// The full @-mention roster: workspace members plus any past viewer who isn't already a member.
 	// Members win on id collision: both sources are trigger-synced to the user row, but member
 	// entries carry the `you` flag, so they're the richer representation of the same identity.
+	// Agents go straight after the current user: the picker shows only its first few rows, and in a
+	// large workspace they would never be among them.
 	const roster = useMemo(() => {
 		const byId = new Map<string, MentionMember>(mentionMembers.map((m) => [m.id, m]))
 		for (const v of viewerMembers) {
 			if (!byId.has(v.id)) byId.set(v.id, v)
 		}
-		return [...byId.values()]
-	}, [mentionMembers, viewerMembers])
+		const people = [...byId.values()]
+		return [
+			...people.filter((m) => m.you),
+			...agentMentionMembers(agents),
+			...people.filter((m) => !m.you),
+		]
+	}, [mentionMembers, viewerMembers, agents])
 	// Roster authors keyed by id — a MentionMember is a CommentAuthor. The roster is the id→name
 	// source for a mentioned member or viewer who's committed no comment and isn't currently present —
 	// without it, they resolve to nothing and render as the byline default rather than their name.
@@ -190,8 +198,12 @@ export function CommentsOnCanvas({ fileId }: { fileId: string }) {
 		[app]
 	)
 	const getMentionSuggestions = useCallback(
-		(query: string) => filterMentionMembers(roster, query),
-		[roster]
+		(query: string) => {
+			// The picker has just opened: an agent that subscribed since the last look shows next time.
+			if (query === '') refreshAgents()
+			return filterMentionMembers(roster, query)
+		},
+		[roster, refreshAgents]
 	)
 	// A thread's deep link into this file, so surfaces can offer open-in-new-tab.
 	const getThreadHref = useCallback(
@@ -248,6 +260,62 @@ function useFileQuery<T extends readonly unknown[]>(
 		}
 	}, [app, fileId, query])
 	return data
+}
+
+const AGENTS_REFRESH_INTERVAL_MS = 5_000
+
+/**
+ * The MCP agents the signed-in user can @-mention on this board: each has a live subscription to
+ * its mentions, which the sync worker keeps. They come and go without the board changing, so they
+ * are refetched when the tab regains focus (the user is likely back from the agent's own app) and
+ * when the picker opens.
+ */
+function useMentionableAgents(fileId: string | null) {
+	const [agents, setAgents] = useState<McpMentionableAgent[]>([])
+	const lastFetchAt = useRef(0)
+
+	const refreshAgents = useCallback(() => {
+		if (!fileId) return
+		const now = Date.now()
+		if (now - lastFetchAt.current < AGENTS_REFRESH_INTERVAL_MS) return
+		lastFetchAt.current = now
+		fetch(`/api/app/file/${encodeURIComponent(fileId)}/mentionable-agents`)
+			.then(async (response) => {
+				if (!response.ok) return
+				const { agents: next } = (await response.json()) as { agents: McpMentionableAgent[] }
+				setAgents((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next))
+			})
+			// The roster just stays as it was.
+			.catch(() => {})
+	}, [fileId])
+
+	useEffect(() => {
+		setAgents([])
+		lastFetchAt.current = 0
+		refreshAgents()
+		window.addEventListener('focus', refreshAgents)
+		return () => window.removeEventListener('focus', refreshAgents)
+	}, [refreshAgents])
+
+	return { agents, refreshAgents }
+}
+
+/**
+ * Agents as picker rows. A label is what tells two sessions of one agent apart, so it only shows
+ * when there are two. Someone else's agent, which only the `mcp_mention_any_agent` flag lists,
+ * always says whose it is.
+ */
+function agentMentionMembers(agents: McpMentionableAgent[]): MentionMember[] {
+	const mineByName = new Map<string, number>()
+	for (const agent of agents) {
+		if (agent.mine) mineByName.set(agent.name, (mineByName.get(agent.name) ?? 0) + 1)
+	}
+	return agents.map((agent) => {
+		let secondary: string | undefined
+		if (!agent.mine) secondary = `(${[agent.ownerName, agent.label].filter(Boolean).join(', ')})`
+		else if ((mineByName.get(agent.name) ?? 0) > 1) secondary = `(${agent.label})`
+		return { id: agent.id, name: agent.name, secondary }
+	})
 }
 
 /** Value equality for the presence-author maps: same ids, each with the same name and color. */

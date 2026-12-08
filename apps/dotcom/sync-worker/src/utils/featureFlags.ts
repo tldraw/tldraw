@@ -73,6 +73,14 @@ function getFlagDefaults(): Record<FeatureFlagKey, FeatureFlagValue> {
 			description:
 				'MCP tools work through a board tab the user has in the background. Turning it off is the kill switch: a hidden tab declines every job, and agents ask the user to bring the board into view. A change lands within about a minute',
 		},
+		mcp_mention_any_agent: {
+			type: 'allowlist',
+			users: [],
+			allowEveryone: false,
+			percentage: 0,
+			description:
+				"Lets a user see and @-mention other people's MCP agents in comments, not only their own. For admins: a mention sends the comment to the other person's agent. The list starts empty, so nobody has it until they are added. A change lands within about a minute",
+		},
 	}
 }
 

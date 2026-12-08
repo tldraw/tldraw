@@ -646,6 +646,7 @@ describe('getAllFeatureFlagValues', () => {
 			'libraries_anonymous',
 			'load_rum',
 			'mcp_hidden_tab',
+			'mcp_mention_any_agent',
 			'rum_enabled',
 			'ui_v3',
 		])

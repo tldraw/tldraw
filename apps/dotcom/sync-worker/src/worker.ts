@@ -56,6 +56,7 @@ import {
 	mcpCorsPreflight,
 	withMcpCors,
 } from './routes/tla/mcpAuth'
+import { getMentionableAgents } from './routes/tla/mcpEvents'
 import { MCP_IMAGE_UPLOAD_ROUTE, uploadMcpImage } from './routes/tla/mcpImages'
 import { mcpServer } from './routes/tla/mcpServer'
 import {
@@ -191,6 +192,7 @@ const router = createRouter<Environment>()
 	})
 	.get('/app/file/:roomId/download', forwardRoomRequest)
 	.get('/app/file/:boardId/thumbnail', getBoardThumbnail)
+	.get('/app/file/:boardId/mentionable-agents', getMentionableAgents)
 	.get('/app/publish/:roomId', getPublishedFile)
 	.get('/app/uploads/:objectName', async (request, env, ctx) => {
 		return handleUserAssetGet({

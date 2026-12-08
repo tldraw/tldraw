@@ -1,4 +1,4 @@
-import { DB, extractMentionIds } from '@tldraw/dotcom-shared'
+import { DB, extractMentionIds, isMcpSubscriptionMentionId } from '@tldraw/dotcom-shared'
 import { RoomSnapshot } from '@tldraw/sync-core'
 import {
 	TLComment,
@@ -95,7 +95,8 @@ export interface CommentMentionReconcile {
 export function planMentionReconciles(commentRows: DB['comment'][]): CommentMentionReconcile[] {
 	return commentRows.map((row) => ({
 		commentId: row.id,
-		userIds: extractMentionIds(row.body),
+		// A mentioned agent is not a user: its row would fail comment_mention's user foreign key.
+		userIds: extractMentionIds(row.body).filter((id) => !isMcpSubscriptionMentionId(id)),
 	}))
 }
 

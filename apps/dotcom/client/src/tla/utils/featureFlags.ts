@@ -15,6 +15,8 @@ export const DEFAULT_FLAGS: FeatureFlags = {
 	headless_shadow: { enabled: false },
 	ui_v3: { enabled: false },
 	mcp_hidden_tab: { enabled: false },
+	// Server-side only: the sync worker reads this to decide whose agents a comment may mention.
+	mcp_mention_any_agent: { enabled: false },
 }
 
 let currentFlags: FeatureFlags = { ...DEFAULT_FLAGS }

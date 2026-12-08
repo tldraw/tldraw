@@ -580,6 +580,204 @@ describe('request shape', () => {
 	})
 })
 
+// The MCP events extension, webhook delivery only. The board's durable object holds a subscription
+// and is faked here; mcpEventSubscriptions.test.ts and mcpEventDelivery.test.ts cover what it runs.
+describe('events', () => {
+	const SECRET = `whsec_${btoa('x'.repeat(32))}`
+	const EXPIRES_AT = Date.UTC(2026, 11, 8, 12)
+
+	function subscribeParams(overrides: Record<string, unknown> = {}) {
+		return {
+			name: 'comment.mention',
+			arguments: { boardId: 'board_1', label: 'design crits' },
+			delivery: { mode: 'webhook', url: 'https://hooks.example.com/a', secret: SECRET },
+			...overrides,
+		}
+	}
+
+	function makeEventsEnv(room: Record<string, unknown> = {}) {
+		const subscribeMcpEvents = vi.fn(async (_input: any) => ({
+			ok: true,
+			expiresAt: EXPIRES_AT,
+			deliveryStatus: null,
+		}))
+		const unsubscribeMcpEvents = vi.fn(async (_input: any) => true)
+		const env = makeEnv({
+			TLDR_DOC: makeFakeFileDurableObjectNamespace(undefined, {
+				subscribeMcpEvents,
+				unsubscribeMcpEvents,
+				...room,
+			}),
+		})
+		return { env, subscribeMcpEvents, unsubscribeMcpEvents }
+	}
+
+	it('advertises the extension to a modern client', async () => {
+		const result = await rpcResult(
+			await mcpServer(makeModernRpcRequest('server/discover'), makeEnv())
+		)
+		expect(result.capabilities.extensions).toEqual({ 'io.modelcontextprotocol/events': {} })
+	})
+
+	it('lists one event, delivered by webhook', async () => {
+		const result = await rpcResult(await mcpServer(makeModernRpcRequest('events/list'), makeEnv()))
+		expect(result.resultType).toBe('complete')
+		expect(result.events).toMatchObject([
+			{
+				name: 'comment.mention',
+				delivery: ['webhook'],
+				inputSchema: { required: ['boardId', 'label'] },
+			},
+		])
+	})
+
+	it('is not there for a legacy client, whose protocol has no extensions', async () => {
+		const error = await rpcError(await mcpServer(makeRpcRequest('events/list'), makeEnv()))
+		expect(error.code).toBe(-32601)
+	})
+
+	it('subscribes on the board’s object, as the caller and its app', async () => {
+		const { env, subscribeMcpEvents } = makeEventsEnv()
+		const request = makeModernRpcRequest('events/subscribe', subscribeParams({ ttlMs: 600_000 }), {
+			headers: { 'x-test-user': 'user_max', 'x-test-client': 'https://chatgpt.com/oauth/client' },
+		})
+
+		const result = await rpcResult(await mcpServer(request, env))
+
+		const [input] = subscribeMcpEvents.mock.calls[0]
+		expect(input).toEqual({
+			fileId: 'board_1',
+			userId: 'user_max',
+			id: expect.stringMatching(/^sub_[0-9a-f]{32}$/),
+			url: 'https://hooks.example.com/a',
+			secret: SECRET,
+			label: 'design crits',
+			agentName: 'ChatGPT',
+			agentClient: 'openai',
+			ttlMs: 600_000,
+		})
+		expect(result).toMatchObject({
+			resultType: 'complete',
+			id: input.id,
+			refreshBefore: new Date(EXPIRES_AT).toISOString(),
+			cursor: null,
+			truncated: false,
+		})
+		expect(result.deliveryStatus).toBeUndefined()
+	})
+
+	it('reports how deliveries were going when a refresh finds the subscription', async () => {
+		const { env } = makeEventsEnv({
+			subscribeMcpEvents: async () => ({
+				ok: true,
+				expiresAt: EXPIRES_AT,
+				deliveryStatus: { lastDeliveryAt: null, lastError: 'http_5xx', failedSince: EXPIRES_AT },
+			}),
+		})
+		const result = await rpcResult(
+			await mcpServer(makeModernRpcRequest('events/subscribe', subscribeParams()), env)
+		)
+		expect(result.deliveryStatus).toEqual({
+			active: true,
+			lastDeliveryAt: null,
+			lastError: 'http_5xx',
+			failedSince: new Date(EXPIRES_AT).toISOString(),
+		})
+	})
+
+	it.each([
+		[
+			'a url that is not https',
+			{ delivery: { url: 'http://hooks.example.com/a', secret: SECRET } },
+		],
+		['a url inside a network', { delivery: { url: 'https://localhost/a', secret: SECRET } }],
+		[
+			'a hand-picked secret',
+			{ delivery: { url: 'https://hooks.example.com/a', secret: 'hunter2' } },
+		],
+		['no label', { arguments: { boardId: 'board_1' } }],
+		['a label too long for the menu', { arguments: { boardId: 'board_1', label: 'x'.repeat(41) } }],
+		['an argument it does not define', { arguments: { boardId: 'b', label: 'l', page: 1 } }],
+		['a ttl that is not a duration', { ttlMs: 'forever' }],
+	])('refuses %s before reaching the board', async (_name, overrides) => {
+		const { env, subscribeMcpEvents } = makeEventsEnv()
+		const error = await rpcError(
+			await mcpServer(makeModernRpcRequest('events/subscribe', subscribeParams(overrides)), env)
+		)
+		expect(error.code).toBe(-32602)
+		expect(subscribeMcpEvents).not.toHaveBeenCalled()
+	})
+
+	it('names an unknown event and an unsupported delivery mode', async () => {
+		const { env } = makeEventsEnv()
+		const unknown = await rpcError(
+			await mcpServer(
+				makeModernRpcRequest('events/subscribe', subscribeParams({ name: 'board.changed' })),
+				env
+			)
+		)
+		expect(unknown).toMatchObject({ code: -32023, data: { kind: 'event' } })
+
+		const poll = await rpcError(
+			await mcpServer(makeModernRpcRequest('events/poll', { name: 'comment.mention' }), env)
+		)
+		expect(poll).toMatchObject({ code: -32026, data: { feature: 'deliveryMode', value: 'poll' } })
+	})
+
+	it.each([
+		[{ ok: false, reason: 'forbidden' }, { code: -32024 }],
+		[
+			{ ok: false, reason: 'too_many_subscriptions', max: 10 },
+			{ code: -32025, data: { limit: 'subscriptions', max: 10 } },
+		],
+		[
+			{ ok: false, reason: 'endpoint_error', error: 'challenge_failed' },
+			{ code: -32027, data: { reason: 'challenge_failed' } },
+		],
+	])('turns the board’s refusal %j into the extension’s error', async (refusal, expected) => {
+		const { env } = makeEventsEnv({ subscribeMcpEvents: async () => refusal })
+		const error = await rpcError(
+			await mcpServer(makeModernRpcRequest('events/subscribe', subscribeParams()), env)
+		)
+		expect(error).toMatchObject(expected)
+	})
+
+	it('requires Mcp-Name to match the event', async () => {
+		const { env, subscribeMcpEvents } = makeEventsEnv()
+		const response = await mcpServer(
+			makeModernRpcRequest('events/subscribe', subscribeParams(), {
+				headers: { 'mcp-name': 'something.else' },
+			}),
+			env
+		)
+		expect(response.status).toBe(400)
+		expect((await rpcError(response)).code).toBe(-32020)
+		expect(subscribeMcpEvents).not.toHaveBeenCalled()
+	})
+
+	it('unsubscribes by the same key, with no secret', async () => {
+		const { env, subscribeMcpEvents, unsubscribeMcpEvents } = makeEventsEnv()
+		await mcpServer(makeModernRpcRequest('events/subscribe', subscribeParams()), env)
+		const { delivery, ...rest } = subscribeParams()
+		const response = await mcpServer(
+			makeModernRpcRequest('events/unsubscribe', { ...rest, delivery: { url: delivery.url } }),
+			env
+		)
+		expect(await rpcResult(response)).toMatchObject({ resultType: 'complete' })
+		expect(unsubscribeMcpEvents.mock.calls[0][0]).toEqual({
+			id: subscribeMcpEvents.mock.calls[0][0].id,
+		})
+	})
+
+	it('says so when there is no such subscription', async () => {
+		const { env } = makeEventsEnv({ unsubscribeMcpEvents: async () => false })
+		const error = await rpcError(
+			await mcpServer(makeModernRpcRequest('events/unsubscribe', subscribeParams()), env)
+		)
+		expect(error).toMatchObject({ code: -32023, data: { kind: 'subscription' } })
+	})
+})
+
 // Both eras share one endpoint: 2026-07-28 (version per request) and 2025-11-25 (`initialize`).
 describe('protocol versions', () => {
 	it('reports what it speaks, so a client can pick a version', async () => {

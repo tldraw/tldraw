@@ -75,3 +75,29 @@ export function getMcpAgentFromCommentMeta(meta: unknown): McpCommentAgent | nul
 				: null,
 	}
 }
+
+/**
+ * The id a comment mentions an MCP agent by: `mcp-subscription:<id>`, naming one of the agent's event
+ * subscriptions on the board (see the sync-worker's `mcpEventSubscriptions`). Distinct from
+ * {@link MCP_AGENT_ID_PREFIX}, which names an agent across all its comments: two sessions of one
+ * agent are mentioned separately.
+ */
+export const MCP_SUBSCRIPTION_MENTION_ID_PREFIX = 'mcp-subscription:'
+
+export function isMcpSubscriptionMentionId(id: string): boolean {
+	return id.startsWith(MCP_SUBSCRIPTION_MENTION_ID_PREFIX)
+}
+
+/** An agent a comment on a board can mention: one live `comment.mention` subscription. */
+export interface McpMentionableAgent {
+	/** The mention id; see {@link MCP_SUBSCRIPTION_MENTION_ID_PREFIX}. */
+	id: string
+	name: string
+	/** What the agent said this session is for, when it subscribed. */
+	label: string
+	client: McpAgentClient | null
+	/** False for another user's agent, which only the `mcp_mention_any_agent` flag shows. */
+	mine: boolean
+	/** The owner's name, for an agent that isn't the caller's. */
+	ownerName: string | null
+}

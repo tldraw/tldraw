@@ -23,6 +23,7 @@ import {
 	can,
 	getBatchKeyMetaEntry,
 	type McpAgentClient,
+	type McpMentionableAgent,
 	type PageSelector,
 	type Role,
 	type RoomOpenMode,
@@ -95,6 +96,25 @@ import { fileSyncSchema } from './fileSchema'
 import { Logger } from './Logger'
 import { ensureMcpAgentTables, getOrCreateAgent } from './mcpAgentStorage'
 import { planMcpComment, resolveCommentMentions } from './mcpCommentWrite'
+import { createWebhookId, deliverWebhook, verifyWebhookEndpoint } from './mcpEventDelivery'
+import {
+	COMMENT_MENTION_EVENT_NAME,
+	MAX_SUBSCRIPTIONS_PER_OWNER,
+	McpEventSubscription,
+	WebhookDeliveryError,
+	claimCommentMentions,
+	countSubscriptionsForOwner,
+	deleteExpiredSubscriptions,
+	deleteSubscription,
+	ensureMcpEventTables,
+	getDisplayLabels,
+	getSubscription,
+	insertSubscription,
+	listSubscriptions,
+	recordDeliveryOutcome,
+	refreshSubscription,
+	subscriptionMentionId,
+} from './mcpEventSubscriptions'
 import { StoredImage, planMcpImage } from './mcpImage'
 import { PageEdit, PageEditOutcome, planMcpPageEdit } from './mcpPages'
 import { TLPostgresPool, getPostgresConnection } from './postgres'
@@ -120,6 +140,7 @@ import {
 	CommentTarget,
 	BoardOutline,
 	CommentWriteRefusal,
+	commentBodyToPlainText,
 	getBoardOutline,
 	getBoardUsers,
 } from './routes/tla/boardTools'
@@ -163,7 +184,11 @@ import {
 import { parseTraceColo, readEdgeColo, readReceivedAt } from './utils/connectRouting'
 import { createSupabaseClient } from './utils/createSupabaseClient'
 import { getRoomDurableObject } from './utils/durableObjects'
-import { evaluateFlagForUser, getFeatureFlagValue } from './utils/featureFlags'
+import {
+	evaluateFlagForUser,
+	getFeatureFlagValue,
+	isFeatureFlagEnabledForUser,
+} from './utils/featureFlags'
 import { LOAD_ID_PARAM, parseLoadId } from './utils/loadId'
 import { OgRenderDebouncer } from './utils/ogRenderDebounce'
 import { isRateLimited } from './utils/rateLimit'
@@ -3068,6 +3093,15 @@ export class TLFileDurableObject extends DurableObject {
 					}
 				}
 
+				// Only once the comment is in Postgres, which is where the agent's read_page_comments
+				// will look for it. Not awaited: a slow endpoint must not hold up the drain.
+				const deliverable = commentUpserts.filter(
+					(row) => !failedIds.has(row.id) && !commentResult.prunedIds.includes(row.id)
+				)
+				this.ctx.waitUntil(
+					this.deliverCommentMentionEvents(deliverable).catch((error) => this.reportError(error))
+				)
+
 				let didPruneThreads = false
 				if (commentResult.prunedIds.length > 0) {
 					this.logEvent({ type: 'room', name: 'comment_author_deleted_prune' })
@@ -4066,6 +4100,235 @@ export class TLFileDurableObject extends DurableObject {
 		if (this.mcpAgentsReady) return
 		ensureMcpAgentTables(this.ctx.storage.sql)
 		this.mcpAgentsReady = true
+	}
+
+	// Whether this board has ever had an event subscription. Asked before anything else touches the
+	// tables, so reads and comment drains create nothing on the boards that never have one.
+	private mcpEventTablesExist: boolean | undefined
+	private hasMcpEventTables() {
+		this.mcpEventTablesExist ??=
+			this.ctx.storage.sql
+				.exec(
+					"SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'mcp_event_subscription'"
+				)
+				.toArray().length > 0
+		return this.mcpEventTablesExist
+	}
+
+	/**
+	 * Creates or refreshes a `comment.mention` webhook subscription for the MCP server's
+	 * events/subscribe. While it lives, the board's @-picker offers the agent to its owner, and a
+	 * comment that mentions it is POSTed to `url`.
+	 *
+	 * A board the caller can't see and one they can only view answer alike: mentioning the agent
+	 * takes a comment, which a viewer can't write.
+	 */
+	async subscribeMcpEvents({
+		fileId,
+		userId,
+		id,
+		url,
+		secret,
+		label,
+		agentName,
+		agentClient,
+		ttlMs,
+	}: {
+		fileId: string
+		userId: string
+		/** See `deriveSubscriptionId`. */
+		id: string
+		url: string
+		secret: string
+		label: string
+		agentName: string
+		agentClient: McpAgentClient | null
+		ttlMs: number
+	}): Promise<
+		| {
+				ok: true
+				expiresAt: number
+				/** How deliveries were going before this refresh; null for a new subscription. */
+				deliveryStatus: {
+					lastDeliveryAt: number | null
+					lastError: WebhookDeliveryError | null
+					failedSince: number | null
+				} | null
+		  }
+		| { ok: false; reason: 'forbidden' }
+		| { ok: false; reason: 'too_many_subscriptions'; max: number }
+		| { ok: false; reason: 'endpoint_error'; error: WebhookDeliveryError }
+	> {
+		const access = await this.checkMcpAccess(fileId, userId)
+		if (!access.ok || access.readOnly) return { ok: false, reason: 'forbidden' }
+
+		const sql = this.ctx.storage.sql
+		ensureMcpEventTables(sql)
+		this.mcpEventTablesExist = true
+		deleteExpiredSubscriptions(sql, Date.now())
+
+		const existing = getSubscription(sql, id, Date.now())
+		if (existing) {
+			const expiresAt = Date.now() + ttlMs
+			refreshSubscription(sql, id, { secret, expiresAt, agentClient })
+			const { lastDeliveryAt, lastError, failedSince } = existing
+			return { ok: true, expiresAt, deliveryStatus: { lastDeliveryAt, lastError, failedSince } }
+		}
+
+		if (countSubscriptionsForOwner(sql, userId, Date.now()) >= MAX_SUBSCRIPTIONS_PER_OWNER) {
+			return { ok: false, reason: 'too_many_subscriptions', max: MAX_SUBSCRIPTIONS_PER_OWNER }
+		}
+		const verified = await verifyWebhookEndpoint({ subscriptionId: id, url, secret })
+		if (!verified.ok) return { ok: false, reason: 'endpoint_error', error: verified.error }
+
+		const now = Date.now()
+		insertSubscription(sql, {
+			id,
+			ownerUserId: userId,
+			url,
+			secret,
+			label,
+			agentName,
+			agentClient,
+			createdAt: now,
+			expiresAt: now + ttlMs,
+			lastDeliveryAt: null,
+			lastError: null,
+			failedSince: null,
+		})
+		return { ok: true, expiresAt: now + ttlMs, deliveryStatus: null }
+	}
+
+	/** Ends a subscription, for events/unsubscribe. The id is derived from the caller, so it is theirs. */
+	async unsubscribeMcpEvents({ id }: { id: string }): Promise<boolean> {
+		if (!this.hasMcpEventTables()) return false
+		const sql = this.ctx.storage.sql
+		if (!getSubscription(sql, id, Date.now())) return false
+		deleteSubscription(sql, id)
+		return true
+	}
+
+	/**
+	 * The agents `userId` can mention in a comment here: their own live subscriptions, and with the
+	 * `mcp_mention_any_agent` flag everyone's.
+	 */
+	async listMcpMentionableAgents({
+		fileId,
+		userId,
+	}: {
+		fileId: string
+		userId: string
+	}): Promise<McpMentionableAgent[]> {
+		if (!this.hasMcpEventTables()) return []
+		const access = await this.checkMcpAccess(fileId, userId)
+		if (!access.ok || access.readOnly) return []
+
+		const all = listSubscriptions(this.ctx.storage.sql, Date.now())
+		if (!all.length) return []
+		const labels = getDisplayLabels(all)
+		const seesEveryone =
+			all.some((s) => s.ownerUserId !== userId) &&
+			(await isFeatureFlagEnabledForUser(this.env, 'mcp_mention_any_agent', userId))
+		const visible = all.filter((s) => seesEveryone || s.ownerUserId === userId)
+
+		const otherOwnerIds = [...new Set(visible.map((s) => s.ownerUserId))].filter(
+			(id) => id !== userId
+		)
+		const ownerNames = new Map<string, string>()
+		if (otherOwnerIds.length) {
+			const owners = await this.db
+				.selectFrom('user')
+				.select(['id', 'name'])
+				.where('id', 'in', otherOwnerIds)
+				.execute()
+			for (const owner of owners) ownerNames.set(owner.id, owner.name)
+		}
+		return visible.map((s) => ({
+			id: subscriptionMentionId(s.id),
+			name: s.agentName,
+			label: labels.get(s.id) ?? s.label,
+			client: s.agentClient,
+			mine: s.ownerUserId === userId,
+			ownerName: s.ownerUserId === userId ? null : (ownerNames.get(s.ownerUserId) ?? null),
+		}))
+	}
+
+	/**
+	 * Sends a `comment.mention` event for each agent subscription these comments mention. An agent is
+	 * mentioned by its owner alone, unless the comment's author has the `mcp_mention_any_agent` flag:
+	 * the mention id is in the body a client wrote, so it proves nothing about who may use it.
+	 */
+	private async deliverCommentMentionEvents(comments: DB['comment'][]) {
+		if (!comments.length || !this.hasMcpEventTables()) return
+		const byId = new Map(comments.map((comment) => [comment.id, comment]))
+		const claimed = claimCommentMentions(this.ctx.storage.sql, comments, Date.now())
+		await Promise.all(
+			claimed.map(({ subscription, commentId }) =>
+				this.deliverCommentMentionEvent(subscription, byId.get(commentId)!)
+			)
+		)
+	}
+
+	private async deliverCommentMentionEvent(
+		subscription: McpEventSubscription,
+		comment: DB['comment']
+	) {
+		const sql = this.ctx.storage.sql
+		const fileId = this.documentInfo.slug
+		if (
+			subscription.ownerUserId !== comment.authorId &&
+			!(await isFeatureFlagEnabledForUser(this.env, 'mcp_mention_any_agent', comment.authorId))
+		) {
+			return
+		}
+
+		const target = {
+			subscriptionId: subscription.id,
+			url: subscription.url,
+			secret: subscription.secret,
+		}
+		// The owner may have lost the board since subscribing. The spec ends the subscription then,
+		// and says so to the endpoint.
+		const access = await this.checkMcpAccess(fileId, subscription.ownerUserId)
+		if (!access.ok || access.readOnly) {
+			deleteSubscription(sql, subscription.id)
+			await deliverWebhook(
+				target,
+				createWebhookId('terminated'),
+				JSON.stringify({
+					type: 'terminated',
+					error: { code: -32024, message: 'Forbidden', data: { reason: 'Access revoked' } },
+				})
+			)
+			return
+		}
+
+		const author = await this.db
+			.selectFrom('user')
+			.select('name')
+			.where('id', '=', comment.authorId)
+			.executeTakeFirst()
+		const body = JSON.stringify({
+			eventId: comment.id,
+			name: COMMENT_MENTION_EVENT_NAME,
+			timestamp: new Date().toISOString(),
+			// Enough to decide whether to act; read_page_comments has the rest of the thread.
+			data: {
+				boardId: fileId,
+				pageId: comment.pageId,
+				threadId: comment.threadId,
+				commentId: comment.id,
+				author: { id: comment.authorId, name: author?.name || 'Someone' },
+				text: commentBodyToPlainText(comment.body, { mentionIds: true }).slice(0, 2000),
+			},
+			cursor: null,
+		})
+		const result = await deliverWebhook(target, createWebhookId(), body)
+		recordDeliveryOutcome(
+			sql,
+			subscription.id,
+			result.ok ? { ok: true, at: Date.now() } : { ok: false, at: Date.now(), error: result.error }
+		)
 	}
 
 	/**

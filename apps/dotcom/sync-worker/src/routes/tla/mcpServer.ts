@@ -100,6 +100,14 @@ import { createBoardForUser } from './createBoard'
 import { compareMeasureInShadow } from './headlessShadow'
 import { listWorkspacesForUser } from './listWorkspaces'
 import { McpAuthRefusal, authenticateMcpRequest } from './mcpAuth'
+import {
+	MCP_EVENTS_EXTENSION_ID,
+	McpEventsOutcome,
+	getEventDefinitions,
+	subscribeToEvents,
+	unsubscribeFromEvents,
+	unsupportedDeliveryMode,
+} from './mcpEvents'
 import { feedbackErrorContext, isMcpFeedbackConfigured, sendMcpFeedback } from './mcpFeedback'
 import { addImageForUser, createImageUpload } from './mcpImages'
 import {
@@ -607,7 +615,8 @@ export async function mcpServer(
 		return jsonRpcResult(rpcRequest.id, {
 			resultType: 'complete',
 			supportedVersions: SUPPORTED_PROTOCOL_VERSIONS,
-			capabilities: { tools: {} },
+			// Not on legacy `initialize`: the events extension needs the modern protocol.
+			capabilities: { tools: {}, extensions: { [MCP_EVENTS_EXTENSION_ID]: {} } },
 			instructions: getMcpServerInstructions(isMcpSearchNameMatchingEnabled(env)),
 			ttlMs: TOOLS_LIST_TTL_MS,
 			cacheScope: TOOLS_LIST_CACHE_SCOPE,
@@ -697,11 +706,65 @@ export async function mcpServer(
 		}
 	}
 
+	if (era === 'modern' && rpcRequest.method?.startsWith('events/')) {
+		const outcome = await handleEventsRequest(rpcRequest, request, env, auth)
+		if (outcome) {
+			return outcome.ok
+				? jsonRpcResult(rpcRequest.id, withResultEnvelope(outcome.result, era))
+				: jsonRpcError(rpcRequest.id, outcome.code, outcome.message, { data: outcome.data })
+		}
+	}
+
 	// Modern callers get a 404, which tells them the endpoint is live but lacks the method. Legacy
 	// has no such rule, so those callers keep getting the JSON-RPC error on a 200.
 	return jsonRpcError(rpcRequest.id, METHOD_NOT_FOUND, `Method not found: ${rpcRequest.method}`, {
 		status: era === 'modern' ? 404 : 200,
 	})
+}
+
+/** The events extension's methods; null for one it doesn't define. */
+async function handleEventsRequest(
+	rpcRequest: JsonRpcRequest,
+	request: Request,
+	env: Environment,
+	auth: { userId: string; clientId: string | null }
+): Promise<McpEventsOutcome | null> {
+	switch (rpcRequest.method) {
+		case 'events/list':
+			return { ok: true, result: { events: getEventDefinitions() } }
+		case 'events/poll':
+		case 'events/stream':
+			return unsupportedDeliveryMode(rpcRequest.method)
+		case 'events/subscribe':
+		case 'events/unsubscribe': {
+			// Both go through the board's durable object, so they share its tools' budget. A client
+			// refreshes a subscription about once per granted TTL, which is nowhere near it.
+			const limited = await isRateLimited(
+				env.MCP_SERVER_TAB_RATE_LIMITER,
+				tabRateLimitKey(auth.userId),
+				{
+					fallbackLimit: MCP_TAB_PER_USER_RATE_LIMIT,
+				}
+			)
+			if (limited) {
+				return {
+					ok: false,
+					code: -32025,
+					message: 'Rate limited',
+					data: { limit: 'requests', max: MCP_TAB_PER_USER_RATE_LIMIT },
+				}
+			}
+			if (rpcRequest.method === 'events/unsubscribe') {
+				return unsubscribeFromEvents(env, auth.userId, rpcRequest.params)
+			}
+			const client = getMcpAgentClient(auth.clientId)
+			return subscribeToEvents(env, auth.userId, rpcRequest.params, {
+				client,
+				defaultName: client ? AGENT_NAMES_BY_CLIENT_FAMILY[client] : getDefaultAgentName(request),
+			})
+		}
+	}
+	return null
 }
 
 /** Which era a request is speaking, or null for a version we don't implement. */
@@ -750,11 +813,11 @@ function checkModernHeaders(request: Request, rpcRequest: JsonRpcRequest): Respo
 		)
 	}
 
-	// tools/call is the only method we implement that names a target, so the only one with Mcp-Name.
-	if (rpcRequest.method === 'tools/call') {
+	// The methods that name a target, a tool or an event type, mirror it in Mcp-Name.
+	if (rpcRequest.method === 'tools/call' || EVENT_METHODS_WITH_NAME.has(rpcRequest.method ?? '')) {
 		const headerName = request.headers.get('mcp-name')
 		if (headerName === null) {
-			return headerMismatch(id, 'Mcp-Name header is required for tools/call')
+			return headerMismatch(id, `Mcp-Name header is required for ${rpcRequest.method}`)
 		}
 		const decoded = decodeHeaderValue(headerName)
 		if (decoded !== rpcRequest.params?.name) {
@@ -767,6 +830,13 @@ function checkModernHeaders(request: Request, rpcRequest: JsonRpcRequest): Respo
 
 	return null
 }
+
+const EVENT_METHODS_WITH_NAME: ReadonlySet<string> = new Set([
+	'events/subscribe',
+	'events/unsubscribe',
+	'events/poll',
+	'events/stream',
+])
 
 function headerMismatch(id: JsonRpcId, message: string) {
 	return jsonRpcError(id, HEADER_MISMATCH, `Header mismatch: ${message}`, { status: 400 })

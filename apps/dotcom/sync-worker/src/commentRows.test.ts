@@ -335,6 +335,17 @@ describe('planMentionReconciles', () => {
 		return commentRecordToRow(comment, 'file1', 1)
 	}
 
+	it('leaves out a mentioned agent, which is no user', () => {
+		const row = makeCommentRow({
+			type: 'doc',
+			content: [
+				{ type: 'mention', attrs: { id: 'mcp-subscription:sub_a', label: 'ChatGPT' } },
+				{ type: 'mention', attrs: { id: 'user_a', label: 'A' } },
+			],
+		})
+		expect(planMentionReconciles([row])).toEqual([{ commentId: row.id, userIds: ['user_a'] }])
+	})
+
 	it("extracts each comment's mentioned user ids, deduped", () => {
 		const row = makeCommentRow({
 			type: 'doc',
