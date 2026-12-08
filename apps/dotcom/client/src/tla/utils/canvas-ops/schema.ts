@@ -119,7 +119,17 @@ const TargetOrPoint = z.union([RefSchema, z.strictObject({ point: PointSchema })
 // As clients pick library item ids; see isClientPickedId in the sync worker.
 const LibraryItemIdSchema = z.string().regex(/^[A-Za-z0-9_-]{21}$/)
 
-export const CanvasOpSchema = z.discriminatedUnion('op', [
+const InsertOpSchema = z.strictObject({
+	op: z.literal('insert'),
+	item: LibraryItemIdSchema,
+	at: PointSchema.optional(),
+	relation: Relation.optional(),
+	target: RefSchema.optional(),
+	gap: gap.optional(),
+	align: Align.optional(),
+})
+
+const OpSchemasWithoutInsert = [
 	z.strictObject({ op: z.literal('path'), ...PathFields }),
 	z.strictObject({
 		op: z.literal('duplicate'),
@@ -217,15 +227,6 @@ export const CanvasOpSchema = z.discriminatedUnion('op', [
 		maxDistance: z.number().positive().max(2000).optional(),
 	}),
 	z.strictObject({
-		op: z.literal('insert'),
-		item: LibraryItemIdSchema,
-		at: PointSchema.optional(),
-		relation: Relation.optional(),
-		target: RefSchema.optional(),
-		gap: gap.optional(),
-		align: Align.optional(),
-	}),
-	z.strictObject({
 		op: z.literal('resize'),
 		target: RefSchema,
 		w: extent.optional(),
@@ -233,6 +234,11 @@ export const CanvasOpSchema = z.discriminatedUnion('op', [
 		scale: z.number().positive().max(100).optional(),
 		anchor: z.enum(['top-left', 'center']).optional(),
 	}),
+] as const
+
+export const CanvasOpSchema = z.discriminatedUnion('op', [
+	...OpSchemasWithoutInsert,
+	InsertOpSchema,
 ])
 export type CanvasOp = z.infer<typeof CanvasOpSchema>
 
@@ -244,12 +250,29 @@ export type CanvasOp = z.infer<typeof CanvasOpSchema>
  */
 const MAX_OPS_PER_BATCH = 1000
 
+// Each item's content is loaded before the batch runs.
+const MAX_INSERTED_ITEMS = 20
+
 export const OpsBatchSchema = z
 	.object({
 		ops: z.array(CanvasOpSchema).max(MAX_OPS_PER_BATCH),
 	})
 	.strict()
+	.refine((batch) => getInsertedItemIds(batch.ops).length <= MAX_INSERTED_ITEMS, {
+		message: `A batch can insert at most ${MAX_INSERTED_ITEMS} different library items; split the work across calls`,
+	})
 export type OpsBatch = z.infer<typeof OpsBatchSchema>
+
+/** For a user without libraries: an insert op fails the batch as an unknown op. */
+export const OpsBatchWithoutInsertSchema = z
+	.object({
+		ops: z.array(z.discriminatedUnion('op', [...OpSchemasWithoutInsert])).max(MAX_OPS_PER_BATCH),
+	})
+	.strict()
+
+export function getInsertedItemIds(ops: readonly CanvasOp[]) {
+	return [...new Set(ops.flatMap((op) => (op.op === 'insert' ? [op.item] : [])))]
+}
 
 /** Who asked for a batch; stamped on every shape the batch creates or changes. */
 export const AttributionSchema = z.object({

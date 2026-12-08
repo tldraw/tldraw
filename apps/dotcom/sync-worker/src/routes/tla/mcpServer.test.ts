@@ -2393,22 +2393,6 @@ describe('apply_ops', () => {
 		})
 	})
 
-	it('refuses a batch with an insert op whole, without the libraries flag', async () => {
-		const tab = openTab()
-		const result = await callTool(
-			'apply_ops',
-			{
-				boardId: 'abc',
-				ops: [...OPS, { op: 'insert', item: 'abcdefghijklmnopqrstu', at: { x: 0, y: 0 } }],
-			},
-			makeEnv({ tab }),
-			'user_tab'
-		)
-		expect(result.isError).toBe(true)
-		expect(result.content[0].text).toMatch(/nothing was applied/)
-		expect(tab).not.toHaveBeenCalled()
-	})
-
 	// The tab keeps {created} refs to the batch itself when no run is named.
 	it('names no run when the agent gives none, and passes the page along for the tab to check', async () => {
 		const tab = openTab()

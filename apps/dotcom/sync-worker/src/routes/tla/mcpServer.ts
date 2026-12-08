@@ -32,7 +32,6 @@ import {
 	CLUSTER_SCREENSHOT_TOOL_NAME,
 	CREATE_BOARD_TOOL_NAME,
 	CREATE_LIBRARY_TOOL_NAME,
-	INSERT_UNAVAILABLE_MESSAGE,
 	SAVE_TO_LIBRARY_TOOL_NAME,
 	LIBRARY_ITEMS_TOOL_NAME,
 	LIBRARY_NOT_FOUND_MESSAGE,
@@ -119,7 +118,6 @@ import { listWorkspacesForUser } from './listWorkspaces'
 import { McpAuthRefusal, authenticateMcpRequest } from './mcpAuth'
 import { feedbackErrorContext, isMcpFeedbackConfigured, sendMcpFeedback } from './mcpFeedback'
 import { addImageForUser, createImageUpload } from './mcpImages'
-import { getInsertedItemIds, loadInsertedLibraryItems } from './mcpLibraryItems'
 import { getContentToSave, saveLibraryItem } from './mcpSaveToLibrary'
 import {
 	PUBLISHED_BOARD_FAILURE,
@@ -1962,14 +1960,6 @@ async function callApplyOpsTool(
 		const refusal = await refuseUnlessFile(env, input.boardId, userId)
 		if (refusal) return refusal.result
 
-		const insertedIds = getInsertedItemIds(input.ops)
-		// Refused whole, as the tab refused an unknown op before insert existed.
-		if (insertedIds.length && !(await canUseLibraries(env, userId))) {
-			return toolError(INSERT_UNAVAILABLE_MESSAGE, 'invalid_input')
-		}
-		const loaded = await loadInsertedLibraryItems(env, userId, insertedIds)
-		if (!loaded.ok) return toolError(loaded.message, 'invalid_input')
-
 		const applied = await applyOpsInOpenTab(
 			env,
 			input.boardId,
@@ -1982,7 +1972,6 @@ async function callApplyOpsTool(
 					runId: input.runId ?? undefined,
 					batchKey: input.batchKey ?? undefined,
 				},
-				...(Object.keys(loaded.items).length ? { libraryItems: loaded.items } : {}),
 			},
 			tabContext(request, ctx, APPLY_OPS_TOOL_NAME)
 		)

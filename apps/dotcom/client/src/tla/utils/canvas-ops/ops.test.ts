@@ -1,4 +1,5 @@
 import { getBatchKeyMetaEntry } from '@tldraw/dotcom-shared'
+import { LibraryNotFoundError } from '@tldraw/libraries'
 import { applyObjectDiff, diffRecord } from '@tldraw/sync-core'
 import {
 	ArrowShapeArrowheadEndStyle,
@@ -30,7 +31,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { describeShapes, runBatch } from './actions'
 import { applyOps } from './ops'
 import { createCanvasOpsReceiver } from './receiver'
-import type { CanvasAction } from './schema'
+import { getInsertedItemIds, type CanvasAction } from './schema'
 
 /** A headless editor whose text measurement is deterministic: 16 units per character and 32 per line at 24px, scaled by font size. */
 function createTestEditor(): Editor {
@@ -1062,9 +1063,9 @@ describe('batches', () => {
 
 describe('receiver', () => {
 	it('validates the whole batch before applying any of it', () => {
-		const receiver = createCanvasOpsReceiver(editor)
+		const receiver = createCanvasOpsReceiver(editor, null)
 		expect(() =>
-			receiver.applyBatch({
+			receiver.parseBatch({
 				ops: [{ op: 'add', text: 'ok', at: { x: 0, y: 0 } }, { op: 'explode' }],
 			})
 		).toThrow()
@@ -1073,10 +1074,25 @@ describe('receiver', () => {
 
 	// One shape out there makes the page's bounds useless for everyone on the board.
 	it('refuses a position far outside the page', () => {
-		const receiver = createCanvasOpsReceiver(editor)
+		const receiver = createCanvasOpsReceiver(editor, null)
 		expect(() =>
-			receiver.applyBatch({ ops: [{ op: 'add', text: 'far', at: { x: 1e300, y: 0 } }] })
+			receiver.parseBatch({ ops: [{ op: 'add', text: 'far', at: { x: 1e300, y: 0 } }] })
 		).toThrow()
+	})
+
+	// As before insert existed: the whole batch fails as having an unknown op.
+	it('has no insert op for a user without libraries', () => {
+		const batch = {
+			ops: [
+				{ op: 'add', text: 'ok', at: { x: 0, y: 0 } },
+				{ op: 'insert', item: 'abcdefghijklmnopqrstu', at: { x: 0, y: 0 } },
+			],
+		}
+		expect(() => createCanvasOpsReceiver(editor, null).parseBatch(batch)).toThrow()
+		const withLibraries = createCanvasOpsReceiver(editor, {
+			getItemContent: async () => ({}) as any,
+		})
+		expect(withLibraries.parseBatch(batch)).toHaveLength(2)
 	})
 })
 
@@ -1156,21 +1172,53 @@ describe('insert', () => {
 		expect(result.results[0].adjusted).toBeUndefined()
 	})
 
-	it('fails only the inserts of items that are damaged or from a newer tldraw', () => {
-		const DAMAGED = 'damagedddddddddddddd1'
-		const result = createCanvasOpsReceiver(editor).applyBatch(
-			{
-				ops: [
-					{ op: 'insert', item: ITEM, at: { x: 0, y: 0 } },
-					{ op: 'insert', item: DAMAGED, at: { x: 0, y: 0 } },
-					{ op: 'add', kind: 'box', id: 'after', text: 'after', at: { x: 0, y: 0 } },
-				],
-			},
+	it('still reports the item covering a shape already on the board', () => {
+		seed([{ type: 'create_shape', id: 'i1', geo: 'rectangle', x: 0, y: 0, w: 200, h: 100 }])
+		const content = editor.getContentFromCurrentPage([id('i1')])!
+		editor.deleteShapes([id('i1')])
+		seed([{ type: 'create_shape', id: 'under', geo: 'rectangle', x: 5050, y: 5020, w: 20, h: 20 }])
+		const result = applyOps(
+			editor,
+			[{ op: 'insert', item: ITEM, at: { x: 5000, y: 5000 } }],
 			{},
-			{ [ITEM]: { formatVersion: 99, content: {} }, [DAMAGED]: null }
+			new Map([[ITEM, content]])
 		)
-		expect(result.results.map((r) => r.ok)).toEqual([false, false, true])
-		expect(result.errors[0]).toMatch(/newer version of tldraw.*reload/)
-		expect(result.errors[1]).toMatch(/damaged/)
+		expect(result.results[0].adjusted).toMatch(/now covers under/)
+	})
+
+	it('fails only the inserts of items it cannot find, load or read', async () => {
+		const stored: Record<string, () => Promise<unknown>> = {
+			[`library-item:${'newerrrrrrrrrrrrrrrrx'}`]: async () => ({ formatVersion: 99, content: {} }),
+			[`library-item:${'damageddddddddddddddx'}`]: async () => null,
+			[`library-item:${'missingggggggggggggxx'}`]: async () => {
+				throw new LibraryNotFoundError('library-item:missingggggggggggggxx' as any)
+			},
+			[`library-item:${'offlineeeeeeeeeeeeexx'}`]: async () => {
+				throw new Error('Failed to fetch')
+			},
+		}
+		const receiver = createCanvasOpsReceiver(editor, {
+			getItemContent: (id) => stored[id]() as any,
+		})
+		const ops = receiver.parseBatch({
+			ops: [
+				...[
+					'newerrrrrrrrrrrrrrrrx',
+					'damageddddddddddddddx',
+					'missingggggggggggggxx',
+					'offlineeeeeeeeeeeeexx',
+				].map((item) => ({ op: 'insert', item, at: { x: 0, y: 0 } })),
+				{ op: 'add', kind: 'box', id: 'after', text: 'after', at: { x: 0, y: 0 } },
+			],
+		})
+		const items = await receiver.loadLibraryItems(getInsertedItemIds(ops))
+		const result = receiver.applyBatch(ops, {}, items)
+		expect(result.results.map((r) => r.ok)).toEqual([false, false, false, false, true])
+		expect(result.errors).toEqual([
+			expect.stringMatching(/newer version of tldraw.*reload/),
+			expect.stringMatching(/damaged/),
+			expect.stringMatching(/was found, or this account cannot use it/),
+			expect.stringMatching(/could not be loaded; try again/),
+		])
 	})
 })

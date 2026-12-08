@@ -35,7 +35,8 @@ import {
 	measureShapeForMcp,
 	renderThumbnailPng,
 } from '../../utils/boardCapture'
-import { createCanvasOpsReceiver } from './canvas-ops/receiver'
+import { createCanvasOpsReceiver, type LibraryItemContentLoader } from './canvas-ops/receiver'
+import { getInsertedItemIds } from './canvas-ops/schema'
 
 // Answers MCP tool calls from this tab; see "Working in an open tab" and "Editing in an open tab" in
 // browser-run-thumbnails.md.
@@ -87,7 +88,8 @@ export async function answerTabRender(
 	editor: Editor | null,
 	flushChanges: FlushChanges | null,
 	fileId: string,
-	{ jobId, request }: TabRenderServerEvent
+	{ jobId, request }: TabRenderServerEvent,
+	libraries: LibraryItemContentLoader | null = null
 ) {
 	const receivedAt = Date.now()
 	const reply = (body: TabRenderReply) => postTabRenderReply(fileId, jobId, body)
@@ -112,7 +114,7 @@ export async function answerTabRender(
 	}
 
 	try {
-		await reply(await doWork(editor, flushChanges, request, receivedAt))
+		await reply(await doWork(editor, flushChanges, libraries, request, receivedAt))
 	} catch (error) {
 		console.error('Could not answer a tab render job', error)
 		await reply({ status: 'declined', reason: 'failed' })
@@ -122,6 +124,7 @@ export async function answerTabRender(
 function doWork(
 	editor: Editor,
 	flushChanges: FlushChanges | null,
+	libraries: LibraryItemContentLoader | null,
 	request: TabRenderRequest,
 	receivedAt: number
 ) {
@@ -131,7 +134,7 @@ function doWork(
 		case 'screenshot':
 			return queueCapture(editor, flushChanges, request, receivedAt)
 		case 'apply_ops':
-			return queueApplyOps(editor, flushChanges, request, receivedAt)
+			return queueApplyOps(editor, flushChanges, libraries, request, receivedAt)
 		case 'user_state':
 			return readUserState(editor)
 		case 'library_export':
@@ -263,6 +266,7 @@ function queueCapture(
 function queueApplyOps(
 	editor: Editor,
 	flushChanges: FlushChanges | null,
+	libraries: LibraryItemContentLoader | null,
 	request: TabRenderApplyOpsRequest,
 	receivedAt: number
 ) {
@@ -286,13 +290,19 @@ function queueApplyOps(
 		if (Date.now() - receivedAt > MAX_QUEUE_MS) return { status: 'declined', reason: 'busy' }
 		const reason = getRefusal(editor, request, flushChanges)
 		if (reason) return { status: 'declined', reason }
+		const receiver = createCanvasOpsReceiver(editor, libraries)
 		let result
 		try {
-			result = createCanvasOpsReceiver(editor).applyBatch(
-				{ ops: request.ops },
-				request.attribution,
-				request.libraryItems
-			)
+			const ops = receiver.parseBatch({ ops: request.ops })
+			const itemIds = getInsertedItemIds(ops)
+			let libraryItems
+			if (itemIds.length) {
+				libraryItems = await receiver.loadLibraryItems(itemIds)
+				// The user can edit while the items load: those edits must not go out as the batch's.
+				if (flushChanges && !(await flushChanges())) return { status: 'declined', reason: 'failed' }
+				if (Date.now() - receivedAt > MAX_QUEUE_MS) return { status: 'declined', reason: 'busy' }
+			}
+			result = receiver.applyBatch(ops, request.attribution, libraryItems)
 		} catch (error) {
 			if (error instanceof z.ZodError) {
 				return {

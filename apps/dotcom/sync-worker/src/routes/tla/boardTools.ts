@@ -3141,9 +3141,6 @@ function getOpsSchema(libraries: boolean) {
 	return { ...ops, items: { ...ops.items, oneOf } }
 }
 
-export const INSERT_UNAVAILABLE_MESSAGE =
-	'There is no `insert` op for this account, so nothing was applied. Remove it and try again.'
-
 const INSERT_OP_DESCRIPTION = `
 - insert: put a copy of a library \`item\` (an id from get_library_items) at \`at\` (top-left) or relative to a \`target\` (\`relation\`, \`gap\`, \`align\`). It may be several shapes; their ids are reported.`
 

@@ -147,7 +147,13 @@ export function TlaFileSyncHost({ fileSlug, children }: { fileSlug: string; chil
 				if (message.type === 'mcp_tab_render') {
 					// Without a flush, a hidden tab declines the job.
 					const flushChanges = message.hiddenTab ? flushChangesRef.current : null
-					void answerTabRender(editorRef.current, flushChanges, fileSlug, message)
+					void answerTabRender(
+						editorRef.current,
+						flushChanges,
+						fileSlug,
+						message,
+						currentApp$.get()?.libraries ?? null
+					)
 					return
 				}
 				trackEvent(message.type)

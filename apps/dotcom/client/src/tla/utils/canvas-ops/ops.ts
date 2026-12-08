@@ -532,13 +532,22 @@ function crowding(
 	editor: Editor,
 	id: TLShapeId,
 	before?: Rect,
-	clearance = CLEARANCE,
-	siblings: readonly TLShapeId[] = []
+	clearance = CLEARANCE
 ): string | undefined {
-	const rect = rectOf(editor, id)
+	return crowdingOf(editor, rectOf(editor, id), new Set([id]), before, clearance)
+}
+
+/** As {@link crowding}, for shapes that move as one block: each other's neighbours, not obstacles. */
+function crowdingOf(
+	editor: Editor,
+	rect: Rect,
+	exclude: Set<TLShapeId>,
+	before?: Rect,
+	clearance = CLEARANCE
+): string | undefined {
 	let worst: { id: TLShapeId; gap: number } | null = null
 	const covered: string[] = []
-	for (const o of obstacles(editor, new Set([id, ...siblings]))) {
+	for (const o of obstacles(editor, exclude)) {
 		// A neighbour of exactly the same box contains it too, but is covered, not a container.
 		if (contains(o.rect, rect) && !contains(rect, o.rect)) continue
 		if (contains(rect, o.rect)) {
@@ -984,6 +993,9 @@ function applyOp(ctx: OpContext, op: CanvasOp, index: number): OpResult {
 					`Library item "${op.item}" was saved by a newer version of tldraw than this tab runs; ask the user to reload the tab, then try again`
 				)
 			}
+			if (content instanceof LibraryItemUnavailableError) {
+				throw new Error(`Library item "${op.item}" could not be loaded; try again`)
+			}
 			if (content instanceof Error) {
 				throw new Error(
 					`Library item "${op.item}" could not be read: its stored content is damaged`
@@ -992,17 +1004,18 @@ function applyOp(ctx: OpContext, op: CanvasOp, index: number): OpResult {
 			if (op.at || !op.target) {
 				const pos = op.at ?? { x: 100, y: 100 }
 				const ids = ctx.apply({ type: 'put_content', content, x: pos.x, y: pos.y }).map(toShapeId)
+				const rect = unionRect(editor, ids)
 				return ok(
 					ids,
-					`Inserted ${op.item} as ${ids.map(fromShapeId).join(', ')} at ${fmt(unionRect(editor, ids))}`,
-					joinNotes(...ids.map((id) => crowding(editor, id, undefined, 0, ids)))
+					`Inserted ${op.item} as ${ids.map(fromShapeId).join(', ')} at ${fmt(rect)}`,
+					crowdingOf(editor, rect, new Set(ids), undefined, 0)
 				)
 			}
 			const targetId = resolveRef(editor, op.target, ctx.refs)
 			const relation = op.relation ?? 'below'
 			const target = rectOf(editor, targetId)
 			const ids = ctx
-				.apply({ type: 'put_content', content, x: target.x, y: target.y - 10_000 })
+				.apply({ type: 'put_content', content, x: target.x, y: target.y })
 				.map(toShapeId)
 			const placed = unionRect(editor, ids)
 			const p = solvePlacement(
@@ -1526,6 +1539,9 @@ function runOp(ctx: OpContext, op: CanvasOp, index: number, errors: string[]): O
  * `{ selected: true }` is this editor's own selection, since a batch runs in the tab of the user it
  * is for. Presence is never consulted: its records are whatever a client sent.
  */
+/** An item whose content couldn't be fetched, as opposed to fetched and unreadable. */
+export class LibraryItemUnavailableError extends Error {}
+
 export function applyOps(
 	editor: Editor,
 	ops: CanvasOp[],
