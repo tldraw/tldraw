@@ -6,7 +6,7 @@ import {
 	TLComponents,
 	Tldraw,
 	TldrawUiButtonIcon,
-	TldrawUiMenuItem,
+	TldrawUiMenuToolItem,
 	TldrawUiPopover,
 	TldrawUiPopoverContent,
 	TldrawUiPopoverTrigger,
@@ -20,7 +20,6 @@ import {
 	TLUiOverrides,
 	track,
 	useEditor,
-	useTools,
 	useValue,
 } from 'tldraw'
 import { GlobBinding, GlobBindingUtil } from './GlobBindingUtil'
@@ -75,8 +74,6 @@ const uiOverrides: TLUiOverrides = {
 
 // [2]
 const GlobToolWithPopover = track(function GlobToolWithPopover() {
-	const tools = useTools()
-
 	const editor = useEditor()
 	const [isOpen, setIsOpen] = useState(false)
 
@@ -139,7 +136,7 @@ const GlobToolWithPopover = track(function GlobToolWithPopover() {
 						</TldrawUiToolbarButton>
 					</TldrawUiToolbar>
 				</TldrawUiPopoverContent>
-				<TldrawUiMenuItem {...tools[currentGlobTool]} isSelected={isSelected} />
+				<TldrawUiMenuToolItem toolId={currentGlobTool} isSelected={isSelected} />
 			</TldrawUiPopover>
 		</>
 	)
