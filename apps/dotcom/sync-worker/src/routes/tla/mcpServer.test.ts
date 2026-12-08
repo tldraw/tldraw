@@ -31,6 +31,7 @@ import {
 import { createBoardForUser } from './createBoard'
 import { getPublishedFileInfo, getPublishedRoomSnapshot } from './getPublishedFile'
 import { getSharedFileInfo, getSharedFileRoomSnapshot } from './getSharedFile'
+import { storeLibraryItems } from './libraryItems'
 import { listWorkspacesForUser } from './listWorkspaces'
 import { authenticateMcpRequest } from './mcpAuth'
 import { addImageForUser, createImageUpload } from './mcpImages'
@@ -107,6 +108,12 @@ vi.mock('../../utils/featureFlags', async (importOriginal) => ({
 }))
 
 vi.mock('./searchBoards', () => ({ searchAccessibleBoards: vi.fn() }))
+
+// The storage half is covered in libraryItems.test.ts; these tests are about the dispatch around it.
+vi.mock('./libraryItems', async (importOriginal) => ({
+	...(await importOriginal<typeof import('./libraryItems')>()),
+	storeLibraryItems: vi.fn(),
+}))
 
 // The database half is covered in createBoard.test.ts; these tests are about the dispatch around it.
 vi.mock('./createBoard', () => ({ createBoardForUser: vi.fn() }))
@@ -3051,5 +3058,105 @@ describe('protocol telemetry', () => {
 		// Unrecognized agents collapse to one value rather than becoming a new dimension each.
 		expect(normalizeMcpClient('some-new-agent/1.0')).toBe('other')
 		expect(normalizeMcpClient(null)).toBe('none')
+	})
+})
+
+describe('save_to_library', () => {
+	const ITEM_CONTENT = {
+		formatVersion: 1,
+		content: { schema: {}, shapes: [], rootShapeIds: [], bindings: [], assets: [] },
+	}
+	const ARGS = {
+		boardId: 'abc',
+		libraryId: 'lib',
+		shapeIds: ['a', 'shape:b', 'a'],
+		name: 'Service',
+	}
+
+	function exportingTab(thumbnail = { light: PNG, dark: PNG }) {
+		return tabAnswering({ status: 'library_exported', content: ITEM_CONTENT, thumbnail })
+	}
+
+	beforeEach(() => {
+		grantReadAccess()
+		vi.mocked(canUseLibraries).mockResolvedValue(true)
+		vi.mocked(storeLibraryItems).mockResolvedValue({ ok: true, body: {} as any })
+	})
+
+	afterEach(() => {
+		vi.mocked(canUseLibraries).mockResolvedValue(false)
+	})
+
+	it('stores what the tab exported, with both thumbnails', async () => {
+		const tab = exportingTab()
+		const env = makeEnv({ tab })
+		const result = await callTool('save_to_library', ARGS, env, 'user_tab')
+
+		expect(tab).toHaveBeenCalledWith('user_tab', {
+			mode: 'library_export',
+			shapeIds: ['shape:a', 'shape:b'],
+		})
+		const [, userId, libraryId, [item], options] = vi.mocked(storeLibraryItems).mock.calls[0]
+		expect({ userId, libraryId, options }).toEqual({
+			userId: 'user_tab',
+			libraryId: 'lib',
+			options: { fillsPackCopy: false },
+		})
+		expect(item).toMatchObject({ name: 'Service', content: ITEM_CONTENT, meta: {} })
+		expect([item.thumbnail?.type, item.darkThumbnail?.type]).toEqual(['image/png', 'image/png'])
+		expect(JSON.parse(result.content[0].text)).toEqual({
+			itemId: item.id,
+			libraryId: 'lib',
+			name: 'Service',
+			thumbnail: true,
+		})
+	})
+
+	it('asks for the board to be opened when no tab has it, and stores nothing', async () => {
+		const env = makeEnv({ tab: tabAnswering({ status: 'no_tab' }) })
+		const result = await callTool('save_to_library', ARGS, env, 'user_tab')
+
+		expect(result.isError).toBe(true)
+		expect(result.content[0].text).toContain('not open in a browser tab')
+		expect(result.content[0].text).toContain('/f/abc')
+		expect(storeLibraryItems).not.toHaveBeenCalled()
+	})
+
+	it('saves without thumbnails when they are too large to store', async () => {
+		const large = PNG + 'A'.repeat(1_400_000)
+		const env = makeEnv({ tab: exportingTab({ light: large, dark: PNG }) })
+		const result = await callTool('save_to_library', ARGS, env, 'user_tab')
+
+		const [item] = vi.mocked(storeLibraryItems).mock.calls[0][3]
+		expect([item.thumbnail, item.darkThumbnail]).toEqual([null, null])
+		expect(JSON.parse(result.content[0].text)).toMatchObject({
+			thumbnail: false,
+			note: expect.stringContaining('too large to store'),
+		})
+	})
+
+	it.each([
+		['not_found', 'library_not_found'],
+		['forbidden', 'library_read_only'],
+		['library_full', 'library_full'],
+		['too_many_uploads', 'too_many_images'],
+		['id_taken', 'id_taken'],
+	] as const)('refuses a %s store as %s', async (stored, reason) => {
+		vi.mocked(storeLibraryItems).mockResolvedValue({ ok: false, reason: stored })
+		const env = makeEnv({ tab: exportingTab() })
+		const result = await callTool('save_to_library', ARGS, env, 'user_tab')
+
+		expect(result.isError).toBe(true)
+		expect(blobValuesOf(env, 'mcp_server_tool_call', 'reason')).toEqual([reason])
+	})
+
+	it('refuses without the libraries flag, before asking the tab', async () => {
+		vi.mocked(canUseLibraries).mockResolvedValue(false)
+		const tab = exportingTab()
+		const result = await callTool('save_to_library', ARGS, makeEnv({ tab }), 'user_tab')
+
+		expect(result.isError).toBe(true)
+		expect(tab).not.toHaveBeenCalled()
+		expect(storeLibraryItems).not.toHaveBeenCalled()
 	})
 })
