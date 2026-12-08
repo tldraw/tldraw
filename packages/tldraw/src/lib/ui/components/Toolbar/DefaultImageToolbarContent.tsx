@@ -85,7 +85,7 @@ export const DefaultImageToolbarContent = track(function DefaultImageToolbarCont
 	const source = 'image-toolbar'
 	const sliderRef = useRef<HTMLDivElement>(null)
 	const shape = editor.getShape(imageShapeId)
-	const cannotUpdate = !editor.can('update-shapes', shape ? { shapes: [shape] } : undefined)
+	const canUpdate = editor.can('update-shapes', shape ? { shapes: [shape] } : undefined)
 
 	const crop = useValue('crop', () => editor.getShape<TLImageShape>(imageShapeId)!.props.crop, [
 		editor,
@@ -257,7 +257,7 @@ export const DefaultImageToolbarContent = track(function DefaultImageToolbarCont
 
 	return (
 		<>
-			{!cannotUpdate && (
+			{canUpdate && (
 				<>
 					<TldrawUiToolbarButton
 						type="icon"
@@ -285,7 +285,7 @@ export const DefaultImageToolbarContent = track(function DefaultImageToolbarCont
 			>
 				<TldrawUiButtonIcon small icon="download" />
 			</TldrawUiToolbarButton>
-			{(altText || !cannotUpdate) && (
+			{(altText || canUpdate) && (
 				<TldrawUiToolbarButton
 					type="icon"
 					title={msg(messages.toolMediaAltText)}

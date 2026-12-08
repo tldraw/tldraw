@@ -32,11 +32,11 @@ export const DefaultStylePanel = memo(function DefaultStylePanel({
 	usePassThroughWheelEvents(ref)
 
 	// Styles for the next shape stay enabled: only the selection needs `update-shapes`.
-	const cannotUpdateSelection = useValue(
-		'cannot update selection',
+	const canUpdateSelection = useValue(
+		'can update selection',
 		() => {
 			const shapes = editor.getSelectedShapes()
-			return shapes.length > 0 && !editor.can('update-shapes', { shapes })
+			return shapes.length === 0 || editor.can('update-shapes', { shapes })
 		},
 		[editor]
 	)
@@ -85,7 +85,7 @@ export const DefaultStylePanel = memo(function DefaultStylePanel({
 				data-ismobile={isMobile}
 				data-enhanced-a11y-mode={enhancedA11yMode}
 			>
-				<fieldset className="tlui-style-panel__fieldset" disabled={cannotUpdateSelection}>
+				<fieldset className="tlui-style-panel__fieldset" disabled={!canUpdateSelection}>
 					<StylePanelContextProvider styles={styles}>
 						{children ?? <DefaultStylePanelContent />}
 					</StylePanelContextProvider>

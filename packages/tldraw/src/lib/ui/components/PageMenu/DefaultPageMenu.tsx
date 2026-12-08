@@ -123,9 +123,7 @@ export const DefaultPageMenu = memo(function DefaultPageMenu() {
 	const currentPage = useValue('currentPage', () => editor.getCurrentPage(), [editor])
 
 	const isReadonlyMode = useReadonly()
-	const cannotCreatePage = useValue('cannot create page', () => !editor.can('create-pages'), [
-		editor,
-	])
+	const canCreatePage = useValue('can create page', () => editor.can('create-pages'), [editor])
 
 	const isCoarsePointer = useValue(
 		'isCoarsePointer',
@@ -540,7 +538,7 @@ export const DefaultPageMenu = memo(function DefaultPageMenu() {
 	)
 
 	const handleCreatePageClick = useCallback(() => {
-		if (cannotCreatePage) return
+		if (!canCreatePage) return
 
 		const newPageId = PageRecordType.createId()
 		const initialName = msg(messages.pageMenuNewPageInitialName)
@@ -562,7 +560,7 @@ export const DefaultPageMenu = memo(function DefaultPageMenu() {
 			startRenamingPage(newPageId, initialName)
 		}
 		trackEvent('new-page', { source: 'page-menu' })
-	}, [editor, msg, cannotCreatePage, shouldUseWindowPrompt, startRenamingPage, trackEvent])
+	}, [editor, msg, canCreatePage, shouldUseWindowPrompt, startRenamingPage, trackEvent])
 
 	const changePage = useCallback(
 		(id: TLPageId) => {
@@ -734,7 +732,7 @@ export const DefaultPageMenu = memo(function DefaultPageMenu() {
 						data-testid="page-menu.create"
 						tooltip={createPageButtonLabel}
 						title={createPageButtonLabel}
-						disabled={!!cannotCreatePage || hasReachedMaxPages}
+						disabled={!canCreatePage || hasReachedMaxPages}
 						onClick={handleCreatePageClick}
 					>
 						<TldrawUiButtonLabel>{createPageButtonLabel}</TldrawUiButtonLabel>

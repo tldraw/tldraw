@@ -28,7 +28,7 @@ export const DefaultVideoToolbarContent = track(function DefaultVideoToolbarCont
 	const msg = useTranslation()
 	const source = 'video-toolbar'
 	const shape = editor.getShape(videoShapeId)
-	const cannotUpdate = !editor.can('update-shapes', shape ? { shapes: [shape] } : undefined)
+	const canUpdate = editor.can('update-shapes', shape ? { shapes: [shape] } : undefined)
 
 	const actions = useActions()
 
@@ -50,7 +50,7 @@ export const DefaultVideoToolbarContent = track(function DefaultVideoToolbarCont
 
 	return (
 		<>
-			{!cannotUpdate && (
+			{canUpdate && (
 				<TldrawUiToolbarButton
 					type="icon"
 					title={msg(messages.toolReplaceMedia)}
@@ -68,7 +68,7 @@ export const DefaultVideoToolbarContent = track(function DefaultVideoToolbarCont
 			>
 				<TldrawUiButtonIcon small icon="download" />
 			</TldrawUiToolbarButton>
-			{(altText || !cannotUpdate) && (
+			{(altText || canUpdate) && (
 				<TldrawUiToolbarButton
 					type="icon"
 					isActive={!!altText}

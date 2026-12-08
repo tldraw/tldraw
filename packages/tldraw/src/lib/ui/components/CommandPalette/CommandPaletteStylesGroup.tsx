@@ -60,15 +60,15 @@ export function CommandPaletteStylesGroup() {
 	const isReadonly = useReadonly()
 	const pickers = useCommandPaletteStylePickers()
 	// Same check as the style panel. Styles for the next shape need no permission.
-	const cannotUpdateSelection = useValue(
-		'cannot update selection',
+	const canUpdateSelection = useValue(
+		'can update selection',
 		() => {
 			const shapes = editor.getSelectedShapes()
-			return shapes.length > 0 && !editor.can('update-shapes', { shapes })
+			return shapes.length === 0 || editor.can('update-shapes', { shapes })
 		},
 		[editor]
 	)
-	if (isReadonly || cannotUpdateSelection || !pickers) return null
+	if (isReadonly || !canUpdateSelection || !pickers) return null
 	return (
 		<TldrawUiMenuGroup id="command-palette-styles" label={stylePanelMessages.title.id}>
 			{pickers.map((picker) => (
