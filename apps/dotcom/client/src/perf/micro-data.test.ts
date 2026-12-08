@@ -1,5 +1,12 @@
 import { expect, it } from 'vitest'
-import { microAxis, microCharts, microGroups, sizeLabel } from './micro-data'
+import {
+	groupTitle,
+	microAxis,
+	microCharts,
+	microGroups,
+	sdkHistory,
+	sizeLabel,
+} from './micro-data'
 
 it('groups arrow counts by operation and gives each size a distinct color within its chart', () => {
 	const operations = Object.fromEntries(
@@ -30,6 +37,72 @@ it('groups arrow counts by operation and gives each size a distinct color within
 		['40 arrows', '400 arrows', '2,000 arrows'],
 	])
 	for (const chart of charts) expect(new Set(chart.lines.map((line) => line.color)).size).toBe(3)
+})
+
+it('keeps Node and Chrome series separate and honors existing links to Chrome runs', () => {
+	const info = {
+		date: '',
+		revision: '',
+		machine: '',
+		os: '',
+		viewport: '',
+		repetitions: 1,
+		localChanges: false,
+		operations: {},
+	}
+	const chrome = { ...info, id: 'old', chrome: '123' }
+	const node = { ...info, id: 'new', chrome: '', node: '24.23.0' }
+	const runs = [chrome, node]
+	expect(sdkHistory(runs, new URLSearchParams())).toEqual({
+		feed: [node],
+		runtime: 'node',
+		canSwitch: true,
+	})
+	expect(sdkHistory(runs, new URLSearchParams('run=old')).feed).toEqual([chrome])
+	expect(sdkHistory(runs, new URLSearchParams('runtime=chrome')).feed).toEqual([chrome])
+	expect(sdkHistory([chrome], new URLSearchParams())).toEqual({
+		feed: [chrome],
+		runtime: 'chrome',
+		canSwitch: false,
+	})
+	expect(groupTitle('camera')).toBe('Camera')
+})
+
+it('groups historical editor cases without changing the measurement keys', () => {
+	const operations = {
+		'editor / cached page bounds / 100 shapes': 'editor',
+		'editor / deselect half / 100 shapes': 'selection',
+		'editor / check a selected ancestor / 100 shapes': 'selection',
+		'editor / read shapes in separate rows / 100 shapes': 'accessibility',
+		'editor / navigate from one selected shape / 100 shapes': 'accessibility',
+		'editor / snapping on a grid after a target moves / 25 shapes': 'snapping',
+	}
+	const groups = microGroups([
+		{
+			id: 'run',
+			date: '',
+			revision: '',
+			machine: '',
+			os: '',
+			viewport: '',
+			repetitions: 1,
+			chrome: '123',
+			localChanges: false,
+			operations: Object.fromEntries(
+				Object.keys(operations).map((key) => [
+					key,
+					{ operationsPerSample: 1, time: { value: 1, mad: 0 } },
+				])
+			),
+		},
+	])
+	expect(
+		Object.fromEntries(
+			[...groups].flatMap(([group, charts]) =>
+				[...charts.values()].flat().map((line) => [line.key, group])
+			)
+		)
+	).toEqual(operations)
 })
 
 it('keeps much faster timings visible even when earlier runs lack the case', () => {

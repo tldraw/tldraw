@@ -95,7 +95,10 @@ export function Trends<T extends BenchmarkRun>(
 ) {
 	const { timeline, active, other, label, choices, onCompare, onSelect, groups } = props
 	const [hover, setHover] = useState<T | null>(null)
-	const [expanded, setExpanded] = useState<string>()
+	const [detailRow, setDetailRow] = useState<{
+		key: string
+		trigger: HTMLButtonElement | SVGSVGElement
+	}>()
 	const ordered = useMemo(() => [...timeline].reverse(), [timeline])
 	const current = hover && ordered.includes(hover) ? hover : active
 	const sameDay = !!other && chartDate(active).slice(0, 10) === chartDate(other).slice(0, 10)
@@ -140,8 +143,8 @@ export function Trends<T extends BenchmarkRun>(
 		}
 		const run = samples.includes(current) ? current : nearest(plot.x(current))
 		const index = samples.indexOf(run)
-		function select(r: T) {
-			setExpanded(row.line.key)
+		function select(r: T, trigger: SVGSVGElement) {
+			if (!detail) setDetailRow({ key: row.line.key, trigger })
 			setHover(null)
 			onSelect(r.id)
 		}
@@ -166,11 +169,11 @@ export function Trends<T extends BenchmarkRun>(
 			onPointerMove: (e: MouseEvent<SVGSVGElement>) => setHover(at(e)),
 			onPointerLeave: () => setHover(null),
 			onBlur: () => setHover(null),
-			onClick: (e: MouseEvent<SVGSVGElement>) => select(at(e)),
+			onClick: (e: MouseEvent<SVGSVGElement>) => select(at(e), e.currentTarget),
 			onKeyDown: (e: KeyboardEvent<SVGSVGElement>) => {
 				if (e.key === 'Enter' || e.key === ' ') {
 					e.preventDefault()
-					select(run)
+					select(run, e.currentTarget)
 					return
 				}
 				const next: Record<string, number> = {
@@ -216,7 +219,7 @@ export function Trends<T extends BenchmarkRun>(
 						>
 							<p>
 								Hover to preview a run across all rows. Click a point or use the arrow keys and
-								Enter to inspect it. Select a row label to expand or collapse its chart.
+								Enter to inspect it. Select a row label to open its chart without changing the run.
 							</p>
 							<p>
 								The hollow circle marks the reference. The filled circle marks the selected run or
@@ -235,8 +238,8 @@ export function Trends<T extends BenchmarkRun>(
 							) : (
 								<p>
 									Each size has its own scale in the overview. Shading shows one median absolute
-									deviation either side of the median. ≈ marks possible measurement noise. On
-									expanded log charts, equal steps show equal ratios.
+									deviation either side of the median. ≈ marks possible measurement noise. On log
+									charts, equal steps show equal ratios.
 								</p>
 							)}
 						</Popup>
@@ -253,7 +256,7 @@ export function Trends<T extends BenchmarkRun>(
 				</div>
 			</div>
 			{rows.map(({ group, lines }) => {
-				const focus = lines.find(({ line }) => line.key === expanded)
+				const focus = lines.find(({ line }) => line.key === detailRow?.key)
 				return (
 					<div className="history-group" key={group.name}>
 						{lines.map((row, i) => {
@@ -267,9 +270,9 @@ export function Trends<T extends BenchmarkRun>(
 								<div className="history-row" key={line.key}>
 									<button
 										className="series-name"
-										aria-expanded={focus === row}
+										aria-haspopup="dialog"
 										aria-label={name}
-										onClick={() => setExpanded(focus === row ? undefined : line.key)}
+										onClick={(e) => setDetailRow({ key: line.key, trigger: e.currentTarget })}
 									>
 										<TlaIcon className="trend-toggle" icon="chevron-right" />
 										<span>{i === 0 && group.name}</span>
@@ -302,7 +305,7 @@ export function Trends<T extends BenchmarkRun>(
 								</div>
 							)
 						})}
-						{focus && (
+						{focus && detailRow && (
 							<TrendDetail
 								{...props}
 								group={group}
@@ -311,7 +314,11 @@ export function Trends<T extends BenchmarkRun>(
 								current={current}
 								axis={detailAxis}
 								interaction={interaction(group, focus, 'detail')}
-								onClose={() => setExpanded(undefined)}
+								trigger={detailRow.trigger}
+								onClose={() => {
+									setHover(null)
+									setDetailRow(undefined)
+								}}
 							/>
 						)}
 					</div>

@@ -83,8 +83,9 @@ export function RunDetails({ run }: { run: BenchmarkRun }) {
 		'Logical CPUs': run.cores,
 		Memory: run.memory && fmt(run.memory / 2 ** 30) + ' GiB',
 		System: run.os,
-		Chrome: run.chrome,
-		Viewport: run.viewport,
+		Chrome: run.chrome || undefined,
+		Node: run.node,
+		Viewport: run.node ? undefined : run.viewport,
 		'Idle frame interval': 'budget' in run ? fmt(run.budget) + ' ms' : undefined,
 		'Repetitions per case': run.repetitions,
 		Commit: (

@@ -1066,6 +1066,9 @@ importers:
       expect-webdriverio:
         specifier: ^5.6.8
         version: 5.6.8(@wdio/globals@9.27.2)(@wdio/logger@9.18.0)(webdriverio@9.27.2(supports-color@10.2.2))
+      jsdom:
+        specifier: ^29.1.1
+        version: 29.1.1
       remark:
         specifier: ^15.0.1
         version: 15.0.1(supports-color@10.2.2)
@@ -8535,6 +8538,7 @@ packages:
   '@sentry/cli@2.41.1':
     resolution: {integrity: sha512-0GVmDiTV7R1492wkVY4bGcfC0fSmRmQjuxaaPI8CIV9B2VP9pBVCUizi1mevXaaE4I3fM60LI+XYrKFEneuVog==}
     engines: {node: '>= 10'}
+    deprecated: Use the sentry package instead.
     hasBin: true
 
   '@sentry/core@7.112.2':

@@ -85,6 +85,9 @@ describe('SDK microbenchmarks', () => {
 		expect(() => parseReport(JSON.stringify({ ...report, kind: 'editor' }))).toThrow(
 			'microbenchmark report'
 		)
+		for (const environment of [{}, { node: '' }, { node: '24', chrome: '123' }]) {
+			expect(() => parseReport(JSON.stringify({ ...report, environment }))).toThrow('version')
+		}
 		for (const samples of [[], [0], [-1], [null]]) {
 			const cases = { bounds: { operationsPerSample: 2, nsPerOperation: samples } }
 			expect(() => parseReport(JSON.stringify({ ...report, cases }))).toThrow('Invalid samples')

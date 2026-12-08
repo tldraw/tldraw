@@ -5,13 +5,18 @@ body.perf-page.tl-container #root {
 }
 /* .tl-container disables selection on every descendant for the canvas. Readers copy figures
  * from the report, but dragging across controls and charts shouldn't select them. */
-body.perf-page main,
-body.perf-page main * {
+body.perf-page :is(main, .trend-dialog),
+body.perf-page :is(main, .trend-dialog) * {
 	-webkit-user-select: text;
 	user-select: text;
 }
-body.perf-page main :is(button, [role='tab'], [role='slider'], [role='combobox']),
-body.perf-page main :is(button, [role='tab'], [role='slider'], [role='combobox']) * {
+body.perf-page
+	:is(main, .trend-dialog)
+	:is(button, [role='tab'], [role='slider'], [role='combobox']),
+body.perf-page
+	:is(main, .trend-dialog)
+	:is(button, [role='tab'], [role='slider'], [role='combobox'])
+	* {
 	-webkit-user-select: none;
 	user-select: none;
 }
@@ -547,8 +552,7 @@ body.perf-page main :is(button, [role='tab'], [role='slider'], [role='combobox']
 			padding: 3px 0;
 			border-bottom: 1px solid var(--tl-color-divider);
 		}
-		.history-group .history-row:hover,
-		.history-row:has([aria-expanded='true']) {
+		.history-group .history-row:hover {
 			background: var(--tl-color-muted-0);
 		}
 		.series-name {
@@ -566,9 +570,6 @@ body.perf-page main :is(button, [role='tab'], [role='slider'], [role='combobox']
 			width: 12px;
 			height: 12px;
 			color: var(--perf-muted);
-		}
-		.series-name[aria-expanded='true'] .trend-toggle {
-			transform: rotate(90deg);
 		}
 		.series-name span:last-child {
 			color: var(--perf-muted);
@@ -602,11 +603,31 @@ body.perf-page main :is(button, [role='tab'], [role='slider'], [role='combobox']
 			stroke: currentColor;
 			stroke-width: 1.75;
 		}
+		&.trend-dialog {
+			width: min(1120px, calc(100vw - 32px));
+			min-width: 0;
+			max-height: calc(100dvh - 32px);
+			margin: 0;
+		}
 		.trend-detail {
-			scroll-margin: 125px 0 16px;
-			background: var(--tl-color-panel);
-			padding: 16px;
-			margin: 6px 0;
+			overflow: auto;
+			overscroll-behavior: contain;
+			padding: 20px 24px;
+		}
+		.trend-detail .heading {
+			flex-wrap: nowrap;
+			margin-bottom: 10px;
+		}
+		.trend-detail .heading button {
+			display: grid;
+			place-items: center;
+			flex: none;
+			width: 32px;
+			height: 32px;
+			border-radius: var(--tl-radius-2);
+		}
+		.trend-detail .heading button:hover {
+			background: var(--tl-color-muted-0);
 		}
 		.trend-detail a,
 		.trend-detail td button {

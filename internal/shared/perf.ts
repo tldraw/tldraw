@@ -53,6 +53,7 @@ interface RunInfo {
 	cores?: number
 	memory?: number
 	chrome: string
+	node?: string
 	os: string
 	viewport: string
 	repetitions: number
@@ -131,6 +132,7 @@ export function parseHistory(
 			(r.machineId !== undefined &&
 				(typeof r.machineId !== 'string' || !/^[a-f0-9]{16}$/.test(r.machineId))) ||
 			[r.cores, r.memory].some((v) => v !== undefined && (!Number.isSafeInteger(v) || v <= 0)) ||
+			(r.node !== undefined && (typeof r.node !== 'string' || !r.node || r.chrome !== '')) ||
 			!Number.isInteger(r.repetitions) ||
 			![r.machine, r.chrome, r.os, r.viewport].every((v) => typeof v === 'string')
 		)

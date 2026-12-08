@@ -39,7 +39,19 @@ const groupDescriptions: Record<string, string> = {
 		'Each sample averages 60 camera steps through a mixed scene, including culling and the rendering list. Painting is excluded. ',
 }
 
-export function SdkDashboard({ feed, mode, nav }: { feed: MicroRun[]; mode: Mode; nav: Nav }) {
+export function SdkDashboard({
+	feed,
+	mode,
+	nav,
+	runtime,
+	canSwitch,
+}: {
+	feed: MicroRun[]
+	mode: Mode
+	nav: Nav
+	runtime: string
+	canSwitch: boolean
+}) {
 	const [params, setParams] = useSearchParams()
 	const machine = params.get('machine') ?? ''
 	const onMachine = feed.filter((r) => !machine || machineKey(r) === machine)
@@ -75,6 +87,7 @@ export function SdkDashboard({ feed, mode, nav }: { feed: MicroRun[]; mode: Mode
 		}))
 		.filter((c) => c.lines.length)
 	const selection = {
+		runtime,
 		machine,
 		range: period,
 		run: active.id,
@@ -118,19 +131,19 @@ export function SdkDashboard({ feed, mode, nav }: { feed: MicroRun[]; mode: Mode
 			howWeMeasure={
 				<>
 					<p>
-						Run <code>pnpm bench:micro</code> from the repository root and refresh this page. Use{' '}
+						Run <code>pnpm bench</code> from the repository root and refresh this page. Use{' '}
 						<code>--filter camera</code> to run matching cases or <code>--time-only</code> to skip
 						memory profiling.
 					</p>
 					<p>
-						Headless Chrome runs the production SDK without mounting a canvas. Small operations run
-						in calibrated batches. For larger edits we reset the scene before each sample. Setup and
-						checks are outside the measurement.
+						Node runs the production SDK with a jsdom container. No React canvas is mounted. Older
+						runs used headless Chrome. Small operations run in calibrated batches. For larger edits
+						we reset the scene before each sample. Setup and checks are outside the measurement.
 					</p>
 					<p>
 						Memory profiling runs separately. Allocations are sampled on the benchmark stack. Heap
-						change covers the whole page, including caches and browser activity. Neither includes
-						GPU memory.
+						change covers the whole JavaScript heap, including caches and runtime activity. Neither
+						includes GPU memory.
 					</p>
 				</>
 			}
@@ -143,6 +156,19 @@ export function SdkDashboard({ feed, mode, nav }: { feed: MicroRun[]; mode: Mode
 			<div className="heading">
 				<h1 className="tla-text_ui__big">{groupTitle(group)}</h1>
 				<div className="filters">
+					{canSwitch && (
+						<Menu
+							name="Runtime"
+							value={runtime}
+							items={[
+								['node', 'Node'],
+								['chrome', 'Chrome'],
+							]}
+							onChange={(runtime) =>
+								change({ runtime, run: undefined, compare: undefined, machine: '', size: 'all' })
+							}
+						/>
+					)}
 					<Menu
 						name="Time range"
 						value={period}
@@ -174,8 +200,8 @@ export function SdkDashboard({ feed, mode, nav }: { feed: MicroRun[]; mode: Mode
 			</p>
 			{warning && (
 				<p id="warning" role="status">
-					These runs may use different environments. Check the machine and browser before comparing
-					results.
+					These runs may use different environments. Check the machine and runtime version before
+					comparing results.
 				</p>
 			)}
 			{!available ? (
@@ -184,7 +210,7 @@ export function SdkDashboard({ feed, mode, nav }: { feed: MicroRun[]; mode: Mode
 				</p>
 			) : noMemory ? (
 				<p role="status">
-					No memory samples for these cases. Run <code>pnpm bench:micro</code> without{' '}
+					No memory samples for these cases. Run <code>pnpm bench</code> without{' '}
 					<code>--time-only</code>, or select Time.
 				</p>
 			) : (

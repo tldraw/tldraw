@@ -80,10 +80,12 @@ beforeEach(() => {
 		}
 	)
 	container = document.createElement('div')
+	document.body.appendChild(container)
 	root = createRoot(container)
 })
 afterEach(() => {
 	act(() => root.unmount())
+	container.remove()
 	vi.unstubAllGlobals()
 })
 
@@ -119,17 +121,30 @@ it('uses the chosen reference throughout, previews all rows, and links the measu
 		chart.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
 	})
 	expect(onSelect).toHaveBeenCalledWith('30')
-	const detail = container.querySelector('.trend-detail')!
+	const detail = document.querySelector('[role="dialog"] .trend-detail')!
+	expect(container.querySelector('.trend-detail')).toBeNull()
 	expect(detail.querySelector('a[href*="/compare/"]')?.getAttribute('href')).toBe(
 		'https://github.com/tldraw/tldraw/compare/' + other!.revision + '..' + active.revision
 	)
+	act(() => {
+		detail
+			.querySelector('svg[role="slider"]')!
+			.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
+	})
+	expect(detail.querySelector('.series-key')?.textContent).toContain('Preview · 2026-01-30')
 	const month = Array.from(detail.querySelectorAll('button')).find(
 		(b) => b.textContent === '30 days ago'
 	)!
 	act(() => month.click())
 	expect(onCompare).toHaveBeenCalledWith('1')
+	act(() => detail.querySelector<HTMLButtonElement>('[aria-label="Close chart"]')!.click())
+	expect(document.querySelector('[role="dialog"]')).toBeNull()
 	act(() => rows[0].querySelector('button')!.click())
-	expect(container.querySelector('.trend-detail')).toBeNull()
+	expect(document.querySelector('[role="dialog"]')).toBeTruthy()
+	act(() => {
+		document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+	})
+	expect(document.querySelector('[role="dialog"]')).toBeNull()
 })
 
 it('shows the spread and only navigates measured SDK cases, keeping differently scaled sizes visible', () => {
@@ -175,7 +190,7 @@ it('shows the spread and only navigates measured SDK cases, keeping differently 
 		chart.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
 	})
 	expect(onSelect).toHaveBeenCalledWith('2')
-	expect(container.querySelector('.trend-detail h3')?.textContent).toContain('Log scale')
+	expect(document.querySelector('[role="dialog"] h3')?.textContent).toContain('Log scale')
 })
 
 it('uses elapsed time for scrubbing and keeps a single measurement visible without a baseline', () => {
@@ -214,5 +229,5 @@ it('uses elapsed time for scrubbing and keeps a single measurement visible witho
 	render([runs[0]])
 	expect(chart.querySelector('polyline')).toBeNull()
 	expect(chart.querySelector('circle')?.getAttribute('cx')).toBe('224')
-	expect(container.querySelector('a[href*="/compare/"]')).toBeNull()
+	expect(document.querySelector('a[href*="/compare/"]')).toBeNull()
 })

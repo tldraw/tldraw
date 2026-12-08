@@ -117,9 +117,9 @@ async function runCase(
 async function main() {
 	if (values.help) {
 		log(
-			'pnpm bench [--against REF] [--scenario ' +
+			'pnpm bench:canvas [--against REF] [--scenario ' +
 				scenarios.join('|') +
-				'] [--size N] [--repeat N] [--quick] [--trace] [--details]\npnpm bench --compare reference.json candidate.json'
+				'] [--size N] [--repeat N] [--quick] [--trace] [--details]\npnpm bench:canvas --compare reference.json candidate.json'
 		)
 		return
 	}
@@ -146,7 +146,7 @@ async function main() {
 		sizes.some((n) => !Number.isInteger(n) || n < 100 || n > 4000) ||
 		selected.some((s) => !scenarios.includes(s))
 	)
-		throw Error('Invalid arguments. See pnpm bench --help (size 100–4000, repeat >= 1).')
+		throw Error('Invalid arguments. See pnpm bench:canvas --help (size 100–4000, repeat >= 1).')
 	const out = file('.bench/' + new Date().toISOString().replaceAll(':', '-'))
 	const tmp = mkdtempSync(path.join(os.tmpdir(), 'tldraw-bench-'))
 	const cleanup: Array<() => unknown> = [() => rmSync(tmp, { recursive: true, force: true })]

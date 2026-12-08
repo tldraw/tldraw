@@ -454,7 +454,7 @@ function shapeBatch(
 ): SingleSample {
 	// Group small edits under one clock read while keeping every input independent.
 	const edits = Array.from({ length: Math.ceil(320 / size) }, () =>
-		shapeSample(createEditor(cleanup), size, op)
+		shapeSample(createEditor(cleanup, size), size, op)
 	)
 	return {
 		operationsPerSample: edits.length,
@@ -470,7 +470,7 @@ function shapeBatch(
 	}
 }
 
-register('shapes', 'shape', [10, 500, 1000], (size) =>
+register('shapes', 'shape', [100, 1000, 10000], (size) =>
 	Object.fromEntries(
 		shapeOperations.map((op) => [op, (cleanup: Array<() => void>) => shapeBatch(cleanup, size, op)])
 	)

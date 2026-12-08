@@ -26,12 +26,14 @@ interface Metadata {
 		cores?: number
 		memory?: number
 		cpu: string
-		chrome: string
+		chrome?: string
+		node?: string
 		os: string
 		viewport?: string
 	}
 }
 interface Report extends Metadata {
+	environment: Metadata['environment'] & { chrome: string }
 	cases: {
 		scenario: Workload
 		size: number
@@ -65,7 +67,9 @@ function metadata(report: Metadata, date: string) {
 		cores,
 		memory,
 		os,
-		chrome,
+		// Older v1 dashboard clients require a Chrome string even for Node runs.
+		chrome: report.environment.node ? '' : chrome!,
+		node: report.environment.node,
 		viewport: viewport ?? 'Unknown',
 	}
 }
@@ -102,6 +106,8 @@ export function normalizeMicro(report: MicroReport) {
 }
 
 export function normalize(report: Report, date: string) {
+	if (!report.environment.chrome || report.environment.node !== undefined)
+		throw Error('Expected a Chrome version for canvas benchmarks')
 	const repetitions = report.cases[0]?.samples.length
 	if (report.version !== 1 || repetitions < 5 || report.cases.length !== benchmarkCases.length)
 		throw Error('Expected a full benchmark matrix with at least five repetitions')
