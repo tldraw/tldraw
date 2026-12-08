@@ -5,7 +5,7 @@ import {
 	TLComponents,
 	TLUiOverrides,
 	Tldraw,
-	TldrawUiMenuItem,
+	TldrawUiMenuToolItem,
 	createShapeId,
 	toRichText,
 	useIsToolSelected,
@@ -40,7 +40,7 @@ function Toolbar() {
 	const isMathSelected = useIsToolSelected(tools.math)
 	return (
 		<DefaultToolbar>
-			<TldrawUiMenuItem {...tools.math} isSelected={isMathSelected} />
+			<TldrawUiMenuToolItem toolId="math" isSelected={isMathSelected} />
 			<DefaultToolbarContent />
 		</DefaultToolbar>
 	)

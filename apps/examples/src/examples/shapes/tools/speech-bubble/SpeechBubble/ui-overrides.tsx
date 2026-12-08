@@ -6,7 +6,7 @@ import {
 	TLComponents,
 	TLUiAssetUrlOverrides,
 	TLUiOverrides,
-	TldrawUiMenuItem,
+	TldrawUiMenuToolItem,
 	useIsToolSelected,
 	useTools,
 } from 'tldraw'
@@ -43,16 +43,15 @@ export const components: TLComponents = {
 		const isSpeechBubbleSelected = useIsToolSelected(tools['speech'])
 		return (
 			<DefaultToolbar {...props}>
-				<TldrawUiMenuItem {...tools['speech']} isSelected={isSpeechBubbleSelected} />
+				<TldrawUiMenuToolItem toolId="speech" isSelected={isSpeechBubbleSelected} />
 				<DefaultToolbarContent />
 			</DefaultToolbar>
 		)
 	},
 	KeyboardShortcutsDialog: (props) => {
-		const tools = useTools()
 		return (
 			<DefaultKeyboardShortcutsDialog {...props}>
-				<TldrawUiMenuItem {...tools['speech']} />
+				<TldrawUiMenuToolItem toolId="speech" />
 				<DefaultKeyboardShortcutsDialogContent />
 			</DefaultKeyboardShortcutsDialog>
 		)
