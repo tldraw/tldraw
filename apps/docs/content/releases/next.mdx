@@ -2,13 +2,13 @@
 title: Next release
 description: Changes coming in the next release
 author: tldraw
-date: 12/02/2026
+date: 12/08/2026
 order: 0
 status: published
 last_version: v5.7.0
 ---
 
-This release replaces the `mermaid` library with pele in `@tldraw/mermaid` for faster diagram layout and smaller bundle sizes. It also includes bug fixes for shapes left behind when a parent page or frame is removed, and for undo, redo, and store listeners handling cancelled or rolled-back transactions.
+This release replaces the `mermaid` library with pele in `@tldraw/mermaid` for faster diagram layout and smaller bundle sizes, adds `editor.getSvgJsx()` to export SVG without mounting React, and brings widespread performance optimizations across large-page hit testing, dragging, selection checks, keyboard navigation, and rendering. It also includes bug fixes across shapes left behind on page or frame removal, transaction rollbacks, spacing guides, and mono-font inline code exports.
 
 ## What's new
 
@@ -60,17 +60,60 @@ switch (spec.variant) {
 
 </details>
 
+### Export SVG without mounting React ([#11760](https://github.com/tldraw/tldraw/pull/11760))
+
+The new `editor.getSvgJsx()` method exports shapes as an SVG React element without mounting them in the DOM. This enables headless SVG exports on servers or in worker environments where mounting hidden DOM elements is slow or unsupported.
+
+```tsx
+const result = await editor.getSvgJsx(shapes, options)
+if (result) {
+  const svg = renderToStaticMarkup(result.jsx)
+}
+```
+
+`getSvgJsx` takes standard SVG export options, plus `renderShape` to provide custom rendering for shapes whose default `toSvg` requires a browser DOM, and `resolveAssetUrl` to load assets from external sources. The `SvgExportContextProvider` component is also now exported from `@tldraw/editor`.
+
 ## API changes
 
 - 💥 `@tldraw/mermaid` now lays out diagrams with pele instead of the `mermaid` library, so `MermaidDiagramOptions.mermaidConfig` only controls layout. Spacing settings keyed by diagram type, such as `flowchart.nodeSpacing` or `state.rankSpacing`, still apply. Rendering settings such as `theme`, `themeVariables`, `fontFamily` and `securityLevel` are now ignored without a warning, including for unsupported diagrams passed to `onUnsupportedDiagram`. ([#11162](https://github.com/tldraw/tldraw/pull/11162))
 - 💥 Add a `{ variant: 'text' }` member to `MermaidBlueprintNodeRenderSpec`, used by default for mindmap nodes written without brackets. Code that switches over every variant, such as a custom `mapNodeToRenderSpec` or node creator, needs to handle it. ([#11162](https://github.com/tldraw/tldraw/pull/11162))
+- 💥 Remove the protected `Polyline2d.segments` getter. If your subclass reads `Polyline2d.segments`, iterate adjacent pairs of `this.vertices` instead (and include the closing pair for closed paths), or move custom outlines to `getVertices()`. ([#11829](https://github.com/tldraw/tldraw/pull/11829))
+- Add `editor.getSvgJsx()`, which exports shapes as an SVG React element without mounting it in the DOM, for example on a server. ([#11760](https://github.com/tldraw/tldraw/pull/11760))
+- Add the `TLSvgJsxOptions` and `TLShapeSvgParts` types, and export `SvgExportContextProvider` from `@tldraw/editor`. ([#11760](https://github.com/tldraw/tldraw/pull/11760))
 
 ## Improvements
 
 - Lay out Mermaid diagrams with pele instead of the `mermaid` library: pasting is faster and downloads much less code, layouts are more compact, and mindmap nodes without brackets become text. ([#11162](https://github.com/tldraw/tldraw/pull/11162))
+- Speed up equal-spacing guides. ([#11841](https://github.com/tldraw/tldraw/pull/11841))
+- Speed up the first hit tests on drawings with many strokes and reduce retained memory. ([#11829](https://github.com/tldraw/tldraw/pull/11829))
+- Speed up opening diagrams and arranging shapes connected by arrows. ([#11814](https://github.com/tldraw/tldraw/pull/11814), [#11826](https://github.com/tldraw/tldraw/pull/11826))
+- Speed up page bounds calculations for shapes with many vertices. ([#11825](https://github.com/tldraw/tldraw/pull/11825))
+- Speed up dragging, hit testing small selections, and creating shapes on large pages. ([#11822](https://github.com/tldraw/tldraw/pull/11822))
+- Speed up selection checks and keyboard navigation on large pages. ([#11813](https://github.com/tldraw/tldraw/pull/11813))
+- Speed up deselecting many shapes at once. ([#11812](https://github.com/tldraw/tldraw/pull/11812))
+- Speed up keyboard reading order on pages with many rows. ([#11811](https://github.com/tldraw/tldraw/pull/11811))
+- Speed up loading boards and resizing selections with many freehand strokes. ([#11810](https://github.com/tldraw/tldraw/pull/11810))
+- Speed up hit testing, brushing, and erasing on large pages. ([#11805](https://github.com/tldraw/tldraw/pull/11805))
+- Reduce memory usage when opening drawings with many shapes that do not use fonts. ([#11828](https://github.com/tldraw/tldraw/pull/11828))
+- Reduce JavaScript memory use on large boards. ([#11796](https://github.com/tldraw/tldraw/pull/11796))
+- Reduce rendering work when switching tools, and keep rich text labels intact across tool switches. ([#11784](https://github.com/tldraw/tldraw/pull/11784), [#11791](https://github.com/tldraw/tldraw/pull/11791))
+- Reduce the work needed to draw highlighter strokes. ([#11790](https://github.com/tldraw/tldraw/pull/11790))
+- Reduce rendering work when moving through command palette results. ([#11785](https://github.com/tldraw/tldraw/pull/11785))
+- Reduce rendering work when zooming on boards with patterned fills. ([#11782](https://github.com/tldraw/tldraw/pull/11782))
+- Skip unnecessary cursor renders and collaborator avatar updates when zooming or moving cursors in shared documents. ([#11778](https://github.com/tldraw/tldraw/pull/11778), [#11793](https://github.com/tldraw/tldraw/pull/11793))
+- Skip unnecessary heading renders when dragging frames. ([#11792](https://github.com/tldraw/tldraw/pull/11792))
+- Keep the image crop toolbar aligned when panning and reduce unnecessary renders. ([#11787](https://github.com/tldraw/tldraw/pull/11787))
+- Avoid rerendering unrelated groups when hovering, selecting, or erasing shapes. ([#11783](https://github.com/tldraw/tldraw/pull/11783))
+- Avoid rebuilding unrelated arrows when starting or ending text edits. ([#11781](https://github.com/tldraw/tldraw/pull/11781))
+- Avoid rerendering the opacity slider when moving selected shapes. ([#11780](https://github.com/tldraw/tldraw/pull/11780))
 
 ## Bug fixes
 
 - Fix shapes being left behind, invisible, when undo or redo removes their page or frame. ([#11669](https://github.com/tldraw/tldraw/pull/11669))
 - Fix undo and redo replaying changes from a transaction that threw or rolled back. ([#11595](https://github.com/tldraw/tldraw/pull/11595))
 - Fix store listeners being told about changes from a transaction that then rolled back. ([#11595](https://github.com/tldraw/tldraw/pull/11595))
+- Fix duplicate and overextended equal-spacing guides. ([#11841](https://github.com/tldraw/tldraw/pull/11841))
+- Respect a parent frame's `canSnap()` setting when dragging its children. ([#11841](https://github.com/tldraw/tldraw/pull/11841))
+- Fix inline code in a label set in the mono font exporting in the system's monospace font. ([#11823](https://github.com/tldraw/tldraw/pull/11823))
+- Keep hit testing and culling current after theme changes and remote parent edits. ([#11805](https://github.com/tldraw/tldraw/pull/11805))
+- Avoid an extra render when `useValue` first reads a computed or recreates it after a dependency change. ([#11777](https://github.com/tldraw/tldraw/pull/11777))
