@@ -10,6 +10,8 @@ import {
 import {
 	Box,
 	Editor,
+	type TLEditorOptions,
+	type TLEditorSnapshot,
 	type TLRecord,
 	type TLShape,
 	type TLShapeId,
@@ -18,15 +20,27 @@ import {
 	computed,
 	createShapeId,
 	createTLStore,
+	defaultAddFontsFromNode,
 	defaultBindingUtils,
 	defaultShapeUtils,
+	defaultTools,
 	getArrowInfo,
 	react,
 	registerDefaultSideEffects,
+	tipTapDefaultExtensions,
+	toRichText,
 	transact,
 } from 'tldraw'
-import { moveHub, moveInRing, stackPairs } from './arrows'
-import { cameraSample, shapeOperations, shapeSample, snappingSample } from './editor'
+import { connectPairs, moveHub, moveInRing, stackPairs } from './arrows'
+import {
+	cameraSample,
+	createOnPage,
+	reparentFromFrame,
+	shapeOperations,
+	shapeSample,
+	snappingSample,
+} from './editor'
+import { createStrokes, extendStroke, resizeStrokes, rotatedBounds, strokeHits } from './freehand'
 import { createBatch, measure, type Batch, type SingleSample } from './measure'
 
 type Benchmark = (cleanup: Array<() => void>) => Batch | SingleSample
@@ -36,14 +50,18 @@ function movesFor(id: TLShapeId) {
 	return [10, 0].map((x) => ({ id, type: 'geo' as const, x }))
 }
 
-function createEditor(cleanup: Array<() => void>, capacity = 4000) {
+function createEditor(
+	cleanup: Array<() => void>,
+	capacity = 4000,
+	config?: Pick<TLEditorOptions, 'tools' | 'options'>
+) {
 	const container = document.body.appendChild(document.createElement('div'))
 	cleanup.push(() => container.remove())
 	const editor = new Editor({
 		...utils,
 		store: createTLStore(utils),
-		tools: [],
-		options: { maxShapesPerPage: Math.max(4000, capacity) },
+		tools: config?.tools ?? [],
+		options: { maxShapesPerPage: Math.max(4000, capacity), ...config?.options },
 		getContainer: () => container,
 	})
 	cleanup.push(() => editor.dispose())
@@ -51,24 +69,30 @@ function createEditor(cleanup: Array<() => void>, capacity = 4000) {
 	return editor
 }
 
+function createGrid(editor: Editor, size: number) {
+	const ids = Array.from({ length: size }, (_, i) => createShapeId('micro' + i))
+	editor.createShapes(
+		ids.map((id, i) => ({
+			id,
+			type: 'geo',
+			x: (i % 10) * 120,
+			y: Math.floor(i / 10) * 120,
+			props: { w: 100, h: 100, fill: 'solid' },
+		}))
+	)
+	if (editor.getCurrentPageShapeIds().size !== size) throw Error('Unexpected board size')
+	editor.clearHistory()
+	return ids
+}
+
 function onBoard(
 	size: number,
-	setup: (editor: Editor, ids: TLShapeId[]) => Batch | SingleSample
+	setup: (editor: Editor, ids: TLShapeId[]) => Batch | SingleSample,
+	capacity = size + 1
 ): Benchmark {
 	return (cleanup) => {
-		const editor = createEditor(cleanup, size + 1)
-		const ids = Array.from({ length: size }, (_, i) => createShapeId('micro' + i))
-		editor.createShapes(
-			ids.map((id, i) => ({
-				id,
-				type: 'geo',
-				x: (i % 10) * 120,
-				y: Math.floor(i / 10) * 120,
-				props: { w: 100, h: 100, fill: 'solid' },
-			}))
-		)
-		if (editor.getCurrentPageShapeIds().size !== size) throw Error('Unexpected board size')
-		editor.clearHistory()
+		const editor = createEditor(cleanup, capacity)
+		const ids = createGrid(editor, size)
 		return setup(editor, ids)
 	}
 }
@@ -418,7 +442,181 @@ register('editor', 'shape', [100, 1000, 10000], (size) => ({
 			return editor.getShapeIdsInsideBounds(box).size
 		})
 	}),
+	'find all hits at a sparse point': onBoard(size, (editor, ids) => {
+		const points = [new Vec(50, 50), new Vec(170, 50)]
+		return createBatch([1, 1], (i) => {
+			const hits = editor.getShapesAtPoint(points[i])
+			return Number(hits.length === 1 && hits[0].id === ids[i])
+		})
+	}),
+	'hit the top of an overlapping stack': onBoard(size, (editor, ids) => {
+		editor.updateShapes(ids.map((id) => ({ id, type: 'geo', x: 0, y: 0 })))
+		const points = [new Vec(30, 30), new Vec(70, 70)]
+		return createBatch([1, 1], (i) =>
+			Number(editor.getShapeAtPoint(points[i])?.id === ids[size - 1])
+		)
+	}),
+	'order brush candidates': onBoard(size, (editor, ids) => {
+		const boxes = [new Box(70, 70, 80, 80), new Box(190, 70, 80, 80)]
+		return createBatch([1, 1], (i) => {
+			const hits = editor.getSortedShapesInBounds(boxes[i])
+			return Number(hits.length === 4 && hits[0].id === ids[i] && hits[3].id === ids[i + 11])
+		})
+	}),
+	'move an unrelated shape and hit the selection': onBoard(size, (editor, ids) => {
+		editor.select(ids[0])
+		const point = new Vec(50, 50)
+		const moves = movesFor(ids[10])
+		return createBatch([1, 1], (i) => {
+			editor.updateShape(moves[i])
+			return Number(editor.getSelectedShapeAtPoint(point)?.id === ids[0])
+		})
+	}),
+	'reparent a child outside its frame': onBoard(size - 1, (editor, ids) =>
+		reparentFromFrame(editor, ids[0])
+	),
 }))
+
+register('editor', 'shape', [100, 1000, 4000], (size) => ({
+	'create 200 shapes on a populated page': onBoard(
+		size - 20,
+		(editor) => createOnPage(editor, size),
+		size + 200
+	),
+}))
+
+register('editor', 'shape', [100, 1000, 2000], (size) => ({
+	'translate a selection with observed bounds': onBoard(size, (editor, ids) => {
+		editor.setSelectedShapes(ids)
+		const moves = [10, 0].map((dx) =>
+			ids.map((id, i) => ({ id, type: 'geo' as const, x: (i % 10) * 120 + dx }))
+		)
+		let x = 0
+		editor.disposables.add(
+			react('observe selection', () => {
+				x = editor.getSelectionPageBounds()!.x
+				editor.getRenderingShapes()
+			})
+		)
+		return createBatch([10, 0], (i) => {
+			editor.updateShapes(moves[i])
+			return x
+		})
+	}),
+}))
+
+register('editor', 'shape', [100, 500, 1000], (size) => ({
+	'switch between select and hand on labelled shapes': (cleanup) => {
+		const editor = createEditor(cleanup, size, {
+			tools: defaultTools,
+			options: {
+				text: {
+					addFontsFromNode: defaultAddFontsFromNode,
+					tipTapConfig: { extensions: tipTapDefaultExtensions },
+				},
+			},
+		})
+		const ids = createGrid(editor, size)
+		editor.updateShapes(
+			ids.map((id, i) => ({ id, type: 'geo', props: { richText: toRichText('Label ' + i) } }))
+		)
+		editor.clearHistory()
+		editor.setCurrentTool('select')
+		return createBatch([1, 1], (i) => {
+			const tool = i ? 'select' : 'hand'
+			editor.setCurrentTool(tool)
+			return Number(editor.getCurrentToolId() === tool)
+		})
+	},
+}))
+
+function loadDocument(size: number, scene: 'rectangles' | 'diagram' | 'drawing'): Benchmark {
+	return (cleanup) => {
+		// Reusing the store across samples can retain geometry and subscriptions for the same IDs.
+		const disposables: Array<() => void> = []
+		function disposeEditor() {
+			while (disposables.length) disposables.pop()!()
+		}
+		cleanup.push(disposeEditor)
+		let editor = createEditor(disposables, size)
+		const arrowCount = scene === 'diagram' ? size / 10 : 0
+		const ids =
+			scene === 'drawing'
+				? createStrokes(editor, size, 'mouse')
+				: createGrid(editor, size - arrowCount)
+		const arrows = arrowCount
+			? connectPairs(
+					editor,
+					Array.from(
+						{ length: arrowCount },
+						(_, i) => [ids[9 * i], ids[9 * i + 1]] as [TLShapeId, TLShapeId]
+					)
+				)
+			: []
+		const saved = JSON.stringify(editor.getSnapshot())
+		let snapshot: TLEditorSnapshot
+		let count = 0
+		return {
+			operationsPerSample: 1,
+			setup() {
+				disposeEditor()
+				editor = createEditor(disposables, size)
+				snapshot = JSON.parse(saved)
+			},
+			run() {
+				editor.loadSnapshot(snapshot)
+				const shapes = editor.getRenderingShapes()
+				count = shapes.length
+				// No canvas is mounted to force the first geometry read.
+				for (const shape of shapes) editor.getShapePageBounds(shape.id)
+			},
+			check() {
+				if (count !== size || !editor.getShapePageBounds(ids.at(-1)!))
+					throw Error('Incomplete document')
+				for (const [i, id] of arrows.entries()) {
+					const bindings = editor.getBindingsFromShape(id, 'arrow')
+					if (
+						bindings.length !== 2 ||
+						bindings.some(
+							(b) =>
+								b.toId !== ids[9 * i + (b.props.terminal === 'start' ? 0 : 1)] ||
+								editor.getShape(id)!.index <= editor.getShape(b.toId)!.index
+						)
+					)
+						throw Error('Unexpected arrow binding or stacking order')
+				}
+			},
+		}
+	}
+}
+
+register('documents', 'shape', [100, 1000, 10000], (size) => ({
+	'load rectangles and resolve bounds': loadDocument(size, 'rectangles'),
+	'load a bound arrow diagram and resolve bounds': loadDocument(size, 'diagram'),
+}))
+register('documents', 'shape', [100, 500, 1000], (size) => ({
+	'load mouse strokes and resolve bounds': loadDocument(size, 'drawing'),
+}))
+
+register('freehand', 'shape', [100, 500, 1000], (size) => ({
+	'first hit pass over mouse strokes': (cleanup) =>
+		strokeHits(createEditor(cleanup), size, 'mouse', 'first'),
+	'repeat hit pass over mouse strokes': (cleanup) =>
+		strokeHits(createEditor(cleanup), size, 'mouse', 'repeat'),
+	'first hit pass over pen strokes': (cleanup) =>
+		strokeHits(createEditor(cleanup), size, 'pen', 'first'),
+	'repeat hit pass over pen strokes': (cleanup) =>
+		strokeHits(createEditor(cleanup), size, 'pen', 'repeat'),
+	'recompute rotated stroke bounds': (cleanup) => rotatedBounds(createEditor(cleanup), size),
+}))
+
+register('freehand', 'shape', [10, 100, 300], (size) => ({
+	'resize selected strokes': (cleanup) => resizeStrokes(createEditor(cleanup), size),
+}))
+cases['freehand / extend a draw stroke and build its indicator'] = (cleanup) =>
+	extendStroke(createEditor(cleanup), 'draw')
+cases['freehand / extend a highlight and build its indicator'] = (cleanup) =>
+	extendStroke(createEditor(cleanup), 'highlight')
 
 register('editor', 'shape', [10, 50, 150], (size) => ({
 	'snapping along a row after a target moves': (cleanup) =>
