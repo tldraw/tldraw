@@ -594,10 +594,10 @@ export async function run(
 	writeFileSync(join(out, 'summary.json'), JSON.stringify({ ...summary, budget: costs() }, null, 2) + '\n')
 	const result = { entries: dispositions, glossary: glossaryUpdates }
 	writeFileSync(join(out, 'dispositions.json'), JSON.stringify(result, null, 2) + '\n')
-	// A missing translation shows in English, so unsure text beats none; it stays unverified. So
-	// does text replacing a translation already judged wrong.
+	// Unsure text beats a missing translation (shown in English) and one of English the app no
+	// longer shows; it stays unverified. So does text replacing a translation already judged wrong.
 	const applied = apply(root, result, {
-		acceptLow: regenerate ? 'all' : 'missing',
+		acceptLow: regenerate ? 'all' : 'outdated',
 		...(validate ? { validate } : {}),
 	})
 	writeFileSync(join(out, 'unresolved.json'), JSON.stringify(applied.unresolved, null, 2) + '\n')
