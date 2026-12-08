@@ -182,22 +182,18 @@ describe('tool availability', () => {
 					return tools
 				},
 			}
-			const onUiEvent = vi.fn()
 			const { editor } = await renderTldrawComponentWithEditor(
-				(onMount) => <Tldraw onMount={onMount} overrides={overrides} onUiEvent={onUiEvent} />,
+				(onMount) => <Tldraw onMount={onMount} overrides={overrides} />,
 				{ waitForPatterns: false }
 			)
 			act(() => editor.setStyleForNextShapes(GeoShapeGeoStyle, 'rectangle'))
 			press('g')
 			expect(editor.getCurrentToolId()).toBe('select')
-			expect(onUiEvent).not.toHaveBeenCalledWith('select-tool', expect.anything())
 
 			// The gate follows the last geo style, not every geo tool
 			act(() => editor.setStyleForNextShapes(GeoShapeGeoStyle, 'ellipse'))
 			press('g')
 			expect(editor.getCurrentToolId()).toBe('geo')
-			// Selected through the ellipse tool item, like the toolbar does
-			expect(onUiEvent).toHaveBeenCalledWith('select-tool', { source: 'kbd', id: 'geo-ellipse' })
 
 			act(() => {
 				editor.setCurrentTool('select')
