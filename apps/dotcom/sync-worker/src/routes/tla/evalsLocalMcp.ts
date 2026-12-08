@@ -5,6 +5,10 @@ import { Environment } from '../../types'
 import { getDocumentNameFromSnapshot } from '../getDocumentNameFromSnapshot'
 import {
 	APPLY_OPS_TOOL_NAME,
+	CREATE_PAGE_TOOL_NAME,
+	DELETE_PAGE_TOOL_NAME,
+	MOVE_PAGE_TOOL_NAME,
+	RENAME_PAGE_TOOL_NAME,
 	BOARD_INFO_TOOL_NAME,
 	BOARD_NOT_FOUND_MESSAGE,
 	BOARD_USERS_TOOL_NAME,
@@ -22,6 +26,7 @@ import {
 	ToolResult,
 	compareBoardSearchOrder,
 	getBoardInfo,
+	getSnapshotOutline,
 	getBoardSearchResults,
 	getClusterInfo,
 	getPageCommentsResult,
@@ -96,7 +101,7 @@ export function getEvalsFixtureScreenshotPlan(
 	snapshot: RoomSnapshot,
 	measurements: Record<string, ShapeMeasurement>
 ): ScreenshotPlanEntry[] {
-	const pages = JSON.parse(textOf(getBoardInfo(snapshot, null))) as {
+	const pages = JSON.parse(textOf(getBoardInfo(getSnapshotOutline(snapshot, null), null))) as {
 		pages: Array<{ id: string }>
 	}
 	const plan: ScreenshotPlanEntry[] = []
@@ -193,7 +198,9 @@ async function callFixtureTool(
 				const { boardId } = parseBoardInfoInput(args)
 				const board = boards.get(boardId)
 				// No file row, so the name comes from the snapshot, as it does for search above.
-				return board ? getBoardInfo(board.snapshot, null) : toolError(BOARD_NOT_FOUND_MESSAGE)
+				return board
+					? getBoardInfo(getSnapshotOutline(board.snapshot, null), null)
+					: toolError(BOARD_NOT_FOUND_MESSAGE)
 			}
 			case PAGE_INFO_TOOL_NAME: {
 				const { boardId, page } = parsePageInfoInput(args)
@@ -250,6 +257,13 @@ async function callFixtureTool(
 			case BOARD_USERS_TOOL_NAME:
 				return toolError(
 					`${HARNESS_GAP_MARKER} Fixtures have nobody on them. Run against staging or production to test presence.`
+				)
+			case CREATE_PAGE_TOOL_NAME:
+			case RENAME_PAGE_TOOL_NAME:
+			case DELETE_PAGE_TOOL_NAME:
+			case MOVE_PAGE_TOOL_NAME:
+				return toolError(
+					`${HARNESS_GAP_MARKER} Pages cannot be edited on fixtures. Run against staging or production to test page edits.`
 				)
 			case APPLY_OPS_TOOL_NAME:
 				return toolError(

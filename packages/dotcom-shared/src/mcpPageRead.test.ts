@@ -1,10 +1,11 @@
 import { TLArrowBinding, TLShape } from '@tldraw/tlschema'
+import { IndexKey } from '@tldraw/utils'
 import { describe, expect, it } from 'vitest'
 import { findMcpPage, readMcpPage, toShapeMeasurements } from './mcpPageRead'
 
 const PAGES = [
-	{ id: 'page:b', name: 'Ideas', index: 'a2' },
-	{ id: 'page:a', name: '', index: 'a1' },
+	{ id: 'page:b', name: 'Ideas', index: 'a2' as IndexKey },
+	{ id: 'page:a', name: '', index: 'a1' as IndexKey },
 ]
 
 function shape(id: string, overrides: Record<string, unknown> = {}): TLShape {
