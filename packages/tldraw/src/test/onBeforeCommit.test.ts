@@ -350,6 +350,23 @@ describe('onBeforeCommit in the editor', () => {
 		expect(editor.getCanUndo()).toBe(false)
 	})
 
+	it('puts the current page and the camera back when an operation is rejected', () => {
+		let allow = true
+		const { editor } = setup(() => allow)
+		const firstPageId = editor.getCurrentPageId()
+		const secondPageId = PageRecordType.createId('two')
+		editor.createPage({ id: secondPageId, name: 'Two' })
+		editor.createShapes([{ id: ids.a, type: 'geo' }])
+		editor.setCamera({ x: 100, y: 100, z: 1 })
+
+		allow = false
+		editor.moveShapesToPage([ids.a], secondPageId)
+
+		expect(editor.getShape(ids.a)!.parentId).toBe(firstPageId)
+		expect(editor.getCurrentPageId()).toBe(firstPageId)
+		expect(editor.getCamera()).toMatchObject({ x: 100, y: 100, z: 1 })
+	})
+
 	it('puts the selection back when an operation is rejected', () => {
 		let allow = true
 		const { editor } = setup(() => allow)

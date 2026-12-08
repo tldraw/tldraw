@@ -1094,23 +1094,28 @@ export class Editor extends EventEmitter<TLEventMap> {
 							// with the page.
 							const session = this.store.filterChangesByScope(changes, 'session')
 							revert(session ? { ...diff, removed: { ...diff.removed, ...session.removed } } : diff)
-							// Deleting the current page moves the user to another page. If that delete
-							// was rejected, we move them back.
+							// The current page, the camera and the selection say where the user is. We put
+							// them back to what they were before the operation. Otherwise a rejected "move
+							// to page" would leave the user on the other page, and a shape whose delete
+							// was rejected would come back deselected.
 							const instanceBefore = changes.updated[TLINSTANCE_ID]?.[0] as TLInstance | undefined
-							if (instanceBefore && instanceBefore.currentPageId in diff.removed) {
+							if (instanceBefore && instanceBefore.currentPageId !== this.getCurrentPageId()) {
 								this.store.put([
 									{ ...this.getInstanceState(), currentPageId: instanceBefore.currentPageId },
 								])
 							}
-							// We put the selection back to what it was before the operation. Otherwise a
-							// shape whose delete was rejected would come back deselected.
 							for (const [before] of Object.values(changes.updated)) {
-								if (before.typeName !== 'instance_page_state') continue
 								const current = this.store.get(before.id)
-								if (current && current.selectedShapeIds !== before.selectedShapeIds) {
+								if (!current || current === before) continue
+								if (before.typeName === 'camera') {
+									this.store.put([before])
+								} else if (
+									before.typeName === 'instance_page_state' &&
+									(current as TLInstancePageState).selectedShapeIds !== before.selectedShapeIds
+								) {
 									this.store.put([
 										{
-											...current,
+											...(current as TLInstancePageState),
 											selectedShapeIds: before.selectedShapeIds,
 											focusedGroupId: before.focusedGroupId,
 										},
