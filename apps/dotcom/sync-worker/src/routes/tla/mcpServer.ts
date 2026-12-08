@@ -1,6 +1,7 @@
 import { McpAgentClient } from '@tldraw/dotcom-shared'
 import { IRequest } from 'itty-router'
 import {
+	MCP_BOARD_INFO_PER_USER_RATE_LIMIT,
 	MCP_COMMENTS_PER_USER_RATE_LIMIT,
 	MCP_RATE_LIMIT_WINDOW_MS,
 	MCP_CREATE_PER_USER_RATE_LIMIT,
@@ -111,7 +112,12 @@ import {
 	readPageInOpenTab,
 	readUserStateInOpenTab,
 } from './mcpTabRender'
-import { readMentionableUsers, readPageCommentRows, writeCommentForUser } from './pageComments'
+import {
+	countCommentsRead,
+	readMentionableUsers,
+	readPageCommentRows,
+	writeCommentForUser,
+} from './pageComments'
 import { renameBoardForUser } from './renameBoard'
 import { searchAccessibleBoards } from './searchBoards'
 import {
@@ -208,6 +214,10 @@ function feedbackRateLimitKey(userId: string) {
 
 function commentsRateLimitKey(userId: string) {
 	return `comments:${userId}`
+}
+
+function boardInfoRateLimitKey(userId: string) {
+	return `board-info:${userId}`
 }
 
 // Clerk's getUser has no timeout of its own, and the report waits on this lookup.
@@ -1268,21 +1278,24 @@ async function callBoardInfoTool(
 	if (!parsed.ok) return parsed.result
 	const input = parsed.input
 
-	// The people a comment can @mention, with the ids write_comment takes, read alongside the board
-	// rather than after it. Safe to start before the access check: the query applies the caller's own
-	// roster rules, and its answer is used only once the board has let them in. The roster is extra
-	// to the board's info, so a failed read lists nobody rather than failing the tool.
-	const peopleRead = readMentionableUsers(env, input.boardId, userId).catch((error) => {
-		reportThumbnailError(error, {
-			ctx,
-			env,
-			request,
-			surface: 'mcp_board_info',
-			extras: { boardId: input.boardId, operation: 'read_mentionable_users' },
-		})
-		return null
-	})
 	try {
+		const refusal = await checkBoardInfoRateLimit(env, userId, mcpTelemetryWriter(env))
+		if (refusal) return refusal
+
+		// The people a comment can @mention, with the ids write_comment takes, read alongside the board
+		// rather than after it. Safe to start before the access check: the query applies the caller's own
+		// roster rules, and its answer is used only once the board has let them in. The roster is extra
+		// to the board's info, so a failed read lists nobody rather than failing the tool.
+		const peopleRead = readMentionableUsers(env, input.boardId, userId).catch((error) => {
+			reportThumbnailError(error, {
+				ctx,
+				env,
+				request,
+				surface: 'mcp_board_info',
+				extras: { boardId: input.boardId, operation: 'read_mentionable_users' },
+			})
+			return null
+		})
 		const loaded = await loadBoardForTool(env, input.boardId, userId, null)
 		if (!loaded.ok) return loaded.result
 		// A published copy has no comments, so it lists none.
@@ -1597,13 +1610,14 @@ async function checkCommentsRateLimit(
 	userId: string,
 	telemetry: McpTelemetryWriter
 ): Promise<ToolCallResult | undefined> {
-	if (
-		!(await isRateLimited(env.MCP_SERVER_COMMENTS_RATE_LIMITER, commentsRateLimitKey(userId), {
+	// The binding goes first: it answers from the caller's own location without a round trip, and
+	// turns a burst away before it can reach Postgres. It counts each location separately, though, so
+	// the count that holds across locations is the Postgres one behind it.
+	const limited =
+		(await isRateLimited(env.MCP_SERVER_COMMENTS_RATE_LIMITER, commentsRateLimitKey(userId), {
 			fallbackLimit: MCP_COMMENTS_PER_USER_RATE_LIMIT,
-		}))
-	) {
-		return undefined
-	}
+		})) || (await isOverCommentsLimitEverywhere(env, userId))
+	if (!limited) return undefined
 	telemetry({
 		rateLimitAllowed: false,
 		failureReason: 'rate_limited_comments',
@@ -1612,6 +1626,45 @@ async function checkCommentsRateLimit(
 	return toolError(
 		'Reading board comments rate limited. In order to increase your limits, email hello@tldraw.com with your use case.',
 		'rate_limited_comments'
+	)
+}
+
+async function isOverCommentsLimitEverywhere(env: Environment, userId: string) {
+	let count: number
+	try {
+		count = await countCommentsRead(env, userId, MCP_RATE_LIMIT_WINDOW_MS)
+	} catch (error) {
+		// Refused, as a binding outage is. The tool reads its comments from the same database, so
+		// letting the call through would only fail it one query later.
+		throw new RateLimiterUnavailableError(error)
+	}
+	return count > MCP_COMMENTS_PER_USER_RATE_LIMIT
+}
+
+/**
+ * The per-caller ceiling on `get_board_info`, which reads Postgres and the board's snapshot and had
+ * no limit of its own.
+ */
+async function checkBoardInfoRateLimit(
+	env: Environment,
+	userId: string,
+	telemetry: McpTelemetryWriter
+): Promise<ToolCallResult | undefined> {
+	if (
+		!(await isRateLimited(env.MCP_SERVER_BOARD_INFO_RATE_LIMITER, boardInfoRateLimitKey(userId), {
+			fallbackLimit: MCP_BOARD_INFO_PER_USER_RATE_LIMIT,
+		}))
+	) {
+		return undefined
+	}
+	telemetry({
+		rateLimitAllowed: false,
+		failureReason: 'rate_limited_board_info',
+		callerHash: await sha256(userId),
+	})
+	return toolError(
+		`Rate limited. Reading board info is limited to about ${MCP_BOARD_INFO_PER_USER_RATE_LIMIT} calls per minute per account.`,
+		'rate_limited_board_info'
 	)
 }
 

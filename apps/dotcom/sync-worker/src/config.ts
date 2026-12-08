@@ -136,6 +136,11 @@ export const THUMBNAIL_RENDER_TOKEN_TTL_MS = 60_000
  *   MCP_TAB_PER_USER_RATE_LIMIT        ->  MCP_SERVER_TAB_RATE_LIMITER      (limit = 90)
  *   MCP_FEEDBACK_PER_USER_RATE_LIMIT   ->  MCP_SERVER_FEEDBACK_RATE_LIMITER (limit = 5)
  *   MCP_COMMENTS_PER_USER_RATE_LIMIT   ->  MCP_SERVER_COMMENTS_RATE_LIMITER (limit = 20)
+ *   MCP_BOARD_INFO_PER_USER_RATE_LIMIT ->  MCP_SERVER_BOARD_INFO_RATE_LIMITER (limit = 60)
+ *
+ * A binding counts each Cloudflare location separately, so an account calling from several gets
+ * the budget in each. Comments is the one budget that is also counted in Postgres, where it holds
+ * across locations, and there this constant is the deployed limit too: see countCommentsRead.
  *
  * The window matches the period configured on the Cloudflare bindings, which only support 60s (or
  * 10s) periods — this is the one number here that is Cloudflare's rather than ours.
@@ -189,6 +194,13 @@ export const MCP_FEEDBACK_PER_USER_RATE_LIMIT = 5
  * Search keeps 120 because paging boards is bursty and a refusal mid-page has no good recovery.
  */
 export const MCP_COMMENTS_PER_USER_RATE_LIMIT = 20
+
+/**
+ * The `get_board_info` budget. A call reads Postgres and the board's snapshot. An agent calls it
+ * once per board it opens, in a run after a search page of 20, and the busiest account sustained
+ * under 5 a minute over 3-8 Dec 2026.
+ */
+export const MCP_BOARD_INFO_PER_USER_RATE_LIMIT = 60
 
 export const MCP_RATE_LIMIT_WINDOW_MS = 60_000
 

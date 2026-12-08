@@ -10,7 +10,12 @@ import {
 import { RoomSnapshot } from '@tldraw/sync-core'
 import { isPage } from '@tldraw/tlschema'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { MCP_SEARCH_PER_USER_RATE_LIMIT } from '../../config'
+import {
+	MCP_BOARD_INFO_PER_USER_RATE_LIMIT,
+	MCP_COMMENTS_PER_USER_RATE_LIMIT,
+	MCP_RATE_LIMIT_WINDOW_MS,
+	MCP_SEARCH_PER_USER_RATE_LIMIT,
+} from '../../config'
 import { TabRenderOutcome } from '../../tabRenderBroker'
 import { Environment } from '../../types'
 import { getAdminEmail, hasReadAccessToFile } from '../../utils/tla/getAuth'
@@ -39,7 +44,12 @@ import {
 	resetRateLimitFallbackForTests,
 	mcpServer,
 } from './mcpServer'
-import { readMentionableUsers, readPageCommentRows, writeCommentForUser } from './pageComments'
+import {
+	countCommentsRead,
+	readMentionableUsers,
+	readPageCommentRows,
+	writeCommentForUser,
+} from './pageComments'
 import { renameBoardForUser } from './renameBoard'
 import {
 	blobValuesOf,
@@ -108,6 +118,7 @@ vi.mock('./renameBoard', () => ({ renameBoardForUser: vi.fn() }))
 // Postgres and the file's Durable Object are covered in pageComments.test.ts and
 // mcpCommentWrite.test.ts; these tests are about the dispatch around them.
 vi.mock('./pageComments', () => ({
+	countCommentsRead: vi.fn(async () => 1),
 	readPageCommentRows: vi.fn(),
 	writeCommentForUser: vi.fn(),
 	readMentionableUsers: vi.fn(async () => []),
@@ -1159,6 +1170,53 @@ describe('read_page_comments', () => {
 			'Could not read comments: the board database could not be reached.'
 		)
 	})
+
+	// The binding counts each Cloudflare location on its own, so the Postgres count is the only
+	// one that sees an account spread across them.
+	it('refuses a caller whose count across locations is over the limit', async () => {
+		grantSharedFile()
+		vi.mocked(countCommentsRead).mockResolvedValueOnce(MCP_COMMENTS_PER_USER_RATE_LIMIT + 1)
+		const env = makeEnv({ ROOMS: makeFakeRoomsBucket() })
+
+		const result = await callTool('read_page_comments', { boardId: 'f1' }, env, 'user_spread')
+
+		expect(result.isError).toBe(true)
+		expect(result.content[0].text).toContain('Reading board comments rate limited.')
+		expect(countCommentsRead).toHaveBeenCalledWith(env, 'user_spread', MCP_RATE_LIMIT_WINDOW_MS)
+		expect(readPageCommentRows).not.toHaveBeenCalled()
+		expect(blobValuesOf(env, 'mcp_server_tool_call', 'reason')).toEqual(['rate_limited_comments'])
+	})
+
+	it('lets a caller through at exactly the limit', async () => {
+		grantSharedFile()
+		vi.mocked(countCommentsRead).mockResolvedValueOnce(MCP_COMMENTS_PER_USER_RATE_LIMIT)
+		vi.mocked(readPageCommentRows).mockResolvedValue({ threads: [], comments: [], hasMore: false })
+
+		const result = await callTool(
+			'read_page_comments',
+			{ boardId: 'f1' },
+			makeEnv({ ROOMS: makeFakeRoomsBucket() })
+		)
+
+		expect(result.isError).toBeUndefined()
+	})
+
+	it('refuses the call when the count cannot be taken, without calling it a rate limit', async () => {
+		grantSharedFile()
+		vi.mocked(countCommentsRead).mockRejectedValueOnce(new Error('connection refused'))
+		const env = makeEnv({ ROOMS: makeFakeRoomsBucket() })
+
+		const result = await callTool('read_page_comments', { boardId: 'f1' }, env)
+
+		expect(result.isError).toBe(true)
+		expect(result.content[0].text).toBe(
+			'Could not read comments: a rate limit could not be checked.'
+		)
+		expect(readPageCommentRows).not.toHaveBeenCalled()
+		expect(blobValuesOf(env, 'mcp_server_tool_call', 'reason')).toEqual([
+			'rate_limiter_unavailable',
+		])
+	})
 })
 
 describe('write_comment', () => {
@@ -1758,6 +1816,28 @@ describe('send_feedback', () => {
 })
 
 describe('get_board_info', () => {
+	it('gives each account its own budget, and reads nothing for a refused call', async () => {
+		mockPublishedBoard()
+		const env = makeEnv()
+		for (let i = 0; i < MCP_BOARD_INFO_PER_USER_RATE_LIMIT; i++) {
+			expect(
+				(await callTool('get_board_info', { boardId: 'abc' }, env, 'user_info_noisy')).isError
+			).toBeUndefined()
+		}
+		vi.mocked(readMentionableUsers).mockClear()
+		vi.mocked(getPublishedFileInfo).mockClear()
+
+		const noisy = await callTool('get_board_info', { boardId: 'abc' }, env, 'user_info_noisy')
+
+		expect(noisy.isError).toBe(true)
+		expect(noisy.content[0].text).toContain('Rate limited. Reading board info is limited')
+		expect(readMentionableUsers).not.toHaveBeenCalled()
+		expect(getPublishedFileInfo).not.toHaveBeenCalled()
+		expect(
+			(await callTool('get_board_info', { boardId: 'abc' }, env, 'user_info_quiet')).isError
+		).toBeUndefined()
+	})
+
 	it('returns the board name, page count, and stable page ids as well as indexes', async () => {
 		mockPublishedBoard()
 		const result = await callTool('get_board_info', { boardId: 'abc' }, undefined, 'user_1')
