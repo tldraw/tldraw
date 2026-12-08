@@ -365,8 +365,8 @@ describe('searchAccessibleBoards', () => {
 		expect(rows.map((row) => row.source)).toEqual(['shared', 'owned'])
 	})
 
-	// The updatedAt sort is the one key that changes under a cursor; the index it uses is
-	// `057_file_search_updated_at_index.sql`, so the order and the seek must both be on that column.
+	// The updatedAt sort is the one key that changes under a cursor, so the order and the seek must
+	// both be on that column.
 	it('orders and seeks the workspace read on the edit time under the updatedAt sort', async () => {
 		const { queries } = mockPool([HOME_MEMBERSHIP, [], []])
 		await searchAccessibleBoards(env, 'user-1', {

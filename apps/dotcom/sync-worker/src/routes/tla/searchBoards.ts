@@ -193,10 +193,13 @@ async function searchWorkspaceBoards(
 					.selectFrom('file')
 					.select(BOARD_COLUMNS)
 					.select(countMatchedTerms(terms).as('matched'))
-					// `file_owning_group_created_at_idx` (`052_file_search_index.sql`), or for the updatedAt
-					// sort `file_owning_group_updated_at_idx` (`057_file_search_updated_at_index.sql`),
-					// serves this equality and the ordering together, so each arm reads its page and stops instead of top-N
-					// sorting a whole workspace. What no index helps is the `ilike '%term%'` above: a query
+					// `file_owning_group_created_at_idx` (`052_file_search_index.sql`) serves this equality
+					// and the `addedAt` ordering together, so each arm reads its page and stops instead of
+					// top-N sorting a whole workspace. The `updatedAt` sort has no such index on purpose:
+					// every persist of an open board writes "updatedAt", today as a HOT update, and an
+					// index on it would make each of those a write to every index on `file`. Its arms
+					// top-N sort their workspace instead, which `MAX_NUMBER_OF_FILES` caps at 200 boards.
+					// What no index helps is the `ilike '%term%'` above: a query
 					// matching nothing still reads every board in scope. The index bounds paging, not
 					// matching, and only for a listing: with a query, ranking by match count top-N sorts
 					// the matches, which the ilike scan has already read anyway.
