@@ -1,4 +1,4 @@
-import { act } from '@testing-library/react'
+import { act, waitFor } from '@testing-library/react'
 import { createShapeId } from '@tldraw/editor'
 import { useEffect } from 'react'
 import { Tldraw } from '../../lib/Tldraw'
@@ -195,7 +195,8 @@ describe('the default tools ask permissions', () => {
 				data?.shapes.every((shape) => shape.type !== 'video')
 			)
 		})
-		expect(media()).toEqual({ tool: true, action: false })
+		// The toolbar can re-render after act returns on a slow machine
+		await waitFor(() => expect(media()).toEqual({ tool: true, action: false }))
 	})
 
 	it('does not drag a shape out of the toolbar without create-shapes', async () => {
