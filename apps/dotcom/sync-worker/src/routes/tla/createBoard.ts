@@ -11,7 +11,7 @@ import {
 	ToolResult,
 	getWorkspaceFullMessage,
 	getWorkspaceGoneMessage,
-	resolveCreateBoardWorkspace,
+	resolveCreatableWorkspace,
 	toolError,
 } from './boardTools'
 import { getWorkspaceMemberships } from './listWorkspaces'
@@ -40,9 +40,10 @@ export async function createBoardForUser(
 		const outcome = await zeroKysely(schema, db).transaction(
 			async (tx): Promise<CreateBoardOutcome> => {
 				const trx = tx.dbTransaction.wrappedTransaction
-				const resolved = resolveCreateBoardWorkspace(
+				const resolved = resolveCreatableWorkspace(
 					await getCreatableWorkspaces(trx, userId),
-					workspace
+					workspace,
+					'boards'
 				)
 				if (!resolved.ok) return resolved
 				const target = resolved.workspace

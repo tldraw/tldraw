@@ -1,5 +1,5 @@
 import { LibraryItemContentTooNewError } from '@tldraw/libraries'
-import { Editor, type TLContent, type TLShapeId } from 'tldraw'
+import { Box, Editor, type TLContent, type TLShapeId } from 'tldraw'
 import {
 	describeShapes,
 	fromShapeId,
@@ -346,12 +346,8 @@ interface OpContext extends BatchContext {
 }
 
 function unionRect(editor: Editor, ids: TLShapeId[]): Rect {
-	const rects = ids.map((id) => rectOf(editor, id))
-	const x = Math.min(...rects.map((r) => r.x))
-	const y = Math.min(...rects.map((r) => r.y))
-	const right = Math.max(...rects.map((r) => r.x + r.w))
-	const bottom = Math.max(...rects.map((r) => r.y + r.h))
-	return { x, y, w: right - x, h: bottom - y }
+	const { x, y, w, h } = Box.Common(ids.map((id) => Box.From(rectOf(editor, id))))
+	return { x, y, w, h }
 }
 
 /**

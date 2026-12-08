@@ -25,7 +25,7 @@ import {
 	parseCreateBoardInput,
 	parseRenameBoardInput,
 	parseSearchBoardsInput,
-	resolveCreateBoardWorkspace,
+	resolveCreatableWorkspace,
 	parseClusterInfoInput,
 	parseClusterScreenshotInput,
 	getClusterScreenshotSize,
@@ -515,12 +515,12 @@ describe('parseRenameBoardInput', () => {
 	})
 })
 
-describe('resolveCreateBoardWorkspace', () => {
+describe('resolveCreatableWorkspace', () => {
 	const PERSONAL: CreatableWorkspace = { id: 'user-1', name: 'My workspace', personal: true }
 	const DESIGN: CreatableWorkspace = { id: 'group-design', name: 'Design', personal: false }
 	const DESIGN_TOO: CreatableWorkspace = { id: 'group-design-2', name: 'design', personal: false }
 
-	function errorText(result: ReturnType<typeof resolveCreateBoardWorkspace>) {
+	function errorText(result: ReturnType<typeof resolveCreatableWorkspace>) {
 		if (result.ok) throw new Error('Expected a refusal')
 		const block = result.result.content[0]
 		if (block.type !== 'text') throw new Error('Expected a text block')
@@ -528,18 +528,20 @@ describe('resolveCreateBoardWorkspace', () => {
 	}
 
 	it('uses the personal workspace when none is named', () => {
-		expect(resolveCreateBoardWorkspace([DESIGN, PERSONAL], null)).toEqual({
+		expect(resolveCreatableWorkspace([DESIGN, PERSONAL], null, 'boards')).toEqual({
 			ok: true,
 			workspace: PERSONAL,
 		})
 	})
 
 	it('matches a name case-insensitively, or an exact id', () => {
-		expect(resolveCreateBoardWorkspace([PERSONAL, DESIGN], 'DESIGN')).toEqual({
+		expect(resolveCreatableWorkspace([PERSONAL, DESIGN], 'DESIGN', 'boards')).toEqual({
 			ok: true,
 			workspace: DESIGN,
 		})
-		expect(resolveCreateBoardWorkspace([PERSONAL, DESIGN, DESIGN_TOO], 'group-design-2')).toEqual({
+		expect(
+			resolveCreatableWorkspace([PERSONAL, DESIGN, DESIGN_TOO], 'group-design-2', 'boards')
+		).toEqual({
 			ok: true,
 			workspace: DESIGN_TOO,
 		})
@@ -548,14 +550,14 @@ describe('resolveCreateBoardWorkspace', () => {
 	// A name two workspaces share cannot be guessed at: the board would land somewhere the caller
 	// did not mean, so the refusal hands back the ids that tell them apart.
 	it('refuses an ambiguous name and names the ids to choose between', () => {
-		const result = resolveCreateBoardWorkspace([PERSONAL, DESIGN, DESIGN_TOO], 'Design')
+		const result = resolveCreatableWorkspace([PERSONAL, DESIGN, DESIGN_TOO], 'Design', 'boards')
 		expect(result).toMatchObject({ ok: false, reason: 'workspace_ambiguous' })
 		expect(errorText(result)).toContain('group-design')
 		expect(errorText(result)).toContain('group-design-2')
 	})
 
 	it('refuses an unknown workspace and lists the ones that would work', () => {
-		const result = resolveCreateBoardWorkspace([PERSONAL, DESIGN], 'Marketing')
+		const result = resolveCreatableWorkspace([PERSONAL, DESIGN], 'Marketing', 'boards')
 		expect(result).toMatchObject({ ok: false, reason: 'workspace_not_found' })
 		expect(errorText(result)).toContain('"Design" (id: group-design)')
 		expect(errorText(result)).toContain('"My workspace" (id: user-1, personal)')

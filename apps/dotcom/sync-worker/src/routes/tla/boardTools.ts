@@ -1139,7 +1139,7 @@ export function getSavedToLibraryResult({
 	libraryId: string
 	name: string | null
 	thumbnail: boolean
-	droppedBindings: number
+	droppedBindings?: number
 }): ToolResult {
 	return toolJsonResult({
 		itemId,
@@ -1188,7 +1188,7 @@ export function getLibraryItemsResult(
 		library,
 		items: page.map((row) => ({
 			id: row.id,
-			name: row.name ?? null,
+			name: row.name,
 			thumbnailUrl: getLightThumbnail(row.thumbnail),
 		})),
 		nextCursor: more ? page[page.length - 1].index : null,
@@ -1208,23 +1208,23 @@ export interface CreatableWorkspace {
 	personal: boolean
 }
 
-export type ResolvedCreateBoardWorkspace =
+export type ResolvedCreatableWorkspace =
 	| { ok: true; workspace: CreatableWorkspace }
 	| { ok: false; reason: 'workspace_not_found' | 'workspace_ambiguous'; result: ToolResult }
 
 /**
- * Picks the workspace a new board goes into. Omitted means the personal one. Otherwise an exact id
+ * Picks the workspace a new board or library goes into. Omitted means the personal one. Otherwise an exact id
  * wins, then a case-insensitive name: search_boards reports only workspace *names*, so an id-only
  * argument would be one a model that has not called list_workspaces cannot fill.
  *
- * Only workspaces the caller can add boards to are candidates, so a workspace they can see but not
- * add to reads as not found, and the refusal lists the ones that would work.
+ * Only workspaces the caller can create in (`workspaces`, filtered by the caller) are candidates,
+ * so a workspace they can see but not add to reads as not found, and the refusal lists the ones that would work.
  */
-export function resolveCreateBoardWorkspace(
+export function resolveCreatableWorkspace(
 	workspaces: CreatableWorkspace[],
 	requested: string | null,
-	creating: 'boards' | 'libraries' = 'boards'
-): ResolvedCreateBoardWorkspace {
+	creating: 'boards' | 'libraries'
+): ResolvedCreatableWorkspace {
 	if (requested === null) {
 		const personal = workspaces.find((w) => w.personal)
 		if (personal) return { ok: true, workspace: personal }
@@ -2666,8 +2666,8 @@ export function getPageEditRefusalMessage(refusal: PageEditRefusal): string {
  * @param nameMatchingEnabled - Whether this deployment will match on board names. When it will not,
  *   `search_boards` advertises no `query` argument and says so, rather than offering a search that
  *   would be refused. Read from the environment by the route; this layer stays free of it.
+ * @param libraries - Whether the caller has the libraries flag, which the library tools need.
  */
-/** `libraries`: the caller has the libraries flag. Without it the list is what it was before. */
 export function getToolDefinitions(
 	nameMatchingEnabled: boolean,
 	{ libraries = false }: { libraries?: boolean } = {}
@@ -3133,6 +3133,17 @@ function getBoardUsersToolDefinition() {
 	}
 }
 
+// Without the libraries flag, the ops schema everyone had before the insert op existed.
+function getOpsSchema(libraries: boolean) {
+	const ops = CANVAS_OPS_BATCH_JSON_SCHEMA.properties.ops
+	if (libraries) return ops
+	const oneOf = ops.items.oneOf.filter((variant) => variant.properties.op.const !== 'insert')
+	return { ...ops, items: { ...ops.items, oneOf } }
+}
+
+export const INSERT_UNAVAILABLE_MESSAGE =
+	'There is no `insert` op for this account, so nothing was applied. Remove it and try again.'
+
 const INSERT_OP_DESCRIPTION = `
 - insert: put a copy of a library \`item\` (an id from get_library_items) at \`at\` (top-left) or relative to a \`target\` (\`relation\`, \`gap\`, \`align\`). It may be several shapes; their ids are reported.`
 
@@ -3164,7 +3175,7 @@ Put a card's words in the box's own text, not in labels laid over it. Keep shape
 			properties: {
 				boardId: FILE_BOARD_ID_PROPERTY,
 				ops: {
-					...CANVAS_OPS_BATCH_JSON_SCHEMA.properties.ops,
+					...getOpsSchema(libraries),
 					minItems: 1,
 					description: 'The ops to apply, in order.',
 				},

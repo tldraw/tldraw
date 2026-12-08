@@ -680,9 +680,12 @@ describe('protocol versions', () => {
 			expect.arrayContaining([libraryTools[0]])
 		)
 		expect(without.cacheScope).toBe('public')
-		expect(without.tools.find((tool: any) => tool.name === 'apply_ops').description).not.toContain(
-			'- insert:'
-		)
+		const plainApplyOps = without.tools.find((tool: any) => tool.name === 'apply_ops')
+		expect(plainApplyOps.description).not.toContain('- insert:')
+		const opNames = (tool: any) =>
+			tool.inputSchema.properties.ops.items.oneOf.map((v: any) => v.properties.op.const)
+		expect(opNames(plainApplyOps)).not.toContain('insert')
+		expect(opNames(applyOps)).toContain('insert')
 	})
 
 	it('drops ping for modern callers, which no longer have it', async () => {
@@ -2388,6 +2391,22 @@ describe('apply_ops', () => {
 			applied: 1,
 			errors: [],
 		})
+	})
+
+	it('refuses a batch with an insert op whole, without the libraries flag', async () => {
+		const tab = openTab()
+		const result = await callTool(
+			'apply_ops',
+			{
+				boardId: 'abc',
+				ops: [...OPS, { op: 'insert', item: 'abcdefghijklmnopqrstu', at: { x: 0, y: 0 } }],
+			},
+			makeEnv({ tab }),
+			'user_tab'
+		)
+		expect(result.isError).toBe(true)
+		expect(result.content[0].text).toMatch(/nothing was applied/)
+		expect(tab).not.toHaveBeenCalled()
 	})
 
 	// The tab keeps {created} refs to the batch itself when no run is named.

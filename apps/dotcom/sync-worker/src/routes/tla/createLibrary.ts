@@ -6,12 +6,7 @@ import { createPostgresConnectionPool } from '../../postgres'
 import { Environment } from '../../types'
 import { isFeatureFlagEnabledForUser } from '../../utils/featureFlags'
 import { createMcpMutators } from '../../utils/tla/mcpMutators'
-import {
-	CreatableWorkspace,
-	ToolResult,
-	resolveCreateBoardWorkspace,
-	toolError,
-} from './boardTools'
+import { CreatableWorkspace, ToolResult, resolveCreatableWorkspace, toolError } from './boardTools'
 import { getWorkspaceMemberships } from './listWorkspaces'
 
 // The database half of create_library. The model-facing half lives in boardTools.ts.
@@ -40,7 +35,7 @@ export async function createLibraryForUser(
 	try {
 		return await zeroKysely(schema, db).transaction(async (tx): Promise<CreateLibraryOutcome> => {
 			const trx = tx.dbTransaction.wrappedTransaction
-			const resolved = resolveCreateBoardWorkspace(
+			const resolved = resolveCreatableWorkspace(
 				await getLibraryWorkspaces(trx, userId),
 				workspace,
 				'libraries'
@@ -60,8 +55,6 @@ export async function createLibraryForUser(
 					name,
 					owningGroupId: resolved.workspace.id,
 				})
-				// In the same transaction, so a board the caller can't edit leaves no library behind.
-				if (boardId) await mutators.file_library.add(tx, { fileId: boardId, libraryId })
 			} catch (error) {
 				if (error instanceof Error && error.message === ZErrorCode.max_libraries_reached) {
 					throw new Refusal({
@@ -72,7 +65,14 @@ export async function createLibraryForUser(
 						),
 					})
 				}
-				if (boardId && error instanceof Error && error.message === ZErrorCode.forbidden) {
+				throw error
+			}
+			// In the same transaction, so a board the caller can't edit leaves no library behind.
+			if (boardId) {
+				try {
+					await mutators.file_library.add(tx, { fileId: boardId, libraryId })
+				} catch (error) {
+					if (!(error instanceof Error && error.message === ZErrorCode.forbidden)) throw error
 					throw new Refusal({
 						ok: false,
 						reason: 'board_read_only',
@@ -81,7 +81,6 @@ export async function createLibraryForUser(
 						),
 					})
 				}
-				throw error
 			}
 			return { ok: true, libraryId, workspace: resolved.workspace }
 		})

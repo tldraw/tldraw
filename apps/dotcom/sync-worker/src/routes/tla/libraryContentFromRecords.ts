@@ -9,6 +9,7 @@ import {
 	isPageId,
 	isShapeId,
 } from '@tldraw/tlschema'
+import { sortByIndex } from '@tldraw/utils'
 
 /** What a library item stores, made from a board's records rather than by an editor. */
 export interface RecordsLibraryContent {
@@ -77,9 +78,7 @@ export function getLibraryContentFromRecords(
 	const visit = (id: TLShapeId) => {
 		if (included.has(id)) return
 		included.add(id)
-		const children = [...(childrenByParent.get(id) ?? [])].sort((a, b) =>
-			a.index < b.index ? -1 : a.index > b.index ? 1 : 0
-		)
+		const children = [...(childrenByParent.get(id) ?? [])].sort(sortByIndex)
 		for (const child of children) visit(child.id)
 	}
 	for (const id of requestedIds) visit(id)

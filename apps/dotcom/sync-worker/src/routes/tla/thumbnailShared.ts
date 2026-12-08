@@ -195,6 +195,8 @@ export type ThumbnailErrorSurface =
 	| 'mcp_board_rename'
 	| 'mcp_workspace_list'
 	| 'mcp_library_list'
+	| 'mcp_library_create'
+	| 'mcp_library_save'
 	| 'mcp_comment_read'
 	| 'mcp_comment_write'
 	| 'mcp_image'

@@ -242,15 +242,34 @@ export async function addLibraryItems(request: IRequest, env: Environment) {
 	if (form instanceof Response) return form
 	const items = await readItems(form)
 	if (items instanceof Response) return items
-	return storeLibraryItems(env, auth.userId, libraryId, items, {
+	const stored = await storeLibraryItems(env, auth.userId, libraryId, items, {
 		fillsPackCopy: form.get('fillsPackCopy') === 'true',
 	})
+	if (stored.ok) return Response.json(stored.body)
+	switch (stored.reason) {
+		case 'not_found':
+			return notFound()
+		case 'forbidden':
+			return Response.json({ error: 'Forbidden' }, { status: 403 })
+		case 'id_taken':
+			return conflict()
+		case 'library_full':
+			return limitReached(ZErrorCode.max_library_items_reached)
+		case 'too_many_uploads':
+			return tooLarge('The items refer to too many uploads')
+	}
 }
+
+export type StoreLibraryItemsOutcome =
+	| { ok: true; body: AddLibraryItemsResponseBody }
+	| {
+			ok: false
+			reason: 'not_found' | 'forbidden' | 'id_taken' | 'library_full' | 'too_many_uploads'
+	  }
 
 /**
  * The part of addLibraryItems after the request is read, for any caller that has already checked
- * the libraries flag. Answers as the route does. `fillsPackCopy` is taken only from the library's
- * creator.
+ * the libraries flag. `fillsPackCopy` is taken only from the library's creator.
  */
 export async function storeLibraryItems(
 	env: Environment,
@@ -258,21 +277,19 @@ export async function storeLibraryItems(
 	libraryId: string,
 	items: NewLibraryItem[],
 	options: { fillsPackCopy: boolean }
-): Promise<Response> {
+): Promise<StoreLibraryItemsOutcome> {
 	const db = createPostgresConnectionPool(env, 'addLibraryItems')
 	try {
 		const access = await getLibraryAccess(db, userId, libraryId)
-		if (!access || !isRole(access.role)) return notFound()
-		if (!can(access.role, 'manageLibraries')) {
-			return Response.json({ error: 'Forbidden' }, { status: 403 })
-		}
+		if (!access || !isRole(access.role)) return { ok: false, reason: 'not_found' }
+		if (!can(access.role, 'manageLibraries')) return { ok: false, reason: 'forbidden' }
 
 		const fillsPackCopy = options.fillsPackCopy && access.library.createdBy === userId
 
 		const ids = items.map((item) => item.id)
 		if (await isAnyItemIdTaken(db, ids)) {
 			const added = await getAddedItems(db, userId, libraryId, ids)
-			return added ? Response.json(added) : conflict()
+			return added ? { ok: true, body: added } : { ok: false, reason: 'id_taken' }
 		}
 
 		const wouldOverfill = (count: number) => count + items.length > MAX_NUMBER_OF_LIBRARY_ITEMS
@@ -280,13 +297,13 @@ export async function storeLibraryItems(
 		// inserted, in case another add filled it meanwhile. After the retry check, as a retry's
 		// items may be what filled it.
 		if (wouldOverfill(await countLibraryItems(db, libraryId))) {
-			return limitReached(ZErrorCode.max_library_items_reached)
+			return { ok: false, reason: 'library_full' }
 		}
 
 		const planned = items.map((item) => planItemObjects(env, item))
 		const copyCount = planned.reduce((n, p) => n + getCopyObjectNames(p.assetCopies).length, 0)
 		if (copyCount > MAX_LIBRARY_ITEM_UPLOADS_PER_REQUEST) {
-			return tooLarge('The items refer to too many uploads')
+			return { ok: false, reason: 'too_many_uploads' }
 		}
 		const objectsByItem = planned.map(plannedObjects)
 		// Queued before anything is stored, so what this stores is deleted if it fails or is stopped
@@ -316,12 +333,12 @@ export async function storeLibraryItems(
 				.map((object) => ({ itemId: item.id, ...object }))
 		})
 
-		let refused: Response | undefined
+		let refused: StoreLibraryItemsOutcome | undefined
 		let indexes: IndexKey[] = []
 		try {
 			refused = await db.transaction().execute(async (tx) => {
 				if (wouldOverfill(await countLibraryItems(tx, libraryId, { lock: true }))) {
-					return limitReached(ZErrorCode.max_library_items_reached)
+					return { ok: false, reason: 'library_full' }
 				}
 				// Under the library's lock, so items added concurrently can't take the same indexes.
 				const last = await tx
@@ -349,21 +366,26 @@ export async function storeLibraryItems(
 				return undefined
 			})
 		} catch (error) {
-			if (error instanceof IdTakenError) return conflict()
+			if (error instanceof IdTakenError) return { ok: false, reason: 'id_taken' }
 			// The library was deleted after its access was read.
-			if (isForeignKeyViolation(error, 'library_item_library_id_fkey')) return notFound()
+			if (isForeignKeyViolation(error, 'library_item_library_id_fkey')) {
+				return { ok: false, reason: 'not_found' }
+			}
 			throw error
 		}
 		if (refused) return refused
 
-		return Response.json({
-			items: rows.map((row, index) => ({
-				id: row.id,
-				index: indexes[index],
-				createdAt: row.createdAt,
-				thumbnail: storedItems[index].thumbnail,
-			})),
-		} satisfies AddLibraryItemsResponseBody)
+		return {
+			ok: true,
+			body: {
+				items: rows.map((row, index) => ({
+					id: row.id,
+					index: indexes[index],
+					createdAt: row.createdAt,
+					thumbnail: storedItems[index].thumbnail,
+				})),
+			},
+		}
 	} finally {
 		await db.destroy()
 	}

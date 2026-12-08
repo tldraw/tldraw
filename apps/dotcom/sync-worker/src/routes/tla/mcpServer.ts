@@ -32,6 +32,7 @@ import {
 	CLUSTER_SCREENSHOT_TOOL_NAME,
 	CREATE_BOARD_TOOL_NAME,
 	CREATE_LIBRARY_TOOL_NAME,
+	INSERT_UNAVAILABLE_MESSAGE,
 	SAVE_TO_LIBRARY_TOOL_NAME,
 	LIBRARY_ITEMS_TOOL_NAME,
 	LIBRARY_NOT_FOUND_MESSAGE,
@@ -521,17 +522,16 @@ function writeMcpInitializeTelemetry(
 // A Map rather than an object literal, because the key comes straight off the wire: a plain object
 // would resolve inherited names too, so `tools/call` for `constructor` or `toString` would find one
 // of Object's own methods and call it as a tool instead of reporting an unknown tool.
-const TOOL_HANDLERS = new Map<
-	string,
-	(
-		argumentsValue: unknown,
-		request: Request,
-		env: Environment,
-		userId: string,
-		ctx?: ExecutionContext,
-		clientId?: string | null
-	) => Promise<ToolCallResult>
->([
+type ToolHandler = (
+	argumentsValue: unknown,
+	request: Request,
+	env: Environment,
+	userId: string,
+	ctx?: ExecutionContext,
+	clientId?: string | null
+) => Promise<ToolCallResult>
+
+const TOOL_HANDLERS = new Map<string, ToolHandler>([
 	[SEARCH_BOARDS_TOOL_NAME, callSearchBoardsTool],
 	[LIST_WORKSPACES_TOOL_NAME, callListWorkspacesTool],
 	[CREATE_BOARD_TOOL_NAME, callCreateBoardTool],
@@ -568,10 +568,10 @@ const TOOL_HANDLERS = new Map<
 		MOVE_PAGE_TOOL_NAME,
 		pageEditTool(parseMovePageInput, ({ page, position }) => ({ kind: 'move', page, position })),
 	],
-	[LIST_LIBRARIES_TOOL_NAME, callListLibrariesTool],
-	[LIBRARY_ITEMS_TOOL_NAME, callLibraryItemsTool],
-	[CREATE_LIBRARY_TOOL_NAME, callCreateLibraryTool],
-	[SAVE_TO_LIBRARY_TOOL_NAME, callSaveToLibraryTool],
+	[LIST_LIBRARIES_TOOL_NAME, librariesTool(callListLibrariesTool)],
+	[LIBRARY_ITEMS_TOOL_NAME, librariesTool(callLibraryItemsTool)],
+	[CREATE_LIBRARY_TOOL_NAME, librariesTool(callCreateLibraryTool)],
+	[SAVE_TO_LIBRARY_TOOL_NAME, librariesTool(callSaveToLibraryTool)],
 ])
 
 export async function mcpServer(
@@ -664,7 +664,6 @@ export async function mcpServer(
 						...(era === 'modern'
 							? {
 									ttlMs: TOOLS_LIST_TTL_MS,
-									// Without the flag the list is the one everyone gets, so it stays shareable.
 									cacheScope: libraries ? 'private' : TOOLS_LIST_CACHE_SCOPE,
 								}
 							: {}),
@@ -945,6 +944,15 @@ async function callListWorkspacesTool(
 
 const LIBRARIES_UNAVAILABLE_MESSAGE = 'Libraries are not available for this account yet.'
 
+function librariesTool(handler: ToolHandler): ToolHandler {
+	return async (argumentsValue, request, env, userId, ctx) => {
+		if (!(await canUseLibraries(env, userId))) {
+			return toolError(LIBRARIES_UNAVAILABLE_MESSAGE, 'libraries_disabled')
+		}
+		return handler(argumentsValue, request, env, userId, ctx)
+	}
+}
+
 async function callListLibrariesTool(
 	argumentsValue: unknown,
 	request: Request,
@@ -956,9 +964,6 @@ async function callListLibrariesTool(
 	if (!parsed.ok) return parsed.result
 
 	try {
-		if (!(await canUseLibraries(env, userId))) {
-			return toolError(LIBRARIES_UNAVAILABLE_MESSAGE, 'libraries_disabled')
-		}
 		const refusal = await checkSearchRateLimit(env, userId, mcpTelemetryWriter(env))
 		if (refusal) return refusal
 
@@ -971,7 +976,7 @@ async function callListLibrariesTool(
 			surface: 'mcp_library_list',
 			extras: {},
 			summary: 'Could not list libraries',
-			recordAs: () => 'board_lookup_error',
+			recordAs: recordAsBoardLookupError,
 		})
 	}
 }
@@ -988,9 +993,6 @@ async function callLibraryItemsTool(
 	const input = parsed.input
 
 	try {
-		if (!(await canUseLibraries(env, userId))) {
-			return toolError(LIBRARIES_UNAVAILABLE_MESSAGE, 'libraries_disabled')
-		}
 		const refusal = await checkSearchRateLimit(env, userId, mcpTelemetryWriter(env))
 		if (refusal) return refusal
 
@@ -1008,7 +1010,7 @@ async function callLibraryItemsTool(
 			surface: 'mcp_library_list',
 			extras: { libraryId: input.libraryId, paged: input.cursor !== null },
 			summary: 'Could not list the library’s items',
-			recordAs: () => 'board_lookup_error',
+			recordAs: recordAsBoardLookupError,
 		})
 	}
 }
@@ -1025,9 +1027,6 @@ async function callCreateLibraryTool(
 	const input = parsed.input
 
 	try {
-		if (!(await canUseLibraries(env, userId))) {
-			return toolError(LIBRARIES_UNAVAILABLE_MESSAGE, 'libraries_disabled')
-		}
 		const refusal = await checkCreateRateLimit(env, userId, mcpTelemetryWriter(env))
 		if (refusal) return refusal
 
@@ -1043,10 +1042,10 @@ async function callCreateLibraryTool(
 			env,
 			request,
 			ctx,
-			surface: 'mcp_library_list',
+			surface: 'mcp_library_create',
 			extras: { namedWorkspace: input.workspace !== null },
 			summary: 'Could not create the library',
-			recordAs: () => 'board_lookup_error',
+			recordAs: recordAsBoardLookupError,
 		})
 	}
 }
@@ -1063,9 +1062,6 @@ async function callSaveToLibraryTool(
 	const input = parsed.input
 
 	try {
-		if (!(await canUseLibraries(env, userId))) {
-			return toolError(LIBRARIES_UNAVAILABLE_MESSAGE, 'libraries_disabled')
-		}
 		const limited = await checkTabRateLimit(env, userId, mcpTelemetryWriter(env))
 		if (limited) return limited
 		const refusal = await refuseUnlessFile(env, input.boardId, userId)
@@ -1093,7 +1089,7 @@ async function callSaveToLibraryTool(
 			env,
 			request,
 			ctx,
-			surface: 'mcp_library_list',
+			surface: 'mcp_library_save',
 			extras: { boardId: input.boardId, shapeCount: input.shapeIds.length },
 			summary: 'Could not save to the library',
 			recordAs: recordAsBoardLookupError,
@@ -1966,7 +1962,12 @@ async function callApplyOpsTool(
 		const refusal = await refuseUnlessFile(env, input.boardId, userId)
 		if (refusal) return refusal.result
 
-		const loaded = await loadInsertedLibraryItems(env, userId, getInsertedItemIds(input.ops))
+		const insertedIds = getInsertedItemIds(input.ops)
+		// Refused whole, as the tab refused an unknown op before insert existed.
+		if (insertedIds.length && !(await canUseLibraries(env, userId))) {
+			return toolError(INSERT_UNAVAILABLE_MESSAGE, 'invalid_input')
+		}
+		const loaded = await loadInsertedLibraryItems(env, userId, insertedIds)
 		if (!loaded.ok) return toolError(loaded.message, 'invalid_input')
 
 		const applied = await applyOpsInOpenTab(
