@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 export const scenarios = [
 	'pan',
 	'zoom',
+	'hover',
 	'drag',
 	'drag-many',
 	'resize',

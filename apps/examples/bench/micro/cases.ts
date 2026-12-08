@@ -22,6 +22,7 @@ import {
 	defaultBindingUtils,
 	defaultShapeUtils,
 	getArrowInfo,
+	keyedSelector,
 	react,
 	registerDefaultSideEffects,
 	transact,
@@ -130,6 +131,69 @@ register('state', 'signal', [1000, 10000, 100000], (size) => ({
 		})
 	},
 }))
+
+// Readers modelled on useValue: a computed per reader, with an effect listening to it.
+function keyReaders(
+	size: number,
+	cleanup: Array<() => void>,
+	readFor: (index: number) => () => boolean
+) {
+	let lastTrue = -1
+	for (let i = 0; i < size; i++) {
+		const read = computed('reader', readFor(i))
+		cleanup.push(
+			react('reader', () => {
+				if (read.get()) lastTrue = i
+			})
+		)
+	}
+	return () => lastTrue
+}
+
+register('state', 'reader', [1000, 10000], (size) => {
+	const targets = [1, size - 1]
+	function benchmark(useSelector: boolean): Benchmark {
+		return (cleanup) => {
+			const source = atom<number | null>('source', null)
+			const selector = keyedSelector('test', () => source.get())
+			cleanup.push(() => selector.dispose())
+			const lastTrue = keyReaders(size, cleanup, (i) =>
+				useSelector ? () => selector.has(i) : () => source.get() === i
+			)
+			return createBatch([targets[0], targets[1]], (input) => {
+				source.set(targets[input])
+				return lastTrue()
+			})
+		}
+	}
+	return {
+		'change the active key, readers compare it': benchmark(false),
+		'change the active key, readers use a keyed selector': benchmark(true),
+	}
+})
+
+register('editor', 'shape', [1000, 3000], (size) => {
+	function benchmark(useSelector: boolean): Benchmark {
+		return onBoard(size, (editor, ids) => {
+			const stops: Array<() => void> = []
+			editor.disposables.add(() => stops.forEach((stop) => stop()))
+			const lastTrue = keyReaders(size, stops, (i) =>
+				useSelector
+					? () => editor.isShapeHovered(ids[i])
+					: () => editor.getHoveredShapeId() === ids[i]
+			)
+			const targets = [1, size - 1]
+			return createBatch([targets[0], targets[1]], (input) => {
+				editor.setHoveredShape(ids[targets[input]])
+				return lastTrue()
+			})
+		})
+	}
+	return {
+		'hover with a reader per shape comparing the hovered id': benchmark(false),
+		'hover with a reader per shape using isShapeHovered': benchmark(true),
+	}
+})
 
 const recordCounts = [1, 100, 1000, 10000]
 register('store', 'shape', recordCounts, (size) => ({

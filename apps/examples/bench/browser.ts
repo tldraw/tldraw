@@ -11,7 +11,7 @@ export const steps = 90
 // Pointer scenarios press on the target and drag it, or one of the selection's handles.
 const handles = { drag: null, resize: 'bottom_right', rotate: 'bottom_right_rotate' } as const
 const gesture = (scenario: string) =>
-	scenario.replace('-many', '') as 'pan' | 'zoom' | keyof typeof handles
+	scenario.replace('-many', '') as 'pan' | 'zoom' | 'hover' | keyof typeof handles
 const interactions = { drag: 'translating', resize: 'resizing', rotate: 'rotating' } as const
 const usesPointer = (scenario: string) => Object.hasOwn(handles, gesture(scenario))
 
@@ -129,7 +129,7 @@ export async function setup(browser: Browser, url: string, w: Workload) {
 			const tracker = await page.evaluateHandle(startTracking, {
 				target,
 				scenario: w.scenario,
-				name: kind === 'pan' || kind === 'zoom' ? null : interactions[kind],
+				name: kind === 'pan' || kind === 'zoom' || kind === 'hover' ? null : interactions[kind],
 			})
 			const before = await counters(session)
 			await interact(page, session, w)
@@ -174,6 +174,7 @@ async function counters(session: CDPSession) {
 
 async function interact(page: Page, session: CDPSession, w: Workload) {
 	const drag = usesPointer(w.scenario)
+	const hover = w.scenario === 'hover'
 	if (drag) await page.mouse.down()
 	// Waiting for each wheel acknowledgement limits Chrome to roughly 30 inputs per second.
 	await Promise.all(
@@ -181,7 +182,13 @@ async function interact(page: Page, session: CDPSession, w: Workload) {
 			const i = index + 1
 			const t = i / steps
 			await wait(t * 1500)
-			if (drag)
+			if (hover)
+				// Several passes across the viewport, crossing many shapes without pressing.
+				await page.mouse.move(
+					640 + 560 * Math.sin(t * 6 * Math.PI),
+					360 + 300 * Math.sin(t * 2 * Math.PI)
+				)
+			else if (drag)
 				await page.mouse.move(
 					640 + 180 * Math.sin(t * 2.5 * Math.PI),
 					360 + 90 * Math.sin(t * 4 * Math.PI)
@@ -213,14 +220,18 @@ function startTracking({
 }) {
 	performance.mark('bench-start')
 	const drag = name !== null
+	// Hovering has no editor performance event: each change of hovered shape counts as one.
+	const hover = scenario === 'hover'
 	const events: unknown[] = []
-	const unsubscribe = drag
-		? editor.performance.on('interaction-end', (e) => {
-				if (e.name === name) events.push(e)
-			})
-		: editor.performance.on('camera-end', (e) => {
-				if (e.type === (scenario === 'zoom' ? 'zooming' : 'panning')) events.push(e)
-			})
+	const unsubscribe = hover
+		? () => {}
+		: drag
+			? editor.performance.on('interaction-end', (e) => {
+					if (e.name === name) events.push(e)
+				})
+			: editor.performance.on('camera-end', (e) => {
+					if (e.type === (scenario === 'zoom' ? 'zooming' : 'panning')) events.push(e)
+				})
 	const frames: number[] = [],
 		longFrames: number[] = []
 	const observer = new PerformanceObserver((list) =>
@@ -234,10 +245,11 @@ function startTracking({
 	const count = () => {
 		inputs++
 	}
-	const input = drag ? 'pointermove' : 'wheel'
+	const input = drag || hover ? 'pointermove' : 'wheel'
 	window.addEventListener(input, count, true)
 	const state = () => {
 		if (scenario === 'zoom') return { x: editor.getZoomLevel(), y: 0 }
+		if (hover) return { x: editor.getHoveredShapeId() ?? '', y: 0 }
 		if (!drag) return editor.getCamera()
 		const { x, y, rotation, props } = editor.getShape(target as TLShapeId)!
 		return { x, y, rotation, props }
@@ -258,6 +270,7 @@ function startTracking({
 		const current = state()
 		if (changed(current, previous)) {
 			updates++
+			if (hover) events.push(current.x)
 			previous = current
 		}
 		const n = visible()
