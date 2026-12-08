@@ -153,3 +153,37 @@ export function updateFilters(
 	if (patch.run && patch.run === next.get('compare')) next.delete('compare')
 	return next
 }
+
+// The feed is newest first. Never substitute a later run for an unmeasured date.
+export function comparisonRuns<T extends BenchmarkRun>(
+	runs: T[],
+	active: T,
+	measured: (run: T) => boolean
+) {
+	const time = Date.parse(chartDate(active))
+	const earlier = runs.filter(
+		(run) => chartDate(run) < chartDate(active) && sameEnvironment(active, run) && measured(run)
+	)
+	return [
+		{ label: 'Previous', run: earlier[0] },
+		...([7, 30] as const).map((days) => ({
+			label: days + ' days ago',
+			run: earlier.find((run) => Date.parse(chartDate(run)) <= time - days * 86400000),
+		})),
+	]
+}
+
+export function sparkScale(values: number[]) {
+	if (!values.length) return () => 16
+	// Shared frame-time scales can exceed the argument limit for Math.min(...values).
+	let low = values[0]
+	let high = values[0]
+	for (const value of values) {
+		low = Math.min(low, value)
+		high = Math.max(high, value)
+	}
+	// Keep tiny fluctuations in a nearly constant series from filling the row.
+	const span = Math.max(high - low, Math.max(Math.abs(low), Math.abs(high)) * 0.25) || 1
+	const middle = (high + low) / 2
+	return (value: number) => 16 - ((value - middle) / span) * 20
+}
