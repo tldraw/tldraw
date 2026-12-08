@@ -21,7 +21,7 @@ import { useActions } from '../context/actions'
 import { splitKbd } from '../kbd-utils'
 import { useCommentingEnabled } from './useCommentingEnabled'
 import { useReadonly } from './useReadonly'
-import { isToolAvailable, isToolEnabled, useTools } from './useTools'
+import { getToolState, useTools } from './useTools'
 
 /** @internal */
 export const SKIP_KBDS = [
@@ -83,6 +83,9 @@ export function useKeyboardShortcuts() {
 
 		for (const tool of Object.values(tools)) {
 			if (!tool.kbd) continue
+			// Not redundant with the availability check in the handler: a registered no-op handler
+			// still takes over a held key from an earlier registration that shares it.
+			if (isReadonlyMode && !tool.readonlyOk) continue
 
 			if (SKIP_KBDS.includes(tool.id)) continue
 
@@ -90,10 +93,11 @@ export function useKeyboardShortcuts() {
 			if (tool.id === 'comment' && !commentingEnabled) continue
 
 			register(getHotkeysStringFromKbd(tool.kbd), (event) => {
-				if (areShortcutsDisabled(editor) || !isToolAvailable(editor, tool)) return
+				if (areShortcutsDisabled(editor)) return
+				const { available, enabled } = getToolState(editor, tool)
+				if (!available) return
 				preventDefault(event)
-				if (!isToolEnabled(editor, tool)) return
-				tool.onSelect('kbd')
+				if (enabled) tool.onSelect('kbd')
 			})
 		}
 

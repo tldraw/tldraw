@@ -476,7 +476,11 @@ function DraggableToolbarButton({
 	onDragStart: TLUiMenuItemProps['onDragStart']
 	overflow?: boolean
 }) {
-	const events = useDraggableEvents(onDragStart, onSelect)
+	const draggableEvents = useDraggableEvents(onDragStart, onSelect)
+	// A disabled button still gets pointer events, and a drag out of the toolbar changes the
+	// selection and the current tool before `onDragStart` runs. Block only the start of a drag: a
+	// drag that is under way when the button becomes disabled must still get its pointerup.
+	const events = disabled ? { ...draggableEvents, onPointerDown: undefined } : draggableEvents
 
 	if (overflow) {
 		return (
