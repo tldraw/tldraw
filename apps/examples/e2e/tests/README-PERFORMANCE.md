@@ -24,6 +24,8 @@ Each run saves individual samples, environment and revision locally in `.bench/<
 
 Use `pnpm bench:micro --filter editor` for reading order, deselection, ancestor checks and keyboard navigation on boards of 100, 1,000 and 10,000 shapes.
 
+Use `pnpm bench:micro --filter snapping` to measure one translation snap. The row, grid and diagonal cases move one target before each timed call so the editor rebuilds its snap targets and gaps. The row also has a repeated drag case that reuses the cached gaps. All targets stay in view. Each sample checks the resulting alignment and guides outside the timer.
+
 Use `pnpm bench:micro --filter arrows` to measure binding work. Each move keeps every arrow’s geometry observed, so the editor can update any affected arrow. The suite compares three graphs and a layout command.
 
 - A hub connects directly to 10, 100 or 500 shapes.
