@@ -174,7 +174,8 @@ describe('onBeforeCommit in the editor', () => {
 		allow = false
 		editor.pointerMove(80, 50)
 		editor.expectToBeIn('select.idle')
-		// the cancel's own write, back to where the drag started, was rejected too
+		// the cancel tried to move the shape back to where the drag started, and that write was
+		// rejected too
 		expect(editor.getShape(ids.a)!.x).toBe(10)
 		// a second cancel would have cleared the selection
 		expect(editor.getSelectedShapeIds()).toEqual([ids.a])

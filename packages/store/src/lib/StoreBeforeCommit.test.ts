@@ -167,7 +167,7 @@ describe('onBeforeCommit [H15]', () => {
 
 		expect(store.get(b.id)).toBeUndefined()
 		expect(store.get(a.id)).toBe(a)
-		// once, for the operation; not again for the revert
+		// the listener is called once for the operation, and not again for the revert
 		expect(commits).toHaveLength(1)
 		expect(later).toEqual([])
 		expect(heard).toEqual([])

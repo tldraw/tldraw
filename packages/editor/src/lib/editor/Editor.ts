@@ -1047,8 +1047,9 @@ export class Editor extends EventEmitter<TLEventMap> {
 		this.disposables.add(
 			react('sync current user record', () => {
 				const user = this.store.props.users.currentUser.get()
-				// A rejected write puts the record back, which runs this again. Skip a user we
-				// already tried, or it loops.
+				// When the write of the user record is rejected, the revert changes the store
+				// and this reaction runs again. We skip a user whose write was already
+				// rejected, or the reaction would run forever.
 				if (!user || user === rejectedUser) return
 				this._ensureUserRecord(user)
 				rejectedUser = this._hasUserRecord(user) ? null : user
@@ -1078,10 +1079,13 @@ export class Editor extends EventEmitter<TLEventMap> {
 						(error) => console.error(error)
 					)
 					if (rejection) {
-						// Check the tool first: the repair below can take it out of edit mode.
+						// We check whether the tool is busy before the repair below. The repair can
+						// clear the editing shape, and that moves the tool out of edit mode.
 						const shouldCancel = this._shouldCancelAfterRejection()
 						if (this.history.isReplaying()) {
-							// Undo and redo change nothing but records, so everything goes back.
+							// A rejected undo or redo puts back every record it changed, session records
+							// included. Undo and redo don't touch the pointer or the tool, so there is
+							// nothing else to keep.
 							revert(changes)
 						} else {
 							// We only put back the rejected document changes. The pointer and the tool
@@ -1090,15 +1094,16 @@ export class Editor extends EventEmitter<TLEventMap> {
 							// with the page.
 							const session = this.store.filterChangesByScope(changes, 'session')
 							revert(session ? { ...diff, removed: { ...diff.removed, ...session.removed } } : diff)
-							// Stay on a page whose delete was rejected.
+							// Deleting the current page moves the user to another page. If that delete
+							// was rejected, we move them back.
 							const instanceBefore = changes.updated[TLINSTANCE_ID]?.[0] as TLInstance | undefined
 							if (instanceBefore && instanceBefore.currentPageId in diff.removed) {
 								this.store.put([
 									{ ...this.getInstanceState(), currentPageId: instanceBefore.currentPageId },
 								])
 							}
-							// Put the selection back, or a shape whose delete was rejected would return
-							// deselected.
+							// We put the selection back to what it was before the operation. Otherwise a
+							// shape whose delete was rejected would come back deselected.
 							for (const [before] of Object.values(changes.updated)) {
 								if (before.typeName !== 'instance_page_state') continue
 								const current = this.store.get(before.id)
@@ -1114,14 +1119,17 @@ export class Editor extends EventEmitter<TLEventMap> {
 							}
 						}
 						this.store.ensureStoreIsUsable()
-						// Last, so the writes above leave no undo entry.
+						// We restore history after the writes above. If we restored it before them,
+						// those writes would be left as an undo entry.
 						this.history._revertTransaction()
 						if (shouldCancel) {
 							this._rejectionCancels.update((n) => n + 1)
-							// Keep the redo stack: the user changed nothing.
+							// The cancel must not clear the redo stack. The user's change was rejected,
+							// so they should still be able to redo.
 							this.run(() => this.cancel(), { history: 'record-preserveRedoStack' })
 						}
-						// Emit after the operation, so a listener's writes aren't part of it.
+						// We emit the event after the operation has finished. A listener that writes
+						// to the store would otherwise become part of the rejected operation.
 						queueMicrotask(() => {
 							if (this.isDisposed) {
 								return
@@ -1134,14 +1142,17 @@ export class Editor extends EventEmitter<TLEventMap> {
 		}
 	}
 
-	// Counts the cancels we sent. An atom, so we can tell if the open transaction already sent one.
+	// The number of cancels we have sent. It is an atom so that we can compare it with its value
+	// from before the open transaction, which tells us whether this transaction already sent one.
 	private readonly _rejectionCancels = atom('rejection cancels', 0)
 
-	// A tool in the middle of an interaction gets a cancel, like pressing Escape. That means it has
-	// left its initial state: a cancel in the initial state would clear the selection or switch
-	// tools. A tool without child states can't tell us, so it gets none.
+	// When a change is rejected and the tool is busy, we send it a cancel, like pressing Escape.
+	// Busy means the tool is not in its initial state: `select.translating` is busy, `select.idle`
+	// is not. We skip idle tools because Escape there clears the selection or switches tools. A tool
+	// with no child states has no idle state to compare against, so we never cancel it.
 	private _shouldCancelAfterRejection() {
-		// Once per operation: the cancel's own write can be rejected too, and must not cancel again.
+		// We cancel at most once per operation. The cancel can write to the store, and if that write
+		// is rejected too, we must not send another cancel.
 		const cancels = this._rejectionCancels.__unsafe__getWithoutCapture()
 		if (getValueBeforeTransaction(this._rejectionCancels) !== cancels) return false
 		let node: StateNode | undefined = this.root.getCurrent()

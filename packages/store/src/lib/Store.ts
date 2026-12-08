@@ -696,8 +696,10 @@ export class Store<R extends UnknownRecord = UnknownRecord, Props = unknown> {
 	 * read the current records from the store: the changes given here do not include those.
 	 * A listener added inside an operation can be given changes from before it was added.
 	 *
-	 * `revert(diff)` puts those changes back inside the same operation and keeps everything else.
-	 * The listeners that are left are skipped, and no listener is called for the revert.
+	 * A listener can call `revert` with some or all of the changes. The store writes those records
+	 * back to what they were, inside the same operation, and keeps everything else the operation
+	 * changed. After a revert the remaining listeners are not called, and no listener is called
+	 * for the revert itself.
 	 *
 	 * @internal
 	 */
@@ -747,8 +749,9 @@ export class Store<R extends UnknownRecord = UnknownRecord, Props = unknown> {
 
 	private isReverting = false
 
-	// Runs without side effects: a before handler could block part of the revert, and what an
-	// after handler writes would be checked again.
+	// The revert runs with side effects turned off, for two reasons. A before handler could block
+	// part of the revert. An after handler could write to the store, and those writes would go
+	// through the commit check again.
 	private revertUncommitted(diff: RecordsDiff<R>) {
 		this.isReverting = true
 		try {
@@ -1220,8 +1223,8 @@ export class Store<R extends UnknownRecord = UnknownRecord, Props = unknown> {
 
 	// 'merging': the remote changes are applied; their writes are 'remote' changes.
 	// 'settling': the side effects of a remote merge run. Their writes are 'user' changes (sync
-	// sends them), but commit listeners don't see them: reverting them would undo repairs that the
-	// remote changes need.
+	// sends them), but commit listeners are not called for them. These writes repair the document
+	// after the remote changes, and a listener that reverted them would leave it broken.
 	private remotePhase: 'merging' | 'settling' | null = null
 
 	/**
@@ -1582,8 +1585,9 @@ function squashHistoryEntries<T extends UnknownRecord>(
 	)
 }
 
-// An update and its revert squash into a record "updated" to itself. Drop those, or listeners
-// see a change on every move of a rejected drag.
+// When a record is updated and then reverted, squashing gives an entry that "updates" the
+// record to the same value. We remove those entries. Otherwise store listeners would be told
+// about a change on every pointer move of a rejected drag.
 function withoutRevertedUpdates<T extends UnknownRecord>(diff: RecordsDiff<T>) {
 	for (const id in diff.updated) {
 		const update = diff.updated[id as IdOf<T>]

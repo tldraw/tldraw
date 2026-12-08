@@ -137,7 +137,8 @@ export class HistoryManager<R extends UnknownRecord> {
 		this.state = HistoryRecorderState.Paused
 		this._isReplaying = true
 		try {
-			// One transaction, so a rejected undo also leaves the stacks as they were.
+			// The records and the stacks are written in one transaction. If the commit check rejects
+			// the records, the stacks are put back with them.
 			transact(() => {
 				let { undos, redos } = this.stacks.get()
 
@@ -395,8 +396,9 @@ class PendingDiff<R extends UnknownRecord> {
 		})
 	}
 
-	// How to undo each write of the open transaction, newest first, for `revertTransaction`. The
-	// first write of a transaction starts a new log.
+	// One function per write in the open transaction, newest first. Each function undoes its
+	// write, and `revertTransaction` runs them all. The first write of a new transaction starts
+	// an empty list.
 	private undoLog = atom<Stack<() => void>>('PendingDiff.undoLog', stack())
 
 	registerUndo(undo: () => void) {
@@ -406,7 +408,10 @@ class PendingDiff<R extends UnknownRecord> {
 		this.undoLog.set((isFirstInTransaction ? stack<() => void>() : log).push(undo))
 	}
 
-	/** Puts back what this held before the open transaction, and leaves the transaction open. */
+	/**
+	 * Puts the pending diff back to what it was before the open transaction. The transaction
+	 * stays open.
+	 */
 	revertTransaction() {
 		let log = this.undoLog.__unsafe__getWithoutCapture()
 		if (getValueBeforeTransaction(this.undoLog) === log) return
