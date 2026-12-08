@@ -20,7 +20,7 @@ import { ArrowShapeUtil } from '../ArrowShapeUtil'
 import { BOUND_ARROW_OFFSET, TLArrowBindings } from '../shared'
 import {
 	ElbowArrowAxes,
-	ElbowArrowBox,
+	ElbowArrowAxis,
 	ElbowArrowBoxEdges,
 	ElbowArrowEdge,
 	ElbowArrowInfo,
@@ -73,185 +73,52 @@ export function getElbowArrowInfo(
 	startTerminal = adjustTerminalForUnclosedPathIfNeeded(startTerminal, endTerminal, options)
 	endTerminal = adjustTerminalForUnclosedPathIfNeeded(endTerminal, startTerminal, options)
 
-	// Ther terminal might include a "side" if the user has explicitly indicated what side the arrow
-	// should come from. There are two terminals, and two cases for each terminal (explicit side or
-	// not), for a total for 4 cases to handle. In order to keep things a bit simpler though, we
-	// only handle 3 cases: if start no side and end has a side, we flip them around. From here on
-	// out, we use A and B to refer to the terminals as they may be swapped.
-	const swapOrder = !!(!startTerminal.side && endTerminal.side)
+	// With only one explicit side, route from that terminal so we only need one partial routing case.
+	const swapOrder = !startTerminal.side && !!endTerminal.side
+	let aTerminal = swapOrder ? endTerminal : startTerminal
+	let bTerminal = swapOrder ? startTerminal : endTerminal
+	let edgesA = getUsableEdges(aTerminal, bTerminal, options)
+	let edgesB = getUsableEdges(bTerminal, aTerminal, options)
 
-	let { aTerminal, bTerminal } = swapOrder
-		? { aTerminal: endTerminal, bTerminal: startTerminal }
-		: { aTerminal: startTerminal, bTerminal: endTerminal }
-
-	// We model each edge that an arrow might enter/exit from separately. If an edge is blocked,
-	// `getUsableEdge` might return null.
-	let edgesA = {
-		top: getUsableEdge(aTerminal, bTerminal, 'top', options),
-		right: getUsableEdge(aTerminal, bTerminal, 'right', options),
-		bottom: getUsableEdge(aTerminal, bTerminal, 'bottom', options),
-		left: getUsableEdge(aTerminal, bTerminal, 'left', options),
-	}
-
-	let edgesB = {
-		top: getUsableEdge(bTerminal, aTerminal, 'top', options),
-		right: getUsableEdge(bTerminal, aTerminal, 'right', options),
-		bottom: getUsableEdge(bTerminal, aTerminal, 'bottom', options),
-		left: getUsableEdge(bTerminal, aTerminal, 'left', options),
-	}
-
-	// We we don't have a usable edge because it's blocked, we can convert some of the terminals to
-	// points. Point terminals have less strict edge routing rules, but don't look as good
-	// generally. For example, the arrow might go through the shape instead of around.
+	// Treat a blocking shape as a point only as a fallback, since the route can then cross it.
 	const aIsUsable = hasUsableEdge(edgesA, aTerminal.side)
 	const bIsUsable = hasUsableEdge(edgesB, bTerminal.side)
-	let needsNewEdges = false
 	if (!aIsUsable || !bIsUsable) {
-		needsNewEdges = true
-		if (!aIsUsable) {
+		if (
+			!aIsUsable ||
+			bTerminal.bounds.containsPoint(aTerminal.target, options.expandElbowLegLength)
+		) {
 			bTerminal = convertTerminalToPoint(bTerminal)
 		}
-
-		if (!bIsUsable) {
+		if (
+			!bIsUsable ||
+			aTerminal.bounds.containsPoint(bTerminal.target, options.expandElbowLegLength)
+		) {
 			aTerminal = convertTerminalToPoint(aTerminal)
 		}
 
-		if (bTerminal.bounds.containsPoint(aTerminal.target, options.expandElbowLegLength)) {
-			bTerminal = convertTerminalToPoint(bTerminal)
-		}
-
-		if (aTerminal.bounds.containsPoint(bTerminal.target, options.expandElbowLegLength)) {
-			aTerminal = convertTerminalToPoint(aTerminal)
-		}
+		edgesA = getUsableEdges(aTerminal, bTerminal, options)
+		edgesB = getUsableEdges(bTerminal, aTerminal, options)
 	}
 
-	if (needsNewEdges) {
-		edgesA = {
-			top: getUsableEdge(aTerminal, bTerminal, 'top', options),
-			right: getUsableEdge(aTerminal, bTerminal, 'right', options),
-			bottom: getUsableEdge(aTerminal, bTerminal, 'bottom', options),
-			left: getUsableEdge(aTerminal, bTerminal, 'left', options),
-		}
+	const A = getTargetBox(aTerminal, edgesA, options)
+	const B = getTargetBox(bTerminal, edgesB, options)
+	const x = getAxisInfo(ElbowArrowAxes.x, A, B, options, swapOrder)
+	const y = getAxisInfo(ElbowArrowAxes.y, A, B, options, swapOrder)
 
-		edgesB = {
-			top: getUsableEdge(bTerminal, aTerminal, 'top', options),
-			right: getUsableEdge(bTerminal, aTerminal, 'right', options),
-			bottom: getUsableEdge(bTerminal, aTerminal, 'bottom', options),
-			left: getUsableEdge(bTerminal, aTerminal, 'left', options),
-		}
-	}
-
-	// We expand the bounds of the terminals so we can route arrows around them without the arrows
-	// being too close to the shapes. Always a separate Box from `bounds`: ElbowArrowWorkingInfo
-	// transforms `original` and `expanded` in place, so sharing one object would transform a point
-	// terminal twice (a no-op for flips, a 180° turn for rotations) and corrupt the route.
-	const expandedA = aTerminal.isPoint
-		? aTerminal.bounds.clone()
-		: aTerminal.bounds.clone().expandBy(options.expandElbowLegLength)
-	const expandedB = bTerminal.isPoint
-		? bTerminal.bounds.clone()
-		: bTerminal.bounds.clone().expandBy(options.expandElbowLegLength)
-
-	const common: ElbowArrowBox = {
-		original: Box.Common([aTerminal.bounds, bTerminal.bounds]),
-		expanded: Box.Common([expandedA, expandedB]),
-	}
-
-	// Calculate the gaps between the two terminals. If gap is positive, B is to the right of A. If
-	// it's negative, the opposite is true. If it's 0, there's no gap between the shapes in that
-	// dimension.
-	let gapX = bTerminal.bounds.minX - aTerminal.bounds.maxX
-	if (gapX < 0) {
-		gapX = aTerminal.bounds.minX - bTerminal.bounds.maxX
-		if (gapX < 0) {
-			gapX = 0
-		}
-		gapX = -gapX
-	}
-	let gapY = bTerminal.bounds.minY - aTerminal.bounds.maxY
-	if (gapY < 0) {
-		gapY = aTerminal.bounds.minY - bTerminal.bounds.maxY
-		if (gapY < 0) {
-			gapY = 0
-		}
-		gapY = -gapY
-	}
-
-	// The midpoint of the gap is a useful point to route arrows through, but the user can also drag
-	// it to choose a new midpoint. First, we calculate some constraints we'll need to keep in mind
-	// when figuring out the midpoint...
-	const aMinLength = aTerminal.minEndSegmentLength * 3
-	const bMinLength = bTerminal.minEndSegmentLength * 3
-	const minLegDistanceNeeded =
-		(aTerminal.isPoint ? aMinLength : options.minElbowLegLength) +
-		(bTerminal.isPoint ? bMinLength : options.minElbowLegLength)
-
-	// ...then, the possible range of the midpoint. This is also used when dragging the midpoint.
-	let mxRange: null | { a: number; b: number } = null
-	if (gapX > minLegDistanceNeeded) {
-		mxRange = {
-			a: aTerminal.isPoint ? aTerminal.bounds.maxX + aMinLength : expandedA.maxX,
-			b: bTerminal.isPoint ? bTerminal.bounds.minX - bMinLength : expandedB.minX,
-		}
-	} else if (gapX < -minLegDistanceNeeded) {
-		mxRange = {
-			a: aTerminal.isPoint ? aTerminal.bounds.minX - aMinLength : expandedA.minX,
-			b: bTerminal.isPoint ? bTerminal.bounds.maxX + bMinLength : expandedB.maxX,
-		}
-	}
-
-	let myRange: null | { a: number; b: number } = null
-	if (gapY > minLegDistanceNeeded) {
-		myRange = {
-			a: aTerminal.isPoint ? aTerminal.bounds.maxY + aMinLength : expandedA.maxY,
-			b: bTerminal.isPoint ? bTerminal.bounds.minY - bMinLength : expandedB.minY,
-		}
-	} else if (gapY < -minLegDistanceNeeded) {
-		myRange = {
-			a: aTerminal.isPoint ? aTerminal.bounds.minY - aMinLength : expandedA.minY,
-			b: bTerminal.isPoint ? bTerminal.bounds.maxY + bMinLength : expandedB.maxY,
-		}
-	}
-
-	// and finally we take the range and the midpoint prop and calculate the actual position of the
-	// midpoint. Note that the midpoint and midpoint range can be null if the gap is too small for a
-	// midpoint line.
-	const midpoint = swapOrder ? 1 - options.elbowMidpoint : options.elbowMidpoint
-	const mx = mxRange ? lerp(mxRange.a, mxRange.b, midpoint) : null
-	const my = myRange ? lerp(myRange.a, myRange.b, midpoint) : null
-
-	// The info without route is given to the route-finding functions to route between the two
-	// terminals.
 	const info: ElbowArrowInfoWithoutRoute = {
 		options,
 		swapOrder,
-		A: {
-			isPoint: aTerminal.isPoint,
-			target: aTerminal.target,
-			isExact: aTerminal.isExact,
-			arrowheadOffset: aTerminal.arrowheadOffset,
-			minEndSegmentLength: aTerminal.minEndSegmentLength,
-			original: aTerminal.bounds,
-			expanded: expandedA,
-			edges: edgesA,
-			geometry: aTerminal.geometry,
+		A,
+		B,
+		common: {
+			original: Box.Common([A.original, B.original]),
+			expanded: Box.Common([A.expanded, B.expanded]),
 		},
-		B: {
-			isPoint: bTerminal.isPoint,
-			target: bTerminal.target,
-			isExact: bTerminal.isExact,
-			arrowheadOffset: bTerminal.arrowheadOffset,
-			minEndSegmentLength: bTerminal.minEndSegmentLength,
-			original: bTerminal.bounds,
-			expanded: expandedB,
-			edges: edgesB,
-			geometry: bTerminal.geometry,
-		},
-		common,
-		gapX,
-		gapY,
-		midX: mx,
-		midY: my,
+		gapX: x.gap,
+		gapY: y.gap,
+		midX: x.midpoint,
+		midY: y.midpoint,
 	}
 
 	// We wrap the info in a working info object that lets us mutate and reset it as needed.
@@ -289,16 +156,76 @@ export function getElbowArrowInfo(
 	return {
 		...info,
 		route,
-		midXRange: mxRange
-			? swapOrder
-				? { lo: mxRange.b, hi: mxRange.a }
-				: { lo: mxRange.a, hi: mxRange.b }
-			: null,
-		midYRange: myRange
-			? swapOrder
-				? { lo: myRange.b, hi: myRange.a }
-				: { lo: myRange.a, hi: myRange.b }
-			: null,
+		midXRange: x.range,
+		midYRange: y.range,
+	}
+}
+
+function getUsableEdges(
+	terminal: ElbowArrowTerminal,
+	other: ElbowArrowTerminal,
+	options: ElbowArrowOptions
+): ElbowArrowBoxEdges {
+	return {
+		top: getUsableEdge(terminal, other, 'top', options),
+		right: getUsableEdge(terminal, other, 'right', options),
+		bottom: getUsableEdge(terminal, other, 'bottom', options),
+		left: getUsableEdge(terminal, other, 'left', options),
+	}
+}
+
+function getTargetBox(
+	terminal: ElbowArrowTerminal,
+	edges: ElbowArrowBoxEdges,
+	options: ElbowArrowOptions
+): ElbowArrowTargetBox {
+	// ElbowArrowWorkingInfo transforms both boxes in place. Sharing them would rotate a point twice.
+	const expanded = terminal.bounds.clone()
+	if (!terminal.isPoint) expanded.expandBy(options.expandElbowLegLength)
+
+	return {
+		isPoint: terminal.isPoint,
+		target: terminal.target,
+		isExact: terminal.isExact,
+		arrowheadOffset: terminal.arrowheadOffset,
+		minEndSegmentLength: terminal.minEndSegmentLength,
+		original: terminal.bounds,
+		expanded,
+		edges,
+		geometry: terminal.geometry,
+	}
+}
+
+function getAxisInfo(
+	{ loEdge, hiEdge }: ElbowArrowAxis,
+	A: ElbowArrowTargetBox,
+	B: ElbowArrowTargetBox,
+	options: ElbowArrowOptions,
+	swapOrder: boolean
+) {
+	// The gap is signed from A to B, and zero when the boxes overlap.
+	let gap = B.original[loEdge] - A.original[hiEdge]
+	if (gap < 0) gap = -Math.max(0, A.original[loEdge] - B.original[hiEdge])
+
+	const aMin = A.isPoint ? A.minEndSegmentLength * 3 : options.minElbowLegLength
+	const bMin = B.isPoint ? B.minEndSegmentLength * 3 : options.minElbowLegLength
+	const minGap = aMin + bMin
+	let a, b
+	if (gap > minGap) {
+		a = A.isPoint ? A.original[hiEdge] + aMin : A.expanded[hiEdge]
+		b = B.isPoint ? B.original[loEdge] - bMin : B.expanded[loEdge]
+	} else if (gap < -minGap) {
+		a = A.isPoint ? A.original[loEdge] - aMin : A.expanded[loEdge]
+		b = B.isPoint ? B.original[hiEdge] + bMin : B.expanded[hiEdge]
+	} else {
+		return { gap, midpoint: null, range: null }
+	}
+
+	// The handle range follows start to end, even when routing runs in reverse.
+	return {
+		gap,
+		midpoint: lerp(a, b, swapOrder ? 1 - options.elbowMidpoint : options.elbowMidpoint),
+		range: swapOrder ? { lo: b, hi: a } : { lo: a, hi: b },
 	}
 }
 

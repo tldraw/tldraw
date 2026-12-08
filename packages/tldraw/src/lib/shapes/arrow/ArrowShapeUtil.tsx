@@ -1,16 +1,13 @@
 /* eslint-disable react-hooks/rules-of-hooks */
 import {
-	Arc2d,
 	Box,
 	EMPTY_ARRAY,
-	Edge2d,
 	Editor,
 	Geometry2d,
 	Group2d,
 	IndexKey,
 	Mat,
 	PI2,
-	Polyline2d,
 	Rectangle2d,
 	SVGContainer,
 	ShapeUtil,
@@ -40,7 +37,6 @@ import {
 	lerp,
 	mapObjectMapValues,
 	maybeSnapToGrid,
-	structuredClone,
 	toDomPrecision,
 	toRichText,
 	track,
@@ -70,7 +66,11 @@ import { RichTextLabel, RichTextSVG } from '../shared/RichTextLabel'
 import { useEfficientZoomThreshold } from '../shared/useEfficientZoomThreshold'
 import { ArrowShapeOptions, type ArrowShapeUtilDisplayValues } from './arrow-types'
 import { getArrowheadPathForType } from './arrowheads'
-import { getArrowLabelDefaultPosition, getArrowLabelPosition } from './arrowLabel'
+import {
+	getArrowBodyGeometry,
+	getArrowLabelDefaultPosition,
+	getArrowLabelPosition,
+} from './arrowLabel'
 import { getArrowBodyPath, getArrowBodyPathBuilder } from './ArrowPath'
 import { updateArrowTargetState } from './arrowTargetState'
 import { ElbowArrowAxes } from './elbow/definitions'
@@ -273,43 +273,24 @@ export class ArrowShapeUtil extends ShapeUtil<TLArrowShape> {
 		const isEditing = isArrowEditing.get(this.editor, shape.id) ?? false
 		const info = getArrowInfo(this.editor, shape)!
 
-		const debugGeom: Geometry2d[] = []
-
-		const bodyGeom =
-			info.type === 'straight'
-				? new Edge2d({
-						start: Vec.From(info.start.point),
-						end: Vec.From(info.end.point),
-					})
-				: info.type === 'arc'
-					? new Arc2d({
-							center: Vec.Cast(info.handleArc.center),
-							start: Vec.Cast(info.start.point),
-							end: Vec.Cast(info.end.point),
-							sweepFlag: info.bodyArc.sweepFlag,
-							largeArcFlag: info.bodyArc.largeArcFlag,
-						})
-					: new Polyline2d({ points: info.route.points })
-
-		let labelGeom
+		const body = getArrowBodyGeometry(this.editor, shape)
+		const children: Geometry2d[] = [body]
 		if (info.isValid && (isEditing || !isEmptyRichText(shape.props.richText))) {
-			const labelPosition = getArrowLabelPosition(this.editor, shape, isEditing)
-			if (debugFlags.debugGeometry.get()) {
-				debugGeom.push(...labelPosition.debugGeom)
-			}
-			labelGeom = new Rectangle2d({
-				x: labelPosition.box.x,
-				y: labelPosition.box.y,
-				width: labelPosition.box.w,
-				height: labelPosition.box.h,
-				isFilled: true,
-				isLabel: true,
-			})
+			const { box, debugGeom } = getArrowLabelPosition(this.editor, shape, isEditing, body)
+			children.push(
+				new Rectangle2d({
+					x: box.x,
+					y: box.y,
+					width: box.w,
+					height: box.h,
+					isFilled: true,
+					isLabel: true,
+				})
+			)
+			if (debugFlags.debugGeometry.get()) children.push(...debugGeom)
 		}
 
-		return new Group2d({
-			children: [...(labelGeom ? [bodyGeom, labelGeom] : [bodyGeom]), ...debugGeom],
-		})
+		return new Group2d({ children })
 	}
 
 	override getHandles(shape: TLArrowShape): TLHandle[] {
@@ -711,102 +692,35 @@ export class ArrowShapeUtil extends ShapeUtil<TLArrowShape> {
 		const bindings = this._resizeInitialBindings.get(info.initialShape, () =>
 			getArrowBindings(this.editor, info.initialShape)
 		)
-		const terminals = getArrowTerminalsInArrowSpace(this.editor, shape, bindings)
 
-		const { start, end } = structuredClone<TLArrowShape['props']>(shape.props)
-		let { bend } = shape.props
-
-		// Rescale start handle if it's not bound to a shape
-		if (!bindings.start) {
-			start.x = terminals.start.x * scaleX
-			start.y = terminals.start.y * scaleY
+		const flipX = scaleX < 0
+		const flipY = scaleY < 0
+		const { start, end, bend } = shape.props
+		const props = { start, end, bend }
+		if (bend !== 0) {
+			props.bend *= Math.max(Math.abs(scaleX), Math.abs(scaleY))
+			if (flipX !== flipY) props.bend = -props.bend
 		}
 
-		// Rescale end handle if it's not bound to a shape
-		if (!bindings.end) {
-			end.x = terminals.end.x * scaleX
-			end.y = terminals.end.y * scaleY
-		}
-
-		// todo: we should only change the normalized anchor positions
-		// of the shape's handles if the bound shape is also being resized
-
-		const mx = Math.abs(scaleX)
-		const my = Math.abs(scaleY)
-
-		const startNormalizedAnchor = bindings?.start
-			? Vec.From(bindings.start.props.normalizedAnchor)
-			: null
-		const endNormalizedAnchor = bindings?.end ? Vec.From(bindings.end.props.normalizedAnchor) : null
-
-		if (scaleX < 0 && scaleY >= 0) {
-			if (bend !== 0) {
-				bend *= -1
-				bend *= Math.max(mx, my)
+		for (const terminal of [ArrowHandles.Start, ArrowHandles.End] as const) {
+			const binding = bindings[terminal]
+			if (!binding) {
+				const point = shape.props[terminal]
+				props[terminal] = { ...point, x: point.x * scaleX, y: point.y * scaleY }
+				continue
 			}
 
-			if (startNormalizedAnchor) {
-				startNormalizedAnchor.x = 1 - startNormalizedAnchor.x
-			}
-
-			if (endNormalizedAnchor) {
-				endNormalizedAnchor.x = 1 - endNormalizedAnchor.x
-			}
-		} else if (scaleX >= 0 && scaleY < 0) {
-			if (bend !== 0) {
-				bend *= -1
-				bend *= Math.max(mx, my)
-			}
-
-			if (startNormalizedAnchor) {
-				startNormalizedAnchor.y = 1 - startNormalizedAnchor.y
-			}
-
-			if (endNormalizedAnchor) {
-				endNormalizedAnchor.y = 1 - endNormalizedAnchor.y
-			}
-		} else if (scaleX >= 0 && scaleY >= 0) {
-			if (bend !== 0) {
-				bend *= Math.max(mx, my)
-			}
-		} else if (scaleX < 0 && scaleY < 0) {
-			if (bend !== 0) {
-				bend *= Math.max(mx, my)
-			}
-
-			if (startNormalizedAnchor) {
-				startNormalizedAnchor.x = 1 - startNormalizedAnchor.x
-				startNormalizedAnchor.y = 1 - startNormalizedAnchor.y
-			}
-
-			if (endNormalizedAnchor) {
-				endNormalizedAnchor.x = 1 - endNormalizedAnchor.x
-				endNormalizedAnchor.y = 1 - endNormalizedAnchor.y
-			}
-		}
-
-		if (bindings.start && startNormalizedAnchor) {
-			createOrUpdateArrowBinding(this.editor, shape, bindings.start.toId, {
-				...bindings.start.props,
-				normalizedAnchor: startNormalizedAnchor.toJson(),
-			})
-		}
-		if (bindings.end && endNormalizedAnchor) {
-			createOrUpdateArrowBinding(this.editor, shape, bindings.end.toId, {
-				...bindings.end.props,
-				normalizedAnchor: endNormalizedAnchor.toJson(),
+			// todo: only mirror the anchor if the bound shape is also being resized
+			const anchor = Vec.From(binding.props.normalizedAnchor)
+			if (flipX) anchor.x = 1 - anchor.x
+			if (flipY) anchor.y = 1 - anchor.y
+			createOrUpdateArrowBinding(this.editor, shape, binding.toId, {
+				...binding.props,
+				normalizedAnchor: anchor.toJson(),
 			})
 		}
 
-		const next = {
-			props: {
-				start,
-				end,
-				bend,
-			},
-		}
-
-		return next
+		return { props }
 	}
 
 	override onDoubleClickHandle(
