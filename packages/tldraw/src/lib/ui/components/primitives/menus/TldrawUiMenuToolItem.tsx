@@ -1,5 +1,4 @@
-import { useMaybeEditor, useValue } from '@tldraw/editor'
-import { isToolEnabled, useIsToolAvailable, useTools } from '../../../hooks/useTools'
+import { useIsToolAvailable, useIsToolEnabled, useTools } from '../../../hooks/useTools'
 import { TldrawUiMenuItem, TLUiMenuItemProps } from './TldrawUiMenuItem'
 
 /** @public */
@@ -11,13 +10,8 @@ export type TLUiMenuToolItemProps = {
 export function TldrawUiMenuToolItem({ toolId = '', ...rest }: TLUiMenuToolItemProps) {
 	const tools = useTools()
 	const tool = tools[toolId]
-	const editor = useMaybeEditor()
 	const isAvailable = useIsToolAvailable(tool)
-	const isEnabled = useValue(
-		'is tool enabled',
-		() => !tool || !editor || isToolEnabled(editor, tool),
-		[editor, tool]
-	)
+	const isEnabled = useIsToolEnabled(tool)
 	if (!tool || !isAvailable) return null
 	return <TldrawUiMenuItem {...tool} {...rest} disabled={rest.disabled || !isEnabled} />
 }
