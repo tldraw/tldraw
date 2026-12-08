@@ -8,10 +8,10 @@ import { renderTldrawComponentWithEditor } from '../testutils/renderTldrawCompon
 
 const button = (tool: string) => document.querySelector(`[data-testid="tools.${tool}"]`)
 
-function pressD() {
+function press(key: string) {
 	act(() => {
 		document.body.dispatchEvent(
-			new KeyboardEvent('keydown', { key: 'd', code: 'KeyD', bubbles: true })
+			new KeyboardEvent('keydown', { key, code: `Key${key.toUpperCase()}`, bubbles: true })
 		)
 	})
 }
@@ -31,18 +31,18 @@ describe('tool availability', () => {
 		)
 		expect(button('draw')).not.toBeNull()
 
-		pressD()
+		press('d')
 		expect(editor.getCurrentToolId()).toBe('draw')
 
 		act(() => drawAllowed.set(false))
 		expect([button('draw'), button('select')]).toEqual([null, expect.anything()])
 		expect(editor.getCurrentToolId()).toBe('select')
-		pressD()
+		press('d')
 		expect(editor.getCurrentToolId()).toBe('select')
 
 		act(() => drawAllowed.set(true))
 		expect(button('draw')).not.toBeNull()
-		pressD()
+		press('d')
 		expect(editor.getCurrentToolId()).toBe('draw')
 	})
 
@@ -59,7 +59,7 @@ describe('tool availability', () => {
 			expect.anything(),
 			expect.anything(),
 		])
-		pressD()
+		press('d')
 		expect(editor.getCurrentToolId()).toBe('select')
 	})
 
@@ -76,12 +76,12 @@ describe('tool availability', () => {
 			{ waitForPatterns: false }
 		)
 		const drawButton = () => button('draw') as HTMLButtonElement
-		pressD()
+		press('d')
 		expect([editor.getCurrentToolId(), drawButton().disabled]).toEqual(['draw', false])
 
 		act(() => drawAllowed.set(false))
 		expect([editor.getCurrentToolId(), drawButton().disabled]).toEqual(['select', true])
-		pressD()
+		press('d')
 		expect(editor.getCurrentToolId()).toBe('select')
 	})
 
@@ -144,7 +144,7 @@ describe('tool availability', () => {
 			(button('draw') as HTMLButtonElement).disabled,
 			(button('eraser') as HTMLButtonElement).disabled,
 		]).toEqual([true, true])
-		pressD()
+		press('d')
 		expect(editor.getCurrentToolId()).toBe('select')
 		// Reported once per tool and predicate, not on every render
 		expect(error.mock.calls.map((call) => call[0])).toEqual([
@@ -171,6 +171,39 @@ describe('tool availability', () => {
 		act(() => editor.setStyleForNextShapes(GeoShapeGeoStyle, 'ellipse'))
 		expect(editor.getCurrentToolId()).toBe('select')
 	})
+
+	it.each(['isAvailable', 'isEnabled'] as const)(
+		'ignores g while the last geo style has a tool whose %s returns false',
+		async (predicate) => {
+			const rectangleAllowed = atom('rectangle allowed', false)
+			const overrides: TLUiOverrides = {
+				tools(_editor, tools) {
+					tools.rectangle = { ...tools.rectangle, [predicate]: () => rectangleAllowed.get() }
+					return tools
+				},
+			}
+			const { editor } = await renderTldrawComponentWithEditor(
+				(onMount) => <Tldraw onMount={onMount} overrides={overrides} />,
+				{ waitForPatterns: false }
+			)
+			act(() => editor.setStyleForNextShapes(GeoShapeGeoStyle, 'rectangle'))
+			press('g')
+			expect(editor.getCurrentToolId()).toBe('select')
+
+			// The gate follows the last geo style, not every geo tool
+			act(() => editor.setStyleForNextShapes(GeoShapeGeoStyle, 'ellipse'))
+			press('g')
+			expect(editor.getCurrentToolId()).toBe('geo')
+
+			act(() => {
+				editor.setCurrentTool('select')
+				editor.setStyleForNextShapes(GeoShapeGeoStyle, 'rectangle')
+				rectangleAllowed.set(true)
+			})
+			press('g')
+			expect(editor.getCurrentToolId()).toBe('geo')
+		}
+	)
 
 	it('lets code select a disabled tool on purpose', async () => {
 		const overrides: TLUiOverrides = {
