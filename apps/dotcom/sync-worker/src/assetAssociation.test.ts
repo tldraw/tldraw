@@ -109,7 +109,12 @@ describe('collectAssetAssociationChanges', () => {
 	})
 
 	it('ignores non-asset records', () => {
-		const result = collect([{ typeName: 'shape', type: 'image', props: {} }])
+		const result = collect([
+			{
+				...imageAsset({ src: `${USER_CONTENT}/abc123-png`, fileId: 'other-file' }),
+				typeName: 'shape',
+			},
+		])
 		expect(result).toEqual({ assetsToReplace: [], assetsToMigrate: [] })
 	})
 })

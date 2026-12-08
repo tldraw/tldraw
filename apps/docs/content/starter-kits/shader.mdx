@@ -5,7 +5,7 @@ status: published
 author: tldraw
 date: 10/14/2024
 order: 8
-description: The Shader Starter Kit demonstrates how to integrate WebGL shaders with [tldraw](https://github.com/tldraw/tldraw). It creates dynamic backgrounds that respond to canvas interactions, and includes four complete examples and a reusable `WebGLManager` base class for building custom shader effects.
+description: The shader starter kit includes four WebGL backgrounds and a reusable WebGL manager. Try dragging a shape through the fluid simulation to see how canvas events drive the shader.
 embed: shader
 githubLink: https://github.com/tldraw/tldraw/tree/main/templates/shader
 keywords:
@@ -16,17 +16,17 @@ keywords:
   - renderer
 ---
 
-To build with a shader starter kit, run this command in your terminal:
+## Getting started
 
 ```bash
 npm create tldraw@latest -- --template shader
 ```
 
+In the project directory, run `npm install` and `npm run dev`. Open the local URL printed in your terminal.
+
 ---
 
 ## Use cases
-
-Use the shader starter kit to build:
 
 <StarterKitBento type="shader" />
 
@@ -36,7 +36,7 @@ Use the shader starter kit to build:
 
 ### WebGLManager lifecycle
 
-The reusable `WebGLManager` class ([`src/WebGLManager.ts`](https://github.com/tldraw/tldraw/tree/main/templates/shader/src/WebGLManager.ts)) creates and manages a WebGL2 context that is synchronized with the tldraw canvas. It owns the render loop and exposes lifecycle hooks—`onInitialize()`, `onUpdate()`, `onRender()`, and `onDispose()`. Each shader manager can focus on its effect-specific logic while sharing viewport coordination, resolution control, and animation timing. The Minimal, Rainbow, and Shadows examples extend this base class; the Fluid example uses a different architecture with its own simulation system.
+The Minimal, Rainbow, and Shadows examples extend [`WebGLManager`](https://github.com/tldraw/tldraw/blob/main/templates/shader/src/WebGLManager.ts). It creates a WebGL2 context, keeps the canvas sized to the viewport, and runs the render loop. Fluid runs its own simulation.
 
 ### Config panel system
 
@@ -44,11 +44,11 @@ The config panel components ([`src/config-panel/`](https://github.com/tldraw/tld
 
 ### Example gallery
 
-The template ships with four complete demos that follow the same pattern of manager, renderer, config panel, and GLSL files:
+Each demo includes a manager, a renderer, and a config panel.
 
-- **Fluid simulation** ([`src/fluid/`](https://github.com/tldraw/tldraw/tree/main/templates/shader/src/fluid/)) — Navier-Stokes-based flow, built on Pavel Dobryakov's WebGL fluid implementation, that turns shape and pointer movement into velocity splats. Includes an in-depth [guide](https://github.com/tldraw/tldraw/tree/main/templates/shader/src/fluid/fluid.md).
-- **Rainbow** ([`src/rainbow/`](https://github.com/tldraw/tldraw/tree/main/templates/shader/src/rainbow/)) — Gradient animation that demonstrates time-based uniforms and color cycling.
-- **Shadows** ([`src/shadow/`](https://github.com/tldraw/tldraw/tree/main/templates/shader/src/shadow/)) — Raymarched shadow effect using signed distance fields derived from canvas geometry.
+- **Fluid simulation** ([`src/fluid/`](https://github.com/tldraw/tldraw/tree/main/templates/shader/src/fluid/)) — Move a shape or drag the eraser to stir the fluid. The [guide](https://github.com/tldraw/tldraw/blob/main/templates/shader/src/fluid/fluid.md) explains how the kit adapts Pavel Dobryakov's WebGL fluid simulation.
+- **Rainbow** ([`src/rainbow/`](https://github.com/tldraw/tldraw/tree/main/templates/shader/src/rainbow/)) — Draws bands of color around shape outlines. Move the pointer across the bands to distort them.
+- **Shadows** ([`src/shadow/`](https://github.com/tldraw/tldraw/tree/main/templates/shader/src/shadow/)) — Uses the pointer as a light source. The shader checks whether a shape's outline blocks the light from reaching each pixel.
 - **Minimal** ([`src/minimal/`](https://github.com/tldraw/tldraw/tree/main/templates/shader/src/minimal/)) — Dark-mode-aware solid color shader that makes it easy to start your own effect, with a [step-by-step walkthrough](https://github.com/tldraw/tldraw/tree/main/templates/shader/src/minimal/minimal-example.md).
 
 Switch between demos from the example menu next to the style panel to see how different managers plug into the same infrastructure.
@@ -65,28 +65,28 @@ Copy the minimal shader to create a new effect:
 cp -r src/minimal src/my-shader
 ```
 
-Then update:
+The copy still uses the original file and class names. Rename them and update their imports as you adapt the effect.
 
-- `config.ts` — Define uniforms and UI controls for your shader.
-- `fragment.glsl` / `vertex.glsl` — Implement rendering logic.
-- `MyShaderManager.ts` — Extend `WebGLManager` and coordinate buffers, uniforms, and lifecycle hooks.
-- `MyRenderer.tsx` — Mount the manager from React and handle cleanup.
-- `MyConfigPanel.tsx` — Customize the controls exposed to users.
+- `config.ts` holds the settings. Give `STORAGE_KEY` a new value so your effect and the minimal example save their settings separately.
+- `fragment.glsl` and `vertex.glsl` contain the shader programs.
+- `MinimalShaderManager.ts` manages buffers and uniforms.
+- `MinimalRenderer.tsx` mounts and disposes of the manager.
+- `MinimalConfigPanel.tsx` renders the controls.
 
-Finally, register the new manager in [`src/App.tsx`](https://github.com/tldraw/tldraw/tree/main/templates/shader/src/App.tsx).
+Import your renderer and panel in [`src/App.tsx`](https://github.com/tldraw/tldraw/blob/main/templates/shader/src/App.tsx). Add an entry to `EXAMPLES` with a unique `value`, a menu `label`, and your `Renderer` and `ConfigPanel` components.
 
 ### Extend WebGLManager hooks
 
-Each manager can override lifecycle hooks to add render targets, resize behavior, or post-processing passes. Use `onInitialize()` to set up buffers, textures, and framebuffers; `onUpdate()` for per-frame uniform updates (such as time, resolution, or editor-driven state); and `onRender()` to issue draw calls. The base class also exposes helpers for handling pixel density and canvas resizes.
+Use `onInitialize()` to allocate buffers and textures. In `onUpdate()`, read the editor state you need for the next frame. Set uniforms and draw in `onRender()`. Release resources in `onDispose()`. The base class scales the canvas resolution by the `quality` setting.
 
 ### Integrate with tldraw data
 
 Every manager receives the live tldraw editor instance, which lets you:
 
 - Access shapes with `editor.getCurrentPageShapes()`.
-- Subscribe to document changes through `editor.store.listen()`.
+- Subscribe to document changes with `editor.store.listen(handler, { scope: 'document' })`.
 - Read the current camera via `editor.getCamera()`.
-- Convert coordinates with `editor.pageToViewport()`.
+- Convert a page point to viewport coordinates with `editor.pageToViewport(point)`.
 - Track pointer data from `editor.inputs.getCurrentScreenPoint()`.
 
 See [`src/fluid/FluidManager.ts`](https://github.com/tldraw/tldraw/tree/main/templates/shader/src/fluid/FluidManager.ts) for a full example of mixing editor state with GPU simulation.

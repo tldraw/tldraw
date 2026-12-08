@@ -2,7 +2,7 @@ import { expect, test } from '../fixtures/scenario-test'
 
 const ROOT_URL = 'http://localhost:3000'
 
-test.describe.configure({ mode: 'serial' })
+test.describe.configure({ mode: 'parallel' })
 
 test.describe('UI scenarios', () => {
 	test('file creation, inline rename, and file menu commands update the file list and active file', async ({

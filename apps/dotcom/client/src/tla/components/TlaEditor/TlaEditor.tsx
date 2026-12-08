@@ -2,8 +2,10 @@ import { captureException } from '@sentry/react'
 import { CommentTool, commentToolOverrides } from '@tldraw/commenting'
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import {
+	computed,
 	createDebugValue,
 	createSessionStateSnapshotSignal,
+	createTLCurrentUser,
 	debugFlags,
 	DefaultContextMenu,
 	DefaultContextMenuContent,
@@ -11,6 +13,7 @@ import {
 	DefaultDebugMenuContent,
 	defineMessages,
 	Editor,
+	getUserPreferences,
 	react,
 	throttle,
 	TLComponents,
@@ -45,22 +48,26 @@ import { markFirstLoad, reportFirstLoad } from '../../../utils/firstLoad'
 import { globalEditor } from '../../../utils/globalEditor'
 import { LOADS_DEBUG_FLAG } from '../../../utils/loadTracker'
 import { TldrawApp } from '../../app/TldrawApp'
-import { useMaybeApp } from '../../hooks/useAppState'
-import { useIsCommentingEnabled } from '../../hooks/useIsCommentingEnabled'
-import { ReadyWrapper, useSetIsReady } from '../../hooks/useIsReady'
+import { ReadyWrapper } from '../../hooks/ReadyWrapper'
+import { useIsAppLoading, useMaybeApp } from '../../hooks/useAppState'
+import { useIsCommentingEnabledForUser } from '../../hooks/useIsCommentingEnabledForUser'
+import { useSetIsReady } from '../../hooks/useIsReady'
 import { useNewRoomCreationTracking } from '../../hooks/useNewRoomCreationTracking'
 import { useShareLinkOpenTracking } from '../../hooks/useShareLinkOpenTracking'
+import { createCanvasOpsReceiver } from '../../utils/canvas-ops/receiver'
+import { getLocalSessionState } from '../../utils/local-session-state'
 import { maybeSlurp } from '../../utils/slurping'
 import { TlaAnonDotDevLink } from '../TlaAnonDotDevLink/TlaAnonDotDevLink'
 import {
-	TlaAddToCollectionMenuItem,
-	TlaCollectionsPanel,
-} from '../TlaCollections/TlaCollectionsPanel'
-import { CommentsOnCanvas, SignInToComment, useAnonCommentToolOverrides } from './CommentsOnCanvas'
-import { TlaEditorErrorFallback } from './editor-components/TlaEditorErrorFallback'
-import { TlaEditorMenuPanel } from './editor-components/TlaEditorMenuPanel'
-import { TlaEditorSharePanel } from './editor-components/TlaEditorSharePanel'
-import { TlaEditorTopPanel } from './editor-components/TlaEditorTopPanel'
+	TlaAnonAddToLibraryMenuItem,
+	TlaAnonLibrariesPanel,
+	TlaAnonLibrariesProvider,
+} from '../TlaLibraries/TlaAnonLibraries'
+import { TlaAddToLibraryMenuItem, TlaLibrariesPanel } from '../TlaLibraries/TlaLibrariesPanel'
+import { registerAgentBylineEditHandler } from './agentCommentEdits'
+import { CommentsOnCanvas, SignInToComment } from './CommentsOnCanvas'
+import { useFileEditorRef, useFileLoad, useFileSyncStore } from './fileSyncHostContext'
+import { McpClusterOverlayUtil, mcpClusterViewFlag } from './McpClusterOverlayUtil'
 import { SneakyCommentDeepLink } from './sneaky/SneakyCommentDeepLink'
 import { SneakyDarkModeSync } from './sneaky/SneakyDarkModeSync'
 import { SneakyDebugModeToast } from './sneaky/SneakyDebugModeToast'
@@ -68,9 +75,12 @@ import { SneakyTldrawFileDropHandler } from './sneaky/SneakyFileDropHandler'
 import { SneakyLargeFileHander } from './sneaky/SneakyLargeFileHandler'
 import { SneakySetDocumentTitle } from './sneaky/SneakySetDocumentTitle'
 import { SneakyToolSwitcher } from './sneaky/SneakyToolSwitcher'
+import { TlaPinContent, TlaThreadRow } from './TlaAgentCommentSurfaces'
+import { TlaCommentByline } from './TlaCommentByline'
 import { A11yAudit } from './TlaDebug'
+import { components } from './tlaEditorComponents'
 import { TlaEditorWrapper } from './TlaEditorWrapper'
-import { useFileLoad, useFileSyncStore } from './TlaFileSyncHost'
+import { useAnonCommentToolOverrides } from './useAnonCommentToolOverrides'
 import { useExtraDragIconOverrides } from './useExtraToolDragIcons'
 import { useFileEditorOverrides } from './useFileEditorOverrides'
 
@@ -81,33 +91,47 @@ const messages = defineMessages({
 	fileHistory: { defaultMessage: 'File history' },
 })
 
+// A signed-in user's board mounts before Zero has their preferences. With no `user`, the editor
+// falls back to this browser's signed-out preferences, whose language can differ from theirs, so
+// the toolbar flashed that language. Their last-shown locale stands in until the app loads.
+const appLoadingUser = createTLCurrentUser({
+	userPreferences: computed('app loading user preferences', () => {
+		const prefs = getUserPreferences()
+		return { ...prefs, locale: getLocalSessionState().locale ?? prefs.locale }
+	}),
+})
+
 // Composing needs a signed-in author and an editable canvas. Signed-out visitors on an
 // editable canvas get a sign-in prompt where the composers would be; view-only sessions
 // read threads without composers (the server rejects their writes in the authorizers).
 const tlaCommentTools = [
 	CommentTool.configure({
 		canComment: ({ editor, currentUserId }) => currentUserId !== null && !editor.getIsReadonly(),
-		components: { ComposerFallback: SignInToComment },
+		components: {
+			ComposerFallback: SignInToComment,
+			CommentByline: TlaCommentByline,
+			ThreadRow: TlaThreadRow,
+			PinContent: TlaPinContent,
+		},
 	}),
 ]
-
-/** @internal */
-export const components: TLComponents = {
-	ErrorFallback: TlaEditorErrorFallback,
-	MenuPanel: TlaEditorMenuPanel,
-	TopPanel: TlaEditorTopPanel,
-	SharePanel: TlaEditorSharePanel,
-	Dialogs: null,
-	Toasts: null,
-	// No loading screen on tla editors: the editor only mounts once it's ready,
-	// so a spinner would only flash before the content appears.
-	LoadingScreen: null,
-}
 
 interface TlaEditorProps {
 	fileSlug: string
 	isEmbed?: boolean
 	deepLinks?: boolean
+}
+
+function SneakyFileEditorRegistration() {
+	const editor = useEditor()
+	const editorRef = useFileEditorRef()
+	useEffect(() => {
+		editorRef.current = editor
+		return () => {
+			editorRef.current = null
+		}
+	}, [editor, editorRef])
+	return null
 }
 
 export function TlaEditor(props: TlaEditorProps) {
@@ -129,6 +153,7 @@ function TlaEditorInner({ fileSlug, deepLinks, isEmbed = false }: TlaEditorProps
 	markFirstLoad('editor-rendered')
 	const handleUiEvent = useHandleUiEvents()
 	const app = useMaybeApp()
+	const isAppLoading = useIsAppLoading()
 
 	const fileId = fileSlug
 
@@ -182,6 +207,7 @@ function TlaEditorInner({ fileSlug, deepLinks, isEmbed = false }: TlaEditorProps
 			const cleanupPerf = trackPerformance(editor)
 			;(window as any).app = app
 			;(window as any).editor = editor
+			;(window as any).canvasOpsReceiver = createCanvasOpsReceiver(editor)
 			// Register the editor globally
 			globalEditor.set(editor)
 
@@ -232,6 +258,7 @@ function TlaEditorInner({ fileSlug, deepLinks, isEmbed = false }: TlaEditorProps
 				editor.navigateToDeepLink()
 			}
 			const fileStateUpdater = new FileStateUpdater(app, fileId, editor)
+			const cleanupAgentBylineEdits = registerAgentBylineEditHandler(editor)
 
 			const abortController = new AbortController()
 			maybeSlurp({
@@ -278,6 +305,7 @@ function TlaEditorInner({ fileSlug, deepLinks, isEmbed = false }: TlaEditorProps
 			return () => {
 				cleanupPerf()
 				fileStateUpdater.dispose()
+				cleanupAgentBylineEdits()
 				abortController.abort()
 			}
 		},
@@ -339,7 +367,7 @@ function TlaEditorInner({ fileSlug, deepLinks, isEmbed = false }: TlaEditorProps
 	const overrides = useFileEditorOverrides({ fileSlug })
 	const extraDragIconOverrides = useExtraDragIconOverrides()
 	const anonCommentToolOverrides = useAnonCommentToolOverrides()
-	const commentingEnabled = useIsCommentingEnabled()
+	const commentingEnabled = useIsCommentingEnabledForUser()
 
 	const instanceComponents = useMemo((): TLComponents => {
 		return {
@@ -347,14 +375,16 @@ function TlaEditorInner({ fileSlug, deepLinks, isEmbed = false }: TlaEditorProps
 			DebugMenu: () => <CustomDebugMenu />,
 			ContextMenu: (props) => (
 				<DefaultContextMenu {...props}>
-					<TlaAddToCollectionMenuItem />
+					<TlaAddToLibraryMenuItem fileId={fileId} />
+					<TlaAnonAddToLibraryMenuItem />
 					<DefaultContextMenuContent />
 				</DefaultContextMenu>
 			),
 			InFrontOfTheCanvas: () => (
 				<>
 					{commentingEnabled && <CommentsOnCanvas fileId={fileId} />}
-					<TlaCollectionsPanel />
+					<TlaLibrariesPanel fileId={fileId} />
+					<TlaAnonLibrariesPanel />
 				</>
 			),
 		}
@@ -370,33 +400,37 @@ function TlaEditorInner({ fileSlug, deepLinks, isEmbed = false }: TlaEditorProps
 
 	return (
 		<TlaEditorWrapper>
-			<Tldraw
-				className="tla-editor"
-				store={store}
-				assetUrls={assetUrls}
-				shapeUtils={embedShapeUtils}
-				tools={commentingEnabled ? tlaCommentTools : undefined}
-				user={app?.tlUser}
-				onMount={handleMount}
-				onUiEvent={handleUiEvent}
-				components={instanceComponents}
-				options={{
-					actionShortcutsLocation: 'toolbar',
-					deepLinks: deepLinks ? true : undefined,
-				}}
-				overrides={editorOverrides}
-				getShapeVisibility={getShapeVisibility}
-			>
-				<ThemeUpdater />
-				<SneakyDarkModeSync />
-				<SneakyToolSwitcher />
-				<SneakyMermaidHandler />
-				{app && <SneakyTldrawFileDropHandler />}
-				<SneakyLargeFileHander />
-				<SneakyDebugModeToast />
-				{commentingEnabled && <SneakyCommentDeepLink />}
-				<TlaAnonDotDevLink />
-			</Tldraw>
+			<TlaAnonLibrariesProvider>
+				<Tldraw
+					className="tla-editor"
+					store={store}
+					assetUrls={assetUrls}
+					shapeUtils={embedShapeUtils}
+					overlayUtils={overlayUtils}
+					tools={commentingEnabled ? tlaCommentTools : undefined}
+					user={app?.tlUser ?? (isAppLoading ? appLoadingUser : undefined)}
+					onMount={handleMount}
+					onUiEvent={handleUiEvent}
+					components={instanceComponents}
+					options={{
+						actionShortcutsLocation: 'toolbar',
+						deepLinks: deepLinks ? true : undefined,
+					}}
+					overrides={editorOverrides}
+					getShapeVisibility={getShapeVisibility}
+				>
+					<ThemeUpdater />
+					<SneakyDarkModeSync />
+					<SneakyToolSwitcher />
+					<SneakyMermaidHandler />
+					{app && <SneakyTldrawFileDropHandler />}
+					<SneakyLargeFileHander />
+					<SneakyDebugModeToast />
+					<SneakyFileEditorRegistration />
+					{commentingEnabled && <SneakyCommentDeepLink />}
+					<TlaAnonDotDevLink />
+				</Tldraw>
+			</TlaAnonLibrariesProvider>
 		</TlaEditorWrapper>
 	)
 }
@@ -404,7 +438,10 @@ function TlaEditorInner({ fileSlug, deepLinks, isEmbed = false }: TlaEditorProps
 const DOTCOM_DEBUG_FLAGS = {
 	...debugFlags,
 	logLoads: createDebugValue(LOADS_DEBUG_FLAG, { defaults: { all: false } }),
+	mcpClusterView: mcpClusterViewFlag,
 }
+
+const overlayUtils = [McpClusterOverlayUtil]
 
 function CustomDebugMenu() {
 	const app = useMaybeApp()

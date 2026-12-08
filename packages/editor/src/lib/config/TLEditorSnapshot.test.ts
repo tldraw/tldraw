@@ -121,7 +121,7 @@ describe('loadSnapshot', () => {
 		expect(editor.getViewportScreenBounds()).toEqual(new Box(0, 0, 100, 100))
 	})
 
-	it('works with just the document bits (1)', () => {
+	it('preserves the current page when loading a raw document', () => {
 		const store = createTLStore({})
 		const editor = createEditor(store)
 
@@ -138,7 +138,7 @@ describe('loadSnapshot', () => {
 		expect(editor.getCurrentPageId()).toBe('page:page')
 	})
 
-	it('works with just the document bits (2)', () => {
+	it('preserves the current page when loading a wrapped document without a session', () => {
 		const store = createTLStore({})
 		const editor = createEditor(store)
 
@@ -175,7 +175,7 @@ describe('loadSnapshot', () => {
 		expect(editor.getCurrentPageId()).toBe('page:page2')
 	})
 
-	it('preserves session stuff if no session snapshot is provided', () => {
+	it('retains the camera for both document-only forms and restores it on a full load', () => {
 		const store = createTLStore({})
 		const editor = createEditor(store)
 
@@ -198,7 +198,7 @@ describe('loadSnapshot', () => {
 		expect(editor.getCamera()).toMatchObject({ x: 0, y: 0, z: 1 })
 	})
 
-	it('preserves session stuff if only a partial session snapshot is provided', () => {
+	it('restores the current page but keeps per-page cameras when pageStates is absent', () => {
 		const store = createTLStore({})
 		const editor = createEditor(store)
 		const page1Id = editor.getCurrentPageId()

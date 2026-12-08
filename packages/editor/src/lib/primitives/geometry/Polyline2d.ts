@@ -1,12 +1,11 @@
+import { linesIntersect } from '../intersect'
 import { pointInPolygon } from '../utils'
 import { Vec, VecLike } from '../Vec'
-import { Edge2d } from './Edge2d'
 import { Geometry2d, Geometry2dOptions } from './Geometry2d'
 
 /** @public */
 export class Polyline2d extends Geometry2d {
 	private _points: Vec[]
-	private _segments?: Edge2d[]
 
 	constructor(config: Omit<Geometry2dOptions, 'isFilled' | 'isClosed'> & { points: Vec[] }) {
 		super({ isClosed: false, isFilled: false, ...config })
@@ -18,79 +17,15 @@ export class Polyline2d extends Geometry2d {
 		}
 	}
 
-	// eslint-disable-next-line tldraw/no-setter-getter
-	protected get segments() {
-		if (!this._segments) {
-			this._segments = []
-			const { vertices } = this
-			for (let i = 0, n = vertices.length - 1; i < n; i++) {
-				const start = vertices[i]
-				const end = vertices[i + 1]
-				this._segments.push(new Edge2d({ start, end }))
-			}
-
-			if (this.isClosed) {
-				this._segments.push(new Edge2d({ start: vertices[vertices.length - 1], end: vertices[0] }))
-			}
-		}
-
-		return this._segments
-	}
-
-	override getLength() {
-		return this.segments.reduce((acc, segment) => acc + segment.length, 0)
-	}
-
 	getVertices() {
 		return this._points
 	}
 
-	nearestPoint(A: VecLike): Vec {
-		// Inlined: for each segment, Edge2d.nearestPoint(A) + Vec.Dist2(result, A), pick closest.
-		// Inlines the per-segment nearest-point math to avoid N Edge2d.nearestPoint Vec allocations;
-		// only allocates a single Vec at the end for the best result.
+	nearestPoint(point: VecLike): Vec {
 		const { vertices } = this
-		let bestX = vertices[0].x
-		let bestY = vertices[0].y
-		let bestDist2 = (A.x - bestX) * (A.x - bestX) + (A.y - bestY) * (A.y - bestY)
-
-		const limit = this.isClosed ? vertices.length : vertices.length - 1
-		for (let i = 0; i < limit; i++) {
-			const start = vertices[i]
-			const end = vertices[(i + 1) % vertices.length]
-			const dx = end.x - start.x
-			const dy = end.y - start.y
-			const len2 = dx * dx + dy * dy
-
-			let nx: number, ny: number
-			if (len2 === 0) {
-				nx = start.x
-				ny = start.y
-			} else {
-				const t = ((A.x - start.x) * dx + (A.y - start.y) * dy) / len2
-				if (t <= 0) {
-					nx = start.x
-					ny = start.y
-				} else if (t >= 1) {
-					nx = end.x
-					ny = end.y
-				} else {
-					nx = start.x + dx * t
-					ny = start.y + dy * t
-				}
-			}
-
-			const ex = A.x - nx
-			const ey = A.y - ny
-			const d2 = ex * ex + ey * ey
-			if (d2 < bestDist2) {
-				bestX = nx
-				bestY = ny
-				bestDist2 = d2
-			}
-		}
-
-		return new Vec(bestX, bestY)
+		const nearest = new Vec(vertices[0].x, vertices[0].y)
+		distanceToPolyline(this, point, nearest)
+		return nearest
 	}
 
 	override hitTestPoint(point: VecLike, margin = 0, hitInside = false): boolean {
@@ -98,24 +33,35 @@ export class Polyline2d extends Geometry2d {
 	}
 
 	override distanceToPoint(point: VecLike, hitInside = false): number {
-		const { segments } = this
-		let minDist = Infinity
-		for (let i = 0; i < segments.length; i++) {
-			const d = segments[i].distanceToPoint(point)
-			if (d < minDist) minDist = d
-		}
+		let distance = distanceToPolyline(this, point)
+		if (Number.isNaN(distance)) distance = Infinity
 		if (this.isClosed && (this.isFilled || hitInside) && pointInPolygon(point, this.vertices)) {
-			return -minDist
+			return -distance
 		}
-		return minDist
+		return distance
 	}
 
 	hitTestLineSegment(A: VecLike, B: VecLike, distance = 0): boolean {
-		const { segments } = this
-		for (let i = 0, n = segments.length; i < n; i++) {
-			if (segments[i].hitTestLineSegment(A, B, distance)) {
+		const { vertices, isClosed } = this
+		const limit = isClosed ? vertices.length : vertices.length - 1
+		if (limit <= 0) return false
+
+		// A point query measures distance to the outline, even inside a filled polygon.
+		// A line query tests crossings and the distance of each vertex to AB (#10556).
+		if (Vec.Equals(A, B)) return distanceToPolyline(this, A) <= distance
+
+		let startDistance = Vec.DistanceToLineSegment(A, B, vertices[0])
+		for (let i = 0; i < limit; i++) {
+			const end = i + 1 < vertices.length ? vertices[i + 1] : vertices[0]
+			const endDistance = Vec.DistanceToLineSegment(A, B, end)
+			if (linesIntersect(A, B, vertices[i], end)) {
+				if (distance >= 0) return true
+			} else if (!Number.isFinite(startDistance) && !Number.isFinite(endDistance)) {
+				throw Error('nearest point not found')
+			} else if (startDistance <= distance || endDistance <= distance) {
 				return true
 			}
+			startDistance = endDistance
 		}
 		return false
 	}
@@ -128,4 +74,42 @@ export class Polyline2d extends Geometry2d {
 			return `${acc} L ${vertex.x} ${vertex.y}`
 		}, '')
 	}
+}
+
+// When supplied, nearest is both the initial candidate and the output. Polylines keep
+// their first vertex on a tie, while Béziers choose the first projected point.
+export function distanceToPolyline(line: Polyline2d, point: VecLike, nearest?: Vec) {
+	const { vertices, isClosed } = line
+	// An invalid projection must miss even when the hit margin is Infinity.
+	let bestDist2 = nearest ? Vec.Dist2(point, nearest) : NaN
+	const limit = isClosed ? vertices.length : vertices.length - 1
+	for (let i = 0; i < limit; i++) {
+		const start = vertices[i]
+		const end = i + 1 < vertices.length ? vertices[i + 1] : vertices[0]
+		const dx = end.x - start.x
+		const dy = end.y - start.y
+		const len2 = dx * dx + dy * dy
+		const t = len2 === 0 ? 0 : ((point.x - start.x) * dx + (point.y - start.y) * dy) / len2
+
+		// Reconstructing an endpoint as start + delta can round an exact hit into a miss.
+		let x: number, y: number
+		if (t <= 0) {
+			x = start.x
+			y = start.y
+		} else if (t >= 1) {
+			x = end.x
+			y = end.y
+		} else {
+			x = start.x + dx * t
+			y = start.y + dy * t
+		}
+		const ex = point.x - x
+		const ey = point.y - y
+		const dist2 = ex * ex + ey * ey
+		if (dist2 < bestDist2 || (!nearest && Number.isNaN(bestDist2))) {
+			bestDist2 = dist2
+			nearest?.set(x, y)
+		}
+	}
+	return Math.sqrt(bestDist2)
 }

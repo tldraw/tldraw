@@ -62,6 +62,8 @@ describe('onDragFromToolbarToCreateShape', () => {
 				}),
 		})
 
+		editor.expectToBeIn('select.translating')
+		expect(editor.getCurrentPageShapes()).toMatchObject([{ type: 'draw' }])
 		expect(editor.getCurrentToolId()).toBe('select')
 	})
 })

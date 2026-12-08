@@ -16,8 +16,12 @@ beforeEach(() => {
 })
 
 describe('resizeToBounds', () => {
-	it('does nothing when no shapes are provided', () => {
+	it('leaves shapes and history untouched for an empty resize', () => {
+		const before = editor.getCurrentPageShapes()
+		const undos = editor.getHistory().getNumUndos()
 		editor.resizeToBounds([], { x: 0, y: 0, w: 500, h: 500 })
+		expect(editor.getCurrentPageShapes()).toEqual(before)
+		expect(editor.getHistory().getNumUndos()).toBe(undos)
 	})
 
 	it('resizes shapes to fill the target bounds', () => {
@@ -140,7 +144,7 @@ describe('resizeToBounds', () => {
 		expect(combined.h).toBeCloseTo(600)
 	})
 
-	it('includes arrow-bound shapes in the same cluster', () => {
+	it('resizes only the requested box and preserves both arrow bindings', () => {
 		editor.selectAll()
 		editor.deleteShapes(editor.getSelectedShapeIds())
 
@@ -179,67 +183,74 @@ describe('resizeToBounds', () => {
 				},
 			])
 
-		// Resize just box1 — arrow should pull box2 into the same cluster
 		editor.resizeToBounds([box1], new Box(0, 0, 600, 600))
 
-		// The arrow-bound cluster should be resized together
-		const bounds1 = editor.getShapePageBounds(box1)!
-		const bounds2 = editor.getShapePageBounds(box2)!
-		const combined = Box.Common([bounds1, bounds2])!
-
-		expect(combined.w).toBeGreaterThan(300)
-		expect(combined.h).toBeGreaterThan(300)
+		expect(editor.getShapePageBounds(box1)).toCloselyMatchObject({ x: 0, y: 0, w: 600, h: 600 })
+		expect(editor.getShapePageBounds(box2)).toCloselyMatchObject({ x: 200, y: 200, w: 100, h: 100 })
+		expect(
+			editor
+				.getBindingsFromShape(arrow1, 'arrow')
+				.map((b) => b.toId)
+				.sort()
+		).toEqual([box1, box2].sort())
 	})
 
-	it('resizes arrow-bound clusters to the correct target bounds', () => {
-		editor.selectAll()
-		editor.deleteShapes(editor.getSelectedShapeIds())
+	it.each([false, true])(
+		'resizes both bound boxes to the target bounds (include arrow = %s)',
+		(includeArrow) => {
+			editor.selectAll()
+			editor.deleteShapes(editor.getSelectedShapeIds())
 
-		const box1 = createShapeId('box1')
-		const box2 = createShapeId('box2')
-		const arrow1 = createShapeId('arrow1')
+			const box1 = createShapeId('box1')
+			const box2 = createShapeId('box2')
+			const arrow1 = createShapeId('arrow1')
 
-		editor
-			.createShapes([
-				{ id: box1, type: 'geo', x: 0, y: 0, props: { w: 100, h: 100 } },
-				{ id: box2, type: 'geo', x: 200, y: 200, props: { w: 100, h: 100 } },
-				{ id: arrow1, type: 'arrow', x: 100, y: 100 },
-			])
-			.createBindings([
-				{
-					fromId: arrow1,
-					toId: box1,
-					type: 'arrow',
-					props: {
-						terminal: 'start',
-						normalizedAnchor: { x: 0.5, y: 0.5 },
-						isExact: false,
-						isPrecise: false,
+			editor
+				.createShapes([
+					{ id: box1, type: 'geo', x: 0, y: 0, props: { w: 100, h: 100 } },
+					{ id: box2, type: 'geo', x: 200, y: 200, props: { w: 100, h: 100 } },
+					{ id: arrow1, type: 'arrow', x: 100, y: 100 },
+				])
+				.createBindings([
+					{
+						fromId: arrow1,
+						toId: box1,
+						type: 'arrow',
+						props: {
+							terminal: 'start',
+							normalizedAnchor: { x: 0.5, y: 0.5 },
+							isExact: false,
+							isPrecise: false,
+						},
 					},
-				},
-				{
-					fromId: arrow1,
-					toId: box2,
-					type: 'arrow',
-					props: {
-						terminal: 'end',
-						normalizedAnchor: { x: 0.5, y: 0.5 },
-						isExact: false,
-						isPrecise: false,
+					{
+						fromId: arrow1,
+						toId: box2,
+						type: 'arrow',
+						props: {
+							terminal: 'end',
+							normalizedAnchor: { x: 0.5, y: 0.5 },
+							isExact: false,
+							isPrecise: false,
+						},
 					},
-				},
-			])
+				])
 
-		// Provide both shapes — they should form one cluster with the arrow
-		editor.resizeToBounds([box1, box2], new Box(0, 0, 600, 600))
+			editor.resizeToBounds(
+				includeArrow ? [box1, box2, arrow1] : [box1, box2],
+				new Box(0, 0, 600, 600)
+			)
 
-		const bounds1 = editor.getShapePageBounds(box1)!
-		const bounds2 = editor.getShapePageBounds(box2)!
-		const combined = Box.Common([bounds1, bounds2])!
+			const bounds1 = editor.getShapePageBounds(box1)!
+			const bounds2 = editor.getShapePageBounds(box2)!
+			const combined = Box.Common([bounds1, bounds2])!
 
-		expect(combined.x).toBeCloseTo(0)
-		expect(combined.y).toBeCloseTo(0)
-		expect(combined.w).toBeCloseTo(600)
-		expect(combined.h).toBeCloseTo(600)
-	})
+			expect(bounds1).toCloselyMatchObject({ x: 0, y: 0, w: 200, h: 200 })
+			expect(bounds2).toCloselyMatchObject({ x: 400, y: 400, w: 200, h: 200 })
+			expect(combined.x).toBeCloseTo(0)
+			expect(combined.y).toBeCloseTo(0)
+			expect(combined.w).toBeCloseTo(600)
+			expect(combined.h).toBeCloseTo(600)
+		}
+	)
 })

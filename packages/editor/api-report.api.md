@@ -600,8 +600,6 @@ export class CubicBezier2d extends Polyline2d {
         start: Vec;
     });
     // (undocumented)
-    distanceToPoint(point: VecLike, _hitInside?: boolean): number;
-    // (undocumented)
     static GetAtT(segment: CubicBezier2d, t: number): Vec;
     // (undocumented)
     getLength(_filters?: Geometry2dFilters, precision?: number): number;
@@ -610,7 +608,7 @@ export class CubicBezier2d extends Polyline2d {
     // (undocumented)
     getVertices(): Vec[];
     // (undocumented)
-    nearestPoint(A: VecLike): Vec;
+    nearestPoint(point: VecLike): Vec;
 }
 
 // @public (undocumented)
@@ -792,8 +790,8 @@ export const defaultTldrawOptions: {
     readonly spacebarPanning: true;
     readonly temporaryAssetPreviewLifetimeMs: 180000;
     readonly text: {};
-    readonly textShadowLod: 0.35;
     readonly tooltipDelayMs: 700;
+    readonly trustedLinkProtocols: readonly ["http:", "https:", "mailto:", "claude:", "codex:", "cursor:", "discord:", "figma:", "jetbrains:", "linear:", "notion:", "obsidian:", "slack:", "spotify:", "vscode:", "windsurf:", "zed:"];
     readonly uiCoarseDragDistanceSquared: 625;
     readonly uiDragDistanceSquared: 16;
     readonly zoomToFitPadding: 128;
@@ -815,6 +813,7 @@ export const defaultUserPreferences: Readonly<{
     isZoomDirectionInverted: false;
     locale: "ar" | "bn" | "ca" | "cs" | "da" | "de" | "el" | "en" | "es" | "fa" | "fi" | "fr" | "gl" | "gu-in" | "he" | "hi-in" | "hr" | "hu" | "id" | "it" | "ja" | "km-kh" | "kn" | "ko-kr" | "ml" | "mr" | "ms" | "ne" | "nl" | "no" | "pa" | "pl" | "pt-br" | "pt-pt" | "ro" | "ru" | "sl" | "so" | "sv" | "ta" | "te" | "th" | "tl" | "tr" | "uk" | "ur" | "vi" | "zh-cn" | "zh-tw";
     name: "";
+    showTooltips: true;
 }>;
 
 // @public (undocumented)
@@ -1372,6 +1371,8 @@ export class Editor extends EventEmitter<TLEventMap> {
     getPage(page: TLPage | TLPageId): TLPage | undefined;
     getPages(): TLPage[];
     getPageShapeIds(page: TLPage | TLPageId): Set<TLShapeId>;
+    // @internal
+    getPageShapeOrder(): ReadonlyMap<TLShapeId, number>;
     getPageStates(): TLInstancePageState[];
     getPath(): string;
     getPointInParentSpace(shape: TLShape | TLShapeId, point: VecLike): Vec;
@@ -1412,6 +1413,8 @@ export class Editor extends EventEmitter<TLEventMap> {
         hitInside?: boolean;
         margin?: number;
     }): TLShape[];
+    // @internal
+    getShapesInReadingOrder(shapes: TLShape[]): TLShape[];
     getShapesPageBounds(shapeIds: TLShapeId[]): Box | null;
     // @internal (undocumented)
     getShapesRotatedPageBounds(shapeIds: TLShapeId[]): Box | undefined;
@@ -1432,11 +1435,21 @@ export class Editor extends EventEmitter<TLEventMap> {
     // (undocumented)
     getSnapshot(): TLEditorSnapshot;
     getSortedChildIdsForParent(parent: TLPage | TLParentId | TLShape): TLShapeId[];
+    // @internal
+    getSortedShapesInBounds(bounds: Box, opts?: {
+        renderingOnly?: boolean;
+    }): readonly TLShape[];
     getStateDescendant<T extends StateNode>(path: string): T | undefined;
     getStyleForNextShape<T>(style: StyleProp<T>): T;
     getSvgElement(shapes: TLShape[] | TLShapeId[], opts?: TLSvgExportOptions): Promise<{
         height: number;
         svg: SVGSVGElement;
+        trimPadding: number;
+        width: number;
+    } | undefined>;
+    getSvgJsx(shapes: TLShape[] | TLShapeId[], opts?: TLSvgJsxOptions): Promise<{
+        height: number;
+        jsx: ReactElement;
         trimPadding: number;
         width: number;
     } | undefined>;
@@ -2154,6 +2167,8 @@ export class GroupShapeUtil extends ShapeUtil<TLGroupShape> {
     // (undocumented)
     getIndicatorPath(shape: TLGroupShape): Path2D;
     // (undocumented)
+    getShapeName(): string;
+    // (undocumented)
     hideSelectionBoundsFg(shape: TLGroupShape): boolean;
     // (undocumented)
     static migrations: TLPropsMigrations;
@@ -2451,7 +2466,7 @@ export function kickoutOccludedShapes(editor: Editor, shapeIds: TLShapeId[], opt
 export const LICENSE_TIMEOUT = 5000;
 
 // @internal
-export type LicenseFeatureName = 'collaboration' | 'commenting';
+export type LicenseFeatureName = 'collaboration' | 'commenting' | 'libraries';
 
 // @internal (undocumented)
 export type LicenseFromKeyResult = InvalidLicenseKeyResult | ValidLicenseKeyResult;
@@ -2856,8 +2871,6 @@ export class Polyline2d extends Geometry2d {
     // (undocumented)
     distanceToPoint(point: VecLike, hitInside?: boolean): number;
     // (undocumented)
-    getLength(): number;
-    // (undocumented)
     getSvgPathData(): string;
     // (undocumented)
     getVertices(): Vec[];
@@ -2866,9 +2879,7 @@ export class Polyline2d extends Geometry2d {
     // (undocumented)
     hitTestPoint(point: VecLike, margin?: number, hitInside?: boolean): boolean;
     // (undocumented)
-    nearestPoint(A: VecLike): Vec;
-    // (undocumented)
-    protected get segments(): Edge2d[];
+    nearestPoint(point: VecLike): Vec;
 }
 
 // @public (undocumented)
@@ -3396,6 +3407,13 @@ export interface SvgExportContext {
     readonly scale: number;
     waitUntil(promise: Promise<void>): void;
 }
+
+// @public
+export function SvgExportContextProvider({ context, editor, children, }: {
+    children: ReactNode;
+    context: SvgExportContext;
+    editor: Editor;
+}): JSX.Element;
 
 // @public (undocumented)
 export interface SvgExportDef {
@@ -3953,9 +3971,8 @@ export interface TldrawOptions {
     readonly temporaryAssetPreviewLifetimeMs: number;
     readonly text: TLTextOptions;
     // (undocumented)
-    readonly textShadowLod: number;
-    // (undocumented)
     readonly tooltipDelayMs: number;
+    readonly trustedLinkProtocols: readonly string[];
     // (undocumented)
     readonly uiCoarseDragDistanceSquared: number;
     // (undocumented)
@@ -4159,6 +4176,10 @@ export type TLEventInfo = TLCancelEventInfo | TLClickEventInfo | TLCompleteEvent
 export interface TLEventMap {
     // (undocumented)
     'before-event': [TLEventInfo];
+    // (undocumented)
+    'confirm-open-link': [{
+        url: string;
+    }];
     // (undocumented)
     'created-shapes': [TLRecord[]];
     // (undocumented)
@@ -4770,6 +4791,12 @@ export interface TLShapeOperationPerfEvent {
 }
 
 // @public
+export interface TLShapeSvgParts {
+    background?: ReactNode;
+    foreground?: ReactNode;
+}
+
+// @public
 export interface TLShapeUtilCanBeLaidOutOpts {
     shapes?: TLShape[];
     type?: 'align' | 'distribute' | 'flip' | 'pack' | 'resize_to_bounds' | 'stack' | 'stretch';
@@ -4907,6 +4934,12 @@ export interface TLSvgExportOptions {
     pixelRatio?: number;
     preserveAspectRatio?: React.SVGAttributes<SVGSVGElement>['preserveAspectRatio'];
     scale?: number;
+}
+
+// @public
+export interface TLSvgJsxOptions extends TLSvgExportOptions {
+    renderShape?(shape: TLShape, context: SvgExportContext): Awaitable<TLShapeSvgParts | undefined>;
+    resolveAssetUrl?(assetId: TLAssetId, width: number): Promise<null | string>;
 }
 
 // @public (undocumented)
@@ -5055,6 +5088,8 @@ export interface TLUserPreferences {
     locale?: null | string;
     // (undocumented)
     name?: null | string;
+    // (undocumented)
+    showTooltips?: boolean | null;
 }
 
 // @public (undocumented)
@@ -5253,6 +5288,8 @@ export class UserPreferencesManager {
     getName(): string;
     getRecordId(): TLUserId;
     // (undocumented)
+    getShowTooltips(): boolean;
+    // (undocumented)
     getUserPreferences(): {
         animationSpeed: number;
         areKeyboardShortcutsEnabled: boolean;
@@ -5268,6 +5305,7 @@ export class UserPreferencesManager {
         isZoomDirectionInverted: boolean;
         locale: string;
         name: string;
+        showTooltips: boolean;
     };
     // (undocumented)
     systemColorScheme: Atom<"dark" | "light", unknown>;
@@ -5335,6 +5373,8 @@ export interface ValidLicenseKeyResult {
     isEvaluationLicenseExpired: boolean;
     // (undocumented)
     isInternalLicense: boolean;
+    // (undocumented)
+    isLibrariesEnabled: boolean;
     // (undocumented)
     isLicensedWithWatermark: boolean;
     // (undocumented)

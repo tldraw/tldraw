@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ArraySet } from '../ArraySet'
 import { atom } from '../Atom'
+import { GLOBAL_START_EPOCH } from '../constants'
 import { reactor } from '../EffectScheduler'
 import { attach, detach, equals, haveParentsChanged, singleton } from '../helpers'
 import { Child } from '../types'
@@ -10,7 +11,7 @@ import { Child } from '../types'
 
 const makeChild = (): Child => ({
 	parents: [],
-	parentEpochs: [],
+	parentEpochs: GLOBAL_START_EPOCH,
 	parentSet: new ArraySet(),
 	name: 'test-child',
 	lastTraversedEpoch: 0,
@@ -30,7 +31,7 @@ describe('helpers', () => {
 
 			const child = makeChild()
 			child.parents.push(parentAtom)
-			child.parentEpochs.push(oldEpoch)
+			child.parentEpochs = oldEpoch
 
 			// Change the parent, which should update its epoch
 			parentAtom.set(2)
@@ -44,7 +45,7 @@ describe('helpers', () => {
 
 			const child = makeChild()
 			child.parents.push(parent1, parent2)
-			child.parentEpochs.push(parent1.lastChangedEpoch, parent2.lastChangedEpoch)
+			child.parentEpochs = [parent1.lastChangedEpoch, parent2.lastChangedEpoch]
 
 			// Change only the second parent
 			parent2.set(3)
@@ -86,6 +87,7 @@ describe('helpers', () => {
 			const obj = { a: 1 }
 			expect(equals(obj, obj)).toBe(true)
 			expect(equals(1, 1)).toBe(true)
+			expect(equals(0, -0)).toBe(true)
 			expect(equals(NaN, NaN)).toBe(true)
 		})
 

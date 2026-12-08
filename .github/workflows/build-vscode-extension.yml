@@ -17,26 +17,23 @@ permissions:
 
 jobs:
   check:
-    name: 'Check for relevant changes'
-    runs-on: ubuntu-latest
-    outputs:
-      relevant: ${{ steps.includes.outputs.match == 'true' }}
-    steps:
-      - name: Check out code
-        uses: actions/checkout@v6
-
-      - name: Check for changes to relevant paths
-        uses: dorny/paths-filter@v3
-        id: includes
-        with:
-          # The extension bundles packages/* from source, so SDK changes can break it too.
-          filters: |
-            match:
-              - 'apps/vscode/**'
-              - 'packages/**'
-              - '.github/workflows/build-vscode-extension.yml'
-              - '.github/actions/**'
-              - 'pnpm-lock.yaml'
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    uses: ./.github/workflows/ci-changes.yml
+    with:
+      workflow: build-vscode-extension.yml
+      job: Build VS Code extension
+      # The extension bundles packages/* from source, so SDK changes can break it too.
+      filters: |
+        match:
+          - 'apps/vscode/**'
+          - 'packages/**'
+          - '.github/workflows/build-vscode-extension.yml'
+          - '.github/workflows/ci-changes.yml'
+          - '.github/actions/**'
+          - 'pnpm-lock.yaml'
 
   build:
     name: 'Build VS Code extension'
@@ -46,7 +43,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Check out code
+      - name: Check out ${{ github.ref }} at ${{ github.sha }}
         uses: actions/checkout@v6
 
       - uses: ./.github/actions/setup

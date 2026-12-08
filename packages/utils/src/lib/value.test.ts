@@ -77,17 +77,13 @@ describe('value utilities', () => {
 			expect(copy instanceof Date).toBe(true)
 		})
 
-		it('should handle circular references if native structuredClone is available', () => {
-			if (isNativeStructuredClone) {
-				const obj: any = { a: 1 }
-				obj.self = obj
-
-				const copy = structuredClone(obj)
-
-				expect(copy.a).toBe(1)
-				expect(copy.self).toBe(copy)
-				expect(copy).not.toBe(obj)
-			}
+		it.runIf(isNativeStructuredClone)('preserves a cycle on the copy', () => {
+			const obj: { a: number; self?: unknown } = { a: 1 }
+			obj.self = obj
+			const copy = structuredClone(obj)
+			expect(copy).not.toBe(obj)
+			expect(copy.a).toBe(1)
+			expect(copy.self).toBe(copy)
 		})
 	})
 

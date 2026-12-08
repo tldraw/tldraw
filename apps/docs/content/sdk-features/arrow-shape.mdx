@@ -87,7 +87,7 @@ editor.createBinding({
 })
 ```
 
-An arrow can have up to two bindings, one with `terminal: 'start'` and one with `terminal: 'end'`. Use [getArrowBindings](?) to read an arrow's current bindings. See [Bindings](/sdk-features/bindings) for how bindings work in general, and the [create arrow example](https://github.com/tldraw/tldraw/tree/main/apps/examples/src/examples/editor-api/create-arrow) for a complete implementation.
+Create at most one binding per terminal, one for `'start'` and one for `'end'`. Use [getArrowBindings](?) to read an arrow's current bindings. See [Bindings](/sdk-features/bindings) for how bindings work in general, and the [create arrow example](https://github.com/tldraw/tldraw/tree/main/apps/examples/src/examples/editor-api/create-arrow) for a complete implementation.
 
 ### Precise and exact bindings
 
@@ -99,7 +99,9 @@ Three binding props control where the arrow attaches. See [TLArrowBindingProps](
 | `isPrecise`        | When `true`, the arrow points at the `normalizedAnchor` position. When `false`, it points at the shape's center                                           |
 | `isExact`          | When `true`, the arrowhead travels all the way to the anchor point, entering the shape. When `false`, the arrow stops at the edge of the shape's geometry |
 
-When drawing with the arrow tool, users get imprecise center bindings by default. Hovering over a spot inside a shape for a moment, pausing while dragging a terminal, or holding Alt switches to a precise binding at that spot. The `hoverPreciseTimeout` and `pointingPreciseTimeout` options control the delays, and holding Ctrl skips binding entirely (`shouldIgnoreTargets`).
+Drag quickly onto a closed shape and the arrow aims at its center. Move slowly onto the shape, hover over it, or pause while dragging a terminal to aim at a specific point. The `hoverPreciseTimeout` and `pointingPreciseTimeout` options control the delays.
+
+By default, holding Alt makes the binding both precise and exact (`shouldBeExact`). Holding Ctrl skips binding entirely (`shouldIgnoreTargets`).
 
 ## Routing: arc and elbow
 
@@ -107,7 +109,7 @@ The `kind` prop selects between the two routing modes. It's a style prop, so use
 
 Arc arrows (`kind: 'arc'`, the default) draw a straight line or a circular arc between their terminals. The `bend` prop is the perpendicular distance from the straight line to the arc's midpoint: `0` draws a straight line, positive and negative values curve to either side. Users adjust the bend by dragging the arrow's middle handle.
 
-Elbow arrows (`kind: 'elbow'`) route with right-angled segments, like connectors in a flowchart. The `elbowMidPoint` prop (0–1) positions the middle segment between the two ends. The binding's `snap` prop records what the terminal snapped to when drawn: `'center'`, `'edge'`, `'edge-point'`, or `'none'`. The edge values are only produced for elbow arrows, which use them when routing.
+Elbow arrows (`kind: 'elbow'`) route with right-angled segments, like connectors in a flowchart. The `elbowMidPoint` prop (0–1) positions the middle segment between the two ends. The binding's `snap` prop records what the terminal snapped to when drawn: `'center'`, `'edge'`, `'edge-point'`, or `'none'`. Only elbow arrows snap to an `'edge-point'`. Arc arrows can also snap to an `'edge'` on an open shape, like a line.
 
 ## Arrowheads
 

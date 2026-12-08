@@ -11,7 +11,7 @@ afterEach(() => {
 	editor?.dispose()
 })
 
-it("When changing the style of a geo shape, if the text label is empty, don't measure it", () => {
+it('changing size leaves the bounds of an empty-label geo unchanged', () => {
 	const id = createShapeId()
 
 	editor.createShapes([
@@ -66,5 +66,7 @@ it('When changing the style of a geo shape, if the text label has text, measure 
 		},
 	])
 
-	expect(editor.getShapeGeometry(id).bounds).not.toMatchObject(boundsBefore)
+	const after = editor.getShapeGeometry(id).bounds
+	expect(after.h).toBeGreaterThan(boundsBefore.h)
+	expect(after.w).toBeGreaterThanOrEqual(boundsBefore.w)
 })

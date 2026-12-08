@@ -11,6 +11,8 @@ describe('§5 optional and nullable', () => {
 
 	it('[NO1] the .nullable() method behaves like T.nullable', () => {
 		expect(T.string.nullable().validate(null)).toBe(null)
+		expect(() => T.string.nullable().validate(undefined)).toThrow()
+		expect(() => T.string.nullable().validate(42)).toThrow()
 		expect(T.string.nullable().validate('hello')).toBe('hello')
 	})
 
@@ -23,6 +25,8 @@ describe('§5 optional and nullable', () => {
 
 	it('[NO2] the .optional() method behaves like T.optional', () => {
 		expect(T.string.optional().validate(undefined)).toBe(undefined)
+		expect(() => T.string.optional().validate(null)).toThrow()
+		expect(() => T.string.optional().validate(42)).toThrow()
 		expect(T.string.optional().validate('hello')).toBe('hello')
 	})
 
@@ -39,6 +43,21 @@ describe('§5 optional and nullable', () => {
 	})
 
 	it('[NO3] a null/undefined known-good value forces a full inner validate', () => {
+		const paths: string[] = []
+		const inner = new T.Validator(
+			(value) => {
+				paths.push('full')
+				return T.string.validate(value)
+			},
+			(_prev, value) => {
+				paths.push('incremental')
+				return T.string.validate(value)
+			}
+		)
+		inner.optional().validateUsingKnownGoodVersion(undefined, 'a')
+		inner.nullable().validateUsingKnownGoodVersion(null, 'a')
+		inner.optional().validateUsingKnownGoodVersion('a', 'b')
+		expect(paths).toEqual(['full', 'full', 'incremental'])
 		expect(T.string.optional().validateUsingKnownGoodVersion(undefined, 'a')).toBe('a')
 		expect(() => T.string.optional().validateUsingKnownGoodVersion(undefined, 5)).toThrow(
 			'Expected string, got a number'

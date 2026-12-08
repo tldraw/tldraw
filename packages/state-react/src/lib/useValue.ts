@@ -103,6 +103,9 @@ export function useValue() {
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, deps)
 
+	// Reading a lazy computed can advance its epoch. Taking the snapshot first
+	// makes React see that same value as a change and render it twice.
+	const value = $val.__unsafe__getWithoutCapture()
 	useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
-	return $val.__unsafe__getWithoutCapture()
+	return value
 }

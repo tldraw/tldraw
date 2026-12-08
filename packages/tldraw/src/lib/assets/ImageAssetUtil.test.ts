@@ -53,17 +53,23 @@ describe('ImageAssetUtil', () => {
 		})
 
 		it('should pass doc to MediaHelpers.getImageSize for iframe compatibility', async () => {
-			const getImageSizeSpy = vi
-				.spyOn(MediaHelpers, 'getImageSize')
-				.mockResolvedValue({ w: 100, h: 200, pixelRatio: 1 })
-			vi.spyOn(MediaHelpers, 'isAnimated').mockResolvedValue(false)
+			const doc = document.implementation.createHTMLDocument('other frame')
+			const containerDocument = vi.spyOn(editor, 'getContainerDocument').mockReturnValue(doc)
+			try {
+				const getImageSizeSpy = vi
+					.spyOn(MediaHelpers, 'getImageSize')
+					.mockResolvedValue({ w: 100, h: 200, pixelRatio: 1 })
+				vi.spyOn(MediaHelpers, 'isAnimated').mockResolvedValue(false)
 
-			const file = new File(['test'], 'test.png', { type: 'image/png' })
-			const assetId = AssetRecordType.createId('test')
-			const util = editor.getAssetUtil('image') as ImageAssetUtil
-			await util.getAssetFromFile(file, assetId)
+				const file = new File(['test'], 'test.png', { type: 'image/png' })
+				const assetId = AssetRecordType.createId('test')
+				const util = editor.getAssetUtil('image') as ImageAssetUtil
+				await util.getAssetFromFile(file, assetId)
 
-			expect(getImageSizeSpy).toHaveBeenCalledWith(file, expect.any(Document))
+				expect(getImageSizeSpy).toHaveBeenCalledWith(file, doc)
+			} finally {
+				containerDocument.mockRestore()
+			}
 		})
 
 		it('should set correct asset properties from file', async () => {

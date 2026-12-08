@@ -119,7 +119,7 @@ describe('ImmutableMap (IM)', () => {
 			])
 		)
 
-		expect(new Set(map.keys())).toEqual(new Set(['a', 'b', 'c']))
+		expect([...map.keys()].sort()).toEqual(['a', 'b', 'c'])
 		expect([...map.values()].sort()).toEqual([1, 2, 3])
 		expect(Array.from(map)).toEqual(entries)
 	})

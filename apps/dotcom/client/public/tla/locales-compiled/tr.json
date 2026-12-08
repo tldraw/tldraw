@@ -30,7 +30,7 @@
     },
     {
       "type": 0,
-      "value": " adresinden gelen dosyalar için destek üzerinde çalışıyoruz."
+      "value": " dosyaları için destek üzerinde çalışıyoruz."
     }
   ],
   "043973ec1f": [
@@ -62,7 +62,7 @@
     },
     {
       "type": 0,
-      "value": " sizden bahsetti."
+      "value": " sizden bahsetti"
     }
   ],
   "05f43078e9": [
@@ -97,16 +97,12 @@
   ],
   "093ac7483a": [
     {
-      "type": 0,
-      "value": "Henüz "
-    },
-    {
       "type": 1,
       "value": "extension"
     },
     {
       "type": 0,
-      "value": " dosyaları açılamıyor."
+      "value": " dosyaları henüz açılamıyor"
     }
   ],
   "0a91f7fa87": [
@@ -139,10 +135,16 @@
       "value": "Geri bildirim gönder"
     }
   ],
+  "0e4a10d921": [
+    {
+      "type": 0,
+      "value": "Tüm bildirimleri okundu olarak işaretle"
+    }
+  ],
   "1063e38cb5": [
     {
       "type": 0,
-      "value": "Kaldırmak"
+      "value": "Çıkar"
     }
   ],
   "10fb1df194": [
@@ -160,7 +162,13 @@
   "12a6766ba1": [
     {
       "type": 0,
-      "value": "Dosyayı sabitle"
+      "value": "Dosyanın sabitlemesini kaldır"
+    }
+  ],
+  "13cad4c2e8": [
+    {
+      "type": 0,
+      "value": "Bu çalışma alanı en yüksek kitaplık sayısına ulaştı. Yenilerini oluşturmadan önce eski kitaplıkları silin."
     }
   ],
   "13ddd375ad": [
@@ -175,10 +183,28 @@
       "value": "Bildirim seçenekleri"
     }
   ],
+  "15bf4fead9": [
+    {
+      "type": 0,
+      "value": "Çalışma alanını değiştir"
+    }
+  ],
   "181b90f889": [
     {
       "type": 0,
       "value": "Dosya oluştur"
+    }
+  ],
+  "1914dedd04": [
+    {
+      "type": 0,
+      "value": "Benim tarafımdan oluşturuldu"
+    }
+  ],
+  "1a7222b4e5": [
+    {
+      "type": 0,
+      "value": "Taşı"
     }
   ],
   "1da2e8106b": [
@@ -197,6 +223,12 @@
     {
       "type": 0,
       "value": "Bir çalışma alanının en az bir sahibi olmalıdır. Önce başka birini sahip yapın."
+    }
+  ],
+  "20746febc9": [
+    {
+      "type": 0,
+      "value": "Koleksiyonum"
     }
   ],
   "21f66c9c00": [
@@ -218,7 +250,7 @@
     },
     {
       "type": 0,
-      "value": "'e katılmaya davet edildiniz. Devam etmek için ücretsiz bir hesap oluşturun."
+      "value": " çalışma alanına katılmaya davet edildiniz. Devam etmek için ücretsiz bir hesap oluşturun."
     }
   ],
   "250ddea65c": [
@@ -227,26 +259,26 @@
       "value": "tldraw hakkında"
     }
   ],
-  "2755e3ab39": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "author"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
+  "26111f65cc": [
     {
       "type": 0,
-      "value": " panonuza yorum yaptı."
+      "value": "Bu kitaplık en yüksek öğe sayısına ulaştı. Yenilerini eklemeden önce eski öğeleri silin."
     }
   ],
   "28b2464e1f": [
     {
       "type": 0,
-      "value": "Geri bildirim gönderilemedi."
+      "value": "Geri bildirim gönderilemedi"
+    }
+  ],
+  "2944edaa8d": [
+    {
+      "type": 1,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " adına"
     }
   ],
   "299cb00a7a": [
@@ -258,13 +290,13 @@
   "2a1167f869": [
     {
       "type": 0,
-      "value": "Çalışma alanınıza hoş geldiniz."
+      "value": "Çalışma alanınıza hoş geldiniz"
     }
   ],
   "2a37324bb4": [
     {
       "type": 0,
-      "value": "Aramak..."
+      "value": "Ara..."
     }
   ],
   "2d3cdcfdd4": [
@@ -291,6 +323,16 @@
       "value": "Davet bağlantısını yeniden oluştur"
     }
   ],
+  "2f42560ef5": [
+    {
+      "type": 1,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " (sen)"
+    }
+  ],
   "31246941ad": [
     {
       "type": 0,
@@ -300,7 +342,7 @@
   "31418ce4ad": [
     {
       "type": 0,
-      "value": "i18n: Vurgu Eksik"
+      "value": "i18n: Eksik çevirileri vurgula"
     }
   ],
   "324a0f3182": [
@@ -309,10 +351,22 @@
       "value": "tldraw'a geri dön"
     }
   ],
+  "32811caa8c": [
+    {
+      "type": 0,
+      "value": "Dosyayı çoğalt"
+    }
+  ],
   "335defdafe": [
     {
       "type": 0,
       "value": "Lütfen sayfayı yenilemeyi deneyin."
+    }
+  ],
+  "34082694d2": [
+    {
+      "type": 0,
+      "value": "Dosya adı"
     }
   ],
   "344a7f427f": [
@@ -333,6 +387,12 @@
       "value": "Üyeyi kaldır"
     }
   ],
+  "398f51738e": [
+    {
+      "type": 0,
+      "value": "Bu daveti kabul etmek için giriş yapın."
+    }
+  ],
   "3bc7d6ea2f": [
     {
       "type": 0,
@@ -348,7 +408,7 @@
   "3c5e891bff": [
     {
       "type": 0,
-      "value": "Sabitlendi"
+      "value": "Sabitlenenler"
     }
   ],
   "3d0238bf16": [
@@ -369,10 +429,22 @@
       "value": "Renk teması"
     }
   ],
+  "4236087d6b": [
+    {
+      "type": 0,
+      "value": "Kütüphane menüsü"
+    }
+  ],
   "42e53c47c1": [
     {
       "type": 0,
       "value": "Erişim isteğinde bulunmak için sahibiyle iletişime geçin."
+    }
+  ],
+  "42ff290cc4": [
+    {
+      "type": 0,
+      "value": "Eylemler…"
     }
   ],
   "44db318ee5": [
@@ -400,7 +472,13 @@
   "46137245cd": [
     {
       "type": 0,
-      "value": "Tldraw'ı geliştirmemize yardımcı olduğunuz için teşekkürler!"
+      "value": "tldraw'ı geliştirmemize yardımcı olduğunuz için teşekkürler!"
+    }
+  ],
+  "4630b65bb2": [
+    {
+      "type": 0,
+      "value": "Dosyayı taşı"
     }
   ],
   "46de2de6bb": [
@@ -418,13 +496,57 @@
   "47f493a590": [
     {
       "type": 0,
-      "value": "Pin dosyası"
+      "value": "Dosyayı sabitle"
+    }
+  ],
+  "4970317944": [
+    {
+      "type": 0,
+      "value": "Nesne"
+    }
+  ],
+  "49800157c1": [
+    {
+      "type": 0,
+      "value": "Düzenlendi "
+    },
+    {
+      "type": 1,
+      "value": "time"
     }
   ],
   "49ee308734": [
     {
       "type": 0,
       "value": "İsim"
+    }
+  ],
+  "4a8165368a": [
+    {
+      "type": 0,
+      "value": "Yayınlanan bağlantıyı kopyala"
+    }
+  ],
+  "4a95fa0c08": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "author"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " yorum yaptı"
+    }
+  ],
+  "4c4a28e97a": [
+    {
+      "type": 0,
+      "value": "Bu dosya"
     }
   ],
   "4d0d3ddec9": [
@@ -437,6 +559,12 @@
     {
       "type": 0,
       "value": "Tekrar yükle"
+    }
+  ],
+  "4ef134d6f6": [
+    {
+      "type": 0,
+      "value": "Çalışma alanı kitaplığı yok"
     }
   ],
   "5097d89907": [
@@ -461,6 +589,18 @@
     {
       "type": 0,
       "value": "Sayfa menüsü"
+    }
+  ],
+  "517f5f3544": [
+    {
+      "type": 0,
+      "value": "Henüz burada dosya yok."
+    }
+  ],
+  "536b51486d": [
+    {
+      "type": 0,
+      "value": "İhracat…"
     }
   ],
   "53770fd374": [
@@ -515,16 +655,28 @@
       "value": "Bir çalışma alanı oluşturun"
     }
   ],
+  "5653ebed2e": [
+    {
+      "type": 0,
+      "value": "Dosyaya git"
+    }
+  ],
   "5677e381d2": [
     {
       "type": 0,
-      "value": "Tldraw'ı daha iyi hale getirmek için analiz çerezleri kullanıyoruz."
+      "value": "tldraw'ı daha iyi hale getirmek için analiz çerezleri kullanıyoruz."
     }
   ],
   "56c34c6410": [
     {
       "type": 0,
       "value": "Gizlilik Politikası"
+    }
+  ],
+  "56cabd57d5": [
+    {
+      "type": 0,
+      "value": "Arşivlenmiş dosyalar burada görünecektir."
     }
   ],
   "5a95a425f7": [
@@ -545,26 +697,10 @@
       "value": "Çalışma alanım"
     }
   ],
-  "5bffeebf03": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "author"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " yorumunuza yanıt verdi."
-    }
-  ],
   "5d04a002ea": [
     {
       "type": 0,
-      "value": "Bağlantı kurulamadı."
+      "value": "Bağlanılamıyor"
     }
   ],
   "5d26ae7550": [
@@ -603,33 +739,10 @@
       "value": "Daha sonra"
     }
   ],
-  "61fb03fd7b": [
+  "623cddd380": [
     {
-      "offset": 0,
-      "options": {
-        "one": {
-          "value": [
-            {
-              "type": 0,
-              "value": "Birisi yorumunuza yanıt verdi."
-            }
-          ]
-        },
-        "other": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " Kişi yorumunuza tepki verdi"
-            }
-          ]
-        }
-      },
-      "pluralType": "cardinal",
-      "type": 6,
-      "value": "count"
+      "type": 0,
+      "value": "Son Haberler"
     }
   ],
   "625fd29749": [
@@ -641,7 +754,7 @@
   "639bae9ac6": [
     {
       "type": 0,
-      "value": "Sen"
+      "value": "siz"
     }
   ],
   "63a6a88c06": [
@@ -662,10 +775,80 @@
       "value": "tldraw'ın yeni bir sürümü mevcut. Devam etmek için lütfen sayfayı yeniden yükleyin."
     }
   ],
+  "67ed6ddb7d": [
+    {
+      "type": 0,
+      "value": "Düzenlendi"
+    }
+  ],
   "681e10aecb": [
     {
       "type": 0,
       "value": "Yeni dosya"
+    }
+  ],
+  "68240daa8f": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "a"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": ", "
+    },
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "b"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " ve "
+    },
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " kişi daha"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " kişi daha"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": " tepki verdi"
     }
   ],
   "6832ac5936": [
@@ -680,10 +863,55 @@
       "value": "Çalışma alanını sil"
     }
   ],
+  "697c59072d": [
+    {
+      "type": 0,
+      "value": "Kaydetmek için giriş yapın"
+    }
+  ],
+  "69ce6a28fb": [
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "Biri tepki verdi"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " kişi tepki verdi"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    }
+  ],
   "6a26f54883": [
     {
       "type": 0,
       "value": "Yardım"
+    }
+  ],
+  "6b71e0ebcb": [
+    {
+      "type": 0,
+      "value": "/ "
+    },
+    {
+      "type": 1,
+      "value": "name"
     }
   ],
   "6dc0836c1b": [
@@ -696,6 +924,12 @@
     {
       "type": 0,
       "value": "İçeriği manuel olarak içe aktarmak için şu adımları izleyin:"
+    }
+  ],
+  "6ea5359e01": [
+    {
+      "type": 0,
+      "value": "Tuval"
     }
   ],
   "70a6facb9d": [
@@ -722,10 +956,16 @@
       "value": "Lütfen sayfayı tekrar yükleyin"
     }
   ],
+  "747ee44424": [
+    {
+      "type": 0,
+      "value": "İçeriği .tldr dosyası olarak kaydedin: sol üst menüden 'Bir kopyasını kaydet' seçeneğini seçin."
+    }
+  ],
   "74ff4bad28": [
     {
       "type": 0,
-      "value": "Dosya bulunamadı."
+      "value": "Dosya bulunamadı"
     }
   ],
   "752b79f137": [
@@ -764,6 +1004,12 @@
       "value": "Lütfen yeniden yükleyin"
     }
   ],
+  "76ec4e4ed9": [
+    {
+      "type": 0,
+      "value": "Dosya bağlantısını kopyala"
+    }
+  ],
   "777f9e90cf": [
     {
       "type": 0,
@@ -773,7 +1019,13 @@
   "7827371d1a": [
     {
       "type": 0,
-      "value": "Bu anonim tldraw çok oyunculu dosyası artık salt okunur. Düzenlemeye devam etmek için lütfen oturum açın ve dosyayı dosyalarınıza kopyalayın."
+      "value": "Bu anonim çok kullanıcılı tldraw dosyası artık salt okunur. Düzenlemeye devam etmek için lütfen oturum açın ve dosyayı kendi dosyalarınıza kopyalayın."
+    }
+  ],
+  "7897a855d3": [
+    {
+      "type": 0,
+      "value": "Henüz kütüphane yok."
     }
   ],
   "78e9815992": [
@@ -786,6 +1038,12 @@
     {
       "type": 0,
       "value": "GitHub'da bir sorun bildirin"
+    }
+  ],
+  "797c5be9a7": [
+    {
+      "type": 0,
+      "value": "· Şu anda bu forumda"
     }
   ],
   "7a1920d611": [
@@ -809,13 +1067,25 @@
   "7c0747a5df": [
     {
       "type": 0,
-      "value": "tldraw'ı açın"
+      "value": "tldraw'ı aç"
+    }
+  ],
+  "7c10d4771a": [
+    {
+      "type": 0,
+      "value": "Profil ayarlarını düzenlemek için giriş yapın."
     }
   ],
   "7cb5f8b4a5": [
     {
       "type": 0,
       "value": "Unut"
+    }
+  ],
+  "7d69b3cb4c": [
+    {
+      "type": 0,
+      "value": "Arşivlendi"
     }
   ],
   "7daeced9ff": [
@@ -833,7 +1103,7 @@
   "801ab24683": [
     {
       "type": 0,
-      "value": "İndirmek"
+      "value": "İndir"
     }
   ],
   "8030793ce3": [
@@ -916,16 +1186,72 @@
       "value": "Dosyayı yeniden adlandır"
     }
   ],
+  "8718bcf921": [
+    {
+      "type": 0,
+      "value": "Başlıksız çalışma alanı"
+    }
+  ],
   "87fdb09de6": [
     {
       "type": 0,
       "value": "Zaten bu çalışma alanının bir üyesisiniz."
     }
   ],
+  "887479cb61": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "author"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " ve "
+    },
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " kişi daha"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " kişi daha"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": " tepki verdi"
+    }
+  ],
   "88bf6ab42c": [
     {
       "type": 0,
-      "value": "Bu davet bağlantısının süresi doldu."
+      "value": "Bu davet bağlantısının süresi doldu"
     }
   ],
   "8c2d3d730c": [
@@ -934,10 +1260,22 @@
       "value": "Doğrulama kodu için e-postanızı kontrol edin."
     }
   ],
+  "8cf04a9734": [
+    {
+      "type": 0,
+      "value": "Ev"
+    }
+  ],
   "8eb2c00e96": [
     {
       "type": 0,
       "value": "Sizinle paylaşıldı"
+    }
+  ],
+  "8f7f4c1ce7": [
+    {
+      "type": 0,
+      "value": "Hakkında"
     }
   ],
   "8ff3d0a705": [
@@ -974,6 +1312,18 @@
       "value": " öğesini silmek istediğinizden emin misiniz? Bu işlem geri alınamaz."
     }
   ],
+  "91f3a2c0e4": [
+    {
+      "type": 0,
+      "value": "Dosyalar"
+    }
+  ],
+  "930390d222": [
+    {
+      "type": 0,
+      "value": "Davet bağlantısı kopyalandı"
+    }
+  ],
   "95aacd4d4a": [
     {
       "type": 0,
@@ -992,10 +1342,32 @@
       "value": "Bu ay"
     }
   ],
+  "9643c97d49": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "author"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " tepki verdi"
+    }
+  ],
   "985a4b720f": [
     {
       "type": 0,
       "value": "Kullanım Şartları"
+    }
+  ],
+  "987453f3dd": [
+    {
+      "type": 0,
+      "value": "MCP sunucusunu deneyin"
     }
   ],
   "9914a0ce04": [
@@ -1008,6 +1380,12 @@
     {
       "type": 0,
       "value": "Arama sonuçlarını temizle"
+    }
+  ],
+  "9ac3b80777": [
+    {
+      "type": 0,
+      "value": "Kaydedilmemiş dosya"
     }
   ],
   "9b33f5c63c": [
@@ -1042,6 +1420,38 @@
       "value": "Çevrimdışı görünüyorsunuz. Bağlantınızı kontrol edin ve tekrar deneyin."
     }
   ],
+  "9c48785253": [
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " öğe"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " öğe"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    }
+  ],
   "9ccb565b86": [
     {
       "type": 0,
@@ -1054,6 +1464,56 @@
       "value": "Bu dosyayı yayınla"
     }
   ],
+  "9d102330ee": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "name"
+        }
+      ],
+      "type": 8,
+      "value": "strong"
+    },
+    {
+      "type": 0,
+      "value": " ve içindeki "
+    },
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " öğe"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " öğe"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": " silinsin mi?"
+    }
+  ],
   "9e076f5885": [
     {
       "type": 0,
@@ -1063,7 +1523,7 @@
   "9e93c98d88": [
     {
       "type": 0,
-      "value": "Vazgeçmek"
+      "value": "Reddet"
     }
   ],
   "a078644c42": [
@@ -1079,7 +1539,7 @@
     },
     {
       "type": 0,
-      "value": "'e katılmaya davet edildiniz."
+      "value": " çalışma alanına katılmaya davet edildiniz."
     }
   ],
   "a0a19d5145": [
@@ -1114,16 +1574,10 @@
       "value": "count"
     }
   ],
-  "a0da245992": [
-    {
-      "type": 0,
-      "value": "İçeriği .tldr dosyası olarak dışa aktarın: Sol üst menüden 'İndir'i seçin."
-    }
-  ],
   "a104439641": [
     {
       "type": 0,
-      "value": "Doldurma"
+      "value": "Kenar boşluğu"
     }
   ],
   "a18366b217": [
@@ -1156,16 +1610,22 @@
       "value": "Çerez politikası"
     }
   ],
+  "a4bef6414b": [
+    {
+      "type": 0,
+      "value": "Yorumlar kenar çubuğunu aç/kapat"
+    }
+  ],
   "a4d3b161ce": [
     {
       "type": 0,
-      "value": "Göndermek"
+      "value": "Gönder"
     }
   ],
   "a52945dbe2": [
     {
       "type": 0,
-      "value": "Ayrılmak"
+      "value": "Ayrıl"
     }
   ],
   "a6cc403d56": [
@@ -1186,6 +1646,12 @@
       "value": "Dosya büyüyor"
     }
   ],
+  "a8c92ffd87": [
+    {
+      "type": 0,
+      "value": "Kitaplığı sil"
+    }
+  ],
   "a9ded1e5ce": [
     {
       "type": 0,
@@ -1195,7 +1661,7 @@
   "aac449eef6": [
     {
       "type": 0,
-      "value": "Çalışma alanı oluşturun"
+      "value": "Çalışma alanı oluştur"
     }
   ],
   "aaec8f7cde": [
@@ -1208,6 +1674,18 @@
     {
       "type": 0,
       "value": "Dosya sınırına ulaşıldı"
+    }
+  ],
+  "ac863f346e": [
+    {
+      "type": 0,
+      "value": "Uygulama"
+    }
+  ],
+  "aeb428554a": [
+    {
+      "type": 0,
+      "value": "Kütüphaneler"
     }
   ],
   "af3dc88931": [
@@ -1262,16 +1740,28 @@
       "value": "Dosya dolu"
     }
   ],
+  "b3205c1e45": [
+    {
+      "type": 0,
+      "value": "Bildirim panelini aç"
+    }
+  ],
   "b357b524e7": [
     {
       "type": 0,
       "value": "E-posta adresi"
     }
   ],
+  "b3d7c37eb8": [
+    {
+      "type": 0,
+      "value": "Izgara görünümü"
+    }
+  ],
   "b48becc771": [
     {
       "type": 0,
-      "value": "Davetiyeleri etkinleştirin"
+      "value": "Davetleri etkinleştir"
     }
   ],
   "b6d4223e60": [
@@ -1283,13 +1773,13 @@
   "b6f4a2ec63": [
     {
       "type": 0,
-      "value": "Mal sahibi"
+      "value": "Sahip"
     }
   ],
   "b74dbb40c5": [
     {
       "type": 0,
-      "value": "Dosyayı bu sayfanın kenar çubuğuna sürükleyin. Veya sol üst köşedeki Dosya menüsünden 'Dosya içe aktar' seçeneğini seçin."
+      "value": "Dosyayı bu sayfadaki kenar çubuğuna sürükleyin. Veya sol üstteki Dosya menüsünden \"Dosyayı içe aktar\" seçeneğini seçin."
     }
   ],
   "b758336699": [
@@ -1307,7 +1797,7 @@
   "bbaaf8b6bf": [
     {
       "type": 0,
-      "value": "Davetiyeler devre dışı bırakıldı."
+      "value": "Davetler devre dışı"
     }
   ],
   "bbbcefd7ce": [
@@ -1358,6 +1848,18 @@
       "value": " tarafından paylaşıldı"
     }
   ],
+  "bd8aac2696": [
+    {
+      "type": 0,
+      "value": "Geçerli dosya"
+    }
+  ],
+  "bf9c7b5670": [
+    {
+      "type": 0,
+      "value": "Aramak…"
+    }
+  ],
   "c17466812d": [
     {
       "type": 0,
@@ -1392,7 +1894,7 @@
             },
             {
               "type": 0,
-              "value": " .tldr dosyaları eklendi."
+              "value": " .tldr dosyası eklendi."
             }
           ]
         }
@@ -1438,6 +1940,18 @@
       "value": "Kapat"
     }
   ],
+  "cb5feb1b73": [
+    {
+      "type": 0,
+      "value": "Renk"
+    }
+  ],
+  "cce99c598c": [
+    {
+      "type": 0,
+      "value": "Profil"
+    }
+  ],
   "cceaefbc20": [
     {
       "type": 0,
@@ -1462,54 +1976,16 @@
       "value": "Yayınlama hakkında daha fazla bilgi edinin."
     }
   ],
-  "d0e3556476": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "author"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
+  "d0834fcec6": [
     {
       "type": 0,
-      "value": " ve "
-    },
-    {
-      "offset": 0,
-      "options": {
-        "one": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " kişi daha"
-            }
-          ]
-        },
-        "other": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " kişi daha"
-            }
-          ]
-        }
-      },
-      "pluralType": "cardinal",
-      "type": 6,
-      "value": "count"
-    },
+      "value": "Tercihler"
+    }
+  ],
+  "d28d6bbc42": [
     {
       "type": 0,
-      "value": " yorumunuza tepki verdi."
+      "value": "Dosyayı yayından kaldır"
     }
   ],
   "d3d2e61733": [
@@ -1528,6 +2004,12 @@
     {
       "type": 0,
       "value": "Kenar çubuğunu aç/kapat"
+    }
+  ],
+  "d5e92609cf": [
+    {
+      "type": 0,
+      "value": "Çalışma Alanları"
     }
   ],
   "d638a3344b": [
@@ -1597,7 +2079,7 @@
   "dbf9b24193": [
     {
       "type": 0,
-      "value": "Çalışma alanından ayrılın"
+      "value": "Çalışma alanından ayrıl"
     }
   ],
   "dfdb78a4e4": [
@@ -1609,7 +2091,13 @@
   "e0aa021e21": [
     {
       "type": 0,
-      "value": "TAMAM"
+      "value": "Tamam"
+    }
+  ],
+  "e1cbe6f097": [
+    {
+      "type": 0,
+      "value": "Kitaplık değiştirilemedi"
     }
   ],
   "e2198d6228": [
@@ -1630,40 +2118,16 @@
       "value": "Hizmet Şartları"
     }
   ],
-  "e65b2dcb6f": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "a"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " ve "
-    },
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "b"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " yorumunuza yanıt verdi."
-    }
-  ],
   "e81c4e4f2b": [
     {
       "type": 0,
       "value": "veya"
+    }
+  ],
+  "ea13ecec38": [
+    {
+      "type": 0,
+      "value": "Dosya geçmişi"
     }
   ],
   "ea4788705e": [
@@ -1694,6 +2158,12 @@
     {
       "type": 0,
       "value": "Hesap menüsü"
+    }
+  ],
+  "ed6241a422": [
+    {
+      "type": 0,
+      "value": "Arama kriterlerinize uyan dosya bulunamadı."
     }
   ],
   "ed75712b0e": [
@@ -1740,6 +2210,12 @@
       "value": "seçilmiş"
     }
   ],
+  "f07e75296c": [
+    {
+      "type": 0,
+      "value": "Benimle paylaşıldı"
+    }
+  ],
   "f09b16bc5f": [
     {
       "type": 0,
@@ -1750,6 +2226,18 @@
     {
       "type": 0,
       "value": "Kullanıcı ayarları"
+    }
+  ],
+  "f129f24bec": [
+    {
+      "type": 0,
+      "value": "· Hiçbir dosyada yok"
+    }
+  ],
+  "f13001876b": [
+    {
+      "type": 0,
+      "value": "Liste görünümü"
     }
   ],
   "f2569594b2": [
@@ -1764,68 +2252,10 @@
       "value": "Sil"
     }
   ],
-  "f476ba8646": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "a"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
+  "f408fa5fbd": [
     {
       "type": 0,
-      "value": ", "
-    },
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "b"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " ve "
-    },
-    {
-      "offset": 0,
-      "options": {
-        "one": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " kişi daha"
-            }
-          ]
-        },
-        "other": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " kişi daha"
-            }
-          ]
-        }
-      },
-      "pluralType": "cardinal",
-      "type": 6,
-      "value": "count"
-    },
-    {
-      "type": 0,
-      "value": " yorumunuza tepki verdi."
+      "value": "Bu davet bağlantısı geçersiz veya süresi dolmuş."
     }
   ],
   "f4f70727dc": [
@@ -1882,6 +2312,12 @@
       "value": "Bağlantı kopyalandı"
     }
   ],
+  "feebd72b89": [
+    {
+      "type": 0,
+      "value": "Herkese açık kitaplıklar"
+    }
+  ],
   "ff2fefd3c6": [
     {
       "type": 1,
@@ -1889,13 +2325,49 @@
     },
     {
       "type": 0,
-      "value": " öğesini bu çalışma alanından kaldırmak istediğinizden emin misiniz?"
+      "value": " kişisini bu çalışma alanından çıkarmak istediğinizden emin misiniz?"
     }
   ],
   "ff52811b98": [
     {
       "type": 0,
       "value": "Dosyalarınızı kaydetmek ve takım arkadaşlarınızla birlikte çizim yapmak için ücretsiz bir hesap oluşturun."
+    }
+  ],
+  "ffad261a48": [
+    {
+      "type": 0,
+      "value": "Daveti kabul etmede hata oluştu"
+    }
+  ],
+  "ffba7e098c": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "a"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " ve "
+    },
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "b"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " tepki verdi"
     }
   ],
   "ffcd73e997": [

@@ -5,6 +5,7 @@ let editor: TestEditor
 
 beforeEach(() => {
 	editor = new TestEditor({ options: { adjacentShapeMargin: 20 } })
+
 	// We don't want the camera to move when the shape gets created off screen
 	editor.updateViewportScreenBounds(new Box(0, 0, 2000, 2000))
 })
@@ -26,15 +27,17 @@ function testCloneHandles(x: number, y: number, rotation: number) {
 		(v) => v.rot(rotation).addXY(x, y)
 	)
 
+	expect(handles).toHaveLength(4)
 	handles.forEach((handle, i) => {
 		const handleInPageSpace = editor.getShapePageTransform(shape).applyToPoint(handle)
 		editor.select(shape.id)
-		editor.pointerMove(handleInPageSpace.x, handleInPageSpace.y)
-		expect(editor.inputs.getCurrentPagePoint()).toMatchObject({
+		const screen = editor.pageToScreen(handleInPageSpace)
+		editor.pointerMove(screen.x, screen.y)
+		expect(editor.inputs.getCurrentPagePoint()).toCloselyMatchObject({
 			x: handleInPageSpace.x,
 			y: handleInPageSpace.y,
 		})
-		editor.pointerDown(handleInPageSpace.x, handleInPageSpace.y, {
+		editor.pointerDown(screen.x, screen.y, {
 			target: 'handle',
 			shape,
 			handle,
@@ -69,11 +72,11 @@ describe('Note clone handles', () => {
 	})
 
 	it('Creates a new sticky when rotated', () => {
-		testCloneHandles(1000, 1000, Math.PI / 2)
+		testCloneHandles(0, 0, Math.PI / 2)
 	})
 
 	it('Creates a new sticky when translated and rotated', () => {
-		testCloneHandles(1000, 1000, Math.PI / 2)
+		testCloneHandles(800, 450, Math.PI / 2)
 	})
 })
 
@@ -86,6 +89,7 @@ function testDragCloneHandles(x: number, y: number, rotation: number) {
 
 	const handles = editor.getShapeHandles(shape.id)!
 
+	expect(handles).toHaveLength(4)
 	handles.forEach((handle) => {
 		const handleInPageSpace = editor.getShapePageTransform(shape).applyToPoint(handle)
 		editor.select(shape.id)
@@ -130,11 +134,11 @@ describe('Dragging clone handles', () => {
 	})
 
 	it('Creates a new sticky when rotated', () => {
-		testDragCloneHandles(1000, 1000, Math.PI / 2)
+		testDragCloneHandles(0, 0, Math.PI / 2)
 	})
 
 	it('Creates a new sticky when translated and rotated', () => {
-		testDragCloneHandles(1000, 1000, Math.PI / 2)
+		testDragCloneHandles(800, 450, Math.PI / 2)
 	})
 })
 
@@ -245,6 +249,34 @@ it('Creates an adjacent note when dragging the clone handle', () => {
 	editor.pointerUp()
 
 	editor.expectToBeIn('select.editing_shape')
+})
+
+it('Removes the new note and stays in the select tool when cancelling a clone handle drag', () => {
+	editor.createShape({ type: 'note', x: 1000, y: 1000 })
+	const shape = editor.getLastCreatedShape()!
+	const handle = editor.getShapeHandles(shape.id)![1]
+
+	editor
+		.select(shape.id)
+		.pointerDown(handle.x, handle.y, {
+			target: 'handle',
+			shape,
+			handle,
+		})
+		.expectToBeIn('select.pointing_handle')
+		.pointerMove(handle.x + 30, handle.y + 30)
+		.forceTick()
+		.expectToBeIn('select.translating')
+
+	const newShape = editor.getLastCreatedShape()
+	expect(newShape.id).not.toBe(shape.id)
+
+	editor.cancel()
+
+	expect(editor.getShape(newShape.id)).toBeUndefined()
+	expect(editor.getCurrentPageShapeIds()).toEqual(new Set([shape.id]))
+	expect(editor.getCurrentToolId()).toBe('select')
+	editor.expectToBeIn('select.idle')
 })
 
 describe('Clone handles and attribution', () => {

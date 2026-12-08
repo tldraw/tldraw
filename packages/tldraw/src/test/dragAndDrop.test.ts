@@ -1,4 +1,6 @@
 import {
+	atom,
+	Box,
 	createShapeId,
 	Geometry2d,
 	kickoutOccludedShapes,
@@ -104,6 +106,21 @@ beforeEach(() => {
 })
 afterEach(() => {
 	editor?.dispose()
+})
+
+it('parents a new shape using the current geometry of a reactively resized container', () => {
+	const width = atom('grid width', 100)
+	vi.spyOn(editor.getShapeUtil(GRID_TYPE), 'getGeometry').mockImplementation(
+		() => new Rectangle2d({ width: width.get(), height: 100, isFilled: true })
+	)
+	editor.createShape({ id: ids.grid, type: GRID_TYPE, x: 0, y: 0 })
+	editor.getShapeIdsInsideBounds(new Box(0, 0, 500, 500))
+
+	width.set(300)
+	const point = { x: 200, y: 50 }
+	expect(editor.isPointInShape(ids.grid, point, { hitInside: true })).toBe(true)
+	editor.createShape({ id: ids.counter, type: COUNTER_TYPE, ...point })
+	expect(editor.getShape(ids.counter)?.parentId).toBe(ids.grid)
 })
 
 describe('canRemoveChildrenOfType for non-frame containers', () => {

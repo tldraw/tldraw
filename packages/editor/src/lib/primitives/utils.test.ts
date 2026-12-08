@@ -41,7 +41,7 @@ describe('getPointInArcT', () => {
 		expect(getPointInArcT(mAB, A, B, P)).toBe(7 / 6)
 	})
 
-	it('should handle edge case where measurement to center is negative but measure to points near the end are positive', () => {
+	it('clamps to the start for a negative measure and a positive point angle', () => {
 		const mAB = -2.8 // Arc measure
 		const A = 0 // Start angle
 		const B = 2.2 // End angle
@@ -49,7 +49,7 @@ describe('getPointInArcT', () => {
 		expect(getPointInArcT(mAB, A, B, P)).toBe(0)
 	})
 
-	it('should handle edge case where measurement to center is negative but measure to points near the end are positive with other endpoint', () => {
+	it('returns the end for a zero arc measure', () => {
 		const mAB = 0 // Arc measure
 		const A = 0 // Start angle
 		const B = 2.2 // End angle

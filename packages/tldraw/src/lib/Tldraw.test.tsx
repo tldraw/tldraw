@@ -264,7 +264,7 @@ describe('<Tldraw />', () => {
 		expect(editor.getCurrentPageShapeIds().size).toBe(0)
 	})
 
-	it('matches the comma key for the temporary zoom shortcut on Dvorak', async () => {
+	it('maps Dvorak KeyW to the held Comma key', async () => {
 		const { editor } = await renderTldrawComponentWithEditor(
 			(onMount) => <Tldraw hideUi onMount={onMount} />,
 			{ waitForPatterns: false }

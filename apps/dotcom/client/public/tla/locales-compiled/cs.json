@@ -2,7 +2,7 @@
   "0095a9fa74": [
     {
       "type": 0,
-      "value": "Vývozní"
+      "value": "Export"
     }
   ],
   "00b177e080": [
@@ -50,7 +50,7 @@
   "04a2dd56d6": [
     {
       "type": 0,
-      "value": "Pozvěte spoluhráče"
+      "value": "Pozvěte členy týmu"
     }
   ],
   "05b2656486": [
@@ -90,7 +90,7 @@
   "08331c1710": [
     {
       "type": 0,
-      "value": "Překročen limit sazby, zkuste to znovu později."
+      "value": "Překročen limit požadavků, zkuste to později."
     }
   ],
   "08bd40c754": [
@@ -128,7 +128,7 @@
   "0b9a4cde72": [
     {
       "type": 0,
-      "value": "Nabídka Soubor"
+      "value": "Nabídka souboru"
     }
   ],
   "0c4383617a": [
@@ -143,10 +143,16 @@
       "value": "Odeslat zpětnou vazbu"
     }
   ],
+  "0e4a10d921": [
+    {
+      "type": 0,
+      "value": "Označit všechna oznámení jako přečtená"
+    }
+  ],
   "1063e38cb5": [
     {
       "type": 0,
-      "value": "Odstranit"
+      "value": "Odebrat"
     }
   ],
   "10fb1df194": [
@@ -167,6 +173,12 @@
       "value": "Odepnout soubor"
     }
   ],
+  "13cad4c2e8": [
+    {
+      "type": 0,
+      "value": "Tento pracovní prostor dosáhl maximálního počtu knihoven. Před vytvořením nových smažte staré knihovny."
+    }
+  ],
   "13ddd375ad": [
     {
       "type": 0,
@@ -179,10 +191,28 @@
       "value": "Možnosti oznámení"
     }
   ],
+  "15bf4fead9": [
+    {
+      "type": 0,
+      "value": "Přepnout pracovní prostor"
+    }
+  ],
   "181b90f889": [
     {
       "type": 0,
       "value": "Vytvořit soubor"
+    }
+  ],
+  "1914dedd04": [
+    {
+      "type": 0,
+      "value": "Vytvořeno mnou"
+    }
+  ],
+  "1a7222b4e5": [
+    {
+      "type": 0,
+      "value": "Přesunout do"
     }
   ],
   "1da2e8106b": [
@@ -201,6 +231,12 @@
     {
       "type": 0,
       "value": "Pracovní prostor musí mít alespoň jednoho vlastníka. Nejprve nastavte vlastníkem někoho jiného."
+    }
+  ],
+  "20746febc9": [
+    {
+      "type": 0,
+      "value": "Moje sbírka"
     }
   ],
   "21f66c9c00": [
@@ -235,26 +271,26 @@
       "value": "O tldraw"
     }
   ],
-  "2755e3ab39": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "author"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
+  "26111f65cc": [
     {
       "type": 0,
-      "value": " okomentoval(a) vaši nástěnku"
+      "value": "Tato knihovna dosáhla maximálního počtu položek. Před přidáním nových smažte staré položky."
     }
   ],
   "28b2464e1f": [
     {
       "type": 0,
       "value": "Nepodařilo se odeslat zpětnou vazbu"
+    }
+  ],
+  "2944edaa8d": [
+    {
+      "type": 0,
+      "value": "Jménem uživatele "
+    },
+    {
+      "type": 1,
+      "value": "name"
     }
   ],
   "299cb00a7a": [
@@ -299,6 +335,16 @@
       "value": "Znovu vygenerovat odkaz na pozvánku"
     }
   ],
+  "2f42560ef5": [
+    {
+      "type": 1,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " (vy)"
+    }
+  ],
   "31246941ad": [
     {
       "type": 0,
@@ -308,7 +354,7 @@
   "31418ce4ad": [
     {
       "type": 0,
-      "value": "i18n: Zvýraznění chybí"
+      "value": "i18n: Zvýraznit chybějící"
     }
   ],
   "324a0f3182": [
@@ -317,10 +363,22 @@
       "value": "Zpět na tldraw"
     }
   ],
+  "32811caa8c": [
+    {
+      "type": 0,
+      "value": "Duplikovat soubor"
+    }
+  ],
   "335defdafe": [
     {
       "type": 0,
       "value": "Zkuste prosím obnovit stránku."
+    }
+  ],
+  "34082694d2": [
+    {
+      "type": 0,
+      "value": "Název souboru"
     }
   ],
   "344a7f427f": [
@@ -339,6 +397,12 @@
     {
       "type": 0,
       "value": "Odebrat člena"
+    }
+  ],
+  "398f51738e": [
+    {
+      "type": 0,
+      "value": "Přihlaste se a přijměte tuto pozvánku."
     }
   ],
   "3bc7d6ea2f": [
@@ -377,10 +441,22 @@
       "value": "Barevný motiv"
     }
   ],
+  "4236087d6b": [
+    {
+      "type": 0,
+      "value": "Nabídka knihovny"
+    }
+  ],
   "42e53c47c1": [
     {
       "type": 0,
       "value": "Kontaktujte vlastníka a požádejte o přístup."
+    }
+  ],
+  "42ff290cc4": [
+    {
+      "type": 0,
+      "value": "Akce…"
     }
   ],
   "44db318ee5": [
@@ -415,6 +491,12 @@
       "value": "Děkujeme, že nám pomáháte zlepšovat tldraw!"
     }
   ],
+  "4630b65bb2": [
+    {
+      "type": 0,
+      "value": "Přesunout soubor do"
+    }
+  ],
   "46de2de6bb": [
     {
       "type": 0,
@@ -433,10 +515,54 @@
       "value": "Připnout soubor"
     }
   ],
+  "4970317944": [
+    {
+      "type": 0,
+      "value": "Objekt"
+    }
+  ],
+  "49800157c1": [
+    {
+      "type": 0,
+      "value": "Upraveno "
+    },
+    {
+      "type": 1,
+      "value": "time"
+    }
+  ],
   "49ee308734": [
     {
       "type": 0,
-      "value": "Jméno"
+      "value": "Název"
+    }
+  ],
+  "4a8165368a": [
+    {
+      "type": 0,
+      "value": "Kopírovat zveřejněný odkaz"
+    }
+  ],
+  "4a95fa0c08": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "author"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " okomentoval(a)"
+    }
+  ],
+  "4c4a28e97a": [
+    {
+      "type": 0,
+      "value": "Tento soubor"
     }
   ],
   "4d0d3ddec9": [
@@ -449,6 +575,12 @@
     {
       "type": 0,
       "value": "Znovu načíst"
+    }
+  ],
+  "4ef134d6f6": [
+    {
+      "type": 0,
+      "value": "Žádné knihovny pracovního prostoru"
     }
   ],
   "5097d89907": [
@@ -466,13 +598,25 @@
   "51317dcad5": [
     {
       "type": 0,
-      "value": "Toto je váš soukromý pracovní prostor. Vytvořte nový pracovní prostor pro pozvání spoluhráčů."
+      "value": "Toto je váš soukromý pracovní prostor. Chcete-li pozvat členy týmu, vytvořte nový pracovní prostor."
     }
   ],
   "517bb809d9": [
     {
       "type": 0,
       "value": "Nabídka stránek"
+    }
+  ],
+  "517f5f3544": [
+    {
+      "type": 0,
+      "value": "Zatím zde nejsou žádné soubory."
+    }
+  ],
+  "536b51486d": [
+    {
+      "type": 0,
+      "value": "Vývozní…"
     }
   ],
   "53770fd374": [
@@ -484,7 +628,7 @@
   "542248f0ba": [
     {
       "type": 0,
-      "value": "Tento soubor je nyní pouze pro čtení."
+      "value": "Tento soubor je nyní jen pro čtení"
     }
   ],
   "54286b1d01": [
@@ -527,6 +671,12 @@
       "value": "Vytvořte pracovní prostor"
     }
   ],
+  "5653ebed2e": [
+    {
+      "type": 0,
+      "value": "Přejít do souboru"
+    }
+  ],
   "5677e381d2": [
     {
       "type": 0,
@@ -539,10 +689,16 @@
       "value": "Zásady ochrany osobních údajů"
     }
   ],
+  "56cabd57d5": [
+    {
+      "type": 0,
+      "value": "Archivované soubory se zobrazí zde."
+    }
+  ],
   "5a95a425f7": [
     {
       "type": 0,
-      "value": "Podíl"
+      "value": "Sdílet"
     }
   ],
   "5bec508475": [
@@ -555,22 +711,6 @@
     {
       "type": 0,
       "value": "Můj pracovní prostor"
-    }
-  ],
-  "5bffeebf03": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "author"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " reagoval na váš komentář"
     }
   ],
   "5d04a002ea": [
@@ -588,13 +728,13 @@
   "5f3c333678": [
     {
       "type": 0,
-      "value": "Odeslaná zpětná vazba"
+      "value": "Zpětná vazba odeslána"
     }
   ],
   "5fb63579fc": [
     {
       "type": 0,
-      "value": "Kopie"
+      "value": "Kopírovat"
     }
   ],
   "608e9d366e": [
@@ -615,55 +755,10 @@
       "value": "Později"
     }
   ],
-  "61fb03fd7b": [
+  "623cddd380": [
     {
-      "offset": 0,
-      "options": {
-        "few": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " lidé reagovali na váš komentář"
-            }
-          ]
-        },
-        "many": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " lidí reagovalo na váš komentář"
-            }
-          ]
-        },
-        "one": {
-          "value": [
-            {
-              "type": 0,
-              "value": "Někdo reagoval na váš komentář"
-            }
-          ]
-        },
-        "other": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " lidí reagovalo na váš komentář"
-            }
-          ]
-        }
-      },
-      "pluralType": "cardinal",
-      "type": 6,
-      "value": "count"
+      "type": 0,
+      "value": "Nedávné"
     }
   ],
   "625fd29749": [
@@ -675,7 +770,7 @@
   "639bae9ac6": [
     {
       "type": 0,
-      "value": "Vy"
+      "value": "vy"
     }
   ],
   "63a6a88c06": [
@@ -696,10 +791,102 @@
       "value": "K dispozici je nová verze tldraw. Chcete-li pokračovat, znovu načtěte stránku."
     }
   ],
+  "67ed6ddb7d": [
+    {
+      "type": 0,
+      "value": "Upraveno"
+    }
+  ],
   "681e10aecb": [
     {
       "type": 0,
       "value": "Nový soubor"
+    }
+  ],
+  "68240daa8f": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "a"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": ", "
+    },
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "b"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " a "
+    },
+    {
+      "offset": 0,
+      "options": {
+        "few": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " další"
+            }
+          ]
+        },
+        "many": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " dalšího"
+            }
+          ]
+        },
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " další"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " dalších"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": " reagovali"
     }
   ],
   "6832ac5936": [
@@ -714,10 +901,89 @@
       "value": "Smazat pracovní prostor"
     }
   ],
+  "697c59072d": [
+    {
+      "type": 0,
+      "value": "Přihlaste se pro uložení"
+    }
+  ],
+  "69ce6a28fb": [
+    {
+      "offset": 0,
+      "options": {
+        "few": {
+          "value": [
+            {
+              "type": 0,
+              "value": "Reagovali "
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " lidé"
+            }
+          ]
+        },
+        "many": {
+          "value": [
+            {
+              "type": 0,
+              "value": "Reagovalo "
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " lidí"
+            }
+          ]
+        },
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "Někdo reagoval"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "Reagovalo "
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " lidí"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    }
+  ],
   "6a26f54883": [
     {
       "type": 0,
       "value": "Pomoc"
+    }
+  ],
+  "6b71e0ebcb": [
+    {
+      "type": 0,
+      "value": "/ "
+    },
+    {
+      "type": 1,
+      "value": "name"
     }
   ],
   "6dc0836c1b": [
@@ -730,6 +996,12 @@
     {
       "type": 0,
       "value": "Chcete-li obsah importovat ručně, postupujte takto:"
+    }
+  ],
+  "6ea5359e01": [
+    {
+      "type": 0,
+      "value": "Plátno"
     }
   ],
   "70a6facb9d": [
@@ -754,6 +1026,12 @@
     {
       "type": 0,
       "value": "Načtěte stránku znovu"
+    }
+  ],
+  "747ee44424": [
+    {
+      "type": 0,
+      "value": "Uložte obsah jako soubor .tldr: v levé horní nabídce vyberte možnost „Uložit kopii“."
     }
   ],
   "74ff4bad28": [
@@ -798,6 +1076,12 @@
       "value": "Načtěte znovu"
     }
   ],
+  "76ec4e4ed9": [
+    {
+      "type": 0,
+      "value": "Kopírovat odkaz na soubor"
+    }
+  ],
   "777f9e90cf": [
     {
       "type": 0,
@@ -807,7 +1091,13 @@
   "7827371d1a": [
     {
       "type": 0,
-      "value": "Tento anonymní soubor pro více hráčů ve hře tldraw je nyní pouze pro čtení. Chcete-li pokračovat v úpravách, přihlaste se a zkopírujte jej do svých souborů."
+      "value": "Tento anonymní sdílený soubor tldraw pro spolupráci je nyní jen pro čtení. Chcete-li pokračovat v úpravách, přihlaste se a zkopírujte si ho do svých souborů."
+    }
+  ],
+  "7897a855d3": [
+    {
+      "type": 0,
+      "value": "Zatím žádné knihovny."
     }
   ],
   "78e9815992": [
@@ -819,7 +1109,13 @@
   "797799f35e": [
     {
       "type": 0,
-      "value": "Odešlete problém na GitHub"
+      "value": "Nahlásit problém na GitHubu"
+    }
+  ],
+  "797c5be9a7": [
+    {
+      "type": 0,
+      "value": "· Nyní na této nástěnce"
     }
   ],
   "7a1920d611": [
@@ -846,10 +1142,22 @@
       "value": "Otevřít tldraw"
     }
   ],
+  "7c10d4771a": [
+    {
+      "type": 0,
+      "value": "Přihlaste se pro úpravu nastavení profilu"
+    }
+  ],
   "7cb5f8b4a5": [
     {
       "type": 0,
       "value": "Zapomenout"
+    }
+  ],
+  "7d69b3cb4c": [
+    {
+      "type": 0,
+      "value": "Archivováno"
     }
   ],
   "7daeced9ff": [
@@ -954,10 +1262,88 @@
       "value": "Přejmenovat soubor"
     }
   ],
+  "8718bcf921": [
+    {
+      "type": 0,
+      "value": "Nepojmenovaný pracovní prostor"
+    }
+  ],
   "87fdb09de6": [
     {
       "type": 0,
       "value": "Již jste členem tohoto pracovního prostoru."
+    }
+  ],
+  "887479cb61": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "author"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " a "
+    },
+    {
+      "offset": 0,
+      "options": {
+        "few": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " další"
+            }
+          ]
+        },
+        "many": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " dalšího"
+            }
+          ]
+        },
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " další"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " dalších"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": " reagovali"
     }
   ],
   "88bf6ab42c": [
@@ -972,16 +1358,28 @@
       "value": "Zkontrolujte si e-mail, kde vám bude doručen ověřovací kód."
     }
   ],
+  "8cf04a9734": [
+    {
+      "type": 0,
+      "value": "Domov"
+    }
+  ],
   "8eb2c00e96": [
     {
       "type": 0,
       "value": "Sdíleno s vámi"
     }
   ],
+  "8f7f4c1ce7": [
+    {
+      "type": 0,
+      "value": "O"
+    }
+  ],
   "8ff3d0a705": [
     {
       "type": 0,
-      "value": "Sazba omezená"
+      "value": "Příliš mnoho požadavků"
     }
   ],
   "902b0d55fd": [
@@ -1016,6 +1414,18 @@
       "value": "? Tuto akci nelze vrátit zpět."
     }
   ],
+  "91f3a2c0e4": [
+    {
+      "type": 0,
+      "value": "Soubory"
+    }
+  ],
+  "930390d222": [
+    {
+      "type": 0,
+      "value": "Zkopírován odkaz na pozvánku"
+    }
+  ],
   "95aacd4d4a": [
     {
       "type": 0,
@@ -1025,7 +1435,7 @@
   "95d2109dc8": [
     {
       "type": 0,
-      "value": "Sestavení s tldraw SDK"
+      "value": "Vytvářejte s tldraw SDK"
     }
   ],
   "96165d6df5": [
@@ -1034,22 +1444,50 @@
       "value": "Tento měsíc"
     }
   ],
+  "9643c97d49": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "author"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " reagoval"
+    }
+  ],
   "985a4b720f": [
     {
       "type": 0,
       "value": "Podmínky použití"
     }
   ],
+  "987453f3dd": [
+    {
+      "type": 0,
+      "value": "Vyzkoušejte server MCP"
+    }
+  ],
   "9914a0ce04": [
     {
       "type": 0,
-      "value": "Světlo"
+      "value": "Světlý"
     }
   ],
   "9983381c21": [
     {
       "type": 0,
       "value": "Vymazat vyhledávání"
+    }
+  ],
+  "9ac3b80777": [
+    {
+      "type": 0,
+      "value": "Neuložený soubor"
     }
   ],
   "9b33f5c63c": [
@@ -1084,6 +1522,60 @@
       "value": "Zdá se, že jste offline. Zkontrolujte připojení a zkuste to znovu."
     }
   ],
+  "9c48785253": [
+    {
+      "offset": 0,
+      "options": {
+        "few": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " položky"
+            }
+          ]
+        },
+        "many": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " položky"
+            }
+          ]
+        },
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " položka"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " položek"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    }
+  ],
   "9ccb565b86": [
     {
       "type": 0,
@@ -1096,6 +1588,98 @@
       "value": "Publikovat tento soubor"
     }
   ],
+  "9d102330ee": [
+    {
+      "type": 0,
+      "value": "Smazat "
+    },
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "name"
+        }
+      ],
+      "type": 8,
+      "value": "strong"
+    },
+    {
+      "type": 0,
+      "value": " a "
+    },
+    {
+      "offset": 0,
+      "options": {
+        "few": {
+          "value": [
+            {
+              "type": 0,
+              "value": "její "
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " položky"
+            }
+          ]
+        },
+        "many": {
+          "value": [
+            {
+              "type": 0,
+              "value": "její "
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " položky"
+            }
+          ]
+        },
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "její "
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " položku"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "jejích "
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " položek"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": "?"
+    }
+  ],
   "9e076f5885": [
     {
       "type": 0,
@@ -1105,7 +1689,7 @@
   "9e93c98d88": [
     {
       "type": 0,
-      "value": "Odhlásit se"
+      "value": "Odmítnout"
     }
   ],
   "a078644c42": [
@@ -1182,16 +1766,10 @@
       "value": "count"
     }
   ],
-  "a0da245992": [
-    {
-      "type": 0,
-      "value": "Export obsahu jako souboru .tldr: V levé horní nabídce vyberte možnost „Stáhnout“."
-    }
-  ],
   "a104439641": [
     {
       "type": 0,
-      "value": "Vycpávka"
+      "value": "Odsazení"
     }
   ],
   "a18366b217": [
@@ -1209,7 +1787,7 @@
   "a239905023": [
     {
       "type": 0,
-      "value": "Export obrázku"
+      "value": "Exportovat obrázek"
     }
   ],
   "a274f4d467": [
@@ -1224,10 +1802,16 @@
       "value": "Zásady používání souborů cookie"
     }
   ],
+  "a4bef6414b": [
+    {
+      "type": 0,
+      "value": "Přepnout postranní panel s komentáři"
+    }
+  ],
   "a4d3b161ce": [
     {
       "type": 0,
-      "value": "Předložit"
+      "value": "Odeslat"
     }
   ],
   "a52945dbe2": [
@@ -1245,13 +1829,19 @@
   "a768caa988": [
     {
       "type": 0,
-      "value": "Analytics"
+      "value": "Analytika"
     }
   ],
   "a8873770ab": [
     {
       "type": 0,
       "value": "Soubor se zvětšuje"
+    }
+  ],
+  "a8c92ffd87": [
+    {
+      "type": 0,
+      "value": "Smazat knihovnu"
     }
   ],
   "a9ded1e5ce": [
@@ -1276,6 +1866,18 @@
     {
       "type": 0,
       "value": "Byl dosažen limit souborů"
+    }
+  ],
+  "ac863f346e": [
+    {
+      "type": 0,
+      "value": "Aplikace"
+    }
+  ],
+  "aeb428554a": [
+    {
+      "type": 0,
+      "value": "Knihovny"
     }
   ],
   "af3dc88931": [
@@ -1330,10 +1932,22 @@
       "value": "Soubor je plný"
     }
   ],
+  "b3205c1e45": [
+    {
+      "type": 0,
+      "value": "Otevřít panel oznámení"
+    }
+  ],
   "b357b524e7": [
     {
       "type": 0,
       "value": "E-mailová adresa"
+    }
+  ],
+  "b3d7c37eb8": [
+    {
+      "type": 0,
+      "value": "Zobrazení mřížky"
     }
   ],
   "b48becc771": [
@@ -1345,7 +1959,7 @@
   "b6d4223e60": [
     {
       "type": 0,
-      "value": "Přihlaste se"
+      "value": "Přihlásit se"
     }
   ],
   "b6f4a2ec63": [
@@ -1363,7 +1977,7 @@
   "b758336699": [
     {
       "type": 0,
-      "value": "Zkopírujte odkaz"
+      "value": "Kopírovat odkaz"
     }
   ],
   "ba0318cb81": [
@@ -1478,6 +2092,18 @@
       "value": "ownerName"
     }
   ],
+  "bd8aac2696": [
+    {
+      "type": 0,
+      "value": "Aktuální soubor"
+    }
+  ],
+  "bf9c7b5670": [
+    {
+      "type": 0,
+      "value": "Vyhledávání…"
+    }
+  ],
   "c17466812d": [
     {
       "type": 0,
@@ -1569,7 +2195,7 @@
   "c4b39a1cc3": [
     {
       "type": 0,
-      "value": "Základní soubory cookie"
+      "value": "Nezbytné soubory cookie"
     }
   ],
   "c6a00f137b": [
@@ -1587,13 +2213,25 @@
   "c87aacf567": [
     {
       "type": 0,
-      "value": "Odhlaste se"
+      "value": "Odhlásit se"
     }
   ],
   "c8a59e7135": [
     {
       "type": 0,
       "value": "Zavřít"
+    }
+  ],
+  "cb5feb1b73": [
+    {
+      "type": 0,
+      "value": "Barva"
+    }
+  ],
+  "cce99c598c": [
+    {
+      "type": 0,
+      "value": "Profil"
     }
   ],
   "cceaefbc20": [
@@ -1620,82 +2258,22 @@
       "value": "Další informace o publikování."
     }
   ],
-  "d0e3556476": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "author"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
+  "d0834fcec6": [
     {
       "type": 0,
-      "value": " a "
-    },
-    {
-      "offset": 0,
-      "options": {
-        "few": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " další"
-            }
-          ]
-        },
-        "many": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " dalšího"
-            }
-          ]
-        },
-        "one": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " další"
-            }
-          ]
-        },
-        "other": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " dalších"
-            }
-          ]
-        }
-      },
-      "pluralType": "cardinal",
-      "type": 6,
-      "value": "count"
-    },
+      "value": "Předvolby"
+    }
+  ],
+  "d28d6bbc42": [
     {
       "type": 0,
-      "value": " reagovali na váš komentář"
+      "value": "Zrušit publikování souboru"
     }
   ],
   "d3d2e61733": [
     {
       "type": 0,
-      "value": "Blízko"
+      "value": "Zavřít"
     }
   ],
   "d46632fe1f": [
@@ -1708,6 +2286,12 @@
     {
       "type": 0,
       "value": "Přepnout postranní panel"
+    }
+  ],
+  "d5e92609cf": [
+    {
+      "type": 0,
+      "value": "Pracovní prostory"
     }
   ],
   "d638a3344b": [
@@ -1753,7 +2337,7 @@
   "d876a9fe1a": [
     {
       "type": 0,
-      "value": "Zkuste to znovu"
+      "value": "Zkusit znovu"
     }
   ],
   "d88ad2dc74": [
@@ -1777,19 +2361,25 @@
   "dbf9b24193": [
     {
       "type": 0,
-      "value": "Opusťte pracovní prostor"
+      "value": "Opustit pracovní prostor"
     }
   ],
   "dfdb78a4e4": [
     {
       "type": 0,
-      "value": "Příznaky ladění aplikace"
+      "value": "Ladicí příznaky aplikace"
     }
   ],
   "e0aa021e21": [
     {
       "type": 0,
       "value": "OK"
+    }
+  ],
+  "e1cbe6f097": [
+    {
+      "type": 0,
+      "value": "Knihovnu se nepodařilo změnit"
     }
   ],
   "e2198d6228": [
@@ -1810,40 +2400,16 @@
       "value": "Podmínky služby"
     }
   ],
-  "e65b2dcb6f": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "a"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " a "
-    },
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "b"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " reagovali na váš komentář"
-    }
-  ],
   "e81c4e4f2b": [
     {
       "type": 0,
       "value": "nebo"
+    }
+  ],
+  "ea13ecec38": [
+    {
+      "type": 0,
+      "value": "Historie souboru"
     }
   ],
   "ea4788705e": [
@@ -1876,10 +2442,16 @@
       "value": "Nabídka účtu"
     }
   ],
+  "ed6241a422": [
+    {
+      "type": 0,
+      "value": "Žádné soubory neodpovídají vašemu vyhledávání."
+    }
+  ],
   "ed75712b0e": [
     {
       "type": 0,
-      "value": "Duplikát"
+      "value": "Duplikovat"
     }
   ],
   "ede55d955f": [
@@ -1920,6 +2492,12 @@
       "value": "vybraný"
     }
   ],
+  "f07e75296c": [
+    {
+      "type": 0,
+      "value": "Sdíleno se mnou"
+    }
+  ],
   "f09b16bc5f": [
     {
       "type": 0,
@@ -1930,6 +2508,18 @@
     {
       "type": 0,
       "value": "Uživatelská nastavení"
+    }
+  ],
+  "f129f24bec": [
+    {
+      "type": 0,
+      "value": "· Není v žádném souboru"
+    }
+  ],
+  "f13001876b": [
+    {
+      "type": 0,
+      "value": "Seznam"
     }
   ],
   "f2569594b2": [
@@ -1944,90 +2534,10 @@
       "value": "Vymazat"
     }
   ],
-  "f476ba8646": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "a"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
+  "f408fa5fbd": [
     {
       "type": 0,
-      "value": ", "
-    },
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "b"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " a "
-    },
-    {
-      "offset": 0,
-      "options": {
-        "few": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " další"
-            }
-          ]
-        },
-        "many": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " dalšího"
-            }
-          ]
-        },
-        "one": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " další"
-            }
-          ]
-        },
-        "other": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " dalších"
-            }
-          ]
-        }
-      },
-      "pluralType": "cardinal",
-      "type": 6,
-      "value": "count"
-    },
-    {
-      "type": 0,
-      "value": " reagovali na váš komentář"
+      "value": "Tento odkaz na pozvánku je neplatný nebo jeho platnost vypršela."
     }
   ],
   "f4f70727dc": [
@@ -2069,7 +2579,7 @@
   "fb15c53f22": [
     {
       "type": 0,
-      "value": "Prohlížeč"
+      "value": "Prohlížející"
     }
   ],
   "fc9d47046b": [
@@ -2082,6 +2592,12 @@
     {
       "type": 0,
       "value": "Zkopírován odkaz"
+    }
+  ],
+  "feebd72b89": [
+    {
+      "type": 0,
+      "value": "Veřejné knihovny"
     }
   ],
   "ff2fefd3c6": [
@@ -2101,7 +2617,43 @@
   "ff52811b98": [
     {
       "type": 0,
-      "value": "Vytvořte si bezplatný účet pro ukládání souborů a kreslení se spoluhráči."
+      "value": "Vytvořte si bezplatný účet, abyste mohli ukládat své soubory a kreslit v tldraw s kolegy."
+    }
+  ],
+  "ffad261a48": [
+    {
+      "type": 0,
+      "value": "Chyba při přijímání pozvánky"
+    }
+  ],
+  "ffba7e098c": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "a"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " a "
+    },
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "b"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " reagovali"
     }
   ],
   "ffcd73e997": [

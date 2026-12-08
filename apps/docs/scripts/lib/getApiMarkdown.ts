@@ -516,13 +516,20 @@ async function excerptToMarkdown(
 			code = await formatWithPrettier(code, { printWidth })
 			break
 		case 'ReturnType':
-		case 'ParameterType':
-			code = await formatWithPrettier(`type X = () =>${code}`, { printWidth })
-			if (!code.startsWith('type X = () =>')) {
-				throw Error()
+		case 'ParameterType': {
+			const formatted = await formatWithPrettier(`type X = () =>${code}`, { printWidth })
+			// A type too long for one line makes prettier break after `=` and indent the rest,
+			// e.g. BindingOnShapeChangeOptions<TLMermaidEndLabelBinding>
+			const wrapped = formatted.match(/^type X =\n {2}\(\) =>[ \n]([\s\S]*)$/)
+			if (wrapped) {
+				code = wrapped[1].replace(/^ {2}/gm, '').trimStart()
+			} else if (formatted.startsWith('type X = () =>')) {
+				code = formatted.replace(/^type X = \(\) =>[ \n]/, '')
+			} else {
+				throw Error(`Unexpected ${kind} formatting: ${formatted}`)
 			}
-			code = code = code.replace(/^type X = \(\) =>[ \n]/, '')
 			break
+		}
 		case ApiItemKind.Class:
 		case ApiItemKind.Enum:
 		case ApiItemKind.Interface:

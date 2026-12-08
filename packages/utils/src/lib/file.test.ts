@@ -19,13 +19,13 @@ describe('FileHelpers', () => {
 			expect(result).toBe(blob)
 		})
 
-		it('should create new blob with different MIME type', () => {
+		it('preserves the blob contents when changing MIME type', async () => {
 			const blob = new Blob(['content'], { type: 'text/plain' })
 			const result = FileHelpers.rewriteMimeType(blob, 'application/json')
 
 			expect(result).not.toBe(blob)
 			expect(result.type).toBe('application/json')
-			expect(result.size).toBe(blob.size)
+			expect(await FileHelpers.blobToText(result)).toBe('content')
 		})
 
 		it('should return the same file if MIME type matches', () => {
@@ -35,14 +35,14 @@ describe('FileHelpers', () => {
 			expect(result).toBe(file)
 		})
 
-		it('should create new file with different MIME type and preserve name', () => {
+		it('preserves the file contents when changing MIME type', async () => {
 			const file = new File(['content'], 'test.txt', { type: 'text/plain' })
 			const result = FileHelpers.rewriteMimeType(file, 'application/json') as File
 
 			expect(result).not.toBe(file)
 			expect(result.type).toBe('application/json')
 			expect(result.name).toBe('test.txt')
-			expect(result.size).toBe(file.size)
+			expect(await FileHelpers.blobToText(result)).toBe('content')
 			expect(result).toBeInstanceOf(File)
 		})
 	})

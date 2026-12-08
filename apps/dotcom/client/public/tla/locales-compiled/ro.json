@@ -90,7 +90,7 @@
   "08331c1710": [
     {
       "type": 0,
-      "value": "Limita ratei a fost depășită, încercați din nou mai târziu."
+      "value": "Limita de solicitări a fost depășită, încearcă din nou mai târziu."
     }
   ],
   "08bd40c754": [
@@ -118,13 +118,13 @@
   "0b27918290": [
     {
       "type": 0,
-      "value": "Fişier"
+      "value": "Fișier"
     }
   ],
   "0b9a4cde72": [
     {
       "type": 0,
-      "value": "meniul Fișier"
+      "value": "Meniul fișierului"
     }
   ],
   "0c4383617a": [
@@ -139,10 +139,16 @@
       "value": "Trimite feedback"
     }
   ],
+  "0e4a10d921": [
+    {
+      "type": 0,
+      "value": "Marchează toate notificările ca citite"
+    }
+  ],
   "1063e38cb5": [
     {
       "type": 0,
-      "value": "Elimina"
+      "value": "Eliminați"
     }
   ],
   "10fb1df194": [
@@ -154,13 +160,19 @@
   "110a4b01be": [
     {
       "type": 0,
-      "value": "Publica"
+      "value": "Publică"
     }
   ],
   "12a6766ba1": [
     {
       "type": 0,
       "value": "Anulează fixarea fișierului"
+    }
+  ],
+  "13cad4c2e8": [
+    {
+      "type": 0,
+      "value": "Acest spațiu de lucru a atins numărul maxim de biblioteci. Șterge bibliotecile vechi înainte de a crea altele noi."
     }
   ],
   "13ddd375ad": [
@@ -175,10 +187,28 @@
       "value": "Opțiuni de notificare"
     }
   ],
+  "15bf4fead9": [
+    {
+      "type": 0,
+      "value": "Schimbați spațiul de lucru"
+    }
+  ],
   "181b90f889": [
     {
       "type": 0,
       "value": "Creați fișier"
+    }
+  ],
+  "1914dedd04": [
+    {
+      "type": 0,
+      "value": "Creat de mine"
+    }
+  ],
+  "1a7222b4e5": [
+    {
+      "type": 0,
+      "value": "Mută în"
     }
   ],
   "1da2e8106b": [
@@ -199,6 +229,12 @@
       "value": "Un spațiu de lucru trebuie să aibă cel puțin un proprietar. Mai întâi, setează pe altcineva drept proprietar."
     }
   ],
+  "20746febc9": [
+    {
+      "type": 0,
+      "value": "Colecția mea"
+    }
+  ],
   "21f66c9c00": [
     {
       "type": 0,
@@ -208,7 +244,7 @@
   "23dcace54a": [
     {
       "type": 0,
-      "value": "Ai fost invitat să te alături la "
+      "value": "Ați primit o invitație să vă alăturați spațiului de lucru "
     },
     {
       "children": [
@@ -222,7 +258,7 @@
     },
     {
       "type": 0,
-      "value": ". Creează un cont gratuit pentru a continua."
+      "value": ". Creați un cont gratuit pentru a continua."
     }
   ],
   "250ddea65c": [
@@ -231,26 +267,26 @@
       "value": "Despre tldraw"
     }
   ],
-  "2755e3ab39": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "author"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
+  "26111f65cc": [
     {
       "type": 0,
-      "value": " a comentat pe forumul tău"
+      "value": "Această bibliotecă a atins numărul maxim de elemente. Șterge elementele vechi înainte de a adăuga altele noi."
     }
   ],
   "28b2464e1f": [
     {
       "type": 0,
       "value": "Nu s-a putut trimite feedback"
+    }
+  ],
+  "2944edaa8d": [
+    {
+      "type": 0,
+      "value": "În numele lui "
+    },
+    {
+      "type": 1,
+      "value": "name"
     }
   ],
   "299cb00a7a": [
@@ -295,6 +331,16 @@
       "value": "Regenerați linkul de invitație"
     }
   ],
+  "2f42560ef5": [
+    {
+      "type": 1,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " (tu)"
+    }
+  ],
   "31246941ad": [
     {
       "type": 0,
@@ -304,7 +350,7 @@
   "31418ce4ad": [
     {
       "type": 0,
-      "value": "i18n: Evidențiați Lipsă"
+      "value": "i18n: Evidențiază elementele lipsă"
     }
   ],
   "324a0f3182": [
@@ -313,10 +359,22 @@
       "value": "Înapoi la tldraw"
     }
   ],
+  "32811caa8c": [
+    {
+      "type": 0,
+      "value": "Duplică fișierul"
+    }
+  ],
   "335defdafe": [
     {
       "type": 0,
       "value": "Vă rugăm să încercați să reîmprospătați pagina."
+    }
+  ],
+  "34082694d2": [
+    {
+      "type": 0,
+      "value": "Nume de fișier"
     }
   ],
   "344a7f427f": [
@@ -335,6 +393,12 @@
     {
       "type": 0,
       "value": "Eliminați membrul"
+    }
+  ],
+  "398f51738e": [
+    {
+      "type": 0,
+      "value": "Conectați-vă pentru a accepta această invitație."
     }
   ],
   "3bc7d6ea2f": [
@@ -373,10 +437,22 @@
       "value": "Temă de culoare"
     }
   ],
+  "4236087d6b": [
+    {
+      "type": 0,
+      "value": "Meniul bibliotecii"
+    }
+  ],
   "42e53c47c1": [
     {
       "type": 0,
       "value": "Contactați proprietarul pentru a solicita acces."
+    }
+  ],
+  "42ff290cc4": [
+    {
+      "type": 0,
+      "value": "Acțiuni…"
     }
   ],
   "44db318ee5": [
@@ -388,7 +464,7 @@
   "454aad3b3c": [
     {
       "type": 0,
-      "value": "Sigur vrei să ștergi "
+      "value": "Sigur doriți să ștergeți "
     },
     {
       "children": [
@@ -411,6 +487,12 @@
       "value": "Vă mulțumim că ne ajutați să îmbunătățim tldraw!"
     }
   ],
+  "4630b65bb2": [
+    {
+      "type": 0,
+      "value": "Mutați fișierul în"
+    }
+  ],
   "46de2de6bb": [
     {
       "type": 0,
@@ -426,13 +508,57 @@
   "47f493a590": [
     {
       "type": 0,
-      "value": "Fișier fixat"
+      "value": "Fixează fișierul"
+    }
+  ],
+  "4970317944": [
+    {
+      "type": 0,
+      "value": "Obiect"
+    }
+  ],
+  "49800157c1": [
+    {
+      "type": 0,
+      "value": "Editat "
+    },
+    {
+      "type": 1,
+      "value": "time"
     }
   ],
   "49ee308734": [
     {
       "type": 0,
       "value": "Nume"
+    }
+  ],
+  "4a8165368a": [
+    {
+      "type": 0,
+      "value": "Copiați linkul publicat"
+    }
+  ],
+  "4a95fa0c08": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "author"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " a comentat"
+    }
+  ],
+  "4c4a28e97a": [
+    {
+      "type": 0,
+      "value": "Acest fișier"
     }
   ],
   "4d0d3ddec9": [
@@ -445,6 +571,12 @@
     {
       "type": 0,
       "value": "Reîncărcați"
+    }
+  ],
+  "4ef134d6f6": [
+    {
+      "type": 0,
+      "value": "Nicio bibliotecă a spațiului de lucru"
     }
   ],
   "5097d89907": [
@@ -471,10 +603,22 @@
       "value": "Meniul paginii"
     }
   ],
+  "517f5f3544": [
+    {
+      "type": 0,
+      "value": "Încă nu există fișiere aici."
+    }
+  ],
+  "536b51486d": [
+    {
+      "type": 0,
+      "value": "Export…"
+    }
+  ],
   "53770fd374": [
     {
       "type": 0,
-      "value": "Necitit"
+      "value": "Necitite"
     }
   ],
   "542248f0ba": [
@@ -498,7 +642,7 @@
   "554a05155c": [
     {
       "type": 0,
-      "value": "Mai ai probleme? "
+      "value": "Mai aveți probleme? "
     },
     {
       "children": [
@@ -523,6 +667,12 @@
       "value": "Creați un spațiu de lucru"
     }
   ],
+  "5653ebed2e": [
+    {
+      "type": 0,
+      "value": "Accesați fișierul"
+    }
+  ],
   "5677e381d2": [
     {
       "type": 0,
@@ -533,6 +683,12 @@
     {
       "type": 0,
       "value": "Politica de confidențialitate"
+    }
+  ],
+  "56cabd57d5": [
+    {
+      "type": 0,
+      "value": "Fișierele arhivate vor apărea aici."
     }
   ],
   "5a95a425f7": [
@@ -551,22 +707,6 @@
     {
       "type": 0,
       "value": "Spațiul meu de lucru"
-    }
-  ],
-  "5bffeebf03": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "author"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " a reacționat la comentariul tău"
     }
   ],
   "5d04a002ea": [
@@ -590,13 +730,13 @@
   "5fb63579fc": [
     {
       "type": 0,
-      "value": "Copie"
+      "value": "Copiază"
     }
   ],
   "608e9d366e": [
     {
       "type": 0,
-      "value": "Ești la zi."
+      "value": "Sunteți la zi."
     }
   ],
   "60a68c29d6": [
@@ -611,50 +751,16 @@
       "value": "Mai târziu"
     }
   ],
-  "61fb03fd7b": [
+  "623cddd380": [
     {
-      "offset": 0,
-      "options": {
-        "few": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " persoane au reacționat la comentariul tău"
-            }
-          ]
-        },
-        "one": {
-          "value": [
-            {
-              "type": 0,
-              "value": "Cineva a reacționat la comentariul tău"
-            }
-          ]
-        },
-        "other": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " de persoane au reacționat la comentariul tău"
-            }
-          ]
-        }
-      },
-      "pluralType": "cardinal",
-      "type": 6,
-      "value": "count"
+      "type": 0,
+      "value": "Recente"
     }
   ],
   "625fd29749": [
     {
       "type": 0,
-      "value": "Mai în vârstă"
+      "value": "Mai vechi"
     }
   ],
   "639bae9ac6": [
@@ -666,7 +772,7 @@
   "63a6a88c06": [
     {
       "type": 0,
-      "value": "Reîmprospăta"
+      "value": "Reîmprospătează"
     }
   ],
   "6609dd239e": [
@@ -681,16 +787,97 @@
       "value": "Este disponibilă o nouă versiune de tldraw. Vă rugăm să reîncărcați pagina pentru a continua."
     }
   ],
+  "67ed6ddb7d": [
+    {
+      "type": 0,
+      "value": "Editat"
+    }
+  ],
   "681e10aecb": [
     {
       "type": 0,
       "value": "Fișier nou"
     }
   ],
+  "68240daa8f": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "a"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": ", "
+    },
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "b"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " și "
+    },
+    {
+      "offset": 0,
+      "options": {
+        "few": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " alte persoane"
+            }
+          ]
+        },
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " altă persoană"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " de alte persoane"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": " au reacționat"
+    }
+  ],
   "6832ac5936": [
     {
       "type": 0,
-      "value": "Introdu adresa ta de e-mail"
+      "value": "Introduceți adresa de e-mail"
     }
   ],
   "694f82ed9d": [
@@ -699,10 +886,66 @@
       "value": "Șterge spațiul de lucru"
     }
   ],
+  "697c59072d": [
+    {
+      "type": 0,
+      "value": "Conectați-vă pentru a salva"
+    }
+  ],
+  "69ce6a28fb": [
+    {
+      "offset": 0,
+      "options": {
+        "few": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " persoane au reacționat"
+            }
+          ]
+        },
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "Cineva a reacționat"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " de persoane au reacționat"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    }
+  ],
   "6a26f54883": [
     {
       "type": 0,
       "value": "Ajutor"
+    }
+  ],
+  "6b71e0ebcb": [
+    {
+      "type": 0,
+      "value": "/ "
+    },
+    {
+      "type": 1,
+      "value": "name"
     }
   ],
   "6dc0836c1b": [
@@ -717,6 +960,12 @@
       "value": "Urmați acești pași pentru a importa manual conținutul:"
     }
   ],
+  "6ea5359e01": [
+    {
+      "type": 0,
+      "value": "Pânză"
+    }
+  ],
   "70a6facb9d": [
     {
       "type": 0,
@@ -726,7 +975,7 @@
   "71a29b007b": [
     {
       "type": 0,
-      "value": "Ai o eroare, o problemă sau o idee pentru tldraw? Anunță-ne!"
+      "value": "Aveți o eroare, o problemă sau o idee pentru tldraw? Anunțați-ne!"
     }
   ],
   "73ab799383": [
@@ -739,6 +988,12 @@
     {
       "type": 0,
       "value": "Vă rugăm să reîncărcați pagina"
+    }
+  ],
+  "747ee44424": [
+    {
+      "type": 0,
+      "value": "Salvați conținutul ca fișier .tldr: selectați „Salvează o copie” din meniul din stânga sus."
     }
   ],
   "74ff4bad28": [
@@ -756,7 +1011,7 @@
   "7542d62aac": [
     {
       "type": 0,
-      "value": "Marchează toate ca citite"
+      "value": "Marcați toate ca citite"
     }
   ],
   "7573b8110a": [
@@ -783,6 +1038,12 @@
       "value": "Vă rugăm să reîncărcați"
     }
   ],
+  "76ec4e4ed9": [
+    {
+      "type": 0,
+      "value": "Copiați linkul fișierului"
+    }
+  ],
   "777f9e90cf": [
     {
       "type": 0,
@@ -795,16 +1056,28 @@
       "value": "Acest fișier multiplayer anonim tldraw este acum doar pentru citire. Pentru a continua editarea, vă rugăm să vă conectați și să îl copiați în fișierele dvs."
     }
   ],
+  "7897a855d3": [
+    {
+      "type": 0,
+      "value": "Încă nu există biblioteci."
+    }
+  ],
   "78e9815992": [
     {
       "type": 0,
-      "value": "Am înţeles"
+      "value": "Am înțeles"
     }
   ],
   "797799f35e": [
     {
       "type": 0,
       "value": "Trimiteți o problemă pe GitHub"
+    }
+  ],
+  "797c5be9a7": [
+    {
+      "type": 0,
+      "value": "· Pe acest forum acum"
     }
   ],
   "7a1920d611": [
@@ -831,10 +1104,22 @@
       "value": "Deschideți tldraw"
     }
   ],
+  "7c10d4771a": [
+    {
+      "type": 0,
+      "value": "Conectați-vă pentru a edita setările profilului"
+    }
+  ],
   "7cb5f8b4a5": [
     {
       "type": 0,
-      "value": "Uita"
+      "value": "Uitați"
+    }
+  ],
+  "7d69b3cb4c": [
+    {
+      "type": 0,
+      "value": "Arhivat"
     }
   ],
   "7daeced9ff": [
@@ -939,10 +1224,77 @@
       "value": "Redenumiți fișierul"
     }
   ],
+  "8718bcf921": [
+    {
+      "type": 0,
+      "value": "Spațiu de lucru fără titlu"
+    }
+  ],
   "87fdb09de6": [
     {
       "type": 0,
       "value": "Ești deja membru al acestui spațiu de lucru"
+    }
+  ],
+  "887479cb61": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "author"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " și "
+    },
+    {
+      "offset": 0,
+      "options": {
+        "few": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " alte persoane"
+            }
+          ]
+        },
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " altă persoană"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " de alte persoane"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": " au reacționat"
     }
   ],
   "88bf6ab42c": [
@@ -957,16 +1309,28 @@
       "value": "Verifică-ți e-mailul pentru un cod de verificare."
     }
   ],
+  "8cf04a9734": [
+    {
+      "type": 0,
+      "value": "Acasă"
+    }
+  ],
   "8eb2c00e96": [
     {
       "type": 0,
-      "value": "Împărtășită cu tine"
+      "value": "Distribuit cu dvs."
+    }
+  ],
+  "8f7f4c1ce7": [
+    {
+      "type": 0,
+      "value": "Despre"
     }
   ],
   "8ff3d0a705": [
     {
       "type": 0,
-      "value": "Tarif limitat"
+      "value": "Limită de solicitări depășită"
     }
   ],
   "902b0d55fd": [
@@ -1001,6 +1365,18 @@
       "value": "? Această acțiune nu poate fi anulată."
     }
   ],
+  "91f3a2c0e4": [
+    {
+      "type": 0,
+      "value": "Fișiere"
+    }
+  ],
+  "930390d222": [
+    {
+      "type": 0,
+      "value": "Link de invitație copiat"
+    }
+  ],
   "95aacd4d4a": [
     {
       "type": 0,
@@ -1019,22 +1395,50 @@
       "value": "Luna aceasta"
     }
   ],
+  "9643c97d49": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "author"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " a reacționat"
+    }
+  ],
   "985a4b720f": [
     {
       "type": 0,
       "value": "Termeni de utilizare"
     }
   ],
+  "987453f3dd": [
+    {
+      "type": 0,
+      "value": "Încercați serverul MCP"
+    }
+  ],
   "9914a0ce04": [
     {
       "type": 0,
-      "value": "Aprinde"
+      "value": "Luminos"
     }
   ],
   "9983381c21": [
     {
       "type": 0,
-      "value": "Șterge căutarea"
+      "value": "Ștergeți căutarea"
+    }
+  ],
+  "9ac3b80777": [
+    {
+      "type": 0,
+      "value": "Fișier nesalvat"
     }
   ],
   "9b33f5c63c": [
@@ -1069,6 +1473,49 @@
       "value": "Se pare că ești offline. Verifică conexiunea și încearcă din nou."
     }
   ],
+  "9c48785253": [
+    {
+      "offset": 0,
+      "options": {
+        "few": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " elemente"
+            }
+          ]
+        },
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " element"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " de elemente"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    }
+  ],
   "9ccb565b86": [
     {
       "type": 0,
@@ -1081,6 +1528,71 @@
       "value": "Publicați acest fișier"
     }
   ],
+  "9d102330ee": [
+    {
+      "type": 0,
+      "value": "Ștergeți "
+    },
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "name"
+        }
+      ],
+      "type": 8,
+      "value": "strong"
+    },
+    {
+      "type": 0,
+      "value": " și "
+    },
+    {
+      "offset": 0,
+      "options": {
+        "few": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " elemente"
+            }
+          ]
+        },
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " element"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " de elemente"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": " din ea?"
+    }
+  ],
   "9e076f5885": [
     {
       "type": 0,
@@ -1090,13 +1602,13 @@
   "9e93c98d88": [
     {
       "type": 0,
-      "value": "A renunța"
+      "value": "Refuză"
     }
   ],
   "a078644c42": [
     {
       "type": 0,
-      "value": "Ai fost invitat(ă) să te alături la "
+      "value": "Ați primit o invitație să vă alăturați spațiului de lucru "
     },
     {
       "children": [
@@ -1156,22 +1668,16 @@
       "value": "count"
     }
   ],
-  "a0da245992": [
-    {
-      "type": 0,
-      "value": "Exportați conținutul ca fișier .tldr: Selectați „Descărcare” în meniul din stânga sus."
-    }
-  ],
   "a104439641": [
     {
       "type": 0,
-      "value": "Captuseala"
+      "value": "Margine"
     }
   ],
   "a18366b217": [
     {
       "type": 0,
-      "value": "Întuneric"
+      "value": "Întunecat"
     }
   ],
   "a1c915578c": [
@@ -1198,6 +1704,12 @@
       "value": "Politica de cookie-uri"
     }
   ],
+  "a4bef6414b": [
+    {
+      "type": 0,
+      "value": "Comutați bara laterală a comentariilor"
+    }
+  ],
   "a4d3b161ce": [
     {
       "type": 0,
@@ -1219,13 +1731,19 @@
   "a768caa988": [
     {
       "type": 0,
-      "value": "Analytics"
+      "value": "Analiză"
     }
   ],
   "a8873770ab": [
     {
       "type": 0,
       "value": "Fișierul devine mare"
+    }
+  ],
+  "a8c92ffd87": [
+    {
+      "type": 0,
+      "value": "Șterge biblioteca"
     }
   ],
   "a9ded1e5ce": [
@@ -1250,6 +1768,18 @@
     {
       "type": 0,
       "value": "Limita de fișiere a fost atinsă"
+    }
+  ],
+  "ac863f346e": [
+    {
+      "type": 0,
+      "value": "Aplicație"
+    }
+  ],
+  "aeb428554a": [
+    {
+      "type": 0,
+      "value": "Biblioteci"
     }
   ],
   "af3dc88931": [
@@ -1295,7 +1825,7 @@
   "b2326c3a34": [
     {
       "type": 0,
-      "value": "Regenera"
+      "value": "Regenerează"
     }
   ],
   "b2c3c2e30c": [
@@ -1304,10 +1834,22 @@
       "value": "Fișierul este plin"
     }
   ],
+  "b3205c1e45": [
+    {
+      "type": 0,
+      "value": "Deschideți panoul de notificări"
+    }
+  ],
   "b357b524e7": [
     {
       "type": 0,
       "value": "Adresa de e-mail"
+    }
+  ],
+  "b3d7c37eb8": [
+    {
+      "type": 0,
+      "value": "Vizualizare grilă"
     }
   ],
   "b48becc771": [
@@ -1428,6 +1970,18 @@
       "value": "ownerName"
     }
   ],
+  "bd8aac2696": [
+    {
+      "type": 0,
+      "value": "Fișier curent"
+    }
+  ],
+  "bf9c7b5670": [
+    {
+      "type": 0,
+      "value": "Căutare…"
+    }
+  ],
   "c17466812d": [
     {
       "type": 0,
@@ -1510,7 +2064,7 @@
   "c6a00f137b": [
     {
       "type": 0,
-      "value": "Invita"
+      "value": "Invită"
     }
   ],
   "c6f16003f2": [
@@ -1522,13 +2076,25 @@
   "c87aacf567": [
     {
       "type": 0,
-      "value": "Sign out"
+      "value": "Deconectare"
     }
   ],
   "c8a59e7135": [
     {
       "type": 0,
       "value": "Închide"
+    }
+  ],
+  "cb5feb1b73": [
+    {
+      "type": 0,
+      "value": "Culoare"
+    }
+  ],
+  "cce99c598c": [
+    {
+      "type": 0,
+      "value": "Profil"
     }
   ],
   "cceaefbc20": [
@@ -1555,71 +2121,22 @@
       "value": "Aflați mai multe despre publicare."
     }
   ],
-  "d0e3556476": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "author"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
+  "d0834fcec6": [
     {
       "type": 0,
-      "value": " și "
-    },
-    {
-      "offset": 0,
-      "options": {
-        "few": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " alte persoane"
-            }
-          ]
-        },
-        "one": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " altă persoană"
-            }
-          ]
-        },
-        "other": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " de alte persoane"
-            }
-          ]
-        }
-      },
-      "pluralType": "cardinal",
-      "type": 6,
-      "value": "count"
-    },
+      "value": "Preferințe"
+    }
+  ],
+  "d28d6bbc42": [
     {
       "type": 0,
-      "value": " au reacționat la comentariul tău"
+      "value": "Anulează publicarea fișierului"
     }
   ],
   "d3d2e61733": [
     {
       "type": 0,
-      "value": "Aproape"
+      "value": "Închide"
     }
   ],
   "d46632fe1f": [
@@ -1632,6 +2149,12 @@
     {
       "type": 0,
       "value": "Comutați bara laterală"
+    }
+  ],
+  "d5e92609cf": [
+    {
+      "type": 0,
+      "value": "Spații de lucru"
     }
   ],
   "d638a3344b": [
@@ -1677,7 +2200,7 @@
   "d876a9fe1a": [
     {
       "type": 0,
-      "value": "Încearcă din nou"
+      "value": "Încercați din nou"
     }
   ],
   "d88ad2dc74": [
@@ -1689,7 +2212,7 @@
   "d9100f3e10": [
     {
       "type": 0,
-      "value": "Intră aici pentru a vedea conținutul"
+      "value": "Mergeți aici pentru a vedea conținutul"
     }
   ],
   "dbbebf3c03": [
@@ -1707,13 +2230,19 @@
   "dfdb78a4e4": [
     {
       "type": 0,
-      "value": "Indicatori de depanare a aplicației"
+      "value": "Indicatori de depanare a aplicațiilor"
     }
   ],
   "e0aa021e21": [
     {
       "type": 0,
       "value": "Bine"
+    }
+  ],
+  "e1cbe6f097": [
+    {
+      "type": 0,
+      "value": "Nu s-a putut modifica biblioteca"
     }
   ],
   "e2198d6228": [
@@ -1734,46 +2263,22 @@
       "value": "Termeni și condiții"
     }
   ],
-  "e65b2dcb6f": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "a"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " și "
-    },
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "b"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " au reacționat la comentariul tău"
-    }
-  ],
   "e81c4e4f2b": [
     {
       "type": 0,
       "value": "sau"
     }
   ],
+  "ea13ecec38": [
+    {
+      "type": 0,
+      "value": "Istoricul fișierului"
+    }
+  ],
   "ea4788705e": [
     {
       "type": 0,
-      "value": "Anula"
+      "value": "Anulați"
     }
   ],
   "eb1e2b0542": [
@@ -1797,13 +2302,19 @@
   "ec611e9a08": [
     {
       "type": 0,
-      "value": "meniul cont"
+      "value": "Meniul contului"
+    }
+  ],
+  "ed6241a422": [
+    {
+      "type": 0,
+      "value": "Niciun fișier nu corespunde căutării dvs."
     }
   ],
   "ed75712b0e": [
     {
       "type": 0,
-      "value": "Duplicat"
+      "value": "Duplică"
     }
   ],
   "ede55d955f": [
@@ -1844,6 +2355,12 @@
       "value": "selectat"
     }
   ],
+  "f07e75296c": [
+    {
+      "type": 0,
+      "value": "Distribuit cu mine"
+    }
+  ],
   "f09b16bc5f": [
     {
       "type": 0,
@@ -1856,6 +2373,18 @@
       "value": "Setări utilizator"
     }
   ],
+  "f129f24bec": [
+    {
+      "type": 0,
+      "value": "· Nu e în niciun fișier"
+    }
+  ],
+  "f13001876b": [
+    {
+      "type": 0,
+      "value": "Vizualizare listă"
+    }
+  ],
   "f2569594b2": [
     {
       "type": 0,
@@ -1865,82 +2394,13 @@
   "f2a6c498fb": [
     {
       "type": 0,
-      "value": "Şterge"
+      "value": "Ștergeți"
     }
   ],
-  "f476ba8646": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "a"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
+  "f408fa5fbd": [
     {
       "type": 0,
-      "value": ", "
-    },
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "b"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " și "
-    },
-    {
-      "offset": 0,
-      "options": {
-        "few": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " alte persoane"
-            }
-          ]
-        },
-        "one": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " altă persoană"
-            }
-          ]
-        },
-        "other": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " de alte persoane"
-            }
-          ]
-        }
-      },
-      "pluralType": "cardinal",
-      "type": 6,
-      "value": "count"
-    },
-    {
-      "type": 0,
-      "value": " au reacționat la comentariul tău"
+      "value": "Acest link de invitație este invalid sau a expirat."
     }
   ],
   "f4f70727dc": [
@@ -1997,6 +2457,12 @@
       "value": "Link copiat"
     }
   ],
+  "feebd72b89": [
+    {
+      "type": 0,
+      "value": "Biblioteci publice"
+    }
+  ],
   "ff2fefd3c6": [
     {
       "type": 0,
@@ -2015,6 +2481,42 @@
     {
       "type": 0,
       "value": "Creează-ți un cont gratuit pentru a salva fișierele și a desena cu tldraw alături de coechipierii tăi."
+    }
+  ],
+  "ffad261a48": [
+    {
+      "type": 0,
+      "value": "Eroare la acceptarea invitației"
+    }
+  ],
+  "ffba7e098c": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "a"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " și "
+    },
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "b"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " au reacționat"
     }
   ],
   "ffcd73e997": [

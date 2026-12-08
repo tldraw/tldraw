@@ -23,7 +23,7 @@ The animation system drives smooth transitions for shapes and for the camera. Sh
 
 Animations run on the editor's [tick system](/sdk-features/ticks). When you call [Editor#animateShape](?) or a camera method with an `animation` option, the editor subscribes to `tick` events, applies the easing function to the elapsed time, and interpolates between the start and end values until the animation completes.
 
-Camera animations respect the user's animation speed preference; shape animations don't. See [User preferences](#user-preferences) below.
+Camera animations respect the user's animation speed preference; shape animations don't. See [User preferences](#User-preferences) below.
 
 ## Shape animations
 
@@ -32,7 +32,9 @@ Use [Editor#animateShape](?) to animate a single shape or [Editor#animateShapes]
 ```typescript
 import { createShapeId, EASINGS } from 'tldraw'
 
-const shapeId = createShapeId('myshape')
+const shapeId = createShapeId()
+editor.createShape({ id: shapeId, type: 'geo', x: 0, y: 0 })
+editor.markHistoryStoppingPoint('move shape')
 
 editor.animateShape(
 	{ id: shapeId, type: 'geo', x: 200, y: 100 },
@@ -58,7 +60,11 @@ getInterpolatedProps(startShape: Shape, endShape: Shape, t: number) {
 
 ### Animation lifecycle
 
-Shape animations default to a duration of 500 ms and `linear` easing. Intermediate frames don't create history entries; when the animation finishes the editor calls `updateShapes()` with the final values, so a single undo restores the starting state.
+Set `animation.duration` in milliseconds. With `{ animation: {} }`, the defaults are 500 ms and `linear` easing.
+
+If you omit the options argument entirely, the duration is 0. Passing `{}` without an `animation` property leaves the shape unchanged.
+
+Animation frames update the store. To undo the move separately from the preceding edit, call [Editor#markHistoryStoppingPoint](?) before starting the animation, as in the example above.
 
 You can interrupt an animation in two ways. Calling `updateShapes()` on an animating shape cancels its animation and applies the new values immediately. Starting a new animation for a shape cancels the existing one.
 
@@ -85,12 +91,12 @@ Use `zoomToBounds()` to animate the camera so a specific area fills the viewport
 const bounds = { x: 0, y: 0, w: 800, h: 600 }
 editor.zoomToBounds(bounds, {
 	animation: { duration: 500 },
-	targetZoom: 1, // zoom to 100%
+	targetZoom: 1, // cap the zoom at 100%
 	inset: 50, // padding around the bounds in pixels
 })
 ```
 
-`zoomToFit()` is a convenience wrapper that zooms to fit all shapes on the current page:
+`zoomToFit()` fits all shapes on the current page except those hidden by [`getShapeVisibility`](/sdk-features/visibility#Hidden-shapes).
 
 ```typescript
 editor.zoomToFit({ animation: { duration: 200 } })

@@ -1,7 +1,7 @@
 {
 	"name": "@tldraw/mermaid",
 	"description": "Mermaid diagram to tldraw shape conversion.",
-	"version": "5.6.0",
+	"version": "5.7.0",
 	"author": {
 		"name": "tldraw Inc.",
 		"email": "hello@tldraw.com"
@@ -50,7 +50,7 @@
 	"dependencies": {
 		"@tldraw/tlschema": "workspace:*",
 		"@tldraw/utils": "workspace:*",
-		"mermaid": "11.16.1"
+		"pele": "1.13.0"
 	},
 	"peerDependencies": {
 		"react": "^18.2.0 || ^19.2.1",
@@ -58,6 +58,8 @@
 		"tldraw": "workspace:*"
 	},
 	"devDependencies": {
+		"@types/react": "^19.2.7",
+		"react": "^19.2.1",
 		"tldraw": "workspace:*",
 		"vitest": "^5.0.0"
 	},

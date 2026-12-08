@@ -3,6 +3,7 @@ import { DEFAULT_REACTION_EMOJI, isAllowedReactionEmoji } from './emoji-picker'
 
 describe('isAllowedReactionEmoji', () => {
 	it('accepts every emoji in the default palette', () => {
+		expect(DEFAULT_REACTION_EMOJI).toContain('👍')
 		for (const emoji of DEFAULT_REACTION_EMOJI) {
 			expect(isAllowedReactionEmoji(emoji)).toBe(true)
 		}

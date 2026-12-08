@@ -11,13 +11,13 @@ import {
 	TldrawEditor,
 	createShapeId,
 	createTLStore,
-	noop,
 	react,
 	tleditors,
 	toRichText,
 } from '@tldraw/editor'
 import { StrictMode } from 'react'
 import { vi } from 'vitest'
+import { defaultOverlayUtils } from '../lib/defaultOverlayUtils'
 import { defaultShapeUtils } from '../lib/defaultShapeUtils'
 import { defaultTools } from '../lib/defaultTools'
 import { Tldraw } from '../lib/Tldraw'
@@ -65,7 +65,7 @@ describe('<TldrawEditor />', () => {
 		checkAllShapes(editor!, ['group'])
 	})
 
-	it('Can be created with default shapes', async () => {
+	it('registers only the core group shape with an empty shapeUtils list', async () => {
 		let editor: Editor
 		await renderTldrawComponent(
 			<TldrawEditor
@@ -84,18 +84,14 @@ describe('<TldrawEditor />', () => {
 	})
 
 	it('Renders with an external store', async () => {
+		const onMount = vi.fn()
 		const store = createTLStore({ shapeUtils: [], bindingUtils: [] })
 		await renderTldrawComponent(
-			<TldrawEditor
-				store={store}
-				tools={defaultTools}
-				initialState="select"
-				onMount={(editor) => {
-					expect(editor.store).toBe(store)
-				}}
-			/>,
+			<TldrawEditor store={store} tools={defaultTools} initialState="select" onMount={onMount} />,
 			{ waitForPatterns: false }
 		)
+		expect(onMount).toHaveBeenCalledTimes(1)
+		expect(onMount.mock.calls[0][0].store).toBe(store)
 	})
 
 	it('runs the teardown returned by the store onMount option when unmounted', async () => {
@@ -111,45 +107,6 @@ describe('<TldrawEditor />', () => {
 
 		act(() => rendered.unmount())
 		expect(teardown).toHaveBeenCalledTimes(1)
-	})
-
-	it('throws if the store has different shapes to the ones passed in', async () => {
-		const spy = vi.spyOn(console, 'error').mockImplementation(noop)
-		// expect(() =>
-		// 	render(
-		// 		<TldrawEditor
-		// 			shapeUtils={[GroupShapeUtil]}
-		// 			store={createTLStore({ shapeUtils: [] })}
-		// 			components={{
-		// 				ErrorFallback: ({ error }) => {
-		// 					throw error
-		// 				},
-		// 			}}
-		// 		>
-		// 			<div data-testid="canvas-1" />
-		// 		</TldrawEditor>
-		// 	)
-		// ).toThrowErrorMatchingInlineSnapshot(
-		// 	`"Editor and store have different shapes: \\"draw\\" was passed into the editor but not the schema"`
-		// )
-
-		// 	expect(() =>
-		// 		render(
-		// 			<TldrawEditor
-		// 				store={createTLStore({ shapeUtils: [GroupShapeUtil] })}
-		// 				components={{
-		// 					ErrorFallback: ({ error }) => {
-		// 						throw error
-		// 					},
-		// 				}}
-		// 			>
-		// 				<div data-testid="canvas-1" />
-		// 			</TldrawEditor>
-		// 		)
-		// 	).toThrowErrorMatchingInlineSnapshot(
-		// 		`"Editor and store have different shapes: \\"draw\\" is present in the store schema but not provided to the editor"`
-		// 	)
-		spy.mockRestore()
 	})
 
 	it('Accepts fresh versions of store and calls `onMount` for each one', async () => {
@@ -468,6 +425,7 @@ describe('<TldrawEditor />', () => {
 		await renderTldrawComponent(
 			<TldrawEditor
 				shapeUtils={defaultShapeUtils}
+				overlayUtils={defaultOverlayUtils}
 				initialState="select"
 				tools={defaultTools}
 				components={{
@@ -508,6 +466,7 @@ describe('<TldrawEditor />', () => {
 		expect(editor.getSelectedShapeIds()).toHaveLength(1)
 		// Verify no errors were caught by the error boundary
 		// (useTranslation would throw without the fix, which the error boundary catches)
+		expect(editor.overlays.getCurrentOverlays().map((o) => o.id)).toContain('selection_fg:top_left')
 		expect(errors).toHaveLength(0)
 		expect(document.querySelector('[data-testid="test-error-fallback"]')).toBeNull()
 		// Selection foreground is now rendered via the OverlayUtil canvas system,

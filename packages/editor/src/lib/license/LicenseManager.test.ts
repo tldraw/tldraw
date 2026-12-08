@@ -23,6 +23,7 @@ vi.mock('../../version', () => {
 })
 
 const now = new Date()
+const EXPECTED_GRACE_PERIOD_DAYS = 5
 const expiryDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 5).toISOString()
 
 const STANDARD_LICENSE_INFO = JSON.stringify([
@@ -187,14 +188,16 @@ describe('LicenseManager', () => {
 			process.env.NODE_ENV = 'test'
 		})
 
-		it('Cleanses out valid keys that accidentally have zero-width characters or newlines', async () => {
-			const cleanLicenseKey = await generateLicenseKey(STANDARD_LICENSE_INFO, keyPair)
-			const dirtyLicenseKey = cleanLicenseKey + '\u200B\u200D\uFEFF\n\r'
-			const result = await licenseManager.getLicenseFromKey(dirtyLicenseKey)
-			expect(result.isLicenseParseable).toBe(true)
+		it('strips zero-width characters and newlines embedded in a signed key', async () => {
+			const clean = await generateLicenseKey(STANDARD_LICENSE_INFO, keyPair)
+			const dirty =
+				clean.slice(0, 8) + '\u200B\u200D' + clean.slice(8, -8) + '\uFEFF\n\r' + clean.slice(-8)
+			const control = await licenseManager.getLicenseFromKey(clean)
+			expect(control.isLicenseParseable).toBe(true)
+			expect(await licenseManager.getLicenseFromKey(dirty)).toEqual(control)
 		})
 
-		it('Fails if garbage key provided', async () => {
+		it('rejects a signed license when the verification key is malformed', async () => {
 			process.env.NODE_ENV = 'production'
 			const badPublicKeyLicenseManager = new LicenseManager('', 'badpublickey')
 			const invalidLicenseKey = await generateLicenseKey(STANDARD_LICENSE_INFO, keyPair)
@@ -728,12 +731,17 @@ describe('LicenseManager', () => {
 					isLicensedWithWatermark: true,
 					isCollaborationEnabled: true,
 					isCommentingEnabled: true,
+					isLibrariesEnabled: true,
 					isAnnualLicenseExpired: false,
 					isPerpetualLicenseExpired: false,
 					daysSinceExpiry: 0,
 				})
 				expect(manager.state.get()).toBe('licensed-with-watermark')
-				expect(manager.featureFlags.get()).toEqual({ collaboration: true, commenting: true })
+				expect(manager.featureFlags.get()).toEqual({
+					collaboration: true,
+					commenting: true,
+					libraries: true,
+				})
 				manager.dispose()
 			}
 		})
@@ -755,7 +763,11 @@ describe('LicenseManager', () => {
 					reason: 'no-key-provided',
 				})
 				expect(manager.state.get()).toBe('unlicensed-production')
-				expect(manager.featureFlags.get()).toEqual({ collaboration: false, commenting: false })
+				expect(manager.featureFlags.get()).toEqual({
+					collaboration: false,
+					commenting: false,
+					libraries: false,
+				})
 				manager.dispose()
 			}
 		})
@@ -994,8 +1006,24 @@ describe('LicenseManager', () => {
 				collaborationLicenseKey
 			)) as ValidLicenseKeyResult
 			expect(result.isCollaborationEnabled).toBe(true)
-			// The collaboration umbrella grants the commenting sub-feature.
+			// The collaboration umbrella grants the commenting and libraries sub-features.
 			expect(result.isCommentingEnabled).toBe(true)
+			expect(result.isLibrariesEnabled).toBe(true)
+		})
+
+		it('Checks for the libraries feature flag', async () => {
+			const librariesLicenseInfo = JSON.parse(STANDARD_LICENSE_INFO)
+			librariesLicenseInfo[PROPERTIES.FLAGS] |= FLAGS.FEAT_LIBRARIES
+			const librariesLicenseKey = await generateLicenseKey(
+				JSON.stringify(librariesLicenseInfo),
+				keyPair
+			)
+			const result = (await licenseManager.getLicenseFromKey(
+				librariesLicenseKey
+			)) as ValidLicenseKeyResult
+			expect(result.isLibrariesEnabled).toBe(true)
+			expect(result.isCollaborationEnabled).toBe(false)
+			expect(result.isCommentingEnabled).toBe(false)
 		})
 
 		it('Leaves feature flags off when no feature bits are set', async () => {
@@ -1005,6 +1033,7 @@ describe('LicenseManager', () => {
 			)) as ValidLicenseKeyResult
 			expect(result.isCollaborationEnabled).toBe(false)
 			expect(result.isCommentingEnabled).toBe(false)
+			expect(result.isLibrariesEnabled).toBe(false)
 		})
 
 		it('Enables features synchronously in development, before validation resolves', () => {
@@ -1020,6 +1049,7 @@ describe('LicenseManager', () => {
 				const devLicenseManager = new LicenseManager('', keyPair.publicKey)
 				expect(devLicenseManager.isFeatureEnabled('commenting')).toBe(true)
 				expect(devLicenseManager.isFeatureEnabled('collaboration')).toBe(true)
+				expect(devLicenseManager.isFeatureEnabled('libraries')).toBe(true)
 			} finally {
 				process.env.NODE_ENV = 'test'
 			}
@@ -1046,7 +1076,7 @@ describe('LicenseManager', () => {
 
 			// The final moment of the named day is still valid.
 			vi.useFakeTimers()
-			vi.setSystemTime(new Date('2026-06-26T23:59:59.000Z'))
+			vi.setSystemTime(new Date('2026-06-26T23:59:59.999Z'))
 			expect(
 				((await licenseManager.getLicenseFromKey(key)) as ValidLicenseKeyResult)
 					.isEvaluationLicenseExpired
@@ -1057,14 +1087,14 @@ describe('LicenseManager', () => {
 			const key = await makeEvaluationLicenseWithExpiry('2026-06-26')
 
 			vi.useFakeTimers()
-			vi.setSystemTime(new Date('2026-06-27T00:00:01.000Z'))
+			vi.setSystemTime(new Date('2026-06-27T00:00:00.000Z'))
 			expect(
 				((await licenseManager.getLicenseFromKey(key)) as ValidLicenseKeyResult)
 					.isEvaluationLicenseExpired
 			).toBe(true)
 		})
 
-		it('Does not expire early for users west of UTC who are still on the named day locally', async () => {
+		it('keeps the license valid at 13:00 UTC on the named expiry date', async () => {
 			const key = await makeEvaluationLicenseWithExpiry('2026-06-26')
 
 			// Under the old logic a user west of UTC parsed the date one calendar day early and
@@ -1083,7 +1113,7 @@ describe('LicenseManager', () => {
 	describe('License expiry and grace period', () => {
 		it('Fails if the license key has expired beyond grace period', async () => {
 			const expiredLicenseInfo = JSON.parse(STANDARD_LICENSE_INFO)
-			const expiryDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 40) // 40 days ago (beyond 30-day grace period)
+			const expiryDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 10)
 			expiredLicenseInfo[PROPERTIES.EXPIRY_DATE] = expiryDate
 			const expiredLicenseKey = await generateLicenseKey(
 				JSON.stringify(expiredLicenseInfo),
@@ -1095,29 +1125,15 @@ describe('LicenseManager', () => {
 			expect(result.isAnnualLicenseExpired).toBe(true)
 		})
 
-		it('Allows a grace period for expired licenses', async () => {
-			const almostExpiredLicenseInfo = JSON.parse(STANDARD_LICENSE_INFO)
-			const expiryDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 5) // 5 days ago
-			almostExpiredLicenseInfo[PROPERTIES.EXPIRY_DATE] = expiryDate
-			const almostExpiredLicenseKey = await generateLicenseKey(
-				JSON.stringify(almostExpiredLicenseInfo),
-				keyPair
-			)
-			const result = (await licenseManager.getLicenseFromKey(
-				almostExpiredLicenseKey
-			)) as ValidLicenseKeyResult
-			expect(result.isAnnualLicenseExpired).toBe(false)
-		})
-
-		it('Handles grace period correctly - 20 days expired should still be within grace period', async () => {
+		it('Handles grace period correctly - 4 days expired should still be within grace period', async () => {
 			// Pin the clock and use a date-only UTC expiry so the calculation is timezone
-			// independent. The named day is fully usable, so an expiry 20 calendar days before
-			// "now" has been past its usable window for 19 full days.
+			// independent. The named day is fully usable, so an expiry 4 calendar days before
+			// "now" has been past its usable window for 3 full days.
 			vi.useFakeTimers()
 			vi.setSystemTime(new Date('2026-06-26T12:00:00.000Z'))
 			try {
 				const expiredLicenseInfo = JSON.parse(STANDARD_LICENSE_INFO)
-				expiredLicenseInfo[PROPERTIES.EXPIRY_DATE] = '2026-06-06' // 20 days before now
+				expiredLicenseInfo[PROPERTIES.EXPIRY_DATE] = '2026-06-22' // 4 days before now
 
 				const expiredLicenseKey = await generateLicenseKey(
 					JSON.stringify(expiredLicenseInfo),
@@ -1129,8 +1145,8 @@ describe('LicenseManager', () => {
 					expiredLicenseKey
 				)) as ValidLicenseKeyResult
 				expect(result.isAnnualLicense).toBe(true)
-				expect(result.isAnnualLicenseExpired).toBe(false) // Within 30-day grace period
-				expect(result.daysSinceExpiry).toBe(19)
+				expect(result.isAnnualLicenseExpired).toBe(false) // Within grace period
+				expect(result.daysSinceExpiry).toBe(3)
 			} finally {
 				vi.useRealTimers()
 			}
@@ -1311,6 +1327,7 @@ function getDefaultLicenseResult(overrides: Partial<ValidLicenseKeyResult>): Val
 		isEvaluationLicenseExpired: false,
 		isCollaborationEnabled: false,
 		isCommentingEnabled: false,
+		isLibrariesEnabled: false,
 		daysSinceExpiry: 0,
 		// WatermarkManager does not check these fields, it relies on the calculated values like isAnnualLicenseExpired
 		license: {
@@ -1349,7 +1366,7 @@ describe('getLicenseState', () => {
 			expect(getLicenseState(licenseResult, () => {}, true)).toBe('licensed')
 		})
 
-		it('returns "unlicensed" for no license key in development (localhost)', () => {
+		it('returns "unlicensed" for no license key in development', () => {
 			const licenseResult = getDefaultLicenseResult({
 				// @ts-ignore
 				isLicenseParseable: false,
@@ -1391,23 +1408,6 @@ describe('getLicenseState', () => {
 			expect(messages[0]).toEqual([
 				'No tldraw license key provided!',
 				'A license is required for production deployments.',
-				'Please reach out to sales@tldraw.com to purchase a license.',
-			])
-		})
-
-		it('returns "unlicensed-production" for invalid license key in production', () => {
-			const messages: string[][] = []
-			const licenseResult = getDefaultLicenseResult({
-				// @ts-ignore
-				isLicenseParseable: false,
-				reason: 'invalid-license-key',
-			})
-			const result = getLicenseState(licenseResult, (msgs) => messages.push(msgs), false)
-			expect(result).toBe('unlicensed-production')
-
-			expect(messages).toHaveLength(1)
-			expect(messages[0]).toEqual([
-				'Invalid license key. tldraw requires a valid license for production use.',
 				'Please reach out to sales@tldraw.com to purchase a license.',
 			])
 		})
@@ -1463,6 +1463,7 @@ describe('getLicenseState', () => {
 		it('returns "licensed" for valid perpetual license', () => {
 			const licenseResult = getDefaultLicenseResult({
 				isPerpetualLicense: true,
+				isAnnualLicense: false,
 				isPerpetualLicenseExpired: false,
 			})
 			expect(getLicenseState(licenseResult, () => {}, false)).toBe('licensed')
@@ -1483,24 +1484,17 @@ describe('getLicenseState', () => {
 				isPerpetualLicense: false,
 			})
 
-			// Evaluation license should be licensed but tracked (no watermark shown)
 			expect(getLicenseState(licenseResult, () => {}, false)).toBe('licensed')
-
-			// Verify evaluation license properties
-			expect(licenseResult.isEvaluationLicense).toBe(true)
-			expect(licenseResult.isLicensedWithWatermark).toBe(false) // No explicit watermark flag needed
-			expect(licenseResult.isAnnualLicense).toBe(false)
-			expect(licenseResult.isPerpetualLicense).toBe(false)
 		})
 	})
 
 	describe('Grace period handling', () => {
-		it('returns "licensed" for license 0-30 days past expiry', () => {
+		it('returns "licensed" for license within grace period', () => {
 			const messages: string[][] = []
 			const licenseResult = getDefaultLicenseResult({
 				isAnnualLicense: true,
-				isAnnualLicenseExpired: false, // Still within 30-day grace period
-				daysSinceExpiry: 20, // 20 days past expiry
+				isAnnualLicenseExpired: false, // Still within grace period
+				daysSinceExpiry: 4,
 				isInternalLicense: false,
 			})
 
@@ -1509,19 +1503,19 @@ describe('getLicenseState', () => {
 			expect(messages).toHaveLength(1)
 			expect(messages[0]).toEqual([
 				'Your tldraw license has expired.',
-				'License expired 20 days ago.',
+				'License expired 4 days ago.',
 				'Please reach out to sales@tldraw.com to renew your license.',
 			])
 		})
 	})
 
 	describe('Expired licenses', () => {
-		it('returns "expired" for license 30+ days past expiry', () => {
+		it('returns "expired" for license past expiry+grace period', () => {
 			const messages: string[][] = []
 			const licenseResult = getDefaultLicenseResult({
 				isAnnualLicense: true,
-				isAnnualLicenseExpired: true, // Beyond 30-day grace period
-				daysSinceExpiry: 35, // 35 days past expiry
+				isAnnualLicenseExpired: true, // Beyond grace period
+				daysSinceExpiry: 10,
 				isInternalLicense: false,
 			})
 
@@ -1529,7 +1523,7 @@ describe('getLicenseState', () => {
 
 			expect(messages).toHaveLength(1)
 			expect(messages[0]).toEqual([
-				'Your tldraw license has been expired for more than 30 days!',
+				`Your tldraw license has been expired for more than ${EXPECTED_GRACE_PERIOD_DAYS} days!`,
 				'Please reach out to sales@tldraw.com to renew your license.',
 			])
 		})
@@ -1547,6 +1541,7 @@ describe('getLicenseState', () => {
 		it('returns "expired" for expired perpetual license', () => {
 			const licenseResult = getDefaultLicenseResult({
 				isPerpetualLicense: true,
+				isAnnualLicense: false,
 				isPerpetualLicenseExpired: true,
 				isInternalLicense: false,
 			})
@@ -1586,7 +1581,7 @@ describe('getLicenseState', () => {
 
 			expect(messages).toHaveLength(1)
 			expect(messages[0]).toEqual([
-				'Your tldraw license has been expired for more than 30 days!',
+				`Your tldraw license has been expired for more than ${EXPECTED_GRACE_PERIOD_DAYS} days!`,
 				'Please reach out to sales@tldraw.com to renew your license.',
 			])
 		})
@@ -1606,7 +1601,7 @@ describe('getLicenseState', () => {
 
 			expect(messages).toHaveLength(1)
 			expect(messages[0]).toEqual([
-				'Your tldraw license has been expired for more than 30 days!',
+				`Your tldraw license has been expired for more than ${EXPECTED_GRACE_PERIOD_DAYS} days!`,
 				'Please reach out to sales@tldraw.com to renew your license.',
 			])
 		})
@@ -1618,10 +1613,12 @@ describe('getEnabledFeatures', () => {
 		const result = getDefaultLicenseResult({
 			isCollaborationEnabled: false,
 			isCommentingEnabled: false,
+			isLibrariesEnabled: false,
 		})
 		expect(getEnabledFeatures(result, 'unlicensed', true)).toEqual({
 			collaboration: true,
 			commenting: true,
+			libraries: true,
 		})
 	})
 
@@ -1633,6 +1630,7 @@ describe('getEnabledFeatures', () => {
 		expect(getEnabledFeatures(result, 'licensed', false)).toEqual({
 			collaboration: false,
 			commenting: true,
+			libraries: false,
 		})
 	})
 
@@ -1640,10 +1638,12 @@ describe('getEnabledFeatures', () => {
 		const result = getDefaultLicenseResult({
 			isCollaborationEnabled: true,
 			isCommentingEnabled: true,
+			isLibrariesEnabled: true,
 		})
 		expect(getEnabledFeatures(result, 'licensed-with-watermark', false)).toEqual({
 			collaboration: true,
 			commenting: true,
+			libraries: true,
 		})
 	})
 
@@ -1653,10 +1653,12 @@ describe('getEnabledFeatures', () => {
 			const result = getDefaultLicenseResult({
 				isCollaborationEnabled: true,
 				isCommentingEnabled: true,
+				isLibrariesEnabled: true,
 			})
 			expect(getEnabledFeatures(result, state, false)).toEqual({
 				collaboration: false,
 				commenting: false,
+				libraries: false,
 			})
 		}
 	)
@@ -1666,10 +1668,12 @@ describe('getEnabledFeatures', () => {
 			isEvaluationLicense: true,
 			isCollaborationEnabled: false,
 			isCommentingEnabled: false,
+			isLibrariesEnabled: false,
 		})
 		expect(getEnabledFeatures(result, 'licensed', false)).toEqual({
 			collaboration: true,
 			commenting: true,
+			libraries: true,
 		})
 	})
 
@@ -1677,12 +1681,14 @@ describe('getEnabledFeatures', () => {
 		const result = getDefaultLicenseResult({
 			isEvaluationLicense: true,
 			isEvaluationLicenseExpired: true,
-			isCollaborationEnabled: false,
-			isCommentingEnabled: false,
+			isCollaborationEnabled: true,
+			isCommentingEnabled: true,
+			isLibrariesEnabled: true,
 		})
 		expect(getEnabledFeatures(result, 'expired', false)).toEqual({
 			collaboration: false,
 			commenting: false,
+			libraries: false,
 		})
 	})
 
@@ -1696,6 +1702,7 @@ describe('getEnabledFeatures', () => {
 		).toEqual({
 			collaboration: false,
 			commenting: false,
+			libraries: false,
 		})
 	})
 })

@@ -90,7 +90,7 @@
   "08331c1710": [
     {
       "type": 0,
-      "value": "Had kadar melebihi, cuba lagi kemudian."
+      "value": "Had kadar dilampaui, sila cuba lagi nanti."
     }
   ],
   "08bd40c754": [
@@ -102,15 +102,11 @@
   "093ac7483a": [
     {
       "type": 0,
-      "value": "Tidak dapat membuka fail "
+      "value": "Belum boleh membuka fail "
     },
     {
       "type": 1,
       "value": "extension"
-    },
-    {
-      "type": 0,
-      "value": " lagi"
     }
   ],
   "0a91f7fa87": [
@@ -128,7 +124,7 @@
   "0b9a4cde72": [
     {
       "type": 0,
-      "value": "menu fail"
+      "value": "Menu fail"
     }
   ],
   "0c4383617a": [
@@ -141,6 +137,12 @@
     {
       "type": 0,
       "value": "Hantar maklum balas"
+    }
+  ],
+  "0e4a10d921": [
+    {
+      "type": 0,
+      "value": "Tandakan semua pemberitahuan sebagai telah dibaca"
     }
   ],
   "1063e38cb5": [
@@ -167,6 +169,12 @@
       "value": "Nyahsemat fail"
     }
   ],
+  "13cad4c2e8": [
+    {
+      "type": 0,
+      "value": "Ruang kerja ini telah mencapai bilangan maksimum pustaka. Padam pustaka lama sebelum mencipta yang baharu."
+    }
+  ],
   "13ddd375ad": [
     {
       "type": 0,
@@ -179,10 +187,28 @@
       "value": "Pilihan pemberitahuan"
     }
   ],
+  "15bf4fead9": [
+    {
+      "type": 0,
+      "value": "Tukar ruang kerja"
+    }
+  ],
   "181b90f889": [
     {
       "type": 0,
       "value": "Buat fail"
+    }
+  ],
+  "1914dedd04": [
+    {
+      "type": 0,
+      "value": "Dicipta oleh saya"
+    }
+  ],
+  "1a7222b4e5": [
+    {
+      "type": 0,
+      "value": "Alih ke"
     }
   ],
   "1da2e8106b": [
@@ -201,6 +227,12 @@
     {
       "type": 0,
       "value": "Ruang kerja mesti mempunyai sekurang-kurangnya seorang pemilik. Jadikan orang lain sebagai pemilik terlebih dahulu."
+    }
+  ],
+  "20746febc9": [
+    {
+      "type": 0,
+      "value": "Koleksi saya"
     }
   ],
   "21f66c9c00": [
@@ -235,26 +267,26 @@
       "value": "Mengenai tldraw"
     }
   ],
-  "2755e3ab39": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "author"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
+  "26111f65cc": [
     {
       "type": 0,
-      "value": " telah mengulas di papan anda"
+      "value": "Pustaka ini telah mencapai bilangan maksimum item. Padamkan item lama sebelum menambah item baharu."
     }
   ],
   "28b2464e1f": [
     {
       "type": 0,
       "value": "Tidak dapat menghantar maklum balas"
+    }
+  ],
+  "2944edaa8d": [
+    {
+      "type": 0,
+      "value": "Bagi pihak "
+    },
+    {
+      "type": 1,
+      "value": "name"
     }
   ],
   "299cb00a7a": [
@@ -299,6 +331,16 @@
       "value": "Jana semula pautan jemputan"
     }
   ],
+  "2f42560ef5": [
+    {
+      "type": 1,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " (anda)"
+    }
+  ],
   "31246941ad": [
     {
       "type": 0,
@@ -308,7 +350,7 @@
   "31418ce4ad": [
     {
       "type": 0,
-      "value": "i18n: Serlahkan Hilang"
+      "value": "i18n: Serlahkan yang Tiada"
     }
   ],
   "324a0f3182": [
@@ -317,10 +359,22 @@
       "value": "Kembali ke tldraw"
     }
   ],
+  "32811caa8c": [
+    {
+      "type": 0,
+      "value": "Pendua fail"
+    }
+  ],
   "335defdafe": [
     {
       "type": 0,
       "value": "Sila cuba muat semula halaman."
+    }
+  ],
+  "34082694d2": [
+    {
+      "type": 0,
+      "value": "Nama fail"
     }
   ],
   "344a7f427f": [
@@ -339,6 +393,12 @@
     {
       "type": 0,
       "value": "Alih keluar ahli"
+    }
+  ],
+  "398f51738e": [
+    {
+      "type": 0,
+      "value": "Log masuk untuk menerima jemputan ini."
     }
   ],
   "3bc7d6ea2f": [
@@ -377,16 +437,28 @@
       "value": "Tema warna"
     }
   ],
+  "4236087d6b": [
+    {
+      "type": 0,
+      "value": "Menu pustaka"
+    }
+  ],
   "42e53c47c1": [
     {
       "type": 0,
       "value": "Hubungi pemilik untuk meminta akses."
     }
   ],
+  "42ff290cc4": [
+    {
+      "type": 0,
+      "value": "Tindakan…"
+    }
+  ],
   "44db318ee5": [
     {
       "type": 0,
-      "value": "Dapatkan bantuan tentang Discord"
+      "value": "Dapatkan bantuan di Discord"
     }
   ],
   "454aad3b3c": [
@@ -415,6 +487,12 @@
       "value": "Terima kasih kerana membantu kami meningkatkan tldraw!"
     }
   ],
+  "4630b65bb2": [
+    {
+      "type": 0,
+      "value": "Alihkan fail ke"
+    }
+  ],
   "46de2de6bb": [
     {
       "type": 0,
@@ -433,10 +511,54 @@
       "value": "Pin fail"
     }
   ],
+  "4970317944": [
+    {
+      "type": 0,
+      "value": "Objek"
+    }
+  ],
+  "49800157c1": [
+    {
+      "type": 0,
+      "value": "Disunting "
+    },
+    {
+      "type": 1,
+      "value": "time"
+    }
+  ],
   "49ee308734": [
     {
       "type": 0,
       "value": "Nama"
+    }
+  ],
+  "4a8165368a": [
+    {
+      "type": 0,
+      "value": "Salin pautan yang diterbitkan"
+    }
+  ],
+  "4a95fa0c08": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "author"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " telah mengulas"
+    }
+  ],
+  "4c4a28e97a": [
+    {
+      "type": 0,
+      "value": "Fail ini"
     }
   ],
   "4d0d3ddec9": [
@@ -449,6 +571,12 @@
     {
       "type": 0,
       "value": "Muat semula"
+    }
+  ],
+  "4ef134d6f6": [
+    {
+      "type": 0,
+      "value": "Tiada pustaka ruang kerja"
     }
   ],
   "5097d89907": [
@@ -473,6 +601,18 @@
     {
       "type": 0,
       "value": "Menu halaman"
+    }
+  ],
+  "517f5f3544": [
+    {
+      "type": 0,
+      "value": "Tiada fail di sini lagi."
+    }
+  ],
+  "536b51486d": [
+    {
+      "type": 0,
+      "value": "Eksport…"
     }
   ],
   "53770fd374": [
@@ -527,6 +667,12 @@
       "value": "Cipta ruang kerja"
     }
   ],
+  "5653ebed2e": [
+    {
+      "type": 0,
+      "value": "Pergi ke fail"
+    }
+  ],
   "5677e381d2": [
     {
       "type": 0,
@@ -537,6 +683,12 @@
     {
       "type": 0,
       "value": "Dasar privasi"
+    }
+  ],
+  "56cabd57d5": [
+    {
+      "type": 0,
+      "value": "Fail yang diarkibkan akan dipaparkan di sini."
     }
   ],
   "5a95a425f7": [
@@ -555,22 +707,6 @@
     {
       "type": 0,
       "value": "Ruang kerja saya"
-    }
-  ],
-  "5bffeebf03": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "author"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " telah memberi reaksi terhadap komen anda"
     }
   ],
   "5d04a002ea": [
@@ -594,7 +730,7 @@
   "5fb63579fc": [
     {
       "type": 0,
-      "value": "salin"
+      "value": "Salin"
     }
   ],
   "608e9d366e": [
@@ -615,37 +751,22 @@
       "value": "Nanti"
     }
   ],
-  "61fb03fd7b": [
+  "623cddd380": [
     {
-      "offset": 0,
-      "options": {
-        "other": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " orang memberi reaksi kepada komen anda"
-            }
-          ]
-        }
-      },
-      "pluralType": "cardinal",
-      "type": 6,
-      "value": "count"
+      "type": 0,
+      "value": "Terkini"
     }
   ],
   "625fd29749": [
     {
       "type": 0,
-      "value": "Lebih tua"
+      "value": "Lebih lama"
     }
   ],
   "639bae9ac6": [
     {
       "type": 0,
-      "value": "awak"
+      "value": "anda"
     }
   ],
   "63a6a88c06": [
@@ -657,7 +778,7 @@
   "6609dd239e": [
     {
       "type": 0,
-      "value": "Sesuatu telah berlaku"
+      "value": "Ada sesuatu yang tidak kena"
     }
   ],
   "6637a98151": [
@@ -666,10 +787,69 @@
       "value": "Versi baharu tldraw tersedia. Sila muat semula halaman untuk meneruskan."
     }
   ],
+  "67ed6ddb7d": [
+    {
+      "type": 0,
+      "value": "Disunting"
+    }
+  ],
   "681e10aecb": [
     {
       "type": 0,
       "value": "Fail baharu"
+    }
+  ],
+  "68240daa8f": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "a"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": ", "
+    },
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "b"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " dan "
+    },
+    {
+      "offset": 0,
+      "options": {
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " yang lain"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": " bertindak balas"
     }
   ],
   "6832ac5936": [
@@ -684,10 +864,47 @@
       "value": "Padam ruang kerja"
     }
   ],
+  "697c59072d": [
+    {
+      "type": 0,
+      "value": "Log masuk untuk menyimpan"
+    }
+  ],
+  "69ce6a28fb": [
+    {
+      "offset": 0,
+      "options": {
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " orang memberi reaksi"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    }
+  ],
   "6a26f54883": [
     {
       "type": 0,
-      "value": "Tolong"
+      "value": "Bantuan"
+    }
+  ],
+  "6b71e0ebcb": [
+    {
+      "type": 0,
+      "value": "/ "
+    },
+    {
+      "type": 1,
+      "value": "name"
     }
   ],
   "6dc0836c1b": [
@@ -702,10 +919,16 @@
       "value": "Ikuti langkah ini untuk mengimport kandungan secara manual:"
     }
   ],
+  "6ea5359e01": [
+    {
+      "type": 0,
+      "value": "Kanvas"
+    }
+  ],
   "70a6facb9d": [
     {
       "type": 0,
-      "value": "minggu ini"
+      "value": "Minggu ini"
     }
   ],
   "71a29b007b": [
@@ -724,6 +947,12 @@
     {
       "type": 0,
       "value": "Sila muat semula halaman"
+    }
+  ],
+  "747ee44424": [
+    {
+      "type": 0,
+      "value": "Simpan kandungan sebagai fail .tldr: pilih 'Simpan salinan' di menu kiri atas."
     }
   ],
   "74ff4bad28": [
@@ -768,6 +997,12 @@
       "value": "Sila muat semula"
     }
   ],
+  "76ec4e4ed9": [
+    {
+      "type": 0,
+      "value": "Salin pautan fail"
+    }
+  ],
   "777f9e90cf": [
     {
       "type": 0,
@@ -780,16 +1015,28 @@
       "value": "Fail berbilang pemain tldraw tanpa nama ini kini dibaca sahaja. Untuk meneruskan pengeditan, sila log masuk dan salin ke fail anda."
     }
   ],
+  "7897a855d3": [
+    {
+      "type": 0,
+      "value": "Belum ada pustaka."
+    }
+  ],
   "78e9815992": [
     {
       "type": 0,
-      "value": "faham"
+      "value": "Faham"
     }
   ],
   "797799f35e": [
     {
       "type": 0,
       "value": "Serahkan isu pada GitHub"
+    }
+  ],
+  "797c5be9a7": [
+    {
+      "type": 0,
+      "value": "· Di papan ini sekarang"
     }
   ],
   "7a1920d611": [
@@ -816,10 +1063,22 @@
       "value": "Buka tldraw"
     }
   ],
+  "7c10d4771a": [
+    {
+      "type": 0,
+      "value": "Log masuk untuk mengedit tetapan profil"
+    }
+  ],
   "7cb5f8b4a5": [
     {
       "type": 0,
-      "value": "lupa"
+      "value": "Lupakan"
+    }
+  ],
+  "7d69b3cb4c": [
+    {
+      "type": 0,
+      "value": "Diarkibkan"
     }
   ],
   "7daeced9ff": [
@@ -924,10 +1183,55 @@
       "value": "Namakan semula fail"
     }
   ],
+  "8718bcf921": [
+    {
+      "type": 0,
+      "value": "Ruang kerja tanpa tajuk"
+    }
+  ],
   "87fdb09de6": [
     {
       "type": 0,
       "value": "Anda sudah menjadi ahli ruang kerja ini"
+    }
+  ],
+  "887479cb61": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "author"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " dan "
+    },
+    {
+      "offset": 0,
+      "options": {
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " yang lain"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": " bertindak balas"
     }
   ],
   "88bf6ab42c": [
@@ -942,10 +1246,22 @@
       "value": "Semak e-mel anda untuk mendapatkan kod pengesahan."
     }
   ],
+  "8cf04a9734": [
+    {
+      "type": 0,
+      "value": "Laman Utama"
+    }
+  ],
   "8eb2c00e96": [
     {
       "type": 0,
       "value": "Dikongsi dengan anda"
+    }
+  ],
+  "8f7f4c1ce7": [
+    {
+      "type": 0,
+      "value": "Mengenai"
     }
   ],
   "8ff3d0a705": [
@@ -957,7 +1273,7 @@
   "902b0d55fd": [
     {
       "type": 0,
-      "value": "ralat"
+      "value": "Ralat"
     }
   ],
   "904a830405": [
@@ -986,6 +1302,18 @@
       "value": "? Tindakan ini tidak boleh dibuat asal."
     }
   ],
+  "91f3a2c0e4": [
+    {
+      "type": 0,
+      "value": "Fail"
+    }
+  ],
+  "930390d222": [
+    {
+      "type": 0,
+      "value": "Pautan jemputan disalin"
+    }
+  ],
   "95aacd4d4a": [
     {
       "type": 0,
@@ -1001,7 +1329,23 @@
   "96165d6df5": [
     {
       "type": 0,
-      "value": "bulan ini"
+      "value": "Bulan ini"
+    }
+  ],
+  "9643c97d49": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "author"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " bertindak balas"
     }
   ],
   "985a4b720f": [
@@ -1010,16 +1354,28 @@
       "value": "Syarat Penggunaan"
     }
   ],
+  "987453f3dd": [
+    {
+      "type": 0,
+      "value": "Cuba pelayan MCP"
+    }
+  ],
   "9914a0ce04": [
     {
       "type": 0,
-      "value": "Cahaya"
+      "value": "Cerah"
     }
   ],
   "9983381c21": [
     {
       "type": 0,
       "value": "Kosongkan carian"
+    }
+  ],
+  "9ac3b80777": [
+    {
+      "type": 0,
+      "value": "Fail yang tidak disimpan"
     }
   ],
   "9b33f5c63c": [
@@ -1054,6 +1410,27 @@
       "value": "Anda nampaknya berada di luar talian. Semak sambungan anda dan cuba lagi."
     }
   ],
+  "9c48785253": [
+    {
+      "offset": 0,
+      "options": {
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " item"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    }
+  ],
   "9ccb565b86": [
     {
       "type": 0,
@@ -1064,6 +1441,49 @@
     {
       "type": 0,
       "value": "Terbitkan fail ini"
+    }
+  ],
+  "9d102330ee": [
+    {
+      "type": 0,
+      "value": "Padam "
+    },
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "name"
+        }
+      ],
+      "type": 8,
+      "value": "strong"
+    },
+    {
+      "type": 0,
+      "value": " dan "
+    },
+    {
+      "offset": 0,
+      "options": {
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " item"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": " di dalamnya?"
     }
   ],
   "9e076f5885": [
@@ -1119,12 +1539,6 @@
       "value": "count"
     }
   ],
-  "a0da245992": [
-    {
-      "type": 0,
-      "value": "Eksport kandungan sebagai fail .tldr: Pilih 'Muat turun' dalam menu kiri atas."
-    }
-  ],
   "a104439641": [
     {
       "type": 0,
@@ -1161,6 +1575,12 @@
       "value": "Dasar kuki"
     }
   ],
+  "a4bef6414b": [
+    {
+      "type": 0,
+      "value": "Togol bar sisi komen"
+    }
+  ],
   "a4d3b161ce": [
     {
       "type": 0,
@@ -1191,6 +1611,12 @@
       "value": "Fail semakin besar"
     }
   ],
+  "a8c92ffd87": [
+    {
+      "type": 0,
+      "value": "Padam pustaka"
+    }
+  ],
   "a9ded1e5ce": [
     {
       "type": 0,
@@ -1213,6 +1639,18 @@
     {
       "type": 0,
       "value": "Had fail dicapai"
+    }
+  ],
+  "ac863f346e": [
+    {
+      "type": 0,
+      "value": "Aplikasi"
+    }
+  ],
+  "aeb428554a": [
+    {
+      "type": 0,
+      "value": "Perpustakaan"
     }
   ],
   "af3dc88931": [
@@ -1258,7 +1696,7 @@
   "b2326c3a34": [
     {
       "type": 0,
-      "value": "Menjana semula"
+      "value": "Jana semula"
     }
   ],
   "b2c3c2e30c": [
@@ -1267,10 +1705,22 @@
       "value": "Fail sudah penuh"
     }
   ],
+  "b3205c1e45": [
+    {
+      "type": 0,
+      "value": "Buka panel pemberitahuan"
+    }
+  ],
   "b357b524e7": [
     {
       "type": 0,
       "value": "Alamat e-mel"
+    }
+  ],
+  "b3d7c37eb8": [
+    {
+      "type": 0,
+      "value": "Paparan grid"
     }
   ],
   "b48becc771": [
@@ -1359,6 +1809,18 @@
       "value": "ownerName"
     }
   ],
+  "bd8aac2696": [
+    {
+      "type": 0,
+      "value": "Fail semasa"
+    }
+  ],
+  "bf9c7b5670": [
+    {
+      "type": 0,
+      "value": "Cari…"
+    }
+  ],
   "c17466812d": [
     {
       "type": 0,
@@ -1428,6 +1890,18 @@
       "value": "Ketepikan"
     }
   ],
+  "cb5feb1b73": [
+    {
+      "type": 0,
+      "value": "Warna"
+    }
+  ],
+  "cce99c598c": [
+    {
+      "type": 0,
+      "value": "Profil"
+    }
+  ],
   "cceaefbc20": [
     {
       "type": 0,
@@ -1452,49 +1926,22 @@
       "value": "Ketahui lebih lanjut tentang penerbitan."
     }
   ],
-  "d0e3556476": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "author"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
+  "d0834fcec6": [
     {
       "type": 0,
-      "value": " dan "
-    },
-    {
-      "offset": 0,
-      "options": {
-        "other": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " orang lain"
-            }
-          ]
-        }
-      },
-      "pluralType": "cardinal",
-      "type": 6,
-      "value": "count"
-    },
+      "value": "Keutamaan"
+    }
+  ],
+  "d28d6bbc42": [
     {
       "type": 0,
-      "value": " memberi reaksi terhadap komen anda"
+      "value": "Nyahterbitkan fail"
     }
   ],
   "d3d2e61733": [
     {
       "type": 0,
-      "value": "tutup"
+      "value": "Tutup"
     }
   ],
   "d46632fe1f": [
@@ -1507,6 +1954,12 @@
     {
       "type": 0,
       "value": "Togol bar sisi"
+    }
+  ],
+  "d5e92609cf": [
+    {
+      "type": 0,
+      "value": "Ruang kerja"
     }
   ],
   "d638a3344b": [
@@ -1570,7 +2023,7 @@
   "dbbebf3c03": [
     {
       "type": 0,
-      "value": "Jemput sahaja"
+      "value": "Jemputan sahaja"
     }
   ],
   "dbf9b24193": [
@@ -1582,13 +2035,19 @@
   "dfdb78a4e4": [
     {
       "type": 0,
-      "value": "Bendera nyahpepijat apl"
+      "value": "Bendera penyahpepijatan aplikasi"
     }
   ],
   "e0aa021e21": [
     {
       "type": 0,
       "value": "OK"
+    }
+  ],
+  "e1cbe6f097": [
+    {
+      "type": 0,
+      "value": "Tidak dapat mengubah pustaka"
     }
   ],
   "e2198d6228": [
@@ -1609,40 +2068,16 @@
       "value": "Syarat perkhidmatan"
     }
   ],
-  "e65b2dcb6f": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "a"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " dan "
-    },
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "b"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " telah memberi reaksi terhadap komen anda"
-    }
-  ],
   "e81c4e4f2b": [
     {
       "type": 0,
       "value": "atau"
+    }
+  ],
+  "ea13ecec38": [
+    {
+      "type": 0,
+      "value": "Sejarah fail"
     }
   ],
   "ea4788705e": [
@@ -1673,6 +2108,12 @@
     {
       "type": 0,
       "value": "Menu akaun"
+    }
+  ],
+  "ed6241a422": [
+    {
+      "type": 0,
+      "value": "Tiada fail yang sepadan dengan carian anda."
     }
   ],
   "ed75712b0e": [
@@ -1719,6 +2160,12 @@
       "value": "dipilih"
     }
   ],
+  "f07e75296c": [
+    {
+      "type": 0,
+      "value": "Dikongsi dengan saya"
+    }
+  ],
   "f09b16bc5f": [
     {
       "type": 0,
@@ -1729,6 +2176,18 @@
     {
       "type": 0,
       "value": "Tetapan pengguna"
+    }
+  ],
+  "f129f24bec": [
+    {
+      "type": 0,
+      "value": "· Tiada dalam mana-mana fail"
+    }
+  ],
+  "f13001876b": [
+    {
+      "type": 0,
+      "value": "Paparan senarai"
     }
   ],
   "f2569594b2": [
@@ -1743,63 +2202,16 @@
       "value": "Padam"
     }
   ],
-  "f476ba8646": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "a"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
+  "f408fa5fbd": [
     {
       "type": 0,
-      "value": ", "
-    },
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "b"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " dan "
-    },
-    {
-      "offset": 0,
-      "options": {
-        "other": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " orang lain"
-            }
-          ]
-        }
-      },
-      "pluralType": "cardinal",
-      "type": 6,
-      "value": "count"
-    },
-    {
-      "type": 0,
-      "value": " telah memberi reaksi terhadap komen anda"
+      "value": "Pautan jemputan ini tidak sah atau telah tamat tempoh."
     }
   ],
   "f4f70727dc": [
     {
       "type": 0,
-      "value": "tetapan"
+      "value": "Tetapan"
     }
   ],
   "f5ddc8d9c1": [
@@ -1847,7 +2259,13 @@
   "fed5ec05eb": [
     {
       "type": 0,
-      "value": "pautan disalin"
+      "value": "Pautan disalin"
+    }
+  ],
+  "feebd72b89": [
+    {
+      "type": 0,
+      "value": "Pustaka awam"
     }
   ],
   "ff2fefd3c6": [
@@ -1867,7 +2285,43 @@
   "ff52811b98": [
     {
       "type": 0,
-      "value": "Cipta akaun percuma untuk menyimpan fail anda dan tldraw bersama rakan sepasukan anda."
+      "value": "Cipta akaun percuma untuk menyimpan fail anda dan melukis dalam tldraw bersama rakan sepasukan anda."
+    }
+  ],
+  "ffad261a48": [
+    {
+      "type": 0,
+      "value": "Ralat menerima jemputan"
+    }
+  ],
+  "ffba7e098c": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "a"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " dan "
+    },
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "b"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " bertindak balas"
     }
   ],
   "ffcd73e997": [

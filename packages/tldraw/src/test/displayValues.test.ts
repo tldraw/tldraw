@@ -1,10 +1,15 @@
-import { TLNoteShape, TLTheme, createShapeId } from '@tldraw/editor'
+import { TLGeoShape, TLNoteShape, TLTheme, createShapeId } from '@tldraw/editor'
 import { ArrowShapeUtil } from '../lib/shapes/arrow/ArrowShapeUtil'
 import { DrawShapeUtil } from '../lib/shapes/draw/DrawShapeUtil'
 import { FrameShapeUtil } from '../lib/shapes/frame/FrameShapeUtil'
 import { GeoShapeUtil } from '../lib/shapes/geo/GeoShapeUtil'
 import { HighlightShapeUtil } from '../lib/shapes/highlight/HighlightShapeUtil'
 import { NoteShapeUtil } from '../lib/shapes/note/NoteShapeUtil'
+import {
+	STANDARD_CHECKBOX_STYLE,
+	getFontCheckboxStyle,
+	getFontCheckboxStyleForFamily,
+} from '../lib/shapes/shared/default-shape-constants'
 import { getDisplayValues } from '../lib/shapes/shared/getDisplayValues'
 import { TestEditor } from './TestEditor'
 
@@ -92,6 +97,34 @@ describe('note shape colors', () => {
 	})
 })
 
+describe('label checkbox style', () => {
+	const labelCheckboxStyle = () => {
+		const util = editor.getShapeUtil('geo') as GeoShapeUtil
+		return getDisplayValues(util, editor.getShape<TLGeoShape>(geoId)!).labelCheckboxStyle
+	}
+
+	it("uses the font's own checkboxes", () => {
+		editor.createShapes([{ id: geoId, type: 'geo', x: 0, y: 0, props: { font: 'draw' } }])
+		expect(labelCheckboxStyle()).toBe(getFontCheckboxStyle(editor.getCurrentTheme(), 'draw'))
+	})
+
+	it('uses the standard checkboxes for a font without its own, even one sharing a family', () => {
+		const theme = editor.getTheme('default')!
+		editor.updateTheme({
+			...theme,
+			fonts: {
+				...theme.fonts,
+				sans: { ...theme.fonts.sans, fontFamily: theme.fonts.draw.fontFamily },
+			},
+		})
+		editor.createShapes([{ id: geoId, type: 'geo', x: 0, y: 0, props: { font: 'sans' } }])
+		const current = editor.getCurrentTheme()
+		// A lookup by family would find the draw font's art.
+		expect(getFontCheckboxStyleForFamily(current, current.fonts.sans.fontFamily)).toBeDefined()
+		expect(labelCheckboxStyle()).toBe(STANDARD_CHECKBOX_STYLE)
+	})
+})
+
 describe('frame shape colors', () => {
 	it('resolves frame colors from theme', () => {
 		editor.createShapes([{ id: frameId, type: 'frame', x: 0, y: 0 }])
@@ -143,7 +176,8 @@ describe('highlight shape colors', () => {
 		const util = editor.getShapeUtil('highlight') as HighlightShapeUtil
 		const dv = getDisplayValues(util, shape)
 		// Should be one of the blue highlight colors (srgb or p3 depending on env)
-		expect(dv.strokeColor).toBeTruthy()
+		const blue = editor.getTheme('default')!.colors.light.blue!
+		expect([blue.highlightSrgb, blue.highlightP3]).toContain(dv.strokeColor)
 	})
 
 	it('can be customized via theme overrides', () => {
@@ -188,7 +222,9 @@ describe('arrow strokeWidth from display values', () => {
 		const shape = editor.getShape(arrowId)!
 		const util = editor.getShapeUtil('arrow') as ArrowShapeUtil
 		const dv = getDisplayValues(util, shape)
-		expect(dv.strokeWidth).toBeGreaterThan(0)
+		expect(dv.strokeWidth).toBe(3.5)
+		editor.updateShape({ id: shape.id, type: 'arrow', props: { size: 'xl' } })
+		expect(getDisplayValues(util, editor.getShape(shape.id)!).strokeWidth).toBe(10)
 	})
 
 	it('configure() override of strokeWidth flows to display values', () => {
@@ -221,7 +257,9 @@ describe('draw strokeWidth from display values', () => {
 		const shape = editor.getShape(drawId)!
 		const util = editor.getShapeUtil('draw') as DrawShapeUtil
 		const dv = getDisplayValues(util, shape)
-		expect(dv.strokeWidth).toBeGreaterThan(0)
+		expect(dv.strokeWidth).toBe(3.5)
+		editor.updateShape({ id: shape.id, type: 'draw', props: { size: 'xl' } })
+		expect(getDisplayValues(util, editor.getShape(shape.id)!).strokeWidth).toBe(10)
 	})
 })
 

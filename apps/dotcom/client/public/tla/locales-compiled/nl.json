@@ -8,7 +8,7 @@
   "00b177e080": [
     {
       "type": 0,
-      "value": "Accepteer de uitnodiging"
+      "value": "Uitnodiging accepteren"
     }
   ],
   "029f235f01": [
@@ -66,7 +66,7 @@
     },
     {
       "type": 0,
-      "value": " noemde je"
+      "value": " heeft je vermeld"
     }
   ],
   "05f43078e9": [
@@ -90,27 +90,23 @@
   "08331c1710": [
     {
       "type": 0,
-      "value": "Tarieflimiet overschreden, probeer het later opnieuw."
+      "value": "Te veel verzoeken, probeer het later opnieuw."
     }
   ],
   "08bd40c754": [
     {
       "type": 0,
-      "value": "Rekening"
+      "value": "Account"
     }
   ],
   "093ac7483a": [
-    {
-      "type": 0,
-      "value": "Kan "
-    },
     {
       "type": 1,
       "value": "extension"
     },
     {
       "type": 0,
-      "value": " bestanden nog niet openen."
+      "value": "-bestanden kunnen nog niet worden geopend"
     }
   ],
   "0a91f7fa87": [
@@ -143,6 +139,12 @@
       "value": "Feedback sturen"
     }
   ],
+  "0e4a10d921": [
+    {
+      "type": 0,
+      "value": "Markeer alle meldingen als gelezen"
+    }
+  ],
   "1063e38cb5": [
     {
       "type": 0,
@@ -167,6 +169,12 @@
       "value": "Bestand losmaken"
     }
   ],
+  "13cad4c2e8": [
+    {
+      "type": 0,
+      "value": "Deze werkruimte heeft het maximale aantal bibliotheken bereikt. Verwijder oude bibliotheken voordat je nieuwe maakt."
+    }
+  ],
   "13ddd375ad": [
     {
       "type": 0,
@@ -179,10 +187,28 @@
       "value": "Meldingsopties"
     }
   ],
+  "15bf4fead9": [
+    {
+      "type": 0,
+      "value": "Werkruimte wisselen"
+    }
+  ],
   "181b90f889": [
     {
       "type": 0,
       "value": "Bestand aanmaken"
+    }
+  ],
+  "1914dedd04": [
+    {
+      "type": 0,
+      "value": "Gemaakt door mij"
+    }
+  ],
+  "1a7222b4e5": [
+    {
+      "type": 0,
+      "value": "Verplaatsen naar"
     }
   ],
   "1da2e8106b": [
@@ -201,6 +227,12 @@
     {
       "type": 0,
       "value": "Een werkruimte moet minimaal één eigenaar hebben. Wijs eerst iemand anders aan als eigenaar."
+    }
+  ],
+  "20746febc9": [
+    {
+      "type": 0,
+      "value": "Mijn verzameling"
     }
   ],
   "21f66c9c00": [
@@ -235,26 +267,26 @@
       "value": "Over tldraw"
     }
   ],
-  "2755e3ab39": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "author"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
+  "26111f65cc": [
     {
       "type": 0,
-      "value": " heeft een reactie geplaatst op je forum"
+      "value": "Deze bibliotheek heeft het maximale aantal items bereikt. Verwijder oude items voordat je nieuwe toevoegt."
     }
   ],
   "28b2464e1f": [
     {
       "type": 0,
       "value": "Feedback verzenden is niet mogelijk"
+    }
+  ],
+  "2944edaa8d": [
+    {
+      "type": 0,
+      "value": "Namens "
+    },
+    {
+      "type": 1,
+      "value": "name"
     }
   ],
   "299cb00a7a": [
@@ -272,13 +304,13 @@
   "2a37324bb4": [
     {
       "type": 0,
-      "value": "Zoekopdracht..."
+      "value": "Zoeken..."
     }
   ],
   "2d3cdcfdd4": [
     {
       "type": 0,
-      "value": "Probeer het alstublieft opnieuw."
+      "value": "Probeer het opnieuw."
     }
   ],
   "2de510be71": [
@@ -299,16 +331,26 @@
       "value": "Genereer de uitnodigingslink opnieuw"
     }
   ],
+  "2f42560ef5": [
+    {
+      "type": 1,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " (jij)"
+    }
+  ],
   "31246941ad": [
     {
       "type": 0,
-      "value": "U moet zijn aangemeld om dit bestand te kunnen bekijken."
+      "value": "Je moet inloggen om dit bestand te bekijken."
     }
   ],
   "31418ce4ad": [
     {
       "type": 0,
-      "value": "i18n: Markering ontbreekt"
+      "value": "i18n: Ontbrekende markeren"
     }
   ],
   "324a0f3182": [
@@ -317,10 +359,22 @@
       "value": "Terug naar tldraw"
     }
   ],
+  "32811caa8c": [
+    {
+      "type": 0,
+      "value": "Bestand dupliceren"
+    }
+  ],
   "335defdafe": [
     {
       "type": 0,
       "value": "Probeer de pagina te vernieuwen."
+    }
+  ],
+  "34082694d2": [
+    {
+      "type": 0,
+      "value": "Bestandsnaam"
     }
   ],
   "344a7f427f": [
@@ -339,6 +393,12 @@
     {
       "type": 0,
       "value": "Lid verwijderen"
+    }
+  ],
+  "398f51738e": [
+    {
+      "type": 0,
+      "value": "Meld u aan om deze uitnodiging te accepteren."
     }
   ],
   "3bc7d6ea2f": [
@@ -377,10 +437,22 @@
       "value": "Kleurenthema"
     }
   ],
+  "4236087d6b": [
+    {
+      "type": 0,
+      "value": "Bibliotheekmenu"
+    }
+  ],
   "42e53c47c1": [
     {
       "type": 0,
       "value": "Neem contact op met de eigenaar om toegang aan te vragen."
+    }
+  ],
+  "42ff290cc4": [
+    {
+      "type": 0,
+      "value": "Acties…"
     }
   ],
   "44db318ee5": [
@@ -415,6 +487,12 @@
       "value": "Bedankt voor uw hulp bij het verbeteren van tldraw!"
     }
   ],
+  "4630b65bb2": [
+    {
+      "type": 0,
+      "value": "Bestand verplaatsen naar"
+    }
+  ],
   "46de2de6bb": [
     {
       "type": 0,
@@ -430,13 +508,57 @@
   "47f493a590": [
     {
       "type": 0,
-      "value": "Pinbestand"
+      "value": "Bestand vastmaken"
+    }
+  ],
+  "4970317944": [
+    {
+      "type": 0,
+      "value": "Voorwerp"
+    }
+  ],
+  "49800157c1": [
+    {
+      "type": 0,
+      "value": "Bewerkt "
+    },
+    {
+      "type": 1,
+      "value": "time"
     }
   ],
   "49ee308734": [
     {
       "type": 0,
       "value": "Naam"
+    }
+  ],
+  "4a8165368a": [
+    {
+      "type": 0,
+      "value": "Kopieer de gepubliceerde link"
+    }
+  ],
+  "4a95fa0c08": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "author"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " reageerde"
+    }
+  ],
+  "4c4a28e97a": [
+    {
+      "type": 0,
+      "value": "Dit bestand"
     }
   ],
   "4d0d3ddec9": [
@@ -449,6 +571,12 @@
     {
       "type": 0,
       "value": "Opnieuw laden"
+    }
+  ],
+  "4ef134d6f6": [
+    {
+      "type": 0,
+      "value": "Geen werkruimtebibliotheken"
     }
   ],
   "5097d89907": [
@@ -475,6 +603,18 @@
       "value": "Paginamenu"
     }
   ],
+  "517f5f3544": [
+    {
+      "type": 0,
+      "value": "Er zijn hier nog geen bestanden."
+    }
+  ],
+  "536b51486d": [
+    {
+      "type": 0,
+      "value": "Exporteren…"
+    }
+  ],
   "53770fd374": [
     {
       "type": 0,
@@ -496,7 +636,7 @@
   "550b25cc0c": [
     {
       "type": 0,
-      "value": "Uw lokale tekening kon niet worden hersteld. Probeer deze pagina opnieuw te laden."
+      "value": "Je lokale tekening kon niet worden hersteld. Probeer deze pagina opnieuw te laden."
     }
   ],
   "554a05155c": [
@@ -527,6 +667,12 @@
       "value": "Maak een werkruimte aan"
     }
   ],
+  "5653ebed2e": [
+    {
+      "type": 0,
+      "value": "Ga naar bestand"
+    }
+  ],
   "5677e381d2": [
     {
       "type": 0,
@@ -539,38 +685,28 @@
       "value": "Privacybeleid"
     }
   ],
+  "56cabd57d5": [
+    {
+      "type": 0,
+      "value": "Gearchiveerde bestanden verschijnen hier."
+    }
+  ],
   "5a95a425f7": [
     {
       "type": 0,
-      "value": "Deel"
+      "value": "Delen"
     }
   ],
   "5bec508475": [
     {
       "type": 0,
-      "value": "Oude browser gedetecteerd. Werk uw browser bij om deze app te gebruiken."
+      "value": "Verouderde browser gedetecteerd. Werk je browser bij om deze app te gebruiken."
     }
   ],
   "5bff3c9c88": [
     {
       "type": 0,
-      "value": "Mijn werkplek"
-    }
-  ],
-  "5bffeebf03": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "author"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " reageerde op je reactie"
+      "value": "Mijn werkruimte"
     }
   ],
   "5d04a002ea": [
@@ -615,33 +751,10 @@
       "value": "Later"
     }
   ],
-  "61fb03fd7b": [
+  "623cddd380": [
     {
-      "offset": 0,
-      "options": {
-        "one": {
-          "value": [
-            {
-              "type": 0,
-              "value": "Iemand heeft gereageerd op je reactie."
-            }
-          ]
-        },
-        "other": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " mensen reageerden op je reactie"
-            }
-          ]
-        }
-      },
-      "pluralType": "cardinal",
-      "type": 6,
-      "value": "count"
+      "type": 0,
+      "value": "Recente"
     }
   ],
   "625fd29749": [
@@ -653,7 +766,7 @@
   "639bae9ac6": [
     {
       "type": 0,
-      "value": "Jij"
+      "value": "jij"
     }
   ],
   "63a6a88c06": [
@@ -674,10 +787,80 @@
       "value": "Er is een nieuwe versie van tldraw beschikbaar. Laad de pagina opnieuw om verder te gaan."
     }
   ],
+  "67ed6ddb7d": [
+    {
+      "type": 0,
+      "value": "Bewerkt"
+    }
+  ],
   "681e10aecb": [
     {
       "type": 0,
       "value": "Nieuw bestand"
+    }
+  ],
+  "68240daa8f": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "a"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": ", "
+    },
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "b"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " en "
+    },
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " andere"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " anderen"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": " hebben gereageerd"
     }
   ],
   "6832ac5936": [
@@ -692,10 +875,55 @@
       "value": "Werkruimte verwijderen"
     }
   ],
+  "697c59072d": [
+    {
+      "type": 0,
+      "value": "Meld u aan om op te slaan"
+    }
+  ],
+  "69ce6a28fb": [
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "Iemand reageerde"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " mensen reageerden"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    }
+  ],
   "6a26f54883": [
     {
       "type": 0,
       "value": "Hulp"
+    }
+  ],
+  "6b71e0ebcb": [
+    {
+      "type": 0,
+      "value": "/ "
+    },
+    {
+      "type": 1,
+      "value": "name"
     }
   ],
   "6dc0836c1b": [
@@ -708,6 +936,12 @@
     {
       "type": 0,
       "value": "Volg deze stappen om de inhoud handmatig te importeren:"
+    }
+  ],
+  "6ea5359e01": [
+    {
+      "type": 0,
+      "value": "Canvas"
     }
   ],
   "70a6facb9d": [
@@ -732,6 +966,12 @@
     {
       "type": 0,
       "value": "Laad de pagina opnieuw"
+    }
+  ],
+  "747ee44424": [
+    {
+      "type": 0,
+      "value": "Sla de inhoud op als .tldr-bestand: kies 'Bewaar een kopie' in het menu linksboven."
     }
   ],
   "74ff4bad28": [
@@ -776,6 +1016,12 @@
       "value": "Gelieve opnieuw te laden"
     }
   ],
+  "76ec4e4ed9": [
+    {
+      "type": 0,
+      "value": "Kopieer de link naar het bestand"
+    }
+  ],
   "777f9e90cf": [
     {
       "type": 0,
@@ -785,19 +1031,31 @@
   "7827371d1a": [
     {
       "type": 0,
-      "value": "Dit anonieme tldraw-multiplayerbestand is nu alleen-lezen. Om verder te gaan met bewerken, meld je aan en kopieer je het naar je bestanden."
+      "value": "Dit anonieme tldraw-multiplayerbestand is nu alleen-lezen. Meld je aan en kopieer het naar je bestanden om verder te bewerken."
+    }
+  ],
+  "7897a855d3": [
+    {
+      "type": 0,
+      "value": "Nog geen bibliotheken."
     }
   ],
   "78e9815992": [
     {
       "type": 0,
-      "value": "Ik heb het"
+      "value": "Begrepen"
     }
   ],
   "797799f35e": [
     {
       "type": 0,
       "value": "Een probleem melden op GitHub"
+    }
+  ],
+  "797c5be9a7": [
+    {
+      "type": 0,
+      "value": "· Nu op dit forum"
     }
   ],
   "7a1920d611": [
@@ -824,10 +1082,22 @@
       "value": "Open tldraw"
     }
   ],
+  "7c10d4771a": [
+    {
+      "type": 0,
+      "value": "Meld u aan om uw profielinstellingen te bewerken."
+    }
+  ],
   "7cb5f8b4a5": [
     {
       "type": 0,
       "value": "Vergeten"
+    }
+  ],
+  "7d69b3cb4c": [
+    {
+      "type": 0,
+      "value": "Gearchiveerd"
     }
   ],
   "7daeced9ff": [
@@ -851,7 +1121,7 @@
   "8030793ce3": [
     {
       "type": 0,
-      "value": "Nieuwe werkplek"
+      "value": "Nieuwe werkruimte"
     }
   ],
   "815e116a2e": [
@@ -932,10 +1202,66 @@
       "value": "Bestand hernoemen"
     }
   ],
+  "8718bcf921": [
+    {
+      "type": 0,
+      "value": "Naamloze werkruimte"
+    }
+  ],
   "87fdb09de6": [
     {
       "type": 0,
       "value": "Je bent al lid van deze werkruimte."
+    }
+  ],
+  "887479cb61": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "author"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " en "
+    },
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " andere"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " anderen"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": " hebben gereageerd"
     }
   ],
   "88bf6ab42c": [
@@ -947,13 +1273,25 @@
   "8c2d3d730c": [
     {
       "type": 0,
-      "value": "Controleer uw e-mail voor een verificatiecode."
+      "value": "Check je e-mail voor de verificatiecode."
+    }
+  ],
+  "8cf04a9734": [
+    {
+      "type": 0,
+      "value": "Thuis"
     }
   ],
   "8eb2c00e96": [
     {
       "type": 0,
       "value": "Gedeeld met jou"
+    }
+  ],
+  "8f7f4c1ce7": [
+    {
+      "type": 0,
+      "value": "Over"
     }
   ],
   "8ff3d0a705": [
@@ -994,6 +1332,18 @@
       "value": " wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt."
     }
   ],
+  "91f3a2c0e4": [
+    {
+      "type": 0,
+      "value": "Bestanden"
+    }
+  ],
+  "930390d222": [
+    {
+      "type": 0,
+      "value": "Uitnodigingslink gekopieerd"
+    }
+  ],
   "95aacd4d4a": [
     {
       "type": 0,
@@ -1012,10 +1362,32 @@
       "value": "Deze maand"
     }
   ],
+  "9643c97d49": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "author"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " reageerde"
+    }
+  ],
   "985a4b720f": [
     {
       "type": 0,
       "value": "Gebruiksvoorwaarden"
+    }
+  ],
+  "987453f3dd": [
+    {
+      "type": 0,
+      "value": "Probeer de MCP-server"
     }
   ],
   "9914a0ce04": [
@@ -1028,6 +1400,12 @@
     {
       "type": 0,
       "value": "Zoekopdracht wissen"
+    }
+  ],
+  "9ac3b80777": [
+    {
+      "type": 0,
+      "value": "Niet-opgeslagen bestand"
     }
   ],
   "9b33f5c63c": [
@@ -1062,6 +1440,38 @@
       "value": "Je lijkt offline te zijn. Controleer je internetverbinding en probeer het opnieuw."
     }
   ],
+  "9c48785253": [
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " item"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " items"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    }
+  ],
   "9ccb565b86": [
     {
       "type": 0,
@@ -1074,6 +1484,56 @@
       "value": "Publiceer dit bestand"
     }
   ],
+  "9d102330ee": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "name"
+        }
+      ],
+      "type": 8,
+      "value": "strong"
+    },
+    {
+      "type": 0,
+      "value": " en "
+    },
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " item"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " items"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": " verwijderen?"
+    }
+  ],
   "9e076f5885": [
     {
       "type": 0,
@@ -1083,7 +1543,7 @@
   "9e93c98d88": [
     {
       "type": 0,
-      "value": "Afmelden"
+      "value": "Weigeren"
     }
   ],
   "a078644c42": [
@@ -1138,12 +1598,6 @@
       "value": "count"
     }
   ],
-  "a0da245992": [
-    {
-      "type": 0,
-      "value": "Exporteer de inhoud als een .tldr-bestand: Selecteer 'Downloaden' in het menu linksboven."
-    }
-  ],
   "a104439641": [
     {
       "type": 0,
@@ -1180,6 +1634,12 @@
       "value": "Cookiebeleid"
     }
   ],
+  "a4bef6414b": [
+    {
+      "type": 0,
+      "value": "Zijbalk met opmerkingen tonen/verbergen"
+    }
+  ],
   "a4d3b161ce": [
     {
       "type": 0,
@@ -1210,6 +1670,12 @@
       "value": "Het bestand wordt groot"
     }
   ],
+  "a8c92ffd87": [
+    {
+      "type": 0,
+      "value": "Bibliotheek verwijderen"
+    }
+  ],
   "a9ded1e5ce": [
     {
       "type": 0,
@@ -1232,6 +1698,18 @@
     {
       "type": 0,
       "value": "Bestandslimiet bereikt"
+    }
+  ],
+  "ac863f346e": [
+    {
+      "type": 0,
+      "value": "App"
+    }
+  ],
+  "aeb428554a": [
+    {
+      "type": 0,
+      "value": "Bibliotheken"
     }
   ],
   "af3dc88931": [
@@ -1277,7 +1755,7 @@
   "b2326c3a34": [
     {
       "type": 0,
-      "value": "Regenereren"
+      "value": "Opnieuw genereren"
     }
   ],
   "b2c3c2e30c": [
@@ -1286,10 +1764,22 @@
       "value": "Bestand is vol"
     }
   ],
+  "b3205c1e45": [
+    {
+      "type": 0,
+      "value": "Open het meldingenpaneel"
+    }
+  ],
   "b357b524e7": [
     {
       "type": 0,
       "value": "E-mailadres"
+    }
+  ],
+  "b3d7c37eb8": [
+    {
+      "type": 0,
+      "value": "Rasterweergave"
     }
   ],
   "b48becc771": [
@@ -1386,6 +1876,18 @@
       "value": "ownerName"
     }
   ],
+  "bd8aac2696": [
+    {
+      "type": 0,
+      "value": "Huidig bestand"
+    }
+  ],
+  "bf9c7b5670": [
+    {
+      "type": 0,
+      "value": "Zoekopdracht…"
+    }
+  ],
   "c17466812d": [
     {
       "type": 0,
@@ -1466,6 +1968,18 @@
       "value": "Sluiten"
     }
   ],
+  "cb5feb1b73": [
+    {
+      "type": 0,
+      "value": "Kleur"
+    }
+  ],
+  "cce99c598c": [
+    {
+      "type": 0,
+      "value": "Profiel"
+    }
+  ],
   "cceaefbc20": [
     {
       "type": 0,
@@ -1490,54 +2004,16 @@
       "value": "Meer informatie over publiceren."
     }
   ],
-  "d0e3556476": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "author"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
+  "d0834fcec6": [
     {
       "type": 0,
-      "value": " en "
-    },
-    {
-      "offset": 0,
-      "options": {
-        "one": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " ander"
-            }
-          ]
-        },
-        "other": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " anderen"
-            }
-          ]
-        }
-      },
-      "pluralType": "cardinal",
-      "type": 6,
-      "value": "count"
-    },
+      "value": "Voorkeuren"
+    }
+  ],
+  "d28d6bbc42": [
     {
       "type": 0,
-      "value": " reageerden op je reactie"
+      "value": "Publicatie van bestand ongedaan maken"
     }
   ],
   "d3d2e61733": [
@@ -1555,13 +2031,19 @@
   "d4bbf74f3e": [
     {
       "type": 0,
-      "value": "Schakel zijbalk in"
+      "value": "Zijbalk tonen/verbergen"
+    }
+  ],
+  "d5e92609cf": [
+    {
+      "type": 0,
+      "value": "Werkruimtes"
     }
   ],
   "d638a3344b": [
     {
       "type": 0,
-      "value": "Voordat u begint, accepteert u onze "
+      "value": "Accepteer voordat je begint onze "
     },
     {
       "children": [
@@ -1631,13 +2113,19 @@
   "dfdb78a4e4": [
     {
       "type": 0,
-      "value": "App-debug vlaggen"
+      "value": "App-debugvlaggen"
     }
   ],
   "e0aa021e21": [
     {
       "type": 0,
       "value": "OK"
+    }
+  ],
+  "e1cbe6f097": [
+    {
+      "type": 0,
+      "value": "Bibliotheek wijzigen mislukt"
     }
   ],
   "e2198d6228": [
@@ -1658,40 +2146,16 @@
       "value": "Servicevoorwaarden"
     }
   ],
-  "e65b2dcb6f": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "a"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " en "
-    },
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "b"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " reageerden op je reactie"
-    }
-  ],
   "e81c4e4f2b": [
     {
       "type": 0,
       "value": "of"
+    }
+  ],
+  "ea13ecec38": [
+    {
+      "type": 0,
+      "value": "Bestandsgeschiedenis"
     }
   ],
   "ea4788705e": [
@@ -1703,7 +2167,7 @@
   "eb1e2b0542": [
     {
       "type": 0,
-      "value": "Vraag de eigenaar van de werkplek om een nieuwe."
+      "value": "Vraag de eigenaar van de werkruimte om een nieuwe uitnodigingslink."
     }
   ],
   "ebfe9ce86e": [
@@ -1715,7 +2179,7 @@
   "ec59b960ea": [
     {
       "type": 0,
-      "value": "Dit bestand heeft het maximale aantal actieve medewerkers bereikt."
+      "value": "Dit bestand heeft het maximale aantal actieve bijdragers bereikt."
     }
   ],
   "ec611e9a08": [
@@ -1724,10 +2188,16 @@
       "value": "Accountmenu"
     }
   ],
+  "ed6241a422": [
+    {
+      "type": 0,
+      "value": "Er zijn geen bestanden gevonden die overeenkomen met uw zoekopdracht."
+    }
+  ],
   "ed75712b0e": [
     {
       "type": 0,
-      "value": "Duplicaat"
+      "value": "Dupliceren"
     }
   ],
   "ede55d955f": [
@@ -1765,13 +2235,19 @@
   "ef7de3f485": [
     {
       "type": 0,
-      "value": "gekozen"
+      "value": "geselecteerd"
+    }
+  ],
+  "f07e75296c": [
+    {
+      "type": 0,
+      "value": "Met mij gedeeld"
     }
   ],
   "f09b16bc5f": [
     {
       "type": 0,
-      "value": "We gebruiken cookies om ervoor te zorgen dat u ingelogd blijft, om uw bestanden te synchroniseren en om analyses te verzamelen waarmee we tldraw kunnen verbeteren."
+      "value": "We gebruiken cookies om je ingelogd te houden, je bestanden te synchroniseren en analysegegevens te verzamelen om tldraw te verbeteren."
     }
   ],
   "f0e8bff6f9": [
@@ -1780,10 +2256,22 @@
       "value": "Gebruikersinstellingen"
     }
   ],
+  "f129f24bec": [
+    {
+      "type": 0,
+      "value": "· In geen enkel bestand"
+    }
+  ],
+  "f13001876b": [
+    {
+      "type": 0,
+      "value": "Lijstweergave"
+    }
+  ],
   "f2569594b2": [
     {
       "type": 0,
-      "value": "Wij gebruiken deze cookies om uw bestanden en instellingen op te slaan."
+      "value": "We gebruiken deze cookies om je bestanden en instellingen op te slaan."
     }
   ],
   "f2a6c498fb": [
@@ -1792,68 +2280,10 @@
       "value": "Verwijderen"
     }
   ],
-  "f476ba8646": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "a"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
+  "f408fa5fbd": [
     {
       "type": 0,
-      "value": ", "
-    },
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "b"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " en "
-    },
-    {
-      "offset": 0,
-      "options": {
-        "one": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " ander"
-            }
-          ]
-        },
-        "other": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " anderen"
-            }
-          ]
-        }
-      },
-      "pluralType": "cardinal",
-      "type": 6,
-      "value": "count"
-    },
-    {
-      "type": 0,
-      "value": " reageerden op je reactie"
+      "value": "Deze uitnodigingslink is ongeldig of verlopen."
     }
   ],
   "f4f70727dc": [
@@ -1871,7 +2301,7 @@
       "children": [
         {
           "type": 0,
-          "value": "exporteren als een "
+          "value": "exporteren als "
         },
         {
           "type": 1,
@@ -1879,7 +2309,7 @@
         },
         {
           "type": 0,
-          "value": " bestand"
+          "value": "-bestand"
         }
       ],
       "type": 8,
@@ -1899,7 +2329,7 @@
   "fb15c53f22": [
     {
       "type": 0,
-      "value": "Kijker"
+      "value": "Lezer"
     }
   ],
   "fc9d47046b": [
@@ -1911,7 +2341,13 @@
   "fed5ec05eb": [
     {
       "type": 0,
-      "value": "Gekopieerde link"
+      "value": "Link gekopieerd"
+    }
+  ],
+  "feebd72b89": [
+    {
+      "type": 0,
+      "value": "Openbare bibliotheken"
     }
   ],
   "ff2fefd3c6": [
@@ -1931,7 +2367,43 @@
   "ff52811b98": [
     {
       "type": 0,
-      "value": "Maak een gratis account aan om je bestanden op te slaan en samen met je teamgenoten te tekenen (tldraw)."
+      "value": "Maak een gratis account aan om je bestanden op te slaan en samen met je teamgenoten in tldraw te tekenen."
+    }
+  ],
+  "ffad261a48": [
+    {
+      "type": 0,
+      "value": "Fout bij het accepteren van de uitnodiging"
+    }
+  ],
+  "ffba7e098c": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "a"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " en "
+    },
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "b"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " reageerden"
     }
   ],
   "ffcd73e997": [

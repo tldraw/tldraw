@@ -139,10 +139,16 @@
       "value": "Gửi phản hồi"
     }
   ],
+  "0e4a10d921": [
+    {
+      "type": 0,
+      "value": "Đánh dấu tất cả thông báo là đã đọc"
+    }
+  ],
   "1063e38cb5": [
     {
       "type": 0,
-      "value": "Xóa"
+      "value": "Loại bỏ"
     }
   ],
   "10fb1df194": [
@@ -163,6 +169,12 @@
       "value": "Bỏ ghim tệp"
     }
   ],
+  "13cad4c2e8": [
+    {
+      "type": 0,
+      "value": "Không gian làm việc này đã đạt số thư viện tối đa. Hãy xóa các thư viện cũ trước khi tạo thư viện mới."
+    }
+  ],
   "13ddd375ad": [
     {
       "type": 0,
@@ -175,10 +187,28 @@
       "value": "Tùy chọn thông báo"
     }
   ],
+  "15bf4fead9": [
+    {
+      "type": 0,
+      "value": "Chuyển đổi không gian làm việc"
+    }
+  ],
   "181b90f889": [
     {
       "type": 0,
       "value": "Tạo tệp"
+    }
+  ],
+  "1914dedd04": [
+    {
+      "type": 0,
+      "value": "Do tôi tạo ra"
+    }
+  ],
+  "1a7222b4e5": [
+    {
+      "type": 0,
+      "value": "Di chuyển đến"
     }
   ],
   "1da2e8106b": [
@@ -196,7 +226,13 @@
   "1ffd709937": [
     {
       "type": 0,
-      "value": "Không gian làm việc phải có ít nhất một người sở hữu. Hãy để người khác làm chủ sở hữu trước."
+      "value": "Không gian làm việc phải có ít nhất một người sở hữu. Hãy chỉ định người khác làm người sở hữu trước."
+    }
+  ],
+  "20746febc9": [
+    {
+      "type": 0,
+      "value": "Kho của tôi"
     }
   ],
   "21f66c9c00": [
@@ -231,26 +267,26 @@
       "value": "Giới thiệu về tldraw"
     }
   ],
-  "2755e3ab39": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "author"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
+  "26111f65cc": [
     {
       "type": 0,
-      "value": " đã bình luận trên diễn đàn của bạn"
+      "value": "Thư viện này đã đạt số mục tối đa. Hãy xóa các mục cũ trước khi thêm mục mới."
     }
   ],
   "28b2464e1f": [
     {
       "type": 0,
       "value": "Không thể gửi phản hồi"
+    }
+  ],
+  "2944edaa8d": [
+    {
+      "type": 0,
+      "value": "Thay mặt cho "
+    },
+    {
+      "type": 1,
+      "value": "name"
     }
   ],
   "299cb00a7a": [
@@ -295,6 +331,16 @@
       "value": "Tạo lại liên kết mời"
     }
   ],
+  "2f42560ef5": [
+    {
+      "type": 1,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " (bạn)"
+    }
+  ],
   "31246941ad": [
     {
       "type": 0,
@@ -304,7 +350,7 @@
   "31418ce4ad": [
     {
       "type": 0,
-      "value": "i18n: Thiếu đánh dấu"
+      "value": "i18n: Tô sáng phần chưa dịch"
     }
   ],
   "324a0f3182": [
@@ -313,16 +359,28 @@
       "value": "Quay lại tldraw"
     }
   ],
+  "32811caa8c": [
+    {
+      "type": 0,
+      "value": "Nhân bản tệp"
+    }
+  ],
   "335defdafe": [
     {
       "type": 0,
       "value": "Vui lòng thử tải lại trang."
     }
   ],
+  "34082694d2": [
+    {
+      "type": 0,
+      "value": "Tên tệp"
+    }
+  ],
   "344a7f427f": [
     {
       "type": 0,
-      "value": "Biên tập viên"
+      "value": "Người chỉnh sửa"
     }
   ],
   "34e34c43ec": [
@@ -335,6 +393,12 @@
     {
       "type": 0,
       "value": "Xóa thành viên"
+    }
+  ],
+  "398f51738e": [
+    {
+      "type": 0,
+      "value": "Đăng nhập để chấp nhận lời mời này."
     }
   ],
   "3bc7d6ea2f": [
@@ -373,10 +437,22 @@
       "value": "Chủ đề màu sắc"
     }
   ],
+  "4236087d6b": [
+    {
+      "type": 0,
+      "value": "Menu thư viện"
+    }
+  ],
   "42e53c47c1": [
     {
       "type": 0,
       "value": "Liên hệ với chủ sở hữu để yêu cầu quyền truy cập."
+    }
+  ],
+  "42ff290cc4": [
+    {
+      "type": 0,
+      "value": "Hành động…"
     }
   ],
   "44db318ee5": [
@@ -411,6 +487,12 @@
       "value": "Cảm ơn bạn đã giúp chúng tôi cải thiện tldraw!"
     }
   ],
+  "4630b65bb2": [
+    {
+      "type": 0,
+      "value": "Di chuyển tệp đến"
+    }
+  ],
   "46de2de6bb": [
     {
       "type": 0,
@@ -420,19 +502,63 @@
   "477df802ca": [
     {
       "type": 0,
-      "value": "Để tiếp tục chỉnh sửa, vui lòng sao chép tệp vào thư mục của bạn."
+      "value": "Để tiếp tục chỉnh sửa, vui lòng sao chép tệp vào các tệp của bạn."
     }
   ],
   "47f493a590": [
     {
       "type": 0,
-      "value": "Tệp ghim"
+      "value": "Ghim tệp"
+    }
+  ],
+  "4970317944": [
+    {
+      "type": 0,
+      "value": "Sự vật"
+    }
+  ],
+  "49800157c1": [
+    {
+      "type": 0,
+      "value": "Đã chỉnh sửa "
+    },
+    {
+      "type": 1,
+      "value": "time"
     }
   ],
   "49ee308734": [
     {
       "type": 0,
       "value": "Tên"
+    }
+  ],
+  "4a8165368a": [
+    {
+      "type": 0,
+      "value": "Sao chép liên kết đã xuất bản"
+    }
+  ],
+  "4a95fa0c08": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "author"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " đã bình luận"
+    }
+  ],
+  "4c4a28e97a": [
+    {
+      "type": 0,
+      "value": "Tệp này"
     }
   ],
   "4d0d3ddec9": [
@@ -445,6 +571,12 @@
     {
       "type": 0,
       "value": "Tải lại"
+    }
+  ],
+  "4ef134d6f6": [
+    {
+      "type": 0,
+      "value": "Không có thư viện không gian làm việc"
     }
   ],
   "5097d89907": [
@@ -469,6 +601,18 @@
     {
       "type": 0,
       "value": "Menu trang"
+    }
+  ],
+  "517f5f3544": [
+    {
+      "type": 0,
+      "value": "Chưa có tệp nào ở đây."
+    }
+  ],
+  "536b51486d": [
+    {
+      "type": 0,
+      "value": "Xuất khẩu…"
     }
   ],
   "53770fd374": [
@@ -523,6 +667,12 @@
       "value": "Tạo không gian làm việc"
     }
   ],
+  "5653ebed2e": [
+    {
+      "type": 0,
+      "value": "Đi đến tệp"
+    }
+  ],
   "5677e381d2": [
     {
       "type": 0,
@@ -533,6 +683,12 @@
     {
       "type": 0,
       "value": "Chính sách bảo mật"
+    }
+  ],
+  "56cabd57d5": [
+    {
+      "type": 0,
+      "value": "Các tệp đã được lưu trữ sẽ xuất hiện ở đây."
     }
   ],
   "5a95a425f7": [
@@ -551,22 +707,6 @@
     {
       "type": 0,
       "value": "Không gian làm việc của tôi"
-    }
-  ],
-  "5bffeebf03": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "author"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " đã phản hồi bình luận của bạn"
     }
   ],
   "5d04a002ea": [
@@ -611,25 +751,10 @@
       "value": "Để sau"
     }
   ],
-  "61fb03fd7b": [
+  "623cddd380": [
     {
-      "offset": 0,
-      "options": {
-        "other": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " Mọi người đã phản hồi bình luận của bạn"
-            }
-          ]
-        }
-      },
-      "pluralType": "cardinal",
-      "type": 6,
-      "value": "count"
+      "type": 0,
+      "value": "Gần đây"
     }
   ],
   "625fd29749": [
@@ -662,10 +787,69 @@
       "value": "Phiên bản mới của tldraw đã có sẵn. Vui lòng tải lại trang để tiếp tục."
     }
   ],
+  "67ed6ddb7d": [
+    {
+      "type": 0,
+      "value": "Đã chỉnh sửa"
+    }
+  ],
   "681e10aecb": [
     {
       "type": 0,
       "value": "Tệp mới"
+    }
+  ],
+  "68240daa8f": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "a"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": ", "
+    },
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "b"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " và "
+    },
+    {
+      "offset": 0,
+      "options": {
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " người khác"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": " đã phản ứng"
     }
   ],
   "6832ac5936": [
@@ -680,10 +864,47 @@
       "value": "Xóa không gian làm việc"
     }
   ],
+  "697c59072d": [
+    {
+      "type": 0,
+      "value": "Đăng nhập để lưu"
+    }
+  ],
+  "69ce6a28fb": [
+    {
+      "offset": 0,
+      "options": {
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " người đã bày tỏ cảm xúc"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    }
+  ],
   "6a26f54883": [
     {
       "type": 0,
       "value": "Trợ giúp"
+    }
+  ],
+  "6b71e0ebcb": [
+    {
+      "type": 0,
+      "value": "/ "
+    },
+    {
+      "type": 1,
+      "value": "name"
     }
   ],
   "6dc0836c1b": [
@@ -696,6 +917,12 @@
     {
       "type": 0,
       "value": "Làm theo các bước sau để nhập nội dung theo cách thủ công:"
+    }
+  ],
+  "6ea5359e01": [
+    {
+      "type": 0,
+      "value": "Vải bố"
     }
   ],
   "70a6facb9d": [
@@ -720,6 +947,12 @@
     {
       "type": 0,
       "value": "Vui lòng tải lại trang"
+    }
+  ],
+  "747ee44424": [
+    {
+      "type": 0,
+      "value": "Lưu nội dung dưới dạng tệp .tldr: chọn 'Lưu bản sao' trong menu ở góc trên bên trái."
     }
   ],
   "74ff4bad28": [
@@ -764,6 +997,12 @@
       "value": "Vui lòng tải lại"
     }
   ],
+  "76ec4e4ed9": [
+    {
+      "type": 0,
+      "value": "Sao chép liên kết tệp"
+    }
+  ],
   "777f9e90cf": [
     {
       "type": 0,
@@ -773,7 +1012,13 @@
   "7827371d1a": [
     {
       "type": 0,
-      "value": "Tệp tldraw nhiều người chơi ẩn danh này hiện ở chế độ chỉ đọc. Để tiếp tục chỉnh sửa, vui lòng đăng nhập và sao chép vào tệp của bạn."
+      "value": "Tệp nhiều người dùng tldraw ẩn danh này hiện chỉ có thể xem. Để tiếp tục chỉnh sửa, vui lòng đăng nhập và sao chép tệp vào các tệp của bạn."
+    }
+  ],
+  "7897a855d3": [
+    {
+      "type": 0,
+      "value": "Chưa có thư viện nào."
     }
   ],
   "78e9815992": [
@@ -786,6 +1031,12 @@
     {
       "type": 0,
       "value": "Gửi vấn đề trên GitHub"
+    }
+  ],
+  "797c5be9a7": [
+    {
+      "type": 0,
+      "value": "· Hiện đang có trên diễn đàn này"
     }
   ],
   "7a1920d611": [
@@ -812,10 +1063,22 @@
       "value": "Mở tldraw"
     }
   ],
+  "7c10d4771a": [
+    {
+      "type": 0,
+      "value": "Đăng nhập để chỉnh sửa cài đặt hồ sơ"
+    }
+  ],
   "7cb5f8b4a5": [
     {
       "type": 0,
       "value": "Quên"
+    }
+  ],
+  "7d69b3cb4c": [
+    {
+      "type": 0,
+      "value": "Đã lưu trữ"
     }
   ],
   "7daeced9ff": [
@@ -920,10 +1183,55 @@
       "value": "Đổi tên tập tin"
     }
   ],
+  "8718bcf921": [
+    {
+      "type": 0,
+      "value": "Không gian làm việc chưa có tiêu đề"
+    }
+  ],
   "87fdb09de6": [
     {
       "type": 0,
       "value": "Bạn đã là thành viên của không gian làm việc này."
+    }
+  ],
+  "887479cb61": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "author"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " và "
+    },
+    {
+      "offset": 0,
+      "options": {
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " người khác"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": " đã bày tỏ cảm xúc"
     }
   ],
   "88bf6ab42c": [
@@ -938,10 +1246,22 @@
       "value": "Kiểm tra email của bạn để lấy mã xác minh."
     }
   ],
+  "8cf04a9734": [
+    {
+      "type": 0,
+      "value": "Trang chủ"
+    }
+  ],
   "8eb2c00e96": [
     {
       "type": 0,
       "value": "Chia sẻ với bạn"
+    }
+  ],
+  "8f7f4c1ce7": [
+    {
+      "type": 0,
+      "value": "Về"
     }
   ],
   "8ff3d0a705": [
@@ -982,6 +1302,18 @@
       "value": " không? Hành động này không thể hoàn tác."
     }
   ],
+  "91f3a2c0e4": [
+    {
+      "type": 0,
+      "value": "Tệp"
+    }
+  ],
+  "930390d222": [
+    {
+      "type": 0,
+      "value": "Đã sao chép liên kết mời"
+    }
+  ],
   "95aacd4d4a": [
     {
       "type": 0,
@@ -1000,10 +1332,32 @@
       "value": "Tháng này"
     }
   ],
+  "9643c97d49": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "author"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " đã phản ứng"
+    }
+  ],
   "985a4b720f": [
     {
       "type": 0,
       "value": "Điều khoản sử dụng"
+    }
+  ],
+  "987453f3dd": [
+    {
+      "type": 0,
+      "value": "Dùng thử máy chủ MCP"
     }
   ],
   "9914a0ce04": [
@@ -1016,6 +1370,12 @@
     {
       "type": 0,
       "value": "Xóa tìm kiếm"
+    }
+  ],
+  "9ac3b80777": [
+    {
+      "type": 0,
+      "value": "Tệp chưa được lưu"
     }
   ],
   "9b33f5c63c": [
@@ -1050,6 +1410,27 @@
       "value": "Có vẻ như bạn đang ngoại tuyến. Hãy kiểm tra kết nối của mình và thử lại."
     }
   ],
+  "9c48785253": [
+    {
+      "offset": 0,
+      "options": {
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " mục"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    }
+  ],
   "9ccb565b86": [
     {
       "type": 0,
@@ -1060,6 +1441,49 @@
     {
       "type": 0,
       "value": "Xuất bản tệp này"
+    }
+  ],
+  "9d102330ee": [
+    {
+      "type": 0,
+      "value": "Xóa "
+    },
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "name"
+        }
+      ],
+      "type": 8,
+      "value": "strong"
+    },
+    {
+      "type": 0,
+      "value": " và "
+    },
+    {
+      "offset": 0,
+      "options": {
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " mục"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": " trong đó?"
     }
   ],
   "9e076f5885": [
@@ -1115,12 +1539,6 @@
       "value": "count"
     }
   ],
-  "a0da245992": [
-    {
-      "type": 0,
-      "value": "Xuất nội dung dưới dạng tệp .tldr: Chọn 'Tải xuống' ở menu trên cùng bên trái."
-    }
-  ],
   "a104439641": [
     {
       "type": 0,
@@ -1157,10 +1575,16 @@
       "value": "Chính sách cookie"
     }
   ],
+  "a4bef6414b": [
+    {
+      "type": 0,
+      "value": "Bật/tắt thanh bên bình luận"
+    }
+  ],
   "a4d3b161ce": [
     {
       "type": 0,
-      "value": "Nộp"
+      "value": "Gửi"
     }
   ],
   "a52945dbe2": [
@@ -1187,10 +1611,16 @@
       "value": "Tệp đang trở nên lớn hơn"
     }
   ],
+  "a8c92ffd87": [
+    {
+      "type": 0,
+      "value": "Xóa thư viện"
+    }
+  ],
   "a9ded1e5ce": [
     {
       "type": 0,
-      "value": "Cơ sở"
+      "value": "Nền"
     }
   ],
   "aac449eef6": [
@@ -1209,6 +1639,18 @@
     {
       "type": 0,
       "value": "Đã đạt đến giới hạn tập tin"
+    }
+  ],
+  "ac863f346e": [
+    {
+      "type": 0,
+      "value": "Ứng dụng"
+    }
+  ],
+  "aeb428554a": [
+    {
+      "type": 0,
+      "value": "Thư viện"
     }
   ],
   "af3dc88931": [
@@ -1263,10 +1705,22 @@
       "value": "Tệp đã đầy"
     }
   ],
+  "b3205c1e45": [
+    {
+      "type": 0,
+      "value": "Mở bảng thông báo"
+    }
+  ],
   "b357b524e7": [
     {
       "type": 0,
       "value": "Địa chỉ email"
+    }
+  ],
+  "b3d7c37eb8": [
+    {
+      "type": 0,
+      "value": "Chế độ xem dạng lưới"
     }
   ],
   "b48becc771": [
@@ -1290,7 +1744,7 @@
   "b74dbb40c5": [
     {
       "type": 0,
-      "value": "Kéo tệp vào thanh bên trên trang này. Hoặc chọn tùy chọn 'Nhập tệp' từ menu Tệp ở góc trên bên trái."
+      "value": "Kéo tệp vào thanh bên trên trang này. Hoặc chọn tùy chọn \"Nhập tập tin\" trong menu \"Tệp\" ở góc trên bên trái."
     }
   ],
   "b758336699": [
@@ -1308,7 +1762,7 @@
   "bbaaf8b6bf": [
     {
       "type": 0,
-      "value": "Chức năng mời đã bị vô hiệu hóa."
+      "value": "Lời mời đã bị tắt"
     }
   ],
   "bbbcefd7ce": [
@@ -1353,6 +1807,18 @@
     {
       "type": 1,
       "value": "ownerName"
+    }
+  ],
+  "bd8aac2696": [
+    {
+      "type": 0,
+      "value": "Tệp hiện tại"
+    }
+  ],
+  "bf9c7b5670": [
+    {
+      "type": 0,
+      "value": "Tìm kiếm…"
     }
   ],
   "c17466812d": [
@@ -1428,6 +1894,18 @@
       "value": "Bỏ qua"
     }
   ],
+  "cb5feb1b73": [
+    {
+      "type": 0,
+      "value": "Màu sắc"
+    }
+  ],
+  "cce99c598c": [
+    {
+      "type": 0,
+      "value": "Hồ sơ"
+    }
+  ],
   "cceaefbc20": [
     {
       "type": 0,
@@ -1452,43 +1930,16 @@
       "value": "Tìm hiểu thêm về xuất bản."
     }
   ],
-  "d0e3556476": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "author"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
+  "d0834fcec6": [
     {
       "type": 0,
-      "value": " và "
-    },
-    {
-      "offset": 0,
-      "options": {
-        "other": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " người khác"
-            }
-          ]
-        }
-      },
-      "pluralType": "cardinal",
-      "type": 6,
-      "value": "count"
-    },
+      "value": "Tùy chọn"
+    }
+  ],
+  "d28d6bbc42": [
     {
       "type": 0,
-      "value": " đã phản hồi bình luận của bạn"
+      "value": "Hủy xuất bản tệp"
     }
   ],
   "d3d2e61733": [
@@ -1507,6 +1958,12 @@
     {
       "type": 0,
       "value": "Chuyển đổi thanh bên"
+    }
+  ],
+  "d5e92609cf": [
+    {
+      "type": 0,
+      "value": "Không gian làm việc"
     }
   ],
   "d638a3344b": [
@@ -1570,7 +2027,7 @@
   "dbbebf3c03": [
     {
       "type": 0,
-      "value": "Chỉ mời"
+      "value": "Chỉ dành cho người được mời"
     }
   ],
   "dbf9b24193": [
@@ -1591,6 +2048,12 @@
       "value": "OK"
     }
   ],
+  "e1cbe6f097": [
+    {
+      "type": 0,
+      "value": "Không thể thay đổi thư viện"
+    }
+  ],
   "e2198d6228": [
     {
       "type": 0,
@@ -1609,40 +2072,16 @@
       "value": "Điều khoản dịch vụ"
     }
   ],
-  "e65b2dcb6f": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "a"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " và "
-    },
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "b"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " đã phản hồi bình luận của bạn"
-    }
-  ],
   "e81c4e4f2b": [
     {
       "type": 0,
       "value": "hoặc"
+    }
+  ],
+  "ea13ecec38": [
+    {
+      "type": 0,
+      "value": "Lịch sử tập tin"
     }
   ],
   "ea4788705e": [
@@ -1673,6 +2112,12 @@
     {
       "type": 0,
       "value": "Menu tài khoản"
+    }
+  ],
+  "ed6241a422": [
+    {
+      "type": 0,
+      "value": "Không có tệp nào phù hợp với tìm kiếm của bạn."
     }
   ],
   "ed75712b0e": [
@@ -1719,6 +2164,12 @@
       "value": "đã chọn"
     }
   ],
+  "f07e75296c": [
+    {
+      "type": 0,
+      "value": "Đã chia sẻ với tôi"
+    }
+  ],
   "f09b16bc5f": [
     {
       "type": 0,
@@ -1729,6 +2180,18 @@
     {
       "type": 0,
       "value": "Cài đặt người dùng"
+    }
+  ],
+  "f129f24bec": [
+    {
+      "type": 0,
+      "value": "· Không có trong tệp nào"
+    }
+  ],
+  "f13001876b": [
+    {
+      "type": 0,
+      "value": "Chế độ xem danh sách"
     }
   ],
   "f2569594b2": [
@@ -1743,57 +2206,10 @@
       "value": "Xóa"
     }
   ],
-  "f476ba8646": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "a"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
+  "f408fa5fbd": [
     {
       "type": 0,
-      "value": ", "
-    },
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "b"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " và "
-    },
-    {
-      "offset": 0,
-      "options": {
-        "other": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " người khác"
-            }
-          ]
-        }
-      },
-      "pluralType": "cardinal",
-      "type": 6,
-      "value": "count"
-    },
-    {
-      "type": 0,
-      "value": " đã phản hồi bình luận của bạn"
+      "value": "Liên kết mời này không hợp lệ hoặc đã hết hạn."
     }
   ],
   "f4f70727dc": [
@@ -1850,6 +2266,12 @@
       "value": "Đã sao chép liên kết"
     }
   ],
+  "feebd72b89": [
+    {
+      "type": 0,
+      "value": "Thư viện công khai"
+    }
+  ],
   "ff2fefd3c6": [
     {
       "type": 0,
@@ -1868,6 +2290,42 @@
     {
       "type": 0,
       "value": "Tạo tài khoản miễn phí để lưu tệp của bạn và sử dụng tldraw cùng đồng đội."
+    }
+  ],
+  "ffad261a48": [
+    {
+      "type": 0,
+      "value": "Lỗi khi chấp nhận lời mời"
+    }
+  ],
+  "ffba7e098c": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "a"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " và "
+    },
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "b"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " đã phản ứng"
     }
   ],
   "ffcd73e997": [

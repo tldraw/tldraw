@@ -13,11 +13,17 @@ import {
 	ROOM_PREFIX,
 	ROOM_SIZE_LIMIT_MB,
 	SNAPSHOT_PREFIX,
+	TAB_FROZEN_CLOSE_CODE,
+	TAB_RENDER_PARAM,
 	TLCustomServerEvent,
+	TabRenderReply,
+	TabRenderRequest,
 	TlaFile,
 	WELCOME_CREATE_SOURCE,
 	can,
-	type FeatureFlagValue,
+	getBatchKeyMetaEntry,
+	type McpAgentClient,
+	type PageSelector,
 	type Role,
 	type RoomOpenMode,
 } from '@tldraw/dotcom-shared'
@@ -39,14 +45,11 @@ import {
 } from '@tldraw/sync-core'
 import {
 	TLAsset,
-	TLAssetId,
 	TLComment,
 	TLCommentReaction,
 	TLDOCUMENT_ID,
 	TLDocument,
 	TLRecord,
-	commentSchemaRecords,
-	createTLSchema,
 	defaultShapeSchemas,
 	isCommentId,
 	isCommentReactionId,
@@ -59,6 +62,7 @@ import {
 	exhaustiveSwitchError,
 	objectMapEntries,
 	retry,
+	sleep,
 } from '@tldraw/utils'
 import { createSentry, isValidR2ObjectName } from '@tldraw/worker-shared'
 import { DurableObject } from 'cloudflare:workers'
@@ -66,7 +70,7 @@ import { IRequest, Router, StatusError } from 'itty-router'
 import { Kysely, PostgresDialect } from 'kysely'
 import PQueue from 'p-queue'
 import { collectAssetAssociationChanges } from './assetAssociation'
-import { SessionMeta, authorizeFileRecord } from './authorizeFileRecord'
+import { SessionMeta, authorizeFileRecord, getFileRoomAccess } from './authorizeFileRecord'
 import {
 	CommentLoadResult,
 	findEmptiedCommentThreads,
@@ -87,14 +91,14 @@ import {
 	upsertCommentThreadRows,
 } from './commentRows'
 import { MAX_VERIFY_KEYFRAME_BYTES, PERSIST_INTERVAL_MS } from './config'
+import { fileSyncSchema } from './fileSchema'
 import { Logger } from './Logger'
-import {
-	ensureMcpClusterIndexTable,
-	pruneMcpClusterIndexRows,
-	readMcpClusterIndexRow,
-	writeMcpClusterIndexRow,
-} from './mcpClusterIndexStorage'
+import { ensureMcpAgentTables, getOrCreateAgent } from './mcpAgentStorage'
+import { planMcpComment, resolveCommentMentions } from './mcpCommentWrite'
+import { StoredImage, planMcpImage } from './mcpImage'
+import { PageEdit, PageEditOutcome, planMcpPageEdit } from './mcpPages'
 import { TLPostgresPool, getPostgresConnection } from './postgres'
+import { pruneUnusedAssetsForTldr } from './pruneUnusedAssets'
 import {
 	deleteAllObjectsWithPrefix,
 	getR2KeyForRoom,
@@ -110,6 +114,15 @@ import {
 	settleWithin,
 	shouldSkipMissingRoomEffect,
 } from './roomEffectHelpers'
+import {
+	AddImageRefusal,
+	PageEditRefusal,
+	CommentTarget,
+	BoardOutline,
+	CommentWriteRefusal,
+	getBoardOutline,
+	getBoardUsers,
+} from './routes/tla/boardTools'
 import { getPublishedRoomSnapshot } from './routes/tla/getPublishedFile'
 import { deleteBoardThumbnails, enqueueOgImageRender } from './routes/tla/ogImageQueue'
 import {
@@ -120,7 +133,24 @@ import {
 	resolvePersistedFingerprint,
 	SnapshotFingerprint,
 } from './snapshotUtils'
-import { Analytics, DBLoadResult, Environment, McpClusterIndexKey, TLServerEvent } from './types'
+import {
+	TAB_RENDER_ROOM_TIMEOUT_MS,
+	BATCH_CLAIM_PREFIX,
+	BatchClaim,
+	TabRenderBroker,
+	TabRenderResponse,
+	TabRenderSocket,
+	TabRenderStats,
+	ClaimedBatchPlan,
+	batchClaimAfter,
+	batchClaimStorageKey,
+	isExpiredBatchClaim,
+	keepDeliverableTabRenderSessions,
+	planClaimedBatch,
+	pickTabRenderSessions,
+	pickTabRenderTargets,
+} from './tabRenderBroker'
+import { Analytics, DBLoadResult, Environment, TLServerEvent } from './types'
 import { EventData, writeDataPoint } from './utils/analytics'
 import { arrayBufferToBase64 } from './utils/base64'
 import {
@@ -133,6 +163,7 @@ import {
 import { parseTraceColo, readEdgeColo, readReceivedAt } from './utils/connectRouting'
 import { createSupabaseClient } from './utils/createSupabaseClient'
 import { getRoomDurableObject } from './utils/durableObjects'
+import { evaluateFlagForUser, getFeatureFlagValue } from './utils/featureFlags'
 import { LOAD_ID_PARAM, parseLoadId } from './utils/loadId'
 import { OgRenderDebouncer } from './utils/ogRenderDebounce'
 import { isRateLimited } from './utils/rateLimit'
@@ -150,7 +181,6 @@ import { getFileRecordWithRole, getRole } from './utils/tla/getRole'
 import { isTestFile } from './utils/tla/isTestFile'
 import { requireHistoryAccess } from './utils/tla/requireHistoryAccess'
 import { ChainState, isChainHead, PendingDelta } from './versionChain'
-import { loadVersionChainRollout, resolveVersionChainMode } from './versionChainConfig'
 import {
 	deleteAllVersions,
 	loadChainIndexForVersion,
@@ -166,6 +196,10 @@ import { chainHeadHash } from './versionDelta'
 import { resolveWelcomeSnapshot } from './welcome/resolveWelcomeSnapshot'
 
 const MAX_CONNECTIONS = 50
+
+// How long a frozen tab still explains a missing one. A tab that stays frozen this long has likely
+// been closed or discarded, and "ask the user to open the board" is the better advice by then.
+const TAB_SUSPENDED_MEMORY_MS = 24 * 60 * 60 * 1000
 
 // Cloudflare allows at most six simultaneous open connections. We funnel every R2 operation the
 // durable object makes — asset copies during association passes AND snapshot uploads during
@@ -228,6 +262,9 @@ interface SocketAttachment {
 	// The client bundle's monotonic build timestamp (epoch ms), from the `?v=` connect param.
 	// Absent for bundles that predate the param, or when the param didn't validate.
 	clientBuildTimestamp?: string
+	// When a client that can answer `mcp_tab_render` jobs connected, which is what its liveness reads
+	// as until its first ping. Absent for every other socket.
+	tabRenderConnectedAt?: number
 	snapshot: SessionStateSnapshot | null
 }
 
@@ -253,23 +290,7 @@ async function canAccessTestProductionFile(
 	}
 }
 
-function pruneUnusedAssetsForTldr(records: TLRecord[]): TLRecord[] {
-	const usedAssets = new Set<TLAssetId>()
-	for (const record of records) {
-		if (record.typeName === 'shape' && 'assetId' in record.props && record.props.assetId) {
-			usedAssets.add(record.props.assetId as TLAssetId)
-		}
-	}
-	return records.filter((r) => r.typeName !== 'asset' || usedAssets.has(r.id as TLAssetId))
-}
-
 const MB = 1024 * 1024
-
-// The schema for a file room. Includes the opt-in `comment` record type so comment records sync
-// through the room; comments are persisted to Postgres rather than the main document blob (see
-// drainCommentOutbox / loadCommentsFromPostgres). The same records must be registered on the
-// client (see useSync in the dotcom client) or the schemas won't match.
-const fileSyncSchema = createTLSchema({ records: commentSchemaRecords })
 
 // Record types served through the room's object-store lane rather than the document lane.
 // Object-lane records sync over the same socket but are gated per session by `objectAccess`
@@ -326,8 +347,6 @@ export class TLFileDurableObject extends DurableObject {
 		}
 		if (!this._storage) {
 			this.setBootStage('storage-load:sqlite-init')
-			// Kicked off here so the KV read resolves alongside the room load instead of after it.
-			this.versionChainRollout()
 			const promise = retry(() => this.loadStorage(this.documentInfo.slug), {
 				// Allow RoomNotFoundError to bubble up since it means the room doesn't exist
 				// and there's no point in retrying.
@@ -340,18 +359,12 @@ export class TLFileDurableObject extends DurableObject {
 					storage.transaction((txn) => {
 						fileSyncSchema.migrateStorage(txn)
 					})
-					this.setBootStage('storage-load:kv-rollout')
 					// The next persist diffs against this rather than cutting a keyframe every time the
 					// durable object wakes. It is usually what R2 holds, but not always: a previous
 					// incarnation can die with edits SQLite has and R2 does not. That is safe because the
 					// seed is never trusted as the chain head — decideVersionWrite checks it against the
-					// head the chain recorded and cuts a keyframe when they differ. Gated on the mode: this
-					// is a second decoded copy of the board pinned for the DO's lifetime, not worth paying
-					// for where chains are off.
-					const rollout = await this.versionChainRollout()
-					if (resolveVersionChainMode(rollout, getR2KeyForRoom(this.documentInfo)) !== 'off') {
-						this._lastPersistedSnapshot = storage.getSnapshot?.() ?? null
-					}
+					// head the chain recorded and cuts a keyframe when they differ.
+					this._lastPersistedSnapshot = storage.getSnapshot?.() ?? null
 					// Drain any outbox entries stranded by a previous incarnation (e.g. a Postgres
 					// blip during the last-out drain). Retries are otherwise onChange-driven
 					// (triggerPersist), so a reopened room where users only view would never drain.
@@ -771,7 +784,13 @@ export class TLFileDurableObject extends DurableObject {
 		}
 	}
 
-	override async webSocketClose(ws: WebSocket) {
+	override async webSocketClose(ws: WebSocket, code: number) {
+		if (code === TAB_FROZEN_CLOSE_CODE) {
+			const attachment = this.getSocketAttachment(ws)
+			if (attachment?.tabRenderConnectedAt && attachment.meta.userId) {
+				this.suspendedTabRenders.set(attachment.meta.userId, Date.now())
+			}
+		}
 		await this.handleWebSocketEnd(ws, 'handleSocketClose')
 	}
 
@@ -842,14 +861,6 @@ export class TLFileDurableObject extends DurableObject {
 	// The open segment's deltas. Null means "not known here yet" — after an eviction they are
 	// refetched from the segment object in R2, which is the durable copy.
 	_pendingDeltas: PendingDelta[] | null = null
-	_versionChainRollout: Promise<FeatureFlagValue> | null = null
-
-	// One KV read per incarnation, by design: the rollout is config, not room state, and a KV flip
-	// landing as objects wake is the contract (see loadVersionChainRollout).
-	private versionChainRollout(): Promise<FeatureFlagValue> {
-		this._versionChainRollout ??= loadVersionChainRollout(this.env)
-		return this._versionChainRollout
-	}
 
 	private async getVersionChain(): Promise<ChainState | null> {
 		if (!this._versionChainLoaded) {
@@ -1120,6 +1131,7 @@ export class TLFileDurableObject extends DurableObject {
 		// 500 with the accepted server socket leaked in the hibernation set, so catch broadly and
 		// close it instead.
 		let auth: { userId: string } | null
+		let isWebsiteSession = false
 		try {
 			if (this.documentInfo.deleted) {
 				return closeSocket(TLSyncErrorCloseEventReason.NOT_FOUND)
@@ -1134,8 +1146,10 @@ export class TLFileDurableObject extends DurableObject {
 			// the website. It rides in the handshake's `Sec-WebSocket-Protocol` header, the one field
 			// a browser lets a client set there, which keeps it out of the URL that session tokens
 			// still use.
+			const session = await getAuth(req, this.env)
+			isWebsiteSession = !!session
 			auth =
-				(await getAuth(req, this.env)) ??
+				session ??
 				(await getMcpTokenUser(req, this.env, {
 					allowSubprotocolToken: true,
 					allowQueryToken: true,
@@ -1187,15 +1201,11 @@ export class TLFileDurableObject extends DurableObject {
 					rateLimitTimer.report('on_request_rate_limit', loadIdBlobs)
 					marks.mark('rate_limit')
 
-					const hasOwnerAccess = can(role, 'accessFiles')
-
-					if (!hasOwnerAccess && !file.shared) {
+					const access = getFileRoomAccess(file, role)
+					if (access === 'none') {
 						return closeSocket(TLSyncErrorCloseEventReason.FORBIDDEN)
 					}
-
-					// Guests only get canvas write on an `edit` link. `sharedLinkType` is a plain
-					// string column with legacy values in it, so anything else fails closed.
-					if (!hasOwnerAccess && file.sharedLinkType !== 'edit') {
+					if (access === 'read') {
 						openMode = ROOM_OPEN_MODE.READ_ONLY
 					}
 				} else {
@@ -1231,9 +1241,14 @@ export class TLFileDurableObject extends DurableObject {
 				isReadonly,
 				objectAccess,
 				clientBuildTimestamp,
+				tabRenderConnectedAt:
+					isWebsiteSession && params[TAB_RENDER_PARAM] === '1' ? Date.now() : undefined,
 				snapshot: null,
 			}
 			serverWebSocket.serializeAttachment(attachment)
+			if (attachment.tabRenderConnectedAt && meta.userId) {
+				this.suspendedTabRenders.delete(meta.userId)
+			}
 
 			const getRoomTimer = this.timer()
 			const room = await this.getRoom()
@@ -2366,8 +2381,6 @@ export class TLFileDurableObject extends DurableObject {
 			await this.setRoomStorageUsedPercentage(roomSizeMB)
 		}
 
-		const mode = resolveVersionChainMode(await this.versionChainRollout(), key)
-
 		// A chain failure that outlasted its retries is a metric, not a failed persist: the outer retry
 		// would re-upload the rooms object 100 times and raise persistence_bad. This persist records no
 		// version, but the chain is untouched and the next persist's delta carries its changes; only
@@ -2375,22 +2388,18 @@ export class TLFileDurableObject extends DurableObject {
 		try {
 			// Per attempt, not per persist: the retry loop re-reads the snapshot, so a retry may carry
 			// newer content that deserves its own version.
-			await this._writeVersionChainEntry(snapshot, key, new Date().toISOString(), mode === 'off')
+			await this._writeVersionChainEntry(snapshot, key, new Date().toISOString())
 		} catch (error) {
 			this.logEvent({ type: 'version_chain_error' })
 			this.reportError(error)
 		}
 	}
 
-	/**
-	 * Writes this snapshot into the chain under `iso`: as a delta where the chain allows one, or
-	 * always as a keyframe when `keyframesOnly` (the `off` mode).
-	 */
+	/** Writes this snapshot into the chain under `iso`, as a delta where the chain allows one. */
 	private async _writeVersionChainEntry(
 		snapshot: RoomSnapshot,
 		key: string,
-		iso: string,
-		keyframesOnly: boolean
+		iso: string
 	): Promise<void> {
 		let chain = await this.getVersionChain()
 		// A persist retried after the chain already took this exact version must not write it again
@@ -2399,8 +2408,7 @@ export class TLFileDurableObject extends DurableObject {
 		if (chain && isChainHead(chain, snapshot)) return
 		let pending: PendingDelta[] = []
 		let noChainReason: 'segment-lost' | undefined
-		// A keyframe discards the open segment, so there is nothing to rehydrate.
-		if (chain && !keyframesOnly) {
+		if (chain) {
 			const rehydrated = await this.getPendingDeltas(chain)
 			// The chain said a segment was open but R2 no longer has it. Appending would rewrite the
 			// segment without the deltas its metadata still promises, so start a fresh chain instead.
@@ -2431,7 +2439,6 @@ export class TLFileDurableObject extends DurableObject {
 						previousHeadHash: this._lastPersistedHeadHash ?? undefined,
 						next: snapshot,
 						now: Date.now(),
-						keyframesOnly,
 					})
 				),
 			VERSION_CHAIN_R2_RETRY
@@ -2440,10 +2447,8 @@ export class TLFileDurableObject extends DurableObject {
 		this._pendingDeltas = result.pending
 		await this.storage.put(VERSION_CHAIN_STORAGE_KEY, result.chain)
 		const previous = this._lastPersistedSnapshot
-		// Only a delta needs the diff base; in `off` mode it would pin a decoded copy of the board
-		// for nothing, as the wake seed gate says.
-		this._lastPersistedSnapshot = keyframesOnly ? null : snapshot
-		this._lastPersistedHeadHash = keyframesOnly ? null : result.chain.headHash
+		this._lastPersistedSnapshot = snapshot
+		this._lastPersistedHeadHash = result.chain.headHash
 		this.logEvent({
 			type: 'version_chain_write',
 			bytes: result.bytes,
@@ -2656,12 +2661,16 @@ export class TLFileDurableObject extends DurableObject {
 		for (const id of diff.deletes) {
 			if (isCommentRecordId(id)) ids.push(id)
 		}
-		if (ids.length === 0) return
+		this.enqueueCommentRecordIds(ids)
+	}
+
+	private enqueueCommentRecordIds(ids: string[]): Promise<void> {
+		if (ids.length === 0) return Promise.resolve()
 		this.ensureCommentOutbox()
 		for (const id of ids) {
 			this.ctx.storage.sql.exec('INSERT INTO comment_outbox (recordId) VALUES (?)', id)
 		}
-		this.drainCommentOutbox()
+		return this.drainCommentOutbox()
 	}
 
 	/**
@@ -3487,49 +3496,576 @@ export class TLFileDurableObject extends DurableObject {
 		}
 	}
 
+	private tabRenders = new TabRenderBroker()
+
 	/**
-	 * The MCP server's cluster index cache (mcpClusterIndexStorage.ts), which lives here because it is
-	 * content derived from the room this object owns: it dies with the file, and needs no expiry.
-	 *
-	 * Storage-only — none of these boot the room. They run on a Worker's critical path, and the point
-	 * of the cache is to be cheaper than the browser render it replaces.
+	 * When each user's tab last left because the browser froze it, until one of their tabs connects
+	 * again. In memory only: once the object is evicted, the agent hears the board isn't open, which
+	 * is what it would have heard before this existed.
 	 */
-	// `CREATE TABLE IF NOT EXISTS` is a write, and a cheap one, but running it per call would make the
-	// read path a write path — which is what lets a request in flight during a hard delete put storage
-	// back into an object that has already been emptied. Once per instance, after the delete check.
-	private mcpClusterIndexReady = false
-	private ensureMcpClusterIndex() {
-		if (this.mcpClusterIndexReady) return
-		ensureMcpClusterIndexTable(this.ctx.storage.sql)
-		this.mcpClusterIndexReady = true
+	private suspendedTabRenders = new Map<string, number>()
+
+	/** No tab can take the job: say whether that's because the browser suspended the user's tab. */
+	private noTabOutcome(userId: string, now: number): TabRenderResponse {
+		const suspendedAt = this.suspendedTabRenders.get(userId)
+		return suspendedAt !== undefined && now - suspendedAt < TAB_SUSPENDED_MEMORY_MS
+			? { status: 'tab_suspended' }
+			: { status: 'no_tab' }
+	}
+
+	/** The sockets that could run a tab job. Read off the runtime, so it wakes nothing. */
+	private getTabRenderSockets() {
+		const sockets: (TabRenderSocket & { isReadonly: boolean })[] = []
+		for (const ws of this.ctx.getWebSockets()) {
+			const attachment = this.getSocketAttachment(ws)
+			if (!attachment?.sessionId || !attachment.tabRenderConnectedAt) continue
+			sockets.push({
+				sessionId: attachment.sessionId,
+				userId: attachment.meta.userId,
+				isReadonly: attachment.isReadonly,
+				lastSeenAt:
+					this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ??
+					attachment.tabRenderConnectedAt,
+			})
+		}
+		return sockets
+	}
+
+	/** The room, unless it takes too long: see TAB_RENDER_ROOM_TIMEOUT_MS. */
+	private getRoomForTabRender() {
+		return Promise.race([this.getRoom(), sleep(TAB_RENDER_ROOM_TIMEOUT_MS).then(() => null)])
+	}
+
+	/** The same rule `onRequest` applies when it decides whether a socket is read-only. */
+	private async canWriteToFile(userId: string) {
+		const access = await this.getAppFileRecordWithRole(userId)
+		return !!access && getFileRoomAccess(access.file, access.role) === 'write'
 	}
 
 	/**
-	 * One page's stored cluster index, or null when nothing was stored for this content version.
+	 * Runs an MCP tool's work in this user's open tabs: a measure or screenshot that would otherwise
+	 * start a browser, a batch of ops, or the user's own selection and page.
 	 *
-	 * Refuses when documentInfo is absent or deleted rather than reading: `appFileRecordDidDelete`
-	 * empties this object's storage, so a deleted object comes back from hibernation with null here.
-	 * Allowing that state to initialize the table would resurrect storage nothing ever collects.
+	 * Reads the sockets straight off the runtime, so the common answer — nobody has this board open —
+	 * neither wakes the room nor loads the document. The room only boots once there is a tab to talk
+	 * to, and the promise this returns is what keeps the object awake until the reply route gets here.
 	 */
-	async getMcpClusterIndex(key: McpClusterIndexKey): Promise<string | null> {
-		if (!this._documentInfo || this._documentInfo.deleted) return null
-		this.ensureMcpClusterIndex()
-		return readMcpClusterIndexRow(this.ctx.storage.sql, key)
+	async requestTabRender(
+		userId: string,
+		request: TabRenderRequest,
+		jobIds: string[]
+	): Promise<TabRenderResponse> {
+		const batchKey = request.mode === 'apply_ops' ? request.attribution.batchKey : undefined
+		if (!batchKey) return this.runTabRender(userId, request, jobIds)
+		// Calls with one key run one at a time, from reading the claim to writing what came of it.
+		// Otherwise a call acting on a claim it read before an await could send the batch to a tab
+		// after another call had freed the claim and sent it to a second tab. In memory is enough: the
+		// object can't hibernate while a call waits here.
+		const lockKey = batchClaimStorageKey(userId, batchKey)
+		const previous = this.batchKeyLocks.get(lockKey) ?? Promise.resolve()
+		const run = previous.catch(() => {}).then(() => this.runTabRender(userId, request, jobIds))
+		this.batchKeyLocks.set(lockKey, run)
+		try {
+			return await run
+		} finally {
+			if (this.batchKeyLocks.get(lockKey) === run) this.batchKeyLocks.delete(lockKey)
+		}
+	}
+
+	private batchKeyLocks = new Map<string, Promise<TabRenderResponse>>()
+
+	private async runTabRender(
+		userId: string,
+		request: TabRenderRequest,
+		jobIds: string[]
+	): Promise<TabRenderResponse> {
+		if (!this._documentInfo || this._documentInfo.deleted) return { status: 'no_tab' }
+		// Ahead of looking for a tab, so a view-only caller hears that rather than being sent to open one.
+		if (request.mode === 'apply_ops' && !(await this.canWriteToFile(userId))) {
+			return { status: 'declined', reason: 'read_only' }
+		}
+		// Ahead of looking for a tab too: a resend is answered from the claim, open tab or not.
+		const keyed = request.mode === 'apply_ops' ? await this.getKeyedBatch(userId, request) : null
+		let claimant: string | null = null
+		if (keyed?.claim) {
+			const plan = await this.planClaimedBatch(keyed.claim, keyed)
+			if (plan.kind === 'answer') return plan.outcome
+			if (plan.kind === 'ask_claimant') claimant = plan.sessionId
+			else await this.ctx.storage.delete(keyed.storageKey)
+		}
+
+		const isWrite = request.mode === 'apply_ops'
+		const sockets = this.getTabRenderSockets()
+		const now = Date.now()
+		if (claimant && !pickTabRenderSessions(sockets, userId, now).includes(claimant)) {
+			return { status: 'declined', reason: 'batch_unresolved' }
+		}
+		if (pickTabRenderSessions(sockets, userId, now).length === 0) {
+			return this.noTabOutcome(userId, now)
+		}
+		// The tab applies a write as its own session, which is what the room authorizes. The access
+		// check above is current, but a session keeps the mode it connected with until it reconnects,
+		// so a tab opened before the user could edit has to be reloaded.
+		const sessionIds = isWrite
+			? pickTabRenderSessions(
+					sockets.filter((s) => !s.isReadonly),
+					userId,
+					now
+				)
+			: pickTabRenderSessions(sockets, userId, now)
+		if (sessionIds.length === 0) return { status: 'reload_needed' }
+
+		const roomStartedAt = Date.now()
+		const room = await this.getRoomForTabRender()
+		const stats: TabRenderStats = { tabs: 0, roomMs: Date.now() - roomStartedAt, ackMs: -1 }
+		if (!room) return { status: 'room_timeout', stats }
+		// Ahead of the ownership check below: an await after it would let a session change hands (an
+		// account switch on a known session id) before the job and its reply token are sent.
+		const hiddenTab = evaluateFlagForUser(
+			await getFeatureFlagValue(this.env, 'mcp_hidden_tab'),
+			'mcp_hidden_tab',
+			userId
+		)
+		// Only now: sessionIdToWs is filled in as the room boots.
+		const deliverable = keepDeliverableTabRenderSessions(sessionIds, userId, (sessionId) => {
+			const ws = this.sessionIdToWs.get(sessionId)
+			const attachment = ws ? this.getSocketAttachment(ws) : null
+			if (!attachment) return null
+			return {
+				userId: attachment.meta.userId,
+				canTabRender: !!attachment.tabRenderConnectedAt && !(isWrite && attachment.isReadonly),
+			}
+		})
+		if (claimant && !deliverable.includes(claimant)) {
+			return { status: 'declined', reason: 'batch_unresolved', stats }
+		}
+		if (deliverable.length === 0) return { ...this.noTabOutcome(userId, now), stats }
+
+		// A ping only says a tab is alive. The user's last pointer activity, from their own tabs'
+		// presence, says which one they're in.
+		const targets = claimant
+			? [claimant]
+			: pickTabRenderTargets(request.mode, deliverable, (sessionId) => {
+					const presence = room.getSessionSnapshot(sessionId)?.presenceRecord
+					return (presence as { lastActivityTimestamp?: number } | null)?.lastActivityTimestamp ?? 0
+				}).slice(0, jobIds.length)
+
+		stats.tabs = targets.length
+		let claim: BatchClaim | undefined = claimant ? keyed?.claim : undefined
+		if (keyed && !claimant) {
+			claim = {
+				opsHash: keyed.opsHash,
+				sessionId: targets[0],
+				metaEntry: keyed.landedEntry,
+				at: Date.now(),
+			}
+			await this.ctx.storage.put(keyed.storageKey, claim)
+		}
+		const sentAt = Date.now()
+		const outcome = await this.tabRenders.dispatch(
+			targets,
+			request,
+			jobIds,
+			(sessionId, jobId) => {
+				const event: TLCustomServerEvent = {
+					type: 'mcp_tab_render',
+					jobId,
+					request,
+					hiddenTab,
+				}
+				room.sendCustomMessage(sessionId, event)
+			},
+			() => (stats.ackMs = Date.now() - sentAt)
+		)
+		if (keyed && claim) {
+			const kept = batchClaimAfter(claim, outcome, { resend: !!claimant, now: Date.now() })
+			if (kept) await this.ctx.storage.put(keyed.storageKey, kept)
+			else await this.ctx.storage.delete(keyed.storageKey)
+		}
+		return { ...outcome, stats }
+	}
+
+	/** A batch's key, its stored claim if it has one, and what identifies its ops. */
+	private async getKeyedBatch(
+		userId: string,
+		request: Extract<TabRenderRequest, { mode: 'apply_ops' }>
+	) {
+		const { batchKey } = request.attribution
+		if (!batchKey) return null
+		const storageKey = batchClaimStorageKey(userId, batchKey)
+		const digest = await crypto.subtle.digest(
+			'SHA-256',
+			new TextEncoder().encode(JSON.stringify([request.ops, request.page ?? null]))
+		)
+		const opsHash = btoa(String.fromCharCode(...new Uint8Array(digest)))
+		await this.pruneBatchClaims()
+		const claim = await this.ctx.storage.get<BatchClaim>(storageKey)
+		return { storageKey, opsHash, claim, landedEntry: getBatchKeyMetaEntry(userId, batchKey) }
+	}
+
+	private async planClaimedBatch(
+		claim: BatchClaim,
+		{
+			storageKey,
+			opsHash,
+			landedEntry,
+		}: { storageKey: string; opsHash: string; landedEntry: string }
+	): Promise<ClaimedBatchPlan> {
+		// Only an unresolved claim for the same ops needs the document.
+		const unresolved = claim.resolvedAt === undefined && claim.opsHash === opsHash
+		const room = unresolved ? await this.getRoomForTabRender() : null
+		if (unresolved && !room) return { kind: 'answer', outcome: { status: 'room_timeout' } }
+		const document = room?.getRecord(TLDOCUMENT_ID) as TLDocument | undefined
+		const landed = !!document && Object.hasOwn(document.meta, landedEntry)
+		const now = Date.now()
+		if (unresolved && landed) await this.ctx.storage.put(storageKey, { ...claim, resolvedAt: now })
+		return planClaimedBatch(claim, opsHash, landed, now)
+	}
+
+	private async pruneBatchClaims() {
+		const now = Date.now()
+		const claims = await this.ctx.storage.list<BatchClaim>({ prefix: BATCH_CLAIM_PREFIX })
+		const expired = [...claims].filter(([, claim]) => isExpiredBatchClaim(claim, now))
+		if (!expired.length) return
+		await this.ctx.storage.delete(expired.map(([key]) => key))
+		// The object, not the tabs, clears the keys from the document: a tab can replay an old batch
+		// long after it was made, and its key must still be there when the object looks for it.
+		const storage = await this.getStorage()
+		storage.transaction((txn) => {
+			const document = txn.get(TLDOCUMENT_ID) as TLDocument
+			const meta = { ...document.meta }
+			for (const [, claim] of expired) delete meta[claim.metaEntry]
+			txn.set(TLDOCUMENT_ID, { ...document, meta })
+		})
 	}
 
 	/**
-	 * Stores one page's cluster index, replacing whatever that page last had and dropping the rows for
-	 * pages the board no longer has.
+	 * Who is on the board. Identity comes from the session, which the server verified. A session's
+	 * presence is whatever its client sent, so it's joined on rather than trusted: anyone with a share
+	 * link can claim any `userId` there.
 	 */
-	async putMcpClusterIndex(
-		key: McpClusterIndexKey,
-		payload: string,
-		livePageIds: string[]
-	): Promise<void> {
-		if (!this._documentInfo || this._documentInfo.deleted) return
-		this.ensureMcpClusterIndex()
-		pruneMcpClusterIndexRows(this.ctx.storage.sql, key.kind, livePageIds)
-		writeMcpClusterIndexRow(this.ctx.storage.sql, key, payload)
+	async getMcpBoardUsers(): Promise<
+		{ status: 'room_timeout' } | ({ status: 'ok' } & ReturnType<typeof getBoardUsers>)
+	> {
+		if (!this._documentInfo || this._documentInfo.deleted || !this.ctx.getWebSockets().length) {
+			return { status: 'ok', users: [], anonymousViewers: 0 }
+		}
+		const room = await this.getRoomForTabRender()
+		if (!room) return { status: 'room_timeout' }
+
+		const presences = room.getPresenceRecords()
+		const sessions = room
+			.getSessions()
+			.filter((session) => session.isConnected)
+			.map(({ sessionId, meta }) => {
+				const presenceId = room.getSessionSnapshot(sessionId)?.presenceId
+				return { userId: meta.userId, presence: presenceId ? presences[presenceId] : undefined }
+			})
+		return { status: 'ok', ...getBoardUsers(sessions) }
+	}
+
+	async hasTabRenderJob(jobId: string): Promise<boolean> {
+		return this.tabRenders.has(jobId)
+	}
+
+	async receiveTabRenderReply(jobId: string, reply: TabRenderReply): Promise<boolean> {
+		return this.tabRenders.receive(jobId, reply)
+	}
+
+	/**
+	 * Posts a comment from the MCP server as `userId` (see `planMcpComment`), gated by the same
+	 * `getFileRoomAccess` rule as a socket connect. That check runs before a never-opened object's
+	 * documentInfo is initialized, so an id the caller cannot see leaves nothing behind.
+	 *
+	 * Mentions in `text` are checked after that gate (see `resolveCommentMentions`): which ids pass
+	 * says who is on the board, so a caller who can't see it hears not_found, and one who can't
+	 * comment hears comment_forbidden, before anything about its people.
+	 *
+	 * Storage writes do not fire `onCommittedChanges`, so the records are outboxed here, in the same
+	 * synchronous block as the write, as the restore handler's invariants require. The drain is
+	 * awaited so a read_page_comments straight after sees the comment.
+	 *
+	 * `queued` says the drain left the comment in the outbox: a failed row is kept for a later drain
+	 * rather than thrown, so the drain resolving says nothing about this comment. read_page_comments
+	 * reads Postgres only, so without this an agent that reads back and misses its comment posts it
+	 * again.
+	 */
+	async writeMcpComment({
+		fileId,
+		userId,
+		agentName,
+		agentClient,
+		text,
+		target,
+	}: {
+		fileId: string
+		userId: string
+		/** Who the comment is from; see `getOrCreateAgent`. */
+		agentName: string
+		/** The app behind the agent, from its OAuth client; drawn as its logo. */
+		agentClient: McpAgentClient | null
+		/** Plain text, with mentions as `@[name](id)`. */
+		text: string
+		target: CommentTarget
+	}): Promise<
+		| {
+				ok: true
+				threadId: string
+				commentId: string
+				pageId: string
+				newThread: boolean
+				queued: boolean
+		  }
+		| ({ ok: false } & CommentWriteRefusal)
+	> {
+		const access = await this.checkMcpAccess(fileId, userId)
+		if (!access.ok) return access
+		const { file } = access
+		// planMcpComment refuses this too, but by then the agent would be registered on a board it
+		// can't comment on.
+		if (access.readOnly) return { ok: false, reason: 'comment_forbidden' }
+
+		const resolved = await resolveCommentMentions(this.db, { fileId: file.id, userId, text })
+		if (!resolved.ok) return resolved
+		const { body } = resolved
+
+		const opened = await this.openMcpStorage(file, 'write')
+		if (!opened.ok) return opened
+		const { storage } = opened
+
+		this.ensureMcpAgents()
+		const agent = getOrCreateAgent(this.ctx.storage.sql, {
+			ownerUserId: userId,
+			name: agentName,
+			now: Date.now(),
+		})
+
+		const planned = storage.transaction((txn) => {
+			const plan = planMcpComment({
+				room: txn,
+				userId,
+				isReadonly: false,
+				body,
+				target,
+				agent,
+				agentClient,
+			})
+			if (plan.ok) {
+				for (const record of plan.records) txn.set(record.id, record as unknown as TLRecord)
+			}
+			return plan
+		}).result
+		if (!planned.ok) return planned
+
+		const { records, ...written } = planned
+		const recordIds = records.map((record) => record.id)
+		await this.enqueueCommentRecordIds(recordIds).catch((error) => {
+			this.reportError(error)
+		})
+		// A later edit to the same thread can re-queue its id, which reads as queued here too. That
+		// only errs towards telling the agent not to retry.
+		const queued =
+			this.ctx.storage.sql
+				.exec(
+					`SELECT 1 FROM comment_outbox WHERE recordId IN (${recordIds.map(() => '?').join(', ')}) LIMIT 1`,
+					...recordIds
+				)
+				.toArray().length > 0
+		return { ...written, queued }
+	}
+
+	/**
+	 * Puts a stored image on a page, for the MCP server's add_image. A storage write like
+	 * writeMcpComment's, so it works with nobody on the board, and tabs that are on it see the image
+	 * arrive.
+	 */
+	async writeMcpImage({
+		fileId,
+		userId,
+		image,
+		pageId,
+		position,
+		w,
+		altText,
+	}: {
+		fileId: string
+		userId: string
+		image: StoredImage
+		pageId: string | null
+		position: { x: number; y: number } | null
+		w: number | null
+		altText: string | null
+	}): Promise<
+		| {
+				ok: true
+				shapeId: string
+				pageId: string
+				pageName: string
+				x: number
+				y: number
+				w: number
+				h: number
+		  }
+		| ({ ok: false } & AddImageRefusal)
+	> {
+		const access = await this.checkMcpAccess(fileId, userId)
+		if (!access.ok) return access
+		if (access.readOnly) return { ok: false, reason: 'image_forbidden' }
+
+		const opened = await this.openMcpStorage(access.file, 'write')
+		if (!opened.ok) return opened
+		const { storage } = opened
+
+		const planned = storage.transaction((txn) => {
+			const plan = planMcpImage({
+				records: txn.values(),
+				fileId: access.file.id,
+				userId,
+				image,
+				pageId,
+				position,
+				w,
+				altText,
+				now: Date.now(),
+			})
+			if (plan.ok) {
+				for (const record of plan.records) txn.set(record.id, record as TLRecord)
+			}
+			return plan
+		}).result
+		if (!planned.ok) return planned
+
+		const { records: _records, ...written } = planned
+		return written
+	}
+
+	/**
+	 * Creates, renames, deletes or moves a page, for the MCP server's page tools. A storage write like
+	 * writeMcpImage's, so it works with nobody on the board, and tabs that are on it see the change.
+	 */
+	async writeMcpPageEdit({
+		fileId,
+		userId,
+		edit,
+	}: {
+		fileId: string
+		userId: string
+		edit: PageEdit
+	}): Promise<({ ok: true } & PageEditOutcome) | ({ ok: false } & PageEditRefusal)> {
+		const access = await this.checkMcpAccess(fileId, userId)
+		if (!access.ok) return access
+		if (access.readOnly) return { ok: false, reason: 'pages_forbidden' }
+
+		const opened = await this.openMcpStorage(access.file, 'write')
+		if (!opened.ok) return opened
+		const { storage } = opened
+
+		const planned = storage.transaction((txn) => {
+			const plan = planMcpPageEdit({ records: txn.values(), edit })
+			if (plan.ok) {
+				for (const id of plan.deletes) txn.delete(id as TLRecord['id'])
+				for (const record of plan.puts) txn.set(record.id, record as TLRecord)
+			}
+			return plan
+		}).result
+		if (!planned.ok) return planned
+
+		const { puts: _puts, deletes: _deletes, ...written } = planned
+		return written
+	}
+
+	/**
+	 * The board's pages, and the shapes on `page`, from live storage, for get_board_info and
+	 * read_page_comments. The R2 snapshot is persisted on a throttle, so reading it right after a
+	 * page edit can miss the edit. Reading storage doesn't start the room.
+	 */
+	async readMcpBoardOutline({
+		fileId,
+		userId,
+		page,
+	}: {
+		fileId: string
+		userId: string
+		page: PageSelector | null
+	}): Promise<
+		{ ok: true; outline: BoardOutline } | { ok: false; reason: 'not_found' | 'board_empty' }
+	> {
+		const access = await this.checkMcpAccess(fileId, userId)
+		if (!access.ok) return access
+		const opened = await this.openMcpStorage(access.file, 'read')
+		if (!opened.ok) return opened
+		const outline = opened.storage.transaction((txn) =>
+			getBoardOutline([...txn.values()], page)
+		).result
+		return { ok: true, outline }
+	}
+
+	/**
+	 * Whether `userId` may use this board through an MCP tool. Every MCP read and write of the room
+	 * checks this first; `readOnly` is left to writers so each can refuse with its own reason. One
+	 * refusal for missing, deleted and inaccessible boards: a board id is something the caller types,
+	 * so telling them apart would say which ids exist.
+	 */
+	private async checkMcpAccess(
+		fileId: string,
+		userId: string
+	): Promise<{ ok: true; file: TlaFile; readOnly: boolean } | { ok: false; reason: 'not_found' }> {
+		if (this._documentInfo) {
+			const info = this._documentInfo
+			if (info.deleted || !info.isApp || info.slug !== fileId) {
+				return { ok: false, reason: 'not_found' }
+			}
+		}
+
+		const fileWithRole = this._documentInfo
+			? await this.getAppFileRecordWithRole(userId)
+			: await getFileRecordWithRole(this.db, fileId, userId)
+		if (!fileWithRole || fileWithRole.file.isDeleted) return { ok: false, reason: 'not_found' }
+		const { file, role } = fileWithRole
+		if (isTestFile(file.id) && !(await canAccessTestProductionFile(this.env, { userId }))) {
+			return { ok: false, reason: 'not_found' }
+		}
+		const access = getFileRoomAccess(file, role)
+		if (access === 'none') return { ok: false, reason: 'not_found' }
+		return { ok: true, file, readOnly: access === 'read' }
+	}
+
+	/**
+	 * The room's storage, for an MCP tool to read or write directly, so it works with nobody on the
+	 * board, and a write reaches the tabs that are.
+	 */
+	private async openMcpStorage(
+		file: TlaFile,
+		use: 'read' | 'write'
+	): Promise<
+		{ ok: true; storage: TLSyncStorage<TLRecord> } | { ok: false; reason: 'board_empty' }
+	> {
+		// As appFileRecordCreated does for an object that has never been opened.
+		if (!this._documentInfo) {
+			this._fileRecordCache = file
+			this.setDocumentInfo({ slug: file.id, isApp: true, deleted: false })
+		}
+
+		try {
+			// With tabs connected, the room has to be running before the write: it is what broadcasts a
+			// storage change to them, and a hibernated object has none — the sockets survive, the room
+			// doesn't. Writing without one, the tabs never hear of the change: the room that boots
+			// later starts from a clock that already includes it, so nothing replays it until they
+			// reconnect.
+			if (use === 'write' && this.state.getWebSockets().length > 0) await this.getRoom()
+			return { ok: true, storage: await this.getStorage() }
+		} catch (error) {
+			if (error instanceof RoomNotFoundError) return { ok: false, reason: 'board_empty' }
+			throw error
+		}
+	}
+
+	// Created on first use: most boards never see an agent.
+	private mcpAgentsReady = false
+	private ensureMcpAgents() {
+		if (this.mcpAgentsReady) return
+		ensureMcpAgentTables(this.ctx.storage.sql)
+		this.mcpAgentsReady = true
 	}
 
 	/**

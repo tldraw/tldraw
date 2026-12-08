@@ -1,6 +1,6 @@
 import { Circle2d, createShapeId, TLDrawShape } from '@tldraw/editor'
 import { TestEditor } from '../../../test/TestEditor'
-import { createDrawSegments, pointsToBase64 } from '../../utils/test-helpers'
+import { createDrawSegments } from '../../utils/test-helpers'
 
 let editor: TestEditor
 
@@ -51,6 +51,7 @@ describe('DrawShapeUtil dot detection', () => {
 
 		it('treats a shape with one segment and one point as a dot', () => {
 			const shape = createDrawShape(createDrawSegments([[{ x: 0, y: 0, z: 0.5 }]]))
+			expect(shape.props.segments[0].path).toHaveLength(16)
 			const util = editor.getShapeUtil('draw')
 			expect(util.hideResizeHandles(shape)).toBe(true)
 		})
@@ -64,6 +65,7 @@ describe('DrawShapeUtil dot detection', () => {
 					],
 				])
 			)
+			expect(shape.props.segments[0].path).toHaveLength(24)
 			const util = editor.getShapeUtil('draw')
 			expect(util.hideResizeHandles(shape)).toBe(false)
 		})
@@ -181,32 +183,6 @@ describe('DrawShapeUtil dot detection', () => {
 			const resized = editor.getShape<TLDrawShape>(shapeId)!
 			expect(resized.props.scaleX).toBe(-1)
 			expect(resized.props.scaleY).toBe(-1)
-		})
-	})
-
-	describe('base64 encoding boundary conditions', () => {
-		it('correctly handles the boundary at exactly 24 base64 characters (2 points)', () => {
-			// First point is 16 base64 chars (Float32), delta points are 8 chars each (Float16)
-			// 2 points = 24 characters, which should NOT be a dot
-			const twoPointsBase64 = pointsToBase64([
-				{ x: 0, y: 0, z: 0.5 },
-				{ x: 1, y: 1, z: 0.5 },
-			])
-			expect(twoPointsBase64.length).toBe(24)
-
-			const shape = createDrawShape([{ type: 'free', path: twoPointsBase64 }])
-			const util = editor.getShapeUtil('draw')
-			expect(util.hideResizeHandles(shape)).toBe(false)
-		})
-
-		it('correctly handles the boundary at exactly 16 base64 characters (1 point)', () => {
-			// 1 point = 16 characters (Float32 first point), which should be a dot
-			const onePointBase64 = pointsToBase64([{ x: 0, y: 0, z: 0.5 }])
-			expect(onePointBase64.length).toBe(16)
-
-			const shape = createDrawShape([{ type: 'free', path: onePointBase64 }])
-			const util = editor.getShapeUtil('draw')
-			expect(util.hideResizeHandles(shape)).toBe(true)
 		})
 	})
 })

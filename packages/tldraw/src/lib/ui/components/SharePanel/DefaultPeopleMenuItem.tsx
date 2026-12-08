@@ -1,6 +1,7 @@
-import { defineMessages, TLUserId, track, useEditor, usePresence } from '@tldraw/editor'
+import { defineMessages, TLUserId, track, useEditor } from '@tldraw/editor'
 import { useCallback } from 'react'
 import { useUiEvents } from '../../context/events'
+import { usePeerDetails } from '../../hooks/usePeerDetails'
 import { useTranslation } from '../../hooks/useTranslation/useTranslation'
 import { TldrawUiButton } from '../primitives/Button/TldrawUiButton'
 import { TldrawUiButtonIcon } from '../primitives/Button/TldrawUiButtonIcon'
@@ -9,7 +10,7 @@ import { TldrawUiIcon } from '../primitives/TldrawUiIcon'
 const messages = defineMessages({
 	peopleMenuAnonymousUser: { id: 'people-menu.anonymous-user', defaultMessage: 'New user' },
 	peopleMenuAvatarColor: { id: 'people-menu.avatar-color', defaultMessage: 'Avatar color' },
-	peopleMenuFollow: { id: 'people-menu.follow', defaultMessage: 'Following' },
+	peopleMenuFollow: { id: 'people-menu.follow', defaultMessage: 'Follow' },
 	peopleMenuFollowing: { id: 'people-menu.following', defaultMessage: 'Following' },
 	peopleMenuLeading: { id: 'people-menu.leading', defaultMessage: 'Following you' },
 })
@@ -27,7 +28,7 @@ export const DefaultPeopleMenuItem = track(function DefaultPeopleMenuItem({
 	const msg = useTranslation()
 	const trackEvent = useUiEvents()
 
-	const presence = usePresence(userId)
+	const presence = usePeerDetails(userId)
 
 	const handleFollowClick = useCallback(() => {
 		if (editor.getInstanceState().followingUserId === userId) {

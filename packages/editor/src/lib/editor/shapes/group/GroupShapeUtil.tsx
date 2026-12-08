@@ -1,5 +1,7 @@
+import { useValue } from '@tldraw/state-react'
 import { TLGroupShape, groupShapeMigrations, groupShapeProps } from '@tldraw/tlschema'
 import { SVGContainer } from '../../../components/SVGContainer'
+import { defineMessages, translateMessage } from '../../../config/TLI18n'
 import { Geometry2d } from '../../../primitives/geometry/Geometry2d'
 import { Group2d } from '../../../primitives/geometry/Group2d'
 import { Rectangle2d } from '../../../primitives/geometry/Rectangle2d'
@@ -7,11 +9,20 @@ import { ShapeUtil } from '../ShapeUtil'
 import { getPerfectDashProps } from '../shared/getPerfectDashProps'
 import { DashedOutlineBox } from './DashedOutlineBox'
 
+const messages = defineMessages({
+	name: { id: 'a11y.shape-group', defaultMessage: 'Group' },
+})
+
 /** @public */
 export class GroupShapeUtil extends ShapeUtil<TLGroupShape> {
 	static override type = 'group' as const
 	static override props = groupShapeProps
 	static override migrations = groupShapeMigrations
+
+	// Groups have no tool of their own, so there's no `tool.group` label to fall back on.
+	override getShapeName() {
+		return translateMessage(this.editor.i18n(), messages.name)
+	}
 
 	override hideSelectionBoundsFg(shape: TLGroupShape) {
 		return true
@@ -69,25 +80,22 @@ export class GroupShapeUtil extends ShapeUtil<TLGroupShape> {
 	}
 
 	component(shape: TLGroupShape) {
-		const isErasing = this.editor.getErasingShapeIds().includes(shape.id)
-
-		const { hintingShapeIds } = this.editor.getCurrentPageState()
-		const isHintingOtherGroup =
-			hintingShapeIds.length > 0 &&
-			hintingShapeIds.some(
-				(id) => id !== shape.id && this.editor.isShapeOfType(this.editor.getShape(id)!, 'group')
-			)
-
-		const isFocused = this.editor.getCurrentPageState().focusedGroupId !== shape.id
-
-		if (
-			!isErasing && // always show the outline while we're erasing the group
-			// show the outline while the group is focused unless something outside of the group is being hinted
-			// this happens dropping shapes from a group onto some outside group
-			(isFocused || isHintingOtherGroup)
-		) {
-			return null
-		}
+		const { editor } = this
+		const { id } = shape
+		// eslint-disable-next-line react-hooks/rules-of-hooks
+		const showOutline = useValue(
+			'show group outline',
+			() => {
+				if (editor.getErasingShapeIds().includes(id)) return true
+				if (editor.getFocusedGroupId() !== id) return false
+				// Hide the focused outline when dragging into another group.
+				return !editor
+					.getHintingShapeIds()
+					.some((hint) => hint !== id && editor.isShapeOfType(hint, 'group'))
+			},
+			[editor, id]
+		)
+		if (!showOutline) return null
 
 		const bounds = this.editor.getShapeGeometry(shape).bounds
 

@@ -294,7 +294,7 @@ describe('finalize fixtures', () => {
 		expect(out.map((ev) => ev.zMerge)).toEqual([4, 0.1])
 	})
 
-	it('throws on every invalid option combination', () => {
+	it('rejects invalid threshold and zoom bounds', () => {
 		const events = [contracted(4, [A, B], node(['a', 'b']))]
 		expect(() => finalize(events, { ...FIN_OPTS, Tc: 0 })).toThrow()
 		expect(() => finalize(events, { ...FIN_OPTS, Tc: -1 })).toThrow()

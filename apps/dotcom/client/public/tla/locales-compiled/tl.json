@@ -118,7 +118,7 @@
   "0b27918290": [
     {
       "type": 0,
-      "value": "file"
+      "value": "File"
     }
   ],
   "0b9a4cde72": [
@@ -137,6 +137,12 @@
     {
       "type": 0,
       "value": "Magpadala ng feedback"
+    }
+  ],
+  "0e4a10d921": [
+    {
+      "type": 0,
+      "value": "Markahan ang lahat ng notification bilang nabasa na"
     }
   ],
   "1063e38cb5": [
@@ -163,6 +169,12 @@
       "value": "I-unpin ang file"
     }
   ],
+  "13cad4c2e8": [
+    {
+      "type": 0,
+      "value": "Naabot na ng workspace na ito ang maximum na bilang ng mga library. Magtanggal ng mga lumang library bago gumawa ng bago."
+    }
+  ],
   "13ddd375ad": [
     {
       "type": 0,
@@ -175,10 +187,28 @@
       "value": "Mga opsyon sa abiso"
     }
   ],
+  "15bf4fead9": [
+    {
+      "type": 0,
+      "value": "Lumipat ng workspace"
+    }
+  ],
   "181b90f889": [
     {
       "type": 0,
       "value": "Lumikha ng file"
+    }
+  ],
+  "1914dedd04": [
+    {
+      "type": 0,
+      "value": "Nilikha ko"
+    }
+  ],
+  "1a7222b4e5": [
+    {
+      "type": 0,
+      "value": "Ilipat sa"
     }
   ],
   "1da2e8106b": [
@@ -199,10 +229,16 @@
       "value": "Dapat mayroong kahit isang may-ari sa isang workspace. Gawin munang may-ari ang ibang tao."
     }
   ],
+  "20746febc9": [
+    {
+      "type": 0,
+      "value": "Aking koleksyon"
+    }
+  ],
   "21f66c9c00": [
     {
       "type": 0,
-      "value": "Pangalan ng lugar ng trabaho"
+      "value": "Pangalan ng workspace"
     }
   ],
   "23dcace54a": [
@@ -231,30 +267,26 @@
       "value": "Tungkol sa tldraw"
     }
   ],
-  "2755e3ab39": [
+  "26111f65cc": [
     {
       "type": 0,
-      "value": "Nagkomento si "
-    },
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "author"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " sa iyong board"
+      "value": "Naabot na ng library na ito ang pinakamaraming bilang ng item. Magtanggal ng mga lumang item bago magdagdag ng mga bago."
     }
   ],
   "28b2464e1f": [
     {
       "type": 0,
       "value": "Hindi makapagsumite ng feedback"
+    }
+  ],
+  "2944edaa8d": [
+    {
+      "type": 0,
+      "value": "Sa ngalan ni "
+    },
+    {
+      "type": 1,
+      "value": "name"
     }
   ],
   "299cb00a7a": [
@@ -299,6 +331,16 @@
       "value": "Buuin muli ang link ng imbitasyon"
     }
   ],
+  "2f42560ef5": [
+    {
+      "type": 1,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " (ikaw)"
+    }
+  ],
   "31246941ad": [
     {
       "type": 0,
@@ -308,7 +350,7 @@
   "31418ce4ad": [
     {
       "type": 0,
-      "value": "i18n: Nawawala ang Highlight"
+      "value": "i18n: I-highlight ang Nawawala"
     }
   ],
   "324a0f3182": [
@@ -317,10 +359,22 @@
       "value": "Bumalik sa tldraw"
     }
   ],
+  "32811caa8c": [
+    {
+      "type": 0,
+      "value": "I-duplicate ang file"
+    }
+  ],
   "335defdafe": [
     {
       "type": 0,
       "value": "Pakisubukang i-refresh ang page."
+    }
+  ],
+  "34082694d2": [
+    {
+      "type": 0,
+      "value": "Pangalan ng file"
     }
   ],
   "344a7f427f": [
@@ -339,6 +393,12 @@
     {
       "type": 0,
       "value": "Alisin ang miyembro"
+    }
+  ],
+  "398f51738e": [
+    {
+      "type": 0,
+      "value": "Mag-sign in para tanggapin ang imbitasyong ito."
     }
   ],
   "3bc7d6ea2f": [
@@ -377,10 +437,22 @@
       "value": "Tema ng kulay"
     }
   ],
+  "4236087d6b": [
+    {
+      "type": 0,
+      "value": "Menu ng library"
+    }
+  ],
   "42e53c47c1": [
     {
       "type": 0,
       "value": "Makipag-ugnayan sa may-ari para humiling ng access."
+    }
+  ],
+  "42ff290cc4": [
+    {
+      "type": 0,
+      "value": "Mga Aksyon…"
     }
   ],
   "44db318ee5": [
@@ -415,6 +487,12 @@
       "value": "Salamat sa pagtulong sa amin na mapabuti ang tldraw!"
     }
   ],
+  "4630b65bb2": [
+    {
+      "type": 0,
+      "value": "Ilipat ang file sa"
+    }
+  ],
   "46de2de6bb": [
     {
       "type": 0,
@@ -430,13 +508,57 @@
   "47f493a590": [
     {
       "type": 0,
-      "value": "Pin file"
+      "value": "I-pin ang file"
+    }
+  ],
+  "4970317944": [
+    {
+      "type": 0,
+      "value": "Bagay"
+    }
+  ],
+  "49800157c1": [
+    {
+      "type": 0,
+      "value": "Na-edit "
+    },
+    {
+      "type": 1,
+      "value": "time"
     }
   ],
   "49ee308734": [
     {
       "type": 0,
       "value": "Pangalan"
+    }
+  ],
+  "4a8165368a": [
+    {
+      "type": 0,
+      "value": "Kopyahin ang na-publish na link"
+    }
+  ],
+  "4a95fa0c08": [
+    {
+      "type": 0,
+      "value": "Nagkomento si "
+    },
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "author"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    }
+  ],
+  "4c4a28e97a": [
+    {
+      "type": 0,
+      "value": "Ang file na ito"
     }
   ],
   "4d0d3ddec9": [
@@ -449,6 +571,12 @@
     {
       "type": 0,
       "value": "I-reload"
+    }
+  ],
+  "4ef134d6f6": [
+    {
+      "type": 0,
+      "value": "Walang workspace library"
     }
   ],
   "5097d89907": [
@@ -473,6 +601,18 @@
     {
       "type": 0,
       "value": "Menu ng page"
+    }
+  ],
+  "517f5f3544": [
+    {
+      "type": 0,
+      "value": "Wala pang mga file dito."
+    }
+  ],
+  "536b51486d": [
+    {
+      "type": 0,
+      "value": "I-export…"
     }
   ],
   "53770fd374": [
@@ -527,6 +667,12 @@
       "value": "Gumawa ng workspace"
     }
   ],
+  "5653ebed2e": [
+    {
+      "type": 0,
+      "value": "Pumunta sa file"
+    }
+  ],
   "5677e381d2": [
     {
       "type": 0,
@@ -537,6 +683,12 @@
     {
       "type": 0,
       "value": "Patakaran sa privacy"
+    }
+  ],
+  "56cabd57d5": [
+    {
+      "type": 0,
+      "value": "Lalabas dito ang mga naka-archive na file."
     }
   ],
   "5a95a425f7": [
@@ -554,27 +706,7 @@
   "5bff3c9c88": [
     {
       "type": 0,
-      "value": "Ang aking lugar ng trabaho"
-    }
-  ],
-  "5bffeebf03": [
-    {
-      "type": 0,
-      "value": "Nag-react si "
-    },
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "author"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " sa komento mo"
+      "value": "Aking workspace"
     }
   ],
   "5d04a002ea": [
@@ -619,83 +751,16 @@
       "value": "Mamaya"
     }
   ],
-  "61fb03fd7b": [
+  "623cddd380": [
     {
-      "offset": 0,
-      "options": {
-        "few": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " tao ang nag-react sa komento mo"
-            }
-          ]
-        },
-        "many": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " tao ang nag-react sa komento mo"
-            }
-          ]
-        },
-        "one": {
-          "value": [
-            {
-              "type": 0,
-              "value": "May nag-react sa komento mo"
-            }
-          ]
-        },
-        "other": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " tao ang nag-react sa komento mo"
-            }
-          ]
-        },
-        "two": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " tao ang nag-react sa komento mo"
-            }
-          ]
-        },
-        "zero": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " tao ang nag-react sa komento mo"
-            }
-          ]
-        }
-      },
-      "pluralType": "cardinal",
-      "type": 6,
-      "value": "count"
+      "type": 0,
+      "value": "Mga Kamakailan"
     }
   ],
   "625fd29749": [
     {
       "type": 0,
-      "value": "Mas matanda"
+      "value": "Mas luma"
     }
   ],
   "639bae9ac6": [
@@ -722,10 +787,80 @@
       "value": "Available ang bagong bersyon ng tldraw. Paki-reload ang page para magpatuloy."
     }
   ],
+  "67ed6ddb7d": [
+    {
+      "type": 0,
+      "value": "Na-edit"
+    }
+  ],
   "681e10aecb": [
     {
       "type": 0,
       "value": "Bagong file"
+    }
+  ],
+  "68240daa8f": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "a"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": ", "
+    },
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "b"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " at "
+    },
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " iba pa"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " iba pa"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": " ang nag-react"
     }
   ],
   "6832ac5936": [
@@ -740,10 +875,58 @@
       "value": "Burahin ang workspace"
     }
   ],
+  "697c59072d": [
+    {
+      "type": 0,
+      "value": "Mag-sign in para i-save"
+    }
+  ],
+  "69ce6a28fb": [
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " tao ang nag-react"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " tao ang nag-react"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    }
+  ],
   "6a26f54883": [
     {
       "type": 0,
       "value": "Tulong"
+    }
+  ],
+  "6b71e0ebcb": [
+    {
+      "type": 0,
+      "value": "/ "
+    },
+    {
+      "type": 1,
+      "value": "name"
     }
   ],
   "6dc0836c1b": [
@@ -756,6 +939,12 @@
     {
       "type": 0,
       "value": "Sundin ang mga hakbang na ito upang manu-manong i-import ang nilalaman:"
+    }
+  ],
+  "6ea5359e01": [
+    {
+      "type": 0,
+      "value": "Kanbas"
     }
   ],
   "70a6facb9d": [
@@ -780,6 +969,12 @@
     {
       "type": 0,
       "value": "Paki-reload ang page"
+    }
+  ],
+  "747ee44424": [
+    {
+      "type": 0,
+      "value": "I-save ang content bilang .tldr file: piliin ang 'Mag-save ng kopya' sa menu sa kaliwang itaas."
     }
   ],
   "74ff4bad28": [
@@ -824,6 +1019,12 @@
       "value": "Paki-reload"
     }
   ],
+  "76ec4e4ed9": [
+    {
+      "type": 0,
+      "value": "Kopyahin ang link ng file"
+    }
+  ],
   "777f9e90cf": [
     {
       "type": 0,
@@ -836,6 +1037,12 @@
       "value": "Read-only na ngayon ang hindi kilalang tldraw multiplayer file na ito. Upang magpatuloy sa pag-edit, mangyaring mag-sign in at kopyahin ito sa iyong mga file."
     }
   ],
+  "7897a855d3": [
+    {
+      "type": 0,
+      "value": "Wala pang mga library."
+    }
+  ],
   "78e9815992": [
     {
       "type": 0,
@@ -846,6 +1053,12 @@
     {
       "type": 0,
       "value": "Magsumite ng isyu sa GitHub"
+    }
+  ],
+  "797c5be9a7": [
+    {
+      "type": 0,
+      "value": "· Nasa board na ito ngayon"
     }
   ],
   "7a1920d611": [
@@ -872,10 +1085,22 @@
       "value": "Buksan ang tldraw"
     }
   ],
+  "7c10d4771a": [
+    {
+      "type": 0,
+      "value": "Mag-sign in para i-edit ang mga setting ng profile"
+    }
+  ],
   "7cb5f8b4a5": [
     {
       "type": 0,
       "value": "Kalimutan"
+    }
+  ],
+  "7d69b3cb4c": [
+    {
+      "type": 0,
+      "value": "Naka-archive"
     }
   ],
   "7daeced9ff": [
@@ -980,10 +1205,66 @@
       "value": "Palitan ang pangalan ng file"
     }
   ],
+  "8718bcf921": [
+    {
+      "type": 0,
+      "value": "Walang pamagat na workspace"
+    }
+  ],
   "87fdb09de6": [
     {
       "type": 0,
       "value": "Miyembro ka na ng workspace na ito"
+    }
+  ],
+  "887479cb61": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "author"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " at "
+    },
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " iba pa"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " iba pa"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": " ang nag-react"
     }
   ],
   "88bf6ab42c": [
@@ -998,10 +1279,22 @@
       "value": "Tingnan ang iyong email para sa isang verification code."
     }
   ],
+  "8cf04a9734": [
+    {
+      "type": 0,
+      "value": "Tahanan"
+    }
+  ],
   "8eb2c00e96": [
     {
       "type": 0,
       "value": "Ibinahagi sa iyo"
+    }
+  ],
+  "8f7f4c1ce7": [
+    {
+      "type": 0,
+      "value": "Tungkol sa"
     }
   ],
   "8ff3d0a705": [
@@ -1042,6 +1335,18 @@
       "value": "? Hindi na maaaring bawiin ang aksyon na ito."
     }
   ],
+  "91f3a2c0e4": [
+    {
+      "type": 0,
+      "value": "Mga File"
+    }
+  ],
+  "930390d222": [
+    {
+      "type": 0,
+      "value": "Kinopya ang link ng imbitasyon"
+    }
+  ],
   "95aacd4d4a": [
     {
       "type": 0,
@@ -1060,22 +1365,50 @@
       "value": "Ngayong buwan"
     }
   ],
+  "9643c97d49": [
+    {
+      "type": 0,
+      "value": "Nag-react si "
+    },
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "author"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    }
+  ],
   "985a4b720f": [
     {
       "type": 0,
       "value": "Mga Tuntunin sa Paggamit"
     }
   ],
+  "987453f3dd": [
+    {
+      "type": 0,
+      "value": "Subukan ang MCP server"
+    }
+  ],
   "9914a0ce04": [
     {
       "type": 0,
-      "value": "Liwanag"
+      "value": "Maliwanag"
     }
   ],
   "9983381c21": [
     {
       "type": 0,
       "value": "I-clear ang paghahanap"
+    }
+  ],
+  "9ac3b80777": [
+    {
+      "type": 0,
+      "value": "Hindi na-save na file"
     }
   ],
   "9b33f5c63c": [
@@ -1110,6 +1443,38 @@
       "value": "Mukhang offline ka. Suriin ang iyong koneksyon at subukang muli."
     }
   ],
+  "9c48785253": [
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " item"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " item"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    }
+  ],
   "9ccb565b86": [
     {
       "type": 0,
@@ -1120,6 +1485,60 @@
     {
       "type": 0,
       "value": "I-publish ang file na ito"
+    }
+  ],
+  "9d102330ee": [
+    {
+      "type": 0,
+      "value": "Burahin ang "
+    },
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "name"
+        }
+      ],
+      "type": 8,
+      "value": "strong"
+    },
+    {
+      "type": 0,
+      "value": " at ang "
+    },
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " item"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " item"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": " nito?"
     }
   ],
   "9e076f5885": [
@@ -1158,28 +1577,6 @@
     {
       "offset": 0,
       "options": {
-        "few": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " hindi pa nababasa"
-            }
-          ]
-        },
-        "many": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " hindi pa nababasa"
-            }
-          ]
-        },
         "one": {
           "value": [
             {
@@ -1201,39 +1598,11 @@
               "value": " hindi pa nababasa"
             }
           ]
-        },
-        "two": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " hindi pa nababasa"
-            }
-          ]
-        },
-        "zero": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " hindi pa nababasa"
-            }
-          ]
         }
       },
       "pluralType": "cardinal",
       "type": 6,
       "value": "count"
-    }
-  ],
-  "a0da245992": [
-    {
-      "type": 0,
-      "value": "I-export ang nilalaman bilang isang .tldr file: Piliin ang 'I-download' sa kaliwang menu sa itaas."
     }
   ],
   "a104439641": [
@@ -1272,6 +1641,12 @@
       "value": "Patakaran sa cookie"
     }
   ],
+  "a4bef6414b": [
+    {
+      "type": 0,
+      "value": "I-toggle ang sidebar ng mga komento"
+    }
+  ],
   "a4d3b161ce": [
     {
       "type": 0,
@@ -1302,6 +1677,12 @@
       "value": "Lumalaki ang file"
     }
   ],
+  "a8c92ffd87": [
+    {
+      "type": 0,
+      "value": "Burahin ang library"
+    }
+  ],
   "a9ded1e5ce": [
     {
       "type": 0,
@@ -1317,13 +1698,25 @@
   "aaec8f7cde": [
     {
       "type": 0,
-      "value": "May isang tao"
+      "value": "Isang tao"
     }
   ],
   "ab0df9ba36": [
     {
       "type": 0,
       "value": "Naabot na ang limitasyon ng file"
+    }
+  ],
+  "ac863f346e": [
+    {
+      "type": 0,
+      "value": "Aplikasyon"
+    }
+  ],
+  "aeb428554a": [
+    {
+      "type": 0,
+      "value": "Mga library"
     }
   ],
   "af3dc88931": [
@@ -1341,7 +1734,7 @@
   "b028909917": [
     {
       "type": 0,
-      "value": "Guest user"
+      "value": "Bisita"
     }
   ],
   "b03400e2db": [
@@ -1378,10 +1771,22 @@
       "value": "Puno na ang file"
     }
   ],
+  "b3205c1e45": [
+    {
+      "type": 0,
+      "value": "Buksan ang panel ng mga notification"
+    }
+  ],
   "b357b524e7": [
     {
       "type": 0,
       "value": "Email address"
+    }
+  ],
+  "b3d7c37eb8": [
+    {
+      "type": 0,
+      "value": "Grid view"
     }
   ],
   "b48becc771": [
@@ -1405,7 +1810,7 @@
   "b74dbb40c5": [
     {
       "type": 0,
-      "value": "I-drag ang file papunta sa sidebar sa pahinang ito. O piliin ang opsyong 'I-import ang file' mula sa menu na File sa kaliwang itaas."
+      "value": "I-drag ang file sa sidebar sa page na ito. O piliin ang 'Mag-import ng file' mula sa File menu sa kaliwang itaas."
     }
   ],
   "b758336699": [
@@ -1430,111 +1835,31 @@
     {
       "offset": 0,
       "options": {
-        "few": {
-          "value": [
-            {
-              "type": 0,
-              "value": "Ina-upload ang "
-            },
-            {
-              "type": 1,
-              "value": "uploaded"
-            },
-            {
-              "type": 0,
-              "value": " sa "
-            },
-            {
-              "type": 1,
-              "value": "total"
-            },
-            {
-              "type": 0,
-              "value": " na .tldr file…"
-            }
-          ]
-        },
-        "many": {
-          "value": [
-            {
-              "type": 0,
-              "value": "Ina-upload ang "
-            },
-            {
-              "type": 1,
-              "value": "uploaded"
-            },
-            {
-              "type": 0,
-              "value": " sa "
-            },
-            {
-              "type": 1,
-              "value": "total"
-            },
-            {
-              "type": 0,
-              "value": " na .tldr file…"
-            }
-          ]
-        },
         "one": {
           "value": [
             {
               "type": 0,
-              "value": "Ina-upload ang .tldr file…"
+              "value": "Ina-upload ang "
+            },
+            {
+              "type": 1,
+              "value": "uploaded"
+            },
+            {
+              "type": 0,
+              "value": " sa "
+            },
+            {
+              "type": 1,
+              "value": "total"
+            },
+            {
+              "type": 0,
+              "value": " na .tldr file…"
             }
           ]
         },
         "other": {
-          "value": [
-            {
-              "type": 0,
-              "value": "Ina-upload ang "
-            },
-            {
-              "type": 1,
-              "value": "uploaded"
-            },
-            {
-              "type": 0,
-              "value": " sa "
-            },
-            {
-              "type": 1,
-              "value": "total"
-            },
-            {
-              "type": 0,
-              "value": " na .tldr file…"
-            }
-          ]
-        },
-        "two": {
-          "value": [
-            {
-              "type": 0,
-              "value": "Ina-upload ang "
-            },
-            {
-              "type": 1,
-              "value": "uploaded"
-            },
-            {
-              "type": 0,
-              "value": " sa "
-            },
-            {
-              "type": 1,
-              "value": "total"
-            },
-            {
-              "type": 0,
-              "value": " na .tldr file…"
-            }
-          ]
-        },
-        "zero": {
           "value": [
             {
               "type": 0,
@@ -1572,6 +1897,18 @@
     {
       "type": 1,
       "value": "ownerName"
+    }
+  ],
+  "bd8aac2696": [
+    {
+      "type": 0,
+      "value": "Kasalukuyang file"
+    }
+  ],
+  "bf9c7b5670": [
+    {
+      "type": 0,
+      "value": "Maghanap…"
     }
   ],
   "c17466812d": [
@@ -1722,6 +2059,18 @@
       "value": "I-dismiss"
     }
   ],
+  "cb5feb1b73": [
+    {
+      "type": 0,
+      "value": "Kulay"
+    }
+  ],
+  "cce99c598c": [
+    {
+      "type": 0,
+      "value": "Profile"
+    }
+  ],
   "cceaefbc20": [
     {
       "type": 0,
@@ -1746,54 +2095,16 @@
       "value": "Matuto pa tungkol sa pag-publish."
     }
   ],
-  "d0e3556476": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "author"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
+  "d0834fcec6": [
     {
       "type": 0,
-      "value": " at "
-    },
-    {
-      "offset": 0,
-      "options": {
-        "one": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " iba pa"
-            }
-          ]
-        },
-        "other": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " iba pa"
-            }
-          ]
-        }
-      },
-      "pluralType": "cardinal",
-      "type": 6,
-      "value": "count"
-    },
+      "value": "Mga Kagustuhan"
+    }
+  ],
+  "d28d6bbc42": [
     {
       "type": 0,
-      "value": " ay nag-react sa iyong komento"
+      "value": "I-unpublish ang file"
     }
   ],
   "d3d2e61733": [
@@ -1812,6 +2123,12 @@
     {
       "type": 0,
       "value": "I-toggle ang sidebar"
+    }
+  ],
+  "d5e92609cf": [
+    {
+      "type": 0,
+      "value": "Mga workspace"
     }
   ],
   "d638a3344b": [
@@ -1875,7 +2192,7 @@
   "dbbebf3c03": [
     {
       "type": 0,
-      "value": "Mag-imbita lang"
+      "value": "Para sa mga imbitado lang"
     }
   ],
   "dbf9b24193": [
@@ -1896,6 +2213,12 @@
       "value": "Sige"
     }
   ],
+  "e1cbe6f097": [
+    {
+      "type": 0,
+      "value": "Hindi mabago ang library"
+    }
+  ],
   "e2198d6228": [
     {
       "type": 0,
@@ -1914,44 +2237,16 @@
       "value": "Mga tuntunin ng serbisyo"
     }
   ],
-  "e65b2dcb6f": [
-    {
-      "type": 0,
-      "value": "Nag-react sina "
-    },
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "a"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " at "
-    },
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "b"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " sa iyong komento"
-    }
-  ],
   "e81c4e4f2b": [
     {
       "type": 0,
       "value": "o"
+    }
+  ],
+  "ea13ecec38": [
+    {
+      "type": 0,
+      "value": "Kasaysayan ng file"
     }
   ],
   "ea4788705e": [
@@ -1982,6 +2277,12 @@
     {
       "type": 0,
       "value": "Menu ng account"
+    }
+  ],
+  "ed6241a422": [
+    {
+      "type": 0,
+      "value": "Walang mga file na tumutugma sa iyong paghahanap."
     }
   ],
   "ed75712b0e": [
@@ -2028,6 +2329,12 @@
       "value": "pinili"
     }
   ],
+  "f07e75296c": [
+    {
+      "type": 0,
+      "value": "Ibinahagi sa akin"
+    }
+  ],
   "f09b16bc5f": [
     {
       "type": 0,
@@ -2038,6 +2345,18 @@
     {
       "type": 0,
       "value": "Mga setting ng user"
+    }
+  ],
+  "f129f24bec": [
+    {
+      "type": 0,
+      "value": "· Wala sa anumang file"
+    }
+  ],
+  "f13001876b": [
+    {
+      "type": 0,
+      "value": "Tingnan ang listahan"
     }
   ],
   "f2569594b2": [
@@ -2052,72 +2371,10 @@
       "value": "Tanggalin"
     }
   ],
-  "f476ba8646": [
+  "f408fa5fbd": [
     {
       "type": 0,
-      "value": "Sina "
-    },
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "a"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": ", "
-    },
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "b"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " at "
-    },
-    {
-      "offset": 0,
-      "options": {
-        "one": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " iba pa"
-            }
-          ]
-        },
-        "other": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " iba pa"
-            }
-          ]
-        }
-      },
-      "pluralType": "cardinal",
-      "type": 6,
-      "value": "count"
-    },
-    {
-      "type": 0,
-      "value": " ang nag-react sa iyong komento"
+      "value": "Hindi wasto o nag-expire na ang link ng imbitasyon na ito."
     }
   ],
   "f4f70727dc": [
@@ -2178,6 +2435,12 @@
       "value": "Kinopya ang link"
     }
   ],
+  "feebd72b89": [
+    {
+      "type": 0,
+      "value": "Mga pampublikong library"
+    }
+  ],
   "ff2fefd3c6": [
     {
       "type": 0,
@@ -2196,6 +2459,42 @@
     {
       "type": 0,
       "value": "Gumawa ng libreng account para i-save ang iyong mga file at makipaglaro sa iyong mga kasamahan sa team gamit ang tldraw."
+    }
+  ],
+  "ffad261a48": [
+    {
+      "type": 0,
+      "value": "Error sa pagtanggap ng imbitasyon"
+    }
+  ],
+  "ffba7e098c": [
+    {
+      "type": 0,
+      "value": "Nag-react sina "
+    },
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "a"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " at "
+    },
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "b"
+        }
+      ],
+      "type": 8,
+      "value": "name"
     }
   ],
   "ffcd73e997": [

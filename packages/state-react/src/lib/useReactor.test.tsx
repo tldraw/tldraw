@@ -14,7 +14,7 @@ describe('useReactor', () => {
 		vi.clearAllMocks()
 	})
 
-	it('executes the effect function immediately on mount', async () => {
+	it('runs the effect once on mount', async () => {
 		function Component() {
 			useReactor('test-reactor', mockEffectFn, [])
 			return <div>test</div>
@@ -27,38 +27,30 @@ describe('useReactor', () => {
 		expect(mockEffectFn).toHaveBeenCalledTimes(1)
 	})
 
-	it('executes the effect function when tracked signals change', async () => {
-		let theAtom: Atom<number>
+	it('defers tracked updates to a frame and observes the latest value', async () => {
+		vi.useFakeTimers()
+		vi.stubGlobal('__FORCE_RAF_IN_TESTS__', true)
+		let count!: Atom<number>
 		function Component() {
-			theAtom = useAtom('counter', 0)
-			useReactor(
-				'test-reactor',
-				() => {
-					mockEffectFn(theAtom.get())
-				},
-				[]
-			)
-			return <div>{theAtom.get()}</div>
+			count = useAtom('counter', 0)
+			useReactor('counter', () => mockEffectFn(count.get()), [])
+			return null
 		}
-
-		await act(() => {
+		try {
 			view = render(<Component />)
-		})
-
-		expect(mockEffectFn).toHaveBeenCalledTimes(1)
-		expect(mockEffectFn).toHaveBeenLastCalledWith(0)
-
-		// Change the atom value - should trigger throttled effect
-		await act(() => {
-			theAtom!.set(5)
-		})
-
-		// In test mode, throttleToNextFrame executes immediately
-		expect(mockEffectFn).toHaveBeenCalledTimes(2)
-		expect(mockEffectFn).toHaveBeenLastCalledWith(5)
+			expect(mockEffectFn.mock.calls).toEqual([[0]])
+			count.set(1)
+			count.set(2)
+			expect(mockEffectFn.mock.calls).toEqual([[0]])
+			vi.advanceTimersByTime(50)
+			expect(mockEffectFn.mock.calls).toEqual([[0], [2]])
+		} finally {
+			vi.unstubAllGlobals()
+			vi.useRealTimers()
+		}
 	})
 
-	it('recreates the reactor when dependencies change', async () => {
+	it('uses the new dependency value after rerender', async () => {
 		let setDep: (newDep: string) => void
 
 		function Component() {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { extractMentionIds } from './commentMentions'
+import { extractMentionIds, getMcpAgentFromCommentMeta } from './commentMentions'
 
 describe('extractMentionIds', () => {
 	it('collects mention node ids wherever they nest, deduped, in first-seen order', () => {
@@ -10,9 +10,9 @@ describe('extractMentionIds', () => {
 					type: 'paragraph',
 					content: [
 						{ type: 'text', text: 'hi ' },
-						{ type: 'mention', attrs: { id: 'user_a', label: 'A' } },
 						{ type: 'mention', attrs: { id: 'user_b', label: 'B' } },
-						{ type: 'mention', attrs: { id: 'user_a', label: 'A again' } },
+						{ type: 'mention', attrs: { id: 'user_a', label: 'A' } },
+						{ type: 'mention', attrs: { id: 'user_b', label: 'B again' } },
 					],
 				},
 				{
@@ -31,7 +31,7 @@ describe('extractMentionIds', () => {
 				},
 			],
 		}
-		expect(extractMentionIds(body)).toEqual(['user_a', 'user_b', 'user_c'])
+		expect(extractMentionIds(body)).toEqual(['user_b', 'user_a', 'user_c'])
 	})
 
 	it('returns an empty array for a body without mentions', () => {
@@ -62,5 +62,33 @@ describe('extractMentionIds', () => {
 		expect(extractMentionIds(undefined)).toEqual([])
 		expect(extractMentionIds('a string')).toEqual([])
 		expect(extractMentionIds({ type: 'doc' })).toEqual([])
+	})
+})
+
+describe('getMcpAgentFromCommentMeta', () => {
+	it('reads the agent an MCP comment names', () => {
+		expect(
+			getMcpAgentFromCommentMeta({ mcpAgent: { id: 'mcp-agent:1', name: 'Bob', client: 'claude' } })
+		).toEqual({ id: 'mcp-agent:1', name: 'Bob', client: 'claude' })
+	})
+
+	it('reads no client from meta that names none, or one we do not know', () => {
+		expect(
+			getMcpAgentFromCommentMeta({ mcpAgent: { id: 'mcp-agent:1', name: 'Bob' } })?.client
+		).toBeNull()
+		expect(
+			getMcpAgentFromCommentMeta({ mcpAgent: { id: 'mcp-agent:1', name: 'Bob', client: 'gemini' } })
+				?.client
+		).toBeNull()
+	})
+
+	it.each([
+		['no meta', undefined],
+		['meta without an agent', {}],
+		['an id without the agent prefix', { mcpAgent: { id: 'user:1', name: 'Claude' } }],
+		['an empty name', { mcpAgent: { id: 'mcp-agent:1', name: '' } }],
+		['a non-object agent', { mcpAgent: 'Claude' }],
+	])('returns null for %s', (_, meta) => {
+		expect(getMcpAgentFromCommentMeta(meta)).toBeNull()
 	})
 })

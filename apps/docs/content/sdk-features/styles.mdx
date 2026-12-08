@@ -19,9 +19,9 @@ accuracy: 10
 notes: ''
 ---
 
-The styles system manages visual properties like color, size, font, fill, and dash patterns across shapes. Style properties differ from regular shape properties in two ways: the same value can be set on many shapes at once, and the editor remembers the last-used value and applies it to newly created shapes.
+A [StyleProp](?) lets different shape types share a setting such as color, size, or font. For example, the style panel can turn a note and an arrow blue together, then use blue for the next shape you draw.
 
-Styles are defined using [StyleProp](?) instances that specify valid values and defaults. The editor tracks "shared styles" across the current selection (whether all selected shapes share the same value or have different values) to drive the UI and enable batch updates.
+The editor tracks the selection's styles separately from the styles for new shapes. If you're building your own style panel, you can [update both](#Setting-styles) in one operation.
 
 ## How it works
 
@@ -67,7 +67,7 @@ import {
 // Register the shape type and its props
 declare module 'tldraw' {
 	export interface TLGlobalShapePropsMap {
-		'my-shape': {
+		'styled-box': {
 			w: number
 			h: number
 			color: TLDefaultColorStyle
@@ -77,7 +77,7 @@ declare module 'tldraw' {
 	}
 }
 
-type TLMyShape = TLShape<'my-shape'>
+type TLMyShape = TLShape<'styled-box'>
 
 // Pass StyleProp instances in the props object for validation
 const myShapeProps: RecordProps<TLMyShape> = {
@@ -89,11 +89,11 @@ const myShapeProps: RecordProps<TLMyShape> = {
 }
 ```
 
-When you create a shape, provide the actual style values. If you omit a style prop, the editor uses its saved value from previous shapes:
+Set `static override props = myShapeProps` on your [shape util](/docs/shapes) and register it in `shapeUtils` before creating a styled box. If you omit a style prop, the editor uses the value set for new shapes, falling back to the style default.
 
 ```typescript
 editor.createShape({
-	type: 'my-shape',
+	type: 'styled-box',
 	props: {
 		w: 100,
 		h: 100,
@@ -105,14 +105,14 @@ editor.createShape({
 
 ### Shared styles
 
-The editor computes shared styles across the current selection. Use [Editor#getSharedStyles](?) to get a [ReadonlySharedStyleMap](?) from each style property to its [SharedStyle](?) status: either "shared" (all shapes have the same value) or "mixed" (shapes have different values).
+Use [Editor#getSharedStyles](?) to get a [ReadonlySharedStyleMap](?) for the selection. Each [SharedStyle](?) is `'shared'` if all the shapes that support that style have the same value, or `'mixed'` if their values differ.
 
 ```typescript
 const sharedStyles = editor.getSharedStyles()
 const colorStyle = sharedStyles.get(DefaultColorStyle)
 
 if (colorStyle && colorStyle.type === 'shared') {
-	console.log('All shapes are', colorStyle.value)
+	console.log('Shared color:', colorStyle.value)
 } else if (colorStyle && colorStyle.type === 'mixed') {
 	console.log('Shapes have different colors')
 }
@@ -123,7 +123,7 @@ For convenience, use `getAsKnownValue` when you only care about the shared case:
 ```typescript
 const sharedStyles = editor.getSharedStyles()
 const color = sharedStyles.getAsKnownValue(DefaultColorStyle)
-// Returns the color if all shapes share it, undefined otherwise
+// Returns undefined if the color is mixed or no shape supports it
 ```
 
 The `getSharedStyles` method examines each selected shape, extracts its style values, and compares them. For groups, it recursively examines the group's children rather than the group itself, since groups don't have visual styles.
@@ -156,7 +156,7 @@ editor.createShape({ type: 'geo', props: { w: 100, h: 100 } })
 const nextColor = editor.getStyleForNextShape(DefaultColorStyle) // 'blue'
 ```
 
-`setStyleForSelectedShapes` only updates the selected shapes; it does not change the value for next shapes. The style panel calls both methods when the user picks a value, so the change applies to the selection and carries over to the next shape. Do the same in your own code if you want that behavior:
+`setStyleForSelectedShapes` leaves the styles for new shapes alone. The style panel normally calls both methods so your choice carries over to the next shape. Hold Ctrl (Cmd on Mac) to change just the selection.
 
 ```typescript
 editor.run(() => {

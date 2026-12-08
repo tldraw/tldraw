@@ -1,10 +1,11 @@
 import { OAuthConsent, Show, useUser } from '@clerk/react'
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { Helmet } from 'react-helmet-async'
 import { useNavigate } from 'react-router-dom'
 import { routes } from '../../routeDefs'
 import { bootedOnOAuthConsent } from '../../utils/clerkUi'
 import { TlaLogo } from '../components/TlaLogo/TlaLogo'
+import { useIsDark } from '../hooks/useIsDark'
 import { hasNotAcceptedLegal } from '../utils/auth'
 import { getStoredThemePreference } from '../utils/local-session-state'
 import { OPEN_SIGN_IN, setRedirect } from '../utils/redirect'
@@ -38,24 +39,6 @@ export function Component() {
 	)
 }
 
-// Keeps the Clerk card's theme in step with the page: the stored preference when there is one, else
-// the OS preference read live, so flipping OS appearance updates the card as well as the page CSS.
-function useIsDark() {
-	const [prefersDark, setPrefersDark] = useState(
-		() =>
-			typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-color-scheme: dark)').matches
-	)
-	useEffect(() => {
-		const query = window.matchMedia?.('(prefers-color-scheme: dark)')
-		if (!query) return
-		const onChange = () => setPrefersDark(query.matches)
-		query.addEventListener('change', onChange)
-		return () => query.removeEventListener('change', onChange)
-	}, [])
-	const storedTheme = getStoredThemePreference()
-	return storedTheme ? storedTheme === 'dark' : prefersDark
-}
-
 // The legal terms dialog lives in the app's providers, which this route sits outside, so a new
 // user would otherwise grant consent without ever accepting them.
 function ConsentOnceLegalAccepted() {
@@ -79,17 +62,20 @@ function ConsentOnceLegalAccepted() {
 
 // Colours are literals: outside the app's providers the tla/tl colour variables aren't defined. The
 // light values match the page's own light palette; the dark values mirror the app's dark theme.
-const lightVariables = { colorPrimary: '#1d1d1d' }
+// The page is black and white: Clerk's default warning colour is orange, and the card shows a
+// warning for every self-registered (unverified) MCP client.
+const lightVariables = { colorPrimary: '#1d1d1d', colorWarning: '#1d1d1d' }
 const darkVariables = {
 	colorPrimary: '#f5f5f5',
+	colorWarning: '#f5f5f5',
 	colorBackground: '#1d1d1d',
 	colorText: '#f5f5f5',
 	colorInputBackground: '#2a2a2a',
 	colorInputText: '#f5f5f5',
 }
 
-// `/` signs the user in (it ignores Clerk's `redirect_url`) or shows the legal terms, then comes
-// back here through the app's own post-sign-in redirect.
+// `/` shows the sign-in dialog or the legal terms, then comes back here through the stored
+// post-sign-in redirect.
 function ReturnViaRoot({ openSignIn = false }: { openSignIn?: boolean }) {
 	const navigate = useNavigate()
 	useEffect(() => {

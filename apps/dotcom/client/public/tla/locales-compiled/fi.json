@@ -2,7 +2,7 @@
   "0095a9fa74": [
     {
       "type": 0,
-      "value": "Viedä"
+      "value": "Vienti"
     }
   ],
   "00b177e080": [
@@ -78,7 +78,7 @@
   "06b9281e39": [
     {
       "type": 0,
-      "value": "Auto"
+      "value": "Automaattinen"
     }
   ],
   "07dbd11b21": [
@@ -90,7 +90,7 @@
   "08331c1710": [
     {
       "type": 0,
-      "value": "Hintarajoitus ylitetty, yritä myöhemmin uudelleen."
+      "value": "Pyyntöraja ylitetty, yritä myöhemmin uudelleen."
     }
   ],
   "08bd40c754": [
@@ -128,7 +128,7 @@
   "0b9a4cde72": [
     {
       "type": 0,
-      "value": "Tiedosto-valikko"
+      "value": "Tiedoston valikko"
     }
   ],
   "0c4383617a": [
@@ -143,10 +143,16 @@
       "value": "Lähetä palautetta"
     }
   ],
+  "0e4a10d921": [
+    {
+      "type": 0,
+      "value": "Merkitse kaikki ilmoitukset luetuiksi"
+    }
+  ],
   "1063e38cb5": [
     {
       "type": 0,
-      "value": "Poistaa"
+      "value": "Poista työtilasta"
     }
   ],
   "10fb1df194": [
@@ -158,7 +164,7 @@
   "110a4b01be": [
     {
       "type": 0,
-      "value": "Julkaista"
+      "value": "Julkaise"
     }
   ],
   "12a6766ba1": [
@@ -167,10 +173,16 @@
       "value": "Irrota tiedosto"
     }
   ],
+  "13cad4c2e8": [
+    {
+      "type": 0,
+      "value": "Tämä työtila on saavuttanut kirjastojen enimmäismäärän. Poista vanhoja kirjastoja ennen uusien luomista."
+    }
+  ],
   "13ddd375ad": [
     {
       "type": 0,
-      "value": "Vie nimellä"
+      "value": "Vie muodossa"
     }
   ],
   "14b03eeeb5": [
@@ -179,10 +191,28 @@
       "value": "Ilmoitusasetukset"
     }
   ],
+  "15bf4fead9": [
+    {
+      "type": 0,
+      "value": "Vaihda työtilaa"
+    }
+  ],
   "181b90f889": [
     {
       "type": 0,
       "value": "Luo tiedosto"
+    }
+  ],
+  "1914dedd04": [
+    {
+      "type": 0,
+      "value": "Minun luomani"
+    }
+  ],
+  "1a7222b4e5": [
+    {
+      "type": 0,
+      "value": "Siirrä kohteeseen"
     }
   ],
   "1da2e8106b": [
@@ -201,6 +231,12 @@
     {
       "type": 0,
       "value": "Työtilalla on oltava vähintään yksi omistaja. Tee ensin omistajaksi joku muu."
+    }
+  ],
+  "20746febc9": [
+    {
+      "type": 0,
+      "value": "Oma kokoelma"
     }
   ],
   "21f66c9c00": [
@@ -235,26 +271,26 @@
       "value": "Tietoja tldraw'sta"
     }
   ],
-  "2755e3ab39": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "author"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
+  "26111f65cc": [
     {
       "type": 0,
-      "value": " kommentoi taulasi"
+      "value": "Tämä kirjasto on saavuttanut kohteiden enimmäismäärän. Poista vanhoja kohteita ennen uusien lisäämistä."
     }
   ],
   "28b2464e1f": [
     {
       "type": 0,
       "value": "Palautteen lähettäminen epäonnistui"
+    }
+  ],
+  "2944edaa8d": [
+    {
+      "type": 1,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " puolesta"
     }
   ],
   "299cb00a7a": [
@@ -299,6 +335,16 @@
       "value": "Luo kutsulinkki uudelleen"
     }
   ],
+  "2f42560ef5": [
+    {
+      "type": 1,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " (sinä)"
+    }
+  ],
   "31246941ad": [
     {
       "type": 0,
@@ -308,7 +354,7 @@
   "31418ce4ad": [
     {
       "type": 0,
-      "value": "i18n: Korosta puuttuu"
+      "value": "i18n: Korosta puuttuvat"
     }
   ],
   "324a0f3182": [
@@ -317,16 +363,28 @@
       "value": "Takaisin tldrawiin"
     }
   ],
+  "32811caa8c": [
+    {
+      "type": 0,
+      "value": "Monista tiedosto"
+    }
+  ],
   "335defdafe": [
     {
       "type": 0,
       "value": "Yritä päivittää sivu."
     }
   ],
+  "34082694d2": [
+    {
+      "type": 0,
+      "value": "Tiedoston nimi"
+    }
+  ],
   "344a7f427f": [
     {
       "type": 0,
-      "value": "Toimittaja"
+      "value": "Muokkaaja"
     }
   ],
   "34e34c43ec": [
@@ -339,6 +397,12 @@
     {
       "type": 0,
       "value": "Poista jäsen"
+    }
+  ],
+  "398f51738e": [
+    {
+      "type": 0,
+      "value": "Kirjaudu sisään hyväksyäksesi tämän kutsun."
     }
   ],
   "3bc7d6ea2f": [
@@ -377,10 +441,22 @@
       "value": "Väriteema"
     }
   ],
+  "4236087d6b": [
+    {
+      "type": 0,
+      "value": "Kirjaston valikko"
+    }
+  ],
   "42e53c47c1": [
     {
       "type": 0,
       "value": "Pyydä käyttöoikeutta ottamalla yhteyttä omistajaan."
+    }
+  ],
+  "42ff290cc4": [
+    {
+      "type": 0,
+      "value": "Toiminnot…"
     }
   ],
   "44db318ee5": [
@@ -415,6 +491,12 @@
       "value": "Kiitos, että autat meitä parantamaan tldraw:ta!"
     }
   ],
+  "4630b65bb2": [
+    {
+      "type": 0,
+      "value": "Siirrä tiedosto kohteeseen"
+    }
+  ],
   "46de2de6bb": [
     {
       "type": 0,
@@ -433,10 +515,54 @@
       "value": "Kiinnitä tiedosto"
     }
   ],
+  "4970317944": [
+    {
+      "type": 0,
+      "value": "Esine"
+    }
+  ],
+  "49800157c1": [
+    {
+      "type": 0,
+      "value": "Muokattu "
+    },
+    {
+      "type": 1,
+      "value": "time"
+    }
+  ],
   "49ee308734": [
     {
       "type": 0,
       "value": "Nimi"
+    }
+  ],
+  "4a8165368a": [
+    {
+      "type": 0,
+      "value": "Kopioi julkaistu linkki"
+    }
+  ],
+  "4a95fa0c08": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "author"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " kommentoi"
+    }
+  ],
+  "4c4a28e97a": [
+    {
+      "type": 0,
+      "value": "Tämä tiedosto"
     }
   ],
   "4d0d3ddec9": [
@@ -449,6 +575,12 @@
     {
       "type": 0,
       "value": "Lataa uudelleen"
+    }
+  ],
+  "4ef134d6f6": [
+    {
+      "type": 0,
+      "value": "Ei työtilan kirjastoja"
     }
   ],
   "5097d89907": [
@@ -472,13 +604,25 @@
   "517bb809d9": [
     {
       "type": 0,
-      "value": "Sivuvalikko"
+      "value": "Sivujen valikko"
+    }
+  ],
+  "517f5f3544": [
+    {
+      "type": 0,
+      "value": "Ei tiedostoja täällä vielä."
+    }
+  ],
+  "536b51486d": [
+    {
+      "type": 0,
+      "value": "Viedä…"
     }
   ],
   "53770fd374": [
     {
       "type": 0,
-      "value": "Lukematon"
+      "value": "Lukemattomat"
     }
   ],
   "542248f0ba": [
@@ -527,6 +671,12 @@
       "value": "Luo työtila"
     }
   ],
+  "5653ebed2e": [
+    {
+      "type": 0,
+      "value": "Siirry tiedostoon"
+    }
+  ],
   "5677e381d2": [
     {
       "type": 0,
@@ -539,10 +689,16 @@
       "value": "Tietosuojakäytäntö"
     }
   ],
+  "56cabd57d5": [
+    {
+      "type": 0,
+      "value": "Arkistoidut tiedostot näkyvät täällä."
+    }
+  ],
   "5a95a425f7": [
     {
       "type": 0,
-      "value": "Jakaa"
+      "value": "Jaa"
     }
   ],
   "5bec508475": [
@@ -555,22 +711,6 @@
     {
       "type": 0,
       "value": "Työtilani"
-    }
-  ],
-  "5bffeebf03": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "author"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " reagoi kommenttiisi"
     }
   ],
   "5d04a002ea": [
@@ -594,7 +734,7 @@
   "5fb63579fc": [
     {
       "type": 0,
-      "value": "Kopioida"
+      "value": "Kopioi"
     }
   ],
   "608e9d366e": [
@@ -615,39 +755,16 @@
       "value": "Myöhemmin"
     }
   ],
-  "61fb03fd7b": [
+  "623cddd380": [
     {
-      "offset": 0,
-      "options": {
-        "one": {
-          "value": [
-            {
-              "type": 0,
-              "value": "Joku reagoi kommenttiisi"
-            }
-          ]
-        },
-        "other": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " ihmistä reagoi kommenttiisi"
-            }
-          ]
-        }
-      },
-      "pluralType": "cardinal",
-      "type": 6,
-      "value": "count"
+      "type": 0,
+      "value": "Viimeaikaiset"
     }
   ],
   "625fd29749": [
     {
       "type": 0,
-      "value": "Vanhempi"
+      "value": "Vanhemmat"
     }
   ],
   "639bae9ac6": [
@@ -674,10 +791,80 @@
       "value": "Uusi versio tldraw:sta on saatavilla. Jatka lataamalla sivu uudelleen."
     }
   ],
+  "67ed6ddb7d": [
+    {
+      "type": 0,
+      "value": "Muokattu"
+    }
+  ],
   "681e10aecb": [
     {
       "type": 0,
       "value": "Uusi tiedosto"
+    }
+  ],
+  "68240daa8f": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "a"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": ", "
+    },
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "b"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " ja "
+    },
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " muu"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " muuta"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": " reagoivat"
     }
   ],
   "6832ac5936": [
@@ -692,10 +879,55 @@
       "value": "Poista työtila"
     }
   ],
+  "697c59072d": [
+    {
+      "type": 0,
+      "value": "Kirjaudu sisään tallentaaksesi"
+    }
+  ],
+  "69ce6a28fb": [
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "Joku reagoi"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " ihmistä reagoi"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    }
+  ],
   "6a26f54883": [
     {
       "type": 0,
-      "value": "Auttaa"
+      "value": "Ohje"
+    }
+  ],
+  "6b71e0ebcb": [
+    {
+      "type": 0,
+      "value": "/ "
+    },
+    {
+      "type": 1,
+      "value": "name"
     }
   ],
   "6dc0836c1b": [
@@ -708,6 +940,12 @@
     {
       "type": 0,
       "value": "Tuo sisältö manuaalisesti seuraavasti:"
+    }
+  ],
+  "6ea5359e01": [
+    {
+      "type": 0,
+      "value": "Kangas"
     }
   ],
   "70a6facb9d": [
@@ -734,10 +972,16 @@
       "value": "Lataa sivu uudelleen"
     }
   ],
+  "747ee44424": [
+    {
+      "type": 0,
+      "value": "Tallenna sisältö .tldr-tiedostona: valitse vasemman yläkulman valikosta 'Tallenna kopio'."
+    }
+  ],
   "74ff4bad28": [
     {
       "type": 0,
-      "value": "Ei tiedostoja löytynyt"
+      "value": "Tiedostoja ei löytynyt"
     }
   ],
   "752b79f137": [
@@ -776,6 +1020,12 @@
       "value": "Lataa uudelleen"
     }
   ],
+  "76ec4e4ed9": [
+    {
+      "type": 0,
+      "value": "Kopioi tiedostolinkki"
+    }
+  ],
   "777f9e90cf": [
     {
       "type": 0,
@@ -788,6 +1038,12 @@
       "value": "Tämä anonyymi tldraw-moninpelitiedosto on nyt vain luku -tilassa. Jatkaaksesi muokkaamista, kirjaudu sisään ja kopioi se tiedostoihisi."
     }
   ],
+  "7897a855d3": [
+    {
+      "type": 0,
+      "value": "Kirjastoja ei ole vielä."
+    }
+  ],
   "78e9815992": [
     {
       "type": 0,
@@ -798,6 +1054,12 @@
     {
       "type": 0,
       "value": "Lähetä ongelma GitHubissa"
+    }
+  ],
+  "797c5be9a7": [
+    {
+      "type": 0,
+      "value": "· Tällä keskustelupalstalla nyt"
     }
   ],
   "7a1920d611": [
@@ -824,10 +1086,22 @@
       "value": "Avaa tldraw"
     }
   ],
+  "7c10d4771a": [
+    {
+      "type": 0,
+      "value": "Kirjaudu sisään muokataksesi profiiliasetuksia"
+    }
+  ],
   "7cb5f8b4a5": [
     {
       "type": 0,
-      "value": "Unohtaa"
+      "value": "Unohda"
+    }
+  ],
+  "7d69b3cb4c": [
+    {
+      "type": 0,
+      "value": "Arkistoitu"
     }
   ],
   "7daeced9ff": [
@@ -932,10 +1206,66 @@
       "value": "Nimeä tiedosto uudelleen"
     }
   ],
+  "8718bcf921": [
+    {
+      "type": 0,
+      "value": "Nimetön työtila"
+    }
+  ],
   "87fdb09de6": [
     {
       "type": 0,
       "value": "Olet jo tämän työtilan jäsen"
+    }
+  ],
+  "887479cb61": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "author"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " ja "
+    },
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " muu"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " muuta"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": " reagoivat"
     }
   ],
   "88bf6ab42c": [
@@ -950,16 +1280,28 @@
       "value": "Tarkista sähköpostistasi vahvistuskoodi."
     }
   ],
+  "8cf04a9734": [
+    {
+      "type": 0,
+      "value": "Kotiin"
+    }
+  ],
   "8eb2c00e96": [
     {
       "type": 0,
       "value": "Jaettu kanssasi"
     }
   ],
+  "8f7f4c1ce7": [
+    {
+      "type": 0,
+      "value": "Noin"
+    }
+  ],
   "8ff3d0a705": [
     {
       "type": 0,
-      "value": "Hinta rajoitettu"
+      "value": "Pyyntöraja ylitetty"
     }
   ],
   "902b0d55fd": [
@@ -994,6 +1336,18 @@
       "value": "? Tätä toimintoa ei voi perua."
     }
   ],
+  "91f3a2c0e4": [
+    {
+      "type": 0,
+      "value": "Tiedostot"
+    }
+  ],
+  "930390d222": [
+    {
+      "type": 0,
+      "value": "Kutsulinkki kopioitu"
+    }
+  ],
   "95aacd4d4a": [
     {
       "type": 0,
@@ -1012,22 +1366,50 @@
       "value": "Tämä kuukausi"
     }
   ],
+  "9643c97d49": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "author"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " reagoi"
+    }
+  ],
   "985a4b720f": [
     {
       "type": 0,
       "value": "Käyttöehdot"
     }
   ],
+  "987453f3dd": [
+    {
+      "type": 0,
+      "value": "Kokeile MCP-palvelinta"
+    }
+  ],
   "9914a0ce04": [
     {
       "type": 0,
-      "value": "Kevyt"
+      "value": "Vaalea"
     }
   ],
   "9983381c21": [
     {
       "type": 0,
       "value": "Tyhjennä haku"
+    }
+  ],
+  "9ac3b80777": [
+    {
+      "type": 0,
+      "value": "Tallentamaton tiedosto"
     }
   ],
   "9b33f5c63c": [
@@ -1062,6 +1444,38 @@
       "value": "Vaikuttaa siltä, että olet offline-tilassa. Tarkista yhteytesi ja yritä uudelleen."
     }
   ],
+  "9c48785253": [
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " kohde"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " kohdetta"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    }
+  ],
   "9ccb565b86": [
     {
       "type": 0,
@@ -1072,6 +1486,68 @@
     {
       "type": 0,
       "value": "Julkaise tämä tiedosto"
+    }
+  ],
+  "9d102330ee": [
+    {
+      "type": 0,
+      "value": "Poistetaanko "
+    },
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "name"
+        }
+      ],
+      "type": 8,
+      "value": "strong"
+    },
+    {
+      "type": 0,
+      "value": " ja "
+    },
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "sen "
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " kohde"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "sen "
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " kohdetta"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": "?"
     }
   ],
   "9e076f5885": [
@@ -1128,7 +1604,7 @@
             },
             {
               "type": 0,
-              "value": " lukematon"
+              "value": " lukematonta"
             }
           ]
         }
@@ -1138,16 +1614,10 @@
       "value": "count"
     }
   ],
-  "a0da245992": [
-    {
-      "type": 0,
-      "value": "Vie sisältö .tldr-tiedostona: Valitse vasemman yläkulman valikosta \"Lataa\"."
-    }
-  ],
   "a104439641": [
     {
       "type": 0,
-      "value": "Pehmuste"
+      "value": "Reunus"
     }
   ],
   "a18366b217": [
@@ -1180,6 +1650,12 @@
       "value": "Evästekäytäntö"
     }
   ],
+  "a4bef6414b": [
+    {
+      "type": 0,
+      "value": "Näytä/piilota kommenttien sivupalkki"
+    }
+  ],
   "a4d3b161ce": [
     {
       "type": 0,
@@ -1201,13 +1677,19 @@
   "a768caa988": [
     {
       "type": 0,
-      "value": "Analytics"
+      "value": "Analytiikka"
     }
   ],
   "a8873770ab": [
     {
       "type": 0,
       "value": "Tiedosto kasvaa suureksi"
+    }
+  ],
+  "a8c92ffd87": [
+    {
+      "type": 0,
+      "value": "Poista kirjasto"
     }
   ],
   "a9ded1e5ce": [
@@ -1232,6 +1714,18 @@
     {
       "type": 0,
       "value": "Tiedostoraja saavutettu"
+    }
+  ],
+  "ac863f346e": [
+    {
+      "type": 0,
+      "value": "Sovellus"
+    }
+  ],
+  "aeb428554a": [
+    {
+      "type": 0,
+      "value": "Kirjastot"
     }
   ],
   "af3dc88931": [
@@ -1277,7 +1771,7 @@
   "b2326c3a34": [
     {
       "type": 0,
-      "value": "Uudelleenluo"
+      "value": "Luo uudelleen"
     }
   ],
   "b2c3c2e30c": [
@@ -1286,10 +1780,22 @@
       "value": "Tiedosto on täynnä"
     }
   ],
+  "b3205c1e45": [
+    {
+      "type": 0,
+      "value": "Avaa ilmoituspaneeli"
+    }
+  ],
   "b357b524e7": [
     {
       "type": 0,
       "value": "Sähköpostiosoite"
+    }
+  ],
+  "b3d7c37eb8": [
+    {
+      "type": 0,
+      "value": "Ruudukkonäkymä"
     }
   ],
   "b48becc771": [
@@ -1386,6 +1892,18 @@
       "value": "ownerName"
     }
   ],
+  "bd8aac2696": [
+    {
+      "type": 0,
+      "value": "Nykyinen tiedosto"
+    }
+  ],
+  "bf9c7b5670": [
+    {
+      "type": 0,
+      "value": "Haku…"
+    }
+  ],
   "c17466812d": [
     {
       "type": 0,
@@ -1471,7 +1989,19 @@
   "c8a59e7135": [
     {
       "type": 0,
-      "value": "Hylkää"
+      "value": "Sulje"
+    }
+  ],
+  "cb5feb1b73": [
+    {
+      "type": 0,
+      "value": "Väri"
+    }
+  ],
+  "cce99c598c": [
+    {
+      "type": 0,
+      "value": "Profiili"
     }
   ],
   "cceaefbc20": [
@@ -1498,60 +2028,22 @@
       "value": "Lisätietoja julkaisemisesta."
     }
   ],
-  "d0e3556476": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "author"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
+  "d0834fcec6": [
     {
       "type": 0,
-      "value": " ja "
-    },
-    {
-      "offset": 0,
-      "options": {
-        "one": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " muu"
-            }
-          ]
-        },
-        "other": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " muuta"
-            }
-          ]
-        }
-      },
-      "pluralType": "cardinal",
-      "type": 6,
-      "value": "count"
-    },
+      "value": "Asetukset"
+    }
+  ],
+  "d28d6bbc42": [
     {
       "type": 0,
-      "value": " reagoivat kommenttiisi"
+      "value": "Peruuta tiedoston julkaisu"
     }
   ],
   "d3d2e61733": [
     {
       "type": 0,
-      "value": "Lähellä"
+      "value": "Sulje"
     }
   ],
   "d46632fe1f": [
@@ -1563,7 +2055,13 @@
   "d4bbf74f3e": [
     {
       "type": 0,
-      "value": "Vaihda sivupalkki"
+      "value": "Näytä/piilota sivupalkki"
+    }
+  ],
+  "d5e92609cf": [
+    {
+      "type": 0,
+      "value": "Työtilat"
     }
   ],
   "d638a3344b": [
@@ -1627,7 +2125,7 @@
   "dbbebf3c03": [
     {
       "type": 0,
-      "value": "Vain kutsu"
+      "value": "Vain kutsutuille"
     }
   ],
   "dbf9b24193": [
@@ -1639,13 +2137,19 @@
   "dfdb78a4e4": [
     {
       "type": 0,
-      "value": "Sovelluksen virheenkorjausliput"
+      "value": "Sovelluksen virheenkorjausmerkinnät"
     }
   ],
   "e0aa021e21": [
     {
       "type": 0,
       "value": "OK"
+    }
+  ],
+  "e1cbe6f097": [
+    {
+      "type": 0,
+      "value": "Kirjastoa ei voitu muuttaa"
     }
   ],
   "e2198d6228": [
@@ -1666,46 +2170,22 @@
       "value": "Palveluehdot"
     }
   ],
-  "e65b2dcb6f": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "a"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " ja "
-    },
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "b"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " reagoivat kommenttiisi"
-    }
-  ],
   "e81c4e4f2b": [
     {
       "type": 0,
       "value": "tai"
     }
   ],
+  "ea13ecec38": [
+    {
+      "type": 0,
+      "value": "Tiedostohistoria"
+    }
+  ],
   "ea4788705e": [
     {
       "type": 0,
-      "value": "Peruuttaa"
+      "value": "Peruuta"
     }
   ],
   "eb1e2b0542": [
@@ -1729,13 +2209,19 @@
   "ec611e9a08": [
     {
       "type": 0,
-      "value": "Tili-valikko"
+      "value": "Tilivalikko"
+    }
+  ],
+  "ed6241a422": [
+    {
+      "type": 0,
+      "value": "Hakuasi vastaavia tiedostoja ei löytynyt."
     }
   ],
   "ed75712b0e": [
     {
       "type": 0,
-      "value": "Kopioi"
+      "value": "Monista"
     }
   ],
   "ede55d955f": [
@@ -1776,6 +2262,12 @@
       "value": "valittu"
     }
   ],
+  "f07e75296c": [
+    {
+      "type": 0,
+      "value": "Jaettu kanssani"
+    }
+  ],
   "f09b16bc5f": [
     {
       "type": 0,
@@ -1788,6 +2280,18 @@
       "value": "Käyttäjäasetukset"
     }
   ],
+  "f129f24bec": [
+    {
+      "type": 0,
+      "value": "· Ei missään tiedostossa"
+    }
+  ],
+  "f13001876b": [
+    {
+      "type": 0,
+      "value": "Listanäkymä"
+    }
+  ],
   "f2569594b2": [
     {
       "type": 0,
@@ -1797,71 +2301,13 @@
   "f2a6c498fb": [
     {
       "type": 0,
-      "value": "Poistaa"
+      "value": "Poista"
     }
   ],
-  "f476ba8646": [
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "a"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
+  "f408fa5fbd": [
     {
       "type": 0,
-      "value": ", "
-    },
-    {
-      "children": [
-        {
-          "type": 1,
-          "value": "b"
-        }
-      ],
-      "type": 8,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " ja "
-    },
-    {
-      "offset": 0,
-      "options": {
-        "one": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " muu"
-            }
-          ]
-        },
-        "other": {
-          "value": [
-            {
-              "type": 7
-            },
-            {
-              "type": 0,
-              "value": " muuta"
-            }
-          ]
-        }
-      },
-      "pluralType": "cardinal",
-      "type": 6,
-      "value": "count"
-    },
-    {
-      "type": 0,
-      "value": " reagoivat kommenttiisi"
+      "value": "Tämä kutsulinkki on virheellinen tai vanhentunut."
     }
   ],
   "f4f70727dc": [
@@ -1918,6 +2364,12 @@
       "value": "Linkki kopioitu"
     }
   ],
+  "feebd72b89": [
+    {
+      "type": 0,
+      "value": "Julkiset kirjastot"
+    }
+  ],
   "ff2fefd3c6": [
     {
       "type": 0,
@@ -1936,6 +2388,42 @@
     {
       "type": 0,
       "value": "Luo ilmainen tili tallentaaksesi tiedostosi ja piirtääksesi tiimikavereidesi kanssa."
+    }
+  ],
+  "ffad261a48": [
+    {
+      "type": 0,
+      "value": "Virhe kutsun hyväksymisessä"
+    }
+  ],
+  "ffba7e098c": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "a"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " ja "
+    },
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "b"
+        }
+      ],
+      "type": 8,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " reagoivat"
     }
   ],
   "ffcd73e997": [

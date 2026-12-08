@@ -1,6 +1,7 @@
 import type { BoxModel, VecModel } from '@tldraw/tlschema'
 import { stringEnum } from '@tldraw/utils'
 import type { SerializedSchema, SerializedStore, TLRecord } from 'tldraw'
+import type { McpPageRead, PageSelector } from './mcpPageRead'
 import { TlaEffectOutbox, TlaFile, TlaUser } from './tlaSchema'
 
 export interface Snapshot {
@@ -170,6 +171,146 @@ export interface ThumbnailShapeMeasurement {
 }
 
 /**
+ * The sync socket query param a client sets to say it can answer `mcp_tab_render` jobs. Honoured only
+ * on a website session: an agent joining on an OAuth token could never answer honestly, and could use
+ * a job to put a forged answer in front of another of the same user's agents.
+ */
+export const TAB_RENDER_PARAM = 'tabRender'
+
+/**
+ * The close code a tab's sync socket uses when the browser is about to freeze the tab. A frozen tab
+ * can't answer jobs, so it leaves rather than letting them time out, and the room remembers why, so an
+ * agent can be told the tab was suspended rather than that the board isn't open. It reconnects when
+ * the browser resumes it.
+ */
+export const TAB_FROZEN_CLOSE_CODE = 4090
+
+export interface TabRenderScreenshotRequest {
+	mode: 'screenshot'
+	pageId: string
+	shapeIds: string[]
+	theme: 'light' | 'dark'
+	width: number
+	height: number
+}
+
+/**
+ * Reads a page for get_page_info, get_cluster_info and get_cluster_screenshot: resolves `page`,
+ * measures and clusters it, and keeps full records only for `clusterIds`.
+ */
+export interface TabRenderReadRequest {
+	mode: 'read'
+	page: PageSelector
+	clusterIds: string[]
+}
+
+/** What an MCP tool asks the caller's open tab to work out. Tabs are the only way these get done. */
+export interface TabRenderApplyOpsRequest {
+	mode: 'apply_ops'
+	/** Validated by the tab, which owns the op vocabulary. */
+	ops: unknown[]
+	/** Which page the agent means. Absent means whichever page the tab is on. */
+	page?: { kind: 'ordinal'; ordinal: number } | { kind: 'id'; id: string }
+	/**
+	 * `userId` comes from the verified token, never from the agent. No `runId` scopes `{ created }`
+	 * refs to this batch. `batchKey` is the agent's name for the batch: the file object runs a keyed
+	 * batch at most once, and the tab records the key at `getBatchKeyMetaEntry` in the same commit.
+	 */
+	attribution: { userId: string; runId?: string; batchKey?: string }
+}
+
+const BATCH_KEY_META_PREFIX = 'agentBatchKey:'
+
+/**
+ * The `document.meta` entry a tab writes with a keyed batch, which tells the file object the batch
+ * reached the server. Per user, since agents pick their own keys; JSON, so a ':' in either part can't
+ * make two pairs collide.
+ */
+export function getBatchKeyMetaEntry(userId: string, batchKey: string) {
+	return BATCH_KEY_META_PREFIX + JSON.stringify([userId, batchKey])
+}
+
+/** What an MCP tool asks the caller's open tab to do. Tabs are the only way these get done. */
+export type TabRenderRequest =
+	| TabRenderReadRequest
+	| TabRenderScreenshotRequest
+	| TabRenderApplyOpsRequest
+	| { mode: 'user_state' }
+
+/**
+ * Sent only to sessions that set TAB_RENDER_PARAM. `jobId` is the capability to answer: it goes to
+ * this one session and nowhere else, and it is all the reply route checks.
+ */
+export interface TabRenderServerEvent {
+	type: 'mcp_tab_render'
+	jobId: string
+	request: TabRenderRequest
+	/** Whether a hidden tab may take the job: the `mcp_hidden_tab` kill switch. Absent means no. */
+	hiddenTab?: boolean
+}
+
+/**
+ * How many shapes with text one tab screenshot draws, counting a shape without text as
+ * `1 / TAB_RENDER_TEXTLESS_SHAPES_PER_TEXT_SHAPE` of one. Past it the tab declines with
+ * `too_many_shapes`; tabRender.ts in the client says where the numbers come from.
+ */
+export const TAB_RENDER_MAX_EXPORT_TEXT_SHAPES = 200
+export const TAB_RENDER_TEXTLESS_SHAPES_PER_TEXT_SHAPE = 50
+
+export const TAB_RENDER_DECLINE_REASONS = [
+	'editor_not_ready',
+	'page_missing',
+	/** A screenshot of a page the tab isn't showing: the export only draws the current page. */
+	'page_not_current',
+	'shapes_missing',
+	'too_many_shapes',
+	/** Mid-drag, or queued behind other exports for too long. */
+	'busy',
+	/** The export gave up waiting for its shapes, so its picture can't be trusted. */
+	'export_timed_out',
+	/** The batch failed validation and nothing was applied. `detail` says why. */
+	'invalid_ops',
+	'read_only',
+	/** A batch for a tab the user isn't looking at, which they could neither watch nor undo. */
+	'tab_hidden',
+	/** Something threw while a batch was applying, so some of it may have landed. */
+	'apply_failed',
+	/**
+	 * The batch applied in the tab but the server didn't confirm it: it timed out, the connection
+	 * dropped, or the server discarded it. A push isn't cancelled, so after a timeout or a drop it may
+	 * still land.
+	 */
+	'unconfirmed',
+	/** A resend of a keyed batch the server has, so nothing was done. */
+	'already_applied',
+	/**
+	 * From the file object: a resend of a keyed batch whose only attempt isn't on the server yet. Its
+	 * tab may still push it, so it isn't run again.
+	 */
+	'batch_unresolved',
+	/** From the file object: a batch key already used for different ops. */
+	'batch_key_reused',
+	'failed',
+] as const
+export type TabRenderDeclineReason = (typeof TAB_RENDER_DECLINE_REASONS)[number]
+
+/** What a tab POSTs back for a job. Anything but `accepted` ends that tab's part in it. */
+export type TabRenderReply =
+	| { status: 'accepted' }
+	| { status: 'declined'; reason: TabRenderDeclineReason; detail?: string }
+	| { status: 'page_read'; read: McpPageRead }
+	| { status: 'page_not_found'; reason: 'no_pages' | 'page_out_of_range'; pageCount: number }
+	| { status: 'captured'; base64: string }
+	| { status: 'applied'; pageId: string; pageName: string; result: Record<string, unknown> }
+	| {
+			status: 'user_state'
+			pageId: string
+			pageName: string
+			selectedShapeIds: string[]
+			viewport: { x: number; y: number; w: number; h: number }
+	  }
+
+/**
  * The render page's phase timings, POSTed to the result route as a fire-and-forget beacon once the
  * page is ready. All values are `performance.now()` stamps (ms since navigation start), so the
  * deltas between them are the phase costs a worker-side clock cannot see: script boot, snapshot
@@ -237,7 +378,9 @@ export const ZErrorCode = stringEnum(
 	'bad_request',
 	'rate_limit_exceeded',
 	'max_workspaces_reached',
-	'max_files_reached'
+	'max_files_reached',
+	'max_libraries_reached',
+	'max_library_items_reached'
 )
 export type ZErrorCode = keyof typeof ZErrorCode
 
@@ -254,6 +397,7 @@ export const UserPreferencesKeys = [
 	'enhancedA11yMode',
 	'inputMode',
 	'isZoomDirectionInverted',
+	'showTooltips',
 	'name',
 	'color',
 ] as const satisfies Array<keyof TlaUser>
@@ -295,15 +439,19 @@ export type TLCustomServerEvent =
 			boot_r2_ms?: number
 			boot_comments_ms?: number
 	  } & { [K in `d_${ConnectStep}` | `t_${ConnectStep}`]?: number })
+	| TabRenderServerEvent
 
 /* ----------------------- Feature Flags ---------------------- */
 
 export const FEATURE_FLAG_KEYS = [
 	'rum_enabled',
 	'load_rum',
-	'mcp_server_access',
-	'version_chain',
-	'collections',
+	'libraries',
+	'thumbnail_render_worker',
+	'libraries_anonymous',
+	'headless_shadow',
+	'ui_v3',
+	'mcp_hidden_tab',
 ] as const
 export type FeatureFlagKey = (typeof FEATURE_FLAG_KEYS)[number]
 
@@ -340,8 +488,7 @@ export interface PercentageFeatureFlag {
 export interface AllowlistFeatureFlag {
 	type: 'allowlist'
 	// No master toggle, unlike the other two. An empty list already admits nobody, so a separate
-	// "off" would only be a second way to say the same thing — and on `mcp_server_access` it could
-	// not even say it, since the staff bypass in `canUseMcpServer` does not consult this flag.
+	// "off" would only be a second way to say the same thing.
 	/** The users the flag is on for. Anyone not named here evaluates false. */
 	users: AllowlistEntry[]
 	/**
@@ -351,6 +498,13 @@ export interface AllowlistFeatureFlag {
 	 * this existed must not start admitting everyone when the code that reads it is deployed.
 	 */
 	allowEveryone?: boolean
+	/**
+	 * 0–100. Also admits everyone else whose `hash(userId + flagName)` falls below it, the same
+	 * bucketing a percentage flag uses, so a hand-picked group can be ramped out to all users.
+	 *
+	 * Optional because stored values predate it, and absent reads as 0.
+	 */
+	percentage?: number
 	description: string
 }
 
