@@ -3,6 +3,7 @@ import {
 	EMPTY_ARRAY,
 	atom,
 	computed,
+	getValueBeforeTransaction,
 	react,
 	transact,
 	unsafe__withoutCapture,
@@ -1074,6 +1075,8 @@ export class Editor extends EventEmitter<TLEventMap> {
 						(error) => console.error(error)
 					)
 					if (rejection) {
+						// Check the tool first: the repair below can take it out of edit mode.
+						const shouldCancel = this._shouldCancelAfterRejection()
 						if (this.history.isReplaying()) {
 							// Undo and redo change nothing but records, so everything goes back.
 							revert(changes)
@@ -1110,6 +1113,11 @@ export class Editor extends EventEmitter<TLEventMap> {
 						this.store.ensureStoreIsUsable()
 						// Last, so the writes above leave no undo entry.
 						this.history._revertTransaction()
+						if (shouldCancel) {
+							this._rejectionCancels.update((n) => n + 1)
+							// Keep the redo stack: the user changed nothing.
+							this.run(() => this.cancel(), { history: 'record-preserveRedoStack' })
+						}
 						// Emit after the operation, so a listener's writes aren't part of it.
 						queueMicrotask(() => {
 							if (this.isDisposed) {
@@ -1121,6 +1129,25 @@ export class Editor extends EventEmitter<TLEventMap> {
 				})
 			)
 		}
+	}
+
+	// Counts the cancels we sent. An atom, so we can tell if the open transaction already sent one.
+	private readonly _rejectionCancels = atom('rejection cancels', 0)
+
+	// A tool in the middle of an interaction gets a cancel, like pressing Escape. That means it has
+	// left its initial state: a cancel in the initial state would clear the selection or switch
+	// tools. A tool without child states can't tell us, so it gets none.
+	private _shouldCancelAfterRejection() {
+		// Once per operation: the cancel's own write can be rejected too, and must not cancel again.
+		const cancels = this._rejectionCancels.__unsafe__getWithoutCapture()
+		if (getValueBeforeTransaction(this._rejectionCancels) !== cancels) return false
+		let node: StateNode | undefined = this.root.getCurrent()
+		while (node?.initial) {
+			const child: StateNode | undefined = node.getCurrent()
+			if (child?.id !== node.initial) return true
+			node = child
+		}
+		return false
 	}
 
 	private readonly _getShapeVisibility?: TLEditorOptions['getShapeVisibility']

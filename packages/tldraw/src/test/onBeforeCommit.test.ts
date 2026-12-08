@@ -1,4 +1,11 @@
-import { atom, createShapeId, PageRecordType, TLOnBeforeCommit, TLShape } from '@tldraw/editor'
+import {
+	atom,
+	createShapeId,
+	PageRecordType,
+	StateNode,
+	TLOnBeforeCommit,
+	TLShape,
+} from '@tldraw/editor'
 import { TestEditor } from './TestEditor'
 
 const ids = {
@@ -134,6 +141,127 @@ describe('onBeforeCommit in the editor', () => {
 		})
 		editor.createShapes([{ id: ids.a, type: 'geo' }])
 		expect(contexts[0]).toHaveProperty('userId')
+	})
+
+	it('lets a rejected click finish, and does not try it again', () => {
+		let checks = 0
+		const { editor } = setup(() => (checks++, false))
+		editor.setCurrentTool('geo')
+		editor.pointerDown(50, 50).pointerUp(50, 50)
+
+		expect(editor.getCurrentPageShapes()).toEqual([])
+		expect(editor.inputs.getIsPointing()).toBe(false)
+		editor.expectToBeIn('select.idle')
+
+		const checksAfterClick = checks
+		editor.pointerMove(60, 60).pointerMove(70, 70)
+		expect(checks).toBe(checksAfterClick)
+	})
+
+	it('ends a drag when one of its writes is rejected', () => {
+		let allow = true
+		let checks = 0
+		const { editor } = setup(() => (checks++, allow))
+		editor.createShapes([{ id: ids.a, type: 'geo', x: 0, y: 0, props: { w: 100, h: 100 } }])
+		editor.pointerDown(50, 50, ids.a).pointerMove(60, 50)
+		editor.expectToBeIn('select.translating')
+		expect(editor.getShape(ids.a)!.x).toBe(10)
+
+		allow = false
+		editor.pointerMove(80, 50)
+		editor.expectToBeIn('select.idle')
+		// the cancel's own write, back to where the drag started, was rejected too
+		expect(editor.getShape(ids.a)!.x).toBe(10)
+		// a second cancel would have cleared the selection
+		expect(editor.getSelectedShapeIds()).toEqual([ids.a])
+
+		const checksAfterCancel = checks
+		editor.pointerMove(90, 50).pointerMove(100, 50)
+		expect(checks).toBe(checksAfterCancel)
+	})
+
+	it('ends a drag when a drop into a frame is rejected', () => {
+		const frameId = createShapeId('frame')
+		const { editor } = setup(
+			({ diff }) =>
+				!Object.values(diff.updated).some(
+					([from, to]) => (from as TLShape).parentId !== (to as TLShape).parentId
+				)
+		)
+		editor.createShapes([
+			{ id: frameId, type: 'frame', x: 200, y: 200, props: { w: 200, h: 200 } },
+			{ id: ids.a, type: 'geo', x: 0, y: 0, props: { w: 50, h: 50 } },
+		])
+		editor.pointerDown(25, 25, ids.a).pointerMove(30, 30).pointerMove(300, 300)
+		// the drop is made from a timer, not from a pointer event
+		vi.advanceTimersByTime(400)
+
+		editor.expectToBeIn('select.idle')
+		expect(editor.getShape(ids.a)).toMatchObject({
+			parentId: editor.getCurrentPageId(),
+			x: 0,
+			y: 0,
+		})
+	})
+
+	it('leaves a tool alone that a rejection already cancelled, while the button is still down', () => {
+		const frameId = createShapeId('frame')
+		const { editor } = setup(
+			({ diff }) =>
+				!Object.values(diff.updated).some(
+					([from, to]) =>
+						(from as TLShape).parentId !== (to as TLShape).parentId ||
+						(from as TLShape).opacity !== (to as TLShape).opacity
+				)
+		)
+		editor.createShapes([
+			{ id: frameId, type: 'frame', x: 200, y: 200, props: { w: 200, h: 200 } },
+			{ id: ids.a, type: 'geo', x: 0, y: 0, props: { w: 50, h: 50 } },
+		])
+		editor.pointerDown(25, 25, ids.a).pointerMove(30, 30).pointerMove(300, 300)
+		vi.advanceTimersByTime(400)
+		editor.expectToBeIn('select.idle')
+
+		// a cancel in the select tool's idle state would clear the selection
+		editor.updateShape({ id: ids.a, type: 'geo', opacity: 0.5 })
+		expect(editor.getSelectedShapeIds()).toEqual([ids.a])
+	})
+
+	it('ends an interaction that started without a pointer down', () => {
+		let allow = true
+		const { editor } = setup(() => allow)
+		editor.createShapes([{ id: ids.a, type: 'geo' }])
+		editor.setCurrentTool('eraser.erasing', {})
+
+		allow = false
+		editor.updateShape({ id: ids.a, type: 'geo', opacity: 0.5 })
+
+		editor.expectToBeIn('eraser.idle')
+	})
+
+	it('leaves a tool without child states alone', () => {
+		class CustomTool extends StateNode {
+			static override id = 'custom'
+			override onCancel() {
+				this.editor.setCurrentTool('select')
+			}
+		}
+		let allow = true
+		const editor = new TestEditor({ tools: [CustomTool] }, { onBeforeCommit: () => allow })
+		editor.createShapes([{ id: ids.a, type: 'geo' }])
+		editor.setCurrentTool('custom')
+
+		allow = false
+		editor.updateShape({ id: ids.a, type: 'geo', opacity: 0.5 })
+
+		editor.expectToBeIn('custom')
+	})
+
+	it('ends an interaction for input sent inside another operation', () => {
+		const { editor } = setup(() => false)
+		editor.setCurrentTool('line')
+		editor.run(() => editor.pointerDown(50, 50))
+		editor.expectToBeIn('line.idle')
 	})
 
 	it('brings a page back as it was when its delete is rejected', () => {
