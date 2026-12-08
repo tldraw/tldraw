@@ -74,7 +74,7 @@ export class EditingShape extends StateNode {
 		// and if they are, we need to transition to translating instead.
 		if (this.hitLabelOnShapeForPointerUp && this.editor.inputs.getIsDragging()) {
 			const shape = this.hitLabelOnShapeForPointerUp
-			if (!this.editor.can('edit-shapes', { shapes: [shape] })) return
+			if (!this.editor.can('update-shapes', { shapes: [shape] })) return
 			if (shape.isLocked) return
 
 			this.editor.select(this.hitLabelOnShapeForPointerUp)
@@ -87,7 +87,7 @@ export class EditingShape extends StateNode {
 		if (this.didPointerDownOnEditingShape && this.editor.inputs.getIsDragging()) {
 			const editingShape = this.editor.getEditingShape()
 			if (!editingShape || editingShape.isLocked) return
-			if (!this.editor.can('edit-shapes', { shapes: [editingShape] })) return
+			if (!this.editor.can('update-shapes', { shapes: [editingShape] })) return
 
 			if (!this.isTextInputFocused()) {
 				// Input blurred during drag - exit edit mode and start translating
@@ -214,7 +214,7 @@ export class EditingShape extends StateNode {
 		const util = this.editor.getShapeUtil(hitShape)
 		if (hitShape.isLocked) return
 
-		if (!this.editor.can('edit-shapes', { shapes: [hitShape] })) {
+		if (!this.editor.can('update-shapes', { shapes: [hitShape] })) {
 			if (!util.canEditInReadonly(hitShape)) {
 				this.parent.transition('pointing_shape', info)
 				return

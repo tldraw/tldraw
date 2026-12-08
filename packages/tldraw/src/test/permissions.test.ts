@@ -40,11 +40,11 @@ describe('the default tools ask permissions', () => {
 		expect(editor.getCurrentPageShapeIds().size).toBe(2)
 	})
 
-	it('passes the shapes to edit-shapes, so a check can allow some of them', () => {
+	it('passes the shapes to update-shapes, so a check can allow some of them', () => {
 		const editor = setupEditor()
 		const other = createShapeId('b')
 		editor.createShapes([{ id: other, type: 'geo', x: 200, y: 0, props: { w: 100, h: 100 } }])
-		editor.registerPermissionHandler('edit-shapes', (data) =>
+		editor.registerPermissionHandler('update-shapes', (data) =>
 			data?.shapes.every((shape) => shape.id !== id)
 		)
 		editor.pointerDown(50, 50, id).pointerMove(150, 150).pointerUp()
@@ -53,9 +53,9 @@ describe('the default tools ask permissions', () => {
 		expect(editor.getShape(other)!.x).toBe(300)
 	})
 
-	it('selects but does not drag, nudge or edit without edit-shapes', () => {
+	it('selects but does not drag, nudge or edit without update-shapes', () => {
 		const editor = setupEditor()
-		editor.registerPermissionHandler('edit-shapes', () => false)
+		editor.registerPermissionHandler('update-shapes', () => false)
 		editor.pointerDown(50, 50, id).pointerMove(150, 150).pointerUp()
 		expect(editor.getSelectedShapeIds()).toEqual([id])
 		expect(editor.getShape(id)!.x).toBe(0)
@@ -66,9 +66,9 @@ describe('the default tools ask permissions', () => {
 		expect(editor.canEditShape(id)).toBe(false)
 	})
 
-	it('does not run double click handlers without edit-shapes', () => {
+	it('does not run double click handlers without update-shapes', () => {
 		const editor = setupEditor()
-		editor.registerPermissionHandler('edit-shapes', () => false)
+		editor.registerPermissionHandler('update-shapes', () => false)
 		editor.doubleClick(50, 50, id, { altKey: true })
 		expect(editor.getShape(id)!.props).toMatchObject({ geo: 'rectangle' })
 
@@ -82,7 +82,7 @@ describe('the default tools ask permissions', () => {
 		expect(editor.getShape(frameId)!.props).toMatchObject({ w: 800, h: 600 })
 	})
 
-	it('does not move an arrow label without edit-shapes', () => {
+	it('does not move an arrow label without update-shapes', () => {
 		const editor = setupEditor()
 		const arrowId = createShapeId('arrow')
 		editor.createShapes([
@@ -94,7 +94,7 @@ describe('the default tools ask permissions', () => {
 				props: { richText: toRichText('label'), start: { x: 0, y: 0 }, end: { x: 200, y: 0 } },
 			},
 		])
-		editor.registerPermissionHandler('edit-shapes', () => false)
+		editor.registerPermissionHandler('update-shapes', () => false)
 		const before = editor.getShape(arrowId)!.props
 		const shape = editor.getShape(arrowId)!
 		editor.pointerDown(200, 300, { target: 'shape', shape }).pointerMove(220, 320)
@@ -103,11 +103,11 @@ describe('the default tools ask permissions', () => {
 		expect(editor.getShape(arrowId)!.props).toEqual(before)
 	})
 
-	it('does not replace external content without edit-shapes', async () => {
+	it('does not replace external content without update-shapes', async () => {
 		const editor = setupEditor()
 		const handler = vi.fn()
 		editor.registerExternalContentHandler('text', handler)
-		editor.registerPermissionHandler('edit-shapes', () => false)
+		editor.registerPermissionHandler('update-shapes', () => false)
 		await editor.replaceExternalContent({ type: 'text', text: 'hi' })
 		expect(handler).not.toHaveBeenCalled()
 	})
@@ -168,7 +168,7 @@ describe('the page checks that the page menu and the command palette share', () 
 		editor.registerPermissionHandler('create-shapes', () => false)
 		expect(check()).toEqual([false, true, false])
 
-		const remove = editor.registerPermissionHandler('edit-pages', () => false)
+		const remove = editor.registerPermissionHandler('update-pages', () => false)
 		editor.registerPermissionHandler('delete-pages', () => false)
 		expect(check()).toEqual([false, false, false])
 		remove()

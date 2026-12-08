@@ -425,10 +425,10 @@ describe('move to page submenu', () => {
 		expect(submenu()).not.toBeNull()
 	})
 
-	it('hides when edit-shapes rejects the selection', async () => {
+	it('hides when update-shapes rejects the selection', async () => {
 		await openContextMenu((editor) => {
 			editor.createPage({ name: 'Other' })
-			editor.registerPermissionHandler('edit-shapes', () => false)
+			editor.registerPermissionHandler('update-shapes', () => false)
 		})
 		expect(submenu()).toBeNull()
 	})

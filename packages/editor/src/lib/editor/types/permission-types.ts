@@ -10,10 +10,10 @@ import { TLCreateShapePartial, TLPage, TLShape } from '@tldraw/tlschema'
 export interface TLPermissions {
 	/** Create shapes. A partial can hold only a type, for example from a toolbar tool. */
 	'create-shapes': { shapes: TLCreateShapePartial[] }
-	'edit-shapes': { shapes: TLShape[] }
+	'update-shapes': { shapes: TLShape[] }
 	'delete-shapes': { shapes: TLShape[] }
 	'create-pages': null
-	'edit-pages': { pages: TLPage[] }
+	'update-pages': { pages: TLPage[] }
 	'delete-pages': { pages: TLPage[] }
 }
 
@@ -23,14 +23,14 @@ export type TLPermission = keyof TLPermissions
 /** @public */
 export const shapePermissions = [
 	'create-shapes',
-	'edit-shapes',
+	'update-shapes',
 	'delete-shapes',
 ] as const satisfies readonly TLPermission[]
 
 /** @public */
 export const pagePermissions = [
 	'create-pages',
-	'edit-pages',
+	'update-pages',
 	'delete-pages',
 ] as const satisfies readonly TLPermission[]
 

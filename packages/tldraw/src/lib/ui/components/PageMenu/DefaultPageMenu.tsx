@@ -387,7 +387,7 @@ export const DefaultPageMenu = memo(function DefaultPageMenu() {
 			const { id, index } = currentTarget.dataset
 			if (!id || index === undefined) return
 			const page = editor.getPage(id as TLPageId)
-			if (!page || !editor.can('edit-pages', { pages: [page] })) return
+			if (!page || !editor.can('update-pages', { pages: [page] })) return
 
 			const startedOnDragHandle = currentTarget.dataset.dragHandle === 'true'
 			if (startedOnDragHandle) {
@@ -525,7 +525,7 @@ export const DefaultPageMenu = memo(function DefaultPageMenu() {
 	const startRenamingPage = useCallback(
 		(id: TLPageId, currentName: string) => {
 			const page = editor.getPage(id)
-			if (!page || !editor.can('edit-pages', { pages: [page] })) return
+			if (!page || !editor.can('update-pages', { pages: [page] })) return
 			if (shouldUseWindowPrompt) {
 				const name = window.prompt(msg(messages.actionRename), currentName)
 				if (name && name !== currentName) {

@@ -418,7 +418,7 @@ function createSelectionCopies(editor: Editor) {
 }
 
 function editSelection(editor: Editor) {
-	return editor.can('edit-shapes', { shapes: editor.getSelectedShapes() })
+	return editor.can('update-shapes', { shapes: editor.getSelectedShapes() })
 }
 
 // Grouping, ungrouping and framing reparent the children
@@ -427,7 +427,7 @@ function editSelectionChildren(editor: Editor) {
 		.getSelectedShapeIds()
 		.flatMap((id) => editor.getSortedChildIdsForParent(id))
 		.map((id) => editor.getShape(id)!)
-	return editor.can('edit-shapes', { shapes })
+	return editor.can('update-shapes', { shapes })
 }
 
 function deleteSelection(editor: Editor) {
@@ -1895,7 +1895,7 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 				id: 'unlock-all',
 				isEnabled: (editor) =>
 					hasLockedShapesOnPage(editor) &&
-					editor.can('edit-shapes', {
+					editor.can('update-shapes', {
 						shapes: editor.getCurrentPageShapes().filter((shape) => shape.isLocked),
 					}),
 				label: messages.actionUnlockAll.id,

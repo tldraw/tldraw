@@ -31,12 +31,12 @@ export const DefaultStylePanel = memo(function DefaultStylePanel({
 	const ref = useRef<HTMLDivElement>(null)
 	usePassThroughWheelEvents(ref)
 
-	// Styles for the next shape stay enabled: only the selection needs `edit-shapes`.
+	// Styles for the next shape stay enabled: only the selection needs `update-shapes`.
 	const cannotEditSelection = useValue(
 		'cannot edit selection',
 		() => {
 			const shapes = editor.getSelectedShapes()
-			return shapes.length > 0 && !editor.can('edit-shapes', { shapes })
+			return shapes.length > 0 && !editor.can('update-shapes', { shapes })
 		},
 		[editor]
 	)

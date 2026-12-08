@@ -28,7 +28,7 @@ export const DefaultVideoToolbarContent = track(function DefaultVideoToolbarCont
 	const msg = useTranslation()
 	const source = 'video-toolbar'
 	const shape = editor.getShape(videoShapeId)
-	const cannotEdit = !editor.can('edit-shapes', shape ? { shapes: [shape] } : undefined)
+	const cannotEdit = !editor.can('update-shapes', shape ? { shapes: [shape] } : undefined)
 
 	const actions = useActions()
 

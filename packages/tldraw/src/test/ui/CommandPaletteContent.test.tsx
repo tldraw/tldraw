@@ -373,7 +373,7 @@ describe('default command palette content', () => {
 		act(() => {
 			editor.createShapes([{ id, type: 'image', x: 0, y: 0, props: { w: 200, h: 100 } }])
 			editor.select(id)
-			editor.registerPermissionHandler('edit-shapes', () => false)
+			editor.registerPermissionHandler('update-shapes', () => false)
 		})
 		for (const [query, itemId] of [
 			['opacity 50', 'style-opacity-0.5'],

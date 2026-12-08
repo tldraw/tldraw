@@ -109,7 +109,7 @@ import { VecModel } from '@tldraw/tlschema';
 export function activeElementShouldCaptureKeys(includeButtonsAndMenus?: boolean, doc?: Document): boolean;
 
 // @public
-export const allPermissions: readonly ["create-shapes", "edit-shapes", "delete-shapes", "create-pages", "edit-pages", "delete-pages"];
+export const allPermissions: readonly ["create-shapes", "update-shapes", "delete-shapes", "create-pages", "update-pages", "delete-pages"];
 
 // @public
 export function angleDistance(fromAngle: number, toAngle: number, direction: number): number;
@@ -2779,7 +2779,7 @@ export abstract class OverlayUtil<T extends TLOverlay = TLOverlay> {
 }
 
 // @public (undocumented)
-export const pagePermissions: readonly ["create-pages", "edit-pages", "delete-pages"];
+export const pagePermissions: readonly ["create-pages", "update-pages", "delete-pages"];
 
 // @public
 export function parseDeepLinkString(deepLinkString: string): TLDeepLink;
@@ -3089,7 +3089,7 @@ export function setRuntimeOverrides(input: Partial<typeof runtime>): void;
 export function setUserPreferences(user: TLUserPreferences): void;
 
 // @public (undocumented)
-export const shapePermissions: readonly ["create-shapes", "edit-shapes", "delete-shapes"];
+export const shapePermissions: readonly ["create-shapes", "update-shapes", "delete-shapes"];
 
 // @public (undocumented)
 export abstract class ShapeUtil<Shape extends TLShape = TLShape> {
@@ -4643,11 +4643,11 @@ export interface TLPermissions {
         shapes: TLShape[];
     };
     // (undocumented)
-    'edit-pages': {
+    'update-pages': {
         pages: TLPage[];
     };
     // (undocumented)
-    'edit-shapes': {
+    'update-shapes': {
         shapes: TLShape[];
     };
 }

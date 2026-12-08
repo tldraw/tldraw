@@ -340,7 +340,7 @@ export function MoveToPageMenu() {
 	// Same check as the move-to-new-page action
 	const canMoveSelection = useValue(
 		'can move selection',
-		() => editor.can('edit-shapes', { shapes: editor.getSelectedShapes() }),
+		() => editor.can('update-shapes', { shapes: editor.getSelectedShapes() }),
 		[editor]
 	)
 	const canMoveToNewPage = useSomeActionsEnabled(['move-to-new-page'])

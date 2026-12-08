@@ -172,7 +172,7 @@ export class Idle extends StateNode {
 				break
 			}
 			case 'handle': {
-				if (!this.editor.can('edit-shapes', { shapes: [info.shape] })) break
+				if (!this.editor.can('update-shapes', { shapes: [info.shape] })) break
 				if (this.editor.inputs.getAltKey()) {
 					this.parent.transition('pointing_shape', info)
 				} else {
@@ -339,7 +339,7 @@ export class Idle extends StateNode {
 						info.handle === 'bottom_right' ||
 						info.handle === 'bottom_left'
 
-					if (!this.editor.can('edit-shapes', { shapes: [onlySelectedShape] })) {
+					if (!this.editor.can('update-shapes', { shapes: [onlySelectedShape] })) {
 						// includes readonly check
 						if (
 							this.editor.canEditShape(onlySelectedShape, {
@@ -417,7 +417,10 @@ export class Idle extends StateNode {
 				const util = this.editor.getShapeUtil(shape)
 
 				// Shapes that opt into read-only editing (embeds, custom utils) still get their double click
-				if (!this.editor.can('edit-shapes', { shapes: [shape] }) && !util.canEditInReadonly(shape))
+				if (
+					!this.editor.can('update-shapes', { shapes: [shape] }) &&
+					!util.canEditInReadonly(shape)
+				)
 					break
 
 				if (util.onDoubleClick) {
@@ -451,7 +454,7 @@ export class Idle extends StateNode {
 			}
 			case 'handle': {
 				const { shape, handle } = info
-				if (!this.editor.can('edit-shapes', { shapes: [shape] })) break
+				if (!this.editor.can('update-shapes', { shapes: [shape] })) break
 
 				const util = this.editor.getShapeUtil(shape)
 				const changes = util.onDoubleClickHandle?.(shape, handle)
@@ -750,7 +753,7 @@ export class Idle extends StateNode {
 		// events still reach this state, so without this guard the selection also
 		// moves one unit (#10397)
 		if (info.altKey || this.editor.inputs.getIsSpacebarPanning()) return
-		if (!this.editor.can('edit-shapes', { shapes: this.editor.getSelectedShapes() })) return
+		if (!this.editor.can('update-shapes', { shapes: this.editor.getSelectedShapes() })) return
 
 		// We want to use the "actual" shift key state,
 		// not the one that's in the editor.inputs.shiftKey,

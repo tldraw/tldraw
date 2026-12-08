@@ -37,7 +37,7 @@ export function CommandPaletteImageGroup() {
 			const shape = editor.getOnlySelectedShape()
 			if (!shape || shape.type !== 'image' || shape.isLocked) return null
 			// Every command here changes the image
-			return editor.can('edit-shapes', { shapes: [shape] }) ? (shape as TLImageShape) : null
+			return editor.can('update-shapes', { shapes: [shape] }) ? (shape as TLImageShape) : null
 		},
 		[editor]
 	)

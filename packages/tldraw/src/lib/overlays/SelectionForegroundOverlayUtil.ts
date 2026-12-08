@@ -483,7 +483,7 @@ export class SelectionForegroundOverlayUtil extends OverlayUtil<TLSelectionForeg
 		const isCoarsePointer = instanceState.isCoarsePointer
 		const isChangingStyle = instanceState.isChangingStyle
 		// includes readonly
-		const cannotEdit = !editor.can('edit-shapes', {
+		const cannotEdit = !editor.can('update-shapes', {
 			shapes: editor.getSelectedShapes(),
 		})
 		const zoom = editor.getZoomLevel()

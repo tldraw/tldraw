@@ -51,7 +51,7 @@ describe('the default actions ask permissions', () => {
 			return false
 		})
 		editor.registerPermissionHandler('create-shapes', () => false)
-		editor.registerPermissionHandler('edit-shapes', () => false)
+		editor.registerPermissionHandler('update-shapes', () => false)
 		expect([isEnabled('delete'), isEnabled('duplicate'), isEnabled('align-left')]).toEqual([
 			false,
 			false,
