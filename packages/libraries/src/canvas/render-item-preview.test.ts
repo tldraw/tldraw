@@ -46,6 +46,22 @@ function contentOf(shapeIds: TLShapeId[]) {
 	return host.getContentFromCurrentPage(shapeIds)!
 }
 
+it('leaves no container behind when its editor cannot be made', async () => {
+	const id = createShapeId('box')
+	host.createShapes([{ id, type: 'geo', x: 0, y: 0, props: { w: 100, h: 100 } }])
+	const content = contentOf([id])
+	vi.spyOn(host, 'getThemes').mockImplementation(() => {
+		throw new Error('no themes')
+	})
+	const containers = () => document.querySelectorAll('body > .tl-container[aria-hidden]').length
+	const before = containers()
+
+	await expect(
+		renderItemPreview(host, content, { darkMode: false, themeId: 'default' })
+	).rejects.toThrow('no themes')
+	expect(containers()).toBe(before)
+})
+
 it('draws the item’s shapes without adding them to the document', async () => {
 	const id = createShapeId('box')
 	host.createShapes([{ id, type: 'geo', x: 0, y: 0, props: { w: 100, h: 100 } }])

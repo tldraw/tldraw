@@ -1,6 +1,6 @@
 import { computed } from '@tldraw/state'
 import { Store } from '@tldraw/store'
-import { annotateError, IndexKey, structuredClone } from '@tldraw/utils'
+import { annotateError, IndexKey } from '@tldraw/utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createTLSchema } from './createTLSchema'
 import { CameraRecordType } from './records/TLCamera'
@@ -25,7 +25,6 @@ vi.mock('@tldraw/utils', async () => {
 	return {
 		...actual,
 		annotateError: vi.fn(),
-		structuredClone: vi.fn((obj) => JSON.parse(JSON.stringify(obj))),
 	}
 })
 
@@ -69,6 +68,7 @@ describe('TLStore utility functions', () => {
 			}
 
 			redactRecordForErrorReporting(assetRecord)
+			expect(assetRecord).not.toHaveProperty('src')
 
 			expect(assetRecord.props.src).toBe('<redacted>')
 			expect(assetRecord.props.width).toBe(200)
@@ -83,6 +83,7 @@ describe('TLStore utility functions', () => {
 				x: 100,
 				y: 200,
 				props: {
+					src: 'https://example.org/shape',
 					color: 'red',
 					size: 'medium',
 				},
@@ -124,6 +125,7 @@ describe('TLStore utility functions', () => {
 			}
 
 			redactRecordForErrorReporting(assetRecord)
+			expect(assetRecord).not.toHaveProperty('props.src')
 
 			expect(assetRecord.src).toBe('<redacted>')
 			expect(assetRecord.props.width).toBe(100)
@@ -137,7 +139,7 @@ describe('onValidationFailure', () => {
 		vi.clearAllMocks()
 	})
 
-	it('should annotate error with correct tags and extras', () => {
+	it('tags an update failure with its source and phase', () => {
 		const mockError = new Error('Test validation error')
 		const record = {
 			id: 'shape:test',
@@ -177,30 +179,6 @@ describe('onValidationFailure', () => {
 		)
 	})
 
-	it('should mark initialize phase as existing validation issue', () => {
-		const mockError = new Error('Initialize error')
-		const record = { id: 'test:1', typeName: 'test' } as any
-
-		const validationFailure = {
-			error: mockError,
-			phase: 'initialize' as const,
-			record,
-			recordBefore: null,
-			store: {} as any,
-		}
-
-		expect(() => onValidationFailure(validationFailure)).toThrow(mockError)
-
-		expect(annotateError).toHaveBeenCalledWith(
-			mockError,
-			expect.objectContaining({
-				tags: expect.objectContaining({
-					isExistingValidationIssue: true,
-				}),
-			})
-		)
-	})
-
 	it('should handle missing recordBefore', () => {
 		const mockError = new Error('No record before')
 		const record = { id: 'test:new', typeName: 'test' } as any
@@ -218,6 +196,7 @@ describe('onValidationFailure', () => {
 		expect(annotateError).toHaveBeenCalledWith(
 			mockError,
 			expect.objectContaining({
+				extras: expect.objectContaining({ recordBefore: undefined }),
 				tags: expect.objectContaining({
 					origin: 'store.validateRecord',
 					storePhase: 'createRecord',
@@ -227,41 +206,33 @@ describe('onValidationFailure', () => {
 		)
 	})
 
-	it('should redact asset records in error reporting', () => {
-		const mockError = new Error('Asset validation error')
-		const assetRecord = {
+	it('keeps asset URLs out of error annotations without modifying either record', () => {
+		const error = new Error('Asset validation error')
+		const asset = (version: string) => ({
 			id: 'asset:image',
 			typeName: 'asset',
 			type: 'image',
-			src: 'https://secret.com/image.png',
-			props: {
-				src: 'https://secret.com/props-image.png',
-				width: 100,
-				height: 100,
-			},
-		} as any
-
-		const validationFailure = {
-			error: mockError,
-			phase: 'createRecord' as const,
-			record: assetRecord,
-			recordBefore: null,
-			store: {} as any,
-		}
-
-		expect(() => onValidationFailure(validationFailure)).toThrow(mockError)
-
-		// The function should call annotateError, and redaction happens internally
+			src: 'https://private.example/' + version,
+			props: { src: 'https://private.example/props/' + version },
+		})
+		const record = asset('after')
+		const recordBefore = asset('before')
+		expect(() =>
+			onValidationFailure({ error, phase: 'updateRecord', record, recordBefore, store: {} } as any)
+		).toThrow(error)
 		expect(annotateError).toHaveBeenCalledWith(
-			mockError,
+			error,
 			expect.objectContaining({
 				tags: expect.objectContaining({
 					origin: 'store.validateRecord',
-					storePhase: 'createRecord',
-					isExistingValidationIssue: false,
+					storePhase: 'updateRecord',
 				}),
 			})
 		)
+		// Check every annotation field, including any diagnostic records supplied by the reporter.
+		expect(JSON.stringify(vi.mocked(annotateError).mock.calls)).not.toContain('private.example')
+		expect(record).toEqual(asset('after'))
+		expect(recordBefore).toEqual(asset('before'))
 	})
 
 	it('should handle different validation phases correctly', () => {
@@ -292,25 +263,6 @@ describe('onValidationFailure', () => {
 
 			vi.clearAllMocks()
 		})
-	})
-
-	it('should use structuredClone for records', () => {
-		const mockError = new Error('Clone test')
-		const record = { id: 'test:clone', typeName: 'test', nested: { prop: 'value' } } as any
-		const recordBefore = { id: 'test:clone', typeName: 'test', nested: { prop: 'old' } } as any
-
-		const validationFailure = {
-			error: mockError,
-			phase: 'updateRecord' as const,
-			record,
-			recordBefore,
-			store: {} as any,
-		}
-
-		expect(() => onValidationFailure(validationFailure)).toThrow(mockError)
-
-		expect(structuredClone).toHaveBeenCalledWith(record)
-		expect(structuredClone).toHaveBeenCalledWith(recordBefore)
 	})
 })
 
@@ -394,49 +346,30 @@ describe('createIntegrityChecker', () => {
 			expect(page!.index).toBe('a1')
 		})
 
-		it('should preserve existing pages', () => {
-			// First ensure we have at least one page
-			const checker = createIntegrityChecker(store)
-			checker()
-
-			const existingPageIds = store.query.ids('page').get()
-			expect(existingPageIds.size).toBeGreaterThan(0) // Should have at least one page
-
-			// Run checker again - should not change pages
-			checker()
-			const newPageIds = store.query.ids('page').get()
-			expect(newPageIds.size).toBe(existingPageIds.size)
+		it('preserves existing page IDs, names and order', () => {
+			const pages = ['First', 'Second'].map((name, i) =>
+				PageRecordType.create({
+					id: PageRecordType.createId(name),
+					name,
+					index: ('a' + i) as IndexKey,
+					meta: {},
+				})
+			)
+			store.put(pages)
+			createIntegrityChecker(store)()
+			expect(store.query.ids('page').get().size).toBe(2)
+			for (const page of pages) expect(store.get(page.id)).toEqual(page)
 		})
 	})
 
 	describe('instance state management', () => {
-		it('should create missing instance state', () => {
-			// Remove instance if it exists
-			if (store.has(TLINSTANCE_ID)) {
-				store.remove([TLINSTANCE_ID])
-			}
-
-			// Ensure we have at least one page
-			const pageIds = store.query.ids('page').get()
-			if (pageIds.size === 0) {
-				store.put([
-					PageRecordType.create({
-						id: 'page:test' as TLPageId,
-						name: 'Test Page',
-						index: 'a1' as IndexKey,
-						meta: {},
-					}),
-				])
-			}
-
-			const checker = createIntegrityChecker(store)
-			checker()
-
-			expect(store.has(TLINSTANCE_ID)).toBe(true)
-			const instance = store.get(TLINSTANCE_ID)
-			expect(instance).toBeDefined()
-			expect(instance!.currentPageId).toBeDefined()
-			expect(instance!.exportBackground).toBe(true)
+		it('points a new instance at the existing page', () => {
+			const id = PageRecordType.createId('existing')
+			store.put([
+				PageRecordType.create({ id, name: 'Existing', index: 'a1' as IndexKey, meta: {} }),
+			])
+			createIntegrityChecker(store)()
+			expect(store.get(TLINSTANCE_ID)).toMatchObject({ currentPageId: id, exportBackground: true })
 		})
 
 		it('should default exportBackground to true when the instance omits it', () => {
@@ -589,7 +522,22 @@ describe('createIntegrityChecker', () => {
 			const pageId = 'page:test' as TLPageId
 			const pageStateId = InstancePageStateRecordType.createId(pageId)
 
+			const id = 'shape:kept' as TLShapeId
 			store.put([
+				{
+					id,
+					typeName: 'shape',
+					type: 'group',
+					parentId: pageId,
+					index: 'a1' as IndexKey,
+					x: 0,
+					y: 0,
+					rotation: 0,
+					isLocked: false,
+					opacity: 1,
+					props: {},
+					meta: {},
+				},
 				PageRecordType.create({
 					id: pageId,
 					name: 'Test Page',
@@ -599,7 +547,7 @@ describe('createIntegrityChecker', () => {
 				InstancePageStateRecordType.create({
 					id: pageStateId,
 					pageId: pageId,
-					[fieldName]: invalidShapeIds,
+					[fieldName]: [id, ...invalidShapeIds],
 				}),
 			])
 
@@ -607,12 +555,12 @@ describe('createIntegrityChecker', () => {
 			checker()
 
 			const pageState = store.get(pageStateId)
-			expect(pageState![fieldName as keyof typeof pageState]).toEqual([])
+			expect(pageState![fieldName as keyof typeof pageState]).toEqual([id])
 		})
 	})
 
 	describe('recursive integrity checking', () => {
-		it('should recursively call itself when making corrections', () => {
+		it('repairs missing document, instance and page records in one call', () => {
 			// Start with empty store - this will trigger multiple corrections
 			store.clear()
 

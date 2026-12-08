@@ -22,24 +22,24 @@ accuracy: 10
 notes: ''
 ---
 
-The tldraw SDK provides two objects for detecting the user's environment. [tlenv](?) holds fixed browser and platform information. [tlenvReactive](?) holds values that change during a session, like whether the user is currently using touch input. We use these internally to work around browser quirks, and you can use them in custom shapes or tools.
+The tldraw SDK provides two objects for detecting the user's environment. [tlenv](?) holds fixed browser and platform information. [tlenvReactive](?) holds values that change during a session, such as whether tldraw is in coarse pointer mode. We use these internally to work around browser quirks, and you can use them in custom shapes or tools.
 
 ## Static environment: tlenv
 
-The `tlenv` object contains values detected at page load. These don't change during a session.
+Tldraw sets these flags when the page loads. Browser and platform flags use the user agent string, so they can overlap. For example, Chrome on iOS can match both `isSafari` and `isChromeForIos`.
 
 ```typescript
 import { tlenv } from 'tldraw'
 
 // Browser detection
-tlenv.isSafari // true if Safari (excluding Chrome on iOS)
+tlenv.isSafari // Safari-style user agent
 tlenv.isFirefox // true if Firefox
 tlenv.isChromeForIos // true if Chrome running on iOS
 
 // Platform detection
 tlenv.isIos // true if iPad or iPhone
 tlenv.isAndroid // true if Android device
-tlenv.isDarwin // true if macOS
+tlenv.isDarwin // user agent contains 'mac'
 
 // Capability detection
 tlenv.hasCanvasSupport // true if Promise and HTMLCanvasElement exist
@@ -53,11 +53,10 @@ tlenv.isTouchDevice // true if the device has a touch screen
 **Platform-specific keyboard shortcuts:**
 
 ```typescript
-import { isAccelKey } from 'tldraw'
+import { tlenv } from 'tldraw'
 
-// Cmd on Mac, Ctrl elsewhere
-if (isAccelKey(e)) {
-	// Handle the shortcut
+function isShortcutModifierPressed(event: KeyboardEvent) {
+	return tlenv.isDarwin ? event.metaKey : event.ctrlKey || event.metaKey
 }
 ```
 
@@ -100,7 +99,7 @@ function TouchFriendlyButton() {
 
 ### Coarse pointer detection
 
-The `isCoarsePointer` value tracks whether the user is currently using touch input. We detect this two ways: by listening to the `(any-pointer: coarse)` media query, and by checking `pointerType` on each pointer down event. Any pointer that isn't a mouse counts as coarse, so pen input switches to coarse mode too. Laptops with touchscreens can switch input methods mid-session; the pointer down check catches that.
+Tldraw checks the `(any-pointer: coarse)` media query and updates `isCoarsePointer` on each pointer down. A mouse switches to fine mode. Touch and pen input switch to coarse mode. This lets a touchscreen laptop switch modes as the user changes devices.
 
 ```typescript
 import { tlenvReactive, react } from 'tldraw'
@@ -121,23 +120,12 @@ Note: We force fine pointer mode on Firefox desktop regardless of the actual inp
 
 When the editor is mounted inside an iframe, an Electron pop-out window, or an Obsidian plugin, the global `document` and `window` aren't necessarily the ones the editor's DOM lives in. Reading `document.activeElement` or attaching a listener to the global `window` will silently fail or target the wrong frame.
 
-Use the editor's container helpers instead of bare globals. They are marked internal, so their signatures may change, but they are what the SDK itself uses:
+Read `ownerDocument` from the editor's container or the DOM node you're working with. Its `defaultView` is the corresponding window.
 
 ```typescript
-const doc = editor.getContainerDocument() // the document the editor is mounted in
-const win = editor.getContainerWindow() // the window the editor is mounted in
+const doc = editor.getContainer().ownerDocument
+const win = doc.defaultView
 ```
-
-When you have a DOM node and want the document or window that owns it (rather than where the editor lives), use the standalone helpers:
-
-```typescript
-import { getOwnerDocument, getOwnerWindow } from 'tldraw'
-
-const doc = getOwnerDocument(node)
-const win = getOwnerWindow(node)
-```
-
-These are what the editor uses internally for export, measurement, focus tracking, and event listeners. Custom shapes and tools that touch the DOM directly should use them too. Anything that calls `document` or `window` directly will target the wrong realm once your app is embedded in an iframe or pop-out window.
 
 ## Browser quirks we handle
 

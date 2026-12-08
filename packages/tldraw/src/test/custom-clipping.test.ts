@@ -159,25 +159,6 @@ beforeEach(() => {
 
 describe('CircleClipShapeUtil', () => {
 	describe('shape creation and properties', () => {
-		it('should create a circle clip shape with default properties', () => {
-			editor.createShape({
-				id: ids.circleClip1,
-				type: CIRCLE_CLIP_TYPE,
-				x: 100,
-				y: 100,
-				props: {
-					w: 200,
-					h: 200,
-				},
-			})
-
-			const shape = editor.getShape<CircleClipShape>(ids.circleClip1)
-			expect(shape).toBeDefined()
-			expect(shape!.type).toBe('circle-clip')
-			expect(shape!.props.w).toBe(200)
-			expect(shape!.props.h).toBe(200)
-		})
-
 		it('should use default props when not specified', () => {
 			editor.createShape({
 				id: ids.circleClip1,
@@ -188,6 +169,7 @@ describe('CircleClipShapeUtil', () => {
 			})
 
 			const shape = editor.getShape<CircleClipShape>(ids.circleClip1)
+			expect(shape!.type).toBe('circle-clip')
 			expect(shape!.props.w).toBe(200) // default from getDefaultProps
 			expect(shape!.props.h).toBe(200) // default from getDefaultProps
 		})
@@ -214,6 +196,8 @@ describe('CircleClipShapeUtil', () => {
 			expect(geometry.bounds).toBeDefined()
 			expect(geometry.bounds.width).toBe(200)
 			expect(geometry.bounds.height).toBe(200)
+			expect(geometry.hitTestPoint(new Vec(100, 1))).toBe(true)
+			expect(geometry.hitTestPoint(new Vec(1, 1))).toBe(false)
 		})
 
 		it('should generate clip path for circle', () => {
@@ -484,6 +468,13 @@ describe('Integration tests', () => {
 		expect(util.shouldClipChild?.(text2!)).toBe(true)
 
 		// Both should not be clipped when disabled
+		const first = editor.getShapeClipPath(ids.text1)
+		const second = editor.getShapeClipPath(ids.geo1)
+		expect(first).toBeTruthy()
+		expect(second).toBeTruthy()
+		editor.updateShape({ id: ids.circleClip1, type: CIRCLE_CLIP_TYPE, props: { w: 120, h: 120 } })
+		expect(editor.getShapeClipPath(ids.text1)).not.toBe(first)
+		expect(editor.getShapeClipPath(ids.geo1)).toBe(second)
 		isClippingEnabled$.set(false)
 		expect(util.shouldClipChild?.(text1!)).toBe(false)
 		expect(util.shouldClipChild?.(text2!)).toBe(false)

@@ -35,7 +35,7 @@ export default function App() {
 }
 ```
 
-Users can toggle the grid with Cmd+' (Ctrl+' on Windows) or from the Preferences submenu in the main menu. Grid mode is session state: it persists locally but doesn't sync to collaborators.
+Users can toggle the grid with Cmd+' (Ctrl+' on Windows) or from the Preferences submenu in the main menu. Grid mode is part of your session and doesn't sync to collaborators. If you use `persistenceKey`, the editor saves it locally.
 
 ```tsx
 // Read the current grid mode

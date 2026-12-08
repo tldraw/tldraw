@@ -62,11 +62,11 @@ function stackKeyOn(shapes: typeof SHAPE): string {
 describe('computePinStacks', () => {
 	it('groups coincident imprecise pins on one shape, oldest first', () => {
 		const stacks = computePinStacks(stubEditor(SHAPE), [
-			thread('t2', impreciseAnchor('shape:a'), { createdAt: 20 }),
-			thread('t1', impreciseAnchor('shape:a'), { createdAt: 10 }),
+			thread('t1', impreciseAnchor('shape:a'), { createdAt: 20 }),
+			thread('t2', impreciseAnchor('shape:a'), { createdAt: 10 }),
 		])
-		expect(stacks.get('t1')).toEqual(['t1', 't2'])
-		expect(stacks.get('t2')).toEqual(['t1', 't2'])
+		expect(stacks.get('t1')).toEqual(['t2', 't1'])
+		expect(stacks.get('t2')).toEqual(['t2', 't1'])
 	})
 
 	it('leaves separated pins ungrouped', () => {

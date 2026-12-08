@@ -431,6 +431,11 @@
 			"translation": "βιβλιοθήκη"
 		},
 		{
+			"term": "library (article)",
+			"translation": "η βιβλιοθήκη / της βιβλιοθήκης",
+			"note": "feminine; e.g. 'Διαγραφή της «…»'"
+		},
+		{
 			"term": "library (Libraries feature)",
 			"translation": "βιβλιοθήκη / βιβλιοθήκες"
 		},

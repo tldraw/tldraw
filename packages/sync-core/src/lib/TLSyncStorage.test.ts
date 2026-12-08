@@ -101,12 +101,14 @@ describe('loadSnapshotIntoStorage', () => {
 		})
 
 		const changedPage = { ...contractRecords[1], name: 'Renamed' } as TLRecord
-		const newSnapshot = makeContractSnapshot([contractRecords[0], changedPage])
+		const addedPage = makePage('new', 'Added')
+		const newSnapshot = makeContractSnapshot([contractRecords[0], changedPage, addedPage])
 		storage.transaction((txn) => {
 			loadSnapshotIntoStorage(txn, contractSchema, newSnapshot)
 		})
 
 		expect(storage.documents.get(contractRecords[1].id)?.state).toEqual(changedPage)
+		expect(storage.documents.get(addedPage.id)?.state).toEqual(addedPage)
 		expect(storage.documents.has(extraPage.id)).toBe(false)
 		expect(storage.tombstones.has(extraPage.id)).toBe(true)
 	})
@@ -116,7 +118,11 @@ describe('loadSnapshotIntoStorage', () => {
 			snapshot: makeContractSnapshot(contractRecords, { documentClock: 5 }),
 		})
 		storage.transaction((txn) => {
-			loadSnapshotIntoStorage(txn, contractSchema, makeContractSnapshot(contractRecords))
+			loadSnapshotIntoStorage(
+				txn,
+				contractSchema,
+				makeContractSnapshot(structuredClone(contractRecords))
+			)
 		})
 		// nothing changed, so the clock did not advance
 		expect(storage.getClock()).toBe(5)
@@ -243,20 +249,22 @@ describe('loadSnapshotIntoStorage', () => {
 			value: i,
 		}))
 
+		const snapshot = {
+			documents: testRecords.map((state) => ({ state, lastChangedClock: 0 })),
+			documentClock: 0,
+			clock: 0,
+			schema: oldSchema.serialize(),
+		}
 		const storage = new InMemorySyncStorage<TestRecord>({
-			snapshot: {
-				documents: testRecords.map((r) => ({ state: r, lastChangedClock: 0 })),
-				clock: 0,
-				documentClock: 0,
-				schema: oldSchema.serialize(),
-			},
+			snapshot: { ...snapshot, documents: [], schema: newSchema.serialize() },
 		})
+		storage.transaction((txn) => loadSnapshotIntoStorage(txn, newSchema, snapshot))
+		const expected = new Map(testRecords.map(({ id }) => [id, 1]))
+		expect(migrationCounts).toEqual(expected)
 
-		storage.transaction((txn) => {
-			newSchema.migrateStorage(txn)
-		})
-
-		expect(migrationCounts.size).toBe(numRecords)
-		expect([...migrationCounts.values()].every((count) => count === 1)).toBe(true)
+		migrationCounts.clear()
+		const legacyStorage = new InMemorySyncStorage<TestRecord>({ snapshot })
+		legacyStorage.transaction((txn) => newSchema.migrateStorage(txn))
+		expect(migrationCounts).toEqual(expected)
 	})
 })

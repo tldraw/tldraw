@@ -241,7 +241,7 @@ describe('Handles events', () => {
 	})
 })
 
-it('Cancels when click moves', () => {
+it('resets the multiclick sequence when successive clicks move apart', () => {
 	let event: any
 	editor.addListener('event', (info) => (event = info))
 	editor.pointerDown(0, 0)

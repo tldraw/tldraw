@@ -285,6 +285,10 @@ function createMockTx(
 			const ast = query.ast ?? query
 			// Apply where conditions
 			const rows = applyCondition([...store[ast.table as keyof TableStore]], ast.where)
+			for (const [field, direction] of [...(ast.orderBy ?? [])].reverse()) {
+				const sign = direction === 'desc' ? -1 : 1
+				rows.sort((a, b) => (a[field] === b[field] ? 0 : a[field] < b[field] ? -sign : sign))
+			}
 			// If the query was `.one()`, return first or null
 			return ast.limit === 1 ? (rows[0] ?? null) : rows
 		},
@@ -345,13 +349,14 @@ describe('user mutations', () => {
 	const userId = 'user_aaaa11112222bbbb'
 
 	it('user can update own profile', async () => {
-		const { tx } = createMockTx(
+		const { tx, store } = createMockTx(
 			makeStore({
 				user: [makeUser({ id: userId })],
 			})
 		)
 		const m = createMutators(userId)
 		await expectValid(() => m.user.update(tx, { id: userId, name: 'New Name' }))
+		expect(store.user).toMatchObject([{ id: userId, name: 'New Name' }])
 	})
 
 	it('user cannot update another user', async () => {
@@ -376,7 +381,7 @@ describe('user mutations', () => {
 	})
 
 	it('user can change own flags field', async () => {
-		const { tx } = createMockTx(
+		const { tx, store } = createMockTx(
 			makeStore({
 				user: [makeUser({ id: userId })],
 			})
@@ -384,6 +389,7 @@ describe('user mutations', () => {
 		const m = createMutators(userId)
 		// flags is NOT in immutableColumns.user, so this should succeed
 		await expectValid(() => m.user.update(tx, { id: userId, flags: 'example_flag' }))
+		expect(store.user).toMatchObject([{ id: userId, flags: 'example_flag' }])
 	})
 })
 
@@ -410,8 +416,17 @@ describe('updateUserPreferences', () => {
 	})
 
 	it('accepts null, which unsets a preference', async () => {
-		const { tx, m } = setup()
+		const { tx, m, mutations } = setup()
+		await m.updateUserPreferences(tx, { isSnapMode: true })
 		await expectValid(() => m.updateUserPreferences(tx, { isSnapMode: null as any }))
+
+		expect(mutations).toEqual(
+			[true, null].map((isSnapMode) => ({
+				op: 'update',
+				table: 'user',
+				data: { id: userId, isSnapMode },
+			}))
+		)
 	})
 
 	it('refuses the rest of the user row, the theme and the name', async () => {
@@ -457,6 +472,8 @@ describe('file mutations', () => {
 		const { tx } = createMockTx(s)
 		const m = createMutators(userId)
 		await expectValid(() => m.file.update(tx, { id: f.id, name: 'Renamed' }))
+
+		expect(s.file).toMatchObject([{ id: f.id, name: 'Renamed' }])
 	})
 
 	it('shared user without workspace membership cannot update file', async () => {
@@ -526,6 +543,9 @@ describe('file creation', () => {
 				createSource: null,
 			})
 		)
+
+		expect(s.file).toMatchObject([{ id: 'file_aaaa11112222bbbb', owningGroupId: groupId }])
+		expect(s.group_file).toMatchObject([{ fileId: 'file_aaaa11112222bbbb', groupId: groupId }])
 	})
 
 	it('migrated user cannot create file in another workspace', async () => {
@@ -569,6 +589,9 @@ describe('file creation', () => {
 				createSource: null,
 			})
 		)
+
+		expect(s.file).toMatchObject([{ id: 'file_aaaa11112222bbbb', owningGroupId: userId }])
+		expect(s.group_file).toMatchObject([{ fileId: 'file_aaaa11112222bbbb', groupId: userId }])
 	})
 })
 
@@ -587,14 +610,16 @@ describe('file_state mutations', () => {
 		})
 		const { tx } = createMockTx(s)
 		const m = createMutators(userId)
-		await expectValid(() => m.file_state.update(tx, { userId, fileId, lastVisitAt: Date.now() }))
+		await expectValid(() => m.file_state.update(tx, { userId, fileId, lastVisitAt: 1700000000000 }))
+
+		expect(s.file_state).toMatchObject([{ userId, fileId, lastVisitAt: 1700000000000 }])
 	})
 
 	it("user cannot update another user's file_state", async () => {
 		const otherId = 'user_other1234567890'
 		const s = makeStore({
 			user: [makeUser({ id: userId })],
-			file: [makeFile({ id: fileId, owningGroupId: groupId })],
+			file: [makeFile({ id: fileId, owningGroupId: groupId, shared: true })],
 			file_state: [makeFileState({ userId: otherId, fileId })],
 		})
 		const { tx } = createMockTx(s)
@@ -602,6 +627,8 @@ describe('file_state mutations', () => {
 		await expectForbidden(() =>
 			m.file_state.update(tx, { userId: otherId, fileId, lastVisitAt: Date.now() })
 		)
+
+		expect(s.file_state).toMatchObject([{ userId: otherId, fileId, lastVisitAt: null }])
 	})
 
 	it('server cannot update file_state for inaccessible file', async () => {
@@ -640,9 +667,9 @@ describe('onEnterFile', () => {
 		})
 		const { tx } = createMockTx(s, { location: 'server' })
 		const m = createMutators(userId)
-		await m.onEnterFile(tx, { fileId, time: Date.now() })
-		// file_state should be upserted
-		expect(s.file_state.length).toBe(1)
+		const time = Date.now() - 1000
+		await m.onEnterFile(tx, { fileId, time })
+		expect(s.file_state).toMatchObject([{ fileId, userId, firstVisitAt: time }])
 	})
 
 	it('user without access cannot enter file', async () => {
@@ -685,8 +712,12 @@ describe('onEnterFile', () => {
 		})
 		const { tx } = createMockTx(s, { location: 'server' })
 		const m = createMutators(userId)
+		const oldLinks = structuredClone(s.group_file)
 		await m.onEnterFile(tx, { fileId, time: Date.now() })
-		expect(s.group_file.some((gf) => gf.groupId === userId)).toBe(true)
+		expect(s.group_file).toEqual([
+			...oldLinks,
+			expect.objectContaining({ fileId, groupId: userId }),
+		])
 	})
 
 	it('does not mirror a file the user already has via a group they belong to', async () => {
@@ -731,8 +762,12 @@ describe('onEnterFile', () => {
 		})
 		const { tx } = createMockTx(s, { location: 'server' })
 		const m = createMutators(userId)
+		const oldLinks = structuredClone(s.group_file)
 		await m.onEnterFile(tx, { fileId, time: Date.now() })
-		expect(s.group_file.some((gf) => gf.groupId === userId)).toBe(true)
+		expect(s.group_file).toEqual([
+			...oldLinks,
+			expect.objectContaining({ fileId, groupId: userId }),
+		])
 	})
 
 	it('mirrors a group-less (legacy) file into home so it stays findable', async () => {
@@ -745,8 +780,12 @@ describe('onEnterFile', () => {
 		})
 		const { tx } = createMockTx(s, { location: 'server' })
 		const m = createMutators(userId)
+		const oldLinks = structuredClone(s.group_file)
 		await m.onEnterFile(tx, { fileId, time: Date.now() })
-		expect(s.group_file.some((gf) => gf.groupId === userId)).toBe(true)
+		expect(s.group_file).toEqual([
+			...oldLinks,
+			expect.objectContaining({ fileId, groupId: userId }),
+		])
 	})
 })
 
@@ -761,9 +800,8 @@ describe('workspace mutations', () => {
 		const m = createMutators(userId)
 		const groupId = 'group_new123456789ab'
 		await m.createWorkspace(tx, { id: groupId, name: 'My Group' })
-		expect(s.group.length).toBe(1)
-		expect(s.group_user.length).toBe(1)
-		expect(s.group_user[0]?.role).toBe('owner')
+		expect(s.group).toMatchObject([{ id: groupId, name: 'My Group' }])
+		expect(s.group_user).toMatchObject([{ userId, groupId, role: 'owner' }])
 	})
 
 	it('cannot create workspace with an empty name', async () => {
@@ -833,6 +871,8 @@ describe('workspace mutations', () => {
 		const { tx } = createMockTx(s)
 		const m = createMutators(userId)
 		await expectValid(() => m.updateWorkspace(tx, { id: groupId, name: 'Renamed' }))
+
+		expect(s.group).toMatchObject([{ id: groupId, name: 'Renamed' }])
 	})
 
 	it('member cannot update workspace name', async () => {
@@ -1029,6 +1069,8 @@ describe('file operations across workspaces', () => {
 		const m = createMutators(userId)
 		await m.moveFileToWorkspace(tx, { fileId, workspaceId: groupB })
 		expect(s.file[0]?.owningGroupId).toBe(groupB)
+
+		expect(s.group_file).toMatchObject([{ fileId, groupId: groupB }])
 	})
 
 	it('cannot move a deleted file', async () => {
@@ -1142,9 +1184,8 @@ describe('file operations across workspaces', () => {
 				makeGroupFile({ fileId, groupId: groupA }),
 				// an already-pinned sibling in the same workspace
 				makeGroupFile({ fileId: otherFileId, groupId: groupA, index: 'a1' as IndexKey }),
-				// a pinned file in the home workspace with the same index; it must not
-				// influence (or collide with) the new pin's index
-				makeGroupFile({ fileId: homePinnedId, groupId: userId, index: 'a1' as IndexKey }),
+				// Using the home pin as the reference would put the new pin below a1.
+				makeGroupFile({ fileId: homePinnedId, groupId: userId, index: 'a9' as IndexKey }),
 			],
 		})
 		const { tx } = createMockTx(s)
@@ -1152,37 +1193,14 @@ describe('file operations across workspaces', () => {
 		await m.pinFile(tx, { fileId, workspaceId: groupA })
 
 		const pinned = s.group_file.find((gf) => gf.fileId === fileId && gf.groupId === groupA)
-		const sibling = s.group_file.find((gf) => gf.fileId === otherFileId && gf.groupId === groupA)
-		expect(pinned?.index).toBeTruthy()
-		// new pin goes above the workspace's existing pinned sibling
-		expect(pinned!.index! < sibling!.index!).toBe(true)
+		expect(pinned?.index).toBe('a0')
+		expect(s.group_file.find((gf) => gf.fileId === otherFileId)?.index).toBe('a1')
+		expect(s.group_file.find((gf) => gf.fileId === homePinnedId)?.index).toBe('a9')
 	})
 })
 
 describe('home workspace special case', () => {
 	const userId = 'user_aaaa11112222bbbb'
-
-	it('home workspace shortcut passes membership check', async () => {
-		// createFile with groupId === userId should pass the membership check
-		// even without a group_user row, because of the userId === groupId shortcut
-		const s = makeStore({
-			user: [makeUser({ id: userId })],
-			group: [makeGroup({ id: userId })],
-			group_user: [makeGroupUser({ userId, groupId: userId, role: 'owner' })],
-		})
-		const { tx } = createMockTx(s)
-		const m = createMutators(userId)
-		// This exercises the userId === groupId shortcut in assertUserIsGroupMember
-		await expectValid(() =>
-			m.createFile(tx, {
-				fileId: 'file_home123456789ab',
-				workspaceId: userId,
-				name: 'Home file',
-				time: Date.now(),
-				createSource: null,
-			})
-		)
-	})
 
 	// The home workspace (group id === userId) can't be invited to, left, deleted,
 	// or have its members managed. (It can be renamed.)
@@ -1203,9 +1221,10 @@ describe('home workspace special case', () => {
 	}
 
 	it('can rename home workspace', async () => {
-		const { tx } = createMockTx(homeState())
+		const { tx, store } = createMockTx(homeState())
 		const m = createMutators(userId)
 		await expectValid(() => m.updateWorkspace(tx, { id: userId, name: 'My Home' }))
+		expect(store.group).toMatchObject([{ id: userId, name: 'My Home' }])
 	})
 
 	it('cannot regenerate invite secret on home workspace', async () => {
@@ -1263,7 +1282,7 @@ describe('regenerateWorkspaceInviteSecret', () => {
 		const { tx } = createMockTx(s, { location: 'server' })
 		const m = createMutators(userId)
 		await m.regenerateWorkspaceInviteSecret(tx, { id: groupId })
-		// inviteSecret should have changed
+		expect(s.group[0]?.inviteSecret).toEqual(expect.stringMatching(/\S/))
 		expect(s.group[0]?.inviteSecret).not.toBe('old_secret_1234567')
 	})
 
@@ -1327,32 +1346,6 @@ describe('immutable column bypass attempts', () => {
 	const userId = 'user_aaaa11112222bbbb'
 	const groupId = 'group_aaa11112222bbb'
 
-	it('cannot change file.owningGroupId', async () => {
-		const s = makeStore({
-			user: [makeUser({ id: userId })],
-			file: [makeFile({ id: 'file_aaaa11112222bbbb', owningGroupId: groupId })],
-			group: [makeGroup({ id: groupId })],
-			group_user: [makeGroupUser({ userId, groupId })],
-		})
-		const { tx } = createMockTx(s)
-		const m = createMutators(userId)
-		await expectForbidden(() =>
-			m.file.update(tx, { id: 'file_aaaa11112222bbbb', owningGroupId: 'evil_group_12345' })
-		)
-	})
-
-	it('cannot set isDeleted:true', async () => {
-		const s = makeStore({
-			user: [makeUser({ id: userId })],
-			file: [makeFile({ id: 'file_aaaa11112222bbbb', owningGroupId: groupId })],
-			group: [makeGroup({ id: groupId })],
-			group_user: [makeGroupUser({ userId, groupId })],
-		})
-		const { tx } = createMockTx(s)
-		const m = createMutators(userId)
-		await expectForbidden(() => m.file.update(tx, { id: 'file_aaaa11112222bbbb', isDeleted: true }))
-	})
-
 	it('cannot set isDeleted:false (falsy value still blocked)', async () => {
 		const s = makeStore({
 			user: [makeUser({ id: userId })],
@@ -1364,21 +1357,6 @@ describe('immutable column bypass attempts', () => {
 		const m = createMutators(userId)
 		await expectForbidden(() =>
 			m.file.update(tx, { id: 'file_aaaa11112222bbbb', isDeleted: false })
-		)
-	})
-
-	it('cannot update file_state for inaccessible file on server', async () => {
-		const s = makeStore({
-			user: [makeUser({ id: userId })],
-			file: [makeFile({ id: 'file_secret12345678', owningGroupId: groupId, shared: false })],
-			file_state: [makeFileState({ userId, fileId: 'file_secret12345678' })],
-			group: [makeGroup({ id: groupId })],
-			group_user: [], // not a member
-		})
-		const { tx } = createMockTx(s, { location: 'server' })
-		const m = createMutators(userId)
-		await expectForbidden(() =>
-			m.file_state.update(tx, { userId, fileId: 'file_secret12345678', lastVisitAt: Date.now() })
 		)
 	})
 
@@ -1434,7 +1412,7 @@ describe('file access control logic', () => {
 		)
 	})
 
-	it('cannot enter file without owningGroupId', async () => {
+	it('cannot enter an unshared file without an owning group', async () => {
 		const s = makeStore({
 			user: [makeUser({ id: userId })],
 			file: [
@@ -1458,7 +1436,7 @@ describe('cross-user isolation', () => {
 	const userB = 'user_bbbb22223333cccc'
 	const groupA = 'group_aaa11112222bbb'
 
-	it('user A files never accessible to unrelated user B', async () => {
+	it('an unrelated user cannot update or enter a private workspace file', async () => {
 		const s = makeStore({
 			user: [makeUser({ id: userA }), makeUser({ id: userB })],
 			file: [makeFile({ id: 'file_userA123456789a', owningGroupId: groupA, shared: false })],
@@ -1516,6 +1494,10 @@ describe('createFile from source (duplicate) access control', () => {
 		const { tx } = createMockTx(s, { location: 'server' })
 		const m = createMutators(userId)
 		await expectValid(() => duplicate(m, tx, `${FILE_PREFIX}/${sourceId}`))
+
+		expect(s.file.find((f) => f.id === newFileId)).toMatchObject({
+			createSource: `${FILE_PREFIX}/${sourceId}`,
+		})
 	})
 
 	it('cannot duplicate a file you cannot access (e.g. access revoked, shared:false)', async () => {
@@ -1550,6 +1532,10 @@ describe('createFile from source (duplicate) access control', () => {
 		const { tx } = createMockTx(s, { location: 'server' })
 		const m = createMutators(userId)
 		await expectValid(() => duplicate(m, tx, `${PUBLISH_PREFIX}/${sourceId}`))
+
+		expect(s.file.find((f) => f.id === newFileId)).toMatchObject({
+			createSource: `${PUBLISH_PREFIX}/${sourceId}`,
+		})
 	})
 })
 
@@ -1633,6 +1619,8 @@ describe('comment.markRead / comment.markUnread', () => {
 		await mutators.comment.markUnread(tx, { commentId: 'c1' })
 		expect(store.comment_read).toHaveLength(0)
 		await expectValid(() => mutators.comment.markUnread(tx, { commentId: 'c1' }))
+
+		expect(store.comment_read).toHaveLength(0)
 	})
 
 	it("markUnread only deletes the calling user's row", async () => {
@@ -1673,11 +1661,18 @@ describe('comment.markManyRead', () => {
 	})
 
 	it('dedupes repeated ids and is idempotent, updating readAt', async () => {
-		const { tx, store } = createMockTx(manyCommentState(), { location: 'server' })
+		const { tx, store, mutations } = createMockTx(manyCommentState(), { location: 'server' })
 		const mutators = createMutators('owner1')
 		const t1 = Date.now() - 1000
 		const t2 = Date.now()
 		await mutators.comment.markManyRead(tx, { commentIds: ['c1', 'c1', 'c2'], readAt: t1 })
+		expect(mutations).toMatchObject(
+			['c1', 'c2'].map((commentId) => ({
+				op: 'upsert',
+				table: 'comment_read',
+				data: { commentId, userId: 'owner1', readAt: t1 },
+			}))
+		)
 		await mutators.comment.markManyRead(tx, { commentIds: ['c1', 'c2'], readAt: t2 })
 		expect(store.comment_read).toHaveLength(2)
 		expect(store.comment_read.every((r) => r.readAt === t2)).toBe(true)
@@ -1701,12 +1696,16 @@ describe('comment.markManyRead', () => {
 	})
 
 	it('rejects forbidden when the user cannot access an involved file', async () => {
-		const { tx, store } = createMockTx(manyCommentState(), { location: 'server' })
+		const state = manyCommentState()
+		state.file[0] = { ...state.file[0], shared: true }
+		const { tx, store, mutations } = createMockTx(state, { location: 'server' })
 		const mutators = createMutators('other1')
 		await expectForbidden(() =>
-			mutators.comment.markManyRead(tx, { commentIds: ['c1', 'c2'], readAt: Date.now() })
+			mutators.comment.markManyRead(tx, { commentIds: ['c1', 'c3'], readAt: Date.now() })
 		)
 		expect(store.comment_read).toHaveLength(0)
+
+		expect(mutations).toHaveLength(0)
 	})
 
 	it('rejects bad_request when any comment is missing', async () => {
@@ -1755,6 +1754,7 @@ describe('libraries', () => {
 	): TlaLibraryItem => ({
 		id,
 		libraryId: inLibrary,
+		index: 'a1',
 		name: null,
 		thumbnail: null,
 		createdBy: me,
@@ -1799,6 +1799,7 @@ describe('libraries', () => {
 			() => mutators.library.delete(tx, { id: libraryId }),
 			() => mutators.library_item.update(tx, { id: itemId, name: 'x' }),
 			() => mutators.library_item.move(tx, { id: itemId, libraryId: 'coll_cccc11112222dddd' }),
+			() => mutators.library_item.reorder(tx, { id: itemId, index: 'a5' }),
 			() => mutators.library_item.delete(tx, { id: itemId }),
 			() => mutators.library.ensureDefault(tx, { id: 'coll_dddd11112222eeee', name: 'x' }),
 			() => mutators.file_library.add(tx, { fileId: 'file_a', libraryId }),
@@ -1920,8 +1921,14 @@ describe('libraries', () => {
 				{
 					library: [makeLibrary({ id: libraryId, owningGroupId: W })],
 					file_library: [
-						{ fileId: 'file_a', libraryId, addedBy: me, addedAt: 1 },
-						{ fileId: 'file_a', libraryId: 'coll_elsewhere0000000', addedBy: me, addedAt: 1 },
+						{ fileId: 'file_a', libraryId, addedBy: me, addedAt: 1, sortIndex: null },
+						{
+							fileId: 'file_a',
+							libraryId: 'coll_elsewhere0000000',
+							addedBy: me,
+							addedAt: 1,
+							sortIndex: null,
+						},
 					],
 				},
 				'client'
@@ -1952,7 +1959,7 @@ describe('libraries', () => {
 			expect(store.library).toHaveLength(1)
 		})
 
-		it("can't touch another user's private libraries", async () => {
+		it('cannot rename another user’s private library', async () => {
 			const { tx, mutators } = setup({
 				library: [makeLibrary({ id: libraryId, owningGroupId: other })],
 			})
@@ -2023,6 +2030,22 @@ describe('libraries', () => {
 			expect(store.library_item).toEqual([])
 		})
 
+		it('puts a moved item after the items of the library it moves to', async () => {
+			const { store, tx, mutators } = setup({
+				library: [
+					makeLibrary({ id: libraryId, owningGroupId: W }),
+					makeLibrary({ id: otherLibrary, owningGroupId: me }),
+				],
+				library_item: [
+					makeItem(itemId, libraryId, { index: 'a1' }),
+					makeItem('item_aaaa000011112222', otherLibrary, { index: 'a3' }),
+					makeItem('item_bbbb000011112222', otherLibrary, { index: 'a7' }),
+				],
+			})
+			await mutators.library_item.move(tx, { id: itemId, libraryId: otherLibrary })
+			expect(store.library_item[0]).toMatchObject({ libraryId: otherLibrary, index: 'a8' })
+		})
+
 		describe('on a pack copy', () => {
 			const packCopy = (id: string) =>
 				makeLibrary({ id, owningGroupId: W, meta: { packId: 'math', packVersion: 2 } })
@@ -2036,6 +2059,10 @@ describe('libraries', () => {
 					(m) => m.mutators.library_item.update(m.tx, { id: itemId, meta: { starred: true } }),
 				],
 				['deleting an item', (m) => m.mutators.library_item.delete(m.tx, { id: itemId })],
+				[
+					'reordering an item',
+					(m) => m.mutators.library_item.reorder(m.tx, { id: itemId, index: 'a5' }),
+				],
 				[
 					'renaming the library',
 					(m) => m.mutators.library.rename(m.tx, { id: libraryId, name: 'x' }),
@@ -2140,6 +2167,50 @@ describe('libraries', () => {
 			)
 			expect(store.library_item.map((i) => i.libraryId)).toEqual([libraryId, otherLibrary])
 		})
+
+		it('reorders an item by giving it a new index', async () => {
+			const { store, tx, mutators } = setup({
+				library: [makeLibrary({ id: libraryId, owningGroupId: W })],
+				library_item: [makeItem(itemId, libraryId, { index: 'a1' })],
+			})
+			await mutators.library_item.reorder(tx, { id: itemId, index: 'a0V' })
+			expect(store.library_item[0].index).toBe('a0V')
+		})
+
+		it('refuses an index another item in the library has', async () => {
+			const { store, tx, mutators } = setup({
+				library: [makeLibrary({ id: libraryId, owningGroupId: W })],
+				library_item: [
+					makeItem(itemId, libraryId, { index: 'a1' }),
+					makeItem('item_aaaa000011112222', libraryId, { index: 'a2' }),
+				],
+			})
+			await expectBadRequest(() => mutators.library_item.reorder(tx, { id: itemId, index: 'a2' }))
+			await mutators.library_item.reorder(tx, { id: itemId, index: 'a1' })
+			expect(store.library_item.map((i) => i.index)).toEqual(['a1', 'a2'])
+		})
+
+		it("refuses an index that isn't one, and an item in a workspace I'm not in", async () => {
+			const { store, tx, mutators } = setup({
+				library: [
+					makeLibrary({ id: libraryId, owningGroupId: W }),
+					makeLibrary({ id: otherLibrary, owningGroupId: X }),
+				],
+				library_item: [
+					makeItem(itemId, libraryId),
+					makeItem('item_x000111122223333', otherLibrary),
+				],
+			})
+			// 'a~' and 'a1~' have the shape of a key but sort above every key that can be made.
+			const tooLong = 'a' + '1'.repeat(256)
+			for (const index of ['', 'a10', 'nope', 'a~', 'a1~', 'a 1', 'a1é', tooLong, 5 as any]) {
+				await expectBadRequest(() => mutators.library_item.reorder(tx, { id: itemId, index }))
+			}
+			await expectForbidden(() =>
+				mutators.library_item.reorder(tx, { id: 'item_x000111122223333', index: 'a5' })
+			)
+			expect(store.library_item.map((i) => i.index)).toEqual(['a1', 'a1'])
+		})
 	})
 
 	describe('library.ensureDefault', () => {
@@ -2229,12 +2300,25 @@ describe('libraries', () => {
 
 		it("can't add a library from a workspace I'm not in, even one already added elsewhere", async () => {
 			const { store, tx, mutators } = setupFiles({
-				file_library: [{ fileId: fileShared, libraryId: libraryX, addedBy: other, addedAt: 1 }],
+				file_library: [
+					{ fileId: fileShared, libraryId: libraryX, addedBy: other, addedAt: 1, sortIndex: null },
+				],
 			})
 			await expectForbidden(() =>
 				mutators.file_library.add(tx, { fileId: fileW, libraryId: libraryX })
 			)
 			expect(store.file_library).toHaveLength(1)
+		})
+
+		it("can't add my default library, which would show it to everyone on the file", async () => {
+			const stash = 'coll_home11112222333'
+			const { store, tx, mutators } = setupFiles({
+				library: [makeLibrary({ id: stash, owningGroupId: me, isDefault: true })],
+			})
+			await expectForbidden(() =>
+				mutators.file_library.add(tx, { fileId: fileW, libraryId: stash })
+			)
+			expect(store.file_library).toEqual([])
 		})
 
 		it("rejects a file or library that doesn't exist, or a deleted file", async () => {
@@ -2247,11 +2331,51 @@ describe('libraries', () => {
 			await expectBadRequest(() => m2.file_library.add(tx2, { fileId: fileW, libraryId: 'nope' }))
 		})
 
+		it('orders the libraries of a file I can edit as listed, leaving out the ones it lacks', async () => {
+			const { store, tx, mutators } = setupFiles({
+				file_library: [
+					{ fileId: fileW, libraryId, addedBy: me, addedAt: 1, sortIndex: null },
+					{ fileId: fileW, libraryId: libraryX, addedBy: other, addedAt: 1, sortIndex: null },
+					{ fileId: fileShared, libraryId, addedBy: other, addedAt: 1, sortIndex: null },
+				],
+			})
+			await mutators.file_library.reorder(tx, {
+				fileId: fileW,
+				libraryIds: [libraryX, 'nope', libraryX, libraryId],
+			})
+			expect(store.file_library.map((r) => [r.fileId, r.libraryId, r.sortIndex])).toEqual([
+				[fileW, libraryId, 'a1'],
+				[fileW, libraryX, 'a0'],
+				[fileShared, libraryId, null],
+			])
+		})
+
+		it('leaves libraries already in the listed order as they are', async () => {
+			const { tx, mutators, mutations } = setupFiles({
+				file_library: [
+					{ fileId: fileW, libraryId, addedBy: me, addedAt: 1, sortIndex: 'a5' },
+					{ fileId: fileW, libraryId: libraryX, addedBy: other, addedAt: 1, sortIndex: 'a2' },
+				],
+			})
+			await mutators.file_library.reorder(tx, { fileId: fileW, libraryIds: [libraryX, libraryId] })
+			expect(mutations.filter((m) => m.op === 'update')).toEqual([])
+		})
+
+		it("can't reorder the libraries of a file I can only view, and rejects a bad list", async () => {
+			const { tx, mutators } = setupFiles()
+			await expectForbidden(() =>
+				mutators.file_library.reorder(tx, { fileId: fileShared, libraryIds: [libraryId] })
+			)
+			await expectBadRequest(() =>
+				mutators.file_library.reorder(tx, { fileId: fileW, libraryIds: [1] as any })
+			)
+		})
+
 		it('removes a library from a file I can edit, whoever added it', async () => {
 			const { store, tx, mutators } = setupFiles({
 				file_library: [
-					{ fileId: fileW, libraryId: libraryX, addedBy: other, addedAt: 1 },
-					{ fileId: fileShared, libraryId: libraryX, addedBy: other, addedAt: 1 },
+					{ fileId: fileW, libraryId: libraryX, addedBy: other, addedAt: 1, sortIndex: null },
+					{ fileId: fileShared, libraryId: libraryX, addedBy: other, addedAt: 1, sortIndex: null },
 				],
 			})
 			await mutators.file_library.remove(tx, { fileId: fileW, libraryId: libraryX })
@@ -2269,7 +2393,7 @@ describe('libraries', () => {
 
 			it('deletes the library when it has no items', async () => {
 				const { store, tx, mutations, mutators } = setupFiles({
-					file_library: [{ fileId: fileW, libraryId, addedBy: me, addedAt: 1 }],
+					file_library: [{ fileId: fileW, libraryId, addedBy: me, addedAt: 1, sortIndex: null }],
 				})
 				await remove(mutators, tx, libraryId)
 				expect(store.file_library).toEqual([])
@@ -2283,7 +2407,7 @@ describe('libraries', () => {
 
 			it('only removes it from the file when it has an item', async () => {
 				const { store, tx, mutators } = setupFiles({
-					file_library: [{ fileId: fileW, libraryId, addedBy: me, addedAt: 1 }],
+					file_library: [{ fileId: fileW, libraryId, addedBy: me, addedAt: 1, sortIndex: null }],
 					library_item: [makeItem('item_1111222233334444', libraryId)],
 				})
 				await remove(mutators, tx, libraryId)
@@ -2295,7 +2419,7 @@ describe('libraries', () => {
 			it('only removes my default library from the file', async () => {
 				const { store, tx, mutators } = setupFiles({
 					library: [makeLibrary({ id: libraryId, owningGroupId: me, isDefault: true })],
-					file_library: [{ fileId: fileW, libraryId, addedBy: me, addedAt: 1 }],
+					file_library: [{ fileId: fileW, libraryId, addedBy: me, addedAt: 1, sortIndex: null }],
 				})
 				await remove(mutators, tx, libraryId)
 				expect(store.file_library).toEqual([])
@@ -2305,7 +2429,7 @@ describe('libraries', () => {
 			it('deletes an unchanged pack copy when no other file shows it', async () => {
 				const { store, tx, mutators } = setupFiles({
 					library: [packCopy],
-					file_library: [{ fileId: fileW, libraryId, addedBy: me, addedAt: 1 }],
+					file_library: [{ fileId: fileW, libraryId, addedBy: me, addedAt: 1, sortIndex: null }],
 					library_item: [makeItem('item_1111222233334444', libraryId)],
 				})
 				await remove(mutators, tx, libraryId)
@@ -2317,8 +2441,8 @@ describe('libraries', () => {
 				const { store, tx, mutators } = setupFiles({
 					library: [packCopy],
 					file_library: [
-						{ fileId: fileW, libraryId, addedBy: me, addedAt: 1 },
-						{ fileId: fileShared, libraryId, addedBy: other, addedAt: 1 },
+						{ fileId: fileW, libraryId, addedBy: me, addedAt: 1, sortIndex: null },
+						{ fileId: fileShared, libraryId, addedBy: other, addedAt: 1, sortIndex: null },
 					],
 					library_item: [makeItem('item_1111222233334444', libraryId)],
 				})
@@ -2339,8 +2463,8 @@ describe('libraries', () => {
 						}),
 					],
 					file_library: [
-						{ fileId: fileW, libraryId, addedBy: me, addedAt: 1 },
-						{ fileId: fileW, libraryId: libraryX, addedBy: me, addedAt: 1 },
+						{ fileId: fileW, libraryId, addedBy: me, addedAt: 1, sortIndex: null },
+						{ fileId: fileW, libraryId: libraryX, addedBy: me, addedAt: 1, sortIndex: null },
 					],
 					library_item: [
 						makeItem('item_1111222233334444', libraryId),
@@ -2355,7 +2479,9 @@ describe('libraries', () => {
 
 			it("only removes a library from a workspace I'm not in from the file", async () => {
 				const { store, tx, mutators } = setupFiles({
-					file_library: [{ fileId: fileW, libraryId: libraryX, addedBy: other, addedAt: 1 }],
+					file_library: [
+						{ fileId: fileW, libraryId: libraryX, addedBy: other, addedAt: 1, sortIndex: null },
+					],
 				})
 				await remove(mutators, tx, libraryX)
 				expect(store.file_library).toEqual([])
@@ -2365,7 +2491,9 @@ describe('libraries', () => {
 
 		it("can't remove a library from a file I can only view, or can't access", async () => {
 			const { store, tx, mutators } = setupFiles({
-				file_library: [{ fileId: fileShared, libraryId: libraryX, addedBy: other, addedAt: 1 }],
+				file_library: [
+					{ fileId: fileShared, libraryId: libraryX, addedBy: other, addedAt: 1, sortIndex: null },
+				],
 			})
 			await expectForbidden(() =>
 				mutators.file_library.remove(tx, { fileId: fileShared, libraryId: libraryX })
@@ -2378,7 +2506,9 @@ describe('libraries', () => {
 
 		it("leaves a file's added libraries to their workspaces' members to change", async () => {
 			const { tx, mutators } = setupFiles({
-				file_library: [{ fileId: fileShared, libraryId: libraryX, addedBy: other, addedAt: 1 }],
+				file_library: [
+					{ fileId: fileShared, libraryId: libraryX, addedBy: other, addedAt: 1, sortIndex: null },
+				],
 				library_item: [makeItem('item_1111222233334444', libraryX)],
 			})
 			await expectForbidden(() => mutators.library.rename(tx, { id: libraryX, name: 'Mine' }))

@@ -115,6 +115,8 @@ describe('creating records (RT)', () => {
 		expect(copy.title).toBe(original.title)
 		expect(copy.props).toEqual(original.props)
 		expect(copy.props).not.toBe(original.props)
+		copy.props.tags.push('fiction')
+		expect(original.props.tags).toEqual(['dystopia'])
 	})
 })
 
@@ -183,7 +185,8 @@ describe('extending and validating (RT)', () => {
 					calls.push('validate')
 					return r as Book
 				},
-				validateUsingKnownGoodVersion: (_prev, r) => {
+				validateUsingKnownGoodVersion: (prev, r) => {
+					expect(prev.title).toBe('1984')
 					calls.push('validateUsingKnownGoodVersion')
 					return r as Book
 				},
@@ -194,7 +197,8 @@ describe('extending and validating (RT)', () => {
 		Tracked.validate({ ...book, title: 'Animal Farm' })
 		expect(calls).toEqual(['validate'])
 
-		Tracked.validate({ ...book, title: 'Animal Farm' }, book)
+		const next = { ...book, title: 'Animal Farm' }
+		expect(Tracked.validate(next, book)).toEqual(next)
 		expect(calls).toEqual(['validate', 'validateUsingKnownGoodVersion'])
 	})
 
@@ -210,7 +214,8 @@ describe('extending and validating (RT)', () => {
 			},
 		})
 		const book = Plain.create({ title: '1984' })
-		Plain.validate({ ...book }, book)
+		const next = { ...book, title: 'Animal Farm' }
+		expect(Plain.validate(next, book)).toBe(next)
 		expect(calls).toEqual(['validate'])
 	})
 })

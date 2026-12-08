@@ -4,22 +4,33 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
-import { run } from './run.mjs'
+import { Budget, run } from './run.mjs'
+import { accept, regenerate } from './scores.mjs'
 import { plan } from './translation-state.mjs'
 
-// Stands in for `claude -p`: answers each phase from the input in the prompt, and fails the
-// generate phase if the workspace holds any translation, which is what keeps it blind.
+// Stands in for `claude -p`: answers each phase from the input in the prompt. It fails the
+// generate phase if the workspace holds any translation, and the back-translation phase if it
+// gets tools or any English, which is what keeps each of them blind.
 const FAKE_CLAUDE = `#!/usr/bin/env node
 const { existsSync } = require('node:fs')
 const args = process.argv.slice(2)
 const schema = JSON.parse(args[args.indexOf('--json-schema') + 1])
+// --bare leaves only Read of the tools asked for, so no agent could search the code.
+if (args.includes('--bare')) process.exit(5)
 let stdin = ''
 process.stdin.on('data', (d) => (stdin += d)).on('end', () => {
 	const input = JSON.parse(stdin.slice(stdin.indexOf('Input (JSON):') + 'Input (JSON):'.length))
 	const props = schema.properties
 	const each = (fn) => input.messages.flatMap((m) => Object.entries(m.locales).map(([locale, l]) => fn(m, locale, l)))
 	let output
-	if (props.notes) {
+	if (props.backTranslations) {
+		if (args[args.indexOf('--tools') + 1] !== '' || stdin.includes('"english"') || stdin.includes('"meaning"')) process.exit(4)
+		output = { backTranslations: each((m, locale, l) => ({ project: m.project, locale, key: m.key, english: 'back:' + l.text })) }
+	} else if (props.scores) {
+		output = { scores: each((m, locale, l) => locale === 'pl'
+			? { project: m.project, locale, key: m.key, score: 3, problem: 'Reads as a noun' }
+			: { project: m.project, locale, key: m.key, score: 9 }) }
+	} else if (props.notes) {
 		output = { notes: input.map(({ project, key }) => ({ project, key, role: 'action', meaning: 'Does a thing', callSites: ['src/actions.ts'] })) }
 	} else if (props.candidates) {
 		if (existsSync('assets/translations/es.json')) process.exit(3)
@@ -34,7 +45,7 @@ process.stdin.on('data', (d) => (stdin += d)).on('end', () => {
 	} else {
 		output = { entries: each((m, locale, l) => m.key === 'paste' && locale === 'pl'
 			? { project: m.project, locale, key: m.key, decision: 'revise', text: 'Wklej', confidence: 'high', reason: 'Imperative' }
-			: { project: m.project, locale, key: m.key, decision: 'accept', confidence: m.project === 'dotcom' && locale === 'pl' ? 'low' : 'high' }) }
+			: { project: m.project, locale, key: m.key, decision: 'accept', confidence: (m.project === 'dotcom' || m.key === 'copy') && locale === 'pl' ? 'low' : 'high' }) }
 	}
 	process.stdout.write(JSON.stringify({ is_error: false, total_cost_usd: 0.01, structured_output: output }))
 })
@@ -181,6 +192,19 @@ test('incremental runs skip unverified entries and take only missing and changed
 	process.env.CLAUDE_BIN = join(root, 'bin/claude')
 	t.after(() => delete process.env.CLAUDE_BIN)
 
+	const accepted = accept(root, [
+		scored('es', 'copy', 9, 'Copy', 'Copiar'),
+		scored('es', 'cut', 9, 'Cut', 'Cortar'),
+	])
+	assert.deepEqual(accepted, { accepted: 2, stale: 0 })
+	writeFileSync(
+		join(root, 'assets/translations/main.json'),
+		JSON.stringify({ copy: 'Copy selection', cut: 'Cut', paste: 'Paste' })
+	)
+	writeFileSync(
+		join(root, 'assets/translations/es.json'),
+		JSON.stringify({ copy: 'Copiar', cut: 'Recortar' })
+	)
 	const summary = await run(root, {
 		mode: 'incremental',
 		locales: ['es', 'pl'],
@@ -189,11 +213,153 @@ test('incremental runs skip unverified entries and take only missing and changed
 		log: () => {},
 		validate: () => ({}),
 	})
-	// es copy/cut, pl copy and dotcom es abc are unverified; the rest are missing.
-	assert.equal(summary.pending, 4)
+	assert.equal(summary.pending, 6)
+	const { entries } = JSON.parse(readFileSync(join(out, 'dispositions.json'), 'utf8'))
+	assert.deepEqual(
+		entries.map((e) => `${e.project}:${e.locale}:${e.key}`).sort(),
+		['dotcom:pl:abc', 'sdk:es:copy', 'sdk:es:cut', 'sdk:es:paste', 'sdk:pl:cut', 'sdk:pl:paste']
+	)
 	assert.deepEqual(JSON.parse(readFileSync(join(root, 'assets/translations/es.json'), 'utf8')), {
 		copy: 'Copiar',
-		cut: 'Cortar',
+		cut: 'Recortar',
 		paste: 'Paste-es',
 	})
+})
+
+test('score mode back-translates and scores unverified entries without changing anything', async (t) => {
+	const root = fixture(t)
+	const out = join(root, '..', `${root.split('/').pop()}-out`)
+	t.after(() => rmSync(out, { recursive: true, force: true }))
+	process.env.CLAUDE_BIN = join(root, 'bin/claude')
+	// CI has an API key, which used to switch on --bare.
+	process.env.ANTHROPIC_API_KEY = 'test'
+	t.after(() => {
+		delete process.env.CLAUDE_BIN
+		delete process.env.ANTHROPIC_API_KEY
+	})
+	mkdirSync(join(root, 'internal/i18n/context'), { recursive: true })
+	writeFileSync(
+		join(root, 'internal/i18n/context/sdk.json'),
+		JSON.stringify({ copy: { role: 'action', meaning: 'Copies the selection', callSites: ['src/actions.ts'] } })
+	)
+
+	const summary = await run(root, { mode: 'score', locales: ['es', 'pl'], budget: 1, out, log: () => {} })
+
+	const status = execFileSync('git', ['status', '--porcelain', '--', 'assets', 'apps', 'internal/i18n/translation-state.json'], {
+		cwd: root,
+		encoding: 'utf8',
+	})
+	assert.equal(status, '')
+	const scores = JSON.parse(readFileSync(join(out, 'scores.json'), 'utf8'))
+	assert.deepEqual(scores[0], {
+		project: 'sdk',
+		locale: 'pl',
+		key: 'copy',
+		score: 3,
+		problem: 'Reads as a noun',
+		english: 'Copy',
+		translation: 'Kopiuj',
+		backTranslation: 'back:Kopiuj',
+	})
+	assert.deepEqual(
+		{ pending: summary.pending, scored: summary.scored, unscored: summary.unscored, spent: summary.budget.spent, byLocale: summary.byLocale },
+		{
+			// es copy/cut, pl copy and dotcom es abc; missing entries have nothing to score.
+			pending: 4,
+			scored: 4,
+			unscored: 0,
+			spent: 0.02,
+			byLocale: {
+				pl: { scored: 1, median: 3, low: 1, middle: 0, high: 0 },
+				es: { scored: 3, median: 9, low: 0, middle: 0, high: 3 },
+			},
+		}
+	)
+	assert.match(readFileSync(join(out, 'summary.md'), 'utf8'), /sdk:pl:copy` 3: "Copy" → "Kopiuj"/)
+})
+
+test('parallel calls never reserve more than the budget, and wait for one to finish', async () => {
+	const budget = new Budget(1)
+	// Each spends everything it was allowed, the worst case for --max-budget-usd.
+	const call = async () => {
+		const amount = await budget.reserve(5)
+		if (!amount) return 0
+		await new Promise((r) => setTimeout(r, 5))
+		budget.settle(amount, 'score', amount)
+		return amount
+	}
+	await Promise.all([call(), call(), call(), call()])
+	assert.equal(budget.spent, 1)
+	assert.equal(budget.reserved, 0)
+
+	const cheap = new Budget(1)
+	const first = await cheap.reserve(5)
+	const second = cheap.reserve(5)
+	// The first call actually spent little, so the second gets what's left.
+	cheap.settle(first, 'score', 0.25)
+	assert.equal(await second, 0.75)
+})
+
+const scored = (locale, key, score, english, translation, extra = {}) => ({
+	project: 'sdk',
+	locale,
+	key,
+	score,
+	english,
+	translation,
+	backTranslation: english,
+	...extra,
+})
+
+test('accepting scores records unchanged high scorers and skips stale and lower ones', (t) => {
+	const root = fixture(t)
+	const result = accept(root, [
+		scored('es', 'copy', 9, 'Copy', 'Copiar'),
+		// Edited after it was scored, so the score no longer applies.
+		scored('es', 'cut', 9, 'Cut', 'Recortar'),
+		scored('pl', 'copy', 5, 'Copy', 'Kopiuj'),
+	])
+	assert.deepEqual(result, { accepted: 1, stale: 1 })
+	const reasons = Object.fromEntries(
+		plan(root, ['es', 'pl'], { includeCurrent: true }).entries.map((e) => [`${e.locale}:${e.key}`, e.reason])
+	)
+	assert.deepEqual(
+		{ esCopy: reasons['es:copy'], esCut: reasons['es:cut'], plCopy: reasons['pl:copy'] },
+		{ esCopy: 'current', esCut: 'unverified', plCopy: 'unverified' }
+	)
+})
+
+test('regenerating scores replaces low scorers without triage, even at low confidence', async (t) => {
+	const root = fixture(t)
+	const out = join(root, '..', `${root.split('/').pop()}-out`)
+	t.after(() => rmSync(out, { recursive: true, force: true }))
+	process.env.CLAUDE_BIN = join(root, 'bin/claude')
+	t.after(() => delete process.env.CLAUDE_BIN)
+
+	const summary = await regenerate(
+		root,
+		[
+			scored('es', 'cut', 2, 'Cut', 'Cortar', { problem: 'Reads as cutting material' }),
+			scored('pl', 'copy', 3, 'Copy', 'Kopiuj', { problem: 'Reads as a noun' }),
+			scored('es', 'copy', 9, 'Copy', 'Copiar'),
+		],
+		{ budget: 1, out, log: () => {}, validate: () => ({}) }
+	)
+
+	const read = (path) => JSON.parse(readFileSync(join(root, path), 'utf8'))
+	assert.deepEqual(read('assets/translations/es.json'), { copy: 'Copiar', cut: 'Cut-es' })
+	// The reviewer was unsure of the new text, but the old was judged wrong, so it's written.
+	assert.deepEqual(read('assets/translations/pl.json'), { copy: 'Copy-pl' })
+	const reasons = Object.fromEntries(
+		plan(root, ['es', 'pl'], { includeCurrent: true }).entries.map((e) => [`${e.locale}:${e.key}`, e.reason])
+	)
+	assert.deepEqual(
+		{ esCut: reasons['es:cut'], plCopy: reasons['pl:copy'], esCopy: reasons['es:copy'] },
+		{ esCut: 'current', plCopy: 'unverified', esCopy: 'unverified' }
+	)
+	assert.deepEqual(
+		{ pending: summary.pending, applied: summary.applied, writtenUnverified: summary.writtenUnverified, stale: summary.stale },
+		{ pending: 2, applied: 2, writtenUnverified: 1, stale: 0 }
+	)
+	assert.equal(summary.budget.byPhase.triage, undefined)
 })

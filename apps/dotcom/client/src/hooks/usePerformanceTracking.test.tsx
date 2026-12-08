@@ -179,5 +179,16 @@ describe('usePerformanceTracking', () => {
 				sample_interval_s: 300,
 			})
 		)
+		expect(trackEvent).toHaveBeenCalledTimes(1)
+		await act(async () => vi.advanceTimersByTimeAsync(300_000))
+		expect(trackEvent).toHaveBeenNthCalledWith(
+			2,
+			'rum',
+			expect.objectContaining({ type: 'memory', sample_reason: 'interval' })
+		)
+		const root = roots.pop()!
+		await act(async () => root.unmount())
+		await act(async () => vi.advanceTimersByTimeAsync(300_000))
+		expect(trackEvent).toHaveBeenCalledTimes(2)
 	})
 })

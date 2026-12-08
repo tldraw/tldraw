@@ -1,11 +1,19 @@
 import { getBatchKeyMetaEntry } from '@tldraw/dotcom-shared'
 import { applyObjectDiff, diffRecord } from '@tldraw/sync-core'
 import {
+	ArrowShapeArrowheadEndStyle,
 	Box,
 	createShapeId,
 	createTLStore,
 	createUserId,
 	defaultAddFontsFromNode,
+	DefaultColorStyle,
+	DefaultDashStyle,
+	DefaultFontStyle,
+	DefaultHorizontalAlignStyle,
+	DefaultSizeStyle,
+	DefaultTextAlignStyle,
+	DefaultVerticalAlignStyle,
 	defaultBindingUtils,
 	defaultShapeTools,
 	defaultShapeUtils,
@@ -13,6 +21,7 @@ import {
 	Editor,
 	InstancePresenceRecordType,
 	tipTapDefaultExtensions,
+	type TLArrowBinding,
 	type TLGeoShape,
 	type TLLineShape,
 	type TLMeasureTextOpts,
@@ -120,10 +129,13 @@ describe('batch keys', () => {
 		Object.hasOwn(tab.getDocumentSettings().meta, getBatchKeyMetaEntry(userId, batchKey))
 
 	it('records the key with the batch, and keeps it when the batch is undone', () => {
+		const before = editor.getCurrentPageShapeIds()
 		applyOps(editor, [{ op: 'add', kind: 'box', text: 'A', at: { x: 0, y: 0 } }], keyed)
 		expect(hasKey(editor, 'u1', 'k1')).toBe(true)
 
+		expect(editor.getCurrentPageShapeIds().size).toBe(before.size + 1)
 		editor.undo()
+		expect(editor.getCurrentPageShapeIds()).toEqual(before)
 		expect(hasKey(editor, 'u1', 'k1')).toBe(true)
 	})
 
@@ -308,18 +320,58 @@ describe('add, place, and label', () => {
 		const arrow = describeShapes(editor).find((s) => s.id === 'roof-arrow')!
 		expect(arrow.arrowEnds!.end).toEqual({ x: 250, y: 200 })
 		expect(rect('roof').x).toBeGreaterThan(250)
+		expect(editor.getBindingsFromShape(id('roof-arrow'), 'arrow').map((b) => b.toId)).toEqual([
+			id('roof'),
+		])
 	})
 
-	it('centres a fitting label inside an empty shape and omits the arrow', () => {
+	it('centres a fitting label inside an empty shape when no placement is asked for', () => {
 		seed([{ type: 'create_shape', id: 'region', geo: 'rectangle', x: 100, y: 100, w: 300, h: 160 }])
-		const result = applyOps(editor, [
-			{ op: 'label', target: 'region', text: 'North', arrow: true, id: 'north' },
-		])
+		const result = applyOps(editor, [{ op: 'label', target: 'region', text: 'North', id: 'north' }])
 		expect(result.errors).toEqual([])
 		expect(result.results[0].message).toMatch(/centred inside region.*without an arrow/)
 		expect(rect('north').center.x).toBeCloseTo(rect('region').center.x)
 		expect(rect('north').center.y).toBeCloseTo(rect('region').center.y)
 		expect(describeShapes(editor).some((s) => s.type === 'arrow')).toBe(false)
+	})
+
+	it('keeps an explicit side, gap and arrow on an empty shape instead of centring inside it', () => {
+		seed([{ type: 'create_shape', id: 'screen', geo: 'rectangle', x: 100, y: 100, w: 400, h: 300 }])
+		const result = applyOps(editor, [
+			{
+				op: 'label',
+				target: 'screen',
+				text: 'Main screen\nshows the feed',
+				side: 'below',
+				gap: 35,
+				arrow: true,
+				id: 'note',
+			},
+		])
+		expect(result.errors).toEqual([])
+		expect(result.results[0].message).toMatch(/with an arrow/)
+		expect(rect('note').y).toBeCloseTo(rect('screen').maxY + 35)
+		const arrow = describeShapes(editor).find((s) => s.id === 'note-arrow')!
+		expect(
+			editor
+				.getBindingsFromShape<TLArrowBinding>(id('note-arrow'), 'arrow')
+				.map((b) => [b.props.terminal, b.toId])
+				.sort()
+		).toEqual([
+			['end', id('screen')],
+			['start', id('note')],
+		])
+		expect(arrow.type).toBe('arrow')
+	})
+
+	it('draws the requested arrow to an empty shape instead of centring the label inside it', () => {
+		seed([{ type: 'create_shape', id: 'region', geo: 'rectangle', x: 100, y: 100, w: 300, h: 160 }])
+		const result = applyOps(editor, [
+			{ op: 'label', target: 'region', text: 'North', arrow: true, id: 'north' },
+		])
+		expect(result.errors).toEqual([])
+		expect(rect('north').collides(rect('region'))).toBe(false)
+		expect(describeShapes(editor).some((s) => s.id === 'north-arrow')).toBe(true)
 	})
 })
 
@@ -512,6 +564,134 @@ describe('rename, restyle, remove, untangle, resize', () => {
 		seedDiagram()
 		applyOps(editor, [{ op: 'restyle', targets: ['api'], like: 'db' }])
 		expect(editor.getShape<TLGeoShape>(id('api'))!.props.color).toBe('green')
+	})
+
+	it('sets font and text alignment on add, place, and restyle', () => {
+		const result = applyOps(editor, [
+			{ op: 'add', kind: 'box', id: 'tag', text: '!manifest', at: { x: 0, y: 0 }, font: 'mono' },
+			{
+				op: 'add',
+				kind: 'box',
+				id: 'group',
+				text: 'Tags',
+				at: { x: 0, y: 200 },
+				w: 400,
+				h: 300,
+				textAlign: 'start',
+				verticalAlign: 'start',
+			},
+			{ op: 'add', kind: 'label', id: 'caption', text: 'dev', at: { x: 0, y: 600 }, font: 'serif' },
+			{ op: 'add', kind: 'note', id: 'memo', text: 'todo', at: { x: 600, y: 0 }, textAlign: 'end' },
+			{ op: 'place', subject: 'caption', textAlign: 'end' },
+			{ op: 'restyle', targets: ['memo'], font: 'sans', verticalAlign: 'end' },
+		])
+		expect(result.errors).toEqual([])
+		const props = (s: string) => editor.getShape(id(s))!.props as Record<string, unknown>
+		expect(props('tag')).toMatchObject({ font: 'mono', align: 'middle', verticalAlign: 'middle' })
+		expect(props('group')).toMatchObject({ font: 'draw', align: 'start', verticalAlign: 'start' })
+		expect(props('caption')).toMatchObject({ font: 'serif', textAlign: 'end' })
+		expect(props('memo')).toMatchObject({ font: 'sans', align: 'end', verticalAlign: 'end' })
+	})
+
+	// Sticky styles set first, so an inherited value can't pass by matching the user's last pick.
+	it('a new shape beside one made earlier in the call takes its style, and restyle like copies it', () => {
+		editor.setStyleForNextShapes(DefaultColorStyle, 'red')
+		editor.setStyleForNextShapes(DefaultFontStyle, 'serif')
+		editor.setStyleForNextShapes(DefaultHorizontalAlignStyle, 'end')
+		editor.setStyleForNextShapes(DefaultVerticalAlignStyle, 'middle')
+		editor.setStyleForNextShapes(DefaultTextAlignStyle, 'middle')
+		const style = {
+			color: 'blue',
+			size: 'l',
+			fill: 'solid',
+			dash: 'dashed',
+			font: 'mono',
+			textAlign: 'start',
+			verticalAlign: 'end',
+		} as const
+		const { textAlign, ...rest } = style
+		const boxStyle = { ...rest, align: textAlign }
+		const result = applyOps(editor, [
+			{ op: 'add', kind: 'box', id: 'a', text: 'dev', at: { x: 0, y: 0 }, ...style },
+			{ op: 'add', kind: 'box', id: 'b', text: 'prod', relation: 'right_of', target: 'a' },
+			{ op: 'add', kind: 'box', id: 'c', text: 'test', at: { x: 0, y: 400 } },
+			{ op: 'restyle', targets: ['c'], like: 'a' },
+			{
+				op: 'add',
+				kind: 'box',
+				id: 'd',
+				text: 'qa',
+				relation: 'below',
+				target: 'a',
+				textAlign: 'end',
+			},
+			{
+				op: 'add',
+				kind: 'note',
+				id: 'n1',
+				text: 'one',
+				at: { x: 0, y: 800 },
+				color: 'green',
+				verticalAlign: 'start',
+			},
+			{ op: 'add', kind: 'note', id: 'n2', text: 'two', relation: 'right_of', target: 'n1' },
+			{ op: 'add', kind: 'label', id: 'l1', text: 'one', at: { x: 0, y: 1200 }, textAlign: 'end' },
+			{ op: 'add', kind: 'label', id: 'l2', text: 'two', relation: 'below', target: 'l1' },
+		])
+		expect(result.errors).toEqual([])
+		const props = (s: string) => editor.getShape(id(s))!.props as Record<string, unknown>
+		expect(props('b')).toMatchObject(boxStyle)
+		expect(props('c')).toMatchObject(boxStyle)
+		expect(props('d')).toMatchObject({ ...boxStyle, align: 'end' })
+		expect(props('n2')).toMatchObject({ color: 'green', align: 'middle', verticalAlign: 'start' })
+		expect(props('l2')).toMatchObject({ textAlign: 'end' })
+	})
+
+	// createShape fills omitted styles from the user's last-used ones, so these would follow the style panel.
+	it('gives new shapes tldraw defaults whatever styles the user last picked', () => {
+		editor.setStyleForNextShapes(DefaultColorStyle, 'red')
+		editor.setStyleForNextShapes(DefaultSizeStyle, 'xl')
+		editor.setStyleForNextShapes(DefaultDashStyle, 'dotted')
+		editor.setStyleForNextShapes(DefaultFontStyle, 'mono')
+		editor.setStyleForNextShapes(DefaultHorizontalAlignStyle, 'end')
+		editor.setStyleForNextShapes(DefaultVerticalAlignStyle, 'end')
+		editor.setStyleForNextShapes(DefaultTextAlignStyle, 'end')
+		editor.setStyleForNextShapes(ArrowShapeArrowheadEndStyle, 'none')
+		const result = applyOps(editor, [
+			{ op: 'add', kind: 'box', id: 'box', text: 'box', at: { x: 0, y: 0 } },
+			{ op: 'add', kind: 'note', id: 'memo', text: 'memo', at: { x: 400, y: 0 } },
+			{ op: 'add', kind: 'label', id: 'caption', text: 'caption', at: { x: 0, y: 400 } },
+			{ op: 'connect', id: 'link', from: 'box', to: 'memo' },
+		])
+		expect(result.errors).toEqual([])
+		const props = (s: string) => editor.getShape(id(s))!.props as Record<string, unknown>
+		expect(props('box')).toMatchObject({
+			color: 'black',
+			size: 'm',
+			dash: 'draw',
+			font: 'draw',
+			align: 'middle',
+			verticalAlign: 'middle',
+		})
+		expect(props('memo')).toMatchObject({
+			color: 'black',
+			size: 'm',
+			font: 'draw',
+			align: 'middle',
+			verticalAlign: 'middle',
+		})
+		expect(props('caption')).toMatchObject({
+			color: 'black',
+			size: 'm',
+			font: 'draw',
+			textAlign: 'start',
+		})
+		expect(props('link')).toMatchObject({
+			color: 'black',
+			size: 'm',
+			dash: 'draw',
+			arrowheadEnd: 'arrow',
+		})
 	})
 
 	// The editor skips a locked shape without a word, which would otherwise read as done.
@@ -824,6 +1004,7 @@ describe('batches', () => {
 				text: 'API v2',
 			},
 		])
+		const original = editor.getShape<TLGeoShape>(id('n1'))!.props.color
 		const result = applyOps(editor, [
 			// The update applies, then the ambiguous target throws.
 			{ op: 'place', subject: 'db', color: 'red', relation: 'below', target: { text: 'AP' } },
@@ -834,8 +1015,11 @@ describe('batches', () => {
 		expect(editor.getShape<TLGeoShape>(id('n1'))!.props.color).toBe('blue')
 		// The rolled-back half-edit must not come back through the undo stack either.
 		editor.undo()
+		expect(editor.getShape<TLGeoShape>(id('n1'))!.props.color).toBe(original)
 		editor.redo()
 		expect(editor.getShape<TLGeoShape>(id('db'))!.props.color).toBe('green')
+
+		expect(editor.getShape<TLGeoShape>(id('n1'))!.props.color).toBe('blue')
 	})
 
 	it('keeps { created } refs to the shapes this run made', () => {

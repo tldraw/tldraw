@@ -117,33 +117,10 @@ describe('getOgImage', () => {
 		expect(queue.send).toHaveBeenCalledTimes(1)
 	})
 
-	// A shared file gets no such repair, and the reason is that it does not need one: every persist
-	// that advances its document clock re-asks, so a lost ask is made good by the next edit. Rendering
-	// from here would be work whose result nobody comes back for — unfurl platforms resolve a card once
-	// and reuse it for every repost.
-	it('does not ask for a render when a shared file has no image yet', async () => {
-		vi.mocked(getSharedFileInfo).mockResolvedValue({
-			id: 'file-1',
-			shared: true,
-			sharedLinkType: 'view',
-			isDeleted: false,
-		} as any)
-		const queue = makeFakeQueue()
-		const env = makeEnv({
-			THUMBNAILS: makeFakeThumbnailsBucket(),
-			ROOMS: makeFakeRoomsBucket('room-etag-1'),
-			QUEUE: queue,
-		})
-
-		await getOgImage(makeRequest('f', 'file-1'), env)
-
-		expect(queue.send).not.toHaveBeenCalled()
-	})
-
 	// The redirect sits on a board's own permanent OG image URL, so nothing between here and the
 	// crawler may pin it: a shared cache holding this redirect would outlive the render it stands in
 	// for, and keep sending crawlers to the default long after the board has a picture.
-	it('redirects with a short client-only TTL', async () => {
+	it('redirects with public, max-age=60', async () => {
 		vi.mocked(getPublishedFileInfo).mockResolvedValue({
 			id: 'file-1',
 			published: true,
@@ -326,7 +303,7 @@ describe('getOgImage', () => {
 
 	// The route's whole gate: viewable (published, or shared via link) and an image exists. A shared
 	// file with no image yet passes the first and fails the second, so it gets the default.
-	it('serves a shared file that passes its gate but has no image yet', async () => {
+	it('redirects a shared board with no cached image without enqueueing a render', async () => {
 		vi.mocked(getSharedFileInfo).mockResolvedValue({
 			id: 'shared-file',
 			shared: true,
@@ -340,8 +317,8 @@ describe('getOgImage', () => {
 		})
 
 		const response = await getOgImage(makeRequest('f', 'shared-file'), env)
-
 		expect(response.status).toBe(302)
+		expect(response.headers.get('location')).toBe('https://www.tldraw.com/social-og.png')
 		expect(queue.send).not.toHaveBeenCalled()
 	})
 
@@ -416,23 +393,30 @@ describe('getOgImage', () => {
 		expect(queue.send).toHaveBeenCalledTimes(1)
 	})
 
-	it('sends private or unknown boards to the default tldraw OG image', async () => {
-		vi.mocked(getSharedFileInfo).mockResolvedValue({
-			id: 'private-file',
-			shared: false,
-			isDeleted: false,
-		})
-		const queue = makeFakeQueue()
+	it.each(['private', 'unknown'])(
+		'sends %s boards to the default tldraw OG image',
+		async (kind) => {
+			vi.mocked(getSharedFileInfo).mockResolvedValue(
+				kind === 'unknown'
+					? null
+					: {
+							id: 'private-file',
+							shared: false,
+							isDeleted: false,
+						}
+			)
+			const queue = makeFakeQueue()
 
-		const response = await getOgImage(
-			makeRequest('f', 'private-file'),
-			makeEnv({ ROOMS: makeFakeRoomsBucket(), QUEUE: queue })
-		)
+			const response = await getOgImage(
+				makeRequest('f', 'private-file'),
+				makeEnv({ ROOMS: makeFakeRoomsBucket(), QUEUE: queue })
+			)
 
-		expect(response.status).toBe(302)
-		expect(response.headers.get('location')).toBe('https://www.tldraw.com/social-og.png')
-		expect(queue.send).not.toHaveBeenCalled()
-	})
+			expect(response.status).toBe(302)
+			expect(response.headers.get('location')).toBe('https://www.tldraw.com/social-og.png')
+			expect(queue.send).not.toHaveBeenCalled()
+		}
+	)
 
 	// These datapoints carry no board identity at all — no index, no slug, no hash, no derived id.
 	// The dataset answers aggregate spend and failure questions, and a board that resolves must be

@@ -350,11 +350,13 @@ test('cascading deletes in beforeToShapeDelete are handled correctly', () => {
 })
 
 test('onBeforeCreate is called before the binding is created', () => {
+	expect.assertions(3)
 	mockOnBeforeCreate.mockImplementationOnce(() => {
 		expect(editor.getBindingsFromShape(ids.box1, 'test')).toHaveLength(0)
 	})
 	bindShapes(ids.box1, ids.box2)
 	expect(editor.getBindingsFromShape(ids.box1, 'test')).toHaveLength(1)
+	expect(mockOnBeforeCreate).toHaveBeenCalledTimes(1)
 })
 
 test('onAfterCreate is called after the binding is created', () => {

@@ -13,7 +13,7 @@ import type {
  * Which Mermaid diagram family produced this blueprint (used by default geo tables and mapper dispatch).
  * @public
  */
-export type MermaidDiagramKind = 'flowchart' | 'state' | 'sequence' | 'mindmap'
+export type MermaidDiagramKind = 'flowchart' | 'state' | 'sequence' | 'mindmap' | 'class'
 
 /**
  * Optional hook: return a custom render spec for this node, or `undefined` to use the package default mapper.
@@ -32,7 +32,7 @@ export type MermaidNodeRenderMapper = (input: {
 }) => MermaidBlueprintNodeRenderSpec | undefined
 
 /**
- * Instructions for creating one blueprint node on the canvas: geo variant or custom shape type + props.
+ * Instructions for creating one blueprint node on the canvas: geo variant, bare text, or custom shape type + props.
  * Merged with layout-derived props in {@link defaultCreateMermaidNodeFromBlueprint}.
  * @public
  */
@@ -41,6 +41,10 @@ export type MermaidBlueprintNodeRenderSpec =
 			/** Use tldraw’s built-in geo shape; `geo` selects the variant (rectangle, diamond, …). */
 			variant: 'geo'
 			geo: TLGeoShapeGeoStyle
+	  }
+	| {
+			/** Use tldraw's text shape: the label alone, with no outline, centred on the node's box. */
+			variant: 'text'
 	  }
 	| {
 			/** Use any shape type registered on the editor (including custom ShapeUtils). */
@@ -62,6 +66,27 @@ export interface DiagramMermaidBlueprint {
 	edges: MermaidBlueprintEdge[]
 	lines?: MermaidBlueprintLineNode[]
 	groups?: string[][]
+}
+
+/**
+ * One attribute or method line in a class box. Mermaid marks static members with `$` (drawn
+ * underlined) and abstract ones with `*` (drawn in italics).
+ * @public
+ */
+export interface MermaidClassMember {
+	text: string
+	classifier?: 'static' | 'abstract'
+}
+
+/**
+ * The contents of a UML class box: a header (annotations and name), then attributes, then methods.
+ * @public
+ */
+export interface MermaidClassBox {
+	annotations: string[]
+	name: string
+	attributes: MermaidClassMember[]
+	methods: MermaidClassMember[]
 }
 
 /**
@@ -93,6 +118,8 @@ export interface MermaidBlueprintNode {
 	 * participant box, would hide them.
 	 */
 	background?: boolean
+	/** A class diagram's class: the sections {@link MermaidClassShapeUtil} draws. */
+	classBox?: MermaidClassBox
 }
 
 /** @public */
@@ -100,9 +127,23 @@ export interface MermaidBlueprintEdge {
 	startNodeId: string
 	endNodeId: string
 	label?: string
+	/**
+	 * Text beside the arrow's start, such as a class diagram's multiplicity. Kept there when
+	 * {@link MermaidEndLabelBindingUtil} is registered, folded into `label` otherwise.
+	 */
+	startLabel?: string
+	/** Like `startLabel`, beside the arrow's end. */
+	endLabel?: string
 	bend: number
+	/**
+	 * Where the label sits along the arrow, from 0 to 1. Defaults to the middle.
+	 * @internal
+	 */
+	labelPosition?: number
 	arrowheadEnd?: TLArrowShapeArrowheadStyle
 	arrowheadStart?: TLArrowShapeArrowheadStyle
+	/** Fills closed arrowheads (triangles, diamonds). `none`, the default, leaves them hollow. */
+	fill?: TLDefaultFillStyle
 	dash?: TLDefaultDashStyle
 	size?: TLDefaultSizeStyle
 	color?: TLDefaultColorStyle

@@ -71,7 +71,7 @@ describe('defaultWelcomeSnapshot', () => {
 	// canvas content must sit near the origin and fit a typical editor viewport. Record x/y is a
 	// coarse proxy for shape bounds, but it catches a re-export from the wrong part of a canvas,
 	// which would present new users with an apparently empty file.
-	it('keeps content near the origin so the default camera shows it', () => {
+	it('keeps top-level shape coordinates near the origin', () => {
 		const records = snapshot.documents.map((d) => d.state)
 		const pageId = records.find((r) => r.typeName === 'page')!.id
 		const topLevelShapes = records.filter(

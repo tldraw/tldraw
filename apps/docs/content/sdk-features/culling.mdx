@@ -17,9 +17,7 @@ accuracy: 9
 notes: Example link path may need verification. Could add more contractions for voice.
 ---
 
-The culling system optimizes rendering performance by hiding shapes that are outside the viewport.
-
-Culled shapes stay in the DOM with `display: none`, so they cost nothing to render, and they stay in the store, so they can still be selected, hit-tested, and exported. The culling set is an incremental derivation that updates as the camera moves or shapes change. See [Performance](/sdk-features/performance) for how culling fits with the other rendering optimizations.
+Tldraw hides off-screen shapes with `display: none`. The browser skips layout and painting for those elements, but they stay mounted and can still run code. Their records stay in the store, so you can select, hit-test, and export them. See [Performance](/sdk-features/performance) for other rendering optimizations.
 
 ## Using the culling APIs
 
@@ -51,47 +49,59 @@ export default function CullingExample() {
 
 ## How it works
 
-The first layer queries the editor's spatial index for shapes whose page bounds intersect the viewport and marks everything else as not visible, skipping shapes whose util's `canCull` returns `false`. The second layer removes the selected shapes and the editing shape, so a user can scroll a shape partly or fully out of view while still seeing and interacting with it.
+The editor uses its spatial index to find shapes whose page bounds fall outside the viewport. It skips shapes whose `canCull` method returns `false`. Before hiding the remaining shapes, it takes selected shapes and the shape you're editing out of the set so their controls can keep rendering.
 
 ## Shape-level control
 
 A shape type opts out of culling by overriding [ShapeUtil#canCull](?). The default returns `true`. When your override returns `false`, the shape never enters the not-visible set, so it never gets `display: none`:
 
 ```tsx
-import { ShapeUtil, TLBaseShape, RecordProps, T, Rectangle2d } from 'tldraw'
+import { ShapeUtil, TLShape, RecordProps, T, Rectangle2d } from 'tldraw'
 
-type MyShape = TLBaseShape<'my-shape', { w: number; h: number; hasGlow: boolean }>
+declare module 'tldraw' {
+	export interface TLGlobalShapePropsMap {
+		'glow-box': { w: number; h: number; hasGlow: boolean }
+	}
+}
 
-class MyShapeUtil extends ShapeUtil<MyShape> {
-	static override type = 'my-shape' as const
-	static override props: RecordProps<MyShape> = {
+type GlowBox = TLShape<'glow-box'>
+
+class GlowBoxUtil extends ShapeUtil<GlowBox> {
+	static override type = 'glow-box' as const
+	static override props: RecordProps<GlowBox> = {
 		w: T.number,
 		h: T.number,
 		hasGlow: T.boolean,
 	}
 
-	getDefaultProps(): MyShape['props'] {
+	getDefaultProps(): GlowBox['props'] {
 		return { w: 100, h: 100, hasGlow: false }
 	}
 
-	getGeometry(shape: MyShape) {
+	getGeometry(shape: GlowBox) {
 		return new Rectangle2d({ width: shape.props.w, height: shape.props.h, isFilled: true })
 	}
 
-	override canCull(shape: MyShape): boolean {
-		// Shapes with glow effects shouldn't be culled because
-		// the glow might be visible even when the shape bounds aren't
-		if (shape.props.hasGlow) {
-			return false
-		}
-		return true
+	override canCull(shape: GlowBox): boolean {
+		// The glow can extend into the viewport even when the shape is off screen.
+		return !shape.props.hasGlow
 	}
 
-	component(shape: MyShape) {
-		return <div style={{ width: shape.props.w, height: shape.props.h }} />
+	component(shape: GlowBox) {
+		const { w, h, hasGlow } = shape.props
+		return (
+			<div
+				style={{
+					width: w,
+					height: h,
+					background: 'skyblue',
+					boxShadow: hasGlow ? '0 0 20px blue' : undefined,
+				}}
+			/>
+		)
 	}
 
-	getIndicatorPath(shape: MyShape) {
+	getIndicatorPath(shape: GlowBox) {
 		const path = new Path2D()
 		path.rect(0, 0, shape.props.w, shape.props.h)
 		return path
@@ -99,7 +109,9 @@ class MyShapeUtil extends ShapeUtil<MyShape> {
 }
 ```
 
-Shapes whose util overrides `canCull` are subscribed to individually inside the culling derivation, so a `canCull` that reads many props re-runs the derivation more often. Shapes using the default fast path don't pay this cost. Disable culling only for shapes that need it: visual effects that extend past the bounds, shapes that measure their DOM, or animations that should keep running off-screen. See [Performance](/sdk-features/performance#Disable-culling-only-when-necessary) for guidance.
+When you override `canCull`, the editor subscribes to each off-screen shape of that type. Any change to the shape can trigger a culling check, even if your override reads just one prop.
+
+Disable culling only for shapes that need it, such as shapes that measure their DOM or have visual effects that extend past their bounds. See [Performance](/sdk-features/performance#Disable-culling-only-when-necessary) for guidance.
 
 ## Related examples
 

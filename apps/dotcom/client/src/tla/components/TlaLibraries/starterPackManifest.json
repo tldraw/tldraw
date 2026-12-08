@@ -83,6 +83,34 @@
 					"light": "thumbnails/link-light.webp",
 					"dark": "thumbnails/link-dark.webp"
 				}
+			},
+			{
+				"id": "text-area",
+				"thumbnail": {
+					"light": "thumbnails/text-area-light.webp",
+					"dark": "thumbnails/text-area-dark.webp"
+				}
+			},
+			{
+				"id": "text-input",
+				"thumbnail": {
+					"light": "thumbnails/text-input-light.webp",
+					"dark": "thumbnails/text-input-dark.webp"
+				}
+			},
+			{
+				"id": "search-input",
+				"thumbnail": {
+					"light": "thumbnails/search-input-light.webp",
+					"dark": "thumbnails/search-input-dark.webp"
+				}
+			},
+			{
+				"id": "select",
+				"thumbnail": {
+					"light": "thumbnails/select-light.webp",
+					"dark": "thumbnails/select-dark.webp"
+				}
 			}
 		]
 	},
@@ -199,6 +227,34 @@
 					"light": "thumbnails/terminal-light.webp",
 					"dark": "thumbnails/terminal-dark.webp"
 				}
+			},
+			{
+				"id": "server",
+				"thumbnail": {
+					"light": "thumbnails/server-light.webp",
+					"dark": "thumbnails/server-dark.webp"
+				}
+			},
+			{
+				"id": "worker",
+				"thumbnail": {
+					"light": "thumbnails/worker-light.webp",
+					"dark": "thumbnails/worker-dark.webp"
+				}
+			},
+			{
+				"id": "function",
+				"thumbnail": {
+					"light": "thumbnails/function-light.webp",
+					"dark": "thumbnails/function-dark.webp"
+				}
+			},
+			{
+				"id": "service",
+				"thumbnail": {
+					"light": "thumbnails/service-light.webp",
+					"dark": "thumbnails/service-dark.webp"
+				}
 			}
 		]
 	},
@@ -312,6 +368,34 @@
 				"thumbnail": {
 					"light": "thumbnails/not-equals-light.webp",
 					"dark": "thumbnails/not-equals-dark.webp"
+				}
+			},
+			{
+				"id": "approximately",
+				"thumbnail": {
+					"light": "thumbnails/approximately-light.webp",
+					"dark": "thumbnails/approximately-dark.webp"
+				}
+			},
+			{
+				"id": "plus-minus",
+				"thumbnail": {
+					"light": "thumbnails/plus-minus-light.webp",
+					"dark": "thumbnails/plus-minus-dark.webp"
+				}
+			},
+			{
+				"id": "less-than",
+				"thumbnail": {
+					"light": "thumbnails/less-than-light.webp",
+					"dark": "thumbnails/less-than-dark.webp"
+				}
+			},
+			{
+				"id": "greater-than",
+				"thumbnail": {
+					"light": "thumbnails/greater-than-light.webp",
+					"dark": "thumbnails/greater-than-dark.webp"
 				}
 			}
 		]
@@ -439,6 +523,34 @@
 					"light": "thumbnails/round-table-light.webp",
 					"dark": "thumbnails/round-table-dark.webp"
 				}
+			},
+			{
+				"id": "desk",
+				"thumbnail": {
+					"light": "thumbnails/desk-light.webp",
+					"dark": "thumbnails/desk-dark.webp"
+				}
+			},
+			{
+				"id": "bathtub",
+				"thumbnail": {
+					"light": "thumbnails/bathtub-light.webp",
+					"dark": "thumbnails/bathtub-dark.webp"
+				}
+			},
+			{
+				"id": "toilet",
+				"thumbnail": {
+					"light": "thumbnails/toilet-light.webp",
+					"dark": "thumbnails/toilet-dark.webp"
+				}
+			},
+			{
+				"id": "vanity",
+				"thumbnail": {
+					"light": "thumbnails/vanity-light.webp",
+					"dark": "thumbnails/vanity-dark.webp"
+				}
 			}
 		]
 	},
@@ -563,6 +675,34 @@
 				"thumbnail": {
 					"light": "thumbnails/driver-light.webp",
 					"dark": "thumbnails/driver-dark.webp"
+				}
+			},
+			{
+				"id": "dog",
+				"thumbnail": {
+					"light": "thumbnails/dog-light.webp",
+					"dark": "thumbnails/dog-dark.webp"
+				}
+			},
+			{
+				"id": "happy-dog",
+				"thumbnail": {
+					"light": "thumbnails/happy-dog-light.webp",
+					"dark": "thumbnails/happy-dog-dark.webp"
+				}
+			},
+			{
+				"id": "builder-in-hi-vis",
+				"thumbnail": {
+					"light": "thumbnails/builder-in-hi-vis-light.webp",
+					"dark": "thumbnails/builder-in-hi-vis-dark.webp"
+				}
+			},
+			{
+				"id": "builder-in-stripes",
+				"thumbnail": {
+					"light": "thumbnails/builder-in-stripes-light.webp",
+					"dark": "thumbnails/builder-in-stripes-dark.webp"
 				}
 			}
 		]

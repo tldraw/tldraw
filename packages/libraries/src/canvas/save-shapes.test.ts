@@ -1,4 +1,5 @@
 import {
+	Box,
 	Editor,
 	createShapeId,
 	createTLStore,
@@ -8,7 +9,7 @@ import {
 	type TLShapeId,
 } from 'tldraw'
 import { InMemoryLibrarySource } from '../lib/InMemoryLibrarySource'
-import { saveShapesToLibrary } from './save-shapes'
+import { getThumbnailExport, saveShapesToLibrary } from './save-shapes'
 
 const frameId = createShapeId('frame')
 const childId = createShapeId('child')
@@ -68,6 +69,7 @@ async function save(shapeIds: TLShapeId[]) {
 	const source = new InMemoryLibrarySource()
 	const library = await source.createLibrary('Kit')
 	await saveShapesToLibrary(editor, source, library.id, shapeIds)
+	expect(exported.map((thumbnail) => thumbnail.darkMode)).toEqual([false, true])
 	return exported
 }
 
@@ -75,11 +77,13 @@ const viewBoxTop = (svg: SVGSVGElement) => Number(svg.getAttribute('viewBox')!.s
 
 it('renders a frame as the frame, border and name, not as a slide of its contents', async () => {
 	const thumbnails = await save([frameId])
-	expect(thumbnails.map((t) => t.darkMode)).toEqual([false, true])
 	for (const { svg } of thumbnails) {
 		// The name sits above the frame's top edge, at y 0.
 		expect(viewBoxTop(svg)).toBeLessThan(-10)
 		expect(svg.textContent).toMatch(/Login\scard/)
+		expect(
+			svg.querySelector('rect[width="320"][height="220"][stroke]:not([stroke="none"])')
+		).not.toBeNull()
 		expect(svg.querySelector('path')).not.toBeNull() // the child
 	}
 })
@@ -119,4 +123,18 @@ it('keeps a tiny item’s canvas to a size a browser can draw', async () => {
 	for (const { renderPixels } of await save([tinyBoxId])) {
 		expect(renderPixels).toBeLessThanOrEqual(4096)
 	}
+})
+
+it('leaves the zoom to the export for shapes with no size and no padding', () => {
+	const unpadded = new Editor({
+		shapeUtils: defaultShapeUtils,
+		bindingUtils: defaultBindingUtils,
+		tools: [],
+		store: createTLStore({ shapeUtils: defaultShapeUtils, bindingUtils: defaultBindingUtils }),
+		getContainer: () => document.body,
+		options: { defaultSvgPadding: 0 },
+	})
+	unpadded.getShapesPageBounds = () => new Box(0, 0, 0, 0)
+	expect(getThumbnailExport(unpadded, [boxId, bigBoxId]).pixelRatio).toBeUndefined()
+	unpadded.dispose()
 })

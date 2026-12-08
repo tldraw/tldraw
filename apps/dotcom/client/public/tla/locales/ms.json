@@ -84,7 +84,7 @@
     "translation": "Dicipta oleh saya"
   },
   "1a7222b4e5": {
-    "translation": "Beralih ke"
+    "translation": "Alih ke"
   },
   "1da2e8106b": {
     "translation": "Ralat yang tidak dijangka berlaku."
@@ -241,6 +241,9 @@
   },
   "4d1c8263ba": {
     "translation": "Muat semula"
+  },
+  "4ef134d6f6": {
+    "translation": "Tiada pustaka ruang kerja"
   },
   "5097d89907": {
     "translation": "Gambar rajah tidak disokong, sebaliknya akan menjana SVG"

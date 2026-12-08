@@ -8,6 +8,7 @@ import {
 	TLLibraryItemId,
 	TLLibraryItemRecord,
 } from '@tldraw/tlschema'
+import { IndexKey } from '@tldraw/utils'
 import { describe, expect, it } from 'vitest'
 import { collectAssetAssociationChanges } from './assetAssociation'
 import { fileSnapshotSchema, fileSyncSchema } from './fileSchema'
@@ -35,6 +36,7 @@ function boardWithLibrary() {
 		id: 'library-item:photo' as TLLibraryItemId,
 		typeName: 'library-item',
 		libraryId: library.id,
+		index: 'a1' as IndexKey,
 		thumbnail: asset.id,
 		createdAt: 1,
 		version: 1,

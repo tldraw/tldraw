@@ -1,4 +1,4 @@
-import { createClerkClient, SessionAuthObject, verifyToken } from '@clerk/backend'
+import { createClerkClient, SessionAuthObject, User, verifyToken } from '@clerk/backend'
 import { can } from '@tldraw/dotcom-shared'
 import { IRequest, StatusError } from 'itty-router'
 import { createPostgresConnectionPool } from '../../postgres'
@@ -409,18 +409,28 @@ export async function hasReadAccessToFile(
 	}
 }
 
+function isAdminUser(user: User) {
+	return (
+		!!user.primaryEmailAddress?.emailAddress.endsWith('@tldraw.com') &&
+		user.primaryEmailAddress?.verification?.status === 'verified'
+	)
+}
+
 export async function requireAdminAccess(env: Environment, auth: { userId: string } | null) {
 	if (!auth?.userId) {
 		throw new StatusError(403, 'Unauthorized')
 	}
 	const user = await getClerkClient(env).users.getUser(auth.userId)
-	if (
-		!user.primaryEmailAddress?.emailAddress.endsWith('@tldraw.com') ||
-		user.primaryEmailAddress?.verification?.status !== 'verified'
-	) {
+	if (!isAdminUser(user)) {
 		throw new StatusError(403, 'Unauthorized')
 	}
 	return user
+}
+
+/** The admin's verified email, or null when the user is not an admin. Throws if Clerk fails. */
+export async function getAdminEmail(env: Environment, userId: string): Promise<string | null> {
+	const user = await getClerkClient(env).users.getUser(userId)
+	return isAdminUser(user) ? user.primaryEmailAddress!.emailAddress : null
 }
 
 export async function requireAdminAccessToRequest(request: IRequest, env: Environment) {

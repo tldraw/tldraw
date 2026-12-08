@@ -46,18 +46,22 @@ describe('setCurrentPage', () => {
 		expect(editor.getPageStates().find((p) => p.pageId === page.id)).not.toBeUndefined()
 	})
 
-	it('squashes', () => {
+	it('squashes consecutive page changes into one undo', () => {
 		const page1Id = editor.getCurrentPageId()
 		const page2Id = PageRecordType.createId('page2')
 		editor.createPage({ name: 'New Page 2', id: page2Id })
-		editor.setCurrentPage(page1Id)
+		const page3Id = PageRecordType.createId('page3')
+		editor.createPage({ name: 'Third page', id: page3Id })
+		editor.markHistoryStoppingPoint('before navigation')
 		editor.setCurrentPage(page2Id)
-		editor.setCurrentPage(page2Id)
+		expect(editor.getCurrentPageId()).toBe(page2Id)
+		editor.setCurrentPage(page3Id)
+		expect(editor.getCurrentPageId()).toBe(page3Id)
 		editor.undo()
 		expect(editor.getCurrentPageId()).toBe(page1Id)
 	})
 
-	it('preserves the undo stack', () => {
+	it('page changes preserve redo', () => {
 		const boxId = createShapeId('geo')
 		const page2Id = PageRecordType.createId('page2')
 		editor.createPage({ name: 'New Page 2', id: page2Id })
@@ -77,14 +81,17 @@ describe('setCurrentPage', () => {
 	it('logs an error when trying to navigate to a page that does not exist', () => {
 		const initialPageId = editor.getCurrentPageId()
 		expect(editor.getCurrentPageId()).toBe(initialPageId)
-		console.error = vi.fn()
+		const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+		try {
+			expect(() => {
+				editor.setCurrentPage('page:does-not-exist' as TLPageId)
+			}).not.toThrow()
 
-		expect(() => {
-			editor.setCurrentPage('page:does-not-exist' as TLPageId)
-		}).not.toThrow()
-
-		expect(console.error).toHaveBeenCalled()
-		expect(editor.getCurrentPageId()).toBe(initialPageId)
+			expect(console.error).toHaveBeenCalled()
+			expect(editor.getCurrentPageId()).toBe(initialPageId)
+		} finally {
+			spy.mockRestore()
+		}
 	})
 
 	it('cancels any in-progress actions', () => {
@@ -105,22 +112,24 @@ describe('setCurrentPage', () => {
 		expect(editor.isIn('select.idle')).toBe(true)
 	})
 
-	it('applies camera constraints', () => {
-		const spy = vi.spyOn(editor, 'setCamera')
-
-		let currentPageId = editor.getCurrentPageId()
-		expect(currentPageId).toMatchInlineSnapshot(`"page:page"`)
-		spy.mockImplementation(() => {
-			currentPageId = editor.getCurrentPageId()
-			return editor
+	it('clamps the destination camera when switching pages', () => {
+		const page = PageRecordType.createId('page2')
+		editor.createPage({ id: page, name: 'Other' })
+		editor.setCurrentPage(page)
+		editor.setCamera({ x: 2000, y: 2000, z: 1 })
+		editor.setCurrentPage('page:page' as TLPageId)
+		editor.setCameraOptions({
+			constraints: {
+				bounds: { x: 0, y: 0, w: 1080, h: 720 },
+				padding: { x: 0, y: 0 },
+				origin: { x: 0.5, y: 0.5 },
+				initialZoom: 'default',
+				baseZoom: 'default',
+				behavior: 'fixed',
+			},
 		})
-
-		editor.createPage({ name: 'New Page 2', id: PageRecordType.createId('page2') })
-		expect(spy).toHaveBeenCalledTimes(0)
-		editor.setCurrentPage(PageRecordType.createId('page2'))
-		expect(spy).toHaveBeenCalledTimes(1)
-		expect(currentPageId).toMatchInlineSnapshot(`"page:page2"`)
-
-		expect(spy)
+		editor.setCurrentPage(page)
+		expect(editor.getCurrentPageId()).toBe(page)
+		expect(editor.getCamera()).toMatchObject({ x: 0, y: 0, z: 1 })
 	})
 })

@@ -124,8 +124,9 @@ describe('sliceSnapshotForRender', () => {
 			shapeIds: ['shape:from'],
 		})
 
-		expect(ids(sliced)).not.toContain('binding:2')
-		expect(ids(sliced)).not.toContain('shape:far')
+		expect(ids(sliced)).toEqual(
+			new Set(['document:document', 'page:a', 'shape:from', 'shape:to', 'binding:1'])
+		)
 	})
 
 	it('keeps the asset an image shape references', () => {
@@ -209,7 +210,8 @@ describe('sliceSnapshotForRender', () => {
 	it('leaves an already-dangling reference alone, since sending everything renders it the same', () => {
 		const records = [doc, page('page:a'), shape('shape:image', 'page:a', { assetId: 'asset:gone' })]
 
-		expect(sliceSnapshotForRender(records, { pageId: 'page:a' })).not.toBeNull()
+		const before = structuredClone(records)
+		expect(sliceSnapshotForRender(records, { pageId: 'page:a' })).toEqual(before)
 	})
 })
 
@@ -317,13 +319,12 @@ describe('sliceSnapshotForRender on a real board', () => {
 	it.each(pageIds)('slices %s to exactly its own shapes and the assets they use', (pageId) => {
 		const expected = new Set(getShapesOnPage(snapshot, pageId).map((s) => s.id))
 		expect(expected.size).toBeGreaterThan(0)
-		expectFaithfulSlice(records, sliceSnapshotForRender(records, { pageId }), expected)
-	})
-
-	it('drops the assets nothing on the page uses', () => {
-		const sliced = sliceSnapshotForRender(records, { pageId: 'page:p0' })!
-		const onPage = records.filter((r) => r.typeName === 'asset' && r.id.endsWith('_p0'))
-		expect(sliced.filter((r) => r.typeName === 'asset').length).toBeLessThan(onPage.length)
+		const sliced = sliceSnapshotForRender(records, { pageId })
+		expectFaithfulSlice(records, sliced, expected)
+		const available = records.filter(
+			(r) => r.typeName === 'asset' && r.id.endsWith('_' + pageId.slice(5))
+		)
+		expect(sliced!.filter((r) => r.typeName === 'asset').length).toBeLessThan(available.length)
 	})
 
 	it('slices every group on a page to the group and its contents', () => {
@@ -454,7 +455,7 @@ describe('sliceSnapshotForRender on a board from before arrow bindings', () => {
 		expect(fromSlice.filter((r) => r.typeName === 'binding')).toHaveLength(2)
 	})
 
-	it('sends the whole board for an arrow requested without the shapes it is bound to', () => {
+	it('signals fallback for a legacy arrow without its targets', () => {
 		// The terminals name box1 and box2 by id, so the closure check sees they are missing.
 		expect(
 			sliceSnapshotForRender(records, { pageId: 'page:a', shapeIds: ['shape:arrow'] })
@@ -498,15 +499,29 @@ describe('sliceSnapshotForRender performance', () => {
 			)
 		).toBeLessThan(250)
 		expect(sliced).not.toBeNull()
+
+		expect(cluster).toHaveLength(20)
+		for (const id of cluster) expect(ids(sliced)).toContain(id)
+		expect(sliced!.length).toBeLessThan(WELCOME.documents.length)
 	})
 
 	it('costs the route less than serializing the whole board did', () => {
 		// The route used to JSON-encode every record; now it slices first and encodes the slice.
 		const whole = Math.min(...[0, 1, 2].map(() => time(() => JSON.stringify(records))))
+		const expected = new Set(
+			getShapesOnPage(asSnapshot(records), 'page:p7').map((shape) => shape.id)
+		)
 		const sliced = Math.min(
-			...[0, 1, 2].map(() =>
-				time(() => JSON.stringify(sliceSnapshotForRender(records, { pageId: 'page:p7' })))
-			)
+			...[0, 1, 2].map(() => {
+				let encoded = ''
+				const elapsed = time(() => {
+					encoded = JSON.stringify(sliceSnapshotForRender(records, { pageId: 'page:p7' }))
+				})
+				const result = JSON.parse(encoded) as TLRecord[]
+				expect(result.length).toBeLessThan(WELCOME.documents.length)
+				expect(new Set(result.filter(isShape).map((shape) => shape.id))).toEqual(expected)
+				return elapsed
+			})
 		)
 		expect(sliced).toBeLessThan(whole)
 	})

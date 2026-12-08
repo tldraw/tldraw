@@ -17,9 +17,13 @@ accuracy: 10
 notes: ''
 ---
 
-The `tldraw` package includes a complete React-based UI: the menus, toolbars, panels, and dialogs that users interact with when creating and editing content. The UI is composed of named component slots that you can override or hide one at a time.
+The tldraw UI is made up of React components that you can replace or hide one at a time. For example, here's how to put your own `DocumentTitle` component in the top panel and hide the page menu.
 
-The UI connects to the editor through React hooks and context providers. Components update automatically when editor state changes, so you can replace individual parts of the interface without reimplementing the logic that connects UI actions to editor operations.
+```tsx
+<Tldraw components={{ TopPanel: DocumentTitle, PageMenu: null }} />
+```
+
+Use `overrides` to change the actions, tools, or translations that those components use.
 
 ## How it works
 
@@ -50,7 +54,7 @@ The actions and tools providers turn editor methods into UI actions with labels,
 
 ### Reactive UI updates
 
-UI components read editor state through hooks like [useEditor](?) and [useValue](?). These hooks use the editor's reactive signal system to re-render when relevant state changes. The style panel uses [useRelevantStyles](?) to decide which style controls to show for the current selection: select a different shape and the panel updates.
+[useEditor](?) gives you the editor instance. To re-render when a value changes, read it with [useValue](?) or inside a component wrapped in `track`. The style panel uses [useRelevantStyles](?) to decide which style controls to show for the current selection: select a different shape and the panel updates.
 
 ## Key components
 
@@ -58,7 +62,7 @@ UI components read editor state through hooks like [useEditor](?) and [useValue]
 
 The UI defines several component slots you can override or hide. The `Toolbar` holds the tool buttons. The `TopPanel` is an empty top-center slot with no default component; use it for your own UI like a document title or sync status. The `StylePanel` shows style controls for the selected shapes. The `MenuPanel` (top-left) groups the main menu, the page menu, and quick actions. The `NavigationPanel` (bottom-left) provides zoom controls and the minimap toggle. `HelperButtons` appear based on editor state, such as "Back to content" when the camera is far from shapes.
 
-Each slot is optional. Pass `null` to hide a component, or pass your own React component to replace the default. A few slots have no default: `TopPanel` and `HelpMenu` are `null` unless you provide a component (use [DefaultHelpMenu](?) to opt in to the built-in help menu), and `SharePanel` and `CursorChatBubble` only render when collaboration UI is enabled.
+Each slot is optional. Pass `null` to hide a component, or pass your own React component to replace the default. `TopPanel` and `HelpMenu` are `null` by default. Use [DefaultHelpMenu](?) to opt in to the built-in help menu. The default `SharePanel` and `CursorChatBubble` only render when collaboration UI is enabled.
 
 ### Slot props
 
@@ -68,6 +72,7 @@ The UI portion of the `components` prop is shaped by [TLUiComponents](?). Every 
 | ------------------------- | ----------------------------------------------------------------------------- |
 | `ContextMenu`             | [TLUiContextMenuProps](?)                                                     |
 | `ActionsMenu`             | [TLUiActionsMenuProps](?)                                                     |
+| `CommandPalette`          | [TLUiCommandPaletteProps](?)                                                  |
 | `HelpMenu`                | [TLUiHelpMenuProps](?)                                                        |
 | `ZoomMenu`                | [TLUiZoomMenuProps](?)                                                        |
 | `MainMenu`                | [TLUiMainMenuProps](?)                                                        |
@@ -116,7 +121,7 @@ Components access editor functionality through specialized hooks.
 
 ## Hiding the UI
 
-You can hide the default tldraw user interface entirely using the `hideUi` prop. This hides the visual UI only: keyboard shortcuts and clipboard handling keep working.
+Set `hideUi` to hide the default interface. Keyboard shortcuts and clipboard handling keep working, but the command palette, dialogs, toasts, and screen reader announcements are disabled.
 
 ```tsx
 import { Tldraw } from 'tldraw'
@@ -131,13 +136,7 @@ export default function App() {
 }
 ```
 
-With the UI hidden, you can still control the editor programmatically through [Editor](?) methods. Open the console and try:
-
-```ts
-editor.setCurrentTool('draw')
-```
-
-All of tldraw's user interface works by controlling the editor via its methods. If you hide the user interface, you can still use these same methods to control the editor. See the [custom user interface example](/examples/ui/custom-ui) for this in action.
+With the UI hidden, use [Editor](?) methods from `onMount` or your own components. For example, call `editor.setCurrentTool('draw')` to switch to the draw tool. See the [custom user interface example](/examples/ui/custom-ui).
 
 ## Extension points
 
@@ -146,21 +145,16 @@ All of tldraw's user interface works by controlling the editor via its methods. 
 Override individual components by passing them to the `components` prop:
 
 ```tsx
-import { Tldraw, useEditor, useTools } from 'tldraw'
+import { DefaultToolbar, Tldraw, ToolbarItem } from 'tldraw'
 import 'tldraw/tldraw.css'
 
 function CustomToolbar() {
-	const editor = useEditor()
-	const tools = useTools()
-
 	return (
-		<div className="my-toolbar">
-			{Object.values(tools).map((tool) => (
-				<button key={tool.id} onClick={() => editor.setCurrentTool(tool.id)}>
-					{tool.label}
-				</button>
-			))}
-		</div>
+		<DefaultToolbar>
+			<ToolbarItem tool="select" />
+			<ToolbarItem tool="draw" />
+			<ToolbarItem tool="eraser" />
+		</DefaultToolbar>
 	)
 }
 
@@ -177,7 +171,7 @@ export default function App() {
 }
 ```
 
-The `useTools` hook returns an object mapping tool IDs to [TLUiToolItem](?) objects. Each tool item contains metadata like `id`, `label`, `icon`, and `kbd` (keyboard shortcut).
+[ToolbarItem](?) highlights the active tool and uses [TldrawUiMenuToolItem](?) to look up the tool by its UI ID, translate its label, and call its `onSelect` handler. This matters for tools like rectangle and ellipse, which both activate the geo tool with different styles.
 
 ### Hiding components
 
@@ -214,7 +208,7 @@ actions['make-red'] = {
 }
 ```
 
-The palette only lists commands that can run right now, so a disabled action is left out until it's enabled.
+The palette hides disabled actions while you browse. When you search, disabled matches appear at the bottom of the results. You can't run them until they're enabled.
 
 To place commands, wrap the default:
 
@@ -234,7 +228,11 @@ function MyCommandPalette() {
 ;<Tldraw components={{ CommandPalette: MyCommandPalette }} />
 ```
 
-A command shows once, wherever it's placed first, so placing an action yourself takes it out of the catch-all at the end. `DefaultCommandPaletteContent` is made of exported groups, such as `CommandPaletteEditGroup` and `CommandPaletteViewGroup`, ending with `<CommandPaletteActionGroup />`, the catch-all. If you list the groups yourself, end with it too, or actions you don't place won't appear. The catch-all lists every available action with a label, custom ones included, so set `commandPalette: false` on internal or shortcut-only actions to leave them out. `CommandPaletteToolsGroup` lists one item per tool, after the editing commands and before preferences and help. Pass `CommandPalette: null` to turn the palette off.
+A command appears only in the first group that includes it. Put your groups before `DefaultCommandPaletteContent` to move commands out of the catch-all group.
+
+You can also build the list from individual groups, such as `CommandPaletteEditGroup`, `CommandPaletteViewGroup`, and `CommandPaletteToolsGroup`. Finish with `<CommandPaletteActionGroup />` to include any remaining available actions with labels. Set `commandPalette: false` on actions you want to leave out.
+
+Pass `CommandPalette: null` in `components` to turn off the palette.
 
 The palette opens just above the toolbar when it's horizontal, and in the lower middle of the editor otherwise. Pass `position="center"` or `position="top"` to `DefaultCommandPalette` to open it elsewhere. On touch devices it always opens near the top, clear of the on-screen keyboard:
 
@@ -248,7 +246,7 @@ function TopCommandPalette(props: TLUiCommandPaletteProps) {
 
 While the query is empty, the palette lists recent commands first. Pass `suggestions="none"` to leave them out.
 
-The palette doesn't block the canvas. While shapes are selected, a click on the canvas leaves it open, so you can work on the selection and then run commands on it. Any other click closes it: on the canvas with nothing selected, or on other UI such as menus and panels. The click goes through either way, and scrolling and zooming move the camera without closing it.
+You can select shapes, scroll, and zoom with the palette open. A canvas click keeps the palette open if you already had a selection or the click selects a shape. Otherwise, the palette closes. Clicking a menu or panel closes the palette and passes the click through.
 
 To build your own palette, render `CommandPaletteShell` from the `CommandPalette` slot. The slot is mounted only while the palette is open, and gets an `onClose` prop that closes it:
 
@@ -265,7 +263,13 @@ function MyCommandPalette({ onClose }: TLUiCommandPaletteProps) {
 `CommandPaletteShell` also works outside an editor, for example on a page that lists documents. There, your app owns the open state and the shortcut, and renders `<CommandPaletteShell onClose={...}>` with its own items while open. Render it inside `TldrawUiContextProvider` and a themed tldraw container (`.tl-container` with a theme class such as `tl-theme__light`) that is positioned, since the palette fills its nearest positioned ancestor. Focus goes back to whatever had it when the palette opened. `DefaultCommandPalette`, the `CommandPalette` slot, Cmd/Ctrl+K and the default groups still need an editor.
 
 ```tsx
-function DocumentPalette({ onClose }: { onClose(): void }) {
+function DocumentPalette({
+	documents,
+	onClose,
+}: {
+	documents: { id: string; name: string; url: string }[]
+	onClose(): void
+}) {
 	return (
 		<div className="tl-container tl-theme__light" style={{ position: 'fixed', inset: 0 }}>
 			<TldrawUiContextProvider>
@@ -275,7 +279,7 @@ function DocumentPalette({ onClose }: { onClose(): void }) {
 							key={doc.id}
 							id={doc.id}
 							label={doc.name}
-							onSelect={() => open(doc)}
+							onSelect={() => window.location.assign(doc.url)}
 						/>
 					))}
 				</CommandPaletteShell>
@@ -287,7 +291,7 @@ function DocumentPalette({ onClose }: { onClose(): void }) {
 
 For long or async lists, read the query with `useCommandPaletteQuery()` and render only your best matches. `getCommandPaletteMatchScore` matches the same items the palette does, but the palette adds its own tiebreaks to the order, so rely only on 0 meaning no match and a higher score meaning a better one.
 
-A few components shape how items appear in the palette. Outside it they render their children unchanged, so a group can be shared with other menus.
+You can share a group with other menus. Outside the palette, `CommandPalettePinned` and `CommandPaletteOnDemand` render their children unchanged, and `CommandPalettePromptItem` renders nothing.
 
 - `CommandPalettePinned` lists the items inside first, above recent commands, while browsing.
 - `CommandPaletteOnDemand` keeps the submenu inside as one row you open, even with a single item, and keeps its items out of top-level search results.
@@ -295,23 +299,32 @@ A few components shape how items appear in the palette. Outside it they render t
 - `CommandPalettePromptItem` asks for text before running, such as a name. Its `onSubmit` gets the trimmed text, and `initialValue` fills the input with the current value, selected.
 
 ```tsx
-<CommandPalettePinned>
-	<CommandPaletteOnDemand>
-		<TldrawUiMenuSubmenu id="inbox" label="Inbox">
-			{messages.map((message) => (
-				<TldrawUiMenuItem key={message.id} id={message.id} label={message.title} onSelect={open} />
-			))}
-		</TldrawUiMenuSubmenu>
-	</CommandPaletteOnDemand>
-</CommandPalettePinned>
+<>
+	<CommandPalettePinned>
+		<CommandPaletteOnDemand>
+			<TldrawUiMenuSubmenu id="inbox" label="Inbox">
+				{messages.map((message) => (
+					<TldrawUiMenuItem
+						key={message.id}
+						id={message.id}
+						label={message.title}
+						onSelect={() => openMessage(message)}
+					/>
+				))}
+			</TldrawUiMenuSubmenu>
+		</CommandPaletteOnDemand>
+	</CommandPalettePinned>
 
-<CommandPalettePromptItem
-	id="rename-board"
-	label="Rename board"
-	placeholder="Board name"
-	initialValue={board.name}
-	onSubmit={(name) => name && renameBoard(name)}
-/>
+	<CommandPalettePromptItem
+		id="rename-board"
+		label="Rename board"
+		placeholder="Board name"
+		initialValue={board.name}
+		onSubmit={(name) => {
+			if (name) renameBoard(name)
+		}}
+	/>
+</>
 ```
 
 ## Overrides
@@ -378,7 +391,7 @@ const myOverrides: TLUiOverrides = {
 }
 ```
 
-The `tools` object is a map of [TLUiToolItem](?)s, keyed by their `id`. See the [add tool to toolbar example](/examples/ui/add-tool-to-toolbar) for a complete implementation.
+The `tools` object maps tool IDs to [TLUiToolItem](?)s. For `editor.setCurrentTool('card')` to work, you also need to register the card tool with the `tools` prop on `<Tldraw>`. See the [add tool to toolbar example](/examples/ui/add-tool-to-toolbar) for a complete implementation.
 
 ### Translations
 
@@ -424,7 +437,7 @@ Note that `onUiEvent` only fires for UI interactions. Calling [Editor#alignShape
 ## Related articles
 
 - [UI primitives](/sdk-features/ui-primitives) - Use tldraw's button, menu, dialog, and other UI components in your custom interfaces
-- [Overlay utils](/sdk-features/overlay-utils) - Customize canvas overlays like brushes, indicators, snaps, scribbles, and collaborator cursors
+- [Overlay utils](/sdk-features/overlay-utils) - Customize canvas overlays like brushes, indicators, snaps, scribbles, and collaborator selections
 - [Internationalization](/sdk-features/internationalization) - Customize translations and add new languages
 - [Tools](/sdk-features/tools) - Learn how tools work and create your own
 

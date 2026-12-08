@@ -40,7 +40,7 @@ describe('toCardProps', () => {
 	it('falls back to the unknown author when the id does not resolve', () => {
 		const card = toCardProps(comment({ authorId: 'user:gone' }), context, {}, resolveName)
 		expect(card.you).toBe(false)
-		expect(card.author).not.toBe(AUTHOR)
+		expect(card.author).toEqual({ name: 'Someone' })
 	})
 
 	it('leaves the byline and avatar to the card when no slots are set', () => {
@@ -77,8 +77,14 @@ describe('toCardProps', () => {
 		const Avatar = () => null
 		const CommentByline = () => null
 		const card = toCardProps(comment(), context, { Avatar, CommentByline }, resolveName)
-		const byline = card.byline as ReactElement<Record<string, unknown>>
+		const byline = card.byline as ReactElement<{
+			renderAvatar: NonNullable<typeof card.renderAvatar>
+		}>
 		expect(byline.props.renderAvatar).toBe(card.renderAvatar)
+		expect(byline.props.renderAvatar).toBeTypeOf('function')
+		const avatar = byline.props.renderAvatar(AUTHOR) as ReactElement
+		expect(avatar.type).toBe(Avatar)
+		expect(avatar.props).toEqual({ author: AUTHOR, authorId: 'user:1' })
 	})
 })
 
@@ -98,7 +104,7 @@ describe('absoluteThreadLink', () => {
 		expect(absoluteThreadLink(href, BASE)).toBe(href)
 	})
 
-	it('resolves a path-relative href', () => {
+	it('preserves the base path for a query-only href', () => {
 		expect(absoluteThreadLink('?comment=comment-thread%3A1', BASE)).toBe(
 			'https://example.com/f/abc123?comment=comment-thread%3A1'
 		)

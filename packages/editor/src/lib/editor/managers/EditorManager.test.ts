@@ -52,9 +52,12 @@ describe('EditorManager', () => {
 		expect(manager.cancelRaf).toHaveBeenCalled()
 	})
 
-	it('dispose is safe to call twice', () => {
+	it('runs each cleanup only once across two disposals', () => {
+		manager.startRaf()
 		manager.dispose()
-		expect(() => manager.dispose()).not.toThrow()
+		manager.dispose()
+		expect(manager.cancelRaf).toHaveBeenCalledTimes(1)
+		expect(off).toHaveBeenCalledTimes(1)
 	})
 
 	it('unregister runs the disposable now and drops it from dispose', () => {

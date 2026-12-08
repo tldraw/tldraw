@@ -100,12 +100,22 @@ describe('Group2d.getVertices', () => {
 	})
 
 	it('excludes labels by default but keeps internal geometry', () => {
-		const g = new Group2d({ children: [rectA(), label(), internal()] })
-		expect(g.vertices.length).toBe(8)
-		expect(g.getVertices(Geometry2dFilters.EXCLUDE_LABELS).length).toBe(8)
-		expect(g.getVertices(Geometry2dFilters.INCLUDE_ALL).length).toBe(12)
-		expect(g.getVertices(Geometry2dFilters.EXCLUDE_INTERNAL).length).toBe(8)
-		expect(g.getVertices(Geometry2dFilters.EXCLUDE_NON_STANDARD).length).toBe(4)
+		const a = rectA(),
+			text = label(),
+			detail = internal()
+		const g = new Group2d({ children: [a, text, detail] })
+		expect(g.vertices).toEqual([...a.vertices, ...detail.vertices])
+		expect(g.getVertices(Geometry2dFilters.EXCLUDE_LABELS)).toEqual(g.vertices)
+		expect(g.getVertices(Geometry2dFilters.INCLUDE_ALL)).toEqual([
+			...a.vertices,
+			...text.vertices,
+			...detail.vertices,
+		])
+		expect(g.getVertices(Geometry2dFilters.EXCLUDE_INTERNAL)).toEqual([
+			...a.vertices,
+			...text.vertices,
+		])
+		expect(g.getVertices(Geometry2dFilters.EXCLUDE_NON_STANDARD)).toEqual(a.vertices)
 	})
 
 	it('returns nothing when the group itself is excluded by the filter', () => {
@@ -117,7 +127,7 @@ describe('Group2d.getVertices', () => {
 	it('ignores ignored children', () => {
 		const ignored = new Rectangle2d({ x: 500, width: 10, height: 10, isFilled: true, ignore: true })
 		const g = new Group2d({ children: [rectA(), ignored] })
-		expect(g.getVertices(Geometry2dFilters.INCLUDE_ALL).length).toBe(4)
+		expect(g.getVertices(Geometry2dFilters.INCLUDE_ALL)).toEqual(rectA().vertices)
 	})
 })
 
@@ -245,8 +255,12 @@ describe('Group2d.intersectLineSegment', () => {
 		const g = groupWithLabel()
 		const A = new Vec(-10, 10)
 		const B = new Vec(400, 10)
-		expect(g.intersectLineSegment(A, B).length).toBe(6)
-		expect(g.intersectLineSegment(A, B, Geometry2dFilters.EXCLUDE_LABELS).length).toBe(4)
+		expect(sortByX(g.intersectLineSegment(A, B)).map((p) => p.x)).toEqual([
+			0, 100, 200, 250, 300, 320,
+		])
+		expect(
+			sortByX(g.intersectLineSegment(A, B, Geometry2dFilters.EXCLUDE_LABELS)).map((p) => p.x)
+		).toEqual([0, 100, 200, 250])
 	})
 
 	it('returns an empty array when nothing is hit', () => {
@@ -255,12 +269,17 @@ describe('Group2d.intersectLineSegment', () => {
 })
 
 describe('Group2d.intersectCircle', () => {
-	it('collects the intersections from every child', () => {
-		const hits = group().intersectCircle(new Vec(0, 25), 10)
-		expect(sortByX(hits)).toEqual([
-			{ x: 0, y: 15 },
-			{ x: 0, y: 35 },
-		])
+	it('collects both crossings on each facing edge', () => {
+		const hits = group().intersectCircle(new Vec(150, 25), 52)
+		const offset = Math.sqrt(52 ** 2 - 50 ** 2)
+		expect(sortByX(hits)).toEqual(
+			sortByX([
+				{ x: 100, y: 25 - offset },
+				{ x: 100, y: 25 + offset },
+				{ x: 200, y: 25 - offset },
+				{ x: 200, y: 25 + offset },
+			])
+		)
 	})
 
 	it('respects the filters', () => {
@@ -271,20 +290,24 @@ describe('Group2d.intersectCircle', () => {
 })
 
 describe('Group2d.intersectPolygon and intersectPolyline', () => {
-	const polygon = [new Vec(50, -10), new Vec(110, -10), new Vec(110, 60), new Vec(50, 60)]
+	const polygon = [new Vec(50, -10), new Vec(225, -10), new Vec(225, 60), new Vec(50, 60)]
 
 	it('collects polygon intersections from every child', () => {
 		expect(sortByX(group().intersectPolygon(polygon))).toEqual([
 			{ x: 50, y: 0 },
 			{ x: 50, y: 50 },
+			{ x: 225, y: 0 },
+			{ x: 225, y: 50 },
 		])
 	})
 
 	it('collects polyline intersections from every child', () => {
-		const polyline = [new Vec(50, -10), new Vec(50, 60)]
+		const polyline = [new Vec(-10, 25), new Vec(300, 25)]
 		expect(sortByX(group().intersectPolyline(polyline))).toEqual([
-			{ x: 50, y: 0 },
-			{ x: 50, y: 50 },
+			{ x: 0, y: 25 },
+			{ x: 100, y: 25 },
+			{ x: 200, y: 25 },
+			{ x: 250, y: 25 },
 		])
 	})
 

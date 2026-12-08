@@ -3,18 +3,14 @@ import {
 	TldrawUiDropdownMenuGroup,
 	TldrawUiMenuGroup,
 	TldrawUiMenuSubmenu,
-	useEditor,
 	useTranslation,
-	useValue,
 	type TLLibraryId,
 } from 'tldraw'
 import type { LibrarySource } from '../lib/LibrarySource'
 import { InContextMenu, MenuItem, MenuTargetItems } from '../ui/menu-items'
 import { useLibrariesEnabled } from './license'
-import { getLibraryMenuTargets } from './menu-targets'
-import { canCreateNewLibrary } from './new-library'
 import type { PrepareItemContent } from './save-shapes'
-import { useSaveSelectionToLibrary } from './use-save-selection-to-library'
+import { useAddSelectionToLibrary } from './use-add-selection-to-library'
 
 const messages = defineMessages({
 	addToLibrary: { id: 'libraries.add-to-library', defaultMessage: 'Add to library' },
@@ -35,25 +31,14 @@ export interface AddToLibraryMenuItemProps {
  * @public @react
  */
 export function AddToLibraryMenuItem({ source, prepareItemContent }: AddToLibraryMenuItemProps) {
-	const editor = useEditor()
 	const msg = useTranslation()
 	const librariesEnabled = useLibrariesEnabled()
-	const hasSelection = useValue('has selection', () => editor.getSelectedShapeIds().length > 0, [
-		editor,
-	])
-	const targets = useValue(
-		'add to library targets',
-		() =>
-			getLibraryMenuTargets(
-				source,
-				source.getLibraries().filter((library) => source.can('addItem', library.id))
-			),
-		[source]
+	const { canAdd, targets, canCreate, saveSelection, saveToNewLibrary } = useAddSelectionToLibrary(
+		source,
+		prepareItemContent
 	)
-	const canCreate = useValue('can create library', () => canCreateNewLibrary(source), [source])
-	const { saveSelection, saveToNewLibrary } = useSaveSelectionToLibrary(source, prepareItemContent)
 
-	if (!librariesEnabled || !hasSelection || (targets.length === 0 && !canCreate)) return null
+	if (!librariesEnabled || !canAdd) return null
 
 	return (
 		<TldrawUiMenuGroup id="libraries">

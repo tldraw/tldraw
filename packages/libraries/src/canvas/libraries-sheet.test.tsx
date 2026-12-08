@@ -218,6 +218,23 @@ it('opens a library’s menu on a long press on its header', async () => {
 	expect(toggle.getAttribute('aria-expanded')).toBe('true')
 })
 
+it('accepts a later synthetic click after a long press with a noncancelable touchend', async () => {
+	const { editor } = await renderPanel({ forceMobile: true })
+	const toggle = await vi.waitFor(() => {
+		const el = document.querySelector<HTMLButtonElement>('.tlui-libraries-panel__toggle')
+		expect(el).not.toBeNull()
+		return el!
+	})
+	touch('pointerdown', toggle)
+	await wait(600)
+	expect(editor.menus.isMenuOpen(`libraries-library-menu-${shapes.id}`)).toBe(true)
+	touch('pointerup', toggle)
+	act(() => void toggle.dispatchEvent(new Event('touchend', { bubbles: true, cancelable: false })))
+	await wait(10)
+	act(() => toggle.click())
+	expect(toggle.getAttribute('aria-expanded')).toBe('false')
+})
+
 it('offers moving an item to another library, but not moving a library', async () => {
 	const { editor, box } = await renderPanel({ forceMobile: true, twoLibraries: true })
 	await vi.waitFor(() => expect(tile()).toBeDefined())
@@ -359,24 +376,36 @@ const sheetName = () =>
 	document.getElementById(sheet()!.getAttribute('aria-labelledby')!)!.textContent
 const backButton = () => sheet()!.querySelector<HTMLButtonElement>('.tlui-libraries-browse__back')!
 
+const menuTrigger = () =>
+	document.querySelector<HTMLButtonElement>(
+		'.tlui-libraries-panel__header [aria-label="Library options"]'
+	)
+
 async function openBrowse() {
-	const addMore = await vi.waitFor(() => {
-		const el = document.querySelector<HTMLButtonElement>('button.tlui-libraries-panel__browse-more')
-		expect(el).not.toBeNull()
-		return el!
+	const trigger = await vi.waitFor(() => {
+		expect(menuTrigger()).not.toBeNull()
+		return menuTrigger()!
 	})
-	act(() => addMore.click())
-	await vi.waitFor(() => expect(browse()).not.toBeNull())
+	act(() => {
+		trigger.dispatchEvent(
+			new MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 })
+		)
+	})
+	const add = await vi.waitFor(() => {
+		const item = [
+			...document.querySelectorAll<HTMLButtonElement>('.tlui-libraries-menu__item'),
+		].find((el) => el.textContent === 'Add library')
+		expect(item).toBeDefined()
+		return item!
+	})
+	act(() => add.click())
+	await vi.waitFor(() => expect(document.querySelector('.tlui-libraries-browse')).not.toBeNull())
 }
 
 it('opens Browse in a centred dialog on a wider screen', async () => {
 	await renderPanel({ forceMobile: false, browsable: true })
-	act(() =>
-		document.querySelector<HTMLButtonElement>('button.tlui-libraries-panel__browse-more')!.click()
-	)
-	await vi.waitFor(() =>
-		expect(document.querySelector('.tlui-dialog__content .tlui-libraries-browse')).not.toBeNull()
-	)
+	await openBrowse()
+	expect(document.querySelector('.tlui-dialog__content .tlui-libraries-browse')).not.toBeNull()
 	expect(document.querySelector('[data-testid="dialog.close"]')).not.toBeNull()
 })
 
@@ -391,16 +420,14 @@ it('shows Browse in place of the libraries on a phone, with Back in place of a �
 	expect(document.activeElement).toBe(backButton())
 })
 
-it('goes back from Browse to the libraries, focusing Add more libraries', async () => {
+it("goes back from Browse to the libraries, focusing the header's menu", async () => {
 	const { editor } = await renderPanel({ forceMobile: true, browsable: true })
 	await openBrowse()
 	act(() => backButton().click())
 	await vi.waitFor(() => expect(browse()).toBeNull())
 	expect(sheetName()).toBe('Libraries')
 	expect(librariesPanelOpen.get(editor)).toBe(true)
-	expect(document.activeElement).toBe(
-		document.querySelector('button.tlui-libraries-panel__browse-more')
-	)
+	expect(document.activeElement).toBe(menuTrigger())
 })
 
 it('goes back from Browse on a tap whose click iOS drops at the screen’s edge', async () => {
@@ -439,7 +466,7 @@ it('opens a library from Browse one level deeper, with its own Back to Browse', 
 	await renderPanel({ forceMobile: true, browsable: true })
 	await openBrowse()
 	act(() => sheet()!.querySelector<HTMLButtonElement>('.tlui-libraries-browse__view')!.click())
-	await vi.waitFor(() => expect(sheetName()).toBe('Shapes'))
+	await vi.waitFor(() => expect(sheetName()).toBe('Icons'))
 	expect(document.activeElement).toBe(backButton())
 	act(() => backButton().click())
 	await vi.waitFor(() => expect(sheetName()).toBe('Browse libraries'))
@@ -464,9 +491,16 @@ it('closes the whole sheet from Browse on Escape', async () => {
 
 it('has a close button for screen readers', async () => {
 	const { editor } = await renderPanel({ forceMobile: true })
-	const close = [...sheet()!.querySelectorAll('button')].find(
-		(button) => button.textContent === 'Close libraries'
+	const close = [
+		...sheet()!.querySelectorAll<HTMLButtonElement>('button:not([role]), button[role="button"]'),
+	].find(
+		(button) => (button.getAttribute('aria-label') ?? button.textContent) === 'Close libraries'
 	)!
+	expect(close.closest('[hidden], [inert], [aria-hidden="true"]')).toBeNull()
+	expect(getComputedStyle(close).visibility).toBe('visible')
+	for (let el: Element | null = close; el; el = el.parentElement) {
+		expect(getComputedStyle(el).display).not.toBe('none')
+	}
 	act(() => close.click())
 	expect(librariesPanelOpen.get(editor)).toBe(false)
 })
@@ -484,4 +518,51 @@ it('closes on one tap on the scrim after a tap inside it', async () => {
 	touch('pointerup', scrim)
 	touch('click', scrim)
 	expect(librariesPanelOpen.get(editor)).toBe(false)
+})
+
+it('closes an empty search on Escape before the sheet', async () => {
+	const { editor } = await renderPanel({ forceMobile: true })
+	act(() =>
+		document.querySelector<HTMLButtonElement>('.tlui-libraries-panel__search-button')!.click()
+	)
+	const input = await vi.waitFor(() => {
+		const el = document.querySelector<HTMLInputElement>('.tlui-libraries-search input')
+		expect(el).not.toBeNull()
+		return el!
+	})
+	await vi.waitFor(() => expect(document.activeElement).toBe(input))
+	const escape = () =>
+		act(() => {
+			document.activeElement!.dispatchEvent(
+				new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+			)
+		})
+	escape()
+	expect(librariesPanelOpen.get(editor)).toBe(true)
+	await vi.waitFor(() =>
+		expect(document.activeElement).toBe(
+			document.querySelector('.tlui-libraries-panel__search-button')
+		)
+	)
+	escape()
+	expect(librariesPanelOpen.get(editor)).toBe(false)
+})
+
+it('shows the scrim again when the handle is grabbed while the sheet is closing', async () => {
+	// With a height to close from: jsdom's is 0, which closes at once.
+	const ios = mockIosWindow(714)
+	try {
+		const { editor } = await renderPanel({ forceMobile: true })
+		editor.user.updateUserPreferences({ animationSpeed: 1 })
+		const scrim = document.querySelector<HTMLElement>('.tlui-libraries-sheet__overlay')!
+		act(() => {
+			sheet()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+		})
+		expect(scrim.hasAttribute('data-closing')).toBe(true)
+		touch('pointerdown', document.querySelector('button[aria-label="Resize libraries"]')!)
+		expect(scrim.hasAttribute('data-closing')).toBe(false)
+		expect(librariesPanelOpen.get(editor)).toBe(true)
+	} finally {
+		ios.restore()
+	}
 })

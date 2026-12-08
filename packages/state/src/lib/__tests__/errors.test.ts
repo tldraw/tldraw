@@ -165,7 +165,7 @@ describe('computed signals that throw (CE)', () => {
 		expect(b.getDiffSince(errorEpoch + 1)).toEqual([1])
 	})
 
-	it('[CE5] haveParentsChanged will not throw if one of the parents is throwing', () => {
+	it('[CE5] a failed effect still records its parent epochs', () => {
 		const a = atom('', 1)
 		const scheduler = new EffectScheduler('', () => {
 			a.get()
@@ -183,6 +183,25 @@ describe('computed signals that throw (CE)', () => {
 		// haveParentsChanged should still be false because it already
 		// executed the effect and it errored
 		expect(haveParentsChanged(scheduler)).toBe(false)
+	})
+
+	it('[CE5] haveParentsChanged can inspect a computed parent that throws', () => {
+		const a = atom('', 1)
+		const parent = computed('', () => {
+			throw new Error('failed at ' + a.get())
+		})
+		const scheduler = new EffectScheduler('', () => parent.get())
+		scheduler.attach()
+		try {
+			expect(() => scheduler.execute()).toThrow('failed at 1')
+			expect(scheduler.parents).toContain(parent)
+			expect(haveParentsChanged(scheduler)).toBe(false)
+			a.set(2)
+			expect(() => parent.get()).toThrow('failed at 2')
+			expect(haveParentsChanged(scheduler)).toBe(false)
+		} finally {
+			scheduler.detach()
+		}
 	})
 })
 

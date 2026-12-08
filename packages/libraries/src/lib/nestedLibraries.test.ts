@@ -209,6 +209,7 @@ describe('copyLibrary nesting', () => {
 	it('deletes the whole copy when part of it fails', async () => {
 		const source = new InMemoryLibrarySource({ owners })
 		const { architecture, serverless } = await seed(source)
+		const before = outline(source)
 		const fn = source.getItems(serverless.id)[0]
 		const getItemContent = source.getItemContent.bind(source)
 		source.getItemContent = async (itemId) => {
@@ -216,7 +217,7 @@ describe('copyLibrary nesting', () => {
 			return getItemContent(itemId)
 		}
 		await expect(copyLibrary(source, architecture.id, 'home')).rejects.toThrow('gone')
-		expect(outline(source).some(([path]) => (path as string).startsWith('home'))).toBe(false)
+		expect(outline(source)).toEqual(before)
 	})
 })
 
@@ -247,12 +248,14 @@ describe('CompositeLibrarySource nesting', () => {
 	it('copies a tree inside a library of another part', async () => {
 		const { source } = setUp()
 		const { compute } = await seed(source)
+		const before = outline(source)
 		const kit = await source.createLibrary('kit', { ownerId: 'board' })
 		await source.copyLibrary(compute.id, undefined, { parentId: kit.id })
-		expect(outline(source).slice(0, 3)).toEqual([
+		expect(outline(source)).toEqual([
 			['board/kit', []],
 			['board/kit/compute', ['Lambda']],
 			['board/kit/compute/serverless', ['Function']],
+			...before,
 		])
 	})
 })

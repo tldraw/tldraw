@@ -112,17 +112,26 @@ describe('EdgeScrollManager', () => {
 		vi.clearAllMocks()
 	})
 
-	describe('constructor and initialization', () => {
-		it('should initialize with editor reference', () => {
-			expect(edgeScrollManager.editor).toBe(editor)
-		})
-	})
+	function measureLeftScroll({ x = 5, width = 1000, speed = 1, zoom = 1, elapsed = 300 } = {}) {
+		editor.user.getEdgeScrollSpeed.mockReturnValue(speed)
+		editor.getViewportScreenBounds.mockReturnValue(new Box(0, 0, width, 600))
+		editor.getZoomLevel.mockReturnValue(zoom)
+		editor.setCamera.mockClear()
+		mockInputs.setCurrentScreenPoint(new Vec(x, 300))
+		new EdgeScrollManager(editor).updateEdgeScrolling(elapsed)
+		expect(editor.setCamera).toHaveBeenCalledTimes(1)
+		const delta = editor.setCamera.mock.calls[0][0].x
+		expect(Number.isFinite(delta)).toBe(true)
+		expect(delta).toBeGreaterThan(0)
+		return delta
+	}
 
 	describe('basic edge scrolling behavior', () => {
 		it('should not trigger edge scrolling when pointer is in center', () => {
 			mockInputs.setCurrentScreenPoint(new Vec(500, 300))
 
-			edgeScrollManager.updateEdgeScrolling(16)
+			edgeScrollManager.updateEdgeScrolling(300)
+			expect(edgeScrollManager.getIsEdgeScrolling()).toBe(false)
 
 			expect(editor.setCamera).not.toHaveBeenCalled()
 		})
@@ -151,18 +160,6 @@ describe('EdgeScrollManager', () => {
 			edgeScrollManager.updateEdgeScrolling(16)
 
 			expect(editor.setCamera).not.toHaveBeenCalled()
-		})
-
-		it('should respect edge scroll delay', () => {
-			mockInputs.setCurrentScreenPoint(new Vec(5, 300))
-
-			// First update - should not scroll yet due to delay
-			edgeScrollManager.updateEdgeScrolling(100)
-			expect(editor.setCamera).not.toHaveBeenCalled()
-
-			// Second update - should trigger scrolling after delay
-			edgeScrollManager.updateEdgeScrolling(150)
-			expect(editor.setCamera).toHaveBeenCalled()
 		})
 
 		it('should start easing after the edge scroll delay', () => {
@@ -258,24 +255,14 @@ describe('EdgeScrollManager', () => {
 	})
 
 	describe('camera movement calculation', () => {
-		it('should calculate scroll speed based on user preference', () => {
-			editor.user.getEdgeScrollSpeed.mockReturnValue(2)
-			mockInputs.setCurrentScreenPoint(new Vec(5, 300))
-
-			edgeScrollManager.updateEdgeScrolling(300)
-
-			expect(editor.setCamera).toHaveBeenCalled()
-			const callArgs = editor.setCamera.mock.calls[0][0] as Vec
-			expect(callArgs.x).toBeGreaterThan(0) // Should scroll when user speed is > 0
+		it('doubles the displacement when the user doubles the speed', () => {
+			const normal = measureLeftScroll()
+			expect(measureLeftScroll({ speed: 2 })).toBeCloseTo(2 * normal)
 		})
 
-		it('should apply screen size factor for small screens', () => {
-			editor.getViewportScreenBounds.mockReturnValue(new Box(0, 0, 800, 600))
-			mockInputs.setCurrentScreenPoint(new Vec(5, 300))
-
-			edgeScrollManager.updateEdgeScrolling(300)
-
-			expect(editor.setCamera).toHaveBeenCalled()
+		it('slows horizontal movement below 1000 pixels of screen width', () => {
+			const full = measureLeftScroll({ width: 1000 })
+			expect(measureLeftScroll({ width: 800 })).toBeCloseTo(0.612 * full)
 		})
 
 		it('should adjust scroll speed based on zoom level', () => {
@@ -337,56 +324,36 @@ describe('EdgeScrollManager', () => {
 	})
 
 	describe('proximity factor calculation', () => {
-		it('should return 0 when not near any edge', () => {
-			mockInputs.setCurrentScreenPoint(new Vec(500, 300))
-			edgeScrollManager.updateEdgeScrolling(16)
-
-			expect(editor.setCamera).not.toHaveBeenCalled()
-		})
-
-		it('should cap proximity factor at 1', () => {
-			mockInputs.setCurrentScreenPoint(new Vec(0, 300))
-			edgeScrollManager.updateEdgeScrolling(300)
-
-			expect(editor.setCamera).toHaveBeenCalled()
-			// The proximity factor should be capped, so movement shouldn't be infinite
+		it('caps movement beyond the left edge at the edge speed', () => {
+			const edge = measureLeftScroll({ x: 0 })
+			expect(measureLeftScroll({ x: -30 })).toBeCloseTo(edge)
 		})
 	})
 
 	describe('edge cases and error handling', () => {
-		it('should handle negative elapsed time', () => {
+		it('does not move on a negative initial tick', () => {
 			mockInputs.setCurrentScreenPoint(new Vec(5, 300))
-
-			expect(() => edgeScrollManager.updateEdgeScrolling(-16)).not.toThrow()
+			edgeScrollManager.updateEdgeScrolling(-16)
+			expect(editor.setCamera).not.toHaveBeenCalled()
 		})
 
-		it('should handle very large elapsed time', () => {
-			mockInputs.setCurrentScreenPoint(new Vec(5, 300))
-
-			expect(() => edgeScrollManager.updateEdgeScrolling(100000)).not.toThrow()
+		it('moves a finite distance in the correct direction on a long tick', () => {
+			expect(measureLeftScroll({ elapsed: 100000 })).toBeCloseTo(56250)
 		})
 
-		it('should handle zero user edge scroll speed', () => {
+		it('keeps the current camera position at zero scroll speed', () => {
+			const origin = new Vec(35, -20, 1)
+			editor.getCamera.mockReturnValue(origin)
 			editor.user.getEdgeScrollSpeed.mockReturnValue(0)
 			mockInputs.setCurrentScreenPoint(new Vec(5, 300))
-
 			edgeScrollManager.updateEdgeScrolling(300)
-
-			if (editor.setCamera.mock.calls.length > 0) {
-				const callArgs = editor.setCamera.mock.calls[0][0] as Vec
-				expect(callArgs.x).toBe(0)
-				expect(callArgs.y).toBe(0)
-			}
+			const camera = editor.setCamera.mock.calls.at(-1)?.[0] ?? origin
+			expect(camera).toMatchObject({ x: 35, y: -20, z: 1 })
 		})
 
-		it('should handle extreme zoom levels', () => {
-			mockInputs.setCurrentScreenPoint(new Vec(5, 300))
-
-			editor.getZoomLevel.mockReturnValue(0.01) // Very zoomed out
-			expect(() => edgeScrollManager.updateEdgeScrolling(300)).not.toThrow()
-
-			editor.getZoomLevel.mockReturnValue(100) // Very zoomed in
-			expect(() => edgeScrollManager.updateEdgeScrolling(300)).not.toThrow()
+		it('scales finite displacement inversely at extreme zooms', () => {
+			const out = measureLeftScroll({ zoom: 0.01 })
+			expect(measureLeftScroll({ zoom: 100 })).toBeCloseTo(out / 10000, 8)
 		})
 	})
 
@@ -433,6 +400,11 @@ describe('EdgeScrollManager', () => {
 			mockInputs.setCurrentScreenPoint(new Vec(500, 300))
 			edgeScrollManager.updateEdgeScrolling(16)
 			expect(editor.setCamera).not.toHaveBeenCalled()
+			mockInputs.setCurrentScreenPoint(new Vec(5, 300))
+			edgeScrollManager.updateEdgeScrolling(200)
+			expect(editor.setCamera).not.toHaveBeenCalled()
+			edgeScrollManager.updateEdgeScrolling(1)
+			expect(editor.setCamera).toHaveBeenCalledTimes(1)
 		})
 	})
 })

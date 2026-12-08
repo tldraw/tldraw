@@ -10,6 +10,11 @@
 			"translation": "การเข้าถึง"
 		},
 		{
+			"term": "Align vertically",
+			"translation": "จัดให้กึ่งกลางแนวตั้ง",
+			"note": "Mirrors action.align-center-horizontal จัดให้กึ่งกลางแนวนอน"
+		},
+		{
 			"term": "alt text",
 			"translation": "ข้อความแสดงแทน"
 		},
@@ -88,8 +93,22 @@
 			"translation": "สว่าง"
 		},
 		{
+			"term": "Media (images/videos)",
+			"translation": "สื่อ",
+			"note": "Not สื่อมวลชน (the press)"
+		},
+		{
+			"term": "Move down (reorder)",
+			"translation": "ย้ายลง",
+			"note": "เลื่อนลง reads as scroll down"
+		},
+		{
 			"term": "Oval",
 			"translation": "รูปไข่"
+		},
+		{
+			"term": "Pack (arrange)",
+			"translation": "จัดชิดกัน"
 		},
 		{
 			"term": "Pin (file)",
@@ -120,6 +139,10 @@
 		{
 			"term": "Save a copy",
 			"translation": "บันทึกสำเนา"
+		},
+		{
+			"term": "Solid (line style)",
+			"translation": "เส้นทึบ"
 		},
 		{
 			"term": "video",

@@ -34,9 +34,13 @@ describe('SQLiteSyncStorage', () => {
 
 			const reopened = new SQLiteSyncStorage<TLRecord>({ sql })
 			expect(reopened.getClock()).toBe(1)
-			expect(
-				reopened.getSnapshot().documents.find((d) => d.state.id === newPage.id)?.state
-			).toEqual(newPage)
+			expect(reopened.getSnapshot().documents).toEqual(
+				expect.arrayContaining([
+					...makeContractSnapshot(contractRecords).documents,
+					{ state: newPage, lastChangedClock: 1 },
+				])
+			)
+			expect(reopened.getSnapshot().documents).toHaveLength(3)
 		})
 
 		it('[SQ1] sweeps pre-partition object-lane rows out of the documents table on reopen', () => {
@@ -95,17 +99,6 @@ describe('SQLiteSyncStorage', () => {
 			expect(reinitialized.getSnapshot().documents.map((d) => d.state.id)).toEqual([
 				contractRecords[0].id,
 			])
-		})
-
-		it('[SQ2] without a snapshot, pre-existing data is kept untouched', () => {
-			const sql = createWrapper()
-			new SQLiteSyncStorage<TLRecord>({
-				sql,
-				snapshot: makeContractSnapshot(contractRecords, { documentClock: 9 }),
-			})
-			const reopened = new SQLiteSyncStorage<TLRecord>({ sql })
-			expect(reopened.getClock()).toBe(9)
-			expect(reopened.getSnapshot().documents.length).toBe(2)
 		})
 
 		it('[SQ2] accepts a StoreSnapshot and converts it', () => {
@@ -246,13 +239,27 @@ describe('SQLiteSyncStorage', () => {
 
 			const snapshot = storage.getSnapshot()
 			expect(snapshot.documentClock).toBe(5)
-			expect(snapshot.documents.map((d) => d.state.id).sort()).toEqual([doc.id, page.id].sort())
+			expect(
+				db.prepare('SELECT id, typeof(state) AS format FROM documents ORDER BY id').all()
+			).toEqual([
+				{ id: doc.id, format: 'blob' },
+				{ id: page.id, format: 'blob' },
+			])
+			expect(snapshot.documents).toEqual(
+				expect.arrayContaining([
+					{ state: doc, lastChangedClock: 1 },
+					{ state: page, lastChangedClock: 2 },
+				])
+			)
 			expect(snapshot.tombstones).toEqual({ 'shape:deleted': 3 })
 
 			// still writable after migration
 			const newPage = makePage('new_after_migration')
 			storage.transaction((txn) => txn.set(newPage.id, newPage))
-			expect(storage.getSnapshot().documents.length).toBe(3)
+			expect(storage.getSnapshot().documents).toContainEqual({
+				state: newPage,
+				lastChangedClock: 6,
+			})
 		})
 
 		it('[SQ6] fresh databases start at migration version 3', () => {

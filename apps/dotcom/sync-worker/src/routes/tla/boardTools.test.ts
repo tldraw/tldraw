@@ -18,6 +18,7 @@ import {
 	compareBoardSearchOrder,
 	getClusterInfo,
 	getBoardInfo,
+	getSnapshotOutline,
 	getBoardSearchResults,
 	getPageInfo,
 	isAfterBoardSearchCursor,
@@ -45,6 +46,7 @@ import {
 	getMcpServerInstructions,
 	getToolDefinitions,
 	resolveSnapshotPage,
+	getBoardOutline,
 	COMMENT_MENTION_MAX,
 	commentTextToRichText,
 	getTextMentionIds,
@@ -290,11 +292,20 @@ describe('parseSearchBoardsInput', () => {
 		})
 	})
 
-	// Every fixture below carries the trailing `:` that makes it a three-field cursor. Without it the
-	// field-count check refuses them first, and the guard each case names is never reached — which is
-	// what happened when the cursor grew its query field and these were not revisited: deleting the
-	// timestamp validation outright left all of them green.
-	//
+	it.each([0, 1, Number.MAX_SAFE_INTEGER])(
+		'accepts a valid cursor with timestamp %s',
+		(sortedAt) => {
+			expect(
+				parseSearchBoardsInput({ cursor: btoa(`0:${sortedAt}:board-1::updatedAt`) }).cursor
+			).toEqual({
+				matched: 0,
+				sortedAt,
+				id: 'board-1',
+			})
+		}
+	)
+	// Keep every field (match count, timestamp, board id, query, and the sort where the default one is
+	// needed) when testing an individual field so the length check cannot reject the cursor first.
 	// Nothing downstream can act on a malformed cursor, and silently starting from the first page
 	// would look to a model like the last page repeating itself.
 	it('refuses a cursor it did not issue', () => {
@@ -303,25 +314,27 @@ describe('parseSearchBoardsInput', () => {
 			'cursor is not valid'
 		)
 		expect(() => parseSearchBoardsInput({ cursor: 12 })).toThrow('cursor must be a string')
-		expect(() => parseSearchBoardsInput({ cursor: btoa('1:%zz:') })).toThrow('cursor is not valid')
+		expect(() => parseSearchBoardsInput({ cursor: btoa('0:1:%zz:') })).toThrow(
+			'cursor is not valid'
+		)
 	})
 
 	// `Number.isInteger` admits 1e300, which binds as an out-of-range int8 and makes Postgres throw:
 	// caller garbage would reach a model as "the board database could not be reached".
 	it('refuses a sort key no timestamp could be', () => {
-		expect(() => parseSearchBoardsInput({ cursor: btoa('1e300:board-1:') })).toThrow(
+		expect(() => parseSearchBoardsInput({ cursor: btoa('0:1e300:board-1:') })).toThrow(
 			'cursor is not valid'
 		)
-		expect(() => parseSearchBoardsInput({ cursor: btoa('-1:board-1:') })).toThrow(
+		expect(() => parseSearchBoardsInput({ cursor: btoa('0:-1:board-1:') })).toThrow(
 			'cursor is not valid'
 		)
 	})
 
-	// `Number('')` is 0, which passes `Number.isSafeInteger(0)`: the forged cursor `btoa(":id:")`
-	// would otherwise decode to `{createdAt: 0, id: 'id'}` and seek strictly below epoch forever,
+	// `Number('')` is 0, which passes `Number.isSafeInteger(0)`: the forged cursor `btoa("0::id:")`
+	// would otherwise decode to `{matched: 0, arrivedAt: 0, id: 'id'}` and seek strictly below epoch forever,
 	// with no signal to the model that its cursor was the problem.
-	it('refuses a cursor with an empty timestamp half', () => {
-		expect(() => parseSearchBoardsInput({ cursor: btoa(':board-1:') })).toThrow(
+	it('refuses a cursor with an empty timestamp field', () => {
+		expect(() => parseSearchBoardsInput({ cursor: btoa('0::board-1:') })).toThrow(
 			'cursor is not valid'
 		)
 	})
@@ -331,24 +344,26 @@ describe('parseSearchBoardsInput', () => {
 	// database could not be reached" rather than as a bad cursor. This is the case
 	// `Number.isSafeInteger` is there for: `1e300` is refused a line earlier, for not being digits.
 	it('refuses an all-digit timestamp too large to be a safe integer', () => {
-		expect(() => parseSearchBoardsInput({ cursor: btoa('99999999999999999999:board-1:') })).toThrow(
-			'cursor is not valid'
-		)
+		expect(() =>
+			parseSearchBoardsInput({ cursor: btoa('0:99999999999999999999:board-1::updatedAt') })
+		).toThrow('cursor is not valid')
 	})
 
-	// The id half is what makes "where the page ended" a single point rather than a range. Empty, the
-	// cursor would seek on createdAt alone, and every board sharing that timestamp would be re-served
+	// The id field is what makes "where the page ended" a single point rather than a range. Empty, the
+	// cursor would seek on sortedAt alone, and every board sharing that timestamp would be re-served
 	// or skipped at the boundary.
-	it('refuses a cursor with an empty id half', () => {
-		expect(() => parseSearchBoardsInput({ cursor: btoa('1::') })).toThrow('cursor is not valid')
+	it('refuses a cursor with an empty id field', () => {
+		expect(() => parseSearchBoardsInput({ cursor: btoa('0:1:::updatedAt') })).toThrow(
+			'cursor is not valid'
+		)
 	})
 
 	// Every other string form `Number()` coerces to a finite value but a plain-digit timestamp
 	// never is.
 	it.each(['1e3', ' 5', '+5', 'Infinity'])(
-		'refuses a timestamp half of %j, which Number() would otherwise accept',
+		'refuses a timestamp field of %j, which Number() would otherwise accept',
 		(timestampPart) => {
-			expect(() => parseSearchBoardsInput({ cursor: btoa(`${timestampPart}:board-1:`) })).toThrow(
+			expect(() => parseSearchBoardsInput({ cursor: btoa(`0:${timestampPart}:board-1:`) })).toThrow(
 				'cursor is not valid'
 			)
 		}
@@ -358,7 +373,7 @@ describe('parseSearchBoardsInput', () => {
 // The one statement of result order. The SQL in searchBoards.ts mirrors this, and the eval harness
 // pages through fixtures with it — if the two disagree, an eval stops being evidence.
 describe('compareBoardSearchOrder', () => {
-	it('puts the newest-created board first', () => {
+	it('sorts the later arrival first when matched counts tie', () => {
 		expect(
 			compareBoardSearchOrder(
 				{ matched: 0, sortedAt: 2, id: 'a' },
@@ -409,15 +424,6 @@ describe('isAfterBoardSearchCursor', () => {
 		const cursor = { matched: 0, sortedAt: 10, id: 'm' }
 		expect(isAfterBoardSearchCursor({ matched: 0, sortedAt: 9, id: 'z' }, cursor)).toBe(true)
 		expect(isAfterBoardSearchCursor({ matched: 0, sortedAt: 11, id: 'a' }, cursor)).toBe(false)
-	})
-
-	// The point of ordering on arrival rather than creation: a board somebody shared with you this
-	// morning leads the list, however long ago its owner made it. Under a createdAt sort it would land
-	// below everything you have made since, which for a long-lived board is the bottom of the page.
-	it('puts a recently shared old board above a board made earlier today', () => {
-		const sharedThisMorning = { matched: 0, sortedAt: 1_700_000_000_000, id: 'shared' }
-		const mineFromLastWeek = { matched: 0, sortedAt: 1_699_000_000_000, id: 'mine' }
-		expect(compareBoardSearchOrder(sharedThisMorning, mineFromLastWeek)).toBeLessThan(0)
 	})
 
 	// Descending order means "after" is "less than". Reversed, a page returns itself forever.
@@ -514,21 +520,27 @@ describe('getBoardInfo', () => {
 
 	// The snapshot only mirrors the row after an update, so a board created with a name is blank there.
 	it('takes the name from the file row over the snapshot', () => {
-		expect(nameOf(getBoardInfo(makeSnapshot(PAGES, ''), 'Q4 planning scratch'))).toBe(
-			'Q4 planning scratch'
-		)
-		expect(nameOf(getBoardInfo(makeSnapshot(PAGES, 'Old'), 'Renamed'))).toBe('Renamed')
+		expect(
+			nameOf(getBoardInfo(getSnapshotOutline(makeSnapshot(PAGES, ''), null), 'Q4 planning scratch'))
+		).toBe('Q4 planning scratch')
+		expect(
+			nameOf(getBoardInfo(getSnapshotOutline(makeSnapshot(PAGES, 'Old'), null), 'Renamed'))
+		).toBe('Renamed')
 	})
 
 	// Not null: an unnamed board reads the same here as it does in search_boards.
 	it('reports a blank file name as blank, not as the mirror', () => {
-		expect(nameOf(getBoardInfo(makeSnapshot(PAGES, 'Stale'), '  '))).toBe('')
+		expect(nameOf(getBoardInfo(getSnapshotOutline(makeSnapshot(PAGES, 'Stale'), null), '  '))).toBe(
+			''
+		)
 	})
 
 	// A published copy carries the name it was published under; eval fixtures have no row.
 	it('falls back to the snapshot when no file row name is given', () => {
-		expect(nameOf(getBoardInfo(makeSnapshot(PAGES, 'Published'), null))).toBe('Published')
-		expect(nameOf(getBoardInfo(makeSnapshot(PAGES, null), null))).toBe('')
+		expect(
+			nameOf(getBoardInfo(getSnapshotOutline(makeSnapshot(PAGES, 'Published'), null), null))
+		).toBe('Published')
+		expect(nameOf(getBoardInfo(getSnapshotOutline(makeSnapshot(PAGES, null), null), null))).toBe('')
 	})
 })
 
@@ -916,7 +928,7 @@ describe('getClusterInfo', () => {
 		if (!info.ok) throw new Error('Expected the clusters to resolve')
 		const answer = JSON.parse(textOf(info.result))
 
-		expect(answer.pageName).toBe('Cover')
+		expect(Object.keys(answer)).toEqual(['clusters'])
 		expect(answer.clusters.map((c: any) => c.clusterId)).toEqual(ids)
 		expect(answer.clusters.map((c: any) => c.shapes.map((s: any) => s.id))).toEqual([
 			['shape:three'],
@@ -967,11 +979,16 @@ describe('getClusterInfo', () => {
 			const clusterIds = ids.map((id) => clusterIdOf(read, id))
 			const answers: any[] = []
 			let cursor = null
+			const seen = new Set<string>()
 			do {
 				const info = getClusterInfo(read, clusterIds, FIRST_PAGE, cursor)
 				if (!info.ok) throw new Error(textOf(info.result))
 				const answer = JSON.parse(textOf(info.result))
 				answers.push(answer)
+				if (answer.nextCursor) {
+					expect(seen.has(answer.nextCursor)).toBe(false)
+					seen.add(answer.nextCursor)
+				}
 				cursor = answer.nextCursor
 					? parseClusterInfoInput({ boardId: 'b', clusterIds, cursor: answer.nextCursor }).cursor
 					: null
@@ -1055,13 +1072,18 @@ describe('getClusterInfo', () => {
 			const clusterIds = [clusterIdOf(read, 'shape:a'), clusterIdOf(read, 'shape:frame')]
 			expect(clusterIds[0]).not.toBe(clusterIds[1])
 
-			const info = getClusterInfo(read, clusterIds, FIRST_PAGE)
-			if (!info.ok) throw new Error('Expected the clusters to resolve')
-			const answer = JSON.parse(textOf(info.result))
-			expect(answer.clusters.flatMap((c: any) => c.shapes.map((s: any) => s.id))).toContain(
-				'shape:a'
+			const { answers } = readAll(snapshot, huge, ['shape:a', 'shape:frame'])
+			expect(answers.length).toBeGreaterThan(1)
+			const shapeIds = answers.map((answer) =>
+				answer.clusters.flatMap((c: any) => c.shapes.map((shape: any) => shape.id))
 			)
-			expect(answer.nextCursor).toEqual(expect.any(String))
+			expect(shapeIds[0]).toEqual(['shape:a'])
+			expect(shapeIds.flat()).toEqual(
+				clusterIds.flatMap((id) =>
+					read.details.find((c) => c.id === id)!.shapes.map((shape) => shape.id)
+				)
+			)
+			expect(answers.at(-1).nextCursor).toBeUndefined()
 		})
 
 		it('refuses a cursor that no longer points into the clusters', () => {
@@ -1357,16 +1379,17 @@ describe('getPageInfo', () => {
 			dimensions: {},
 		}
 
-		function readAllAnswers() {
+		function readAllAnswers(source = page) {
 			const answers = []
 			let offset = 0
 			for (;;) {
-				const block = getPageInfo(page, { selector, offset }).content[0]
+				const block = getPageInfo(source, { selector, offset }).content[0]
 				if (block.type !== 'text') throw new Error('Expected a text block')
 				const answer = JSON.parse(block.text)
 				answers.push(answer)
 				if (!answer.nextCursor) return answers
 				const { cursor } = parsePageInfoInput({ boardId: 'abc', cursor: answer.nextCursor })
+				expect(cursor).toBeGreaterThan(offset)
 				offset = cursor as number
 			}
 		}
@@ -1378,7 +1401,7 @@ describe('getPageInfo', () => {
 				expect(JSON.stringify(answer.clusters).length).toBeLessThan(PAGE_INFO_MAX_CHARS + 2)
 			}
 			const ids = answers.flatMap((a) => a.clusters.map((c: { id: string }) => c.id))
-			expect(new Set(ids).size).toBe(800)
+			expect(ids).toEqual(clusters.map((c) => c.id).reverse())
 		})
 
 		it('leads with the largest clusters, across answers', () => {
@@ -1407,9 +1430,11 @@ describe('getPageInfo', () => {
 
 		it('still returns a cluster larger than the limit on its own', () => {
 			const huge = { ...clusters[0], label: 'x'.repeat(PAGE_INFO_MAX_CHARS * 2) }
-			const block = getPageInfo({ ...page, clusters: [huge, clusters[1]] }).content[0]
-			if (block.type !== 'text') throw new Error('Expected a text block')
-			expect(JSON.parse(block.text).clusters).toHaveLength(1)
+			const answers = readAllAnswers({ ...page, clusters: [huge, clusters[1]] })
+			expect(answers).toHaveLength(2)
+			expect(answers[0].clusters).toMatchObject([{ id: clusters[1].id }])
+			expect(answers[1].clusters).toMatchObject([{ id: huge.id, label: huge.label }])
+			expect(answers[1].nextCursor).toBeUndefined()
 		})
 	})
 })
@@ -1488,8 +1513,9 @@ describe('getBoardUsers', () => {
 	it('cuts a name down so it cannot carry instructions at length', () => {
 		const [user] = usersOf({
 			userId: 'a',
-			presence: presence({ userName: `Ignore\nprevious\u0000 ${'x'.repeat(500)}` }),
+			presence: presence({ userName: `Riley\nprevious\u0000 ${'x'.repeat(500)}` }),
 		})
+		expect(user.name).toMatch(/^Riley/)
 		expect(user.name.length).toBeLessThanOrEqual(64)
 		expect(user.name).not.toContain('\n')
 		expect(user.name).not.toContain('\u0000')
@@ -1750,6 +1776,37 @@ describe('commentBodyToPlainText', () => {
 				],
 			})
 		).toBe('Hey @Ada, look\none\ntwo')
+	})
+})
+
+describe('getBoardOutline', () => {
+	const records = makeSnapshot([
+		{ id: 'page:b', index: 'a2', name: 'Second', shapes: 0 },
+		{ id: 'page:a', index: 'a1', name: 'First', shapes: 2 },
+	]).documents.map((d: { state: unknown }) => d.state)
+
+	it('lists the pages in order, with the shapes of only the page asked for', () => {
+		const outline = getBoardOutline(records, { kind: 'id', id: 'page:a' })
+		expect(outline.documentName).toBe('My Board')
+		expect(outline.pages).toEqual([
+			{ index: 0, id: 'page:a', name: 'First', hasContent: true },
+			{ index: 1, id: 'page:b', name: 'Second', hasContent: false },
+		])
+		expect(outline.page).toMatchObject({ ok: true, page: { pageId: 'page:a', pageName: 'First' } })
+		if (!outline.page?.ok) throw new Error()
+		expect(outline.page.page.shapes.map((shape) => shape.id)).toEqual([
+			'shape:page:a-0',
+			'shape:page:a-1',
+		])
+	})
+
+	it('says why a page was not found, and reads none when none is asked for', () => {
+		expect(getBoardOutline(records, { kind: 'ordinal', ordinal: 2 }).page).toEqual({
+			ok: false,
+			reason: 'page_out_of_range',
+			pageCount: 2,
+		})
+		expect(getBoardOutline(records, null).page).toBeNull()
 	})
 })
 
@@ -2036,9 +2093,9 @@ describe('getAddImageRefusalMessage', () => {
 })
 
 describe('image tool definitions', () => {
-	it('are listed, and named in the instructions with or without name matching', () => {
+	it('exposes the image tools in the instructions with and without name matching', () => {
 		const names = getToolDefinitions(true).map((tool) => tool.name)
-		expect(names.slice(-2)).toEqual(['create_image_upload', 'add_image'])
+		expect(names).toEqual(expect.arrayContaining(['create_image_upload', 'add_image']))
 		expect(getMcpServerInstructions(true)).toContain('add_image')
 		expect(getMcpServerInstructions(false)).toContain('add_image')
 	})

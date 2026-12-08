@@ -573,6 +573,12 @@
       "value": "I-reload"
     }
   ],
+  "4ef134d6f6": [
+    {
+      "type": 0,
+      "value": "Walang workspace library"
+    }
+  ],
   "5097d89907": [
     {
       "type": 0,
@@ -2186,7 +2192,7 @@
   "dbbebf3c03": [
     {
       "type": 0,
-      "value": "Mag-imbita lang"
+      "value": "Para sa mga imbitado lang"
     }
   ],
   "dbf9b24193": [

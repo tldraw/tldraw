@@ -87,12 +87,13 @@ describe('createPresenceStateDerivation', () => {
 	})
 
 	describe('store state integration', () => {
-		it('should be reactive to store changes', () => {
+		it('updates an already-read presence signal when the page selection changes', () => {
 			const derivation = createPresenceStateDerivation(userSignal)
 			const presenceSignal = derivation(store)
 
 			const pageId = [...store.query.ids('page').get()][0] as TLPageId
 			const pageState = store.get(InstancePageStateRecordType.createId(pageId))!
+			expect(presenceSignal.get()!.selectedShapeIds).toEqual([])
 			store.put([
 				{
 					...pageState,
@@ -138,7 +139,7 @@ describe('getDefaultUserPresence', () => {
 	})
 
 	describe('basic functionality', () => {
-		it('should return presence state with user info and default values', () => {
+		it('forwards the supplied user identity to presence', () => {
 			const user = UserRecordType.create({
 				id: createUserId('test-user'),
 				name: 'Test User',

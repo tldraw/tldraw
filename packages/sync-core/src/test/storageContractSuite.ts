@@ -151,14 +151,24 @@ export function registerStorageContractTests(factory: StorageContractFactory) {
 			})
 
 			it('round-trips through a merged snapshot (persist lanes separately, re-seed together)', () => {
-				const storage = createPartitioned(makeContractSnapshot(contractRecords))
+				const doc = DocumentRecordType.create({ id: TLDOCUMENT_ID, name: 'Partitioned document' })
+				const page = makePage('partitioned', 'Partitioned page')
+				const storage = createPartitioned(
+					makeContractSnapshot([doc, page], {
+						documentClock: 6,
+						documents: [
+							{ state: doc, lastChangedClock: 4 },
+							{ state: page, lastChangedClock: 6 },
+						],
+					})
+				)
 				const merged = {
 					...storage.getSnapshot!(),
 					documents: [...storage.getSnapshot!().documents, ...storage.getObjectsSnapshot!()],
 				}
 				const reseeded = createPartitioned(merged)
-				expect(reseeded.getSnapshot!().documents.map((d) => d.state.typeName)).toEqual(['document'])
-				expect(reseeded.getObjectsSnapshot!().map((d) => d.state.typeName)).toEqual(['page'])
+				expect(reseeded.getSnapshot!().documents).toEqual([{ state: doc, lastChangedClock: 4 }])
+				expect(reseeded.getObjectsSnapshot!()).toEqual([{ state: page, lastChangedClock: 6 }])
 			})
 		})
 
@@ -428,7 +438,10 @@ export function registerStorageContractTests(factory: StorageContractFactory) {
 				seeded().transaction((txn) => {
 					const changes = txn.getChangesSince(100)!
 					expect(changes.wipeAll).toBe(true)
-					expect(Object.keys(changes.diff.puts).length).toBe(2)
+					expect(changes.diff).toEqual({
+						puts: Object.fromEntries(contractRecords.map((record) => [record.id, record])),
+						deletes: [],
+					})
 				})
 			})
 
@@ -443,8 +456,10 @@ export function registerStorageContractTests(factory: StorageContractFactory) {
 				storage.transaction((txn) => {
 					const changes = txn.getChangesSince(9)!
 					expect(changes.wipeAll).toBe(true)
-					expect(Object.keys(changes.diff.puts).length).toBe(2)
-					expect(changes.diff.deletes).toEqual([])
+					expect(changes.diff).toEqual({
+						puts: Object.fromEntries(contractRecords.map((record) => [record.id, record])),
+						deletes: [],
+					})
 				})
 			})
 
@@ -612,7 +627,13 @@ export function registerStorageContractTests(factory: StorageContractFactory) {
 				const snapshot = storage.getSnapshot!()
 				expect(snapshot.documentClock).toBe(16)
 				expect(snapshot.tombstoneHistoryStartsAtClock).toBe(5)
-				expect(snapshot.documents.length).toBe(3)
+				expect(snapshot.documents).toHaveLength(3)
+				expect(snapshot.documents).toEqual(
+					expect.arrayContaining([
+						...makeContractSnapshot(contractRecords).documents,
+						{ state: newPage, lastChangedClock: 16 },
+					])
+				)
 				expect(snapshot.tombstones).toEqual({ 'shape:deleted': 10 })
 				expect(snapshot.schema).toEqual(contractSchema.serialize())
 			})
@@ -656,7 +677,7 @@ export function registerStorageContractTests(factory: StorageContractFactory) {
 				prune.flush()
 			}
 
-			it('[SS18] does not prune at or below MAX_TOMBSTONES', () => {
+			it('[SS18] does not prune at exactly MAX_TOMBSTONES', () => {
 				const storage = create(
 					makeContractSnapshot(contractRecords, {
 						tombstones: makeTombstones(MAX_TOMBSTONES),
@@ -681,14 +702,11 @@ export function registerStorageContractTests(factory: StorageContractFactory) {
 				flushPrune(storage)
 
 				const snapshot = storage.getSnapshot!()
-				const remaining = Object.entries(snapshot.tombstones!)
-				expect(remaining.length).toBe(MAX_TOMBSTONES - TOMBSTONE_PRUNE_BUFFER_SIZE)
-				// the oldest were deleted; everything left is at or after the new history start
-				const historyClock = snapshot.tombstoneHistoryStartsAtClock!
-				expect(historyClock).toBeGreaterThan(0)
-				for (const [, clock] of remaining) {
-					expect(clock).toBeGreaterThanOrEqual(historyClock)
-				}
+				const firstRetained = total - (MAX_TOMBSTONES - TOMBSTONE_PRUNE_BUFFER_SIZE)
+				expect(snapshot.tombstoneHistoryStartsAtClock).toBe(firstRetained + 1)
+				expect(snapshot.tombstones).toEqual(
+					Object.fromEntries(Object.entries(makeTombstones(total)).slice(firstRetained))
+				)
 			})
 
 			it('[SS18] never splits tombstones sharing a clock value', () => {

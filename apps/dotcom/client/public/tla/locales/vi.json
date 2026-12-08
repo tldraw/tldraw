@@ -144,7 +144,7 @@
     "translation": "Bạn cần đăng nhập để xem tệp này."
   },
   "31418ce4ad": {
-    "translation": "i18n: Thiếu đánh dấu"
+    "translation": "i18n: Tô sáng phần chưa dịch"
   },
   "324a0f3182": {
     "translation": "Quay lại tldraw"
@@ -241,6 +241,9 @@
   },
   "4d1c8263ba": {
     "translation": "Tải lại"
+  },
+  "4ef134d6f6": {
+    "translation": "Không có thư viện không gian làm việc"
   },
   "5097d89907": {
     "translation": "Sơ đồ không được hỗ trợ, thay vào đó sẽ tạo ra file SVG."

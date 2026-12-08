@@ -242,6 +242,9 @@
   "4d1c8263ba": {
     "translation": "โหลดซ้ำ"
   },
+  "4ef134d6f6": {
+    "translation": "ไม่มีไลบรารีของเวิร์กสเปซ"
+  },
   "5097d89907": {
     "translation": "แผนภาพไม่รองรับ ระบบจะสร้างไฟล์ SVG แทน"
   },
@@ -588,7 +591,7 @@
     "translation": "{count, plural, other {ยังไม่ได้อ่าน # รายการ}}"
   },
   "a104439641": {
-    "translation": "การบุนวม"
+    "translation": "ระยะขอบ"
   },
   "a18366b217": {
     "translation": "มืด"

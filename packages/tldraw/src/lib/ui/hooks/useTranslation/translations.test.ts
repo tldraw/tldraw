@@ -1,12 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TLUiAssetUrls } from '../../assetUrls'
-import { EN_TRANSLATION, fetchTranslation } from './translations'
+import { EN_TRANSLATION, clearTranslationCache, fetchTranslation } from './translations'
 
 const assetUrls = {
 	translations: { en: '/translations/en.json', fr: '/translations/fr.json' },
 } as unknown as TLUiAssetUrls
 
 afterEach(() => {
+	clearTranslationCache()
 	vi.unstubAllGlobals()
 	vi.restoreAllMocks()
 })
@@ -15,7 +16,7 @@ describe('fetchTranslation', () => {
 	it('returns english without fetching anything', async () => {
 		vi.stubGlobal('fetch', vi.fn())
 
-		const translation = await fetchTranslation('en', assetUrls)
+		const translation = await fetchTranslation('en', assetUrls.translations)
 
 		expect(translation).toBe(EN_TRANSLATION)
 		expect(fetch).not.toHaveBeenCalled()
@@ -25,7 +26,7 @@ describe('fetchTranslation', () => {
 		vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
 		vi.spyOn(console, 'warn').mockImplementation(() => {})
 
-		const translation = await fetchTranslation('fr', assetUrls)
+		const translation = await fetchTranslation('fr', assetUrls.translations)
 
 		expect(translation).toBe(EN_TRANSLATION)
 	})
@@ -37,7 +38,7 @@ describe('fetchTranslation', () => {
 		)
 		vi.spyOn(console, 'warn').mockImplementation(() => {})
 
-		const translation = await fetchTranslation('fr', assetUrls)
+		const translation = await fetchTranslation('fr', assetUrls.translations)
 
 		expect(translation).toBe(EN_TRANSLATION)
 	})
@@ -49,7 +50,7 @@ describe('fetchTranslation', () => {
 		)
 		vi.spyOn(console, 'warn').mockImplementation(() => {})
 
-		const translation = await fetchTranslation('fr', assetUrls)
+		const translation = await fetchTranslation('fr', assetUrls.translations)
 
 		expect(translation.locale).toBe('fr')
 		expect(translation.messages['action.undo']).toBe('Annuler')

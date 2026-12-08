@@ -6,6 +6,7 @@ import { Environment } from '../../types'
 import { base64UrlDecode, base64UrlEncode } from '../../utils/base64'
 import { getRoomDurableObject } from '../../utils/durableObjects'
 import { getPublicOrigin } from '../../utils/getPublicOrigin'
+import { readCapped } from '../../utils/readCapped'
 import { hasReadAccessToFile } from '../../utils/tla/getAuth'
 import { hasWriteAccessToFile } from '../../utils/tla/hasWriteAccessToFile'
 import {
@@ -176,34 +177,6 @@ export async function createImageUpload(
 }
 
 // --- Storing an image ---------------------------------------------------------------------------
-
-/** The whole body, or null once it passes `maxBytes`, without buffering more than that. */
-async function readCapped(
-	body: ReadableStream<Uint8Array> | null,
-	maxBytes: number
-): Promise<Uint8Array | null> {
-	if (!body) return new Uint8Array()
-	const chunks: Uint8Array[] = []
-	let size = 0
-	const reader = body.getReader()
-	for (;;) {
-		const { done, value } = await reader.read()
-		if (done) break
-		size += value.byteLength
-		if (size > maxBytes) {
-			await reader.cancel()
-			return null
-		}
-		chunks.push(value)
-	}
-	const bytes = new Uint8Array(size)
-	let offset = 0
-	for (const chunk of chunks) {
-		bytes.set(chunk, offset)
-		offset += chunk.byteLength
-	}
-	return bytes
-}
 
 function getUserContentUrl(env: Environment) {
 	return assertExists(env.USER_CONTENT_URL, 'USER_CONTENT_URL is required')

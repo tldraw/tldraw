@@ -97,19 +97,20 @@ function mergeGlossaries(root, glossary) {
 
 /**
  * Returns `{ applied, retained, unresolved }`. Nothing is written until the whole input checks
- * out. Unresolved, low-confidence and invalid entries change no text, and are left pending in the
- * ledger (approval withdrawn if they had one), so the next run picks them up.
+ * out. Unresolved, low-confidence and invalid entries change no text and lose any ledger entry, so
+ * they become `unverified`.
  *
- * `acceptLow` ('none', 'missing' or 'all') writes low-confidence text that passes validation but
- * doesn't record it, so the entry stays unverified: for a missing translation (shown in English
- * otherwise) or a known-broken one, an unsure fix beats what ships. Low-confidence retains change
- * nothing and stay held back.
+ * `acceptLow` ('none', 'outdated' or 'all') writes low-confidence text that passes validation but
+ * doesn't record it, so the entry is unverified. 'outdated' does it for a missing translation
+ * (shown in English otherwise) and one whose English changed (it translates text the app no
+ * longer shows); 'all' also for a known-broken one. An unsure fix beats what ships in each case.
+ * Low-confidence retains change nothing and stay held back.
  *
  * `validate` defaults to the repo's `pnpm i18n-validate --entries`.
  */
 export function apply(root, dispositions, { validate = validateWithRepo, acceptLow = 'none' } = {}) {
-	if (!['none', 'missing', 'all'].includes(acceptLow)) {
-		throw new Error(`acceptLow must be none, missing or all: ${acceptLow}`)
+	if (!['none', 'outdated', 'all'].includes(acceptLow)) {
+		throw new Error(`acceptLow must be none, outdated or all: ${acceptLow}`)
 	}
 	const entries = dispositions?.entries
 	if (!Array.isArray(entries)) throw new Error('Expected { entries: [...] }')
@@ -136,7 +137,8 @@ export function apply(root, dispositions, { validate = validateWithRepo, acceptL
 	const writesLow = (e) =>
 		e.confidence === 'low' &&
 		e.text !== undefined &&
-		(acceptLow === 'all' || (acceptLow === 'missing' && current.get(idOf(e)).reason === 'missing'))
+		(acceptLow === 'all' ||
+			(acceptLow === 'outdated' && ['missing', 'sourceChanged'].includes(current.get(idOf(e)).reason)))
 	const usable = (e) => e.decision !== 'unresolved' && (e.confidence === 'high' || writesLow(e))
 	// Retained text is checked too: a reviewer can keep a translation that is already broken.
 	const proposed = entries
@@ -207,32 +209,24 @@ export function apply(root, dispositions, { validate = validateWithRepo, acceptL
 		)
 	}
 
-	// A held-back entry that was already approved would otherwise stay `current` and drop out of
-	// incremental runs, so its approval is withdrawn.
-	const withdrawn = unresolved
-		.map((u) => current.get(idOf(u)))
-		.filter((e) => e.reason === 'current')
-		.map(({ project, locale, key, sourceHash, translationHash }) => ({
-			project,
-			locale,
-			key,
-			sourceHash,
-			translationHash,
-		}))
-	if (withdrawn.length) invalidate(root, withdrawn)
-
-	if (accepted.length) {
-		// Hash what is on disk now, which is exactly what the reviewer approved.
-		const after = plan(root, [...new Set(accepted.map((e) => e.locale))], { includeCurrent: true })
-		const afterById = new Map(after.entries.map((e) => [idOf(e), e]))
-		record(
-			root,
-			accepted.map((entry) => {
-				const { project, locale, key, sourceHash, translationHash } = afterById.get(idOf(entry))
-				return { project, locale, key, sourceHash, translationHash }
-			})
-		)
+	// Hash what is on disk now, which is exactly what the reviewer approved.
+	const after = locales.length ? plan(root, locales, { includeCurrent: true }) : { entries: [] }
+	const afterById = new Map(after.entries.map((e) => [idOf(e), e]))
+	const hashes = (entry) => {
+		const { project, locale, key, sourceHash, translationHash } = afterById.get(idOf(entry))
+		return { project, locale, key, sourceHash, translationHash }
 	}
+	// Every entry this run didn't record (held back, or written unverified) loses its ledger entry
+	// and becomes `unverified`, which incremental runs leave to score mode. Kept, a `sourceChanged`
+	// one came back every week for the same unsure reviewer and held back auto-merge each time
+	// (tldraw#11820); a `current` one would have dropped out of every run.
+	const recorded = new Set(accepted.map(idOf))
+	const withdrawn = entries
+		.filter((e) => !recorded.has(idOf(e)))
+		.filter((e) => ['current', 'sourceChanged', 'translationChanged'].includes(current.get(idOf(e)).reason))
+		.map(hashes)
+	if (withdrawn.length) invalidate(root, withdrawn)
+	if (accepted.length) record(root, accepted.map(hashes))
 	mergeGlossaries(root, dispositions.glossary)
 
 	return { applied, retained, writtenUnverified, unresolved }

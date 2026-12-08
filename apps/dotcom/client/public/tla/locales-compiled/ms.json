@@ -208,7 +208,7 @@
   "1a7222b4e5": [
     {
       "type": 0,
-      "value": "Beralih ke"
+      "value": "Alih ke"
     }
   ],
   "1da2e8106b": [
@@ -571,6 +571,12 @@
     {
       "type": 0,
       "value": "Muat semula"
+    }
+  ],
+  "4ef134d6f6": [
+    {
+      "type": 0,
+      "value": "Tiada pustaka ruang kerja"
     }
   ],
   "5097d89907": [

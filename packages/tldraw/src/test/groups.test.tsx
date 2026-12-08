@@ -8,6 +8,7 @@ import {
 	TLShape,
 	TLShapeId,
 	TLShapePartial,
+	Vec,
 	VecLike,
 	approximately,
 	assert,
@@ -299,6 +300,16 @@ describe('creating groups', () => {
 		expect(editor.getSelectedShapeIds().length).toBe(3)
 		editor.groupShapes(editor.getSelectedShapeIds())
 		expect(editor.getSelectedShapeIds().length).toBe(3)
+		expect(
+			editor
+				.getCurrentPageShapes()
+				.map((s) => s.id)
+				.sort()
+		).toEqual([ids.boxA, ids.boxB, ids.boxC].sort())
+		for (const shape of editor.getCurrentPageShapes()) {
+			expect(shape.type).toBe('geo')
+			expect(shape.parentId).toBe(editor.getCurrentPageId())
+		}
 	})
 	it('works while a tool other than select is active', () => {
 		// e.g. importing content while drawing; the select tool gate belongs to the UI action
@@ -1336,7 +1347,7 @@ describe('creating new shapes', () => {
 			expect(editor.getFocusedGroupId() === groupA.id).toBe(true)
 		})
 
-		it('will reisze the group appropriately if the new shape changes the group bounds', () => {
+		it('expands group bounds to include the new shape', () => {
 			editor.select(ids.boxA)
 			expect(editor.getFocusedGroupId() === groupA.id).toBe(true)
 
@@ -1493,7 +1504,7 @@ describe('creating new shapes', () => {
 				expect(lineC.parentId).toBe(groupA.id)
 			})
 
-			it('will reisze the group appropriately if the new shape changes the group bounds', () => {
+			it('expands group bounds to include the new shape', () => {
 				editor.select(ids.boxA)
 				expect(editor.getFocusedGroupId() === groupA.id).toBe(true)
 
@@ -1550,7 +1561,7 @@ describe('creating new shapes', () => {
 				expect(postit.parentId).toBe(groupA.id)
 			})
 
-			it('will reisze the group appropriately if the new shape changes the group bounds', () => {
+			it('expands group bounds to include the new shape', () => {
 				editor.select(ids.boxA)
 				expect(editor.getFocusedGroupId() === groupA.id).toBe(true)
 
@@ -2069,19 +2080,31 @@ describe('snapping', () => {
 		editor.selectNone()
 	})
 
-	it('does not happen between groups and their children', () => {
-		editor.select(groupCId)
-		editor.pointerDown(10, 5, groupCId)
-		editor.pointerMove(80, 5, groupCId, { ctrlKey: true })
-		expect(editor.snaps.getIndicators().length).toBe(0)
-	})
+	it.each([false, true])(
+		'snaps the group only to an independent target (present = %s)',
+		(hasTarget) => {
+			if (hasTarget) editor.createShape(box(createShapeId(), 71, 40))
+			editor.select(groupCId)
+			editor.pointerDown(10, 5, groupCId)
+			editor.inputs.setPointerVelocity(new Vec(0, 0))
+			editor.pointerMove(80, 5, { ctrlKey: true })
+			expect(editor.getShapePageBounds(groupCId)).toMatchObject({ x: hasTarget ? 71 : 70, y: 0 })
+			expect(editor.snaps.getIndicators().length > 0).toBe(hasTarget)
+		}
+	)
 
-	it('does not happen between children and their group', () => {
-		editor.select(ids.boxD)
-		editor.pointerDown(65, 5, ids.boxD)
-		editor.pointerMove(80, 105, ids.boxD, { ctrlKey: true })
-		expect(editor.snaps.getIndicators().length).toBe(0)
-	})
+	it.each([false, true])(
+		'snaps a child only to an independent target (present = %s)',
+		(hasTarget) => {
+			if (hasTarget) editor.createShape({ ...box(createShapeId(), 36, 140), parentId: groupBId })
+			editor.select(ids.boxD)
+			editor.pointerDown(65, 5, ids.boxD)
+			editor.inputs.setPointerVelocity(new Vec(0, 0))
+			editor.pointerMove(80, 105, { ctrlKey: true })
+			expect(editor.getShapePageBounds(ids.boxD)).toMatchObject({ x: hasTarget ? 76 : 75, y: 100 })
+			expect(editor.snaps.getIndicators().length > 0).toBe(hasTarget)
+		}
+	)
 })
 
 describe('When pressing enter with selected group', () => {
@@ -2121,7 +2144,7 @@ describe('Group opacity', () => {
 })
 
 describe('Grouping / ungrouping locked shapes', () => {
-	it('keeps locked shapes locked when grouped', () => {
+	it('preserves child locks and translated positions through ungrouping', () => {
 		editor.createShapes([box(ids.boxA, 0, 0), box(ids.boxB, 200, 0)])
 		editor.groupShapes([ids.boxA, ids.boxB], { groupId: ids.groupA })
 		editor.select(ids.boxA)

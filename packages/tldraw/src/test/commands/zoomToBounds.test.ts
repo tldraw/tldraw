@@ -55,7 +55,7 @@ it('does not zoom to bounds when camera is frozen', () => {
 	expect(editor.getViewportPageCenter().toJson()).toCloselyMatchObject({ x: 500, y: 500 })
 })
 
-it('is ignored by undo/redo', () => {
+it('undo preserves the resulting camera', () => {
 	editor.markHistoryStoppingPoint()
 	editor.zoomToBounds(new Box(200, 300, 300, 300))
 	editor.undo()

@@ -71,7 +71,7 @@ function createShapes() {
 	return ids
 }
 
-it('lists shapes in viewport', () => {
+it('tracks offscreen culled IDs while panning and exempts selected or edited shapes', () => {
 	const ids = createShapes()
 	editor.selectNone()
 	// D is outside of the viewport, so it's clipped

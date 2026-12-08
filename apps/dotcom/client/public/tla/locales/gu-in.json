@@ -242,6 +242,9 @@
   "4d1c8263ba": {
     "translation": "ફરીથી લોડ કરો"
   },
+  "4ef134d6f6": {
+    "translation": "કોઈ વર્કસ્પેસ લાઇબ્રેરી નથી"
+  },
   "5097d89907": {
     "translation": "અસમર્થિત આકૃતિ, તેના બદલે SVG જનરેટ કરશે"
   },
@@ -588,7 +591,7 @@
     "translation": "{count, plural, one {# વાંચ્યા વગરનું} other {# વાંચ્યા વગરનું}}"
   },
   "a104439641": {
-    "translation": "ગાદી"
+    "translation": "પેડિંગ"
   },
   "a18366b217": {
     "translation": "શ્યામ"
@@ -784,7 +787,7 @@
     "translation": "સામગ્રી જોવા માટે અહીં જાઓ"
   },
   "dbbebf3c03": {
-    "translation": "ફક્ત આમંત્રણ આપો"
+    "translation": "ફક્ત આમંત્રિતો માટે"
   },
   "dbf9b24193": {
     "translation": "કાર્યસ્થળ છોડો"

@@ -8,6 +8,7 @@ describe('getHashForString', () => {
 		const hash2 = getHashForString(input)
 
 		expect(hash1).toBe(hash2)
+		expect(hash1).not.toBe(getHashForString('hello worle'))
 	})
 
 	it('should produce different hashes for different inputs', () => {
@@ -32,6 +33,7 @@ describe('getHashForObject', () => {
 		const hash2 = getHashForObject(obj2)
 
 		expect(hash1).toBe(hash2)
+		expect(hash1).not.toBe(getHashForObject({ ...obj1, age: 31 }))
 	})
 
 	it('should be sensitive to property order', () => {
@@ -59,6 +61,8 @@ describe('getHashForBuffer', () => {
 		const hash2 = getHashForBuffer(buffer2)
 
 		expect(hash1).toBe(hash2)
+		view2.setUint8(3, 0x79)
+		expect(hash1).not.toBe(getHashForBuffer(buffer2))
 	})
 
 	it('should produce different hashes for different buffer contents', () => {
@@ -84,12 +88,9 @@ describe('getHashForBuffer', () => {
 })
 
 describe('lns', () => {
-	it('should produce consistent results for the same input', () => {
-		const input = 'test123'
-		const result1 = lns(input)
-		const result2 = lns(input)
-
-		expect(result1).toBe(result2)
+	it('preserves the legacy read-only slug mapping in both directions', () => {
+		expect(lns('test123')).toBe('et876ts')
+		expect(lns('et876ts')).toBe('test123')
 	})
 
 	it('should handle empty strings', () => {

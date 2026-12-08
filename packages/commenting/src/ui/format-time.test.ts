@@ -10,9 +10,13 @@ const TWO_HOURS = 2 * 60 * 60
 
 describe('formatRelativeTime', () => {
 	it('formats in English by default', () => {
-		expect(formatRelativeTime(agoIso(TWO_HOURS))).toBe(
-			new Intl.RelativeTimeFormat('en', { numeric: 'auto', style: 'narrow' }).format(-2, 'hour')
+		const iso = agoIso(TWO_HOURS)
+		const expected = new Intl.RelativeTimeFormat('en', { numeric: 'auto', style: 'narrow' }).format(
+			-2,
+			'hour'
 		)
+		expect(formatRelativeTime(iso)).toBe(expected)
+		expect(formatRelativeTime(iso, undefined)).toBe(expected)
 	})
 
 	// `Byline` passes the UI's current translation locale; without this a localized app showed
@@ -23,13 +27,6 @@ describe('formatRelativeTime', () => {
 			new Intl.RelativeTimeFormat('fr', { numeric: 'auto', style: 'narrow' }).format(-2, 'hour')
 		)
 		expect(french).not.toBe(formatRelativeTime(agoIso(TWO_HOURS), 'en'))
-	})
-
-	// The parameter is optional, so undefined has to mean "the default", not "no locale".
-	it('treats an undefined locale as the default', () => {
-		expect(formatRelativeTime(agoIso(TWO_HOURS), undefined)).toBe(
-			formatRelativeTime(agoIso(TWO_HOURS))
-		)
 	})
 
 	it('reads under a minute as "now" in the given locale', () => {
@@ -46,21 +43,18 @@ describe('formatRelativeTime', () => {
 describe('formatFullDateTime', () => {
 	it('formats an ISO datetime as a full date and time', () => {
 		const iso = '2025-07-22T16:44:00.000Z'
-		expect(formatFullDateTime(iso)).toBe(
-			new Intl.DateTimeFormat('en', { dateStyle: 'full', timeStyle: 'short' }).format(new Date(iso))
-		)
+		const expected = new Intl.DateTimeFormat('en', {
+			dateStyle: 'full',
+			timeStyle: 'short',
+		}).format(new Date(iso))
+		expect(formatFullDateTime(iso)).toBe(expected)
+		expect(formatFullDateTime(iso, undefined)).toBe(expected)
 	})
 
 	it('formats in the given locale', () => {
 		const french = formatFullDateTime('2025-07-22T16:44:00.000Z', 'fr')
 		expect(french).toContain('juillet')
 		expect(french).not.toBe(formatFullDateTime('2025-07-22T16:44:00.000Z', 'en'))
-	})
-
-	// The parameter is optional, so undefined has to mean "the default", not "no locale".
-	it('treats an undefined locale as the default', () => {
-		const iso = '2025-07-22T16:44:00.000Z'
-		expect(formatFullDateTime(iso, undefined)).toBe(formatFullDateTime(iso))
 	})
 
 	it('returns an empty string for invalid dates', () => {

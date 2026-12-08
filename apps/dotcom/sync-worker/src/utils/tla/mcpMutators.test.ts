@@ -127,12 +127,30 @@ describe('restrictMcpMutators', () => {
 		expect(updateUserPreferences).not.toHaveBeenCalled()
 	})
 
-	it('accepts every preference updateUserPreferences accepts', async () => {
+	it('forwards every approved preference and its value', async () => {
 		const { mcp, updateUserPreferences } = setup()
-		for (const key of USER_PREFERENCE_KEYS) {
-			await mcp.updateUserPreferences(tx, { [key]: null })
+		const approved = {
+			locale: 'fr',
+			animationSpeed: 0.5,
+			areKeyboardShortcutsEnabled: true,
+			edgeScrollSpeed: 1,
+			isSnapMode: true,
+			isWrapMode: false,
+			isDynamicSizeMode: true,
+			isPasteAtCursorMode: false,
+			enhancedA11yMode: true,
+			inputMode: 'mouse',
+			isZoomDirectionInverted: true,
+			showTooltips: false,
+			color: '#0099ff',
 		}
-		expect(updateUserPreferences).toHaveBeenCalledTimes(USER_PREFERENCE_KEYS.length)
+		expect([...USER_PREFERENCE_KEYS].sort()).toEqual(Object.keys(approved).sort())
+		for (const [key, value] of Object.entries(approved)) {
+			const prefs = { [key]: value }
+			await mcp.updateUserPreferences(tx, prefs)
+			expect(updateUserPreferences).toHaveBeenLastCalledWith(tx, prefs)
+		}
+		expect(updateUserPreferences).toHaveBeenCalledTimes(Object.keys(approved).length)
 	})
 
 	it('refuses arguments that are not an object', async () => {

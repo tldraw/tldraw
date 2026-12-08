@@ -238,13 +238,13 @@ export const library = table('library')
 		updatedAt: number(),
 		meta: json<JsonObject>(),
 		// the user's default library, shown on every board they open; at most one per user, in their
-		// home workspace (059)
+		// home workspace (055)
 		isDefault: boolean(),
 		// how many files the library is added to, including files the user can't see; kept by
-		// triggers on file_library (060)
+		// triggers on file_library (055)
 		fileCount: number(),
 		// how many items the library has, so it can be listed with its count without syncing them;
-		// kept by triggers on library_item (061)
+		// kept by triggers on library_item (055)
 		itemCount: number(),
 	})
 	.primaryKey('id')
@@ -259,6 +259,8 @@ export const library_item = table('library_item')
 	.columns({
 		id: string(),
 		libraryId: string(),
+		// where it comes among its library's items: a fractional index (IndexKey)
+		index: string(),
 		name: string().optional(),
 		thumbnail: json<TlaLibraryItemThumbnail>().optional(),
 		createdBy: string(),
@@ -276,6 +278,9 @@ export const file_library = table('file_library')
 		libraryId: string(),
 		addedBy: string(),
 		addedAt: number(),
+		// where it comes among the file's libraries once they've been reordered, a fractional index
+		// (IndexKey); libraries without one come after those with
+		sortIndex: string().optional(),
 	})
 	.primaryKey('fileId', 'libraryId')
 

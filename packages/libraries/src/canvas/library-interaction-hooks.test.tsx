@@ -2,6 +2,7 @@ import { Dialog as RadixDialog } from 'radix-ui'
 import { act, type ButtonHTMLAttributes } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import {
+	Box,
 	ContainerProvider,
 	createShapeId,
 	createTLStore,
@@ -14,8 +15,11 @@ import {
 	LibraryRecordType,
 	TldrawUiContextProvider,
 	useDialogs,
+	useToasts,
 	type TLLibraryItemId,
+	type TLUiDialog,
 } from 'tldraw'
+import { vi } from 'vitest'
 import { InMemoryLibrarySource } from '../lib/InMemoryLibrarySource'
 import type { TLLibraryItemContent } from '../lib/schema'
 import {
@@ -121,6 +125,20 @@ async function flush() {
 	})
 }
 
+/** Renders a dialog an action opened, and returns its text. */
+function renderDialog(dialog: TLUiDialog) {
+	const Dialog = dialog.component
+	renderHook(
+		() => null,
+		() => (
+			<RadixDialog.Root open>
+				<Dialog onClose={() => {}} />
+			</RadixDialog.Root>
+		)
+	)
+	return container.textContent
+}
+
 describe('useLibraryItemDrag', () => {
 	function renderTile(
 		source: InMemoryLibrarySource,
@@ -149,6 +167,8 @@ describe('useLibraryItemDrag', () => {
 
 	it('places the item in the viewport on a click, selected', async () => {
 		const { source, box } = await makeSource()
+		editor.updateViewportScreenBounds(new Box(0, 0, 800, 600))
+		editor.setCamera({ x: -1200, y: 650, z: 1 })
 		const tile = renderTile(source, box.id)
 		await act(async () => {
 			tile.dispatchEvent(pointer('pointerdown', 10, 10))
@@ -159,6 +179,8 @@ describe('useLibraryItemDrag', () => {
 		const placed = editor.getCurrentPageShapes()
 		expect(placed).toHaveLength(1)
 		expect(editor.getSelectedShapeIds()).toEqual([placed[0].id])
+		const viewport = editor.getViewportPageBounds()
+		expect(editor.getShapePageBounds(placed[0].id)!.center).toEqual(viewport.center)
 	})
 
 	it('starts a drag once the pointer leaves the tile, outside a panel', async () => {
@@ -199,6 +221,138 @@ describe('useLibraryItemDrag', () => {
 		await act(async () => tile.dispatchEvent(pointer('pointermove', 400, 400)))
 		expect(editor.getCurrentPageShapes()).toHaveLength(1)
 		expect(editor.isIn('select.translating')).toBe(true)
+	})
+
+	it("releases no pointer capture for a press it ignored, like a right-click's", async () => {
+		const { source, box } = await makeSource()
+		const tile = renderTile(source, box.id)
+		const release = vi.spyOn(tile, 'releasePointerCapture')
+		const rightButton = { bubbles: true, clientX: 10, clientY: 10, button: 2 }
+		await act(async () => {
+			tile.dispatchEvent(new MouseEvent('pointerdown', rightButton))
+			tile.dispatchEvent(new MouseEvent('pointerup', rightButton))
+		})
+		expect(release).not.toHaveBeenCalled()
+	})
+
+	it('places on a later synthetic click after a drag ended without a click', async () => {
+		const { source, box } = await makeSource()
+		const tile = renderTile(source, box.id)
+		await act(async () => tile.dispatchEvent(pointer('pointerdown', 10, 10)))
+		await flush()
+		await act(async () => {
+			tile.dispatchEvent(pointer('pointermove', 100, 100))
+			tile.dispatchEvent(pointer('pointerup', 100, 100))
+		})
+		await flush()
+		expect(editor.getCurrentPageShapes()).toHaveLength(1)
+		await act(async () => tile.click())
+		await flush()
+		expect(editor.getCurrentPageShapes()).toHaveLength(2)
+	})
+
+	it('swallows the click that ends a drag', async () => {
+		const { source, box } = await makeSource()
+		const tile = renderTile(source, box.id)
+		await act(async () => tile.dispatchEvent(pointer('pointerdown', 10, 10)))
+		await flush()
+		await act(async () => {
+			tile.dispatchEvent(pointer('pointermove', 100, 100))
+			tile.dispatchEvent(pointer('pointerup', 100, 100))
+			tile.click()
+		})
+		await flush()
+		expect(editor.getCurrentPageShapes()).toHaveLength(1)
+	})
+
+	it('cancels a drag released before it left the region, placing nothing', async () => {
+		const { source, box } = await makeSource()
+		const tile = renderTile(source, box.id, {
+			getDragRegion: (t: HTMLElement) => t.closest('.region'),
+		})
+		await act(async () => tile.dispatchEvent(pointer('pointerdown', 10, 10)))
+		await flush()
+		await act(async () => {
+			tile.dispatchEvent(pointer('pointermove', 100, 100))
+			tile.dispatchEvent(pointer('pointerup', 100, 100))
+			tile.click()
+		})
+		await flush()
+		expect(editor.getCurrentPageShapes()).toHaveLength(0)
+		await act(async () => tile.click())
+		await flush()
+		expect(editor.getCurrentPageShapes()).toHaveLength(1)
+	})
+
+	it("loads an item's content once however often it is hovered and pressed", async () => {
+		const { source, box } = await makeSource()
+		const getItemContent = vi.spyOn(source, 'getItemContent')
+		const tile = renderTile(source, box.id)
+		await act(async () => {
+			tile.dispatchEvent(pointer('pointerover', 10, 10))
+			tile.dispatchEvent(pointer('pointerdown', 10, 10))
+		})
+		await flush()
+		await act(async () => tile.dispatchEvent(pointer('pointerdown', 10, 10)))
+		expect(getItemContent).toHaveBeenCalledTimes(1)
+	})
+
+	it("ignores a second touch's press, move and cancel during a drag", async () => {
+		const { source, box } = await makeSource()
+		const tile = renderTile(source, box.id)
+		const touch = (type: string, x: number, y: number, pointerId: number) =>
+			Object.assign(pointer(type, x, y), { pointerId })
+		await act(async () => tile.dispatchEvent(touch('pointerdown', 10, 10, 1)))
+		await flush()
+		await act(async () => tile.dispatchEvent(touch('pointermove', 100, 100, 1)))
+		expect(editor.isIn('select.translating')).toBe(true)
+		await act(async () => {
+			tile.dispatchEvent(touch('pointerdown', 20, 20, 2))
+			tile.dispatchEvent(touch('pointermove', 200, 200, 2))
+			tile.dispatchEvent(touch('pointercancel', 200, 200, 2))
+		})
+		expect(editor.isIn('select.translating')).toBe(true)
+		await act(async () => tile.dispatchEvent(touch('pointerup', 100, 100, 1)))
+		expect(editor.isIn('select.idle')).toBe(true)
+		expect(editor.getCurrentPageShapes()).toHaveLength(1)
+	})
+
+	it('starts no drag in an editor that became read-only while the content loaded', async () => {
+		const { source, box } = await makeSource()
+		const tile = renderTile(source, box.id)
+		await act(async () => {
+			tile.dispatchEvent(pointer('pointerdown', 10, 10))
+			tile.dispatchEvent(pointer('pointermove', 100, 100))
+			editor.updateInstanceState({ isReadonly: true })
+		})
+		await flush()
+		expect(editor.getCurrentPageShapes()).toHaveLength(0)
+		expect(editor.isIn('select.translating')).toBe(false)
+	})
+
+	it('shows a toast when the content of an item being dragged out fails to load', async () => {
+		const { source, box } = await makeSource()
+		vi.spyOn(source, 'getItemContent').mockRejectedValue(new Error('offline'))
+		const hook = renderHook(
+			() => ({ toasts: useToasts().toasts, getItemProps: useLibraryItemDrag(source) }),
+			({ getItemProps }) => <button className="tile" {...getItemProps(box.id)} />
+		)
+		const tile = container.querySelector<HTMLButtonElement>('.tile')!
+		tile.getBoundingClientRect = () => new DOMRect(0, 0, 50, 50)
+		await act(async () => {
+			tile.dispatchEvent(pointer('pointerdown', 10, 10))
+			tile.dispatchEvent(pointer('pointermove', 100, 100))
+		})
+		await flush()
+		expect(hook().toasts.get()).toMatchObject([{ title: "Couldn't place item" }])
+		expect(editor.getCurrentPageShapes()).toHaveLength(0)
+		// The click that ends the press doesn't try again, to fail with a second toast.
+		await act(async () => {
+			tile.dispatchEvent(pointer('pointerup', 100, 100))
+			tile.click()
+		})
+		await flush()
+		expect(hook().toasts.get()).toHaveLength(1)
 	})
 })
 
@@ -249,20 +403,63 @@ describe('useSaveSelectionToLibrary', () => {
 	it('saves the selected shapes to a library', async () => {
 		const { source } = await makeSource()
 		const id = createShapeId()
-		editor.createShapes([{ id, type: 'geo', x: 0, y: 0, props: { w: 10, h: 10 } }])
+		editor.createShapes([
+			{ id, type: 'geo', x: 0, y: 0, props: { geo: 'star', w: 10, h: 20 } },
+			{ type: 'geo', x: 100, y: 100, props: { geo: 'ellipse' } },
+		])
 		editor.select(id)
 		const save = renderHook(() => useSaveSelectionToLibrary(source))
 		act(() => save().saveSelection(icons.id))
 		await flush()
-		expect(source.getItems(icons.id)).toHaveLength(1)
+		const items = source.getItems(icons.id)
+		expect(items).toHaveLength(1)
+		const { content } = await source.getItemContent(items[0].id)
+		expect(content.rootShapeIds).toEqual([id])
+		expect(content.shapes).toMatchObject([
+			{ id, type: 'geo', props: { geo: 'star', w: 10, h: 20 } },
+		])
 	})
 
 	it('does nothing without a selection', async () => {
 		const { source } = await makeSource()
+		const before = source.getLibraries()
+		const create = vi.spyOn(source, 'createLibrary')
+		const add = vi.spyOn(source, 'addItem')
+		const batch = vi.spyOn(source, 'addItems')
 		const save = renderHook(() => useSaveSelectionToLibrary(source))
+		act(() => {
+			save().saveSelection(icons.id)
+			save().saveToNewLibrary()
+		})
+		await flush()
+		expect(create).not.toHaveBeenCalled()
+		expect(add).not.toHaveBeenCalled()
+		expect(batch).not.toHaveBeenCalled()
+		expect(source.getLibraries()).toEqual(before)
+	})
+
+	it('deletes the new library again when the selection could not be saved to it', async () => {
+		const { source } = await makeSource()
+		const before = source.getLibraries()
+		const create = vi.spyOn(source, 'createLibrary')
+		const remove = vi.spyOn(source, 'deleteLibrary')
+		const id = createShapeId()
+		editor.createShapes([{ id, type: 'geo', x: 0, y: 0, props: { w: 10, h: 10 } }])
+		editor.select(id)
+		editor.toImage = async () => {
+			throw new Error('export failed')
+		}
+		const save = renderHook(() => ({
+			toasts: useToasts().toasts,
+			...useSaveSelectionToLibrary(source),
+		}))
 		act(() => save().saveToNewLibrary())
 		await flush()
-		expect(source.getLibraries()).toHaveLength(3)
+		expect(create).toHaveBeenCalledTimes(1)
+		const created = await create.mock.results[0].value
+		expect(remove).toHaveBeenCalledExactlyOnceWith(created.id)
+		expect(source.getLibraries()).toEqual(before)
+		expect(save().toasts.get()).toMatchObject([{ title: "Couldn't save to library" }])
 	})
 })
 
@@ -315,15 +512,7 @@ describe('useLibraryItemActions', () => {
 		const dialogs = actions().dialogs.get()
 		expect(dialogs).toHaveLength(1)
 		expect(source.getItems(shapes.id)).toHaveLength(1)
-		const Dialog = dialogs[0].component
-		renderHook(
-			() => null,
-			() => (
-				<RadixDialog.Root open>
-					<Dialog onClose={() => {}} />
-				</RadixDialog.Root>
-			)
-		)
+		renderDialog(dialogs[0])
 		const confirm = [...container.querySelectorAll('button')].find(
 			(b) => b.textContent === 'Delete'
 		)!
@@ -331,10 +520,45 @@ describe('useLibraryItemActions', () => {
 		await flush()
 		expect(source.getItems(shapes.id)).toEqual([])
 	})
+
+	it('names a library that is not in the document yet when deleting from it', async () => {
+		const kit = LibraryRecordType.create({ name: 'Kit' })
+		const source = new InMemoryLibrarySource({
+			initial: { libraries: [shapes, kit], items: [], contents: {} },
+			shownInDocument: [{ libraryId: shapes.id, placement: 'added' }],
+		})
+		const bolt = await source.addItem(kit.id, { name: 'Bolt', content: makeContent() })
+		expect(source.getLibraries().map((l) => l.id)).toEqual([shapes.id])
+		const actions = renderHook(() => ({
+			dialogs: useDialogs().dialogs,
+			...useLibraryItemActions(source, kit.id),
+		}))
+		act(() => actions().requestDelete(bolt.id))
+		expect(renderDialog(actions().dialogs.get()[0])).toContain('Delete “Bolt” from “Kit”?')
+	})
 })
 
 describe('useLibraryActions', () => {
-	it('offers delete for a library inside one added to the document, which stays added', () => {
+	it('asks to delete an empty library without counting its items', async () => {
+		const { source } = await makeSource()
+		const forEmpty = renderHook(() => ({
+			dialogs: useDialogs().dialogs,
+			...useLibraryActions(source, icons),
+		}))
+		act(() => forEmpty().menuActions.onDelete!())
+		expect(renderDialog(forEmpty().dialogs.get()[0])).toContain('Delete “Icons”?')
+
+		const forFull = renderHook(() => ({
+			dialogs: useDialogs().dialogs,
+			...useLibraryActions(source, shapes),
+		}))
+		act(() => forFull().menuActions.onDelete!())
+		expect(renderDialog(forFull().dialogs.get().at(-1)!)).toContain(
+			'Delete “Shapes” and its 1 item?'
+		)
+	})
+
+	it('offers delete for a library inside one added to the document, which stays added', async () => {
 		const kit = LibraryRecordType.create({ name: 'Kit' })
 		const inner = LibraryRecordType.create({ name: 'Inner', parentId: kit.id })
 		const source = new InMemoryLibrarySource({
@@ -344,9 +568,21 @@ describe('useLibraryActions', () => {
 		const outer = renderHook(() => useLibraryActions(source, kit))
 		expect(outer().menuActions.onDelete).toBeUndefined()
 		expect(outer().menuActions.onRemoveFromDocument).toBeDefined()
-		const nested = renderHook(() => useLibraryActions(source, inner))
+		const nested = renderHook(() => ({
+			dialogs: useDialogs().dialogs,
+			...useLibraryActions(source, inner),
+		}))
 		expect(nested().menuActions.onDelete).toBeDefined()
 		expect(nested().menuActions.onRemoveFromDocument).toBeUndefined()
+		act(() => nested().menuActions.onDelete!())
+		expect(renderDialog(nested().dialogs.get()[0])).toContain('Delete “Inner”?')
+		const confirm = [...container.querySelectorAll('button')].find(
+			(button) => button.textContent === 'Delete'
+		)!
+		await act(async () => confirm.click())
+		await flush()
+		expect(source.getLibraries()).toEqual([kit])
+		expect(source.getLibraryPlacement!(kit.id)).toBe('added')
 	})
 
 	it("offers no Rename for the user's default library", async () => {

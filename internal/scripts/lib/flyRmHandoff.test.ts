@@ -93,7 +93,7 @@ describe('parseSizeMb', () => {
 		])
 	})
 
-	it('rejects anything else', () => {
+	it('rejects the abbreviated 2g suffix', () => {
 		expect(() => parseSizeMb('2g')).toThrow()
 	})
 })
@@ -113,7 +113,7 @@ describe('isHealthy', () => {
 describe('planInterruptedHandoff', () => {
 	const m = (id: string, state: string, created_at: string) => ({ id, state, created_at })
 
-	it('replaces the running RM with the newest once the newest is healthy', () => {
+	it('identifies the newest and older running machines', () => {
 		expect(
 			planInterruptedHandoff([
 				m('new', 'started', '2026-11-11T13:00:00Z'),
@@ -126,7 +126,7 @@ describe('planInterruptedHandoff', () => {
 		})
 	})
 
-	it('destroys an older RM the handoff already stopped', () => {
+	it('classifies an older stopped machine as stale', () => {
 		expect(
 			planInterruptedHandoff([
 				m('old', 'stopped', '2026-11-11T12:00:00Z'),

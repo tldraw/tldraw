@@ -9,7 +9,7 @@ const mockLocalStorage = (() => {
 	let store: Record<string, string> = {}
 
 	return {
-		getItem: vi.fn((key: string) => store[key] || null),
+		getItem: vi.fn((key: string) => store[key] ?? null),
 		setItem: vi.fn((key: string, value: string) => {
 			store[key] = value
 		}),
@@ -75,6 +75,7 @@ describe('localStorageAtom', () => {
 		it('[LS2] should handle empty string in localStorage', () => {
 			mockLocalStorage.setItem('test-key', '')
 
+			expect(mockLocalStorage.getItem('test-key')).toBe('')
 			const [atom, cleanup] = localStorageAtom('test-key', 'initial-value')
 
 			// Empty string should be falsy, so initial value is used

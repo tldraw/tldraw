@@ -1,6 +1,6 @@
 import { Vec, VecLike } from '../Vec'
 import { Geometry2dFilters, Geometry2dOptions } from './Geometry2d'
-import { Polyline2d } from './Polyline2d'
+import { distanceToPolyline, Polyline2d } from './Polyline2d'
 
 /** @public */
 export class CubicBezier2d extends Polyline2d {
@@ -51,32 +51,12 @@ export class CubicBezier2d extends Polyline2d {
 		return vertices
 	}
 
-	nearestPoint(A: VecLike): Vec {
-		let nearest: Vec | undefined
-		let dist = Infinity
-		let d: number
-		let p: Vec
-		for (const edge of this.segments) {
-			p = edge.nearestPoint(A)
-			d = Vec.Dist2(p, A)
-			if (d < dist) {
-				nearest = p
-				dist = d
-			}
+	override nearestPoint(point: VecLike): Vec {
+		const nearest = new Vec(Infinity, Infinity)
+		if (!Number.isFinite(distanceToPolyline(this, point, nearest))) {
+			throw Error('nearest point not found')
 		}
-
-		if (!nearest) throw Error('nearest point not found')
 		return nearest
-	}
-
-	override distanceToPoint(point: VecLike, _hitInside = false): number {
-		const { segments } = this
-		let minDist = Infinity
-		for (let i = 0; i < segments.length; i++) {
-			const d = segments[i].distanceToPoint(point)
-			if (d < minDist) minDist = d
-		}
-		return minDist
 	}
 
 	getSvgPathData(first = true) {
