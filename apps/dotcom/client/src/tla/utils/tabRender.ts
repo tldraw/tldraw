@@ -3,6 +3,7 @@ import {
 	TAB_RENDER_TEXTLESS_SHAPES_PER_TEXT_SHAPE,
 	TabRenderApplyOpsRequest,
 	TabRenderDeclineReason,
+	TabRenderLibraryExportRequest,
 	TabRenderReadRequest,
 	TabRenderReply,
 	TabRenderRequest,
@@ -14,6 +15,7 @@ import {
 	readMcpPage,
 	toShapeMeasurements,
 } from '@tldraw/dotcom-shared'
+import { exportShapesForLibrary } from '@tldraw/libraries'
 import {
 	Editor,
 	FileHelpers,
@@ -132,7 +134,40 @@ function doWork(
 			return queueApplyOps(editor, flushChanges, request, receivedAt)
 		case 'user_state':
 			return readUserState(editor)
+		case 'library_export':
+			return queueLibraryExport(editor, flushChanges, request, receivedAt)
 	}
+}
+
+function queueLibraryExport(
+	editor: Editor,
+	flushChanges: FlushChanges | null,
+	request: TabRenderLibraryExportRequest,
+	receivedAt: number
+) {
+	return enqueueWork(async (): Promise<TabRenderReply> => {
+		void flushChanges?.()
+		const reason =
+			Date.now() - receivedAt > MAX_QUEUE_MS ? 'busy' : getRefusal(editor, request, null)
+		if (reason) return { status: 'declined', reason }
+
+		const startedAt = performance.now()
+		const { content, thumbnail } = await exportShapesForLibrary(
+			editor,
+			request.shapeIds as TLShapeId[]
+		)
+		// As for a screenshot: an export that gave up waiting resolves with an empty picture.
+		if (performance.now() - startedAt >= editor.options.maxExportDelayMs) {
+			return { status: 'declined', reason: 'export_timed_out' }
+		}
+		const [light, dark] = await Promise.all([toBase64(thumbnail.light), toBase64(thumbnail.dark)])
+		return { status: 'library_exported', content, thumbnail: { light, dark } }
+	})
+}
+
+async function toBase64(blob: Blob) {
+	const dataUrl = await FileHelpers.blobToDataUrl(blob)
+	return dataUrl.slice(dataUrl.indexOf(',') + 1)
 }
 
 async function readUserState(editor: Editor): Promise<TabRenderReply> {
@@ -160,6 +195,15 @@ function getRefusal(
 	// A page this tab doesn't have is part of a read's answer: it says which pages there are.
 	if (request.mode === 'read') return undefined
 	if (request.mode === 'user_state') return undefined
+	if (request.mode === 'library_export') {
+		const ids = request.shapeIds as TLShapeId[]
+		if (ids.length === 0 || ids.some((id) => !editor.getShape(id))) return 'shapes_missing'
+		// The export draws from the current page, as a screenshot does.
+		const pageId = editor.getCurrentPageId()
+		if (ids.some((id) => editor.getAncestorPageId(id) !== pageId)) return 'page_not_current'
+		if (isTooCostlyToExport(editor, ids)) return 'too_many_shapes'
+		return editor.inputs.getIsDragging() ? 'busy' : undefined
+	}
 	if (request.mode === 'apply_ops') {
 		if (editor.getIsReadonly()) return 'read_only'
 		// Without a way to send them now, a hidden tab's edits wait for an animation frame it never
@@ -362,8 +406,7 @@ async function capturePage(
 	if (performance.now() - startedAt >= editor.options.maxExportDelayMs) {
 		return { status: 'declined', reason: 'export_timed_out' }
 	}
-	const dataUrl = await FileHelpers.blobToDataUrl(blob)
-	return { status: 'captured', base64: dataUrl.slice(dataUrl.indexOf(',') + 1) }
+	return { status: 'captured', base64: await toBase64(blob) }
 }
 
 // Not setTimeout: a hidden tab clamps those to once a second, which would turn a slice loop into a

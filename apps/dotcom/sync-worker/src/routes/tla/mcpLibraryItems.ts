@@ -69,7 +69,16 @@ export async function loadInsertedLibraryItems(
 					'The library items in this batch are too large to insert together; split the work across calls',
 			}
 		}
-		items[content.id] = JSON.parse(content.text)
+		// Unreadable content is still sent, so the tab fails that insert as unreadable, not as missing.
+		items[content.id] = parseJsonOrNull(content.text)
 	}
 	return { ok: true, items }
+}
+
+function parseJsonOrNull(text: string): unknown {
+	try {
+		return JSON.parse(text)
+	} catch {
+		return null
+	}
 }

@@ -11,6 +11,7 @@ import {
 	ShapeCluster,
 	ShapeMeasurement,
 	TAB_RENDER_MAX_EXPORT_TEXT_SHAPES,
+	MAX_LIBRARY_NAME_LENGTH,
 	TlaLibraryItemThumbnail,
 	can,
 	findMcpPage,
@@ -108,6 +109,11 @@ export const MOVE_PAGE_TOOL_NAME = 'move_page'
 // Not in TOOL_NAMES: they read Postgres and are gated on the libraries flag.
 export const LIST_LIBRARIES_TOOL_NAME = 'list_libraries'
 export const LIBRARY_ITEMS_TOOL_NAME = 'get_library_items'
+export const CREATE_LIBRARY_TOOL_NAME = 'create_library'
+export const SAVE_TO_LIBRARY_TOOL_NAME = 'save_to_library'
+
+// What one get_page_info cluster tends to hold; an item much bigger than that is a board, not a part.
+const MAX_SAVED_SHAPES = 500
 
 export const TOOL_NAMES = [
 	SEARCH_BOARDS_TOOL_NAME,
@@ -1047,6 +1053,112 @@ export function getLibraryListResult(rows: LibraryRow[]): ToolResult {
 	return toolJsonResult({ libraryCount: libraries.length, libraries })
 }
 
+export function parseCreateLibraryInput(input: unknown): {
+	name: string
+	workspace: string | null
+	boardId: string | null
+} {
+	const value = requireArgumentsObject(input)
+	if (typeof value.name !== 'string' || !value.name.trim()) {
+		throw new Error('name is required: the name for the new library')
+	}
+	const name = value.name.trim()
+	if (name.length > MAX_LIBRARY_NAME_LENGTH) {
+		throw new Error(`name must be at most ${MAX_LIBRARY_NAME_LENGTH} characters`)
+	}
+	if (value.workspace !== undefined && value.workspace !== null) {
+		if (typeof value.workspace !== 'string') {
+			throw new Error('workspace must be a workspace name or id')
+		}
+	}
+	const workspace = typeof value.workspace === 'string' ? value.workspace.trim() : ''
+	const boardId =
+		value.boardId === undefined || value.boardId === null ? null : parseBoardId(value.boardId)
+	return { name, workspace: workspace || null, boardId }
+}
+
+export function getCreatedLibraryResult(
+	libraryId: string,
+	name: string,
+	workspace: CreatableWorkspace,
+	boardId: string | null
+): ToolResult {
+	return toolJsonResult({
+		libraryId,
+		name,
+		workspace: { id: workspace.id, name: workspace.name, personal: workspace.personal },
+		addedToBoard: boardId,
+	})
+}
+
+export function parseSaveToLibraryInput(input: unknown): {
+	boardId: string
+	libraryId: string
+	shapeIds: string[]
+	name: string | null
+} {
+	const value = requireArgumentsObject(input)
+	const boardId = parseBoardId(value.boardId)
+	if (typeof value.libraryId !== 'string' || !value.libraryId.trim()) {
+		throw new Error('libraryId is required: an id from list_libraries or create_library')
+	}
+	const { shapeIds } = value
+	if (
+		!Array.isArray(shapeIds) ||
+		shapeIds.length === 0 ||
+		!shapeIds.every((id) => typeof id === 'string' && id.length > 0)
+	) {
+		throw new Error('shapeIds is required: the ids of the shapes to save, from get_page_info')
+	}
+	if (shapeIds.length > MAX_SAVED_SHAPES) {
+		throw new Error(`shapeIds can list at most ${MAX_SAVED_SHAPES} shapes`)
+	}
+	if (value.name !== undefined && value.name !== null && typeof value.name !== 'string') {
+		throw new Error('name must be a string')
+	}
+	const name = typeof value.name === 'string' ? value.name.trim() : ''
+	if (name.length > MAX_LIBRARY_NAME_LENGTH) {
+		throw new Error(`name must be at most ${MAX_LIBRARY_NAME_LENGTH} characters`)
+	}
+	return {
+		boardId,
+		libraryId: value.libraryId.trim(),
+		shapeIds: [...new Set(shapeIds.map((id) => (id.startsWith('shape:') ? id : `shape:${id}`)))],
+		name: name || null,
+	}
+}
+
+export function getSavedToLibraryResult({
+	itemId,
+	libraryId,
+	name,
+	thumbnail,
+	droppedBindings,
+}: {
+	itemId: string
+	libraryId: string
+	name: string | null
+	thumbnail: boolean
+	droppedBindings: number
+}): ToolResult {
+	return toolJsonResult({
+		itemId,
+		libraryId,
+		name,
+		thumbnail,
+		...(thumbnail
+			? {}
+			: {
+					note: 'Saved from the stored board because no tab could draw it, so the item has no thumbnail. The libraries panel draws one when it lists the item.',
+				}),
+		...(droppedBindings
+			? {
+					droppedConnections: `${droppedBindings} connection(s) to shapes outside the saved ones were left out.`,
+				}
+			: {}),
+	})
+}
+
 export function parseLibraryItemsInput(input: unknown): {
 	libraryId: string
 	cursor: string | null
@@ -1110,7 +1222,8 @@ export type ResolvedCreateBoardWorkspace =
  */
 export function resolveCreateBoardWorkspace(
 	workspaces: CreatableWorkspace[],
-	requested: string | null
+	requested: string | null,
+	creating: 'boards' | 'libraries' = 'boards'
 ): ResolvedCreateBoardWorkspace {
 	if (requested === null) {
 		const personal = workspaces.find((w) => w.personal)
@@ -1119,7 +1232,7 @@ export function resolveCreateBoardWorkspace(
 			ok: false,
 			reason: 'workspace_not_found',
 			result: toolError(
-				`Your personal workspace could not be found. ${describeCreatableWorkspaces(workspaces)}`
+				`Your personal workspace could not be found. ${describeCreatableWorkspaces(workspaces, creating)}`
 			),
 		}
 	}
@@ -1143,14 +1256,17 @@ export function resolveCreateBoardWorkspace(
 		ok: false,
 		reason: 'workspace_not_found',
 		result: toolError(
-			`No workspace you can create boards in matches "${requested}". ${describeCreatableWorkspaces(workspaces)}`
+			`No workspace you can create ${creating} in matches "${requested}". ${describeCreatableWorkspaces(workspaces, creating)}`
 		),
 	}
 }
 
-function describeCreatableWorkspaces(workspaces: CreatableWorkspace[]) {
-	if (!workspaces.length) return 'This account has no workspaces it can create boards in.'
-	return `Workspaces you can create boards in: ${workspaces.map(formatWorkspace).join(', ')}. Pass one of these as workspace, or omit it to use your personal workspace.`
+function describeCreatableWorkspaces(
+	workspaces: CreatableWorkspace[],
+	creating: 'boards' | 'libraries'
+) {
+	if (!workspaces.length) return `This account has no workspaces it can create ${creating} in.`
+	return `Workspaces you can create ${creating} in: ${workspaces.map(formatWorkspace).join(', ')}. Pass one of these as workspace, or omit it to use your personal workspace.`
 }
 
 function formatWorkspace(workspace: CreatableWorkspace) {
@@ -2551,7 +2667,11 @@ export function getPageEditRefusalMessage(refusal: PageEditRefusal): string {
  *   `search_boards` advertises no `query` argument and says so, rather than offering a search that
  *   would be refused. Read from the environment by the route; this layer stays free of it.
  */
-export function getToolDefinitions(nameMatchingEnabled: boolean) {
+/** `libraries`: the caller has the libraries flag. Without it the list is what it was before. */
+export function getToolDefinitions(
+	nameMatchingEnabled: boolean,
+	{ libraries = false }: { libraries?: boolean } = {}
+) {
 	return [
 		getSearchBoardsToolDefinition(nameMatchingEnabled),
 		getListWorkspacesToolDefinition(),
@@ -2565,7 +2685,7 @@ export function getToolDefinitions(nameMatchingEnabled: boolean) {
 		getPageInfoToolDefinition(),
 		getClusterInfoToolDefinition(),
 		getClusterScreenshotToolDefinition(),
-		getApplyOpsToolDefinition(),
+		getApplyOpsToolDefinition(libraries),
 		getUserStateToolDefinition(),
 		getBoardUsersToolDefinition(),
 		getReadPageCommentsToolDefinition(),
@@ -2573,9 +2693,92 @@ export function getToolDefinitions(nameMatchingEnabled: boolean) {
 		getSendFeedbackToolDefinition(),
 		getCreateImageUploadToolDefinition(),
 		getAddImageToolDefinition(),
-		getListLibrariesToolDefinition(),
-		getLibraryItemsToolDefinition(),
+		...(libraries
+			? [
+					getListLibrariesToolDefinition(),
+					getLibraryItemsToolDefinition(),
+					getCreateLibraryToolDefinition(),
+					getSaveToLibraryToolDefinition(),
+				]
+			: []),
 	]
+}
+
+function getSaveToLibraryToolDefinition() {
+	return {
+		name: SAVE_TO_LIBRARY_TOOL_NAME,
+		title: 'Save shapes to a tldraw library',
+		description:
+			'Save shapes from a board as one new item in a library, to reuse later with apply_ops insert. The shapes, everything inside them and the connections among them are saved; the board is not changed. With the board open in a tab, the item gets a thumbnail drawn as the libraries panel draws one; without one it is saved from the stored board, with no thumbnail. Returns the new itemId.',
+		inputSchema: {
+			type: 'object',
+			additionalProperties: false,
+			properties: {
+				boardId: FILE_BOARD_ID_PROPERTY,
+				libraryId: {
+					type: 'string',
+					description:
+						'The library to add the item to: an id from list_libraries or create_library.',
+				},
+				shapeIds: {
+					type: 'array',
+					minItems: 1,
+					maxItems: MAX_SAVED_SHAPES,
+					items: { type: 'string' },
+					description:
+						'The shapes to save, from get_page_info or get_cluster_info, all on one page. Saved together as one item, keeping their layout.',
+				},
+				name: {
+					type: 'string',
+					maxLength: MAX_LIBRARY_NAME_LENGTH,
+					description: 'The name the item is listed under. Omit to leave it unnamed.',
+				},
+			},
+			required: ['boardId', 'libraryId', 'shapeIds'],
+		},
+		annotations: {
+			readOnlyHint: false,
+			destructiveHint: false,
+			idempotentHint: false,
+			openWorldHint: false,
+		},
+	} as const
+}
+
+function getCreateLibraryToolDefinition() {
+	return {
+		name: CREATE_LIBRARY_TOOL_NAME,
+		title: 'Create tldraw library',
+		description:
+			'Create a new, empty library of reusable shapes and return its libraryId. Goes in your personal workspace unless you name another workspace: a name or id from list_workspaces. If you name one you cannot use, the error lists the ones you can. Everyone in the workspace can use and change its libraries.',
+		inputSchema: {
+			type: 'object',
+			additionalProperties: false,
+			properties: {
+				name: {
+					type: 'string',
+					maxLength: MAX_LIBRARY_NAME_LENGTH,
+					description: 'The name for the new library.',
+				},
+				workspace: {
+					type: 'string',
+					description:
+						'The workspace to create it in: a name or id from list_workspaces. Omit for your personal workspace.',
+				},
+				boardId: {
+					...FILE_BOARD_ID_PROPERTY,
+					description: `${FILE_BOARD_ID_PROPERTY.description} Adds the new library to this board, so everyone who opens it sees the library. Omit to only create it.`,
+				},
+			},
+			required: ['name'],
+		},
+		annotations: {
+			readOnlyHint: false,
+			destructiveHint: false,
+			idempotentHint: false,
+			openWorldHint: false,
+		},
+	} as const
 }
 
 function getListLibrariesToolDefinition() {
@@ -2930,7 +3133,10 @@ function getBoardUsersToolDefinition() {
 	}
 }
 
-function getApplyOpsToolDefinition() {
+const INSERT_OP_DESCRIPTION = `
+- insert: put a copy of a library \`item\` (an id from get_library_items) at \`at\` (top-left) or relative to a \`target\` (\`relation\`, \`gap\`, \`align\`). It may be several shapes; their ids are reported.`
+
+function getApplyOpsToolDefinition(libraries: boolean) {
 	return {
 		name: APPLY_OPS_TOOL_NAME,
 		title: 'Apply ops to a tldraw board',
@@ -2945,8 +3151,7 @@ Different types of ops are delineated by the \`op\` field. Different ops have di
 - connect: an arrow \`from\` one shape or page point \`to\` another, bound to the shapes, with optional \`text\`. Reusing an arrow's \`id\` replaces it.
 - rename (\`target\`, \`text\`), restyle (\`targets\`, or \`like\` another shape), resize (\`target\`), remove (\`targets\`), untangle (\`targets\`; spreads overlapping shapes).
 - path: a polyline or curve through page \`points\`. \`closed\`: true makes a fillable outline.
-- duplicate: copy a \`subject\` shape to \`at\`.
-- insert: put a copy of a library \`item\` (an id from get_library_items) at \`at\` (top-left) or relative to a \`target\` (\`relation\`, \`gap\`, \`align\`). It may be several shapes; their ids are reported.
+- duplicate: copy a \`subject\` shape to \`at\`.${libraries ? INSERT_OP_DESCRIPTION : ''}
 
 Style fields on add, place and restyle: \`color\`, \`fill\`, \`dash\`, \`size\`, \`font\` (draw, sans, serif or mono), and \`textAlign\` / \`verticalAlign\` (start, middle or end; start is left or top) to place a shape's text inside it, e.g. both start for top-left text in a box given \`w\`/\`h\`. \`label\` shapes don't take \`verticalAlign\`. Don't confuse with the \`align\` field on add and place, which aligns shapes with a \`target\`. Place and restyle change only the fields given. A shape added relative to a \`target\` of its same kind (all geo shapes count as one kind) takes the target's color, size, font, alignment, fill, and dash unless given, and restyle \`like\` copies the same.
 

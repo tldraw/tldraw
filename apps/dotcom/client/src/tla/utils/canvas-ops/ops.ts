@@ -1,3 +1,4 @@
+import { LibraryItemContentTooNewError } from '@tldraw/libraries'
 import { Editor, type TLContent, type TLShapeId } from 'tldraw'
 import {
 	describeShapes,
@@ -341,7 +342,7 @@ interface Placement {
 interface OpContext extends BatchContext {
 	refs: RefContext
 	/** Library items' content by item id, loaded by the worker for this batch's insert ops. */
-	libraryItems: ReadonlyMap<string, TLContent>
+	libraryItems: ReadonlyMap<string, TLContent | Error>
 }
 
 function unionRect(editor: Editor, ids: TLShapeId[]): Rect {
@@ -528,18 +529,20 @@ function labelWidthNeeded(editor: Editor, id: TLShapeId, text: string, size: Can
 /**
  * Neighbours a grown or moved shape now overlaps, crowds or covers. Shapes already inside `before`
  * (an outline's contents) are left out; newly covered ones are reported, since a widened box hides
- * them.
+ * them. `siblings` are shapes placed with it, such as the rest of an inserted item, which sit
+ * where they do on purpose.
  */
 function crowding(
 	editor: Editor,
 	id: TLShapeId,
 	before?: Rect,
-	clearance = CLEARANCE
+	clearance = CLEARANCE,
+	siblings: readonly TLShapeId[] = []
 ): string | undefined {
 	const rect = rectOf(editor, id)
 	let worst: { id: TLShapeId; gap: number } | null = null
 	const covered: string[] = []
-	for (const o of obstacles(editor, new Set([id]))) {
+	for (const o of obstacles(editor, new Set([id, ...siblings]))) {
 		// A neighbour of exactly the same box contains it too, but is covered, not a container.
 		if (contains(o.rect, rect) && !contains(rect, o.rect)) continue
 		if (contains(rect, o.rect)) {
@@ -980,13 +983,23 @@ function applyOp(ctx: OpContext, op: CanvasOp, index: number): OpResult {
 					`No library item "${op.item}" was found, or this account cannot use it; ids come from get_library_items`
 				)
 			}
+			if (content instanceof LibraryItemContentTooNewError) {
+				throw new Error(
+					`Library item "${op.item}" was saved by a newer version of tldraw than this tab runs; ask the user to reload the tab, then try again`
+				)
+			}
+			if (content instanceof Error) {
+				throw new Error(
+					`Library item "${op.item}" could not be read: its stored content is damaged`
+				)
+			}
 			if (op.at || !op.target) {
 				const pos = op.at ?? { x: 100, y: 100 }
 				const ids = ctx.apply({ type: 'put_content', content, x: pos.x, y: pos.y }).map(toShapeId)
 				return ok(
 					ids,
 					`Inserted ${op.item} as ${ids.map(fromShapeId).join(', ')} at ${fmt(unionRect(editor, ids))}`,
-					joinNotes(...ids.map((id) => crowding(editor, id, undefined, 0)))
+					joinNotes(...ids.map((id) => crowding(editor, id, undefined, 0, ids)))
 				)
 			}
 			const targetId = resolveRef(editor, op.target, ctx.refs)
@@ -1521,7 +1534,7 @@ export function applyOps(
 	editor: Editor,
 	ops: CanvasOp[],
 	attribution: Attribution = {},
-	libraryItems: ReadonlyMap<string, TLContent> = new Map()
+	libraryItems: ReadonlyMap<string, TLContent | Error> = new Map()
 ): ApplyOpsResult {
 	const results: OpResult[] = []
 	const errors: string[] = []

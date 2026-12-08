@@ -16,9 +16,14 @@ describe('createMcpMutators', () => {
 			'removeFileFromWorkspace',
 			'onEnterFile',
 			'updateUserPreferences',
+			'library',
+			'file_library',
 		])
 		expect(Object.keys(mcp.file)).toEqual(Object.keys(all.file))
 		expect(Object.keys(mcp.file_state)).toEqual(Object.keys(all.file_state))
+		// Creating only: renaming, moving and deleting libraries aren't an agent's to do yet.
+		expect(Object.keys(mcp.library)).toEqual(['create'])
+		expect(Object.keys(mcp.file_library)).toEqual(['add'])
 	})
 
 	it('leaves out workspace administration', () => {

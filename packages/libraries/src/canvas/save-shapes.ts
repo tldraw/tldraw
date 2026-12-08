@@ -9,7 +9,11 @@ import {
 	type TLShapeId,
 } from 'tldraw'
 import type { LibrarySource } from '../lib/LibrarySource'
-import { CURRENT_ITEM_CONTENT_FORMAT_VERSION, type TLLibraryItem } from '../lib/schema'
+import {
+	CURRENT_ITEM_CONTENT_FORMAT_VERSION,
+	type TLLibraryItem,
+	type TLLibraryItemContent,
+} from '../lib/schema'
 
 /**
  * Changes an item's content before it's saved, e.g. to wrap several shapes in a group or a frame
@@ -42,6 +46,22 @@ export async function saveShapesToLibrary(
 	shapeIds: TLShapeId[],
 	{ name, prepareItemContent }: SaveShapesOptions = {}
 ): Promise<TLLibraryItem> {
+	const { content, thumbnail } = await exportShapesForLibrary(editor, shapeIds, {
+		prepareItemContent,
+	})
+	return source.addItem(libraryId, { name, content, thumbnail })
+}
+
+/**
+ * What {@link saveShapesToLibrary} stores for shapes on the current page: their content and a
+ * thumbnail in each colour mode, without saving them anywhere.
+ * @public
+ */
+export async function exportShapesForLibrary(
+	editor: Editor,
+	shapeIds: TLShapeId[],
+	{ prepareItemContent }: Pick<SaveShapesOptions, 'prepareItemContent'> = {}
+): Promise<{ content: TLLibraryItemContent; thumbnail: { light: Blob; dark: Blob } }> {
 	const copied = editor.getContentFromCurrentPage(shapeIds)
 	if (!copied) throw new Error('No shapes to save')
 	const content = prepareItemContent ? prepareItemContent(copied, editor) : copied
@@ -50,11 +70,10 @@ export async function saveShapesToLibrary(
 		editor.toImage(ids, { ...options, darkMode: false }),
 		editor.toImage(ids, { ...options, darkMode: true }),
 	])
-	return source.addItem(libraryId, {
-		name,
+	return {
 		content: { formatVersion: CURRENT_ITEM_CONTENT_FORMAT_VERSION, content },
 		thumbnail: { light: light.blob, dark: dark.blob },
-	})
+	}
 }
 
 // Every thumbnail is zoomed to this many pixels on its longest side, whatever the item's size, so

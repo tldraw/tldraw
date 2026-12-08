@@ -1138,4 +1138,39 @@ describe('insert', () => {
 		expect(result.results.map((r) => r.ok)).toEqual([false, true])
 		expect(result.errors[0]).toMatch(/get_library_items/)
 	})
+
+	it("doesn't report an item's own shapes as covering each other", () => {
+		seed([
+			{ type: 'create_shape', id: 'i1', geo: 'rectangle', x: 0, y: 0, w: 200, h: 100 },
+			{ type: 'create_shape', id: 'i2', geo: 'ellipse', x: 150, y: 10, w: 30, h: 30 },
+		])
+		const content = editor.getContentFromCurrentPage([id('i1'), id('i2')])!
+		editor.deleteShapes([id('i1'), id('i2')])
+		const result = applyOps(
+			editor,
+			[{ op: 'insert', item: ITEM, at: { x: 5000, y: 5000 } }],
+			{},
+			new Map([[ITEM, content]])
+		)
+		expect(result.errors).toEqual([])
+		expect(result.results[0].adjusted).toBeUndefined()
+	})
+
+	it('fails only the inserts of items that are damaged or from a newer tldraw', () => {
+		const DAMAGED = 'damagedddddddddddddd1'
+		const result = createCanvasOpsReceiver(editor).applyBatch(
+			{
+				ops: [
+					{ op: 'insert', item: ITEM, at: { x: 0, y: 0 } },
+					{ op: 'insert', item: DAMAGED, at: { x: 0, y: 0 } },
+					{ op: 'add', kind: 'box', id: 'after', text: 'after', at: { x: 0, y: 0 } },
+				],
+			},
+			{},
+			{ [ITEM]: { formatVersion: 99, content: {} }, [DAMAGED]: null }
+		)
+		expect(result.results.map((r) => r.ok)).toEqual([false, false, true])
+		expect(result.errors[0]).toMatch(/newer version of tldraw.*reload/)
+		expect(result.errors[1]).toMatch(/damaged/)
+	})
 })

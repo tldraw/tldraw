@@ -31,6 +31,8 @@ import {
 	CommentTarget,
 	CLUSTER_SCREENSHOT_TOOL_NAME,
 	CREATE_BOARD_TOOL_NAME,
+	CREATE_LIBRARY_TOOL_NAME,
+	SAVE_TO_LIBRARY_TOOL_NAME,
 	LIBRARY_ITEMS_TOOL_NAME,
 	LIBRARY_NOT_FOUND_MESSAGE,
 	LIST_LIBRARIES_TOOL_NAME,
@@ -77,7 +79,11 @@ import {
 	getTextMentionIds,
 	getToolDefinitions,
 	getWrittenCommentResult,
+	getCreatedLibraryResult,
 	getLibraryItemsResult,
+	parseCreateLibraryInput,
+	parseSaveToLibraryInput,
+	getSavedToLibraryResult,
 	getLibraryListResult,
 	getWorkspaceListResult,
 	LIBRARY_ITEMS_PAGE_SIZE,
@@ -105,6 +111,7 @@ import {
 	toolPageResult,
 } from './boardTools'
 import { createBoardForUser } from './createBoard'
+import { createLibraryForUser } from './createLibrary'
 import { compareMeasureInShadow } from './headlessShadow'
 import { listLibrariesForUser, listLibraryItemsForUser } from './listLibraries'
 import { listWorkspacesForUser } from './listWorkspaces'
@@ -112,6 +119,7 @@ import { McpAuthRefusal, authenticateMcpRequest } from './mcpAuth'
 import { feedbackErrorContext, isMcpFeedbackConfigured, sendMcpFeedback } from './mcpFeedback'
 import { addImageForUser, createImageUpload } from './mcpImages'
 import { getInsertedItemIds, loadInsertedLibraryItems } from './mcpLibraryItems'
+import { getContentToSave, saveLibraryItem } from './mcpSaveToLibrary'
 import {
 	PUBLISHED_BOARD_FAILURE,
 	TabRenderContext,
@@ -180,8 +188,8 @@ const UNSUPPORTED_PROTOCOL_VERSION = -32022
 const META_PROTOCOL_VERSION = 'io.modelcontextprotocol/protocolVersion'
 const META_SERVER_INFO = 'io.modelcontextprotocol/serverInfo'
 
-// Modern `tools/list` is cacheable. This list is the same for every caller, so it's public — if the
-// tool set ever varies by caller, `cacheScope` has to drop to 'private'.
+// Modern `tools/list` is cacheable. The list callers without the libraries flag get is the same for
+// all of them, so it's public; a list that varies by caller has to be 'private'.
 const TOOLS_LIST_TTL_MS = 3_600_000
 const TOOLS_LIST_CACHE_SCOPE = 'public'
 
@@ -562,6 +570,8 @@ const TOOL_HANDLERS = new Map<
 	],
 	[LIST_LIBRARIES_TOOL_NAME, callListLibrariesTool],
 	[LIBRARY_ITEMS_TOOL_NAME, callLibraryItemsTool],
+	[CREATE_LIBRARY_TOOL_NAME, callCreateLibraryTool],
+	[SAVE_TO_LIBRARY_TOOL_NAME, callSaveToLibraryTool],
 ])
 
 export async function mcpServer(
@@ -644,19 +654,25 @@ export async function mcpServer(
 			// Removed in 2026-07-28, so modern callers fall through to method-not-found.
 			if (era === 'modern') break
 			return jsonRpcResult(rpcRequest.id, {})
-		case 'tools/list':
+		case 'tools/list': {
+			const libraries = await canUseLibraries(env, auth.userId)
 			return jsonRpcResult(
 				rpcRequest.id,
 				withResultEnvelope(
 					{
-						tools: getToolDefinitions(isMcpSearchNameMatchingEnabled(env)),
+						tools: getToolDefinitions(isMcpSearchNameMatchingEnabled(env), { libraries }),
 						...(era === 'modern'
-							? { ttlMs: TOOLS_LIST_TTL_MS, cacheScope: TOOLS_LIST_CACHE_SCOPE }
+							? {
+									ttlMs: TOOLS_LIST_TTL_MS,
+									// Without the flag the list is the one everyone gets, so it stays shareable.
+									cacheScope: libraries ? 'private' : TOOLS_LIST_CACHE_SCOPE,
+								}
 							: {}),
 					},
 					era
 				)
 			)
+		}
 		case 'tools/call': {
 			const toolName = rpcRequest.params?.name ?? ''
 			const caller = { userId: auth.userId, params: rpcRequest.params?.arguments }
@@ -993,6 +1009,94 @@ async function callLibraryItemsTool(
 			extras: { libraryId: input.libraryId, paged: input.cursor !== null },
 			summary: 'Could not list the library’s items',
 			recordAs: () => 'board_lookup_error',
+		})
+	}
+}
+
+async function callCreateLibraryTool(
+	argumentsValue: unknown,
+	request: Request,
+	env: Environment,
+	userId: string,
+	ctx?: ExecutionContext
+) {
+	const parsed = parseToolInput(() => parseCreateLibraryInput(argumentsValue))
+	if (!parsed.ok) return parsed.result
+	const input = parsed.input
+
+	try {
+		if (!(await canUseLibraries(env, userId))) {
+			return toolError(LIBRARIES_UNAVAILABLE_MESSAGE, 'libraries_disabled')
+		}
+		const refusal = await checkCreateRateLimit(env, userId, mcpTelemetryWriter(env))
+		if (refusal) return refusal
+
+		if (input.boardId) {
+			const board = await refuseUnlessFile(env, input.boardId, userId)
+			if (board) return board.result
+		}
+		const created = await createLibraryForUser(env, userId, input)
+		if (!created.ok) return withTelemetryReason(created.result, created.reason)
+		return getCreatedLibraryResult(created.libraryId, input.name, created.workspace, input.boardId)
+	} catch (error) {
+		return toolFailure(error, {
+			env,
+			request,
+			ctx,
+			surface: 'mcp_library_list',
+			extras: { namedWorkspace: input.workspace !== null },
+			summary: 'Could not create the library',
+			recordAs: () => 'board_lookup_error',
+		})
+	}
+}
+
+async function callSaveToLibraryTool(
+	argumentsValue: unknown,
+	request: Request,
+	env: Environment,
+	userId: string,
+	ctx?: ExecutionContext
+) {
+	const parsed = parseToolInput(() => parseSaveToLibraryInput(argumentsValue))
+	if (!parsed.ok) return parsed.result
+	const input = parsed.input
+
+	try {
+		if (!(await canUseLibraries(env, userId))) {
+			return toolError(LIBRARIES_UNAVAILABLE_MESSAGE, 'libraries_disabled')
+		}
+		const limited = await checkTabRateLimit(env, userId, mcpTelemetryWriter(env))
+		if (limited) return limited
+		const refusal = await refuseUnlessFile(env, input.boardId, userId)
+		if (refusal) return refusal.result
+
+		const content = await getContentToSave(
+			env,
+			input.boardId,
+			userId,
+			input.shapeIds,
+			tabContext(request, ctx, SAVE_TO_LIBRARY_TOOL_NAME)
+		)
+		if (!content.ok) return toolError(content.message, content.reason)
+		const saved = await saveLibraryItem(env, userId, input.libraryId, input.name, content)
+		if (!saved.ok) return toolError(saved.message, saved.reason)
+		return getSavedToLibraryResult({
+			itemId: saved.itemId,
+			libraryId: input.libraryId,
+			name: input.name,
+			thumbnail: content.thumbnail !== null,
+			droppedBindings: content.droppedBindings,
+		})
+	} catch (error) {
+		return toolFailure(error, {
+			env,
+			request,
+			ctx,
+			surface: 'mcp_library_list',
+			extras: { boardId: input.boardId, shapeCount: input.shapeIds.length },
+			summary: 'Could not save to the library',
+			recordAs: recordAsBoardLookupError,
 		})
 	}
 }
@@ -1877,7 +1981,7 @@ async function callApplyOpsTool(
 					runId: input.runId ?? undefined,
 					batchKey: input.batchKey ?? undefined,
 				},
-				libraryItems: loaded.items,
+				...(Object.keys(loaded.items).length ? { libraryItems: loaded.items } : {}),
 			},
 			tabContext(request, ctx, APPLY_OPS_TOOL_NAME)
 		)

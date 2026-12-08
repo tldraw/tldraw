@@ -318,6 +318,17 @@ export function applyOpsInOpenTab(
 	return runInOpenTab(env, fileId, userId, job, ['applied'] as const, context)
 }
 
+export function exportForLibraryInOpenTab(
+	env: Environment,
+	fileId: string,
+	userId: string,
+	shapeIds: string[],
+	context: TabRenderContext
+) {
+	const job: TabRenderRequest = { mode: 'library_export', shapeIds }
+	return runInOpenTab(env, fileId, userId, job, ['library_exported'] as const, context)
+}
+
 export async function readBoardUsers(
 	env: Environment,
 	fileId: string,
@@ -382,6 +393,17 @@ export function parseTabRenderReply(value: unknown): TabRenderReply | null {
 				isBox(reply.viewport)
 				? (reply as TabRenderReply)
 				: null
+		case 'library_exported': {
+			const thumbnail = reply.thumbnail as Record<string, unknown> | null | undefined
+			return reply.content &&
+				typeof reply.content === 'object' &&
+				thumbnail &&
+				[thumbnail.light, thumbnail.dark].every(
+					(png) => typeof png === 'string' && png.startsWith(PNG_BASE64_PREFIX)
+				)
+				? (reply as TabRenderReply)
+				: null
+		}
 		case 'applied':
 			return typeof reply.pageId === 'string' &&
 				typeof reply.pageName === 'string' &&

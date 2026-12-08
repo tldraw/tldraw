@@ -224,6 +224,15 @@ export interface TabRenderApplyOpsRequest {
 	libraryItems?: Record<string, unknown>
 }
 
+/**
+ * Exports shapes on the tab's current page as a library item: the content a library stores and a
+ * thumbnail in each colour mode, drawn as the libraries panel draws them. Saving is the worker's.
+ */
+export interface TabRenderLibraryExportRequest {
+	mode: 'library_export'
+	shapeIds: string[]
+}
+
 const BATCH_KEY_META_PREFIX = 'agentBatchKey:'
 
 /**
@@ -240,6 +249,7 @@ export type TabRenderRequest =
 	| TabRenderReadRequest
 	| TabRenderScreenshotRequest
 	| TabRenderApplyOpsRequest
+	| TabRenderLibraryExportRequest
 	| { mode: 'user_state' }
 
 /**
@@ -307,6 +317,8 @@ export type TabRenderReply =
 	| { status: 'page_not_found'; reason: 'no_pages' | 'page_out_of_range'; pageCount: number }
 	| { status: 'captured'; base64: string }
 	| { status: 'applied'; pageId: string; pageName: string; result: Record<string, unknown> }
+	/** `content` is checked by the worker as it checks any item's; the thumbnails are base64 PNG. */
+	| { status: 'library_exported'; content: unknown; thumbnail: { light: string; dark: string } }
 	| {
 			status: 'user_state'
 			pageId: string

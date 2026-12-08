@@ -31,6 +31,8 @@ export const TAB_RENDER_WORK_TIMEOUT_MS = {
 	screenshot: 8_000,
 	apply_ops: 10_000,
 	user_state: 3_000,
+	// Draws the item twice, once in each colour mode.
+	library_export: 10_000,
 } as const
 
 /**
@@ -50,7 +52,14 @@ export type TabRenderOutcome =
 	| Extract<
 			TabRenderReply,
 			{
-				status: 'page_read' | 'page_not_found' | 'captured' | 'applied' | 'user_state' | 'declined'
+				status:
+					| 'page_read'
+					| 'page_not_found'
+					| 'captured'
+					| 'applied'
+					| 'user_state'
+					| 'library_exported'
+					| 'declined'
 			}
 	  >
 	| {
@@ -231,7 +240,7 @@ export function pickTabRenderTargets(
 	sessionIds: string[],
 	lastActiveAt: (sessionId: string) => number
 ): string[] {
-	if (mode === 'apply_ops' || mode === 'user_state') {
+	if (mode === 'apply_ops' || mode === 'user_state' || mode === 'library_export') {
 		return [...sessionIds].sort((a, b) => lastActiveAt(b) - lastActiveAt(a)).slice(0, 1)
 	}
 	return sessionIds.slice(0, MAX_TAB_RENDER_SESSIONS)

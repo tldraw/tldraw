@@ -21,11 +21,16 @@ export function createCanvasOpsReceiver(editor: Editor) {
 	}
 }
 
-function parseLibraryItems(value: unknown): Map<string, TLContent> {
-	const items = new Map<string, TLContent>()
+// One item that doesn't parse fails only the ops that insert it.
+function parseLibraryItems(value: unknown): Map<string, TLContent | Error> {
+	const items = new Map<string, TLContent | Error>()
 	if (!value || typeof value !== 'object') return items
 	for (const [id, item] of Object.entries(value)) {
-		items.set(id, parseLibraryItemContent(item).content)
+		try {
+			items.set(id, parseLibraryItemContent(item).content)
+		} catch (error) {
+			items.set(id, error instanceof Error ? error : new Error(String(error)))
+		}
 	}
 	return items
 }

@@ -89,7 +89,7 @@ function readThumbnail(value: FormDataEntryValue | null): File | null | Response
 	return value
 }
 
-function isItemContent(value: unknown): value is StoredItemContent {
+export function isItemContent(value: unknown): value is StoredItemContent {
 	if (!value || typeof value !== 'object') return false
 	const { formatVersion, content } = value as { formatVersion?: unknown; content?: any }
 	if (formatVersion !== 1 || !content || typeof content !== 'object') return false
@@ -147,7 +147,7 @@ async function readForm(request: IRequest, maxBytes: number): Promise<FormData |
 	return form ?? badRequest('Expected form data')
 }
 
-interface NewItem {
+export interface NewLibraryItem {
 	id: string
 	name: string | null
 	content: StoredItemContent
@@ -157,7 +157,7 @@ interface NewItem {
 }
 
 // The items the form lists, in its order, or the response refusing them.
-async function readItems(form: FormData): Promise<NewItem[] | Response> {
+async function readItems(form: FormData): Promise<NewLibraryItem[] | Response> {
 	const listText = await readText(form.get('items'))
 	const listed = listText === null ? null : parseJson(listText)
 	if (!listed || !Array.isArray(listed.value) || listed.value.length === 0) {
@@ -165,7 +165,7 @@ async function readItems(form: FormData): Promise<NewItem[] | Response> {
 	}
 	if (listed.value.length > MAX_LIBRARY_ITEMS_PER_REQUEST) return tooLarge('Too many items')
 
-	const items: NewItem[] = []
+	const items: NewLibraryItem[] = []
 	let bytes = 0
 	for (const entry of listed.value as unknown[]) {
 		const { id, name } = (entry ?? {}) as { id?: unknown; name?: unknown }
@@ -242,21 +242,36 @@ export async function addLibraryItems(request: IRequest, env: Environment) {
 	if (form instanceof Response) return form
 	const items = await readItems(form)
 	if (items instanceof Response) return items
+	return storeLibraryItems(env, auth.userId, libraryId, items, {
+		fillsPackCopy: form.get('fillsPackCopy') === 'true',
+	})
+}
 
+/**
+ * The part of addLibraryItems after the request is read, for any caller that has already checked
+ * the libraries flag. Answers as the route does. `fillsPackCopy` is taken only from the library's
+ * creator.
+ */
+export async function storeLibraryItems(
+	env: Environment,
+	userId: string,
+	libraryId: string,
+	items: NewLibraryItem[],
+	options: { fillsPackCopy: boolean }
+): Promise<Response> {
 	const db = createPostgresConnectionPool(env, 'addLibraryItems')
 	try {
-		const access = await getLibraryAccess(db, auth.userId, libraryId)
+		const access = await getLibraryAccess(db, userId, libraryId)
 		if (!access || !isRole(access.role)) return notFound()
 		if (!can(access.role, 'manageLibraries')) {
 			return Response.json({ error: 'Forbidden' }, { status: 403 })
 		}
 
-		const fillsPackCopy =
-			form.get('fillsPackCopy') === 'true' && access.library.createdBy === auth.userId
+		const fillsPackCopy = options.fillsPackCopy && access.library.createdBy === userId
 
 		const ids = items.map((item) => item.id)
 		if (await isAnyItemIdTaken(db, ids)) {
-			const added = await getAddedItems(db, auth.userId, libraryId, ids)
+			const added = await getAddedItems(db, userId, libraryId, ids)
 			return added ? Response.json(added) : conflict()
 		}
 
@@ -289,7 +304,7 @@ export async function addLibraryItems(request: IRequest, env: Environment) {
 			name: item.name,
 			thumbnail: toThumbnailColumn(storedItems[index].thumbnail),
 			contentKey: planned[index].contentKey,
-			createdBy: auth.userId,
+			createdBy: userId,
 			createdAt: now + index,
 			updatedAt: now,
 			meta: item.meta,
@@ -390,7 +405,7 @@ interface PlannedItemObjects {
 }
 
 // Names every object an item will store, before anything is stored.
-function planItemObjects(env: Environment, item: NewItem): PlannedItemObjects {
+function planItemObjects(env: Environment, item: NewLibraryItem): PlannedItemObjects {
 	return {
 		contentKey: newLibraryItemContentKey(),
 		assetCopies: planItemAssetCopies(env, item.content, item.id),
@@ -419,7 +434,7 @@ function plannedObjects(planned: PlannedItemObjects): LibraryItemObject[] {
 async function storeItemObjects(
 	env: Environment,
 	r2: R2ConnectionQueue,
-	item: NewItem,
+	item: NewLibraryItem,
 	planned: PlannedItemObjects
 ) {
 	const { content, skippedObjectNames } = await copyItemAssets(

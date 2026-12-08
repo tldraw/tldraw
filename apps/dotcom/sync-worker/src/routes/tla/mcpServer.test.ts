@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MCP_SEARCH_PER_USER_RATE_LIMIT } from '../../config'
 import { TabRenderOutcome } from '../../tabRenderBroker'
 import { Environment } from '../../types'
+import { canUseLibraries } from '../../utils/featureFlags'
 import { getAdminEmail, hasReadAccessToFile } from '../../utils/tla/getAuth'
 import {
 	CLUSTER_INFO_MAX_IDS,
@@ -99,6 +100,12 @@ function denyReadAccess() {
 // off the request so a test can act as more than one caller — which the per-user rate limit needs.
 vi.mock('./mcpAuth', () => ({ authenticateMcpRequest: vi.fn() }))
 
+// Off, as it reads in a test env with no flags; tests that need libraries turn it on.
+vi.mock('../../utils/featureFlags', async (importOriginal) => ({
+	...(await importOriginal<typeof import('../../utils/featureFlags')>()),
+	canUseLibraries: vi.fn(async () => false),
+}))
+
 vi.mock('./searchBoards', () => ({ searchAccessibleBoards: vi.fn() }))
 
 // The database half is covered in createBoard.test.ts; these tests are about the dispatch around it.
@@ -178,6 +185,8 @@ function openTab(shapes: Record<string, ThumbnailShapeMeasurement> = {}): FakeTa
 				return readInTab(request, shapes)
 			case 'screenshot':
 				return { status: 'captured', base64: PNG }
+			case 'library_export':
+				return { status: 'declined', reason: 'failed' }
 			case 'apply_ops':
 				return {
 					status: 'applied',
@@ -649,6 +658,31 @@ describe('protocol versions', () => {
 		expect(legacy._meta).toBeUndefined()
 		// Same tools either way — only the envelope differs.
 		expect(legacy.tools).toEqual(modern.tools)
+	})
+
+	it('lists the library tools only with the libraries flag, and then not as shareable', async () => {
+		const libraryTools = [
+			'list_libraries',
+			'get_library_items',
+			'create_library',
+			'save_to_library',
+		]
+		vi.mocked(canUseLibraries).mockResolvedValueOnce(true)
+		const withFlag = await rpcResult(await mcpServer(makeModernRpcRequest('tools/list'), makeEnv()))
+		const names = withFlag.tools.map((tool: any) => tool.name)
+		expect(names).toEqual(expect.arrayContaining(libraryTools))
+		expect(withFlag.cacheScope).toBe('private')
+		const applyOps = withFlag.tools.find((tool: any) => tool.name === 'apply_ops')
+		expect(applyOps.description).toContain('- insert:')
+
+		const without = await rpcResult(await mcpServer(makeModernRpcRequest('tools/list'), makeEnv()))
+		expect(without.tools.map((tool: any) => tool.name)).not.toEqual(
+			expect.arrayContaining([libraryTools[0]])
+		)
+		expect(without.cacheScope).toBe('public')
+		expect(without.tools.find((tool: any) => tool.name === 'apply_ops').description).not.toContain(
+			'- insert:'
+		)
 	})
 
 	it('drops ping for modern callers, which no longer have it', async () => {

@@ -1,5 +1,6 @@
 import {
 	createMutators,
+	MutatorOptions,
 	TlaMutators,
 	USER_PREFERENCE_KEYS,
 	ZErrorCode,
@@ -9,7 +10,12 @@ import { assert } from '@tldraw/utils'
 /** The argument keys a mutator is allowed, or, for a group like `file`, the keys for each of its mutators. */
 type McpFields<M> = M extends (tx: any, args: infer A) => any
 	? readonly (keyof A & string)[]
-	: { readonly [K in keyof M]: McpFields<M[K]> }
+	: { readonly [K in keyof M]?: McpFields<M[K]> }
+
+/** `M` with only what `F` lists: a group keeps just the mutators named in it. */
+type Restricted<M, F> = F extends readonly unknown[]
+	? M
+	: { [K in keyof F & keyof M]: Restricted<M[K], F[K]> }
 
 const FILE_STATE_FIELDS = [
 	'userId',
@@ -46,12 +52,15 @@ const MCP_MUTATOR_FIELDS = {
 	removeFileFromWorkspace: ['fileId', 'workspaceId'],
 	onEnterFile: ['fileId', 'time'],
 	updateUserPreferences: USER_PREFERENCE_KEYS,
+	// No `meta`: it holds what the app records about a library, such as the starter pack it copies.
+	library: { create: ['id', 'name', 'owningGroupId'] },
+	file_library: { add: ['fileId', 'libraryId'] },
 } as const satisfies { [K in keyof TlaMutators]?: McpFields<TlaMutators[K]> }
 
-export type McpMutators = Pick<TlaMutators, keyof typeof MCP_MUTATOR_FIELDS>
+export type McpMutators = Restricted<TlaMutators, typeof MCP_MUTATOR_FIELDS>
 
-export function createMcpMutators(userId: string): McpMutators {
-	return restrictMcpMutators(createMutators(userId))
+export function createMcpMutators(userId: string, options: MutatorOptions = {}): McpMutators {
+	return restrictMcpMutators(createMutators(userId, options))
 }
 
 /** Picks the MCP mutators out of `all`, each refusing any argument key its allowlist leaves out. */

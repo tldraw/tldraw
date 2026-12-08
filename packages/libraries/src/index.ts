@@ -61,6 +61,7 @@ export {
 	type TLPlaceLibraryItemOptions,
 } from './canvas/place-item'
 export {
+	exportShapesForLibrary,
 	saveShapesToLibrary,
 	type PrepareItemContent,
 	type SaveShapesOptions,
