@@ -26,10 +26,10 @@ export function getStraightArrowInfo(
 	const startShape = getBoundShapeInfoForTerminal(editor, bindings.start, arrowheadStart)
 	const endShape = getBoundShapeInfoForTerminal(editor, bindings.end, arrowheadEnd)
 	const arrowPageTransform = editor.getShapePageTransform(shape)
-	const a = start.clone()
-	const b = end.clone()
-	updateArrowheadPointWithBoundShape(b, start, arrowPageTransform, endShape)
-	updateArrowheadPointWithBoundShape(a, end, arrowPageTransform, startShape)
+	const endHit = intersectTarget(start, end, arrowPageTransform, endShape)
+	const startHit = intersectTarget(end, start, arrowPageTransform, startShape)
+	const a = startHit ?? start.clone()
+	const b = endHit ?? end.clone()
 	clampArrowTerminalToMask(editor, b, end, arrowPageTransform, endShape)
 	clampArrowTerminalToMask(editor, a, start, arrowPageTransform, startShape)
 
@@ -45,9 +45,9 @@ export function getStraightArrowInfo(
 		!startShape.isExact &&
 		!endShape.isExact
 	) {
-		if (endShape.didIntersect && !startShape.didIntersect && startShape.isClosed) {
+		if (endHit && !startHit && startShape.geometry.isClosed) {
 			a.setTo(b).add(Vec.Mul(handleDirection, shortLength))
-		} else if (!endShape.didIntersect && endShape.isClosed) {
+		} else if (!endHit && endShape.geometry.isClosed) {
 			b.setTo(a).sub(Vec.Mul(handleDirection, shortLength))
 		}
 	}
@@ -111,9 +111,9 @@ export function getInvalidArrowInfo(
 	}
 }
 
-function updateArrowheadPointWithBoundShape(
-	point: Vec,
+function intersectTarget(
 	opposite: Vec,
+	anchor: Vec,
 	arrowPageTransform: Mat,
 	target?: BoundShapeInfo
 ) {
@@ -121,7 +121,7 @@ function updateArrowheadPointWithBoundShape(
 
 	const inverse = Mat.Inverse(target.transform)
 	const from = Mat.applyToPoint(inverse, arrowPageTransform.applyToPoint(opposite))
-	const to = Mat.applyToPoint(inverse, arrowPageTransform.applyToPoint(point))
+	const to = Mat.applyToPoint(inverse, arrowPageTransform.applyToPoint(anchor))
 	const filters = Geometry2dFilters.EXCLUDE_NON_STANDARD
 	const intersections = target.geometry.intersectLineSegment(from, to, filters)
 	let intersection = minBy(intersections, (p) => Vec.Dist2(p, from))
@@ -133,6 +133,5 @@ function updateArrowheadPointWithBoundShape(
 	}
 
 	const pagePoint = target.transform.applyToPoint(intersection)
-	point.setTo(Mat.applyToPoint(Mat.Inverse(arrowPageTransform), pagePoint))
-	target.didIntersect = true
+	return Mat.applyToPoint(Mat.Inverse(arrowPageTransform), pagePoint)
 }

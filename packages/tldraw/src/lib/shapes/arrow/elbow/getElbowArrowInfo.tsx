@@ -230,41 +230,6 @@ function getAxisInfo(
 }
 
 /**
- * Take the route from `getElbowArrowInfo` (which represents the visible body of the arrow) and
- * convert it into a path we can use to show that paths to the handles, which may extend further
- * into the target shape geometries.
- * @returns
- */
-export function getRouteHandlePath(info: ElbowArrowInfo, route: ElbowArrowRoute): ElbowArrowRoute {
-	const startTarget = info.swapOrder ? info.B.target : info.A.target
-	const endTarget = info.swapOrder ? info.A.target : info.B.target
-
-	const firstSegmentLength = Vec.ManhattanDist(route.points[0], route.points[1])
-	const lastSegmentLength = Vec.ManhattanDist(
-		route.points[route.points.length - 2],
-		route.points[route.points.length - 1]
-	)
-
-	const newFirstSegmentLength = Vec.ManhattanDist(startTarget, route.points[1])
-	const newLastSegmentLength = Vec.ManhattanDist(route.points[route.points.length - 2], endTarget)
-
-	const firstSegmentLengthChange = firstSegmentLength - newFirstSegmentLength
-	const lastSegmentLengthChange = lastSegmentLength - newLastSegmentLength
-
-	const newPoints = [startTarget, ...route.points, endTarget]
-
-	return {
-		name: route.name,
-		distance: route.distance + firstSegmentLengthChange + lastSegmentLengthChange,
-		points: newPoints.filter((p) => !route.skipPointsWhenDrawing.has(p)),
-		aEdgePicking: route.aEdgePicking,
-		bEdgePicking: route.bEdgePicking,
-		skipPointsWhenDrawing: route.skipPointsWhenDrawing,
-		midpointHandle: route.midpointHandle,
-	}
-}
-
-/**
  * Take a normalizes anchor and return the side we think it's closest to.
  */
 export function getEdgeFromNormalizedAnchor(normalizedAnchor: VecLike) {

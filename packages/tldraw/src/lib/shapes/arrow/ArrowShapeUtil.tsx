@@ -34,8 +34,8 @@ import {
 	getColorValue,
 	getFontsFromRichText,
 	invLerp,
+	isDefined,
 	lerp,
-	mapObjectMapValues,
 	maybeSnapToGrid,
 	toDomPrecision,
 	toRichText,
@@ -65,13 +65,13 @@ import { PatternFill } from '../shared/PatternFill'
 import { RichTextLabel, RichTextSVG } from '../shared/RichTextLabel'
 import { useEfficientZoomThreshold } from '../shared/useEfficientZoomThreshold'
 import { ArrowShapeOptions, type ArrowShapeUtilDisplayValues } from './arrow-types'
-import { getArrowheadPathForType } from './arrowheads'
+import { getArrowheadPaths } from './arrowheads'
 import {
 	getArrowBodyGeometry,
 	getArrowLabelDefaultPosition,
 	getArrowLabelPosition,
 } from './arrowLabel'
-import { getArrowBodyPath, getArrowBodyPathBuilder } from './ArrowPath'
+import { getArrowBodyPathBuilder } from './ArrowPath'
 import { updateArrowTargetState } from './arrowTargetState'
 import { ElbowArrowAxes } from './elbow/definitions'
 import { ElbowArrowDebug } from './elbow/ElbowArrowDebug'
@@ -97,26 +97,12 @@ const ArrowHandles = {
 } as const
 type ArrowHandles = (typeof ArrowHandles)[keyof typeof ArrowHandles]
 
-function addRoundedRectPath(path: Path2D, bounds: Box, radius: number, counterClockwise = false) {
+function getLabelIndicatorPath(bounds: Box, radius: number) {
+	const path = new Path2D()
 	const r = Math.max(0, Math.min(radius, bounds.w / 2, bounds.h / 2))
-
 	if (r === 0) {
 		path.rect(bounds.x, bounds.y, bounds.w, bounds.h)
-		return
-	}
-
-	if (counterClockwise) {
-		path.moveTo(bounds.x, bounds.y + r)
-		path.lineTo(bounds.x, bounds.maxY - r)
-		path.arcTo(bounds.x, bounds.maxY, bounds.x + r, bounds.maxY, r)
-		path.lineTo(bounds.maxX - r, bounds.maxY)
-		path.arcTo(bounds.maxX, bounds.maxY, bounds.maxX, bounds.maxY - r, r)
-		path.lineTo(bounds.maxX, bounds.y + r)
-		path.arcTo(bounds.maxX, bounds.y, bounds.maxX - r, bounds.y, r)
-		path.lineTo(bounds.x + r, bounds.y)
-		path.arcTo(bounds.x, bounds.y, bounds.x, bounds.y + r, r)
-		path.closePath()
-		return
+		return path
 	}
 
 	path.moveTo(bounds.x + r, bounds.y)
@@ -129,6 +115,7 @@ function addRoundedRectPath(path: Path2D, bounds: Box, radius: number, counterCl
 	path.lineTo(bounds.x, bounds.y + r)
 	path.arcTo(bounds.x, bounds.y, bounds.x + r, bounds.y, r)
 	path.closePath()
+	return path
 }
 
 /** @public */
@@ -485,149 +472,101 @@ export class ArrowShapeUtil extends ShapeUtil<TLArrowShape> {
 	private onTerminalHandleDrag(
 		shape: TLArrowShape,
 		{ handle, isPrecise }: TLHandleDragInfo<TLArrowShape>,
-		handleId: typeof ArrowHandles.Start | typeof ArrowHandles.End
-	) {
+		handleId: TLArrowBindingProps['terminal']
+	): TLShapePartial<TLArrowShape> {
 		const bindings = getArrowBindings(this.editor, shape)
-
-		const update: TLShapePartial<TLArrowShape> = { id: shape.id, type: 'arrow', props: {} }
-
-		const currentBinding = bindings[handleId]
-
-		const oppositeHandleId = handleId === ArrowHandles.Start ? ArrowHandles.End : ArrowHandles.Start
-		const oppositeBinding = bindings[oppositeHandleId]
 
 		const targetInfo = updateArrowTargetState({
 			editor: this.editor,
 			pointInPageSpace: this.editor.getShapePageTransform(shape.id)!.applyToPoint(handle),
 			arrow: shape,
-			isPrecise: isPrecise,
-			currentBinding,
-			oppositeBinding,
+			isPrecise,
+			currentBinding: bindings[handleId],
+			oppositeBinding: handleId === ArrowHandles.Start ? bindings.end : bindings.start,
 		})
 
 		if (!targetInfo) {
 			// todo: maybe double check that this isn't equal to the other handle too?
 			removeArrowBinding(this.editor, shape, handleId)
-			const newPoint = maybeSnapToGrid(new Vec(handle.x, handle.y), this.editor)
-			update.props![handleId] = {
-				x: newPoint.x,
-				y: newPoint.y,
-			}
-			return update
+			const { x, y } = maybeSnapToGrid(new Vec(handle.x, handle.y), this.editor)
+			return { id: shape.id, type: shape.type, props: { [handleId]: { x, y } } }
 		}
 
-		// we've got a target! the handle is being dragged over a shape, bind to it
-		const bindingProps: TLArrowBindingProps = {
+		createOrUpdateArrowBinding(this.editor, shape, targetInfo.target.id, {
 			terminal: handleId,
 			normalizedAnchor: targetInfo.normalizedAnchor,
 			isPrecise: targetInfo.isPrecise,
 			isExact: targetInfo.isExact,
 			snap: targetInfo.snap,
+		})
+
+		const { start, end } = getArrowBindings(this.editor, shape)
+		if (
+			start &&
+			end &&
+			start.toId === end.toId &&
+			Vec.Equals(start.props.normalizedAnchor, end.props.normalizedAnchor)
+		) {
+			const { x, y } = end.props.normalizedAnchor
+			createOrUpdateArrowBinding(this.editor, shape, end.toId, {
+				...end.props,
+				normalizedAnchor: { x: x + 0.05, y },
+			})
 		}
 
-		createOrUpdateArrowBinding(this.editor, shape, targetInfo.target.id, bindingProps)
-
-		const newBindings = getArrowBindings(this.editor, shape)
-		if (newBindings.start && newBindings.end && newBindings.start.toId === newBindings.end.toId) {
-			if (
-				Vec.Equals(newBindings.start.props.normalizedAnchor, newBindings.end.props.normalizedAnchor)
-			) {
-				createOrUpdateArrowBinding(this.editor, shape, newBindings.end.toId, {
-					...newBindings.end.props,
-					normalizedAnchor: {
-						x: newBindings.end.props.normalizedAnchor.x + 0.05,
-						y: newBindings.end.props.normalizedAnchor.y,
-					},
-				})
-			}
-		}
-
-		return update
+		return { id: shape.id, type: shape.type, props: {} }
 	}
 
 	override onTranslateStart(shape: TLArrowShape) {
 		const bindings = getArrowBindings(this.editor, shape)
+		const bound = [bindings.start, bindings.end].filter(isDefined)
 
-		// ...if the user is dragging ONLY this arrow, for elbow shapes, we can't maintain the bindings well just yet so we remove them entirely
+		// An elbow dragged on its own can't keep its route while still bound.
 		if (shape.props.kind === 'elbow' && this.editor.getOnlySelectedShapeId() === shape.id) {
 			const info = getArrowInfo(this.editor, shape)
 			if (!info) return
-			const update: TLShapePartial<TLArrowShape> = { id: shape.id, type: 'arrow', props: {} }
-			if (bindings.start) {
-				update.props!.start = { x: info.start.point.x, y: info.start.point.y }
-				removeArrowBinding(this.editor, shape, 'start')
+			const props: Partial<TLArrowShapeProps> = {}
+			for (const binding of bound) {
+				const { terminal } = binding.props
+				const { x, y } = info[terminal].point
+				props[terminal] = { x, y }
+				removeArrowBinding(this.editor, shape, terminal)
 			}
-			if (bindings.end) {
-				update.props!.end = { x: info.end.point.x, y: info.end.point.y }
-				removeArrowBinding(this.editor, shape, 'end')
-			}
+			const update: TLShapePartial<TLArrowShape> = { id: shape.id, type: shape.type, props }
 			return update
 		}
 
-		const terminalsInArrowSpace = getArrowTerminalsInArrowSpace(this.editor, shape, bindings)
-		const shapePageTransform = this.editor.getShapePageTransform(shape.id)!
-
-		// If at least one bound shape is in the selection, do nothing;
-		// If no bound shapes are in the selection, unbind any bound shapes
-
-		const selectedShapeIds = this.editor.getSelectedShapeIds()
-
-		if (
-			(bindings.start &&
-				(selectedShapeIds.includes(bindings.start.toId) ||
-					this.editor.isAncestorSelected(bindings.start.toId))) ||
-			(bindings.end &&
-				(selectedShapeIds.includes(bindings.end.toId) ||
-					this.editor.isAncestorSelected(bindings.end.toId)))
-		) {
+		const selected = this.editor.getSelectedShapeIds()
+		if (bound.some(({ toId }) => selected.includes(toId) || this.editor.isAncestorSelected(toId))) {
 			return
 		}
 
-		// When we start translating shapes, record where their bindings were in page space so we
-		// can maintain them as we translate the arrow
+		const terminals = getArrowTerminalsInArrowSpace(this.editor, shape, bindings)
+		const transform = this.editor.getShapePageTransform(shape)
 		shapeAtTranslationStart.set(shape, {
 			pagePosition: Mat.applyToPoint(this.editor.getShapeParentTransform(shape), shape),
-			terminalBindings: mapObjectMapValues(terminalsInArrowSpace, (terminalName, point) => {
-				const binding = bindings[terminalName]
-				if (!binding) return null
-				return {
-					binding,
-					shapePosition: point,
-					pagePosition: shapePageTransform.applyToPoint(point),
-				}
-			}),
+			terminalBindings: bound.map((binding) => ({
+				binding,
+				pagePosition: transform.applyToPoint(terminals[binding.props.terminal]),
+			})),
 		})
 
-		// update arrow terminal bindings eagerly to make sure the arrows unbind nicely when translating
-		if (bindings.start) {
+		// Save the handle positions before changing precision so detaching won't move the arrow.
+		for (const binding of bound) {
 			updateArrowTerminal({
 				editor: this.editor,
 				arrow: shape,
-				terminal: 'start',
+				terminal: binding.props.terminal,
 				useHandle: true,
 			})
-			shape = this.editor.getShape(shape.id) as TLArrowShape
+			shape = this.editor.getShape<TLArrowShape>(shape.id)!
 		}
-		if (bindings.end) {
-			updateArrowTerminal({
-				editor: this.editor,
-				arrow: shape,
-				terminal: 'end',
-				useHandle: true,
-			})
-		}
-
-		for (const handleName of [ArrowHandles.Start, ArrowHandles.End] as const) {
-			const binding = bindings[handleName]
-			if (!binding) continue
-
+		for (const binding of bound) {
 			this.editor.updateBinding({
 				...binding,
 				props: { ...binding.props, isPrecise: true },
 			})
 		}
-
-		return
 	}
 
 	override onTranslate(initialShape: TLArrowShape, shape: TLArrowShape) {
@@ -643,10 +582,8 @@ export class ArrowShapeUtil extends ShapeUtil<TLArrowShape> {
 			atTranslationStart.pagePosition
 		)
 
-		for (const terminalBinding of Object.values(atTranslationStart.terminalBindings)) {
-			if (!terminalBinding) continue
-
-			const newPagePoint = Vec.Add(terminalBinding.pagePosition, pageDelta)
+		for (const { binding, pagePosition } of atTranslationStart.terminalBindings) {
+			const newPagePoint = Vec.Add(pagePosition, pageDelta)
 			const newTarget = this.editor.getShapeAtPoint(newPagePoint, {
 				hitInside: true,
 				hitFrameInside: true,
@@ -659,7 +596,7 @@ export class ArrowShapeUtil extends ShapeUtil<TLArrowShape> {
 				},
 			})
 
-			if (newTarget?.id === terminalBinding.binding.toId) {
+			if (newTarget?.id === binding.toId) {
 				const targetBounds = Box.ZeroFix(this.editor.getShapeGeometry(newTarget).bounds)
 				const pointInTargetSpace = this.editor.getPointInShapeSpace(newTarget, newPagePoint)
 				const normalizedAnchor = {
@@ -667,12 +604,12 @@ export class ArrowShapeUtil extends ShapeUtil<TLArrowShape> {
 					y: (pointInTargetSpace.y - targetBounds.minY) / targetBounds.height,
 				}
 				createOrUpdateArrowBinding(this.editor, shape, newTarget.id, {
-					...terminalBinding.binding.props,
+					...binding.props,
 					normalizedAnchor,
 					isPrecise: true,
 				})
 			} else {
-				removeArrowBinding(this.editor, shape, terminalBinding.binding.props.terminal)
+				removeArrowBinding(this.editor, shape, binding.props.terminal)
 			}
 		}
 	}
@@ -727,27 +664,12 @@ export class ArrowShapeUtil extends ShapeUtil<TLArrowShape> {
 		shape: TLArrowShape,
 		handle: TLHandle
 	): TLShapePartial<TLArrowShape> | void {
-		switch (handle.id) {
-			case ArrowHandles.Start: {
-				return {
-					id: shape.id,
-					type: shape.type,
-					props: {
-						...shape.props,
-						arrowheadStart: shape.props.arrowheadStart === 'none' ? 'arrow' : 'none',
-					},
-				}
-			}
-			case ArrowHandles.End: {
-				return {
-					id: shape.id,
-					type: shape.type,
-					props: {
-						...shape.props,
-						arrowheadEnd: shape.props.arrowheadEnd === 'none' ? 'arrow' : 'none',
-					},
-				}
-			}
+		if (handle.id !== ArrowHandles.Start && handle.id !== ArrowHandles.End) return
+		const prop = handle.id === ArrowHandles.Start ? 'arrowheadStart' : 'arrowheadEnd'
+		return {
+			id: shape.id,
+			type: shape.type,
+			props: { ...shape.props, [prop]: shape.props[prop] === 'none' ? 'arrow' : 'none' },
 		}
 	}
 
@@ -775,14 +697,7 @@ export class ArrowShapeUtil extends ShapeUtil<TLArrowShape> {
 		return (
 			<>
 				<SVGContainer style={{ minWidth: 50, minHeight: 50 }}>
-					<ArrowSvg
-						shape={shape}
-						strokeColor={dv.strokeColor}
-						strokeWidth={dv.strokeWidth}
-						fillColor={dv.fillColor}
-						patternFillFallbackColor={dv.patternFillFallbackColor}
-						labelBorderRadius={dv.labelBorderRadius}
-					/>
+					<ArrowSvg shape={shape} displayValues={dv} />
 					{shape.props.kind === 'elbow' && debugFlags.debugElbowArrows.get() && (
 						<ElbowArrowDebug arrow={shape} />
 					)}
@@ -817,31 +732,20 @@ export class ArrowShapeUtil extends ShapeUtil<TLArrowShape> {
 		const info = getArrowInfo(this.editor, shape)
 		if (!info) return undefined
 
+		const { start, end } = getArrowTerminalsInArrowSpace(this.editor, shape, info.bindings)
+		if (Vec.Equals(start, end)) return
+
 		const dv = getDisplayValues(this, shape)
-
-		const isEditing = isArrowEditing.get(this.editor, shape.id) ?? false
-		const { start, end } = getArrowTerminalsInArrowSpace(this.editor, shape, info?.bindings)
 		const geometry = this.editor.getShapeGeometry<Group2d>(shape)
-		const isEmpty = isEmptyRichText(shape.props.richText)
-
-		const labelGeometry = isEditing || !isEmpty ? (geometry.children[1] as Rectangle2d) : null
-
-		if (Vec.Equals(start, end)) return undefined
+		const isEditing = isArrowEditing.get(this.editor, shape.id)
+		const label = isEditing || !isEmptyRichText(shape.props.richText) ? geometry.children[1] : null
+		const labelPath =
+			label && getLabelIndicatorPath(label.getBounds(), dv.labelBorderRadius * shape.props.scale)
+		if (isEditing && labelPath) return labelPath
 
 		const strokeWidth = dv.strokeWidth * shape.props.scale
-
-		// If editing and has label, just return the label rect
-		if (isEditing && labelGeometry) {
-			const labelBounds = labelGeometry.getBounds()
-			const path = new Path2D()
-			addRoundedRectPath(path, labelBounds, dv.labelBorderRadius * shape.props.scale)
-			return path
-		}
-
-		// Get arrow body path
 		const isForceSolid = this.editor.getEfficientZoomLevel() < 0.25 / shape.props.scale
-		const bodyPathBuilder = getArrowBodyPathBuilder(info)
-		const bodyPath2D = bodyPathBuilder.toPath2D(
+		const path = getArrowBodyPathBuilder(info).toPath2D(
 			shape.props.dash === 'draw' && !isForceSolid
 				? {
 						style: 'draw',
@@ -854,67 +758,29 @@ export class ArrowShapeUtil extends ShapeUtil<TLArrowShape> {
 				: { style: 'solid', strokeWidth: 1 }
 		)
 
-		// Get arrowhead paths
-		const as = info.start.arrowhead && getArrowheadPathForType(info, 'start', strokeWidth)
-		const ae = info.end.arrowhead && getArrowheadPathForType(info, 'end', strokeWidth)
-
-		// Check if we need clipping (label or complex arrowheads)
-		const clipStartArrowhead = !!(as && info.start.arrowhead !== 'arrow')
-		const clipEndArrowhead = !!(ae && info.end.arrowhead !== 'arrow')
-		const needsClipping = labelGeometry || clipStartArrowhead || clipEndArrowhead
-
-		if (needsClipping) {
-			// Create clip path using evenodd rule
-			const bounds = geometry.bounds
-			const clipPath = new Path2D()
-
-			// Outer rectangle (clockwise) - defines the area to keep
-			clipPath.rect(bounds.minX - 100, bounds.minY - 100, bounds.width + 200, bounds.height + 200)
-
-			// Label cutout (counter-clockwise)
-			if (labelGeometry) {
-				const labelBounds = labelGeometry.getBounds()
-				addRoundedRectPath(clipPath, labelBounds, dv.labelBorderRadius * shape.props.scale, true)
-			}
-
-			// Add arrowhead paths to clip path if needed
-			if (clipStartArrowhead && as) {
-				clipPath.addPath(new Path2D(as))
-			}
-			if (clipEndArrowhead && ae) {
-				clipPath.addPath(new Path2D(ae))
-			}
-
-			// Additional paths (arrowheads, label rect) to draw after clipped body
-			const additionalPaths: Path2D[] = []
-			if (as) additionalPaths.push(new Path2D(as))
-			if (ae) additionalPaths.push(new Path2D(ae))
-			if (labelGeometry) {
-				const labelBounds = labelGeometry.getBounds()
-				const labelPath = new Path2D()
-				addRoundedRectPath(labelPath, labelBounds, dv.labelBorderRadius * shape.props.scale)
-				additionalPaths.push(labelPath)
-			}
-
-			return {
-				path: bodyPath2D,
-				clipPath,
-				additionalPaths,
-			}
+		const arrowheads = getArrowheadPaths(info, strokeWidth)
+		if (!labelPath && !arrowheads.some((head) => head.clip)) {
+			for (const head of arrowheads) path.addPath(new Path2D(head.d))
+			return path
 		}
 
-		// No clipping needed - combine all paths into one
-		const combinedPath = new Path2D()
-		combinedPath.addPath(bodyPath2D)
+		const bounds = geometry.bounds
+		const clipPath = new Path2D()
+		clipPath.rect(bounds.minX - 100, bounds.minY - 100, bounds.width + 200, bounds.height + 200)
 
-		if (as) {
-			combinedPath.addPath(new Path2D(as))
+		const additionalPaths: Path2D[] = []
+		for (const head of arrowheads) {
+			const headPath = new Path2D(head.d)
+			if (head.clip) clipPath.addPath(headPath)
+			additionalPaths.push(headPath)
 		}
-		if (ae) {
-			combinedPath.addPath(new Path2D(ae))
+		if (labelPath) {
+			// Canvas uses even-odd clipping, so the same path works for the cutout and stroke.
+			clipPath.addPath(labelPath)
+			additionalPaths.push(labelPath)
 		}
 
-		return combinedPath
+		return { path, clipPath, additionalPaths }
 	}
 
 	override onEditStart(shape: TLArrowShape) {
@@ -938,14 +804,7 @@ export class ArrowShapeUtil extends ShapeUtil<TLArrowShape> {
 
 		return (
 			<g transform={`scale(${scaleFactor})`}>
-				<ArrowSvg
-					shape={shape}
-					strokeColor={dv.strokeColor}
-					strokeWidth={dv.strokeWidth}
-					fillColor={dv.fillColor}
-					patternFillFallbackColor={dv.patternFillFallbackColor}
-					labelBorderRadius={dv.labelBorderRadius}
-				/>
+				<ArrowSvg shape={shape} displayValues={dv} />
 				{showArrowLabel && (
 					<RichTextSVG
 						fontSize={dv.labelFontSize * shape.props.scale}
@@ -991,30 +850,12 @@ export class ArrowShapeUtil extends ShapeUtil<TLArrowShape> {
 	}
 }
 
-export function getArrowLength(editor: Editor, shape: TLArrowShape): number {
-	const info = getArrowInfo(editor, shape)!
-
-	return info.type === 'straight'
-		? Vec.Dist(info.start.handle, info.end.handle)
-		: info.type === 'arc'
-			? Math.abs(info.handleArc.length)
-			: info.route.distance
-}
-
 const ArrowSvg = track(function ArrowSvg({
 	shape,
-	strokeColor,
-	strokeWidth: baseStrokeWidth,
-	fillColor,
-	patternFillFallbackColor,
-	labelBorderRadius = 3.5,
+	displayValues: dv,
 }: {
 	shape: TLArrowShape
-	strokeColor: string
-	strokeWidth: number
-	fillColor: string
-	patternFillFallbackColor: string
-	labelBorderRadius?: number
+	displayValues: ArrowShapeUtilDisplayValues
 }) {
 	const editor = useEditor()
 	const info = getArrowInfo(editor, shape)
@@ -1028,34 +869,27 @@ const ArrowSvg = track(function ArrowSvg({
 
 	if (!info?.isValid) return null
 
-	const strokeWidth = baseStrokeWidth * shape.props.scale
-
-	const as = info.start.arrowhead && getArrowheadPathForType(info, 'start', strokeWidth)
-	const ae = info.end.arrowhead && getArrowheadPathForType(info, 'end', strokeWidth)
-
+	const strokeWidth = dv.strokeWidth * shape.props.scale
+	const arrowheads = getArrowheadPaths(info, strokeWidth)
+	const clipped = arrowheads.filter((head) => head.clip)
 	const labelPosition = getArrowLabelPosition(editor, shape, isEditing)
-
-	const clipStartArrowhead = !(info.start.arrowhead === 'none' || info.start.arrowhead === 'arrow')
-	const clipEndArrowhead = !(info.end.arrowhead === 'none' || info.end.arrowhead === 'arrow')
 
 	return (
 		<>
-			{/* Yep */}
 			<defs>
 				<clipPath id={clipPathId}>
 					<ArrowClipPath
-						radius={labelBorderRadius * shape.props.scale}
+						radius={(dv.labelBorderRadius ?? 3.5) * shape.props.scale}
 						hasText={isEditing || !isEmpty}
 						bounds={bounds}
 						labelBounds={labelPosition.box}
-						as={clipStartArrowhead && as ? as : ''}
-						ae={clipEndArrowhead && ae ? ae : ''}
+						arrowheads={clipped.map((head) => head.d).join('')}
 					/>
 				</clipPath>
 			</defs>
 			<g
 				fill="none"
-				stroke={strokeColor}
+				stroke={dv.strokeColor}
 				strokeWidth={strokeWidth}
 				strokeLinejoin="round"
 				strokeLinecap="round"
@@ -1074,41 +908,30 @@ const ArrowSvg = track(function ArrowSvg({
 						height={toDomPrecision(bounds.height + 200)}
 						opacity={0}
 					/>
-					{getArrowBodyPath(shape, info, {
+					{getArrowBodyPathBuilder(info).toSvg({
 						style: shape.props.dash,
 						strokeWidth,
 						forceSolid: isForceSolid,
 						randomSeed: shape.id,
 					})}
 				</g>
-				{as &&
-					clipStartArrowhead &&
-					shape.props.fill !== 'none' &&
-					(shape.props.fill === 'pattern' ? (
-						<PatternFill
-							d={as}
-							fillColor={fillColor}
-							patternFillFallbackColor={patternFillFallbackColor}
-							scale={shape.props.scale}
-						/>
-					) : (
-						<path fill={fillColor} d={as} />
-					))}
-				{ae &&
-					clipEndArrowhead &&
-					shape.props.fill !== 'none' &&
-					(shape.props.fill === 'pattern' ? (
-						<PatternFill
-							d={ae}
-							fillColor={fillColor}
-							patternFillFallbackColor={patternFillFallbackColor}
-							scale={shape.props.scale}
-						/>
-					) : (
-						<path fill={fillColor} d={ae} />
-					))}
-				{as && <path d={as} />}
-				{ae && <path d={ae} />}
+				{shape.props.fill !== 'none' &&
+					clipped.map(({ side, d }) =>
+						shape.props.fill === 'pattern' ? (
+							<PatternFill
+								key={side}
+								d={d}
+								fillColor={dv.fillColor}
+								patternFillFallbackColor={dv.patternFillFallbackColor}
+								scale={shape.props.scale}
+							/>
+						) : (
+							<path key={side} fill={dv.fillColor} d={d} />
+						)
+					)}
+				{arrowheads.map(({ side, d }) => (
+					<path key={side} d={d} />
+				))}
 			</g>
 		</>
 	)
@@ -1119,15 +942,13 @@ function ArrowClipPath({
 	hasText,
 	bounds,
 	labelBounds,
-	as,
-	ae,
+	arrowheads,
 }: {
 	radius: number
 	hasText: boolean
 	bounds: Box
 	labelBounds: Box
-	as: string
-	ae: string
+	arrowheads: string
 }) {
 	const path = useMemo(() => {
 		// The direction in which we create the different path parts is important, as it determines what gets clipped.
@@ -1172,22 +993,14 @@ function ArrowClipPath({
 		labelBounds.top,
 	])
 
-	// We also append the arrowhead paths to the clip path, so that we also clip the arrowheads
-	return <path d={`${path}${as}${ae}`} />
+	return <path d={path + arrowheads} />
 }
 
 const shapeAtTranslationStart = new WeakMap<
 	TLArrowShape,
 	{
 		pagePosition: Vec
-		terminalBindings: Record<
-			'start' | 'end',
-			{
-				pagePosition: Vec
-				shapePosition: Vec
-				binding: TLArrowBinding
-			} | null
-		>
+		terminalBindings: { binding: TLArrowBinding; pagePosition: Vec }[]
 	}
 >()
 

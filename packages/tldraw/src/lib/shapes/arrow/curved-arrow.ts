@@ -15,7 +15,6 @@ import {
 } from '@tldraw/editor'
 import { TLArcInfo, TLArrowInfo } from './arrow-types'
 import {
-	BoundShapeInfo,
 	MIN_ARROW_LENGTH,
 	TLArrowBindings,
 	WAY_TOO_BIG_ARROW_BEND_FACTOR,
@@ -65,21 +64,21 @@ export function getCurvedArrowInfo(
 	const startShape = getBoundShapeInfoForTerminal(editor, bindings.start, arrowheadStart)
 	const endShape = getBoundShapeInfoForTerminal(editor, bindings.end, arrowheadEnd)
 	const arrowPageTransform = editor.getShapePageTransform(shape)
-	const a = start.clone()
-	const b = end.clone()
 
-	function intersectTarget(side: 'start' | 'end', target: BoundShapeInfo | undefined) {
+	function intersectTarget(side: 'start' | 'end', arcStart: Vec) {
+		const target = side === 'start' ? startShape : endShape
 		if (!target || target.isExact) return
 
+		const { geometry } = target
 		const inverse = Mat.Inverse(target.transform)
 		const toLocal = (point: VecLike) =>
 			Mat.applyToPoint(inverse, arrowPageTransform.applyToPoint(point))
-		const localStart = toLocal(a)
-		const localEnd = toLocal(b)
+		const localStart = toLocal(arcStart)
+		const localEnd = toLocal(end)
 		const localCenter = toLocal(center)
 		const anchor = side === 'start' ? localStart : localEnd
 		const filters = Geometry2dFilters.EXCLUDE_NON_STANDARD
-		const intersections = target.geometry.intersectCircle(localCenter, radius, filters)
+		const intersections = geometry.intersectCircle(localCenter, radius, filters)
 		const startAngle = localCenter.angle(localStart)
 		const span = angleDist(startAngle, localCenter.angle(localEnd))
 
@@ -89,26 +88,26 @@ export function getCurvedArrowInfo(
 		let point = minBy(intersections, (p) => {
 			const distance = angleDist(startAngle, localCenter.angle(p))
 			if (distance > span) return Infinity
-			return target.isClosed ? Math.abs(distance - preferred) : distance
+			return geometry.isClosed ? Math.abs(distance - preferred) : distance
 		})
 
 		if (!point) {
-			if (target.isClosed) {
-				point = target.geometry.nearestPoint(anchor, filters)
+			if (geometry.isClosed) {
+				point = geometry.nearestPoint(anchor, filters)
 				if (!Vec.DistMin(point, anchor, 1)) return
 			} else {
 				point = anchor
 			}
 		}
 
-		const terminal = side === 'start' ? a : b
-		terminal.setTo(editor.getPointInShapeSpace(shape, target.transform.applyToPoint(point)))
-		target.didIntersect = true
+		return editor.getPointInShapeSpace(shape, target.transform.applyToPoint(point))
 	}
 
+	const startHit = intersectTarget('start', start)
+	const a = startHit ?? start.clone()
 	// The end intersection is measured along the arc remaining after clipping the start.
-	intersectTarget('start', startShape)
-	intersectTarget('end', endShape)
+	const endHit = intersectTarget('end', a)
+	const b = endHit ?? end.clone()
 	clampArrowTerminalToMask(editor, a, start, arrowPageTransform, startShape)
 	clampArrowTerminalToMask(editor, b, end, arrowPageTransform, endShape)
 
@@ -116,8 +115,8 @@ export function getCurvedArrowInfo(
 		editor,
 		shape,
 		arrowStrokeWidth,
-		startShape?.didIntersect ? startShape : undefined,
-		endShape?.didIntersect ? endShape : undefined
+		startHit ? startShape : undefined,
+		endHit ? endShape : undefined
 	)
 	const startAngle = Vec.Angle(center, a)
 	const endAngle = Vec.Angle(center, b)
@@ -154,9 +153,9 @@ export function getCurvedArrowInfo(
 			bodyStart.setTo(start)
 			bodyEnd.setTo(end)
 		} else if (relationship === 'safe') {
-			if (!startShape.didIntersect) bodyStart.setTo(start)
+			if (!startHit) bodyStart.setTo(start)
 			if (
-				!endShape.didIntersect ||
+				!endHit ||
 				angleDist(handleStartAngle, bodyStartAngle) > angleDist(handleStartAngle, bodyEndAngle)
 			) {
 				const fraction = Math.min(0.9, (MIN_ARROW_LENGTH * scale) / bodyLength)

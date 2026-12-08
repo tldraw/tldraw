@@ -32,11 +32,9 @@ export function getIsArrowStraight(shape: TLArrowShape) {
 	return Math.abs(shape.props.bend) < MIN_ARROW_BEND * shape.props.scale // snap to +-8px
 }
 
-export interface BoundShapeInfo<T extends TLShape = TLShape> {
-	shape: T
-	didIntersect: boolean
+export interface BoundShapeInfo {
+	shape: TLShape
 	isExact: boolean
-	isClosed: boolean
 	transform: Mat
 	geometry: Geometry2d
 }
@@ -59,9 +57,7 @@ export function getBoundShapeInfoForTerminal(
 	return {
 		shape: boundShape,
 		transform,
-		isClosed: geometry.isClosed,
 		isExact: binding.props.isExact,
-		didIntersect: false,
 		geometry,
 	}
 }
