@@ -1,7 +1,7 @@
 import { useEditor, useValue } from '@tldraw/editor'
 import { useShowCollaborationUi } from '../../hooks/useCollaborationStatus'
 import { useCommentingEnabled } from '../../hooks/useCommentingEnabled'
-import { useIsToolAvailable, useIsToolEnabled, useTools } from '../../hooks/useTools'
+import { useTools, useToolState } from '../../hooks/useTools'
 import {
 	ArrangeMenuSubmenu,
 	ClipboardMenuGroup,
@@ -56,9 +56,8 @@ export function DefaultContextMenuContent() {
 
 function CommentMenuItem() {
 	const commentTool = useTools().comment
-	const isAvailable = useIsToolAvailable(commentTool)
-	const isEnabled = useIsToolEnabled(commentTool)
-	if (!commentTool || !isAvailable) return null
+	const { available, enabled } = useToolState(commentTool)
+	if (!commentTool || !available) return null
 	// `c` enters the tool rather than opening a composer at the menu's point, so don't advertise it.
-	return <TldrawUiMenuItem {...commentTool} kbd={undefined} disabled={!isEnabled} />
+	return <TldrawUiMenuItem {...commentTool} kbd={undefined} disabled={!enabled} />
 }

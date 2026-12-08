@@ -1,4 +1,4 @@
-import { useIsToolAvailable, useIsToolEnabled, useTools } from '../../../hooks/useTools'
+import { useTools, useToolState } from '../../../hooks/useTools'
 import { TldrawUiMenuItem, TLUiMenuItemProps } from './TldrawUiMenuItem'
 
 /** @public */
@@ -10,8 +10,7 @@ export type TLUiMenuToolItemProps = {
 export function TldrawUiMenuToolItem({ toolId = '', ...rest }: TLUiMenuToolItemProps) {
 	const tools = useTools()
 	const tool = tools[toolId]
-	const isAvailable = useIsToolAvailable(tool)
-	const isEnabled = useIsToolEnabled(tool)
-	if (!tool || !isAvailable) return null
-	return <TldrawUiMenuItem {...tool} {...rest} disabled={rest.disabled || !isEnabled} />
+	const { available, enabled } = useToolState(tool)
+	if (!tool || !available) return null
+	return <TldrawUiMenuItem {...tool} {...rest} disabled={rest.disabled || !enabled} />
 }
