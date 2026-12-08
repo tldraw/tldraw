@@ -91,18 +91,21 @@ export interface TLUiToolItem<
 	readonlyOk?: boolean
 	/**
 	 * Whether the tool exists for the user right now, for example for their role. When false, the
-	 * toolbar and menus hide the tool, its shortcut does nothing, `onSelect` and `onDragStart` do
-	 * nothing, and a user who is in the tool goes back to select (when the item's `id` is the id of the
-	 * tool it selects). Readonly mode hides every tool that
-	 * isn't `readonlyOk` in the same way. Runs reactively, so read editor state or atoms here. If it
-	 * throws, the tool shows as disabled.
+	 * toolbar and menus hide the tool, its shortcut does nothing, and a user who is in the tool goes
+	 * back to select (when the item's `id` is the id of the tool it selects). `onSelect` and
+	 * `onDragStart` also do nothing on items from {@link useTools}, but the `tools` map passed to
+	 * `overrides` isn't gated, so calling them there skips this check. Readonly mode hides every tool
+	 * that isn't `readonlyOk` in the same way. Runs reactively, so read editor state or atoms here.
+	 * If it throws, the tool shows as disabled.
 	 */
 	isAvailable?(editor: Editor): boolean
 	/**
 	 * Whether the tool can be used now. While it returns false, the toolbar and menus show the tool
-	 * as disabled, its shortcut, `onSelect` and `onDragStart` do nothing, and a user who is in the
-	 * tool goes back to select (when the item's `id` is the id of the tool it selects). Runs reactively, so read editor state or atoms here. If it throws,
-	 * the tool shows as disabled.
+	 * as disabled, its shortcut does nothing, and a user who is in the tool goes back to select (when
+	 * the item's `id` is the id of the tool it selects). `onSelect` and `onDragStart` also do nothing
+	 * on items from {@link useTools}, but the `tools` map passed to `overrides` isn't gated, so
+	 * calling them there skips this check. Runs reactively, so read editor state or atoms here. If it
+	 * throws, the tool shows as disabled.
 	 */
 	isEnabled?(editor: Editor): boolean
 	meta?: {
