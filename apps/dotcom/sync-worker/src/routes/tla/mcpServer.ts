@@ -128,11 +128,11 @@ import {
 	writeScreenshotTelemetry,
 } from './thumbnailRender'
 import {
-	ThumbnailErrorSurface,
+	SwallowedErrorSurface,
 	classifyScreenshotFailure,
 	describeThumbnailFailure,
 	RateLimiterUnavailableError,
-	reportThumbnailError,
+	reportSwallowedError,
 } from './thumbnailShared'
 
 // What it takes to run the board tools on Cloudflare: board resolution against Postgres and R2, the
@@ -1287,7 +1287,7 @@ async function callBoardInfoTool(
 		// roster rules, and its answer is used only once the board has let them in. The roster is extra
 		// to the board's info, so a failed read lists nobody rather than failing the tool.
 		const peopleRead = readMentionableUsers(env, input.boardId, userId).catch((error) => {
-			reportThumbnailError(error, {
+			reportSwallowedError(error, {
 				ctx,
 				env,
 				request,
@@ -2028,7 +2028,7 @@ function toolFailure(
 		request: Request
 		ctx: ExecutionContext | undefined
 		/** Which tool family this came from, for the Sentry event. */
-		surface: ThumbnailErrorSurface
+		surface: SwallowedErrorSurface
 		/** Sentry-only context identifying the call. Unbounded, and never reaches a datapoint. */
 		extras: Record<string, unknown>
 		/** Prefixes the caller's message: `${summary}: ${failure class}.` */
@@ -2046,7 +2046,7 @@ function toolFailure(
 		recordAs?(failureReason: string): string
 	}
 ): ToolCallResult {
-	reportThumbnailError(error, { ctx, env, request, surface, extras })
+	reportSwallowedError(error, { ctx, env, request, surface, extras })
 	const failureReason = classifyScreenshotFailure(error)
 	// `recordAs` exists to correct the classifier's reading of a tool's *own* failures, and a limiter
 	// binding outage is nobody's own: left to it, every tool would file one as the thing it usually
