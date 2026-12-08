@@ -214,3 +214,56 @@ describe('actions that touch descendants', () => {
 		expect(editor.getCurrentPageShapeIds().size).toBe(3)
 	})
 })
+
+describe('permission checks that match what the operation changes', () => {
+	function setupGroup() {
+		const editor = setupEditor()
+		const other = createShapeId('b')
+		editor.createShapes([{ id: other, type: 'geo', x: 200, y: 0, props: { w: 100, h: 100 } }])
+		editor.groupShapes([id, other])
+		editor.selectNone()
+		editor.registerPermissionHandler(
+			'delete-shapes',
+			(data) => !data?.shapes.some((s) => s.id === id)
+		)
+		return { editor, other }
+	}
+
+	it("does not erase a group by clicking a child when another child can't be deleted", () => {
+		const { editor, other } = setupGroup()
+		editor.setCurrentTool('eraser')
+		editor.pointerDown(200, 50).pointerUp()
+		expect([!!editor.getShape(id), !!editor.getShape(other)]).toEqual([true, true])
+	})
+
+	it("does not erase a group by scribbling over a child when another child can't be deleted", () => {
+		const { editor, other } = setupGroup()
+		editor.setCurrentTool('eraser')
+		editor.pointerDown(400, 50).pointerMove(250, 50).pointerMove(150, 50).pointerUp()
+		expect([!!editor.getShape(id), !!editor.getShape(other)]).toEqual([true, true])
+	})
+
+	it('does not clone a note from its handle without create-shapes', () => {
+		const editor = new TestEditor()
+		editor.createShape({ type: 'note', x: 1000, y: 1000 })
+		const shape = editor.getLastCreatedShape()!
+		editor.registerPermissionHandler('create-shapes', () => false)
+		const handle = editor.getShapeHandles(shape.id)![1]
+		editor.select(shape.id)
+		editor.pointerDown(handle.x, handle.y, { target: 'handle', shape, handle }).pointerUp()
+		editor.pointerDown(handle.x, handle.y, { target: 'handle', shape, handle })
+		editor.pointerMove(handle.x + 30, handle.y + 30).pointerUp()
+		expect(editor.getCurrentPageShapes()).toHaveLength(1)
+	})
+
+	it('does not crop without update-shapes', () => {
+		const editor = new TestEditor()
+		const imageId = createShapeId('image')
+		editor.createShapes([{ id: imageId, type: 'image', props: { w: 100, h: 100 } }])
+		expect(editor.canCropShape(imageId)).toBe(true)
+		editor.registerPermissionHandler('update-shapes', () => false)
+		expect(editor.canCropShape(imageId)).toBe(false)
+		editor.select(imageId).keyDown('Enter').keyUp('Enter')
+		expect(editor.getCroppingShapeId()).toBe(null)
+	})
+})

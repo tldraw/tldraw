@@ -445,6 +445,11 @@ function deleteSelection(editor: Editor) {
 	return editor.can('delete-shapes', { shapes: getSelectionAndDescendants(editor) })
 }
 
+// Ungrouping and removing a frame delete only the container: its children move to its parent
+function deleteSelectedContainers(editor: Editor, isContainer: (shape: TLShape) => boolean) {
+	return editor.can('delete-shapes', { shapes: editor.getSelectedShapes().filter(isContainer) })
+}
+
 function getExportName(editor: Editor, defaultName: string) {
 	// When we don't have any shapes selected, we want to use the document name
 	if (editor.getSelectedShapeIds().length === 0) {
@@ -1035,7 +1040,7 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 				isEnabled: (editor) =>
 					editor.isIn('select') &&
 					isUngroupAllowed(editor) &&
-					deleteSelection(editor) &&
+					deleteSelectedContainers(editor, (s) => editor.isShapeOfType(s, 'group')) &&
 					updateSelectionChildren(editor),
 				label: messages.actionUngroup.id,
 				kbd: 'cmd+shift+g,ctrl+shift+g',
@@ -1087,7 +1092,7 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 				isEnabled: (editor) =>
 					editor.isIn('select') &&
 					areAllSelectedFrameLike(editor) &&
-					deleteSelection(editor) &&
+					deleteSelectedContainers(editor, (s) => editor.isShapeFrameLike(s)) &&
 					updateSelectionChildren(editor),
 				label: messages.actionRemoveFrame.id,
 				kbd: 'cmd+alt+shift+g,ctrl+alt+shift+g',

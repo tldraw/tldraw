@@ -224,6 +224,7 @@ export function getNoteShapeForAdjacentPosition(
 
 	// If we didn't find any in that position, then create a new one
 	if (!nextNote || forceNew) {
+		if (!editor.can('create-shapes', { shapes: [{ type: 'note' }] })) return
 		editor.markHistoryStoppingPoint('creating note shape')
 		const id = createShapeId()
 

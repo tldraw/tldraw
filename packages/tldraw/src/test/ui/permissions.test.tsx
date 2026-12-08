@@ -89,6 +89,48 @@ describe('the default actions ask permissions', () => {
 		editor.registerPermissionHandler('create-shapes', rejectsA)
 		expect([isEnabled('delete'), isEnabled('duplicate')]).toEqual([false, false])
 	})
+
+	it("enables ungroup and remove frame when a child can't be deleted, since they keep it", async () => {
+		let actions: TLUiActionsContextType = {}
+		const { editor } = await renderTldrawComponentWithEditor(
+			(onMount) => (
+				<Tldraw onMount={onMount}>
+					<ActionCapturer
+						onCapture={(a) => {
+							actions = a
+						}}
+					/>
+				</Tldraw>
+			),
+			{ waitForPatterns: false }
+		)
+		const other = createShapeId('b')
+		const frame = createShapeId('frame')
+		act(() => {
+			editor.createShapes([
+				{ id, type: 'geo', x: 0, y: 0 },
+				{ id: other, type: 'geo', x: 200, y: 0 },
+				{ id: frame, type: 'frame', x: 1000, y: 0, props: { w: 400, h: 400 } },
+				{ id: createShapeId('c'), type: 'geo', x: 50, y: 50, parentId: frame },
+			])
+			editor.groupShapes([id, other])
+		})
+		const groupId = editor.getOnlySelectedShape()!.id
+		const isEnabled = (actionId: string) => getActionState(editor, actions[actionId]).enabled
+		editor.registerPermissionHandler(
+			'delete-shapes',
+			(data) => !data?.shapes.some((s) => s.type === 'geo')
+		)
+		expect(isEnabled('ungroup')).toBe(true)
+		act(() => editor.select(frame))
+		expect(isEnabled('remove-frame')).toBe(true)
+		editor.registerPermissionHandler('delete-shapes', (data) =>
+			data?.shapes.every((s) => s.id !== groupId && s.id !== frame)
+		)
+		expect(isEnabled('remove-frame')).toBe(false)
+		act(() => editor.select(groupId))
+		expect(isEnabled('ungroup')).toBe(false)
+	})
 })
 
 describe('the default tools ask permissions', () => {

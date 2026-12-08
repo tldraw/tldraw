@@ -1,4 +1,5 @@
 import { StateNode, TLPointerEventInfo, TLShapeId } from '@tldraw/editor'
+import { canEraseShape } from '../canEraseShape'
 
 export class Pointing extends StateNode {
 	static override id = 'pointing'
@@ -25,7 +26,7 @@ export class Pointing extends StateNode {
 				})
 			) {
 				const hitShape = this.editor.getOutermostSelectableShape(shape)
-				if (!this.editor.can('delete-shapes', { shapes: [hitShape] })) continue
+				if (!canEraseShape(this.editor, hitShape)) continue
 				// If we've hit a frame-like shape after hitting any other shape, stop here
 				if (this.editor.isShapeFrameLike(hitShape) && erasing.size > initialSize) {
 					break

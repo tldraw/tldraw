@@ -1,4 +1,5 @@
 import { Box, StateNode, TLPointerEventInfo, TLShapeId, pointInPolygon } from '@tldraw/editor'
+import { canEraseShape } from '../canEraseShape'
 
 export class Erasing extends StateNode {
 	static override id = 'erasing'
@@ -21,7 +22,6 @@ export class Erasing extends StateNode {
 				.filter((shape) => {
 					//If the shape is locked, we shouldn't erase it
 					if (this.editor.isShapeOrAncestorLocked(shape)) return true
-					if (!this.editor.can('delete-shapes', { shapes: [shape] })) return true
 					// A frame the press hit on its outline stays marked: a press just inside the outline
 					// is within the frame's bounds, so the containment check below would otherwise
 					// unmark it on the first move while a press just outside would erase it
@@ -40,7 +40,7 @@ export class Erasing extends StateNode {
 
 		const hitShapeIds = this.editor
 			.getShapesAtPoint(originPagePoint)
-			.filter((s) => !this.excludedShapeIds.has(s.id))
+			.filter((s) => !this.excludedShapeIds.has(s.id) && canEraseShape(this.editor, s))
 			.map((s) => s.id)
 
 		this.editor.setErasingShapes([
@@ -139,13 +139,10 @@ export class Erasing extends StateNode {
 			// If we started erasing inside a group's bounds, erase child shapes (or nested groups) inside it
 			if (geometry.hitTestLineSegment(A, B, minDist)) {
 				const outermost = editor.getOutermostSelectableShape(shape)
-				if (excludedShapeIds.has(outermost.id)) {
-					erasing.add(
-						editor.getOutermostSelectableShape(shape, (s) => !excludedShapeIds.has(s.id)).id
-					)
-				} else {
-					erasing.add(outermost.id)
-				}
+				const target = excludedShapeIds.has(outermost.id)
+					? editor.getOutermostSelectableShape(shape, (s) => !excludedShapeIds.has(s.id))
+					: outermost
+				if (canEraseShape(editor, target)) erasing.add(target.id)
 			}
 		}
 

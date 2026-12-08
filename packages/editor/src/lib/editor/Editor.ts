@@ -3244,7 +3244,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 	}
 
 	/**
-	 * Whether the shape can be cropped.
+	 * Whether the shape can be cropped. A shape the `update-shapes` permission rejects can't be.
 	 *
 	 * @param shape - The shape (or shape id) to check if it can be cropped.
 	 *
@@ -3261,6 +3261,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 		if (!util.canCrop(_shape)) return false
 		if (this.getIsReadonly()) return false
 		if (this.isShapeOrAncestorLocked(_shape)) return false
+		if (!this.can('update-shapes', { shapes: [_shape] })) return false
 		return true
 	}
 
