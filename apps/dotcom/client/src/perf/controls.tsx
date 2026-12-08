@@ -40,7 +40,7 @@ export function Menu({
 	)
 }
 
-export function Popup({
+function Popup({
 	title,
 	trigger,
 	children,

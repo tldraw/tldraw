@@ -1,8 +1,7 @@
-import { useMemo, useState, type KeyboardEvent, type MouseEvent } from 'react'
+import { useMemo, useState } from 'react'
 import type { BenchmarkRun } from '../../../../../internal/shared/perf'
-import { TlaIcon } from '../tla/components/TlaIcon/TlaIcon'
-import { Menu, Popup } from './controls'
-import { chartDate, fmt, sameEnvironment, sparkScale } from './data'
+import { Menu } from './controls'
+import { chartDate, sameEnvironment, sparkScale } from './data'
 import { DateAxis, Trace, TrendDetail } from './TrendDetail'
 import { useTrendAxis } from './useTrendAxis'
 
@@ -14,7 +13,6 @@ export interface HistoryProps<T extends BenchmarkRun> {
 	label(run: T): string
 	choices: [string, string][]
 	onCompare(id: string): void
-	onSelect(id: string): void
 }
 
 export interface TrendLine<T> {
@@ -29,7 +27,6 @@ export interface TrendLine<T> {
 export interface TrendGroup<T> {
 	name: string
 	unit: string
-	hint?: string
 	budget?: number
 	sharedScale?: string
 	lines: TrendLine<T>[]
@@ -93,20 +90,18 @@ export interface TrendRow<T> {
 export function Trends<T extends BenchmarkRun>(
 	props: HistoryProps<T> & { groups: TrendGroup<T>[] }
 ) {
-	const { timeline, active, other, label, choices, onCompare, onSelect, groups } = props
-	const [hover, setHover] = useState<T | null>(null)
+	const { timeline, active, other, label, choices, onCompare, groups } = props
 	const [detailRow, setDetailRow] = useState<{
 		key: string
-		trigger: HTMLButtonElement | SVGSVGElement
+		trigger: HTMLButtonElement
 	}>()
 	const ordered = useMemo(() => [...timeline].reverse(), [timeline])
-	const current = hover && ordered.includes(hover) ? hover : active
 	const sameDay = !!other && chartDate(active).slice(0, 10) === chartDate(other).slice(0, 10)
-	const axis = useTrendAxis(ordered, 'overview')
-	const detailAxis = useTrendAxis(ordered, 'detail')
+	const axis = useTrendAxis(ordered, 'overview', active, label)
+	const { current } = axis
 	const rows = useMemo(() => prepareRows(groups, ordered), [groups, ordered])
 	const canvas = 'budget' in active
-	// The run picker may contain years of entries. Scrubbing only changes the preview.
+	// The run picker may contain years of entries. Keep it stable while scrubbing.
 	const referenceMenu = useMemo(() => {
 		const first = ordered.find((r) => sameEnvironment(active, r))
 		const references: [string, string][] = [['', 'No comparison']]
@@ -125,72 +120,6 @@ export function Trends<T extends BenchmarkRun>(
 		)
 	}, [active, choices, onCompare, ordered, other, sameDay])
 
-	function interaction(group: TrendGroup<T>, row: TrendRow<T>, mode: 'overview' | 'detail') {
-		const detail = mode === 'detail'
-		const plot = detail ? detailAxis : axis
-		const lines = detail ? group.lines : [row.line]
-		const samples = detail
-			? ordered.filter((run) => lines.some((line) => line.value(run) !== undefined))
-			: row.samples
-		if (!samples.length) return {}
-		const nearest = (position: number) =>
-			samples.reduce((best, r) =>
-				Math.abs(plot.x(r) - position) < Math.abs(plot.x(best) - position) ? r : best
-			)
-		const at = (e: MouseEvent<SVGSVGElement>) => {
-			const box = e.currentTarget.getBoundingClientRect()
-			return nearest(((e.clientX - box.left) * plot.width) / box.width)
-		}
-		const run = samples.includes(current) ? current : nearest(plot.x(current))
-		const index = samples.indexOf(run)
-		function select(r: T, trigger: SVGSVGElement) {
-			if (!detail) setDetailRow({ key: row.line.key, trigger })
-			setHover(null)
-			onSelect(r.id)
-		}
-		return {
-			role: 'slider',
-			tabIndex: 0,
-			'aria-label': detail
-				? group.name
-				: [group.name, row.line.label, group.unit].filter(Boolean).join(' · '),
-			'aria-valuemin': 1,
-			'aria-valuemax': samples.length,
-			'aria-valuenow': index + 1,
-			'aria-valuetext': [
-				label(run),
-				...lines.map((line) => {
-					const v = line.value(run)
-					return [line.label, v === undefined ? 'Unmeasured' : group.format(v), group.unit]
-						.filter(Boolean)
-						.join(' ')
-				}),
-			].join(', '),
-			onPointerMove: (e: MouseEvent<SVGSVGElement>) => setHover(at(e)),
-			onPointerLeave: () => setHover(null),
-			onBlur: () => setHover(null),
-			onClick: (e: MouseEvent<SVGSVGElement>) => select(at(e), e.currentTarget),
-			onKeyDown: (e: KeyboardEvent<SVGSVGElement>) => {
-				if (e.key === 'Enter' || e.key === ' ') {
-					e.preventDefault()
-					select(run, e.currentTarget)
-					return
-				}
-				const next: Record<string, number> = {
-					ArrowLeft: index - 1,
-					ArrowDown: index - 1,
-					ArrowRight: index + 1,
-					ArrowUp: index + 1,
-					Home: 0,
-					End: samples.length - 1,
-				}
-				if (Object.hasOwn(next, e.key)) {
-					e.preventDefault()
-					setHover(samples[Math.max(0, Math.min(samples.length - 1, next[e.key]))])
-				}
-			},
-		}
-	}
 	return (
 		<div className="history" data-comparison={!!other}>
 			<div className="history-header">
@@ -201,48 +130,14 @@ export function Trends<T extends BenchmarkRun>(
 							{referenceMenu}
 						</div>
 						<div className="current-run">
-							<span>{current === active ? 'Selected' : 'Preview'}</span>
+							<span>Run</span>
 							<time dateTime={chartDate(current)} title={label(current)}>
 								{runLabel(current, sameDay || current !== active)}
 							</time>
 						</div>
 					</div>
-					<div className="chart-guide">
+					<div className="run-count">
 						{timeline.length} {timeline.length === 1 ? 'run' : 'runs'}
-						<Popup
-							title="Reading the charts"
-							trigger={
-								<button aria-label="Reading the charts" title="Reading the charts">
-									<TlaIcon icon="info" />
-								</button>
-							}
-						>
-							<p>
-								Hover to preview a run across all rows. Click a point or use the arrow keys and
-								Enter to inspect it. Select a row label to open its chart without changing the run.
-							</p>
-							<p>
-								The hollow circle marks the reference. The filled circle marks the selected run or
-								preview. A dash means the case was not measured.
-							</p>
-							<p>
-								Choose Start of range to compare with the first matching run in view. Historical
-								builds use commit dates. Lines connect measurements from matching environments.
-							</p>
-							{canvas ? (
-								<p>
-									Open and closed refer to the minimap. Both rows of a metric share a scale, as do
-									all three frame time metrics. The dashed line marks the selected run’s idle
-									interval ({fmt(active.budget)} ms).
-								</p>
-							) : (
-								<p>
-									Each size has its own scale in the overview. Shading shows one median absolute
-									deviation either side of the median. ≈ marks possible measurement noise. On log
-									charts, equal steps show equal ratios.
-								</p>
-							)}
-						</Popup>
 					</div>
 				</div>
 				<div className="history-row column-head">
@@ -251,7 +146,7 @@ export function Trends<T extends BenchmarkRun>(
 						<DateAxis axis={axis} y={16} />
 					</svg>
 					{other && <span className="ref-value">Reference</span>}
-					<span>{current === active ? 'Selected' : 'Preview'}</span>
+					<span>Value</span>
 					{other && <span>Change</span>}
 				</div>
 			</div>
@@ -274,12 +169,11 @@ export function Trends<T extends BenchmarkRun>(
 										aria-label={name}
 										onClick={(e) => setDetailRow({ key: line.key, trigger: e.currentTarget })}
 									>
-										<TlaIcon className="trend-toggle" icon="chevron-right" />
 										<span>{i === 0 && group.name}</span>
 										<span>{[line.label, group.unit].filter(Boolean).join(' · ')}</span>
 									</button>
 									{samples.length ? (
-										<svg height="32" {...interaction(group, row, 'overview')}>
+										<svg height="32" {...axis.interaction(group, row, onCompare)}>
 											{group.budget !== undefined && (
 												<path
 													d={'M5 ' + y(group.budget) + 'H' + axis.right}
@@ -311,14 +205,9 @@ export function Trends<T extends BenchmarkRun>(
 								group={group}
 								lines={lines}
 								focus={focus}
-								current={current}
-								axis={detailAxis}
-								interaction={interaction(group, focus, 'detail')}
+								ordered={ordered}
 								trigger={detailRow.trigger}
-								onClose={() => {
-									setHover(null)
-									setDetailRow(undefined)
-								}}
+								onClose={() => setDetailRow(undefined)}
 							/>
 						)}
 					</div>
