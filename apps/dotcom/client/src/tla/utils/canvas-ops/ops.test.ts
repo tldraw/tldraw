@@ -29,6 +29,7 @@ import {
 } from 'tldraw'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { describeShapes, runBatch } from './actions'
+import { loadLibraryItems } from './libraryItems'
 import { applyOps } from './ops'
 import { createCanvasOpsReceiver } from './receiver'
 import { getInsertedItemIds, type CanvasAction } from './schema'
@@ -1063,7 +1064,7 @@ describe('batches', () => {
 
 describe('receiver', () => {
 	it('validates the whole batch before applying any of it', () => {
-		const receiver = createCanvasOpsReceiver(editor, null)
+		const receiver = createCanvasOpsReceiver(editor)
 		expect(() =>
 			receiver.parseBatch({
 				ops: [{ op: 'add', text: 'ok', at: { x: 0, y: 0 } }, { op: 'explode' }],
@@ -1074,7 +1075,7 @@ describe('receiver', () => {
 
 	// One shape out there makes the page's bounds useless for everyone on the board.
 	it('refuses a position far outside the page', () => {
-		const receiver = createCanvasOpsReceiver(editor, null)
+		const receiver = createCanvasOpsReceiver(editor)
 		expect(() =>
 			receiver.parseBatch({ ops: [{ op: 'add', text: 'far', at: { x: 1e300, y: 0 } }] })
 		).toThrow()
@@ -1088,10 +1089,8 @@ describe('receiver', () => {
 				{ op: 'insert', item: 'abcdefghijklmnopqrstu', at: { x: 0, y: 0 } },
 			],
 		}
-		expect(() => createCanvasOpsReceiver(editor, null).parseBatch(batch)).toThrow()
-		const withLibraries = createCanvasOpsReceiver(editor, {
-			getItemContent: async () => ({}) as any,
-		})
+		expect(() => createCanvasOpsReceiver(editor).parseBatch(batch)).toThrow()
+		const withLibraries = createCanvasOpsReceiver(editor, { insert: true })
 		expect(withLibraries.parseBatch(batch)).toHaveLength(2)
 	})
 })
@@ -1197,9 +1196,7 @@ describe('insert', () => {
 				throw new Error('Failed to fetch')
 			},
 		}
-		const receiver = createCanvasOpsReceiver(editor, {
-			getItemContent: (id) => stored[id]() as any,
-		})
+		const receiver = createCanvasOpsReceiver(editor, { insert: true })
 		const ops = receiver.parseBatch({
 			ops: [
 				...[
@@ -1211,7 +1208,10 @@ describe('insert', () => {
 				{ op: 'add', kind: 'box', id: 'after', text: 'after', at: { x: 0, y: 0 } },
 			],
 		})
-		const items = await receiver.loadLibraryItems(getInsertedItemIds(ops))
+		const items = await loadLibraryItems(
+			{ getItemContent: (id) => stored[id]() as any },
+			getInsertedItemIds(ops)
+		)
 		const result = receiver.applyBatch(ops, {}, items)
 		expect(result.results.map((r) => r.ok)).toEqual([false, false, false, false, true])
 		expect(result.errors).toEqual([

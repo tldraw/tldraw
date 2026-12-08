@@ -35,7 +35,8 @@ import {
 	measureShapeForMcp,
 	renderThumbnailPng,
 } from '../../utils/boardCapture'
-import { createCanvasOpsReceiver, type LibraryItemContentLoader } from './canvas-ops/receiver'
+import { loadLibraryItems, type LibraryItemContentLoader } from './canvas-ops/libraryItems'
+import { createCanvasOpsReceiver } from './canvas-ops/receiver'
 import { getInsertedItemIds } from './canvas-ops/schema'
 
 // Answers MCP tool calls from this tab; see "Working in an open tab" and "Editing in an open tab" in
@@ -290,14 +291,14 @@ function queueApplyOps(
 		if (Date.now() - receivedAt > MAX_QUEUE_MS) return { status: 'declined', reason: 'busy' }
 		const reason = getRefusal(editor, request, flushChanges)
 		if (reason) return { status: 'declined', reason }
-		const receiver = createCanvasOpsReceiver(editor, libraries)
+		const receiver = createCanvasOpsReceiver(editor, { insert: libraries !== null })
 		let result
 		try {
 			const ops = receiver.parseBatch({ ops: request.ops })
 			const itemIds = getInsertedItemIds(ops)
 			let libraryItems
-			if (itemIds.length) {
-				libraryItems = await receiver.loadLibraryItems(itemIds)
+			if (libraries && itemIds.length) {
+				libraryItems = await loadLibraryItems(libraries, itemIds)
 				// The user can edit while the items load: those edits must not go out as the batch's.
 				if (flushChanges && !(await flushChanges())) return { status: 'declined', reason: 'failed' }
 				if (Date.now() - receivedAt > MAX_QUEUE_MS) return { status: 'declined', reason: 'busy' }
