@@ -408,9 +408,7 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 	// or disables. Only a change within the same tool counts, so code can still select such a tool on
 	// purpose. Picking a geo style counts as a change within the geo tool. A ref, so that a rebuild of
 	// `tools` in the same update as the change does not forget the state from before it.
-	const prevCurrentTool = React.useRef<{ editor: Editor; toolId: string; usable: boolean } | null>(
-		null
-	)
+	const lastTool = React.useRef<{ editor: Editor; toolId: string; usable: boolean } | null>(null)
 	React.useEffect(() => {
 		if (!editor) return
 		return react('leave an unusable tool', () => {
@@ -419,9 +417,9 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 			const itemId = toolId === 'geo' ? editor.getStyleForNextShape(GeoShapeGeoStyle) : toolId
 			const item = tools[itemId]
 			const usable = !item || isToolRunnable(editor, item)
-			const prev = prevCurrentTool.current
-			prevCurrentTool.current = { editor, toolId, usable }
-			if (!usable && prev?.editor === editor && prev.toolId === toolId && prev.usable) {
+			const last = lastTool.current
+			lastTool.current = { editor, toolId, usable }
+			if (!usable && last?.editor === editor && last.toolId === toolId && last.usable) {
 				editor.setCurrentTool('select')
 			}
 		})
