@@ -273,7 +273,7 @@ function App() {
 }
 ```
 
-Tool items and actions are gated separately. Some features have both, and a tool's predicates don't reach the matching action. Disabling the `asset` tool doesn't disable the `insert-media` action, so Cmd+U and the main menu's insert media item still open the file picker. The geo items don't gate the `g` shortcut, which belongs to the `select-geo-tool` action. To block a feature completely, gate the tool and the action; see [Enabling and checking actions](/sdk-features/actions#enabling-and-checking-actions).
+Tool items and actions are gated separately. Some features have both, and a tool's predicates don't reach the matching action. Disabling the `asset` tool doesn't disable the `insert-media` action, so Cmd+U and the main menu's insert media item still open the file picker. The geo items don't gate the `g` shortcut, which belongs to the `select-geo-tool` action. To block a feature completely, gate the tool and the action; see [Enabling and checking actions](/sdk-features/actions#Enabling-and-checking-actions).
 
 ### Dynamic tool registration
 
