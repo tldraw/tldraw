@@ -84,7 +84,6 @@ export class ArrowBindingUtil extends BindingUtil<TLArrowBinding> {
 		}
 	}
 
-	// when the arrow is isolated we need to update its (x,y) positions
 	override onBeforeIsolateFromShape({
 		binding,
 	}: BindingOnShapeIsolateOptions<TLArrowBinding>): void {

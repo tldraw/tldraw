@@ -808,13 +808,13 @@ export class Editor extends EventEmitter<TLEventMap> {
 				},
 				binding: {
 					beforeCreate: (binding) =>
-						this.getBindingUtil(binding).onBeforeCreate?.({ binding }) ?? binding,
+						this.getBindingUtil(binding).onBeforeCreate?.({ binding }) || binding,
 					afterCreate: (binding) => {
 						invalidBindingTypes.add(binding.type)
 						this.getBindingUtil(binding).onAfterCreate?.({ binding })
 					},
 					beforeChange: (bindingBefore, bindingAfter) =>
-						this.getBindingUtil(bindingAfter).onBeforeChange?.({ bindingBefore, bindingAfter }) ??
+						this.getBindingUtil(bindingAfter).onBeforeChange?.({ bindingBefore, bindingAfter }) ||
 						bindingAfter,
 					afterChange: (bindingBefore, bindingAfter) => {
 						invalidBindingTypes.add(bindingAfter.type)
