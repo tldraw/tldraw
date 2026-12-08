@@ -59,7 +59,7 @@ describe('side effect handlers (SE)', () => {
 		expect(store.get(book1Id)!.numPages).toBe(30)
 	})
 
-	it('[SE1] each register call returns a remover', () => {
+	it('[SE1] removing a beforeCreate handler stops its transformation', () => {
 		const handler = vi.fn((record: Book) => ({ ...record, title: 'transformed' }))
 		const cleanup = store.sideEffects.registerBeforeCreateHandler('book', handler)
 
@@ -95,9 +95,18 @@ describe('side effect handlers (SE)', () => {
 
 		cleanup()
 		store.put([book1])
+		store.update(book1Id, (b) => ({ ...b, numPages: 3 }))
 		store.remove([book1Id])
-		expect(beforeCreate).toHaveBeenCalledTimes(1)
-		expect(afterDelete).toHaveBeenCalledTimes(1)
+		for (const handler of [
+			beforeCreate,
+			afterCreate,
+			beforeChange,
+			afterChange,
+			beforeDelete,
+			afterDelete,
+		]) {
+			expect(handler).toHaveBeenCalledTimes(1)
+		}
 	})
 
 	it('[SE1] handlers only fire for their registered type', () => {
@@ -237,11 +246,15 @@ describe('side effect handlers (SE)', () => {
 		expect(sources).toEqual(['user', 'remote'])
 	})
 
-	it('[SE6] side effects disabled for an operation bypass all handlers', () => {
+	it('[SE6][AO3] side effects disabled for an operation bypass all handlers', () => {
 		const beforeCreate = vi.fn((r: Book) => ({ ...r, title: 'transformed' }))
 		const afterCreate = vi.fn()
 		const beforeDelete = vi.fn(() => false as const)
 		const afterDelete = vi.fn()
+		const beforeChange = vi.fn((_prev: Book, next: Book) => next)
+		const afterChange = vi.fn()
+		store.sideEffects.registerBeforeChangeHandler('book', beforeChange)
+		store.sideEffects.registerAfterChangeHandler('book', afterChange)
 		const operationComplete = vi.fn()
 
 		store.sideEffects.registerBeforeCreateHandler('book', beforeCreate)
@@ -255,6 +268,12 @@ describe('side effect handlers (SE)', () => {
 		}, false)
 		expect(store.get(book1Id)!.title).toBe(book1.title) // not transformed
 
+		store.atomic(() => {
+			store.update(book1Id, (b) => ({ ...b, numPages: 42 }))
+		}, false)
+		expect(store.get(book1Id)?.numPages).toBe(42)
+		expect(beforeChange).not.toHaveBeenCalled()
+		expect(afterChange).not.toHaveBeenCalled()
 		store.atomic(() => {
 			store.remove([book1Id])
 		}, false)
@@ -389,16 +408,6 @@ describe('atomic operations (AO)', () => {
 		}).toThrow('Cannot merge remote changes while in atomic operation')
 	})
 
-	it('[AO3] runCallbacks: false disables the before handlers', () => {
-		store.atomic(() => {
-			store.put([book1])
-		}, false)
-
-		expect(onBeforeCreate).not.toHaveBeenCalled()
-		expect(onAfterCreate).not.toHaveBeenCalled()
-		expect(store.has(book1Id)).toBe(true)
-	})
-
 	test('[AO3] a nested atomic can switch callbacks off but not back on', () => {
 		store.atomic(() => {
 			store.put([book1])
@@ -438,7 +447,7 @@ describe('atomic operations (AO)', () => {
 		expect(onBeforeCreate).toHaveBeenCalledTimes(1)
 	})
 
-	it('[AO4] a record created then deleted in one operation produces no callbacks', () => {
+	it('[AO4] creating then deleting a record emits no after-record callbacks', () => {
 		store.atomic(() => {
 			store.put([book1])
 			store.remove([book1Id])

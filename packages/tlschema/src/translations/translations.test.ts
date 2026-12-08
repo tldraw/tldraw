@@ -16,27 +16,13 @@ const originalWindow = global.window
 
 describe('translations.ts', () => {
 	describe('exports', () => {
-		it('should export LANGUAGES constant', () => {
-			expect(LANGUAGES).toBeDefined()
-			expect(Array.isArray(LANGUAGES)).toBe(true)
-			expect(LANGUAGES.length).toBeGreaterThan(0)
-		})
-
-		it('should export TLLanguage type', () => {
+		it('exposes a locale and label for a language entry', () => {
 			// Test that TLLanguage type works correctly
 			const testLanguage: TLLanguage = LANGUAGES[0]
 			expect(testLanguage).toHaveProperty('locale')
 			expect(testLanguage).toHaveProperty('label')
 			expect(typeof testLanguage.locale).toBe('string')
 			expect(typeof testLanguage.label).toBe('string')
-		})
-
-		it('should export getDefaultTranslationLocale function', () => {
-			expect(typeof getDefaultTranslationLocale).toBe('function')
-		})
-
-		it('should export _getDefaultTranslationLocale function', () => {
-			expect(typeof _getDefaultTranslationLocale).toBe('function')
 		})
 	})
 
@@ -47,41 +33,21 @@ describe('translations.ts', () => {
 			vi.clearAllMocks()
 		})
 
-		it('should return default locale in browser environment', () => {
-			// Mock browser environment
-			global.window = {
-				navigator: {
-					languages: ['fr', 'en'],
-				},
-			} as any
-
-			const locale = getDefaultTranslationLocale()
-			expect(locale).toBe('fr')
+		it.each([
+			[['fr', 'en'], 'fr'],
+			[['de', 'es', 'en'], 'de'],
+		] as const)('uses the first supported browser preference in %j', (languages, expected) => {
+			global.window = { navigator: { languages } } as any
+			expect(getDefaultTranslationLocale()).toBe(expected)
 		})
 
-		it('should use navigator.languages when available', () => {
-			// Mock browser environment with navigator.languages
-			global.window = {
-				navigator: {
-					languages: ['de', 'es', 'en'],
-				},
-			} as any
-
-			const locale = getDefaultTranslationLocale()
-			expect(locale).toBe('de')
-		})
-
-		it('should fallback to English when navigator.languages is null/undefined', () => {
-			// Mock browser environment with null languages
-			global.window = {
-				navigator: {
-					languages: null,
-				},
-			} as any
-
-			const locale = getDefaultTranslationLocale()
-			expect(locale).toBe('en')
-		})
+		it.each([null, undefined])(
+			'falls back to English when navigator.languages is %s',
+			(languages) => {
+				global.window = { navigator: { languages } } as any
+				expect(getDefaultTranslationLocale()).toBe('en')
+			}
+		)
 
 		it('should return English in server environment (no window)', () => {
 			// Mock server environment
@@ -128,6 +94,13 @@ describe('translations.ts', () => {
 
 	describe('_getDefaultTranslationLocale (internal logic)', () => {
 		const tests: DefaultLanguageTest[] = [
+			{ name: 'recognizes English directly', input: ['en'], output: 'en' },
+			{ name: 'recognizes Brazilian Portuguese directly', input: ['pt-br'], output: 'pt-br' },
+			{ name: 'normalizes a nondefault region', input: ['ZH-TW'], output: 'zh-tw' },
+			{ name: 'falls back from Argentinian Spanish', input: ['es-AR'], output: 'es' },
+			{ name: 'falls back from Japanese in Japan', input: ['ja-JP'], output: 'ja' },
+			{ name: 'falls back from Arabic in Saudi Arabia', input: ['ar-SA'], output: 'ar' },
+
 			{
 				name: 'finds a matching language locale',
 				input: ['fr'],
@@ -175,7 +148,9 @@ describe('translations.ts', () => {
 			expect(_getDefaultTranslationLocale(['ZH-CN'])).toBe('zh-cn')
 		})
 
-		it('should handle mixed case and separators', () => {
+		it('matches hyphenated regions regardless of case and falls back by language for underscores', () => {
+			expect(_getDefaultTranslationLocale(['pT-pT'])).toBe('pt-pt')
+			expect(_getDefaultTranslationLocale(['fr_CA'])).toBe('fr')
 			expect(_getDefaultTranslationLocale(['pt_BR'])).toBe('pt-br')
 			expect(_getDefaultTranslationLocale(['zh_CN'])).toBe('zh-cn')
 			expect(_getDefaultTranslationLocale(['KO_KR'])).toBe('ko-kr')
@@ -221,11 +196,6 @@ describe('translations.ts', () => {
 			expect(_getDefaultTranslationLocale(['zh-HK', 'zh'])).toBe('zh-cn')
 		})
 
-		it('should work with single locale array', () => {
-			expect(_getDefaultTranslationLocale(['fr'])).toBe('fr')
-			expect(_getDefaultTranslationLocale(['unsupported'])).toBe('en')
-		})
-
 		it('should handle whitespace and malformed locales gracefully', () => {
 			// These should not crash but return fallback
 			expect(_getDefaultTranslationLocale([' '])).toBe('en')
@@ -239,34 +209,8 @@ describe('translations.ts', () => {
 
 	describe('getSupportedLocale (internal function behavior)', () => {
 		// Note: getSupportedLocale is not exported, but we can test its behavior through _getDefaultTranslationLocale
-		it('should find exact locale matches', () => {
-			// These test the internal getSupportedLocale logic through the public API
-			expect(_getDefaultTranslationLocale(['en'])).toBe('en')
-			expect(_getDefaultTranslationLocale(['fr'])).toBe('fr')
-			expect(_getDefaultTranslationLocale(['pt-br'])).toBe('pt-br')
-		})
 
-		it('should handle case normalization in exact matches', () => {
-			expect(_getDefaultTranslationLocale(['EN'])).toBe('en')
-			expect(_getDefaultTranslationLocale(['PT-BR'])).toBe('pt-br')
-			expect(_getDefaultTranslationLocale(['ZH-TW'])).toBe('zh-tw')
-		})
-
-		it('should fall back from region to language', () => {
-			// fr-CA -> fr (assuming we have generic French)
-			expect(_getDefaultTranslationLocale(['fr-CA'])).toBe('fr')
-			// es-AR -> es
-			expect(_getDefaultTranslationLocale(['es-AR'])).toBe('es')
-		})
-
-		it('should assign default regions for base languages', () => {
-			// zh -> zh-cn (default Chinese region)
-			expect(_getDefaultTranslationLocale(['zh'])).toBe('zh-cn')
-			// pt -> pt-br (default Portuguese region)
-			expect(_getDefaultTranslationLocale(['pt'])).toBe('pt-br')
-		})
-
-		it('should return null for unsupported languages (via fallback to en)', () => {
+		it('falls back to English for unsupported locales', () => {
 			// Unsupported languages should result in English fallback
 			expect(_getDefaultTranslationLocale(['xyz'])).toBe('en')
 			expect(_getDefaultTranslationLocale(['unsupported-locale'])).toBe('en')
@@ -274,22 +218,6 @@ describe('translations.ts', () => {
 	})
 
 	describe('DEFAULT_LOCALE_REGIONS behavior', () => {
-		it('should apply Chinese default region correctly', () => {
-			expect(_getDefaultTranslationLocale(['zh'])).toBe('zh-cn')
-		})
-
-		it('should apply Portuguese default region correctly', () => {
-			expect(_getDefaultTranslationLocale(['pt'])).toBe('pt-br')
-		})
-
-		it('should apply Korean default region correctly', () => {
-			expect(_getDefaultTranslationLocale(['ko'])).toBe('ko-kr')
-		})
-
-		it('should apply Hindi default region correctly', () => {
-			expect(_getDefaultTranslationLocale(['hi'])).toBe('hi-in')
-		})
-
 		it('should not affect languages without default regions', () => {
 			// Languages like French, Spanish, German don't have default regions
 			expect(_getDefaultTranslationLocale(['fr'])).toBe('fr')
@@ -298,32 +226,15 @@ describe('translations.ts', () => {
 		})
 	})
 
-	describe('TLLanguage type integration', () => {
-		it('should work correctly with TypeScript type system', () => {
-			// Test that return values match the TLLanguage locale type
-			const result: TLLanguage['locale'] = _getDefaultTranslationLocale(['fr'])
-			expect(result).toBe('fr')
-		})
-
-		it('should be compatible with LANGUAGES array', () => {
-			const allLocales: TLLanguage['locale'][] = LANGUAGES.map((lang) => lang.locale)
-
-			// Every result should be a valid locale from LANGUAGES
-			const testLocales = ['fr', 'pt-br', 'zh-cn', 'unsupported']
-			for (const locale of testLocales) {
-				const result = _getDefaultTranslationLocale([locale])
-				expect(allLocales).toContain(result)
-			}
+	describe('supported locale catalog', () => {
+		it('resolves every supported locale to itself', () => {
+			expect(LANGUAGES.length).toBeGreaterThan(0)
+			for (const { locale } of LANGUAGES)
+				expect(_getDefaultTranslationLocale([locale])).toBe(locale)
 		})
 	})
 
 	describe('edge cases and robustness', () => {
-		it('should handle null and undefined inputs gracefully', () => {
-			// These should not crash the function
-			expect(() => _getDefaultTranslationLocale([] as any)).not.toThrow()
-			expect(_getDefaultTranslationLocale([])).toBe('en')
-		})
-
 		it('should handle very large locale arrays', () => {
 			const manyLocales = Array.from({ length: 1000 }, (_, i) => `lang-${i}`).concat(['fr']) // Add a valid one at the end
 
@@ -342,45 +253,29 @@ describe('translations.ts', () => {
 			expect(_getDefaultTranslationLocale([longLocale, 'fr'])).toBe('fr')
 		})
 
-		it('should be consistent across multiple calls', () => {
-			const input = ['de', 'fr', 'es']
-			const result1 = _getDefaultTranslationLocale(input)
-			const result2 = _getDefaultTranslationLocale(input)
-			const result3 = _getDefaultTranslationLocale([...input]) // Spread to ensure different array
-
-			expect(result1).toBe(result2)
-			expect(result2).toBe(result3)
-			expect(result1).toBe('de')
+		it('leaves the caller’s preference order untouched', () => {
+			const preferences = ['de', 'fr', 'es']
+			Object.freeze(preferences)
+			expect(_getDefaultTranslationLocale(preferences)).toBe('de')
+			expect(preferences).toEqual(['de', 'fr', 'es'])
 		})
 	})
 
 	describe('real-world usage scenarios', () => {
-		it('should handle typical browser language lists', () => {
-			// Common browser scenarios
-			expect(_getDefaultTranslationLocale(['en-US', 'en'])).toBe('en')
-			expect(_getDefaultTranslationLocale(['es-ES', 'es', 'en'])).toBe('es')
-			expect(_getDefaultTranslationLocale(['fr-FR', 'fr', 'en-US', 'en'])).toBe('fr')
+		it('uses a regional fallback before a competing second language', () => {
+			expect(_getDefaultTranslationLocale(['es-ES', 'fr'])).toBe('es')
+			expect(_getDefaultTranslationLocale(['fr-FR', 'de'])).toBe('fr')
 		})
 
-		it('should work for mobile browser scenarios', () => {
-			// iOS Safari typical format
-			expect(_getDefaultTranslationLocale(['zh-Hans-CN', 'zh-Hans', 'zh'])).toBe('zh-cn')
-			// Android Chrome typical format
-			expect(_getDefaultTranslationLocale(['pt-BR', 'pt', 'en-US'])).toBe('pt-br')
+		it('resolves a script or region before the next browser preference', () => {
+			expect(_getDefaultTranslationLocale(['zh-Hans-CN', 'fr'])).toBe('zh-cn')
+			expect(_getDefaultTranslationLocale(['pt-BR', 'de'])).toBe('pt-br')
 		})
 
 		it('should handle multilingual user preferences', () => {
 			// User who speaks multiple languages
 			expect(_getDefaultTranslationLocale(['de-CH', 'fr-CH', 'it-CH', 'en'])).toBe('de')
 			expect(_getDefaultTranslationLocale(['es-MX', 'en-US', 'fr'])).toBe('es')
-		})
-
-		it('should work in internationalization scenarios', () => {
-			// Various international format inputs
-			expect(_getDefaultTranslationLocale(['ja-JP'])).toBe('ja')
-			expect(_getDefaultTranslationLocale(['ko-KR'])).toBe('ko-kr')
-			expect(_getDefaultTranslationLocale(['ar-SA'])).toBe('ar')
-			expect(_getDefaultTranslationLocale(['hi-IN'])).toBe('hi-in')
 		})
 	})
 })

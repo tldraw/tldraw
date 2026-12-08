@@ -1,3 +1,4 @@
+import { getBatchKeyMetaEntry } from '@tldraw/dotcom-shared'
 import { structuredClone } from '@tldraw/utils'
 import {
 	areAnglesCompatible,
@@ -140,6 +141,22 @@ function runMemory(editor: Editor, runId?: string): RunMemory {
 	return memory
 }
 
+/**
+ * Every style prop of a shape type at tldraw's own default. createShape fills any style prop a
+ * caller leaves out from the user's last-used styles, so without this an agent's shapes would
+ * change with whatever the user last picked in the style panel.
+ */
+function defaultStyles<T extends TLShape>(editor: Editor, type: T['type']): Partial<T['props']> {
+	const props: Record<string, unknown> = {}
+	for (const [style, key] of editor.styleProps[type] ?? []) props[key] = style.defaultValue
+	return props as Partial<T['props']>
+}
+
+/** The fields an op was given; a key set to undefined would overwrite the default with nothing. */
+function given<T extends object>(fields: T): { [K in keyof T]?: Exclude<T[K], undefined> } {
+	return Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)) as never
+}
+
 function applyAction(
 	editor: Editor,
 	action: CanvasAction,
@@ -172,11 +189,14 @@ function applyAction(
 				id,
 				meta,
 				props: {
+					...defaultStyles(editor, geometry.type),
 					...geometry.props,
-					color: action.color ?? 'black',
-					size: action.size ?? 'm',
-					dash: action.dash ?? 'draw',
-					...(geometry.type === 'draw' ? { fill: action.fill ?? 'none' } : {}),
+					...given({
+						color: action.color,
+						size: action.size,
+						dash: action.dash,
+						fill: geometry.type === 'draw' ? action.fill : undefined,
+					}),
 				},
 			} as TLShapePartial)
 			created(id)
@@ -221,9 +241,14 @@ function applyAction(
 				y: action.y,
 				meta,
 				props: {
+					...defaultStyles<TLTextShape>(editor, 'text'),
+					...given({
+						color: action.color,
+						size: action.size,
+						font: action.font,
+						textAlign: action.textAlign,
+					}),
 					richText: toRichText(action.text),
-					color: action.color ?? 'black',
-					size: action.size ?? 'm',
 					autoSize: true,
 				},
 			})
@@ -239,14 +264,19 @@ function applyAction(
 				y: action.y,
 				meta,
 				props: {
-					geo: action.geo,
+					...defaultStyles<TLGeoShape>(editor, 'geo'),
+					...given({
+						geo: action.geo,
+						color: action.color,
+						fill: action.fill,
+						dash: action.dash,
+						size: action.size,
+						font: action.font,
+						align: action.textAlign ?? action.align,
+						verticalAlign: action.verticalAlign,
+					}),
 					w: Math.max(1, action.w),
 					h: Math.max(1, action.h),
-					color: action.color ?? 'black',
-					fill: action.fill ?? 'none',
-					dash: action.dash ?? 'draw',
-					size: action.size ?? 'm',
-					...(action.align ? { align: action.align } : {}),
 					richText: toRichText(action.text ?? ''),
 				},
 			})
@@ -262,8 +292,14 @@ function applyAction(
 				y: action.y,
 				meta,
 				props: {
+					...defaultStyles<TLNoteShape>(editor, 'note'),
+					...given({
+						color: action.color,
+						font: action.font,
+						align: action.textAlign,
+						verticalAlign: action.verticalAlign,
+					}),
 					richText: toRichText(action.text),
-					color: action.color ?? 'yellow',
 				},
 			})
 			created(id)
@@ -282,9 +318,9 @@ function applyAction(
 				meta,
 				props: {
 					start: { x: 0, y: 0 },
+					...defaultStyles<TLArrowShape>(editor, 'arrow'),
+					...given({ color: action.color, dash: action.dash }),
 					end: { x: to.point.x - from.point.x, y: to.point.y - from.point.y },
-					color: action.color ?? 'black',
-					dash: action.dash ?? 'draw',
 					richText: toRichText(action.text ?? ''),
 				},
 			})
@@ -346,8 +382,12 @@ function applyAction(
 				]
 				props.scale = (current.scale as number) * Math.max(0.01, Math.min(...ratios))
 			}
-			if (action.text !== undefined && 'richText' in current) {
-				props.richText = toRichText(action.text)
+			// A frame's label is its plain-text name. Skipping text a shape cannot hold would still stamp
+			// agentEdit and report the rename as done.
+			if (action.text !== undefined) {
+				if ('richText' in current) props.richText = toRichText(action.text)
+				else if (shape.type === 'frame') props.name = action.text
+				else throw new Error('This shape cannot contain a text label')
 			}
 			if (action.color !== undefined && 'color' in current) {
 				props.color = action.color
@@ -355,6 +395,15 @@ function applyAction(
 			if (action.fill !== undefined && 'fill' in current) props.fill = action.fill
 			if (action.dash !== undefined && 'dash' in current) props.dash = action.dash
 			if (action.size !== undefined && 'size' in current) props.size = action.size
+			if (action.font !== undefined && 'font' in current) props.font = action.font
+			// Text shapes call it textAlign; geo shapes and notes call it align.
+			if (action.textAlign !== undefined) {
+				if ('textAlign' in current) props.textAlign = action.textAlign
+				else if ('align' in current) props.align = action.textAlign
+			}
+			if (action.verticalAlign !== undefined && 'verticalAlign' in current) {
+				props.verticalAlign = action.verticalAlign
+			}
 			if (Object.keys(props).length) partial.props = props as never
 			// Lines and strokes have no w/h props: their shape utils scale the points instead. Applied
 			// now rather than through `partial`, so x and y in the same action land after it.
@@ -431,6 +480,16 @@ export interface BatchContext {
 	apply(action: CanvasAction): string[]
 }
 
+// One `meta` entry per key, because sync patches `meta` one entry deep: a shared map would be sent
+// whole, and two tabs writing at once would erase each other's keys. The file object clears them.
+function recordBatchKey(editor: Editor, { batchKey, userId = '' }: Attribution) {
+	if (!batchKey) return
+	const meta = { ...editor.getDocumentSettings().meta }
+	meta[getBatchKeyMetaEntry(userId, batchKey)] = Date.now()
+	// Out of history, so undoing the batch doesn't make it look unapplied to a resend.
+	editor.updateDocumentSettings({ meta })
+}
+
 /**
  * Run a batch: one history entry and one batch id, stamped on every shape it creates or changes.
  * The body applies actions through `ctx.apply`. Returns the batch id.
@@ -459,7 +518,14 @@ export function runBatch(
 	}
 	// Ops mark their own stopping points so each can be rolled back; squashing leaves one undo step.
 	const mark = editor.markHistoryStoppingPoint('canvas ops batch')
-	editor.run(() => body(ctx), { history: 'record' })
+	// In the batch's own transaction, so the server commits the key with the edits or not at all.
+	editor.run(
+		() => {
+			recordBatchKey(editor, attribution)
+			body(ctx)
+		},
+		{ history: 'record' }
+	)
 	editor.squashToMark(mark)
 	return batchId
 }

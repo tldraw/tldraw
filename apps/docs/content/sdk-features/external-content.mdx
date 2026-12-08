@@ -18,30 +18,16 @@ accuracy: 9
 notes: None - previously identified issues were fixed.
 ---
 
-The external content system handles content from outside the editor: pasted text, dropped files, embedded URLs, and more. You register handlers for specific content types, and the editor routes incoming content to the appropriate handler.
+The external content system handles content from outside the editor: pasted text, dropped files, embedded URLs, and more. Override a handler to change what happens for one content type. For example, you can keep the default placement for pasted text while stripping its formatting.
 
 ```tsx
-import { Tldraw, Editor, defaultHandleExternalTextContent, toRichText } from 'tldraw'
+import { Tldraw, Editor, defaultHandleExternalTextContent } from 'tldraw'
 import 'tldraw/tldraw.css'
 
 export default function App() {
 	function handleMount(editor: Editor) {
-		editor.registerExternalContentHandler('text', async (content) => {
-			// Check if this is HTML content
-			const htmlSource = content.sources?.find((s) => s.type === 'text' && s.subtype === 'html')
-			if (htmlSource) {
-				// Handle HTML specially
-				const center = content.point ?? editor.getViewportPageBounds().center
-				editor.createShape({
-					type: 'text',
-					x: center.x,
-					y: center.y,
-					props: { richText: toRichText('Custom HTML handling!') },
-				})
-			} else {
-				// Fall back to default behavior
-				await defaultHandleExternalTextContent(editor, content)
-			}
+		editor.registerExternalContentHandler('text', async ({ text, point }) => {
+			await defaultHandleExternalTextContent(editor, { text, point })
 		})
 	}
 
@@ -55,7 +41,7 @@ export default function App() {
 
 ## How it works
 
-Two systems handle external content. Content handlers transform external content into shapes: when a user pastes text, drops an image, or embeds a URL, the content handler for that type creates shapes on the canvas. Asset handlers turn external files and URLs into asset records: when an image file arrives, the asset handler extracts dimensions, uploads the file, and returns an asset record with the uploaded URL. The content handler then creates a shape referencing that asset.
+Content handlers turn pasted or dropped content into shapes. Asset handlers turn files and URLs into asset records. For example, when you drop an image, the `files` content handler creates an image shape with a temporary preview. The `file` asset handler uploads the image, and the content handler updates the asset with the uploaded URL.
 
 The flow works like this:
 
@@ -79,7 +65,7 @@ interface TLBaseExternalContent {
 
 ### Text
 
-Text content comes from clipboard paste operations. The handler receives `text` (plain text) and optional `html`. The default handler creates a text shape, converting HTML to rich text when it's present, detecting right-to-left languages, and left-aligning multi-line text.
+The handler receives `text` (plain text) and optional `html`. The default handler creates a text shape and converts HTML to rich text when it's present. It aligns multiline text according to the text direction.
 
 ```typescript
 interface TLTextExternalContent extends TLBaseExternalContent {
@@ -91,16 +77,19 @@ interface TLTextExternalContent extends TLBaseExternalContent {
 
 ### Files
 
-File content represents one or more files dropped onto the canvas. The handler receives an array of `File` objects and validates file types and sizes before creating shapes. The `<Tldraw>` props `maxAssetSize`, `maxImageDimension`, `acceptedImageMimeTypes`, and `acceptedVideoMimeTypes` control those limits, and `editor.options.maxFilesAtOnce` caps the batch.
+When you paste or drop files onto the canvas, the handler receives an array of `File` objects. Use `maxAssetSize`, `acceptedImageMimeTypes`, and `acceptedVideoMimeTypes` on `<Tldraw>` to limit uploads. `editor.options.maxFilesAtOnce` caps the batch size.
+
+For static images, `maxImageDimension` limits the dimensions recorded on the asset. The editor still uploads the original file.
 
 ```typescript
 interface TLFilesExternalContent extends TLBaseExternalContent {
 	type: 'files'
 	files: File[]
+	ignoreParent?: boolean
 }
 ```
 
-The default handler creates temporary previews for images, uploads the files, and creates image or video shapes arranged horizontally from the drop point.
+The default handler arranges image and video shapes in a horizontal row centered on the drop point.
 
 ### File replace
 
@@ -119,12 +108,13 @@ The default handler validates the file, creates a new asset, and updates the tar
 
 ### URLs
 
-URL content represents a URL to insert. The default handler rejects invalid URLs with a toast, then checks if the URL matches a known embed pattern (YouTube, Figma, etc.) and creates an embed shape. Otherwise, it fetches Open Graph metadata and creates a bookmark shape.
+The default handler rejects invalid URLs. If `shapeId` identifies a shape that supports links, the handler updates its link. Otherwise it creates an [embed](/sdk-features/embed-shape) for services that support embedding on paste, or a bookmark for other URLs.
 
 ```typescript
 interface TLUrlExternalContent extends TLBaseExternalContent {
 	type: 'url'
 	url: string
+	shapeId?: TLShapeId
 }
 ```
 
@@ -171,36 +161,9 @@ Asset handlers turn external files and URLs into asset records. There are two as
 | `file` | `File` object | An asset record from whichever [AssetUtil](?) accepts the MIME type (image or video by default) |
 | `url`  | URL string    | Bookmark asset with Open Graph metadata                                                         |
 
-The default `file` handler checks the file's type and size, sanitizes SVGs, asks the matching asset util for an asset record, uploads the file via `editor.uploadAsset`, and returns the record. To support a new file type, register a custom [AssetUtil](?) (see [Assets](/sdk-features/assets)) rather than replacing this handler. The `url` handler fetches the page's Open Graph metadata (title, description, image) and creates a bookmark asset.
+The default `file` handler checks the file's type and size, sanitizes SVGs, asks the matching asset util for an asset record, uploads the file via `editor.uploadAsset`, and returns the record. To support a new asset type, register a custom [AssetUtil](?) and a shape util that can [create a shape for that asset](/sdk-features/assets#Custom-asset-types).
 
-```typescript
-import { AssetRecordType, MediaHelpers } from 'tldraw'
-
-editor.registerExternalAssetHandler('file', async ({ file, assetId }) => {
-	const size = await MediaHelpers.getImageSize(file)
-
-	const asset = {
-		id: assetId ?? AssetRecordType.createId(),
-		type: 'image' as const,
-		typeName: 'asset' as const,
-		props: {
-			name: file.name,
-			src: '',
-			w: size.w,
-			h: size.h,
-			mimeType: file.type,
-			isAnimated: await MediaHelpers.isAnimated(file),
-			fileSize: file.size,
-		},
-		meta: {},
-	}
-
-	const result = await editor.uploadAsset(asset, file)
-	asset.props.src = result.src
-
-	return AssetRecordType.create(asset)
-})
-```
+The default `url` handler tries to read Open Graph metadata in the browser. Cross-origin pages often return no readable metadata. To provide previews for those pages, register a `url` asset handler that calls your own preview service.
 
 ## API methods
 
@@ -248,7 +211,7 @@ editor.registerExternalContentHandler('text', null)
 
 Register a new handler to replace the default behavior for any content type. Your handler receives the content object and can create shapes, insert assets, or do anything else. To extend rather than replace, call the default handler from your custom handler, as the example at the top of this page does for text.
 
-The default handlers are exported from `tldraw`. Some of them take a third [TLDefaultExternalContentHandlerOpts](?) argument carrying `toasts`, `msg`, and the file limits from `<Tldraw>`; get `toasts` and `msg` from [useToasts](?) and [useTranslation](?) (or [useDefaultHelpers](?)) inside the UI.
+The default handlers are exported from `tldraw`. Some take a third [TLDefaultExternalContentHandlerOpts](?) argument with `toasts`, `msg`, and optional file limits. Get `toasts` and `msg` from [useToasts](?) and [useTranslation](?) inside the UI.
 
 | Handler                                   | Extra options |
 | ----------------------------------------- | ------------- |
@@ -263,16 +226,28 @@ The default handlers are exported from `tldraw`. Some of them take a third [TLDe
 | `defaultHandleExternalFileAsset`          | Yes           |
 | `defaultHandleExternalUrlAsset`           | Yes           |
 
-```typescript
-import { defaultHandleExternalFileContent, useToasts, useTranslation } from 'tldraw'
+For example, mount this component inside `Tldraw` for the lifetime of the editor to skip dropped or pasted files of 1 MiB or more.
 
-const toasts = useToasts()
-const msg = useTranslation()
+```tsx
+import { useEffect } from 'react'
+import { defaultHandleExternalFileContent, useEditor, useToasts, useTranslation } from 'tldraw'
 
-editor.registerExternalContentHandler('files', async (content) => {
-	const small = content.files.filter((file) => file.size < 1024 * 1024)
-	await defaultHandleExternalFileContent(editor, { ...content, files: small }, { toasts, msg })
-})
+function SmallFilesOnly() {
+	const editor = useEditor()
+	const toasts = useToasts()
+	const msg = useTranslation()
+
+	useEffect(() => {
+		editor.registerExternalContentHandler('files', async (content) => {
+			const files = content.files.filter((file) => file.size < 1024 * 1024)
+			if (files.length) {
+				await defaultHandleExternalFileContent(editor, { ...content, files }, { toasts, msg })
+			}
+		})
+	}, [editor, toasts, msg])
+
+	return null
+}
 ```
 
 For clipboard-only hooks that run before parsing or before the handler (`onClipboardPasteRaw`, `onBeforePasteFromClipboard`, `onBeforeCopyToClipboard`), see [Clipboard](/sdk-features/clipboard).

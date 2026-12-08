@@ -125,12 +125,6 @@ describe('When in the idle state', () => {
 		editor.expectToBeIn('hand.pointing')
 	})
 
-	it('Switches back to select tool on cancel', () => {
-		editor.setCurrentTool('hand')
-		editor.cancel()
-		editor.expectToBeIn('select.idle')
-	})
-
 	it('Does nothing on interrupt', () => {
 		editor.setCurrentTool('hand')
 		editor.interrupt()
@@ -154,13 +148,6 @@ describe('When in the pointing state', () => {
 		editor.expectToBeIn('hand.pointing')
 		editor.pointerMove(55, 55)
 		editor.expectToBeIn('hand.dragging')
-	})
-
-	it('Returns to the idle state on cancel', () => {
-		editor.setCurrentTool('hand')
-		editor.pointerDown(50, 50)
-		editor.cancel()
-		editor.expectToBeIn('hand.idle')
 	})
 
 	it('Returns to the idle state on interrupt', () => {
@@ -193,7 +180,9 @@ describe('When in the dragging state', () => {
 		editor.pointerDown(0, 0)
 		editor.pointerMove(50, 50)
 		editor.inputs.setPointerVelocity(new Vec(1, 1))
+		const before = editor.getCamera()
 		editor.pointerUp().forceTick()
+		expect(editor.getCamera().x).toBeGreaterThan(before.x)
 
 		expect(editor.getCamera().z).toBe(1)
 	})

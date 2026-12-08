@@ -17,6 +17,7 @@ import { nicelog } from '../../../../internal/scripts/lib/nicelog'
 import { csp } from '../src/utils/csp'
 import { reportBundleSize } from './measure-bundle-size'
 import { getMultiplayerServerURL } from './multiplayer-server-url'
+import { perfCdn, perfDataPattern } from './perf-data'
 import { Config } from './vercel-output-config'
 
 const commonSecurityHeaders = {
@@ -292,6 +293,7 @@ async function build() {
 						dest: '/index.html',
 						headers: { ...commonSecurityHeaders, Link: agentDiscoveryLinkHeader },
 					},
+					{ src: perfDataPattern, dest: perfCdn + '$1.json' },
 					// serve static files
 					{
 						handle: 'miss',

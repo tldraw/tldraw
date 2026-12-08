@@ -27,8 +27,11 @@ The camera represents the viewport's position and zoom using three values: `x` a
 The camera converts between screen space (browser pixels) and page space (the canvas). Use [Editor#screenToPage](?) to turn a mouse position into a canvas point and [Editor#pageToScreen](?) to go the other way. See [Coordinates](/sdk-features/coordinates) for the full set of conversions.
 
 ```typescript
-const pagePoint = editor.screenToPage({ x: event.clientX, y: event.clientY })
-const screenPoint = editor.pageToScreen({ x: shape.x, y: shape.y })
+function getCanvasPoint(event: MouseEvent) {
+	return editor.screenToPage({ x: event.clientX, y: event.clientY })
+}
+
+const screenCenter = editor.pageToScreen(editor.getViewportPageBounds().center)
 ```
 
 Read the camera with [Editor#getCamera](?) or [Editor#getZoomLevel](?), and read the visible page area with [Editor#getViewportPageBounds](?). All of these are reactive, so you can use them in `track` components or `useValue`.
@@ -74,6 +77,7 @@ editor.setCameraOptions({
 		behavior: 'inside',
 	},
 })
+editor.setCamera(editor.getCamera(), { reset: true })
 ```
 
 The `bounds` define the constrained area in page space. The camera restricts panning outside this rectangle based on the `behavior` setting.
@@ -84,38 +88,44 @@ The `origin` positions the bounds within the viewport when an axis uses `'fixed'
 
 ### Zoom fitting
 
-`initialZoom` is the zoom the camera starts at and returns to on reset. `baseZoom` is the zoom that `zoomSteps` are multiplied by, so a step of `1` means "the base zoom" rather than 100%. Both accept the same values:
+When you set constraints, the editor only changes the current zoom if it falls outside the new limits. To apply `initialZoom` and position the bounds at the chosen origin, call `setCamera` with `reset: true` as shown above.
 
-| Value           | Description                                                             |
-| --------------- | ----------------------------------------------------------------------- |
-| `'default'`     | 100% zoom                                                               |
-| `'fit-x'`       | The bounds' width fills the viewport width                              |
-| `'fit-y'`       | The bounds' height fills the viewport height                            |
-| `'fit-min'`     | The smaller axis fills the viewport; the larger axis may extend past it |
-| `'fit-max'`     | The larger axis fills the viewport, so the full bounds stay visible     |
-| `'fit-x-100'`   | `fit-x` or 100%, whichever is smaller                                   |
-| `'fit-y-100'`   | `fit-y` or 100%, whichever is smaller                                   |
-| `'fit-min-100'` | `fit-min` or 100%, whichever is smaller                                 |
-| `'fit-max-100'` | `fit-max` or 100%, whichever is smaller                                 |
+The editor multiplies each entry in `zoomSteps` by `baseZoom`. For example, if the base zoom is 50%, a step of `2` takes you to 100%.
+
+You can use any of these values for `initialZoom` and `baseZoom`.
+
+| Value           | Description                                                                                  |
+| --------------- | -------------------------------------------------------------------------------------------- |
+| `'default'`     | 100% zoom                                                                                    |
+| `'fit-x'`       | The bounds' width fills the viewport width                                                   |
+| `'fit-y'`       | The bounds' height fills the viewport height                                                 |
+| `'fit-min'`     | Use the larger of `fit-x` and `fit-y`. The bounds fill the viewport and may extend beyond it |
+| `'fit-max'`     | Use the smaller of `fit-x` and `fit-y`. The entire bounds fit in the viewport                |
+| `'fit-x-100'`   | `fit-x` or 100%, whichever is smaller                                                        |
+| `'fit-y-100'`   | `fit-y` or 100%, whichever is smaller                                                        |
+| `'fit-min-100'` | `fit-min` or 100%, whichever is smaller                                                      |
+| `'fit-max-100'` | `fit-max` or 100%, whichever is smaller                                                      |
 
 ### Constraint behaviors
 
 The `behavior` option controls how the bounds constrain camera movement:
 
-| Value       | Description                                                                     |
-| ----------- | ------------------------------------------------------------------------------- |
-| `'free'`    | The bounds are ignored                                                          |
-| `'fixed'`   | The bounds are pinned at the origin; the user can't pan                         |
-| `'inside'`  | The bounds stay completely within the viewport                                  |
-| `'outside'` | The bounds stay touching the viewport                                           |
-| `'contain'` | `'fixed'` when zoomed out below the fit zoom, `'inside'` when zoomed in past it |
+| Value       | Description                                                                                |
+| ----------- | ------------------------------------------------------------------------------------------ |
+| `'free'`    | The bounds are ignored                                                                     |
+| `'fixed'`   | The bounds are pinned at the origin; the user can't pan                                    |
+| `'inside'`  | Keep the bounds inside the padded viewport when they fit. Otherwise, pan within the bounds |
+| `'outside'` | The bounds stay touching the viewport                                                      |
+| `'contain'` | `'fixed'` when zoomed out below the fit zoom, `'inside'` when zoomed in past it            |
 
 Set behavior per axis for asymmetric constraints:
 
 ```typescript
-behavior: {
-  x: 'free',    // Horizontal panning unrestricted
-  y: 'inside',  // Vertical panning keeps bounds visible
+import { TLCameraConstraints } from 'tldraw'
+
+const behavior: TLCameraConstraints['behavior'] = {
+	x: 'free', // Horizontal panning unrestricted
+	y: 'inside', // Limit vertical panning to the bounds
 }
 ```
 
@@ -124,8 +134,8 @@ behavior: {
 The camera-move methods below ([Editor#setCamera](?), [Editor#centerOnPoint](?), [Editor#zoomIn](?), [Editor#zoomOut](?), [Editor#zoomToFit](?), [Editor#zoomToSelection](?), [Editor#zoomToBounds](?), and [Editor#resetZoom](?)) accept optional [TLCameraMoveOptions](?):
 
 - `animation` - animate the move with `duration` and `easing`
-- `immediate` - move the camera immediately rather than on the next tick
-- `force` - move the camera even when `isLocked` is true
+- `immediate` - process the pointer move caused by the camera change immediately instead of waiting for the next tick
+- `force` - move the camera even when `isLocked` is true. With `setCamera()`, this also bypasses the usual bounds and zoom limits
 - `reset` - reset the camera to the constraints' initial zoom and origin
 
 ### Basic navigation
@@ -142,7 +152,7 @@ Center the viewport on a point:
 editor.centerOnPoint({ x: 1000, y: 500 })
 ```
 
-Zoom in or out. Both methods accept an optional screen point to zoom toward:
+Zoom in or out. Both methods accept an optional point to zoom toward, in pixels relative to the editor container. Use the pointer's [viewport coordinates](/sdk-features/coordinates).
 
 ```typescript
 editor.zoomIn()
@@ -155,10 +165,10 @@ editor.zoomIn(editor.inputs.getCurrentScreenPoint(), { animation: { duration: 20
 Focus the camera on shapes or bounds:
 
 ```typescript
-// Fit all shapes on the current page
+// Fit all visible shapes on the current page
 editor.zoomToFit()
 
-// Fit the current selection
+// Fit the selection, capping the zoom at 100% unless you're already at 100%
 editor.zoomToSelection()
 
 // Reset zoom to 100%. With constraints, toggles between the initial zoom and 100%
@@ -169,7 +179,7 @@ const bounds = { x: 0, y: 0, w: 1000, h: 800 }
 editor.zoomToBounds(bounds, { inset: 100 })
 ```
 
-`zoomToBounds` accepts `inset` to add screen-space padding around the bounds and `targetZoom` to cap the zoom level.
+`zoomToBounds` subtracts `inset` from both viewport dimensions before fitting the bounds. For example, `inset: 100` reserves 50 screen pixels on each side of the limiting axis. Use `targetZoom` to cap the zoom level.
 
 ### Animated movement
 
@@ -208,7 +218,7 @@ editor.slideCamera({
 
 ### Quick zoom navigation
 
-The default tldraw UI has a quick zoom mode. Press `z` to select the zoom tool, then hold Shift. The camera zooms out to show your current viewport plus everything on the page, and a brush marks where you'll land. Move the cursor to place the brush and release Shift to zoom there. Press Escape to cancel and return to the original view.
+The default tldraw UI has a quick zoom mode. Hold `z` to use the zoom tool, then hold Shift. The camera zooms out to show your current viewport plus everything on the page, and a brush marks where you'll land. Move the cursor to place the brush and release Shift to zoom there. Press Escape to cancel and return to the original view.
 
 ## Collaboration features
 

@@ -1,4 +1,4 @@
-import { TLComment, TLCommentId, TLCommentReaction, createCommentReactionId } from 'tldraw'
+import { TLCommentId, TLCommentReaction, createCommentReactionId } from 'tldraw'
 import { describe, expect, it } from 'vitest'
 import { summarizeReactions } from './comment-reactions'
 
@@ -49,7 +49,7 @@ describe('summarizeReactions', () => {
 	it('orders emoji by when each was first used', () => {
 		expect(
 			summarizeReactions(
-				[reaction('user1', '🎉', 300), reaction('user2', '👍', 100), reaction('user3', '👍', 200)],
+				[reaction('user1', '🎉', 300), reaction('user2', '👍', 100), reaction('user3', '👍', 400)],
 				undefined
 			).map((r) => r.emoji)
 		).toEqual(['👍', '🎉'])
@@ -79,7 +79,7 @@ describe('summarizeReactions', () => {
 	it('lists reactors in input order', () => {
 		expect(
 			summarizeReactions(
-				[reaction('user2', '👍', 100), reaction('user1', '👍', 200)],
+				[reaction('user2', '👍', 200), reaction('user1', '👍', 100)],
 				undefined,
 				(id) => id.toUpperCase()
 			)[0].reactors.map((r) => r.name)
@@ -134,21 +134,5 @@ describe('createCommentReactionId', () => {
 	it('is a comment-reaction id, not a comment id', () => {
 		const id: string = createCommentReactionId(COMMENT_A, 'user1', '👍')
 		expect(id.startsWith('comment-reaction:')).toBe(true)
-	})
-})
-
-describe('reaction records', () => {
-	// a comment's reactions are found by commentId, so a reaction to another comment must not
-	// leak into this one's tally
-	it('are scoped to one comment by commentId', () => {
-		const forOtherComment: TLCommentReaction = {
-			...reaction('user9', '💩', 400),
-			commentId: COMMENT_B,
-		}
-		const all = [reaction('user1', '👍', 100), forOtherComment]
-		const mine = all.filter((r) => r.commentId === (COMMENT_A as TLComment['id']))
-		expect(summarizeReactions(mine, 'user1')).toEqual([
-			{ emoji: '👍', count: 1, active: true, reactors: [{ name: 'Someone', you: true }] },
-		])
 	})
 })

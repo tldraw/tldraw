@@ -7,11 +7,11 @@ export interface TlaRouteHandle {
 }
 
 export const ROUTES = {
+	perf: '/perf',
 	tlaOptIn: '/preview',
 
 	tlaRoot: `/`,
 	tlaNew: `/new`,
-	tlaWorkspace: `/w/:workspaceId`,
 	tlaFile: `/f/:fileSlug`,
 	tlaFileHistory: `/f/:fileSlug/history`,
 	tlaFileHistorySnapshot: `/f/:fileSlug/history/:timestamp`,

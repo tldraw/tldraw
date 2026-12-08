@@ -1,5 +1,5 @@
 import { defineMessages, PageRecordType, TLPageId, track, useEditor } from '@tldraw/editor'
-import { useCallback } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import { useUiEvents } from '../../context/events'
 import { useTranslation } from '../../hooks/useTranslation/useTranslation'
 import { TldrawUiButton } from '../primitives/Button/TldrawUiButton'
@@ -12,7 +12,7 @@ import {
 	TldrawUiDropdownMenuRoot,
 	TldrawUiDropdownMenuTrigger,
 } from '../primitives/TldrawUiDropdownMenu'
-import { onMovePage } from './edit-pages-shared'
+import { onMovePage, pageItemContextMenuPoint } from './edit-pages-shared'
 
 const messages = defineMessages({
 	pageMenuSubmenuDelete: { id: 'page-menu.submenu.delete', defaultMessage: 'Delete' },
@@ -64,18 +64,63 @@ export const PageItemSubmenu = track(function PageItemSubmenu({
 		trackEvent('delete-page', { source: 'page-menu' })
 	}, [editor, item, trackEvent])
 
+	const contextMenuPoint = pageItemContextMenuPoint.get()
+	const isOpen = editor.menus.isMenuOpen(`page item submenu ${index}`)
+	const point =
+		isOpen &&
+		contextMenuPoint &&
+		contextMenuPoint.editor === editor &&
+		contextMenuPoint.index === index
+			? contextMenuPoint
+			: null
+	const pointX = point ? point.x : null
+	const pointY = point ? point.y : null
+	const rAnchor = useRef<HTMLSpanElement>(null)
+	useLayoutEffect(() => {
+		const anchor = rAnchor.current
+		const parent = anchor && anchor.offsetParent
+		if (!anchor || !parent || pointX === null || pointY === null) return
+		const rect = parent.getBoundingClientRect()
+		anchor.style.left = `${pointX - rect.left}px`
+		anchor.style.top = `${pointY - rect.top}px`
+	}, [pointX, pointY])
+
+	// Forgotten once the menu closes, so it next opens from the button.
+	useEffect(() => {
+		if (isOpen) return
+		const current = pageItemContextMenuPoint.get()
+		if (current && current.editor === editor && current.index === index) {
+			pageItemContextMenuPoint.set(null)
+		}
+	}, [isOpen, editor, index])
+
+	const button = (
+		<TldrawUiButton
+			type="icon"
+			tooltip={msg(messages.pageMenuSubmenuTitle)}
+			title={msg(messages.pageMenuSubmenuTitle)}
+			data-testid="page-menu.item-submenu"
+		>
+			<TldrawUiButtonIcon icon="dots-vertical" small />
+		</TldrawUiButton>
+	)
+
 	return (
 		<TldrawUiDropdownMenuRoot id={`page item submenu ${index}`}>
-			<TldrawUiDropdownMenuTrigger>
-				<TldrawUiButton
-					type="icon"
-					tooltip={msg(messages.pageMenuSubmenuTitle)}
-					title={msg(messages.pageMenuSubmenuTitle)}
-					data-testid="page-menu.item-submenu"
-				>
-					<TldrawUiButtonIcon icon="dots-vertical" small />
-				</TldrawUiButton>
-			</TldrawUiDropdownMenuTrigger>
+			{point ? (
+				<>
+					{button}
+					<TldrawUiDropdownMenuTrigger>
+						<span
+							ref={rAnchor}
+							aria-hidden
+							style={{ position: 'absolute', width: 0, height: 0, pointerEvents: 'none' }}
+						/>
+					</TldrawUiDropdownMenuTrigger>
+				</>
+			) : (
+				<TldrawUiDropdownMenuTrigger>{button}</TldrawUiDropdownMenuTrigger>
+			)}
 			<TldrawUiDropdownMenuContent side="bottom" align="start" alignOffset={0} sideOffset={0}>
 				<TldrawUiMenuContextProvider type="menu" sourceId="page-menu">
 					<TldrawUiMenuGroup id="modify">

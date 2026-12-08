@@ -18,9 +18,9 @@ accuracy: 10
 notes: ''
 ---
 
-The scribble system draws temporary freehand paths for pointer-based interactions. Use scribbles to show visual feedback during tool operations like erasing, laser pointer drawing, or scribble-brush selection. Access the system through [Editor#scribbles](?).
+A scribble is a temporary freehand path, like the trail you see when you erase shapes, draw with the laser pointer, or scribble to select. Use [Editor#scribbles](?) to start a path, add points, and tell the editor when to fade it out.
 
-Scribbles exist only in instance state and fade out automatically after the tool operation completes. They're never persisted to the document, though they are broadcast to collaborators through presence so peers see your eraser and laser trails.
+Scribbles live in instance state. Collaborators can see them through presence, but saving the document leaves them out.
 
 ## How it works
 
@@ -28,19 +28,19 @@ Scribbles exist only in instance state and fade out automatically after the tool
 
 A scribble's `state` is one of five values from [TLScribble](?):
 
-| State    | Description                                                                                                                      |
-| -------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Starting | The scribble collects points until it has more than 8. This prevents flickering for very short strokes.                          |
-| Active   | The scribble accumulates points as the pointer moves.                                                                            |
-| Complete | Drawing finished but fading hasn't started. Set with [ScribbleManager#complete](?) so the end cap tapers when the pointer lifts. |
-| Stopping | The scribble fades out by progressively removing points from its tail. The manager deletes the scribble once all points clear.   |
-| Paused   | Defined in the schema but not used by the manager.                                                                               |
+| State      | Description                                                                                                                    |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `starting` | The scribble collects points until it has more than 8. This prevents flickering for very short strokes.                        |
+| `active`   | The scribble accumulates points as the pointer moves.                                                                          |
+| `complete` | Use [ScribbleManager#complete](?) to keep a finished stroke visible until its session stops.                                   |
+| `stopping` | The scribble fades out by progressively removing points from its tail. The manager deletes the scribble once all points clear. |
+| `paused`   | Defined in the schema but not used by the manager.                                                                             |
 
 The [ScribbleManager#tick](?) method updates all scribbles on every animation frame, handling state transitions, point management, and fade-out timing.
 
 ### Fade-out behavior
 
-During fade-out, the scribble shrinks from the tail by removing points at regular intervals. By default (`shrink: 0.1`) the stroke width also decreases as points are removed; set `shrink: 0` to fade at constant width.
+When a scribble fades individually, the manager removes points from its tail at regular intervals. By default (`shrink: 0.1`), the stroke also gets thinner. Set `shrink: 0` to keep the width constant.
 
 The `delay` property controls how long a scribble stays at full length before shrinking. Stopping a scribble caps any remaining delay at 200ms. Self-consuming scribbles (the default) remove points from the start as you draw, maintaining a constant length.
 
@@ -84,7 +84,7 @@ export class Erasing extends StateNode {
 }
 ```
 
-[ScribbleManager#addScribble](?) takes optional configuration and returns a [ScribbleItem](?) containing the scribble's ID. [ScribbleManager#addPoint](?) ignores points less than one page unit from the previous one; pass an optional `z` value after the coordinates (default `0.5`) for pressure-based width. [ScribbleManager#stop](?) moves the scribble to the stopping state, and the manager removes it once all points clear.
+[ScribbleManager#addScribble](?) takes a configuration object and returns a [ScribbleItem](?) containing the scribble's ID. [ScribbleManager#addPoint](?) ignores points less than one page unit from the previous one. For pressure-sensitive strokes, pass a `z` value after the coordinates. It defaults to `0.5`. [ScribbleManager#stop](?) moves the scribble to the stopping state, and the manager removes it once all points clear.
 
 The scribble-brush selection in the select tool uses the same API with `color: 'selection-stroke'`, `opacity: 0.32`, and `size: 12`.
 
@@ -125,6 +125,7 @@ export class LaserTool extends StateNode {
 		if (this.sessionId && this.editor.scribbles.isSessionActive(this.sessionId)) {
 			this.editor.scribbles.clearSession(this.sessionId)
 			this.sessionId = null
+			this.transition('idle')
 		}
 	}
 }
@@ -149,7 +150,9 @@ export class Idle extends StateNode {
 }
 ```
 
-The lasering state adds points with [ScribbleManager#addPointToSession](?) and keeps the session alive with [ScribbleManager#extendSession](?):
+The lasering state adds points with [ScribbleManager#addPointToSession](?) and keeps the session alive with [ScribbleManager#extendSession](?).
+
+If the browser pauses ticks while the tab is in the background, the session can expire mid-stroke. This example ignores further points until the next stroke. The built-in laser pointer starts a new session so you can keep drawing.
 
 ```typescript
 export class Lasering extends StateNode {
@@ -169,6 +172,7 @@ export class Lasering extends StateNode {
 	}
 
 	private pushPointToScribble() {
+		if (!this.editor.scribbles.isSessionActive(this.sessionId)) return
 		const { x, y } = this.editor.inputs.getCurrentPagePoint()
 		this.editor.scribbles.addPointToSession(this.sessionId, this.scribbleId, x, y)
 	}
@@ -179,8 +183,9 @@ export class Lasering extends StateNode {
 	}
 
 	override onPointerUp() {
-		// Mark complete to apply taper, then let session handle fade
-		this.editor.scribbles.complete(this.scribbleId)
+		if (this.editor.scribbles.isSessionActive(this.sessionId)) {
+			this.editor.scribbles.complete(this.scribbleId)
+		}
 		this.parent.transition('idle')
 	}
 }
@@ -198,9 +203,9 @@ Scribbles support these visual properties:
 | `opacity` | `0.8`          | Transparency from 0 to 1                                                                                            |
 | `delay`   | `0`            | Milliseconds before shrinking starts (for self-consuming scribbles)                                                 |
 | `shrink`  | `0.1`          | Rate at which stroke width decreases during fade-out (0 to 1)                                                       |
-| `taper`   | `true`         | Whether the stroke tapers at the ends                                                                               |
+| `taper`   | `true`         | Whether the stroke tapers at the start                                                                              |
 
-All properties have defaults, so you only need to specify what you want to change.
+Pass an empty object to `addScribble({})` to use all the defaults.
 
 ## Session options
 
@@ -213,9 +218,13 @@ When using the session API, you can configure how scribbles behave:
 | `idleTimeoutMs`  | `0`                       | Auto-stop session after this many milliseconds of inactivity (0 disables)           |
 | `fadeMode`       | `'individual'`            | How scribbles fade: `'individual'` (each on its own) or `'grouped'` (fade together) |
 | `fadeEasing`     | `'linear'` or `'ease-in'` | Easing for grouped fade. Defaults to `'ease-in'` when fadeMode is `'grouped'`       |
-| `fadeDurationMs` | `laserFadeoutMs` (500ms)  | Duration of the fade in milliseconds                                                |
+| `fadeDurationMs` | `laserFadeoutMs` (500ms)  | Duration of a grouped fade in milliseconds                                          |
 
-When `selfConsume` is `false`, points accumulate while the session is active and only fade after the session stops. A session stops when you call [ScribbleManager#stopSession](?), or automatically after `idleTimeoutMs` of no activity. In grouped fade mode, the manager removes points from all scribbles in the session proportionally over `fadeDurationMs`; `'ease-in'` removes them slowly at first and faster toward the end. [ScribbleManager#clearSession](?) removes everything immediately, and [ScribbleManager#isSessionActive](?) tells you whether a session is still accepting points.
+When `selfConsume` is `false`, points accumulate while the session is active and only fade after the session stops. A session stops when you call [ScribbleManager#stopSession](?), or automatically after `idleTimeoutMs` of no activity.
+
+In grouped fade mode, the manager removes points in drawing order, starting with the oldest scribble. `fadeDurationMs` applies to the whole session, and the strokes keep their width. With `'ease-in'`, points disappear slowly at first and faster toward the end.
+
+[ScribbleManager#clearSession](?) removes everything immediately, and [ScribbleManager#isSessionActive](?) tells you whether a session is still accepting points.
 
 ## Customizing scribble rendering
 

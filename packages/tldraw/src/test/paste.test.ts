@@ -104,7 +104,7 @@ function getShapes() {
 	return results
 }
 
-it('Gets pasted shapes correctly', () => {
+it('appends the pasted frame and boxes in sibling order when the frames only touch', () => {
 	editor.select(ids.box1, ids.box2, ids.frame1, ids.box3)
 	editor.copy()
 	editor.selectNone()
@@ -432,10 +432,10 @@ describe('When pasting into frames...', () => {
 		const newShape = editor.getCurrentPageShapes().find((s) => !shapesBefore.includes(s))!
 
 		// it should be on the canvas, NOT a child of frame2
-		expect(newShape.parentId).not.toBe(ids.frame2)
+		expect(newShape.parentId).toBe(editor.getCurrentPageId())
 	})
 
-	it('keeps things in the right place', () => {
+	it('centers the pasted box in a rotated frame and preserves its page dimensions', () => {
 		// clear the page
 		editor.selectAll().deleteShapes(editor.getSelectedShapeIds())
 		// create a small box and copy it

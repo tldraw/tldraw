@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`Matches a snapshot > Basic SVG 1`] = `
+exports[`exports the selected shapes as SVG markup > Basic SVG 1`] = `
 <wrapper>
   <svg
     class="tl-container tl-theme__force-sRGB tl-theme__light"
@@ -83,7 +83,7 @@ exports[`Matches a snapshot > Basic SVG 1`] = `
         stroke-width="3.5"
       />
       <foreignobject
-        class="tl-export-embed-styles tl-rich-text tl-rich-text-svg tl-text__outline"
+        class="tl-export-embed-styles tl-rich-text tl-rich-text-svg"
         height="100"
         width="100"
         x="0"
@@ -94,7 +94,7 @@ exports[`Matches a snapshot > Basic SVG 1`] = `
           xmlns="http://www.w3.org/1999/xhtml"
         >
           <div
-            style="font-size: 22px; color: rgb(29, 29, 29); line-height: 30px; --tl-rich-text-heading-line-height: 1.35; text-align: center; width: 100%; word-wrap: break-word; overflow-wrap: break-word; white-space: pre-wrap; text-shadow: var(--tl-text-outline); tab-size: var(--tl-tab-size, 2);"
+            style="font-size: 22px; color: rgb(29, 29, 29); line-height: 30px; --tl-rich-text-heading-line-height: 1.35; text-align: center; width: 100%; word-wrap: break-word; overflow-wrap: break-word; white-space: pre-wrap; tab-size: var(--tl-tab-size, 2);"
           >
             <p
               dir="auto"
@@ -222,7 +222,7 @@ exports[`Returns all shapes when no ids are provided > All shapes 1`] = `
         stroke-width="3.5"
       />
       <foreignobject
-        class="tl-export-embed-styles tl-rich-text tl-rich-text-svg tl-text__outline"
+        class="tl-export-embed-styles tl-rich-text tl-rich-text-svg"
         height="100"
         width="100"
         x="0"
@@ -233,7 +233,7 @@ exports[`Returns all shapes when no ids are provided > All shapes 1`] = `
           xmlns="http://www.w3.org/1999/xhtml"
         >
           <div
-            style="font-size: 22px; color: rgb(29, 29, 29); line-height: 30px; --tl-rich-text-heading-line-height: 1.35; text-align: center; width: 100%; word-wrap: break-word; overflow-wrap: break-word; white-space: pre-wrap; text-shadow: var(--tl-text-outline); tab-size: var(--tl-tab-size, 2);"
+            style="font-size: 22px; color: rgb(29, 29, 29); line-height: 30px; --tl-rich-text-heading-line-height: 1.35; text-align: center; width: 100%; word-wrap: break-word; overflow-wrap: break-word; white-space: pre-wrap; tab-size: var(--tl-tab-size, 2);"
           >
             <p
               dir="auto"

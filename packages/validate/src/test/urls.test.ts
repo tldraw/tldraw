@@ -15,6 +15,7 @@ describe('§15 URL validators', () => {
 	})
 
 	it('[UR2] srcUrl accepts the empty string and http/https/data/asset urls', () => {
+		expect(T.srcUrl.validate('http://example.org/image')).toBe('http://example.org/image')
 		expect(T.srcUrl.validate('')).toBe('')
 		expect(T.srcUrl.validate('https://example.com/image.png')).toBe('https://example.com/image.png')
 		expect(T.srcUrl.validate('data:image/png;base64,iVBORw0')).toBe('data:image/png;base64,iVBORw0')

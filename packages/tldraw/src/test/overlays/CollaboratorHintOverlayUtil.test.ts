@@ -5,6 +5,19 @@ import { TestEditor } from '../TestEditor'
 
 let editor: TestEditor
 
+function addVisiblePeer() {
+	editor.store.put([
+		InstancePresenceRecordType.create({
+			id: InstancePresenceRecordType.createId('peer'),
+			userId: createUserId('peer'),
+			userName: 'Peer',
+			currentPageId: editor.getCurrentPageId(),
+			cursor: { x: 540, y: 360, rotation: 0, type: 'default' },
+			lastActivityTimestamp: Date.now(),
+		}),
+	])
+	expect(editor.getVisibleCollaboratorsOnCurrentPage()).toHaveLength(1)
+}
 beforeEach(() => {
 	editor = new TestEditor({ overlayUtils: defaultOverlayUtils })
 })
@@ -12,6 +25,7 @@ beforeEach(() => {
 describe('CollaboratorHintOverlayUtil', () => {
 	describe('isActive', () => {
 		it('returns false when no collaborator cursors are off-screen', () => {
+			addVisiblePeer()
 			const util = editor.overlays.getOverlayUtil<CollaboratorHintOverlayUtil>('collaborator_hint')
 			expect(util.isActive()).toBe(false)
 		})
@@ -36,6 +50,7 @@ describe('CollaboratorHintOverlayUtil', () => {
 
 	describe('getOverlays', () => {
 		it('returns empty array when all collaborators are in viewport', () => {
+			addVisiblePeer()
 			const util = editor.overlays.getOverlayUtil<CollaboratorHintOverlayUtil>('collaborator_hint')
 			expect(util.getOverlays()).toEqual([])
 		})
@@ -66,9 +81,14 @@ describe('CollaboratorHintOverlayUtil', () => {
 			const util = editor.overlays.getOverlayUtil<CollaboratorHintOverlayUtil>('collaborator_hint')
 			const overlays = util.getOverlays()
 			expect(overlays).toHaveLength(2)
-			expect(overlays[0].props).toHaveProperty('rotation')
-			expect(typeof overlays[0].props.rotation).toBe('number')
-			expect(overlays.some((o) => o.props.color === '#c00')).toBe(true)
+			const red = overlays.find((o) => o.props.color === '#c00')!.props
+			const green = overlays.find((o) => o.props.color === '#0c0')!.props
+			expect(red).toMatchObject({ x: 1075, y: 715 })
+			expect(green).toMatchObject({ x: 5, y: 5 })
+			expect(Math.cos(red.rotation)).toBeGreaterThan(0)
+			expect(Math.sin(red.rotation)).toBeGreaterThan(0)
+			expect(Math.cos(green.rotation)).toBeLessThan(0)
+			expect(Math.sin(green.rotation)).toBeLessThan(0)
 		})
 
 		it('does not return overlays for inactive collaborators unless they should still be shown', () => {

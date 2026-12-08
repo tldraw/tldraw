@@ -26,48 +26,23 @@ afterEach(() => {
 	editor.selectAll().deleteShapes(editor.getSelectedShapeIds())
 })
 
-const doMockClipboard = () => {
-	const context: { current: any } = { current: undefined }
-
-	Object.assign(window.navigator, {
-		clipboard: {
-			write: vi.fn((content: any) => {
-				context.current = content
-			}),
-		},
-	})
-
-	globalThis.ClipboardItem = vi.fn((payload: any) => payload) as any
-
-	return context
-}
-
-const assertClipboardOfCorrectShape = async (_clipboardContent: any) => {
-	return true
-	// expect(clipboardContent.length).toBe(1)
-	// expect(clipboardContent[0]['text/html']).toBeDefined()
-	// expect(clipboardContent[0]['text/plain']).toBeDefined()
-	// expect(clipboardContent.length).toBe(1)
-	// expect(await readAsText(clipboardContent[0]['text/html'])).toMatch(/^<tldraw>(.*)<\/tldraw>$/)
-}
-
 describe('When copying and pasting', () => {
-	it('does nothing when copying with nothing is selected', async () => {
-		const mockClipboard = doMockClipboard()
-
+	it('keeps the clipboard and original shapes when copy has no selection', () => {
 		editor.createShapes([
-			{ id: ids.box1, type: 'geo', x: 100, y: 100, props: { w: 100, h: 100 } },
-			{ id: ids.box2, type: 'geo', x: 300, y: 300, props: { w: 100, h: 100 } },
+			{ id: ids.box1, type: 'geo', x: 100, y: 100, props: { w: 120, h: 90 } },
+			{ id: ids.box2, type: 'geo', x: 300, y: 300 },
 		])
-
-		editor.copy()
-
-		expect(mockClipboard.current).toBeUndefined()
+		const before = editor.getCurrentPageShapes()
+		editor.select(ids.box1).copy().selectNone().copy()
+		expect(editor.getCurrentPageShapes()).toEqual(before)
+		editor.paste()
+		expect(editor.getCurrentPageShapes()).toHaveLength(3)
+		const pasted = editor.getOnlySelectedShape()!
+		expect(pasted.id).not.toBe(ids.box1)
+		expect(pasted.props).toMatchObject({ w: 120, h: 90 })
 	})
 
 	it('copies the selected shapes and pastes when ALL shapes still in the viewport', async () => {
-		const mockClipboard = doMockClipboard()
-
 		editor.createShapes([
 			{ id: ids.box1, type: 'geo', x: 100, y: 100, props: { w: 100, h: 100 } },
 			{ id: ids.box2, type: 'geo', x: 300, y: 300, props: { w: 100, h: 100 } },
@@ -75,8 +50,6 @@ describe('When copying and pasting', () => {
 
 		const shapesBefore = editor.getCurrentPageShapes()
 		editor.selectAll().copy()
-
-		await assertClipboardOfCorrectShape(mockClipboard.current)
 
 		const testOffsetX = 100
 		const testOffsetY = 100
@@ -104,15 +77,23 @@ describe('When copying and pasting', () => {
 		expect(box2b).toMatchObject({ ...box2a, id: box2b.id, index: 'a4' })
 	})
 
-	it.todo('pastes at the correct child index (top of the current focus layer list)')
+	it('appends a pasted child at the top of the focused group', () => {
+		editor.createShapes([
+			{ id: ids.box1, type: 'geo', x: 0 },
+			{ id: ids.box2, type: 'geo', x: 200 },
+		])
+		editor.groupShapes([ids.box1, ids.box2])
+		const group = editor.getOnlySelectedShapeId()!
+		editor.select(ids.box1).copy().paste()
+		const pasted = editor.getOnlySelectedShapeId()!
+		expect(editor.getSortedChildIdsForParent(group)).toEqual([ids.box1, ids.box2, pasted])
+	})
 
 	it.todo(
 		'does not move shapes that are outside of the viewport when pasting into the children of an existing / non-copied shape'
 	)
 
 	it('copies the selected shapes and pastes when SOME shapes still in the viewport', async () => {
-		const mockClipboard = doMockClipboard()
-
 		editor.createShapes([
 			{ id: ids.box1, type: 'geo', x: -2000, y: -100, props: { w: 100, h: 100 } },
 			{ id: ids.box2, type: 'geo', x: 1900, y: 0, props: { w: 100, h: 100 } },
@@ -120,8 +101,6 @@ describe('When copying and pasting', () => {
 
 		const shapesBefore = editor.getCurrentPageShapes()
 		editor.selectAll().copy()
-
-		await assertClipboardOfCorrectShape(mockClipboard.current)
 
 		const testOffsetX = 1800
 		const testOffsetY = 0
@@ -150,8 +129,6 @@ describe('When copying and pasting', () => {
 	})
 
 	it('copies the selected shapes and pastes when NO shapes still in the viewport', async () => {
-		const mockClipboard = doMockClipboard()
-
 		editor.createShapes([
 			// NOTE: These shapes are centered around [0,0] to make calcs in assertions easier.
 			{ id: ids.box1, type: 'geo', x: -100, y: -100, props: { w: 100, h: 100 } },
@@ -160,8 +137,6 @@ describe('When copying and pasting', () => {
 
 		const shapesBefore = editor.getCurrentPageShapes()
 		editor.selectAll().copy()
-
-		await assertClipboardOfCorrectShape(mockClipboard.current)
 
 		const testOffsetX = 2000
 		const testOffsetY = 3000
@@ -204,8 +179,6 @@ describe('When copying and pasting', () => {
 	})
 
 	it('creates new bindings for arrows when pasting', async () => {
-		const mockClipboard = doMockClipboard()
-
 		editor
 			.createShapes([
 				{ id: ids.box1, type: 'geo', x: 100, y: 100, props: { w: 100, h: 100 } },
@@ -241,7 +214,6 @@ describe('When copying and pasting', () => {
 		editor.selectAll().copy()
 
 		// Test the shape of the clipboard data.
-		await assertClipboardOfCorrectShape(mockClipboard.current)
 
 		editor.paste()
 		const shapesAfter = editor.getCurrentPageShapes()
@@ -274,22 +246,22 @@ describe('When copying and pasting', () => {
 		})
 	})
 
-	it('does nothing when cutting with nothing is selected', async () => {
-		const mockClipboard = doMockClipboard()
-
+	it('keeps the clipboard and original shapes when cut has no selection', () => {
 		editor.createShapes([
-			{ id: ids.box1, type: 'geo', x: 100, y: 100, props: { w: 100, h: 100 } },
-			{ id: ids.box2, type: 'geo', x: 300, y: 300, props: { w: 100, h: 100 } },
+			{ id: ids.box1, type: 'geo', x: 100, y: 100, props: { w: 120, h: 90 } },
+			{ id: ids.box2, type: 'geo', x: 300, y: 300 },
 		])
-
-		editor.cut()
-
-		expect(mockClipboard.current).toBeUndefined()
+		const before = editor.getCurrentPageShapes()
+		editor.select(ids.box1).copy().selectNone().cut()
+		expect(editor.getCurrentPageShapes()).toEqual(before)
+		editor.paste()
+		expect(editor.getCurrentPageShapes()).toHaveLength(3)
+		const pasted = editor.getOnlySelectedShape()!
+		expect(pasted.id).not.toBe(ids.box1)
+		expect(pasted.props).toMatchObject({ w: 120, h: 90 })
 	})
 
 	it('cuts the selected shapes and pastes when ALL shapes still in the viewport', async () => {
-		const mockClipboard = doMockClipboard()
-
 		editor.createShapes([
 			{ id: ids.box1, type: 'geo', x: 100, y: 100, props: { w: 100, h: 100 } },
 			{ id: ids.box2, type: 'geo', x: 300, y: 300, props: { w: 100, h: 100 } },
@@ -297,8 +269,7 @@ describe('When copying and pasting', () => {
 
 		const shapesBefore = editor.getCurrentPageShapes()
 		editor.selectAll().cut()
-
-		await assertClipboardOfCorrectShape(mockClipboard.current)
+		expect(editor.getCurrentPageShapes()).toEqual([])
 
 		const testOffsetX = 100
 		const testOffsetY = 100
@@ -318,8 +289,6 @@ describe('When copying and pasting', () => {
 	})
 
 	it('cuts the selected shapes and pastes when SOME shapes still in the viewport', async () => {
-		const mockClipboard = doMockClipboard()
-
 		editor.createShapes([
 			{ id: ids.box1, type: 'geo', x: -2000, y: -100, props: { w: 100, h: 100 } },
 			{ id: ids.box2, type: 'geo', x: 1900, y: 0, props: { w: 100, h: 100 } },
@@ -327,8 +296,7 @@ describe('When copying and pasting', () => {
 
 		const shapesBefore = editor.getCurrentPageShapes()
 		editor.selectAll().cut()
-
-		await assertClipboardOfCorrectShape(mockClipboard.current)
+		expect(editor.getCurrentPageShapes()).toEqual([])
 
 		const testOffsetX = 1800
 		const testOffsetY = 0
@@ -348,8 +316,6 @@ describe('When copying and pasting', () => {
 	})
 
 	it('cuts the selected shapes and pastes when NO shapes still in the viewport', async () => {
-		const mockClipboard = doMockClipboard()
-
 		editor.createShapes([
 			// NOTE: These shapes are centered around [0,0] to make calcs in assertions easier.
 			{ id: ids.box1, type: 'geo', x: -100, y: -100, props: { w: 100, h: 100 } },
@@ -358,8 +324,6 @@ describe('When copying and pasting', () => {
 
 		const shapesBefore = editor.getCurrentPageShapes()
 		editor.selectAll().cut()
-
-		await assertClipboardOfCorrectShape(mockClipboard.current)
 
 		const testOffsetX = 2000
 		const testOffsetY = 3000
@@ -391,8 +355,6 @@ describe('When copying and pasting', () => {
 	})
 
 	it('creates new bindings for arrows when pasting', async () => {
-		const mockClipboard = doMockClipboard()
-
 		editor
 			.createShapes([
 				{ id: ids.box1, type: 'geo', x: 100, y: 100, props: { w: 100, h: 100 } },
@@ -427,9 +389,10 @@ describe('When copying and pasting', () => {
 		const shapesBefore = editor.getCurrentPageShapesSorted()
 
 		editor.selectAll().cut()
+		expect(editor.getCurrentPageShapes()).toEqual([])
+		expect(editor.getBindingsFromShape(ids.arrow1, 'arrow')).toEqual([])
 
 		// Test the shape of the clipboard data.
-		await assertClipboardOfCorrectShape(mockClipboard.current)
 
 		editor.paste()
 		const shapesAfter = editor.getCurrentPageShapesSorted()
@@ -446,8 +409,6 @@ describe('When copying and pasting', () => {
 	})
 
 	it('pastes in the right position after copying from within a group.', async () => {
-		const mockClipboard = doMockClipboard()
-
 		editor.createShapes([
 			{ id: ids.box1, type: 'geo', x: 0, y: 0, props: { w: 100, h: 100 } },
 			{ id: ids.box2, type: 'geo', x: 300, y: 300, props: { w: 100, h: 100 } },
@@ -469,8 +430,6 @@ describe('When copying and pasting', () => {
 			.selectNone()
 			.setSelectedShapes([ids.box1])
 			.copy()
-
-		await assertClipboardOfCorrectShape(mockClipboard.current)
 
 		// Paste the shape
 		expect(editor.getCurrentPageShapes().length).toEqual(3)

@@ -180,12 +180,17 @@ describe('answerTabRender', () => {
 	// board that's behind.
 	it('catches up with the server before reading, without waiting on its own edits', async () => {
 		const { editor } = setupEditor()
-		const flushChanges = vi.fn(() => new Promise<boolean>(() => {}))
+		const flushChanges = vi.fn(() => {
+			editor.store.mergeRemoteChanges(() =>
+				editor.renamePage(editor.getCurrentPageId(), 'From server')
+			)
+			return new Promise<boolean>(() => {})
+		})
 
 		await answerTabRender(editor, flushChanges, 'file-1', readOf({ kind: 'ordinal', ordinal: 0 }))
 
 		expect(flushChanges).toHaveBeenCalled()
-		expect(replies.at(-1)).toMatchObject({ status: 'page_read' })
+		expect(replies.at(-1)).toMatchObject({ status: 'page_read', read: { pageName: 'From server' } })
 		editor.dispose()
 	})
 
@@ -445,6 +450,8 @@ describe('answerTabRender', () => {
 	it('reports what the user has selected, what page they are on and where they are looking', async () => {
 		const { editor, firstPageId, firstShapeId } = setupEditor()
 		editor.select(firstShapeId)
+		editor.setCamera({ x: 120, y: -80, z: 2 })
+		const { w, h } = editor.getViewportScreenBounds()
 
 		await answerTabRender(editor, null, 'file-1', job({ mode: 'user_state' }))
 
@@ -453,7 +460,7 @@ describe('answerTabRender', () => {
 			pageId: firstPageId,
 			pageName: editor.getCurrentPage().name,
 			selectedShapeIds: [firstShapeId],
-			viewport: expect.objectContaining({ w: expect.any(Number), h: expect.any(Number) }),
+			viewport: { x: -120, y: 80, w: w / 2, h: h / 2 },
 		})
 		editor.dispose()
 	})
@@ -633,8 +640,44 @@ describe('answerTabRender', () => {
 				expect(editor.getShape(hello)).toBeDefined()
 				expect(replies).toEqual([
 					{ status: 'accepted' },
-					{ status: 'declined', reason: 'apply_failed' },
+					{ status: 'declined', reason: 'unconfirmed' },
 				])
+				editor.dispose()
+			})
+		})
+
+		// The file object sends a resend only to the tab that took the first attempt, which answers
+		// from its own store.
+		describe('a resend of a keyed batch', () => {
+			const keyed = (ops: unknown[] = [addBox]) =>
+				job({ mode: 'apply_ops', ops, attribution: { ...attribution, batchKey: 'k1' } })
+
+			it('says it landed when this tab has it and the server confirms it', async () => {
+				const { editor } = setupEditor()
+				await answerTabRender(editor, async () => true, 'file-1', keyed())
+				await answerTabRender(editor, async () => true, 'file-1', keyed())
+
+				expect(replies.at(-1)).toEqual({ status: 'declined', reason: 'already_applied' })
+				editor.dispose()
+			})
+
+			it('says it is still unconfirmed when this tab has it but the server has not confirmed it', async () => {
+				const { editor } = setupEditor()
+				await answerTabRender(editor, async () => true, 'file-1', keyed())
+				await answerTabRender(editor, async () => false, 'file-1', keyed())
+
+				expect(replies.at(-1)).toEqual({ status: 'declined', reason: 'unconfirmed' })
+				editor.dispose()
+			})
+
+			// A reloaded tab, or one whose push was refused, holds no copy that could land later.
+			it('applies the batch when this tab no longer has it', async () => {
+				const { editor } = setupEditor()
+
+				await answerTabRender(editor, async () => true, 'file-1', keyed())
+
+				expect(replies.at(-1)).toMatchObject({ status: 'applied' })
+				expect(editor.getShape(hello)).toBeDefined()
 				editor.dispose()
 			})
 		})

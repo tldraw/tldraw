@@ -43,7 +43,7 @@ describe('createCommentAuthorizers', () => {
 	// getUserId is documented as called exactly once per write. More than once would let an
 	// impure host callback split identity across checks — e.g. a reaction create where the
 	// stamped userId and the canonical-id check disagree about who is reacting.
-	it('resolves the session user exactly once per authorization', () => {
+	it('resolves the session user once when resolving and deleting a thread together', () => {
 		let calls = 0
 		const counted = createCommentAuthorizers<TestMeta>({
 			getUserId: (s) => {
@@ -327,7 +327,9 @@ describe('createCommentAuthorizers', () => {
 
 		it('vetoes changing someone else’s reaction', () => {
 			const prev = makeReaction('real-alice')
-			const next = { ...prev, emoji: '💩' }
+			// Change a mutable field so the immutable emoji check cannot reject both users.
+			const next = { ...prev, createdAt: prev.createdAt + 1 }
+			expect(authorize({ session: session('real-alice'), type: 'update', prev, next })).toBe(next)
 			expect(authorize({ session: session('real-mallory'), type: 'update', prev, next })).toBeNull()
 		})
 
@@ -378,7 +380,7 @@ describe('createCommentAuthorizers', () => {
 			const next = makeReaction('real-mallory')
 			expect(
 				authorize({ session: session('real-mallory'), type: 'create', prev: null, next })
-			).not.toBeNull()
+			).toEqual(next)
 		})
 
 		// the reaction's comment is fixed by its id; an update must not move it onto another comment,
@@ -430,13 +432,22 @@ describe('createCommentAuthorizers', () => {
 		it('blocks all comment-record writes from canvas read-only sessions by default', () => {
 			const readonly = session('real-bob', true)
 
+			const next = comment('real-bob')
+			expect(
+				authorizers.comment!({
+					session: session('real-bob', false),
+					type: 'create',
+					prev: null,
+					next,
+				})
+			).toEqual(next)
 			const commentPrev = comment('real-bob')
 			expect(
 				authorizers.comment!({
 					session: readonly,
 					type: 'create',
 					prev: null,
-					next: comment('real-bob'),
+					next,
 				})
 			).toBeNull()
 			expect(
@@ -502,16 +513,6 @@ describe('createCommentAuthorizers', () => {
 					next: null,
 				})
 			).toBeNull()
-		})
-
-		it('still applies the per-type rules to read-write sessions', () => {
-			const result = authorizers.comment!({
-				session: session('real-bob', false),
-				type: 'create',
-				prev: null,
-				next: comment('client-claims-alice'),
-			}) as TLComment
-			expect(result.authorId).toBe('real-bob')
 		})
 
 		it('lets a custom canComment allow read-only sessions (comment-only setups)', () => {
@@ -665,7 +666,7 @@ describe('createCommentAuthorizers', () => {
 			).toBeNull()
 		})
 
-		it('narrows as well as widens', () => {
+		it('denies the owner an edit but still allows them to delete the comment', () => {
 			const frozen = createCommentAuthorizers<TestMeta>({
 				getUserId: (session) => session.meta.userId,
 				canModifyComment: (ctx) => ctx.action !== 'edit-comment' && ctx.userId === ctx.ownerId,

@@ -70,7 +70,7 @@ describe('schema creation (SC)', () => {
 					],
 				}
 			)
-		}).toThrow()
+		}).toThrow("Expected the first migrationId to be 'com.tldraw.book/1'")
 	})
 
 	it('[SC1] throws when a dependsOn references a missing migration', () => {
@@ -319,11 +319,13 @@ const mockSequence = ({
 	id,
 	retroactive,
 	versions,
+	onDown,
 	filter,
 }: {
 	id: string
 	retroactive: boolean
 	versions: number
+	onDown?(version: number): void
 	filter?(r: TestRecordType): boolean
 }): MigrationSequence => ({
 	sequenceId: id,
@@ -339,6 +341,7 @@ const mockSequence = ({
 		},
 		down(r) {
 			const record = r as TestRecordType
+			onDown?.(i + 1)
 			record.versions[id]--
 		},
 	})),
@@ -679,7 +682,13 @@ describe('migratePersistedRecord (MP)', () => {
 	})
 
 	it('[MP6] going down applies down migrators in reverse and restores the old shape', () => {
-		const foo = mockSequence({ id: 'foo', retroactive: false, versions: 2 })
+		const order: number[] = []
+		const foo = mockSequence({
+			id: 'foo',
+			retroactive: false,
+			versions: 2,
+			onDown: (v) => order.push(v),
+		})
 		const bar = mockSequence({ id: 'bar', retroactive: false, versions: 3 })
 		const schema = makeSchema([foo, bar])
 		const persistedSchema = makePersistedSchema([foo, 0], [bar, 0])
@@ -690,6 +699,7 @@ describe('migratePersistedRecord (MP)', () => {
 		assert(downgrade.type === 'success', 'the downgrade should be successful')
 
 		expect(r.versions).toEqual({ foo: 2, bar: 3 })
+		expect(order).toEqual([2, 1])
 		expect((downgrade.value as TestRecordType).versions).toEqual({ foo: 0, bar: 0 })
 	})
 
@@ -736,7 +746,7 @@ describe('migratePersistedRecord (MP)', () => {
 })
 
 describe('migrateStoreSnapshot (MA)', () => {
-	test('[MA1] migrates every record in a snapshot, including v1 schemas with subtypes', () => {
+	test('[MA1] applies record and subtype migrations and removes obsolete records from a snapshot', () => {
 		const serializedStore: SerializedStore<any> = {
 			'user-1': {
 				id: 'user-1',
@@ -878,10 +888,14 @@ describe('migrateStoreSnapshot (MA)', () => {
 
 		const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
 		const result = schema.migrateStoreSnapshot({
-			store: { 'mystery:1': { id: 'mystery:1', typeName: 'mystery' } } as any,
+			store: { 'mystery:1': { id: 'mystery:1', typeName: 'mystery', versions: { foo: 0 } } } as any,
 			schema: makePersistedSchema([foo, 0]),
 		})
 		expect(result).toMatchObject({ type: 'error', reason: 'migration-error' })
+		expect(consoleSpy).toHaveBeenCalledWith(
+			'Error migrating store',
+			expect.objectContaining({ message: expect.stringContaining('record type does not exist') })
+		)
 		consoleSpy.mockRestore()
 	})
 
@@ -1005,6 +1019,7 @@ describe('migrateStorage (MA)', () => {
 
 		schema.migrateStorage(storage as any)
 
+		expect(storage.map).toEqual(new Map([[record.id, record]]))
 		expect(storage.setSchemaCalls).toEqual([])
 		expect(storage.setCalls).toEqual([])
 	})

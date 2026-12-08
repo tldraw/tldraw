@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`converts correctly > Zoom to Fit Camera 1`] = `
+exports[`fits the page content and snapshots the resulting camera > Zoom to Fit Camera 1`] = `
 {
   "id": "static",
   "meta": {},

@@ -24,7 +24,9 @@ Shapes can be parented to other shapes (see [Parent-child relationships](#Parent
 
 ## Shape records
 
-A shape record is a plain object stored in the editor's reactive store. All shape types extend `TLBaseShape`, which defines the common properties every shape has: a unique identifier, position and rotation, z-ordering index, parent reference, lock state, opacity, and a `props` field for shape-specific properties. The `props` field contains data unique to each shape type. A geo shape stores its width, height, and geometry type. A text shape stores its text content and font size. Each shape type defines its own props structure.
+Every shape record extends `TLBaseShape`. It stores the shape's ID, position, rotation, stacking order, parent, lock state, and opacity.
+
+The `props` field holds data specific to the shape type. For example, a geo shape stores its width, height, and geometry type. A text shape stores rich text and a size preset.
 
 Shapes also have a `meta` field for your own application data, which tldraw stores but doesn't use itself. See [Meta](/docs/shapes#Meta) for how to set, type, and validate it.
 
@@ -93,12 +95,18 @@ Every ShapeUtil must implement four methods:
 | [ShapeUtil#getIndicatorPath](?) | A `Path2D` for the selection outline, or `undefined` for no outline. |
 
 ```tsx
-import { Geometry2d, HTMLContainer, Rectangle2d, ShapeUtil, T, TLBaseShape } from 'tldraw'
+import { Geometry2d, HTMLContainer, Rectangle2d, ShapeUtil, T, TLShape } from 'tldraw'
 
-type MyShape = TLBaseShape<'my-shape', { w: number; h: number }>
+declare module 'tldraw' {
+	export interface TLGlobalShapePropsMap {
+		'my-box': { w: number; h: number }
+	}
+}
+
+type MyShape = TLShape<'my-box'>
 
 class MyShapeUtil extends ShapeUtil<MyShape> {
-	static override type = 'my-shape' as const
+	static override type = 'my-box' as const
 	static override props = { w: T.number, h: T.number }
 
 	getDefaultProps(): MyShape['props'] {
@@ -114,7 +122,9 @@ class MyShapeUtil extends ShapeUtil<MyShape> {
 	}
 
 	component(shape: MyShape) {
-		return <HTMLContainer style={{ width: shape.props.w, height: shape.props.h }} />
+		return (
+			<HTMLContainer style={{ width: shape.props.w, height: shape.props.h, background: 'coral' }} />
+		)
 	}
 
 	getIndicatorPath(shape: MyShape) {
@@ -135,53 +145,53 @@ ShapeUtils override capability methods to declare what interactions the shape su
 
 ShapeUtils respond to shape changes through lifecycle hooks. [ShapeUtil#onBeforeCreate](?) and [ShapeUtil#onBeforeUpdate](?) intercept shape creation and updates before they reach the store, so you can modify the shape. [ShapeUtil#onResize](?), [ShapeUtil#onRotate](?), and [ShapeUtil#onTranslate](?) (with their `Start`/`End` variants) respond to transformations. [ShapeUtil#onChildrenChange](?) responds to changes in a shape's children. Interaction hooks like [ShapeUtil#onDoubleClick](?), [ShapeUtil#onDragShapesOver](?), and [ShapeUtil#onDropShapesOver](?) handle user interactions.
 
-`onResize` receives a [TLResizeInfo](?) with the scale factors and the handle being dragged. It returns a partial containing just the props you want to change (without `id` or `type`):
+`onResize` receives [TLResizeInfo](?) with the initial shape, scale factors, and handle being dragged. For a rectangular shape like the example above, use [resizeBox](?) to update the position and dimensions together. This keeps the opposite edge in place when you drag the left or top handle.
 
 ```typescript
-onResize(shape: MyShape, info: TLResizeInfo<MyShape>) {
-	return {
-		props: {
-			w: shape.props.w * info.scaleX,
-			h: shape.props.h * info.scaleY,
-		},
-	}
+override onResize(shape: MyShape, info: TLResizeInfo<MyShape>) {
+	return resizeBox(shape, info)
 }
 ```
 
 ### Static properties
 
-ShapeUtil classes use static properties for type registration and schema configuration:
+A shape util's static `type`, `props`, and `migrations` describe the shape's schema. Suppose you add `color: TLDefaultColorStyle` to the `my-box` props above and return `color: 'black'` from `getDefaultProps`. You'll also need a migration for boxes that were saved before you added color.
 
 ```typescript
-const versions = createShapePropsMigrationIds('my-shape', {
+import {
+	createShapePropsMigrationIds,
+	createShapePropsMigrationSequence,
+	DefaultColorStyle,
+	type TLDefaultColorStyle,
+} from 'tldraw'
+
+const versions = createShapePropsMigrationIds('my-box', {
 	AddColor: 1,
 })
+```
 
-class MyShapeUtil extends ShapeUtil<MyShape> {
-	static override type = 'my-shape' as const
+Update the static properties in `MyShapeUtil` to validate the new prop and migrate existing boxes.
 
-	// Define props validators (including style props)
-	static override props = {
-		w: T.number,
-		h: T.number,
-		color: DefaultColorStyle, // StyleProp instances are recognized automatically
-	}
-
-	// Define migrations for schema evolution
-	static override migrations = createShapePropsMigrationSequence({
-		sequence: [
-			{
-				id: versions.AddColor,
-				up(props) {
-					props.color = 'black'
-				},
-				down(props) {
-					delete props.color
-				},
-			},
-		],
-	})
+```typescript
+static override props = {
+	w: T.number,
+	h: T.number,
+	color: DefaultColorStyle,
 }
+
+static override migrations = createShapePropsMigrationSequence({
+	sequence: [
+		{
+			id: versions.AddColor,
+			up(props) {
+				props.color = 'black'
+			},
+			down(props) {
+				delete props.color
+			},
+		},
+	],
+})
 ```
 
 See [Persistence](/sdk-features/persistence) for more on migrations.
@@ -190,7 +200,7 @@ See [Persistence](/sdk-features/persistence) for more on migrations.
 
 Use [ShapeUtil#configure](?) to customize the options of built-in shape utilities without subclassing them:
 
-```typescript
+```tsx
 import { FrameShapeUtil, NoteShapeUtil, Tldraw } from 'tldraw'
 
 const shapeUtils = [
@@ -221,7 +231,7 @@ Every ShapeUtil returns a [Geometry2d](?) from `getGeometry`. The editor uses it
 The editor renders shapes through a React component hierarchy. Each shape is wrapped in a container that handles positioning, transforms, and culling. When a shape renders, the editor:
 
 1. computes the shape's page transform by combining its local position and rotation with all ancestor transforms
-2. skips rendering if the shape is outside the viewport and its ShapeUtil allows culling
+2. hides culled shapes with `display: none` while keeping them mounted
 3. renders the shape's content through the ShapeUtil's `component` method
 4. if the shape is selected, strokes the selection outline from `getIndicatorPath` on the canvas overlay
 
@@ -257,7 +267,7 @@ Shapes can be parented to pages or other shapes. This creates a hierarchy used f
 
 Frames are container shapes that clip their children and provide a visual boundary. Shapes inside a frame position relative to the frame's origin. Moving the frame moves all its children. The frame clips content at its boundaries during rendering. See [Shape clipping](/sdk-features/shape-clipping) for details on implementing custom clipping shapes.
 
-To build your own container shape that behaves like a frame, extend `BaseFrameLikeShapeUtil` instead of `ShapeUtil` directly. It provides defaults for the full set of frame behaviors (clipping children, full-brush selection, blocking erasure from inside, drag-and-drop reparenting, providing a background for children) and any of them can be overridden. Custom shapes that don't extend the base class can still opt into the same behavior by overriding the `isFrameLike()` capability method to return `true`. See the [portal shapes example](/examples/shapes/tools/portal-shapes) for a custom shape that behaves like a frame and teleports its children between instances.
+To build your own container shape that behaves like a frame, extend `BaseFrameLikeShapeUtil` instead of `ShapeUtil` directly. It provides defaults for the full set of frame behaviors (clipping children, full-brush selection, blocking erasure from inside, drag-and-drop reparenting, providing a background for children) and any of them can be overridden. Returning `true` from `isFrameLike()` identifies a shape as frame-like to the editor. You still need to implement behaviors such as clipping if you extend `ShapeUtil` directly. See the [portal shapes example](/examples/shapes/tools/portal-shapes) for a custom shape that behaves like a frame and teleports its children between instances.
 
 ### Groups
 
@@ -269,7 +279,7 @@ The editor tracks a focused group that defines the current editing scope. When y
 
 ## Coordinate spaces
 
-The editor works with four coordinate spaces: screen space (the browser viewport), page space (the canvas), parent space (a shape's parent), and local space (the shape itself). Convert between them with [Editor#screenToPage](?), [Editor#pageToScreen](?), and [Editor#getPointInShapeSpace](?). See [Coordinates](/sdk-features/coordinates).
+Screen coordinates start at the browser viewport. Viewport coordinates start at the editor container. Page coordinates describe the canvas, while parent and local coordinates are relative to a shape's parent and its own origin, respectively. Convert between them with [Editor#screenToPage](?), [Editor#pageToScreen](?), and [Editor#getPointInShapeSpace](?). See [Coordinates](/sdk-features/coordinates).
 
 ## Shape derivations
 

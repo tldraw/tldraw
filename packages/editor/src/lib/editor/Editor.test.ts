@@ -64,7 +64,11 @@ beforeEach(() => {
 	})
 	editor.setCameraOptions({ isLocked: true })
 	editor.setCamera = vi.fn()
-	editor.user.getAnimationSpeed = vi.fn()
+	editor.user.getAnimationSpeed = vi.fn(() => 1)
+})
+
+afterEach(() => {
+	editor.dispose()
 })
 
 describe('centerOnPoint', () => {
@@ -135,21 +139,27 @@ describe('updateViewportScreenBounds', () => {
 		}
 	})
 
-	it('uses the container document body to calculate right and bottom insets', () => {
-		const documentSpy = vi.spyOn(editor, 'getContainerDocument').mockReturnValue({
-			body: {
-				scrollWidth: 500,
-				scrollHeight: 400,
-			},
-		} as unknown as Document)
+	it.each([
+		{ scrollWidth: 110, scrollHeight: 400, right: false, bottom: true },
+		{ scrollWidth: 500, scrollHeight: 220, right: true, bottom: false },
+	])(
+		'measures right and bottom insets for a $scrollWidth by $scrollHeight body',
+		({ scrollWidth, scrollHeight, right, bottom }) => {
+			const documentSpy = vi.spyOn(editor, 'getContainerDocument').mockReturnValue({
+				body: {
+					scrollWidth,
+					scrollHeight,
+				},
+			} as unknown as Document)
 
-		try {
-			editor.updateViewportScreenBounds(new Box(10, 20, 100, 200))
-			expect(editor.getInstanceState().insets).toEqual([true, true, true, true])
-		} finally {
-			documentSpy.mockRestore()
+			try {
+				editor.updateViewportScreenBounds(new Box(10, 20, 100, 200))
+				expect(editor.getInstanceState().insets).toEqual([true, right, bottom, true])
+			} finally {
+				documentSpy.mockRestore()
+			}
 		}
-	})
+	)
 })
 
 describe('zoomToFit', () => {
@@ -217,14 +227,18 @@ describe('zoomToSelection', () => {
 })
 
 describe('slideCamera', () => {
-	it('no-op when isLocked is set', () => {
-		editor.slideCamera({ speed: 1, direction: { x: 1, y: 1 } })
-		expect(editor.user.getAnimationSpeed).not.toHaveBeenCalled()
+	it('leaves a locked camera stationary after a tick', () => {
+		const { x, y, z } = editor.getCamera()
+		editor.slideCamera({ speed: 1, direction: { x: 1, y: -0.5 } })
+		editor.emit('tick', 16)
+		expect(editor.getCamera()).toMatchObject({ x, y, z })
 	})
 
-	it('performs animation when isLocked is set and force flag is set', () => {
-		editor.slideCamera({ speed: 1, direction: { x: 1, y: 1 }, force: true })
-		expect(editor.user.getAnimationSpeed).toHaveBeenCalled()
+	it('moves a locked camera on the first tick when forced', () => {
+		const { x, y, z } = editor.getCamera()
+		editor.slideCamera({ speed: 1, direction: { x: 1, y: -0.5 }, force: true })
+		editor.emit('tick', 16)
+		expect(editor.getCamera()).toMatchObject({ x: x + 16 / z, y: y - 8 / z, z })
 	})
 })
 
@@ -293,7 +307,7 @@ describe('getShapesAtPoint', () => {
 		})
 	})
 
-	it('returns shapes at a point in reverse z-index order', () => {
+	it('hits the top shape corner but ignores the hollow interior underneath', () => {
 		// Point at (50, 50) should hit shape3's edge (since it's at 50,50 with size 100x100)
 		// This point is exactly at the top-left corner of shape3
 		const shapes = editor.getShapesAtPoint({ x: 50, y: 50 })
@@ -316,9 +330,8 @@ describe('getShapesAtPoint', () => {
 		expect(shapes[0].id).toBe(ids.shape2)
 	})
 
-	it('returns shapes on edge when point is exactly on boundary', () => {
-		// Point at exact edge of shape1
-		const shapes = editor.getShapesAtPoint({ x: 0, y: 0 })
+	it.each([0, 200])('hits the left corner at y = %i', (y) => {
+		const shapes = editor.getShapesAtPoint({ x: 0, y })
 		expect(shapes).toHaveLength(1)
 		expect(shapes[0].id).toBe(ids.shape1)
 	})
@@ -361,13 +374,6 @@ describe('getShapesAtPoint', () => {
 		isShapeHiddenSpy.mockRestore()
 	})
 
-	it('handles point exactly at shape corner', () => {
-		// Point at bottom-left corner of shape1 where it doesn't overlap with other shapes
-		const shapes = editor.getShapesAtPoint({ x: 0, y: 200 })
-		expect(shapes).toHaveLength(1)
-		expect(shapes[0].id).toBe(ids.shape1)
-	})
-
 	it('handles overlapping shapes with different hit areas', () => {
 		// Point that hits both shape1 and shape2 edges (they overlap at x=100,y=0)
 		const shapes = editor.getShapesAtPoint({ x: 100, y: 0 })
@@ -403,11 +409,9 @@ describe('getShapesAtPoint', () => {
 		expect(shapeIds2).toEqual([ids.shape2, ids.shape5, ids.shape4, ids.shape3, ids.shape1])
 	})
 
-	it('combines hitInside and margin options', () => {
-		// Point inside shape1 (at 0,0 with size 200x200) with hitInside and margin
-		const shapes = editor.getShapesAtPoint({ x: 25, y: 25 }, { hitInside: true, margin: 5 })
-		expect(shapes).toHaveLength(1)
-		expect(shapes[0].id).toBe(ids.shape1)
+	it('returns both an interior hit and an exterior hit within the margin', () => {
+		const shapes = editor.getShapesAtPoint({ x: 46, y: 75 }, { hitInside: true, margin: 5 })
+		expect(shapes.map((s) => s.id)).toEqual([ids.shape3, ids.shape1])
 	})
 
 	it('returns empty array when all shapes are hidden', () => {
@@ -745,63 +749,23 @@ describe('selectAll', () => {
 		expect(selectedIds).not.toContain(selectAllIds.container2Grandchild1)
 	})
 
-	it('when shapes are selected that belong to different parents, no change/history entry should be made', () => {
-		// Select shapes from different parents (page and container)
-		editor.select(selectAllIds.pageShape1, selectAllIds.containerChild1)
-
-		const initialSelectedIds = editor.getSelectedShapeIds()
-
-		// Spy on setSelectedShapes to verify it's not called
-		const setSelectedShapesSpy = vi.spyOn(editor, 'setSelectedShapes')
-
-		// Call selectAll
+	it.each([
+		{ name: 'page and child', ids: [selectAllIds.pageShape1, selectAllIds.containerChild1] },
+		{
+			name: 'different containers',
+			ids: [selectAllIds.containerChild1, selectAllIds.container2Child1],
+		},
+		{
+			name: 'page, container and child',
+			ids: [selectAllIds.pageShape1, selectAllIds.container2, selectAllIds.containerChild1],
+		},
+	])('leaves selection and history unchanged for $name', ({ ids }) => {
+		editor.select(...ids)
+		expect(editor.getSelectedShapeIds()).toEqual(ids)
+		editor.clearHistory()
 		editor.selectAll()
-
-		// Selection should remain unchanged
-		expect(editor.getSelectedShapeIds()).toEqual(initialSelectedIds)
-
-		// setSelectedShapes should not have been called (the method returns early)
-		expect(setSelectedShapesSpy).not.toHaveBeenCalled()
-
-		setSelectedShapesSpy.mockRestore()
-	})
-
-	it('when shapes are selected that belong to different containers, no change/history entry should be made', () => {
-		// Select shapes from different containers
-		editor.select(selectAllIds.containerChild1, selectAllIds.container2Child1)
-
-		const initialSelectedIds = editor.getSelectedShapeIds()
-
-		// Spy on setSelectedShapes to verify it's not called
-		const setSelectedShapesSpy = vi.spyOn(editor, 'setSelectedShapes')
-
-		// Call selectAll
-		editor.selectAll()
-
-		// Selection should remain unchanged
-		expect(editor.getSelectedShapeIds()).toEqual(initialSelectedIds)
-
-		// setSelectedShapes should not have been called
-		expect(setSelectedShapesSpy).not.toHaveBeenCalled()
-
-		setSelectedShapesSpy.mockRestore()
-	})
-
-	it('should not select locked shapes', () => {
-		// Select a page-level shape
-		editor.select(selectAllIds.pageShape1)
-
-		// Call selectAll
-		editor.selectAll()
-
-		// Should select all page-level shapes except locked ones
-		const selectedIds = editor.getSelectedShapeIds()
-		expect(selectedIds).not.toContain(selectAllIds.lockedShape)
-		expect(selectedIds).toContain(selectAllIds.pageShape1)
-		expect(selectedIds).toContain(selectAllIds.pageShape2)
-		expect(selectedIds).toContain(selectAllIds.pageShape3)
-		expect(selectedIds).toContain(selectAllIds.container1)
-		expect(selectedIds).toContain(selectAllIds.container2)
+		expect(editor.getSelectedShapeIds()).toEqual(ids)
+		expect(editor.getCanUndo()).toBe(false)
 	})
 
 	it('should handle empty container by selecting all siblings at the same level', () => {
@@ -848,7 +812,7 @@ describe('selectAll', () => {
 		expect(selectedIds).not.toContain(selectAllIds.container2Grandchild1)
 	})
 
-	it('should work correctly when selecting all shapes of same parent type', () => {
+	it('keeps all three selected children of a single container', () => {
 		// Select all container children
 		editor.select(
 			selectAllIds.containerChild1,
@@ -868,28 +832,6 @@ describe('selectAll', () => {
 				selectAllIds.containerChild3,
 			].sort()
 		)
-	})
-
-	it('should handle mixed selection levels gracefully by doing nothing', () => {
-		// Select a mix: page shape (parent=page), container (parent=page), and container child (parent=container1)
-		// These all have different parent IDs so selectAll should do nothing
-		editor.select(selectAllIds.pageShape1, selectAllIds.containerChild1)
-
-		const initialSelectedIds = Array.from(editor.getSelectedShapeIds())
-
-		// Spy on setSelectedShapes to verify it's not called
-		const setSelectedShapesSpy = vi.spyOn(editor, 'setSelectedShapes')
-
-		// Call selectAll
-		editor.selectAll()
-
-		// Selection should remain unchanged since shapes have different parents
-		expect(Array.from(editor.getSelectedShapeIds())).toEqual(initialSelectedIds)
-
-		// setSelectedShapes should not have been called
-		expect(setSelectedShapesSpy).not.toHaveBeenCalled()
-
-		setSelectedShapesSpy.mockRestore()
 	})
 })
 
@@ -1146,7 +1088,7 @@ describe('dispatch event emission', () => {
 		expect(testEditor.inputs.getIsPinching()).toBe(false)
 	})
 
-	it('ignores the stylus eraser button when no eraser tool is registered', () => {
+	it('does not crash on stylus eraser down and up without an eraser tool', () => {
 		const pointerDown = {
 			type: 'pointer' as const,
 			name: 'pointer_down' as const,
@@ -1391,14 +1333,13 @@ describe('removeTool', () => {
 		expect(toolEditor.root.children!['custom-tool-c']).toBeInstanceOf(CustomToolC)
 	})
 
-	it('should not be able to transition to a removed tool', () => {
-		// Remove CustomToolB
+	it('rejects a removed tool without changing the active tool', () => {
 		toolEditor.removeTool(CustomToolB)
-
-		// Should throw when trying to transition to removed tool
-		expect(() => {
-			toolEditor.setCurrentTool('custom-tool-b')
-		}).toThrow()
+		const active = toolEditor.getCurrentToolId()
+		expect(() => toolEditor.setCurrentTool('custom-tool-b')).toThrow(
+			'no child state exists with the id custom-tool-b'
+		)
+		expect(toolEditor.getCurrentToolId()).toBe(active)
 	})
 
 	it('should allow removing multiple tools', () => {

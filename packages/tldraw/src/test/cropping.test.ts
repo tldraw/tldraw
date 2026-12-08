@@ -766,7 +766,7 @@ describe('When in the select.crop.translating_crop state', () => {
 		expect(editor.getShape<TLImageShape>(ids.imageB)!.props.crop!).toMatchObject(afterSession)
 	})
 
-	it('pressing enter / pointer up / complete should transition to select.crop.idle', () => {
+	it('commits the crop on Enter and returns to select.crop.idle', () => {
 		const before = editor.getShape<TLImageShape>(ids.imageB)!.props.crop!
 
 		editor
@@ -856,7 +856,11 @@ describe('When in the select.crop.cropping state', () => {
 			.pointerMove(510, 590)
 			.expectToBeIn('select.crop.cropping')
 
-		expect(editor.getShape<TLImageShape>(ids.imageB)!.props.crop!).not.toMatchObject(before)
+		const after = editor.getShape<TLImageShape>(ids.imageB)!.props.crop!
+		expect(after.topLeft.x).toBeCloseTo(before.topLeft.x + 10 / imageWidth)
+		expect(after.topLeft.y).toBe(before.topLeft.y)
+		expect(after.bottomRight.x).toBe(before.bottomRight.x)
+		expect(after.bottomRight.y).toBeCloseTo(before.bottomRight.y - 10 / imageHeight)
 	})
 
 	it('escape / cancel should revert the change and transition to select.idle when that is the history state', () => {
@@ -928,7 +932,7 @@ describe('When in the select.crop.cropping state', () => {
 		expect(editor.getShape<TLImageShape>(ids.imageB)!.props.crop!).toMatchObject(afterFirstCrop)
 	})
 
-	it('pointer up / complete should commit the change and transition to crop.idle when that is the history state', () => {
+	it('commits on pointer release and restores crop idle through history', () => {
 		const before = editor.getShape<TLImageShape>(ids.imageB)!.props.crop!
 
 		editor
@@ -950,7 +954,7 @@ describe('When in the select.crop.cropping state', () => {
 		expect(editor.getShape<TLImageShape>(ids.imageB)!.props.crop!).not.toMatchObject(before)
 	})
 
-	it('pointer up / complete should commit the change and transition to select.idle when that is the history state', () => {
+	it('commits on pointer release and restores select idle through history', () => {
 		const before = editor.getShape<TLImageShape>(ids.imageB)!.props.crop!
 
 		editor
@@ -1440,6 +1444,7 @@ describe('When cropping with modifiers and snapping...', () => {
 
 		// Snapping is gated to axis-aligned selections, so no snap line appears.
 		expect(editor.snaps.getIndicators().length).toBe(0)
+		expect(editor.getShape<TLImageShape>(cropId)!.props.w).toBeCloseTo(400 - 102 * Math.cos(0.5))
 	})
 
 	it('clears snap indicators when the crop ends', () => {

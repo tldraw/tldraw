@@ -6,6 +6,7 @@ import { config } from 'dotenv'
 import { defineConfig, Plugin } from 'vite'
 import { resolveClerkJs } from './scripts/clerk-js'
 import { getMultiplayerServerURL } from './scripts/multiplayer-server-url'
+import { perfDataPlugin } from './scripts/perf-data'
 import { routePreloadPlugin } from './scripts/vite-route-preload-plugin'
 import {
 	thumbnailRenderEntryPlugin,
@@ -104,6 +105,7 @@ function urlOrLocalFallback(mode: string, url: string | undefined, localFallback
 export default defineConfig((env) => ({
 	plugins: [
 		thumbnailRenderEntryPlugin(),
+		perfDataPlugin(),
 		spaFallbackPlugin(),
 		clerkJsPlugin(),
 		thumbnailScreenshotPlugin(),
@@ -166,6 +168,18 @@ export default defineConfig((env) => ({
 		),
 	},
 	server: {
+		// Custom deny lists replace Vite's defaults. Keep those protections when blocking raw benchmark reports.
+		fs: {
+			deny: [
+				'.env',
+				'.env.*',
+				'*.{crt,pem,key,p12,pfx,cer,der}',
+				'.npmrc',
+				'.yarnrc.yml',
+				'**/.git/**',
+				'**/.bench/**',
+			],
+		},
 		allowedHosts: process.env.VITE_ALLOWED_HOSTS?.split(',').filter(Boolean),
 		proxy: {
 			// OAuth protected resource metadata for the MCP server. Served by the sync worker but

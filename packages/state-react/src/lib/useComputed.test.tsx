@@ -1,7 +1,6 @@
 import { act, render, RenderResult } from '@testing-library/react'
 import { Atom, Computed } from '@tldraw/state'
 import { useState } from 'react'
-import { vi } from 'vitest'
 import { useAtom } from './useAtom'
 import { useComputed } from './useComputed'
 import { useValue } from './useValue'
@@ -73,11 +72,11 @@ test('useComputed has a dependencies array that allows creating a new computed',
 	expect(initialComputed).not.toBe(theComputed)
 })
 
-test('useComputed allows optionally passing options', async () => {
+test('useComputed retains comparator-equal values until dependencies change', async () => {
 	let theComputed = null as null | Computed<number>
 	let theAtom = null as null | Atom<number>
 	let setCount = null as null | ((count: number) => void)
-	const isEqual = vi.fn((a, b) => a === b)
+	const isEqual = (a: number, b: number) => a % 2 === b % 2
 	function Component() {
 		const [count, _setCount] = useState(0)
 		setCount = _setCount
@@ -103,7 +102,8 @@ test('useComputed allows optionally passing options', async () => {
 	await act(() => {
 		theAtom?.set(5)
 	})
-	expect(view!.asFragment().textContent).toMatchInlineSnapshot(`"6"`)
+	expect(theComputed?.get()).toBe(2)
+	expect(view!.asFragment().textContent).toBe('2')
 
 	expect(initialComputed).toBe(theComputed)
 
@@ -113,5 +113,5 @@ test('useComputed allows optionally passing options', async () => {
 
 	expect(initialComputed).not.toBe(theComputed)
 
-	expect(isEqual).toHaveBeenCalled()
+	expect(view!.asFragment().textContent).toBe('6')
 })

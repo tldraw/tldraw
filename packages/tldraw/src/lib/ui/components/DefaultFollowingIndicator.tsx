@@ -1,4 +1,5 @@
-import { TLUserId, useEditor, usePresence, useValue } from '@tldraw/editor'
+import { TLUserId, useEditor, useValue } from '@tldraw/editor'
+import { usePeerDetails } from '../hooks/usePeerDetails'
 
 /** @public @react */
 export function DefaultFollowingIndicator() {
@@ -11,7 +12,7 @@ export function DefaultFollowingIndicator() {
 }
 
 function FollowingIndicatorInner({ userId }: { userId: TLUserId }) {
-	const presence = usePresence(userId)
+	const presence = usePeerDetails(userId)
 	if (!presence) return null
 	return <div className="tlui-following-indicator" style={{ borderColor: presence.color }} />
 }

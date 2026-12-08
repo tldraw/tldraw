@@ -8,6 +8,9 @@ describe('§12 Discriminated unions', () => {
 	it('[U1] selects the variant by discriminator and returns the input on success', () => {
 		const value = { type: 'cat', id: 'abc123', meow: true }
 		expect(animal.validate(value)).toBe(value)
+		const other = { type: 'dog', id: 'def456', bark: false }
+		expect(animal.validate(other)).toBe(other)
+		expect(() => animal.validate({ ...other, meow: true, bark: undefined })).toThrow(/bark/)
 	})
 
 	it('[U2] rejects non-object inputs', () => {
@@ -28,7 +31,7 @@ describe('§12 Discriminated unions', () => {
 		).toThrow('At animal.type: Expected one of "cat" or "dog", got "cow"')
 	})
 
-	it('[U5] prefixes variant validation failures with the (key = variant) segment', () => {
+	it('[U5] [E4] prefixes variant validation failures with the (key = variant) segment', () => {
 		expect(() =>
 			T.object({ animal }).validate({ animal: { type: 'cat', meow: 'yes', id: 'abc123' } })
 		).toThrow('At animal(type = cat).meow: Expected boolean, got a string')

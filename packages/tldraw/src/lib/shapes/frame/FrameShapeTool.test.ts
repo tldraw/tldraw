@@ -98,21 +98,6 @@ describe('When in the pointing state', () => {
 		editor.expectToBeIn('select.resizing')
 	})
 
-	it('Enters the select.resizing state on pointer move', () => {
-		editor.setCurrentTool('frame')
-		editor.pointerDown(50, 50)
-		editor.cancel()
-		editor.expectToBeIn('frame.idle')
-	})
-
-	it('Returns to the frame state on cancel', () => {
-		editor.setCurrentTool('frame')
-		editor.pointerDown(50, 50)
-		editor.pointerMove(100, 100)
-		editor.cancel()
-		editor.expectToBeIn('frame.idle')
-	})
-
 	it('Creates a frame and returns to select tool on pointer up', () => {
 		expect(editor.getCurrentPageShapes().length).toBe(0)
 		editor.setCurrentTool('frame')

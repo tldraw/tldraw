@@ -7,7 +7,7 @@ import { TLSvgExportOptions } from '../editor/types/misc-types'
 import { getOwnerWindow } from './domUtils'
 import { embedMedia } from './embedMedia'
 import { SVG_EXPORT_CLASSNAME } from './FontEmbedder'
-import { getSvgJsx } from './getSvgJsx'
+import { getMountableSvgJsx } from './getSvgJsx'
 import { StyleEmbedder } from './StyleEmbedder'
 
 let idCounter = 1
@@ -20,7 +20,7 @@ export async function exportToSvg(
 	// when rendering to SVG, we start by creating a JSX representation of the SVG that we can
 	// render with react. Hopefully elements will have a `toSvg` method that renders them to SVG,
 	// but if they don't we'll render their normal HTML content into an svg <foreignObject> element.
-	const result = getSvgJsx(editor, shapeIds, opts)
+	const result = getMountableSvgJsx(editor, shapeIds, opts)
 	if (!result) return undefined
 
 	// we need to render that SVG into a real DOM element that's actually laid out in the document.

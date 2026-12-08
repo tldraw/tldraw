@@ -206,15 +206,7 @@ describe('excludeFromShapeBounds', () => {
 			children: [rect, excludedRect],
 		})
 
-		// The bounds should only include the non-excluded rectangle
-		const bounds = group.bounds
-		// Verify that the excluded rectangle doesn't affect the bounds
-		// The bounds should be smaller than if the excluded rect was included
-		expect(bounds.width).toBeLessThan(200) // Should not include the excluded rect's width
-		expect(bounds.height).toBeLessThan(200) // Should not include the excluded rect's height
-		// The bounds should not be empty
-		expect(bounds.width).toBeGreaterThan(0)
-		expect(bounds.height).toBeGreaterThan(0)
+		expect(group.bounds).toMatchObject({ x: 100, y: 100, w: 50, h: 50 })
 	})
 })
 
@@ -434,8 +426,7 @@ describe('Group2d getBoundsVertices', () => {
 
 		const boundsVertices = outerGroup.getBoundsVertices()
 
-		// Should include vertices from both rectangles
-		expect(boundsVertices.length).toBe(8) // 4 vertices from each rectangle
+		expect(boundsVertices).toEqual([...rect1.vertices, ...rect2.vertices])
 	})
 
 	test('handles all children excluded from bounds', () => {
@@ -483,8 +474,8 @@ describe('uninterpolateAlongEdge', () => {
 })
 
 function expectApproxMatch(a: VecLike, b: VecLike) {
-	expect(a.x).toBeCloseTo(b.x, 0.0001)
-	expect(a.y).toBeCloseTo(b.y, 0.0001)
+	expect(a.x).toBeCloseTo(b.x, 4)
+	expect(a.y).toBeCloseTo(b.y, 4)
 }
 
 // A minimal concrete geometry so the base class implementations can be exercised directly,

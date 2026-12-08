@@ -20,6 +20,7 @@ import {
 	toThousandths,
 	type TLShapeWithPlainText,
 } from '@tldraw/dotcom-shared'
+import { UnknownRecord } from '@tldraw/store'
 import { RoomSnapshot } from '@tldraw/sync-core'
 import {
 	BoxModel,
@@ -34,7 +35,7 @@ import {
 	isPage,
 	isShape,
 } from '@tldraw/tlschema'
-import { getDocumentNameFromSnapshot } from '../getDocumentNameFromSnapshot'
+import { cleanName } from '../getDocumentNameFromSnapshot'
 
 // Everything about this MCP server that a model can perceive: the protocol handshake and its
 // instructions, the tool names, titles and descriptions, how arguments are parsed and how bad ones
@@ -56,7 +57,7 @@ export const MCP_PROTOCOL_VERSION = '2025-11-25'
 export const MCP_SERVER_INFO = {
 	name: 'tldraw-boards',
 	title: 'tldraw boards',
-	version: '3.10.0',
+	version: '3.11.0',
 }
 
 /**
@@ -68,8 +69,12 @@ export const MCP_SERVER_INFO = {
  * earlier — see `getSearchBoardsToolDefinition`.
  */
 export function getMcpServerInstructions(nameMatchingEnabled: boolean) {
-	return nameMatchingEnabled ? SEARCHING_INSTRUCTIONS : LISTING_INSTRUCTIONS
+	const instructions = nameMatchingEnabled ? SEARCHING_INSTRUCTIONS : LISTING_INSTRUCTIONS
+	return `${instructions} ${IMAGE_INSTRUCTIONS}`
 }
+
+const IMAGE_INSTRUCTIONS =
+	'add_image puts an image on a board, whether or not the board is open: one from the web by its url, or a local file you first upload from a shell to the URL create_image_upload gives you. create_page, rename_page, delete_page and move_page change a board’s pages, also whether or not it is open.'
 
 const SEARCHING_INSTRUCTIONS =
 	'MCP server for tldraw.com boards you have access to. Start with search_boards to find a board by name, or to list your newest boards, when you do not already have a board id. Then drill down: get_board_info lists a board’s pages, get_page_info lists one page’s clusters (shapes grouped by nearness, containment and the arrows between them) with where each sits on the page, and get_cluster_screenshot returns a PNG of one or more clusters. get_cluster_info describes the shapes inside one or more clusters when those matter. list_workspaces lists the workspaces you belong to, create_board makes a new, empty board in your personal workspace or in a workspace you name, and rename_board changes a board’s name. apply_ops edits a board. read_page_comments lists a page’s comment threads, and write_comment replies in one or starts a new one on a shape or point, posted from your account and marked on tldraw.com as left by your agent. get_board_users says who is on a board, and get_user_state what a user has selected and where they are looking. send_feedback sends a bug report or other feedback about this server to the tldraw team. get_page_info, get_cluster_info, get_cluster_screenshot and apply_ops work through the user’s own browser tab, so the board has to be open at tldraw.com/f/:slug, and for apply_ops in view: if it is not, they say so, and you should ask the user to open it or switch to it. search_boards covers your own boards, your workspaces’ boards, and boards shared with you by link that you have opened.'
@@ -91,6 +96,14 @@ export const BOARD_USERS_TOOL_NAME = 'get_board_users'
 export const READ_PAGE_COMMENTS_TOOL_NAME = 'read_page_comments'
 export const WRITE_COMMENT_TOOL_NAME = 'write_comment'
 export const SEND_FEEDBACK_TOOL_NAME = 'send_feedback'
+// Not in TOOL_NAMES: these two are served only where a deployment turns them on, and a harness
+// serving fixtures has no upload route behind them.
+export const CREATE_IMAGE_UPLOAD_TOOL_NAME = 'create_image_upload'
+export const ADD_IMAGE_TOOL_NAME = 'add_image'
+export const CREATE_PAGE_TOOL_NAME = 'create_page'
+export const RENAME_PAGE_TOOL_NAME = 'rename_page'
+export const DELETE_PAGE_TOOL_NAME = 'delete_page'
+export const MOVE_PAGE_TOOL_NAME = 'move_page'
 
 export const TOOL_NAMES = [
 	SEARCH_BOARDS_TOOL_NAME,
@@ -107,6 +120,10 @@ export const TOOL_NAMES = [
 	READ_PAGE_COMMENTS_TOOL_NAME,
 	WRITE_COMMENT_TOOL_NAME,
 	SEND_FEEDBACK_TOOL_NAME,
+	CREATE_PAGE_TOOL_NAME,
+	RENAME_PAGE_TOOL_NAME,
+	DELETE_PAGE_TOOL_NAME,
+	MOVE_PAGE_TOOL_NAME,
 ] as const
 
 // What a model is told when the board id it was given leads nowhere. The route decides *whether* a
@@ -147,7 +164,10 @@ export interface EnumeratedPage {
 // against. A page "has content" when at least one shape sits directly on it (nested shapes always
 // have a top-level ancestor on their page, so checking direct children is sufficient).
 export function enumerateBoardPages(snapshot: RoomSnapshot): EnumeratedPage[] {
-	const records = snapshot.documents.map((d) => d.state)
+	return enumeratePages(snapshot.documents.map((d) => d.state))
+}
+
+function enumeratePages(records: UnknownRecord[]): EnumeratedPage[] {
 	const parentIdsWithShapes = new Set<string>(records.filter(isShape).map((s) => s.parentId))
 	return orderMcpPages(records.filter(isPage)).map((page) => ({
 		...page,
@@ -155,20 +175,35 @@ export function enumerateBoardPages(snapshot: RoomSnapshot): EnumeratedPage[] {
 	}))
 }
 
-// The shapes belonging to one page, in snapshot order. Nested shapes carry their ancestor's id as
-// `parentId`, so membership is resolved by walking up to a top-level shape whose parent is the page.
+// The shapes belonging to one page, nested ones included, in snapshot order.
 export function getShapesOnPage(snapshot: RoomSnapshot, pageId: string): TLShape[] {
-	const shapes = snapshot.documents.map((d) => d.state).filter(isShape)
-	const byId = new Map(shapes.map((s) => [s.id, s]))
-	return shapes.filter((shape) => {
-		let current: TLShape | undefined = shape
-		// Bounded by the ancestor chain, and guarded against a cyclic parentId in a corrupt snapshot.
-		for (let depth = 0; current && depth < 100; depth++) {
-			if (current.parentId === pageId) return true
-			current = byId.get(current.parentId as TLShape['id'])
+	return getRecordShapesOnPage(
+		snapshot.documents.map((d) => d.state),
+		pageId
+	)
+}
+
+export function getRecordShapesOnPage(records: Iterable<UnknownRecord>, pageId: string): TLShape[] {
+	const shapes: TLShape[] = []
+	const childrenByParent = new Map<string, TLShape[]>()
+	for (const record of records) {
+		if (!isShape(record)) continue
+		shapes.push(record)
+		const siblings = childrenByParent.get(record.parentId)
+		if (siblings) siblings.push(record)
+		else childrenByParent.set(record.parentId, [record])
+	}
+	const onPage = new Set<string>()
+	const queue: string[] = [pageId]
+	while (queue.length > 0) {
+		for (const child of childrenByParent.get(queue.pop()!) ?? []) {
+			// A cyclic parentId in a corrupt snapshot would otherwise loop forever.
+			if (onPage.has(child.id)) continue
+			onPage.add(child.id)
+			queue.push(child.id)
 		}
-		return false
-	})
+	}
+	return shapes.filter((shape) => onPage.has(shape.id))
 }
 
 // --- Input parsing ------------------------------------------------------------------------------
@@ -551,9 +586,10 @@ export function parseApplyOpsInput(input: unknown): {
 	ops: unknown[]
 	page: PageSelector | null
 	runId: string | null
+	batchKey: string | null
 } {
 	const value = requireArgumentsObject(input)
-	const { ops, runId } = value
+	const { ops, runId, batchKey } = value
 	if (!Array.isArray(ops) || ops.length === 0) {
 		throw new Error('ops must be a non-empty array of canvas ops')
 	}
@@ -568,12 +604,24 @@ export function parseApplyOpsInput(input: unknown): {
 			throw new Error(`runId must be a string of at most ${APPLY_OPS_MAX_RUN_ID_LENGTH} characters`)
 		}
 	}
+	if (batchKey !== undefined && batchKey !== null) {
+		if (
+			typeof batchKey !== 'string' ||
+			!batchKey ||
+			batchKey.length > APPLY_OPS_MAX_RUN_ID_LENGTH
+		) {
+			throw new Error(
+				`batchKey must be a string of at most ${APPLY_OPS_MAX_RUN_ID_LENGTH} characters`
+			)
+		}
+	}
 	return {
 		boardId: parseBoardId(value.boardId),
 		ops,
 		// A model that fills in every field sends null, which means the same as leaving it out.
 		page: value.page === undefined || value.page === null ? null : parsePageSelector(value.page),
 		runId: runId ?? null,
+		batchKey: batchKey ?? null,
 	}
 }
 
@@ -617,6 +665,79 @@ export function parseRenameBoardInput(input: unknown): { boardId: string; name: 
 		boardId: parseBoardId(value.boardId),
 		name: parseBoardName(value.name, 'the new title for the board'),
 	}
+}
+
+export const PAGE_NAME_MAX_LENGTH = 200
+
+export function parseCreatePageInput(input: unknown): {
+	boardId: string
+	name: string | null
+	position: number | null
+} {
+	const value = requireArgumentsObject(input)
+	return {
+		boardId: parseBoardId(value.boardId),
+		// A model that fills in every field sends null, which means the same as leaving it out.
+		name: value.name === undefined || value.name === null ? null : parsePageName(value.name),
+		position:
+			value.position === undefined || value.position === null
+				? null
+				: parsePagePosition(value.position),
+	}
+}
+
+export function parseRenamePageInput(input: unknown): {
+	boardId: string
+	page: PageSelector
+	name: string
+} {
+	const value = requireArgumentsObject(input)
+	return {
+		boardId: parseBoardId(value.boardId),
+		page: parseRequiredPage(value.page),
+		name: parsePageName(value.name),
+	}
+}
+
+export function parseDeletePageInput(input: unknown): { boardId: string; page: PageSelector } {
+	const value = requireArgumentsObject(input)
+	return { boardId: parseBoardId(value.boardId), page: parseRequiredPage(value.page) }
+}
+
+export function parseMovePageInput(input: unknown): {
+	boardId: string
+	page: PageSelector
+	position: number
+} {
+	const value = requireArgumentsObject(input)
+	return {
+		boardId: parseBoardId(value.boardId),
+		page: parseRequiredPage(value.page),
+		position: parsePagePosition(value.position),
+	}
+}
+
+// parsePageSelector defaults a missing page to the first, which is no default for an edit.
+function parseRequiredPage(value: unknown): PageSelector {
+	if (value === undefined || value === null) {
+		throw new Error('page is required: a page id from get_board_info, or a 0-based ordinal')
+	}
+	return parsePageSelector(value)
+}
+
+function parsePagePosition(value: unknown): number {
+	if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
+		throw new Error('position must be a non-negative integer (0 is first)')
+	}
+	return value
+}
+
+function parsePageName(value: unknown): string {
+	const name = typeof value === 'string' ? value.trim() : ''
+	if (!name || name.length > PAGE_NAME_MAX_LENGTH) {
+		throw new Error(`name must be a non-empty string of at most ${PAGE_NAME_MAX_LENGTH} characters`)
+	}
+	return name
 }
 
 function parseBoardName(value: unknown, purpose: string): string {
@@ -831,14 +952,13 @@ export function getReportedBoardName(name: string | null | undefined): string {
 // substitute for a file board: the room copies the row's name onto it only when the row is
 // updated (renamed, shared, published, moved), so it stays empty until then.
 export function getBoardInfo(
-	snapshot: RoomSnapshot,
+	{ pages, documentName }: Pick<BoardOutline, 'pages' | 'documentName'>,
 	fileName: string | null,
 	/** Who comments on the board can mention; null for a published board, which has no comments. */
 	people: (MentionableUser & { isCurrentUser: boolean })[] | null = null
 ): ToolResult {
-	const pages = enumerateBoardPages(snapshot)
 	return toolJsonResult({
-		name: getReportedBoardName(fileName ?? getDocumentNameFromSnapshot(snapshot)),
+		name: getReportedBoardName(fileName ?? documentName),
 		pageCount: pages.length,
 		// `id` is the stable handle: it survives page reordering, `index` does not. Either can be
 		// passed as `page` to the other tools.
@@ -1012,16 +1132,56 @@ export function resolveSnapshotPage(
 	snapshot: RoomSnapshot,
 	page: PageSelector
 ): { ok: true; page: SnapshotPage } | Extract<PageReadResult, { ok: false }> {
-	const lookup = findMcpPage(snapshot.documents.map((d) => d.state).filter(isPage), page)
-	if (!lookup.ok) return pageLookupFailure(lookup, page)
+	const lookup = findSnapshotPage(
+		snapshot.documents.map((d) => d.state),
+		page
+	)
+	return lookup.ok ? lookup : pageLookupFailure(lookup, page)
+}
+
+export type SnapshotPageLookup =
+	| { ok: true; page: SnapshotPage }
+	| Extract<McpPageLookup, { ok: false }>
+
+function findSnapshotPage(records: UnknownRecord[], page: PageSelector): SnapshotPageLookup {
+	const lookup = findMcpPage(records.filter(isPage), page)
+	if (!lookup.ok) return lookup
 	return {
 		ok: true,
 		page: {
 			pageId: lookup.page.id,
 			pageName: lookup.page.name,
-			shapes: getShapesOnPage(snapshot, lookup.page.id),
+			shapes: getRecordShapesOnPage(records, lookup.page.id),
 		},
 	}
+}
+
+/**
+ * What get_board_info and read_page_comments read of a board: its pages, and the shapes of the one
+ * page asked for. Kept to that so the board's durable object can send it back from live storage
+ * without sending the whole board, which can run to the room size limit.
+ */
+export interface BoardOutline {
+	documentName: string | null
+	pages: EnumeratedPage[]
+	/** The page asked for, with its shapes, or why it was not found. Null when none was asked for. */
+	page: SnapshotPageLookup | null
+}
+
+export function getBoardOutline(records: UnknownRecord[], page: PageSelector | null): BoardOutline {
+	const document = records.find((r) => r.typeName === 'document') as { name?: string } | undefined
+	return {
+		documentName: cleanName(document?.name),
+		pages: enumeratePages(records),
+		page: page ? findSnapshotPage(records, page) : null,
+	}
+}
+
+export function getSnapshotOutline(snapshot: RoomSnapshot, page: PageSelector | null) {
+	return getBoardOutline(
+		snapshot.documents.map((d) => d.state),
+		page
+	)
 }
 
 /**
@@ -1250,7 +1410,7 @@ export type ClusterInfoResult =
 	| { ok: false; reason: 'cluster_not_found' | 'invalid_input'; result: ToolResult }
 
 export function getClusterInfo(
-	{ pageName, details, ancestors, bindings, arrows, dimensions }: McpPageRead,
+	{ details, ancestors, bindings, arrows, dimensions }: McpPageRead,
 	clusterIds: string[],
 	selector: PageSelector,
 	cursor: ClusterInfoCursor | null = null
@@ -1295,7 +1455,6 @@ export function getClusterInfo(
 		clusterIds
 	)
 	let size = JSON.stringify({
-		pageName,
 		clusters: [],
 		nextCursor: longestCursor,
 	}).length
@@ -1334,7 +1493,6 @@ export function getClusterInfo(
 	return {
 		ok: true,
 		result: toolJsonResult({
-			pageName,
 			clusters: answered,
 			...(next ? { nextCursor: encodeClusterInfoCursor(next, clusterIds) } : null),
 		}),
@@ -1555,6 +1713,8 @@ interface PageTransform {
 	x: number
 	y: number
 	rotation: number
+	/** The parent of the outermost shape reached, which is the page when the given shapes are whole. */
+	pageId: string
 }
 
 function applyPageTransform(transform: PageTransform, point: VecModel): VecModel {
@@ -1571,7 +1731,7 @@ function applyPageTransform(transform: PageTransform, point: VecModel): VecModel
  * them: a shape's local transform is its x, y and rotation, applied inside its parent's. That needs
  * no editor, so it works for every shape whether or not it was measured.
  */
-function getPageTransformResolver(shapes: TLShape[]) {
+export function getPageTransformResolver(shapes: TLShape[]) {
 	const byId = new Map<string, TLShape>(shapes.map((shape) => [shape.id, shape]))
 	const resolved = new Map<string, PageTransform>()
 	const resolve = (shape: TLShape, depth: number): PageTransform => {
@@ -1584,8 +1744,9 @@ function getPageTransformResolver(shapes: TLShape[]) {
 			? {
 					...applyPageTransform(parentTransform, shape),
 					rotation: parentTransform.rotation + shape.rotation,
+					pageId: parentTransform.pageId,
 				}
-			: { x: shape.x, y: shape.y, rotation: shape.rotation }
+			: { x: shape.x, y: shape.y, rotation: shape.rotation, pageId: shape.parentId }
 		resolved.set(shape.id, transform)
 		return transform
 	}
@@ -2079,6 +2240,218 @@ export function getWrittenCommentResult({
 	return toolJsonResult(queued ? { ...written, queued, note: COMMENT_QUEUED_NOTE } : written)
 }
 
+// --- Images -------------------------------------------------------------------------------------
+//
+// Two steps, because a model cannot put a file's bytes in a tool argument: create_image_upload
+// hands back a short-lived URL the agent's shell uploads to, and add_image places the result. An
+// image already on the web skips the first step and goes to add_image as a url.
+
+export const IMAGE_UPLOAD_MIME_TYPES = [
+	'image/png',
+	'image/jpeg',
+	'image/gif',
+	'image/webp',
+] as const
+export type ImageUploadMimeType = (typeof IMAGE_UPLOAD_MIME_TYPES)[number]
+export const IMAGE_UPLOAD_MAX_BYTES = 10 * 1024 * 1024
+export const IMAGE_UPLOAD_TTL_MS = 10 * 60 * 1000
+export const IMAGE_NAME_MAX_LENGTH = 200
+export const IMAGE_URL_MAX_LENGTH = 2048
+export const IMAGE_MAX_WIDTH = 4000
+// The width an image gets when the caller names none and its natural width is larger.
+export const IMAGE_DEFAULT_MAX_WIDTH = 1000
+
+export function parseCreateImageUploadInput(input: unknown): {
+	boardId: string
+	mimeType: ImageUploadMimeType
+	/** The file's name, shown on tldraw.com as the image's name. Null when the caller gave none. */
+	name: string | null
+} {
+	const value = requireArgumentsObject(input)
+	const boardId = parseBoardId(value.boardId)
+	const { mimeType } = value
+	if (!IMAGE_UPLOAD_MIME_TYPES.includes(mimeType as ImageUploadMimeType)) {
+		throw new Error(`mimeType must be one of ${IMAGE_UPLOAD_MIME_TYPES.join(', ')}`)
+	}
+	const name = optionalString(value.name, 'name')
+	if (name !== null && name.length > IMAGE_NAME_MAX_LENGTH) {
+		throw new Error(`name must be at most ${IMAGE_NAME_MAX_LENGTH} characters`)
+	}
+	return { boardId, mimeType: mimeType as ImageUploadMimeType, name }
+}
+
+export interface ImageUploadTicket {
+	/** What add_image takes. Opaque to the caller. */
+	uploadId: string
+	/** Carries its own authorization: the agent's shell holds no token for this server. */
+	uploadUrl: string
+	method: 'PUT'
+	headers: { 'Content-Type': ImageUploadMimeType }
+	maxBytes: number
+	/** ISO 8601. */
+	expiresAt: string
+}
+
+export function getCreateImageUploadResult(ticket: ImageUploadTicket): ToolResult {
+	return toolJsonResult({
+		...ticket,
+		note: `Upload the file with: curl -T <path> -H "Content-Type: ${ticket.headers['Content-Type']}" "<uploadUrl>". Then pass uploadId to ${ADD_IMAGE_TOOL_NAME}.`,
+	})
+}
+
+export type ImageSource = { kind: 'upload'; uploadId: string } | { kind: 'url'; url: string }
+
+/**
+ * One source, never a guess between two, as with write_comment's target. x and y travel together:
+ * with neither, the image goes beside the page's existing content, since a caller working on a board
+ * nobody has open cannot call get_page_info to find a free spot.
+ */
+export function parseAddImageInput(input: unknown): {
+	boardId: string
+	source: ImageSource
+	/** Null for the board's first page. */
+	pageId: string | null
+	position: { x: number; y: number } | null
+	/** Null for the image's natural width, up to IMAGE_DEFAULT_MAX_WIDTH. */
+	w: number | null
+	altText: string | null
+} {
+	const value = requireArgumentsObject(input)
+	const boardId = parseBoardId(value.boardId)
+
+	const uploadId = optionalString(value.uploadId, 'uploadId')
+	const url = optionalString(value.url, 'url')
+	if ((uploadId === null) === (url === null)) {
+		throw new Error(
+			uploadId === null
+				? `Say which image: uploadId from ${CREATE_IMAGE_UPLOAD_TOOL_NAME} for a file you uploaded, or url for an image on the web.`
+				: 'Pass only one of uploadId or url.'
+		)
+	}
+	let source: ImageSource
+	if (uploadId !== null) {
+		source = { kind: 'upload', uploadId }
+	} else {
+		if (url!.length > IMAGE_URL_MAX_LENGTH || !URL.canParse(url!)) {
+			throw new Error('url must be a valid https URL')
+		}
+		if (new URL(url!).protocol !== 'https:') throw new Error('url must be an https URL')
+		source = { kind: 'url', url: url! }
+	}
+
+	// An id rather than an ordinal, as for write_comment at a point: this resolves against the live
+	// room, which can be ahead of the snapshot get_board_info reads.
+	const { page } = value
+	if (page != null && (typeof page !== 'string' || !page.startsWith('page:'))) {
+		throw new Error('page must be a page id (the "page:…" string) from get_board_info')
+	}
+
+	const { x, y } = value
+	let position: { x: number; y: number } | null = null
+	if (x != null || y != null) {
+		if (
+			typeof x !== 'number' ||
+			typeof y !== 'number' ||
+			!Number.isFinite(x) ||
+			!Number.isFinite(y)
+		) {
+			throw new Error('x and y must both be numbers: the image’s top-left corner on the page')
+		}
+		position = { x, y }
+	}
+
+	const { w } = value
+	if (
+		w != null &&
+		(typeof w !== 'number' || !Number.isFinite(w) || w <= 0 || w > IMAGE_MAX_WIDTH)
+	) {
+		throw new Error(`w must be a number above 0 and at most ${IMAGE_MAX_WIDTH}`)
+	}
+
+	return {
+		boardId,
+		source,
+		pageId: (page as string | undefined) ?? null,
+		position,
+		w: (w as number | undefined) ?? null,
+		altText: optionalString(value.altText, 'altText'),
+	}
+}
+
+export type AddImageRefusal =
+	| { reason: 'not_found' }
+	| { reason: 'board_empty' }
+	| { reason: 'image_forbidden' }
+	| { reason: 'page_not_found'; pageId: string }
+	| { reason: 'upload_not_found'; uploadId: string }
+	| { reason: 'image_fetch_failed'; url: string }
+	| { reason: 'image_unsupported' }
+	| { reason: 'image_too_large' }
+
+export function getAddImageRefusalMessage(refusal: AddImageRefusal): string {
+	switch (refusal.reason) {
+		case 'not_found':
+			return BOARD_NOT_FOUND_MESSAGE
+		case 'board_empty':
+			return BOARD_EMPTY_MESSAGE
+		case 'image_forbidden':
+			return 'This board is shared with you by a view-only link, so you cannot add to it. Its owner can share an edit link, or add you to the workspace that owns it.'
+		case 'page_not_found':
+			return `No page with id "${refusal.pageId}" on this board. Page ids come from get_board_info.`
+		case 'upload_not_found':
+			// One message for never uploaded, expired and made for another board: the id is something
+			// the caller types, so telling those apart would say which ids exist.
+			return `No uploaded image for uploadId "${refusal.uploadId}" on this board. Upload the file to the uploadUrl from ${CREATE_IMAGE_UPLOAD_TOOL_NAME} first; an upload URL lasts ${IMAGE_UPLOAD_TTL_MS / 60_000} minutes.`
+		case 'image_fetch_failed':
+			return `Could not fetch an image from "${refusal.url}". It has to be publicly reachable over https without signing in.`
+		case 'image_unsupported':
+			return `That is not an image this board can take. Supported types: ${IMAGE_UPLOAD_MIME_TYPES.join(', ')}.`
+		case 'image_too_large':
+			return `That image is over the ${IMAGE_UPLOAD_MAX_BYTES / (1024 * 1024)} MB limit.`
+	}
+}
+
+export function getAddImageResult(added: {
+	shapeId: string
+	pageId: string
+	pageName: string
+	x: number
+	y: number
+	w: number
+	h: number
+	url: string
+}): ToolResult {
+	return toolJsonResult(added)
+}
+
+export type PageEditRefusal =
+	| { reason: 'not_found' }
+	| { reason: 'board_empty' }
+	| { reason: 'pages_forbidden' }
+	| { reason: 'page_not_found'; page: PageSelector; pageCount: number }
+	| { reason: 'position_out_of_range'; maxPosition: number }
+	| { reason: 'last_page' }
+	| { reason: 'too_many_pages'; maxPages: number }
+
+export function getPageEditRefusalMessage(refusal: PageEditRefusal): string {
+	switch (refusal.reason) {
+		case 'not_found':
+			return BOARD_NOT_FOUND_MESSAGE
+		case 'board_empty':
+			return BOARD_EMPTY_MESSAGE
+		case 'pages_forbidden':
+			return 'This board is shared with you by a view-only link, so you cannot change its pages. Its owner can share an edit link, or add you to the workspace that owns it.'
+		case 'page_not_found':
+			return getPageNotFoundMessage(refusal.page, refusal.pageCount)
+		case 'position_out_of_range':
+			return `position is past the end: the highest position this can take is ${refusal.maxPosition}.`
+		case 'last_page':
+			return 'A board must keep at least one page, so its only page cannot be deleted.'
+		case 'too_many_pages':
+			return `This board already has the most pages a board can have (${refusal.maxPages}).`
+	}
+}
+
 // --- Tool definitions ---------------------------------------------------------------------------
 
 /**
@@ -2093,6 +2466,10 @@ export function getToolDefinitions(nameMatchingEnabled: boolean) {
 		getCreateBoardToolDefinition(),
 		getRenameBoardToolDefinition(),
 		getBoardInfoToolDefinition(),
+		getCreatePageToolDefinition(),
+		getRenamePageToolDefinition(),
+		getDeletePageToolDefinition(),
+		getMovePageToolDefinition(),
 		getPageInfoToolDefinition(),
 		getClusterInfoToolDefinition(),
 		getClusterScreenshotToolDefinition(),
@@ -2102,6 +2479,8 @@ export function getToolDefinitions(nameMatchingEnabled: boolean) {
 		getReadPageCommentsToolDefinition(),
 		getWriteCommentToolDefinition(),
 		getSendFeedbackToolDefinition(),
+		getCreateImageUploadToolDefinition(),
+		getAddImageToolDefinition(),
 	]
 }
 
@@ -2424,20 +2803,22 @@ function getApplyOpsToolDefinition() {
 	return {
 		name: APPLY_OPS_TOOL_NAME,
 		title: 'Apply ops to a tldraw board',
-		description: `Edit a board by applying a batch of canvas ops as the user. The board and page in question must be open in the user's browser tab, in view (not a background tab or minimised window). If they are not, ask the user to open it or switch to it.
+		description: `Edit a board by applying a batch of canvas ops as the user. The board and page in question must be open in the user's active browser tab (not a background tab or minimised window). If they are not, ask the user to open it or switch to it.
 
-A failing op is reported and the rest still run. The result says what each op did, where shapes landed and what was adjusted. Split large work across calls. Page coordinates: y grows downward.
+If an op in a batch fails, the rest will still run. You'll be told the result of each op (where shapes were placed, what was adjusted, etc). Split large work across calls. +y is down.
 
-Ops:
-- add: a label (text), note, box, ellipse or shape (any geo), at \`at\` (top-left) or relative to a \`target\` (\`relation\`, \`gap\`, \`align\`). A box sizes to its text unless given w/h. Its text is its label, drawn inside it; use \\n for line breaks.
-- place: move a shape (\`at\`, or \`relation\` + \`target\`) and/or change its w, h, text and style.
-- label: a text label on a shape or a page point, optionally with an arrow.
-- connect: an arrow between two shapes (bound to them) or points. Reusing an arrow's id replaces it.
-- rename, restyle (or \`like\` another shape), resize, remove, untangle (spread overlapping shapes).
-- path: a polyline or curve through page points. closed: true makes a fillable outline.
-- duplicate: copy a shape to a new position.
+Different types of ops are delineated by the \`op\` field. Different ops have different schemas (for example {"op": "add", "kind": "box", "id": "a", "text": "Start", "at": {"x": 0, "y": 0}}). Ops:
+- add: a new shape whose \`kind\` is label (text), note, box, ellipse or shape (any \`geo\`), with its \`text\`, at \`at\` (top-left) or relative to a \`target\` (\`relation\`, \`gap\`, \`align\`). A box sizes to its text unless given \`w\`/\`h\`. Its text is its label, drawn inside it; use \\n for line breaks.
+- place: move a \`subject\` shape (\`at\`, or \`relation\` + \`target\`) and/or change its \`w\`, \`h\`, \`text\` and style.
+- label: a \`text\` label on a \`target\` shape or page point, optionally with an \`arrow\`.
+- connect: an arrow \`from\` one shape or page point \`to\` another, bound to the shapes, with optional \`text\`. Reusing an arrow's \`id\` replaces it.
+- rename (\`target\`, \`text\`), restyle (\`targets\`, or \`like\` another shape), resize (\`target\`), remove (\`targets\`), untangle (\`targets\`; spreads overlapping shapes).
+- path: a polyline or curve through page \`points\`. \`closed\`: true makes a fillable outline.
+- duplicate: copy a \`subject\` shape to \`at\`.
 
-Refer to shapes by id, {text}, {description}, {selected: true} or {created: "last" | index}. Give new shapes short ids so later ops can refer to them.
+Style fields on add, place and restyle: \`color\`, \`fill\`, \`dash\`, \`size\`, \`font\` (draw, sans, serif or mono), and \`textAlign\` / \`verticalAlign\` (start, middle or end; start is left or top) to place a shape's text inside it, e.g. both start for top-left text in a box given \`w\`/\`h\`. \`label\` shapes don't take \`verticalAlign\`. Don't confuse with the \`align\` field on add and place, which aligns shapes with a \`target\`. Place and restyle change only the fields given. A shape added relative to a \`target\` of its same kind (all geo shapes count as one kind) takes the target's color, size, font, alignment, fill, and dash unless given, and restyle \`like\` copies the same.
+
+Refer to shapes by id, {text}, {description}, {selected: true} or {created: "last" | index}. Give new shapes short ids if you want later ops to refer to them.
 
 Put a card's words in the box's own text, not in labels laid over it. Keep shapes from overlapping unless one sits inside another. Change only what the request asks for.`,
 		inputSchema: {
@@ -2459,6 +2840,11 @@ Put a card's words in the box's own text, not in labels laid over it. Keep shape
 					type: 'string',
 					description:
 						'Any string. Reuse it across calls so {created} refs reach shapes made in earlier calls.',
+				},
+				batchKey: {
+					type: 'string',
+					description:
+						'A new string for each batch, such as a UUID. A batch with a key runs at most once. If a call says the ops may or may not have applied, send the same call again with the same batchKey: you get the first result, or are told it has not landed yet.',
 				},
 			},
 			required: ['boardId', 'ops'],
@@ -2550,6 +2936,221 @@ function getWriteCommentToolDefinition() {
 		annotations: {
 			readOnlyHint: false,
 			idempotentHint: false,
+			openWorldHint: false,
+			destructiveHint: false,
+		},
+	}
+}
+
+function getCreateImageUploadToolDefinition() {
+	return {
+		name: CREATE_IMAGE_UPLOAD_TOOL_NAME,
+		title: 'Create tldraw image upload',
+		description: `Get a one-time URL to upload a local image file to, as the first step of putting it on a board. Upload the file from a shell with: curl -T <path> -H "Content-Type: <mimeType>" "<uploadUrl>". Then pass the uploadId to ${ADD_IMAGE_TOOL_NAME} to place it. The URL lasts ${IMAGE_UPLOAD_TTL_MS / 60_000} minutes and takes one file of up to ${IMAGE_UPLOAD_MAX_BYTES / (1024 * 1024)} MB. Needs a client that can run shell commands; for an image already on the web, skip this and pass its url to ${ADD_IMAGE_TOOL_NAME}.`,
+		inputSchema: {
+			type: 'object',
+			additionalProperties: false,
+			properties: {
+				boardId: {
+					...FILE_BOARD_ID_PROPERTY,
+					description: 'The id of the board the image is for.',
+				},
+				mimeType: {
+					type: 'string',
+					enum: IMAGE_UPLOAD_MIME_TYPES,
+					description: 'The type of the file you will upload.',
+				},
+				name: {
+					type: 'string',
+					maxLength: IMAGE_NAME_MAX_LENGTH,
+					description: 'The file’s name, for example "login-screen.png".',
+				},
+			},
+			required: ['boardId', 'mimeType'],
+		},
+		annotations: {
+			readOnlyHint: false,
+			idempotentHint: false,
+			openWorldHint: false,
+			destructiveHint: false,
+		},
+	}
+}
+
+function getAddImageToolDefinition() {
+	return {
+		name: ADD_IMAGE_TOOL_NAME,
+		title: 'Add image to tldraw board',
+		description: `Put an image on a board, from a file you uploaded (uploadId, from ${CREATE_IMAGE_UPLOAD_TOOL_NAME}) or from the web (url). Works whether or not the board is open in a browser tab. Give x and y to place it, or leave them out and it goes beside whatever is already on the page. The result has the new shape’s id, position and size. Calling again with the same uploadId returns the image already placed rather than adding a second.`,
+		inputSchema: {
+			type: 'object',
+			additionalProperties: false,
+			properties: {
+				boardId: {
+					...FILE_BOARD_ID_PROPERTY,
+					description: 'The id of the board to add the image to.',
+				},
+				uploadId: {
+					type: 'string',
+					description: `The uploadId from ${CREATE_IMAGE_UPLOAD_TOOL_NAME}, after uploading the file to its uploadUrl.`,
+				},
+				url: {
+					type: 'string',
+					maxLength: IMAGE_URL_MAX_LENGTH,
+					description:
+						'An https URL of a publicly reachable image. It is copied to tldraw, so the board does not depend on the URL staying up.',
+				},
+				page: {
+					type: 'string',
+					description: 'The page id from get_board_info. Defaults to the first page.',
+				},
+				x: {
+					type: 'number',
+					description: 'The page x coordinate of the image’s top-left corner, with y.',
+				},
+				y: {
+					type: 'number',
+					description: 'The page y coordinate of the image’s top-left corner, with x.',
+				},
+				w: {
+					type: 'number',
+					exclusiveMinimum: 0,
+					maximum: IMAGE_MAX_WIDTH,
+					description: `The image’s width on the page; its height follows. Defaults to its natural width, up to ${IMAGE_DEFAULT_MAX_WIDTH}.`,
+				},
+				altText: {
+					type: 'string',
+					description: 'A description of the image for people who cannot see it.',
+				},
+			},
+			required: ['boardId'],
+		},
+		annotations: {
+			readOnlyHint: false,
+			idempotentHint: false,
+			openWorldHint: true,
+			destructiveHint: false,
+		},
+	}
+}
+
+const PAGE_EDIT_PROPERTY = {
+	type: ['string', 'integer'],
+	description:
+		'The page: its id from get_board_info (stable), or its 0-based position in the page list.',
+}
+
+const PAGE_EDIT_RESULT_NOTE =
+	'Works whether or not the board is open in a browser tab, and people on it see the change at once. The result has the page’s id and name, and the board’s pages afterwards, in order.'
+
+function getCreatePageToolDefinition() {
+	return {
+		name: CREATE_PAGE_TOOL_NAME,
+		title: 'Create page on tldraw board',
+		description: `Add a new, empty page to a board, last unless you give a position. ${PAGE_EDIT_RESULT_NOTE}`,
+		inputSchema: {
+			type: 'object',
+			additionalProperties: false,
+			properties: {
+				boardId: {
+					...FILE_BOARD_ID_PROPERTY,
+					description: 'The id of the board to add a page to.',
+				},
+				name: {
+					type: 'string',
+					maxLength: PAGE_NAME_MAX_LENGTH,
+					description: 'The new page’s name. Defaults to the next free "Page N".',
+				},
+				position: {
+					type: 'integer',
+					minimum: 0,
+					description: 'The 0-based position for the new page; 0 is first. Defaults to last.',
+				},
+			},
+			required: ['boardId'],
+		},
+		annotations: {
+			readOnlyHint: false,
+			idempotentHint: false,
+			openWorldHint: false,
+			destructiveHint: false,
+		},
+	}
+}
+
+function getRenamePageToolDefinition() {
+	return {
+		name: RENAME_PAGE_TOOL_NAME,
+		title: 'Rename page on tldraw board',
+		description: `Change the name of one of a board’s pages. ${PAGE_EDIT_RESULT_NOTE}`,
+		inputSchema: {
+			type: 'object',
+			additionalProperties: false,
+			properties: {
+				boardId: { ...FILE_BOARD_ID_PROPERTY, description: 'The id of the board the page is on.' },
+				page: PAGE_EDIT_PROPERTY,
+				name: {
+					type: 'string',
+					maxLength: PAGE_NAME_MAX_LENGTH,
+					description: 'The page’s new name.',
+				},
+			},
+			required: ['boardId', 'page', 'name'],
+		},
+		annotations: {
+			readOnlyHint: false,
+			idempotentHint: true,
+			openWorldHint: false,
+			destructiveHint: false,
+		},
+	}
+}
+
+function getDeletePageToolDefinition() {
+	return {
+		name: DELETE_PAGE_TOOL_NAME,
+		title: 'Delete page from tldraw board',
+		description: `Delete one of a board’s pages and everything on it. A board always keeps at least one page. Check with the user before deleting a page that has content (hasContent in get_board_info). ${PAGE_EDIT_RESULT_NOTE}`,
+		inputSchema: {
+			type: 'object',
+			additionalProperties: false,
+			properties: {
+				boardId: { ...FILE_BOARD_ID_PROPERTY, description: 'The id of the board the page is on.' },
+				page: PAGE_EDIT_PROPERTY,
+			},
+			required: ['boardId', 'page'],
+		},
+		annotations: {
+			readOnlyHint: false,
+			idempotentHint: false,
+			openWorldHint: false,
+			destructiveHint: true,
+		},
+	}
+}
+
+function getMovePageToolDefinition() {
+	return {
+		name: MOVE_PAGE_TOOL_NAME,
+		title: 'Move page on tldraw board',
+		description: `Move one of a board’s pages to a new position in its page list. To reorder several, move them one at a time, first to last. ${PAGE_EDIT_RESULT_NOTE}`,
+		inputSchema: {
+			type: 'object',
+			additionalProperties: false,
+			properties: {
+				boardId: { ...FILE_BOARD_ID_PROPERTY, description: 'The id of the board the page is on.' },
+				page: PAGE_EDIT_PROPERTY,
+				position: {
+					type: 'integer',
+					minimum: 0,
+					description: 'The 0-based position the page ends up at; 0 is first.',
+				},
+			},
+			required: ['boardId', 'page', 'position'],
+		},
+		annotations: {
+			readOnlyHint: false,
+			idempotentHint: true,
 			openWorldHint: false,
 			destructiveHint: false,
 		},

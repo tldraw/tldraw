@@ -100,7 +100,7 @@ it('Gets the bounding box at the correct size', async () => {
 	expect(svg!.height).toBe(expanded.height)
 })
 
-it('Matches a snapshot', async () => {
+it('exports the selected shapes as SVG markup', async () => {
 	const svg = parseSvg(await editor.getSvgString(editor.getSelectedShapeIds()))
 
 	const elm = document.createElement('wrapper')

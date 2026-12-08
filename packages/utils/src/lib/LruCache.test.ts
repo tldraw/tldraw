@@ -76,8 +76,7 @@ describe('LruCache', () => {
 
 		// Update 'a' — promotes it, 'b' becomes oldest
 		cache.set('a', 10)
-		expect(cache.get('a')).toBe(10)
-
+		// Reading 'a' here would promote it and hide a broken set().
 		cache.set('c', 3) // should evict 'b'
 		expect(cache.get('b')).toBeUndefined()
 		expect(cache.get('a')).toBe(10)

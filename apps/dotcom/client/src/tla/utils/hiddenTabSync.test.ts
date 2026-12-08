@@ -135,6 +135,14 @@ describe('createFlushChanges, with no animation frames', () => {
 
 	it('applies changes from the server before sending', async () => {
 		const serverPage = makePage('Server page')
+		const localPage = makePage('Local edit')
+		store.put([localPage])
+		const send = socket.sendMessage.bind(socket)
+		let pageAtSend: TLRecord | undefined
+		vi.spyOn(socket, 'sendMessage').mockImplementation((msg) => {
+			if (msg.type === 'push') pageAtSend = store.get(serverPage.id)
+			send(msg)
+		})
 		socket.receive({
 			type: 'data',
 			data: [
@@ -147,9 +155,13 @@ describe('createFlushChanges, with no animation frames', () => {
 		})
 		expect(store.has(serverPage.id)).toBe(false)
 
-		expect(await flushChanges()).toBe(true)
+		const flushed = flushChanges()
+		expect(pageAtSend).toEqual(serverPage)
+		const [push] = socket.pushes()
+		expect(push.diff).toEqual({ [localPage.id]: [RecordOpType.Put, localPage] })
+		confirm(push.clientClock)
+		expect(await flushed).toBe(true)
 		expect(store.get(serverPage.id)).toEqual(serverPage)
-		expect(socket.pushes()).toHaveLength(0)
 	})
 
 	it('resolves false when the server discards the changes', async () => {

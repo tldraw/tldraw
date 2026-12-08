@@ -59,6 +59,11 @@ describe('diffSets (SU)', () => {
 		})
 
 		// structurally equal but distinct objects are different members
-		expect(diffSets(new Set([{ id: 1 }]), new Set([{ id: 1 }]))).toBeDefined()
+		const copy = { ...obj1 }
+		const result = diffSets(new Set([obj1]), new Set([copy]))
+		expect(result?.added).toEqual(new Set([copy]))
+		expect(result?.removed).toEqual(new Set([obj1]))
+		expect(result?.added?.has(obj1)).toBe(false)
+		expect(result?.removed?.has(copy)).toBe(false)
 	})
 })

@@ -7,23 +7,18 @@ describe('iteratable', () => {
 		expect(x).toBeCloseTo(1)
 		expect(y).toBeCloseTo(2)
 	})
-})
 
-describe('Vec.Clamp', () => {
-	it('Clamps a vector between a range.', () => {
-		expect(Vec.Clamp(new Vec(9, 5), 7, 10)).toMatchObject(new Vec(9, 7))
+	it('clamps both axes and preserves in-range values', () => {
+		expect(Vec.Clamp(new Vec(12, 5), 7, 10)).toMatchObject(new Vec(10, 7))
+		expect(Vec.Clamp(new Vec(9, 15), 7, 10)).toMatchObject(new Vec(9, 10))
 		expect(Vec.Clamp(new Vec(-9, 5), 0, 10)).toMatchObject(new Vec(0, 5))
 	})
 })
 
 describe('Vec.Clamp', () => {
-	it('Clamps a vector between a range.', () => {
-		expect(Vec.Clamp(new Vec(9, 5), 7, 10)).toMatchObject(new Vec(9, 7))
-		expect(Vec.Clamp(new Vec(-9, 5), 0, 10)).toMatchObject(new Vec(0, 5))
-	})
-	it('Clamps a vector between a range.', () => {
-		expect(Vec.Clamp(new Vec(9, 5), 10)).toMatchObject(new Vec(10, 10))
-		expect(Vec.Clamp(new Vec(-9, 5), 10)).toMatchObject(new Vec(10, 10))
+	it('applies only a lower bound when the maximum is omitted', () => {
+		expect(Vec.Clamp(new Vec(19, 5), 10)).toMatchObject(new Vec(19, 10))
+		expect(Vec.Clamp(new Vec(-9, 15), 10)).toMatchObject(new Vec(10, 15))
 	})
 })
 
@@ -64,7 +59,7 @@ describe('Vec.SubScalar', () => {
 
 describe('Vec.Mul', () => {
 	it('Get a vector multiplied by a scalar.', () => {
-		expect(Vec.Mul(new Vec(9, 9), 3)).toMatchObject(new Vec(27, 27))
+		expect(Vec.Mul(new Vec(9, -6), 3)).toMatchObject(new Vec(27, -18))
 		expect(Vec.Mul(new Vec(10, 10), 2)).toMatchObject(new Vec(20, 20))
 	})
 })
@@ -78,7 +73,7 @@ describe('Vec.DivV', () => {
 
 describe('Vec.Div', () => {
 	it('Get a vector divided by a scalar.', () => {
-		expect(Vec.Div(new Vec(9, 9), 3)).toMatchObject(new Vec(3, 3))
+		expect(Vec.Div(new Vec(9, -6), 3)).toMatchObject(new Vec(3, -2))
 		expect(Vec.Div(new Vec(10, 10), 2)).toMatchObject(new Vec(5, 5))
 	})
 })
@@ -92,6 +87,7 @@ describe('Vec.DivV', () => {
 
 describe('Vec.Per', () => {
 	it('Gets the perpendicular rotation of a vector.', () => {
+		expect(Vec.Per(new Vec(2, 3))).toEqual(new Vec(3, -2))
 		expect(Vec.Per(new Vec(1, -1))).toMatchObject(new Vec(-1, -1))
 		expect(Vec.Per(new Vec(-1, 1))).toMatchObject(new Vec(1, 1))
 	})
@@ -99,6 +95,7 @@ describe('Vec.Per', () => {
 
 describe('Vec.Dpr', () => {
 	it('Gets the dot product of two vectors.', () => {
+		expect(Vec.Dpr(new Vec(2, 3), new Vec(4, 5))).toBe(23)
 		expect(Vec.Dpr(new Vec(1, 0), new Vec(1, 0))).toEqual(1)
 		expect(Vec.Dpr(new Vec(1, 0), new Vec(0, 0))).toEqual(0)
 		expect(Vec.Dpr(new Vec(1, 0), new Vec(-1, 0))).toEqual(-1)
@@ -115,6 +112,7 @@ describe('Vec.Cpr', () => {
 
 describe('Vec.Len2', () => {
 	it('Gets the length of a vector squared.', () => {
+		expect(Vec.Len2(new Vec(3, 4))).toBe(25)
 		expect(Vec.Len2(new Vec(0, 0))).toEqual(0)
 		expect(Vec.Len2(new Vec(0, 1))).toEqual(1)
 		expect(Vec.Len2(new Vec(1, 1))).toEqual(2)
@@ -160,6 +158,7 @@ describe('Vec.Tan', () => {
 
 describe('Vec.Dist2', () => {
 	it('Finds the squared distance between two points.', () => {
+		expect(Vec.Dist2(new Vec(7, 2), new Vec(10, 6))).toBe(25)
 		expect(Vec.Dist2(new Vec(0, 0), new Vec(0, 10))).toEqual(100)
 		expect(Vec.Dist2(new Vec(0, 0), new Vec(10, 10))).toEqual(200)
 	})
@@ -167,6 +166,7 @@ describe('Vec.Dist2', () => {
 
 describe('Vec.Dist', () => {
 	it('Finds the distance between two points.', () => {
+		expect(Vec.Dist(new Vec(7, 2), new Vec(10, 6))).toBe(5)
 		expect(Vec.Dist(new Vec(0, 0), new Vec(0, 10))).toEqual(10)
 		expect(Vec.Dist(new Vec(0, 0), new Vec(10, 10))).toEqual(14.142135623730951)
 	})
@@ -187,6 +187,7 @@ describe('Vec.Dist', () => {
 
 describe('Vec.Angle', () => {
 	it('Finds the angle in radians between two points.', () => {
+		expect(Vec.Angle(new Vec(7, 2), new Vec(7, -3))).toBe(-Math.PI / 2)
 		expect(Vec.Angle(new Vec(0, 0), new Vec(10, 10))).toEqual(Math.PI / 4)
 		expect(Vec.Angle(new Vec(0, 0), new Vec(10, 0))).toEqual(0)
 		expect(Vec.Angle(new Vec(0, 0), new Vec(0, 10))).toEqual(Math.PI / 2)
@@ -203,23 +204,24 @@ describe('Vec.Med', () => {
 })
 
 describe('Vec.Rot', () => {
-	it('Rotates a vector by a rotation in radians.', () => {
-		const { x, y } = Vec.Rot(new Vec(1, 0), Math.PI / 4)
-		expect(x).toBeCloseTo(0.7, 1)
-		expect(y).toBeCloseTo(0.7, 1)
+	it('rotates an asymmetric vector by a quarter turn', () => {
+		const { x, y } = Vec.Rot(new Vec(2, 3), Math.PI / 2)
+		expect(x).toBeCloseTo(-3, 10)
+		expect(y).toBeCloseTo(2, 10)
 	})
 })
 
 describe('Vec.RotWith', () => {
-	it('Rotates a vector around a second vector by a rotation in radians.', () => {
-		expect(Vec.RotWith(new Vec(1, 0), new Vec(0, 0), Math.PI / 4)).toMatchObject(
-			new Vec(0.7071067811865476, 0.7071067811865475)
-		)
+	it('rotates around a nonzero pivot', () => {
+		const { x, y } = Vec.RotWith(new Vec(3, 2), new Vec(2, 2), Math.PI / 2)
+		expect(x).toBeCloseTo(2, 10)
+		expect(y).toBeCloseTo(3, 10)
 	})
 })
 
 describe('Vec.Equals', () => {
 	it('Gets whether two vectors are identical.', () => {
+		expect(Vec.Equals(new Vec(2, 2), new Vec(1, 2))).toBe(false)
 		expect(Vec.Equals(new Vec(1, 2), new Vec(1, 2))).toEqual(true)
 		expect(Vec.Equals(new Vec(1, 2), new Vec(1, 3))).toEqual(false)
 		expect(Vec.Equals(new Vec(-0, 2), new Vec(0, 2))).toEqual(true)
@@ -228,6 +230,7 @@ describe('Vec.Equals', () => {
 
 describe('Vec.Int', () => {
 	it('Interpolate from A to B', () => {
+		expect(Vec.Lrp(new Vec(2, 7), new Vec(10, 3), 0.25)).toEqual(new Vec(4, 6))
 		expect(Vec.Lrp(new Vec(0, 0), new Vec(10, 10), 0.5)).toMatchObject(new Vec(5, 5))
 		expect(Vec.Lrp(new Vec(0, 0), new Vec(10, 10), 2)).toMatchObject(new Vec(20, 20))
 	})
@@ -252,7 +255,7 @@ describe('Vec.IsClockwise', () => {
 })
 
 describe('Vec.ToFixed', () => {
-	it('Rounds a vector to the a given precision.', () => {
+	it('rounds both coordinates to two decimal places by default', () => {
 		expect(Vec.ToFixed(new Vec(1.2345, 5.678))).toMatchObject(new Vec(1.23, 5.68))
 	})
 })
@@ -264,7 +267,7 @@ describe('Vec.Snap', () => {
 })
 
 describe('Vec.NearestPointOnLineThroughPoint', () => {
-	it('Gets the distance from a point to a line that passes through a given point.', () => {
+	it('projects the point onto a line through the origin', () => {
 		expect(
 			Vec.NearestPointOnLineThroughPoint(new Vec(0, 0), new Vec(0, 1), new Vec(5, 5))
 		).toMatchObject(new Vec(0, 5))
@@ -272,13 +275,13 @@ describe('Vec.NearestPointOnLineThroughPoint', () => {
 })
 
 describe('Vec.DistanceToLineThroughPoint', () => {
-	it('Gets the distance from a point to a line that passes through a given point.', () => {
-		expect(Vec.DistanceToLineThroughPoint(new Vec(0, 0), new Vec(0, 1), new Vec(5, 5))).toEqual(5)
+	it('measures perpendicular distance along an infinite line', () => {
+		expect(Vec.DistanceToLineThroughPoint(new Vec(0, 0), new Vec(0, 1), new Vec(3, 14))).toBe(3)
 	})
 })
 
 describe('Vec.NearestPointOnLineSegment', () => {
-	it('Gets the distance from a point to a line segment.', () => {
+	it('finds the closest point on a vertical segment', () => {
 		expect(
 			Vec.NearestPointOnLineSegment(new Vec(0, 0), new Vec(0, 10), new Vec(5, 5))
 		).toMatchObject(new Vec(0, 5))
@@ -286,14 +289,15 @@ describe('Vec.NearestPointOnLineSegment', () => {
 })
 
 describe('Vec.DistanceToLineSegment', () => {
-	it('Gets the distance from a point to a line segment.', () => {
-		expect(Vec.DistanceToLineSegment(new Vec(0, 0), new Vec(0, 10), new Vec(5, 5))).toEqual(5)
+	it('measures to the nearest endpoint beyond the segment', () => {
+		expect(Vec.DistanceToLineSegment(new Vec(0, 0), new Vec(0, 10), new Vec(3, 7))).toBe(3)
+		expect(Vec.DistanceToLineSegment(new Vec(0, 0), new Vec(0, 10), new Vec(3, 14))).toBe(5)
 	})
 })
 
 describe('Vec.Nudge', () => {
-	it('Pushes a point towards another point by a given distance.', () => {
-		expect(Vec.Nudge(new Vec(0, 0), new Vec(0, 10), 5)).toMatchObject(new Vec(0, 5))
+	it('nudges a nonzero point by the supplied distance', () => {
+		expect(Vec.Nudge(new Vec(3, 2), new Vec(3, 12), 3)).toMatchObject(new Vec(3, 5))
 	})
 })
 
@@ -356,7 +360,7 @@ describe('Vec.ToAngle', () => {
 })
 
 describe('Vec.Max', () => {
-	it('Gets the minimum of the given vectors', () => {
+	it('gets the component-wise maximum in either order', () => {
 		expect(Vec.Max(new Vec(4, 1), new Vec(3, 2))).toMatchObject(new Vec(4, 2))
 		expect(Vec.Max(new Vec(3, 2), new Vec(4, 1))).toMatchObject(new Vec(4, 2))
 	})
@@ -371,8 +375,9 @@ describe('Vec.Min', () => {
 
 describe('Vec.snapToGrid', () => {
 	it('snaps to the nearest given increment, mutating the original vector and returning it', () => {
-		expect(new Vec(25, 29).snapToGrid(8)).toMatchObject(new Vec(24, 32))
-		expect(new Vec(25, 29).snapToGrid(8)).toMatchObject(new Vec(24, 32))
+		const input = new Vec(25, 29)
+		expect(input.snapToGrid(8)).toBe(input)
+		expect(input).toMatchObject(new Vec(24, 32))
 		expect(new Vec(25, 29).snapToGrid(3)).toMatchObject(new Vec(24, 30))
 		expect(new Vec(25, 29).snapToGrid(10)).toMatchObject(new Vec(30, 30))
 		expect(new Vec(12, 49).snapToGrid(10)).toMatchObject(new Vec(10, 50))
@@ -387,8 +392,8 @@ describe('Vec.snapToGrid', () => {
 
 describe('Vec.Average', () => {
 	it('correctly calculates the average of an array of vectors', () => {
-		const vecs = [new Vec(2, 4), new Vec(8, 16)]
-		expect(Vec.Average(vecs)).toMatchObject(new Vec(5, 10))
+		const vecs = [new Vec(2, 4), new Vec(8, 16), new Vec(-1, 1)]
+		expect(Vec.Average(vecs)).toMatchObject(new Vec(3, 7))
 	})
 
 	it('returns a (0,0) vector when passing any empty array', () => {

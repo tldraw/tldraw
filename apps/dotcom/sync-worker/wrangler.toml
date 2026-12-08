@@ -158,17 +158,17 @@ MCP_SERVER_URL = "https://staging.tldraw.com/api/app/mcp"
 MCP_HOST_ORIGIN = "https://staging-mcp.tldraw.com"
 MCP_SEARCH_NAME_MATCHING_ENABLED = "true"
 
-# One static-assets worker serves every MCP host and must exist before this worker deploys.
+# The MCP host's landing page (mcpHostRouter in worker.ts serves it on staging-mcp.tldraw.com). One
+# worker serves every environment's host, and it must exist before this one deploys.
 [[env.staging.services]]
 binding = "MCP_WEB"
 service = "mcp-web"
 
 # The headless-editor worker, measured against the open tab in shadow mode (see headlessShadow.ts).
-# Deployed separately, so it must already exist before this one deploys.
-# Staging only: there is no dev or production headless worker, and binding a service that does not
-# exist fails the deploy — so dev, production and previews leave HEADLESS_WORKER unbound (inert), and
-# the `headless_shadow` flag is hidden from their admin panels. Whether the shadow runs is that flag,
-# set to 100% on staging.
+# Deployed separately, from tldraw/tldraw-headless, so it must already exist before this one deploys.
+# Staging and production only: there is no dev headless worker, and binding a service that does not
+# exist fails the deploy — so dev and previews leave HEADLESS_WORKER unbound (inert), and the
+# `headless_shadow` flag is hidden from their admin panels. Whether the shadow runs is that flag.
 [[env.staging.services]]
 binding = "HEADLESS_WORKER"
 service = "staging-tldraw-headless-worker"
@@ -179,7 +179,7 @@ name = "tldraw-multiplayer"
 workers_dev = false
 
 [env.production.vars]
-HEALTH_CHECK_DB_SIZE_THRESHOLD_GB = "10"
+HEALTH_CHECK_DB_SIZE_THRESHOLD_GB = "15"
 HEALTH_CHECK_CHANGELOG_SIZE_THRESHOLD_MB = "1024"
 HEALTH_CHECK_WAL_SIZE_THRESHOLD_MB = "2048"
 MCP_SCREENSHOT_RENDER_ORIGIN = "https://www.tldraw.com"
@@ -191,10 +191,16 @@ MCP_HOST_ORIGIN = "https://mcp.tldraw.com"
 # query and ignore it. Unset reads as on, which is what previews and local dev get.
 MCP_SEARCH_NAME_MATCHING_ENABLED = "false"
 
-# Production uses the same MCP assets as staging.
+# The MCP host's landing page on mcp.tldraw.com. The same worker as staging's binding above.
 [[env.production.services]]
 binding = "MCP_WEB"
 service = "mcp-web"
+
+# The headless-editor worker, as on staging. Keep it bound on the render worker too: this binding
+# stands in for that one when a thumbnail is sampled.
+[[env.production.services]]
+binding = "HEADLESS_WORKER"
+service = "tldraw-headless-worker"
 
 #################### Routing ####################
 # no custom routes for previews and development
@@ -564,10 +570,8 @@ binding = "READONLY_SLUG_TO_SLUG"
 id = "96be6637b281412ab35b2544539d78e8"
 
 #################### Feature flags KV store ####################
-# Dev and preview SHARE a namespace; staging and production each have their own.
-# Newly load-bearing: mcp_server_access is what decides who may drive the MCP server, so enabling the
-# flag locally enables it on every preview deploy at once. Give preview its own namespace before
-# anything here gates something that matters on a preview URL.
+# Dev and preview SHARE a namespace; staging and production each have their own. Give preview its
+# own namespace before anything here gates something that matters on a preview URL.
 [[env.dev.kv_namespaces]]
 binding = "FEATURE_FLAGS"
 id = "81a6f84741754ac4a9171f575f2aeece"
@@ -755,6 +759,32 @@ name = "MCP_SERVER_FEEDBACK_RATE_LIMITER"
 type = "ratelimit"
 namespace_id = "1036"
 simple = { limit = 5, period = 60 }
+
+# MCP server per-account `read_page_comments` guard. Bounds clients polling a board for comments — see
+# MCP_COMMENTS_PER_USER_RATE_LIMIT in config.ts before changing this.
+[[env.dev.unsafe.bindings]]
+name = "MCP_SERVER_COMMENTS_RATE_LIMITER"
+type = "ratelimit"
+namespace_id = "1037"
+simple = { limit = 20, period = 60 }
+
+[[env.preview.unsafe.bindings]]
+name = "MCP_SERVER_COMMENTS_RATE_LIMITER"
+type = "ratelimit"
+namespace_id = "1038"
+simple = { limit = 20, period = 60 }
+
+[[env.staging.unsafe.bindings]]
+name = "MCP_SERVER_COMMENTS_RATE_LIMITER"
+type = "ratelimit"
+namespace_id = "1039"
+simple = { limit = 20, period = 60 }
+
+[[env.production.unsafe.bindings]]
+name = "MCP_SERVER_COMMENTS_RATE_LIMITER"
+type = "ratelimit"
+namespace_id = "1040"
+simple = { limit = 20, period = 60 }
 
 #################### Queues ####################
 [[env.dev.queues.producers]]

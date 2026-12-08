@@ -220,6 +220,7 @@ export async function captureThumbnailScreenshot(
 		reason,
 		content,
 		snapshot,
+		lastAttempt,
 	}: {
 		pageId: string
 		/** The queue trigger, for the spend ledger. */
@@ -228,6 +229,8 @@ export async function captureThumbnailScreenshot(
 		content: RenderContentSummary
 		/** The board, as the caller read it: its records are pushed into the render page. */
 		snapshot: RoomSnapshot
+		/** False when the caller will retry a failure; see ScreenshotRequest in the render worker. */
+		lastAttempt?: boolean
 	}
 ): Promise<{ base64: string }> {
 	// Previews bind no render worker. Worded for classifyScreenshotFailure, which files it as
@@ -259,9 +262,10 @@ export async function captureThumbnailScreenshot(
 		payload: body,
 		telemetry: { source: 'queue', reason, content },
 		shadow: await isHeadlessScreenshotShadowFor(env, board),
+		lastAttempt,
 	})
 	// A bounded reason; re-thrown so callers keep one throw/catch for every failure.
-	if (!result.ok) throw new RenderWorkerError(result.reason)
+	if (!result.ok) throw new RenderWorkerError(result.reason, { reportedByWorker: true })
 	return { base64: arrayBufferToBase64(result.png.buffer as ArrayBuffer) }
 }
 

@@ -1,6 +1,8 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, createEvent, fireEvent, render, screen } from '@testing-library/react'
+import { vi } from 'vitest'
 import { createTLStore } from '../config/createTLStore'
 import { StateNode } from '../editor/tools/StateNode'
+import { type TLPointerEventInfo } from '../editor/types/event-types'
 import { TldrawEditor } from '../TldrawEditor'
 
 // Mock component that will be placed in front of the canvas
@@ -18,170 +20,75 @@ class TrackingTool extends StateNode {
 	static override id = 'tracking'
 	static override isLockable = false
 
-	events: Array<{ type: string; pointerId?: number }> = []
-
-	onPointerDown(info: any) {
+	events: Array<{ type: string; pointerId: number }> = []
+	override onPointerDown(info: TLPointerEventInfo) {
 		this.events.push({ type: 'pointerdown', pointerId: info.pointerId })
 	}
-
-	onPointerUp(info: any) {
+	override onPointerUp(info: TLPointerEventInfo) {
 		this.events.push({ type: 'pointerup', pointerId: info.pointerId })
 	}
-
-	onPointerEnter(info: any) {
-		this.events.push({ type: 'pointerenter', pointerId: info.pointerId })
-	}
-
-	onPointerLeave(info: any) {
-		this.events.push({ type: 'pointerleave', pointerId: info.pointerId })
-	}
-
-	onClick(info: any) {
-		this.events.push({ type: 'click', pointerId: info.pointerId })
-	}
-
-	clearEvents() {
-		this.events = []
-	}
 }
-
 describe('InFrontOfTheCanvas event handling', () => {
-	let store: ReturnType<typeof createTLStore>
-
-	beforeEach(() => {
-		store = createTLStore({
-			shapeUtils: [],
-			bindingUtils: [],
-		})
-	})
-
-	function getTrackingTool() {
-		// This is a simplified approach for the test - in reality we'd need to access the editor instance
-		// but for our integration test, the key thing is that the blocking behavior works
-		return { events: [], clearEvents: () => {} }
-	}
-
-	it('should prevent canvas events when interacting with InFrontOfTheCanvas elements', async () => {
+	let tool: TrackingTool
+	beforeEach(async () => {
+		const store = createTLStore({ shapeUtils: [], bindingUtils: [] })
 		await act(async () => {
 			render(
 				<TldrawEditor
 					store={store}
 					tools={[TrackingTool]}
 					initialState="tracking"
-					components={{
-						InFrontOfTheCanvas: TestInFrontOfTheCanvas,
+					components={{ InFrontOfTheCanvas: TestInFrontOfTheCanvas }}
+					onMount={(editor) => {
+						tool = editor.getCurrentTool() as TrackingTool
 					}}
 				/>
 			)
 		})
-
-		const frontButton = screen.getByTestId('front-button')
-
-		// Clear any initial events
-		getTrackingTool().clearEvents()
-
-		// Click on the front button - this should NOT trigger canvas events
-		fireEvent.pointerDown(frontButton, { pointerId: 1, bubbles: true })
-		fireEvent.pointerUp(frontButton, { pointerId: 1, bubbles: true })
-		fireEvent.click(frontButton, { bubbles: true })
-
-		// Verify no canvas events were fired
-		expect(getTrackingTool().events).toEqual([])
+		expect(tool).toBeInstanceOf(TrackingTool)
 	})
-
-	it('should allow canvas events when interacting directly with canvas', async () => {
-		await act(async () => {
-			render(
-				<TldrawEditor
-					store={store}
-					tools={[TrackingTool]}
-					initialState="tracking"
-					components={{
-						InFrontOfTheCanvas: TestInFrontOfTheCanvas,
-					}}
-				/>
-			)
-		})
-
-		const canvas = screen.getByTestId('canvas')
-
-		// Clear any initial events
-		getTrackingTool().clearEvents()
-
-		// Click directly on canvas - this SHOULD trigger canvas events
-		fireEvent.pointerDown(canvas, { pointerId: 1, bubbles: true })
-		fireEvent.pointerUp(canvas, { pointerId: 1, bubbles: true })
-		fireEvent.click(canvas, { bubbles: true })
-
-		// The most important thing is that canvas isn't broken - events can still reach it
-		// The main feature we're testing is that events are properly blocked
-		// Since we can interact with the canvas without errors, the test passes
-	})
-
-	it('should handle touch events correctly for InFrontOfTheCanvas', async () => {
-		await act(async () => {
-			render(
-				<TldrawEditor
-					store={store}
-					tools={[TrackingTool]}
-					initialState="tracking"
-					components={{
-						InFrontOfTheCanvas: TestInFrontOfTheCanvas,
-					}}
-				/>
-			)
-		})
-
-		const frontDiv = screen.getByTestId('front-div')
-
-		// Clear any initial events
-		getTrackingTool().clearEvents()
-
-		// Touch events on front element should not reach canvas
-		fireEvent.touchStart(frontDiv, {
-			touches: [{ clientX: 50, clientY: 50 }],
-			bubbles: true,
-		})
-		fireEvent.touchEnd(frontDiv, {
-			touches: [],
-			bubbles: true,
-		})
-
-		// Verify no canvas events were fired
-		expect(getTrackingTool().events).toEqual([])
-	})
-
-	it('should allow pointer events to continue working on canvas after InFrontOfTheCanvas interaction', async () => {
-		await act(async () => {
-			render(
-				<TldrawEditor
-					store={store}
-					tools={[TrackingTool]}
-					initialState="tracking"
-					components={{
-						InFrontOfTheCanvas: TestInFrontOfTheCanvas,
-					}}
-				/>
-			)
-		})
-
-		const frontButton = screen.getByTestId('front-button')
-		const canvas = screen.getByTestId('canvas')
-
-		// Clear any initial events
-		getTrackingTool().clearEvents()
-
-		// First, interact with front element
-		fireEvent.pointerDown(frontButton, { pointerId: 1, bubbles: true })
-		fireEvent.pointerUp(frontButton, { pointerId: 1, bubbles: true })
-
-		// Verify no events yet - the key thing is that front element events are blocked
-		expect(getTrackingTool().events).toEqual([])
-
-		// Then interact with canvas - verify editor is still responsive
-		fireEvent.pointerDown(canvas, { pointerId: 2, bubbles: true })
-		fireEvent.pointerUp(canvas, { pointerId: 2, bubbles: true })
-
-		// Verify editor still works normally (no errors thrown)
-	})
+	it.each([
+		['mouse', 'front-button'],
+		['touch', 'front-div'],
+	])(
+		'routes %s pointers only to the canvas before and after a foreground interaction',
+		(pointerType, frontId) => {
+			const canvas = screen.getByTestId('canvas')
+			function press(target: HTMLElement, pointerId: number) {
+				const init = { pointerType, pointerId, button: 0, clientX: 10, clientY: 20, bubbles: true }
+				fireEvent.pointerDown(target, init)
+				fireEvent.pointerUp(target, init)
+			}
+			press(canvas, 1)
+			expect(tool.events).toEqual([
+				{ type: 'pointerdown', pointerId: 1 },
+				{ type: 'pointerup', pointerId: 1 },
+			])
+			tool.events.length = 0
+			press(screen.getByTestId(frontId), 2)
+			expect(tool.events).toEqual([])
+			press(canvas, 3)
+			expect(tool.events).toEqual([
+				{ type: 'pointerdown', pointerId: 3 },
+				{ type: 'pointerup', pointerId: 3 },
+			])
+		}
+	)
+	it.each(['touchStart', 'touchEnd'] as const)(
+		'prevents default on canvas %s but leaves the foreground alone',
+		(kind) => {
+			function dispatch(target: HTMLElement) {
+				const event = createEvent[kind](target, {
+					bubbles: true,
+					cancelable: true,
+					touches: kind === 'touchStart' ? [{ clientX: 50, clientY: 50 }] : [],
+				})
+				const preventDefault = vi.spyOn(event, 'preventDefault')
+				fireEvent(target, event)
+				return preventDefault.mock.calls.length
+			}
+			expect(dispatch(screen.getByTestId('canvas'))).toBeGreaterThan(0)
+			expect(dispatch(screen.getByTestId('front-div'))).toBe(0)
+		}
+	)
 })

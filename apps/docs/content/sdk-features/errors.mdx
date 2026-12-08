@@ -19,21 +19,19 @@ accuracy: 9
 notes: Add API reference links. Add context about common error sources.
 ---
 
-The editor uses multiple layers of React error boundaries to isolate failures. When a shape throws during render, only that shape shows a fallback. The rest of the editor keeps working. This matters because custom shapes are a common extension point, and third-party code should not crash the whole editor.
+If a shape's React component throws during rendering, tldraw shows a fallback in its place and keeps the rest of the canvas interactive. Errors outside the shape's render boundary, such as a failure in a tool, can still affect the whole editor.
 
 ## Error boundary layers
 
-Error boundaries exist at two levels.
+Each shape component and its optional background component have separate React error boundaries.
 
-At the application level, a boundary wraps the entire editor. If something throws here, the editor shows a full-screen error with options to refresh or reset local data. This is the last resort. There are actually two of these: an outer one that catches errors before the [Editor](?) exists, and an inner one that has access to the editor, so it can annotate the error and still try to render your document behind the error screen.
-
-At the shape level, each shape's component (and its background component, if it has one) renders inside its own boundary. A broken shape shows a fallback, but the user can still interact with everything else. ShapeUtil code is the most likely place for bugs, especially in custom shapes.
+Two more boundaries wrap the editor. The outer one catches errors during setup, before the [Editor](?) exists. The inner one uses the editor to attach debugging information to the error. Both pass only `error` to the fallback.
 
 ## Default fallbacks
 
 Each boundary level has a default fallback component.
 
-[DefaultErrorFallback](?) shows a modal with the error message and stack trace. It tries to render the canvas behind the modal so users can see their work is probably still there. The modal offers buttons to copy the error, refresh the page, or reset local data.
+[DefaultErrorFallback](?) shows a modal with options to refresh the page or reset local data. In production, click **Show details** to see and copy the error message and stack trace. If you render the fallback yourself and pass an `editor` prop, it also tries to show the canvas behind the modal.
 
 The default shape fallback renders a div with the class `tl-shape-error-boundary`, which the default CSS styles as a muted box labeled "Error" in the shape's place. Override this class if you want broken shapes to look different.
 
@@ -44,7 +42,7 @@ Replace either fallback through the `ErrorFallback` and `ShapeErrorFallback` key
 ```tsx
 import { Tldraw, TLErrorFallbackComponent, TLShapeErrorFallbackComponent } from 'tldraw'
 
-const MyErrorFallback: TLErrorFallbackComponent = ({ error, editor }) => {
+const MyErrorFallback: TLErrorFallbackComponent = ({ error }) => {
 	return (
 		<div className="my-error-screen">
 			<h1>Oops!</h1>
@@ -66,16 +64,18 @@ const MyShapeErrorFallback: TLShapeErrorFallbackComponent = ({ error }) => {
 />
 ```
 
-Passing `null` for a fallback (with a cast, since the props are typed as components) disables the error boundary at that level. Errors propagate to the parent boundary instead.
+If you intentionally pass `null` for a fallback, errors propagate to the next boundary. The component types don't accept `null`, so this requires a cast.
 
 ## Crash handling
 
-When an error is thrown inside a store transaction (anything wrapped in [Editor#run](?), which includes most editor methods), the history manager catches it, annotates it, and puts the editor into a crashed state. Listen for this with the `crash` event:
+If an error escapes [Editor#run](?), the history manager annotates it, puts the editor into a crashed state, and rethrows the error. Listen for the `crash` event to report it.
 
 ```tsx
 editor.on('crash', ({ error }) => {
-	console.error('Editor crashed:', error)
-	// Report to error tracking service
+	console.error('Editor crashed', error, {
+		tool: editor.getCurrentToolId(),
+		selectedShapeIds: editor.getSelectedShapeIds(),
+	})
 })
 ```
 
@@ -83,30 +83,7 @@ When crashed, the editor stops processing new events to prevent further damage a
 
 ## Error annotations
 
-The SDK attaches debugging metadata to errors it catches, and you can add your own with `annotateError` from `@tldraw/utils`. Use `getErrorAnnotations` to read the tags and extras back, which is useful for error tracking services like Sentry:
-
-```tsx
-import { getErrorAnnotations, TLErrorFallbackComponent } from 'tldraw'
-
-const MyErrorFallback: TLErrorFallbackComponent = ({ error }) => {
-	const annotations = error instanceof Error ? getErrorAnnotations(error) : null
-
-	// Send to error tracking
-	if (annotations) {
-		Sentry.setTags(annotations.tags)
-		Sentry.setExtras(annotations.extras)
-	}
-
-	return (
-		<div>
-			<h1>Something went wrong</h1>
-			<pre>{JSON.stringify(annotations, null, 2)}</pre>
-		</div>
-	)
-}
-```
-
-Annotations include `tags` (key-value pairs for categorization) and `extras` (additional context data). `getErrorAnnotations` is currently marked internal, so its signature may change between versions.
+tldraw attaches debugging information to errors it catches. The annotation helpers are internal. To include the current tool or selection in a crash report, read them from the editor in your `crash` listener.
 
 ## ErrorBoundary component
 
@@ -128,7 +105,7 @@ function MyComponent() {
 }
 ```
 
-The `fallback` prop accepts a [TLErrorFallbackComponent](?), which receives `{ error: unknown; editor?: Editor }`. `ErrorBoundary` itself only passes `error`; `editor` is provided by the editor's inner application-level boundary. The `onError` callback fires when an error is caught, before the fallback renders.
+The `fallback` prop accepts a [TLErrorFallbackComponent](?), which receives `{ error: unknown; editor?: Editor }`. `ErrorBoundary` only passes `error`. To provide `editor` as well, wrap your fallback in a component that passes it explicitly. Use the `onError` callback for side effects such as reporting the error. React calls it in `componentDidCatch` after rendering the fallback.
 
 ## API reference
 
@@ -138,11 +115,9 @@ The `fallback` prop accepts a [TLErrorFallbackComponent](?), which receives `{ e
 | [DefaultErrorFallback](?)          | Default application-level error screen                                         |
 | [TLErrorFallbackComponent](?)      | `ComponentType<{ error: unknown; editor?: Editor }>`, used for `ErrorFallback` |
 | [TLShapeErrorFallbackComponent](?) | `ComponentType<{ error: any }>`, used for `ShapeErrorFallback`                 |
-| `annotateError`                    | Attach tags and extras to an error                                             |
-| `getErrorAnnotations(error)`       | Read tags and extras from an error; marked internal                            |
 | `crash` event                      | Emitted with `{ error: unknown }` when the editor enters the crashed state     |
 
 ## Related examples
 
 - [Error boundary](/examples/ui/error-boundary): customize `ShapeErrorFallback` to display a custom message when shapes throw errors.
-- [Custom error capture](/examples/ui/custom-error-capture): override `ErrorFallback` to create a custom error screen with annotations for debugging.
+- [Custom error capture](/examples/ui/custom-error-capture): override `ErrorFallback` to create a custom error screen. This example also uses tldraw's internal annotation helpers, which the public TypeScript declarations omit.

@@ -13,7 +13,7 @@ status: published
 date: 5/6/2026
 ---
 
-The frame shape is a container with a labeled header that holds other shapes. Children of a frame are clipped to its bounds, follow the frame when it moves, and export together as a single image. Frames are useful for laying out artboards, screen mockups, slides, and any visual region that should travel as one unit. See [FrameShapeUtil](?) and [TLFrameShape](?).
+A frame is a labeled container for shapes. Move or rotate a frame and its children follow. Export a frame on its own to leave out the heading, border, and usual padding. This makes frames useful for artboards, slides, and screen mockups. See [FrameShapeUtil](?) and [TLFrameShape](?).
 
 ```tsx
 editor.createShape({
@@ -33,7 +33,7 @@ editor.createShape({
 
 You can create a frame programmatically with [Editor#createShape](?), or interactively with the frame tool. The frame tool ships in the default toolbar; users can also press `F` to switch to it. The **Frame selection** action wraps the current selection in a new frame. `Cmd/Ctrl+Alt+G` runs the `toggle-frame` action: it frames the selection, or removes the frame if only frames are selected. Override `toggle-frame` to rebind it.
 
-When the user drags a frame around existing shapes, the frame tool reparents any sibling shapes that fall fully inside the frame's bounds. Locked shapes are skipped. This is what makes "draw a frame around the things I want to group" work as a single gesture.
+When the user draws a new frame around existing shapes, the frame tool reparents any sibling shapes that fall fully inside the frame's bounds. Locked shapes are skipped. This is what makes "draw a frame around the things I want to group" work as a single gesture.
 
 Children inside a frame use coordinates relative to the frame's origin. Moving the frame moves every descendant; rotating the frame rotates them too.
 
@@ -60,7 +60,7 @@ The [BaseFrameLikeShapeUtil](?) base class implements clipping via `getClipPath`
 
 ## Configuration options
 
-`FrameShapeUtil` exposes two configuration options:
+Use `FrameShapeUtil.configure()` to let users change frame colors or resize children with their frame.
 
 | Option           | Type      | Default | Description                                                                                             |
 | ---------------- | --------- | ------- | ------------------------------------------------------------------------------------------------------- |
@@ -118,7 +118,7 @@ The **Remove frame** and **Fit frame to content** actions in the main menu and t
 
 ## Exporting frames
 
-Frames are export bounds containers: [ShapeUtil#isExportBoundsContainer](?) returns `true`. When a frame contains all the other shapes in an export, the export pipeline skips the usual padding around the result and uses the frame's bounds exactly. The export still includes every descendant of the frame.
+Frames are export bounds containers: [ShapeUtil#isExportBoundsContainer](?) returns `true`. When a frame contains all the other shapes in an export, the export pipeline skips the usual padding around the result and uses the frame's bounds exactly. The export includes the frame's visible descendants. An unclipped child, such as an arrow extending past the frame's edge, can make the exported image larger than the frame.
 
 This suits mockup workflows where you need output at a specific aspect ratio: design the frame, drop content inside, export.
 

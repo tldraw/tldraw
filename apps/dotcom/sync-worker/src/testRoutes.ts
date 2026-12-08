@@ -57,6 +57,7 @@ export const testRoutes = createRouter<Environment>()
 						exportPadding: true,
 						exportFormat: 'png',
 						inputMode: null,
+						showTooltips: null,
 					} satisfies Omit<TlaUserPartial, 'id'>)
 					.where('id', '=', userId)
 					.execute()

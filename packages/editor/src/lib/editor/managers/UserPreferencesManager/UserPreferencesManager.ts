@@ -66,6 +66,7 @@ export class UserPreferencesManager {
 			enhancedA11yMode: this.getEnhancedA11yMode(),
 			inputMode: this.getInputMode(),
 			isZoomDirectionInverted: this.getIsZoomDirectionInverted(),
+			showTooltips: this.getShowTooltips(),
 		}
 	}
 
@@ -183,5 +184,9 @@ export class UserPreferencesManager {
 			this.user.userPreferences.get().isZoomDirectionInverted ??
 			defaultUserPreferences.isZoomDirectionInverted
 		)
+	}
+
+	@computed getShowTooltips() {
+		return this.user.userPreferences.get().showTooltips ?? defaultUserPreferences.showTooltips
 	}
 }

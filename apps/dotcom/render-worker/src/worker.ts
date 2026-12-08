@@ -15,7 +15,7 @@ import { Environment } from './types'
  */
 export class RenderWorker extends WorkerEntrypoint<Environment> implements RenderWorkerRpc {
 	async screenshot(request: ScreenshotRequest): Promise<ScreenshotResult> {
-		const { payload, telemetry, shadow } = request
+		const { payload, telemetry, shadow, lastAttempt } = request
 		let browser: BrowserRender
 		try {
 			const { buffer, durationMs } = await runRenderSession(this.env, {
@@ -28,7 +28,7 @@ export class RenderWorker extends WorkerEntrypoint<Environment> implements Rende
 			// The ledger write already happened at the choke point for a session that existed; here we
 			// report the detail (Browser Run status/body/budget) to our own Sentry and hand sync-worker the
 			// bounded reason for its request-level event.
-			this.reportRenderError(error)
+			if (lastAttempt !== false) this.reportRenderError(error)
 			browser = {
 				ok: false,
 				reason: classifyScreenshotFailure(error) as RenderFailureReason,

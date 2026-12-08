@@ -275,7 +275,7 @@ describe('When cloning...', () => {
 		expect(editor.getShape(newShape.id)).toBeUndefined() // And the new node should be gone!
 	})
 
-	it('clones multiple single shape and restores when stopping cloning', () => {
+	it('clones multiple shapes and restores originals when Alt is released', () => {
 		editor.select(ids.box1, ids.box2).pointerDown(50, 50, ids.box1).pointerMove(50, 40) // [0, -10]
 		expect(editor.getCurrentPageShapeIds().size).toBe(3)
 		editor.expectShapeToMatch({ id: ids.box1, x: 10, y: 0 }) // Translated A...
@@ -590,7 +590,7 @@ describe('snapping with single shapes', () => {
 		expect(getNumSnapPoints(editor.snaps.getIndicators()![0])).toBe(4)
 	})
 
-	it('shows all the horizonal lines + points where the bounding boxes align', () => {
+	it('shows three horizontal guides with two center points and four points on each edge', () => {
 		// x─────x────────────────────x─────x
 		// ┌─────┐                    ┌─────┐
 		// │  x──┼────────────────────┼──x  │
@@ -656,6 +656,10 @@ describe('snapping with single shapes', () => {
 
 		editor.pointerMove(5, 5, { ctrlKey: true })
 		expect(editor.snaps.getIndicators()!.length).toBe(0)
+		expect(editor.getShapePageBounds(ids.box2)).toMatchObject({ x: 0, y: 0 })
+		editor.updateShape({ id: ids.box1, type: 'geo', x: 1, y: 0 })
+		editor.pointerMove(6, 5, { ctrlKey: true })
+		expect(editor.snaps.getIndicators().length).toBeGreaterThan(0)
 	})
 
 	it('does not snap on the Y axis if the shift key is pressed', () => {
@@ -756,7 +760,7 @@ describe('snapping with multiple shapes', () => {
 		])
 	})
 
-	it("will not snap to inidivual shape's edges", () => {
+	it('ignores internal edges of a multi-shape selection when snapping', () => {
 		// 0      100    200    300
 		//               ┌──────┐      ┌──────┐
 		//               │  A   │      │  B   │
@@ -1099,6 +1103,32 @@ describe('Snap-between behavior', () => {
 		expect(pointLines[1].points).toHaveLength(6)
 	})
 
+	it.each(['horizontal', 'vertical'])('preserves the first equally close %s gap', (direction) => {
+		const horizontal = direction === 'horizontal'
+		const rect = (id: TLShapeId, x: number, y: number, height = 10) =>
+			horizontal ? box(id, x, y, 10, height) : box(id, y, x, height, 10)
+
+		// The two gaps have centers at 152 and 148. The one at 148 starts
+		// further along the perpendicular axis but comes first along the snap axis.
+		editor.createShapes([
+			rect(ids.box1, 80, 0),
+			rect(ids.box2, 214, 0),
+			rect(ids.line1, 40, 90),
+			rect(ids.boxD, 246, 90),
+			rect(ids.boxX, 400, 0, 100),
+		])
+
+		if (horizontal) {
+			editor.pointerDown(405, 50, ids.boxX).pointerMove(150, 50, { ctrlKey: true })
+		} else {
+			editor.pointerDown(50, 405, ids.boxX).pointerMove(50, 150, { ctrlKey: true })
+		}
+
+		expect(editor.getShape(ids.boxX)).toMatchObject(
+			horizontal ? { x: 143, y: 0 } : { x: 0, y: 143 }
+		)
+	})
+
 	it('shows both horizontal snap-betweens when their breadths only touch', () => {
 		// ┌───┐       ┌───┐
 		// │ A ├──┼──┤ B │  ┌───┐
@@ -1289,6 +1319,68 @@ describe('Snap-next-to behavior', () => {
 
 		// also check the outer edge snaps
 		expect(pointLines).toHaveLength(3)
+	})
+
+	it('stops an equal-spacing guide when the next shape only touches the shared range', () => {
+		editor.createShapes([
+			box(ids.boxX, 0, 50),
+			box(ids.box1, 50, 0, 10, 20),
+			box(ids.box2, 100, 0, 10, 20),
+			box(ids.line1, 150, 0),
+		])
+
+		editor.pointerDown(5, 55, ids.boxX).pointerMove(6, 15, { ctrlKey: true })
+
+		expect(editor.getShape(ids.boxX)).toMatchObject({ x: 0, y: 10 })
+		const { gapLines } = getGapAndPointLines(editor.snaps.getIndicators())
+		expect(gapLines).toHaveLength(1)
+		expect(gapLines[0].gaps.map((gap) => gap.startEdge[0].x)).toEqual([10, 60])
+	})
+
+	it('extends an equal-spacing guide through a horizontal line', () => {
+		editor.createShapes([
+			box(ids.boxX, 0, 50),
+			box(ids.box1, 50, 0),
+			{
+				id: ids.line1,
+				type: 'line',
+				x: 100,
+				y: 5,
+				props: {
+					points: {
+						a1: { id: 'a1', index: 'a1' as IndexKey, x: 0, y: 0 },
+						a2: { id: 'a2', index: 'a2' as IndexKey, x: 10, y: 0 },
+					},
+				},
+			},
+			box(ids.box2, 150, 0),
+		])
+
+		editor.pointerDown(5, 55, ids.boxX).pointerMove(6, 5, { ctrlKey: true })
+
+		const { gapLines } = getGapAndPointLines(editor.snaps.getIndicators())
+		expect(gapLines).toHaveLength(1)
+		expect(gapLines[0].gaps.map((gap) => gap.startEdge[0].x)).toEqual([10, 60, 110])
+	})
+
+	it('keeps gaps reachable by a wider path without repeating shared gaps', () => {
+		editor.createShapes([
+			box(ids.boxX, 0, 50, 10, 20),
+			box(ids.box1, 50, 0, 10, 20),
+			box(ids.box2, 100, 0, 10, 20),
+			box(ids.line1, 150, 0),
+			box(ids.boxD, 150, 0, 10, 20),
+			box(ids.boxE, 200, 0, 10, 20),
+			box(ids.boxF, 250, 0),
+			box(ids.boxG, 250, 10),
+		])
+
+		editor.pointerDown(5, 55, ids.boxX).pointerMove(6, 5, { ctrlKey: true })
+
+		const { gapLines } = getGapAndPointLines(editor.snaps.getIndicators())
+		expect(gapLines).toHaveLength(1)
+		const lastGaps = gapLines[0].gaps.filter((gap) => gap.startEdge[0].x === 210)
+		expect(lastGaps.map((gap) => gap.endEdge[0].y).sort((a, b) => a - b)).toEqual([0, 10])
 	})
 
 	it('snaps a shape to the right of two others, matching the gap size', () => {
@@ -1707,6 +1799,10 @@ describe('translating a shape with a bound shape', () => {
 		editor.pointerDown(50, 50, ids.box1).pointerMove(84, 110, { ctrlKey: true })
 
 		expect(editor.snaps.getIndicators().length).toBe(0)
+		expect(editor.getShapePageBounds(ids.box1)).toMatchObject({ x: 34, y: 60 })
+		editor.pointerMove(84, 52, { ctrlKey: true })
+		expect(editor.snaps.getIndicators().length).toBeGreaterThan(0)
+		expect(editor.getShapePageBounds(ids.box1)!.y).toBeCloseTo(0)
 	})
 
 	it('should preserve arrow bindings', () => {
@@ -1988,7 +2084,7 @@ it('clones a single shape simply', () => {
 })
 
 describe('Moving the camera while panning', () => {
-	it('moves things while dragging', () => {
+	it('moves the dragged box another (10, 10) on each wheel pan', () => {
 		editor.createShape({
 			type: 'geo',
 			id: ids.box1,
@@ -2280,54 +2376,6 @@ describe('cancelling a translate operation', () => {
 	})
 
 	it('handles legacy creating:{shapeId} marks created with editor.mark', () => {
-		const shapeId = createShapeId()
-
-		editor
-			.createShape({
-				id: shapeId,
-				type: 'geo',
-				x: 0,
-				y: 0,
-				props: {
-					w: 100,
-					h: 100,
-				},
-			})
-			.select(shapeId)
-		const shape = editor.getOnlySelectedShape()!
-		editor.markHistoryStoppingPoint(`before`)
-		editor.updateShape({ ...shape, meta: { a: 'before' } })
-		editor.markHistoryStoppingPoint(`creating:${shapeId}`)
-		editor.updateShape({ ...shape, meta: { a: 'creating' } })
-		editor.markHistoryStoppingPoint(`after`)
-		editor.updateShape({ ...shape, meta: { a: 'after' } })
-		editor.pointerMove(0, 0)
-		editor.setCurrentTool('select.translating', {
-			type: 'pointer',
-			button: 0, // left mouse button
-			altKey: false,
-			ctrlKey: false,
-			metaKey: false,
-			accelKey: false,
-			isPen: false,
-			name: 'pointer_move',
-			point: { x: 0, y: 0 },
-			pointerId: 0,
-			shape: editor.getShape(shapeId)!,
-			shiftKey: false,
-			target: 'shape',
-			isCreating: true,
-		} satisfies TranslatingInfo)
-		expect(editor.getShapePageBounds(shapeId)?.center).toMatchObject({ x: 50, y: 50 })
-		editor.expectToBeIn('select.translating')
-		editor.pointerMove(100, 100)
-		expect(editor.getShapePageBounds(shapeId)?.center).toMatchObject({ x: 150, y: 150 })
-		expect(editor.getShape(shapeId)?.meta).toMatchObject({ a: 'after' })
-		editor.cancel()
-		expect(editor.getShape(shapeId)?.meta).toMatchObject({ a: 'before' })
-	})
-
-	it('handles legacy creating:{shapeId} marks created with editor.markHistoryStoppingPoint', () => {
 		const shapeId = createShapeId()
 
 		editor
