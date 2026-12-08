@@ -377,6 +377,15 @@ describe('planMentionReconciles', () => {
 	})
 
 	it('returns one plan per row', () => {
+		const mentioned = makeCommentRow({
+			type: 'doc',
+			content: [{ type: 'mention', attrs: { id: 'user_b' } }],
+		})
+		const plain = { ...makeCommentRow({ type: 'doc', content: [] }), id: 'comment:plain' }
+		expect(planMentionReconciles([mentioned, plain])).toEqual([
+			{ commentId: mentioned.id, userIds: ['user_b'] },
+			{ commentId: plain.id, userIds: [] },
+		])
 		expect(planMentionReconciles([])).toEqual([])
 	})
 })
@@ -867,6 +876,9 @@ describe('mergeCommentDocumentsIntoSnapshot', () => {
 		for (let i = 1; i <= 150_000; i++) docs.push({ state, lastChangedClock: i })
 		const snapshot = makeSnapshot({ documentClock: 10 })
 		mergeCommentDocumentsIntoSnapshot(snapshot, load(docs))
+		expect(snapshot.documents).toHaveLength(150_001)
+		expect(snapshot.documents[1].lastChangedClock).toBe(1)
+		expect(snapshot.documents.at(-1)?.lastChangedClock).toBe(150_000)
 		expect(snapshot.documentClock).toBe(150_000)
 	})
 

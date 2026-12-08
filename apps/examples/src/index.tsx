@@ -53,28 +53,6 @@ const router = createBrowserRouter([
 		path: 'end-to-end',
 		lazy: async () => ({ element: <EndToEnd /> }),
 	},
-	{
-		path: 'libraries',
-		lazy: async () => {
-			const { default: Libraries } = await import('./misc/libraries')
-			return { element: <Libraries /> }
-		},
-	},
-	{
-		path: 'libraries-custom-components',
-		lazy: async () => {
-			const { default: LibrariesCustomComponents } =
-				await import('./misc/libraries-custom-components')
-			return { element: <LibrariesCustomComponents /> }
-		},
-	},
-	{
-		path: 'libraries-stress',
-		lazy: async () => {
-			const { default: LibrariesStress } = await import('./misc/libraries-stress')
-			return { element: <LibrariesStress /> }
-		},
-	},
 	...examples.flatMap((exampleArray) =>
 		exampleArray.value.flatMap((example) => [
 			{

@@ -49,7 +49,7 @@ Sections marked **internal** describe supporting machinery (`ArraySet`, `History
 - **CAP5** `unsafe__withoutCapture(fn)` runs `fn` with capture disabled and restores the previous capture context afterwards, even if `fn` throws. Signals dereferenced inside it do not become parents, and changes to them alone do not re-run the enclosing computed/effect.
 - **CAP6** Dereferencing a signal outside any capture context is allowed and captures nothing.
 - **CAP7** (internal) Liveness propagates transitively: when an actively-listening child captures a computed parent, that computed attaches to its own parents, recursively. Conversely, when a computed loses its last child it detaches from its own parents, recursively. A signal's `children` set is empty whenever nothing is actively listening downstream.
-- **CAP8** (internal) `startCapturingParents`/`stopCapturingParents`/`maybeCaptureParent` reuse the child's existing `parents`/`parentEpochs` arrays (no reallocation), shrinking them in place when fewer parents are captured, and recording capture order as dereferenced.
+- **CAP8** (internal) `startCapturingParents`/`stopCapturingParents`/`maybeCaptureParent` record parents in first-read order and reuse the child's `parents` array. A child stores the first observed epoch inline until it captures a second distinct parent. Once allocated, the epoch array is reused and shrinks in place with the parent list.
 
 ## 6. Computed signals (C)
 
@@ -123,6 +123,9 @@ Sections marked **internal** describe supporting machinery (`ArraySet`, `History
 - **T8** Because `transact` joins rather than nests, a throw inside an inner `transact` does not restore anything by itself; if it propagates out of the outermost transaction, T5 applies there.
 - **T9** Abort clears the history buffers of every atom changed in the transaction (H7).
 - **T10** Mismatched transaction boundaries (committing a transaction that is not the innermost) throw `Transaction boundaries overlap`.
+- **T11** `onTransactionAbort(undo)` (internal) registers `undo` on the current transaction. It runs if that transaction aborts, or if a transaction around it aborts after it committed. Callbacks run newest first, after the atoms are restored and before effects are flushed. A transaction that commits at the root drops them. A callback must not throw, change atoms or register callbacks. Outside a transaction it does nothing.
+- **T12** `beforeTransactionCommit(fn)` (internal) registers `fn` on the current transaction. Callbacks run oldest first when the _outermost_ transaction is about to commit, inside it: atoms hold their new values and no effect has run. A nested transaction that commits hands its callbacks to its parent, and one that aborts drops them. `fn` may change atoms and register further callbacks, which run before the same commit. `fn` receives a `rollback` callback: calling it aborts the transaction as in T4 and skips the remaining callbacks. Calling the `rollback` that the _outermost_ `transaction` passed to its own function aborts it too, but the remaining callbacks still run. The `rollback` of a nested transaction does nothing by then, because that transaction has already returned. If `fn` throws, T5 applies. `deferAsyncEffects` runs them the same way when it settles. Outside a transaction it does nothing.
+- **T13** `getValueBeforeTransaction(atom)` (internal) returns the value the atom had before the _outermost_ open transaction changed it: the value an abort of that transaction would restore. It returns the atom's current value when no open transaction has changed it, including outside a transaction. It does not capture the atom as a dependency.
 
 ## 12. Async transactions: deferAsyncEffects (AT)
 

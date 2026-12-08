@@ -9,7 +9,7 @@ import { Environment } from './types'
 // browser-run-thumbnails.md.
 //
 // Runs only in `ctx.waitUntil`, and swallows every failure into a telemetry row, so it can never
-// change or delay a render. Inert unless HEADLESS_WORKER is bound (staging only) and sync-worker's
+// change or delay a render. Inert unless HEADLESS_WORKER is bound (staging and production) and sync-worker's
 // `headless_shadow` flag picked the board.
 
 /** The headless worker's `compare` call, copied from its own contract. Keep them in step by hand. */

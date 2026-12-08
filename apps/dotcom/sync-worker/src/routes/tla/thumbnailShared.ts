@@ -51,11 +51,14 @@ export class BoardSnapshotReadError extends Error {
 // unchanged and the call sites need no special casing.
 export class RenderWorkerError extends Error {
 	readonly reason: string
+	/** False for a refusal made here before any RPC, which the worker never saw and cannot report. */
+	readonly reportedByWorker: boolean
 
-	constructor(reason: string) {
+	constructor(reason: string, options?: { reportedByWorker: boolean }) {
 		super(`Render worker failed (${reason})`)
 		this.name = 'RenderWorkerError'
 		this.reason = reason
+		this.reportedByWorker = options?.reportedByWorker ?? false
 	}
 }
 
@@ -126,6 +129,8 @@ export type ThumbnailErrorSurface =
 	| 'mcp_workspace_list'
 	| 'mcp_comment_read'
 	| 'mcp_comment_write'
+	| 'mcp_image'
+	| 'mcp_page_edit'
 	| 'mcp_feedback'
 	| 'mcp_screenshot'
 	// Reaching the caller's open tab (mcpTabRender.ts), for a reason other than the tab being unable to

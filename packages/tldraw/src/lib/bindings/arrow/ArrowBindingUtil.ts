@@ -6,7 +6,6 @@ import {
 	BindingUtil,
 	Editor,
 	Geometry2dFilters,
-	IndexKey,
 	TLArrowBinding,
 	TLArrowBindingProps,
 	TLArrowShape,
@@ -18,7 +17,6 @@ import {
 	approximately,
 	arrowBindingMigrations,
 	arrowBindingProps,
-	getIndexAbove,
 	getIndexBetween,
 	intersectLineSegmentCircle,
 } from '@tldraw/editor'
@@ -220,40 +218,33 @@ function reparentArrow(editor: Editor, arrowId: TLShapeId) {
 		return
 	}
 
-	let finalIndex: IndexKey
+	const siblingIds = editor.getSortedChildIdsForParent(highestSibling.parentId)
 
-	const higherSiblings = editor
-		.getSortedChildIdsForParent(highestSibling.parentId)
-		.map((id) => editor.getShape(id)!)
-		.filter((sibling) => sibling.index > highestSibling!.index)
-
-	if (higherSiblings.length) {
-		// there are siblings above the highest bound sibling, we need to
-		// insert between them.
-
-		// if the next sibling is also a bound arrow though, we can end up
-		// all fighting for the same indexes. so lets find the next
-		// non-arrow sibling...
-		const nextHighestNonArrowSibling = higherSiblings.find((sibling) => sibling.type !== 'arrow')
-
-		if (
-			// ...then, if we're above the last shape we want to be above...
-			reparentedArrow.index > highestSibling.index &&
-			// ...but below the next non-arrow sibling...
-			(!nextHighestNonArrowSibling || reparentedArrow.index < nextHighestNonArrowSibling.index)
-		) {
-			// ...then we're already in the right place. no need to update!
-			return
-		}
-
-		// otherwise, we need to find the index between the highest sibling
-		// we want to be above, and the next highest sibling we want to be
-		// below:
-		finalIndex = getIndexBetween(highestSibling.index, higherSiblings[0].index)
-	} else {
-		// if there are no siblings above us, we can just get the next index:
-		finalIndex = getIndexAbove(highestSibling.index)
+	// Concurrent edits can leave several siblings at the same index. Skip all of them
+	// so getIndexBetween always receives two distinct indices.
+	let low = 0
+	let high = siblingIds.length
+	while (low < high) {
+		const mid = Math.floor((low + high) / 2)
+		if (editor.getShape(siblingIds[mid])!.index <= highestSibling.index) low = mid + 1
+		else high = mid
 	}
+
+	// Bound arrows can share the gap above their targets. Moving one past another
+	// would make them repeatedly reorder each other as their bindings update.
+	if (reparentedArrow.index > highestSibling.index) {
+		let i = low
+		while (i < siblingIds.length) {
+			const sibling = editor.getShape(siblingIds[i])!
+			if (sibling.index > reparentedArrow.index) return
+			if (sibling.type !== 'arrow') break
+			i++
+		}
+		if (i === siblingIds.length) return
+	}
+
+	const nextIndex = low < siblingIds.length ? editor.getShape(siblingIds[low])!.index : undefined
+	const finalIndex = getIndexBetween(highestSibling.index, nextIndex)
 
 	if (finalIndex !== reparentedArrow.index) {
 		editor.updateShapes([{ id: arrowId, type: 'arrow', index: finalIndex }])

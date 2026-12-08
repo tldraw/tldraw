@@ -8,11 +8,11 @@ beforeEach(() => {
 })
 
 describe('getBaseZoom', () => {
-	it('gets initial zoom with default options', () => {
+	it('gets the base zoom with default options', () => {
 		expect(editor.getBaseZoom()).toBe(1)
 	})
 
-	it('gets initial zoom based on constraints', () => {
+	it('gets the base zoom from constraints', () => {
 		const vsb = editor.getViewportScreenBounds()
 		let cameraOptions: TLCameraOptions
 

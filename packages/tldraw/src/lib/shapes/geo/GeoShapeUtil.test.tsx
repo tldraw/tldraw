@@ -134,14 +134,13 @@ describe('Resizing geo shapes with labels', () => {
 			},
 		])
 
-		// Resize to a narrow width AND short height — text must wrap at the narrower width,
-		// and the height should grow to fit the taller wrapped text.
+		const control = createShapeId()
+		editor.createShape({ id: control, type: 'geo', props: { w: 300, h: 100 } })
+		editor.resizeShape(control, { x: 0.2, y: 0.3 })
 		editor.resizeShape(geoId, { x: 0.2, y: 0.3 })
-
 		const geo = getGeo()
-		// The height should be greater than the naive 100 * 0.3 = 30 target,
-		// because the text wraps at the narrower width and needs more vertical space.
-		expect(geo.props.h).toBeGreaterThan(30)
+		expect(geo.props.w).toBeLessThan(300)
+		expect(geo.props.h).toBeGreaterThan(editor.getShapePageBounds(control)!.height)
 	})
 
 	test('width is constrained to at least the minimum label width', () => {
@@ -158,11 +157,7 @@ describe('Resizing geo shapes with labels', () => {
 		editor.resizeShape(geoId, { x: 0.1, y: 1 })
 
 		const geo = getGeo()
-		// The width should be at least MIN_SIZE_WITH_LABEL (51) — the text's minimum width
-		// is actually larger (153), so the shape should be constrained to the label width
-		expect(geo.props.w).toBeGreaterThanOrEqual(51)
-		// And specifically, it should be at least the label's minimum width
-		expect(geo.props.w).toBeGreaterThan(100)
+		expect(geo.props.w).toBeCloseTo(153)
 	})
 
 	test('shape without label can be resized freely', () => {

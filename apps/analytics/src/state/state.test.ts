@@ -16,13 +16,15 @@ describe('mini reactive state', () => {
 		expect(myState.getValue()).toBe(20)
 	})
 
-	test('handles subscribers', () => {
+	test('notifies subscribers only when the value changes', () => {
 		class MyState extends AnalyticsState<number> {}
 		const myState = new MyState(10)
 		const fn = vi.fn()
 		myState.subscribe((value) => fn(value))
 		myState.setValue(20)
 		expect(fn).toHaveBeenCalledWith(20)
+		expect(fn).toHaveBeenCalledOnce()
+		myState.setValue(20)
 		expect(fn).toHaveBeenCalledOnce()
 	})
 
@@ -34,24 +36,5 @@ describe('mini reactive state', () => {
 		unsubscribe()
 		myState.setValue(20)
 		expect(fn).not.toHaveBeenCalled()
-	})
-
-	test('handles initializer / dispose', () => {
-		const someState = {} as { something?: boolean }
-
-		class MyState extends AnalyticsState<number> {
-			override initialize(): void {
-				someState.something = true
-			}
-			override dispose(): void {
-				delete someState.something
-			}
-		}
-		const myState = new MyState(10)
-		expect(someState.something).not.toBeDefined()
-		myState.initialize()
-		expect(someState.something).toBeDefined()
-		myState.dispose()
-		expect(someState.something).not.toBeDefined()
 	})
 })

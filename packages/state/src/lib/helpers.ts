@@ -4,6 +4,12 @@ function isChild(x: any): x is Child {
 	return x && typeof x === 'object' && 'parents' in x
 }
 
+/** @internal */
+export function getParentEpoch(child: Child, index: number) {
+	const epochs = child.parentEpochs
+	return typeof epochs === 'number' ? epochs : epochs[index]
+}
+
 /**
  * Whether any of the child's parents changed since the child last recorded their epochs. O(parents);
  * returns at the first changed parent, so parents after it are not brought up to date.
@@ -17,7 +23,8 @@ export function haveParentsChanged(child: Child): boolean {
 		// it is re-derived.
 		parent.__unsafe__getWithoutCapture(true)
 
-		if (parent.lastChangedEpoch !== child.parentEpochs[i]) {
+		// Refreshing a parent can run the child again and replace its recorded epochs.
+		if (parent.lastChangedEpoch !== getParentEpoch(child, i)) {
 			return true
 		}
 	}

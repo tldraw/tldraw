@@ -32,6 +32,7 @@ import {
 	getHashForString,
 } from 'tldraw'
 import 'tldraw/tldraw.css'
+import { useFileSnapshotStore } from '../hooks/useFileSnapshotStore'
 import { assetUrls } from '../utils/assetUrls'
 import {
 	getRequestedBounds,
@@ -141,6 +142,7 @@ function ThumbnailRenderPage({
 		}),
 		[schema, records]
 	)
+	const store = useFileSnapshotStore(snapshot, embedShapeUtils, renderAssetStore)
 
 	// Once the export is ready it's shown as a full-viewport <img>, so the worker's Browser Rendering
 	// screenshot captures the exact editor.toImage output rather than the live editor canvas. An
@@ -166,10 +168,9 @@ function ThumbnailRenderPage({
 			<Tldraw
 				hideUi
 				assetUrls={assetUrls}
-				assets={renderAssetStore}
 				shapeUtils={embedShapeUtils}
 				components={{ ErrorFallback: ThumbnailRenderCrash }}
-				snapshot={snapshot}
+				store={store}
 				onMount={(editor) => {
 					editor.user.updateUserPreferences({ colorScheme: theme })
 					// Render the specific page the job asked for; without one, keep the page the

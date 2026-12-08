@@ -2,8 +2,10 @@ import { captureException } from '@sentry/react'
 import { CommentTool, commentToolOverrides } from '@tldraw/commenting'
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import {
+	computed,
 	createDebugValue,
 	createSessionStateSnapshotSignal,
+	createTLCurrentUser,
 	debugFlags,
 	DefaultContextMenu,
 	DefaultContextMenuContent,
@@ -11,6 +13,7 @@ import {
 	DefaultDebugMenuContent,
 	defineMessages,
 	Editor,
+	getUserPreferences,
 	react,
 	throttle,
 	TLComponents,
@@ -46,18 +49,25 @@ import { globalEditor } from '../../../utils/globalEditor'
 import { LOADS_DEBUG_FLAG } from '../../../utils/loadTracker'
 import { TldrawApp } from '../../app/TldrawApp'
 import { ReadyWrapper } from '../../hooks/ReadyWrapper'
-import { useMaybeApp } from '../../hooks/useAppState'
+import { useIsAppLoading, useMaybeApp } from '../../hooks/useAppState'
 import { useIsCommentingEnabledForUser } from '../../hooks/useIsCommentingEnabledForUser'
 import { useSetIsReady } from '../../hooks/useIsReady'
 import { useNewRoomCreationTracking } from '../../hooks/useNewRoomCreationTracking'
 import { useShareLinkOpenTracking } from '../../hooks/useShareLinkOpenTracking'
 import { createCanvasOpsReceiver } from '../../utils/canvas-ops/receiver'
+import { getLocalSessionState } from '../../utils/local-session-state'
 import { maybeSlurp } from '../../utils/slurping'
 import { TlaAnonDotDevLink } from '../TlaAnonDotDevLink/TlaAnonDotDevLink'
+import {
+	TlaAnonAddToLibraryMenuItem,
+	TlaAnonLibrariesPanel,
+	TlaAnonLibrariesProvider,
+} from '../TlaLibraries/TlaAnonLibraries'
 import { TlaAddToLibraryMenuItem, TlaLibrariesPanel } from '../TlaLibraries/TlaLibrariesPanel'
 import { registerAgentBylineEditHandler } from './agentCommentEdits'
 import { CommentsOnCanvas, SignInToComment } from './CommentsOnCanvas'
 import { useFileEditorRef, useFileLoad, useFileSyncStore } from './fileSyncHostContext'
+import { McpClusterOverlayUtil, mcpClusterViewFlag } from './McpClusterOverlayUtil'
 import { SneakyCommentDeepLink } from './sneaky/SneakyCommentDeepLink'
 import { SneakyDarkModeSync } from './sneaky/SneakyDarkModeSync'
 import { SneakyDebugModeToast } from './sneaky/SneakyDebugModeToast'
@@ -79,6 +89,16 @@ const messages = defineMessages({
 		defaultMessage: 'Could not restore your local drawing. Try reloading this page.',
 	},
 	fileHistory: { defaultMessage: 'File history' },
+})
+
+// A signed-in user's board mounts before Zero has their preferences. With no `user`, the editor
+// falls back to this browser's signed-out preferences, whose language can differ from theirs, so
+// the toolbar flashed that language. Their last-shown locale stands in until the app loads.
+const appLoadingUser = createTLCurrentUser({
+	userPreferences: computed('app loading user preferences', () => {
+		const prefs = getUserPreferences()
+		return { ...prefs, locale: getLocalSessionState().locale ?? prefs.locale }
+	}),
 })
 
 // Composing needs a signed-in author and an editable canvas. Signed-out visitors on an
@@ -133,6 +153,7 @@ function TlaEditorInner({ fileSlug, deepLinks, isEmbed = false }: TlaEditorProps
 	markFirstLoad('editor-rendered')
 	const handleUiEvent = useHandleUiEvents()
 	const app = useMaybeApp()
+	const isAppLoading = useIsAppLoading()
 
 	const fileId = fileSlug
 
@@ -354,14 +375,16 @@ function TlaEditorInner({ fileSlug, deepLinks, isEmbed = false }: TlaEditorProps
 			DebugMenu: () => <CustomDebugMenu />,
 			ContextMenu: (props) => (
 				<DefaultContextMenu {...props}>
-					<TlaAddToLibraryMenuItem />
+					<TlaAddToLibraryMenuItem fileId={fileId} />
+					<TlaAnonAddToLibraryMenuItem />
 					<DefaultContextMenuContent />
 				</DefaultContextMenu>
 			),
 			InFrontOfTheCanvas: () => (
 				<>
 					{commentingEnabled && <CommentsOnCanvas fileId={fileId} />}
-					<TlaLibrariesPanel />
+					<TlaLibrariesPanel fileId={fileId} />
+					<TlaAnonLibrariesPanel />
 				</>
 			),
 		}
@@ -377,34 +400,37 @@ function TlaEditorInner({ fileSlug, deepLinks, isEmbed = false }: TlaEditorProps
 
 	return (
 		<TlaEditorWrapper>
-			<Tldraw
-				className="tla-editor"
-				store={store}
-				assetUrls={assetUrls}
-				shapeUtils={embedShapeUtils}
-				tools={commentingEnabled ? tlaCommentTools : undefined}
-				user={app?.tlUser}
-				onMount={handleMount}
-				onUiEvent={handleUiEvent}
-				components={instanceComponents}
-				options={{
-					actionShortcutsLocation: 'toolbar',
-					deepLinks: deepLinks ? true : undefined,
-				}}
-				overrides={editorOverrides}
-				getShapeVisibility={getShapeVisibility}
-			>
-				<ThemeUpdater />
-				<SneakyDarkModeSync />
-				<SneakyToolSwitcher />
-				<SneakyMermaidHandler />
-				{app && <SneakyTldrawFileDropHandler />}
-				<SneakyLargeFileHander />
-				<SneakyDebugModeToast />
-				<SneakyFileEditorRegistration />
-				{commentingEnabled && <SneakyCommentDeepLink />}
-				<TlaAnonDotDevLink />
-			</Tldraw>
+			<TlaAnonLibrariesProvider>
+				<Tldraw
+					className="tla-editor"
+					store={store}
+					assetUrls={assetUrls}
+					shapeUtils={embedShapeUtils}
+					overlayUtils={overlayUtils}
+					tools={commentingEnabled ? tlaCommentTools : undefined}
+					user={app?.tlUser ?? (isAppLoading ? appLoadingUser : undefined)}
+					onMount={handleMount}
+					onUiEvent={handleUiEvent}
+					components={instanceComponents}
+					options={{
+						actionShortcutsLocation: 'toolbar',
+						deepLinks: deepLinks ? true : undefined,
+					}}
+					overrides={editorOverrides}
+					getShapeVisibility={getShapeVisibility}
+				>
+					<ThemeUpdater />
+					<SneakyDarkModeSync />
+					<SneakyToolSwitcher />
+					<SneakyMermaidHandler />
+					{app && <SneakyTldrawFileDropHandler />}
+					<SneakyLargeFileHander />
+					<SneakyDebugModeToast />
+					<SneakyFileEditorRegistration />
+					{commentingEnabled && <SneakyCommentDeepLink />}
+					<TlaAnonDotDevLink />
+				</Tldraw>
+			</TlaAnonLibrariesProvider>
 		</TlaEditorWrapper>
 	)
 }
@@ -412,7 +438,10 @@ function TlaEditorInner({ fileSlug, deepLinks, isEmbed = false }: TlaEditorProps
 const DOTCOM_DEBUG_FLAGS = {
 	...debugFlags,
 	logLoads: createDebugValue(LOADS_DEBUG_FLAG, { defaults: { all: false } }),
+	mcpClusterView: mcpClusterViewFlag,
 }
+
+const overlayUtils = [McpClusterOverlayUtil]
 
 function CustomDebugMenu() {
 	const app = useMaybeApp()

@@ -20,37 +20,28 @@ accuracy: 8
 notes: 'Thorough sync architecture coverage with good code examples. Migration sections are comprehensive but lengthy.'
 ---
 
-You can add realtime multi-user collaboration to your tldraw app by using **tldraw sync**. It's our library for fast, fault-tolerant shared document syncing. We use it in production on our flagship app [tldraw.com](https://tldraw.com).
+**tldraw sync** is our library for real-time multiplayer collaboration. It keeps everyone's copy of the document up to date and shares presence information like cursors and selections. It's what we use on [tldraw.com](https://tldraw.com).
 
-We offer a [hosted demo](/docs/collaboration) of tldraw sync which is suitable for prototyping. To use tldraw sync in production, you will need to host it yourself.
+Our [hosted demo](/docs/collaboration) is great for prototyping. Anyone with the room ID can join, and the server deletes rooms after about a day. For production, you'll need to host tldraw sync yourself.
 
 ## Deploying tldraw sync
 
-There are two main ways to go about hosting tldraw sync:
-
-1. Deploy a full backend to Cloudflare using our template (recommended).
-2. Integrate tldraw sync into your own JavaScript backend using our examples and docs as a guide.
+We recommend starting with the [multiplayer starter kit](/starter-kits/multiplayer) on Cloudflare. If you already have a JavaScript backend, you can also [add sync to it](#Integrate-tldraw-sync-into-your-own-backend).
 
 ### Use our Cloudflare template
 
-The best way to get started hosting your own backend is to clone and deploy [our Cloudflare template](https://github.com/tldraw/tldraw/tree/main/templates/sync-cloudflare). The template provides the same setup that runs on tldraw.com.
-
-It uses:
+The [Cloudflare template](https://github.com/tldraw/tldraw/tree/main/templates/sync-cloudflare) uses the same two services we use on tldraw.com.
 
 - [Durable Objects](https://developers.cloudflare.com/durable-objects/) to provide a unique WebSocket server per room. Room state is persisted automatically to the durable object's built-in SQLite storage.
 - [R2](https://developers.cloudflare.com/r2/) to store large binary assets like images and videos.
 
-There are some features that we have not provided and you might want to add yourself, such as authentication and authorization, rate limiting and size limiting for asset uploads, storing snapshots of documents over time for long-term history, and listing and searching for rooms.
+The template lets anyone with the room URL edit the document. Before storing private data, you'll need to authenticate users and check who can access each room and its assets. We also recommend setting size and rate limits on uploads.
 
-Make sure you also read the section below about [deployment concerns](#deployment-concerns).
-
-[Get started with the Cloudflare template](https://github.com/tldraw/tldraw/tree/main/templates/sync-cloudflare).
+There are a few other features you might want to add yourself, like searching for rooms or saving snapshots for version history. See [deployment concerns](#Deployment-concerns) before you roll out an update.
 
 ### Integrate tldraw sync into your own backend
 
-We recommend Cloudflare. The `@tldraw/sync-core` library also integrates tldraw sync into any JavaScript server environment that supports WebSockets.
-
-We have a [simple Node.js server example](https://github.com/tldraw/tldraw/tree/main/templates/simple-server-example) to use as a reference for how things should be stitched together.
+Use `@tldraw/sync-core` in a JavaScript server that supports WebSockets. The [Node.js example](https://github.com/tldraw/tldraw/tree/main/templates/simple-server-example) shows how to route connections, persist rooms, and serve assets.
 
 ## What does a tldraw sync backend do?
 
@@ -58,11 +49,11 @@ A backend for tldraw sync consists of two or three parts:
 
 - A **WebSocket server** that provides rooms for each shared document, and is responsible for synchronizing and persisting document state.
 - An **asset storage** provider for large binary files like images and videos.
-- (If using the built-in bookmark shape) An **unfurling service** to extract metadata about bookmark URLs.
+- An optional **unfurling service** to fetch titles, descriptions, and preview images for bookmarks.
 
-On the frontend, there is just one part: the **sync client**, created using the [useSync](?) hook from the `@tldraw/sync` package.
+On the client, [useSync](?) manages the WebSocket connection and returns a store you can pass to `Tldraw`. Give it the URL of your room and an asset store.
 
-Here's a simple client implementation:
+In this example, your app supplies two functions. `uploadFileAndReturnUrl` uploads a file and returns its URL. `convertUrlToBookmarkAsset` fetches metadata for [bookmark previews](#Unfurling-service).
 
 ```tsx
 import { Tldraw, TLAssetStore, Editor } from 'tldraw'
@@ -72,24 +63,16 @@ import { uploadFileAndReturnUrl } from './assets'
 import { convertUrlToBookmarkAsset } from './unfurl'
 
 function MyEditorComponent({ myRoomId }: { myRoomId: string }) {
-	// This hook creates a sync client that manages the websocket connection to the server
-	// and coordinates updates to the document state.
 	const store = useSync({
-		// This is how you tell the sync client which server and room to connect to.
-		uri: `wss://my-custom-backend.com/connect/${myRoomId}`,
-		// This is how you tell the sync client how to store and retrieve blobs.
+		uri: `wss://my-custom-backend.com/connect/${encodeURIComponent(myRoomId)}`,
 		assets: myAssetStore,
 	})
-	// When the tldraw Editor mounts, you can register an asset handler for the bookmark URLs.
 	return <Tldraw store={store} onMount={registerUrlHandler} />
 }
 
 const myAssetStore: TLAssetStore = {
-	upload(asset, file) {
-		return uploadFileAndReturnUrl(file)
-	},
-	resolve(asset) {
-		return asset.props.src
+	async upload(_asset, file) {
+		return { src: await uploadFileAndReturnUrl(file) }
 	},
 }
 
@@ -100,7 +83,7 @@ function registerUrlHandler(editor: Editor) {
 }
 ```
 
-And [here's a full working example](https://github.com/tldraw/tldraw/blob/main/templates/simple-server-example/src/client/App.tsx) of the client-side code.
+See the [complete client](https://github.com/tldraw/tldraw/blob/main/templates/simple-server-example/src/client/App.tsx) in the Node.js example.
 
 ### WebSocket server
 
@@ -108,15 +91,15 @@ The `@tldraw/sync-core` package exports a class called [TLSocketRoom](?) that sh
 
 `TLSocketRoom` stores the authoritative copy of the document, relays changes between sync clients over WebSockets, and exposes hooks for persisting the document when it changes.
 
-Attach each incoming WebSocket to the room and forward its events:
+Call `room.handleSocketConnect({ sessionId, socket })` for each connection. The room attaches listeners if the socket supports `addEventListener`. On platforms that deliver events separately, such as Bun or a hibernating Durable Object, forward each event to the matching method.
 
-```tsx
-room.handleSocketConnect({ sessionId, socket })
-// If your platform doesn't let the room add listeners to the socket itself
-// (Bun.serve, Cloudflare hibernation), forward events by hand:
-room.handleSocketMessage(sessionId, message, socket)
-room.handleSocketClose(sessionId, socket)
-```
+| Event   | Method                                                 |
+| ------- | ------------------------------------------------------ |
+| Message | `room.handleSocketMessage(sessionId, message, socket)` |
+| Close   | `room.handleSocketClose(sessionId, socket)`            |
+| Error   | `room.handleSocketError(sessionId, socket)`            |
+
+Pass the socket that emitted the event so the room can ignore stale events after a client reconnects with the same session ID.
 
 <Callout type="info">
 	You should make sure that there's only ever one `TLSocketRoom` globally for each room in your app.
@@ -174,14 +157,16 @@ export class TLSyncDurableObject extends DurableObject {
 ##### Node.js with better-sqlite3 or node:sqlite
 
 ```tsx
-import Database from 'better-sqlite3' // replace with 'node:sqlite' if using
+import Database from 'better-sqlite3'
 import { SQLiteSyncStorage, NodeSqliteWrapper, TLSocketRoom } from '@tldraw/sync-core'
 
-const db = new Database('rooms.db')
+const db = new Database('room.db')
 const sql = new NodeSqliteWrapper(db)
 const storage = new SQLiteSyncStorage({ sql })
 const room = new TLSocketRoom({ storage })
 ```
+
+For Node's built-in SQLite module, use `import { DatabaseSync } from 'node:sqlite'` and open the database with `new DatabaseSync('room.db')`. Both drivers work with the same wrapper.
 
 <Callout type="info">
 	`SQLiteSyncStorage` automatically creates and manages its database tables. You can pass a
@@ -253,7 +238,11 @@ export class TldrawDurableObject extends DurableObject {
 }
 ```
 
-Three pieces make this work. The `onSessionSnapshot` callback persists each session's state to its WebSocket's attachment so the snapshot is still around after hibernation. When the object wakes up with sockets still open, `handleSocketResume` replays each saved snapshot and the session lands straight in `Connected` state; the client never sees a reconnect. Setting `clientTimeout: Infinity` disables the room's idle timer; hibernating platforms handle keep-alive themselves and would otherwise see the room disconnect healthy clients.
+The trick is to save each session's snapshot on the WebSocket itself. The socket survives hibernation, so when the object wakes up, `handleSocketResume` can restore the session without asking the client to reconnect.
+
+In your connection handler, save the session ID in the socket attachment and add the socket to `sessionIdToWs`. If the same session reconnects, clear the old socket's snapshot so it can't replace the new session when the object wakes up.
+
+The template configures Cloudflare to answer pings without waking the object. In that setup, set `clientTimeout: Infinity` so the room doesn't disconnect healthy clients whose pings it never sees.
 
 For a complete implementation, including the connect handler and the hibernation event handlers that pass each socket to the room, see the [sync-cloudflare template](https://github.com/tldraw/tldraw/tree/main/templates/sync-cloudflare).
 
@@ -263,8 +252,7 @@ For non-hibernating environments (Node servers, long-lived processes), you don't
 
 Tldraw also needs a way to store and retrieve large binary assets like images and videos.
 
-You'll need to make sure your backend can handle asset uploads & downloads, then implement
-[TLAssetStore](?) to connect it to tldraw.
+Handle uploads and downloads on your server, then implement [TLAssetStore](?) on the client.
 
 - Read about [how assets work in tldraw](/docs/assets).
 - Read the [TLAssetStore](?) reference docs.
@@ -274,9 +262,7 @@ You'll need to make sure your backend can handle asset uploads & downloads, then
 
 ### Unfurling service
 
-If you want to use the built-in bookmark shape, you'll need to use or implement an unfurling service that returns metadata about URLs.
-
-This should be registered with the [Editor](?) when it loads.
+The default bookmark handler tries to read the page title and preview image in the browser. For links to other origins, the browser usually can't read the response. To fetch those previews on your server, register a URL asset handler when the editor mounts.
 
 ```tsx
 <Tldraw
@@ -287,21 +273,17 @@ This should be registered with the [Editor](?) when it loads.
 />
 ```
 
-Refer to the simple server example for example [client](https://github.com/tldraw/tldraw/blob/main/templates/simple-server-example/src/client/App.tsx) and [server](https://github.com/tldraw/tldraw/blob/main/templates/simple-server-example/src/server/unfurl.ts) code.
+See how the Node.js example connects its [client](https://github.com/tldraw/tldraw/blob/main/templates/simple-server-example/src/client/App.tsx) to the [unfurling endpoint](https://github.com/tldraw/tldraw/blob/main/templates/simple-server-example/src/server/unfurl.ts).
 
 ## Using tldraw sync in your app
 
 ### Custom shapes & bindings
 
-`@tldraw/sync` validates the contents of your document and runs migrations to make sure clients of
-different versions can collaborate without issue. To support this, you need to make sure that both
-the sync client and server know about any custom shapes or bindings you've added.
+Register the same shape and binding schemas on the client and server. Share validators and migrations between them so both sides can read and validate the same records.
 
 #### On the client
 
-You can pass `shapeUtils` and `bindingUtils` props to `useSync`. Unlike `<Tldraw />`,
-these don't automatically include tldraw's default shapes like arrows and rectangles. You should
-pass those in explicitly if you're using them:
+When you supply `shapeUtils` or `bindingUtils` to `useSync`, each list replaces its defaults. Include the defaults you use. Pass just the custom utils to `<Tldraw>`, which already includes its defaults.
 
 ```tsx
 import { useMemo } from 'react'
@@ -322,11 +304,7 @@ function MyApp() {
 
 #### On the server
 
-Use [createTLSchema](?) to create a store schema, and pass that into [TLSocketRoom](?). You can
-use shape/binding utils here, but the schema only reads three properties:
-[`props`](/reference/editor/ShapeUtil#props), `meta`, and
-[`migrations`](/sdk-features/persistence#Migrations). You need to provide the default shape
-schemas if you're using them.
+Pass a schema from [createTLSchema](?) to [TLSocketRoom](?). Include the default schemas when you supply your own maps. The server needs the record definitions and migrations, so you can keep rendering code in the client. This example adds a shape and keeps the default bindings.
 
 ```tsx
 import { createTLSchema, defaultShapeSchemas, defaultBindingSchemas } from '@tldraw/tlschema'
@@ -342,23 +320,14 @@ const schema = createTLSchema({
 			// Migrations between versions of this shape.
 			migrations: myCustomShapeMigrations,
 		},
-
-		// The schema knows about this shape, but it has no migrations or validation.
-		mySimpleShape: {},
 	},
 	bindings: defaultBindingSchemas,
 })
 
-// Later, in your app server:
-const room = new TLSocketRoom({
-	schema: schema,
-	// ...
-})
+const room = new TLSocketRoom({ schema })
 ```
 
-Both `props` and `migrations` are optional. If you omit `props`, you won't have any server-side
-validation for your shape, which could result in bad data being stored. If you omit `migrations`,
-clients on different versions won't be able to collaborate without errors.
+Without `props`, the server can't check the shape-specific fields. Add [migrations](/sdk-features/persistence#Migrations) when you change the stored format so older records can still load. If you add custom bindings, include their definitions alongside `defaultBindingSchemas` too.
 
 ### Comments and the object-store lane
 
@@ -366,7 +335,9 @@ A room can serve some record types through a second partition, the object-store 
 
 Comment threads, comments, and reactions are record types that aren't in the default schema. Register
 them with the `records` option on both ends: `useSync` on the client, [createTLSchema](?) on the
-server. Both sides must register the same types, or the connection will fail schema validation.
+server. The comment schemas include migrations that reject older clients that don't know about
+these types. If you add your own record types, see [custom record migrations](/sdk-features/store#Custom-record-migrations)
+for how to handle tabs that are still running the previous version.
 
 ```ts
 import { TLSocketRoom } from '@tldraw/sync-core'
@@ -380,10 +351,9 @@ const room = new TLSocketRoom({
 })
 ```
 
-`objectTypes` serves those record types through the room's object-store lane instead of the document
-lane. Lane records are persisted separately from the document, left out of document snapshots, and
-gated by a per-session `objectAccess` permission rather than by `isReadonly`. That's how a session
-can be allowed to comment without being allowed to edit:
+The example uses the room's default in-memory storage. If you construct `InMemorySyncStorage` or `SQLiteSyncStorage` yourself, pass the same `objectTypes` list to both the storage constructor and the room. This keeps the storage partition and the room's permissions in sync.
+
+The room stores records listed in `objectTypes` separately and leaves them out of its document snapshot. Use `objectAccess` to set permissions for these records independently of `isReadonly`. For example, you can let someone comment without giving them permission to edit the drawing.
 
 ```ts
 room.handleSocketConnect({
@@ -404,12 +374,9 @@ See [Commenting](/sdk-features/commenting) for the client side and the ready-mad
 ### Deployment concerns
 
 <Callout type="warning">
-	You must make sure that the tldraw version in your client matches the version on the server. We
-	don't guarantee server backwards compatibility forever, and very occasionally we might release a
-	version where the backend cannot meaningfully support older clients, in which case tldraw will
-	display a "please refresh the page" message. So you should make sure that the backend is updated
-	at the same time as the client, and that the new backend is up and running just before the new
-	client rolls out.
+	Keep the client and server on matching tldraw versions. Deploy the new server just before
+	releasing the new client. Some upgrades break compatibility with older clients, so users with open
+	tabs may see a prompt to refresh.
 </Callout>
 
 ### Migrating data from a legacy system
@@ -420,12 +387,15 @@ If you have been using some other solution for data sync, you can migrate your e
 
 #### With SQLiteSyncStorage (recommended)
 
+This example uses one set of tables per room. It hex-encodes the room ID because the wrapper inserts the prefix directly into SQL table names. Keep your existing mapping if you've already assigned tables to rooms.
+
 ```tsx
 import { SQLiteSyncStorage, NodeSqliteWrapper, TLSocketRoom } from '@tldraw/sync-core'
 import Database from 'better-sqlite3'
 
 function loadOrMakeRoom(roomId: string, db: Database.Database) {
-	const sql = new NodeSqliteWrapper(db, { tablePrefix: `room_${roomId}_` })
+	const key = Buffer.from(roomId).toString('hex')
+	const sql = new NodeSqliteWrapper(db, { tablePrefix: `room_${key}_` })
 
 	// Check if we already have data in SQLite
 	if (SQLiteSyncStorage.hasBeenInitialized(sql)) {
@@ -438,7 +408,6 @@ function loadOrMakeRoom(roomId: string, db: Database.Database) {
 	if (legacyData) {
 		const snapshot = convertOldDataToSnapshot(legacyData)
 		const storage = new SQLiteSyncStorage({ sql, snapshot })
-		deleteLegacyRoomData(roomId)
 		return new TLSocketRoom({ storage })
 	}
 
@@ -470,9 +439,6 @@ async function loadOrMakeRoom(roomId: string) {
 		// Save an updated copy of the snapshot in the new place
 		// so that next time we can load it directly.
 		await saveRoomData(roomId, storage.getSnapshot())
-		// Optionally delete the old data.
-		await deleteLegacyRoomData(roomId)
-		// And finally return the room.
 		return room
 	}
 	// If there's no data at all, just make a new blank room.
@@ -482,12 +448,11 @@ async function loadOrMakeRoom(roomId: string) {
 
 ### Migrating from R2 to SQLite on Cloudflare
 
-If you were previously using R2 to store room snapshots (as shown in earlier versions of the sync-cloudflare template), you can migrate to SQLite storage while preserving existing data.
+Earlier versions of the Cloudflare template saved room snapshots under `rooms/<roomId>` in R2. You can import each snapshot the first time the room opens after deployment. First, stop writes to the old rooms and make sure their final snapshots have reached R2. Keep your backups until you've verified the imported rooms.
 
 #### Step 1: Update wrangler.toml if needed
 
-If your Durable Object class was originally created _without_ SQLite support, you need to add a new migration with a new Durable Object class that uses SQLite storage.
-You need to keep the old class for at least one release because it can't be deleted while it's still being used, but you can convert it to an empty class.
+If your Durable Object already uses SQLite, keep the class and skip to the loading logic below. Otherwise, create a SQLite-backed class and point the binding at it. This example uses the template's `migrations` array. If your Worker uses `exports`, follow [Cloudflare's class configuration guide](https://developers.cloudflare.com/durable-objects/reference/durable-objects-migrations/) for that step.
 
 ```toml
 # Keep existing migration for old class
@@ -507,80 +472,60 @@ bindings = [
 ]
 ```
 
-#### Step 2: Rename your Durable Object and add fallback loading
+#### Step 2: Load existing rooms from R2
 
-Rename your existing class (e.g. `TldrawDurableObject` → `TldrawDurableObjectSqlite`) and update the loading logic to check SQLite first, then fall back to R2:
+A new Durable Object has its own storage. Get the room ID from the connection route, using the same value you used for the R2 key. Reading `roomId` from the new object's storage can silently open an empty room.
 
-```tsx
+In the SQLite-backed class, call `await this.getRoom(request.params.roomId)` from the connection handler. Cache the promise so simultaneous connections share a single room while the R2 read is in progress. Clear it on failure so the next connection can retry.
+
+```ts
 import {
 	DurableObjectSqliteSyncWrapper,
-	RoomSnapshot,
+	type RoomSnapshot,
 	SQLiteSyncStorage,
 	TLSocketRoom,
 } from '@tldraw/sync-core'
-import { TLRecord, createTLSchema, defaultShapeSchemas } from '@tldraw/tlschema'
-import { AutoRouter, error, IRequest } from 'itty-router'
+import type { TLRecord } from '@tldraw/tlschema'
 
-// Empty stub for the old class name - required until migration is complete
-export class TldrawDurableObject {}
-
-const schema = createTLSchema({ shapes: defaultShapeSchemas })
-
-// Renamed from TldrawDurableObject
 export class TldrawDurableObjectSqlite {
-	private roomPromise: Promise<TLSocketRoom<TLRecord, void>> | null = null
-	private roomId: string | null = null
+	private roomPromise: Promise<TLSocketRoom<TLRecord>> | null = null
 
 	constructor(
 		private ctx: DurableObjectState,
 		private env: Env
-	) {
-		// Load roomId from DO storage (needed for R2 fallback)
-		ctx.blockConcurrencyWhile(async () => {
-			this.roomId = (await ctx.storage.get('roomId')) as string | null
-		})
+	) {}
+
+	private getRoom(roomId: string) {
+		return (this.roomPromise ??= this.loadRoom(roomId).catch((error) => {
+			this.roomPromise = null
+			throw error
+		}))
 	}
 
-	// ... handleConnect, router, etc. stay the same ...
-
-	private async loadRoom(): Promise<TLSocketRoom<TLRecord, void>> {
+	private async loadRoom(roomId: string) {
 		const sql = new DurableObjectSqliteSyncWrapper(this.ctx.storage)
-
-		// If SQLite already has data, use it directly
-		if (SQLiteSyncStorage.hasBeenInitialized(sql)) {
-			const storage = new SQLiteSyncStorage<TLRecord>({ sql })
-			return new TLSocketRoom<TLRecord, void>({ schema, storage })
+		let snapshot: RoomSnapshot | undefined
+		if (!SQLiteSyncStorage.hasBeenInitialized(sql)) {
+			const object = await this.env.TLDRAW_BUCKET.get(`rooms/${roomId}`)
+			if (object) snapshot = await object.json<RoomSnapshot>()
 		}
 
-		// Try to load from R2 (legacy storage, only happens once per room)
-		if (this.roomId) {
-			const r2Object = await this.env.TLDRAW_BUCKET.get(`rooms/${this.roomId}`)
-			if (r2Object) {
-				const snapshot = (await r2Object.json()) as RoomSnapshot
-				const storage = new SQLiteSyncStorage<TLRecord>({ sql, snapshot })
-
-				// Optionally delete the R2 object after successful migration
-				// await this.env.TLDRAW_BUCKET.delete(`rooms/${this.roomId}`)
-
-				return new TLSocketRoom<TLRecord, void>({ schema, storage })
-			}
-		}
-
-		// No existing data - create fresh room
-		const storage = new SQLiteSyncStorage<TLRecord>({ sql })
-		return new TLSocketRoom<TLRecord, void>({ schema, storage })
+		const storage = new SQLiteSyncStorage<TLRecord>({ sql, snapshot })
+		return new TLSocketRoom<TLRecord>({ storage })
 	}
+
+	// Keep your existing request and WebSocket handlers here.
 }
 ```
 
+The example uses the default schema. If you have custom records, pass your existing schema to `TLSocketRoom`. Keep any other room options and lifecycle handling your app needs. If you close idle rooms, clear `roomPromise` when you close one.
+
 #### Step 3: Update your worker exports
 
-Make sure both classes are exported from your worker entry point:
+If you added a class, keep the old class definition and export both from your Worker entry point.
 
 ```tsx
 export { TldrawDurableObject, TldrawDurableObjectSqlite } from './TldrawDurableObject'
 ```
 
-The `loadRoom` function checks SQLite first (fast path for already-migrated rooms), falls back to R2 if SQLite is empty (one-time migration), and creates fresh storage for new rooms. You can optionally delete R2 data after migration to save storage costs.
-
-Once all your rooms have been accessed at least once, the migration is complete. You can then remove the R2 fallback code and the stub `TldrawDurableObject` class.
+Test both an existing room and a new room, then reopen them to check persistence. Rooms nobody opens still live only in R2. Import those separately or keep the fallback. When you've verified every room, you can remove the fallback and retire the old class through your Worker configuration. Keep any assets that still live in R2.

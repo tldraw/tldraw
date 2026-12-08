@@ -356,6 +356,7 @@ describe('Misc', () => {
 	})
 
 	it('duplicates', () => {
+		const before = getShape()
 		editor.select(id)
 
 		editor.keyDown('Alt').pointerDown(25, 25, { target: 'shape', shape: getShape() })
@@ -363,6 +364,14 @@ describe('Misc', () => {
 		editor.pointerUp().keyUp('Alt')
 
 		expect(Array.from(editor.getCurrentPageShapeIds().values()).length).toEqual(2)
+		expect(editor.getShape(id)).toEqual(before)
+		const clone = editor.getCurrentPageShapes().find((shape) => shape.id !== id)!
+		expect(clone).toMatchObject({
+			type: 'line',
+			x: before.x + 25,
+			y: before.y + 25,
+			props: { points: before.props.points },
+		})
 	})
 
 	it('duplicates a zero-length line without mutating the source', () => {

@@ -89,6 +89,11 @@ export interface ScreenshotRequest {
 	 * the flags live there.
 	 */
 	shadow?: boolean
+	/**
+	 * False when the caller will retry a failure. The worker then leaves it out of Sentry, so a job
+	 * that fails every attempt files one event rather than one per attempt. Omitted means report.
+	 */
+	lastAttempt?: boolean
 }
 
 /**

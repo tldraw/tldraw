@@ -7,7 +7,7 @@ beforeEach(() => {
 })
 
 describe('When resetting zoom', () => {
-	it('Resets the zoom when zoomed out', () => {
+	it('resets to 1× after zooming in or out', () => {
 		const center = editor.getViewportScreenBounds().center.clone()
 		editor.zoomOut()
 		editor.resetZoom()
@@ -18,14 +18,12 @@ describe('When resetting zoom', () => {
 		expect(editor.getViewportScreenBounds().center.clone()).toMatchObject(center)
 	})
 
-	it('Resets the zoom when zoomed in', () => {
-		const center = editor.getViewportScreenBounds().center.clone()
-		editor.zoomOut()
+	it.each([0.5, 2])('resets a panned camera from %s zoom around its page center', (z) => {
+		editor.setCamera({ x: 125, y: -75, z })
+		const center = editor.getViewportPageBounds().center
 		editor.resetZoom()
-		expect(editor.getViewportScreenBounds().center.clone()).toMatchObject(center)
-		editor.zoomIn()
-		editor.resetZoom()
-		expect(editor.getViewportScreenBounds().center.clone()).toMatchObject(center)
+		expect(editor.getZoomLevel()).toBe(1)
+		expect(editor.getViewportPageBounds().center).toCloselyMatchObject(center)
 	})
 
 	it('is not undoable', () => {

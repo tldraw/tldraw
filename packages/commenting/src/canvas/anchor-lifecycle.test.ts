@@ -211,6 +211,7 @@ describe('shape deletion', () => {
 		editor.markHistoryStoppingPoint()
 
 		editor.deleteShape(shapeId)
+		expect(editor.getShape(shapeId)).toBeUndefined()
 		const converted = getCommentRecord(editor, thread.id) as typeof thread
 		commitCommentMutation(editor, ({ put }) =>
 			put([{ ...converted, anchor: { type: 'point', x: 900, y: 900 } }])
@@ -218,6 +219,7 @@ describe('shape deletion', () => {
 
 		editor.undo()
 
+		expect(editor.getShape(shapeId)?.id).toBe(shapeId)
 		const updated = getCommentRecord(editor, thread.id) as typeof thread
 		expect(updated.anchor).toEqual({ type: 'point', x: 900, y: 900 })
 	})
@@ -228,9 +230,10 @@ describe('shape deletion', () => {
 		const { thread } = makeThread(otherId)
 
 		editor.deleteShape(shapeId)
+		expect(editor.getShape(shapeId)).toBeUndefined()
 
 		const updated = getCommentRecord(editor, thread.id) as typeof thread
-		expect(updated.anchor.type).toBe('shape')
+		expect(updated.anchor).toEqual(thread.anchor)
 	})
 })
 

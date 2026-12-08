@@ -22,12 +22,12 @@ describe('enumerateBoardPages', () => {
 })
 
 describe('getShapeClusters', () => {
-	const shape = (id: string, parentId = 'page:a') =>
+	const shape = (id: string, parentId = 'page:a', type = 'geo') =>
 		({
 			typeName: 'shape',
 			id,
 			parentId,
-			type: 'geo',
+			type,
 			x: 0,
 			y: 0,
 			rotation: 0,
@@ -49,8 +49,8 @@ describe('getShapeClusters', () => {
 	})
 
 	it('keeps frames and groups with their descendants', () => {
-		const frame = shape('shape:frame')
-		const child = shape('shape:child', 'shape:frame')
+		const frame = shape('shape:frame', 'page:a', 'frame')
+		const child = shape('shape:child', 'shape:frame', 'group')
 		const grandchild = shape('shape:grandchild', 'shape:child')
 		const cluster = getShapeClusters([frame, child, grandchild], 'page:a')[0]
 

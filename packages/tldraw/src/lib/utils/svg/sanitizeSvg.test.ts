@@ -7,6 +7,9 @@ function wrap(inner: string, attrs = 'xmlns="http://www.w3.org/2000/svg"'): stri
 	return `<svg ${attrs}>${inner}</svg>`
 }
 
+function parseSvg(svg: string) {
+	return new DOMParser().parseFromString(svg, 'image/svg+xml')
+}
 describe('sanitizeSvg', () => {
 	describe('attack vectors — must strip', () => {
 		it('removes <script> elements', () => {
@@ -131,27 +134,29 @@ describe('sanitizeSvg', () => {
 			expect(result).not.toContain('evil.com')
 		})
 
-		it('blocks CSS escape bypass in href', () => {
-			// \6A decodes to 'j', making "javascript:"
-			const result = sanitizeSvg(wrap('<a href="\\6Aavascript:alert(1)"><text>x</text></a>'))
-			// The href might still be there but it shouldn't contain javascript protocol
-			// Since this is an SVG a element, it uses URI sanitization which strips invisible whitespace
-			// and checks protocol
+		it('removes an escaped unsafe CSS URL while preserving the safe rectangle', () => {
+			const svg = wrap(
+				'<rect width="10" style="fill:url(\\6A avascript:alert(1))"/><rect width="20" fill="red"/>'
+			)
+			const result = sanitizeSvg(svg)
 			expect(result).not.toContain('alert')
+			expect(parseSvg(result).querySelector('rect[width="20"]')?.getAttribute('fill')).toBe('red')
 		})
 
-		it('blocks null byte bypass in href', () => {
+		it('rejects malformed XML containing a null byte in an href', () => {
 			const result = sanitizeSvg(wrap('<a href="java\x00script:alert(1)"><text>x</text></a>'))
-			expect(result).not.toContain('alert')
+			expect(result).toBe('')
 		})
 
-		it('strips mixed-case event handlers', () => {
-			const r1 = sanitizeSvg(wrap('<rect OnError="alert(1)" width="10" height="10"/>'))
-			expect(r1).not.toContain('OnError')
-
-			const r2 = sanitizeSvg(wrap('<rect ONCLICK="alert(1)" width="10" height="10"/>'))
-			expect(r2).not.toContain('ONCLICK')
-		})
+		it.each(['OnError', 'ONCLICK'])(
+			'strips %s regardless of case and retains the rectangle',
+			(attribute) => {
+				const result = sanitizeSvg(wrap(`<rect ${attribute}="alert(1)" width="10" height="10"/>`))
+				const rect = parseSvg(result).querySelector('rect')!
+				expect(rect.getAttribute('width')).toBe('10')
+				expect(rect.getAttributeNames().some((name) => /^on/i.test(name))).toBe(false)
+			}
+		)
 
 		it('removes <iframe> inside <foreignObject>', () => {
 			const result = sanitizeSvg(
@@ -468,6 +473,10 @@ describe('sanitizeSvg', () => {
 			const result = sanitizeSvg(svg)
 			expect(result).toContain('data:image/svg+xml;base64,')
 			expect(result).toContain('<image')
+			const href = parseSvg(result).querySelector('image')!.getAttribute('href')!
+			const rect = parseSvg(atob(href.split(',')[1])).querySelector('rect')!
+			expect(rect.getAttribute('width')).toBe('10')
+			expect(rect.getAttribute('height')).toBe('10')
 		})
 
 		it('preserves safe content and strips script from embedded SVG data URI on <image>', () => {
@@ -550,10 +559,12 @@ describe('sanitizeSvg', () => {
 
 		it('preserves transform, viewBox, preserveAspectRatio', () => {
 			const svg =
-				'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g transform="translate(10,10)"><rect width="10" height="10"/></g></svg>'
+				'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="xMaxYMin slice"><g transform="translate(10,10)"><rect width="10" height="10"/></g></svg>'
 			const result = sanitizeSvg(svg)
-			expect(result).toContain('viewBox')
-			expect(result).toContain('transform')
+			const doc = parseSvg(result)
+			expect(doc.documentElement.getAttribute('viewBox')).toBe('0 0 100 100')
+			expect(doc.documentElement.getAttribute('preserveAspectRatio')).toBe('xMaxYMin slice')
+			expect(doc.querySelector('g')!.getAttribute('transform')).toBe('translate(10,10)')
 		})
 
 		it('preserves data-* and aria-* attributes', () => {
@@ -618,7 +629,7 @@ describe('sanitizeSvg', () => {
 	describe('round-trip — tldraw SVG export survives sanitization', () => {
 		vi.useRealTimers()
 
-		it('preserves tldraw-exported SVG with text shapes', async () => {
+		it('preserves an exported geo with a rich-text label', async () => {
 			const editor = new TestEditor()
 			const geoId = createShapeId('geo')
 
@@ -700,6 +711,10 @@ describe('sanitizeSvg', () => {
 
 			// Sanitized SVG should have the same number of top-level children
 			expect(sanSvg.children.length).toBe(origSvg.children.length)
+			const paths = (doc: Document) =>
+				Array.from(doc.querySelectorAll('path'), (p) => p.getAttribute('d'))
+			expect(new Set(paths(origDoc)).size).toBeGreaterThanOrEqual(2)
+			expect(paths(sanDoc)).toEqual(paths(origDoc))
 		})
 
 		it('preserves geo shape with pattern fill (mask + pattern defs)', async () => {
@@ -721,13 +736,17 @@ describe('sanitizeSvg', () => {
 			const sanitized = sanitizeSvg(original)
 
 			expect(sanitized).not.toBe('')
-			// Pattern fill uses <mask>, <pattern>, <rect> in defs
-			if (original.includes('<mask')) expect(sanitized).toContain('<mask')
-			if (original.includes('<pattern')) expect(sanitized).toContain('<pattern')
-			if (original.includes('<defs')) expect(sanitized).toContain('<defs')
+			const source = parseSvg(original)
+			const output = parseSvg(sanitized)
+			const id = source.querySelector('pattern')!.id
+			expect(id).not.toBe('')
+			expect(output.getElementById(id)?.localName).toBe('pattern')
+			const ref = `url(#${id})`
+			expect(source.querySelector('[fill="' + ref + '"]')).not.toBeNull()
+			expect(output.querySelector('[fill="' + ref + '"]')).not.toBeNull()
 		})
 
-		it('preserves arrow shape with markers and clipPath', async () => {
+		it('preserves arrow shape with its clipping path', async () => {
 			const editor = new TestEditor()
 			const startId = createShapeId('start')
 			const endId = createShapeId('end')
@@ -751,7 +770,7 @@ describe('sanitizeSvg', () => {
 			editor.pointerDown(50, 50)
 			editor.pointerMove(350, 50)
 			editor.pointerUp()
-			editor.selectAll()
+			editor.select(editor.getOnlySelectedShapeId()!)
 
 			const exported = await editor.getSvgString(editor.getSelectedShapeIds())
 			expect(exported).toBeTruthy()
@@ -760,9 +779,19 @@ describe('sanitizeSvg', () => {
 
 			expect(sanitized).not.toBe('')
 			expect(sanitized).toContain('<path')
-			// Arrows use marker and/or clipPath defs
-			if (original.includes('<marker')) expect(sanitized).toContain('<marker')
-			if (original.includes('<clipPath')) expect(sanitized).toContain('<clipPath')
+			const source = parseSvg(original)
+			const output = parseSvg(sanitized)
+			const id = source.querySelector('clipPath')!.id
+			expect(id).not.toBe('')
+			expect(output.getElementById(id)?.localName).toBe('clipPath')
+			const ref = `url(#${id})`
+			for (const doc of [source, output]) {
+				const style = doc.querySelector('g[style*="clip-path"]')!.getAttribute('style')!
+				expect(style.replaceAll('"', '')).toContain(ref)
+			}
+			expect(output.querySelector('path')!.getAttribute('d')).toBe(
+				source.querySelector('path')!.getAttribute('d')
+			)
 		})
 
 		it('preserves draw shape', async () => {

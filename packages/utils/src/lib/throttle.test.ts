@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FpsScheduler, fpsThrottle, throttleToNextFrame } from './throttle'
 
 describe('FpsScheduler class', () => {
@@ -245,65 +245,38 @@ describe('FpsScheduler class', () => {
 	})
 })
 
-describe('global fpsThrottle function', () => {
-	it('should create a throttled function with cancel method', () => {
-		const fn = vi.fn()
-		const throttled = fpsThrottle(fn)
-
-		// Should return a function with cancel method
-		expect(typeof throttled).toBe('function')
-		expect(typeof throttled.cancel).toBe('function')
-
-		// Calling it should work (actual execution depends on test mode)
-		throttled()
-
-		// Function should be callable without error
-		expect(() => throttled()).not.toThrow()
+describe('global frame scheduling', () => {
+	beforeAll(() => {
+		vi.useFakeTimers()
+		vi.stubGlobal('__FORCE_RAF_IN_TESTS__', true)
 	})
-
-	it('should delegate to default FpsScheduler instance', () => {
-		// This test just verifies the API works, not the RAF behavior
-		// (RAF behavior is tested thoroughly in the FpsScheduler class tests)
-		const fn1 = vi.fn()
-		const fn2 = vi.fn()
-
-		const throttled1 = fpsThrottle(fn1)
-		const throttled2 = fpsThrottle(fn2)
-
-		expect(throttled1).not.toBe(throttled2)
-		expect(typeof throttled1.cancel).toBe('function')
-		expect(typeof throttled2.cancel).toBe('function')
+	afterAll(() => {
+		vi.useRealTimers()
+		vi.unstubAllGlobals()
 	})
-})
-
-describe('global throttleToNextFrame function', () => {
-	it('should return a cancel function', () => {
+	it('coalesces repeated throttled calls and cancels pending work', () => {
 		const fn = vi.fn()
-
+		const run = fpsThrottle(fn)
+		run()
+		run()
+		expect(fn).not.toHaveBeenCalled()
+		vi.advanceTimersByTime(50)
+		expect(fn).toHaveBeenCalledTimes(1)
+		run()
+		run.cancel?.()
+		vi.advanceTimersByTime(50)
+		expect(fn).toHaveBeenCalledTimes(1)
+	})
+	it('delivers the next-frame callback and respects cancellation', () => {
+		const fn = vi.fn()
+		throttleToNextFrame(fn)
+		expect(fn).not.toHaveBeenCalled()
+		vi.advanceTimersByTime(50)
+		expect(fn).toHaveBeenCalledTimes(1)
 		const cancel = throttleToNextFrame(fn)
-
-		// Should return a function
-		expect(typeof cancel).toBe('function')
-
-		// Cancel should be callable
-		expect(() => cancel()).not.toThrow()
-	})
-
-	it('should delegate to default FpsScheduler instance', () => {
-		// This test just verifies the API works, not the RAF behavior
-		// (RAF behavior is tested thoroughly in the FpsScheduler class tests)
-		const fn1 = vi.fn()
-		const fn2 = vi.fn()
-
-		const cancel1 = throttleToNextFrame(fn1)
-		const cancel2 = throttleToNextFrame(fn2)
-
-		expect(typeof cancel1).toBe('function')
-		expect(typeof cancel2).toBe('function')
-
-		// Both should be callable
-		expect(() => cancel1()).not.toThrow()
-		expect(() => cancel2()).not.toThrow()
+		cancel()
+		vi.advanceTimersByTime(50)
+		expect(fn).toHaveBeenCalledTimes(1)
 	})
 })
 
@@ -397,7 +370,7 @@ describe('real-world scenarios', () => {
 		expect(syncData).toHaveBeenCalledTimes(2)
 	})
 
-	it('simulates switching between solo (1fps) and collaborative mode (30fps)', () => {
+	it('independent schedulers deliver updates at 30 fps and 1 fps', () => {
 		const throttle = new FpsScheduler(30) // Start at collaborative mode (~30ms per frame)
 		const syncFn = vi.fn()
 		const throttled = throttle.fpsThrottle(syncFn)

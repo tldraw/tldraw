@@ -23,7 +23,9 @@ describe('with rightClickPanning enabled (default)', () => {
 		editor.pointerMove(200, 200)
 		expect(editor.inputs.getIsPanning()).toBe(true)
 		editor.inputs.setPointerVelocity(new Vec(1, 1))
+		const before = editor.getCamera()
 		editor.pointerUp(200, 200, { button: 2 }).forceTick()
+		expect(editor.getCamera().x).toBeGreaterThan(before.x)
 
 		expect(editor.getCamera().z).toBe(1)
 	})

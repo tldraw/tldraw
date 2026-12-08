@@ -97,26 +97,6 @@ describe('LaserTool', () => {
 	})
 
 	describe('Scribble creation', () => {
-		it('creates a scribble when drawing', () => {
-			editor.setCurrentTool('laser')
-			editor.pointerDown(0, 0)
-			editor.pointerMove(10, 10)
-			vi.advanceTimersByTime(16)
-
-			const scribbles = editor.getInstanceState().scribbles
-			expect(scribbles.length).toBeGreaterThan(0)
-		})
-
-		it('creates scribble with laser color', () => {
-			editor.setCurrentTool('laser')
-			editor.pointerDown(0, 0)
-			editor.pointerMove(10, 10)
-			vi.advanceTimersByTime(16)
-
-			const scribbles = editor.getInstanceState().scribbles
-			expect(scribbles[0].color).toBe('laser')
-		})
-
 		it('creates scribble with correct properties', () => {
 			editor.setCurrentTool('laser')
 			editor.pointerDown(0, 0)
@@ -124,6 +104,7 @@ describe('LaserTool', () => {
 			vi.advanceTimersByTime(16)
 
 			const scribbles = editor.getInstanceState().scribbles
+			expect(scribbles).toHaveLength(1)
 			expect(scribbles[0]).toMatchObject({
 				color: 'laser',
 				opacity: 0.7,
@@ -147,7 +128,7 @@ describe('LaserTool', () => {
 	})
 
 	describe('Session behavior', () => {
-		it('handles multiple strokes in a single session', () => {
+		it('shows both strokes after drawing twice', () => {
 			editor.setCurrentTool('laser')
 
 			// First stroke
@@ -172,21 +153,18 @@ describe('LaserTool', () => {
 			expect(scribbles.length).toBe(2)
 		})
 
-		it('extends session on tick while lasering', () => {
-			editor.setCurrentTool('laser')
-			editor.pointerDown(0, 0)
-
-			// Simulate drawing for longer than idle timeout
-			const drawDuration = editor.options.laserDelayMs + 500
-			for (let elapsed = 0; elapsed < drawDuration; elapsed += 16) {
-				editor.pointerMove(elapsed / 10, elapsed / 10)
-				vi.advanceTimersByTime(16)
+		it('keeps the same session active while the pointer is held still past the idle deadline', () => {
+			const start = vi.spyOn(editor.scribbles, 'startSession')
+			try {
+				editor.setCurrentTool('laser').pointerDown(0, 0).pointerMove(10, 10)
+				const id = start.mock.results[0].value
+				vi.advanceTimersByTime(editor.options.laserDelayMs + 500)
+				expect(start).toHaveBeenCalledTimes(1)
+				expect(editor.scribbles.isSessionActive(id)).toBe(true)
+				expect(editor.getInstanceState().scribbles[0].points.length).toBeGreaterThan(0)
+			} finally {
+				start.mockRestore()
 			}
-
-			// Should still have scribbles because session was extended
-			const scribbles = editor.getInstanceState().scribbles
-			expect(scribbles.length).toBeGreaterThan(0)
-			expect(scribbles[0].points.length).toBeGreaterThan(0)
 		})
 
 		it('fades out scribbles after idle timeout', () => {
@@ -220,19 +198,18 @@ describe('LaserTool', () => {
 
 			// First session
 			editor.pointerDown(0, 0)
-			for (let i = 1; i <= 5; i++) {
+			for (let i = 1; i <= 20; i++) {
 				editor.pointerMove(i * 5, 0)
 				vi.advanceTimersByTime(16)
 			}
 			editor.pointerUp()
 
 			// Wait for idle timeout to start fading
-			vi.advanceTimersByTime(editor.options.laserDelayMs + 100)
-
-			// Partially through fade
-			vi.advanceTimersByTime(editor.options.laserFadeoutMs / 2)
+			vi.advanceTimersByTime(editor.options.laserDelayMs + 32)
 
 			// Start a new stroke while first is still fading
+			const [fading] = editor.getInstanceState().scribbles
+			expect(fading.state).toBe('stopping')
 			editor.pointerDown(0, 100)
 			for (let i = 1; i <= 5; i++) {
 				editor.pointerMove(i * 5, 100)
@@ -242,7 +219,9 @@ describe('LaserTool', () => {
 
 			// Should have scribbles from the new session
 			let scribbles = editor.getInstanceState().scribbles
-			expect(scribbles.length).toBeGreaterThan(0)
+			const fresh = scribbles.find((s) => s.id !== fading.id)!
+			expect(fresh.points.length).toBeGreaterThan(0)
+			for (const point of fresh.points) expect(point.y).toBe(100)
 
 			// Wait for everything to complete
 			vi.advanceTimersByTime(editor.options.laserDelayMs + 100)
@@ -333,7 +312,7 @@ describe('LaserTool', () => {
 	})
 
 	describe('Tool exit', () => {
-		it('clears session reference on tool exit', () => {
+		it('leaves the trail visible on exit until it fades', () => {
 			editor.setCurrentTool('laser')
 
 			// Draw a stroke
@@ -361,28 +340,35 @@ describe('LaserTool', () => {
 		})
 
 		it('re-entering laser tool creates fresh session', () => {
-			editor.setCurrentTool('laser')
+			const start = vi.spyOn(editor.scribbles, 'startSession')
+			try {
+				editor.setCurrentTool('laser')
 
-			// Draw first stroke
-			editor.pointerDown(0, 0)
-			editor.pointerMove(10, 10)
-			vi.advanceTimersByTime(16)
-			editor.pointerUp()
+				// Draw first stroke
+				editor.pointerDown(0, 0)
+				editor.pointerMove(10, 10)
+				vi.advanceTimersByTime(16)
+				editor.pointerUp()
 
-			const initialScribbleCount = editor.getInstanceState().scribbles.length
+				const initialScribbleCount = editor.getInstanceState().scribbles.length
 
-			// Switch away and back
-			editor.setCurrentTool('select')
-			editor.setCurrentTool('laser')
+				// Switch away and back
+				editor.setCurrentTool('select')
+				editor.setCurrentTool('laser')
 
-			// Draw second stroke
-			editor.pointerDown(0, 50)
-			editor.pointerMove(10, 60)
-			vi.advanceTimersByTime(16)
-			editor.pointerUp()
+				// Draw second stroke
+				editor.pointerDown(0, 50)
+				editor.pointerMove(10, 60)
+				vi.advanceTimersByTime(16)
+				editor.pointerUp()
 
-			// Should have scribbles from both (before first fades)
-			expect(editor.getInstanceState().scribbles.length).toBeGreaterThan(initialScribbleCount)
+				// Should have scribbles from both (before first fades)
+				expect(editor.getInstanceState().scribbles.length).toBeGreaterThan(initialScribbleCount)
+				expect(start).toHaveBeenCalledTimes(2)
+				expect(start.mock.results[0].value).not.toBe(start.mock.results[1].value)
+			} finally {
+				start.mockRestore()
+			}
 		})
 	})
 
@@ -532,7 +518,9 @@ describe('LaserTool', () => {
 
 			// Should have multiple scribbles
 			const scribbles = editor.getInstanceState().scribbles
-			expect(scribbles.length).toBeGreaterThan(0)
+			expect(scribbles).toHaveLength(5)
+			expect(new Set(scribbles.map((s) => s.id)).size).toBe(5)
+			expect(scribbles.map((s) => s.points.at(-1)!.x)).toEqual([10, 30, 50, 70, 90])
 		})
 
 		it('handles pointer move without pointer down', () => {

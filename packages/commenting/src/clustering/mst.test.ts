@@ -355,8 +355,8 @@ describe('mstEdges determinism', () => {
 
 describe('mstEdges validation', () => {
 	it('throws on duplicate ids, naming the duplicate', () => {
-		const leaves = [leaf('a', 0, 0), leaf('dup', 1, 0), leaf('dup', 2, 0)]
-		expect(() => mstEdges(leaves)).toThrow(/dup/)
+		const leaves = [leaf('a', 0, 0), leaf('leaf-917', 1, 0), leaf('leaf-917', 2, 0)]
+		expect(() => mstEdges(leaves)).toThrow(/leaf-917/)
 	})
 
 	it('throws on non-finite coordinates, naming the leaf', () => {

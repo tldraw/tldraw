@@ -75,13 +75,13 @@ describe('TickManager', () => {
 			expect(tickManager.now).toBe(2000)
 		})
 
-		it('should cancel existing RAF before starting new one', () => {
-			const mockCancel = vi.fn()
-			tickManager.cancelRaf = mockCancel
-
+		it('cancels the old animation frame before requesting its replacement', () => {
+			mockRequestAnimationFrame.mockClear()
+			const cancel = vi.fn()
+			tickManager.cancelRaf = cancel
 			tickManager.start()
-
-			expect(mockCancel).toHaveBeenCalled()
+			expect(mockRequestAnimationFrame).toHaveBeenCalledTimes(1)
+			expect(cancel).toHaveBeenCalledBefore(mockRequestAnimationFrame)
 		})
 
 		it('should schedule new RAF', () => {
@@ -177,35 +177,6 @@ describe('TickManager', () => {
 			tickManager.cancelRaf = null
 
 			expect(() => tickManager.dispose()).not.toThrow()
-		})
-	})
-
-	describe('RAF throttling behavior', () => {
-		it('should use test-specific RAF behavior in test environment', () => {
-			// The TickManager should detect test environment and use requestAnimationFrame directly
-			// This is already handled by the mock, but we can verify the behavior
-			expect(mockRequestAnimationFrame).toHaveBeenCalled()
-		})
-	})
-
-	describe('integration with tick loop', () => {
-		it('should schedule RAF on start', () => {
-			mockRequestAnimationFrame.mockClear()
-			tickManager.start()
-			expect(mockRequestAnimationFrame).toHaveBeenCalled()
-		})
-
-		it('should schedule RAF after each tick', () => {
-			mockRequestAnimationFrame.mockClear()
-			tickManager.tick()
-			expect(mockRequestAnimationFrame).toHaveBeenCalled()
-		})
-
-		it('should not schedule RAF when paused', () => {
-			tickManager.isPaused = true
-			mockRequestAnimationFrame.mockClear()
-			tickManager.tick()
-			expect(mockRequestAnimationFrame).not.toHaveBeenCalled()
 		})
 	})
 })

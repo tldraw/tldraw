@@ -24,7 +24,7 @@ export interface Environment extends SentryEnvironment {
 	MEASURE: AnalyticsEngineDataset | undefined
 
 	// The headless editor's worker, for the screenshot shadow (headlessShadow.ts). Deployed separately
-	// and bound on staging only; unbound, the shadow never runs.
+	// and bound on staging and production; unbound, the shadow never runs.
 	HEADLESS_WORKER: HeadlessWorkerRpc | undefined
 
 	// Origin serving the render page (THUMBNAIL_RENDER_PATH): the app host where it is deployed

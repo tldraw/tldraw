@@ -121,6 +121,7 @@ import {
 import { getOwnerWindow } from '../exports/domUtils'
 import { exportToSvg } from '../exports/exportToSvg'
 import { getSvgAsImageWithOptions, trimSvgToContent } from '../exports/getSvgAsImage'
+import { getSvgJsx } from '../exports/getSvgJsx'
 import { registerMountedEditor, unregisterMountedEditor } from '../globals/editors'
 import { tlmenus } from '../globals/menus'
 import { tltime } from '../globals/time'
@@ -131,7 +132,7 @@ import { EASINGS } from '../primitives/easings'
 import { Geometry2d } from '../primitives/geometry/Geometry2d'
 import { Group2d } from '../primitives/geometry/Group2d'
 import { intersectPolygonPolygon } from '../primitives/intersect'
-import { Mat, MatLike } from '../primitives/Mat'
+import { getTransformedBounds, Mat, MatLike } from '../primitives/Mat'
 import {
 	HALF_PI,
 	approximately,
@@ -155,7 +156,12 @@ import { getReorderingShapesChanges } from '../utils/reorderShapes'
 import { getDroppedShapesToNewParents, kickoutOccludedShapes } from '../utils/reparenting'
 import { TLTextOptions, TiptapEditor } from '../utils/richText'
 import { applyRotationToSnapshotShapes, getRotationSnapshot } from '../utils/rotation'
-import { ReadonlySharedStyleMap, SharedStyle, SharedStyleMap } from '../utils/SharedStylesMap'
+import {
+	ReadonlySharedStyleMap,
+	SharedStyle,
+	sharedStyleEquals,
+	SharedStyleMap,
+} from '../utils/SharedStylesMap'
 import { AssetUtil } from './assets/AssetUtil'
 import { BindingOnDeleteOptions, BindingUtil } from './bindings/BindingUtil'
 import { bindingsIndex } from './derivations/bindingsIndex'
@@ -180,6 +186,7 @@ import { UserPreferencesManager } from './managers/UserPreferencesManager/UserPr
 import { OverlayManager } from './overlays/OverlayManager'
 import { TLAnyOverlayUtilConstructor } from './overlays/OverlayUtil'
 import {
+	hasCustomFontFaces,
 	ShapeUtil,
 	TLEditStartInfo,
 	TLGeometryOpts,
@@ -203,6 +210,7 @@ import {
 	TLGetShapeAtPointOptions,
 	TLImageExportOptions,
 	TLSvgExportOptions,
+	TLSvgJsxOptions,
 	TLUpdatePointerOptions,
 } from './types/misc-types'
 import { TLAdjacentDirection, TLResizeHandle } from './types/selection-types'
@@ -599,6 +607,49 @@ export class Editor extends EventEmitter<TLEventMap> {
 		const createdShapes = new Set<TLShapeId>()
 		let invalidBindingTypes = new Set<TLBinding['type']>()
 
+		// A shape whose parent is gone stays saved but nobody can see it. Only local changes are
+		// tracked: a peer's change carries its own deletes. Creates and moves only count during undo
+		// and redo, since other writes may add a child before its parent.
+		const userCreatedShapeIds = new Set<TLShapeId>()
+		const userMovedShapes = new Map<TLShapeId, TLShape>()
+		const userRemovedParentIds = new Set<TLParentId>()
+
+		const removeOrphans = () => {
+			const removeIds = new Set<TLShapeId>()
+			const addWithDescendants = (id: TLShapeId) => {
+				removeIds.add(id)
+				this.visitDescendants(id, (childId) => {
+					removeIds.add(childId)
+				})
+			}
+			for (const parentId of userRemovedParentIds) {
+				// a handler refused the delete
+				if (this.store.has(parentId)) continue
+				for (const childId of this.getSortedChildIdsForParent(parentId)) addWithDescendants(childId)
+			}
+			for (const id of userCreatedShapeIds) {
+				const shape = this.getShape(id)
+				if (shape && !this.store.has(shape.parentId)) addWithDescendants(id)
+			}
+			// put it back where it was, never onto another page; drop it if that parent is gone too
+			const restored: TLShape[] = []
+			for (const [id, before] of userMovedShapes) {
+				const shape = this.getShape(id)
+				if (!shape || removeIds.has(id) || this.store.has(shape.parentId)) continue
+				if (!this.store.has(before.parentId)) {
+					addWithDescendants(id)
+					continue
+				}
+				const { parentId, index, x, y, rotation } = before
+				restored.push({ ...shape, parentId, index, x, y, rotation })
+			}
+			userRemovedParentIds.clear()
+			userCreatedShapeIds.clear()
+			userMovedShapes.clear()
+			if (restored.length) this.store.put(restored)
+			if (removeIds.size) this.store.remove([...removeIds])
+		}
+
 		this.disposables.add(
 			this.sideEffects.registerOperationCompleteHandler(() => {
 				// this needs to be cleared here because further effects may delete more shapes
@@ -620,6 +671,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 
 				const justCreatedShapeIds = new Set(createdShapes)
 				createdShapes.clear()
+				removeOrphans()
 
 				for (const parentId of invalidParents) {
 					invalidParents.delete(parentId)
@@ -659,13 +711,23 @@ export class Editor extends EventEmitter<TLEventMap> {
 		this.disposables.add(
 			this.sideEffects.register({
 				shape: {
-					afterCreate: (shape) => {
+					afterCreate: (shape, source) => {
 						createdShapes.add(shape.id)
+						if (source === 'user' && this.isReplayingHistory()) userCreatedShapeIds.add(shape.id)
 						if (shape.parentId && isShapeId(shape.parentId)) {
 							invalidParents.add(shape.parentId)
 						}
 					},
-					afterChange: (shapeBefore, shapeAfter) => {
+					afterChange: (shapeBefore, shapeAfter, source) => {
+						if (
+							source === 'user' &&
+							this.isReplayingHistory() &&
+							shapeBefore.parentId !== shapeAfter.parentId &&
+							!userMovedShapes.has(shapeAfter.id)
+						) {
+							userMovedShapes.set(shapeAfter.id, shapeBefore)
+						}
+
 						for (const binding of this.getBindingsInvolvingShape(shapeAfter)) {
 							invalidBindingTypes.add(binding.type)
 							if (binding.fromId === shapeAfter.id) {
@@ -742,7 +804,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 							invalidParents.add(shapeAfter.parentId)
 						}
 					},
-					beforeDelete: (shape) => {
+					beforeDelete: (shape, source) => {
 						// if we triggered this delete with a recursive call, don't do anything
 						if (deletedShapeIds.has(shape.id)) return
 						// if the deleted shape has a parent shape make sure we call it's onChildrenChange callback
@@ -771,6 +833,8 @@ export class Editor extends EventEmitter<TLEventMap> {
 							// refuse (readonly), e.g. for a deletion that arrived from a remote peer
 							this.store.remove(deleteBindingIds)
 						}
+
+						if (source === 'user') userRemovedParentIds.add(shape.id)
 					},
 				},
 				binding: {
@@ -804,6 +868,9 @@ export class Editor extends EventEmitter<TLEventMap> {
 					},
 				},
 				page: {
+					beforeDelete: (page, source) => {
+						if (source === 'user') userRemovedParentIds.add(page.id)
+					},
 					afterCreate: (record) => {
 						const cameraId = CameraRecordType.createId(record.id)
 						const _pageStateId = InstancePageStateRecordType.createId(record.id)
@@ -910,9 +977,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 			})
 		)
 
-		this._currentPageShapeIds = deriveShapeIdsInCurrentPage(this.store, () =>
-			this.getCurrentPageId()
-		)
+		this._currentPageShapeIds = deriveShapeIdsInCurrentPage(this)
 		this._parentIdsToChildIds = parentsToChildren(this.store)
 
 		this.disposables.add(
@@ -2154,6 +2219,10 @@ export class Editor extends EventEmitter<TLEventMap> {
 		return this.getCurrentPageState().selectedShapeIds
 	}
 
+	@computed private _getSelectedShapeIdSet(): ReadonlySet<TLShapeId> {
+		return new Set(this.getSelectedShapeIds())
+	}
+
 	/**
 	 * An array containing all of the currently selected shapes.
 	 *
@@ -2181,8 +2250,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 		return this.run(
 			() => {
 				const ids = shapes.map((shape) => (typeof shape === 'string' ? shape : shape.id))
-				const { selectedShapeIds: prevSelectedShapeIds } = this.getCurrentPageState()
-				const prevSet = new Set(prevSelectedShapeIds)
+				const prevSet = this._getSelectedShapeIdSet()
 
 				if (ids.length === prevSet.size && ids.every((id) => prevSet.has(id))) return null
 
@@ -2202,9 +2270,9 @@ export class Editor extends EventEmitter<TLEventMap> {
 	isAncestorSelected(shape: TLShape | TLShapeId): boolean {
 		const id = typeof shape === 'string' ? shape : (shape?.id ?? null)
 		const _shape = this.getShape(id)
-		if (!_shape) return false
-		const selectedShapeIds = this.getSelectedShapeIds()
-		return !!this.findShapeAncestor(_shape, (parent) => selectedShapeIds.includes(parent.id))
+		if (!_shape || isPageId(_shape.parentId)) return false
+		const selectedShapeIds = this._getSelectedShapeIdSet()
+		return !!this.findShapeAncestor(_shape, (parent) => selectedShapeIds.has(parent.id))
 	}
 
 	/**
@@ -2239,8 +2307,12 @@ export class Editor extends EventEmitter<TLEventMap> {
 	deselect(...shapes: TLShapeId[] | TLShape[]): this {
 		const ids = toShapeIds(shapes)
 		const selectedShapeIds = this.getSelectedShapeIds()
-		if (selectedShapeIds.length > 0 && ids.length > 0) {
-			this.setSelectedShapes(selectedShapeIds.filter((id) => !ids.includes(id)))
+		if (!selectedShapeIds.length || !ids.length) return this
+		if (ids.length === 1) {
+			this.setSelectedShapes(selectedShapeIds.filter((id) => id !== ids[0]))
+		} else {
+			const removed = new Set(ids)
+			this.setSelectedShapes(selectedShapeIds.filter((id) => !removed.has(id)))
 		}
 		return this
 	}
@@ -2302,6 +2374,9 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 */
 	selectAdjacentShape(direction: TLAdjacentDirection) {
 		const selectedShapeIds = this.getSelectedShapeIds()
+		const isTab = direction === 'next' || direction === 'prev'
+		if (!isTab && !selectedShapeIds.length) return
+
 		const firstParentId = selectedShapeIds[0] ? this.getShape(selectedShapeIds[0])?.parentId : null
 		const isSelectedWithinContainer =
 			firstParentId &&
@@ -2310,27 +2385,26 @@ export class Editor extends EventEmitter<TLEventMap> {
 		const filteredShapes = this.getCurrentPageShapes().filter((shape) =>
 			isSelectedWithinContainer ? shape.parentId === firstParentId : isPageId(shape.parentId)
 		)
-		const readingOrderShapes = this.getShapesInReadingOrder(filteredShapes)
-		const currentShapeId: TLShapeId | undefined =
-			selectedShapeIds.length === 1
-				? selectedShapeIds[0]
-				: readingOrderShapes.find((shape) => selectedShapeIds.includes(shape.id))?.id
+		const readingOrderShapes =
+			isTab || selectedShapeIds.length > 1 ? this.getShapesInReadingOrder(filteredShapes) : []
+		const selected = this._getSelectedShapeIdSet()
+		const currentIndex = selected.size
+			? readingOrderShapes.findIndex((shape) => selected.has(shape.id))
+			: -1
 
 		let adjacentShapeId: TLShapeId
-		if (direction === 'next' || direction === 'prev') {
-			const shapeIds = readingOrderShapes.map((shape) => shape.id)
-			// Every candidate can be filtered out (e.g. every util returns false from canTabTo);
-			// indexing an empty list would hand getShape undefined
-			if (shapeIds.length === 0) return
+		if (isTab) {
+			// canTabTo can exclude every candidate, even on a nonempty page.
+			const count = readingOrderShapes.length
+			if (count === 0) return
 
-			const currentIndex = currentShapeId ? shapeIds.indexOf(currentShapeId) : -1
-			// With no current index, stepping from -1 makes 'prev' land one shape
-			// before the last; seed it from 0 so it wraps to the last shape. See #10559.
+			// With no current index, 'prev' must wrap to the last shape. See #10559.
 			const startIndex = currentIndex === -1 && direction === 'prev' ? 0 : currentIndex
-			const adjacentIndex =
-				(startIndex + (direction === 'next' ? 1 : -1) + shapeIds.length) % shapeIds.length
-			adjacentShapeId = shapeIds[adjacentIndex]
+			const adjacentIndex = (startIndex + (direction === 'next' ? 1 : -1) + count) % count
+			adjacentShapeId = readingOrderShapes[adjacentIndex].id
 		} else {
+			const currentShapeId =
+				selectedShapeIds.length === 1 ? selectedShapeIds[0] : readingOrderShapes[currentIndex]?.id
 			if (!currentShapeId) return
 			adjacentShapeId = this.getNearestAdjacentShape(filteredShapes, currentShapeId, direction)
 		}
@@ -2377,25 +2451,13 @@ export class Editor extends EventEmitter<TLEventMap> {
 
 		const rows: Array<typeof shapesWithCenters> = []
 
-		// First, group shapes into rows based on y-coordinates.
+		// Centers are sorted by y, so every earlier row is at least as far away as the last one.
 		for (const shapeWithCenter of shapesWithCenters) {
-			let rowIndex = -1
-			for (let i = rows.length - 1; i >= 0; i--) {
-				const row = rows[i]
-				const lastShapeInRow = row[row.length - 1]
-
-				// If the shape is close enough vertically to the last shape in this row.
-				if (Math.abs(shapeWithCenter.center.y - lastShapeInRow.center.y) < ROW_THRESHOLD) {
-					rowIndex = i
-					break
-				}
-			}
-
-			// If no suitable row found, create a new row.
-			if (rowIndex === -1) {
-				rows.push([shapeWithCenter])
+			const row = last(rows)
+			if (row && shapeWithCenter.center.y - last(row)!.center.y < ROW_THRESHOLD) {
+				row.push(shapeWithCenter)
 			} else {
-				rows[rowIndex].push(shapeWithCenter)
+				rows.push([shapeWithCenter])
 			}
 		}
 
@@ -5383,8 +5445,11 @@ export class Editor extends EventEmitter<TLEventMap> {
 			this._shapeGeometryCaches[context] = this.store.createComputedCache(
 				'bounds',
 				(shape) => {
-					this.fonts.trackFontsForShape(shape)
-					return this.getShapeUtil(shape).getGeometry(shape, opts)
+					const util = this.getShapeUtil(shape)
+					if (hasCustomFontFaces(util)) {
+						this.fonts.trackFontsForShape(shape)
+					}
+					return util.getGeometry(shape, opts)
 				},
 				{ areRecordsEqual: areShapesContentEqual }
 			)
@@ -5506,8 +5571,9 @@ export class Editor extends EventEmitter<TLEventMap> {
 	/** @internal */
 	@computed private _getShapePageBoundsCache(): ComputedCache<Box, TLShape> {
 		return this.store.createComputedCache<Box, TLShape>('pageBoundsCache', (shape) => {
-			return Box.FromPoints(
-				this.getShapePageTransform(shape).applyToPoints(this.getShapeGeometry(shape).boundsVertices)
+			return getTransformedBounds(
+				this.getShapePageTransform(shape),
+				this.getShapeGeometry(shape).boundsVertices
 			)
 		})
 	}
@@ -5899,13 +5965,11 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 * @returns The top-most selected shape at the given point, or undefined if there is no shape at the point.
 	 */
 	getSelectedShapeAtPoint(point: VecLike): TLShape | undefined {
-		const selectedShapeIds = this.getSelectedShapeIds()
-		if (selectedShapeIds.length === 0) return undefined
-		const selectedShapeIdSet = new Set(selectedShapeIds)
+		const selectedShapeIdSet = this._getSelectedShapeIdSet()
+		if (selectedShapeIdSet.size === 0) return undefined
 		const margin = this.getHitTestMargin()
-		const sortedShapes = this.getCurrentPageShapesSorted()
+		const sortedShapes = this.getSelectedHitCandidates()
 
-		// iterate from the top (highest z-index) to find the top-most matching shape
 		for (let i = sortedShapes.length - 1; i >= 0; i--) {
 			const shape = sortedShapes[i]
 			if (shape.type === 'group') continue
@@ -5922,6 +5986,142 @@ export class Editor extends EventEmitter<TLEventMap> {
 		}
 
 		return undefined
+	}
+
+	/**
+	 * Each shape's position in the current page's stacking order. This is independent of
+	 * shape records, so it stays cached while shapes move.
+	 *
+	 * @internal
+	 */
+	@computed getPageShapeOrder(): ReadonlyMap<TLShapeId, number> {
+		const order = new Map<TLShapeId, number>()
+		this.visitDescendants(this.getCurrentPageId(), (id) => {
+			order.set(id, order.size)
+		})
+		return order
+	}
+
+	// Sampled bounds can miss part of a selected curve. For dense selections,
+	// scan the cached page order so a top hit can stop the search immediately.
+	@computed private getSelectedHitCandidates() {
+		return (
+			this.sortSparseShapeIds(this._getSelectedShapeIdSet()) ?? this.getCurrentPageShapesSorted()
+		)
+	}
+
+	@computed private getPossibleParents() {
+		// A custom container can resize without a record change, leaving stale indexed bounds.
+		return this.getShapesInPageOrder(
+			this.getPageShapeIdsWithOverride('canReceiveNewChildrenOfType')
+		)
+	}
+
+	@computed private getPossibleFrameIds() {
+		// Frame labels can lie outside the indexed bounds.
+		return this.getPageShapeIdsWithOverride('isFrameLike')
+	}
+
+	// Both defaults return false. Overrides can depend on the shape or external
+	// state, so check eligibility at query time.
+	private getPageShapeIdsWithOverride(method: 'isFrameLike' | 'canReceiveNewChildrenOfType') {
+		const page = this.getCurrentPageShapeIds()
+		const byType = this.store.query.index('shape', 'type').get()
+		const ids = new Set<TLShapeId>()
+		for (const [type, util] of Object.entries(this.shapeUtils)) {
+			if (!util || util[method] === ShapeUtil.prototype[method]) continue
+			for (const id of byType.get(type) ?? []) {
+				if (page.has(id)) ids.add(id)
+			}
+		}
+		return ids
+	}
+
+	@computed private getPossibleRenderingFrameIds() {
+		const frames = this.getPossibleFrameIds()
+		if (!frames.size) return frames
+		const culled = this.getCulledShapes()
+		if (!culled.size) return frames
+		const ids = new Set<TLShapeId>()
+		for (const id of frames) {
+			if (!culled.has(id)) ids.add(id)
+		}
+		return ids
+	}
+
+	// Walk front to back so a top hit can stop the search before we ask custom
+	// shape utils about frame labels further down the stack.
+	private *getPointCandidates(
+		point: VecLike,
+		margin: number,
+		opts: { renderingOnly?: boolean } = {}
+	) {
+		const hits = this._spatialIndex.getShapeIdsAtPoint(point, margin)
+		const frames = opts.renderingOnly
+			? this.getPossibleRenderingFrameIds()
+			: this.getPossibleFrameIds()
+		const shapes = this.sortSparseShapeIds(hits, opts, frames) ?? this.getPageShapesForHitTest(opts)
+
+		for (let i = shapes.length - 1; i >= 0; i--) {
+			const shape = shapes[i]
+			const indexed = hits.has(shape.id)
+			if (!indexed && !frames.has(shape.id)) continue
+			if (this.isShapeHidden(shape)) continue
+			if (indexed || this.isShapeFrameLike(shape)) yield shape
+		}
+	}
+
+	private getPageShapesForHitTest({ renderingOnly }: { renderingOnly?: boolean }) {
+		return renderingOnly
+			? this.getCurrentPageRenderingShapesSorted()
+			: this.getCurrentPageShapesSorted()
+	}
+
+	/**
+	 * Shapes whose indexed bounds intersect the box, in stacking order.
+	 * @internal
+	 */
+	getSortedShapesInBounds(bounds: Box, opts: { renderingOnly?: boolean } = {}): readonly TLShape[] {
+		return this.getShapesInPageOrder(this.getShapeIdsInsideBounds(bounds), opts)
+	}
+
+	private getShapesInPageOrder(
+		ids: ReadonlySet<TLShapeId>,
+		opts: { renderingOnly?: boolean } = {}
+	) {
+		const matches = this.sortSparseShapeIds(ids, opts)
+		if (matches) return matches
+
+		const shapes = this.getPageShapesForHitTest(opts)
+		return ids.size === this.getPageShapeOrder().size
+			? shapes
+			: shapes.filter((shape) => ids.has(shape.id))
+	}
+
+	private sortSparseShapeIds(
+		ids: ReadonlySet<TLShapeId>,
+		opts: { renderingOnly?: boolean } = {},
+		frames?: ReadonlySet<TLShapeId>
+	) {
+		const count = ids.size + (frames?.size ?? 0)
+		if (!count) return []
+		const order = this.getPageShapeOrder()
+		// For dense sets, let the caller scan the existing order instead of sorting.
+		if (count * Math.log2(count + 1) >= order.size) return null
+
+		const culled = opts.renderingOnly ? this.getCulledShapes() : undefined
+		const shapes: TLShape[] = []
+		for (const id of ids) {
+			if (!order.has(id)) continue
+			if (culled && (culled.has(id) || this.isShapeHidden(id))) continue
+			shapes.push(this.getShape(id)!)
+		}
+		if (frames) {
+			for (const id of frames) {
+				if (!ids.has(id)) shapes.push(this.getShape(id)!)
+			}
+		}
+		return shapes.sort((a, b) => order.get(a.id)! - order.get(b.id)!)
 	}
 
 	/**
@@ -5953,23 +6153,8 @@ export class Editor extends EventEmitter<TLEventMap> {
 
 		// Use larger margin for spatial search to account for edge distance checks
 		const searchMargin = Math.max(innerMargin, outerMargin, this.getHitTestMargin())
-		const candidateIds = this._spatialIndex.getShapeIdsAtPoint(point, searchMargin)
-
-		const shapesToCheck = opts.renderingOnly
-			? this.getCurrentPageRenderingShapesSorted()
-			: this.getCurrentPageShapesSorted()
-
-		for (let i = shapesToCheck.length - 1; i >= 0; i--) {
-			const shape = shapesToCheck[i]
-			// Frame-like shapes have labels positioned above the shape (outside bounds), so always include them
-			if (!candidateIds.has(shape.id) && !this.isShapeFrameLike(shape)) continue
-			if (
-				(shape.isLocked && !hitLocked) ||
-				this.isShapeHidden(shape) ||
-				this.isShapeOfType(shape, 'group')
-			) {
-				continue
-			}
+		for (const shape of this.getPointCandidates(point, searchMargin, opts)) {
+			if ((shape.isLocked && !hitLocked) || this.isShapeOfType(shape, 'group')) continue
 			const pageMask = this.getShapeMask(shape)
 			if (pageMask && !pointInPolygon(point, pageMask)) continue
 			if (filter && !filter(shape)) continue
@@ -6160,18 +6345,8 @@ export class Editor extends EventEmitter<TLEventMap> {
 		point: VecLike,
 		opts = {} as { margin?: number; hitInside?: boolean }
 	): TLShape[] {
-		const margin = opts.margin ?? 0
-		const candidateIds = this._spatialIndex.getShapeIdsAtPoint(point, margin)
-
-		// Get all page shapes in z-index order and filter to candidates that pass isPointInShape.
-		// Frame-like shapes are always checked because their labels can be outside their bounds.
-		// Iterate backwards so the result is pre-sorted in reverse z-index order (top-most first).
-		const sorted = this.getCurrentPageShapesSorted()
 		const result: TLShape[] = []
-		for (let i = sorted.length - 1; i >= 0; i--) {
-			const shape = sorted[i]
-			if (this.isShapeHidden(shape)) continue
-			if (!candidateIds.has(shape.id) && !this.isShapeFrameLike(shape)) continue
+		for (const shape of this.getPointCandidates(point, opts.margin ?? 0)) {
 			if (this.isPointInShape(shape, point, opts)) result.push(shape)
 		}
 		return result
@@ -6293,14 +6468,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 * @public
 	 */
 	@computed getCurrentPageShapesSorted(): TLShape[] {
-		const result: TLShape[] = []
-		const topLevelShapes = this.getSortedChildIdsForParent(this.getCurrentPageId())
-
-		for (let i = 0, n = topLevelShapes.length; i < n; i++) {
-			pushShapeWithDescendants(this, topLevelShapes[i], result)
-		}
-
-		return result
+		return Array.from(this.getPageShapeOrder().keys(), (id) => this.getShape(id)!)
 	}
 
 	/**
@@ -7465,6 +7633,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 		const clusters: { shapes: TLShape[]; pageBounds: Box }[] = []
 		const allBounds: Box[] = []
 		const visited = new Set<TLShapeId>()
+		let shapesById: Map<TLShapeId, TLShape> | undefined
 
 		for (const shape of freshShapes) {
 			if (visited.has(shape.id)) continue
@@ -7487,13 +7656,20 @@ export class Editor extends EventEmitter<TLEventMap> {
 
 			// Seed with bindings in both directions, otherwise an arrow visited before the shapes it
 			// binds ends up in a cluster of its own and the result depends on input order
-			this.collectShapesViaArrowBindings({
-				bindings: this.getBindingsInvolvingShape(shape.id, 'arrow'),
-				initialShapes: freshShapes,
-				resultShapes: shapesMovingTogether,
-				resultBounds: boundsOfShapesMovingTogether,
-				visited,
-			})
+			const bindings = this.getBindingsInvolvingShape(shape.id, 'arrow')
+			if (bindings.length) {
+				if (!shapesById) {
+					shapesById = new Map()
+					for (const candidate of freshShapes) shapesById.set(candidate.id, candidate)
+				}
+				this.collectShapesViaArrowBindings({
+					bindings,
+					shapesById,
+					resultShapes: shapesMovingTogether,
+					resultBounds: boundsOfShapesMovingTogether,
+					visited,
+				})
+			}
 
 			const commonPageBounds = Box.Common(boundsOfShapesMovingTogether)
 			if (!commonPageBounds) continue
@@ -7513,29 +7689,27 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 * @internal
 	 */
 	private collectShapesViaArrowBindings(info: {
-		initialShapes: TLShape[]
+		shapesById: ReadonlyMap<TLShapeId, TLShape>
 		resultShapes: TLShape[]
 		resultBounds: Box[]
 		bindings: TLBinding[]
 		visited: Set<TLShapeId>
 	}) {
-		const { initialShapes, resultShapes, resultBounds, bindings, visited } = info
+		const { shapesById, resultShapes, resultBounds, bindings, visited } = info
 		for (const binding of bindings) {
 			for (const id of [binding.fromId, binding.toId]) {
-				if (!visited.has(id)) {
-					const aligningShape = initialShapes.find((s) => s.id === id)
-					if (aligningShape && !visited.has(aligningShape.id)) {
-						visited.add(aligningShape.id)
-						const shapePageBounds = this.getShapePageBounds(aligningShape)
-						if (!shapePageBounds) continue
-						resultShapes.push(aligningShape)
-						resultBounds.push(shapePageBounds)
-						this.collectShapesViaArrowBindings({
-							...info,
-							bindings: this.getBindingsInvolvingShape(aligningShape, 'arrow'),
-						})
-					}
-				}
+				if (visited.has(id)) continue
+				const shape = shapesById.get(id)
+				if (!shape) continue
+				visited.add(id)
+				const shapePageBounds = this.getShapePageBounds(shape)
+				if (!shapePageBounds) continue
+				resultShapes.push(shape)
+				resultBounds.push(shapePageBounds)
+				this.collectShapesViaArrowBindings({
+					...info,
+					bindings: this.getBindingsInvolvingShape(shape, 'arrow'),
+				})
 			}
 		}
 	}
@@ -8550,9 +8724,6 @@ export class Editor extends EventEmitter<TLEventMap> {
 			// Make sure that each partial will become the child of either the
 			// page or another shape that exists (or that will exist) in this page.
 
-			// find last parent id
-			const currentPageShapesSorted = this.getCurrentPageShapesSorted()
-
 			const partials = shapes.map((partial) => {
 				if (!partial.id) {
 					partial = { id: createShapeId(), ...partial }
@@ -8569,28 +8740,15 @@ export class Editor extends EventEmitter<TLEventMap> {
 				) {
 					let parentId: TLParentId = this.getFocusedGroupId()
 
-					const isPositioned = partial.x !== undefined && partial.y !== undefined
-
-					// If the shape has been explicitly positioned, we'll try to find a parent at
-					// that position. If not, we'll assume the user isn't deliberately placing the
-					// shape and the positioning will be handled later by another system.
-					if (isPositioned) {
-						for (let i = currentPageShapesSorted.length - 1; i >= 0; i--) {
-							const parent = currentPageShapesSorted[i]
-							const util = this.getShapeUtil(parent)
+					if (partial.x !== undefined && partial.y !== undefined) {
+						const point = { x: partial.x, y: partial.y }
+						const parents = this.getPossibleParents()
+						for (let i = parents.length - 1; i >= 0; i--) {
+							const parent = parents[i]
 							if (
-								util.canReceiveNewChildrenOfType(parent, partial.type) &&
+								this.getShapeUtil(parent).canReceiveNewChildrenOfType(parent, partial.type) &&
 								!this.isShapeHidden(parent) &&
-								this.isPointInShape(
-									parent,
-									// If no parent is provided, then we can treat the
-									// shape's provided x/y as being in the page's space.
-									{ x: partial.x ?? 0, y: partial.y ?? 0 },
-									{
-										margin: 0,
-										hitInside: true,
-									}
-								)
+								this.isPointInShape(parent, point, { margin: 0, hitInside: true })
 							) {
 								parentId = parent.id
 								break
@@ -9308,7 +9466,8 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 *
 	 * @public
 	 */
-	@computed getSharedOpacity(): SharedStyle<number> {
+	@computed<SharedStyle<number>>({ isEqual: sharedStyleEquals })
+	getSharedOpacity(): SharedStyle<number> {
 		if (this.isIn('select') && this.getSelectedShapeIds().length > 0) {
 			let opacity: number | null = null
 			for (const shape of this._getStyleableShapes(this.getSelectedShapes())) {
@@ -10206,6 +10365,39 @@ export class Editor extends EventEmitter<TLEventMap> {
 			height: result.height,
 			trimPadding: result.trimPadding,
 		}
+	}
+
+	/**
+	 * Get an exported SVG of the given shapes as a React element, without mounting anything in the
+	 * DOM. Use this to export where mounting is slow or impossible, such as on a server.
+	 *
+	 * Unlike {@link Editor.getSvgString}, this doesn't load fonts before measuring text, or embed them
+	 * in the SVG. Shapes without a `toSvg` method are drawn as HTML in a `<foreignObject>`, without
+	 * their styles inlined; use the `renderShape` option to draw them another way.
+	 *
+	 * @example
+	 * ```ts
+	 * import { renderToStaticMarkup } from 'react-dom/server'
+	 *
+	 * const result = await editor.getSvgJsx(editor.getCurrentPageShapes())
+	 * if (result) {
+	 *   const svg = renderToStaticMarkup(result.jsx)
+	 * }
+	 * ```
+	 *
+	 * @param shapes - The shapes (or shape ids) to export.
+	 * @param opts - Options for the export.
+	 *
+	 * @returns The SVG as a React element and its size, or undefined if there is nothing to export.
+	 *
+	 * @public
+	 */
+	async getSvgJsx(shapes: TLShapeId[] | TLShape[], opts: TLSvgJsxOptions = {}) {
+		const ids = shapes.length === 0 ? this.getCurrentPageShapeIdsSorted() : toShapeIds(shapes)
+
+		if (ids.length === 0) return undefined
+
+		return getSvgJsx(this, ids, opts)
 	}
 
 	/**
@@ -11710,16 +11902,6 @@ function applyPartialToRecordWithProps<
 	}
 	if (!next) return prev
 	return next
-}
-
-function pushShapeWithDescendants(editor: Editor, id: TLShapeId, result: TLShape[]): void {
-	const shape = editor.getShape(id)
-	if (!shape) return
-	result.push(shape)
-	const childIds = editor.getSortedChildIdsForParent(id)
-	for (let i = 0, n = childIds.length; i < n; i++) {
-		pushShapeWithDescendants(editor, childIds[i], result)
-	}
 }
 
 /**

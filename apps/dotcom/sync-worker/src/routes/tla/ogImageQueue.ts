@@ -23,7 +23,11 @@ import {
 	writeScreenshotTelemetry,
 	summarizeSnapshotContent,
 } from './thumbnailRender'
-import { classifyScreenshotFailure, reportThumbnailError } from './thumbnailShared'
+import {
+	classifyScreenshotFailure,
+	RenderWorkerError,
+	reportThumbnailError,
+} from './thumbnailShared'
 
 // Queue-backed async board thumbnail generation. Renders are asked for by the things that change a
 // board's content — publishing (the outbox publish effect) and editing (TLFileDurableObject) — and this
@@ -388,6 +392,7 @@ export async function handleOgImageRenderMessage(
 			reason,
 			content: summarizeSnapshotContent(snapshot, pageId),
 			snapshot,
+			lastAttempt: message.attempts >= OG_MAX_RENDER_ATTEMPTS,
 		})
 		await putThumbnailPng(env.THUMBNAILS, cacheKey, render.base64, board.version, {
 			contentVersion,
@@ -402,8 +407,11 @@ export async function handleOgImageRenderMessage(
 		// that fails deterministically fails all OG_MAX_RENDER_ATTEMPTS times, and one problem should not
 		// file three events. A failure that recovers on retry reports nothing, which is correct — the
 		// render landed. Sentry gets the unbounded original; telemetry below gets a bounded reason code,
-		// since raw error.message would blow up that dimension's cardinality.
-		if (message.attempts >= OG_MAX_RENDER_ATTEMPTS) {
+		// since raw error.message would blow up that dimension's cardinality. A failure the render worker
+		// returned is the exception: it holds the detail and reports it itself, on the same delivery
+		// (see `lastAttempt`), so reporting here too would file the job twice.
+		const reportedByWorker = error instanceof RenderWorkerError && error.reportedByWorker
+		if (message.attempts >= OG_MAX_RENDER_ATTEMPTS && !reportedByWorker) {
 			reportThumbnailError(error, {
 				ctx,
 				env,

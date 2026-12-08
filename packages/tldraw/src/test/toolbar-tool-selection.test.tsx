@@ -1,5 +1,5 @@
 import { act } from '@testing-library/react'
-import { Editor, GeoShapeGeoStyle } from '@tldraw/editor'
+import { createShapeId, Editor, GeoShapeGeoStyle } from '@tldraw/editor'
 import { GeoShapeUtil } from '../lib/shapes/geo/GeoShapeUtil'
 import { PathBuilder } from '../lib/shapes/shared/PathBuilder'
 import { Tldraw } from '../lib/Tldraw'
@@ -73,7 +73,17 @@ it('still mounts with a geo type added through configure()', async () => {
 			{ waitForPatterns: false }
 		)
 		try {
-			expect(configured.getShapeUtil('geo')).toBeTruthy()
+			expect(GeoShapeGeoStyle.values).toContain('rounded-rect')
+			const id = createShapeId()
+			await act(async () => {
+				configured.createShape({
+					id,
+					type: 'geo',
+					props: { geo: 'rounded-rect' as (typeof GeoShapeGeoStyle.values)[number] },
+				})
+			})
+			expect(configured.getShape(id)?.props).toMatchObject({ geo: 'rounded-rect' })
+			expect(configured.getShapeGeometry(id).bounds.width).toBeGreaterThan(0)
 			expect(document.querySelectorAll('.tl-canvas').length).toBeGreaterThan(0)
 		} finally {
 			configured.dispose()

@@ -20,25 +20,23 @@ accuracy: 10
 notes: ''
 ---
 
-Assets are external resources like images, videos, and bookmarks that shapes display on the canvas. They're stored as separate records in the store and referenced by ID from shapes. This lets you reuse the same image across multiple shapes without duplicating data, and swap out storage backends without touching your shapes.
-
-The SDK includes three asset types: image, video, and bookmark. Each asset record holds metadata (dimensions, MIME type, source URL) while the actual file lives wherever you want to put it. You provide upload and resolve handlers that tell tldraw how to store files and fetch them for rendering.
+An asset is a record that describes a resource on the canvas. The built-in types are image, video, and bookmark. Shapes refer to it by ID, so you can display the same file in several places or change where you store it without updating each shape.
 
 ## How it works
 
 ### Asset records and the store
 
-Assets live in the store alongside shapes and pages. Each asset record contains metadata (dimensions, MIME type, name) but not the actual file bytes—those live in your storage backend.
-
 When someone drops an image onto the canvas, tldraw creates two records: an asset record with dimensions and metadata, and a shape record with position and size. The shape references the asset through its `assetId` property. Multiple shapes can reference the same asset. Deleting a shape never deletes its asset: call [Editor#deleteAssets](?) yourself when you know an asset is no longer referenced.
 
-Asset records have a `props` object for type-specific properties and a `meta` object for your custom data. The `src` property in props holds the URL returned by your upload handler. This can be an HTTP URL, a data URL, or any string your resolve handler understands.
+Asset records have a `props` object for type-specific properties and a `meta` object for your custom data.
+
+For images and videos, `props.src` holds the URL returned by your upload handler. The built-in asset types accept HTTP and HTTPS URLs, paths starting with `/` or `./`, data URLs, and `asset:` references. If you store a key like `asset:photo123`, use `resolve` to turn it into a URL the browser can load.
 
 ### Asset types
 
 The SDK defines three built-in asset types.
 
-**Image assets** store raster images like PNG, JPEG, or GIF. They track width, height, MIME type, animation status, file size, and an optional `pixelRatio` for @2x images. The `isAnimated` flag is true for animated GIF, WebP, AVIF, and APNG files.
+**Image assets** describe images such as PNG, JPEG, GIF, and SVG files. They track width, height, MIME type, animation status, file size, and an optional `pixelRatio` for @2x images. The `isAnimated` flag is true for animated GIF, WebP, AVIF, and APNG files.
 
 ```typescript
 const imageAsset: TLImageAsset = {
@@ -79,7 +77,7 @@ const videoAsset: TLVideoAsset = {
 }
 ```
 
-**Bookmark assets** store web page previews. When someone pastes a URL, tldraw fetches metadata from the page and creates a bookmark that renders as a preview card.
+**Bookmark assets** store web page previews. The default URL asset handler tries to read metadata in the browser. For previews of pages on other origins, register a URL asset handler that fetches metadata through your server.
 
 ```typescript
 const bookmarkAsset: TLBookmarkAsset = {
@@ -111,42 +109,21 @@ The interface has three methods:
 | `resolve` | Return the URL to use when rendering an asset (optional, defaults to `props.src`) |
 | `remove`  | Clean up files when assets are deleted (optional)                                 |
 
-The **upload** method receives an asset record (with metadata already populated) and the File to store. Return an object with `src` (the URL) and optionally `meta` (custom metadata to merge into the asset record). You also get an AbortSignal for cancellation.
+Only `upload` is required. It receives a populated asset record, the file, and an optional abort signal. Return `src` and, optionally, `meta` to merge into the record.
 
-```typescript
-async upload(asset: TLAsset, file: File, abortSignal?: AbortSignal): Promise<{ src: string; meta?: JsonObject }>
-```
+`resolve` receives the asset and a [TLAssetContext](?) describing how it's being displayed. Return a URL or `null` if the asset is unavailable. The result can be synchronous or a promise.
 
-The **resolve** method receives an asset and a [TLAssetContext](?) describing how the asset is being displayed. It can be sync or async. Return the URL to use for rendering, or `null` if the asset is unavailable (shapes then render a broken-asset placeholder). This is where you can get clever: return optimized thumbnails when zoomed out, high-resolution images for export, or add authentication tokens.
+`remove` receives the IDs passed to [Editor#deleteAssets](?). Use it to clean up the corresponding files.
 
-```typescript
-resolve(asset: TLAsset, ctx: TLAssetContext): Promise<string | null> | string | null
-```
+For example, this asset store inlines files as data URLs, just like the default in-memory store. You can omit `resolve` when `props.src` is already a usable URL.
 
-The **remove** method receives asset IDs that are no longer needed. Clean up the stored files to free space. This method is optional.
-
-```typescript
-async remove(assetIds: TLAssetId[]): Promise<void>
-```
-
-Here's a minimal implementation that converts files to data URLs (good for prototyping, not so great for production):
-
-```typescript
-import { Tldraw, TLAssetStore } from 'tldraw'
+```tsx
+import { FileHelpers, Tldraw, TLAssetStore } from 'tldraw'
 import 'tldraw/tldraw.css'
 
 const assetStore: TLAssetStore = {
-	async upload(asset, file) {
-		const dataUrl = await new Promise<string>((resolve) => {
-			const reader = new FileReader()
-			reader.onload = () => resolve(reader.result as string)
-			reader.readAsDataURL(file)
-		})
-		return { src: dataUrl }
-	},
-
-	resolve(asset, ctx) {
-		return asset.props.src
+	async upload(_asset, file) {
+		return { src: await FileHelpers.blobToDataUrl(file) }
 	},
 }
 
@@ -171,26 +148,21 @@ When resolving assets, tldraw gives you a [TLAssetContext](?) with information a
 | `networkEffectiveType`    | `string \| null` | Browser's connection type: 'slow-2g', '2g', '3g', or '4g'.                                                        |
 | `shouldResolveToOriginal` | `boolean`        | True for copy/paste and for SVG exports without an explicit `pixelRatio`. Return full quality.                    |
 
-Here's a resolve handler that serves optimized images based on network conditions and zoom level:
+If your image server accepts `quality` and `w` query parameters, you can request smaller images on slow connections or when zoomed out.
 
 ```typescript
-resolve(asset, ctx) {
-	const baseUrl = asset.props.src
-	if (!baseUrl) return null
+const resolve: TLAssetStore['resolve'] = (asset, ctx) => {
+	const src = asset.props.src
+	if (!src || asset.type !== 'image' || ctx.shouldResolveToOriginal) return src
 
-	// For exports, always return original
-	if (ctx.shouldResolveToOriginal) {
-		return baseUrl
-	}
-
-	// On slow connections, serve lower quality
+	const url = new URL(src, window.location.href)
 	if (ctx.networkEffectiveType === 'slow-2g' || ctx.networkEffectiveType === '2g') {
-		return `${baseUrl}?quality=low`
+		url.searchParams.set('quality', 'low')
 	}
 
-	// Serve resolution appropriate for current zoom
-	const targetWidth = Math.ceil(asset.props.w * ctx.steppedScreenScale * ctx.dpr)
-	return `${baseUrl}?w=${targetWidth}`
+	const width = Math.ceil(asset.props.w * ctx.steppedScreenScale * ctx.dpr)
+	url.searchParams.set('w', String(width))
+	return url.href
 }
 ```
 
@@ -243,7 +215,7 @@ This separation pays off:
 - Duplicate a shape without duplicating storage
 - Implement lazy loading where assets only load when shapes become visible
 
-When you delete an asset, shapes referencing it render a broken-asset placeholder.
+Before deleting an asset, check for references on every page. Image and video shapes need the asset to display their media.
 
 ## Extension points
 
@@ -251,7 +223,7 @@ When you delete an asset, shapes referencing it render a broken-asset placeholde
 
 Implement [TLAssetStore](?) to integrate with any storage backend. For local development, convert files to data URLs. For production, upload to S3, Google Cloud Storage, or your own API.
 
-Here's an example that uploads to a custom API:
+This example assumes your API returns a renderable URL and an upload timestamp.
 
 ```typescript
 const assetStore: TLAssetStore = {
@@ -266,24 +238,21 @@ const assetStore: TLAssetStore = {
 			signal: abortSignal,
 		})
 
-		const { url, uploadedAt } = await response.json()
+		if (!response.ok) throw new Error(`Upload failed: ${response.status}`)
+		const { url, uploadedAt } = (await response.json()) as { url: string; uploadedAt: string }
 		return {
 			src: url,
 			meta: { uploadedAt }, // Custom metadata gets merged into the asset
 		}
 	},
 
-	resolve(asset, ctx) {
-		// Add auth token for private content
-		const token = getAuthToken()
-		return `${asset.props.src}?token=${token}`
-	},
-
 	async remove(assetIds) {
-		await fetch('/api/assets', {
+		const response = await fetch('/api/assets', {
 			method: 'DELETE',
+			headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify({ ids: assetIds }),
 		})
+		if (!response.ok) throw new Error(`Delete failed: ${response.status}`)
 	},
 }
 ```
@@ -292,7 +261,7 @@ const assetStore: TLAssetStore = {
 
 [AssetUtil](?) is the asset-side counterpart to `ShapeUtil`. Each asset type has one, and it defines which MIME types the type accepts, how to derive an asset record from a dropped file, and what default props new instances start with. The built-in `ImageAssetUtil`, `VideoAssetUtil`, and `BookmarkAssetUtil` live in `defaultAssetUtils`.
 
-To add your own type, register its props on `TLGlobalAssetPropsMap` via TypeScript module augmentation, then implement an `AssetUtil` for it. Set `static props` so the store validates and migrates your records:
+To add your own type, register its props on `TLGlobalAssetPropsMap` via TypeScript module augmentation, then implement an `AssetUtil` for it. The store uses `static props` to validate your records.
 
 ```typescript
 import { AssetUtil, T, TLAsset, TLAssetId } from 'tldraw'
@@ -362,17 +331,13 @@ When a file is dropped or pasted, the editor checks it against `maxAssetSize`, t
 The simplest way to configure the built-in utils is through the `<Tldraw>` props `maxAssetSize`, `maxImageDimension`, `acceptedImageMimeTypes`, and `acceptedVideoMimeTypes`. For anything else, use [AssetUtil#configure](?) to tweak options on a built-in util without subclassing it. For example, lock image uploads down to PNG:
 
 ```tsx
-import { ImageAssetUtil, defaultAssetUtils, Tldraw } from 'tldraw'
+import { ImageAssetUtil, Tldraw } from 'tldraw'
 
-const PngOnlyImageAssetUtil = ImageAssetUtil.configure({
-	supportedMimeTypes: ['image/png'],
-})
+const assetUtils = [ImageAssetUtil.configure({ supportedMimeTypes: ['image/png'] })]
 
-const assetUtils = defaultAssetUtils.map((util) =>
-	util === ImageAssetUtil ? PngOnlyImageAssetUtil : util
-)
-
-<Tldraw assetUtils={assetUtils} />
+function App() {
+	return <Tldraw assetUtils={assetUtils} />
+}
 ```
 
 `ImageAssetUtil` exposes `maxDimension` and `supportedMimeTypes` options. `VideoAssetUtil` exposes `supportedMimeTypes`. If you also pass the matching `<Tldraw>` props, those win.
@@ -398,7 +363,7 @@ SVG files can contain scripts, event handlers, and external resource references 
 - Preserves `<foreignObject>` content (needed for text rendering) with a separate HTML allowlist
 - Preserves `<style>` elements with `data:` font URLs (needed for embedded fonts)
 
-For stronger guarantees, we recommend [DOMPurify](https://github.com/cure53/DOMPurify), a widely used and audited sanitizer. We don't bundle it (it's a ~17KB dependency), but if your app already uses it you can wire it into your external content handlers. Note that DOMPurify's default SVG profile strips `<foreignObject>` and `<style>` elements, which tldraw uses for text rendering and embedded fonts. Configure it to preserve those so tldraw's SVG output round-trips correctly.
+If you use another sanitizer, such as [DOMPurify](https://github.com/cure53/DOMPurify), test the result with exported tldraw SVGs. Removing `<foreignObject>` or embedded styles can change how text renders. If you allow those elements, sanitize their contents too.
 
 If you're implementing custom external content handlers, you can also import our built-in sanitizer directly:
 
@@ -411,9 +376,9 @@ if (!sanitized) {
 }
 ```
 
-### Recommended CSP policy
+### Content Security Policy
 
-For defense in depth, we recommend deploying a Content Security Policy. This protects against attack vectors that sanitization alone cannot cover:
+Use a Content Security Policy as a second layer of protection. Adapt this example to the origins your app uses for assets, fonts, API requests, embeds, and WebSocket connections.
 
 ```
 Content-Security-Policy:
@@ -431,7 +396,7 @@ Content-Security-Policy:
 - **`style-src 'self' 'unsafe-inline'`** allows tldraw's runtime inline styles while blocking external stylesheets
 - **`img-src 'self' data: blob:`** allows data URLs for embedded images and blob URLs for asset previews, while blocking loads to arbitrary external origins
 - **`object-src 'none'`** blocks `<object>` and `<embed>` elements entirely
-- **`base-uri 'self'`** prevents `<base>` tag injection that could redirect relative URLs
+- **`base-uri 'self'`** restricts the document's base URL to its own origin
 
 ### Hosting assets on a separate domain
 
@@ -444,4 +409,4 @@ We recommend serving user-uploaded assets from a completely separate domain (e.g
 - [Local videos](/examples/editor-api/local-videos) - Create video shapes from local asset records
 - [Asset options](/examples/configuration/asset-props) - Control allowed asset types, max size, and dimensions
 - [Custom asset type](/examples/data/assets/custom-asset-type) - Register a custom AssetUtil and a shape that renders it
-- [Static assets](/examples/data/assets/static-assets) - Pre-load custom fonts and icons
+- [Static assets](/examples/data/assets/static-assets) - Override the URLs for built-in fonts and icons

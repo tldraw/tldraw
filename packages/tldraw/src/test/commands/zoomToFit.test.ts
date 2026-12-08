@@ -8,7 +8,7 @@ beforeEach(() => {
 	editor.createShapes(createDefaultShapes())
 })
 
-it('converts correctly', () => {
+it('fits the page content and snapshots the resulting camera', () => {
 	editor.zoomToFit()
 	expect({ ...editor.getCamera(), id: 'static' }).toMatchSnapshot('Zoom to Fit Camera')
 })
@@ -20,7 +20,7 @@ it('does not zoom to bounds when camera is frozen', () => {
 	expect(editor.getCamera()).toMatchObject(cameraBefore)
 })
 
-it('is ignored by undo/redo', () => {
+it('undo preserves the resulting camera', () => {
 	editor.markHistoryStoppingPoint()
 	editor.zoomToFit()
 	const camera = editor.getCamera()
@@ -82,4 +82,7 @@ it('ignores hidden shapes', () => {
 	// It should only include shapes at (0, 0) and (200, 200)
 	expect(pageBounds!.maxX).toBeLessThan(1000)
 	expect(pageBounds!.maxY).toBeLessThan(1000)
+	expect(editorWithHidden.getViewportPageBounds().center).toCloselyMatchObject({ x: 150, y: 150 })
+	expect(editorWithHidden.getZoomLevel()).toBeCloseTo((720 - 128) / 300)
+	editorWithHidden.dispose()
 })

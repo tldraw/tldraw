@@ -1,12 +1,7 @@
 import { UnknownRecord } from '@tldraw/store'
 import { RoomSnapshot } from '@tldraw/sync-core'
 import { describe, expect, it } from 'vitest'
-import {
-	MAX_CHAIN_AGE_MS,
-	MAX_DELTAS_PER_CHAIN,
-	SEGMENT_CAP,
-	WORKER_MAX_SIMULTANEOUS_CONNECTIONS,
-} from './config'
+import { MAX_DELTAS_PER_CHAIN, SEGMENT_CAP, WORKER_MAX_SIMULTANEOUS_CONNECTIONS } from './config'
 import { getSnapshotFingerprint, SnapshotFingerprint } from './snapshotUtils'
 import {
 	ChainState,
@@ -114,8 +109,10 @@ describe('decideVersionWrite', () => {
 		})
 	})
 
-	it('cuts a keyframe once the chain is a day old', () => {
-		expect(decide({}, { now: now + MAX_CHAIN_AGE_MS + 1 })).toEqual({
+	it('switches from deltas to keyframes across the one-day limit', () => {
+		const day = 24 * 60 * 60 * 1000
+		expect(decide({}, { now: now + day - 1 }).kind).toBe('delta')
+		expect(decide({}, { now: now + day + 1 })).toEqual({
 			kind: 'keyframe',
 			reason: 'chain-age',
 		})

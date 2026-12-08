@@ -25,6 +25,7 @@ import {
 	trackRightX,
 	trackRightY,
 } from './getStrokeOutlinePoints'
+import { getCurrentCenterlinePath } from './svg'
 import { StrokeOptions } from './types'
 
 /**
@@ -36,6 +37,10 @@ import { StrokeOptions } from './types'
  * @public
  */
 export function svgInk(rawInputPoints: VecLike[], options: StrokeOptions = {}) {
+	return getInkPaths(rawInputPoints, options).outline
+}
+
+export function getInkPaths(points: VecLike[], options: StrokeOptions, includeFill = false) {
 	const { start = {}, end = {} } = options
 	const { cap: capStart = true } = start
 	const { cap: capEnd = true } = end
@@ -43,11 +48,12 @@ export function svgInk(rawInputPoints: VecLike[], options: StrokeOptions = {}) {
 	assert(!start.easing && !end.easing, 'cap easing not supported here')
 	assert(capStart && capEnd, 'cap must be true')
 
-	ingest(rawInputPoints, options)
+	ingest(points, options)
+	const fill = includeFill ? getCurrentCenterlinePath(true) : null
 	computeRadii(options)
 	resetPath()
 	partitionAtElbows(options)
-	return finishPath()
+	return { fill, outline: finishPath() }
 }
 
 /**

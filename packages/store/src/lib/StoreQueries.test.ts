@@ -85,10 +85,11 @@ beforeEach(() => {
 
 describe('filtered history (QH)', () => {
 	it('[QH1] is cached per type name', () => {
+		expect(store.query.filterHistory('book')).not.toBe(store.query.filterHistory('author'))
 		expect(store.query.filterHistory('author')).toBe(store.query.filterHistory('author'))
 	})
 
-	it('[QH1] contains only changes to records of the given type', () => {
+	it('[QH1] returns a reset before history begins and tracks subsequent author changes', () => {
 		const authorHistory = store.query.filterHistory('author')
 
 		authorHistory.get()
@@ -168,10 +169,11 @@ describe('filtered history (QH)', () => {
 		store.put([{ ...authors.davidMitchellFunny, age: 343 }])
 		store.remove([authors.davidMitchellFunny.id])
 
-		expect(authorHistory.getDiffSince(lastChangedEpoch)).toMatchObject([
+		expect(authorHistory.getDiffSince(lastChangedEpoch)).toEqual([
 			{
-				// shows the original, not the updated version
-				removed: { [authors.davidMitchellFunny.id]: { age: 23 } },
+				added: {},
+				updated: {},
+				removed: { [authors.davidMitchellFunny.id]: authors.davidMitchellFunny },
 			},
 		])
 	})
@@ -205,10 +207,8 @@ describe('filtered history (QH)', () => {
 		store.put([newAuthor])
 		store.put([{ ...newAuthor, age: 38 }])
 
-		expect(authorHistory.getDiffSince(lastChangedEpoch)).toMatchObject([
-			{
-				added: { [newAuthor.id]: { age: 38 } },
-			},
+		expect(authorHistory.getDiffSince(lastChangedEpoch)).toEqual([
+			{ added: { [newAuthor.id]: { ...newAuthor, age: 38 } }, updated: {}, removed: {} },
 		])
 	})
 
@@ -240,6 +240,7 @@ describe('filtered history (QH)', () => {
 describe('indexes (QI)', () => {
 	it('[QI2] are cached per type and property', () => {
 		expect(store.query.index('author', 'name')).toBe(store.query.index('author', 'name'))
+		expect(store.query.index('author', 'typeName')).not.toBe(store.query.index('book', 'typeName'))
 		expect(store.query.index('author', 'name')).not.toBe(store.query.index('author', 'age'))
 	})
 
@@ -642,6 +643,9 @@ describe('id queries (QQ)', () => {
 		mitchell.get()
 		expect(mitchell.lastChangedEpoch).toEqual(lastChangedEpoch)
 
+		store.update(newAuthor.id, (a) => ({ ...a, name: 'W. Shakespeare' }))
+		mitchell.get()
+		expect(mitchell.lastChangedEpoch).toBe(lastChangedEpoch)
 		store.remove([authors.tolkein.id])
 
 		mitchell.get()
@@ -772,7 +776,7 @@ describe('record queries (QQ)', () => {
 		expect(tolkein.get()).toBeUndefined()
 	})
 
-	it('[QQ5] exec runs a one-shot, non-reactive query', () => {
+	it('[QQ5] exec returns a snapshot that stays unchanged after later writes', () => {
 		const mitchells = store.query.exec('author', { name: { eq: 'David Mitchell' } })
 		expect(new Set(mitchells)).toEqual(
 			new Set([authors.davidMitchellFunny, authors.davidMitchellSerious])
@@ -812,6 +816,7 @@ describe('queries across rolled-back transactions (QH, QQ)', () => {
 		ids.get()
 		store.put([Book.create({ title: 'Another', authorId: authors.bradbury.id })])
 		ids.get()
+		expect(args.length).toBeGreaterThan(0)
 		for (const call of args) expect(call).toEqual([])
 	})
 

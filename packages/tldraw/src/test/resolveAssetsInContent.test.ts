@@ -58,6 +58,7 @@ describe('Editor.resolveAssetsInContent', () => {
 		const asset = result!.assets[0] as TLImageAsset
 		expect(asset.props.src).toMatch(/^data:image\/png;base64,/)
 		expect(vi.mocked(fetch).mock.calls[0][0]).toBe('https://example.com/a.png')
+		expect(atob(asset.props.src!.split(',')[1])).toBe('png-bytes')
 	})
 
 	it('keeps the original asset when resolve returns null', async () => {

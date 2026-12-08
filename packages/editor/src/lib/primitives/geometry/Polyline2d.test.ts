@@ -33,6 +33,20 @@ describe('Polyline2d.getVertices', () => {
 	})
 })
 
+describe('Polyline2d subclasses', () => {
+	it('uses the vertices returned by the subclass for segment queries', () => {
+		class OffsetLine extends Polyline2d {
+			override getVertices() {
+				return [new Vec(20, 20), new Vec(20, 30)]
+			}
+		}
+		const line = new OffsetLine({ points: points() })
+		expect(line.length).toBe(10)
+		expect(line.distanceToPoint(new Vec(23, 25))).toBe(3)
+		expect(line.hitTestLineSegment(new Vec(10, 25), new Vec(30, 25))).toBe(true)
+	})
+})
+
 describe('Polyline2d.bounds', () => {
 	it('spans the points', () => {
 		expect(polyline().bounds).toMatchObject({ x: 0, y: 0, w: 100, h: 100 })
@@ -73,6 +87,10 @@ describe('Polyline2d.nearestPoint', () => {
 		expect(polyline().nearestPoint(new Vec(150, 150))).toMatchObject({ x: 100, y: 100 })
 	})
 
+	it('keeps the first vertex when its distance ties the first projection', () => {
+		expect(polyline().nearestPoint(new Vec(1e-9, 1))).toEqual(new Vec(0, 0))
+	})
+
 	it('prefers the earlier segment on a tie', () => {
 		expect(polyline().nearestPoint(new Vec(50, 50))).toMatchObject({ x: 50, y: 0 })
 	})
@@ -97,6 +115,13 @@ describe('Polyline2d.nearestPoint', () => {
 })
 
 describe('Polyline2d.distanceToPoint', () => {
+	it('returns zero at an endpoint even when subtracting then adding the start loses precision', () => {
+		const end = new Vec(1, 0)
+		const line = new Polyline2d({ points: [new Vec(1e17, 0), end] })
+		expect(line.distanceToPoint(end)).toBe(0)
+		expect(line.hitTestLineSegment(end, end)).toBe(true)
+	})
+
 	it('is the distance to the nearest segment', () => {
 		expect(polyline().distanceToPoint(new Vec(50, 10))).toBe(10)
 		expect(polyline().distanceToPoint(new Vec(50, 50))).toBe(50)
@@ -125,6 +150,32 @@ describe('Polyline2d.hitTestPoint', () => {
 })
 
 describe('Polyline2d.hitTestLineSegment', () => {
+	it('treats coincident query endpoints as a point, including within the equality tolerance', () => {
+		const a = new Vec(50, 5)
+		expect(polyline().hitTestLineSegment(a, a, 5)).toBe(true)
+		expect(polyline().hitTestLineSegment(a, new Vec(50.00001, 5), 5)).toBe(true)
+		expect(polyline().hitTestLineSegment(a, new Vec(50.00001, 5), 4)).toBe(false)
+	})
+
+	it('misses when every projection overflows, even with an infinite margin', () => {
+		const r = 1e200
+		const polygon = new Polygon2d({
+			points: [new Vec(-r, -r), new Vec(r, -r), new Vec(r, r), new Vec(-r, r)],
+			isFilled: true,
+		})
+		const center = new Vec()
+		expect(polygon.distanceToPoint(center)).toBe(-Infinity)
+		expect(polygon.hitTestLineSegment(center, center, Infinity)).toBe(false)
+	})
+
+	it('uses unsigned edge distances even for a query inside a filled polygon', () => {
+		const polygon = new Polygon2d({ points: points(), isFilled: true })
+		const a = new Vec(80, 20)
+		expect(polygon.hitTestLineSegment(a, a, 1)).toBe(false)
+		expect(polygon.hitTestLineSegment(a, new Vec(80, 30), 1)).toBe(false)
+		expect(polygon.hitTestLineSegment(a, new Vec(110, 20), -1)).toBe(false)
+	})
+
 	it('hits a segment crossing the line', () => {
 		expect(polyline().hitTestLineSegment(new Vec(50, -10), new Vec(50, 10))).toBe(true)
 		expect(polyline().hitTestLineSegment(new Vec(90, 50), new Vec(110, 50))).toBe(true)

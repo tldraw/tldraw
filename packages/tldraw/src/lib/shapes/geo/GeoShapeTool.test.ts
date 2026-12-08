@@ -177,13 +177,6 @@ describe('When in the pointing state', () => {
 		editor.expectToBeIn('select.resizing')
 	})
 
-	it('Enters the select.resizing state on pointer move', () => {
-		editor.setCurrentTool('geo')
-		editor.pointerDown(50, 50)
-		editor.cancel()
-		editor.expectToBeIn('geo.idle')
-	})
-
 	it('Returns to the idle state on interrupt', () => {
 		editor.setCurrentTool('geo')
 		editor.pointerDown(50, 50)

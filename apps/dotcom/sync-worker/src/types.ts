@@ -105,6 +105,8 @@ export interface Environment {
 	MCP_SERVER_TAB_RATE_LIMITER: RateLimit | undefined
 	/** Per-account `send_feedback` calls. Bounds posts to the feedback channel. */
 	MCP_SERVER_FEEDBACK_RATE_LIMITER: RateLimit | undefined
+	/** Per-account `read_page_comments` calls. Bounds clients polling a board for comments. */
+	MCP_SERVER_COMMENTS_RATE_LIMITER: RateLimit | undefined
 
 	QUEUE: Queue<QueueMessage>
 
@@ -133,7 +135,8 @@ export interface Environment {
 	// The client's public origin, for the URLs this worker emits (see getPublicOrigin). Set per
 	// environment in wrangler.toml.
 	MCP_SCREENSHOT_RENDER_ORIGIN: string | undefined
-	// HMAC secret behind the ids of the render jobs handed to a caller's open tab (tabRenderJobIds.ts).
+	// HMAC secret behind the ids of the render jobs handed to a caller's open tab (tabRenderJobIds.ts)
+	// and MCP image upload URLs (mcpImages.ts).
 	MCP_SCREENSHOT_TOKEN_SECRET: string | undefined
 	// The MCP server's public URL, and the resource identifier it advertises in RFC 9728 protected
 	// resource metadata and in the `WWW-Authenticate` challenge. Not compared against anything on an
@@ -148,7 +151,7 @@ export interface Environment {
 	// own router and advertise its URLs instead of MCP_SERVER_URL; see isMcpHostRequest. Unset where
 	// the host has no route (production for now, dev, previews).
 	MCP_HOST_ORIGIN: string | undefined
-	// The MCP host's static-assets worker with no route or public URL of its own.
+	// The MCP host's landing page: a static-assets worker with no route or public URL of its own.
 	// mcpHostRouter hands it every GET and HEAD it doesn't serve itself.
 	// Bound per environment in wrangler.toml; unbound, the host 404s those paths as before.
 	MCP_WEB: Fetcher | undefined
@@ -156,7 +159,7 @@ export interface Environment {
 	// derived from CLERK_PUBLISHABLE_KEY so it cannot drift from the instance whose tokens we verify.
 	MCP_OAUTH_AUTHORIZATION_SERVER: string | undefined
 	// The headless-editor worker, measured against the open tab in shadow mode (see headlessShadow.ts).
-	// Bound on staging only. Its presence also stands in for the render worker's own binding when
+	// Bound on staging and production. Its presence also stands in for the render worker's own binding when
 	// sync-worker decides to sample a screenshot (`headless_shadow`). Typed as the RPC surface
 	// rather than `Service<HeadlessWorkerRpc>`: the latter wants the entrypoint class for its branding,
 	// which is deployed separately and would pull the worker in as a build dependency.

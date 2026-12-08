@@ -28,7 +28,7 @@ Validation runs whenever a record is written to the [store](/sdk-features/store)
 - Custom record types via [CustomRecordInfo](?)
 - Any record type in a store via [createRecordType](?) and [StoreSchema](?)
 
-If validation fails, the write throws and nothing is stored.
+By default, the store throws if a record fails validation and rejects that record.
 
 ## Core validators
 
@@ -46,7 +46,7 @@ const userValidator = T.object({
 const user = userValidator.validate(input)
 ```
 
-Every validator has three key methods:
+Each `T.Validator` has three key methods.
 
 - `validate(value)` validates unknown input and returns a typed result
 - `isValid(value)` returns true if valid, false otherwise (useful as a type guard)
@@ -59,7 +59,7 @@ Every validator has three key methods:
 | Primitives   | `T.unknown`, `T.any`, `T.string`, `T.number`, `T.boolean`, `T.bigint`                                                                  |
 | Numbers      | `T.positiveNumber`, `T.nonZeroNumber`, `T.nonZeroFiniteNumber`, `T.unitInterval`, `T.integer`, `T.positiveInteger`, `T.nonZeroInteger` |
 | Collections  | `T.array`, `T.arrayOf`, `T.object`, `T.unknownObject`, `T.dict`, `T.jsonDict`, `T.jsonValue`                                           |
-| Unions       | `T.literal`, `T.literalEnum`, `T.setEnum`, `T.union`, `T.numberUnion`, `T.or`                                                          |
+| Unions       | `T.literal`, `T.literalEnum`, `T.setEnum`, `T.union`, `T.or`                                                                           |
 | URLs and IDs | `T.linkUrl`, `T.srcUrl`, `T.httpUrl`, `T.indexKey`                                                                                     |
 | Modifiers    | `.optional()`, `.nullable()`, `.refine()`, `.check()`, `T.optional()`, `T.nullable()`, `T.model()`                                     |
 
@@ -123,12 +123,15 @@ const Book = createRecordType<Book>('book', {
 const schema = StoreSchema.create(
 	{ book: Book },
 	{
-		onValidationFailure: (failure) => failure.record,
+		onValidationFailure: ({ error, phase, recordBefore }) => {
+			if (phase === 'updateRecord' && recordBefore) return recordBefore
+			throw error
+		},
 	}
 )
 ```
 
-The handler must return a valid record, or rethrow to abort the write. The `failure` object is a [StoreValidationFailure](?):
+This handler keeps the previous book when an update fails validation. For a new book there's no previous record, so it rethrows the error. The store uses the handler's return value directly. If you repair a record, validate it before returning it. The `failure` object is a [StoreValidationFailure](?):
 
 | Property       | Description                                                                              |
 | -------------- | ---------------------------------------------------------------------------------------- |
@@ -138,7 +141,7 @@ The handler must return a valid record, or rethrow to abort the write. The `fail
 | `phase`        | When validation failed: `'initialize'`, `'createRecord'`, `'updateRecord'`, or `'tests'` |
 | `recordBefore` | The previous record state (null for new records)                                         |
 
-tldraw's own schema from [createTLSchema](?) (and so [createTLStore](?) and the `Tldraw` component) uses a built-in handler that reports the error and rethrows. You can't override it there; if you need recovery, build the `StoreSchema` yourself.
+The default schema that [createTLSchema](?) builds for [createTLStore](?) and `Tldraw` adds context to the error and rethrows it. To supply your own recovery handler, build the `StoreSchema` yourself.
 
 ## Error handling
 

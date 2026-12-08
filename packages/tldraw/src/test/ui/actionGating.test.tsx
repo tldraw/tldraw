@@ -350,6 +350,7 @@ describe('built-in action isChecked', () => {
 
 	it('every checkbox action has isChecked', async () => {
 		const { actions } = await setup()
+		expect(actions()['toggle-grid'].checkbox).toBe(true)
 		const missing = Object.values(actions())
 			.filter((action) => action.checkbox && !action.isChecked)
 			.map((action) => action.id)

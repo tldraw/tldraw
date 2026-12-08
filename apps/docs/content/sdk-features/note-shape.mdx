@@ -12,7 +12,9 @@ status: published
 date: 1/31/2026
 ---
 
-The note shape is a sticky note: a colored square with text. Notes are built for brainstorming: you can spawn new notes next to existing ones with clone handles or keyboard shortcuts, and they snap into a grid beside their neighbors. See [NoteShapeUtil](?) and [TLNoteShape](?).
+A [note](/sdk-features/default-shapes) is a sticky note that grows taller as you type. Use the plus handles or keyboard shortcuts to add notes beside it. Nearby notes snap into rows and columns.
+
+Create a [TLNoteShape](?) with rich text and a background color.
 
 ```tsx
 import { toRichText } from 'tldraw'
@@ -35,9 +37,9 @@ editor.createShape({
 
 ## Sizing behavior
 
-Notes have a fixed base width of 200 pixels (the `noteWidth` display value). Unlike most shapes, you can't manually resize a note by default. Instead, notes grow vertically to fit their text. The `growY` property tracks how much extra height the note needs beyond its base size.
+By default, notes are 200 page units wide (`noteWidth`) and grow vertically to fit their text. The `growY` property tracks how much extra height the note needs beyond its base size.
 
-When text is too wide, the note shrinks the font size (down to a minimum of 14px) before allowing text to wrap. This keeps notes compact without hiding content.
+Text wraps at word boundaries. If a single word is too wide to fit, the note reduces the font size down to 14px before breaking the word across lines.
 
 ## Clone handles
 
@@ -53,7 +55,9 @@ The handles come from [ShapeUtil#getHandles](?): each has `type: 'clone'` and an
 
 When you create a note with the note tool (`N` key) or drag an existing note, tldraw checks whether you're near an "adjacent position": an empty slot next to another note. If you're within 10 screen pixels of a slot, the note snaps into place with consistent spacing.
 
-Snapping only considers notes with the same `scale`. New notes created with the tool only snap next to unrotated notes; dragged notes snap next to notes with matching rotation. The spacing comes from `editor.options.adjacentShapeMargin` (10 pixels by default; see [TldrawOptions](?)).
+Snapping only considers notes with the same `scale`. The note tool only snaps to unrotated notes. When you drag a note, it snaps to notes with the same rotation.
+
+The gap is `editor.options.adjacentShapeMargin` (10 page units by default) multiplied by the note's `scale`. See [TldrawOptions](?).
 
 ## Keyboard navigation
 
@@ -66,7 +70,9 @@ When editing a note, you can use keyboard shortcuts to create adjacent notes:
 | **Cmd/Ctrl+Enter**       | Create or select note below |
 | **Shift+Cmd/Ctrl+Enter** | Create or select note above |
 
-These shortcuts respect the current note's rotation. They also handle right-to-left text: in RTL content, Tab moves left instead of right. When the cursor is inside a list, Tab indents the list item instead of creating a note.
+These shortcuts respect the current note's rotation. They also handle right-to-left text: in RTL content, Tab moves left instead of right.
+
+Inside a list, Tab indents the item. In a task list, Cmd/Ctrl+Enter toggles the current task. Neither shortcut creates a note in those cases.
 
 When moving down, the keyboard shortcut accounts for the current note's `growY`. This keeps notes from overlapping when one note has grown taller than the base size.
 
@@ -125,11 +131,11 @@ See the [note resizing example](/examples/configuration/resize-note) for a worki
 
 ### Attribution badge
 
-Notes show the name of the user who last edited their text as a small badge in the corner. This badge is rendered by the `AttributionComponent` option above, which you can override or hide with `NoteShapeUtil.configure`—it applies on the canvas and in image exports. See [attribution](/sdk-features/attribution) for details.
+When attribution is visible, a badge in the corner shows who last edited the text. This badge is rendered by the `AttributionComponent` option above, which you can override or hide with `NoteShapeUtil.configure`—it applies on the canvas and in image exports. See [attribution](/sdk-features/attribution) for details.
 
 ## Dynamic resize mode
 
-When `editor.user.getIsDynamicResizeMode()` is true, new notes are created at a scale inversely proportional to the current zoom level, so they stay visually consistent regardless of zoom. [Editor#getResizeScaleFactor](?) returns that scale. See [Text shape](/sdk-features/text-shape#Dynamic-resize-mode) for details.
+When `editor.user.getIsDynamicResizeMode()` is true, the note tool uses [Editor#getResizeScaleFactor](?) to keep new notes the same size on screen at any zoom level. Notes created with clone handles or keyboard shortcuts inherit the original note's scale. See [Text shape](/sdk-features/text-shape#Dynamic-resize-mode) for details.
 
 ## Related articles
 

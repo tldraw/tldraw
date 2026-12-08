@@ -78,7 +78,7 @@ describe('ArrowShapeOptions', () => {
 	})
 
 	describe('shouldIgnoreTargets option', () => {
-		it('should work with updateArrowTargetState function', () => {
+		it('Control suppresses the arrow target over box1', () => {
 			// Test that updateArrowTargetState returns null when shouldIgnoreTargets is true
 			editor.inputs.setCtrlKey(true)
 
@@ -148,101 +148,77 @@ describe('ArrowShapeOptions', () => {
 	})
 
 	describe('Custom options', () => {
-		it('should allow customizing shouldBeExact behavior', () => {
-			// Create a custom ArrowShapeUtil with different shouldBeExact behavior
-			const baseUtil = editor.getShapeUtil<ArrowShapeUtil>('arrow')
-			class CustomArrowShapeUtil extends ArrowShapeUtil {
-				override options = {
-					...baseUtil.options,
-					shouldBeExact: (editor: any, _isPrecise: boolean) => editor.inputs.getShiftKey(), // Use shift instead of alt
-				}
+		it('applies custom shouldBeExact during arrow targeting', () => {
+			const util = editor.getShapeUtil<ArrowShapeUtil>('arrow')
+			const original = util.options.shouldBeExact
+			util.options.shouldBeExact = (e) => e.inputs.getShiftKey()
+			const target = () =>
+				updateArrowTargetState({
+					editor,
+					pointInPageSpace: { x: 150, y: 150 },
+					arrow: undefined,
+					isPrecise: true,
+					currentBinding: undefined,
+					oppositeBinding: undefined,
+				})
+			try {
+				editor.inputs.setShiftKey(true)
+				expect(target()?.isExact).toBe(true)
+				editor.inputs.setShiftKey(false)
+				editor.inputs.setAltKey(true)
+				expect(target()?.isExact).toBe(false)
+			} finally {
+				util.options.shouldBeExact = original
 			}
-
-			const customUtil = new CustomArrowShapeUtil(editor)
-
-			// Test with shift key
-			editor.inputs.setShiftKey(true)
-			editor.inputs.setAltKey(false)
-			expect(customUtil.options.shouldBeExact(editor, false)).toBe(true)
-			expect(customUtil.options.shouldBeExact(editor, true)).toBe(true)
-
-			// Test without shift key
-			editor.inputs.setShiftKey(false)
-			editor.inputs.setAltKey(true) // Alt key should not matter for custom implementation
-			expect(customUtil.options.shouldBeExact(editor, false)).toBe(false)
-			expect(customUtil.options.shouldBeExact(editor, true)).toBe(false)
 		})
 
-		it('should allow customizing shouldIgnoreTargets behavior', () => {
-			// Create a custom ArrowShapeUtil with different shouldIgnoreTargets behavior
-			const baseUtil = editor.getShapeUtil<ArrowShapeUtil>('arrow')
-			class CustomArrowShapeUtil extends ArrowShapeUtil {
-				override options = {
-					...baseUtil.options,
-					shouldIgnoreTargets: (editor: any) => editor.inputs.getShiftKey(), // Use shift instead of ctrl
-				}
+		it('applies custom shouldIgnoreTargets during arrow targeting', () => {
+			const util = editor.getShapeUtil<ArrowShapeUtil>('arrow')
+			const original = util.options.shouldIgnoreTargets
+			util.options.shouldIgnoreTargets = (e) => e.inputs.getShiftKey()
+			const target = () =>
+				updateArrowTargetState({
+					editor,
+					pointInPageSpace: { x: 150, y: 150 },
+					arrow: undefined,
+					isPrecise: true,
+					currentBinding: undefined,
+					oppositeBinding: undefined,
+				})
+			try {
+				editor.inputs.setShiftKey(true)
+				expect(target()).toBeNull()
+				editor.inputs.setShiftKey(false)
+				editor.inputs.setCtrlKey(true)
+				expect(target()).toBeDefined()
+				expect(target()).not.toBeNull()
+			} finally {
+				util.options.shouldIgnoreTargets = original
 			}
-
-			const customUtil = new CustomArrowShapeUtil(editor)
-
-			// Test with shift key
-			editor.inputs.setShiftKey(true)
-			editor.inputs.setCtrlKey(false)
-			expect(customUtil.options.shouldIgnoreTargets(editor)).toBe(true)
-
-			// Test without shift key
-			editor.inputs.setShiftKey(false)
-			editor.inputs.setCtrlKey(true) // Ctrl key should not matter for custom implementation
-			expect(customUtil.options.shouldIgnoreTargets(editor)).toBe(false)
 		})
 
-		it('should allow completely custom logic for options', () => {
-			// Create a custom ArrowShapeUtil with complex custom logic
-			const baseUtil = editor.getShapeUtil<ArrowShapeUtil>('arrow')
-			class CustomArrowShapeUtil extends ArrowShapeUtil {
-				override options = {
-					...baseUtil.options,
-					shouldBeExact: (editor: any, isPrecise: boolean) => {
-						// Custom logic: exact when both alt and shift are pressed, and only if precise
-						return editor.inputs.getAltKey() && editor.inputs.getShiftKey() && isPrecise
-					},
-					shouldIgnoreTargets: (editor: any) => {
-						// Custom logic: ignore targets when any modifier key is pressed
-						return (
-							editor.inputs.getAltKey() || editor.inputs.getCtrlKey() || editor.inputs.getShiftKey()
-						)
-					},
-				}
+		it('applies combined modifier logic for shouldBeExact during arrow targeting', () => {
+			const util = editor.getShapeUtil<ArrowShapeUtil>('arrow')
+			const original = util.options.shouldBeExact
+			util.options.shouldBeExact = (e, precise) =>
+				e.inputs.getAltKey() && e.inputs.getShiftKey() && precise
+			const target = () =>
+				updateArrowTargetState({
+					editor,
+					pointInPageSpace: { x: 150, y: 150 },
+					arrow: undefined,
+					isPrecise: true,
+					currentBinding: undefined,
+					oppositeBinding: undefined,
+				})
+			try {
+				editor.inputs.setShiftKey(true)
+				expect(target()?.isExact).toBe(false)
+				editor.inputs.setAltKey(true)
+				expect(target()?.isExact).toBe(true)
+			} finally {
+				util.options.shouldBeExact = original
 			}
-
-			const customUtil = new CustomArrowShapeUtil(editor)
-
-			// Test shouldBeExact with both keys and precise
-			editor.inputs.setAltKey(true)
-			editor.inputs.setShiftKey(true)
-			expect(customUtil.options.shouldBeExact(editor, true)).toBe(true)
-
-			// Test shouldBeExact with both keys but not precise
-			editor.inputs.setAltKey(true)
-			editor.inputs.setShiftKey(true)
-			expect(customUtil.options.shouldBeExact(editor, false)).toBe(false)
-
-			// Test shouldBeExact with only one key
-			editor.inputs.setAltKey(true)
-			editor.inputs.setShiftKey(false)
-			expect(customUtil.options.shouldBeExact(editor, true)).toBe(false)
-
-			// Test shouldIgnoreTargets with any key
-			editor.inputs.setAltKey(false)
-			editor.inputs.setCtrlKey(false)
-			editor.inputs.setShiftKey(true)
-			expect(customUtil.options.shouldIgnoreTargets(editor)).toBe(true)
-
-			// Test shouldIgnoreTargets with no keys
-			editor.inputs.setAltKey(false)
-			editor.inputs.setCtrlKey(false)
-			editor.inputs.setShiftKey(false)
-			expect(customUtil.options.shouldIgnoreTargets(editor)).toBe(false)
 		})
 	})
 
