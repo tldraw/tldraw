@@ -10,7 +10,6 @@ import {
 import {
 	Box,
 	Editor,
-	type TLEditorOptions,
 	type TLEditorSnapshot,
 	type TLRecord,
 	type TLShape,
@@ -20,15 +19,11 @@ import {
 	computed,
 	createShapeId,
 	createTLStore,
-	defaultAddFontsFromNode,
 	defaultBindingUtils,
 	defaultShapeUtils,
-	defaultTools,
 	getArrowInfo,
 	react,
 	registerDefaultSideEffects,
-	tipTapDefaultExtensions,
-	toRichText,
 	transact,
 } from 'tldraw'
 import { connectPairs, moveHub, moveInRing, stackPairs } from './arrows'
@@ -40,7 +35,7 @@ import {
 	shapeSample,
 	snappingSample,
 } from './editor'
-import { createStrokes, extendStroke, resizeStrokes, rotatedBounds, strokeHits } from './freehand'
+import { createStrokes, resizeStrokes, rotatedBounds, strokeHits } from './freehand'
 import { createBatch, measure, type Batch, type SingleSample } from './measure'
 
 type Benchmark = (cleanup: Array<() => void>) => Batch | SingleSample
@@ -50,18 +45,14 @@ function movesFor(id: TLShapeId) {
 	return [10, 0].map((x) => ({ id, type: 'geo' as const, x }))
 }
 
-function createEditor(
-	cleanup: Array<() => void>,
-	capacity = 4000,
-	config?: Pick<TLEditorOptions, 'tools' | 'options'>
-) {
+function createEditor(cleanup: Array<() => void>, capacity = 4000) {
 	const container = document.body.appendChild(document.createElement('div'))
 	cleanup.push(() => container.remove())
 	const editor = new Editor({
 		...utils,
 		store: createTLStore(utils),
-		tools: config?.tools ?? [],
-		options: { maxShapesPerPage: Math.max(4000, capacity), ...config?.options },
+		tools: [],
+		options: { maxShapesPerPage: Math.max(4000, capacity) },
 		getContainer: () => container,
 	})
 	cleanup.push(() => editor.dispose())
@@ -505,31 +496,6 @@ register('editor', 'shape', [100, 1000, 2000], (size) => ({
 	}),
 }))
 
-register('editor', 'shape', [100, 500, 1000], (size) => ({
-	'switch between select and hand on labelled shapes': (cleanup) => {
-		const editor = createEditor(cleanup, size, {
-			tools: defaultTools,
-			options: {
-				text: {
-					addFontsFromNode: defaultAddFontsFromNode,
-					tipTapConfig: { extensions: tipTapDefaultExtensions },
-				},
-			},
-		})
-		const ids = createGrid(editor, size)
-		editor.updateShapes(
-			ids.map((id, i) => ({ id, type: 'geo', props: { richText: toRichText('Label ' + i) } }))
-		)
-		editor.clearHistory()
-		editor.setCurrentTool('select')
-		return createBatch([1, 1], (i) => {
-			const tool = i ? 'select' : 'hand'
-			editor.setCurrentTool(tool)
-			return Number(editor.getCurrentToolId() === tool)
-		})
-	},
-}))
-
 function loadDocument(size: number, scene: 'rectangles' | 'diagram' | 'drawing'): Benchmark {
 	return (cleanup) => {
 		// Reusing the store across samples can retain geometry and subscriptions for the same IDs.
@@ -613,10 +579,6 @@ register('freehand', 'shape', [100, 500, 1000], (size) => ({
 register('freehand', 'shape', [10, 100, 300], (size) => ({
 	'resize selected strokes': (cleanup) => resizeStrokes(createEditor(cleanup), size),
 }))
-cases['freehand / extend a draw stroke and build its indicator'] = (cleanup) =>
-	extendStroke(createEditor(cleanup), 'draw')
-cases['freehand / extend a highlight and build its indicator'] = (cleanup) =>
-	extendStroke(createEditor(cleanup), 'highlight')
 
 register('editor', 'shape', [10, 50, 150], (size) => ({
 	'snapping along a row after a target moves': (cleanup) =>

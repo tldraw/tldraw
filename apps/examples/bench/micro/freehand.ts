@@ -1,23 +1,12 @@
-import {
-	b64Vecs,
-	createShapeId,
-	type Editor,
-	type Geometry2d,
-	type TLDrawShape,
-	type TLHighlightShape,
-} from 'tldraw'
+import { b64Vecs, createShapeId, type Editor, type Geometry2d, type TLDrawShape } from 'tldraw'
 import type { SingleSample } from './measure'
 
-function points(count: number, isPen: boolean, phase = 0) {
+function points(count: number, isPen: boolean, phase: number) {
 	return Array.from({ length: count }, (_, i) => ({
 		x: i * 2,
 		y: 30 * Math.sin(i / 8 + phase),
 		z: isPen ? 0.5 + 0.4 * Math.sin(i / 12) : 0.5,
 	}))
-}
-
-function segments(input: ReturnType<typeof points>) {
-	return [{ type: 'free' as const, path: b64Vecs.encodePoints(input) }]
 }
 
 export function createStrokes(editor: Editor, size: number, input: 'mouse' | 'pen') {
@@ -30,7 +19,12 @@ export function createStrokes(editor: Editor, size: number, input: 'mouse' | 'pe
 		props: {
 			isPen,
 			isComplete: true,
-			segments: segments(points(isPen ? 500 : 96, isPen, i / 10)),
+			segments: [
+				{
+					type: 'free' as const,
+					path: b64Vecs.encodePoints(points(isPen ? 500 : 96, isPen, i / 10)),
+				},
+			],
 		},
 	}))
 	editor.createShapes(strokes)
@@ -125,61 +119,6 @@ export function resizeStrokes(editor: Editor, size: number): SingleSample {
 				})
 			)
 				throw Error('Expected all strokes to resize')
-		},
-	}
-}
-
-export function extendStroke(editor: Editor, type: 'draw' | 'highlight'): SingleSample {
-	// jsdom has no Path2D. Capture the SDK's SVG output without timing native path parsing.
-	let lastPath: string | undefined
-	if (typeof Path2D === 'undefined') {
-		Object.assign(globalThis, {
-			Path2D: class {
-				constructor(path: string) {
-					lastPath = path
-				}
-			},
-		})
-		editor.disposables.add(() => Reflect.deleteProperty(globalThis, 'Path2D'))
-	}
-	const id = createShapeId('drawing')
-	const path = points(500, false)
-	const edits = Array.from({ length: 101 }, (_, i) => ({
-		id,
-		type,
-		props: { segments: segments(path.slice(0, 400 + i)) },
-	}))
-	const [start, ...steps] = edits
-	editor.createShape(start)
-	const util = editor.getShapeUtil<TLDrawShape | TLHighlightShape>(type)
-	let paths = 0
-	let initialPath: string | undefined
-	return {
-		operationsPerSample: steps.length,
-		setup() {
-			editor.updateShape(start)
-			editor.clearHistory()
-			util.getIndicatorPath(editor.getShape<TLDrawShape | TLHighlightShape>(id)!)
-			initialPath = lastPath
-		},
-		run() {
-			paths = 0
-			for (const edit of steps) {
-				editor.updateShape(edit)
-				const shape = editor.getShape<TLDrawShape | TLHighlightShape>(id)!
-				if (util.getIndicatorPath(shape)) paths++
-				// Both highlight layers request the path for the same immutable record.
-				if (type === 'highlight' && util.getIndicatorPath(shape)) paths++
-			}
-		},
-		check() {
-			const shape = editor.getShape<TLDrawShape | TLHighlightShape>(id)!
-			if (
-				(initialPath !== undefined && (!lastPath || lastPath === initialPath)) ||
-				paths !== steps.length * (type === 'highlight' ? 2 : 1) ||
-				shape.props.segments[0].path !== steps.at(-1)!.props.segments[0].path
-			)
-				throw Error('Expected a path for each stroke update')
 		},
 	}
 }
