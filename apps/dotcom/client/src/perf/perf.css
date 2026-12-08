@@ -174,9 +174,6 @@ body.perf-page
 	.popup .tlui-dialog__footer__actions {
 		padding: 12px;
 	}
-	.popup p {
-		margin: 0 0 12px;
-	}
 	dl,
 	dd,
 	h1,
@@ -423,13 +420,6 @@ body.perf-page
 		font-weight: 400;
 		color: var(--tl-color-text-3);
 	}
-	.description {
-		color: var(--tl-color-text-1);
-	}
-	.metric-description {
-		margin: 4px 0 12px;
-		color: var(--perf-muted);
-	}
 	.heading .filters {
 		gap: 6px;
 	}
@@ -459,8 +449,7 @@ body.perf-page
 		.run-comparison,
 		.reference-run,
 		.current-run,
-		.chart-guide,
-		.chart-guide button {
+		.run-count {
 			display: flex;
 			align-items: center;
 		}
@@ -475,7 +464,7 @@ body.perf-page
 			font-weight: 500;
 		}
 		.run-comparison > div > span,
-		.chart-guide,
+		.run-count,
 		.column-head,
 		.ref-value,
 		.empty-trend {
@@ -492,13 +481,6 @@ body.perf-page
 		}
 		.current-run::before {
 			background: currentColor;
-		}
-		.chart-guide button {
-			padding: 6px;
-			border-radius: var(--tl-radius-2);
-		}
-		.chart-guide button:hover {
-			background: var(--tl-color-muted-1);
 		}
 		@container (max-width: 630px) {
 			.trend-summary {
@@ -517,7 +499,7 @@ body.perf-page
 			.run-comparison > div > span {
 				flex: 0 0 58px;
 			}
-			.chart-guide {
+			.run-count {
 				min-height: 32px;
 			}
 		}
@@ -526,7 +508,7 @@ body.perf-page
 				grid-template-columns: 1fr;
 				gap: 0;
 			}
-			.chart-guide {
+			.run-count {
 				grid-row: 1;
 				justify-content: space-between;
 			}
@@ -631,14 +613,39 @@ body.perf-page
 			text-underline-offset: 3px;
 			text-decoration-color: var(--perf-muted);
 		}
-		.series-key,
+		.series-key {
+			width: min(100%, 340px);
+			margin-top: 8px;
+			font-variant-numeric: tabular-nums;
+		}
+		.series-point,
+		.series-key dl div {
+			display: flex;
+			justify-content: space-between;
+			align-items: baseline;
+			gap: 12px;
+			padding: 2px 0;
+		}
+		.series-point {
+			color: var(--perf-muted);
+			border-bottom: 1px solid var(--tl-color-divider);
+			margin-bottom: 2px;
+			line-height: 20px;
+		}
+		.series-point code {
+			font:
+				11px/20px ui-monospace,
+				monospace;
+		}
+		.series-key dd {
+			white-space: nowrap;
+			font-weight: 500;
+		}
 		.revision-summary {
 			display: flex;
 			flex-wrap: wrap;
 			align-items: center;
 			gap: 4px 18px;
-		}
-		.revision-summary {
 			margin-top: 16px;
 			justify-content: space-between;
 		}
@@ -646,7 +653,11 @@ body.perf-page
 			color: var(--perf-muted);
 			margin: 6px 0 0;
 		}
-		.series-key span[data-series]::before {
+		.series-key .idle-interval {
+			--line: dashed;
+			--series: var(--perf-muted);
+		}
+		.series-key dt::before {
 			content: '';
 			display: inline-block;
 			width: 18px;

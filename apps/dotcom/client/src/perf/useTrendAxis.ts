@@ -1,6 +1,7 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import type { BenchmarkRun } from '../../../../../internal/shared/perf'
 import { chartDate } from './data'
+import type { TrendGroup, TrendRow } from './Trends'
 
 const day = 86400000
 export function tick(time: number, span: number) {
@@ -14,7 +15,15 @@ export function tick(time: number, span: number) {
 	})
 }
 
-export function useTrendAxis(ordered: BenchmarkRun[], mode: 'overview' | 'detail') {
+export function useTrendAxis<T extends BenchmarkRun>(
+	ordered: T[],
+	mode: 'overview' | 'detail',
+	active: T,
+	label: (run: T) => string
+) {
+	const [hover, setHover] = useState<T | null>(null)
+	const hovered = hover && ordered.includes(hover) ? hover : null
+	const current = hovered ?? active
 	const [width, setWidth] = useState(448)
 	// A fixed viewBox would enlarge the labels and markers on wide screens.
 	const measurePlot = useCallback((svg: SVGSVGElement) => {
@@ -45,5 +54,70 @@ export function useTrendAxis(ordered: BenchmarkRun[], mode: 'overview' | 'detail
 					? [0, 0.25, 0.5, 0.75, 1]
 					: [0, 0.5, 1]
 
-	return { measurePlot, width, left, right, start, span, x, ticks }
+	function interaction(group: TrendGroup<T>, row: TrendRow<T>, onCompare: (id: string) => void) {
+		const detail = mode === 'detail'
+		const lines = detail ? group.lines : [row.line]
+		const samples = detail
+			? ordered.filter((run) => lines.some((line) => line.value(run) !== undefined))
+			: row.samples
+		if (!samples.length) return {}
+		const nearest = (position: number) =>
+			samples.reduce((best, r) =>
+				Math.abs(x(r) - position) < Math.abs(x(best) - position) ? r : best
+			)
+		const at = (e: MouseEvent<SVGSVGElement>) => {
+			const box = e.currentTarget.getBoundingClientRect()
+			return nearest(((e.clientX - box.left) * width) / box.width)
+		}
+		const run = samples.includes(current) ? current : nearest(x(current))
+		const index = samples.indexOf(run)
+		function setReference(r: T) {
+			setHover(detail ? r : null)
+			if (r.id !== active.id) onCompare(r.id)
+		}
+		return {
+			role: 'slider',
+			tabIndex: 0,
+			'aria-label': detail
+				? group.name
+				: [group.name, row.line.label, group.unit].filter(Boolean).join(' · '),
+			'aria-valuemin': 1,
+			'aria-valuemax': samples.length,
+			'aria-valuenow': index + 1,
+			'aria-valuetext': [
+				label(run),
+				...lines.map((line) => {
+					const v = line.value(run)
+					return [line.label, v === undefined ? 'Unmeasured' : group.format(v), group.unit]
+						.filter(Boolean)
+						.join(' ')
+				}),
+			].join(', '),
+			onPointerMove: (e: MouseEvent<SVGSVGElement>) => setHover(at(e)),
+			onPointerLeave: () => setHover(null),
+			onBlur: () => setHover(null),
+			onClick: (e: MouseEvent<SVGSVGElement>) => setReference(at(e)),
+			onKeyDown: (e: KeyboardEvent<SVGSVGElement>) => {
+				if (e.key === 'Enter' || e.key === ' ') {
+					e.preventDefault()
+					setReference(run)
+					return
+				}
+				const next: Record<string, number> = {
+					ArrowLeft: index - 1,
+					ArrowDown: index - 1,
+					ArrowRight: index + 1,
+					ArrowUp: index + 1,
+					Home: 0,
+					End: samples.length - 1,
+				}
+				if (Object.hasOwn(next, e.key)) {
+					e.preventDefault()
+					setHover(samples[Math.max(0, Math.min(samples.length - 1, next[e.key]))])
+				}
+			},
+		}
+	}
+
+	return { measurePlot, left, right, start, span, x, ticks, current, hovered, interaction }
 }

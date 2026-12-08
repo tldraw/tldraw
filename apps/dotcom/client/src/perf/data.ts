@@ -46,10 +46,6 @@ export const canvasMetrics: Metric[] = [
 	'updates',
 ]
 
-export function direction(m: Metric) {
-	return m === 'updates' ? '' : m === 'fps' ? 'Higher is better' : 'Lower is better'
-}
-
 export const ranges: [string, string][] = [
 	['all', 'All time'],
 	['7', 'Last 7 days'],
@@ -121,9 +117,9 @@ export function selectRuns<T extends BenchmarkRun>(
 		available: matches.length > 0,
 		notice:
 			runId && active.id !== runId
-				? 'The selected run is outside these filters. Showing another matching run.'
+				? 'Selected run outside filters.'
 				: comparison && !other
-					? 'The reference run is unavailable for this selection.'
+					? 'Reference run unavailable.'
 					: undefined,
 		timeline,
 		period,

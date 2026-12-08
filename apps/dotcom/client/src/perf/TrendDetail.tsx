@@ -1,12 +1,18 @@
 import { Dialog } from 'radix-ui'
-import { useMemo, type ReactNode, type SVGProps } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import type { BenchmarkRun } from '../../../../../internal/shared/perf'
 import { TlaIcon } from '../tla/components/TlaIcon/TlaIcon'
 import { chartDate, comparisonRuns, fmt, sameEnvironment, timestamp } from './data'
 import type { HistoryProps, TrendGroup, TrendRow } from './Trends'
-import { tick, type useTrendAxis } from './useTrendAxis'
+import { tick, useTrendAxis } from './useTrendAxis'
 
-export function DateAxis({ axis, y }: { axis: ReturnType<typeof useTrendAxis>; y: number }) {
+export function DateAxis({
+	axis,
+	y,
+}: {
+	axis: Pick<ReturnType<typeof useTrendAxis>, 'ticks' | 'left' | 'right' | 'start' | 'span'>
+	y: number
+}) {
 	const { ticks, left, right, start, span } = axis
 	return ticks.map((t) => (
 		<text
@@ -97,14 +103,12 @@ function Revision({ run }: { run: BenchmarkRun }) {
 	)
 }
 
-type ChartTrigger = HTMLButtonElement | SVGSVGElement
-
 function TrendDialog({
 	trigger,
 	onClose,
 	children,
 }: {
-	trigger: ChartTrigger
+	trigger: HTMLButtonElement
 	onClose(): void
 	children: ReactNode
 }) {
@@ -140,10 +144,9 @@ export function TrendDetail<T extends BenchmarkRun>({
 	focus,
 	active,
 	other,
-	current,
+	ordered,
 	runs,
-	axis,
-	interaction,
+	label,
 	onCompare,
 	trigger,
 	onClose,
@@ -151,14 +154,13 @@ export function TrendDetail<T extends BenchmarkRun>({
 	group: TrendGroup<T>
 	lines: TrendRow<T>[]
 	focus: TrendRow<T>
-	current: T
-	axis: ReturnType<typeof useTrendAxis>
-	interaction: SVGProps<SVGSVGElement>
-	trigger: ChartTrigger
+	ordered: T[]
+	trigger: HTMLButtonElement
 	onClose(): void
 }) {
 	const { line } = focus
-	const { left, right, x, measurePlot } = axis
+	const axis = useTrendAxis(ordered, 'detail', active, label)
+	const { left, right, x, measurePlot, current, hovered } = axis
 	const { ticks, y, logarithmic } = useMemo(
 		() => group.axis(lines.flatMap((row) => row.samples.map((run) => row.line.value(run)!))),
 		[group, lines]
@@ -187,9 +189,7 @@ export function TrendDetail<T extends BenchmarkRun>({
 				<Dialog.Title asChild>
 					<h3>
 						{group.name}{' '}
-						<small>
-							{[group.unit, group.hint, logarithmic && 'Log scale'].filter(Boolean).join(' · ')}
-						</small>
+						<small>{[group.unit, logarithmic && 'Log scale'].filter(Boolean).join(' · ')}</small>
 					</h3>
 				</Dialog.Title>
 				<Dialog.Close aria-label="Close chart">
@@ -198,7 +198,7 @@ export function TrendDetail<T extends BenchmarkRun>({
 			</div>
 			{lines.some((row) => row.samples.length > 0) && (
 				<>
-					<svg {...interaction} ref={measurePlot} height="178">
+					<svg {...axis.interaction(group, focus, onCompare)} ref={measurePlot} height="178">
 						{ticks.map((v) => (
 							<g key={v}>
 								<line x1={left} x2={right} y1={y(v)} y2={y(v)} stroke="var(--tl-color-divider)" />
@@ -233,20 +233,37 @@ export function TrendDetail<T extends BenchmarkRun>({
 						<DateAxis axis={axis} y={167} />
 					</svg>
 					<div className="series-key">
-						{current !== active && (
-							<span>
-								Preview · {timestamp(chartDate(current))} · {current.revision.slice(0, 8)}
-							</span>
-						)}
-						{lines.map(({ line: l }) => {
-							const v = l.value(current)
-							return (
-								<span key={l.key} data-series={l.color}>
-									{l.label} {v === undefined ? '—' : group.format(v)} {group.unit}
-								</span>
-							)
-						})}
-						{group.budget !== undefined && <span>{fmt(group.budget)} ms idle interval</span>}
+						<div className="series-point">
+							{hovered ? (
+								<>
+									<time dateTime={chartDate(hovered)}>{timestamp(chartDate(hovered))}</time>
+									<code>{hovered.revision.slice(0, 8)}</code>
+								</>
+							) : (
+								'—'
+							)}
+						</div>
+						<dl>
+							{lines.map(({ line: series }) => {
+								const value = series.value(current)
+								return (
+									<div key={series.key}>
+										<dt data-series={series.color}>{series.label || group.name}</dt>
+										<dd>
+											{value === undefined
+												? '—'
+												: [group.format(value), group.unit].filter(Boolean).join(' ')}
+										</dd>
+									</div>
+								)
+							})}
+							{group.budget !== undefined && (
+								<div>
+									<dt className="idle-interval">Selected idle interval</dt>
+									<dd>{fmt(group.budget)} ms</dd>
+								</div>
+							)}
+						</dl>
 					</div>
 				</>
 			)}
@@ -275,50 +292,42 @@ export function TrendDetail<T extends BenchmarkRun>({
 						</a>
 					))}
 			</div>
-			{local && <p>Local changes are excluded from GitHub comparisons.</p>}
+			{local && <p>GitHub diff excludes local changes.</p>}
 			{line.value(active) === undefined ? (
-				<p>
-					This run did not measure this case. Select a point on its trend to inspect a measured run.
-				</p>
+				<p>Not measured in this run.</p>
 			) : (
-				<>
-					<div className="scroll">
-						<table>
-							<thead>
-								<tr>
-									<th>Compare with</th>
-									<th>Date</th>
-									<th>Revision</th>
-									<th>{line.mad ? 'Median ± MAD' : 'Median'}</th>
-									<th>Change to selected</th>
+				<div className="scroll">
+					<table>
+						<thead>
+							<tr>
+								<th>Compare with</th>
+								<th>Date</th>
+								<th>Revision</th>
+								<th>{line.mad ? 'Median ± MAD' : 'Median'}</th>
+								<th>Change to selected</th>
+							</tr>
+						</thead>
+						<tbody>
+							{comparisons.map(({ label, run }) => (
+								<tr key={label}>
+									<td>
+										{run && run !== other ? (
+											<button onClick={() => onCompare(run.id)}>{label}</button>
+										) : run && run === other && label !== 'Reference' ? (
+											label + ' · Reference'
+										) : (
+											label
+										)}
+									</td>
+									<td>{run ? timestamp(chartDate(run)) : '—'}</td>
+									<td>{run ? <Revision run={run} /> : '—'}</td>
+									<td>{run ? reading(run) : '—'}</td>
+									<td>{run ? line.change(active, run).full : '—'}</td>
 								</tr>
-							</thead>
-							<tbody>
-								{comparisons.map(({ label, run }) => (
-									<tr key={label}>
-										<td>
-											{run && run !== other ? (
-												<button onClick={() => onCompare(run.id)}>{label}</button>
-											) : run && run === other && label !== 'Reference' ? (
-												label + ' · Reference'
-											) : (
-												label
-											)}
-										</td>
-										<td>{run ? timestamp(chartDate(run)) : '—'}</td>
-										<td>{run ? <Revision run={run} /> : '—'}</td>
-										<td>{run ? reading(run) : '—'}</td>
-										<td>{run ? line.change(active, run).full : '—'}</td>
-									</tr>
-								))}
-							</tbody>
-						</table>
-					</div>
-					<p>
-						Shortcuts use the last matching measurement on or before each date. Select one to set
-						the reference. A revision range can include multiple changes.
-					</p>
-				</>
+							))}
+						</tbody>
+					</table>
+				</div>
 			)}
 		</TrendDialog>
 	)

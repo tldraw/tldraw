@@ -7,7 +7,7 @@ import { microCharts, microGroups } from './micro-data'
 import { MicroTrends } from './MicroTrends'
 import { Charts } from './results'
 
-vi.mock('./controls', () => ({ Menu: () => null, Popup: () => null }))
+vi.mock('./controls', () => ({ Menu: () => null }))
 
 function run(day: number, value = 20): Run {
 	const values: Values = {
@@ -89,15 +89,14 @@ afterEach(() => {
 	vi.unstubAllGlobals()
 })
 
-it('uses the chosen reference throughout, previews all rows, and links the measured revisions', () => {
+it('keeps dialog scrubbing local and uses the same reference and revision links throughout', () => {
 	const runs = [run(31, 30), run(30, 25), run(24, 20), run(1, 10)]
 	const { active, other, timeline } = selectRuns(runs, new URLSearchParams('range=7&compare=24'))!
 	const onCompare = vi.fn()
-	const onSelect = vi.fn()
 	act(() =>
 		root.render(
 			<Charts
-				{...{ active, other, timeline, runs, onCompare, onSelect }}
+				{...{ active, other, timeline, runs, onCompare }}
 				choices={[]}
 				label={(r) => r.id}
 				historyView
@@ -120,18 +119,50 @@ it('uses the chosen reference throughout, previews all rows, and links the measu
 	act(() => {
 		chart.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
 	})
-	expect(onSelect).toHaveBeenCalledWith('30')
+	expect(onCompare).toHaveBeenCalledWith('30')
+	expect(document.querySelector('[role="dialog"]')).toBeNull()
+	act(() => rows[0].querySelector('button')!.click())
 	const detail = document.querySelector('[role="dialog"] .trend-detail')!
 	expect(container.querySelector('.trend-detail')).toBeNull()
 	expect(detail.querySelector('a[href*="/compare/"]')?.getAttribute('href')).toBe(
 		'https://github.com/tldraw/tldraw/compare/' + other!.revision + '..' + active.revision
 	)
+	const plot = detail.querySelector<SVGSVGElement>('svg[role="slider"]')!
+	const point = detail.querySelector('.series-point')!
+	const values = () => Array.from(detail.querySelectorAll('dd'), (cell) => cell.textContent)
+	expect(point.textContent).toBe('—')
+	expect(Array.from(detail.querySelectorAll('dt'), (cell) => cell.textContent)).toEqual([
+		'Closed',
+		'Open',
+		'Selected idle interval',
+	])
+	expect(values()).toEqual(['30', '40', '16.7 ms'])
+	const overview = container.querySelector('.history')!.innerHTML
 	act(() => {
-		detail
-			.querySelector('svg[role="slider"]')!
-			.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
+		plot.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
 	})
-	expect(detail.querySelector('.series-key')?.textContent).toContain('Preview · 2026-01-30')
+	expect(point.querySelector('time')?.textContent).toBe('2026-01-30 00:00 UTC')
+	expect(point.querySelector('code')?.textContent).toBe(runs[1].revision.slice(0, 8))
+	expect(values()).toEqual(['25', '35', '16.7 ms'])
+	expect(container.querySelector('.history')!.innerHTML).toBe(overview)
+	vi.spyOn(plot, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 448, 178))
+	act(() => {
+		plot.dispatchEvent(new MouseEvent('pointermove', { clientX: 64, bubbles: true }))
+	})
+	expect(values()).toEqual(['20', '30', '16.7 ms'])
+	expect(container.querySelector('.history')!.innerHTML).toBe(overview)
+	act(() => {
+		plot.dispatchEvent(new MouseEvent('click', { clientX: 64, bubbles: true }))
+	})
+	expect(onCompare).toHaveBeenLastCalledWith('24')
+	act(() => {
+		plot.dispatchEvent(new MouseEvent('pointermove', { clientX: 436, bubbles: true }))
+	})
+	expect(point.querySelector('time')?.textContent).toBe('2026-01-31 00:00 UTC')
+	act(() => {
+		plot.dispatchEvent(new MouseEvent('pointerout', { bubbles: true }))
+	})
+	expect(point.textContent).toBe('—')
 	const month = Array.from(detail.querySelectorAll('button')).find(
 		(b) => b.textContent === '30 days ago'
 	)!
@@ -162,7 +193,7 @@ it('shows the spread and only navigates measured SDK cases, keeping differently 
 	}
 	const runs = [micro(4, 120), micro(3), micro(2, 110), { ...micro(1, 100), chrome: '111' }]
 	const charts = microCharts(microGroups(runs).get('editor')!, runs, 'time')
-	const onSelect = vi.fn()
+	const onCompare = vi.fn()
 	act(() =>
 		root.render(
 			<MicroTrends
@@ -170,8 +201,7 @@ it('shows the spread and only navigates measured SDK cases, keeping differently 
 				other={runs[2]}
 				timeline={runs}
 				runs={runs}
-				onSelect={onSelect}
-				onCompare={vi.fn()}
+				onCompare={onCompare}
 				label={(r) => r.id}
 				charts={charts}
 				measure="time"
@@ -189,13 +219,15 @@ it('shows the spread and only navigates measured SDK cases, keeping differently 
 	act(() => {
 		chart.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
 	})
-	expect(onSelect).toHaveBeenCalledWith('2')
+	expect(onCompare).toHaveBeenCalledWith('2')
+	expect(document.querySelector('[role="dialog"]')).toBeNull()
+	act(() => container.querySelector<HTMLButtonElement>('.series-name')!.click())
 	expect(document.querySelector('[role="dialog"] h3')?.textContent).toContain('Log scale')
 })
 
 it('uses elapsed time for scrubbing and keeps a single measurement visible without a baseline', () => {
 	const runs = [run(31, 30), run(30, 25), run(1, 10)]
-	const onSelect = vi.fn()
+	const onCompare = vi.fn()
 	function render(timeline: Run[]) {
 		act(() =>
 			root.render(
@@ -203,8 +235,7 @@ it('uses elapsed time for scrubbing and keeps a single measurement visible witho
 					timeline={timeline}
 					runs={timeline}
 					active={timeline[0]}
-					onCompare={vi.fn()}
-					onSelect={onSelect}
+					onCompare={onCompare}
 					choices={[]}
 					label={(r) => r.id}
 					historyView
@@ -220,12 +251,17 @@ it('uses elapsed time for scrubbing and keeps a single measurement visible witho
 	act(() => {
 		chart.dispatchEvent(new MouseEvent('pointermove', { clientX: 170, bubbles: true }))
 	})
-	expect(container.querySelector('.current-run span')?.textContent).toBe('Preview')
+	expect(container.querySelector('.current-run time')?.getAttribute('datetime')).toBe(runs[2].date)
 	expect(container.querySelector('.history-row strong')?.textContent).toBe('10')
 	act(() => {
 		chart.dispatchEvent(new MouseEvent('click', { clientX: 170, bubbles: true }))
 	})
-	expect(onSelect).toHaveBeenCalledWith('1')
+	expect(onCompare).toHaveBeenCalledWith('1')
+	expect(document.querySelector('[role="dialog"]')).toBeNull()
+	act(() => {
+		chart.dispatchEvent(new MouseEvent('click', { clientX: 443, bubbles: true }))
+	})
+	expect(onCompare).toHaveBeenCalledTimes(1)
 	render([runs[0]])
 	expect(chart.querySelector('polyline')).toBeNull()
 	expect(chart.querySelector('circle')?.getAttribute('cx')).toBe('224')

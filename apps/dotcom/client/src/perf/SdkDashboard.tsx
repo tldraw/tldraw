@@ -19,25 +19,9 @@ import {
 	reading,
 	sizeLabel,
 } from './micro-data'
-import { MicroMeasurements } from './micro-results'
 import { MicroTrends } from './MicroTrends'
 import { Shell, Unavailable, type Nav } from './Shell'
 import type { Mode } from './theme'
-
-const descriptions: Record<MicroMetric, string> = {
-	time: 'Median time per operation. Lower is faster.',
-	allocated: 'Estimated JavaScript allocations per operation. Sampling can miss small allocations.',
-	heap: 'Change in live JavaScript heap per operation after garbage collection. A negative value means less memory remained. Look for repeatable growth across runs.',
-}
-const groupDescriptions: Record<string, string> = {
-	arrows:
-		'Moves keep every arrow’s geometry observed, including arrows away from the moving shape. The stack case arranges connected pairs. Painting is excluded. ',
-	shapes: 'One operation edits the whole batch of rectangles. ',
-	store: 'Each operation writes, reads or validates the entire set of shapes. ',
-	sync: 'Each operation diffs or broadcasts the entire set of changed shapes. ',
-	camera:
-		'Each sample averages 60 camera steps through a mixed scene, including culling and the rendering list. Painting is excluded. ',
-}
 
 export function SdkDashboard({
 	feed,
@@ -128,25 +112,6 @@ export function SdkDashboard({
 				if (kind !== 'sdk') nav.go(key)
 				else change({ group: k, ...(k !== group && { size: 'all' }) })
 			}}
-			howWeMeasure={
-				<>
-					<p>
-						Run <code>pnpm bench</code> from the repository root and refresh this page. Use{' '}
-						<code>--filter camera</code> to run matching cases or <code>--time-only</code> to skip
-						memory profiling.
-					</p>
-					<p>
-						Node runs the production SDK with a jsdom container. No React canvas is mounted. Older
-						runs used headless Chrome. Small operations run in calibrated batches. For larger edits
-						we reset the scene before each sample. Setup and checks are outside the measurement.
-					</p>
-					<p>
-						Memory profiling runs separately. Allocations are sampled on the benchmark stack. Heap
-						change covers the whole JavaScript heap, including caches and runtime activity. Neither
-						includes GPU memory.
-					</p>
-				</>
-			}
 			active={active}
 			choices={choices}
 			onRun={selectRun}
@@ -194,41 +159,24 @@ export function SdkDashboard({
 					)}
 				</div>
 			</div>
-			<p className="metric-description">
-				{groupDescriptions[group] ?? ''}
-				{descriptions[measure]}
-			</p>
 			{warning && (
 				<p id="warning" role="status">
-					These runs may use different environments. Check the machine and runtime version before
-					comparing results.
+					Different machines or runtime versions.
 				</p>
 			)}
 			{!available ? (
-				<p role="status">
-					No runs on this machine include these cases. Choose another machine, group or size.
-				</p>
+				<p role="status">No matching runs on this machine.</p>
 			) : noMemory ? (
-				<p role="status">
-					No memory samples for these cases. Run <code>pnpm bench</code> without{' '}
-					<code>--time-only</code>, or select Time.
-				</p>
+				<p role="status">No memory samples for these cases.</p>
 			) : (
-				<div className="micro">
-					<MicroTrends
-						timeline={timeline}
-						runs={runs}
-						key={group + measure + size}
-						{...{ active, other, measure, charts, label }}
-						choices={choices}
-						onCompare={(compare) => change({ compare })}
-						onSelect={selectRun}
-					/>
-					<details>
-						<summary>Measurements and samples</summary>
-						<MicroMeasurements active={active} other={other} measure={measure} charts={charts} />
-					</details>
-				</div>
+				<MicroTrends
+					timeline={timeline}
+					runs={runs}
+					key={group + measure + size}
+					{...{ active, other, measure, charts, label }}
+					choices={choices}
+					onCompare={(compare) => change({ compare })}
+				/>
 			)}
 		</Shell>
 	)

@@ -67,13 +67,10 @@ function ValidationHistory({ machine }: { machine: string }) {
 	if (!feed)
 		return (
 			<p role="status">
-				{feed === null
-					? 'Could not load microbenchmarks. Close and reopen to retry.'
-					: 'Loading microbenchmarks…'}
+				{feed === null ? 'Could not load microbenchmarks.' : 'Loading microbenchmarks…'}
 			</p>
 		)
-	if (machine && machine !== feed.machineId)
-		return <p>No microbenchmarks for this machine. Select All machines to see available results.</p>
+	if (machine && machine !== feed.machineId) return <p>No microbenchmarks for this machine.</p>
 	if (!feed.runs.length)
 		return (
 			<p role="status">
@@ -106,13 +103,8 @@ function ValidationHistory({ machine }: { machine: string }) {
 				{feed.machine} · {feed.machineId.slice(0, 8)} · Node {feed.node} · {feed.checked} of{' '}
 				{feed.total} revisions checked{feed.failed > 0 && ' · ' + feed.failed + ' failed'}
 			</p>
-			<p>
-				Each bar shows the median operations per second across three processes after warm-up. Higher
-				is better. This history covers all dates and skips revisions with unchanged validation code
-				and dependencies.
-			</p>
 			<Table
-				headers={['Commit', 'Operations per second', 'Trial 1', 'Trial 2', 'Trial 3']}
+				headers={['Commit', 'Median ops/s', 'Trial 1', 'Trial 2', 'Trial 3']}
 				rows={rows.map((r) => ({
 					key: r.revision,
 					cells: [

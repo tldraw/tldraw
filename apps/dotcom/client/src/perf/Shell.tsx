@@ -4,7 +4,7 @@ import type { BenchmarkRun } from '../../../../../internal/shared/perf'
 import { TlaButton } from '../tla/components/TlaButton/TlaButton'
 import { TlaIcon } from '../tla/components/TlaIcon/TlaIcon'
 import { TlaSidebarWorkspaceLink } from '../tla/components/TlaSidebar/components/TlaSidebarWorkspaceLink'
-import { CopyLink, Menu, Popup, RunDetails, ThemeToggle } from './controls'
+import { CopyLink, Menu, RunDetails, ThemeToggle } from './controls'
 import { chartDate, machineKey, machineLabel, timestamp } from './data'
 import type { Mode } from './theme'
 import sidebar from '../tla/components/TlaSidebar/sidebar.module.css'
@@ -39,7 +39,6 @@ export function Shell({
 	sections,
 	selected,
 	onSelect,
-	howWeMeasure,
 	active,
 	choices,
 	onRun,
@@ -53,7 +52,6 @@ export function Shell({
 	sections: Section[]
 	selected: string
 	onSelect(key: string): void
-	howWeMeasure: ReactNode
 	active: BenchmarkRun
 	choices: [string, string][]
 	onRun(id: string): void
@@ -116,23 +114,6 @@ export function Shell({
 			</div>
 			<div className={sidebar.sidebarBottomArea}>
 				<div className={sidebar.sidebarDivider} />
-				<Popup
-					title="How we measure"
-					trigger={
-						<button
-							className={sidebar.sidebarActionButton + ' tla-text_ui__regular ' + sidebar.hoverable}
-						>
-							<TlaIcon icon="manual" />
-							How we measure
-						</button>
-					}
-				>
-					{howWeMeasure}
-					<p>
-						Compare runs on the same machine and runtime version. Background activity can affect
-						small differences.
-					</p>
-				</Popup>
 				<a
 					className={sidebar.sidebarActionButton + ' tla-text_ui__regular ' + sidebar.hoverable}
 					href="https://github.com/tldraw/tldraw/tree/main/apps/examples/bench"
