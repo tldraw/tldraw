@@ -415,7 +415,9 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 		if (!editor) return
 		return react('leave an unusable tool', () => {
 			const toolId = editor.getCurrentToolId()
-			const item = tools[getToolItemIdForTool(editor, toolId)]
+			// One tool item for each geo style, all on the geo tool
+			const itemId = toolId === 'geo' ? editor.getStyleForNextShape(GeoShapeGeoStyle) : toolId
+			const item = tools[itemId]
 			const usable = !item || isToolRunnable(editor, item)
 			const prev = prevCurrentTool.current
 			prevCurrentTool.current = { editor, toolId, usable }
@@ -450,17 +452,6 @@ export function getToolState(editor: Editor, tool: TLUiToolItem): TLUiToolState 
 	if (available === false) return MISSING
 	if (available === 'threw') return { available: true, enabled: false }
 	return { available: true, enabled: runToolPredicate(editor, tool, 'isEnabled') === true }
-}
-
-/**
- * The id of the tool item that stands for the editor's tool `toolId` right now. There is one tool
- * item for each geo style, all of which select the geo tool, so for geo it is the item for the style
- * that the next geo shape will use.
- *
- * @internal
- */
-export function getToolItemIdForTool(editor: Editor, toolId: string) {
-	return toolId === 'geo' ? editor.getStyleForNextShape(GeoShapeGeoStyle) : toolId
 }
 
 /** @internal */

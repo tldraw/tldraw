@@ -21,7 +21,7 @@ import { useActions } from '../context/actions'
 import { splitKbd } from '../kbd-utils'
 import { useCommentingEnabled } from './useCommentingEnabled'
 import { useReadonly } from './useReadonly'
-import { getToolItemIdForTool, getToolState, useTools } from './useTools'
+import { getToolState, useTools } from './useTools'
 
 /** @internal */
 export const SKIP_KBDS = [
@@ -74,20 +74,6 @@ export function useKeyboardShortcuts() {
 				if (!action.isRequiredA11yAction) {
 					if (ignoresPreference ? isShortcutContextBlocked(editor) : areShortcutsDisabled(editor)) {
 						return
-					}
-				}
-				// `g` selects the geo tool with the last geo style, so it follows that style's tool item
-				// the way the tools' own shortcuts do. Gated here rather than in the action, because
-				// actions don't know about tool items.
-				if (action.id === 'select-geo-tool') {
-					const geoTool = tools[getToolItemIdForTool(editor, 'geo')]
-					if (geoTool) {
-						const { available, enabled } = getToolState(editor, geoTool)
-						if (!available) return
-						if (!enabled) {
-							preventDefault(event)
-							return
-						}
 					}
 				}
 				preventDefault(event)
