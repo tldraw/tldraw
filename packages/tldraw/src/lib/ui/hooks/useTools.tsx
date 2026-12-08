@@ -16,9 +16,10 @@ import {
 } from '@tldraw/editor'
 import * as React from 'react'
 import { startEditingShapeWithRichText } from '../../tools/SelectTool/selectHelpers'
-import { EmbedDialog } from '../components/EmbedDialog'
 import { TLUiIconJsx } from '../components/primitives/TldrawUiIcon'
 import { useA11y } from '../context/a11y'
+import { getActionState } from '../context/action-state'
+import { useActions } from '../context/actions'
 import { TLUiEventSource, useUiEvents } from '../context/events'
 import { TLUiIconType } from '../icon-types'
 import { TLUiOverrideHelpers, useDefaultHelpers } from '../overrides'
@@ -140,6 +141,7 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 	const a11y = useA11y()
 	const msg = useTranslation()
 	const helpers = useDefaultHelpers()
+	const actions = useActions()
 
 	const onToolSelect = React.useCallback(
 		(
@@ -155,6 +157,13 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 
 	const tools = React.useMemo<TLUiToolsContextType>(() => {
 		if (!editor) return {}
+		// The asset and embed items run an action instead of selecting a tool, and the action also
+		// owns the shortcut, the menus and the command palette. Take their state from the action, so
+		// that an app gates media or embeds in one place.
+		const followAction = (actionId: string) => ({
+			isAvailable: (editor: Editor) => getActionState(editor, actions[actionId]).available,
+			isEnabled: (editor: Editor) => getActionState(editor, actions[actionId]).enabled,
+		})
 		const toolsArray: TLUiToolItem<TLUiTranslationKey, TLUiIconType>[] = [
 			{
 				id: 'select',
@@ -352,9 +361,9 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 				label: messages.toolMedia.id,
 				icon: 'tool-media',
 				kbd: 'cmd+u,ctrl+u',
-				isEnabled: createOf('image', 'video'),
+				...followAction('insert-media'),
 				onSelect(source) {
-					helpers.insertMedia()
+					actions['insert-media']?.onSelect(source)
 					onToolSelect(source, this, 'media')
 				},
 			},
@@ -394,9 +403,9 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 				id: 'embed',
 				label: messages.toolEmbed.id,
 				icon: 'dot',
-				isEnabled: createOf('embed'),
+				...followAction('insert-embed'),
 				onSelect(source) {
-					helpers.addDialog({ component: EmbedDialog })
+					actions['insert-embed']?.onSelect(source)
 					onToolSelect(source, this)
 				},
 			},
@@ -419,7 +428,7 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 		const tools = Object.fromEntries(toolsArray.map((t) => [t.id, t]))
 
 		return gateTools(editor, overrides ? overrides(editor, tools, helpers) : tools)
-	}, [overrides, editor, helpers, onToolSelect, trackEvent])
+	}, [overrides, editor, helpers, onToolSelect, trackEvent, actions])
 
 	// A tool can become unavailable or disabled while it is selected, for example when readonly mode
 	// turns on. Leave the tool when that happens, or the user stays in a tool that the toolbar hides

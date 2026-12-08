@@ -186,4 +186,33 @@ describe('tool availability', () => {
 		act(() => editor.setCurrentTool('draw'))
 		expect(editor.getCurrentToolId()).toBe('draw')
 	})
+
+	it('takes the state of the media and embed tools from their actions', async () => {
+		const overrides: TLUiOverrides = {
+			actions(_editor, actions) {
+				actions['insert-media'] = { ...actions['insert-media'], isAvailable: () => false }
+				actions['insert-embed'] = { ...actions['insert-embed'], isEnabled: () => false }
+				return actions
+			},
+		}
+		let tools: TLUiToolsContextType = {}
+		function GrabTools() {
+			tools = useTools()
+			return null
+		}
+		const { editor } = await renderTldrawComponentWithEditor(
+			(onMount) => (
+				<Tldraw
+					onMount={onMount}
+					overrides={overrides}
+					components={{ InFrontOfTheCanvas: GrabTools }}
+				/>
+			),
+			{ waitForPatterns: false }
+		)
+		expect([tools.asset.isAvailable!(editor), tools.embed.isEnabled!(editor)]).toEqual([
+			false,
+			false,
+		])
+	})
 })
