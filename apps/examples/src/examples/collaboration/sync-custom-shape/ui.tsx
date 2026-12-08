@@ -3,7 +3,7 @@ import {
 	DefaultToolbarContent,
 	TLComponents,
 	TLUiOverrides,
-	TldrawUiMenuItem,
+	TldrawUiMenuToolItem,
 	useIsToolSelected,
 	useTools,
 } from 'tldraw'
@@ -29,7 +29,7 @@ export const components: TLComponents = {
 		const isCounterSelected = useIsToolSelected(tools['counter'])
 		return (
 			<DefaultToolbar {...props}>
-				<TldrawUiMenuItem {...tools['counter']} isSelected={isCounterSelected} />
+				<TldrawUiMenuToolItem toolId="counter" isSelected={isCounterSelected} />
 				<DefaultToolbarContent />
 			</DefaultToolbar>
 		)
