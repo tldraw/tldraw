@@ -100,14 +100,10 @@ export function useEditablePlainText(
 export function useIsReadyForEditing(editor: Editor, shapeId: TLShapeId) {
 	return useValue(
 		'isReadyForEditing',
-		() => {
-			const editingShapeId = editor.getEditingShapeId()
-			return (
-				// something's being editing... and either it's this shape OR this shape is hovered
-				editingShapeId !== null &&
-				(editingShapeId === shapeId || editor.getHoveredShapeId() === shapeId)
-			)
-		},
+		// Only the hovered shape reads the global editing id, so other shapes never see its changes.
+		() =>
+			editor.isShapeEditing(shapeId) ||
+			(editor.isShapeHovered(shapeId) && editor.getEditingShapeId() !== null),
 		[editor, shapeId]
 	)
 }
@@ -115,7 +111,7 @@ export function useIsReadyForEditing(editor: Editor, shapeId: TLShapeId) {
 /** @internal */
 export function useEditableTextCommon(shapeId: TLShapeId) {
 	const editor = useEditor()
-	const isEditing = useValue('isEditing', () => editor.getEditingShapeId() === shapeId, [editor])
+	const isEditing = useValue('isEditing', () => editor.isShapeEditing(shapeId), [editor, shapeId])
 	const isReadyForEditing = useIsReadyForEditing(editor, shapeId)
 
 	const handleInputPointerDown = useCallback(

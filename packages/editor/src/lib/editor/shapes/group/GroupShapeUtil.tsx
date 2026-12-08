@@ -1,10 +1,18 @@
+import { KeyedSelector, keyedSelector } from '@tldraw/state'
 import { useValue } from '@tldraw/state-react'
-import { TLGroupShape, groupShapeMigrations, groupShapeProps } from '@tldraw/tlschema'
+import {
+	TLGroupShape,
+	TLPageId,
+	TLShapeId,
+	groupShapeMigrations,
+	groupShapeProps,
+} from '@tldraw/tlschema'
 import { SVGContainer } from '../../../components/SVGContainer'
 import { defineMessages, translateMessage } from '../../../config/TLI18n'
 import { Geometry2d } from '../../../primitives/geometry/Geometry2d'
 import { Group2d } from '../../../primitives/geometry/Group2d'
 import { Rectangle2d } from '../../../primitives/geometry/Rectangle2d'
+import type { Editor } from '../../Editor'
 import { ShapeUtil } from '../ShapeUtil'
 import { getPerfectDashProps } from '../shared/getPerfectDashProps'
 import { DashedOutlineBox } from './DashedOutlineBox'
@@ -12,6 +20,18 @@ import { DashedOutlineBox } from './DashedOutlineBox'
 const messages = defineMessages({
 	name: { id: 'a11y.shape-group', defaultMessage: 'Group' },
 })
+
+const focusedGroups = new WeakMap<Editor, KeyedSelector<TLShapeId | TLPageId>>()
+function isFocusedGroup(editor: Editor, id: TLShapeId) {
+	let selector = focusedGroups.get(editor)
+	if (!selector) {
+		const created = keyedSelector('isFocusedGroup', () => editor.getFocusedGroupId())
+		editor.disposables.add(() => created.dispose())
+		focusedGroups.set(editor, created)
+		selector = created
+	}
+	return selector.has(id)
+}
 
 /** @public */
 export class GroupShapeUtil extends ShapeUtil<TLGroupShape> {
@@ -86,8 +106,8 @@ export class GroupShapeUtil extends ShapeUtil<TLGroupShape> {
 		const showOutline = useValue(
 			'show group outline',
 			() => {
-				if (editor.getErasingShapeIds().includes(id)) return true
-				if (editor.getFocusedGroupId() !== id) return false
+				if (editor.isShapeErasing(id)) return true
+				if (!isFocusedGroup(editor, id)) return false
 				// Hide the focused outline when dragging into another group.
 				return !editor
 					.getHintingShapeIds()

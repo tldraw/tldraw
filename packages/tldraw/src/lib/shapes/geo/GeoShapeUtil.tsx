@@ -382,8 +382,8 @@ export class GeoShapeUtil extends BaseBoxShapeUtil<TLGeoShape> {
 		const { editor } = this
 		const isOnlySelected = useValue(
 			'isGeoOnlySelected',
-			() => shape.id === editor.getOnlySelectedShapeId(),
-			[editor]
+			() => editor.isShapeOnlySelected(shape.id),
+			[editor, shape.id]
 		)
 		const isReadyForEditing = useIsReadyForEditing(editor, shape.id)
 		const isForceSolid = useEfficientZoomThreshold(0.25 / shape.props.scale)

@@ -170,7 +170,7 @@ export class TextShapeUtil extends ShapeUtil<TLTextShape> {
 		} = shape
 
 		const { width, height } = this.getMinDimensions(shape)
-		const isSelected = useValue('isSelected', () => id === this.editor.getOnlySelectedShapeId(), [
+		const isSelected = useValue('isSelected', () => this.editor.isShapeOnlySelected(id), [
 			this.editor,
 			id,
 		])
@@ -205,7 +205,7 @@ export class TextShapeUtil extends ShapeUtil<TLTextShape> {
 	}
 
 	override getIndicatorPath(shape: TLTextShape): Path2D | undefined {
-		if (shape.props.autoSize && this.editor.getEditingShapeId() === shape.id) return undefined
+		if (shape.props.autoSize && this.editor.isShapeEditing(shape.id)) return undefined
 		const bounds = this.editor.getShapeGeometry(shape).bounds
 		const path = new Path2D()
 		path.rect(0, 0, bounds.width, bounds.height)

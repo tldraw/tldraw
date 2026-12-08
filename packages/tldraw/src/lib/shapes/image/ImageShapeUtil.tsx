@@ -396,7 +396,7 @@ const ImageShape = memo(function ImageShape({ shape }: { shape: TLImageShape }) 
 	const showCropPreview = useValue(
 		'show crop preview',
 		() =>
-			shape.id === editor.getOnlySelectedShapeId() &&
+			editor.isShapeOnlySelected(shape.id) &&
 			editor.getCroppingShapeId() === shape.id &&
 			editor.isIn('select.crop'),
 		[editor, shape.id]

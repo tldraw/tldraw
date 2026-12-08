@@ -1,8 +1,10 @@
 import {
 	Atom,
 	EMPTY_ARRAY,
+	KeyedSelector,
 	atom,
 	computed,
+	keyedSelector,
 	react,
 	transact,
 	unsafe__withoutCapture,
@@ -1054,6 +1056,86 @@ export class Editor extends EventEmitter<TLEventMap> {
 				}
 			})
 		)
+	}
+
+	// Created on first use: shape geometry can be read while the constructor is still running,
+	// for example when a stored board with arrows loads.
+	private _shapeFlagsCache?: Record<
+		'editing' | 'hovered' | 'selected' | 'onlySelected' | 'erasing' | 'hinting',
+		KeyedSelector<TLShapeId>
+	>
+	private _getShapeFlags() {
+		if (this._shapeFlagsCache) return this._shapeFlagsCache
+		// Each source is the public getter, so the flags can't drift from what it reports.
+		const flags = {
+			editing: keyedSelector('isShapeEditing', () => this.getEditingShapeId()),
+			hovered: keyedSelector('isShapeHovered', () => this.getHoveredShapeId()),
+			selected: keyedSelector('isShapeSelected', () => this.getSelectedShapeIds()),
+			onlySelected: keyedSelector('isShapeOnlySelected', () => this.getOnlySelectedShapeId()),
+			erasing: keyedSelector('isShapeErasing', () => this.getErasingShapeIds()),
+			hinting: keyedSelector('isShapeHinting', () => this.getHintingShapeIds()),
+		}
+		for (const selector of Object.values(flags)) {
+			this.disposables.add(() => selector.dispose())
+		}
+		this._shapeFlagsCache = flags
+		return flags
+	}
+
+	/**
+	 * Whether the shape is being edited. Prefer this to comparing {@link Editor.getEditingShapeId}
+	 * with an id: in a component or computed it only re-runs when this shape's answer changes,
+	 * not on every page state change.
+	 *
+	 * @public
+	 */
+	isShapeEditing(shape: TLShape | TLShapeId): boolean {
+		return this._getShapeFlags().editing.has(typeof shape === 'string' ? shape : shape.id)
+	}
+
+	/**
+	 * Whether the shape is hovered. See {@link Editor.isShapeEditing}.
+	 *
+	 * @public
+	 */
+	isShapeHovered(shape: TLShape | TLShapeId): boolean {
+		return this._getShapeFlags().hovered.has(typeof shape === 'string' ? shape : shape.id)
+	}
+
+	/**
+	 * Whether the shape is selected. See {@link Editor.isShapeEditing}.
+	 *
+	 * @public
+	 */
+	isShapeSelected(shape: TLShape | TLShapeId): boolean {
+		return this._getShapeFlags().selected.has(typeof shape === 'string' ? shape : shape.id)
+	}
+
+	/**
+	 * Whether the shape is the only selected shape. See {@link Editor.isShapeEditing}.
+	 *
+	 * @public
+	 */
+	isShapeOnlySelected(shape: TLShape | TLShapeId): boolean {
+		return this._getShapeFlags().onlySelected.has(typeof shape === 'string' ? shape : shape.id)
+	}
+
+	/**
+	 * Whether the shape is marked for erasing. See {@link Editor.isShapeEditing}.
+	 *
+	 * @public
+	 */
+	isShapeErasing(shape: TLShape | TLShapeId): boolean {
+		return this._getShapeFlags().erasing.has(typeof shape === 'string' ? shape : shape.id)
+	}
+
+	/**
+	 * Whether the shape is hinted. See {@link Editor.isShapeEditing}.
+	 *
+	 * @public
+	 */
+	isShapeHinting(shape: TLShape | TLShapeId): boolean {
+		return this._getShapeFlags().hinting.has(typeof shape === 'string' ? shape : shape.id)
 	}
 
 	private readonly _getShapeVisibility?: TLEditorOptions['getShapeVisibility']
