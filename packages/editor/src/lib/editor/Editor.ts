@@ -1054,7 +1054,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 		const { onBeforeCommit } = this.store.props
 		if (onBeforeCommit) {
 			this.disposables.add(
-				this.store.onBeforeCommit((changes, rollback) => {
+				this.store.onBeforeCommit((changes, revert) => {
 					const diff = this.store.filterChangesByScope(changes, 'document')
 					if (!diff) {
 						return
@@ -1074,9 +1074,10 @@ export class Editor extends EventEmitter<TLEventMap> {
 						(error) => console.error(error)
 					)
 					if (rejection) {
-						rollback()
-						// Emitted after the rollback: a listener runs inside this operation, so what it
-						// changed, for example a toast, would be rolled back too.
+						// We only put back the rejected document changes. The pointer and the tool
+						// stay as they are: the user really did move or click.
+						revert(diff)
+						// Emit after the operation, so a listener's writes aren't part of it.
 						queueMicrotask(() => {
 							if (this.isDisposed) {
 								return

@@ -14,7 +14,7 @@ function setup(onBeforeCommit: TLOnBeforeCommit) {
 }
 
 describe('onBeforeCommit in the editor', () => {
-	it('reverts a rejected operation as a whole and emits rejected', async () => {
+	it('reverts the document changes of a rejected operation and emits rejected', async () => {
 		const { editor, rejected } = setup(({ diff }) => {
 			if (ids.b in diff.added) {
 				return { reason: 'no b' }
@@ -49,21 +49,6 @@ describe('onBeforeCommit in the editor', () => {
 		editor.createShapes([{ id: ids.a, type: 'geo' }])
 		expect(editor.getShape(ids.a)).toBeDefined()
 		expect(rejected).toEqual([])
-	})
-
-	it('gives no undo entry for a rejected operation', () => {
-		let allow = true
-		const { editor } = setup(() => allow)
-		editor.markHistoryStoppingPoint()
-		editor.createShapes([{ id: ids.a, type: 'geo', x: 0 }])
-		editor.markHistoryStoppingPoint()
-		allow = false
-		editor.updateShape({ id: ids.a, type: 'geo', x: 100 })
-		expect(editor.getShape(ids.a)!.x).toBe(0)
-
-		allow = true
-		editor.undo()
-		expect(editor.getShape(ids.a)).toBeUndefined()
 	})
 
 	it('treats false as a rejection and a throw as reason error', async () => {

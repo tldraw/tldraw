@@ -148,6 +148,31 @@ describe('onBeforeCommit [H15]', () => {
 		expect(commits).toEqual([diff({ added: { [b.id]: b } }), diff({ added: { [c.id]: c } })])
 	})
 
+	it('reverts what a listener asks it to, and tells nobody', () => {
+		const heard: unknown[] = []
+		store.listen((entry) => heard.push(entry))
+		store._flushHistory()
+		heard.length = 0
+		const refuseBeforeDelete = store.sideEffects.registerBeforeDeleteHandler('book', () => false)
+		store.onBeforeCommit((changes, revert) => revert(changes))
+		const later: unknown[] = []
+		store.onBeforeCommit((changes) => later.push(changes))
+
+		transact(() => {
+			store.put([b])
+			store.update(a.id, (r) => ({ ...r, title: 'changed' }))
+		})
+		store._flushHistory()
+		refuseBeforeDelete()
+
+		expect(store.get(b.id)).toBeUndefined()
+		expect(store.get(a.id)).toBe(a)
+		// once, for the operation; not again for the revert
+		expect(commits).toHaveLength(1)
+		expect(later).toEqual([])
+		expect(heard).toEqual([])
+	})
+
 	it('stops reporting once the listener is removed', () => {
 		const calls: unknown[] = []
 		const remove = store.onBeforeCommit((changes) => calls.push(changes))

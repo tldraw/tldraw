@@ -26,7 +26,13 @@ import {
 import { AtomMap } from './AtomMap'
 import { IdOf, RecordId, UnknownRecord } from './BaseRecord'
 import { devFreeze } from './devFreeze'
-import { hasAnyKey, isRecordsDiffEmpty, RecordsDiff, squashRecordDiffs } from './RecordsDiff'
+import {
+	hasAnyKey,
+	isRecordsDiffEmpty,
+	RecordsDiff,
+	reverseRecordsDiff,
+	squashRecordDiffs,
+} from './RecordsDiff'
 import { RecordScope } from './RecordType'
 import { StoreQueries } from './StoreQueries'
 import { SerializedSchema, StoreSchema } from './StoreSchema'
@@ -652,7 +658,7 @@ export class Store<R extends UnknownRecord = UnknownRecord, Props = unknown> {
 		// Before `add`: a write an interceptor makes is kept at a later version, and dropping
 		// after it would lose that write.
 		if (this.uncommitted.length > 0) this.dropUncommittedFrom(version)
-		if (this.commitListeners.size > 0 && this.remotePhase === null) {
+		if (this.commitListeners.size > 0 && this.remotePhase === null && !this.isReverting) {
 			this.keepForCommit(changes, version)
 		}
 		this.historyAccumulator.add(
@@ -668,7 +674,7 @@ export class Store<R extends UnknownRecord = UnknownRecord, Props = unknown> {
 	}
 
 	private readonly commitListeners = new Set<
-		(changes: RecordsDiff<R>, rollback: () => void) => void
+		(changes: RecordsDiff<R>, revert: (diff: RecordsDiff<R>) => void) => void
 	>()
 	// The user changes of the open operation, each with the `history` value it was
 	// recorded at, so that changes a nested transaction rolled back can be told apart and dropped
@@ -690,12 +696,14 @@ export class Store<R extends UnknownRecord = UnknownRecord, Props = unknown> {
 	 * read the current records from the store: the changes given here do not include those.
 	 * A listener added inside an operation can be given changes from before it was added.
 	 *
-	 * Calling `rollback` cancels the whole operation, and the listeners that are left are not
-	 * called.
+	 * `revert(diff)` puts those changes back inside the same operation and keeps everything else.
+	 * The listeners that are left are skipped, and no listener is called for the revert.
 	 *
 	 * @internal
 	 */
-	onBeforeCommit(listener: (changes: RecordsDiff<R>, rollback: () => void) => void): () => void {
+	onBeforeCommit(
+		listener: (changes: RecordsDiff<R>, revert: (diff: RecordsDiff<R>) => void) => void
+	): () => void {
 		this.commitListeners.add(listener)
 		return () => {
 			this.commitListeners.delete(listener)
@@ -711,7 +719,7 @@ export class Store<R extends UnknownRecord = UnknownRecord, Props = unknown> {
 			this.willReportUncommitted = false
 			this.dropUncommittedFrom(this.history.__unsafe__getWithoutCapture() + 1)
 		})
-		beforeTransactionCommit((rollback) => {
+		beforeTransactionCommit(() => {
 			this.willReportUncommitted = false
 			this.dropUncommittedFrom(this.history.__unsafe__getWithoutCapture() + 1)
 			const entries = this.uncommitted
@@ -723,18 +731,31 @@ export class Store<R extends UnknownRecord = UnknownRecord, Props = unknown> {
 					? entries[0].changes
 					: squashRecordDiffs(entries.map((entry) => entry.changes))
 			if (isRecordsDiffEmpty(changes)) return
-			let didRollback = false
-			const requestRollback = () => {
-				didRollback = true
-				rollback()
+			let didRevert = false
+			const revert = (diff: RecordsDiff<R>) => {
+				didRevert = true
+				this.revertUncommitted(diff)
 			}
 			for (const listener of this.commitListeners) {
-				listener(changes, requestRollback)
-				if (didRollback) {
+				listener(changes, revert)
+				if (didRevert) {
 					return
 				}
 			}
 		})
+	}
+
+	private isReverting = false
+
+	// Runs without side effects: a before handler could block part of the revert, and what an
+	// after handler writes would be checked again.
+	private revertUncommitted(diff: RecordsDiff<R>) {
+		this.isReverting = true
+		try {
+			this.applyDiff(reverseRecordsDiff(diff), { runCallbacks: false })
+		} finally {
+			this.isReverting = false
+		}
 	}
 
 	private dropUncommittedFrom(version: number) {
@@ -1199,8 +1220,8 @@ export class Store<R extends UnknownRecord = UnknownRecord, Props = unknown> {
 
 	// 'merging': the remote changes are applied; their writes are 'remote' changes.
 	// 'settling': the side effects of a remote merge run. Their writes are 'user' changes (sync
-	// sends them), but a commit listener must not see them: a rollback would also undo the remote
-	// changes, which the client would then never get again.
+	// sends them), but commit listeners don't see them: reverting them would undo repairs that the
+	// remote changes need.
 	private remotePhase: 'merging' | 'settling' | null = null
 
 	/**
@@ -1548,13 +1569,27 @@ function squashHistoryEntries<T extends UnknownRecord>(
 	chunked.push(chunk)
 
 	return devFreeze(
-		chunked.map((chunk) => ({
-			source: chunk[0].source,
-			// a single-entry chunk needs no squashing — skip the O(N) copy of its diff
-			changes:
-				chunk.length === 1 ? chunk[0].changes : squashRecordDiffs(chunk.map((e) => e.changes)),
-		}))
+		chunked
+			.map((chunk) => ({
+				source: chunk[0].source,
+				// a single-entry chunk needs no squashing — skip the O(N) copy of its diff
+				changes:
+					chunk.length === 1
+						? chunk[0].changes
+						: withoutRevertedUpdates(squashRecordDiffs(chunk.map((e) => e.changes))),
+			}))
+			.filter((entry) => !isRecordsDiffEmpty(entry.changes))
 	)
+}
+
+// An update and its revert squash into a record "updated" to itself. Drop those, or listeners
+// see a change on every move of a rejected drag.
+function withoutRevertedUpdates<T extends UnknownRecord>(diff: RecordsDiff<T>) {
+	for (const id in diff.updated) {
+		const update = diff.updated[id as IdOf<T>]
+		if (update[0] === update[1]) delete diff.updated[id as IdOf<T>]
+	}
+	return diff
 }
 
 /**
