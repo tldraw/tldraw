@@ -25,6 +25,7 @@ import {
 	canEditFile,
 	getBatchKeyMetaEntry,
 	getFileRole,
+	onBeforeCommit,
 	type McpAgentClient,
 	type Role,
 	type RoomOpenMode,
@@ -72,7 +73,7 @@ import { IRequest, Router, StatusError } from 'itty-router'
 import { Kysely, PostgresDialect } from 'kysely'
 import PQueue from 'p-queue'
 import { collectAssetAssociationChanges } from './assetAssociation'
-import { SessionMeta, authorizeFileRecord } from './authorizeFileRecord'
+import { SessionMeta, authorizeFileRecord, getRoleForUser } from './authorizeFileRecord'
 import {
 	CommentLoadResult,
 	findEmptiedCommentThreads,
@@ -443,7 +444,7 @@ export class TLFileDurableObject extends DurableObject {
 			const promise = this.getStorage()
 				.then(async (storage) => {
 					this.setBootStage('room-create')
-					const room = new TLSocketRoom<TLRecord, SessionMeta>({
+					const room: TLSocketRoom<TLRecord, SessionMeta> = new TLSocketRoom({
 						storage,
 						schema: fileSyncSchema,
 						objectTypes: OBJECT_TYPES,
@@ -528,6 +529,9 @@ export class TLFileDurableObject extends DurableObject {
 						// Guard attribution with the session's authenticated identity so a client can't
 						// post or edit in someone else's name.
 						authorizeRecord: this.observeRecordAuthorizers(authorizeFileRecord),
+						// The hook is handed a user, not a session, so the role is looked up.
+						onBeforeCommit: ({ diff, userId }) =>
+							onBeforeCommit({ diff, userId, role: getRoleForUser(room.getSessions(), userId) }),
 						// Sent after the connect reply; otherwise the room drops it.
 						onSessionConnected: (room, { sessionId, meta }) => {
 							if (!meta.role) return
@@ -1240,8 +1244,7 @@ export class TLFileDurableObject extends DurableObject {
 			const isReadonly = openMode === ROOM_OPEN_MODE.READ_ONLY
 			// Only authenticated users can write comments — authors are stored in Postgres with a
 			// foreign key to the user table, so an anonymous author can't be represented. Tier
-			// gating (view-only sessions) happens in `authorizeFileRecord` off the session's
-			// `isReadonly`.
+			// gating (view-only sessions) happens in `authorizeFileRecord` off the session's role.
 			const objectAccess: TLObjectStoreAccess = auth?.userId ? 'write' : 'read'
 			const attachment: SocketAttachment = {
 				sessionId,
@@ -1276,7 +1279,9 @@ export class TLFileDurableObject extends DurableObject {
 				sessionId,
 				socket: serverWebSocket,
 				meta,
-				isReadonly,
+				userId: meta.userId,
+				// A session with a role is judged by `onBeforeCommit`; otherwise it never runs.
+				isReadonly: fileRole ? false : isReadonly,
 				objectAccess,
 			})
 			// Mapped here and on resume, never from webSocketMessage: a superseded socket for the same
@@ -3368,10 +3373,8 @@ export class TLFileDurableObject extends DurableObject {
 		// if the app file record updated, it might mean that the sharing state was updated
 		// in which case we should kick people out or change their permissions
 		//
-		// Only `edit` links grant guests canvas write; anything else fails closed. A tier change
-		// flips `isReadonly`, and the reconnect refreshes the session state the comment
-		// authorizers gate on — so comparing the readonly lane alone covers both.
-		const roomIsReadOnlyForGuests = !canEditFile(getFileRole(file, null))
+		// A session gets its new role on reconnect; otherwise it keeps its old one after the link changes.
+		const guestRole = getFileRole(file, null)
 
 		for (const session of room.getSessions()) {
 			if (file.isDeleted) {
@@ -3388,7 +3391,11 @@ export class TLFileDurableObject extends DurableObject {
 				if (!(await canAccessFiles())) {
 					room.closeSession(session.sessionId, TLSyncErrorCloseEventReason.FORBIDDEN)
 				}
-			} else if (session.isReadonly !== roomIsReadOnlyForGuests) {
+			} else if (
+				session.meta.role
+					? session.meta.role !== guestRole
+					: session.isReadonly === canEditFile(guestRole)
+			) {
 				if (!(await canAccessFiles())) {
 					// not passing a reason means they will try to reconnect
 					room.closeSession(session.sessionId)

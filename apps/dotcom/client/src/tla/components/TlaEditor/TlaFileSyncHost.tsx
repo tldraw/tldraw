@@ -44,7 +44,12 @@ import {
 } from '../../utils/hiddenTabSync'
 import { clearLastVisitedFile, setLastVisitedFile } from '../../utils/local-session-state'
 import { answerTabRender } from '../../utils/tabRender'
-import { FileSyncStoreContext, FileLoadContext, FileEditorRefContext } from './fileSyncHostContext'
+import {
+	FileSyncStoreContext,
+	FileLoadContext,
+	FileEditorRefContext,
+	FileRoleContext,
+} from './fileSyncHostContext'
 
 // The longest a signed-in tab waits between reconnects while hidden, down from five minutes: an agent
 // working through the tab hears the board isn't open until it's back. Signed-out tabs keep the
@@ -141,7 +146,7 @@ export function TlaFileSyncHost({ fileSlug, children }: { fileSlug: string; chil
 		return () => document.removeEventListener('freeze', onFreeze)
 	}, [userId])
 
-	// Null until the room says. A legacy room never says, and locks its viewers by read-only.
+	// Null until the room says. A legacy room never says, and locks its viewers by the connect reply.
 	const role = useAtom<FileRole | null>('file role', null)
 	// The room enforces; this copy undoes an edit that skips the UI before it is sent.
 	const beforeCommit = useCallback<TLOnBeforeCommit>(
@@ -273,7 +278,9 @@ export function TlaFileSyncHost({ fileSlug, children }: { fileSlug: string; chil
 	return (
 		<FileLoadContext.Provider value={fileLoad}>
 			<FileEditorRefContext.Provider value={editorRef}>
-				<FileSyncStoreContext.Provider value={store}>{children}</FileSyncStoreContext.Provider>
+				<FileRoleContext.Provider value={role}>
+					<FileSyncStoreContext.Provider value={store}>{children}</FileSyncStoreContext.Provider>
+				</FileRoleContext.Provider>
 			</FileEditorRefContext.Provider>
 		</FileLoadContext.Provider>
 	)

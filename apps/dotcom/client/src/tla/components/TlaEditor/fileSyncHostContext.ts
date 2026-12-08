@@ -1,6 +1,7 @@
+import { FileRole } from '@tldraw/dotcom-shared'
 import { useSync } from '@tldraw/sync'
 import { RefObject, createContext, useContext } from 'react'
-import { Editor, assertExists } from 'tldraw'
+import { Atom, Editor, assertExists } from 'tldraw'
 import { FileLoad } from '../../../utils/fileLoad'
 
 export type FileSyncStore = ReturnType<typeof useSync>
@@ -26,4 +27,13 @@ export const FileEditorRefContext = createContext<RefObject<Editor | null> | nul
  */
 export function useFileEditorRef() {
 	return assertExists(useContext(FileEditorRefContext), 'TlaFileSyncHost is missing above')
+}
+
+type FileRoleAtom = Atom<FileRole | null>
+
+export const FileRoleContext = createContext<FileRoleAtom | null>(null)
+
+/** The role the room gave this session, or null outside a file room (a local or legacy file). */
+export function useFileRole(): FileRoleAtom | null {
+	return useContext(FileRoleContext)
 }

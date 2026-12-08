@@ -1,5 +1,6 @@
 import { captureException } from '@sentry/react'
 import { CommentTool, commentToolOverrides } from '@tldraw/commenting'
+import { canEditFile } from '@tldraw/dotcom-shared'
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import {
 	computed,
@@ -66,7 +67,7 @@ import {
 import { TlaAddToLibraryMenuItem, TlaLibrariesPanel } from '../TlaLibraries/TlaLibrariesPanel'
 import { registerAgentBylineEditHandler } from './agentCommentEdits'
 import { CommentsOnCanvas, SignInToComment } from './CommentsOnCanvas'
-import { useFileEditorRef, useFileLoad, useFileSyncStore } from './fileSyncHostContext'
+import { useFileEditorRef, useFileLoad, useFileRole, useFileSyncStore } from './fileSyncHostContext'
 import { McpClusterOverlayUtil, mcpClusterViewFlag } from './McpClusterOverlayUtil'
 import { SneakyCommentDeepLink } from './sneaky/SneakyCommentDeepLink'
 import { SneakyDarkModeSync } from './sneaky/SneakyDarkModeSync'
@@ -131,6 +132,21 @@ function SneakyFileEditorRegistration() {
 			editorRef.current = null
 		}
 	}, [editor, editorRef])
+	return null
+}
+
+function SneakyFileRoleReadonly() {
+	const editor = useEditor()
+	const role = useFileRole()
+	useEffect(() => {
+		if (!role) return
+		// The room connects every session writable and judges by role, so the UI has to be told.
+		return react('read-only from file role', () => {
+			const current = role.get()
+			if (current === null) return
+			editor.updateInstanceState({ isReadonly: !canEditFile(current) })
+		})
+	}, [editor, role])
 	return null
 }
 
@@ -427,6 +443,7 @@ function TlaEditorInner({ fileSlug, deepLinks, isEmbed = false }: TlaEditorProps
 					<SneakyLargeFileHander />
 					<SneakyDebugModeToast />
 					<SneakyFileEditorRegistration />
+					<SneakyFileRoleReadonly />
 					{commentingEnabled && <SneakyCommentDeepLink />}
 					<TlaAnonDotDevLink />
 				</Tldraw>
