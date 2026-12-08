@@ -103,29 +103,33 @@ const ACTION_SHAPES: Record<string, string[]> = {
 	'insert-embed': ['embed'],
 }
 
-function overridesFor(role: Role): TLUiOverrides {
-	return {
-		tools(_editor, tools) {
-			return Object.fromEntries(
-				Object.entries(tools).filter(([, tool]) =>
-					shapesOf(tool).every((type) => roleAllows(role, type))
-				)
-			)
-		},
-		actions(_editor, actions) {
-			for (const [id, types] of Object.entries(ACTION_SHAPES)) {
-				const action = actions[id]
-				if (!action) continue
-				actions[id] = {
-					...action,
-					isAvailable: (editor) =>
-						(action.isAvailable?.(editor) ?? true) &&
-						types.every((type) => roleAllows(currentRole.get(), type)),
-				}
+// [5]
+function hiddenFor(types: string[]) {
+	return hideDeniedTools.get() && !types.every((type) => roleAllows(currentRole.get(), type))
+}
+
+const overrides: TLUiOverrides = {
+	tools(_editor, tools) {
+		for (const [id, tool] of Object.entries(tools)) {
+			const types = shapesOf(tool)
+			tools[id] = {
+				...tool,
+				isAvailable: (editor) => (tool.isAvailable?.(editor) ?? true) && !hiddenFor(types),
 			}
-			return actions
-		},
-	}
+		}
+		return tools
+	},
+	actions(_editor, actions) {
+		for (const [id, types] of Object.entries(ACTION_SHAPES)) {
+			const action = actions[id]
+			if (!action) continue
+			actions[id] = {
+				...action,
+				isAvailable: (editor) => (action.isAvailable?.(editor) ?? true) && !hiddenFor(types),
+			}
+		}
+		return actions
+	},
 }
 
 function Controls() {
@@ -167,10 +171,6 @@ const components: TLComponents = { TopPanel: Controls }
 export default function HideOrDisableToolsExample() {
 	const editorRef = useRef<Editor | null>(null)
 	const onBeforeCommit = useMemo(() => makeOnBeforeCommit(() => editorRef.current), [])
-	const role = useValue(currentRole)
-	const hide = useValue(hideDeniedTools)
-	// [5]
-	const overrides = useMemo(() => (hide ? overridesFor(role) : undefined), [hide, role])
 
 	return (
 		<div className="tldraw__editor">
@@ -217,11 +217,8 @@ is permanent, so it keeps the tool in place. Your app knows: here, the role is p
 shape limit is not. Choose "Hide" to remove the tools that the role can never use, and keep the
 default for the shape limit. Fill the page to see the remaining tools become disabled, not hidden.
 
-Tools have no `isAvailable`, so the override removes them from the tools object. Actions have
-`isAvailable`, and the menus hide an action while it returns false. The override wraps it for the
-two actions that add media or embeds.
-
 [5]
-The tool override runs once for each overrides object. Make a new one when the role changes, so
-that the toolbar follows the role.
+Tools and actions both have `isAvailable`. The toolbar and menus hide an item while it returns
+false, and they check it again when the atoms that it reads change. So one overrides object is
+enough: switch the role or the "Hide" option and the toolbar follows.
 */
