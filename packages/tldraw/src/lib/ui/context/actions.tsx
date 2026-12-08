@@ -413,8 +413,15 @@ function createOf(...types: TLShape['type'][]) {
 		types.every((type) => editor.can('create-shapes', { shapes: [{ type }] }))
 }
 
+// Duplicating or deleting a shape also duplicates or deletes its descendants
+function getSelectionAndDescendants(editor: Editor) {
+	return [...editor.getShapeAndDescendantIds(editor.getSelectedShapeIds())].map(
+		(id) => editor.getShape(id)!
+	)
+}
+
 function createSelectionCopies(editor: Editor) {
-	return editor.can('create-shapes', { shapes: editor.getSelectedShapes() })
+	return editor.can('create-shapes', { shapes: getSelectionAndDescendants(editor) })
 }
 
 function editSelection(editor: Editor) {
@@ -431,7 +438,7 @@ function editSelectionChildren(editor: Editor) {
 }
 
 function deleteSelection(editor: Editor) {
-	return editor.can('delete-shapes', { shapes: editor.getSelectedShapes() })
+	return editor.can('delete-shapes', { shapes: getSelectionAndDescendants(editor) })
 }
 
 function getExportName(editor: Editor, defaultName: string) {

@@ -59,6 +59,36 @@ describe('the default actions ask permissions', () => {
 		])
 		expect(seen).toContainEqual({ shapes: editor.getSelectedShapes() })
 	})
+
+	it('disables delete and duplicate for a group whose child the handler rejects', async () => {
+		let actions: TLUiActionsContextType = {}
+		const { editor } = await renderTldrawComponentWithEditor(
+			(onMount) => (
+				<Tldraw onMount={onMount}>
+					<ActionCapturer
+						onCapture={(a) => {
+							actions = a
+						}}
+					/>
+				</Tldraw>
+			),
+			{ waitForPatterns: false }
+		)
+		const other = createShapeId('b')
+		act(() => {
+			editor.createShapes([
+				{ id, type: 'geo', x: 0, y: 0 },
+				{ id: other, type: 'geo', x: 200, y: 0 },
+			])
+			editor.groupShapes([id, other])
+		})
+		const isEnabled = (actionId: string) => getActionState(editor, actions[actionId]).enabled
+		const rejectsA = (data?: { shapes: { id?: string }[] }) =>
+			!data?.shapes.some((s) => s.id === id)
+		editor.registerPermissionHandler('delete-shapes', rejectsA)
+		editor.registerPermissionHandler('create-shapes', rejectsA)
+		expect([isEnabled('delete'), isEnabled('duplicate')]).toEqual([false, false])
+	})
 })
 
 describe('the default tools ask permissions', () => {

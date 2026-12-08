@@ -189,3 +189,28 @@ describe('a throwing permission handler', () => {
 		error.mockRestore()
 	})
 })
+
+describe('actions that touch descendants', () => {
+	it('does not alt-drag a copy without create-shapes', () => {
+		const editor = setupEditor()
+		editor.registerPermissionHandler('create-shapes', () => false)
+		editor.pointerDown(50, 50, id).pointerMove(60, 60, { altKey: true })
+		editor.pointerMove(150, 150, { altKey: true }).pointerUp()
+		expect(editor.getCurrentPageShapeIds().size).toBe(1)
+	})
+
+	it("does not alt-drag a copy of a group whose child can't be created", () => {
+		const editor = setupEditor()
+		const other = createShapeId('b')
+		editor.createShapes([{ id: other, type: 'geo', x: 200, y: 0, props: { w: 100, h: 100 } }])
+		editor.groupShapes([id, other])
+		const groupId = editor.getOnlySelectedShape()!.id
+		editor.registerPermissionHandler(
+			'create-shapes',
+			(data) => !data?.shapes.some((s) => 'id' in s && s.id === id)
+		)
+		editor.pointerDown(50, 50, groupId).pointerMove(60, 60, { altKey: true })
+		editor.pointerMove(150, 150, { altKey: true }).pointerUp()
+		expect(editor.getCurrentPageShapeIds().size).toBe(3)
+	})
+})
