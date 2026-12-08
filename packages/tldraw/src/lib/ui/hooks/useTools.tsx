@@ -428,18 +428,49 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 /** @internal */
 export function isToolAvailable(editor: Editor, tool: TLUiToolItem) {
 	if (editor.getIsReadonly() && !tool.readonlyOk) return false
-	return !tool.isAvailable || tool.isAvailable(editor)
+	return passes(editor, tool, 'isAvailable')
 }
 
 /** @internal */
 export function isToolEnabled(editor: Editor, tool: TLUiToolItem) {
-	return !tool.isEnabled || tool.isEnabled(editor)
+	return passes(editor, tool, 'isEnabled')
+}
+
+// These run from the toolbar and menus, so a throw in a custom predicate would take down the whole
+// editor. A throw makes the tool unusable instead.
+function passes(editor: Editor, tool: TLUiToolItem, name: 'isAvailable' | 'isEnabled') {
+	try {
+		return !tool[name] || tool[name](editor)
+	} catch (error) {
+		reportThrowingPredicate(editor, tool, name, error)
+		return false
+	}
+}
+
+const reportedPredicates = new WeakMap<Editor, Set<string>>()
+
+function reportThrowingPredicate(editor: Editor, tool: TLUiToolItem, name: string, error: unknown) {
+	const key = `${tool.id}:${name}`
+	let reported = reportedPredicates.get(editor)
+	if (!reported) reportedPredicates.set(editor, (reported = new Set()))
+	if (reported.has(key)) return
+	reported.add(key)
+	console.error(`The "${tool.id}" tool's ${name} threw`, error)
 }
 
 /** @internal */
 export function useIsToolAvailable(tool: TLUiToolItem | undefined) {
 	const editor = useMaybeEditor()
 	return useValue('is tool available', () => !!tool && (!editor || isToolAvailable(editor, tool)), [
+		editor,
+		tool,
+	])
+}
+
+/** @internal */
+export function useIsToolEnabled(tool: TLUiToolItem | undefined) {
+	const editor = useMaybeEditor()
+	return useValue('is tool enabled', () => !tool || !editor || isToolEnabled(editor, tool), [
 		editor,
 		tool,
 	])
