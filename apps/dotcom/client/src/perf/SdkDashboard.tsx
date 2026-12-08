@@ -190,15 +190,18 @@ export function SdkDashboard({ feed, mode, nav }: { feed: MicroRun[]; mode: Mode
 			) : (
 				<div className="micro">
 					<MicroTrends
-						runs={timeline}
-						title={groupTitle(group)}
+						timeline={timeline}
+						runs={runs}
+						key={group + measure + size}
 						{...{ active, other, measure, charts, label }}
 						choices={choices}
 						onCompare={(compare) => change({ compare })}
 						onSelect={selectRun}
 					/>
-					<h2>Measurements</h2>
-					<MicroMeasurements active={active} other={other} measure={measure} charts={charts} />
+					<details>
+						<summary>Measurements and samples</summary>
+						<MicroMeasurements active={active} other={other} measure={measure} charts={charts} />
+					</details>
 				</div>
 			)}
 		</Shell>

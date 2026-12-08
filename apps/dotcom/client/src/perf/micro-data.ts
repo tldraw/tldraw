@@ -84,6 +84,35 @@ export function microCharts(
 	})
 }
 
+export function microAxis(values: (number | undefined)[], measure: MicroMetric, scale: number) {
+	const measured = values.filter((v) => v !== undefined)
+	const smallest = Math.min(...measured) / scale
+	const largest = Math.max(...measured) / scale
+
+	// At a 100× spread the smallest point is within 1.3 pixels of zero on a linear axis.
+	if (measure === 'time' && smallest > 0 && largest / smallest >= 100) {
+		// Leave room below the fastest marker even when it falls on a power of ten.
+		const min = Math.floor(Math.log10(smallest / 2))
+		const max = Math.ceil(Math.log10(largest))
+		const stride = Math.ceil((max - min) / 5)
+		const ticks = []
+		for (let i = min; i <= max; i += stride) ticks.push(10 ** i * scale)
+		const y = (v: number) => 144 - (130 * (Math.log10(v / scale) - min)) / (max - min)
+		return { logarithmic: true, ticks, y }
+	}
+
+	const low = Math.min(0, smallest)
+	const high = Math.max(0, largest)
+	const step = 10 ** Math.floor(Math.log10((high - low || 1) / 4))
+	const interval =
+		step * [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((v) => 4 * step * v >= high - low)!
+	const first = Math.floor(low / interval)
+	const count = Math.max(1, Math.ceil(high / interval) - first)
+	const y = (v: number) => 144 - (130 * (v / scale / interval - first)) / count
+	const ticks = Array.from({ length: count + 1 }, (_, i) => (first + i) * interval * scale)
+	return { logarithmic: false, ticks, y }
+}
+
 export function summary(run: MicroRun, key: string, measure: MicroMetric) {
 	return run.operations[key]?.[measure]
 }

@@ -234,7 +234,11 @@ function CanvasDashboard({ feed, mode, nav }: { feed: Run[]; mode: Mode; nav: Na
 					)}
 					{available && (
 						<Charts
-							runs={timeline}
+							timeline={timeline}
+							runs={runs}
+							other={other}
+							choices={choices}
+							onCompare={(compare) => change({ compare })}
 							active={active}
 							scenario={scenario}
 							historyView={historyView}
@@ -247,22 +251,29 @@ function CanvasDashboard({ feed, mode, nav }: { feed: Run[]; mode: Mode; nav: Na
 			</TlaMenuTabsRoot>
 			{available && (
 				<>
-					<div className="heading">
-						<h2>Measurements</h2>
-						<Menu
-							name="Compare with"
-							value={other?.id ?? ''}
-							items={[['', 'Compare with…'], ...choices.filter(([id]) => id !== active.id)]}
-							onChange={(compare) => change({ compare })}
-						/>
-					</div>
-					{other && (
-						<p>
-							Comparing the selected run with {label(other)}. Changes are relative to this
-							reference.
-						</p>
+					{!historyView && (
+						<>
+							<div className="heading">
+								<h2>Measurements</h2>
+								<Menu
+									name="Compare with"
+									value={other?.id ?? ''}
+									items={[['', 'Compare with…'], ...choices.filter(([id]) => id !== active.id)]}
+									onChange={(compare) => change({ compare })}
+								/>
+							</div>
+							{other && (
+								<p>
+									Comparing the selected run with {label(other)}. Changes are relative to this
+									reference.
+								</p>
+							)}
+						</>
 					)}
-					<Measurements active={active} other={other} scenario={scenario} size={size} />
+					<details open={!historyView} key={selection.view}>
+						<summary>{historyView ? 'Measurements and samples' : 'Selected board size'}</summary>
+						<Measurements active={active} other={other} scenario={scenario} size={size} />
+					</details>
 					{all.some((r) => r.historicalCommitDate) && <Microbenchmarks machine={machine} />}
 				</>
 			)}
