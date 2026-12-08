@@ -115,9 +115,9 @@ Sections marked **internal** describe supporting machinery (`ImmutableMap`, `Inc
 
 - **QH1** `store.query.filterHistory(typeName)` returns a computed change counter whose history diffs contain only records of that type; it is cached per type name.
 - **QH2** Within a flush window the diff is squashed per D3 semantics (add+remove cancels, add+update folds into the add, update+update collapses, update+remove removes the oldest `from`).
-- **QH3** Changes to other record types produce no observable change for downstream consumers of the filtered history, except that a reset (QH4) may report a change for every type.
+- **QH3** Changes to other record types produce no observable change for downstream consumers of the filtered history, including after a rollback: a rolled-back transaction resets (QH4) only the types it changed.
 - **QH4** The filtered history's value strictly increases on every relevant change or reset, so indexes and queries that were read during a transaction that later rolled back are rebuilt rather than left stale. A rolled-back transaction that changed records of that type causes a reset. The value is not the store's history counter and can be ahead of it after a reset.
-- **QH5** A change to other record types does not reach readers of the filtered history at all: the filtered history is not a dependent of `store.history`, so a write never visits readers of types it didn't touch.
+- **QH5** The filtered history depends only on writes to its own type: it is not a dependent of `store.history`, so a write that touches no records of that type does not traverse the filtered history or anything derived from it.
 
 ## 12. Queries: indexes (QI)
 

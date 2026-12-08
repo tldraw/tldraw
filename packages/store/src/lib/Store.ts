@@ -32,6 +32,8 @@ import { StoreQueries } from './StoreQueries'
 import { SerializedSchema, StoreSchema } from './StoreSchema'
 import { StoreSideEffects } from './StoreSideEffects'
 
+const HISTORY_LENGTH = 1000
+
 // The value of a cached computed whose record has been deleted (see `createComputedCache`). It never
 // reaches callers: `get` resolves the record's atom first, and there is none for a deleted id.
 const DELETED_RECORD = Symbol('deleted record')
@@ -375,8 +377,16 @@ export class Store<R extends UnknownRecord = UnknownRecord, Props = unknown> {
 	 * @readonly
 	 */
 	readonly history: Atom<number, RecordsDiff<R>> = atom('history', 0, {
-		historyLength: 1000,
+		historyLength: HISTORY_LENGTH,
 	})
+
+	// One history atom per record type, set only by writes that touch that type, for
+	// `query.filterHistory` to read. Built on `history` itself, every reader of a type's queries
+	// would be a descendant of every store write, and the writer visits all descendants even when
+	// nothing they read changed: a hover reached each shape's bounds, zoom and arrow readers.
+	// Created up front: one created inside a transaction that then rolls back would keep an
+	// uncommitted version, and the next write of that type, reusing it, would be dropped.
+	private readonly typeHistories = new Map<R['typeName'], Atom<number, RecordsDiff<R>>>()
 
 	/**
 	 * Reactive queries and indexes for efficiently accessing store data.
@@ -509,7 +519,13 @@ export class Store<R extends UnknownRecord = UnknownRecord, Props = unknown> {
 			this.records = new AtomMap('store')
 		}
 
-		this.query = new StoreQueries<R>(this.records, this.history)
+		for (const typeName of Object.keys(this.schema.types) as R['typeName'][]) {
+			this.typeHistories.set(
+				typeName,
+				atom('typeHistory:' + typeName, 0, { historyLength: HISTORY_LENGTH })
+			)
+		}
+		this.query = new StoreQueries<R>(this.records, this.typeHistories)
 
 		this.historyReactor = reactor(
 			'Store.historyReactor',
@@ -645,10 +661,22 @@ export class Store<R extends UnknownRecord = UnknownRecord, Props = unknown> {
 		// Don't capture: a reaction that writes to the store must not become a dependent of the
 		// history atom, or every other store change would re-run it (and it could loop forever).
 		const version = this.history.__unsafe__getWithoutCapture() + 1
-		// Set the atom before recording the entry: interceptors run inside `add`, and a flush they
-		// trigger (e.g. via `listen`) would otherwise discard the entry as not yet committed.
+		// Set the atoms (`history` and the per-type ones) before recording the entry: interceptors
+		// run inside `add`, and a flush they trigger (e.g. via `listen`) would otherwise discard the
+		// entry as not yet committed, and a write they make would set a type's atom to a later
+		// version before this one.
 		this.history.set(version, changes)
-		this.query.__recordTypeHistory(changes, version)
+		// Each type's atom gets the whole diff, which filterHistory filters; setting the same
+		// version twice is a no-op.
+		for (const id in changes.added) {
+			this.typeHistories.get(changes.added[id as IdOf<R>].typeName)?.set(version, changes)
+		}
+		for (const id in changes.updated) {
+			this.typeHistories.get(changes.updated[id as IdOf<R>][1].typeName)?.set(version, changes)
+		}
+		for (const id in changes.removed) {
+			this.typeHistories.get(changes.removed[id as IdOf<R>].typeName)?.set(version, changes)
+		}
 		// every write, kept or not: a rolled-back entry's version is reused by the next one.
 		// Before `add`: a write an interceptor makes is kept at a later version, and dropping
 		// after it would lose that write.

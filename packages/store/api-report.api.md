@@ -501,9 +501,7 @@ export type StoreOperationCompleteHandler = (source: 'remote' | 'user') => void;
 // @public
 export class StoreQueries<R extends UnknownRecord> {
     // @internal
-    constructor(recordMap: AtomMap<IdOf<R>, R>, history: Atom<number, RecordsDiff<R>>);
-    // @internal
-    __recordTypeHistory(changes: RecordsDiff<R>, version: number): void;
+    constructor(recordMap: AtomMap<IdOf<R>, R>, typeHistories: ReadonlyMap<R['typeName'], Atom<number, RecordsDiff<R>>>);
     // @internal
     __uncached_createIndex<TypeName extends R['typeName']>(typeName: TypeName, path: string): RSIndex<Extract<R, {
         typeName: TypeName;

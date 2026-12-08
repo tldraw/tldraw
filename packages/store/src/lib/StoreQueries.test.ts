@@ -84,24 +84,12 @@ beforeEach(() => {
 })
 
 describe('filtered history (QH)', () => {
-	it('[QH5] is not reached by changes to other types', () => {
+	it('[QH5] is not a dependent of the store history', () => {
 		const bookHistory = store.query.filterHistory('book')
-		let visits = 0
-		// Counting runs of a computed between the filtered history and an effect would miss it:
-		// cutoff stops re-runs. Checking that the filtered history isn't a child of `history`
-		// is what keeps the writer from visiting it.
-		const stop = react('book reader', () => {
-			bookHistory.get()
-			visits++
-		})
-		const children: unknown[] = []
-		;(store.history as any).children.visit((child: unknown) => children.push(child))
-		store.put([{ ...authors.davidMitchellFunny, age: 31 }])
-		expect({ visits, reachedFromHistory: children.includes(bookHistory) }).toEqual({
-			visits: 1,
-			reachedFromHistory: false,
-		})
-		stop()
+		bookHistory.get()
+		// Counting re-runs can't catch this regression: cutoff stops them even when the writer
+		// visits every reader.
+		expect(bookHistory.parents).not.toContain(store.history)
 	})
 
 	it('[QH1] is cached per type name', () => {
@@ -889,6 +877,54 @@ describe('queries across rolled-back transactions (QH, QQ)', () => {
 		expect(booksByAuthor.get().get(authors.bradbury.id)).toEqual(
 			new Set([books.farenheit.id, real.id])
 		)
+	})
+
+	it('[QH4] a rolled-back transaction resets only the types it changed', () => {
+		const bookHistory = store.query.filterHistory('book')
+		const authorAges = store.query.index('author', 'age')
+		const stopReaders = react('readers', () => {
+			bookHistory.get()
+			authorAges.get()
+		})
+		const bookEpoch = bookHistory.lastChangedEpoch
+		const older = { ...authors.davidMitchellFunny, age: 99 }
+
+		expect(() =>
+			store.atomic(() => {
+				store.put([older])
+				expect(authorAges.get().get(99)).toEqual(new Set([older.id]))
+				throw new Error('abort')
+			})
+		).toThrow('abort')
+
+		const real = Book.create({ title: 'Real', authorId: authors.bradbury.id })
+		store.put([real])
+		const bookDiffs = bookHistory.getDiffSince(bookEpoch)
+		expect({
+			bookDiffAdded:
+				bookDiffs === RESET_VALUE ? 'reset' : bookDiffs.flatMap((d) => Object.keys(d.added)),
+			authorAged99: authorAges.get().get(99),
+		}).toEqual({ bookDiffAdded: [real.id], authorAged99: undefined })
+		stopReaders()
+	})
+
+	it('[QH4] a filtered history first read inside a rolled-back transaction keeps the next write', () => {
+		let bookHistory = store.query.filterHistory('author')
+		expect(() =>
+			store.atomic(() => {
+				store.put([{ ...authors.davidMitchellFunny, age: 99 }])
+				bookHistory = store.query.filterHistory('book')
+				bookHistory.get()
+				throw new Error('abort')
+			})
+		).toThrow('abort')
+		const epoch = bookHistory.lastChangedEpoch
+		const real = Book.create({ title: 'Real', authorId: authors.bradbury.id })
+		store.put([real])
+		const diffs = bookHistory.getDiffSince(epoch)
+		expect(diffs === RESET_VALUE ? 'reset' : diffs.flatMap((d) => Object.keys(d.added))).toEqual([
+			real.id,
+		])
 	})
 
 	it('[QH4] indexes and queries keep picking up changes after being rebuilt', () => {

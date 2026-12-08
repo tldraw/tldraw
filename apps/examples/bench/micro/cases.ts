@@ -241,6 +241,22 @@ register('store', 'shape', recordCounts, (size) => {
 	return { 'validate new shapes': validate(false), 'validate moved shapes': validate(true) }
 })
 
+// Every store write used to visit every reader of every type's queries, even when it changed no
+// record of that type. Compare this case across revisions with `pnpm bench:micro --compare`.
+register('store', 'shape', [1000, 10000], (size) => ({
+	'write another record type with a shape query reader per shape': onBoard(size, (editor, ids) => {
+		const stops: Array<() => void> = []
+		editor.disposables.add(() => stops.forEach((stop) => stop()))
+		const shapeIds = editor.store.query.ids('shape')
+		const lastTrue = keyReaders(size, stops, (i) => () => shapeIds.get().has(ids[i]))
+		const camera = editor.getCamera()
+		return createBatch([size - 1, size - 1], (input) => {
+			editor.store.put([{ ...camera, x: input + 1 }])
+			return lastTrue()
+		})
+	}),
+}))
+
 register('sync', 'shape', recordCounts, (size) => ({
 	'diff changed shapes': onBoard(size, (editor, ids) => {
 		const original = ids.map((id) => editor.getShape(id)!)
