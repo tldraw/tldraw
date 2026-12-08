@@ -20,7 +20,7 @@ import {
 	TLUiAssetUrlOverrides,
 	TLUiOverrides,
 	Tldraw,
-	TldrawUiMenuItem,
+	TldrawUiMenuToolItem,
 	Vec,
 	VecModel,
 	createShapeId,
@@ -359,7 +359,7 @@ const components: TLComponents = {
 		const isPinSelected = useIsToolSelected(pin)
 		return (
 			<DefaultToolbar {...props}>
-				<TldrawUiMenuItem {...pin} isSelected={isPinSelected} />
+				<TldrawUiMenuToolItem toolId="pin" isSelected={isPinSelected} />
 				<DefaultToolbarContent />
 			</DefaultToolbar>
 		)

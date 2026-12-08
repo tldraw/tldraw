@@ -7,7 +7,7 @@ import {
 	TLUiAssetUrlOverrides,
 	TLUiOverrides,
 	Tldraw,
-	TldrawUiMenuItem,
+	TldrawUiMenuToolItem,
 	useIsToolSelected,
 	useTools,
 } from 'tldraw'
@@ -39,19 +39,18 @@ const components: TLComponents = {
 		const isStickerSelected = useIsToolSelected(tools['sticker'])
 		return (
 			<DefaultToolbar {...props}>
-				<TldrawUiMenuItem {...tools['sticker']} isSelected={isStickerSelected} />
+				<TldrawUiMenuToolItem toolId="sticker" isSelected={isStickerSelected} />
 				<DefaultToolbarContent />
 			</DefaultToolbar>
 		)
 	},
 	// [3]
 	KeyboardShortcutsDialog: (props) => {
-		const tools = useTools()
 		return (
 			<DefaultKeyboardShortcutsDialog {...props}>
 				<DefaultKeyboardShortcutsDialogContent />
 				{/* Ideally, we'd interleave this into the tools group */}
-				<TldrawUiMenuItem {...tools['sticker']} />
+				<TldrawUiMenuToolItem toolId="sticker" />
 			</DefaultKeyboardShortcutsDialog>
 		)
 	},
