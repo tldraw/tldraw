@@ -21,7 +21,7 @@ const messages = defineMessages({
 })
 
 /**
- * The image toolbar's commands, while one unlocked image that the user can edit is selected:
+ * The image toolbar's commands, while one unlocked image that the user can update is selected:
  * replace, crop, aspect ratio and alternative text. Needs an editor.
  *
  * @public @react

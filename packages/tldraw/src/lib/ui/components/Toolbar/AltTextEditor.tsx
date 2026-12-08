@@ -38,7 +38,7 @@ export function AltTextEditor({ shapeId, onClose, source }: AltTextEditorProps) 
 	const ref = useRef<HTMLInputElement>(null)
 	const trackEvent = useUiEvents()
 	const shape = editor.getShape(shapeId)
-	const cannotEdit = !editor.can('update-shapes', shape ? { shapes: [shape] } : undefined)
+	const cannotUpdate = !editor.can('update-shapes', shape ? { shapes: [shape] } : undefined)
 
 	const handleComplete = useCallback(() => {
 		trackEvent('set-alt-text', { source })
@@ -99,9 +99,9 @@ export function AltTextEditor({ shapeId, onClose, source }: AltTextEditorProps) 
 				onValueChange={setAltText}
 				onComplete={handleComplete}
 				onCancel={onClose}
-				disabled={cannotEdit}
+				disabled={cannotUpdate}
 			/>
-			{!cannotEdit && (
+			{!cannotUpdate && (
 				<TldrawUiButton
 					title={msg(messages.toolMediaAltTextConfirm)}
 					data-testid="tool.media-alt-text-confirm"

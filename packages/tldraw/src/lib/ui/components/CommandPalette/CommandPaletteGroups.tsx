@@ -10,7 +10,7 @@ import { KeyboardShortcutsMenuItem } from '../HelpMenu/DefaultHelpMenuContent'
 import { InputModeMenu } from '../InputModeMenu'
 import { LanguageMenu } from '../LanguageMenu'
 import { MoveToPageMenu } from '../menu-items'
-import { canDeletePage, canDuplicatePage, canEditPage } from '../PageMenu/edit-pages-shared'
+import { canDeletePage, canDuplicatePage, canUpdatePage } from '../PageMenu/edit-pages-shared'
 import { TldrawUiMenuActionCheckboxItem } from '../primitives/menus/TldrawUiMenuActionCheckboxItem'
 import { TldrawUiMenuActionItem } from '../primitives/menus/TldrawUiMenuActionItem'
 import { TldrawUiMenuGroup } from '../primitives/menus/TldrawUiMenuGroup'
@@ -152,9 +152,11 @@ export function CommandPalettePagesGroup() {
 		() => canDuplicatePage(editor, editor.getCurrentPageId()),
 		[editor]
 	)
-	const canEdit = useValue('can edit page', () => canEditPage(editor, editor.getCurrentPageId()), [
-		editor,
-	])
+	const canUpdate = useValue(
+		'can update page',
+		() => canUpdatePage(editor, editor.getCurrentPageId()),
+		[editor]
+	)
 	const canDelete = useValue(
 		'can delete page',
 		() => canDeletePage(editor, editor.getCurrentPageId()),
@@ -204,7 +206,7 @@ export function CommandPalettePagesGroup() {
 						label={messages.renamePage.id}
 						placeholder={messages.pageName.id}
 						initialValue={currentPageName}
-						disabled={!canEdit}
+						disabled={!canUpdate}
 						onSubmit={(name) => {
 							if (!name || name === currentPageName) return
 							editor.markHistoryStoppingPoint('rename page')

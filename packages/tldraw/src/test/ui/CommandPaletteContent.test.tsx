@@ -367,7 +367,7 @@ describe('default command palette content', () => {
 		expect(image().props.w).toBeCloseTo(image().props.h)
 	})
 
-	it('hides style and image commands when the selection cannot be edited', async () => {
+	it('hides style and image commands when the selection cannot be updated', async () => {
 		const { editor, rendered, search } = await renderPalette()
 		const id = createShapeId('image')
 		act(() => {

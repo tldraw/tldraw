@@ -36,7 +36,7 @@ export function canDuplicatePage(editor: Editor, pageId: TLPageId) {
 	)
 }
 
-export function canEditPage(editor: Editor, pageId: TLPageId) {
+export function canUpdatePage(editor: Editor, pageId: TLPageId) {
 	const page = editor.getPage(pageId)
 	return !!page && editor.can('update-pages', { pages: [page] })
 }

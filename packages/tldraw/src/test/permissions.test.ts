@@ -2,7 +2,7 @@ import { createShapeId, toRichText } from '@tldraw/editor'
 import {
 	canDeletePage,
 	canDuplicatePage,
-	canEditPage,
+	canUpdatePage,
 } from '../lib/ui/components/PageMenu/edit-pages-shared'
 import { TestEditor } from './TestEditor'
 
@@ -159,7 +159,7 @@ describe('the page checks that the page menu and the command palette share', () 
 		editor.createShapes([{ id, type: 'geo', x: 0, y: 0 }])
 		const check = () => [
 			canDuplicatePage(editor, pageId),
-			canEditPage(editor, pageId),
+			canUpdatePage(editor, pageId),
 			canDeletePage(editor, pageId),
 		]
 		expect(check()).toEqual([true, true, true])
@@ -172,7 +172,7 @@ describe('the page checks that the page menu and the command palette share', () 
 		editor.registerPermissionHandler('delete-pages', () => false)
 		expect(check()).toEqual([false, false, false])
 		remove()
-		expect(canEditPage(editor, pageId)).toBe(true)
+		expect(canUpdatePage(editor, pageId)).toBe(true)
 	})
 })
 

@@ -22,7 +22,7 @@ import {
 import {
 	canDeletePage,
 	canDuplicatePage,
-	canEditPage,
+	canUpdatePage,
 	onMovePage,
 	pageItemContextMenuPoint,
 } from './edit-pages-shared'
@@ -64,9 +64,9 @@ export const PageItemSubmenu = track(function PageItemSubmenu({
 		() => editor.menus.isMenuOpen(menuId) && canDuplicatePage(editor, pageId),
 		[editor, menuId, pageId]
 	)
-	const canEdit = useValue(
-		'can edit page',
-		() => editor.menus.isMenuOpen(menuId) && canEditPage(editor, pageId),
+	const canUpdate = useValue(
+		'can update page',
+		() => editor.menus.isMenuOpen(menuId) && canUpdatePage(editor, pageId),
 		[editor, menuId, pageId]
 	)
 	const canDelete = useValue(
@@ -161,7 +161,7 @@ export const PageItemSubmenu = track(function PageItemSubmenu({
 								id="rename"
 								label={messages.pageMenuSubmenuRename.id}
 								onSelect={onRename}
-								disabled={!canEdit}
+								disabled={!canUpdate}
 							/>
 						)}
 						<TldrawUiMenuItem
@@ -175,7 +175,7 @@ export const PageItemSubmenu = track(function PageItemSubmenu({
 								id="move-up"
 								onSelect={onMoveUp}
 								label={messages.pageMenuSubmenuMoveUp.id}
-								disabled={!canEdit}
+								disabled={!canUpdate}
 							/>
 						)}
 						{index < listSize - 1 && (
@@ -183,7 +183,7 @@ export const PageItemSubmenu = track(function PageItemSubmenu({
 								id="move-down"
 								label={messages.pageMenuSubmenuMoveDown.id}
 								onSelect={onMoveDown}
-								disabled={!canEdit}
+								disabled={!canUpdate}
 							/>
 						)}
 					</TldrawUiMenuGroup>
