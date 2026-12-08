@@ -76,18 +76,16 @@ export function useKeyboardShortcuts() {
 						return
 					}
 				}
-				// `g` selects the geo tool with the last geo style, so it follows that style's tool item
-				// the way the tools' own shortcuts do. Gated here rather than in the action, because
-				// actions don't know about tool items.
+				// `g` selects the tool item for the last geo style, so it takes the same gated path as
+				// the toolbar. The action can't do this itself, because actions can't see tool items.
 				if (action.id === 'select-geo-tool') {
 					const geoTool = tools[getToolItemIdForTool(editor, 'geo')]
 					if (geoTool) {
 						const { available, enabled } = getToolState(editor, geoTool)
 						if (!available) return
-						if (!enabled) {
-							preventDefault(event)
-							return
-						}
+						preventDefault(event)
+						if (enabled) geoTool.onSelect('kbd')
+						return
 					}
 				}
 				preventDefault(event)
