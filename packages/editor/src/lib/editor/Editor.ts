@@ -1061,7 +1061,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 
 	private readonly _permissionHandlers = new AtomMap<
 		TLPermission,
-		((data?: any) => void | null | boolean | TLRejection)[]
+		{ handler(data?: any): void | null | boolean | TLRejection }[]
 	>('permission handlers')
 
 	/**
@@ -1080,7 +1080,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 * @param permission - The permission to handle.
 	 * @param handler - Gets the data the caller passed, if any. Returns nothing, `null` or `true` to
 	 * allow, and `false` or a rejection to reject.
-	 * @returns A function that removes the handler.
+	 * @returns A function that removes only this registration.
 	 *
 	 * @public
 	 */
@@ -1089,13 +1089,19 @@ export class Editor extends EventEmitter<TLEventMap> {
 		handler: (data?: TLPermissions[P]) => void | null | boolean | TLRejection
 	): () => void {
 		const handlers = this._permissionHandlers
-		handlers.set(permission, [...(handlers.get(permission) ?? []), handler])
+		const registration = { handler }
+		handlers.set(permission, [...(handlers.get(permission) ?? []), registration])
 		return () => {
-			const remaining = handlers.get(permission)?.filter((h) => h !== handler)
-			if (remaining?.length) {
-				handlers.set(permission, remaining)
-			} else {
+			const current = handlers.get(permission)
+			if (!current?.includes(registration)) return
+
+			if (current.length === 1) {
 				handlers.delete(permission)
+			} else {
+				handlers.set(
+					permission,
+					current.filter((entry) => entry !== registration)
+				)
 			}
 		}
 	}
@@ -1120,7 +1126,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 		if (this.getIsReadonly()) {
 			return false
 		}
-		for (const handler of this._permissionHandlers.get(permission) ?? EMPTY_ARRAY) {
+		for (const { handler } of this._permissionHandlers.get(permission) ?? EMPTY_ARRAY) {
 			if (
 				getRejection(
 					() => handler(data),

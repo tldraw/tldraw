@@ -1482,6 +1482,26 @@ describe('Editor.can', () => {
 		expect(editor.can('update-shapes')).toBe(true)
 	})
 
+	it('disposes each registration of the same permission handler independently', () => {
+		const handler = vi.fn(() => true)
+		const removeFirst = editor.registerPermissionHandler('update-shapes', handler)
+		const removeSecond = editor.registerPermissionHandler('update-shapes', handler)
+
+		editor.can('update-shapes')
+		expect(handler).toHaveBeenCalledTimes(2)
+
+		removeSecond()
+		removeSecond()
+		handler.mockClear()
+		editor.can('update-shapes')
+		expect(handler).toHaveBeenCalledTimes(1)
+
+		removeFirst()
+		handler.mockClear()
+		editor.can('update-shapes')
+		expect(handler).not.toHaveBeenCalled()
+	})
+
 	it('rejects when a handler throws', () => {
 		const error = vi.spyOn(console, 'error').mockImplementation(() => {})
 		editor.registerPermissionHandler('update-shapes', () => {
