@@ -1,16 +1,24 @@
-import { TAB_FROZEN_CLOSE_CODE, TAB_RENDER_PARAM, TLCustomServerEvent } from '@tldraw/dotcom-shared'
+import {
+	FileRole,
+	TAB_FROZEN_CLOSE_CODE,
+	TAB_RENDER_PARAM,
+	TLCustomServerEvent,
+	checkFileCommit,
+} from '@tldraw/dotcom-shared'
 import { UseSyncConnectFn, useSync } from '@tldraw/sync'
 import { ClientWebSocketAdapter } from '@tldraw/sync-core'
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import {
 	Editor,
+	TLOnBeforeCommit,
 	TLUserStore,
 	UserRecordType,
 	computed,
 	createUserId,
 	getUserPreferences,
 	omit,
+	useAtom,
 	useEvent,
 	useValue,
 } from 'tldraw'
@@ -133,13 +141,26 @@ export function TlaFileSyncHost({ fileSlug, children }: { fileSlug: string; chil
 		return () => document.removeEventListener('freeze', onFreeze)
 	}, [userId])
 
+	// Null until the room says. A legacy room never says, and locks its viewers by read-only.
+	const role = useAtom<FileRole | null>('file role', null)
+	// The room enforces; this copy undoes an edit that skips the UI before it is sent.
+	const onBeforeCommit = useCallback<TLOnBeforeCommit>(
+		({ diff, userId }) => checkFileCommit({ diff, userId, role: role.get() }),
+		[role]
+	)
+
 	const store = useSync({
 		connect,
 		assets,
 		users,
 		records: fileSchemaRecords,
+		onBeforeCommit,
 		onCustomMessageReceived: useCallback(
 			(message: TLCustomServerEvent) => {
+				if (message.type === 'file_role') {
+					role.set(message.role)
+					return
+				}
 				if (message.type === 'first_load_server') {
 					fileLoad.setServerTimings(message)
 					return
@@ -152,7 +173,7 @@ export function TlaFileSyncHost({ fileSlug, children }: { fileSlug: string; chil
 				}
 				trackEvent(message.type)
 			},
-			[fileLoad, fileSlug]
+			[fileLoad, fileSlug, role]
 		),
 		// `load` fires right after the snapshot is applied. An effect on `synced-remote` would wait out
 		// the editor's mount work, seconds on big boards.

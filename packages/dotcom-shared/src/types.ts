@@ -1,6 +1,7 @@
 import type { BoxModel, VecModel } from '@tldraw/tlschema'
 import { stringEnum } from '@tldraw/utils'
 import type { SerializedSchema, SerializedStore, TLRecord } from 'tldraw'
+import type { FileRole } from './fileRoles'
 import type { McpPageRead, PageSelector } from './mcpPageRead'
 import { TlaEffectOutbox, TlaFile, TlaUser } from './tlaSchema'
 
@@ -440,6 +441,8 @@ export type TLCustomServerEvent =
 			boot_comments_ms?: number
 	  } & { [K in `d_${ConnectStep}` | `t_${ConnectStep}`]?: number })
 	| TabRenderServerEvent
+	// Sent to a session each time it connects to an app file, so its editor knows its role.
+	| { type: 'file_role'; role: FileRole }
 
 /* ----------------------- Feature Flags ---------------------- */
 

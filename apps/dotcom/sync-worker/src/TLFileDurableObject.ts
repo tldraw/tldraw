@@ -5,6 +5,7 @@ import { SupabaseClient } from '@supabase/supabase-js'
 import {
 	DB,
 	FILE_PREFIX,
+	FileRole,
 	LOCAL_FILE_PREFIX,
 	PUBLISH_PREFIX,
 	READ_ONLY_LEGACY_PREFIX,
@@ -21,7 +22,9 @@ import {
 	TlaFile,
 	WELCOME_CREATE_SOURCE,
 	can,
+	canEditFile,
 	getBatchKeyMetaEntry,
+	getFileRole,
 	type McpAgentClient,
 	type Role,
 	type RoomOpenMode,
@@ -69,7 +72,7 @@ import { IRequest, Router, StatusError } from 'itty-router'
 import { Kysely, PostgresDialect } from 'kysely'
 import PQueue from 'p-queue'
 import { collectAssetAssociationChanges } from './assetAssociation'
-import { SessionMeta, authorizeFileRecord, getFileRoomAccess } from './authorizeFileRecord'
+import { SessionMeta, authorizeFileRecord } from './authorizeFileRecord'
 import {
 	CommentLoadResult,
 	findEmptiedCommentThreads,
@@ -525,6 +528,14 @@ export class TLFileDurableObject extends DurableObject {
 						// Guard attribution with the session's authenticated identity so a client can't
 						// post or edit in someone else's name.
 						authorizeRecord: this.observeRecordAuthorizers(authorizeFileRecord),
+						// Sent after the connect reply; otherwise the room drops it.
+						onSessionConnected: (room, { sessionId, meta }) => {
+							if (!meta.role) return
+							room.sendCustomMessage(sessionId, {
+								type: 'file_role',
+								role: meta.role,
+							} satisfies TLCustomServerEvent)
+						},
 					})
 
 					// Sessions that survived hibernation. Collected before the event so room_start can
@@ -1126,6 +1137,7 @@ export class TLFileDurableObject extends DurableObject {
 		// 500 with the accepted server socket leaked in the hibernation set, so catch broadly and
 		// close it instead.
 		let auth: { userId: string } | null
+		let fileRole: FileRole | null = null
 		let isWebsiteSession = false
 		try {
 			if (this.documentInfo.deleted) {
@@ -1196,11 +1208,11 @@ export class TLFileDurableObject extends DurableObject {
 					rateLimitTimer.report('on_request_rate_limit', loadIdBlobs)
 					marks.mark('rate_limit')
 
-					const access = getFileRoomAccess(file, role)
-					if (access === 'none') {
+					fileRole = getFileRole(file, role)
+					if (!fileRole) {
 						return closeSocket(TLSyncErrorCloseEventReason.FORBIDDEN)
 					}
-					if (access === 'read') {
+					if (!canEditFile(fileRole)) {
 						openMode = ROOM_OPEN_MODE.READ_ONLY
 					}
 				} else {
@@ -1223,6 +1235,7 @@ export class TLFileDurableObject extends DurableObject {
 			const meta: SessionMeta = {
 				storeId: storeId ?? sessionId,
 				userId: auth?.userId ? auth.userId : null,
+				role: fileRole,
 			}
 			const isReadonly = openMode === ROOM_OPEN_MODE.READ_ONLY
 			// Only authenticated users can write comments — authors are stored in Postgres with a
@@ -3358,7 +3371,7 @@ export class TLFileDurableObject extends DurableObject {
 		// Only `edit` links grant guests canvas write; anything else fails closed. A tier change
 		// flips `isReadonly`, and the reconnect refreshes the session state the comment
 		// authorizers gate on — so comparing the readonly lane alone covers both.
-		const roomIsReadOnlyForGuests = file.shared && file.sharedLinkType !== 'edit'
+		const roomIsReadOnlyForGuests = !canEditFile(getFileRole(file, null))
 
 		for (const session of room.getSessions()) {
 			if (file.isDeleted) {
@@ -3534,7 +3547,7 @@ export class TLFileDurableObject extends DurableObject {
 	/** The same rule `onRequest` applies when it decides whether a socket is read-only. */
 	private async canWriteToFile(userId: string) {
 		const access = await this.getAppFileRecordWithRole(userId)
-		return !!access && getFileRoomAccess(access.file, access.role) === 'write'
+		return !!access && canEditFile(getFileRole(access.file, access.role))
 	}
 
 	/**
@@ -3769,7 +3782,7 @@ export class TLFileDurableObject extends DurableObject {
 
 	/**
 	 * Posts a comment from the MCP server as `userId` (see `planMcpComment`), gated by the same
-	 * `getFileRoomAccess` rule as a socket connect. That check runs before a never-opened object's
+	 * `getFileRole` rule as a socket connect. That check runs before a never-opened object's
 	 * documentInfo is initialized, so an id the caller cannot see leaves nothing behind.
 	 *
 	 * Mentions in `text` are checked after that gate (see `resolveCommentMentions`): which ids pass
@@ -3828,11 +3841,11 @@ export class TLFileDurableObject extends DurableObject {
 		if (isTestFile(file.id) && !(await canAccessTestProductionFile(this.env, { userId }))) {
 			return { ok: false, reason: 'not_found' }
 		}
-		const access = getFileRoomAccess(file, role)
-		if (access === 'none') return { ok: false, reason: 'not_found' }
+		const fileRole = getFileRole(file, role)
+		if (!fileRole) return { ok: false, reason: 'not_found' }
 		// planMcpComment refuses this too, but by then the agent would be registered on a board it
 		// can't comment on.
-		if (access === 'read') return { ok: false, reason: 'comment_forbidden' }
+		if (!canEditFile(fileRole)) return { ok: false, reason: 'comment_forbidden' }
 
 		const resolved = await resolveCommentMentions(this.db, { fileId: file.id, userId, text })
 		if (!resolved.ok) return resolved
@@ -3948,9 +3961,9 @@ export class TLFileDurableObject extends DurableObject {
 		if (isTestFile(file.id) && !(await canAccessTestProductionFile(this.env, { userId }))) {
 			return { ok: false, reason: 'not_found' }
 		}
-		const access = getFileRoomAccess(file, role)
-		if (access === 'none') return { ok: false, reason: 'not_found' }
-		if (access === 'read') return { ok: false, reason: 'image_forbidden' }
+		const fileRole = getFileRole(file, role)
+		if (!fileRole) return { ok: false, reason: 'not_found' }
+		if (!canEditFile(fileRole)) return { ok: false, reason: 'image_forbidden' }
 
 		// As appFileRecordCreated does for an object that has never been opened.
 		if (!this._documentInfo) {

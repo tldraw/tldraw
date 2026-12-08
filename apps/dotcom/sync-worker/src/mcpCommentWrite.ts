@@ -59,7 +59,7 @@ export type PlannedMcpComment =
  * tldraw.com meets. A server-side storage write skips the authorizers, so without this the MCP route
  * would be the one way to post that they never see.
  *
- * `isReadonly` is the caller's tier from `getFileRoomAccess`, the same value a socket session for
+ * `isReadonly` is whether the caller's file role can't edit, the same value a socket session for
  * them would carry.
  */
 export function planMcpComment({
