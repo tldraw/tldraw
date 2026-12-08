@@ -1074,9 +1074,41 @@ export class Editor extends EventEmitter<TLEventMap> {
 						(error) => console.error(error)
 					)
 					if (rejection) {
-						// We only put back the rejected document changes. The pointer and the tool
-						// stay as they are: the user really did move or click.
-						revert(diff)
+						if (this.history.isReplaying()) {
+							// Undo and redo change nothing but records, so everything goes back.
+							revert(changes)
+						} else {
+							// We only put back the rejected document changes. The pointer and the tool
+							// stay as they are: the user really did move or click.
+							// Deleting a page also deletes its camera and selection, so those come back
+							// with the page.
+							const session = this.store.filterChangesByScope(changes, 'session')
+							revert(session ? { ...diff, removed: { ...diff.removed, ...session.removed } } : diff)
+							// Stay on a page whose delete was rejected.
+							const instanceBefore = changes.updated[TLINSTANCE_ID]?.[0] as TLInstance | undefined
+							if (instanceBefore && instanceBefore.currentPageId in diff.removed) {
+								this.store.put([
+									{ ...this.getInstanceState(), currentPageId: instanceBefore.currentPageId },
+								])
+							}
+							// Put the selection back, or a shape whose delete was rejected would return
+							// deselected.
+							for (const [before] of Object.values(changes.updated)) {
+								if (before.typeName !== 'instance_page_state') continue
+								const current = this.store.get(before.id)
+								if (current && current.selectedShapeIds !== before.selectedShapeIds) {
+									this.store.put([
+										{
+											...current,
+											selectedShapeIds: before.selectedShapeIds,
+											focusedGroupId: before.focusedGroupId,
+										},
+									])
+								}
+							}
+						}
+						this.store.ensureStoreIsUsable()
+						// Last, so the writes above leave no undo entry.
 						this.history._revertTransaction()
 						// Emit after the operation, so a listener's writes aren't part of it.
 						queueMicrotask(() => {

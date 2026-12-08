@@ -1,4 +1,4 @@
-import { atom, createShapeId, TLOnBeforeCommit, TLShape } from '@tldraw/editor'
+import { atom, createShapeId, PageRecordType, TLOnBeforeCommit, TLShape } from '@tldraw/editor'
 import { TestEditor } from './TestEditor'
 
 const ids = {
@@ -136,6 +136,33 @@ describe('onBeforeCommit in the editor', () => {
 		expect(contexts[0]).toHaveProperty('userId')
 	})
 
+	it('brings a page back as it was when its delete is rejected', () => {
+		let allow = true
+		const { editor } = setup(() => allow)
+		const pageId = PageRecordType.createId('two')
+		editor.createPage({ id: pageId, name: 'Two' }).setCurrentPage(pageId)
+		editor.createShapes([{ id: ids.a, type: 'geo' }]).select(ids.a)
+		editor.setCamera({ x: 100, y: 200, z: 2 })
+
+		allow = false
+		editor.deletePage(pageId)
+
+		expect(editor.getCurrentPageId()).toBe(pageId)
+		expect(editor.getSelectedShapeIds()).toEqual([ids.a])
+		expect(editor.getCamera()).toMatchObject({ x: 100, y: 200, z: 2 })
+	})
+
+	it('keeps the selection when an undo is rejected', () => {
+		let allow = true
+		const { editor } = setup(() => allow)
+		editor.markHistoryStoppingPoint()
+		editor.createShapes([{ id: ids.a, type: 'geo' }]).select(ids.a)
+
+		allow = false
+		editor.undo()
+		expect(editor.getSelectedShapeIds()).toEqual([ids.a])
+	})
+
 	it('leaves undo and redo where they were when the check rejects them', () => {
 		let allow = true
 		const { editor } = setup(() => allow)
@@ -178,5 +205,35 @@ describe('onBeforeCommit in the editor', () => {
 		expect(editor.getShape(ids.a)).toBeDefined()
 		editor.undo()
 		expect(editor.getCurrentPageShapes()).toEqual([])
+	})
+
+	it('drops a rejected shape from the selection', () => {
+		const { editor } = setup(() => false)
+		editor.run(() => {
+			editor.createShapes([{ id: ids.a, type: 'geo' }])
+			editor.select(ids.a)
+		})
+		expect(editor.getSelectedShapeIds()).toEqual([])
+		expect(editor.getCanUndo()).toBe(false)
+	})
+
+	it('puts the selection back when an operation is rejected', () => {
+		let allow = true
+		const { editor } = setup(() => allow)
+		const groupId = createShapeId('group')
+		editor.createShapes([
+			{ id: ids.a, type: 'geo' },
+			{ id: ids.b, type: 'geo', x: 200 },
+		])
+		editor.groupShapes([ids.a, ids.b], { groupId })
+		editor.select(ids.a)
+		expect(editor.getFocusedGroupId()).toBe(groupId)
+
+		allow = false
+		editor.deleteShapes([ids.a])
+
+		expect(editor.getShape(ids.a)).toBeDefined()
+		expect(editor.getSelectedShapeIds()).toEqual([ids.a])
+		expect(editor.getFocusedGroupId()).toBe(groupId)
 	})
 })
