@@ -1,4 +1,5 @@
 import {
+	atom,
 	Atom,
 	computed,
 	Computed,
@@ -98,6 +99,60 @@ export class StoreQueries<R extends UnknownRecord> {
 		private readonly history: Atom<number, RecordsDiff<R>>
 	) {}
 
+	// One history atom per type, written only when records of that type change. Building
+	// `filterHistory` on `history` itself would make every reader of a type's queries a descendant
+	// of every store write, and the writer visits all descendants even when nothing they read
+	// changed: a hover reached each shape's bounds, zoom and arrow readers.
+	private readonly typeHistory = new Map<R['typeName'], Atom<number, RecordsDiff<R>>>()
+
+	/**
+	 * Record a store change in the history atom of each type it touches. Called by the store
+	 * right after it sets `history` to `version`.
+	 *
+	 * @internal
+	 */
+	__recordTypeHistory(changes: RecordsDiff<R>, version: number) {
+		if (this.typeHistory.size === 0) return
+		let byType: Map<R['typeName'], RecordsDiff<R>> | undefined
+		const bucket = (typeName: R['typeName']) => {
+			if (!this.typeHistory.has(typeName)) return undefined
+			byType ??= new Map()
+			let diff = byType.get(typeName)
+			if (!diff) {
+				diff = { added: {}, updated: {}, removed: {} } as RecordsDiff<R>
+				byType.set(typeName, diff)
+			}
+			return diff
+		}
+		for (const id in changes.added) {
+			const record = changes.added[id as IdOf<R>]
+			const diff = bucket(record.typeName)
+			if (diff) diff.added[id as IdOf<R>] = record
+		}
+		for (const id in changes.updated) {
+			const pair = changes.updated[id as IdOf<R>]
+			const diff = bucket(pair[1].typeName)
+			if (diff) diff.updated[id as IdOf<R>] = pair
+		}
+		for (const id in changes.removed) {
+			const record = changes.removed[id as IdOf<R>]
+			const diff = bucket(record.typeName)
+			if (diff) diff.removed[id as IdOf<R>] = record
+		}
+		byType?.forEach((diff, typeName) => this.typeHistory.get(typeName)!.set(version, diff))
+	}
+
+	private getTypeHistory(typeName: R['typeName']) {
+		let typeHistory = this.typeHistory.get(typeName)
+		if (!typeHistory) {
+			typeHistory = atom('typeHistory:' + typeName, this.history.__unsafe__getWithoutCapture(), {
+				historyLength: 1000,
+			})
+			this.typeHistory.set(typeName, typeHistory)
+		}
+		return typeHistory
+	}
+
 	/**
 	 * A cache of derivations (indexes).
 	 *
@@ -188,20 +243,21 @@ export class StoreQueries<R extends UnknownRecord> {
 			return this.historyCache.get(typeName) as any
 		}
 
+		const typeHistory = this.getTypeHistory(typeName)
 		const filtered = computed<number, RecordsDiff<S>>(
 			'filterHistory:' + typeName,
 			(lastValue, lastComputedEpoch) => {
 				if (isUninitialized(lastValue)) {
-					return this.history.get()
+					return typeHistory.get()
 				}
 
 				// The value tracks the store's history counter, but it must strictly increase on every
 				// reset or relevant change: after a rolled-back transaction the counter can come back
 				// round to `lastValue`, and an unchanged value would hide the reset from downstream
 				// indexes and queries, leaving them stale for good.
-				const next = Math.max(this.history.get(), lastValue + 1)
+				const next = Math.max(typeHistory.get(), lastValue + 1)
 
-				const diff = this.history.getDiffSince(lastComputedEpoch)
+				const diff = typeHistory.getDiffSince(lastComputedEpoch)
 				if (diff === RESET_VALUE) return next
 
 				const res = { added: {}, removed: {}, updated: {} } as RecordsDiff<S>

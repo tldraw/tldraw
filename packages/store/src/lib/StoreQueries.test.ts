@@ -1,4 +1,4 @@
-import { atom, computed, EMPTY_ARRAY, RESET_VALUE } from '@tldraw/state'
+import { atom, computed, EMPTY_ARRAY, react, RESET_VALUE } from '@tldraw/state'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { BaseRecord, RecordId } from './BaseRecord'
 import { createRecordType } from './RecordType'
@@ -84,6 +84,26 @@ beforeEach(() => {
 })
 
 describe('filtered history (QH)', () => {
+	it('[QH5] is not reached by changes to other types', () => {
+		const bookHistory = store.query.filterHistory('book')
+		let visits = 0
+		// Counting runs of a computed between the filtered history and an effect would miss it:
+		// cutoff stops re-runs. Checking that the filtered history isn't a child of `history`
+		// is what keeps the writer from visiting it.
+		const stop = react('book reader', () => {
+			bookHistory.get()
+			visits++
+		})
+		const children: unknown[] = []
+		;(store.history as any).children.visit((child: unknown) => children.push(child))
+		store.put([{ ...authors.davidMitchellFunny, age: 31 }])
+		expect({ visits, reachedFromHistory: children.includes(bookHistory) }).toEqual({
+			visits: 1,
+			reachedFromHistory: false,
+		})
+		stop()
+	})
+
 	it('[QH1] is cached per type name', () => {
 		expect(store.query.filterHistory('book')).not.toBe(store.query.filterHistory('author'))
 		expect(store.query.filterHistory('author')).toBe(store.query.filterHistory('author'))

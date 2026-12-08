@@ -648,6 +648,7 @@ export class Store<R extends UnknownRecord = UnknownRecord, Props = unknown> {
 		// Set the atom before recording the entry: interceptors run inside `add`, and a flush they
 		// trigger (e.g. via `listen`) would otherwise discard the entry as not yet committed.
 		this.history.set(version, changes)
+		this.query.__recordTypeHistory(changes, version)
 		// every write, kept or not: a rolled-back entry's version is reused by the next one.
 		// Before `add`: a write an interceptor makes is kept at a later version, and dropping
 		// after it would lose that write.
