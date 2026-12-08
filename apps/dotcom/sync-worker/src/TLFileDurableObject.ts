@@ -4181,7 +4181,14 @@ export class TLFileDurableObject extends DurableObject {
 		const verified = await verifyWebhookEndpoint({ subscriptionId: id, url, secret })
 		if (!verified.ok) return { ok: false, reason: 'endpoint_error', error: verified.error }
 
+		// Asked again: other subscribes ran while the endpoint was answering.
 		const now = Date.now()
+		if (
+			!getSubscription(sql, id, now) &&
+			countSubscriptionsForOwner(sql, userId, now) >= MAX_SUBSCRIPTIONS_PER_OWNER
+		) {
+			return { ok: false, reason: 'too_many_subscriptions', max: MAX_SUBSCRIPTIONS_PER_OWNER }
+		}
 		insertSubscription(sql, {
 			id,
 			ownerUserId: userId,

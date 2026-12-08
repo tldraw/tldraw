@@ -112,6 +112,8 @@ describe('parseCallbackUrl', () => {
 		'https://[::1]/a',
 		'https://printer.local/a',
 		'https://db.internal/a',
+		'https://localhost./a',
+		'https://db.internal./a',
 		'not a url',
 	])('refuses %s', (url) => {
 		expect(parseCallbackUrl(url)).toBeNull()
@@ -231,13 +233,18 @@ describe('claimCommentMentions', () => {
 		expect(claimCommentMentions(sql, comments, 1_000)).toEqual([])
 	})
 
-	it('forgets its claims with the subscription', () => {
+	it('remembers its claims when the subscription ends and comes back under the same id', () => {
 		const sql = makeSql()
 		insertSubscription(sql, subscription())
 		claimCommentMentions(sql, [mentioning('comment:1', 'sub_a')], 1_000)
+
 		deleteSubscription(sql, 'sub_a')
 		insertSubscription(sql, subscription())
-		expect(claimCommentMentions(sql, [mentioning('comment:1', 'sub_a')], 1_000)).toHaveLength(1)
+		expect(claimCommentMentions(sql, [mentioning('comment:1', 'sub_a')], 1_000)).toEqual([])
+
+		deleteExpiredSubscriptions(sql, 10_000)
+		insertSubscription(sql, subscription({ expiresAt: 20_000 }))
+		expect(claimCommentMentions(sql, [mentioning('comment:1', 'sub_a')], 11_000)).toEqual([])
 	})
 })
 

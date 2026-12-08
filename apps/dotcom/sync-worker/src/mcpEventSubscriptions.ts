@@ -66,7 +66,9 @@ export function ensureMcpEventTables(sql: McpAgentSql) {
 			failedSince INTEGER
 		)`
 	)
-	// A comment's edits drain it again; this is what keeps a mention to one delivery.
+	// A comment's edits drain it again; this is what keeps a mention to one delivery. Rows outlive
+	// their subscription on purpose: its id is derived, so one that lapses and resubscribes is the
+	// same id, and would otherwise be sent every old mention again as those comments are edited.
 	sql.exec(
 		`CREATE TABLE IF NOT EXISTS mcp_event_delivery (
 			subscriptionId TEXT NOT NULL,
@@ -138,7 +140,8 @@ export function parseCallbackUrl(value: unknown): URL | null {
 		return null
 	}
 	if (url.protocol !== 'https:' || url.username || url.password) return null
-	const host = url.hostname.toLowerCase()
+	// A fully qualified name's trailing dot would walk past every check below.
+	const host = url.hostname.toLowerCase().replace(/\.$/, '')
 	// IPv6 literals are bracketed; an IPv4 one is all digits and dots once the URL parser has
 	// normalized forms like 0x7f.1 and 2130706433.
 	if (host.startsWith('[') || /^[\d.]+$/.test(host)) return null
@@ -158,10 +161,6 @@ const COLUMNS =
 	'id, ownerUserId, url, secret, label, agentName, agentClient, createdAt, expiresAt, lastDeliveryAt, lastError, failedSince'
 
 export function deleteExpiredSubscriptions(sql: McpAgentSql, now: number) {
-	sql.exec(
-		'DELETE FROM mcp_event_delivery WHERE subscriptionId IN (SELECT id FROM mcp_event_subscription WHERE expiresAt <= ?)',
-		now
-	)
 	sql.exec('DELETE FROM mcp_event_subscription WHERE expiresAt <= ?', now)
 }
 
@@ -236,7 +235,6 @@ export function refreshSubscription(
 }
 
 export function deleteSubscription(sql: McpAgentSql, id: string) {
-	sql.exec('DELETE FROM mcp_event_delivery WHERE subscriptionId = ?', id)
 	sql.exec('DELETE FROM mcp_event_subscription WHERE id = ?', id)
 }
 

@@ -122,6 +122,7 @@ describe('verifyWebhookEndpoint', () => {
 		['echoes something else', () => Response.json({ challenge: 'nope' })],
 		['answers 200 with no body', () => new Response(null, { status: 200 })],
 		['answers with text', () => new Response('ok')],
+		['answers with far more than a nonce', () => new Response('x'.repeat(100_000))],
 	])('fails an endpoint that %s', async (_name, respond) => {
 		const { deps } = makeDeps(respond)
 		expect(await verifyWebhookEndpoint(TARGET, deps)).toEqual({

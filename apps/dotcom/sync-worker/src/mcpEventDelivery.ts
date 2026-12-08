@@ -135,8 +135,7 @@ export async function verifyWebhookEndpoint(
 	if (!result.ok) return { ok: false, error: result.error }
 	let echoed: unknown
 	try {
-		// Capped: the endpoint is whoever the subscriber named, and its reply is only a nonce.
-		const text = (await result.response.text()).slice(0, 4096)
+		const text = await readCapped(result.response, 4096)
 		echoed = (JSON.parse(text) as { challenge?: unknown } | null)?.challenge
 	} catch {
 		echoed = undefined
@@ -145,6 +144,33 @@ export async function verifyWebhookEndpoint(
 		return { ok: false, error: 'challenge_failed' }
 	}
 	return { ok: true }
+}
+
+// The endpoint is whoever the subscriber named, and its reply is only a nonce: reading it whole
+// would let it fill the board's durable object with whatever it can send before the timeout.
+async function readCapped(response: Response, maxBytes: number): Promise<string> {
+	const reader = response.body?.getReader()
+	if (!reader) return ''
+	const chunks: Uint8Array[] = []
+	let size = 0
+	try {
+		while (size <= maxBytes) {
+			const { done, value } = await reader.read()
+			if (done) break
+			chunks.push(value)
+			size += value.length
+		}
+	} finally {
+		await reader.cancel().catch(() => {})
+	}
+	if (size > maxBytes) return ''
+	const bytes = new Uint8Array(size)
+	let offset = 0
+	for (const chunk of chunks) {
+		bytes.set(chunk, offset)
+		offset += chunk.length
+	}
+	return new TextDecoder().decode(bytes)
 }
 
 // Compared as digests, so the comparison's timing says nothing about where the strings differ.
