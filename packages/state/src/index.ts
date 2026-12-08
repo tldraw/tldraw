@@ -17,6 +17,8 @@ export { EffectScheduler, react, reactor } from './lib/EffectScheduler'
 export type { EffectSchedulerOptions, Reactor } from './lib/EffectScheduler'
 export { EMPTY_ARRAY } from './lib/helpers'
 export { isSignal } from './lib/isSignal'
+export { keyedSelector } from './lib/keyedSelector'
+export type { KeyedSelector } from './lib/keyedSelector'
 export { localStorageAtom } from './lib/localStorageAtom'
 export {
 	beforeTransactionCommit,
@@ -31,7 +33,7 @@ export type { Child, ComputeDiff, Signal } from './lib/types'
 
 // This should be incremented any time an API change is made. i.e. for additions or removals.
 // Bugfixes need not increment this.
-const currentApiVersion = 1
+const currentApiVersion = 2
 
 const actualApiVersion = singleton('apiVersion', () => currentApiVersion)
 

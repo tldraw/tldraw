@@ -1507,9 +1507,13 @@ export class Editor extends EventEmitter<TLEventMap> {
     }): boolean;
     // @internal
     isReplayingHistory(): boolean;
+    isShapeEditing(shape: TLShape | TLShapeId): boolean;
+    isShapeErasing(shape: TLShape | TLShapeId): boolean;
     isShapeFrameLike(shape: TLShape | TLShapeId): boolean;
     // (undocumented)
     isShapeHidden(shapeOrId: TLShape | TLShapeId): boolean;
+    isShapeHinting(shape: TLShape | TLShapeId): boolean;
+    isShapeHovered(shape: TLShape | TLShapeId): boolean;
     isShapeInPage(shape: TLShape | TLShapeId, pageId?: TLPageId): boolean;
     isShapeOfType<K extends TLShape['type']>(shape: TLShape, type: K): shape is Extract<TLShape, {
         type: K;
@@ -1520,7 +1524,9 @@ export class Editor extends EventEmitter<TLEventMap> {
     }>;
     // (undocumented)
     isShapeOfType<T extends TLShape = TLShape>(shapeId: TLShapeId, type: T['type']): boolean;
+    isShapeOnlySelected(shape: TLShape | TLShapeId): boolean;
     isShapeOrAncestorLocked(shape?: TLShape | TLShapeId): boolean;
+    isShapeSelected(shape: TLShape | TLShapeId): boolean;
     // @internal
     licenseManager?: LicenseManager;
     loadSnapshot(snapshot: Partial<TLEditorSnapshot> | TLStoreSnapshot, opts?: TLLoadSnapshotOptions): this;

@@ -172,3 +172,13 @@ Sections marked **internal** describe supporting machinery (`ArraySet`, `History
 - **HB1** `pushEntry(fromEpoch, toEpoch, diff)` stores a diff covering the epoch range. Pushing `RESET_VALUE` clears the buffer, and so does pushing `undefined` ("no diff available"): skipping the entry instead would leave a gap, and a later query from before the gap would return an incomplete diff list.
 - **HB2** `getChangesSince(epoch)` returns the shared frozen `EMPTY_ARRAY` when the epoch is at or past the newest entry's `toEpoch`; the ordered diffs back to (and including) the entry whose range contains `epoch`, when the buffer reaches back that far; and `RESET_VALUE` otherwise (epoch too old, buffer empty, capacity exceeded, or cleared).
 - **HB3** The buffer holds at most `capacity` entries; the oldest entries are overwritten, after which queries reaching past them return `RESET_VALUE`.
+
+## 18. Keyed selectors (KS)
+
+- **KS1** `keyedSelector(name, getSource)` follows `getSource()`, which returns a single key, an array of keys, or `null` for no keys. `has(key)` returns whether `key` is in the current result.
+- **KS2** `has` is never stale: inside a transaction it reflects a source change made earlier in the same transaction, before any effect has run.
+- **KS3** A computed or effect that called `has(key)` depends on that key's answer only. It re-runs when the key joins or leaves the source, and source changes that leave the key's answer unchanged do not reach it: the reader is not a child of the source.
+- **KS4** A source change writes only the flags of keys that joined or left. Returning the same array reference as before skips the comparison.
+- **KS5** `has` outside a capture context returns the answer without creating per-key state.
+- **KS6** Per-key state is held weakly. Once no computed or effect can read a key's flag, it may be garbage collected, and a later `has` creates a fresh flag with the current answer. A flag that a reader still holds, even an idle computed, is never replaced.
+- **KS7** `dispose()` stops following the source. Flags keep their last value.

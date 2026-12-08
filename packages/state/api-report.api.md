@@ -139,6 +139,16 @@ export function isSignal(value: any): value is Signal<any>;
 export function isUninitialized(value: any): value is UNINITIALIZED;
 
 // @public
+export interface KeyedSelector<K> {
+    dispose(): void;
+    has(key: K): boolean;
+    readonly name: string;
+}
+
+// @public
+export function keyedSelector<K>(name: string, getSource: () => K | null | readonly K[]): KeyedSelector<K>;
+
+// @public
 export function localStorageAtom<Value, Diff = unknown>(name: string, initialValue: Value, options?: AtomOptions<Value, Diff>): [Atom<Value, Diff>, () => void];
 
 // @internal

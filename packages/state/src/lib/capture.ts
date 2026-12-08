@@ -17,6 +17,16 @@ class CaptureStackFrame {
 const inst = singleton('capture', () => ({ stack: null as null | CaptureStackFrame }))
 
 /**
+ * Whether a computed or effect is currently capturing parents, i.e. whether a `get()` here would
+ * create a dependency.
+ *
+ * @internal
+ */
+export function isCapturing() {
+	return inst.stack !== null
+}
+
+/**
  * Executes the given function without capturing any parents in the current capture context.
  *
  * This is mainly useful if you want to run an effect only when certain signals change while also

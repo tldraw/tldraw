@@ -1,0 +1,147 @@
+import v8 from 'node:v8'
+import vm from 'node:vm'
+import { atom } from '../Atom'
+import { computed } from '../Computed'
+import { EffectScheduler, react } from '../EffectScheduler'
+import { keyedSelector } from '../keyedSelector'
+import { transact } from '../transactions'
+
+// Tests for SPEC.md §18 (keyed selectors).
+
+v8.setFlagsFromString('--expose_gc')
+const gc: () => void = vm.runInNewContext('gc')
+
+async function collectGarbage() {
+	for (let i = 0; i < 4; i++) {
+		gc()
+		// Finalization callbacks run as separate tasks after a collection.
+		await new Promise((resolve) => setTimeout(resolve, 0))
+	}
+}
+
+function setup<K>(initial: K | null | readonly K[]) {
+	const source = atom<K | null | readonly K[]>('source', initial)
+	const selector = keyedSelector('test', () => source.get())
+	return { source, selector }
+}
+
+const flagCount = (selector: object) => (selector as any).flags.size as number
+
+it('[KS1] answers membership for a single key, an array of keys, and null', () => {
+	const { source, selector } = setup<string>('a')
+	expect(['a', 'b'].map((k) => selector.has(k))).toEqual([true, false])
+	source.set(['b', 'c'])
+	expect(['a', 'b', 'c'].map((k) => selector.has(k))).toEqual([false, true, true])
+	source.set(null)
+	expect(['a', 'b', 'c'].map((k) => selector.has(k))).toEqual([false, false, false])
+})
+
+it('[KS2] reflects a change made earlier in the same transaction', () => {
+	const { source, selector } = setup<string>('a')
+	const reader = computed('reader', () => selector.has('b'))
+	expect(reader.get()).toBe(false)
+	transact(() => {
+		source.set('b')
+		expect(selector.has('b')).toBe(true)
+		expect(reader.get()).toBe(true)
+	})
+})
+
+it('[KS3] reruns a reader only when its own key joins or leaves', () => {
+	const { source, selector } = setup<string>(null)
+	const keys = Array.from({ length: 50 }, (_, i) => 'k' + i)
+	const runs = new Map<string, number>()
+	const stops = keys.map((k) =>
+		react(k, () => {
+			selector.has(k)
+			runs.set(k, (runs.get(k) ?? 0) + 1)
+		})
+	)
+	runs.clear()
+
+	source.set('k3')
+	source.set('k7')
+	source.set(null)
+
+	expect(Object.fromEntries(runs)).toEqual({ k3: 2, k7: 2 })
+	stops.forEach((s) => s())
+})
+
+it('[KS3] does not make the reader a child of the source', () => {
+	const { source, selector } = setup<string>('a')
+	const stop = react('reader', () => selector.has('a'))
+	let readerIsChild = false
+	source.children.visit((child) => {
+		if ((child as EffectScheduler<unknown>).name === 'reader') readerIsChild = true
+	})
+	expect({ readerIsChild, children: source.children.size() }).toEqual({
+		readerIsChild: false,
+		children: 1,
+	})
+	stop()
+})
+
+it('[KS4] skips the comparison when the source returns the same array', () => {
+	const keys = ['a', 'b']
+	let calls = 0
+	const tick = atom('tick', 0)
+	const selector = keyedSelector('test', () => {
+		tick.get()
+		calls++
+		return keys
+	})
+	const runs: boolean[] = []
+	const stop = react('reader', () => runs.push(selector.has('a')))
+	tick.set(1)
+	tick.set(2)
+	expect({ runs, sourceRan: calls > 1 }).toEqual({ runs: [true], sourceRan: true })
+	stop()
+})
+
+it('[KS5] creates no per-key state for reads outside a reactive context', () => {
+	const { selector } = setup<string>(['a'])
+	for (let i = 0; i < 100; i++) selector.has('k' + i)
+	expect(selector.has('a')).toBe(true)
+	expect(flagCount(selector)).toBe(0)
+})
+
+it('[KS6] frees a flag once no reader holds it, and answers correctly afterwards', async () => {
+	const { source, selector } = setup<string>(null)
+	let stop: (() => void) | null = react('reader', () => selector.has('a'))
+	expect(flagCount(selector)).toBe(1)
+
+	stop()
+	stop = null
+	await collectGarbage()
+	expect(flagCount(selector)).toBe(0)
+
+	source.set('a')
+	const seen: boolean[] = []
+	const stop2 = react('reader 2', () => seen.push(selector.has('a')))
+	source.set(null)
+	expect(seen).toEqual([true, false])
+	stop2()
+})
+
+it('[KS6] never replaces a flag that an idle computed still holds', async () => {
+	const { source, selector } = setup<string>(null)
+	// Read once and never listened to: the computed keeps its parents but is not a child of them.
+	const idle = computed('idle', () => selector.has('a'))
+	expect(idle.get()).toBe(false)
+
+	await collectGarbage()
+	expect(flagCount(selector)).toBe(1)
+
+	source.set('a')
+	expect(idle.get()).toBe(true)
+})
+
+it('[KS7] stops following the source after dispose', () => {
+	const { source, selector } = setup<string>('a')
+	const seen: boolean[] = []
+	const stop = react('reader', () => seen.push(selector.has('b')))
+	selector.dispose()
+	source.set('b')
+	expect(seen).toEqual([false])
+	stop()
+})
