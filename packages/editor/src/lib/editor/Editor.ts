@@ -8,6 +8,7 @@ import {
 	unsafe__withoutCapture,
 } from '@tldraw/state'
 import {
+	AtomMap,
 	ComputedCache,
 	RecordType,
 	StoreSideEffects,
@@ -1058,10 +1059,10 @@ export class Editor extends EventEmitter<TLEventMap> {
 		)
 	}
 
-	private readonly _permissionHandlers = atom(
-		'permission handlers',
-		new Map<TLPermission, ((data?: any) => void | null | boolean | TLRejection)[]>()
-	)
+	private readonly _permissionHandlers = new AtomMap<
+		TLPermission,
+		((data?: any) => void | null | boolean | TLRejection)[]
+	>('permission handlers')
 
 	/**
 	 * Register a handler for a permission. The default UI asks it, through {@link Editor.can}, before
@@ -1087,22 +1088,15 @@ export class Editor extends EventEmitter<TLEventMap> {
 		permission: P,
 		handler: (data?: TLPermissions[P]) => void | null | boolean | TLRejection
 	): () => void {
-		this._permissionHandlers.update((handlers) => {
-			const next = new Map(handlers)
-			next.set(permission, [...(handlers.get(permission) ?? []), handler])
-			return next
-		})
+		const handlers = this._permissionHandlers
+		handlers.set(permission, [...(handlers.get(permission) ?? []), handler])
 		return () => {
-			this._permissionHandlers.update((handlers) => {
-				const next = new Map(handlers)
-				const remaining = (handlers.get(permission) ?? []).filter((h) => h !== handler)
-				if (remaining.length) {
-					next.set(permission, remaining)
-				} else {
-					next.delete(permission)
-				}
-				return next
-			})
+			const remaining = handlers.get(permission)?.filter((h) => h !== handler)
+			if (remaining?.length) {
+				handlers.set(permission, remaining)
+			} else {
+				handlers.delete(permission)
+			}
 		}
 	}
 
@@ -1126,7 +1120,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 		if (this.getIsReadonly()) {
 			return false
 		}
-		for (const handler of this._permissionHandlers.get().get(permission) ?? EMPTY_ARRAY) {
+		for (const handler of this._permissionHandlers.get(permission) ?? EMPTY_ARRAY) {
 			if (
 				getRejection(
 					() => handler(data),
