@@ -673,7 +673,11 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 		if (holdPushes) {
 			this.disposables.push(
 				react('holdPushes', () => {
-					if (!holdPushes.get()) this.sendUnsentChanges()
+					if (holdPushes.get()) return
+					// a release often rewinds in the same transaction that ends the hold; without the
+					// flush, the held rejected diff goes out alone before the rewind reaches `push`
+					this.store._flushHistory()
+					this.sendUnsentChanges()
 				})
 			)
 		}
