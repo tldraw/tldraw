@@ -256,6 +256,21 @@ describe('permission checks that match what the operation changes', () => {
 		expect(editor.getCurrentPageShapes()).toHaveLength(1)
 	})
 
+	it("does not resize a group whose child can't be updated", () => {
+		const editor = setupEditor()
+		const other = createShapeId('b')
+		editor.createShapes([{ id: other, type: 'geo', x: 200, y: 0, props: { w: 100, h: 100 } }])
+		editor.groupShapes([id, other])
+		editor.registerPermissionHandler('update-shapes', (data) =>
+			data?.shapes.every((s) => s.id !== id)
+		)
+		editor
+			.pointerDown(300, 100, { target: 'selection', handle: 'bottom_right' })
+			.pointerMove(400, 200)
+			.pointerUp()
+		expect(editor.getShape(id)!.props).toMatchObject({ w: 100, h: 100 })
+	})
+
 	it('does not crop without update-shapes', () => {
 		const editor = new TestEditor()
 		const imageId = createShapeId('image')

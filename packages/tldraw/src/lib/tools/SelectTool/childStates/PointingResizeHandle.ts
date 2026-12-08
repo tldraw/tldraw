@@ -65,7 +65,12 @@ export class PointingResizeHandle extends StateNode {
 	}
 
 	private startResizing() {
-		if (!this.editor.can('update-shapes', { shapes: this.editor.getSelectedShapes() })) return
+		const { editor } = this
+		// Resizing a group also resizes its descendants
+		const shapes = [...editor.getShapeAndDescendantIds(editor.getSelectedShapeIds())].map(
+			(id) => editor.getShape(id)!
+		)
+		if (!editor.can('update-shapes', { shapes })) return
 		this.parent.transition('resizing', this.info)
 	}
 

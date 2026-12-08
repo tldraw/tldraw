@@ -483,7 +483,7 @@ export class SelectionForegroundOverlayUtil extends OverlayUtil<TLSelectionForeg
 		const isCoarsePointer = instanceState.isCoarsePointer
 		const isChangingStyle = instanceState.isChangingStyle
 		// includes readonly
-		const cannotUpdate = !editor.can('update-shapes', {
+		const canUpdate = editor.can('update-shapes', {
 			shapes: editor.getSelectedShapes(),
 		})
 		const zoom = editor.getZoomLevel()
@@ -519,14 +519,14 @@ export class SelectionForegroundOverlayUtil extends OverlayUtil<TLSelectionForeg
 				'select.crop.idle'
 			) &&
 			!isChangingStyle &&
-			!cannotUpdate
+			canUpdate
 
 		const showCropHandles =
 			editor.isInAny(
 				'select.crop.idle',
 				'select.crop.pointing_crop',
 				'select.crop.pointing_crop_handle'
-			) && !cannotUpdate
+			) && canUpdate
 
 		const canOnlyShapeResize =
 			onlyShape && onlyShapeUtil
