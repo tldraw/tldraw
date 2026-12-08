@@ -51,6 +51,21 @@ describe('onBeforeCommit in the editor', () => {
 		expect(rejected).toEqual([])
 	})
 
+	it('gives no undo entry for a rejected operation', () => {
+		let allow = true
+		const { editor } = setup(() => allow)
+		editor.markHistoryStoppingPoint()
+		editor.createShapes([{ id: ids.a, type: 'geo', x: 0 }])
+		editor.markHistoryStoppingPoint()
+		allow = false
+		editor.updateShape({ id: ids.a, type: 'geo', x: 100 })
+		expect(editor.getShape(ids.a)!.x).toBe(0)
+
+		allow = true
+		editor.undo()
+		expect(editor.getShape(ids.a)).toBeUndefined()
+	})
+
 	it('treats false as a rejection and a throw as reason error', async () => {
 		let result: () => boolean = () => false
 		const { editor, rejected } = setup(() => result())
@@ -119,5 +134,49 @@ describe('onBeforeCommit in the editor', () => {
 		})
 		editor.createShapes([{ id: ids.a, type: 'geo' }])
 		expect(contexts[0]).toHaveProperty('userId')
+	})
+
+	it('leaves undo and redo where they were when the check rejects them', () => {
+		let allow = true
+		const { editor } = setup(() => allow)
+		editor.markHistoryStoppingPoint()
+		editor.createShapes([{ id: ids.a, type: 'geo' }])
+		editor.markHistoryStoppingPoint()
+		editor.createShapes([{ id: ids.b, type: 'geo' }])
+		editor.undo()
+		const before = { canUndo: editor.getCanUndo(), canRedo: editor.getCanRedo() }
+
+		allow = false
+		editor.undo()
+		editor.redo()
+		expect(editor.getShape(ids.a)).toBeDefined()
+		expect(editor.getShape(ids.b)).toBeUndefined()
+		expect({ canUndo: editor.getCanUndo(), canRedo: editor.getCanRedo() }).toEqual(before)
+
+		allow = true
+		editor.redo()
+		expect(editor.getShape(ids.b)).toBeDefined()
+	})
+
+	it('keeps the redo stack when an operation is rejected', () => {
+		let allow = true
+		const { editor } = setup(() => allow)
+		editor.markHistoryStoppingPoint()
+		editor.createShapes([{ id: ids.a, type: 'geo' }])
+		editor.undo()
+
+		allow = false
+		editor.run(() => editor.createShapes([{ id: ids.b, type: 'geo' }]), { history: 'ignore' })
+		editor.run(() => {
+			editor.createShapes([{ id: ids.b, type: 'geo' }])
+			editor.select(ids.b)
+		})
+		expect(editor.getCanRedo()).toBe(true)
+
+		allow = true
+		editor.redo()
+		expect(editor.getShape(ids.a)).toBeDefined()
+		editor.undo()
+		expect(editor.getCurrentPageShapes()).toEqual([])
 	})
 })

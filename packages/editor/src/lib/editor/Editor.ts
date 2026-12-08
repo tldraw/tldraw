@@ -1077,6 +1077,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 						// We only put back the rejected document changes. The pointer and the tool
 						// stay as they are: the user really did move or click.
 						revert(diff)
+						this.history._revertTransaction()
 						// Emit after the operation, so a listener's writes aren't part of it.
 						queueMicrotask(() => {
 							if (this.isDisposed) {
