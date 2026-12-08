@@ -10,6 +10,10 @@
 			"translation": "アクセシビリティ"
 		},
 		{
+			"term": "Added to file (library status)",
+			"translation": "ファイルに追加済み"
+		},
+		{
 			"term": "Align horizontally (centre)",
 			"translation": "左右中央揃え"
 		},
@@ -332,6 +336,10 @@
 			"translation": "マウス"
 		},
 		{
+			"term": "Move up (reorder)",
+			"translation": "上へ移動"
+		},
+		{
 			"term": "No access (permission level)",
 			"translation": "アクセス権なし"
 		},
@@ -526,6 +534,10 @@
 		{
 			"term": "Tools",
 			"translation": "ツール"
+		},
+		{
+			"term": "tooltip",
+			"translation": "ツールチップ"
 		},
 		{
 			"term": "Trackpad",

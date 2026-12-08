@@ -319,6 +319,10 @@
 			"translation": "滑鼠"
 		},
 		{
+			"term": "Move up (reorder)",
+			"translation": "上移"
+		},
+		{
 			"term": "Name (of a workspace/file)",
 			"translation": "名稱"
 		},
@@ -538,6 +542,10 @@
 		{
 			"term": "Tool lock",
 			"translation": "工具鎖定"
+		},
+		{
+			"term": "tooltip",
+			"translation": "工具提示"
 		},
 		{
 			"term": "Trackpad",

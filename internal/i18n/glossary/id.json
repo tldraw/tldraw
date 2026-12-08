@@ -425,6 +425,10 @@
 			"translation": "Kunci alat"
 		},
 		{
+			"term": "tooltip",
+			"translation": "tooltip"
+		},
+		{
 			"term": "Transparent",
 			"translation": "Transparan"
 		},

@@ -227,6 +227,10 @@
 			"translation": "fare"
 		},
 		{
+			"term": "Move up (reorder)",
+			"translation": "Yukarı taşı"
+		},
+		{
 			"term": "Notifications",
 			"translation": "Bildirimler"
 		},
@@ -334,6 +338,10 @@
 		{
 			"term": "Tools",
 			"translation": "Araçlar"
+		},
+		{
+			"term": "tooltip",
+			"translation": "ipucu"
 		},
 		{
 			"term": "Trackpad",
