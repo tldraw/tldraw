@@ -1,7 +1,8 @@
-import type { CDPSession, Page } from '@playwright/test'
+import type { Session } from 'node:inspector/promises'
+import { getHeapStatistics } from 'node:v8'
 import type { MemoryMeasurement } from './report'
 
-declare const micro: typeof import('./cases')
+type Benchmarks = typeof import('./cases')
 
 interface AllocationNode {
 	callFrame: { functionName: string }
@@ -9,13 +10,12 @@ interface AllocationNode {
 	children: AllocationNode[]
 }
 
-function profileMicroBatch(fixture: ReturnType<typeof micro.prepare>, pairs: number) {
+function profileMicroBatch(fixture: ReturnType<Benchmarks['prepare']>, pairs: number) {
 	if (typeof fixture.batch === 'function') fixture.batch(pairs)
 	else fixture.batch.run()
 }
 
-// Playwright and browser callbacks allocate in the same isolate. Only count the
-// synchronous benchmark stack. V8 has already weighted selfSize for sampling.
+// Exclude the profiler’s own allocations. V8 has already weighted selfSize for sampling.
 export function allocatedBytes(node: AllocationNode, inside = false): number {
 	inside ||= node.callFrame.functionName === profileMicroBatch.name
 	let bytes = inside ? node.selfSize : 0
@@ -23,58 +23,57 @@ export function allocatedBytes(node: AllocationNode, inside = false): number {
 	return bytes
 }
 
-async function liveHeap(session: CDPSession) {
-	await session.send('HeapProfiler.collectGarbage')
-	return (await session.send('Runtime.getHeapUsage')).usedSize
+async function liveHeap(session: Session) {
+	await session.post('HeapProfiler.collectGarbage')
+	return getHeapStatistics().used_heap_size
+}
+
+// Release the profile before collecting the heap again. Its call tree can dwarf the edit.
+async function stopSampling(session: Session) {
+	const { profile } = await session.post('HeapProfiler.stopSampling')
+	return allocatedBytes(profile.head)
 }
 
 export async function measureMemory(
-	page: Page,
-	session: CDPSession,
+	micro: Benchmarks,
+	session: Session,
 	name: string,
 	operationsPerSample: number,
 	repeat: number
 ): Promise<MemoryMeasurement> {
-	const fixture = await page.evaluateHandle((name) => micro.prepare(name), name)
-	const single = await fixture.evaluate((f) =>
-		typeof f.batch === 'function' ? undefined : f.batch.operationsPerSample
-	)
-	const setup = () =>
-		fixture.evaluate((f) => {
-			if (typeof f.batch !== 'function') f.batch.setup()
-		})
-	const check = () =>
-		fixture.evaluate((f) => {
-			if (typeof f.batch !== 'function') f.batch.check()
-		})
+	const fixture = micro.prepare(name)
+	const single = typeof fixture.batch === 'function' ? undefined : fixture.batch
 	const pairs = operationsPerSample / 2
 	const samplingInterval = 16 * 1024
+	const sampling = {
+		samplingInterval,
+		includeObjectsCollectedByMinorGC: true,
+		includeObjectsCollectedByMajorGC: true,
+	}
 	const samples = []
 	try {
 		for (let i = 0; i < 3; i++) {
-			if (single) await setup()
-			await fixture.evaluate(profileMicroBatch, pairs)
-			if (single) await check()
+			single?.setup()
+			profileMicroBatch(fixture, pairs)
+			single?.check()
 		}
 		for (let i = 0; i < repeat; i++) {
-			// A mutation needs a reset between timing intervals. Profile one interval
-			// so neither the reset nor its allocations enter the memory measurement.
-			if (single) await setup()
+			// Reset mutations before profiling so their setup allocations stay out of the sample.
+			single?.setup()
 			const heapBefore = await liveHeap(session)
-			await session.send('HeapProfiler.startSampling', {
-				samplingInterval,
-				includeObjectsCollectedByMinorGC: true,
-				includeObjectsCollectedByMajorGC: true,
-			})
-			await fixture.evaluate(profileMicroBatch, pairs)
-			const { profile } = await session.send('HeapProfiler.stopSampling')
+			await session.post('HeapProfiler.startSampling', sampling)
+			profileMicroBatch(fixture, pairs)
+			const bytes = await stopSampling(session)
 			const heapAfter = await liveHeap(session)
-			if (single) await check()
-			samples.push({ allocatedBytes: allocatedBytes(profile.head), heapBefore, heapAfter })
+			single?.check()
+			samples.push({ allocatedBytes: bytes, heapBefore, heapAfter })
 		}
-		return { samplingInterval, operationsPerSample: single ?? operationsPerSample, samples }
+		return {
+			samplingInterval,
+			operationsPerSample: single?.operationsPerSample ?? operationsPerSample,
+			samples,
+		}
 	} finally {
-		await fixture.evaluate((fixture) => fixture.dispose())
-		await fixture.dispose()
+		fixture.dispose()
 	}
 }

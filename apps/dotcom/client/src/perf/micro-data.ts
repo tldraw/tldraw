@@ -14,6 +14,19 @@ export interface Chart {
 	scale: number
 }
 
+export function sdkHistory(runs: MicroRun[], params: URLSearchParams) {
+	const node = runs.filter((r) => r.node)
+	const chrome = runs.filter((r) => !r.node)
+	const pinned = runs.find((r) => r.id === params.get('run'))
+	const preferChrome = pinned ? !pinned.node : params.get('runtime') === 'chrome'
+	const useChrome = !node.length || (preferChrome && chrome.length > 0)
+	return {
+		feed: useChrome ? chrome : node,
+		runtime: useChrome ? 'chrome' : 'node',
+		canSwitch: !!node.length && !!chrome.length,
+	}
+}
+
 export function sizeLabel(size: number, noun = 'shape') {
 	return fmt(size) + ' ' + noun + (size === 1 ? '' : 's')
 }
@@ -22,23 +35,44 @@ export function capitalize(s: string) {
 }
 export function groupTitle(group: string) {
 	if (group === 'shapes') return 'Shape operations'
-	if (group === 'camera') return 'Camera updates'
 	return capitalize(group)
 }
 
-const priority = ['editor', 'shapes', 'arrows', 'camera', 'state', 'store', 'sync']
+const priority = [
+	'editor',
+	'selection',
+	'accessibility',
+	'snapping',
+	'shapes',
+	'arrows',
+	'camera',
+	'state',
+	'store',
+	'sync',
+]
 export function orderedGroups(catalog: Map<string, unknown>) {
 	const rank = (k: string) => (priority.includes(k) ? priority.indexOf(k) : priority.length)
 	return [...catalog.keys()].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))
 }
 
-// Case names are stable comparison keys. The optional size suffix only affects presentation.
+// Preserve report keys so existing measurements move with their dashboard category.
+function editorGroup(operation: string) {
+	if (operation === 'deselect half' || operation === 'check a selected ancestor') return 'selection'
+	if (
+		operation === 'read shapes in separate rows' ||
+		operation === 'navigate from one selected shape'
+	)
+		return 'accessibility'
+	if (operation.startsWith('snapping ')) return 'snapping'
+	return 'editor'
+}
+
 export function microGroups(runs: MicroRun[]) {
 	const keys = new Set(runs.flatMap((r) => Object.keys(r.operations)))
 	const groups = new Map<string, Map<string, Line[]>>()
 	for (const key of keys) {
 		const [first, ...rest] = key.split(' / ')
-		const group = rest.length ? first : 'other'
+		const group = !rest.length ? 'other' : first === 'editor' ? editorGroup(rest[0]) : first
 		const suffix = rest.length > 1 && /^(\d+) (shape|signal|arrow)s?$/.exec(rest[rest.length - 1])
 		const size = suffix ? Number(suffix[1]) : undefined
 		if (suffix) rest.pop()

@@ -1,5 +1,7 @@
-import { useLayoutEffect, useMemo, useRef, type SVGProps } from 'react'
+import { Dialog } from 'radix-ui'
+import { useMemo, type ReactNode, type SVGProps } from 'react'
 import type { BenchmarkRun } from '../../../../../internal/shared/perf'
+import { TlaIcon } from '../tla/components/TlaIcon/TlaIcon'
 import { chartDate, comparisonRuns, fmt, sameEnvironment, timestamp } from './data'
 import type { HistoryProps, TrendGroup, TrendRow } from './Trends'
 import { tick, type useTrendAxis } from './useTrendAxis'
@@ -95,6 +97,43 @@ function Revision({ run }: { run: BenchmarkRun }) {
 	)
 }
 
+type ChartTrigger = HTMLButtonElement | SVGSVGElement
+
+function TrendDialog({
+	trigger,
+	onClose,
+	children,
+}: {
+	trigger: ChartTrigger
+	onClose(): void
+	children: ReactNode
+}) {
+	return (
+		<Dialog.Root
+			open
+			onOpenChange={(open) => {
+				if (!open) onClose()
+			}}
+		>
+			<Dialog.Portal>
+				<Dialog.Overlay className="tlui-dialog__overlay" />
+				<div className="tlui-dialog__positioner">
+					<Dialog.Content
+						className="tlui-dialog__content history trend-dialog"
+						aria-describedby={undefined}
+						onCloseAutoFocus={(e) => {
+							e.preventDefault()
+							trigger.focus({ preventScroll: true })
+						}}
+					>
+						<div className="trend-detail">{children}</div>
+					</Dialog.Content>
+				</div>
+			</Dialog.Portal>
+		</Dialog.Root>
+	)
+}
+
 export function TrendDetail<T extends BenchmarkRun>({
 	group,
 	lines,
@@ -106,6 +145,7 @@ export function TrendDetail<T extends BenchmarkRun>({
 	axis,
 	interaction,
 	onCompare,
+	trigger,
 	onClose,
 }: HistoryProps<T> & {
 	group: TrendGroup<T>
@@ -114,13 +154,10 @@ export function TrendDetail<T extends BenchmarkRun>({
 	current: T
 	axis: ReturnType<typeof useTrendAxis>
 	interaction: SVGProps<SVGSVGElement>
+	trigger: ChartTrigger
 	onClose(): void
 }) {
 	const { line } = focus
-	const panel = useRef<HTMLDivElement>(null)
-	useLayoutEffect(() => {
-		panel.current?.scrollIntoView?.({ block: 'nearest' })
-	}, [line.key])
 	const { left, right, x, measurePlot } = axis
 	const { ticks, y, logarithmic } = useMemo(
 		() => group.axis(lines.flatMap((row) => row.samples.map((run) => row.line.value(run)!))),
@@ -145,15 +182,19 @@ export function TrendDetail<T extends BenchmarkRun>({
 			: group.format(v) + (mad === undefined ? '' : ' ± ' + group.format(mad))
 	}
 	return (
-		<div className="trend-detail" ref={panel}>
+		<TrendDialog trigger={trigger} onClose={onClose}>
 			<div className="heading">
-				<h3>
-					{group.name}{' '}
-					<small>
-						{[group.unit, group.hint, logarithmic && 'Log scale'].filter(Boolean).join(' · ')}
-					</small>
-				</h3>
-				<button onClick={onClose}>Collapse</button>
+				<Dialog.Title asChild>
+					<h3>
+						{group.name}{' '}
+						<small>
+							{[group.unit, group.hint, logarithmic && 'Log scale'].filter(Boolean).join(' · ')}
+						</small>
+					</h3>
+				</Dialog.Title>
+				<Dialog.Close aria-label="Close chart">
+					<TlaIcon icon="close" />
+				</Dialog.Close>
 			</div>
 			{lines.some((row) => row.samples.length > 0) && (
 				<>
@@ -192,6 +233,11 @@ export function TrendDetail<T extends BenchmarkRun>({
 						<DateAxis axis={axis} y={167} />
 					</svg>
 					<div className="series-key">
+						{current !== active && (
+							<span>
+								Preview · {timestamp(chartDate(current))} · {current.revision.slice(0, 8)}
+							</span>
+						)}
 						{lines.map(({ line: l }) => {
 							const v = l.value(current)
 							return (
@@ -274,6 +320,6 @@ export function TrendDetail<T extends BenchmarkRun>({
 					</p>
 				</>
 			)}
-		</div>
+		</TrendDialog>
 	)
 }

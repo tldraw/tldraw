@@ -1,4 +1,13 @@
-import { Box, Vec, b64Vecs, createShapeId, type Editor, type TLShapePartial } from 'tldraw'
+import {
+	Box,
+	Vec,
+	b64Vecs,
+	createShapeId,
+	kickoutOccludedShapes,
+	type Editor,
+	type TLShapeId,
+	type TLShapePartial,
+} from 'tldraw'
 import type { SingleSample } from './measure'
 
 export const shapeOperations = [
@@ -236,6 +245,72 @@ export function snappingSample(
 				)
 			)
 				throw Error('Expected an equal-spacing guide across the first row')
+		},
+	}
+}
+
+function setFixedFrameHeading(editor: Editor) {
+	// jsdom has no Range.getClientRects. All frames in these scenes have the same title.
+	editor.textMeasure.measureTextSpans = (text) => [{ text, box: new Box(0, 0, 48, 16) }]
+}
+
+export function createOnPage(editor: Editor, size: number): SingleSample {
+	setFixedFrameHeading(editor)
+	const frames = Array.from({ length: 20 }, (_, i) => ({
+		id: createShapeId('frame' + i),
+		type: 'frame' as const,
+		x: i * 200,
+		y: -200,
+		props: { w: 150, h: 150 },
+	}))
+	editor.createShapes(frames)
+	const additions = Array.from({ length: 200 }, (_, i) => ({
+		id: createShapeId('added' + i),
+		type: 'geo' as const,
+		x: 10 + (i % 20) * 200,
+		y: i < 20 ? -190 : i * 10,
+	}))
+	const addedIds = additions.map((s) => s.id)
+	return {
+		operationsPerSample: 1,
+		setup() {
+			editor.deleteShapes(addedIds)
+			editor.clearHistory()
+		},
+		run() {
+			editor.createShapes(additions)
+		},
+		check() {
+			if (
+				editor.getCurrentPageShapeIds().size !== size + additions.length ||
+				addedIds.some(
+					(id, i) => editor.getShape(id)?.parentId !== (frames[i]?.id ?? editor.getCurrentPageId())
+				)
+			)
+				throw Error('Unexpected parents after creating shapes')
+		},
+	}
+}
+
+export function reparentFromFrame(editor: Editor, id: TLShapeId): SingleSample {
+	setFixedFrameHeading(editor)
+	const frame = createShapeId('frame')
+	editor.createShape({ id: frame, type: 'frame', x: -500, props: { w: 200, h: 200 } })
+	const children = [id]
+	return {
+		operationsPerSample: 1,
+		setup() {
+			editor.reparentShapes(children, frame)
+			editor.getPageShapeOrder()
+			editor.clearHistory()
+		},
+		run() {
+			kickoutOccludedShapes(editor, children)
+		},
+		check() {
+			const shape = editor.getShape(id)!
+			if (shape.parentId !== editor.getCurrentPageId() || shape.x !== 0)
+				throw Error('Expected the child to return to the page')
 		},
 	}
 }

@@ -31,7 +31,7 @@ import {
 	updateFilters,
 	sameEnvironment,
 } from './data'
-import { groupTitle, microGroups, orderedGroups } from './micro-data'
+import { groupTitle, microGroups, orderedGroups, sdkHistory } from './micro-data'
 import { Microbenchmarks } from './Microbenchmarks'
 import { Charts, Measurements } from './results'
 import { SdkDashboard } from './SdkDashboard'
@@ -80,7 +80,7 @@ function parseInteraction(params: URLSearchParams): [Interaction, boolean] {
 function CanvasInstructions() {
 	return (
 		<>
-			Run <code>pnpm bench</code> for the full canvas suite, then import the report with{' '}
+			Run <code>pnpm bench:canvas</code> for the full canvas suite, then import the report with{' '}
 			<code>pnpm bench:feed .bench/&lt;timestamp&gt;/working.json</code> and reload this page.
 		</>
 	)
@@ -320,30 +320,31 @@ function useFeed<T extends BenchmarkRun>(file: 'history.json' | 'sdk.json') {
 function PerformancePage({ mode }: { mode: Mode }) {
 	const [params, setParams] = useSearchParams()
 	const canvas = useFeed<Run>('history.json')
-	const sdk = useFeed<MicroRun>('sdk.json')
-	if (canvas === undefined || sdk === undefined)
+	const sdkRuns = useFeed<MicroRun>('sdk.json')
+	if (canvas === undefined || sdkRuns === undefined)
 		return <Status message="Loading benchmark history…" />
-	if (!canvas?.length && !sdk?.length)
+	if (!canvas?.length && !sdkRuns?.length)
 		return (
 			<Status
 				message={
-					canvas === null && sdk === null
+					canvas === null && sdkRuns === null
 						? 'Benchmark history is unavailable. Please try again.'
 						: 'No benchmark runs have been published yet.'
 				}
 				retry
 			/>
 		)
+	const { feed: sdk, runtime, canSwitch } = sdkHistory(sdkRuns ?? [], params)
 	const sections: Section[] = []
+	if (sdk.length)
+		sections.push({
+			title: 'Microbenchmarks',
+			items: orderedGroups(microGroups(sdk)).map((k) => ['sdk:' + k, groupTitle(k)]),
+		})
 	if (canvas?.length)
 		sections.push({
 			title: 'Interactions',
 			items: Object.entries(interactions).map(([k, label]) => ['canvas:' + k, label]),
-		})
-	if (sdk?.length)
-		sections.push({
-			title: 'Microbenchmarks',
-			items: orderedGroups(microGroups(sdk)).map((k) => ['sdk:' + k, groupTitle(k)]),
 		})
 	const nav: Nav = {
 		sections,
@@ -355,14 +356,19 @@ function PerformancePage({ mode }: { mode: Mode }) {
 			if (machine && feed.some((r) => machineKey(r) === machine)) next.set('machine', machine)
 			const range = params.get('range')
 			if (range) next.set('range', range)
+			if (kind === 'sdk') next.set('runtime', runtime)
 			next.set(kind === 'sdk' ? 'group' : 'interaction', id)
 			setParams(next)
 		},
 	}
-	const showSdk =
-		!!sdk?.length && (params.has('group') || params.get('suite') === 'sdk' || !canvas?.length)
+	const canvasLink =
+		params.has('interaction') ||
+		params.has('view') ||
+		params.get('suite') === 'canvas' ||
+		canvas?.some((run) => run.id === params.get('run'))
+	const showSdk = !!sdk.length && (!canvas?.length || !canvasLink)
 	return showSdk ? (
-		<SdkDashboard feed={sdk} mode={mode} nav={nav} />
+		<SdkDashboard feed={sdk} mode={mode} nav={nav} runtime={runtime} canSwitch={canSwitch} />
 	) : (
 		<CanvasDashboard feed={canvas!} mode={mode} nav={nav} />
 	)
@@ -377,8 +383,7 @@ function Status({ message, retry }: { message: string; retry?: boolean }) {
 			{retry && (
 				<>
 					<p>
-						<CanvasInstructions /> For SDK microbenchmarks, run <code>pnpm bench:micro</code> and
-						reload.
+						Run <code>pnpm bench</code> for SDK microbenchmarks and reload. <CanvasInstructions />
 					</p>
 					<TlaButton onClick={() => location.reload()}>Try again</TlaButton>
 				</>

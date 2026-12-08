@@ -1,20 +1,24 @@
 import { execFileSync } from 'node:child_process'
 import { log, table } from 'node:console'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { Session } from 'node:inspector/promises'
+import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
+import { setImmediate } from 'node:timers/promises'
 import { parseArgs } from 'node:util'
-import { chromium, type Page } from '@playwright/test'
+import { runInContext } from 'node:vm'
 import { build } from 'vite'
 import { machineId } from '../machine'
 import { measureMemory } from './memory'
 import { memoryRows, parseReport, rows, type MicroReport } from './report'
 
-declare const micro: typeof import('./cases')
+type Benchmarks = typeof import('./cases')
+const { JSDOM } = createRequire(import.meta.url)('jsdom')
 
 const root = path.resolve(import.meta.dirname, '../../../..')
-const usage = `pnpm bench:micro [--filter TEXT] [--quick] [--repeat N] [--time-only]
-pnpm bench:micro --compare reference.json candidate.json`
+const usage = `pnpm bench [--filter TEXT] [--quick] [--repeat N] [--time-only]
+pnpm bench --compare reference.json candidate.json`
 
 function printMemory(report: MicroReport, reference?: MicroReport) {
 	const results = memoryRows(report, reference)
@@ -23,27 +27,32 @@ function printMemory(report: MicroReport, reference?: MicroReport) {
 	table(results)
 }
 
-async function runMemoryPass(page: Page, report: MicroReport, errors: string[]) {
-	const session = await page.context().newCDPSession(page)
+async function runMemoryPass(
+	micro: Benchmarks,
+	report: MicroReport,
+	checkErrors: () => Promise<void>
+) {
+	const session = new Session()
+	session.connect()
 	try {
-		await session.send('HeapProfiler.enable')
+		await session.post('HeapProfiler.enable')
 		for (const [name, result] of Object.entries(report.cases)) {
 			log(name)
 			try {
 				result.memory = await measureMemory(
-					page,
+					micro,
 					session,
 					name,
 					result.operationsPerSample,
 					result.nsPerOperation.length
 				)
-				if (errors.length) throw Error(errors.join(', '))
+				await checkErrors()
 			} catch (cause) {
 				throw Error('Memory benchmark failed: ' + name, { cause })
 			}
 		}
 	} finally {
-		await session.detach()
+		session.disconnect()
 	}
 }
 
@@ -63,6 +72,8 @@ async function main() {
 	if (values.compare) {
 		if (positionals.length !== 2 || Object.keys(values).length !== 1) throw Error(usage)
 		const [reference, current] = positionals.map((file) => parseReport(readFileSync(file, 'utf8')))
+		if (!!reference.environment.node !== !!current.environment.node)
+			throw Error('Compare reports from the same runtime (Node or Chrome).')
 		if (JSON.stringify(reference.environment) !== JSON.stringify(current.environment))
 			console.warn('Benchmark environments differ.')
 		const label = (report: MicroReport) =>
@@ -92,32 +103,28 @@ async function main() {
 	})
 	const result = Array.isArray(bundle) ? bundle[0] : bundle
 	if (!('output' in result)) throw Error('Expected a benchmark bundle')
-	const browser = await chromium.launch({ channel: 'chrome' })
+	const dom = new JSDOM('<!doctype html><body></body>', {
+		url: 'http://localhost/',
+		pretendToBeVisual: true,
+		runScripts: 'outside-only',
+	})
 	try {
-		const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
-		const errors: string[] = []
-		page.on('pageerror', (error) => errors.push(error.message))
-		// A secure, isolated origin gives Chrome a high resolution clock without a dev server.
-		const url = 'http://localhost/'
-		await page.route('**/*', (route) =>
-			route.request().url() === url
-				? route.fulfill({
-						contentType: 'text/html',
-						headers: {
-							'Cross-Origin-Opener-Policy': 'same-origin',
-							'Cross-Origin-Embedder-Policy': 'require-corp',
-						},
-						body: '<!doctype html><body></body>',
-					})
-				: route.abort()
+		// jsdom reports uncaught listener and timer exceptions without throwing them to the caller.
+		let failure: Error | undefined
+		dom.virtualConsole.on('jsdomError', (error: Error & { type: string }) => {
+			if (error.type === 'unhandled-exception') failure ??= error
+		})
+		async function checkErrors() {
+			await setImmediate()
+			if (failure) throw Error('Uncaught error in the SDK benchmark', { cause: failure })
+		}
+		dom.window.structuredClone = globalThis.structuredClone
+		const micro: Benchmarks = runInContext(
+			result.output[0].code + '\nmicro',
+			dom.getInternalVMContext()
 		)
-		await page.goto(url)
-		await page.addScriptTag({ content: result.output[0].code })
-		if (!(await page.evaluate(() => crossOriginIsolated))) throw Error('Expected an isolated page')
 		const filter = values.filter?.toLowerCase() ?? ''
-		const names = (await page.evaluate(() => micro.names)).filter((name) =>
-			name.toLowerCase().includes(filter)
-		)
+		const names = micro.names.filter((name) => name.toLowerCase().includes(filter))
 		if (!names.length) throw Error('No microbenchmarks match ' + filter)
 		const git = (...args: string[]) =>
 			execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim()
@@ -131,21 +138,17 @@ async function main() {
 				machineId: machineId(),
 				cores: os.cpus().length,
 				memory: os.totalmem(),
-				viewport: '1280x720',
 				cpu: os.cpus()[0].model,
 				os: [os.platform(), os.release(), os.arch()].join(' '),
-				chrome: browser.version(),
+				node: process.versions.node,
 			},
 			cases: {},
 		}
 		for (const name of names) {
 			log(name)
 			try {
-				report.cases[name] = await page.evaluate(({ name, repeat }) => micro.run(name, repeat), {
-					name,
-					repeat,
-				})
-				if (errors.length) throw Error(errors.join(', '))
+				report.cases[name] = micro.run(name, repeat)
+				await checkErrors()
 			} catch (cause) {
 				throw Error('Benchmark failed: ' + name, { cause })
 			}
@@ -158,7 +161,7 @@ async function main() {
 		if (!values['time-only']) {
 			log('Timings saved in', file)
 			log('Profiling memory in a separate pass…')
-			await runMemoryPass(page, report, errors)
+			await runMemoryPass(micro, report, checkErrors)
 			writeFileSync(file, JSON.stringify(report, null, 2) + '\n')
 			printMemory(report)
 		}
@@ -168,7 +171,7 @@ async function main() {
 		})
 		log('Results', file)
 	} finally {
-		await browser.close()
+		dom.window.close()
 	}
 }
 

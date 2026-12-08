@@ -129,8 +129,8 @@ export function Shell({
 				>
 					{howWeMeasure}
 					<p>
-						Compare runs on the same machine and browser. Background activity can affect small
-						differences.
+						Compare runs on the same machine and runtime version. Background activity can affect
+						small differences.
 					</p>
 				</Popup>
 				<a

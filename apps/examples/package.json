@@ -97,6 +97,7 @@
 		"@wdio/types": "^9.0.0",
 		"dotenv": "^16.4.7",
 		"expect-webdriverio": "^5.6.8",
+		"jsdom": "^29.1.1",
 		"remark": "^15.0.1",
 		"remark-frontmatter": "^5.0.0",
 		"remark-html": "^16.0.1",

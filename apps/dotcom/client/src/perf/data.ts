@@ -74,6 +74,7 @@ export function sameEnvironment(a: BenchmarkRun, b: BenchmarkRun) {
 		a.memory === b.memory &&
 		a.os === b.os &&
 		a.chrome === b.chrome &&
+		a.node === b.node &&
 		a.viewport === b.viewport &&
 		('budget' in a && 'budget' in b
 			? Math.abs(a.budget / b.budget - 1) < 0.1
