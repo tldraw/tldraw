@@ -18,6 +18,7 @@ import {
 	react,
 	throttle,
 	TLComponents,
+	TLUiOverrides,
 	Tldraw,
 	TldrawUiMenuItem,
 	TLSessionStateSnapshot,
@@ -67,7 +68,13 @@ import {
 import { TlaAddToLibraryMenuItem, TlaLibrariesPanel } from '../TlaLibraries/TlaLibrariesPanel'
 import { registerAgentBylineEditHandler } from './agentCommentEdits'
 import { CommentsOnCanvas, SignInToComment } from './CommentsOnCanvas'
-import { useFileEditorRef, useFileLoad, useFileRole, useFileSyncStore } from './fileSyncHostContext'
+import {
+	canCommentIn,
+	useFileEditorRef,
+	useFileLoad,
+	useFileRole,
+	useFileSyncStore,
+} from './fileSyncHostContext'
 import { McpClusterOverlayUtil, mcpClusterViewFlag } from './McpClusterOverlayUtil'
 import { SneakyCommentDeepLink } from './sneaky/SneakyCommentDeepLink'
 import { SneakyDarkModeSync } from './sneaky/SneakyDarkModeSync'
@@ -101,21 +108,6 @@ const appLoadingUser = createTLCurrentUser({
 		return { ...prefs, locale: getLocalSessionState().locale ?? prefs.locale }
 	}),
 })
-
-// Composing needs a signed-in author and an editable canvas. Signed-out visitors on an
-// editable canvas get a sign-in prompt where the composers would be; view-only sessions
-// read threads without composers (the server rejects their writes in the authorizers).
-const tlaCommentTools = [
-	CommentTool.configure({
-		canComment: ({ editor, currentUserId }) => currentUserId !== null && !editor.getIsReadonly(),
-		components: {
-			ComposerFallback: SignInToComment,
-			CommentByline: TlaCommentByline,
-			ThreadRow: TlaThreadRow,
-			PinContent: TlaPinContent,
-		},
-	}),
-]
 
 interface TlaEditorProps {
 	fileSlug: string
@@ -385,6 +377,40 @@ function TlaEditorInner({ fileSlug, deepLinks, isEmbed = false }: TlaEditorProps
 	const anonCommentToolOverrides = useAnonCommentToolOverrides()
 	const commentingEnabled = useIsCommentingEnabledForUser()
 
+	// Composing needs a signed-in author whose role may comment. Signed-out visitors with such a
+	// role get a sign-in prompt where the composers would be; view-only sessions read threads
+	// without composers (the server rejects their writes in the authorizers).
+	const role = useFileRole()
+	const commentTools = useMemo(
+		() => [
+			CommentTool.configure({
+				canComment: ({ editor, currentUserId }) =>
+					currentUserId !== null && canCommentIn(editor, role),
+				components: {
+					ComposerFallback: SignInToComment,
+					CommentByline: TlaCommentByline,
+					ThreadRow: TlaThreadRow,
+					PinContent: TlaPinContent,
+				},
+			}),
+		],
+		[role]
+	)
+	// A commenter's canvas is read-only; otherwise read-only mode hides their comment tool.
+	const commenterToolOverrides = useMemo(
+		(): TLUiOverrides => ({
+			tools(_editor, tools) {
+				const comment = tools.comment
+				if (comment) {
+					comment.readonlyOk = true
+					comment.isAvailable = (editor) => canCommentIn(editor, role)
+				}
+				return tools
+			},
+		}),
+		[role]
+	)
+
 	const instanceComponents = useMemo((): TLComponents => {
 		return {
 			...components,
@@ -407,11 +433,17 @@ function TlaEditorInner({ fileSlug, deepLinks, isEmbed = false }: TlaEditorProps
 	}, [fileId, commentingEnabled])
 
 	// The comment tool overrides stay in for signed-out visitors too: `anonCommentToolOverrides`
-	// turns their button into the sign-in dialog. On read-only canvases the button and `c` shortcut
-	// hide via the UI's readonly handling, and composing is gated by the tool's `canComment`.
+	// turns their button into the sign-in dialog. For a role that can't comment the button and `c`
+	// shortcut hide via `commenterToolOverrides`, and composing is gated by the tool's `canComment`.
 	const editorOverrides = useMemo(
-		() => [overrides, extraDragIconOverrides, commentToolOverrides, anonCommentToolOverrides],
-		[overrides, extraDragIconOverrides, anonCommentToolOverrides]
+		() => [
+			overrides,
+			extraDragIconOverrides,
+			commentToolOverrides,
+			commenterToolOverrides,
+			anonCommentToolOverrides,
+		],
+		[overrides, extraDragIconOverrides, commenterToolOverrides, anonCommentToolOverrides]
 	)
 
 	return (
@@ -423,7 +455,7 @@ function TlaEditorInner({ fileSlug, deepLinks, isEmbed = false }: TlaEditorProps
 					assetUrls={assetUrls}
 					shapeUtils={embedShapeUtils}
 					overlayUtils={overlayUtils}
-					tools={commentingEnabled ? tlaCommentTools : undefined}
+					tools={commentingEnabled ? commentTools : undefined}
 					user={app?.tlUser ?? (isAppLoading ? appLoadingUser : undefined)}
 					onMount={handleMount}
 					onUiEvent={handleUiEvent}

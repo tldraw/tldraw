@@ -1,4 +1,4 @@
-import { FileRole } from '@tldraw/dotcom-shared'
+import { FileRole, canCommentFile } from '@tldraw/dotcom-shared'
 import { useSync } from '@tldraw/sync'
 import { RefObject, createContext, useContext } from 'react'
 import { Atom, Editor, assertExists } from 'tldraw'
@@ -36,4 +36,11 @@ export const FileRoleContext = createContext<FileRoleAtom | null>(null)
 /** The role the room gave this session, or null outside a file room (a local or legacy file). */
 export function useFileRole(): FileRoleAtom | null {
 	return useContext(FileRoleContext)
+}
+
+/** Whether this session may comment. Reads signals, so call it where they are tracked. */
+export function canCommentIn(editor: Editor, role: FileRoleAtom | null): boolean {
+	const fileRole = role?.get() ?? null
+	// Not told a role, as in a legacy room; read-only decides, as before roles.
+	return fileRole === null ? !editor.getIsReadonly() : canCommentFile(fileRole)
 }

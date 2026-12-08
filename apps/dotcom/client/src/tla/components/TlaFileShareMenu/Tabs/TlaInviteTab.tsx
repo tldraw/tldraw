@@ -22,6 +22,7 @@ import { QrCode } from '../QrCode'
 
 const messages = defineMessages({
 	editor: { defaultMessage: 'Editor' },
+	commenter: { defaultMessage: 'Commenter' },
 	viewer: { defaultMessage: 'Viewer' },
 	noAccess: { defaultMessage: 'No access' },
 })
@@ -121,11 +122,19 @@ function TlaSelectSharedLinkType({ fileId }: { fileId: string }) {
 			<TlaMenuSelect
 				id="tla-shared-link-type-select"
 				data-testid="shared-link-type-select"
-				label={msg((sharedLinkType === 'edit' ? messages.editor : messages.viewer).id)}
+				label={msg(
+					(sharedLinkType === 'edit'
+						? messages.editor
+						: sharedLinkType === 'comment'
+							? messages.commenter
+							: messages.viewer
+					).id
+				)}
 				value={sharedLinkType!}
 				onChange={handleSelectChange}
 				options={[
 					{ value: 'edit', label: <F defaultMessage="Editor" /> },
+					{ value: 'comment', label: <F defaultMessage="Commenter" /> },
 					{ value: 'view', label: <F defaultMessage="Viewer" /> },
 				]}
 			/>

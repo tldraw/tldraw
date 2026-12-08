@@ -39,6 +39,9 @@ describe('getRoleForUser', () => {
 	it('takes the weakest when sessions disagree', () => {
 		expect(getRoleForUser(sessions(meta('a', 'editor'), meta('a', 'viewer')), 'a')).toBe('viewer')
 		expect(getRoleForUser(sessions(meta('a'), meta('a', 'viewer')), 'a')).toBe('viewer')
+		const mixed = sessions(meta('a', 'editor'), meta('a', 'commenter'), meta('a', 'viewer'))
+		expect(getRoleForUser(mixed, 'a')).toBe('viewer')
+		expect(getRoleForUser(mixed.slice(0, 2), 'a')).toBe('commenter')
 	})
 
 	it('is null when no session has a role', () => {
@@ -128,18 +131,20 @@ describe('a file room', () => {
 	const stored = (room: TLSocketRoom<TLRecord, SessionMeta>, id: string) =>
 		room.storage.transaction((txn) => txn.get(id)).result
 
-	it("stores an editor's push and drops a viewer's", () => {
+	it("stores an editor's canvas push and drops a viewer's and a commenter's", () => {
 		const room = makeRoom()
 		try {
 			join(room, 'editor', meta('a', 'editor'))
 			join(room, 'viewer', meta('b', 'viewer'))
 			join(room, 'guest', meta(null, 'viewer'))
+			join(room, 'commenter', meta('c', 'commenter'))
 
 			push(room, 'editor', [document, page])
 			expect(stored(room, page.id)).toEqual(page)
 
 			push(room, 'viewer', [other])
 			push(room, 'guest', [other])
+			push(room, 'commenter', [other])
 			expect(stored(room, other.id)).toBeUndefined()
 
 			push(room, 'editor', [other])

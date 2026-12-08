@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canEditFile, getFileRole, onBeforeCommit } from './fileRoles'
+import { canCommentFile, canEditFile, getFileRole, onBeforeCommit } from './fileRoles'
 
 describe('getFileRole', () => {
 	const file = (shared: boolean, sharedLinkType: string) => ({ shared, sharedLinkType })
@@ -16,6 +16,7 @@ describe('getFileRole', () => {
 
 	it('makes a guest an editor only on an edit link', () => {
 		expect(getFileRole(file(true, 'edit'), null)).toBe('editor')
+		expect(getFileRole(file(true, 'comment'), null)).toBe('commenter')
 		expect(getFileRole(file(true, 'view'), null)).toBe('viewer')
 		expect(getFileRole(file(true, 'legacy'), null)).toBe('viewer')
 	})
@@ -27,6 +28,16 @@ describe('canEditFile', () => {
 		expect(canEditFile('viewer')).toBe(false)
 		expect(canEditFile('commenter')).toBe(false)
 		expect(canEditFile(null)).toBe(false)
+	})
+})
+
+describe('canCommentFile', () => {
+	it('lets a commenter and an editor comment', () => {
+		expect(canCommentFile('editor')).toBe(true)
+		expect(canCommentFile('commenter')).toBe(true)
+		expect(canCommentFile('viewer')).toBe(false)
+		expect(canCommentFile('toString')).toBe(false)
+		expect(canCommentFile(null)).toBe(false)
 	})
 })
 
@@ -46,8 +57,11 @@ describe('onBeforeCommit', () => {
 		role: string | null,
 		userId: string | null = 'a'
 	) => onBeforeCommit({ diff: diff(part, typeName), userId, role })
-	const types = ['shape', 'asset', 'page', 'document', 'binding', 'comment', 'other']
+	const canvas = ['shape', 'asset', 'page', 'document', 'binding', 'other']
+	const comments = ['comment', 'comment-thread', 'comment-reaction']
+	const types = [...canvas, ...comments]
 	const rejected = { reason: 'viewers cannot edit' }
+	const rejectedCommenter = { reason: 'commenters cannot edit' }
 
 	it('allows an editor everything', () => {
 		for (const typeName of types) {
@@ -78,8 +92,35 @@ describe('onBeforeCommit', () => {
 		expect(onBeforeCommit({ diff: added, userId: null, role: 'viewer' })).toEqual(rejected)
 	})
 
+	it('lets a commenter change comments and nothing on the canvas', () => {
+		for (const typeName of comments) {
+			expect(check('added', typeName, 'commenter')).toBe(null)
+			expect(check('updated', typeName, 'commenter')).toBe(null)
+			expect(check('removed', typeName, 'commenter')).toBe(null)
+		}
+		for (const typeName of canvas) {
+			expect(check('added', typeName, 'commenter')).toEqual(rejectedCommenter)
+			expect(check('updated', typeName, 'commenter')).toEqual(rejectedCommenter)
+			expect(check('removed', typeName, 'commenter')).toEqual(rejectedCommenter)
+		}
+		expect(check('added', 'user', 'commenter')).toBe(null)
+	})
+
+	it('rejects a commit that mixes a comment with a canvas change', () => {
+		const comment = { id: 'comment:a', typeName: 'comment' }
+		const shape = { id: 'shape:a', typeName: 'shape' }
+		const mixed = {
+			added: { [comment.id]: comment, [shape.id]: shape },
+			updated: {},
+			removed: {},
+		} as any
+		expect(onBeforeCommit({ diff: mixed, userId: 'a', role: 'commenter' })).toEqual(
+			rejectedCommenter
+		)
+	})
+
 	it('rejects a role it does not know', () => {
-		expect(check('added', 'shape', 'commenter')).toEqual(rejected)
+		expect(check('added', 'shape', 'reviewer')).toEqual(rejected)
 		expect(check('added', 'comment', 'toString')).toEqual(rejected)
 	})
 

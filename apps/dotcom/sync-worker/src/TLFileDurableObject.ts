@@ -22,6 +22,7 @@ import {
 	TlaFile,
 	WELCOME_CREATE_SOURCE,
 	can,
+	canCommentFile,
 	canEditFile,
 	getBatchKeyMetaEntry,
 	getFileRole,
@@ -3373,7 +3374,8 @@ export class TLFileDurableObject extends DurableObject {
 		// if the app file record updated, it might mean that the sharing state was updated
 		// in which case we should kick people out or change their permissions
 		//
-		// A session gets its new role on reconnect; otherwise it keeps its old one after the link changes.
+		// A guest gets the link's role on reconnect. Compared by role, not by `isReadonly`; otherwise a
+		// change between view and comment, which leaves the canvas read-only, is missed.
 		const guestRole = getFileRole(file, null)
 
 		for (const session of room.getSessions()) {
@@ -3852,7 +3854,7 @@ export class TLFileDurableObject extends DurableObject {
 		if (!fileRole) return { ok: false, reason: 'not_found' }
 		// planMcpComment refuses this too, but by then the agent would be registered on a board it
 		// can't comment on.
-		if (!canEditFile(fileRole)) return { ok: false, reason: 'comment_forbidden' }
+		if (!canCommentFile(fileRole)) return { ok: false, reason: 'comment_forbidden' }
 
 		const resolved = await resolveCommentMentions(this.db, { fileId: file.id, userId, text })
 		if (!resolved.ok) return resolved

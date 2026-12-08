@@ -1,3 +1,4 @@
+import { FileRole } from '@tldraw/dotcom-shared'
 import {
 	RecordOpType,
 	TLSocketRoom,
@@ -26,13 +27,14 @@ const pageId = 'page:test' as TLPageId
 
 function session(
 	userId: string | null,
-	isReadonly = false
+	isReadonly = false,
+	role?: FileRole
 ): {
 	sessionId: string
 	isReadonly: boolean
 	meta: SessionMeta
 } {
-	return { sessionId: 's1', isReadonly, meta: { storeId: 'store', userId } }
+	return { sessionId: 's1', isReadonly, meta: { storeId: 'store', userId, role } }
 }
 
 describe('authorizeFileRecord', () => {
@@ -87,6 +89,26 @@ describe('authorizeFileRecord', () => {
 					next,
 				})
 			).toBeNull()
+		})
+
+		it('judges a session with a role by the role, not by read-only', () => {
+			const next = createComment({
+				threadId: thread.id,
+				pageId,
+				authorId: 'real-bob',
+				body: toRichText('hi'),
+			})
+			const create = (role: FileRole) =>
+				authorizeFileRecord.comment!({
+					session: session('real-bob', role !== 'editor', role),
+					type: 'create',
+					prev: null,
+					next,
+				})
+			// A commenter's canvas is read-only, and they still comment.
+			expect(create('commenter')).not.toBeNull()
+			expect(create('editor')).not.toBeNull()
+			expect(create('viewer')).toBeNull()
 		})
 	})
 

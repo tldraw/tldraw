@@ -1,4 +1,9 @@
-import { FileRole, MCP_AGENT_COMMENT_META_KEY, canEditFile } from '@tldraw/dotcom-shared'
+import {
+	FileRole,
+	MCP_AGENT_COMMENT_META_KEY,
+	canCommentFile,
+	canEditFile,
+} from '@tldraw/dotcom-shared'
 import { createCommentAuthorizers } from '@tldraw/sync-collaboration'
 import { TLRecordAuthorizer, TLRecordAuthorizers } from '@tldraw/sync-core'
 import {
@@ -28,7 +33,12 @@ export function getRoleForUser(
 	userId: string | null
 ): FileRole | null {
 	const roles = sessions.filter((s) => s.meta.userId === userId).map((s) => s.meta.role)
-	return roles.find((role) => role && !canEditFile(role)) ?? roles.find((role) => role) ?? null
+	return (
+		roles.find((role) => role && !canCommentFile(role)) ??
+		roles.find((role) => role && !canEditFile(role)) ??
+		roles.find((role) => role) ??
+		null
+	)
 }
 
 // The file room's record union, widened to include the object-lane comment records so each
@@ -69,7 +79,7 @@ const authorizeShape: TLRecordAuthorizer<TLShape, SessionMeta> = ({
 const commentAuthorizers = createCommentAuthorizers<SessionMeta>({
 	getUserId: (session) => session.meta.userId,
 	// A session with a role is never read-only in the room; otherwise a viewer could comment.
-	canComment: ({ isReadonly, meta }) => (meta.role ? canEditFile(meta.role) : !isReadonly),
+	canComment: ({ isReadonly, meta }) => (meta.role ? canCommentFile(meta.role) : !isReadonly),
 })
 
 function getAgentMeta(comment: TLComment): unknown {
