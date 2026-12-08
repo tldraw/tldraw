@@ -8,7 +8,8 @@ declare const editor: Editor
 const target = 'shape:bench'
 export const viewport = { width: 1280, height: 720 }
 export const steps = 90
-// Pointer scenarios press on the target and drag it, or one of the selection's handles.
+// Pointer scenarios press on the target and drag it, or one of the selection's handles. Hovering
+// moves the pointer without pressing.
 const handles = { drag: null, resize: 'bottom_right', rotate: 'bottom_right_rotate' } as const
 const gesture = (scenario: string) =>
 	scenario.replace('-many', '') as 'pan' | 'zoom' | 'hover' | keyof typeof handles
@@ -249,7 +250,7 @@ function startTracking({
 	window.addEventListener(input, count, true)
 	const state = () => {
 		if (scenario === 'zoom') return { x: editor.getZoomLevel(), y: 0 }
-		if (hover) return { x: editor.getHoveredShapeId() ?? '', y: 0 }
+		if (hover) return { x: 0, y: 0, hovered: editor.getHoveredShapeId() }
 		if (!drag) return editor.getCamera()
 		const { x, y, rotation, props } = editor.getShape(target as TLShapeId)!
 		return { x, y, rotation, props }
@@ -270,7 +271,7 @@ function startTracking({
 		const current = state()
 		if (changed(current, previous)) {
 			updates++
-			if (hover) events.push(current.x)
+			if (hover) events.push(current)
 			previous = current
 		}
 		const n = visible()

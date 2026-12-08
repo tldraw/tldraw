@@ -181,4 +181,4 @@ Sections marked **internal** describe supporting machinery (`ArraySet`, `History
 - **KS4** A source change writes only the flags of keys that joined or left. Returning the same array reference as before skips the comparison.
 - **KS5** `has` outside a capture context returns the answer without creating per-key state.
 - **KS6** Per-key state is held weakly. Once no computed or effect can read a key's flag, it may be garbage collected, and a later `has` creates a fresh flag with the current answer. A flag that a reader still holds, even an idle computed, is never replaced.
-- **KS7** `dispose()` stops following the source. Flags keep their last value.
+- **KS7** `dispose()` stops following the source. Flags and `has` keep answering from the last value seen.

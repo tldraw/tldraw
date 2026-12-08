@@ -1509,6 +1509,8 @@ export class Editor extends EventEmitter<TLEventMap> {
     isReplayingHistory(): boolean;
     isShapeEditing(shape: TLShape | TLShapeId): boolean;
     isShapeErasing(shape: TLShape | TLShapeId): boolean;
+    // @internal
+    isShapeFocusedGroup(shape: TLShape | TLShapeId): boolean;
     isShapeFrameLike(shape: TLShape | TLShapeId): boolean;
     // (undocumented)
     isShapeHidden(shapeOrId: TLShape | TLShapeId): boolean;

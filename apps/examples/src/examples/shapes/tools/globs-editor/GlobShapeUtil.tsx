@@ -897,11 +897,10 @@ export const GlobShape = track(function GlobShape({
 	// Use reactive inputs to track if space key is pressed
 	const fillGlob = useValue('space key pressed', () => editor.inputs.keys.has('Space'), [editor])
 
-	const isSelected = useValue(
-		'is glob selected',
-		() => editor.getSelectedShapeIds().includes(shape.id),
-		[editor, shape.id]
-	)
+	const isSelected = useValue('is glob selected', () => editor.isShapeSelected(shape.id), [
+		editor,
+		shape.id,
+	])
 
 	const globPoints = getGlobInfo(editor, shape)
 	if (!globPoints) return null

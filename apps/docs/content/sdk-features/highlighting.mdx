@@ -44,6 +44,12 @@ if (hoveredShape) {
 }
 ```
 
+To ask whether one particular shape is hovered, for example in a shape's component, use [Editor#isShapeHovered](?) rather than comparing the hovered ID with the shape's own. Reactive code that compares is checked again whenever the hovered shape changes, for every shape on the page; `isShapeHovered` only updates when that shape's answer changes. [Editor#isShapeEditing](?), [Editor#isShapeErasing](?) and [Editor#isShapeHinting](?) do the same for editing, erasing and hinting.
+
+```typescript
+const isHovered = useValue('is hovered', () => editor.isShapeHovered(shape.id), [editor, shape.id])
+```
+
 ### Setting hover manually
 
 Use [Editor#setHoveredShape](?) to set the hover state yourself:
@@ -148,6 +154,7 @@ Both properties are ephemeral—they don't persist across sessions or sync betwe
 | ------------------------------ | -------------------------------------- |
 | [Editor#getHoveredShapeId](?)  | Get the ID of the shape under pointer  |
 | [Editor#getHoveredShape](?)    | Get the shape object under pointer     |
+| [Editor#isShapeHovered](?)     | Check whether one shape is hovered     |
 | [Editor#setHoveredShape](?)    | Manually set or clear hover state      |
 | [Editor#getHintingShapeIds](?) | Get IDs of shapes with hint indicators |
 | [Editor#getHintingShape](?)    | Get shapes with hint indicators        |

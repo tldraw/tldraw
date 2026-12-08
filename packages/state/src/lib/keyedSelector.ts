@@ -1,4 +1,4 @@
-import { Atom, atom } from './Atom'
+import { _Atom } from './Atom'
 import { isCapturing, unsafe__withoutCapture } from './capture'
 import { react } from './EffectScheduler'
 import { transact } from './transactions'
@@ -24,17 +24,37 @@ export interface KeyedSelector<K> {
 const EMPTY: ReadonlySet<never> = new Set()
 const UNSET = Symbol('unset')
 
+// The selector's effect writes flags only when a transaction commits. A computed that cached a
+// flag before the transaction validates it by reading it without capture, so syncing on that read
+// too keeps the computed from returning its stale value inside the transaction.
+class SelectorFlag extends _Atom<boolean> {
+	constructor(
+		name: string,
+		value: boolean,
+		private readonly selector: { syncUntracked(): void }
+	) {
+		super(name, value)
+	}
+	override __unsafe__getWithoutCapture(ignoreErrors?: boolean) {
+		this.selector.syncUntracked()
+		return super.__unsafe__getWithoutCapture(ignoreErrors)
+	}
+	override get() {
+		this.selector.syncUntracked()
+		return super.get()
+	}
+}
+
 class __KeyedSelector__<K> implements KeyedSelector<K> {
-	// Weak values: a flag can only be collected once no computed or effect can read it, so a new
-	// flag for the same key never coexists with a reader of the old one. Deleting flags eagerly
-	// (on unmount, on record deletion) would break that: an idle computed holding the old flag
-	// would never see it change again.
-	private readonly flags = new Map<K, WeakRef<Atom<boolean>>>()
+	// Weak values, not eager deletion (on unmount or record deletion): an idle computed can still
+	// hold a flag, and if a new flag replaced it, that computed would never see it change again.
+	private readonly flags = new Map<K, WeakRef<SelectorFlag>>()
 	private readonly registry = new FinalizationRegistry<K>((key) => {
 		if (!this.flags.get(key)?.deref()) this.flags.delete(key)
 	})
 	private current: ReadonlySet<K> = EMPTY
 	private lastSource: unknown = UNSET
+	private disposed = false
 	private readonly stop: () => void
 
 	constructor(
@@ -46,19 +66,24 @@ class __KeyedSelector__<K> implements KeyedSelector<K> {
 
 	has(key: K): boolean {
 		// A read inside a transaction can come before the effect runs, so bring the flags up to date.
-		unsafe__withoutCapture(() => this.sync(this.getSource()))
+		this.syncUntracked()
 		// Nothing would hold a flag created outside a capture context; answer without allocating one.
 		if (!isCapturing()) return this.current.has(key)
 		let flag = this.flags.get(key)?.deref()
 		if (!flag) {
-			flag = atom(`${this.name}(${String(key)})`, this.current.has(key))
+			flag = new SelectorFlag(`${this.name}(${String(key)})`, this.current.has(key), this)
 			this.flags.set(key, new WeakRef(flag))
 			this.registry.register(flag, key)
 		}
 		return flag.get()
 	}
 
+	syncUntracked() {
+		if (!this.disposed) unsafe__withoutCapture(() => this.sync(this.getSource()))
+	}
+
 	dispose() {
+		this.disposed = true
 		this.stop()
 	}
 

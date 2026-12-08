@@ -110,6 +110,17 @@ const shape = editor.getOnlySelectedShape()
 
 Both methods return `null` if zero shapes or multiple shapes are selected.
 
+### Checking one shape
+
+To ask about one particular shape, for example in a shape's component, use [Editor#isShapeSelected](?) and [Editor#isShapeOnlySelected](?). They give the same answers as checking the selected IDs, but reactive code that reads them only updates when that shape's answer changes, not on every selection change.
+
+```typescript
+const isSelected = useValue('is selected', () => editor.isShapeSelected(shape.id), [
+	editor,
+	shape.id,
+])
+```
+
 ### Selected shape at point
 
 To find which selected shape is at a specific point (useful for hit testing during interactions), use [Editor#getSelectedShapeAtPoint](?):

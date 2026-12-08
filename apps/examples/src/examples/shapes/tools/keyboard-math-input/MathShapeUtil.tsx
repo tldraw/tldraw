@@ -75,9 +75,7 @@ export class MathShapeUtil extends ShapeUtil<IMathShape> {
 	}
 
 	component(shape: IMathShape) {
-		const isEditing = useValue('isEditing', () => this.editor.getEditingShapeId() === shape.id, [
-			shape.id,
-		])
+		const isEditing = useValue('isEditing', () => this.editor.isShapeEditing(shape.id), [shape.id])
 		const ref = useRef<HTMLDivElement>(null)
 
 		// [5]

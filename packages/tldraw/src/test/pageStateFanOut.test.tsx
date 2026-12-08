@@ -3,10 +3,11 @@ import { Editor, getComputedInstance, toRichText } from '@tldraw/editor'
 import { Tldraw } from '../lib/Tldraw'
 import { renderTldrawComponentWithEditor } from './testutils/renderTldrawComponent'
 
-// Hover, selection and editing state all live in the page state record, so anything that reads
-// it is visited on every pointer move. A shape that compares a page state id with its own
-// (`getHoveredShapeId() === id`) adds a reader per shape; use `editor.isShapeHovered(id)` and
-// the other keyed methods instead. This test fails when the reader count grows with the board.
+// Hover, selection and editing ids all live in the page state record, so every reader of it is
+// visited whenever any of them changes. Comparing one with a shape's own id
+// (`getHoveredShapeId() === id`) adds a reader per shape; use `editor.isShapeHovered(id)` and the
+// other keyed methods. This test fails when the reader count grows with the board. It walks
+// @tldraw/state internals (`children`), which is acceptable for a guard.
 
 function effectsReachedFromPageState(editor: Editor) {
 	const root = getComputedInstance(editor, 'getCurrentPageState')
@@ -60,10 +61,6 @@ async function mountBoard(cells: number) {
 it('page state readers do not grow with the number of shapes', async () => {
 	const small = effectsReachedFromPageState(await mountBoard(2))
 	const large = effectsReachedFromPageState(await mountBoard(12))
-	const extra = large.filter((name, i) => name !== small[i])
-	expect({ small: small.length, large: large.length, firstExtra: extra.slice(0, 5) }).toEqual({
-		small: small.length,
-		large: small.length,
-		firstExtra: [],
-	})
+	// Name the readers that scale with the board when this fails.
+	expect(large.length, large.join('\n')).toBe(small.length)
 })

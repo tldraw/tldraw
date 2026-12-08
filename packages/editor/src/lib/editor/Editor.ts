@@ -1058,39 +1058,39 @@ export class Editor extends EventEmitter<TLEventMap> {
 		)
 	}
 
-	// Created on first use: shape geometry can be read while the constructor is still running,
-	// for example when a stored board with arrows loads.
-	private _shapeFlagsCache?: Record<
-		'editing' | 'hovered' | 'selected' | 'onlySelected' | 'erasing' | 'hinting',
-		KeyedSelector<TLShapeId>
-	>
-	private _getShapeFlags() {
-		if (this._shapeFlagsCache) return this._shapeFlagsCache
-		// Each source is the public getter, so the flags can't drift from what it reports.
-		const flags = {
-			editing: keyedSelector('isShapeEditing', () => this.getEditingShapeId()),
-			hovered: keyedSelector('isShapeHovered', () => this.getHoveredShapeId()),
-			selected: keyedSelector('isShapeSelected', () => this.getSelectedShapeIds()),
-			onlySelected: keyedSelector('isShapeOnlySelected', () => this.getOnlySelectedShapeId()),
-			erasing: keyedSelector('isShapeErasing', () => this.getErasingShapeIds()),
-			hinting: keyedSelector('isShapeHinting', () => this.getHintingShapeIds()),
+	// Created on first read rather than in the constructor: shape geometry can be read while the
+	// constructor is still running, for example when a stored board with arrows loads.
+	private readonly _shapeFlags = new Map<string, KeyedSelector<TLShapeId | TLPageId>>()
+	private _isShapeFlagged(
+		name: string,
+		getSource: () => TLShapeId | TLPageId | null | readonly TLShapeId[],
+		shape: TLShape | TLShapeId
+	) {
+		const id = typeof shape === 'string' ? shape : shape.id
+		let selector = this._shapeFlags.get(name)
+		if (!selector) {
+			// A selector created now would never be disposed.
+			if (this.isDisposed) {
+				const source = getSource()
+				return Array.isArray(source) ? source.includes(id) : source === id
+			}
+			const created = keyedSelector(name, getSource)
+			this.disposables.add(() => created.dispose())
+			this._shapeFlags.set(name, created)
+			selector = created
 		}
-		for (const selector of Object.values(flags)) {
-			this.disposables.add(() => selector.dispose())
-		}
-		this._shapeFlagsCache = flags
-		return flags
+		return selector.has(id)
 	}
 
 	/**
 	 * Whether the shape is being edited. Prefer this to comparing {@link Editor.getEditingShapeId}
-	 * with an id: in a component or computed it only re-runs when this shape's answer changes,
-	 * not on every page state change.
+	 * with an id: a reader that compares is visited on every page state change and re-runs whenever
+	 * the editing shape changes, while this re-runs only when this shape's answer changes.
 	 *
 	 * @public
 	 */
 	isShapeEditing(shape: TLShape | TLShapeId): boolean {
-		return this._getShapeFlags().editing.has(typeof shape === 'string' ? shape : shape.id)
+		return this._isShapeFlagged('isShapeEditing', () => this.getEditingShapeId(), shape)
 	}
 
 	/**
@@ -1099,7 +1099,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 * @public
 	 */
 	isShapeHovered(shape: TLShape | TLShapeId): boolean {
-		return this._getShapeFlags().hovered.has(typeof shape === 'string' ? shape : shape.id)
+		return this._isShapeFlagged('isShapeHovered', () => this.getHoveredShapeId(), shape)
 	}
 
 	/**
@@ -1108,7 +1108,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 * @public
 	 */
 	isShapeSelected(shape: TLShape | TLShapeId): boolean {
-		return this._getShapeFlags().selected.has(typeof shape === 'string' ? shape : shape.id)
+		return this._isShapeFlagged('isShapeSelected', () => this.getSelectedShapeIds(), shape)
 	}
 
 	/**
@@ -1117,7 +1117,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 * @public
 	 */
 	isShapeOnlySelected(shape: TLShape | TLShapeId): boolean {
-		return this._getShapeFlags().onlySelected.has(typeof shape === 'string' ? shape : shape.id)
+		return this._isShapeFlagged('isShapeOnlySelected', () => this.getOnlySelectedShapeId(), shape)
 	}
 
 	/**
@@ -1126,7 +1126,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 * @public
 	 */
 	isShapeErasing(shape: TLShape | TLShapeId): boolean {
-		return this._getShapeFlags().erasing.has(typeof shape === 'string' ? shape : shape.id)
+		return this._isShapeFlagged('isShapeErasing', () => this.getErasingShapeIds(), shape)
 	}
 
 	/**
@@ -1135,7 +1135,16 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 * @public
 	 */
 	isShapeHinting(shape: TLShape | TLShapeId): boolean {
-		return this._getShapeFlags().hinting.has(typeof shape === 'string' ? shape : shape.id)
+		return this._isShapeFlagged('isShapeHinting', () => this.getHintingShapeIds(), shape)
+	}
+
+	/**
+	 * Whether the shape is the focused group. See {@link Editor.isShapeEditing}.
+	 *
+	 * @internal
+	 */
+	isShapeFocusedGroup(shape: TLShape | TLShapeId): boolean {
+		return this._isShapeFlagged('isShapeFocusedGroup', () => this.getFocusedGroupId(), shape)
 	}
 
 	private readonly _getShapeVisibility?: TLEditorOptions['getShapeVisibility']

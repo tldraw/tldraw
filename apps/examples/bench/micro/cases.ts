@@ -172,29 +172,6 @@ register('state', 'reader', [1000, 10000], (size) => {
 	}
 })
 
-register('editor', 'shape', [1000, 3000], (size) => {
-	function benchmark(useSelector: boolean): Benchmark {
-		return onBoard(size, (editor, ids) => {
-			const stops: Array<() => void> = []
-			editor.disposables.add(() => stops.forEach((stop) => stop()))
-			const lastTrue = keyReaders(size, stops, (i) =>
-				useSelector
-					? () => editor.isShapeHovered(ids[i])
-					: () => editor.getHoveredShapeId() === ids[i]
-			)
-			const targets = [1, size - 1]
-			return createBatch([targets[0], targets[1]], (input) => {
-				editor.setHoveredShape(ids[targets[input]])
-				return lastTrue()
-			})
-		})
-	}
-	return {
-		'hover with a reader per shape comparing the hovered id': benchmark(false),
-		'hover with a reader per shape using isShapeHovered': benchmark(true),
-	}
-})
-
 const recordCounts = [1, 100, 1000, 10000]
 register('store', 'shape', recordCounts, (size) => ({
 	'put new shapes': storeWrite(size, 'insert'),
@@ -385,6 +362,29 @@ function syncRoom(editor: Editor) {
 		},
 	}
 }
+
+register('editor', 'shape', [1000, 3000], (size) => {
+	function benchmark(useSelector: boolean): Benchmark {
+		return onBoard(size, (editor, ids) => {
+			const stops: Array<() => void> = []
+			editor.disposables.add(() => stops.forEach((stop) => stop()))
+			const lastTrue = keyReaders(size, stops, (i) =>
+				useSelector
+					? () => editor.isShapeHovered(ids[i])
+					: () => editor.getHoveredShapeId() === ids[i]
+			)
+			const targets = [1, size - 1]
+			return createBatch([targets[0], targets[1]], (input) => {
+				editor.setHoveredShape(ids[targets[input]])
+				return lastTrue()
+			})
+		})
+	}
+	return {
+		'hover with a reader per shape comparing the hovered id': benchmark(false),
+		'hover with a reader per shape using isShapeHovered': benchmark(true),
+	}
+})
 
 register('editor', 'shape', [100, 1000, 10000], (size) => ({
 	'read shapes in separate rows': onBoard(size, (editor, ids) => {

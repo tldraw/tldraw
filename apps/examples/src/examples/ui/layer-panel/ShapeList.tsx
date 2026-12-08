@@ -23,8 +23,9 @@ function ShapeItem({
 	const shape = useValue('shape', () => editor.getShape(shapeId), [editor])
 	const children = useValue('children', () => editor.getSortedChildIdsForParent(shapeId), [editor])
 	const isHidden = useValue('isHidden', () => editor.isShapeHidden(shapeId), [editor])
-	const isSelected = useValue('isSelected', () => editor.getSelectedShapeIds().includes(shapeId), [
+	const isSelected = useValue('isSelected', () => editor.isShapeSelected(shapeId), [
 		editor,
+		shapeId,
 	])
 	const shapeName = useValue('shapeName', () => getShapeName(editor, shapeId), [editor])
 

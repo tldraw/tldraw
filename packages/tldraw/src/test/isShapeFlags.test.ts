@@ -1,4 +1,4 @@
-import { PageRecordType, TLShapeId, createShapeId, react } from '@tldraw/editor'
+import { Group2d, PageRecordType, TLShapeId, createShapeId, react } from '@tldraw/editor'
 import { TestEditor } from './TestEditor'
 
 let editor: TestEditor
@@ -117,6 +117,20 @@ it('loads a stored board with bound arrows', () => {
 	editor.setEditingShape(arrow)
 
 	const loaded = new TestEditor({}, { snapshot: editor.getSnapshot() })
-	expect(loaded.isShapeEditing(arrow)).toBe(loaded.getEditingShapeId() === arrow)
-	expect(loaded.getShapeGeometry(arrow)).toBeDefined()
+	// Loading clears editing state, so the label geometry for an empty label is gone.
+	expect(loaded.isShapeEditing(arrow)).toBe(false)
+	expect(loaded.getShapeGeometry<Group2d>(arrow).children.some((c) => c.isLabel)).toBe(false)
+})
+
+it('updates cached geometry inside the transaction that starts editing', () => {
+	const arrow = createShapeId('arrow')
+	editor.createShape({ id: arrow, type: 'arrow', x: 0, y: 300, props: { end: { x: 200, y: 0 } } })
+	const labels = () =>
+		editor.getShapeGeometry<Group2d>(arrow).children.filter((child) => child.isLabel).length
+	expect(labels()).toBe(0)
+	editor.run(() => {
+		editor.select(arrow)
+		editor.setEditingShape(arrow)
+		expect(labels()).toBe(1)
+	})
 })

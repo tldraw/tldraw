@@ -6,16 +6,18 @@ import { EffectScheduler, react } from '../EffectScheduler'
 import { keyedSelector } from '../keyedSelector'
 import { transact } from '../transactions'
 
-// Tests for SPEC.md §18 (keyed selectors).
+// Tests for SPEC.md §18 (keyed selectors). KS5 and KS6 are about memory, which the public API
+// can't observe, so those tests read the selector's private flag map.
 
 v8.setFlagsFromString('--expose_gc')
 const gc: () => void = vm.runInNewContext('gc')
 
-async function collectGarbage() {
-	for (let i = 0; i < 4; i++) {
+// Collection and finalization timing is up to V8, so retry until `done` holds or give up.
+async function collectGarbageUntil(done: () => boolean) {
+	for (let i = 0; i < 50 && !done(); i++) {
 		gc()
 		// Finalization callbacks run as separate tasks after a collection.
-		await new Promise((resolve) => setTimeout(resolve, 0))
+		await new Promise((resolve) => setTimeout(resolve, 10))
 	}
 }
 
@@ -45,6 +47,17 @@ it('[KS2] reflects a change made earlier in the same transaction', () => {
 		expect(selector.has('b')).toBe(true)
 		expect(reader.get()).toBe(true)
 	})
+})
+
+it('[KS2] a computed cached before the transaction sees the change without calling has', () => {
+	const { source, selector } = setup<string>('a')
+	const reader = computed('reader', () => selector.has('b'))
+	expect(reader.get()).toBe(false)
+	transact(() => {
+		source.set('b')
+		expect(reader.get()).toBe(true)
+	})
+	expect(reader.get()).toBe(true)
 })
 
 it('[KS3] reruns a reader only when its own key joins or leaves', () => {
@@ -98,7 +111,7 @@ it('[KS4] skips the comparison when the source returns the same array', () => {
 	stop()
 })
 
-it('[KS5] creates no per-key state for reads outside a reactive context', () => {
+it('[KS5] creates no per-key state for reads outside a capture context', () => {
 	const { selector } = setup<string>(['a'])
 	for (let i = 0; i < 100; i++) selector.has('k' + i)
 	expect(selector.has('a')).toBe(true)
@@ -112,7 +125,7 @@ it('[KS6] frees a flag once no reader holds it, and answers correctly afterwards
 
 	stop()
 	stop = null
-	await collectGarbage()
+	await collectGarbageUntil(() => flagCount(selector) === 0)
 	expect(flagCount(selector)).toBe(0)
 
 	source.set('a')
@@ -129,7 +142,8 @@ it('[KS6] never replaces a flag that an idle computed still holds', async () => 
 	const idle = computed('idle', () => selector.has('a'))
 	expect(idle.get()).toBe(false)
 
-	await collectGarbage()
+	// Give a wrongly freed flag every chance to be collected.
+	await collectGarbageUntil(() => false)
 	expect(flagCount(selector)).toBe(1)
 
 	source.set('a')
@@ -142,6 +156,6 @@ it('[KS7] stops following the source after dispose', () => {
 	const stop = react('reader', () => seen.push(selector.has('b')))
 	selector.dispose()
 	source.set('b')
-	expect(seen).toEqual([false])
+	expect({ seen, has: selector.has('b') }).toEqual({ seen: [false], has: false })
 	stop()
 })
