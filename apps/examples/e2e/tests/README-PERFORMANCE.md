@@ -13,6 +13,8 @@ pnpm bench --compare .bench/<before>/micro.json .bench/<after>/micro.json
 
 By default the runner finishes all speed measurements before it enables memory profiling. Both passes report the median and median absolute deviation (MAD) across 15 batches per case, or five with `--quick`. Use `--repeat` to set the batch count for both passes. Repeat close comparisons on the same machine and Node version.
 
+Compare selection results from the same harness version. Grid fixtures now use object keys for shape IDs so V8 starts with a consistent string representation. Earlier runs could vary by a factor of ten for the same revision when deselecting shapes or checking a selected ancestor.
+
 The speed pass warms up each case. Small operations use calibrated batches of alternating inputs. Larger edits and camera paths run once per sample with separate setup and checks. It reports nanoseconds per operation, with setup and result checks outside the timer. Use `--time-only` to stop here.
 
 The memory pass creates fresh fixtures, warms them up and reuses the calibrated batch sizes. It reports two different measurements in bytes per operation.

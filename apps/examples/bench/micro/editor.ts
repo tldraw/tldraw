@@ -58,6 +58,8 @@ export function shapeSample(
 				editor.deleteShapes(ids)
 				if (op === 'redo deletion') editor.undo()
 			}
+			// Resize writes per shape. Keep the board creation out of that history flush.
+			if (op === 'resize shapes') editor.store._flushHistory()
 			const empty = op === 'create shapes' || op === 'undo deletion'
 			if (editor.getCurrentPageShapeIds().size !== (empty ? 0 : size))
 				throw Error('Unexpected starting shape count')
