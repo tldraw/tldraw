@@ -175,11 +175,10 @@ binding = "MCP_WEB"
 service = "mcp-web"
 
 # The headless-editor worker, measured against the open tab in shadow mode (see headlessShadow.ts).
-# Deployed separately, so it must already exist before this one deploys.
-# Staging only: there is no dev or production headless worker, and binding a service that does not
-# exist fails the deploy — so dev, production and previews leave HEADLESS_WORKER unbound (inert), and
-# the `headless_shadow` flag is hidden from their admin panels. Whether the shadow runs is that flag,
-# set to 100% on staging.
+# Deployed separately, from tldraw/tldraw-headless, so it must already exist before this one deploys.
+# Staging and production only: there is no dev headless worker, and binding a service that does not
+# exist fails the deploy — so dev and previews leave HEADLESS_WORKER unbound (inert), and the
+# `headless_shadow` flag is hidden from their admin panels. Whether the shadow runs is that flag.
 [[env.staging.services]]
 binding = "HEADLESS_WORKER"
 service = "staging-tldraw-headless-worker"
@@ -206,6 +205,12 @@ MCP_SEARCH_NAME_MATCHING_ENABLED = "false"
 [[env.production.services]]
 binding = "MCP_WEB"
 service = "mcp-web"
+
+# The headless-editor worker, as on staging. Keep it bound on the render worker too: this binding
+# stands in for that one when a thumbnail is sampled.
+[[env.production.services]]
+binding = "HEADLESS_WORKER"
+service = "tldraw-headless-worker"
 
 #################### Routing ####################
 # no custom routes for previews and development
