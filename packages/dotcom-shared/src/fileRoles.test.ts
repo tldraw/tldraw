@@ -47,7 +47,7 @@ describe('onBeforeCommit', () => {
 		userId: string | null = 'a'
 	) => onBeforeCommit({ diff: diff(part, typeName), userId, role })
 	const types = ['shape', 'asset', 'page', 'document', 'binding', 'comment', 'other']
-	const rejected = { reason: 'read-only' }
+	const rejected = { reason: 'viewers cannot edit' }
 
 	it('allows an editor everything', () => {
 		for (const typeName of types) {

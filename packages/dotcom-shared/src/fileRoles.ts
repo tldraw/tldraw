@@ -43,5 +43,5 @@ export function onBeforeCommit({
 		userId !== null &&
 		Object.keys(diff.removed).length === 0 &&
 		written.every((id) => id === `user:${userId}`)
-	return isOwnUserRecord ? null : { reason: 'read-only' }
+	return isOwnUserRecord ? null : { reason: 'viewers cannot edit' }
 }
