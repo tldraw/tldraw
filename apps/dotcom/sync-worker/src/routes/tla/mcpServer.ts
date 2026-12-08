@@ -118,12 +118,13 @@ import { listWorkspacesForUser } from './listWorkspaces'
 import { McpAuthRefusal, authenticateMcpRequest } from './mcpAuth'
 import { feedbackErrorContext, isMcpFeedbackConfigured, sendMcpFeedback } from './mcpFeedback'
 import { addImageForUser, createImageUpload } from './mcpImages'
-import { getContentToSave, saveLibraryItem } from './mcpSaveToLibrary'
+import { saveLibraryItem, toSavedContent } from './mcpSaveToLibrary'
 import {
 	PUBLISHED_BOARD_FAILURE,
 	TabRenderContext,
 	applyOpsInOpenTab,
 	captureInOpenTab,
+	exportForLibraryInOpenTab,
 	readBoardUsers,
 	readPageInOpenTab,
 	readUserStateInOpenTab,
@@ -1065,14 +1066,15 @@ async function callSaveToLibraryTool(
 		const refusal = await refuseUnlessFile(env, input.boardId, userId)
 		if (refusal) return refusal.result
 
-		const content = await getContentToSave(
+		const exported = await exportForLibraryInOpenTab(
 			env,
 			input.boardId,
 			userId,
 			input.shapeIds,
 			tabContext(request, ctx, SAVE_TO_LIBRARY_TOOL_NAME)
 		)
-		if (!content.ok) return toolError(content.message, content.reason)
+		if (!exported.ok) return toolError(exported.message, exported.reason)
+		const content = toSavedContent(exported.value)
 		const saved = await saveLibraryItem(env, userId, input.libraryId, input.name, content)
 		if (!saved.ok) return toolError(saved.message, saved.reason)
 		return getSavedToLibraryResult({
@@ -1080,7 +1082,6 @@ async function callSaveToLibraryTool(
 			libraryId: input.libraryId,
 			name: input.name,
 			thumbnail: content.thumbnail !== null,
-			droppedBindings: content.droppedBindings,
 		})
 	} catch (error) {
 		return toolFailure(error, {

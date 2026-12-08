@@ -1133,13 +1133,11 @@ export function getSavedToLibraryResult({
 	libraryId,
 	name,
 	thumbnail,
-	droppedBindings,
 }: {
 	itemId: string
 	libraryId: string
 	name: string | null
 	thumbnail: boolean
-	droppedBindings?: number
 }): ToolResult {
 	return toolJsonResult({
 		itemId,
@@ -1149,13 +1147,8 @@ export function getSavedToLibraryResult({
 		...(thumbnail
 			? {}
 			: {
-					note: 'Saved from the stored board because no tab could draw it, so the item has no thumbnail. The libraries panel draws one when it lists the item.',
+					note: 'The thumbnail was too large to store, so the item has none. The libraries panel draws one when it lists the item.',
 				}),
-		...(droppedBindings
-			? {
-					droppedConnections: `${droppedBindings} connection(s) to shapes outside the saved ones were left out.`,
-				}
-			: {}),
 	})
 }
 
@@ -2709,7 +2702,9 @@ function getSaveToLibraryToolDefinition() {
 		name: SAVE_TO_LIBRARY_TOOL_NAME,
 		title: 'Save shapes to a tldraw library',
 		description:
-			'Save shapes from a board as one new item in a library, to reuse later with apply_ops insert. The shapes, everything inside them and the connections among them are saved; the board is not changed. With the board open in a tab, the item gets a thumbnail drawn as the libraries panel draws one; without one it is saved from the stored board, with no thumbnail. Returns the new itemId.',
+			'Save shapes from a board as one new item in a library, to reuse later with apply_ops insert. The shapes, everything inside them and the connections among them are saved; the board is not changed. The item is saved as the libraries panel saves one, with a thumbnail. ' +
+			NEEDS_OPEN_TAB +
+			' Returns the new itemId.',
 		inputSchema: {
 			type: 'object',
 			additionalProperties: false,

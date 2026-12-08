@@ -50,7 +50,6 @@ import {
 	TLDOCUMENT_ID,
 	TLDocument,
 	TLRecord,
-	TLShapeId,
 	defaultShapeSchemas,
 	isCommentId,
 	isCommentReactionId,
@@ -125,10 +124,6 @@ import {
 	getBoardUsers,
 } from './routes/tla/boardTools'
 import { getPublishedRoomSnapshot } from './routes/tla/getPublishedFile'
-import {
-	LibraryContentFromRecords,
-	getLibraryContentFromRecords,
-} from './routes/tla/libraryContentFromRecords'
 import { deleteBoardThumbnails, enqueueOgImageRender } from './routes/tla/ogImageQueue'
 import {
 	generateSnapshotChunks,
@@ -4003,25 +3998,6 @@ export class TLFileDurableObject extends DurableObject {
 			getBoardOutline([...txn.values()], page)
 		).result
 		return { ok: true, outline }
-	}
-
-	/** Shapes on this board as a library item's content, for save_to_library when no tab is open. */
-	async readMcpLibraryContent({
-		fileId,
-		userId,
-		shapeIds,
-	}: {
-		fileId: string
-		userId: string
-		shapeIds: TLShapeId[]
-	}): Promise<LibraryContentFromRecords | { ok: false; reason: 'not_found' | 'board_empty' }> {
-		const access = await this.checkMcpAccess(fileId, userId)
-		if (!access.ok) return access
-		const opened = await this.openMcpStorage(access.file, 'read')
-		if (!opened.ok) return opened
-		return opened.storage.transaction((txn) =>
-			getLibraryContentFromRecords([...txn.values()], shapeIds, fileSyncSchema.serialize())
-		).result
 	}
 
 	/**
