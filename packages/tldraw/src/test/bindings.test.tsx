@@ -120,6 +120,8 @@ class TestBindingUtil extends BindingUtil {
 	}
 }
 
+afterEach(() => editor.dispose())
+
 beforeEach(() => {
 	editor = new TestEditor({ bindingUtils: [TestBindingUtil] })
 
@@ -443,6 +445,51 @@ test('onAfterChangeToShape is called after the to shape is updated', () => {
 		foo: 'bar',
 	})
 	expect.assertions(3)
+})
+
+test('reparenting notifies the moved shape before its descendants', () => {
+	const outer = createShapeId()
+	const inner = createShapeId()
+	editor.createShapes([
+		{ id: outer, type: 'frame' },
+		{ id: inner, type: 'frame' },
+	])
+	editor.reparentShapes([ids.box1], inner)
+	const binding = editor.getBinding(bindShapes(inner, ids.box1))!
+	const before = editor.getShape(inner)!
+	const child = editor.getShape(ids.box1)!
+	const changes: BindingOnShapeChangeOptions[] = []
+	mockOnAfterChangeFromShape.mockImplementation((change) => changes.push(change))
+	mockOnAfterChangeToShape.mockImplementation((change) => changes.push(change))
+	mockOnOperationComplete.mockClear()
+
+	editor.reparentShapes([inner], outer)
+
+	const after = editor.getShape(inner)!
+	expect(changes).toEqual([
+		{ binding, shapeBefore: before, shapeAfter: after, reason: 'self' },
+		{ binding, shapeBefore: after, shapeAfter: after, reason: 'ancestry' },
+		{ binding, shapeBefore: child, shapeAfter: child, reason: 'ancestry' },
+	])
+	expect(mockOnOperationComplete).toHaveBeenCalledTimes(1)
+})
+
+test('retargeting a self-binding preserves previous lookups and unrelated binding arrays', () => {
+	const id = bindShapes(ids.box1, ids.box1)
+	bindShapes(ids.box3, ids.box4)
+	const before = editor.getBindingsInvolvingShape(ids.box1)
+	const unrelated = editor.getBindingsInvolvingShape(ids.box3)
+
+	editor.updateBinding({ id, type: TEST_TYPE, toId: ids.box2 })
+	const updated = editor.getBinding(id)!
+	expect(before).toMatchObject([{ fromId: ids.box1, toId: ids.box1 }])
+	expect(editor.getBindingsInvolvingShape(ids.box1)).toEqual([updated])
+	expect(editor.getBindingsInvolvingShape(ids.box2)).toEqual([updated])
+	expect(editor.getBindingsInvolvingShape(ids.box3)).toBe(unrelated)
+
+	editor.updateBinding({ id, type: TEST_TYPE, fromId: ids.box2 })
+	expect(editor.getBindingsInvolvingShape(ids.box1)).toEqual([])
+	expect(editor.getBindingsInvolvingShape(ids.box2)).toEqual([editor.getBinding(id)])
 })
 
 test('a binding from a shape to itself is indexed once', () => {

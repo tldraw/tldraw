@@ -163,7 +163,7 @@ import {
 	SharedStyleMap,
 } from '../utils/SharedStylesMap'
 import { AssetUtil } from './assets/AssetUtil'
-import { BindingOnDeleteOptions, BindingUtil } from './bindings/BindingUtil'
+import { BindingOnShapeChangeOptions, BindingUtil } from './bindings/BindingUtil'
 import { bindingsIndex } from './derivations/bindingsIndex'
 import { notVisibleShapes } from './derivations/notVisibleShapes'
 import { parentsToChildren } from './derivations/parentsToChildren'
@@ -601,11 +601,33 @@ export class Editor extends EventEmitter<TLEventMap> {
 
 		this.sideEffects = this.store.sideEffects
 
-		let deletedBindings = new Map<TLBindingId, BindingOnDeleteOptions<any>>()
 		const deletedShapeIds = new Set<TLShapeId>()
 		const invalidParents = new Set<TLShapeId>()
 		const createdShapes = new Set<TLShapeId>()
 		let invalidBindingTypes = new Set<TLBinding['type']>()
+
+		const notifyBindings = (
+			shapeBefore: TLShape,
+			shapeAfter: TLShape,
+			reason: BindingOnShapeChangeOptions['reason']
+		) => {
+			for (const binding of this.getBindingsInvolvingShape(shapeAfter)) {
+				invalidBindingTypes.add(binding.type)
+				const util = this.getBindingUtil(binding)
+				// A self-binding receives both callbacks.
+				if (binding.fromId === shapeAfter.id) {
+					util.onAfterChangeFromShape?.({ binding, shapeBefore, shapeAfter, reason })
+				}
+				if (binding.toId === shapeAfter.id) {
+					util.onAfterChangeToShape?.({ binding, shapeBefore, shapeAfter, reason })
+				}
+			}
+		}
+
+		const notifyBindingAncestryChange = (id: TLShapeId) => {
+			const shape = this.getShape(id)
+			if (shape) notifyBindings(shape, shape, 'ancestry')
+		}
 
 		// A shape whose parent is gone stays saved but nobody can see it. Only local changes are
 		// tracked: a peer's change carries its own deletes. Creates and moves only count during undo
@@ -688,19 +710,11 @@ export class Editor extends EventEmitter<TLEventMap> {
 				}
 
 				if (invalidBindingTypes.size) {
-					const t = invalidBindingTypes
+					// Changes made by a callback belong to the next operation.
+					const types = invalidBindingTypes
 					invalidBindingTypes = new Set()
-					for (const type of t) {
-						const util = this.getBindingUtil(type)
-						util.onOperationComplete?.()
-					}
-				}
-
-				if (deletedBindings.size) {
-					const t = deletedBindings
-					deletedBindings = new Map()
-					for (const opts of t.values()) {
-						this.getBindingUtil(opts.binding).onAfterDelete?.(opts)
+					for (const type of types) {
+						this.getBindingUtil(type).onOperationComplete?.()
 					}
 				}
 
@@ -728,53 +742,8 @@ export class Editor extends EventEmitter<TLEventMap> {
 							userMovedShapes.set(shapeAfter.id, shapeBefore)
 						}
 
-						for (const binding of this.getBindingsInvolvingShape(shapeAfter)) {
-							invalidBindingTypes.add(binding.type)
-							if (binding.fromId === shapeAfter.id) {
-								this.getBindingUtil(binding).onAfterChangeFromShape?.({
-									binding,
-									shapeBefore,
-									shapeAfter,
-									reason: 'self',
-								})
-							}
-							if (binding.toId === shapeAfter.id) {
-								this.getBindingUtil(binding).onAfterChangeToShape?.({
-									binding,
-									shapeBefore,
-									shapeAfter,
-									reason: 'self',
-								})
-							}
-						}
-
-						// if the shape's parent changed and it has a binding, update the binding
+						notifyBindings(shapeBefore, shapeAfter, 'self')
 						if (shapeBefore.parentId !== shapeAfter.parentId) {
-							const notifyBindingAncestryChange = (id: TLShapeId) => {
-								const descendantShape = this.getShape(id)
-								if (!descendantShape) return
-
-								for (const binding of this.getBindingsInvolvingShape(descendantShape)) {
-									invalidBindingTypes.add(binding.type)
-
-									if (binding.fromId === descendantShape.id) {
-										this.getBindingUtil(binding).onAfterChangeFromShape?.({
-											binding,
-											shapeBefore: descendantShape,
-											shapeAfter: descendantShape,
-											reason: 'ancestry',
-										})
-									}
-									if (binding.toId === descendantShape.id) {
-										this.getBindingUtil(binding).onAfterChangeToShape?.({
-											binding,
-											shapeBefore: descendantShape,
-											shapeAfter: descendantShape,
-											reason: 'ancestry',
-										})
-									}
-								}
-							}
 							notifyBindingAncestryChange(shapeAfter.id)
 							this.visitDescendants(shapeAfter.id, notifyBindingAncestryChange)
 						}
@@ -838,23 +807,15 @@ export class Editor extends EventEmitter<TLEventMap> {
 					},
 				},
 				binding: {
-					beforeCreate: (binding) => {
-						const next = this.getBindingUtil(binding).onBeforeCreate?.({ binding })
-						if (next) return next
-						return binding
-					},
+					beforeCreate: (binding) =>
+						this.getBindingUtil(binding).onBeforeCreate?.({ binding }) ?? binding,
 					afterCreate: (binding) => {
 						invalidBindingTypes.add(binding.type)
 						this.getBindingUtil(binding).onAfterCreate?.({ binding })
 					},
-					beforeChange: (bindingBefore, bindingAfter) => {
-						const updated = this.getBindingUtil(bindingAfter).onBeforeChange?.({
-							bindingBefore,
-							bindingAfter,
-						})
-						if (updated) return updated
-						return bindingAfter
-					},
+					beforeChange: (bindingBefore, bindingAfter) =>
+						this.getBindingUtil(bindingAfter).onBeforeChange?.({ bindingBefore, bindingAfter }) ??
+						bindingAfter,
 					afterChange: (bindingBefore, bindingAfter) => {
 						invalidBindingTypes.add(bindingAfter.type)
 						this.getBindingUtil(bindingAfter).onAfterChange?.({ bindingBefore, bindingAfter })
@@ -7012,10 +6973,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 
 		const bindings: TLBinding[] = []
 		for (const partial of partials) {
-			const fromShape = this.getShape(partial.fromId)
-			const toShape = this.getShape(partial.toId)
-			if (!fromShape || !toShape) continue
-			if (!this.canBindShapes({ fromShape, toShape, binding: partial })) continue
+			if (!canApplyBinding(this, partial)) continue
 
 			const util = this.getBindingUtil(partial.type)
 			const defaultProps = util.getDefaultProps()
@@ -7062,10 +7020,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 			const updatedBinding = applyPartialToRecordWithProps(current, partial)
 			if (updatedBinding === current) continue
 
-			const fromShape = this.getShape(updatedBinding.fromId)
-			const toShape = this.getShape(updatedBinding.toId)
-			if (!fromShape || !toShape) continue
-			if (!this.canBindShapes({ fromShape, toShape, binding: updatedBinding })) continue
+			if (!canApplyBinding(this, updatedBinding)) continue
 
 			updated.push(updatedBinding)
 		}
@@ -7143,13 +7098,9 @@ export class Editor extends EventEmitter<TLEventMap> {
 			toShapeType,
 		}
 
-		if (fromShapeType === toShapeType) {
-			return this.getShapeUtil(fromShapeType).canBind(canBindOpts)
-		}
-
 		return (
 			this.getShapeUtil(fromShapeType).canBind(canBindOpts) &&
-			this.getShapeUtil(toShapeType).canBind(canBindOpts)
+			(fromShapeType === toShapeType || this.getShapeUtil(toShapeType).canBind(canBindOpts))
 		)
 	}
 
@@ -11914,6 +11865,13 @@ function toShapeIds(shapes: TLShapeId[] | TLShape[]): TLShapeId[] {
 		: (shapes as TLShape[]).map((shape) => shape.id)
 }
 
+function canApplyBinding(editor: Editor, binding: TLBindingCreate) {
+	const fromShape = editor.getShape(binding.fromId)
+	const toShape = editor.getShape(binding.toId)
+	if (!fromShape || !toShape) return false
+	return editor.canBindShapes({ fromShape, toShape, binding })
+}
+
 /**
  * Run `callback` in a world where all bindings from the shapes in `shapeIds` to shapes not in
  * `shapeIds` are removed. This is useful when you want to duplicate/copy shapes without worrying
@@ -11935,17 +11893,12 @@ function withIsolatedShapes<T>(
 				const bindingsToRemove = new Set<TLBindingId>()
 
 				for (const shapeId of shapeIds) {
-					const shape = editor.getShape(shapeId)
-					if (!shape) continue
+					if (!editor.getShape(shapeId)) continue
 
 					for (const binding of editor.getBindingsInvolvingShape(shapeId)) {
-						const hasFrom = shapeIds.has(binding.fromId)
-						const hasTo = shapeIds.has(binding.toId)
-						if (hasFrom && hasTo) {
+						if (shapeIds.has(binding.fromId) && shapeIds.has(binding.toId)) {
 							bindingsWithBoth.add(binding.id)
-							continue
-						}
-						if (!hasFrom || !hasTo) {
+						} else {
 							bindingsToRemove.add(binding.id)
 						}
 					}
