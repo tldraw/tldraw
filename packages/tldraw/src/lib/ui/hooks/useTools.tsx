@@ -111,7 +111,7 @@ export interface TLUiToolItem<
 	}
 }
 
-function createOf(...types: TLShape['type'][]) {
+function canCreateShapesOfType(...types: TLShape['type'][]) {
 	return (editor: Editor) =>
 		types.every((type) => editor.can('create-shapes', { shapes: [{ type }] }))
 }
@@ -205,7 +205,7 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 				label: messages.toolDraw.id,
 				icon: 'tool-pencil',
 				kbd: 'd,b,x',
-				isEnabled: createOf('draw'),
+				isEnabled: canCreateShapesOfType('draw'),
 				onSelect(source) {
 					editor.setCurrentTool('draw')
 					onToolSelect(source, this)
@@ -249,7 +249,7 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 				label: messages.toolArrow.id,
 				icon: 'tool-arrow',
 				kbd: 'a',
-				isEnabled: createOf('arrow'),
+				isEnabled: canCreateShapesOfType('arrow'),
 				onSelect(source) {
 					editor.setCurrentTool('arrow')
 					onToolSelect(source, this)
@@ -272,7 +272,7 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 				label: messages.toolLine.id,
 				icon: 'tool-line',
 				kbd: 'l',
-				isEnabled: createOf('line'),
+				isEnabled: canCreateShapesOfType('line'),
 				onSelect(source) {
 					editor.setCurrentTool('line')
 					onToolSelect(source, this)
@@ -303,7 +303,7 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 				label: messages.toolFrame.id,
 				icon: 'tool-frame',
 				kbd: 'f',
-				isEnabled: createOf('frame'),
+				isEnabled: canCreateShapesOfType('frame'),
 				onSelect(source) {
 					editor.setCurrentTool('frame')
 					onToolSelect(source, this)
@@ -326,7 +326,7 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 				label: messages.toolText.id,
 				icon: 'tool-text',
 				kbd: 't',
-				isEnabled: createOf('text'),
+				isEnabled: canCreateShapesOfType('text'),
 				onSelect(source) {
 					editor.setCurrentTool('text')
 					onToolSelect(source, this)
@@ -352,7 +352,7 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 				label: messages.toolMedia.id,
 				icon: 'tool-media',
 				kbd: 'cmd+u,ctrl+u',
-				isEnabled: createOf('image', 'video'),
+				isEnabled: canCreateShapesOfType('image', 'video'),
 				onSelect(source) {
 					helpers.insertMedia()
 					onToolSelect(source, this, 'media')
@@ -363,7 +363,7 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 				label: messages.toolNote.id,
 				icon: 'tool-note',
 				kbd: 'n',
-				isEnabled: createOf('note'),
+				isEnabled: canCreateShapesOfType('note'),
 				onSelect(source) {
 					editor.setCurrentTool('note')
 					onToolSelect(source, this)
@@ -394,7 +394,7 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 				id: 'embed',
 				label: messages.toolEmbed.id,
 				icon: 'dot',
-				isEnabled: createOf('embed'),
+				isEnabled: canCreateShapesOfType('embed'),
 				onSelect(source) {
 					helpers.addDialog({ component: EmbedDialog })
 					onToolSelect(source, this)
@@ -406,7 +406,7 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 				icon: 'tool-highlight',
 				// TODO: pick a better shortcut
 				kbd: 'shift+d',
-				isEnabled: createOf('highlight'),
+				isEnabled: canCreateShapesOfType('highlight'),
 				onSelect(source) {
 					editor.setCurrentTool('highlight')
 					onToolSelect(source, this)

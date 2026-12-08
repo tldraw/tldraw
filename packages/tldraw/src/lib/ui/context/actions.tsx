@@ -404,11 +404,11 @@ export function gateActions(
 	return gated
 }
 
-function createAny(editor: Editor) {
+function canCreateShapes(editor: Editor) {
 	return editor.can('create-shapes')
 }
 
-function createOf(...types: TLShape['type'][]) {
+function canCreateShapesOfType(...types: TLShape['type'][]) {
 	return (editor: Editor) =>
 		types.every((type) => editor.can('create-shapes', { shapes: [{ type }] }))
 }
@@ -420,20 +420,20 @@ function getSelectionAndDescendants(editor: Editor) {
 	)
 }
 
-function createSelectionCopies(editor: Editor) {
+function canDuplicateSelection(editor: Editor) {
 	return editor.can('create-shapes', { shapes: getSelectionAndDescendants(editor) })
 }
 
-function updateSelection(editor: Editor) {
+function canUpdateSelection(editor: Editor) {
 	return editor.can('update-shapes', { shapes: editor.getSelectedShapes() })
 }
 
-function canUpdateSelection(minCount: number): (editor: Editor) => boolean {
-	return (editor) => canApplyToUnlockedSelection(editor, minCount) && updateSelection(editor)
+function canUpdateUnlockedSelection(minCount: number): (editor: Editor) => boolean {
+	return (editor) => canApplyToUnlockedSelection(editor, minCount) && canUpdateSelection(editor)
 }
 
 // Grouping, ungrouping and framing reparent the children
-function updateSelectionChildren(editor: Editor) {
+function canUpdateSelectionChildren(editor: Editor) {
 	const shapes = editor
 		.getSelectedShapeIds()
 		.flatMap((id) => editor.getSortedChildIdsForParent(id))
@@ -441,12 +441,12 @@ function updateSelectionChildren(editor: Editor) {
 	return editor.can('update-shapes', { shapes })
 }
 
-function deleteSelection(editor: Editor) {
+function canDeleteSelection(editor: Editor) {
 	return editor.can('delete-shapes', { shapes: getSelectionAndDescendants(editor) })
 }
 
 // Ungrouping and removing a frame delete only the container: its children move to its parent
-function deleteSelectedContainers(editor: Editor, isContainer: (shape: TLShape) => boolean) {
+function canDeleteSelectedContainers(editor: Editor, isContainer: (shape: TLShape) => boolean) {
 	return editor.can('delete-shapes', { shapes: editor.getSelectedShapes().filter(isContainer) })
 }
 
@@ -615,7 +615,7 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 			{
 				id: 'edit-link',
 				isEnabled: (editor) =>
-					editor.isIn('select') && hasLinkShapeSelected(editor) && updateSelection(editor),
+					editor.isIn('select') && hasLinkShapeSelected(editor) && canUpdateSelection(editor),
 				label: messages.actionEditLink.id,
 				icon: 'link',
 				readonlyOk: false,
@@ -628,7 +628,7 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 			},
 			{
 				id: 'insert-embed',
-				isEnabled: createOf('embed'),
+				isEnabled: canCreateShapesOfType('embed'),
 				label: messages.actionInsertEmbed.id,
 				kbd: 'cmd+i,ctrl+i',
 				readonlyOk: false,
@@ -653,7 +653,7 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 			},
 			{
 				id: 'insert-media',
-				isEnabled: createOf('image', 'video'),
+				isEnabled: canCreateShapesOfType('image', 'video'),
 				label: messages.actionInsertMedia.id,
 				kbd: 'cmd+u,ctrl+u',
 				readonlyOk: false,
@@ -814,7 +814,7 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 			{
 				id: 'toggle-auto-size',
 				isEnabled: (editor) =>
-					editor.isIn('select') && canToggleAutoSize(editor) && updateSelection(editor),
+					editor.isIn('select') && canToggleAutoSize(editor) && canUpdateSelection(editor),
 				label: messages.actionToggleAutoSize.id,
 				readonlyOk: false,
 				commandPalette: { group: 'selection' },
@@ -896,8 +896,8 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 				isEnabled: (editor) =>
 					editor.isIn('select') &&
 					isOnlyEmbedWithUrlSelected(editor) &&
-					deleteSelection(editor) &&
-					createOf('bookmark')(editor),
+					canDeleteSelection(editor) &&
+					canCreateShapesOfType('bookmark')(editor),
 				label: messages.actionConvertToBookmark.id,
 				readonlyOk: false,
 				commandPalette: { group: 'selection' },
@@ -938,8 +938,8 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 				isEnabled: (editor) =>
 					editor.isIn('select') &&
 					isOnlyEmbeddableBookmarkSelected(editor) &&
-					deleteSelection(editor) &&
-					createOf('embed')(editor),
+					canDeleteSelection(editor) &&
+					canCreateShapesOfType('embed')(editor),
 				label: messages.actionConvertToEmbed.id,
 				readonlyOk: false,
 				commandPalette: { group: 'selection' },
@@ -990,7 +990,7 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 			{
 				id: 'duplicate',
 				isEnabled: (editor) =>
-					canApplyToUnlockedSelection(editor, 1) && createSelectionCopies(editor),
+					canApplyToUnlockedSelection(editor, 1) && canDuplicateSelection(editor),
 				kbd: 'cmd+d,ctrl+d',
 				label: messages.actionDuplicate.id,
 				icon: 'duplicate',
@@ -1040,8 +1040,8 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 				isEnabled: (editor) =>
 					editor.isIn('select') &&
 					isUngroupAllowed(editor) &&
-					deleteSelectedContainers(editor, (s) => editor.isShapeOfType(s, 'group')) &&
-					updateSelectionChildren(editor),
+					canDeleteSelectedContainers(editor, (s) => editor.isShapeOfType(s, 'group')) &&
+					canUpdateSelectionChildren(editor),
 				label: messages.actionUngroup.id,
 				kbd: 'cmd+shift+g,ctrl+shift+g',
 				icon: 'ungroup',
@@ -1054,8 +1054,8 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 				isEnabled: (editor) =>
 					editor.isIn('select') &&
 					isGroupAllowed(editor) &&
-					createOf('group')(editor) &&
-					updateSelection(editor),
+					canCreateShapesOfType('group')(editor) &&
+					canUpdateSelection(editor),
 				label: messages.actionGroup.id,
 				icon: 'group',
 				readonlyOk: false,
@@ -1080,8 +1080,8 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 				isEnabled: (editor) =>
 					editor.isIn('select') &&
 					canFrameSelection(editor) &&
-					createOf('frame')(editor) &&
-					updateSelection(editor),
+					canCreateShapesOfType('frame')(editor) &&
+					canUpdateSelection(editor),
 				label: messages.actionFrameSelection.id,
 				readonlyOk: false,
 				commandPalette: { group: 'selection' },
@@ -1092,8 +1092,8 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 				isEnabled: (editor) =>
 					editor.isIn('select') &&
 					areAllSelectedFrameLike(editor) &&
-					deleteSelectedContainers(editor, (s) => editor.isShapeFrameLike(s)) &&
-					updateSelectionChildren(editor),
+					canDeleteSelectedContainers(editor, (s) => editor.isShapeFrameLike(s)) &&
+					canUpdateSelectionChildren(editor),
 				label: messages.actionRemoveFrame.id,
 				kbd: 'cmd+alt+shift+g,ctrl+alt+shift+g',
 				readonlyOk: false,
@@ -1117,8 +1117,8 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 				isEnabled: (editor) =>
 					editor.isIn('select') &&
 					canFitFrameToContent(editor) &&
-					updateSelection(editor) &&
-					updateSelectionChildren(editor),
+					canUpdateSelection(editor) &&
+					canUpdateSelectionChildren(editor),
 				label: messages.actionFitFrameToContent.id,
 				readonlyOk: false,
 				commandPalette: { group: 'selection' },
@@ -1133,7 +1133,7 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 			},
 			{
 				id: 'align-left',
-				isEnabled: canUpdateSelection(2),
+				isEnabled: canUpdateUnlockedSelection(2),
 				label: messages.actionAlignLeft.id,
 				kbd: 'alt+A',
 				icon: 'align-left',
@@ -1146,7 +1146,7 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 			},
 			{
 				id: 'align-center-horizontal',
-				isEnabled: canUpdateSelection(2),
+				isEnabled: canUpdateUnlockedSelection(2),
 				label: {
 					default: messages.actionAlignCenterHorizontal.id,
 					['context-menu']: messages.actionAlignCenterHorizontalShort.id,
@@ -1164,7 +1164,7 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 			},
 			{
 				id: 'align-right',
-				isEnabled: canUpdateSelection(2),
+				isEnabled: canUpdateUnlockedSelection(2),
 				label: messages.actionAlignRight.id,
 				kbd: 'alt+D',
 				icon: 'align-right',
@@ -1177,7 +1177,7 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 			},
 			{
 				id: 'align-center-vertical',
-				isEnabled: canUpdateSelection(2),
+				isEnabled: canUpdateUnlockedSelection(2),
 				label: {
 					default: messages.actionAlignCenterVertical.id,
 					['context-menu']: messages.actionAlignCenterVerticalShort.id,
@@ -1195,7 +1195,7 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 			},
 			{
 				id: 'align-top',
-				isEnabled: canUpdateSelection(2),
+				isEnabled: canUpdateUnlockedSelection(2),
 				label: messages.actionAlignTop.id,
 				icon: 'align-top',
 				kbd: 'alt+W',
@@ -1208,7 +1208,7 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 			},
 			{
 				id: 'align-bottom',
-				isEnabled: canUpdateSelection(2),
+				isEnabled: canUpdateUnlockedSelection(2),
 				label: messages.actionAlignBottom.id,
 				icon: 'align-bottom',
 				kbd: 'alt+S',
@@ -1221,7 +1221,7 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 			},
 			{
 				id: 'distribute-horizontal',
-				isEnabled: canUpdateSelection(3),
+				isEnabled: canUpdateUnlockedSelection(3),
 				label: {
 					default: messages.actionDistributeHorizontal.id,
 					['context-menu']: messages.actionDistributeHorizontalShort.id,
@@ -1239,7 +1239,7 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 			},
 			{
 				id: 'distribute-vertical',
-				isEnabled: canUpdateSelection(3),
+				isEnabled: canUpdateUnlockedSelection(3),
 				label: {
 					default: messages.actionDistributeVertical.id,
 					['context-menu']: messages.actionDistributeVerticalShort.id,
@@ -1257,7 +1257,7 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 			},
 			{
 				id: 'stretch-horizontal',
-				isEnabled: canUpdateSelection(2),
+				isEnabled: canUpdateUnlockedSelection(2),
 				label: {
 					default: messages.actionStretchHorizontal.id,
 					['context-menu']: messages.actionStretchHorizontalShort.id,
@@ -1274,7 +1274,7 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 			},
 			{
 				id: 'stretch-vertical',
-				isEnabled: canUpdateSelection(2),
+				isEnabled: canUpdateUnlockedSelection(2),
 				label: {
 					default: messages.actionStretchVertical.id,
 					['context-menu']: messages.actionStretchVerticalShort.id,
@@ -1289,7 +1289,7 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 			},
 			{
 				id: 'flip-horizontal',
-				isEnabled: (editor) => canFlipSelection(editor) && updateSelection(editor),
+				isEnabled: (editor) => canFlipSelection(editor) && canUpdateSelection(editor),
 				label: {
 					default: messages.actionFlipHorizontal.id,
 					['context-menu']: messages.actionFlipHorizontalShort.id,
@@ -1304,7 +1304,7 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 			},
 			{
 				id: 'flip-vertical',
-				isEnabled: (editor) => canFlipSelection(editor) && updateSelection(editor),
+				isEnabled: (editor) => canFlipSelection(editor) && canUpdateSelection(editor),
 				label: {
 					default: messages.actionFlipVertical.id,
 					['context-menu']: messages.actionFlipVerticalShort.id,
@@ -1319,7 +1319,7 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 			},
 			{
 				id: 'pack',
-				isEnabled: canUpdateSelection(2),
+				isEnabled: canUpdateUnlockedSelection(2),
 				label: messages.actionPack.id,
 				icon: 'pack',
 				readonlyOk: false,
@@ -1334,7 +1334,7 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 			{
 				id: 'stack-vertical',
 				isEnabled: (editor) =>
-					editor.isIn('select') && hasThreeStackableShapes(editor) && updateSelection(editor),
+					editor.isIn('select') && hasThreeStackableShapes(editor) && canUpdateSelection(editor),
 				label: {
 					default: messages.actionStackVertical.id,
 					['context-menu']: messages.actionStackVerticalShort.id,
@@ -1352,7 +1352,7 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 			{
 				id: 'stack-horizontal',
 				isEnabled: (editor) =>
-					editor.isIn('select') && hasThreeStackableShapes(editor) && updateSelection(editor),
+					editor.isIn('select') && hasThreeStackableShapes(editor) && canUpdateSelection(editor),
 				label: {
 					default: messages.actionStackHorizontal.id,
 					['context-menu']: messages.actionStackHorizontalShort.id,
@@ -1369,7 +1369,7 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 			},
 			{
 				id: 'bring-to-front',
-				isEnabled: canUpdateSelection(1),
+				isEnabled: canUpdateUnlockedSelection(1),
 				label: messages.actionBringToFront.id,
 				kbd: ']',
 				icon: 'bring-to-front',
@@ -1383,7 +1383,7 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 			},
 			{
 				id: 'bring-forward',
-				isEnabled: canUpdateSelection(1),
+				isEnabled: canUpdateUnlockedSelection(1),
 				label: messages.actionBringForward.id,
 				icon: 'bring-forward',
 				kbd: 'alt+]',
@@ -1397,7 +1397,7 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 			},
 			{
 				id: 'send-backward',
-				isEnabled: canUpdateSelection(1),
+				isEnabled: canUpdateUnlockedSelection(1),
 				label: messages.actionSendBackward.id,
 				icon: 'send-backward',
 				kbd: 'alt+[',
@@ -1411,7 +1411,7 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 			},
 			{
 				id: 'send-to-back',
-				isEnabled: canUpdateSelection(1),
+				isEnabled: canUpdateUnlockedSelection(1),
 				label: messages.actionSendToBack.id,
 				icon: 'send-to-back',
 				kbd: '[',
@@ -1425,7 +1425,7 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 			},
 			{
 				id: 'cut',
-				isEnabled: (editor) => canApplyToUnlockedSelection(editor, 1) && deleteSelection(editor),
+				isEnabled: (editor) => canApplyToUnlockedSelection(editor, 1) && canDeleteSelection(editor),
 				label: messages.actionCut.id,
 				kbd: 'cmd+x,ctrl+x',
 				readonlyOk: false,
@@ -1447,7 +1447,7 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 			},
 			{
 				id: 'paste',
-				isEnabled: createAny,
+				isEnabled: canCreateShapes,
 				isAvailable: canReadClipboard,
 				label: messages.actionPaste.id,
 				kbd: 'cmd+v,ctrl+v',
@@ -1469,7 +1469,7 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 			{
 				// Cmd+Option+V: paste at cursor (or center if paste-at-cursor pref is on)
 				id: 'paste-at-cursor',
-				isEnabled: createAny,
+				isEnabled: canCreateShapes,
 				label: messages.actionPaste.id,
 				kbd: '$?v',
 				readonlyOk: false,
@@ -1486,7 +1486,7 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 			{
 				// Cmd+Shift+Option+V: paste plain text at cursor (or center if pref is on)
 				id: 'paste-plain-text-at-cursor',
-				isEnabled: createAny,
+				isEnabled: canCreateShapes,
 				label: messages.actionPaste.id,
 				kbd: '$!?v',
 				readonlyOk: false,
@@ -1542,7 +1542,7 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 			},
 			{
 				id: 'delete',
-				isEnabled: (editor) => canApplyToUnlockedSelection(editor, 1) && deleteSelection(editor),
+				isEnabled: (editor) => canApplyToUnlockedSelection(editor, 1) && canDeleteSelection(editor),
 				label: messages.actionDelete.id,
 				kbd: '⌫,del',
 				icon: 'trash',
@@ -1556,7 +1556,7 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 			},
 			{
 				id: 'rotate-cw',
-				isEnabled: canUpdateSelection(1),
+				isEnabled: canUpdateUnlockedSelection(1),
 				label: messages.actionRotateCw.id,
 				icon: 'rotate-cw',
 				kbd: 'shift+.,shift+alt+.',
@@ -1575,7 +1575,7 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 			},
 			{
 				id: 'rotate-ccw',
-				isEnabled: canUpdateSelection(1),
+				isEnabled: canUpdateUnlockedSelection(1),
 				label: messages.actionRotateCcw.id,
 				icon: 'rotate-ccw',
 				// omg double comma
@@ -2061,7 +2061,7 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 			},
 			{
 				id: 'toggle-lock',
-				isEnabled: (editor) => canApplySelection(editor) && updateSelection(editor),
+				isEnabled: (editor) => canApplySelection(editor) && canUpdateSelection(editor),
 				label: messages.actionToggleLock.id,
 				kbd: 'shift+l',
 				readonlyOk: false,
@@ -2078,7 +2078,7 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 					hasUnlockedSelection(editor, 1) &&
 					editor.getPages().length < editor.options.maxPages &&
 					editor.can('create-pages') &&
-					updateSelection(editor),
+					canUpdateSelection(editor),
 				label: messages.contextPagesNewPage.id,
 				readonlyOk: false,
 				commandPalette: false,
@@ -2098,7 +2098,7 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 			},
 			{
 				id: 'select-white-color',
-				isEnabled: updateSelection,
+				isEnabled: canUpdateSelection,
 				label: messages.colorStyleWhite.id,
 				kbd: 'alt+t',
 				readonlyOk: false,
@@ -2109,7 +2109,7 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 			},
 			{
 				id: 'select-fill-fill',
-				isEnabled: updateSelection,
+				isEnabled: canUpdateSelection,
 				label: messages.fillStyleFill.id,
 				kbd: 'alt+f',
 				readonlyOk: false,
@@ -2120,7 +2120,7 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 			},
 			{
 				id: 'select-fill-lined-fill',
-				isEnabled: updateSelection,
+				isEnabled: canUpdateSelection,
 				label: messages.fillStyleLinedFill.id,
 				kbd: 'alt+shift+f',
 				readonlyOk: false,
@@ -2132,7 +2132,9 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 			{
 				id: 'flatten-to-image',
 				isEnabled: (editor) =>
-					canFlatten(editor) && createOf('image')(editor) && deleteSelection(editor),
+					canFlatten(editor) &&
+					canCreateShapesOfType('image')(editor) &&
+					canDeleteSelection(editor),
 				label: messages.actionFlattenToImage.id,
 				kbd: 'shift+f',
 				readonlyOk: false,
@@ -2218,7 +2220,7 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 			},
 			{
 				id: 'adjust-shape-styles',
-				isEnabled: (editor) => canApplySelection(editor) && updateSelection(editor),
+				isEnabled: (editor) => canApplySelection(editor) && canUpdateSelection(editor),
 				label: messages.a11yAdjustShapeStyles.id,
 				kbd: 'cmd+Enter,ctrl+Enter',
 				isRequiredA11yAction: true,
@@ -2277,7 +2279,7 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 			},
 			{
 				id: 'enlarge-shapes',
-				isEnabled: canUpdateSelection(1),
+				isEnabled: canUpdateUnlockedSelection(1),
 				label: messages.a11yEnlargeShape.id,
 				kbd: 'cmd+alt+shift+=,ctrl+alt+shift+=',
 				readonlyOk: false,
@@ -2289,7 +2291,7 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 			},
 			{
 				id: 'shrink-shapes',
-				isEnabled: canUpdateSelection(1),
+				isEnabled: canUpdateUnlockedSelection(1),
 				label: messages.a11yShrinkShape.id,
 				kbd: 'cmd+alt+shift+-,ctrl+alt+shift+-',
 				readonlyOk: false,
@@ -2326,7 +2328,7 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 			},
 			{
 				id: 'crop-image',
-				isEnabled: updateSelection,
+				isEnabled: canUpdateSelection,
 				label: messages.toolImageCrop.id,
 				isAvailable: (editor) => {
 					if (!editor.isIn('select')) return false
@@ -2342,7 +2344,7 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 			},
 			{
 				id: 'image-replace',
-				isEnabled: updateSelection,
+				isEnabled: canUpdateSelection,
 				label: messages.toolReplaceMedia.id,
 				icon: 'arrow-cycle',
 				readonlyOk: false,
@@ -2354,7 +2356,7 @@ export function ActionsProvider({ overrides, children }: ActionsProviderProps) {
 			},
 			{
 				id: 'video-replace',
-				isEnabled: updateSelection,
+				isEnabled: canUpdateSelection,
 				label: messages.toolReplaceMedia.id,
 				icon: 'arrow-cycle',
 				readonlyOk: false,
