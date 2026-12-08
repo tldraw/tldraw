@@ -249,6 +249,8 @@ Readonly mode works like `isAvailable`: every tool that isn't `readonlyOk` is hi
 
 The toolbar, menus, the keyboard shortcuts dialog and the command palette all respect both predicates, and so does the tool's keyboard shortcut. Calling `onSelect` or `onDragStart` on a tool from [useTools](?) also does nothing while the tool is hidden or disabled, so custom UI built on `useTools()` doesn't need to check again. The `tools` map passed to `overrides` isn't gated yet, so calling a built-in's `onSelect` on it from inside a custom tool skips the readonly check, `isAvailable` and `isEnabled`.
 
+> An unavailable tool is hidden everywhere, including the keyboard shortcuts dialog. Unavailable actions stay listed there, because an action's availability usually depends on context, such as clipboard access or debug mode.
+
 If the user is in a tool when it becomes hidden or disabled, for example when readonly mode turns on, the editor switches to the select tool. This applies when the item's `id` is the id of the tool it selects, and to the geo items, which share the `geo` tool. Code can still select such a tool on purpose: `editor.setCurrentTool('draw')` works while the draw item is disabled.
 
 This example disables the draw tool for viewers and hides the laser pointer from everyone but presenters. Spread the original item so it keeps its `onSelect`, `onDragStart` and `kbd`:
