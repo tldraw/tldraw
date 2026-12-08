@@ -1,4 +1,5 @@
 import {
+	PageSelector,
 	TabRenderReadRequest,
 	TabRenderRequest,
 	TabRenderScreenshotRequest,
@@ -23,6 +24,7 @@ import {
 	parseClusterScreenshotInput,
 	encodePageInfoCursor,
 	parsePageInfoInput,
+	getSnapshotOutline,
 	readSnapshotPage,
 } from './boardTools'
 import { createBoardForUser } from './createBoard'
@@ -156,6 +158,7 @@ function makeEnv({
 		ROOMS: makeFakeRoomsBucket(),
 		TLDR_DOC: makeFakeFileDurableObjectNamespace(tab, {
 			getMcpBoardUsers: async () => ({ status: 'ok', users: boardUsers, anonymousViewers: 0 }),
+			readMcpBoardOutline: readOutlineInRoom,
 		}),
 		...overrides,
 	})
@@ -192,6 +195,13 @@ function openTab(shapes: Record<string, ThumbnailShapeMeasurement> = {}): FakeTa
 				}
 		}
 	})
+}
+
+// What the room's storage holds is the same snapshot mock the tab reads.
+async function readOutlineInRoom({ page }: { page: PageSelector | null }) {
+	const snapshot = await getSharedFileRoomSnapshot({} as Environment, 'abc', { access: 'render' })
+	if (!snapshot) return { ok: false, reason: 'board_empty' }
+	return { ok: true, outline: getSnapshotOutline(snapshot, page) }
 }
 
 // What the tab would read, worked out from the board the test mocked: the same snapshot mock the
@@ -463,6 +473,10 @@ describe('MCP server', () => {
 			'create_board',
 			'rename_board',
 			'get_board_info',
+			'create_page',
+			'rename_page',
+			'delete_page',
+			'move_page',
 			'get_page_info',
 			'get_cluster_info',
 			'get_cluster_screenshot',
@@ -1366,6 +1380,104 @@ describe('image tools', () => {
 	})
 })
 
+describe('page tools', () => {
+	function pageEnv(writeMcpPageEdit: (...args: any[]) => Promise<unknown>) {
+		return makeEnv({
+			TLDR_DOC: makeFakeFileDurableObjectNamespace(openTab(), { writeMcpPageEdit }),
+		})
+	}
+	const written = {
+		ok: true,
+		page: { id: 'page:new', name: 'Ideas' },
+		pages: [
+			{ index: 0, id: 'page:a', name: 'Page 1' },
+			{ index: 1, id: 'page:new', name: 'Ideas' },
+		],
+	}
+
+	it('passes each tool’s edit to the board and returns the pages afterwards', async () => {
+		const cases: Array<[string, Record<string, unknown>, unknown]> = [
+			['create_page', { name: 'Ideas' }, { kind: 'create', name: 'Ideas', position: null }],
+			['create_page', { position: 0 }, { kind: 'create', name: null, position: 0 }],
+			[
+				'rename_page',
+				{ page: 'page:a', name: ' Intro ' },
+				{ kind: 'rename', page: { kind: 'id', id: 'page:a' }, name: 'Intro' },
+			],
+			['delete_page', { page: 1 }, { kind: 'delete', page: { kind: 'ordinal', ordinal: 1 } }],
+			[
+				'move_page',
+				{ page: 'page:a', position: 1 },
+				{ kind: 'move', page: { kind: 'id', id: 'page:a' }, position: 1 },
+			],
+		]
+		for (const [tool, args, edit] of cases) {
+			const write = vi.fn(async () => written)
+			const result = await callTool(
+				tool,
+				{ boardId: 'board_abc', ...args },
+				pageEnv(write),
+				'user_abc'
+			)
+			expect(write).toHaveBeenCalledWith({ fileId: 'board_abc', userId: 'user_abc', edit })
+			expect(JSON.parse(result.content[0].text)).toEqual({
+				page: written.page,
+				pages: written.pages,
+			})
+		}
+	})
+
+	it('refuses an edit with no page before reaching the board', async () => {
+		const write = vi.fn(async () => written)
+		for (const [tool, args] of [
+			['delete_page', {}],
+			['rename_page', { name: 'X' }],
+			['move_page', { position: 0 }],
+		] as const) {
+			const result = await callTool(tool, { boardId: 'b', ...args }, pageEnv(write))
+			expect(result.isError).toBe(true)
+			expect(result.content[0].text).toContain('page is required')
+		}
+		const blank = await callTool(
+			'rename_page',
+			{ boardId: 'b', page: 0, name: '  ' },
+			pageEnv(write)
+		)
+		expect(blank.content[0].text).toContain('name must be a non-empty string')
+		const negative = await callTool(
+			'move_page',
+			{ boardId: 'b', page: 0, position: -1 },
+			pageEnv(write)
+		)
+		expect(negative.content[0].text).toContain('position must be a non-negative integer')
+		expect(write).not.toHaveBeenCalled()
+	})
+
+	it('tells the model why the board refused the edit', async () => {
+		const refusals: Array<[unknown, string]> = [
+			[{ ok: false, reason: 'last_page' }, 'must keep at least one page'],
+			[{ ok: false, reason: 'pages_forbidden' }, 'view-only link'],
+			[
+				{ ok: false, reason: 'page_not_found', page: { kind: 'id', id: 'page:x' }, pageCount: 2 },
+				'No page with id "page:x"',
+			],
+			[
+				{ ok: false, reason: 'position_out_of_range', maxPosition: 1 },
+				'highest position this can take is 1',
+			],
+		]
+		for (const [refusal, message] of refusals) {
+			const result = await callTool(
+				'delete_page',
+				{ boardId: 'b', page: 0 },
+				pageEnv(async () => refusal)
+			)
+			expect(result.isError).toBe(true)
+			expect(result.content[0].text).toContain(message)
+		}
+	})
+})
+
 describe('send_feedback', () => {
 	const WEBHOOK = 'https://discord.example/api/webhooks/1/token'
 
@@ -1697,24 +1809,23 @@ describe('get_board_info', () => {
 		expect(info.pages.length).toBeGreaterThan(0)
 	})
 
-	// Every tool call already dials Postgres twice — once for the access check, once to resolve the
-	// board. The snapshot read must not make it three: getSharedFileRoomSnapshot falls back to its own
-	// getSharedFileInfo when no row is handed to it, so the resolved row is passed through instead.
-	// Asserted on the argument rather than a call count, because these tests mock the room-snapshot
-	// reader outright and its internal fallback never runs here.
-	it('hands the resolved file row to the snapshot read instead of re-fetching it', async () => {
-		const file = { id: 'f1', name: 'My Board', shared: true, isDeleted: false }
+	// The persisted snapshot is seconds behind the room, so an agent reading straight after a page
+	// edit would miss it.
+	it('reads a file board from its room, not the persisted snapshot', async () => {
 		grantReadAccess()
-		vi.mocked(getSharedFileInfo).mockResolvedValue(file)
-		vi.mocked(getSharedFileRoomSnapshot).mockResolvedValue(makeSnapshot(PAGES))
+		const readMcpBoardOutline = vi.fn(async ({ page }: { page: PageSelector | null }) => ({
+			ok: true,
+			outline: getSnapshotOutline(makeSnapshot(PAGES), page),
+		}))
+		const env = makeEnv({
+			TLDR_DOC: makeFakeFileDurableObjectNamespace(openTab(), { readMcpBoardOutline }),
+		})
 
-		await callTool('get_board_info', { boardId: 'f1' }, makeEnv({ ROOMS: makeFakeRoomsBucket() }))
+		const result = await callTool('get_board_info', { boardId: 'f1' }, env, 'user_2')
 
-		expect(getSharedFileRoomSnapshot).toHaveBeenCalledWith(
-			expect.anything(),
-			'f1',
-			expect.objectContaining({ file })
-		)
+		expect(JSON.parse(result.content[0].text).pageCount).toBe(3)
+		expect(readMcpBoardOutline).toHaveBeenCalledWith({ fileId: 'f1', userId: 'user_2', page: null })
+		expect(getSharedFileRoomSnapshot).not.toHaveBeenCalled()
 	})
 
 	// The snapshot's `document` name is a mirror the room writes only when the file row is updated, so
@@ -1804,14 +1915,9 @@ describe('get_board_info', () => {
 
 	it('errors for a shared file with no saved content', async () => {
 		grantReadAccess()
-		vi.mocked(getSharedFileInfo).mockResolvedValue({ id: 'e', shared: true, isDeleted: false })
+		vi.mocked(getSharedFileRoomSnapshot).mockResolvedValueOnce(undefined as never)
 
-		const result = await callTool(
-			'get_board_info',
-			{ boardId: 'e' },
-			makeEnv({ ROOMS: makeFakeRoomsBucket(null) }),
-			'user_9'
-		)
+		const result = await callTool('get_board_info', { boardId: 'e' }, makeEnv(), 'user_9')
 
 		expect(result.isError).toBe(true)
 		expect(result.content[0].text).toContain('no saved content')
@@ -1821,25 +1927,20 @@ describe('get_board_info', () => {
 		expect(getPublishedFileInfo).not.toHaveBeenCalled()
 	})
 
-	// A board un-shared between the resolve and the snapshot read trips the gate the reader
-	// re-checks. That is not told apart from any other read failure here — the race is a few
-	// milliseconds wide — so the caller gets the same bounded read-failure message, and Sentry gets
-	// the original.
-	it('reports a board that goes private mid-request as a read failure', async () => {
+	// The room checks access again itself, and a board un-shared in between is not told apart from one
+	// that never existed.
+	it('reports a board the room refuses as not found', async () => {
 		grantReadAccess()
-		vi.mocked(getSharedFileInfo).mockResolvedValue({ id: 'f', shared: true, isDeleted: false })
-		vi.mocked(getSharedFileRoomSnapshot).mockRejectedValueOnce(new Error('not shared'))
+		vi.mocked(getPublishedFileInfo).mockResolvedValue(null)
+		const env = makeEnv({
+			TLDR_DOC: makeFakeFileDurableObjectNamespace(openTab(), {
+				readMcpBoardOutline: async () => ({ ok: false, reason: 'not_found' }),
+			}),
+		})
 
-		const result = await callTool(
-			'get_board_info',
-			{ boardId: 'f' },
-			makeEnv({ ROOMS: makeFakeRoomsBucket() }),
-			'user_5'
-		)
+		const result = await callTool('get_board_info', { boardId: 'f' }, env, 'user_5')
 		expect(result.isError).toBe(true)
-		expect(result.content[0].text).toBe(
-			"Could not read board info: the board's saved content could not be read."
-		)
+		expect(result.content[0].text).toContain('No board was found with this id')
 	})
 })
 

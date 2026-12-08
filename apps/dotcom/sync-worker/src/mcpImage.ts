@@ -11,7 +11,7 @@ import {
 	isPage,
 	isShape,
 } from '@tldraw/tlschema'
-import { IndexKey, getIndexAbove, uniqueId } from '@tldraw/utils'
+import { IndexKey, getIndexAbove, sortByIndex, uniqueId } from '@tldraw/utils'
 import {
 	AddImageRefusal,
 	IMAGE_DEFAULT_MAX_WIDTH,
@@ -261,7 +261,7 @@ export function planMcpImage({
 	}
 
 	if (pages.length === 0) return { ok: false, reason: 'board_empty' }
-	pages.sort((a, b) => (a.index < b.index ? -1 : a.index > b.index ? 1 : 0))
+	pages.sort(sortByIndex)
 
 	if (existing && existing.type === 'image') {
 		const placed = existing as TLImageShape
