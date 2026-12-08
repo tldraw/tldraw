@@ -26,7 +26,7 @@ import {
 	transact,
 } from 'tldraw'
 import { moveHub, moveInRing, stackPairs } from './arrows'
-import { cameraSample, shapeOperations, shapeSample } from './editor'
+import { cameraSample, shapeOperations, shapeSample, snappingSample } from './editor'
 import { createBatch, measure, type Batch, type SingleSample } from './measure'
 
 type Benchmark = (cleanup: Array<() => void>) => Batch | SingleSample
@@ -418,6 +418,21 @@ register('editor', 'shape', [100, 1000, 10000], (size) => ({
 			return editor.getShapeIdsInsideBounds(box).size
 		})
 	}),
+}))
+
+register('editor', 'shape', [10, 50, 150], (size) => ({
+	'snapping along a row after a target moves': (cleanup) =>
+		snappingSample(createEditor(cleanup), size, 'row'),
+	'snapping along a row during a drag': (cleanup) =>
+		snappingSample(createEditor(cleanup), size, 'cached row'),
+}))
+register('editor', 'shape', [25, 256, 1024], (size) => ({
+	'snapping on a grid after a target moves': (cleanup) =>
+		snappingSample(createEditor(cleanup), size, 'grid'),
+}))
+register('editor', 'shape', [100, 1000, 3000], (size) => ({
+	'snapping on a diagonal after a target moves': (cleanup) =>
+		snappingSample(createEditor(cleanup), size, 'diagonal'),
 }))
 
 register('arrows', 'arrow', [10, 100, 500], (size) => ({

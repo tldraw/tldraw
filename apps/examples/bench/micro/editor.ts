@@ -1,4 +1,4 @@
-import { Box, b64Vecs, createShapeId, type Editor, type TLShapePartial } from 'tldraw'
+import { Box, Vec, b64Vecs, createShapeId, type Editor, type TLShapePartial } from 'tldraw'
 import type { SingleSample } from './measure'
 
 export const shapeOperations = [
@@ -158,6 +158,84 @@ export function cameraSample(editor: Editor, size: number, op: 'pan' | 'zoom'): 
 			const final = editor.getCulledShapes()
 			if (initial.size === final.size && [...final].every((id) => initial.has(id)))
 				throw Error('Visible shapes did not change')
+		},
+	}
+}
+
+export function snappingSample(
+	editor: Editor,
+	size: number,
+	layout: 'row' | 'cached row' | 'grid' | 'diagonal'
+): SingleSample {
+	const columns = layout === 'grid' ? Math.ceil(Math.sqrt(size)) : size
+	const targets = Array.from({ length: size }, (_, i) => ({
+		id: createShapeId('target' + i),
+		type: 'geo' as const,
+		x: 30 * (1 + (i % columns)),
+		y: 30 * (1 + (layout === 'diagonal' ? i : Math.floor(i / columns))),
+		props: { w: 10, h: 10 },
+	}))
+	// Keep every target visible at the same zoom and snap threshold across board sizes.
+	const extent = 30 * (columns + 1)
+	editor.updateViewportScreenBounds(new Box(0, 0, extent, extent))
+	editor.createShapes(targets)
+	editor.clearHistory()
+	if (editor.snaps.getSnappableShapes().size !== size) throw Error('Missing snap targets')
+
+	const bounds = new Box(0, 30, 10, 10)
+	const input = {
+		lockedAxis: null,
+		initialSelectionPageBounds: bounds,
+		initialSelectionSnapPoints: bounds.cornersAndCenter.map((p, i) => ({
+			id: String(i),
+			x: p.x,
+			y: p.y,
+		})),
+		dragDelta: new Vec(1, 0),
+	}
+	let nudge: Vec
+	let offset = 0
+	return {
+		operationsPerSample: 1,
+		setup() {
+			offset = 1 - offset
+			input.dragDelta.x = offset ? 1 : -1
+			if (layout !== 'cached row') {
+				// Invalidate the cached gaps without timing the edit itself.
+				editor.run(() => editor.updateShape({ id: targets[0].id, type: 'geo', y: 30 + offset }), {
+					history: 'ignore',
+				})
+			}
+		},
+		run() {
+			nudge = editor.snaps.shapeBounds.snapTranslateShapes(input).nudge
+		},
+		check() {
+			const indicators = editor.snaps.getIndicators()
+			if (layout === 'diagonal') {
+				if (
+					nudge.x !== 0 ||
+					nudge.y !== offset ||
+					!indicators.length ||
+					indicators.some((s) => s.type === 'gaps')
+				)
+					throw Error('Expected only point alignment with the first diagonal target')
+				return
+			}
+
+			const firstY = layout === 'cached row' ? 30 : 30 + offset
+			if (
+				nudge.x !== -input.dragDelta.x ||
+				nudge.y !== 0 ||
+				!indicators.some(
+					(s) =>
+						s.type === 'gaps' &&
+						s.direction === 'horizontal' &&
+						s.gaps.length === columns &&
+						s.gaps[0].endEdge[0].y === firstY
+				)
+			)
+				throw Error('Expected an equal-spacing guide across the first row')
 		},
 	}
 }
