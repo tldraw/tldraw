@@ -82,4 +82,37 @@ describe('tool availability', () => {
 		pressD()
 		expect(editor.getCurrentToolId()).toBe('select')
 	})
+	it('hides and disables a tool whose predicate throws, without breaking the UI', async () => {
+		const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+		const overrides: TLUiOverrides = {
+			tools(_editor, tools) {
+				tools.draw = {
+					...tools.draw,
+					isAvailable: () => {
+						throw new Error('isAvailable')
+					},
+				}
+				tools.eraser = {
+					...tools.eraser,
+					isEnabled: () => {
+						throw new Error('isEnabled')
+					},
+				}
+				return tools
+			},
+		}
+		const { editor } = await renderTldrawComponentWithEditor(
+			(onMount) => <Tldraw onMount={onMount} overrides={overrides} />,
+			{ waitForPatterns: false }
+		)
+		expect([
+			button('draw'),
+			(button('eraser') as HTMLButtonElement).disabled,
+			button('select'),
+		]).toEqual([null, true, expect.anything()])
+		pressD()
+		expect(editor.getCurrentToolId()).toBe('select')
+		expect(error).toHaveBeenCalled()
+		error.mockRestore()
+	})
 })
