@@ -193,7 +193,7 @@ const TOASTS: ReadonlyArray<{ title: string; sev: Sev; keepOpen?: boolean; sourc
 	{ title: 'Already a member', sev: 'default', source: 'WorkspaceInviteHandler:155' },
 	{ title: 'Feedback submitted', sev: 'success', source: 'SubmitFeedbackDialog:107' },
 	{ title: 'Debug mode', sev: 'default', keepOpen: true, source: 'SneakyDebugModeToast:26' },
-	{ title: 'Import failed', sev: 'error', keepOpen: true, source: 'local.tsx:54' },
+	{ title: 'Import failed', sev: 'error', keepOpen: true, source: 'local.tsx:99' },
 ]
 
 const PAGE_CSS = `

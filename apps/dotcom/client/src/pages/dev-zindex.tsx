@@ -229,7 +229,7 @@ const OFFENDERS: ReadonlyArray<readonly [string, string, string, boolean]> = [
 	],
 	['TlaSidebar/sidebar.module.css:8,173', '100', 'canvas-background / selection-fg', true],
 	['TlaSidebar/sidebar.module.css:32', '99', '(just below 100)', false],
-	['sidebar.module.css:552', 'var(--tl-layer-menus)', '✓ uses the token', false],
+	['sidebar.module.css:547', 'var(--tl-layer-menus)', '✓ uses the token', false],
 	['tla-menu/menu.module.css:134', 'var(--tl-layer-canvas-overlays)', '✓ uses the token', false],
 	['dialogs.module.css:166', 'var(--tl-layer-toasts)', '✓ uses the token', false],
 	[

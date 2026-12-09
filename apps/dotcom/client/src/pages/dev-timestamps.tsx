@@ -137,7 +137,7 @@ export function Component() {
 								label="toLocaleTimeString"
 								code={`new Date(t).toLocaleTimeString()`}
 								meta="browser default locale · time only"
-								source="admin/UsersSection.tsx:282"
+								source="admin/UsersSection.tsx:385"
 							>
 								<span className="ts">{browserTime}</span>
 							</Specimen>
@@ -145,7 +145,7 @@ export function Component() {
 								label="commenting formatRelativeTime"
 								code={`formatRelativeTime(iso)`}
 								meta="Intl.RelativeTimeFormat narrow · called without a locale, so always English"
-								source="commenting format-time.ts:30 · TlaSidebarNotificationsPanel.tsx:328"
+								source="commenting format-time.ts:30 · TlaSidebarNotificationsPanel.tsx:223"
 							>
 								<span className="ts">{formatRelativeTime(REF.toISOString())}</span>
 							</Specimen>
@@ -153,7 +153,7 @@ export function Component() {
 								label="commenting formatFullDateTime"
 								code={`formatFullDateTime(iso, locale)`}
 								meta="dateStyle full + timeStyle short · app locale"
-								source="commenting format-time.ts:59 · TlaSidebarNotificationsPanel.tsx:327"
+								source="commenting format-time.ts:59 · TlaSidebarNotificationsPanel.tsx:222"
 							>
 								<span className="ts">
 									<CommentingFullDate />

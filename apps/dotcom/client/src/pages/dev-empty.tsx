@@ -86,7 +86,7 @@ export function Component() {
 								label="page has no threads"
 								code={`<CommentsList items={[]} empty="No comments on this page yet." />`}
 								meta=".tlui-cmt-list__empty · 12px · text-3"
-								source="comments-sidebar.tsx:23 · comments-list.tsx:93"
+								source="comments-sidebar.tsx:27 · comments-list.tsx:95"
 							>
 								<div className="listStage">
 									<CommentsList
@@ -100,7 +100,7 @@ export function Component() {
 								label="filters hide every thread"
 								code={`<CommentsList items={[]} empty="No comments match your filters." />`}
 								meta="chosen when the page has threads but the filters hide them all"
-								source="comments-sidebar.tsx:24 · comments-sidebar.tsx:176"
+								source="comments-sidebar.tsx:28 · comments-sidebar.tsx:191"
 							>
 								<div className="listStage">
 									<CommentsList
@@ -114,7 +114,7 @@ export function Component() {
 								label="notifications, all read"
 								code={`<CommentsList items={[]} empty="You’re all caught up." />`}
 								meta="dotcom panel, commenting package shell"
-								source="TlaSidebarNotificationsPanel.tsx:51 · TlaSidebarNotificationsPanel.tsx:300"
+								source="TlaSidebarNotificationsPanel.tsx:42 · TlaSidebarNotificationsPanel.tsx:200"
 							>
 								<div className="listStage">
 									<CommentsList items={[]} header="Notifications" empty="You’re all caught up." />
@@ -136,7 +136,7 @@ export function Component() {
 								label="EmptyState"
 								code={`<EmptyState message="No comments on this page yet." />`}
 								meta=".tlui-cmt-empty · fixed 240px wide · 💬 at 28px"
-								source="commenting/src/ui/empty-state.tsx:7 · comments.css:490 · commenting.mdx:642"
+								source="commenting/src/ui/empty-state.tsx:7 · comments.css:513 · commenting.mdx:642"
 							>
 								<EmptyState message="No comments on this page yet." />
 							</Specimen>
@@ -153,7 +153,7 @@ export function Component() {
 								label="sidebar search, no matches"
 								code={`<div className={styles.sidebarSearchEmpty}>`}
 								meta="text-3 · padding space-3 · inherits font size"
-								source="sidebar.module.css:779 · inline in TlaSidebarRecentFiles.tsx:110"
+								source="sidebar.module.css:774 · inline in TlaSidebarRecentFiles.tsx:110"
 							>
 								<div className="sidebarStage">
 									<div className={sidebarStyles.sidebarSearchEmpty}>No files found</div>
