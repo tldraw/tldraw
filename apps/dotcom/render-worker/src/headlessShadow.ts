@@ -62,6 +62,11 @@ export type HeadlessCompareResult =
 			headless: [number, number]
 			reference: [number, number] | null
 			/**
+			 * Browser Run's picture is one colour where headless's isn't: Browser Run drew nothing, so the
+			 * diff measures its failure. Absent from a headless worker older than it.
+			 */
+			blankReference?: boolean
+			/**
 			 * What headless's picture lacks: images it couldn't fetch or read, videos (drawn as grey boxes)
 			 * and characters none of its fonts have. Null without a reference; absent from a headless worker
 			 * older than it.
@@ -142,8 +147,16 @@ function outcomeOf(browserOk: boolean, headless: string) {
 	return 'both_failed'
 }
 
-/** Why a render both sides drew has a diff or not; a size mismatch is likely a framing bug. */
-function diffReasonOf({ diff, reference }: Extract<HeadlessCompareResult, { ok: true }>) {
+/**
+ * Why a render both sides drew has a diff or not, and whether it counts: a size mismatch is likely a
+ * framing bug, and a blank reference is Browser Run having drawn nothing.
+ */
+function diffReasonOf({
+	diff,
+	reference,
+	blankReference,
+}: Extract<HeadlessCompareResult, { ok: true }>) {
+	if (diff && blankReference) return 'reference_blank'
 	if (diff) return 'compared'
 	return reference ? 'size_mismatch' : 'unreadable'
 }

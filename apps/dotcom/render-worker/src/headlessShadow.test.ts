@@ -74,6 +74,20 @@ describe('compareScreenshotInShadow', () => {
 		])
 	})
 
+	it('tells a blank Browser Run picture from a compared one, keeping its diff', async () => {
+		const { env, rows } = setup(async () => ({
+			ok: true,
+			diff: { fair: 0.16, strict: 0.2 },
+			headless: [1200, 630],
+			reference: [1200, 630],
+			blankReference: true,
+			leftOut: { images: 0, videos: 0, characters: 0 },
+		}))
+		await compareScreenshotInShadow(env, { payload, content }, { ok: true, png, browserMs: 750 })
+		expect(rows()[0].blobs[7]).toBe('diff:reference_blank')
+		expect(rows()[0].doubles.slice(0, 2)).toEqual([0.16, 0.2])
+	})
+
 	it('records where the difference is, and one row per kind of shape it is on', async () => {
 		const { env, rows } = setup(async () => ({
 			ok: true,
