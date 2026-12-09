@@ -1,15 +1,16 @@
 /* eslint-disable tldraw/jsx-no-literals */
 import { CommentComposer } from '@tldraw/commenting'
+import { LibrariesSearch, RenameInput } from '@tldraw/libraries'
 import { ReactNode } from 'react'
 import { Helmet } from 'react-helmet-async'
-import { TldrawUiInput } from 'tldraw'
+import { TldrawUiIcon, TldrawUiInput } from 'tldraw'
 import 'tldraw/tldraw.css'
 import { TlaMenuSwitch } from '../tla/components/tla-menu/tla-menu'
 import '../tla/styles/tla.css'
-import { GRACE } from './dev-comment-fixtures'
+import { GRACE, noop } from './dev-comment-fixtures'
 import { AdminScope, Specimen, SPECIMEN_CSS } from './dev-components-kit'
 import { DevComponentsNav } from './dev-components-nav'
-import { IsolationProviders } from './dev-editor-harness'
+import { IsolationProviders, MinimalEditorHarness } from './dev-editor-harness'
 import adminStyles from './admin/admin.module.css'
 
 /**
@@ -154,9 +155,60 @@ export function Component() {
 				</Section>
 
 				<Section
-					title="Package inputs"
-					note="The comment packages bring a rich-text field of their own: a tiptap editor with @-mentions, neither TldrawUiInput nor a raw input."
+					title="SDK and package inputs"
+					note="The libraries package builds on TldrawUiInput. The SDK's own command palette drops to a raw input, because TldrawUiInput forwards only aria-label and a combobox needs role, aria-expanded, aria-controls and aria-activedescendant. The comment packages bring a tiptap editor."
 				>
+					<Specimen
+						label="RenameInput"
+						code={`<RenameInput defaultValue onComplete onCancel />`}
+						meta="libraries · TldrawUiInput · 40px · Enter commits, Escape cancels, blur commits"
+						source="@tldraw/libraries ui/rename-input.tsx"
+					>
+						<IsolationProviders>
+							<div className="composerStage">
+								<RenameInput defaultValue="Wireframing" onComplete={noop} onCancel={noop} />
+							</div>
+						</IsolationProviders>
+					</Specimen>
+					<Specimen
+						label="LibrariesSearch"
+						code={`<LibrariesSearch label placeholder onClose />`}
+						meta="libraries · TldrawUiInput · 32px in the panel header · query held in editor state"
+						source="@tldraw/libraries canvas/libraries-search.tsx"
+					>
+						<IsolationProviders>
+							<MinimalEditorHarness height={56} bare>
+								<div className="tlui-libraries-panel__header searchStage">
+									<LibrariesSearch label="Search" placeholder="Search libraries" onClose={noop} />
+								</div>
+							</MinimalEditorHarness>
+						</IsolationProviders>
+					</Specimen>
+					<Specimen
+						label="command palette input"
+						code={`<input className="tlui-input tlui-command-palette__input" role="combobox" aria-activedescendant>`}
+						meta="SDK · raw input wearing TldrawUiInput's class · 40px row · combobox ARIA · raw onKeyDown"
+						source="tldraw CommandPalette/CommandPaletteShell.tsx:447"
+						mock
+					>
+						<IsolationProviders>
+							<div className="tlui-command-palette paletteInputStage">
+								<div className="tlui-command-palette__search">
+									<TldrawUiIcon aria-hidden="true" label="" icon="search" small />
+									<input
+										className="tlui-input tlui-command-palette__input"
+										role="combobox"
+										aria-expanded
+										aria-controls="dev-palette-list"
+										aria-autocomplete="list"
+										placeholder="Search…"
+										autoComplete="off"
+										spellCheck={false}
+									/>
+								</div>
+							</div>
+						</IsolationProviders>
+					</Specimen>
 					<Specimen
 						label="CommentComposer"
 						code={`<CommentComposer author placeholder />`}
@@ -369,12 +421,20 @@ const MATRIX: ReadonlyArray<readonly [string, string, string]> = [
 	['verification code', 'inputMode=numeric', '✗ no inputMode'],
 	['feedback', '<textarea> (multi-line)', '✗ single-line input only'],
 	['sharing toggle', 'type=checkbox · role=switch', '✗ not a text field'],
+	['library rename / search', 'editable text + Enter/Esc', '✓ TldrawUiInput'],
+	[
+		'command palette',
+		'combobox ARIA · aria-activedescendant · raw onKeyDown',
+		'✗ forwards only aria-label',
+	],
 	['comment composer', 'rich text · @-mentions · Enter sends', '— its own tiptap editor'],
 	['admin panel', 'its own design language (.searchInput)', '— separate system (internal)'],
 ]
 
 const PAGE_CSS = `
 .composerStage { width: 280px; text-align: left; }
+.searchStage { width: 336px; }
+.paletteInputStage { position: relative; width: 300px; height: auto; max-height: none; text-align: left; }
 .page {
 	min-height: 100vh;
 	background: var(--tl-color-background);
