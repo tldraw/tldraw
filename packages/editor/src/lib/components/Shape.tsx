@@ -128,12 +128,14 @@ export const Shape = memo(function Shape({
 		const container = containerRef.current
 		if (!container) return
 
-		register(id, container, bgContainerRef.current)
+		// Check initial culling state and register with the context
+		const isCulled = editor.getCulledShapes().has(id)
+		register(id, container, bgContainerRef.current, isCulled)
 
 		return () => {
 			unregister(id)
 		}
-	}, [id, register, unregister])
+	}, [editor, id, register, unregister])
 	const annotateError = useCallback(
 		(error: any) => editor.annotateError(error, { origin: 'shape', willCrashApp: false }),
 		[editor]

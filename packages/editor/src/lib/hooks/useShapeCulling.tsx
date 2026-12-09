@@ -1,13 +1,6 @@
-import { computed, isUninitialized } from '@tldraw/state'
-import { useComputed, useQuickReactor } from '@tldraw/state-react'
 import { TLShapeId } from '@tldraw/tlschema'
 import { createContext, useCallback, useContext, useMemo, useRef } from 'react'
-import { tlenv } from '../globals/environment'
-import { Box } from '../primitives/Box'
 import { setStyleProperty } from '../utils/dom'
-import { useEditor } from './useEditor'
-
-const OVERSCAN_PX = 100
 
 interface ShapeContainerEntry {
 	container: HTMLDivElement
@@ -16,8 +9,14 @@ interface ShapeContainerEntry {
 }
 
 interface ShapeCullingContextValue {
-	register(id: TLShapeId, container: HTMLDivElement, bgContainer: HTMLDivElement | null): void
+	register(
+		id: TLShapeId,
+		container: HTMLDivElement,
+		bgContainer: HTMLDivElement | null,
+		isCulled: boolean
+	): void
 	unregister(id: TLShapeId): void
+	updateCulling(culledShapes: Set<TLShapeId>): void
 }
 
 const ShapeCullingContext = createContext<ShapeCullingContextValue | null>(null)
@@ -25,7 +24,6 @@ const ShapeCullingContext = createContext<ShapeCullingContextValue | null>(null)
 /** @internal */
 export interface ShapeCullingProviderProps {
 	children: React.ReactNode
-	canvasRef: { readonly current: HTMLDivElement | null }
 }
 
 /**
@@ -35,48 +33,16 @@ export interface ShapeCullingProviderProps {
  *
  * @internal
  */
-export function ShapeCullingProvider({ children, canvasRef }: ShapeCullingProviderProps) {
-	const editor = useEditor()
+export function ShapeCullingProvider({ children }: ShapeCullingProviderProps) {
 	const containersRef = useRef(new Map<TLShapeId, ShapeContainerEntry>())
 
-	// Toggling display at every viewport edge crossing forces Chromium to rebuild layers.
-	// Keep the DOM stable between crossings of a larger boundary, without changing hit testing.
-	const bufferedIds = useMemo(() => {
-		const buffer = computed<Box | null>('canvas buffer', (prev) => {
-			if (editor.getCameraState() === 'idle') return null
-			const viewport = editor.getViewportPageBounds()
-			const margin = OVERSCAN_PX / editor.getZoomLevel()
-			if (
-				!isUninitialized(prev) &&
-				prev &&
-				prev.contains(viewport) &&
-				// Rebuild when zooming in would retain too many offscreen shapes.
-				prev.w <= viewport.w + 4 * margin &&
-				prev.h <= viewport.h + 4 * margin
-			) {
-				return prev
-			}
-			return viewport.clone().expandBy(margin)
-		})
-		return computed('buffered shape ids', () => {
-			const bounds = buffer.get()
-			return bounds && editor.getShapeIdsInsideBounds(bounds)
-		})
-	}, [editor])
-
-	const shouldCull = useComputed(
-		'canvas culling',
-		() => {
-			const buffered = bufferedIds.get()
-			const culled = editor.getCulledShapes()
-			return (id: TLShapeId) => culled.has(id) && !buffered?.has(id)
-		},
-		[editor, bufferedIds]
-	)
-
 	const register = useCallback(
-		(id: TLShapeId, container: HTMLDivElement, bgContainer: HTMLDivElement | null) => {
-			const isCulled = shouldCull.get()(id)
+		(
+			id: TLShapeId,
+			container: HTMLDivElement,
+			bgContainer: HTMLDivElement | null,
+			isCulled: boolean
+		) => {
 			const display = isCulled ? 'none' : 'block'
 			setStyleProperty(container, 'display', display)
 			setStyleProperty(bgContainer, 'display', display)
@@ -87,37 +53,35 @@ export function ShapeCullingProvider({ children, canvasRef }: ShapeCullingProvid
 				isCulled,
 			})
 		},
-		[shouldCull]
+		[]
 	)
 
 	const unregister = useCallback((id: TLShapeId) => {
 		containersRef.current.delete(id)
 	}, [])
 
-	useQuickReactor(
-		'update shape culling',
-		() => {
-			const isCulled = shouldCull.get()
-			let changed = false
-			for (const [id, entry] of containersRef.current) {
-				const next = isCulled(id)
-				if (next === entry.isCulled) continue
-				const display = next ? 'none' : 'block'
+	const updateCulling = useCallback((culledShapes: Set<TLShapeId>) => {
+		let shouldBeCulled: boolean
+
+		for (const [id, entry] of containersRef.current) {
+			shouldBeCulled = culledShapes.has(id)
+			if (shouldBeCulled !== entry.isCulled) {
+				const display = shouldBeCulled ? 'none' : 'block'
 				setStyleProperty(entry.container, 'display', display)
 				setStyleProperty(entry.bgContainer, 'display', display)
-				entry.isCulled = next
-				changed = true
+				entry.isCulled = shouldBeCulled
 			}
+		}
+	}, [])
 
-			// Safari needs a reflow after changing which shapes are displayed.
-			if (changed && tlenv.isSafari && canvasRef.current) {
-				const _height = canvasRef.current.offsetHeight
-			}
-		},
-		[shouldCull, canvasRef]
+	const value = useMemo(
+		() => ({
+			register,
+			unregister,
+			updateCulling,
+		}),
+		[register, unregister, updateCulling]
 	)
-
-	const value = useMemo(() => ({ register, unregister }), [register, unregister])
 
 	return <ShapeCullingContext.Provider value={value}>{children}</ShapeCullingContext.Provider>
 }
