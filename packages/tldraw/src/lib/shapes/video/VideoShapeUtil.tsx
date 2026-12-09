@@ -127,9 +127,7 @@ export class VideoShapeUtil extends BaseBoxShapeUtil<TLVideoShape> {
 		const asset = this.editor.getAsset<TLAsset>(props.assetId)
 		if (!asset) return null
 
-		const src = await getSvgMedia(ctx, asset, props.w, async () => {
-			const assetUrl = await ctx.resolveAssetUrl(asset.id, props.w)
-			if (!assetUrl) return null
+		const src = await getSvgMedia(ctx, asset, props.w, async (assetUrl) => {
 			const video = await MediaHelpers.loadVideo(assetUrl, this.editor.getContainerDocument())
 			return await MediaHelpers.getVideoFrameAsDataUrl(video, 0)
 		})

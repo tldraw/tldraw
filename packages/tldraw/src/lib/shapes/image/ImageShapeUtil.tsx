@@ -3,7 +3,6 @@ import {
 	BaseBoxShapeUtil,
 	createShapeId,
 	defineMessages,
-	Editor,
 	Ellipse2d,
 	fetch,
 	FileHelpers,
@@ -21,7 +20,6 @@ import {
 	structuredClone,
 	SvgExportContext,
 	TLAsset,
-	TLAssetId,
 	TLImageAsset,
 	TLImageShape,
 	TLImageShapeProps,
@@ -245,9 +243,7 @@ export class ImageShapeUtil extends BaseBoxShapeUtil<TLImageShape> {
 
 		const { w } = getUncroppedSize(shape.props, props.crop)
 
-		const src = await getSvgMedia(ctx, asset, w, async () => {
-			let src = await ctx.resolveAssetUrl(asset.id, w)
-			if (!src) return null
+		const src = await getSvgMedia(ctx, asset, w, async (src) => {
 			if (
 				src.startsWith('blob:') ||
 				src.startsWith('http') ||
@@ -259,7 +255,7 @@ export class ImageShapeUtil extends BaseBoxShapeUtil<TLImageShape> {
 			}
 
 			// If it's animated then we need to get the first frame
-			if (getIsAnimated(this.editor, asset.id)) {
+			if (getIsAnimated(asset)) {
 				const { promise } = getFirstFrameOfAnimatedImage(src)
 				src = await promise
 			}
@@ -349,7 +345,7 @@ const ImageShape = memo(function ImageShape({ shape }: { shape: TLImageShape }) 
 	const prefersReducedMotion = usePrefersReducedMotion()
 	const [staticFrameSrc, setStaticFrameSrc] = useState('')
 	const [loadedUrl, setLoadedUrl] = useState<null | string>(null)
-	const isAnimated = asset && getIsAnimated(editor, asset.id)
+	const isAnimated = asset && getIsAnimated(editor.getAsset(asset.id))
 
 	useEffect(() => {
 		if (url && isAnimated) {
@@ -494,9 +490,7 @@ const ImageShape = memo(function ImageShape({ shape }: { shape: TLImageShape }) 
 	)
 })
 
-function getIsAnimated(editor: Editor, assetId: TLAssetId) {
-	const asset = assetId ? editor.getAsset(assetId) : undefined
-
+function getIsAnimated(asset: TLAsset | undefined) {
 	if (!asset) return false
 
 	return (

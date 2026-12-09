@@ -1,31 +1,48 @@
 import { SvgExportContext, TLAsset, WeakCache } from '@tldraw/editor'
 
-// Resolution depends on the export's scale and pixel ratio as well as the displayed width.
-// Let the embedded data URLs go when the export finishes, even if history retains the asset.
-export function createSvgMediaCache() {
-	const exportsByContext = new WeakCache<
-		SvgExportContext,
-		WeakCache<TLAsset, Map<number, Promise<string | null>>>
-	>()
+interface AssetCache {
+	urlsByWidth: Map<number, Promise<string | null>>
+	mediaByUrl: Map<string, Promise<string | null>>
+}
 
-	return function getSvgMedia(
+export function createSvgMediaCache() {
+	// A new export may request a different resolution or get fresh content at the same URL.
+	const exportsByContext = new WeakCache<SvgExportContext, WeakCache<TLAsset, AssetCache>>()
+
+	return async function getSvgMedia(
 		ctx: SvgExportContext,
 		asset: TLAsset,
 		width: number,
-		load: () => Promise<string | null>
+		convert: (url: string) => Promise<string>
 	) {
 		const assets = exportsByContext.get(ctx, () => new WeakCache())
-		const sizes = assets.get(asset, () => new Map())
-		const cached = sizes.get(width)
-		if (cached) return cached
+		const { urlsByWidth, mediaByUrl } = assets.get(asset, () => ({
+			urlsByWidth: new Map(),
+			mediaByUrl: new Map(),
+		}))
 
-		const promise = load().catch((error) => {
-			// Skip just this asset and let a later request retry.
-			sizes.delete(width)
-			console.error(`Could not export ${asset.type} ${asset.id}`, error)
-			return null
-		})
-		sizes.set(width, promise)
-		return promise
+		// Multiple widths often resolve to the same original file. Decode it only once.
+		const url = await getOrLoad(urlsByWidth, width, async () =>
+			ctx.resolveAssetUrl(asset.id, width)
+		)
+		if (!url) return null
+		return getOrLoad(mediaByUrl, url, () => convert(url))
+
+		function getOrLoad<K>(
+			cache: Map<K, Promise<string | null>>,
+			key: K,
+			load: () => Promise<string | null>
+		) {
+			const cached = cache.get(key)
+			if (cached) return cached
+
+			const promise = load().catch((error) => {
+				cache.delete(key)
+				console.error(`Could not export ${asset.type} ${asset.id}`, error)
+				return null
+			})
+			cache.set(key, promise)
+			return promise
+		}
 	}
 }
