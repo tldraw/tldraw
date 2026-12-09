@@ -7240,21 +7240,8 @@ export class Editor extends EventEmitter<TLEventMap> {
 			const { shapesToCreateWithOriginals, bindingsToCreate } = withIsolatedShapes(
 				this,
 				shapeIdSet,
-				(bindingIdsToMaintain) => {
-					const bindingsToCreate: TLBinding[] = []
-					for (const originalId of bindingIdsToMaintain) {
-						const originalBinding = this.getBinding(originalId)
-						if (!originalBinding) continue
-
-						const duplicatedId = createBindingId()
-						bindingsToCreate.push({
-							...originalBinding,
-							id: duplicatedId,
-							fromId: assertExists(shapeIds.get(originalBinding.fromId)),
-							toId: assertExists(shapeIds.get(originalBinding.toId)),
-						})
-					}
-
+				(bindings) => {
+					const bindingsToCreate = remapBindings(bindings, shapeIds)
 					const shapesToCreateWithOriginals: { shape: TLShape; originalShape: TLShape }[] = []
 					for (const originalId of orderedShapeIds) {
 						const duplicatedId = assertExists(shapeIds.get(originalId))
@@ -9753,14 +9740,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 
 		const shapeIds = this.getShapeAndDescendantIds(ids)
 
-		return withIsolatedShapes(this, shapeIds, (bindingIdsToKeep) => {
-			const bindings: TLBinding[] = []
-			for (const id of bindingIdsToKeep) {
-				const binding = this.getBinding(id)
-				if (!binding) continue
-				bindings.push(binding)
-			}
-
+		return withIsolatedShapes(this, shapeIds, (bindings) => {
 			const rootShapeIds: TLShapeId[] = []
 			const shapes: TLShape[] = []
 			for (const shapeId of shapeIds) {
@@ -9958,15 +9938,10 @@ export class Editor extends EventEmitter<TLEventMap> {
 		}
 
 		// Ok, we've got our migrated records, now we can continue!
-		const shapeIdMap = new Map<string, TLShapeId>(
+		const shapeIdMap = new Map<TLParentId, TLShapeId>(
 			preserveIds
 				? shapes.map((shape) => [shape.id, shape.id])
 				: shapes.map((shape) => [shape.id, createShapeId()])
-		)
-		const bindingIdMap = new Map<string, TLBindingId>(
-			preserveIds
-				? bindings.map((binding) => [binding.id, binding.id])
-				: bindings.map((binding) => [binding.id, createBindingId()])
 		)
 
 		let pasteParentId: TLPageId | TLShapeId = currentPageId
@@ -10097,14 +10072,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 			return this
 		}
 
-		const newBindings = bindings.map(
-			(oldBinding): TLBinding => ({
-				...oldBinding,
-				id: assertExists(bindingIdMap.get(oldBinding.id)),
-				fromId: assertExists(shapeIdMap.get(oldBinding.fromId)),
-				toId: assertExists(shapeIdMap.get(oldBinding.toId)),
-			})
-		)
+		const newBindings = remapBindings(bindings, shapeIdMap, { preserveIds })
 
 		// These are all the assets we need to create
 		const assetsToCreate: TLAsset[] = []
@@ -11872,42 +11840,51 @@ function canApplyBinding(editor: Editor, binding: TLBindingCreate) {
 	return editor.canBindShapes({ fromShape, toShape, binding })
 }
 
-/**
- * Run `callback` in a world where all bindings from the shapes in `shapeIds` to shapes not in
- * `shapeIds` are removed. This is useful when you want to duplicate/copy shapes without worrying
- * about bindings that might be pointing to shapes that are not being duplicated.
- *
- * The callback is given the set of bindings that should be maintained.
- */
+function remapBindings(
+	bindings: TLBinding[],
+	shapeIds: ReadonlyMap<TLParentId, TLShapeId>,
+	{ preserveIds = false } = {}
+): TLBinding[] {
+	return bindings.map((binding) => ({
+		...binding,
+		id: preserveIds ? binding.id : createBindingId(),
+		fromId: assertExists(shapeIds.get(binding.fromId)),
+		toId: assertExists(shapeIds.get(binding.toId)),
+	}))
+}
+
+/** Temporarily detach external bindings so copied shapes retain their isolated geometry. */
 function withIsolatedShapes<T>(
 	editor: Editor,
 	shapeIds: Set<TLShapeId>,
-	callback: (bindingsWithBoth: Set<TLBindingId>) => T
+	callback: (bindings: TLBinding[]) => T
 ): T {
 	let result!: Result<T, unknown>
 
 	editor.run(
 		() => {
 			const changes = editor.store.extractingChanges(() => {
-				const bindingsWithBoth = new Set<TLBindingId>()
-				const bindingsToRemove = new Set<TLBindingId>()
+				const bindingIdsToKeep = new Set<TLBindingId>()
+				const bindingIdsToRemove: TLBindingId[] = []
 
 				for (const shapeId of shapeIds) {
 					if (!editor.getShape(shapeId)) continue
 
 					for (const binding of editor.getBindingsInvolvingShape(shapeId)) {
 						if (shapeIds.has(binding.fromId) && shapeIds.has(binding.toId)) {
-							bindingsWithBoth.add(binding.id)
+							bindingIdsToKeep.add(binding.id)
 						} else {
-							bindingsToRemove.add(binding.id)
+							bindingIdsToRemove.push(binding.id)
 						}
 					}
 				}
 
-				editor._deleteBindings([...bindingsToRemove], { isolateShapes: true })
+				editor._deleteBindings(bindingIdsToRemove, { isolateShapes: true })
 
 				try {
-					result = Result.ok(callback(bindingsWithBoth))
+					// Isolation hooks can change or delete bindings between the selected shapes.
+					const bindings = compact(Array.from(bindingIdsToKeep, (id) => editor.getBinding(id)))
+					result = Result.ok(callback(bindings))
 				} catch (error) {
 					result = Result.err(error)
 				}

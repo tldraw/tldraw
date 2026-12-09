@@ -232,6 +232,55 @@ test('copying both bound shapes does not trigger the isolation operations', () =
 	expect(calls).toMatchInlineSnapshot(`[]`)
 })
 
+test('copying reads internal bindings after isolation hooks and restores the originals', () => {
+	const kept = bindShapes(ids.box1, ids.box2)
+	const removed = bindShapes(ids.box2, ids.box1)
+	bindShapes(ids.box1, ids.box3)
+	const original = editor.getBinding(kept)!
+	mockOnBeforeFromShapeIsolate.mockImplementationOnce(() => {
+		editor.updateBinding({ id: kept, type: TEST_TYPE, meta: { isolated: true } })
+		editor.deleteBinding(removed)
+	})
+
+	const content = editor.getContentFromCurrentPage([ids.box1, ids.box2])!
+
+	expect(content.bindings).toEqual([{ ...original, meta: { isolated: true } }])
+	expect(editor.getBinding(kept)).toEqual(original)
+	expect(editor.getBinding(removed)).toBeDefined()
+})
+
+test.each(['paste', 'duplicate'])('%s gives bindings new IDs and connects the copies', (action) => {
+	const shapes = [ids.box1, ids.box2]
+	const id = bindShapes(ids.box1, ids.box2)
+	const original = editor.getBinding(id)!
+
+	if (action === 'paste') {
+		editor.putContentOntoCurrentPage(editor.getContentFromCurrentPage(shapes)!, { select: true })
+	} else {
+		editor.duplicateShapes(shapes)
+	}
+
+	const [fromId, toId] = editor.getSelectedShapeIds()
+	expect(shapes).not.toContain(fromId)
+	expect(shapes).not.toContain(toId)
+	const copies = editor.getBindingsInvolvingShape(fromId)
+	expect(copies).toEqual([{ ...original, id: expect.any(String), fromId, toId }])
+	expect(copies[0].id).not.toBe(id)
+	expect(editor.getBinding(id)).toEqual(original)
+})
+
+test('pasting with preserveIds keeps the binding and both endpoint IDs', () => {
+	const shapes = [ids.box1, ids.box2]
+	const id = bindShapes(ids.box1, ids.box2)
+	const content = editor.getContentFromCurrentPage(shapes)!
+	const original = editor.getBinding(id)!
+
+	editor.deleteShapes(shapes)
+	editor.putContentOntoCurrentPage(content, { preserveIds: true })
+
+	expect(editor.getBinding(id)).toEqual(original)
+})
+
 test('copying the from shape on its own does trigger isolation operations', () => {
 	bindShapes(ids.box1, ids.box2)
 	editor.select(ids.box1)
