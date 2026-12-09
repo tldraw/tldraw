@@ -1,16 +1,26 @@
 /* eslint-disable tldraw/jsx-no-literals */
-import { ReactNode } from 'react'
+import { EmojiPicker, ReactionPicker, SendButton } from '@tldraw/commenting'
+import {
+	InMemoryLibrarySource,
+	LibrariesPanelButton,
+	LibraryRecordType,
+	LibrarySectionHeader,
+} from '@tldraw/libraries'
+import { ReactNode, useState } from 'react'
 import { Helmet } from 'react-helmet-async'
 import { TldrawUiButton } from 'tldraw'
 import 'tldraw/tldraw.css'
 import { TlaButton } from '../tla/components/TlaButton/TlaButton'
 import { TlaCtaButton } from '../tla/components/TlaCtaButton/TlaCtaButton'
 import { TlaIcon } from '../tla/components/TlaIcon/TlaIcon'
+import { TlaSidebarDotDevLink } from '../tla/components/TlaSidebar/components/TlaSidebarDotDevLink'
+import { TlaSidebarFeedbackButton } from '../tla/components/TlaSidebar/components/TlaSidebarFeedbackButton'
+import { TlaSidebarMcpLink } from '../tla/components/TlaSidebar/components/TlaSidebarMcpLink'
 import { TlaSidebarActionButton } from '../tla/components/TlaSidebar/components/TlaSidebarWorkspaceActions'
 import { AdminButton } from './admin/AdminButton'
 import { AdminScope } from './dev-components-kit'
 import { DevComponentsNav } from './dev-components-nav'
-import { IsolationProviders } from './dev-editor-harness'
+import { IsolationProviders, MinimalEditorHarness } from './dev-editor-harness'
 import dialogStyles from '../tla/components/dialogs/dialogs.module.css'
 import inviteStyles from '../tla/components/dialogs/TlaInviteDialog.module.css'
 import menuStyles from '../tla/components/tla-menu/menu.module.css'
@@ -334,6 +344,108 @@ export function Component() {
 								</TldrawUiButton>
 							</div>
 						</Specimen>
+						<Specimen
+							label="feedback"
+							code={`<TldrawUiButton type="icon" className={cn(styles.sidebarCreateFileButton, styles.sidebarFeedbackButton)}>`}
+							meta="also borrows the new-file button's class · opens SubmitFeedbackDialog"
+							source="TlaSidebarFeedbackButton.tsx"
+						>
+							<TlaSidebarFeedbackButton />
+						</Specimen>
+						<Specimen
+							label="libraries toggle"
+							code={`<TldrawUiButton type="icon" className={cn(styles.topLeftMainMenuTrigger, styles.librariesButton)} aria-pressed>`}
+							meta="borrows the main-menu trigger's class · a local copy of the package's LibrariesPanelButton"
+							source="TlaEditorTopLeftPanel.tsx · LibrariesPanelButton (local) · top.module.css"
+						>
+							<div style={{ display: 'flex', gap: 8 }}>
+								<TldrawUiButton
+									type="icon"
+									className={`${topStyles.topLeftMainMenuTrigger} ${topStyles.librariesButton}`}
+									aria-pressed={false}
+									title="Libraries"
+								>
+									<TlaIcon icon="library-strong" />
+								</TldrawUiButton>
+								<TldrawUiButton
+									type="icon"
+									className={`${topStyles.topLeftMainMenuTrigger} ${topStyles.librariesButton}`}
+									aria-pressed
+									title="Libraries (open)"
+								>
+									<TlaIcon icon="library-strong" />
+								</TldrawUiButton>
+							</div>
+						</Specimen>
+					</Section>
+
+					<Section
+						title="Package buttons: commenting and libraries"
+						note="The component packages dotcom renders bring their own buttons. Icon buttons build on TldrawUiButton; the send button, emoji cells, section toggles and menu rows are raw <button>s with the package's own classes."
+						api="per component: SendButton label · ReactionPicker onSelect · EmojiPicker selected/onSelect · LibrariesPanelButton (no props) · LibrarySectionHeader onToggleCollapsed"
+						source="packages/commenting/src/ui · packages/libraries/src"
+					>
+						<Specimen
+							label="SendButton"
+							code={`<SendButton label="Send" disabled? />`}
+							meta="raw <button> .tlui-cmt-send · grey while empty"
+							source="@tldraw/commenting ui/send-button.tsx"
+						>
+							<div style={{ display: 'flex', gap: 8 }}>
+								<SendButton label="Send" disabled />
+								<SendButton label="Send" onClick={noop} />
+							</div>
+						</Specimen>
+						<Specimen
+							label="ReactionPicker trigger"
+							code={`<ReactionPicker />`}
+							meta="TldrawUiButton .tlui-cmt-icon-btn · the card-action style"
+							source="@tldraw/commenting ui/reaction-picker.tsx"
+						>
+							<ReactionPicker onSelect={noop} />
+						</Specimen>
+						<Specimen
+							label="EmojiPicker cell"
+							code={`<EmojiPicker selected={['👍']} />`}
+							meta="raw <button> per emoji · 40×40 · pressed when selected"
+							source="@tldraw/commenting ui/emoji-picker.tsx"
+						>
+							<EmojiPicker selected={['👍']} onSelect={noop} />
+						</Specimen>
+						<Specimen
+							label="LibrariesPanelButton"
+							code={`<LibrariesPanelButton />`}
+							meta="TldrawUiButton type=icon · inline LibraryIcon · needs an editor"
+							source="@tldraw/libraries canvas/libraries-panel-button.tsx"
+						>
+							<div className="editorStage">
+								<MinimalEditorHarness height={48} bare>
+									<div className="editorStage__inner">
+										<LibrariesPanelButton />
+									</div>
+								</MinimalEditorHarness>
+							</div>
+						</Specimen>
+						<Specimen
+							label="section toggle"
+							code={`<LibrarySectionHeader collapsed onToggleCollapsed … />`}
+							meta="raw <button> .tlui-libraries-panel__toggle · folds a library"
+							source="@tldraw/libraries canvas/library-section-header.tsx"
+						>
+							<SectionHeaderSpecimen />
+						</Specimen>
+						<Specimen
+							label="menu row"
+							code={`<button className="tlui-libraries-menu__item">`}
+							meta="raw <button> inside a dropdown item · only mounts in an open menu"
+							source="@tldraw/libraries ui/menu-items.tsx"
+							mock
+						>
+							<button type="button" className="tlui-libraries-menu__item">
+								<span>Copy to</span>
+								<span className="tlui-libraries-menu__item-detail">Acme</span>
+							</button>
+						</Specimen>
 					</Section>
 
 					<Section
@@ -365,11 +477,14 @@ export function Component() {
 					>
 						<Specimen
 							label=".sidebarLinkButton"
-							code={`<button className={styles.sidebarLinkButton}>`}
-							meta="h36 · pad 0 8 · text-0"
-							source="sidebar.module.css · rendered by TlaSidebarFeedbackButton"
+							code={`<ExternalLink className={cn(styles.sidebarLinkButton, styles.hoverable)}>`}
+							meta="an <a> styled as a button · siblings use different icon mechanisms (TlaIcon vs TldrawUiIcon)"
+							source="sidebar.module.css · rendered by TlaSidebarMcpLink and TlaSidebarDotDevLink"
 						>
-							<button className={sidebarStyles.sidebarLinkButton}>Give feedback</button>
+							<div className="sidebarStage">
+								<TlaSidebarMcpLink />
+								<TlaSidebarDotDevLink />
+							</div>
 						</Specimen>
 						<Specimen
 							label=".sidebarWorkspaceSwitcherTrigger"
@@ -432,6 +547,35 @@ export function Component() {
 
 const noop = () => {}
 
+const SectionHeaderSpecimen = () => {
+	const [source] = useState(
+		() =>
+			new InMemoryLibrarySource({
+				initial: {
+					libraries: [LibraryRecordType.create({ name: 'Wireframing' })],
+					items: [],
+					contents: {},
+				},
+			})
+	)
+	const [collapsed, setCollapsed] = useState(false)
+	const library = source.getLibraries()[0]
+	return (
+		<div className="panelStage tlui-libraries-section">
+			<LibrarySectionHeader
+				source={source}
+				library={library}
+				collapsed={collapsed}
+				onToggleCollapsed={() => setCollapsed((c) => !c)}
+				menu={null}
+				isRenaming={false}
+				onRenameComplete={noop}
+				onRenameCancel={noop}
+			/>
+		</div>
+	)
+}
+
 const ADMIN_VARIANTS: ReadonlyArray<
 	readonly ['primary' | 'secondary' | 'danger', boolean, string]
 > = [
@@ -458,7 +602,7 @@ const MATRIX: ReadonlyArray<readonly [string, string, string, string, string, st
 	['TlaCtaButton secondary', '36px', '6px (::before)', '600', '::before pseudo', 'muted-1', ''],
 	['.sidebarActionButton', '36px', '—', '—', 'none (::after hover)', 'muted-2 halo', ''],
 	[
-		'.sidebarCreateFileButton (notifications)',
+		'.sidebarCreateFileButton (notifications, feedback)',
 		'36px',
 		'— / ::after 4px',
 		'—',
@@ -467,6 +611,54 @@ const MATRIX: ReadonlyArray<readonly [string, string, string, string, string, st
 		'',
 	],
 	['.commentsSidebarButton', '36px', '8px', '—', 'background', 'gradient wash when open', ''],
+	['.sidebarLinkButton (an <a>)', '36px', '— / ::after', '—', 'none', '::after (.hoverable)', ''],
+	[
+		'libraries toggle (.topLeftMainMenuTrigger)',
+		'40px',
+		'— / ::after',
+		'—',
+		'none',
+		'muted-2 ::after',
+		'',
+	],
+	['SendButton (commenting)', '28px', 'r2 / 6px', '—', 'none', 'muted-2 background', ''],
+	[
+		'ReactionPicker trigger (commenting)',
+		'40px',
+		'6px literal',
+		'—',
+		'none',
+		'text-1 colour only',
+		'',
+	],
+	[
+		'EmojiPicker cell (commenting)',
+		'40px',
+		'— / ::after',
+		'inherit',
+		'none',
+		'muted-2 ::after',
+		'',
+	],
+	['LibrariesPanelButton (libraries)', '40px', '—', '—', 'none', 'SDK .tlui-button', ''],
+	[
+		'section toggle (libraries)',
+		'32px',
+		'r2 / 6px',
+		'500',
+		'panel pill',
+		'muted-2 over the pill',
+		'',
+	],
+	[
+		'menu row (libraries)',
+		'36px min',
+		'— / ::after',
+		'inherit',
+		'transparent',
+		'muted-2 ::after',
+		'',
+	],
 	['AdminButton', '32px', '4px', '550', 'per variant', 'admin-hover / #333', ''],
 	['.inlineButton', 'auto', '—', '500', 'none (text)', 'underline', ''],
 	['.menuTabsTab', '40px', '—', '—', 'none (text)', 'active underline', ''],
@@ -492,6 +684,10 @@ const PAGE_CSS = `
 .section__api > div { display: flex; gap: 8px; }
 .section__api > div + div { margin-top: 4px; }
 .section__api .k { color: var(--tl-color-text-3); flex: 0 0 48px; }
+.editorStage { width: 100%; height: 48px; }
+.editorStage__inner { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: all; }
+.panelStage { width: 100%; background: var(--tl-color-panel); border-radius: 6px; text-align: left; }
+.sidebarStage { width: 220px; display: flex; flex-direction: column; background: var(--tla-color-sidebar, var(--tl-color-low)); }
 .grid {
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
