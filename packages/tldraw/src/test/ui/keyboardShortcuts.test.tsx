@@ -1,4 +1,4 @@
-import { act, screen } from '@testing-library/react'
+import { act, fireEvent, screen } from '@testing-library/react'
 import {
 	BaseFrameLikeShapeUtil,
 	createShapeId,
@@ -300,6 +300,37 @@ function dispatchKey(
 }
 
 describe('keyboard shortcuts with a held key', () => {
+	it.each(['r', 'g'])('keeps drawing when the %s shortcut repeats', async (key) => {
+		const { editor } = await setupFocusedEditor()
+		const canvas = screen.getByTestId('canvas')
+		const shortcut = { key, code: 'Key' + key.toUpperCase() }
+		keydown(editor, shortcut, canvas)
+		fireEvent.pointerDown(canvas, { clientX: 50, clientY: 50, button: 0, buttons: 1 })
+		fireEvent.pointerMove(canvas, { clientX: 150, clientY: 125, buttons: 1 })
+		act(() => {
+			editor.emit('tick', 16)
+		})
+		expect(editor.getPath()).toBe('select.resizing')
+
+		keydown(editor, { ...shortcut, repeat: true }, canvas)
+		expect(editor.getPath()).toBe('select.resizing')
+
+		fireEvent.pointerUp(canvas, { clientX: 150, clientY: 125, button: 0 })
+		expect(editor.getCurrentPageShapeIds().size).toBe(1)
+	})
+
+	it('keeps zooming when the zoom shortcut repeats', async () => {
+		const { editor } = await setupFocusedEditor()
+		const zoomIn = vi.spyOn(editor, 'zoomIn').mockImplementation(() => editor)
+		try {
+			keydown(editor, { key: '=', code: 'Equal' })
+			keydown(editor, { key: '=', code: 'Equal', repeat: true })
+			expect(zoomIn).toHaveBeenCalledTimes(2)
+		} finally {
+			zoomIn.mockRestore()
+		}
+	})
+
 	it('fires the plain shortcut on a fresh key press', async () => {
 		const { editor } = await setupFocusedEditor()
 		expect(editor.getInstanceState().isToolLocked).toBe(false)
