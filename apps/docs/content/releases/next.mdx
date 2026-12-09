@@ -8,7 +8,7 @@ status: published
 last_version: v5.7.0
 ---
 
-This release replaces the `mermaid` library with pele in `@tldraw/mermaid` for faster diagram layout and smaller bundle sizes, adds `editor.getSvgJsx()` to export shapes as SVG elements without mounting React in the DOM, and queries polyline vertices directly for faster hit testing and lower memory on drawings. It also includes wide-ranging performance and rendering optimizations across the editor and canvas, alongside bug fixes for mono font exports, frame snapping, and rolled-back transactions.
+This release replaces the `mermaid` library with pele in `@tldraw/mermaid` for faster diagram layout and smaller bundle sizes, adds `editor.getSvgJsx()` to export shapes as SVG elements without mounting React in the DOM, and queries polyline vertices directly for faster hit testing and lower memory on drawings. It also includes wide-ranging performance and rendering optimizations across the editor and canvas, alongside bug fixes for CSS URL exports, frame names, mono font exports, frame snapping, and rolled-back transactions.
 
 ## What's new
 
@@ -80,14 +80,14 @@ It supports standard export options as well as:
 - **`renderShape(shape, context)`**: Render custom JSX in place of `toSvg`, allowing shapes requiring browser APIs (such as video) to provide fallback graphics.
 - **`resolveAssetUrl(assetId, width)`**: Resolve asset URLs independently of the editor's default asset store.
 
-`SvgExportContextProvider` is also now exported as part of the public API.
+`SvgExportContextProvider` and `SvgExportContextProviderProps` are also now exported as part of the public API.
 
 ## API changes
 
 - 💥 `@tldraw/mermaid` now lays out diagrams with pele instead of the `mermaid` library, so `MermaidDiagramOptions.mermaidConfig` only controls layout. Spacing settings keyed by diagram type, such as `flowchart.nodeSpacing` or `state.rankSpacing`, still apply. Rendering settings such as `theme`, `themeVariables`, `fontFamily` and `securityLevel` are now ignored without a warning, including for unsupported diagrams passed to `onUnsupportedDiagram`. ([#11162](https://github.com/tldraw/tldraw/pull/11162))
 - 💥 Add a `{ variant: 'text' }` member to `MermaidBlueprintNodeRenderSpec`, used by default for mindmap nodes written without brackets. Code that switches over every variant, such as a custom `mapNodeToRenderSpec` or node creator, needs to handle it. ([#11162](https://github.com/tldraw/tldraw/pull/11162))
 - 💥 The protected `Polyline2d.segments` getter has been removed. Queries now iterate adjacent pairs of vertices directly instead of allocating edge segments. If a subclass reads `segments`, iterate adjacent pairs of `this.vertices` (including the closing pair for closed paths), move custom outlines to `getVertices()`, or override geometry queries directly. ([#11829](https://github.com/tldraw/tldraw/pull/11829))
-- Add `Editor.getSvgJsx(shapes, opts?)` to export shapes as an SVG React element without mounting React in the DOM. Also adds `TLSvgJsxOptions`, `TLShapeSvgParts`, and exports `SvgExportContextProvider`. ([#11760](https://github.com/tldraw/tldraw/pull/11760))
+- Add `Editor.getSvgJsx(shapes, opts?)` to export shapes as an SVG React element without mounting React in the DOM. Also adds `TLSvgJsxOptions`, `TLShapeSvgParts`, `SvgExportContextProviderProps`, and exports `SvgExportContextProvider`. ([#11760](https://github.com/tldraw/tldraw/pull/11760))
 - `CubicBezier2d.nearestPoint()` now returns a fresh vector even at a sampled endpoint. ([#11829](https://github.com/tldraw/tldraw/pull/11829))
 
 ## Improvements
@@ -118,6 +118,7 @@ It supports standard export options as well as:
 - Skip unnecessary renders when zooming on boards with patterned fills. ([#11782](https://github.com/tldraw/tldraw/pull/11782))
 - Avoid rebuilding unrelated arrows when starting or ending text edits. ([#11781](https://github.com/tldraw/tldraw/pull/11781))
 - Avoid rerendering the opacity slider when moving selected shapes. ([#11780](https://github.com/tldraw/tldraw/pull/11780))
+- Reduce rendering work when dragging bookmarks and embeds. ([#11779](https://github.com/tldraw/tldraw/pull/11779))
 - Skip unnecessary cursor renders when zooming in shared documents. ([#11778](https://github.com/tldraw/tldraw/pull/11778))
 
 ## Bug fixes
@@ -125,6 +126,8 @@ It supports standard export options as well as:
 - Fix shapes being left behind, invisible, when undo or redo removes their page or frame. ([#11669](https://github.com/tldraw/tldraw/pull/11669))
 - Fix undo and redo replaying changes from a transaction that threw or rolled back. ([#11595](https://github.com/tldraw/tldraw/pull/11595))
 - Fix store listeners being told about changes from a transaction that then rolled back. ([#11595](https://github.com/tldraw/tldraw/pull/11595))
+- Fix CSS resource URL extraction during SVG exports. ([#11879](https://github.com/tldraw/tldraw/pull/11879))
+- Trim leading and trailing whitespace when editing a frame name. ([#11875](https://github.com/tldraw/tldraw/pull/11875))
 - Fix inline code in a label set in the mono font exporting in the system's monospace font. ([#11823](https://github.com/tldraw/tldraw/pull/11823))
 - Respect a parent frame’s `canSnap()` setting when dragging its children. ([#11841](https://github.com/tldraw/tldraw/pull/11841))
 - Keep hit testing and culling current after theme changes and remote parent edits. ([#11805](https://github.com/tldraw/tldraw/pull/11805))
