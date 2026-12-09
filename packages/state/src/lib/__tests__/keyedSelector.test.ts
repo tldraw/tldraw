@@ -198,3 +198,63 @@ it('[KS2][KS8] answers from the restored source after a rolled-back transaction'
 	})
 	selector.dispose()
 })
+
+it('[KS2] repairs a flag that a rolled-back transaction restored', () => {
+	const { source, selector } = setup<string>(null)
+	const reader = computed('reader', () => selector.has('a'))
+	const inside: boolean[] = []
+	transaction((rollback) => {
+		source.set('a')
+		// The flag is created here with `true`, then set to `false`: rollback restores it to `true`.
+		inside.push(reader.get())
+		source.set(null)
+		inside.push(reader.get())
+		rollback()
+	})
+	expect({ inside, after: reader.get() }).toEqual({ inside: [true, false], after: false })
+	selector.dispose()
+})
+
+it.each([
+	['directly', (write: () => void) => write()],
+	['in a transaction', (write: () => void) => transaction(write)],
+])('[KS2] an observed computed is fresh after an effect writes the source %s', (_, run) => {
+	const { source, selector } = setup<string>(null)
+	const reader = computed('reader', () => selector.has('a'))
+	const stopObserving = react('observe', () => reader.get())
+	const trigger = atom('trigger', false)
+	const seen: boolean[][] = []
+	const stopWriting = react('write', () => {
+		if (!trigger.get()) return
+		run(() => source.set('a'))
+		seen.push([source.get() === 'a', reader.get()])
+	})
+	trigger.set(true)
+	stopWriting()
+	stopObserving()
+	expect(seen[0]).toEqual([true, true])
+	selector.dispose()
+})
+
+it('[KS6] keeps a flag while an effect listens, even when its stop function is discarded', async () => {
+	const { source, selector } = setup<string>(null)
+	const seen: boolean[] = []
+	react('reader', () => seen.push(selector.has('a')))
+	// A few collections, enough for the flag to go if only the weak map held it.
+	let collections = 0
+	await collectGarbageUntil(() => ++collections > 5)
+	source.set('a')
+	expect({ seen, flags: flagCount(selector) }).toEqual({ seen: [false, true], flags: 1 })
+	selector.dispose()
+})
+
+it('[KS6] lets a flag go once the effect that read it stops', async () => {
+	const { source, selector } = setup<string>(null)
+	// Stopped straight away: a stop function kept in a variable would hold the flag through it.
+	react('reader', () => selector.has('a'))()
+	await collectGarbageUntil(() => flagCount(selector) === 0)
+	expect(flagCount(selector)).toBe(0)
+	source.set('a')
+	expect(selector.has('a')).toBe(true)
+	selector.dispose()
+})

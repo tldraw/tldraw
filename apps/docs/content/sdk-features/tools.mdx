@@ -231,6 +231,65 @@ function App() {
 
 For a custom icon, supply an `assetUrls` override. See the [add a tool to the toolbar example](/examples/ui/add-tool-to-toolbar).
 
+### Hiding and disabling tools
+
+A [TLUiToolItem](?) can define two optional predicates that control whether the user can pick it. Both receive the editor and run reactively, so read editor state or atoms in them and the UI updates when those change.
+
+| Property      | Description                                                                                                                      |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `isAvailable` | Optional `(editor) => boolean`. When it returns `false`, the tool is hidden, as if it didn't exist for the user right now.       |
+| `isEnabled`   | Optional `(editor) => boolean`. When it returns `false`, the tool is still shown but disabled, so the user can see it's blocked. |
+
+Readonly mode works like `isAvailable`: every tool that isn't `readonlyOk` is hidden whatever its predicates return. If either predicate throws, the error is logged once and the tool is shown as disabled rather than taking down the editor.
+
+The toolbar, menus, the keyboard shortcuts dialog and the command palette all respect both predicates, and so does the tool's keyboard shortcut. Calling `onSelect` or `onDragStart` on a tool from [useTools](?) also does nothing while the tool is hidden or disabled. The `tools` map passed to `overrides` isn't gated yet, so calling a built-in's `onSelect` on it from inside a custom tool skips the readonly check, `isAvailable` and `isEnabled`.
+
+In custom menus and toolbars, render tools with [TldrawUiMenuToolItem](?), as in `<TldrawUiMenuToolItem toolId="draw" />`, which hides and disables the button for you. Spreading a tool into [TldrawUiMenuItem](?), as in `<TldrawUiMenuItem {...tools.draw} />`, only blocks the click: the button still shows and isn't greyed out. If you need `TldrawUiMenuItem`, for example to change the label, check the tool yourself:
+
+```tsx
+function RhombusItem() {
+	const editor = useEditor()
+	const tool = useTools()['rhombus-2']
+	const state = useValue(
+		'rhombus state',
+		() => {
+			if (editor.getIsReadonly() && !tool.readonlyOk) return 'hidden'
+			if (tool.isAvailable?.(editor) === false) return 'hidden'
+			return tool.isEnabled?.(editor) === false ? 'disabled' : 'enabled'
+		},
+		[editor, tool]
+	)
+	if (state === 'hidden') return null
+	return <TldrawUiMenuItem {...tool} label="geo-style.rhombus-2" disabled={state === 'disabled'} />
+}
+```
+
+> An unavailable tool is hidden everywhere, including the keyboard shortcuts dialog. Unavailable actions stay listed there, because an action's availability usually depends on context, such as clipboard access or debug mode.
+
+If the user is in a tool when it becomes hidden or disabled, for example when readonly mode turns on, the editor switches to the select tool. This applies when the item's `id` is the id of the tool it selects, and to the geo items, which share the `geo` tool. Code can still select such a tool on purpose: `editor.setCurrentTool('draw')` works while the draw item is disabled.
+
+This example disables the draw tool for viewers and hides the laser pointer from everyone but presenters. Spread the original item so it keeps its `onSelect`, `onDragStart` and `kbd`:
+
+```typescript
+import { atom, Tldraw, TLUiOverrides } from 'tldraw'
+
+const role = atom<'viewer' | 'editor' | 'presenter'>('role', 'viewer')
+
+const overrides: TLUiOverrides = {
+	tools(editor, tools) {
+		tools.draw = { ...tools.draw, isEnabled: () => role.get() !== 'viewer' }
+		tools.laser = { ...tools.laser, isAvailable: () => role.get() === 'presenter' }
+		return tools
+	},
+}
+
+function App() {
+	return <Tldraw overrides={overrides} />
+}
+```
+
+Tool items and actions are gated separately. Some features have both, and a tool's predicates don't reach the matching action. Disabling the `asset` tool doesn't disable the `insert-media` action, so Cmd+U and the main menu's insert media item still open the file picker. The geo items don't gate the `g` shortcut, which belongs to the `select-geo-tool` action. To block a feature completely, gate the tool and the action; see [Enabling and checking actions](/sdk-features/actions#Enabling-and-checking-actions).
+
 ### Dynamic tool registration
 
 Tools can be added or removed at runtime using [Editor#setTool](?) and [Editor#removeTool](?). This is useful when tool availability depends on user permissions, feature flags, or application state.

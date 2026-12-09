@@ -105,7 +105,7 @@ Sections marked **internal** describe supporting machinery (`ArraySet`, `History
 - **P1** When an atom changes outside any transaction, effects run synchronously before `set` returns.
 - **P2** Propagation reaches effects through arbitrarily deep computed chains, but only along _actively listening_ edges. Effects (or computeds) that nothing is listening to are not visited.
 - **P3** Each child in the graph is traversed at most once per epoch during a flush, even when reachable through multiple paths.
-- **P4** Effects may set atoms. Changes made during the reaction phase do not interrupt the current pass: affected effects are collected and run after the current pass completes, repeatedly, until the system quiesces.
+- **P4** Effects may set atoms. Changes made during the reaction phase do not interrupt the current pass: affected effects are collected and run after the current pass completes, repeatedly, until the system quiesces. The one exception is internal: a keyed selector's own effect runs as soon as the change has been traversed, so its flags are written before anything reads them (KS2).
 - **P5** If that loop fails to quiesce after 1000 passes, the flush throws `Reaction update depth limit exceeded`. An effect that unconditionally writes to one of its own parents hits this limit.
 - **P6** An effect that sets atoms inside a transaction (or `transact`/`transaction` call) during the reaction phase gets the same deferral: the inner transaction's effects are folded into the current reaction phase rather than flushed reentrantly.
 - **P7** Computeds read during the reaction phase are correct: an effect that sets an atom and then reads a computed depending on it sees the updated value (within the same pass), including when both happen inside a transaction the effect opened (T2).
@@ -176,10 +176,10 @@ Sections marked **internal** describe supporting machinery (`ArraySet`, `History
 ## 18. Keyed selectors (KS)
 
 - **KS1** `keyedSelector(name, getSource)` follows `getSource()`, which returns a single key, an array of keys, or `null` for no keys. `has(key)` returns whether `key` is in the current result.
-- **KS2** `has` is never stale: inside a transaction it reflects a source change made earlier in the same transaction, before any effect has run.
+- **KS2** `has` is never stale: inside a transaction it reflects a source change made earlier in the same transaction, before any effect has run. A computed that reads it is never stale either: when an effect changes the source and then reads an observed computed (P7), and after a rollback restores flags written during the transaction.
 - **KS3** A computed or effect that called `has(key)` depends on that key's answer only. It re-runs when the key joins or leaves the source, and source changes that leave the key's answer unchanged do not reach it: the reader is not a child of the source.
 - **KS4** A source change writes only the flags of keys that joined or left. Returning the same array reference as before skips the comparison.
 - **KS5** `has` outside a capture context returns the answer without creating per-key state.
-- **KS6** Per-key state is held weakly. Once no computed or effect can read a key's flag, it may be garbage collected, and a later `has` creates a fresh flag with the current answer. A flag that a reader still holds, even an idle computed, is never replaced.
+- **KS6** Per-key state is held strongly while an effect or actively listening computed depends on it, so an effect whose stop function was discarded keeps running as with any other signal. Otherwise it is held weakly: once no computed or effect can read a key's flag, it may be garbage collected, and a later `has` creates a fresh flag with the current answer. A flag that a reader still holds, even an idle computed, is never replaced.
 - **KS7** `dispose()` stops following the source. Flags and `has` keep answering from the last value seen.
 - **KS8** `has` re-reads the source only when some signal has been written since it last did. Reads with no write between them, for example a loop over every shape, cost a lookup each.

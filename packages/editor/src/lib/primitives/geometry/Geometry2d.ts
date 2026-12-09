@@ -12,7 +12,7 @@ import {
 } from '../intersect'
 import { Mat, MatModel } from '../Mat'
 import { approximately, pointInPolygon } from '../utils'
-import { Vec, VecLike } from '../Vec'
+import { distanceToLineSegmentSquared, Vec, VecLike } from '../Vec'
 
 /**
  * Filter geometry within a group.
@@ -122,26 +122,28 @@ export abstract class Geometry2d {
 		const { vertices } = this
 		if (vertices.length === 0) throw Error('nearest point not found')
 		if (vertices.length === 1) return Vec.Dist(A, vertices[0])
-		let nearest: Vec | undefined
-		let dist = Infinity
-		let d: number, p: Vec, q: Vec
+		let nearestVertex: Vec | undefined
+		let bestDist2 = Infinity
 		const nextLimit = this.isClosed ? vertices.length : vertices.length - 1
 		for (let i = 0; i < vertices.length; i++) {
-			p = vertices[i]
+			const vertex = vertices[i]
 			if (i < nextLimit) {
-				const next = vertices[(i + 1) % vertices.length]
-				if (linesIntersect(A, B, p, next)) return 0
+				const next = i + 1 < vertices.length ? vertices[i + 1] : vertices[0]
+				if (linesIntersect(A, B, vertex, next)) return 0
 			}
-			q = Vec.NearestPointOnLineSegment(A, B, p, true)
-			d = Vec.Dist2(p, q)
-			if (d < dist) {
-				dist = d
-				nearest = q
+			const dist2 = distanceToLineSegmentSquared(A, B, vertex)
+			if (dist2 < bestDist2) {
+				bestDist2 = dist2
+				nearestVertex = vertex
 			}
 		}
-		if (!nearest) throw Error('nearest point not found')
-		dist = Math.sqrt(dist) // return the actual distance, not the squared distance
-		return this.isClosed && this.isFilled && pointInPolygon(nearest, this.vertices) ? -dist : dist
+		if (!nearestVertex) throw Error('nearest point not found')
+		const distance = Math.sqrt(bestDist2)
+		if (this.isClosed && this.isFilled) {
+			const nearest = Vec.NearestPointOnLineSegment(A, B, nearestVertex)
+			if (pointInPolygon(nearest, vertices)) return -distance
+		}
+		return distance
 	}
 
 	hitTestLineSegment(A: VecLike, B: VecLike, distance = 0, filters?: Geometry2dFilters): boolean {
@@ -256,50 +258,20 @@ export abstract class Geometry2d {
 	}
 
 	overlapsPolygon(_polygon: VecLike[]): boolean {
-		const polygon = _polygon.map((v) => Vec.From(v))
+		if (this.isEmptyLabel) return false
 
-		// Otherwise, check if the geometry itself overlaps the polygon
-		const { vertices, center, isFilled, isEmptyLabel, isClosed } = this
-
-		// We'll do things in order of cheapest to most expensive checks
-
-		// Skip empty labels
-		if (isEmptyLabel) return false
-
-		// If any of the geometry's vertices are inside the polygon, it's inside
-		if (vertices.some((v) => pointInPolygon(v, polygon))) {
-			return true
+		const { vertices } = this
+		for (const vertex of vertices) {
+			if (pointInPolygon(vertex, _polygon)) return true
 		}
 
-		// If the geometry is filled and closed and its center is inside the polygon, it's inside
-		if (isClosed) {
-			if (isFilled) {
-				// If closed and filled, check if the center is inside the polygon
-				if (pointInPolygon(center, polygon)) {
-					return true
-				}
-
-				// ..then, slightly more expensive check, see the geometry covers the entire polygon but not its center
-				if (polygon.every((v) => pointInPolygon(v, vertices))) {
-					return true
-				}
-			}
-
-			// If any the geometry's vertices intersect the edge of the polygon, it's inside.
-			// for example when a rotated rectangle is moved over the corner of a parent rectangle
-			// If the geometry is closed, intersect as a polygon
-			if (polygonsIntersect(polygon, vertices)) {
-				return true
-			}
-		} else {
-			// If the geometry is not closed, intersect as a polyline
-			if (polygonIntersectsPolyline(polygon, vertices)) {
-				return true
-			}
+		if (!this.isClosed) return polygonIntersectsPolyline(_polygon, vertices)
+		if (this.isFilled) {
+			if (pointInPolygon(this.center, _polygon)) return true
+			if (_polygon.every((v) => pointInPolygon(v, vertices))) return true
 		}
 
-		// If none of the above checks passed, the geometry is outside the polygon
-		return false
+		return polygonsIntersect(_polygon, vertices)
 	}
 
 	transform(transform: MatModel, opts?: TransformedGeometry2dOptions): Geometry2d {
@@ -355,7 +327,7 @@ export abstract class Geometry2d {
 
 	// eslint-disable-next-line tldraw/no-setter-getter
 	get area() {
-		if (!this._area) {
+		if (this._area === undefined) {
 			this._area = this.getArea()
 		}
 		return this._area
@@ -400,13 +372,14 @@ export abstract class Geometry2d {
 
 	// eslint-disable-next-line tldraw/no-setter-getter
 	get length() {
-		if (this._length) return this._length
+		if (this._length !== undefined) return this._length
 		this._length = this.getLength(Geometry2dFilters.EXCLUDE_LABELS)
 		return this._length
 	}
 
-	getLength(_filters?: Geometry2dFilters) {
-		const vertices = this.getVertices(_filters ?? Geometry2dFilters.EXCLUDE_LABELS)
+	getLength(_filters = Geometry2dFilters.EXCLUDE_LABELS) {
+		const vertices =
+			_filters === Geometry2dFilters.EXCLUDE_LABELS ? this.vertices : this.getVertices(_filters)
 		if (vertices.length === 0) return 0
 		let prev = vertices[0]
 		let length = 0

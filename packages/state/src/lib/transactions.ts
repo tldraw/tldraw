@@ -6,6 +6,7 @@ import { Child, Signal } from './types'
 interface Reactor {
 	maybeScheduleEffect(): void
 	lastTraversedEpoch: number
+	runsOnTraverse: boolean
 }
 
 class Transaction {
@@ -166,6 +167,28 @@ export function getIsInTransaction() {
 // code, so nothing can re-enter and swap it mid-walk.
 let traverseReactors: Set<Reactor>
 
+// Reactors with `runsOnTraverse` that a traversal reached. They run as soon as it ends, so that
+// atoms they keep in step with their parents are written before anything else reads them.
+let traverseEager: Reactor[] | null = null
+
+function runEagerReactors() {
+	if (!traverseEager) return
+	// A root transaction is still current while its commit flushes, and writes made inside it would
+	// be recorded there and never traversed. Run outside it, as effects do.
+	const outerTxn = inst.currentTransaction
+	inst.currentTransaction = null
+	try {
+		while (traverseEager) {
+			const reactors = traverseEager
+			traverseEager = null
+			for (const r of reactors) r.maybeScheduleEffect()
+		}
+	} finally {
+		traverseEager = null
+		inst.currentTransaction = outerTxn
+	}
+}
+
 function traverseChild(child: Child) {
 	if (child.lastTraversedEpoch === inst.globalEpoch) {
 		return
@@ -174,7 +197,11 @@ function traverseChild(child: Child) {
 	child.lastTraversedEpoch = inst.globalEpoch
 
 	if ('__isEffectScheduler' in child) {
-		traverseReactors.add(child as unknown as Reactor)
+		if ((child as unknown as Reactor).runsOnTraverse) {
+			;(traverseEager ??= []).push(child as unknown as Reactor)
+		} else {
+			traverseReactors.add(child as unknown as Reactor)
+		}
 	} else {
 		;(child as any as Signal<any>).children.visit(traverseChild)
 	}
@@ -192,6 +219,7 @@ function flushChanges(atoms: Iterable<_Atom>) {
 		for (const atom of atoms) {
 			traverseAtomForCleanup(atom)
 		}
+		runEagerReactors()
 		return
 	}
 
@@ -207,6 +235,7 @@ function flushChanges(atoms: Iterable<_Atom>) {
 		for (const atom of atoms) {
 			atom.children.visit(traverseChild)
 		}
+		runEagerReactors()
 
 		// Run each reactor.
 		for (const r of reactors) {
