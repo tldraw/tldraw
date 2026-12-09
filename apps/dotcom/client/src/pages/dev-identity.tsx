@@ -1,19 +1,26 @@
+import { MCP_AGENT_COMMENT_META_KEY, MCP_AGENT_ID_PREFIX } from '@tldraw/dotcom-shared'
 /* eslint-disable tldraw/jsx-no-literals, react/no-unescaped-entities */
 import { ReactNode, useEffect } from 'react'
 import { Helmet } from 'react-helmet-async'
+import 'tldraw/tldraw.css'
 import {
+	createComment,
+	createCommentThreadId,
 	DefaultPeopleMenuAvatar,
 	InstancePresenceRecordType,
+	PageRecordType,
 	PeopleMenu,
 	TLUserId,
+	toRichText,
 	useEditor,
 } from 'tldraw'
-import 'tldraw/tldraw.css'
-import { TlaIcon } from '../tla/components/TlaIcon/TlaIcon'
 import '../tla/styles/tla.css'
+import { TlaCommentByline } from '../tla/components/TlaEditor/TlaCommentByline'
+import { TlaIcon } from '../tla/components/TlaIcon/TlaIcon'
+import { ADA, hoursAgo } from './dev-comment-fixtures'
 import { Specimen, SPECIMEN_CSS } from './dev-components-kit'
 import { DevComponentsNav } from './dev-components-nav'
-import { MinimalEditorHarness } from './dev-editor-harness'
+import { IsolationProviders, MinimalEditorHarness } from './dev-editor-harness'
 
 /**
  * Dev-only inventory of how a user's DISPLAY NAME is sourced and rendered. There
@@ -160,7 +167,7 @@ export function Component() {
 				</section>
 
 				<section className="section">
-					<h2 className="section__title">The same name, four surfaces</h2>
+					<h2 className="section__title">The same name on every surface</h2>
 					<p className="section__note">
 						Presence surfaces render live (a fake <code>instance_presence</code> record); the
 						app-coupled surfaces are faithful representations (they need the app/Zero context).
@@ -207,6 +214,30 @@ export function Component() {
 							mock
 						>
 							<MemberRow name={USER.name} />
+						</Specimen>
+						<Specimen
+							label="comment byline"
+							code={`<TlaCommentByline comment author date />`}
+							meta="author.name from the commenter"
+							source="TlaEditor/TlaCommentByline.tsx"
+						>
+							<IsolationProviders>
+								<div className="bylineStage">
+									<TlaCommentByline comment={USER_COMMENT} author={ADA} date={hoursAgo(2)} />
+								</div>
+							</IsolationProviders>
+						</Specimen>
+						<Specimen
+							label="agent byline"
+							code={`comment.meta.mcpAgent → <TlaCommentByline>`}
+							meta="agent name, then '/ owner' · only the agent name truncates · 'On behalf of' tooltip (#11465)"
+							source="TlaEditor/TlaCommentByline.tsx · comment-byline.module.css"
+						>
+							<IsolationProviders>
+								<div className="bylineStage">
+									<TlaCommentByline comment={AGENT_COMMENT} author={ADA} date={hoursAgo(2)} />
+								</div>
+							</IsolationProviders>
 						</Specimen>
 					</div>
 				</section>
@@ -296,6 +327,26 @@ const Stat = ({ n, label, accent }: { n: string; label: string; accent?: boolean
 	</div>
 )
 
+const COMMENT_BASE = {
+	threadId: createCommentThreadId(),
+	pageId: PageRecordType.createId('dev'),
+	authorId: 'ada',
+	body: toRichText(''),
+}
+
+const USER_COMMENT = createComment(COMMENT_BASE)
+
+const AGENT_COMMENT = createComment({
+	...COMMENT_BASE,
+	meta: {
+		[MCP_AGENT_COMMENT_META_KEY]: {
+			id: `${MCP_AGENT_ID_PREFIX}dev`,
+			name: 'Claude',
+			client: 'claude',
+		},
+	},
+})
+
 const STORES: ReadonlyArray<readonly [string, string, string, string, boolean]> = [
 	[
 		'clerkUser.fullName',
@@ -312,6 +363,13 @@ const STORES: ReadonlyArray<readonly [string, string, string, string, boolean]> 
 		true,
 	],
 	[
+		'comment.meta.mcpAgent.name',
+		"the agent's name, stamped by the sync worker",
+		'when the agent writes the comment',
+		'agent byline',
+		false,
+	],
+	[
 		'member.userName',
 		'user.name, on insert (trigger)',
 		'on every user.name change (trigger)',
@@ -321,6 +379,7 @@ const STORES: ReadonlyArray<readonly [string, string, string, string, boolean]> 
 ]
 
 const PAGE_CSS = `
+.bylineStage { width: 260px; text-align: left; }
 .page {
 	min-height: 100vh;
 	background: var(--tl-color-background);
