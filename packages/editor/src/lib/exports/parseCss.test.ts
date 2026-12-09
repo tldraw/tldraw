@@ -169,6 +169,9 @@ describe('parseCssValueUrls', () => {
 		'http://example.com/im@ge$.png',
 		'http://example.com/im%20age.png',
 		'http://example.com/image\\ space.png',
+		'image\\(name\\).png',
+		'image\\20 name.png',
+		'image\u00a0name.png',
 		'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAUA',
 	])('extracts an unquoted URL and preserves its source text for %s', (url) => {
 		const original = 'url(' + url + ')'
@@ -179,13 +182,14 @@ describe('parseCssValueUrls', () => {
 		'../images/image.png',
 		'http://example.com/white space.png',
 		'http://example.com/image(name).png',
+		'image\\\nname.png',
 	])('preserves quoted URL contents for %s', (url) => {
 		for (const quote of ["'", '"']) {
 			const original = 'url(   ' + quote + url + quote + '   )'
 			expect(parseCssValueUrls(original)).toEqual([{ original, url }])
 		}
 	})
-	test.each(['url(#arrowhead)', 'url()', '#ffffff;', 'url(' + base])(
+	test.each(['url(#arrowhead)', 'url()', 'url(   )', '#ffffff;', 'url(' + base])(
 		'ignores local fragments and missing URLs in %s',
 		(value) => {
 			expect(parseCssValueUrls(value)).toEqual([])
@@ -197,29 +201,39 @@ describe('parseCssValueUrls', () => {
 			{ original: 'url("b.png")', url: 'b.png' },
 		])
 	})
-	// The current regex matches url inside a longer function name.
-	const mixed = parseCssValueUrls('url(a.png) noturl(b.png)')
-	test('keeps a valid URL beside an unrelated function', () => {
-		expect(mixed).toContainEqual({ original: 'url(a.png)', url: 'a.png' })
-	})
-	test.fails('ignores the URL suffix of an unrelated function name', () => {
-		expect(mixed).toHaveLength(1)
-	})
-	// The unquoted capture currently consumes trailing whitespace with the URL.
-	const padded = parseCssValueUrls('url( image.png )')
-	test('preserves the original function text for replacement', () => {
-		expect(padded).toEqual([
-			{ original: 'url( image.png )', url: expect.stringMatching(/^\s*image\.png\s*$/) },
+	test('ignores longer function names alongside a valid URL', () => {
+		expect(parseCssValueUrls('url(a.png) noturl(b.png) my-url(c.png)')).toEqual([
+			{ original: 'url(a.png)', url: 'a.png' },
 		])
 	})
-	test.fails('excludes surrounding whitespace from an unquoted URL', () => {
-		expect(padded[0].url).toBe('image.png')
+
+	test('excludes surrounding whitespace but keeps the original token for replacement', () => {
+		expect(parseCssValueUrls('url( image.png )')).toEqual([
+			{ original: 'url( image.png )', url: 'image.png' },
+		])
 	})
-	// Invalid unquoted values currently yield either a partial path or unescaped spaces.
-	for (const value of ['url(image(name).png)', 'url(white space.png)']) {
-		const result = parseCssValueUrls(value)
-		test.fails('rejects invalid unquoted CSS ' + value, () => {
-			expect(result).toEqual([])
-		})
-	}
+
+	test.each(['url(image(name).png)', 'url(white space.png)'])(
+		'ignores invalid unquoted CSS %s without losing the next URL',
+		(value) => {
+			expect(parseCssValueUrls(value + ', url(ok.png)')).toEqual([
+				{ original: 'url(ok.png)', url: 'ok.png' },
+			])
+		}
+	)
+
+	test('preserves escaped quotes and spaces inside a quoted URL', () => {
+		const original = 'URL( "a\\" b.png" )'
+		expect(parseCssValueUrls(original)).toEqual([{ original, url: 'a\\" b.png' }])
+	})
+})
+
+test('resolves padded font URLs and ignores unrelated functions', () => {
+	const { fontFaces } = parseCss(
+		'@font-face { src: noturl(wrong.woff2), url( font.woff2 ) format("woff2"); }',
+		'https://example.com/fonts/style.css'
+	)
+	expect(fontFaces[0].urls).toEqual([
+		{ original: 'font.woff2', resolved: 'https://example.com/fonts/font.woff2' },
+	])
 })

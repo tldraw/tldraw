@@ -39,6 +39,7 @@ describe('compareScreenshotInShadow', () => {
 			diff: { fair: 0.0015, strict: 0.04 },
 			headless: [1200, 630],
 			reference: [1200, 630],
+			leftOut: { images: 2, videos: 1, characters: 0 },
 		}))
 		await compareScreenshotInShadow(env, { payload, content }, { ok: true, png, browserMs: 750 })
 
@@ -54,7 +55,18 @@ describe('compareScreenshotInShadow', () => {
 			'headless:ok',
 			'diff:compared',
 		])
-		expect(row.doubles).toEqual([0.0015, 0.04, 750, expect.any(Number), 10, 4, 1, 2.5])
+		expect(row.doubles).toEqual([0.0015, 0.04, 750, expect.any(Number), 10, 4, 1, 2.5, 2, 1, 0])
+	})
+
+	it('records left-out counts as unknown from a headless worker that gives none', async () => {
+		const { env, rows } = setup(async () => ({
+			ok: true,
+			diff: { fair: 0, strict: 0 },
+			headless: [1200, 630],
+			reference: [1200, 630],
+		}))
+		await compareScreenshotInShadow(env, { payload, content }, { ok: true, png, browserMs: 750 })
+		expect(rows()[0].doubles.slice(8)).toEqual([-1, -1, -1])
 	})
 
 	it('still asks headless to draw when the browser failed, without a reference', async () => {

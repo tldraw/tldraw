@@ -4,6 +4,7 @@ import {
 	Page,
 	PlaywrightTestArgs,
 	PlaywrightWorkerArgs,
+	expect,
 } from '@playwright/test'
 import { type Editor } from 'tldraw'
 
@@ -133,6 +134,36 @@ export async function getAllShapeTypes(page: PlaywrightTestArgs['page']) {
 		.locator('.tl-shape')
 		.elementHandles()
 		.then((handles) => Promise.all(handles.map((h) => h.getAttribute('data-shape-type'))))
+}
+
+export async function waitForClipboardType(page: Page, type: string) {
+	await expect
+		.poll(() =>
+			page.evaluate(async () => (await navigator.clipboard.read()).flatMap((item) => item.types))
+		)
+		.toContain(type)
+}
+
+// The native event can carry the same data as clipboard.read(), so the pasted shape alone
+// can't tell us whether a fallback or a raw paste handler actually ran.
+export async function pasteWithKeyboard(
+	page: Page,
+	{ expectClipboardRead }: { expectClipboardRead: boolean }
+) {
+	const state = await page.evaluateHandle(() => {
+		const state = { read: false }
+		const clipboard = navigator.clipboard
+		if (typeof clipboard.read === 'function') {
+			const read = clipboard.read.bind(clipboard)
+			clipboard.read = (...args) => {
+				state.read = true
+				return read(...args)
+			}
+		}
+		return state
+	})
+	await page.keyboard.press('ControlOrMeta+v')
+	expect(await state.jsonValue()).toEqual({ read: expectClipboardRead })
 }
 
 export async function withMenu<T>(page: Page, path: string, cb: (item: Locator) => Promise<T>) {
