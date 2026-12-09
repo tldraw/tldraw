@@ -85,3 +85,46 @@ describe('RenderWorker.screenshot failure reporting', () => {
 		expect(captureException).not.toHaveBeenCalled()
 	})
 })
+
+describe('RenderWorker.screenshot in local dev', () => {
+	function setupDev(screenshot: () => Promise<unknown>) {
+		const headless = { screenshot: vi.fn(screenshot), compare: vi.fn() }
+		const env = {
+			RENDER_WITH_HEADLESS: 'true',
+			HEADLESS_WORKER: headless,
+		} as unknown as Environment
+		const waitUntil = vi.fn()
+		const worker = new (RenderWorker as any)({ waitUntil }, env) as RenderWorker
+		return { worker, headless, waitUntil }
+	}
+
+	// Browser Run cannot reach a page on localhost, so nothing here may go near it.
+	it('draws with the headless editor instead of Browser Run', async () => {
+		const png = new Uint8Array([1, 2, 3])
+		const { worker, headless, waitUntil } = setupDev(async () => ({ ok: true, png }))
+
+		expect(await worker.screenshot({ ...request, shadow: true })).toEqual({ ok: true, png })
+
+		expect(headless.screenshot).toHaveBeenCalledExactlyOnceWith({ payload: request.payload })
+		expect(runRenderSession).not.toHaveBeenCalled()
+		// The headless render is the answer, so there is no second render to compare it with.
+		expect(waitUntil).not.toHaveBeenCalled()
+	})
+
+	it('passes on the reason the headless editor gives', async () => {
+		const { worker } = setupDev(async () => ({ ok: false, reason: 'render_error' }))
+
+		expect(await worker.screenshot(request)).toEqual({ ok: false, reason: 'render_error' })
+	})
+
+	// The binding throws on use when no local session of the headless worker is running.
+	it('answers not_configured when the headless worker is not running', async () => {
+		const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+		const { worker } = setupDev(async () => {
+			throw new Error("Couldn't find a local dev session")
+		})
+
+		expect(await worker.screenshot(request)).toEqual({ ok: false, reason: 'not_configured' })
+		logged.mockRestore()
+	})
+})

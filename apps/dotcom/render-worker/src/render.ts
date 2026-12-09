@@ -24,14 +24,14 @@ export interface BrowserRunSessionContext {
 	reason?: 'crawler' | 'publish' | 'edit'
 }
 
-// A capture that came back OK, fully read, and how long the whole thing took. The transports read the
-// body themselves rather than handing back a Response: the read has to happen inside
+// A capture that came back OK, fully read, and how long the whole thing took. callBrowserRun reads the
+// body itself rather than handing back a Response: the read has to happen inside
 // abandonAtRenderTimeout's deadline, or a body stream that stalls after a 200's headers would hold
 // the call unbounded.
 interface TimedCapture {
 	buffer: ArrayBuffer
 	durationMs: number
-	/** Browser wall clock billed for the session, or 0 where the transport has none (local dev). */
+	/** Browser wall clock billed for the session, or 0 when the response does not say. */
 	browserMsUsed: number
 }
 
@@ -62,8 +62,6 @@ export async function runRenderSession(
 	const { width, height } = payload.renderParams
 	const pushScript = renderPushScript(payload)
 	const pushChars = pushScript.length
-	// Built by one function so the wait strategy, capture target and timeout cannot drift between
-	// Browser Run and its development stand-in.
 	const requestBody = getThumbnailScreenshotRequestBody({
 		renderUrl: buildRenderUrl(env),
 		width,
@@ -73,14 +71,9 @@ export async function runRenderSession(
 	})
 
 	const startedAt = Date.now()
-	const callCapture = () =>
-		env.LOCAL_SCREENSHOT_SERVICE_URL
-			? callLocalScreenshotService(env.LOCAL_SCREENSHOT_SERVICE_URL, requestBody)
-			: callBrowserRun(env, requestBody)
-
 	let timed: TimedCapture
 	try {
-		timed = await abandonAtRenderTimeout(callCapture(), startedAt)
+		timed = await abandonAtRenderTimeout(callBrowserRun(env, requestBody), startedAt)
 	} catch (error) {
 		// A BrowserRenderError is a session that existed and died, so it lands on the ledger with the
 		// time it held its browser. Anything else never created a session and records nothing.
@@ -129,16 +122,14 @@ export async function runRenderSession(
 	return { buffer, durationMs: timed.durationMs }
 }
 
-// --- Browser Run transports ---------------------------------------------------------------------
+// --- Browser Run call ---------------------------------------------------------------------------
 
 async function callBrowserRun(
 	env: Environment,
 	requestBody: ThumbnailRenderRequestBody
 ): Promise<TimedCapture> {
 	if (!env.BROWSER) {
-		throw new Error(
-			'Browser Rendering is not configured. Set the BROWSER binding (local dev needs Cloudflare credentials).'
-		)
+		throw new Error('Browser Rendering is not configured. Set the BROWSER binding.')
 	}
 
 	const startedAt = Date.now()
@@ -170,38 +161,6 @@ async function callBrowserRun(
 		durationMs: Date.now() - startedAt,
 		browserMsUsed: browserMsUsedOf(response),
 	}
-}
-
-// Development stand-in for the Browser Rendering call above. Sent the same request body, and its
-// response decoded by the same code, so everything either side of the call is the production path.
-// The browser is a local Playwright one, not Browser Run, so a render that works here is not evidence
-// that it works in production.
-async function callLocalScreenshotService(
-	serviceUrl: string,
-	requestBody: ThumbnailRenderRequestBody
-): Promise<TimedCapture> {
-	const startedAt = Date.now()
-	const response = await fetch(serviceUrl, {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify(requestBody),
-	})
-
-	if (!response.ok) {
-		throw new Error(
-			`Local screenshot service failed (${response.status}): ${await response.text()}`
-		)
-	}
-	// A dev server that has not loaded the screenshot plugin answers this path with the client's
-	// index.html — a 200 full of bytes that would otherwise be cached as if it were a thumbnail.
-	const contentType = response.headers.get('content-type') ?? ''
-	if (!contentType.includes('image/png')) {
-		throw new Error(
-			`Local screenshot service returned ${contentType || 'no content type'}, expected image/png. Is the client dev server running with the thumbnail screenshot plugin?`
-		)
-	}
-	const buffer = await response.arrayBuffer()
-	return { buffer, durationMs: Date.now() - startedAt, browserMsUsed: browserMsUsedOf(response) }
 }
 
 // The request cannot cap its own total: `gotoOptions.timeout` and `waitForSelector.timeout` are
@@ -237,7 +196,6 @@ async function abandonAtRenderTimeout(
 	}
 }
 
-// Both transports read the billing header through this, so the ledger column means one thing.
 function browserMsUsedOf(response: Response) {
 	return Number(response.headers.get('X-Browser-Ms-Used')) || 0
 }

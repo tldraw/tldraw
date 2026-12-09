@@ -45,8 +45,7 @@ import { resolveUserContentImageUrl } from '../utils/resolveUserContentImageUrl'
 // (thumbnail-render.html + thumbnail-render-main.tsx) rather than as an SPA route, so a capture
 // boots the SDK and nothing else — no router, no Clerk, no service worker. The client's own build
 // leaves it out: the render worker builds this entry and serves it at /__thumbnail-render
-// (render-worker/page.vite.config.ts), and in dev this dev server does
-// (vite-thumbnail-screenshot-plugin.ts).
+// (render-worker/page.vite.config.ts).
 
 export type ThumbnailRenderData =
 	| {

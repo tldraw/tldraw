@@ -331,15 +331,22 @@ Start the dotcom app from the repo root:
 pnpm dev-app
 ```
 
-### The local screenshot service
+### Rendering in local dev
 
-The full render path works under `pnpm dev-app`: the OG image route renders through its queue consumer and the render worker exactly as production does — the only substitutions are the browser and where the page is served from.
+The render path works under `pnpm dev-app` up to the renderer: the OG image route renders through its queue consumer and the render worker as production does, but the render worker opens no page.
 
-Local dev cannot reach Browser Run: the render worker's dev `BROWSER` binding is deliberately not `remote`, because a remote binding makes plain `wrangler dev` require a `CLOUDFLARE_API_TOKEN` that the credential-free process-compose stack does not have, and a page on `localhost` is unreachable from Cloudflare regardless.
+Browser Run cannot reach a page on `localhost`. So the render worker's `[env.dev.vars]` sets `RENDER_WITH_HEADLESS`, and it hands the payload to the headless editor's worker over its `HEADLESS_WORKER` binding instead (see "Headless rendering and shadow comparison"). No browser session exists, so nothing is written to the `browser_run_session` ledger.
 
-So the render worker's `[env.dev.vars]` sets `LOCAL_SCREENSHOT_SERVICE_URL` to the client dev server's `/__screenshot` endpoint. A worker isolate cannot drive a browser, but the dev server is a Node process that already depends on Playwright, so a dev-only vite plugin (`scripts/vite-thumbnail-screenshot-plugin.ts`, `apply: 'serve'`, so it cannot exist in a built client) launches Chromium once and screenshots the render page on request. The worker sends it the same request body it would send Browser Run's Quick Action, so the wait strategy, capture target, and timeout come from `getThumbnailScreenshotRequestBody` for both and cannot drift. The plugin will only ever open `THUMBNAIL_RENDER_PATH` on its own origin — it discards the caller's host and fixes the path, so it cannot be pointed at an arbitrary URL.
+In dev that binding points at a local session of the headless worker, which `pnpm dev-app` does not start. Run it from its own checkout with this repo's wrangler, because wrangler refuses a service binding between dev sessions of different versions:
 
-This is not Browser Run: different Chrome build, different flags, no billing headers. It makes the local path work, and it is not evidence that a render will succeed in production — a preview deploy is still the check for anything Browser Run-specific, such as font availability in Cloudflare's fleet.
+```bash
+cd path/to/headless/workers/headless
+path/to/tldraw/apps/dotcom/render-worker/node_modules/.bin/wrangler dev --port 8791
+```
+
+Without it the binding is not connected: the stack starts, and every render fails as `not_configured`. A render fails as `page_error` when the headless worker's tldraw is older than this repo's schema, so keep that checkout current.
+
+This is not Browser Run and it does not run the render page. A thumbnail that draws here is not evidence that one will in production, and previews render no thumbnails, so staging is the first place the page runs.
 
 ## MCP tools
 

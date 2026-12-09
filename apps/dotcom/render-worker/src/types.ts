@@ -13,25 +13,25 @@ export interface BrowserBinding {
 }
 
 export interface Environment extends SentryEnvironment {
-	// Cloudflare Browser Rendering binding — the worker's production render path. Undefined under
-	// `wrangler dev` (local dev has no route to Browser Run) and in tests; the render call fails
-	// closed there unless LOCAL_SCREENSHOT_SERVICE_URL is set.
+	// Cloudflare Browser Rendering binding — the worker's production render path. Undefined in tests,
+	// where the render call fails closed.
 	BROWSER: BrowserBinding | undefined
 
 	// The browser_run_session spend ledger and the screenshot shadow's render_shadow_compare, in the
 	// same MEASURE dataset sync-worker uses. Neither carries board identity. Undefined in tests.
 	MEASURE: AnalyticsEngineDataset | undefined
 
-	// The headless editor's worker, for the screenshot shadow (headlessShadow.ts). Deployed separately
-	// and bound on staging and production; unbound, the shadow never runs.
+	// The headless editor's worker. Deployed separately and bound on staging and production for the
+	// screenshot shadow (headlessShadow.ts); unbound, the shadow never runs. In local dev it is bound to
+	// a local session of that worker, which draws every render (see RENDER_WITH_HEADLESS).
 	HEADLESS_WORKER: HeadlessWorkerRpc | undefined
 
-	// Origin serving the render page (THUMBNAIL_RENDER_PATH): the app host where it is deployed
-	// (a route there hands the page to this worker), the client's dev server in local dev. Set per environment in wrangler.toml.
+	// Origin serving the render page (THUMBNAIL_RENDER_PATH): the app host, where a route hands the
+	// page to this worker. Set per deployed environment in wrangler.toml; local dev opens no page.
 	RENDER_PAGE_ORIGIN: string | undefined
 
-	// Development only: a local HTTP screenshot service (the client dev server's Playwright endpoint)
-	// to use instead of the BROWSER binding, which cannot reach Browser Run in local dev. Set in
-	// [env.dev.vars]; unset everywhere else, which keeps deployed environments on the binding.
-	LOCAL_SCREENSHOT_SERVICE_URL: string | undefined
+	// Development only: draw with HEADLESS_WORKER instead of the BROWSER binding, which cannot reach a
+	// page on localhost. Set in [env.dev.vars]; unset everywhere else, which keeps deployed
+	// environments on Browser Run.
+	RENDER_WITH_HEADLESS: string | undefined
 }

@@ -8,10 +8,6 @@ import { resolveClerkJs } from './scripts/clerk-js'
 import { getMultiplayerServerURL } from './scripts/multiplayer-server-url'
 import { perfDataPlugin } from './scripts/perf-data'
 import { routePreloadPlugin } from './scripts/vite-route-preload-plugin'
-import {
-	thumbnailRenderEntryPlugin,
-	thumbnailScreenshotPlugin,
-} from './scripts/vite-thumbnail-screenshot-plugin'
 import { zodLocalePlugin } from './scripts/vite-zod-locale-plugin.js'
 
 export { getMultiplayerServerURL }
@@ -104,11 +100,9 @@ function urlOrLocalFallback(mode: string, url: string | undefined, localFallback
 // https://vitejs.dev/config/
 export default defineConfig((env) => ({
 	plugins: [
-		thumbnailRenderEntryPlugin(),
 		perfDataPlugin(),
 		spaFallbackPlugin(),
 		clerkJsPlugin(),
-		thumbnailScreenshotPlugin(),
 		zodLocalePlugin(fileURLToPath(new URL('./scripts/zod-locales-shim.js', import.meta.url))),
 		react(),
 		// `ast: true` precompiles this app's own messages, which is why it doesn't need the ICU

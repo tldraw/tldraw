@@ -28,14 +28,10 @@ directory = "./.page"
 name = "dev-tldraw-render-worker"
 
 [env.dev.vars]
-# Browser Run is unreachable from local dev, so captures go to the client dev server's Playwright
-# endpoint instead of the BROWSER binding — exactly as sync-worker does. Deployed environments leave
-# this unset and use the BROWSER binding.
-LOCAL_SCREENSHOT_SERVICE_URL = "http://localhost:3000/__screenshot"
-# The origin serving the render page. In dev that is the client's dev server, which is where the
-# local screenshot service above captures from whatever this says. Deployed environments point at
-# the app host, where the routes below hand the page's paths to this worker.
-RENDER_PAGE_ORIGIN = "http://localhost:3000"
+# Browser Run cannot reach a page on localhost, so in local dev the headless editor draws the board
+# instead (the HEADLESS_WORKER binding below). Deployed environments leave this unset and use the
+# BROWSER binding.
+RENDER_WITH_HEADLESS = "true"
 
 # preview has no hard-coded name; the deploy script generates it at build time (as for sync-worker).
 
@@ -62,9 +58,6 @@ pattern = "www.tldraw.com/__thumbnail-render*"
 
 #################### Browser Rendering (Quick Actions) ####################
 # Named environments do not inherit the top-level binding, so it is repeated per environment.
-
-[env.dev.browser]
-binding = "BROWSER"
 
 [env.preview.browser]
 binding = "BROWSER"
@@ -96,8 +89,16 @@ binding = "MEASURE"
 
 #################### Headless editor (screenshot shadow) ####################
 # Deployed separately, from tldraw/tldraw-headless, so it must exist before this worker deploys:
-# binding a service that does not exist fails the deploy. Staging and production only: there is no
-# dev headless worker. Whether a render is compared is sync-worker's `headless_shadow` flag.
+# binding a service that does not exist fails the deploy. Whether a render is compared is
+# sync-worker's `headless_shadow` flag.
+#
+# Local dev binds a local session of the same worker, started with `wrangler dev` from its own
+# checkout, and renders with it (RENDER_WITH_HEADLESS above). Without that session running the
+# binding is simply not connected: the dev stack starts, and thumbnails fail as not configured.
+
+[[env.dev.services]]
+binding = "HEADLESS_WORKER"
+service = "tldraw-headless-worker"
 
 [[env.staging.services]]
 binding = "HEADLESS_WORKER"

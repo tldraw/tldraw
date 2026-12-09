@@ -1,8 +1,5 @@
-// The Browser Rendering `/screenshot` request contract shared by the render worker's captures
-// (render.ts, via the BROWSER binding's Quick Action) and the client dev server's stand-in for
-// Browser Run (vite-thumbnail-screenshot-plugin.ts). Both drive the same render page, so the wait
-// strategy, terminal selectors, and capture target live here — one place — and local dev can't
-// drift from production.
+// The Browser Rendering `/screenshot` request the render worker sends for a capture (render.ts, via
+// the BROWSER binding's Quick Action): the wait strategy, terminal selectors and capture target.
 
 import type { ThumbnailSnapshotResponseBody } from './types'
 

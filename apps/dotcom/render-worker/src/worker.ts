@@ -16,6 +16,7 @@ import { Environment } from './types'
 export class RenderWorker extends WorkerEntrypoint<Environment> implements RenderWorkerRpc {
 	async screenshot(request: ScreenshotRequest): Promise<ScreenshotResult> {
 		const { payload, telemetry, shadow, lastAttempt } = request
+		if (this.env.RENDER_WITH_HEADLESS) return this.screenshotWithHeadless(payload)
 		let browser: BrowserRender
 		try {
 			const { buffer, durationMs } = await runRenderSession(this.env, {
@@ -42,6 +43,24 @@ export class RenderWorker extends WorkerEntrypoint<Environment> implements Rende
 			)
 		}
 		return browser.ok ? { ok: true, png: browser.png } : { ok: false, reason: browser.reason }
+	}
+
+	// Local dev's renderer: Browser Run cannot reach a page on localhost. No browser session exists,
+	// so nothing goes on the session ledger, and there is nothing to compare in shadow.
+	private async screenshotWithHeadless(
+		payload: ScreenshotRequest['payload']
+	): Promise<ScreenshotResult> {
+		try {
+			if (!this.env.HEADLESS_WORKER) throw new Error('HEADLESS_WORKER is not bound')
+			return await this.env.HEADLESS_WORKER.screenshot({ payload })
+		} catch (error) {
+			// The call throws when no local session answers to the binding's service name.
+			console.error(
+				'[render-worker] The headless editor did not answer. Thumbnails need its worker running under `wrangler dev`.',
+				error
+			)
+			return { ok: false, reason: 'not_configured' }
+		}
 	}
 
 	// The render detail that stays out of the bounded reason code — Browser Run's status and body, or
