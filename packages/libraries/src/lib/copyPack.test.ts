@@ -54,10 +54,10 @@ describe('copyPack', () => {
 		const copy = await copyPack(source, pack)
 		expect(addItems).toHaveBeenCalledTimes(1)
 		expect(addItem).not.toHaveBeenCalled()
-		const byCreation = [...source.getItems(copy.id)]
-			.sort((a, b) => a.createdAt! - b.createdAt!)
-			.map((item) => item.name)
-		expect(byCreation).toEqual(['Button', undefined])
+		expect(addItems).toHaveBeenCalledWith(copy.id, [
+			{ name: 'Button', content: content('button') },
+			{ content: content('card') },
+		])
 	})
 
 	it('deletes the copy when its items cannot be added', async () => {

@@ -11,9 +11,11 @@ keywords:
   - class
 ---
 
-The [Editor](?) class is the main way of controlling tldraw's editor. You can use it to manage the editor's internal state, make changes to the document, or respond to changes that have occurred.
+The [Editor](?) class is the main way of controlling tldraw's editor. You can use it to change the document, control the camera and tools, and respond to user input.
 
-By design, the editor's surface area is very large. Almost everything is available through it. Need to create some shapes? Use [Editor#createShapes](?). Need to delete them? Use [Editor#deleteShapes](?). Need a sorted array of every shape on the current page? Use [Editor#getCurrentPageShapesSorted](?).
+By design, the editor's surface area is very large. Almost everything is available through it.
+
+Need to create some shapes? Use [Editor#createShapes](?). Need to delete them? Use [Editor#deleteShapes](?). Want all the shapes on the current page in stacking order, including nested shapes? Use [Editor#getCurrentPageShapesSorted](?).
 
 ## Accessing the editor
 
@@ -21,16 +23,21 @@ You can access the editor in two ways:
 
 ### The onMount callback
 
-The [Tldraw](?) component's `onMount` callback provides the editor as the first argument.
+The [Tldraw](?) component's `onMount` callback provides the editor as the first argument. If you return a function, tldraw calls it when the editor unmounts.
 
 ```tsx
+import { Tldraw } from 'tldraw'
+import 'tldraw/tldraw.css'
+
 function App() {
 	return (
-		<Tldraw
-			onMount={(editor) => {
-				// your editor code here
-			}}
-		/>
+		<div style={{ position: 'fixed', inset: 0 }}>
+			<Tldraw
+				onMount={(editor) => {
+					editor.setCurrentTool('draw')
+				}}
+			/>
+		</div>
 	)
 }
 ```
@@ -40,18 +47,19 @@ function App() {
 The [useEditor](?) hook returns the editor instance. Call it from a component rendered inside [Tldraw](?) (or [TldrawEditor](?)).
 
 ```tsx
-function InsideOfContext() {
+import { Tldraw, useEditor } from 'tldraw'
+
+function ZoomButton() {
 	const editor = useEditor()
-	// your editor code here
-	return null
+	return (
+		<button style={{ pointerEvents: 'all' }} onClick={() => editor.zoomToFit()}>
+			Zoom to fit
+		</button>
+	)
 }
 
 function App() {
-	return (
-		<Tldraw>
-			<InsideOfContext />
-		</Tldraw>
-	)
+	return <Tldraw components={{ TopPanel: ZoomButton }} />
 }
 ```
 
@@ -59,7 +67,7 @@ function App() {
 
 ## Reactive state
 
-The editor's state is reactive. Methods like [Editor#getSelectedShapeIds](?) or [Editor#getCurrentPageShapes](?) return values that automatically update when the underlying data changes. You can use these values directly in React components with the [track](?) wrapper or [useValue](?) hook.
+The editor's state is reactive. When you call [Editor#getSelectedShapeIds](?), you get the selection at that moment. Want a React component to update whenever the selection changes? Call the method inside a component wrapped in [track](?) or use the [useValue](?) hook.
 
 ```tsx
 import { track, useEditor, useValue } from 'tldraw'
@@ -80,13 +88,18 @@ See the [Signals](/sdk-features/signals) article for more on tldraw's reactive s
 
 ## Batching changes
 
-Each change to the editor happens within a transaction. You can batch multiple changes into a single transaction using the [Editor#run](?) method. Batching groups the changes into a single undo step and reduces overhead for persisting or distributing changes.
+Use [Editor#run](?) to apply several changes in one transaction. Reactive subscribers see the result after the transaction finishes.
+
+[History marks](/sdk-features/history) determine where undo stops. Call [Editor#markHistoryStoppingPoint](?) before the batch so undo leaves earlier edits intact.
 
 ```ts
-// myShapes is an array of shape partials, each with an id from createShapeId()
+import { createShapeId } from 'tldraw'
+
+const id = createShapeId()
+editor.markHistoryStoppingPoint('add background')
 editor.run(() => {
-	editor.createShapes(myShapes)
-	editor.sendToBack(myShapes.map((shape) => shape.id))
+	editor.createShape({ id, type: 'geo', props: { w: 600, h: 400 } })
+	editor.sendToBack([id])
 	editor.selectNone()
 })
 ```
@@ -129,7 +142,7 @@ The editor's methods and properties are organized around these areas:
 |               | [Events](/sdk-features/events)                     | Subscribe to user interactions and state changes |
 | View          | [Camera](/sdk-features/camera)                     | Control viewport position and zoom               |
 |               | [Coordinates](/sdk-features/coordinates)           | Convert between screen and page space            |
-| State         | [Instance state](/sdk-features/instance-state)     | Per-editor settings like current tool and focus  |
+| State         | [Instance state](/sdk-features/instance-state)     | Current page, focus, and other local state       |
 |               | [Visibility](/sdk-features/visibility)             | Control which shapes are shown                   |
 |               | [History](/sdk-features/history)                   | Undo, redo, and history management               |
 |               | [Side effects](/sdk-features/side-effects)         | React to record lifecycle changes                |

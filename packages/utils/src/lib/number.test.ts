@@ -28,7 +28,7 @@ describe('invLerp', () => {
 })
 
 describe('rng', () => {
-	test('should generate deterministic results for same seed', () => {
+	test('replays a changing sequence for the same seed', () => {
 		const random1 = rng('same-seed')
 		const random2 = rng('same-seed')
 
@@ -36,6 +36,7 @@ describe('rng', () => {
 		const values2 = [random2(), random2(), random2()]
 
 		expect(values1).toEqual(values2)
+		expect(new Set(values1).size).toBeGreaterThan(1)
 	})
 
 	test('should generate different results for different seeds', () => {

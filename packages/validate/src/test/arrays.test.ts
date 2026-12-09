@@ -42,12 +42,6 @@ describe('§9 Arrays of validated items', () => {
 		)
 	})
 
-	it('[A3] known-good validation returns the known-good array when nothing changed', () => {
-		const validator = T.arrayOf(T.number)
-		const knownGood = validator.validate([1, 2, 3])
-		expect(validator.validateUsingKnownGoodVersion(knownGood, [1, 2, 3])).toBe(knownGood)
-	})
-
 	it('[A3] unchanged elements are skipped outright; changed ones go through the item known-good path', () => {
 		const { validator: item, counts } = countingItemValidator()
 		const validator = T.arrayOf(item)

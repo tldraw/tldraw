@@ -851,6 +851,10 @@
 			"translation": "Verktøy"
 		},
 		{
+			"term": "tooltip",
+			"translation": "verktøytips"
+		},
+		{
 			"term": "Top / Middle / Bottom (vertical align)",
 			"translation": "Topp / Midten / Bunn"
 		},

@@ -27,19 +27,16 @@ For the complete guide to working with assets, see the [Assets](/sdk-features/as
 | [`persistenceKey`](/sdk-features/persistence) | Built in, overridable with the `assets` prop | The browser's [IndexedDB](https://developer.mozilla.org/en-US/docs/Web/API/IndexedDB_API) |
 | [Sync server](/docs/sync)                     | Your own `TLAssetStore`, passed to `useSync` | A storage service like S3 or R2                                                           |
 
-To use your own storage, implement `upload` and `resolve` and pass the store to `<Tldraw>` (or to `useSync`):
+To use your own storage, implement `upload` and pass the asset store to `<Tldraw>` or `useSync`. In this example, `uploadToMyServer` is your upload function. It returns a URL that everyone who opens the document can access.
 
 ```tsx
 import { Tldraw, TLAssetStore } from 'tldraw'
 import 'tldraw/tldraw.css'
 
 const myAssetStore: TLAssetStore = {
-	async upload(asset, file) {
+	async upload(_asset, file) {
 		const url = await uploadToMyServer(file)
 		return { src: url }
-	},
-	resolve(asset) {
-		return asset.props.src
 	},
 }
 
@@ -52,11 +49,13 @@ export default function App() {
 }
 ```
 
-`resolve` also receives a [TLAssetContext](?) with the current screen scale and DPR, so you can serve a resized image instead of the original. Pasted and dropped files go through the [external content](/sdk-features/external-content) handlers before they become assets.
+By default, the editor uses the saved `asset.props.src` as the URL. Implement `resolve(asset, context)` if you need to turn an `asset:` reference into a URL or serve a resized image. The [TLAssetContext](?) includes the screen scale and device pixel ratio.
+
+Pasted and dropped files go through the [external content](/sdk-features/external-content) handlers before they become assets.
 
 ## Examples
 
-- [Using hosted images](/examples/data/assets/hosted-images) — Reference images by URL without uploading them
+- [Using hosted images](/examples/data/assets/hosted-images) — Upload images to your own server with a custom asset store
 - [Customizing default asset options](/examples/configuration/asset-props) — Size and dimension limits for uploaded assets
 - [Handling pasted/dropped external content](/examples/data/assets/external-content-sources) — Turn pasted content into assets
 - [Simple asset store with server upload](https://github.com/tldraw/tldraw/blob/main/templates/simple-server-example/src/client/App.tsx) — Upload files to a Node server

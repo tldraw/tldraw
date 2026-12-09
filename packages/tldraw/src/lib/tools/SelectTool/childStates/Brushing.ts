@@ -147,42 +147,13 @@ export class Brushing extends StateNode {
 			pageTransform: Mat | undefined,
 			localCorners: Vec[]
 
-		// Some notes on optimization. We could easily cache all of the shape positions at
-		// the start of the interaction and then do very fast checks against them, but that
-		// would mean changes introduced by other collaborators wouldn't be reflected—a user
-		// could select a shape by selecting where it _used_ to be.
-
-		// We still want to avoid hit tests as much as possible, however, so we test only the
-		// shapes that are on screen UNLESS: the user has scrolled their viewpor; or the user
-		// is dragging outside of the screen (e.g. in a window). In those cases, we need to
-		// test all shapes.
-
-		// On a page with ~5000 shapes, on-screen hit tests are about 2x faster than
-		// testing all shapes.
-
+		// After scrolling or dragging beyond the viewport, the brush can cover culled shapes.
 		const brushBoxIsInsideViewport = editor.getViewportPageBounds().contains(brush)
 		const currentPageId = editor.getCurrentPageId()
 
-		// Use spatial index to filter candidates
-		const candidateIds = editor.getShapeIdsInsideBounds(brush)
-
-		// Early return if no candidates - avoid expensive getCurrentPageShapesSorted()
-		// But still update brush visual and selection
-		if (candidateIds.size === 0) {
-			const currentBrush = editor.getInstanceState().brush
-			if (!currentBrush || !brush.equals(currentBrush)) {
-				editor.updateInstanceState({ brush: { ...brush.toJson() } })
-			}
-
-			this.selectBrushedShapes(results)
-			return
-		}
-
-		const allShapes =
-			brushBoxIsInsideViewport && !this.viewportDidChange
-				? editor.getCurrentPageRenderingShapesSorted()
-				: editor.getCurrentPageShapesSorted()
-		const shapesToHitTest = allShapes.filter((shape) => candidateIds.has(shape.id))
+		const shapesToHitTest = editor.getSortedShapesInBounds(brush, {
+			renderingOnly: brushBoxIsInsideViewport && !this.viewportDidChange,
+		})
 
 		testAllShapes: for (let i = 0, n = shapesToHitTest.length; i < n; i++) {
 			shape = shapesToHitTest[i]

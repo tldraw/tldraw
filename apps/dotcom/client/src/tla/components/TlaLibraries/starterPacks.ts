@@ -63,7 +63,7 @@ const starterPackIndexValidator = T.object({
 	),
 })
 
-export const STARTER_PACK_PREVIEW_COUNT = 6
+export const STARTER_PACK_PREVIEW_COUNT = 10
 
 // In the order they're listed. Each pack is a folder in starterPackData, as
 // scripts/split-starter-pack.ts writes it; starterPackManifest.json is generated from them by

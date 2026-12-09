@@ -17,7 +17,7 @@ accuracy: 10
 notes: ''
 ---
 
-The tick system provides a frame-synchronized update loop for the editor. On every animation frame the editor emits a `frame` event and then a `tick` event, each with the elapsed time in milliseconds since the last frame.
+The tick system provides a frame-synchronized update loop for the editor. On each editor frame, you get a `frame` event followed by a `tick` event. Both carry the elapsed time in milliseconds since the previous editor frame.
 
 While pointer and keyboard events fire in response to user input, tick events fire continuously. Use them when you need updates that run every frame regardless of user interaction.
 
@@ -31,7 +31,11 @@ The most common way to use ticks is by subscribing to the `tick` event on the ed
 import { Tldraw } from 'tldraw'
 import 'tldraw/tldraw.css'
 
-export default function TickExample() {
+export default function TickExample({
+	updateAnimation,
+}: {
+	updateAnimation(elapsed: number): void
+}) {
 	return (
 		<div style={{ position: 'fixed', inset: 0 }}>
 			<Tldraw
@@ -43,8 +47,9 @@ export default function TickExample() {
 
 					editor.on('tick', handleTick)
 
-					// Clean up when done
-					return () => editor.off('tick', handleTick)
+					return () => {
+						editor.off('tick', handleTick)
+					}
 				}}
 			/>
 		</div>
@@ -118,7 +123,7 @@ Tick events are appropriate when you need continuous updates that run every fram
 - Physics simulations or particle systems
 - Debouncing based on frame counts rather than timeouts
 
-Don't use tick events for responding to user input. Pointer, keyboard, and wheel events are better for that since they fire immediately when the user acts. Tick events add a frame of latency.
+For work that depends on user input, handle the pointer, keyboard, or wheel event directly. That gives you the event details without polling input state on every frame.
 
 ## Related
 

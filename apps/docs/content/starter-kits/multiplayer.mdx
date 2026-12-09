@@ -5,7 +5,7 @@ status: published
 author: tldraw
 date: 9/16/2024
 order: 7
-description: The Multiplayer Starter Kit demonstrates how to build self-hosted tldraw applications with real-time multiplayer collaboration using Cloudflare Durable Objects. It features production-ready backend infrastructure that handles WebSocket connections, automatic persistence, and asset management. You can use this foundation to create collaborative whiteboards, design tools, or any multi-user canvas application.
+description: The multiplayer starter kit shows how to host your own tldraw sync server on Cloudflare. It includes a React client and a Worker that keeps each room in sync and stores uploaded files.
 embed: multiplayer
 githubLink: https://github.com/tldraw/tldraw/tree/main/templates/sync-cloudflare
 keywords:
@@ -13,26 +13,19 @@ keywords:
   - sync
   - collaboration
   - real-time
-readability: 8
-voice: 7
-completeness: 8
-accuracy: 9
-notes: 'Revised to reflect current SQLite DO storage architecture. Code examples updated to show correct ShapeUtil patterns.'
 ---
 
-The multiplayer starter kit provides a production-ready foundation for building collaborative tldraw applications with real-time synchronization. It uses Cloudflare Durable Objects for room management, WebSocket connections for instant updates, and SQLite storage for automatic persistence.
-
-To build with this starter kit, run this command in your terminal:
+## Getting started
 
 ```bash
 npm create tldraw@latest -- --template multiplayer
 ```
 
+In the project directory, run `npm install` and `npm run dev`. Open the local URL printed in your terminal.
+
 ---
 
 ## Use cases
-
-This starter kit is perfect for building:
 
 <StarterKitBento type="multiplayer" />
 
@@ -40,212 +33,112 @@ This starter kit is perfect for building:
 
 ## How it works
 
-### 1. Durable Objects: Room management
+The app opens a room for you. Copy its link and open it in a second window. Draw in either window to see edits appear in both.
 
-Each collaborative room runs in its own Cloudflare Durable Object instance. There's only ever one authoritative copy of each room's data, and all users connect to that same instance. This ensures strong consistency. Presence indicators (avatars and names) show who is currently in the room, and real-time cursors show where other users are pointing or selecting.
+The Worker runs a [tldraw sync](/docs/sync) server. It routes WebSocket connections for the same room ID to one Durable Object. Its `TLSocketRoom` validates changes and sends updates to connected clients.
 
-### 2. WebSocket synchronization: Real-time updates
+[`worker/TldrawDurableObject.ts`](https://github.com/tldraw/tldraw/blob/main/templates/sync-cloudflare/worker/TldrawDurableObject.ts) uses `SQLiteSyncStorage` to save the document. When everyone in a room goes idle, Cloudflare can put the Durable Object to sleep while keeping the WebSockets open. The Worker saves a session snapshot on each socket so `getOrCreateRoom()` can restore the sessions when someone starts drawing again.
 
-Changes are synchronized instantly via WebSocket connections. When a user draws or modifies content, the change is sent to the Durable Object, applied to the in-memory document, and broadcast to all connected clients. The sync protocol keeps state consistent across all clients. If a connection drops, the client automatically reconnects and replays missed changes to restore consistency.
+The client uploads files to the Worker, which stores them in R2. The document contains the asset URL, so each client can fetch the file when it needs it.
 
-### 3. Persistent storage: SQLite
-
-Room data is automatically persisted to Durable Object SQLite storage. Every change is saved immediately, so data survives restarts without manual save logic.
-
-### 4. Asset management: Scalable file handling
-
-Images, videos, and other files are uploaded directly to R2 storage and served through Cloudflare's global edge network. Shared assets are synchronized across all connected users. Pasted URLs automatically unfurl into link previews.
+> The template allows anyone who knows a room URL to edit that room. Before sharing private documents, add access checks to the Worker for room connections, uploads, and downloads.
 
 ---
 
 ## Customization
 
-This starter kit is built on top of tldraw's extensible architecture, which means that everything can be customized. The canvas renders using React DOM, so you can use familiar React patterns, components, and state management. Here are some ways to customize this starter kit.
-
 ### Custom shapes integration
 
-To add custom shapes that work with multiplayer sync, you need to configure both the client-side shape utilities and the server-side schema. Both sides must know about your custom shapes so that validation, synchronization, and version compatibility work correctly.
+Register each custom shape in three places. The Worker and client store need the same validators to accept incoming records. The editor needs the shape util to render the shape and handle interactions.
 
-See `worker/TldrawDurableObject.ts` and `client/pages/Room.tsx` as examples. The server file shows schema configuration while the client shows how to connect custom shapes to the sync client.
+For example, start with `CounterShapeUtil` from the [multiplayer custom shape example](/examples/sync-custom-shape). Copy [`CounterShape.tsx`](https://github.com/tldraw/tldraw/blob/main/apps/examples/src/examples/collaboration/sync-custom-shape/CounterShape.tsx) into `client/`. Move its prop validators into a shared file so the Worker can import them without loading React. Install `@tldraw/validate` at the same version as `tldraw`.
 
-In the code example below, we add a custom sticky note shape on both client and server:
+In `shared/counterProps.ts`, export the validators.
 
-```tsx
-// 1. Server-side: Add custom shape schema in worker/TldrawDurableObject.ts
-import { createTLSchema, defaultShapeSchemas } from '@tldraw/tlschema'
+```ts
+import { T } from '@tldraw/validate'
+
+export const counterProps = {
+	w: T.positiveNumber,
+	h: T.positiveNumber,
+	count: T.number,
+}
+```
+
+In `client/CounterShape.tsx`, import `counterProps` from `../shared/counterProps`, set `static override props = counterProps`, and remove the unused `T` import.
+
+In `worker/TldrawDurableObject.ts`, import the same validators and update the existing schema.
+
+```ts
+import { counterProps } from '../shared/counterProps'
 
 const schema = createTLSchema({
 	shapes: {
 		...defaultShapeSchemas,
-		'sticky-note': {
-			props: {
-				text: { type: 'string', default: '' },
-				color: { type: 'string', default: 'yellow' },
-			},
-			migrations: {
-				currentVersion: 1,
-				migrators: {},
-			},
-		},
+		counter: { props: counterProps },
 	},
 })
-
-// 2. Client-side: Create ShapeUtil class in client/StickyNoteShapeUtil.tsx
-import { ShapeUtil, Rectangle2d, HTMLContainer } from 'tldraw'
-
-class StickyNoteShapeUtil extends ShapeUtil<StickyNoteShape> {
-	static override type = 'sticky-note' as const
-
-	getDefaultProps() {
-		return { text: '', color: 'yellow' }
-	}
-
-	getGeometry(shape: StickyNoteShape) {
-		return new Rectangle2d({ width: 200, height: 200, isFilled: true })
-	}
-
-	component(shape: StickyNoteShape) {
-		return <HTMLContainer>{shape.props.text}</HTMLContainer>
-	}
-
-	getIndicatorPath(shape: StickyNoteShape) {
-		const path = new Path2D()
-		path.rect(0, 0, 200, 200)
-		return path
-	}
-}
-
-// 3. Client-side: Pass ShapeUtil to Tldraw in client/pages/Room.tsx
-;<Tldraw store={store} shapeUtils={[StickyNoteShapeUtil]} />
 ```
+
+In `client/pages/Room.tsx`, add `defaultShapeUtils` to the existing import from `tldraw`. Import the counter and define these arrays outside `Room`.
+
+```ts
+import { CounterShapeUtil } from '../CounterShape'
+
+const customShapeUtils = [CounterShapeUtil]
+const syncShapeUtils = [...defaultShapeUtils, ...customShapeUtils]
+```
+
+Inside `Room`, pass the full list to `useSync`.
+
+```tsx
+const store = useSync({
+	uri: `${window.location.origin}/api/connect/${roomId}`,
+	assets: multiplayerAssetStore,
+	shapeUtils: syncShapeUtils,
+})
+```
+
+Add `shapeUtils={customShapeUtils}` to the existing `<Tldraw>` element. It already includes the default shapes. Keep its `store`, `options`, and `onMount` props.
+
+To test in an empty room, temporarily add this to `onMount`. The check keeps the second window from creating another counter on top of the first.
+
+```ts
+if (editor.getCurrentPageShapes().length === 0) {
+	editor.createShape({ type: 'counter' })
+}
+```
+
+Once the counter appears, open the room in a second window and click a counter button. The count should change in both windows.
+
+If you change the stored props later, share the [shape migrations](/docs/sync#Custom-shapes--bindings) between the client and Worker too.
 
 ### Asset upload customization
 
-To customize how assets are uploaded and served, modify the asset store configuration. You can add authentication, preprocessing, or serve different asset variants based on user permissions.
+In `client/multiplayerAssetStore.tsx`, `upload` posts the file and returns the URL to store in the shared document. By default, `resolve` returns the same URL for every viewer.
 
-See `client/multiplayerAssetStore.tsx` as an example. This file shows how to upload assets to your Cloudflare Worker and retrieve them for display.
+For private files, check permissions in `worker/assetUploads.ts` or the routes in `worker/worker.ts`. Keep credentials out of shared asset records. For example, use a session cookie on same-origin requests, or have `resolve` request a short-lived download URL after the server checks access.
 
-In the code example below, we add authentication to asset uploads:
-
-```tsx
-// Custom asset store with authentication
-export const authenticatedAssetStore: TLAssetStore = {
-	async upload(asset, file) {
-		const id = uniqueId()
-		const objectName = `${id}-${file.name}`.replace(/[^a-zA-Z0-9.]/g, '-')
-
-		const response = await fetch(`/api/uploads/${objectName}`, {
-			method: 'POST',
-			body: file,
-			headers: {
-				Authorization: `Bearer ${getAuthToken()}`,
-				'X-User-ID': getCurrentUserId(),
-			},
-		})
-
-		if (!response.ok) {
-			throw new Error(`Upload failed: ${response.statusText}`)
-		}
-
-		return { src: `/api/uploads/${objectName}` }
-	},
-
-	resolve(asset) {
-		return `${asset.props.src}?token=${getAuthToken()}`
-	},
-}
-```
+The template caches downloads publicly for a year. Change the `Cache-Control` header for private files and check access before serving a cached response.
 
 ### Deployment configuration
 
-Modify the Cloudflare Worker configuration to customize your deployment. You can adjust resource limits, add custom domains, and set environment-specific variables.
+Create an R2 bucket in your Cloudflare account and set `bucket_name` in `wrangler.toml` to its name. Keep the Durable Object binding and SQLite migration from the template. Remove the `[[routes]]` block or replace `multiplayer.templates.tldraw.dev` with your own domain.
 
-See `wrangler.toml` as an example. This configuration file controls how your worker is deployed, including bucket names, environment variables, and routing rules.
+Set your [SDK license key](/community/license#License-keys) on `<Tldraw>` in `client/pages/Room.tsx`, then build and deploy from the project root.
 
-In the code example below, we configure production deployment settings:
-
-```toml
-# Production deployment configuration
-name = "my-multiplayer-app"
-main = "worker/worker.ts"
-compatibility_date = "2024-08-01"
-
-[env.production]
-vars = { ENVIRONMENT = "production" }
-
-[[env.production.r2_buckets]]
-binding = "TLDRAW_BUCKET"
-bucket_name = "my-app-production-bucket"
-
-[[env.production.durable_objects.bindings]]
-name = "TLDRAW_DURABLE_OBJECT"
-class_name = "TldrawDurableObject"
-
-[[env.production.routes]]
-pattern = "myapp.com/api/*"
-zone_name = "myapp.com"
-```
-
-### Room persistence
-
-Room data is automatically persisted via SQLite storage in the Durable Object. The `SQLiteSyncStorage` class handles all persistence logic. You don't need to implement custom save logic.
-
-See `worker/TldrawDurableObject.ts` as an example. The room is created lazily and supports WebSocket hibernation:
-
-```tsx
-import {
-	DurableObjectSqliteSyncWrapper,
-	type SessionStateSnapshot,
-	SQLiteSyncStorage,
-	TLSocketRoom,
-} from '@tldraw/sync-core'
-import { DurableObject } from 'cloudflare:workers'
-
-export class TldrawDurableObject extends DurableObject {
-	// Room is created lazily on first connection
-	private room: TLSocketRoom<TLRecord, void> | null = null
-
-	private getOrCreateRoom(): TLSocketRoom<TLRecord, void> {
-		if (!this.room) {
-			const sql = new DurableObjectSqliteSyncWrapper(this.ctx.storage)
-			const storage = new SQLiteSyncStorage<TLRecord>({ sql })
-
-			this.room = new TLSocketRoom<TLRecord, void>({
-				schema,
-				storage,
-				// Disable idle timeout — Cloudflare handles keep-alive via auto-response
-				clientTimeout: Infinity,
-				// Persist session state to WebSocket attachments for hibernation recovery
-				onSessionSnapshot: (sessionId, snapshot) => {
-					const ws = this.sessionIdToWs.get(sessionId)
-					if (ws) ws.serializeAttachment({ sessionId, snapshot })
-				},
-			})
-
-			// Resume any sessions that survived hibernation
-			for (const ws of this.ctx.getWebSockets()) {
-				const attachment = ws.deserializeAttachment() as SocketAttachment | null
-				if (!attachment?.sessionId) continue
-				if (attachment.snapshot) {
-					this.room.handleSocketResume({
-						sessionId: attachment.sessionId,
-						socket: ws,
-						snapshot: attachment.snapshot,
-					})
-				}
-			}
-		}
-		return this.room
-	}
-}
+```bash
+npm run build
+npx wrangler deploy
 ```
 
 ---
 
 ## Further reading
 
-- **[Sync documentation](/docs/sync)**: Learn how to integrate tldraw sync into existing applications and customize the synchronization behavior.
-- **[Editor state management](/docs/editor)**: Learn how to work with tldraw's reactive state system, editor lifecycle, and event handling for complex canvas applications.
+- [Set up tldraw sync](/docs/sync)
+- [Store and serve assets](/sdk-features/assets)
+- [Create custom shapes](/docs/shapes#Custom-shapes)
 
 ---
 

@@ -63,7 +63,7 @@
     "translation": "Pubblica"
   },
   "12a6766ba1": {
-    "translation": "Sblocca il file"
+    "translation": "Rimuovi file dai fissati"
   },
   "13cad4c2e8": {
     "translation": "Questo spazio di lavoro ha raggiunto il numero massimo di librerie. Elimina le vecchie librerie prima di crearne di nuove."
@@ -241,6 +241,9 @@
   },
   "4d1c8263ba": {
     "translation": "Ricarica"
+  },
+  "4ef134d6f6": {
+    "translation": "Nessuna libreria dell'area di lavoro"
   },
   "5097d89907": {
     "translation": "Diagramma non supportato, verrà generato un file SVG"

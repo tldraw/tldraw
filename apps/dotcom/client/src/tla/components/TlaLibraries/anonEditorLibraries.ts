@@ -19,7 +19,13 @@ export interface AnonEditorLibraries {
 	starterPacks: StarterPacksLibrarySource
 }
 
-const sources = new WeakMap<Editor, AnonEditorLibraries>()
+/** With the names the sources were made with, as translated then. */
+interface CachedAnonEditorLibraries extends AnonEditorLibraries {
+	thisFile: string
+	publicLibraries: string
+}
+
+const sources = new WeakMap<Editor, CachedAnonEditorLibraries>()
 
 function hasBoardLibraries(editor: Editor) {
 	return !!editor.store.schema.types['library' as TLRecord['typeName']]
@@ -27,41 +33,57 @@ function hasBoardLibraries(editor: Editor) {
 
 /**
  * The libraries a signed-out visitor's editor offers, read-only: the board's own, as "This file"
- * whatever name it was stored with, once its document holds it, then the starter packs. Made once per editor, with the packs folded shut, so that
- * each is fetched only once it's unfolded.
+ * whatever name it was stored with, once its document holds it, then the starter packs. Made once
+ * per editor, and again over the same packs when the language changes, as the sources take their
+ * names as strings.
  */
 export function getAnonEditorLibraries(
 	editor: Editor,
 	msg: (message: TLI18nMessage) => string
 ): AnonEditorLibraries {
+	const thisFile = msg(messages.thisFile)
+	const publicLibraries = msg(messages.publicLibraries)
 	const existing = sources.get(editor)
-	if (existing) return existing
-	const starterPacks = new StarterPacksLibrarySource()
-	const packLibraryIds = STARTER_PACK_IDS.map(getStarterPackLibraryId)
-	collapsedLibraryIds.update(editor, (ids) => [
-		...ids,
-		...packLibraryIds.filter((id) => !ids.includes(id)),
-	])
+	if (existing && existing.thisFile === thisFile && existing.publicLibraries === publicLibraries) {
+		return existing
+	}
+	const starterPacks = existing?.starterPacks ?? new StarterPacksLibrarySource()
 	const source = hasBoardLibraries(editor)
 		? new CompositeLibrarySource({
 				id: 'anon',
 				parts: [
 					{
-						owner: { id: 'board', name: msg(messages.thisFile) },
+						owner: { id: 'board', name: thisFile },
 						source: new ReadOnlyLibraryView(
 							new BoardLibrarySource(editor, {
-								documentLibrary: { name: msg(messages.thisFile), hideUntilSaved: true },
+								documentLibrary: { name: thisFile, hideUntilSaved: true },
 							})
 						),
 					},
 					{
-						owner: { id: 'starter-packs', name: msg(messages.publicLibraries) },
+						owner: { id: 'starter-packs', name: publicLibraries },
 						source: starterPacks,
 					},
 				],
 			})
 		: starterPacks
-	const libraries = { source, starterPacks }
+	const libraries = { source, starterPacks, thisFile, publicLibraries }
 	sources.set(editor, libraries)
 	return libraries
+}
+
+const packsFolded = new WeakSet<Editor>()
+
+/**
+ * Folds the starter packs shut, once per editor, so that each is fetched only once it's unfolded.
+ * Call it from an effect, as it changes editor state.
+ */
+export function foldAnonStarterPacks(editor: Editor) {
+	if (packsFolded.has(editor)) return
+	packsFolded.add(editor)
+	const packLibraryIds = STARTER_PACK_IDS.map(getStarterPackLibraryId)
+	collapsedLibraryIds.update(editor, (ids) => [
+		...ids,
+		...packLibraryIds.filter((id) => !ids.includes(id)),
+	])
 }

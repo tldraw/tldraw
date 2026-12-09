@@ -49,7 +49,7 @@ export class StyleEmbedder {
 		element: Element,
 		{ shouldRespectDefaults = true, shouldSkipInheritedParentStyles = true }
 	) {
-		const defaultStyles = shouldRespectDefaults
+		const defaultStyles: ReadonlyStyles = shouldRespectDefaults
 			? getDefaultStylesForTagName(element.ownerDocument, element.tagName.toLowerCase())
 			: NO_STYLES
 
@@ -65,6 +65,15 @@ export class StyleEmbedder {
 					}
 				}
 				el = el.parentElement
+			}
+			// A property the browser's own stylesheet sets on this tag (`code`'s font-family, `b`'s
+			// font-weight) isn't inherited from the parent, so it must be written even when its value
+			// matches the parent's: otherwise the tag's default wins when the SVG is drawn.
+			if (shouldRespectDefaults) {
+				const plainStyles = getDefaultStylesForTagName(element.ownerDocument, 'span')
+				for (const style in parentStyles) {
+					if (defaultStyles[style] !== plainStyles[style]) delete parentStyles[style]
+				}
 			}
 		}
 

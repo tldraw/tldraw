@@ -5,7 +5,7 @@ import {
 	setInLocalStorage,
 	type Atom,
 } from '@tldraw/editor'
-import type { TLLibraryItem } from '../lib/schema'
+import { compareLibraryItems, type TLLibraryItem } from '../lib/schema'
 
 const messages = defineMessages({
 	default: { id: 'libraries.item-order.default', defaultMessage: 'Default' },
@@ -19,16 +19,18 @@ const messages = defineMessages({
  */
 export type TLLibraryItemOrdering = 'source' | 'newest' | 'name'
 
-/** A way to order a library's items. Leave out `compare` for the source's own order. */
+/** A way to order a library's items. */
 export interface ItemOrdering {
 	id: TLLibraryItemOrdering
 	label: string
-	compare?(a: TLLibraryItem, b: TLLibraryItem): number
+	compare(a: TLLibraryItem, b: TLLibraryItem): number
 }
 
+/** The library's own order: its items' indexes. */
 const sourceItemOrder: ItemOrdering = {
 	id: 'source',
 	label: messages.default.id,
+	compare: compareLibraryItems,
 }
 
 /** Newest first; items without a save date come last. */
@@ -102,12 +104,9 @@ export function setItemOrderChoice(sourceId: string, choice: ItemOrderChoice) {
 
 /** Items in the given ordering, reversed if asked. Items the ordering ties keep the source's order. */
 export function sortItems(items: TLLibraryItem[], ordering: ItemOrdering, reversed: boolean) {
-	const { compare } = ordering
-	const sorted = compare
-		? items
-				.map((item, index) => ({ item, index }))
-				.sort((a, b) => compare(a.item, b.item) || a.index - b.index)
-				.map(({ item }) => item)
-		: items
+	const sorted = items
+		.map((item, index) => ({ item, index }))
+		.sort((a, b) => ordering.compare(a.item, b.item) || a.index - b.index)
+		.map(({ item }) => item)
 	return reversed ? [...sorted].reverse() : sorted
 }

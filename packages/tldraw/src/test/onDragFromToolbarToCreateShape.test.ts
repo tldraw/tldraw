@@ -71,6 +71,7 @@ describe('onDragFromToolbarToCreateShape', () => {
 	it('leaves an unrelated existing shape untouched when bailing in read-only mode', () => {
 		const id = createShapeId()
 		editor.createShape({ id, type: 'geo', props: { w: 100, h: 100, geo: 'rectangle' } })
+		const original = editor.getShape(id)!
 		editor.updateInstanceState({ isReadonly: true })
 
 		onDragFromToolbarToCreateShape(editor, dragInfo(), {
@@ -79,6 +80,6 @@ describe('onDragFromToolbarToCreateShape', () => {
 		})
 
 		expect(editor.getCurrentPageShapes().length).toBe(1)
-		expect(editor.getShape(id)).toBeDefined()
+		expect(editor.getShape(id)).toEqual(original)
 	})
 })

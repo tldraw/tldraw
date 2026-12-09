@@ -13,6 +13,9 @@ export interface StoredItemContent {
  * saved from can't break it: the uploads, and the names of their copies, are the ones a board's
  * asset association pass would copy (see collectAssetAssociationChanges). Named before anything is
  * stored, so a caller can queue their cleanup first.
+ *
+ * Assets that refer to the same upload share one copy, so content can't multiply an upload by
+ * listing it under many asset ids.
  */
 export function planItemAssetCopies(
 	env: Environment,
@@ -22,7 +25,23 @@ export function planItemAssetCopies(
 	const assets = stored.content.assets ?? []
 	const userContentUrl = env.USER_CONTENT_URL
 	if (assets.length === 0 || !userContentUrl) return []
-	return collectAssetAssociationChanges(assets, { slug: itemId, userContentUrl }).assetsToReplace
+	const copyByObjectName = new Map<string, AssetToReplace>()
+	return collectAssetAssociationChanges(assets, {
+		slug: itemId,
+		userContentUrl,
+	}).assetsToReplace.map((copy) => {
+		const first = copyByObjectName.get(copy.objectName)
+		if (!first) {
+			copyByObjectName.set(copy.objectName, copy)
+			return copy
+		}
+		return { ...copy, newObjectName: first.newObjectName, newSrc: first.newSrc }
+	})
+}
+
+/** The names of the copies planItemAssetCopies planned, each once. */
+export function getCopyObjectNames(copies: AssetToReplace[]): string[] {
+	return [...new Set(copies.map((copy) => copy.newObjectName))]
 }
 
 /**
@@ -41,20 +60,22 @@ export async function copyItemAssets(
 	if (copies.length === 0) return { content: stored, skippedObjectNames: [] }
 	const newSrcByAssetId = new Map<string, string>()
 	const skippedObjectNames: string[] = []
+	const copiedByObjectName = new Map<string, boolean>()
 	for (const asset of copies) {
-		const copied = await r2.run(2, async () => {
-			const object = await env.UPLOADS.get(asset.objectName)
-			if (!object) return false
-			await env.UPLOADS.put(asset.newObjectName, object.body, {
-				httpMetadata: object.httpMetadata,
+		let copied = copiedByObjectName.get(asset.newObjectName)
+		if (copied === undefined) {
+			copied = await r2.run(2, async () => {
+				const object = await env.UPLOADS.get(asset.objectName)
+				if (!object) return false
+				await env.UPLOADS.put(asset.newObjectName, object.body, {
+					httpMetadata: object.httpMetadata,
+				})
+				return true
 			})
-			return true
-		})
-		if (!copied) {
-			skippedObjectNames.push(asset.newObjectName)
-			continue
+			copiedByObjectName.set(asset.newObjectName, copied)
+			if (!copied) skippedObjectNames.push(asset.newObjectName)
 		}
-		newSrcByAssetId.set(asset.assetId, asset.newSrc)
+		if (copied) newSrcByAssetId.set(asset.assetId, asset.newSrc)
 	}
 
 	const content = {

@@ -7,7 +7,7 @@ let editor = new TestEditor()
 
 vi.useRealTimers()
 
-describe.skip('Example perf tests', () => {
+describe.runIf(process.env.EDITOR_BENCH)('editor benchmarks', () => {
 	it('measures Editor.createShape vs Editor.createShapes', () => {
 		const withCreateShape = new PerformanceMeasurer('Create 200 shapes using Editor.createShape', {
 			warmupIterations: 10,
@@ -186,7 +186,7 @@ describe.skip('Example perf tests', () => {
 	}, 10000)
 })
 
-it.skip('measures dist', () => {
+it.runIf(process.env.EDITOR_BENCH)('compares Vec.Dist with Vec.DistMin', () => {
 	const ITEMS = 100000
 	const MIN_DIST = 0.712311
 	const vecs = Array.from(Array(ITEMS)).map(

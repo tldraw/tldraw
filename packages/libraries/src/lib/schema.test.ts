@@ -1,4 +1,5 @@
 import { LibraryRecordType, createShapeId, createTLSchema } from '@tldraw/tlschema'
+import type { IndexKey } from '@tldraw/utils'
 import { describe, expect, it } from 'vitest'
 import {
 	LibraryItemContentTooNewError,
@@ -29,6 +30,7 @@ describe('libraryItemValidator', () => {
 	const item = LibraryItemRecordType.create({
 		id: LibraryItemRecordType.createId('card'),
 		libraryId: LibraryRecordType.createId('wireframes'),
+		index: 'a1' as IndexKey,
 		name: 'Card',
 	})
 

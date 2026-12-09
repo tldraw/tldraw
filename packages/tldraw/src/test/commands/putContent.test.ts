@@ -30,12 +30,13 @@ describe('Migrations', () => {
 		expect(() => editor.putContentOntoCurrentPage(withInvalidShapeType)).toThrow()
 	})
 
-	// we temporarily disabled validations
-	it.skip('Throws error if any shape is invalid due to wrong model', () => {
+	it('Throws error if any shape is invalid due to wrong model', () => {
+		const before = editor.getCurrentPageShapes()
 		const withInvalidShapeModel = structuredClone(clipboardContent)
 		// @ts-expect-error
 		withInvalidShapeModel.shapes[0].x = 'invalid'
-		expect(() => editor.putContentOntoCurrentPage(withInvalidShapeModel)).toThrow()
+		expect(() => editor.putContentOntoCurrentPage(withInvalidShapeModel)).toThrow(/\.x|at x/i)
+		expect(editor.getCurrentPageShapes()).toEqual(before)
 	})
 })
 

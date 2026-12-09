@@ -7,20 +7,6 @@ function expectShapesInOrder(editor: TestEditor, ...ids: TLShapeId[]) {
 	expect(editor.getCurrentPageShapesSorted().map((shape) => shape.id)).toMatchObject(ids)
 }
 
-function getSiblingBelow(editor: TestEditor, id: TLShapeId) {
-	const shape = editor.getShape(id)!
-	const siblings = editor.getSortedChildIdsForParent(shape.parentId)
-	const index = siblings.indexOf(id)
-	return siblings[index - 1]
-}
-
-function getSiblingAbove(editor: TestEditor, id: TLShapeId) {
-	const shape = editor.getShape(id)!
-	const siblings = editor.getSortedChildIdsForParent(shape.parentId)
-	const index = siblings.indexOf(id)
-	return siblings[index + 1]
-}
-
 const ids = {
 	A: createShapeId('A'),
 	B: createShapeId('B'),
@@ -80,6 +66,7 @@ describe('When running zindex tests', () => {
 	})
 
 	it('Correctly identifies shape orders', () => {
+		expect(editor.getSortedChildIdsForParent(editor.getCurrentPageId())).toEqual(Object.values(ids))
 		expectShapesInOrder(
 			editor,
 			ids['A'],
@@ -90,22 +77,6 @@ describe('When running zindex tests', () => {
 			ids['F'],
 			ids['G']
 		)
-	})
-})
-
-describe('editor.getSiblingAbove', () => {
-	it('Gets the correct shape above', () => {
-		expect(getSiblingAbove(editor, ids['B'])).toBe(ids['C'])
-		expect(getSiblingAbove(editor, ids['C'])).toBe(ids['D'])
-		expect(getSiblingAbove(editor, ids['G'])).toBeUndefined()
-	})
-})
-
-describe('editor.getSiblingAbove', () => {
-	it('Gets the correct shape above', () => {
-		expect(getSiblingBelow(editor, ids['A'])).toBeUndefined()
-		expect(getSiblingBelow(editor, ids['B'])).toBe(ids['A'])
-		expect(getSiblingBelow(editor, ids['C'])).toBe(ids['B'])
 	})
 })
 
@@ -461,29 +432,19 @@ describe('When sending backward', () => {
 		)
 	})
 
-	it('Moves no shapes when sending shapes at the back', () => {
-		editor.sendBackward([ids['A'], ids['B'], ids['C']])
-		expectShapesInOrder(
-			editor,
-			ids['A'],
-			ids['B'],
-			ids['C'],
-			ids['D'],
-			ids['E'],
-			ids['F'],
-			ids['G']
-		)
-		editor.sendBackward([ids['A'], ids['B'], ids['C']])
-		expectShapesInOrder(
-			editor,
-			ids['A'],
-			ids['B'],
-			ids['C'],
-			ids['D'],
-			ids['E'],
-			ids['F'],
-			ids['G']
-		)
+	it.each(
+		[
+			[ids.A, ids.B],
+			[ids.A, ids.B, ids.C],
+		].map((selection) => ({ selection }))
+	)('leaves $selection at the back without changing indices', ({ selection }) => {
+		const indices = () => selection.map((id) => editor.getShape(id)!.index)
+		const before = indices()
+		for (let step = 0; step < 2; step++) {
+			editor.sendBackward(selection)
+			expectShapesInOrder(editor, ...Object.values(ids))
+			expect(indices()).toEqual(before)
+		}
 	})
 
 	it('Moves two adjacent shapes backward', () => {
@@ -500,7 +461,7 @@ describe('When sending backward', () => {
 		)
 	})
 
-	it('Moves two adjacent shapes backward when one is at the back', () => {
+	it('moves E back one slot while A stays at the back', () => {
 		editor.sendBackward([ids['A'], ids['E']])
 		expectShapesInOrder(
 			editor,
@@ -574,31 +535,6 @@ describe('When sending backward', () => {
 			ids['F']
 		)
 	})
-
-	it('Moves non-adjacent shapes to backward when both are at the back', () => {
-		editor.sendBackward([ids['A'], ids['B']])
-		expectShapesInOrder(
-			editor,
-			ids['A'],
-			ids['B'],
-			ids['C'],
-			ids['D'],
-			ids['E'],
-			ids['F'],
-			ids['G']
-		)
-		editor.sendBackward([ids['A'], ids['B']])
-		expectShapesInOrder(
-			editor,
-			ids['A'],
-			ids['B'],
-			ids['C'],
-			ids['D'],
-			ids['E'],
-			ids['F'],
-			ids['G']
-		)
-	})
 })
 
 describe('When moving forward', () => {
@@ -627,29 +563,19 @@ describe('When moving forward', () => {
 		)
 	})
 
-	it('Moves no shapes when sending shapes at the front', () => {
-		editor.bringForward([ids['E'], ids['F'], ids['G']])
-		expectShapesInOrder(
-			editor,
-			ids['A'],
-			ids['B'],
-			ids['C'],
-			ids['D'],
-			ids['E'],
-			ids['F'],
-			ids['G']
-		)
-		editor.bringForward([ids['E'], ids['F'], ids['G']]) // noop
-		expectShapesInOrder(
-			editor,
-			ids['A'],
-			ids['B'],
-			ids['C'],
-			ids['D'],
-			ids['E'],
-			ids['F'],
-			ids['G']
-		)
+	it.each(
+		[
+			[ids.F, ids.G],
+			[ids.E, ids.F, ids.G],
+		].map((selection) => ({ selection }))
+	)('leaves $selection at the front without changing indices', ({ selection }) => {
+		const indices = () => selection.map((id) => editor.getShape(id)!.index)
+		const before = indices()
+		for (let step = 0; step < 2; step++) {
+			editor.bringForward(selection)
+			expectShapesInOrder(editor, ...Object.values(ids))
+			expect(indices()).toEqual(before)
+		}
 	})
 
 	it('Moves two adjacent shapes forward', () => {
@@ -702,7 +628,7 @@ describe('When moving forward', () => {
 		)
 	})
 
-	it('Moves non-adjacent shapes to forward when one is at the front', () => {
+	it('advances C twice while G stays at the front', () => {
 		editor.bringForward([ids['C'], ids['G']])
 		expectShapesInOrder(
 			editor,
@@ -722,31 +648,6 @@ describe('When moving forward', () => {
 			ids['D'],
 			ids['E'],
 			ids['C'],
-			ids['F'],
-			ids['G']
-		)
-	})
-
-	it('Moves adjacent shapes to forward when both are at the front', () => {
-		editor.bringForward([ids['F'], ids['G']])
-		expectShapesInOrder(
-			editor,
-			ids['A'],
-			ids['B'],
-			ids['C'],
-			ids['D'],
-			ids['E'],
-			ids['F'],
-			ids['G']
-		)
-		editor.bringForward([ids['F'], ids['G']])
-		expectShapesInOrder(
-			editor,
-			ids['A'],
-			ids['B'],
-			ids['C'],
-			ids['D'],
-			ids['E'],
 			ids['F'],
 			ids['G']
 		)
@@ -756,22 +657,28 @@ describe('When moving forward', () => {
 // Edges
 
 describe('Edge cases...', () => {
-	it('When bringing forward, does not increment order if shapes at at the top', () => {
-		editor.bringForward([ids['F'], ids['G']])
-	})
-	it('When bringing forward, does not increment order with non-adjacent shapes if shapes at at the top', () => {
-		editor.bringForward([ids['E'], ids['G']])
-	})
-
-	it('When bringing to front, does not change order of shapes already at top', () => {
-		editor.bringToFront([ids['E'], ids['G']])
+	it('bringForward orders E,G while keeping the index of G', () => {
+		const before = editor.getShape(ids.G)!.index
+		editor.bringForward([ids.E, ids.G])
+		expectShapesInOrder(editor, ids.A, ids.B, ids.C, ids.D, ids.F, ids.E, ids.G)
+		expect(editor.getShape(ids.G)!.index).toBe(before)
 	})
 
-	it('When sending to back, does not change order of shapes already at bottom', () => {
-		editor.sendToBack([ids['A'], ids['C']])
+	it('bringToFront orders E,G while keeping the index of G', () => {
+		const before = editor.getShape(ids.G)!.index
+		editor.bringToFront([ids.E, ids.G])
+		expectShapesInOrder(editor, ids.A, ids.B, ids.C, ids.D, ids.F, ids.E, ids.G)
+		expect(editor.getShape(ids.G)!.index).toBe(before)
 	})
 
-	it('When moving back to front...', () => {
+	it('sendToBack orders A,C while keeping the index of A', () => {
+		const before = editor.getShape(ids.A)!.index
+		editor.sendToBack([ids.A, ids.C])
+		expectShapesInOrder(editor, ids.A, ids.C, ids.B, ids.D, ids.E, ids.F, ids.G)
+		expect(editor.getShape(ids.A)!.index).toBe(before)
+	})
+
+	it('restores sibling order after moving F and G five steps back and five forward', () => {
 		editor.sendBackward([ids['F'], ids['G']])
 
 		expectShapesInOrder(

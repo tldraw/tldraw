@@ -2,6 +2,8 @@ import { Migration, createMigrationSequence } from '@tldraw/store'
 import { T } from '@tldraw/validate'
 import { describe, expect, it, vi } from 'vitest'
 import { SchemaPropsInfo } from './createTLSchema'
+import { createBindingId } from './records/TLBinding'
+import { createShapeId } from './records/TLShape'
 import {
 	TLPropsMigration,
 	TLPropsMigrations,
@@ -26,7 +28,11 @@ describe('createPropsMigration', () => {
 		expect(storeMigration.scope).toBe('record')
 		expect(typeof storeMigration.up).toBe('function')
 		expect(typeof storeMigration.down).toBe('function')
-		expect(typeof (storeMigration as any).filter).toBe('function')
+		if (storeMigration.scope !== 'record') throw new Error('Expected a record migration')
+		const shape = { id: createShapeId('one'), typeName: 'shape', type: 'custom' } as const
+		const binding = { id: createBindingId('one'), typeName: 'binding', type: 'custom' } as const
+		expect(storeMigration.filter?.(shape)).toBe(true)
+		expect(storeMigration.filter?.(binding)).toBe(false)
 	})
 
 	it('should apply up migration to record props', () => {
@@ -184,5 +190,6 @@ describe('processPropsMigrations', () => {
 
 		expect(recordMigration.filter(matchingRecord)).toBe(true)
 		expect(recordMigration.filter(nonMatchingRecord)).toBe(false)
+		expect(recordMigration.filter({ typeName: 'binding', type: 'legacy' })).toBe(false)
 	})
 })

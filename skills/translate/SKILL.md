@@ -1,6 +1,6 @@
 ---
 name: translate
-description: Update tldraw's website and editor translations from English, using repository context and independent review. Maintain translations incrementally, review all existing translations, or retranslate from scratch; validate the catalogs and open a pull request. Use for translation maintenance or a full translation update, not for translating a standalone passage or reviewing an automated Lokalise strings PR (use review-translations for that).
+description: Update tldraw's website and editor translations from English, using repository context and independent review. Maintain translations incrementally, review all existing translations, or retranslate from scratch; validate the catalogs and open a pull request. Use for translation maintenance or a full translation update, not for translating a standalone passage.
 ---
 
 # Translate
@@ -12,10 +12,11 @@ Produce a translation PR for the requested locales, or all supported non-English
 | Incremental (default)    | Review missing and changed entries; preserve current translations. Unverified entries (held back by an earlier review) wait for a full review. The weekly workflow runs this mode.                                                                      |
 | Full review              | Judge every current English key against its existing translation and actual app behavior, including previously reviewed entries whose hashes still match. Retain correct text and generate replacements for contextual errors.    |
 | Retranslate from scratch | Generate fresh candidates for every current English key before exposing the generator to existing translations. Independently review all candidates against the code, then compare with the baseline and integrate accepted text. |
+| Score                    | `run.mjs` only. Back-translate each unverified entry blind (no tools, no English), then score it 1–10 against the English and context note. Writes `scores.json` and a per-locale summary; changes no catalog or ledger entry. Then `scripts/scores.mjs accept <scores.json>` marks entries scoring 8+ reviewed, and `scripts/scores.mjs regenerate <scores.json>` replaces those scoring 4 or less, keeping them unverified. |
 
 Treat “full review” or “audit existing translations” as full review; “start over,” “fresh translation,” or “retranslate everything” selects retranslation. Never use matching hashes or previous approval as evidence of linguistic correctness in either comprehensive mode. These modes widen what gets reviewed; they are not permission to delete obsolete IDs or metadata.
 
-**Lokalise is still connected.** `i18n-upload-strings` orders machine translations on every push to main, and the weekly `i18n-download-strings` overwrites whole catalogs with what Lokalise holds, which would undo this skill's work. Never run the Lokalise scripts from this workflow (they can buy translations). Before a PR from this skill merges, both Lokalise workflows must be disabled (`gh workflow list`); if they aren't, say so in the PR.
+**Hand edits.** Anyone can change a translation in a PR. The ledger then reports it as `translationChanged`, and the next run reviews the new text instead of overwriting it.
 
 ## Files
 
@@ -30,7 +31,7 @@ Treat “full review” or “audit existing translations” as full review; “
 
 English is authored in source descriptors and extracted by `pnpm i18n-extract`; never edit the English catalogs or compiled outputs by hand. Catalogs, the ledger, notes and glossaries are written only by the scripts below, never by an agent editing JSON. `$SCRATCH` below is a task-specific scratch directory.
 
-For incremental and full-review modes, `node skills/translate/scripts/run.mjs --mode <mode> [--locales es,pl] [--budget 25] [--limit n]` runs steps 1–6 unattended, each phase a separate `claude -p` with read-only tools, and stops starting work when the budget is spent. The `i18n translate` workflow runs it and opens a PR. The steps below are what it does, and how to do them by hand or for retranslation.
+For incremental and full-review modes, `node skills/translate/scripts/run.mjs --mode <mode> [--locales es,pl] [--budget 25] [--limit n]` runs steps 1–6 unattended, each phase a separate `claude -p` with read-only tools, and stops starting work when the budget is spent. The `i18n translate` workflow runs it and opens a PR, which merges by itself when an incremental run held nothing back. The steps below are what it does, and how to do them by hand or for retranslation.
 
 ## 1. Plan
 
@@ -94,7 +95,7 @@ pnpm i18n-extract && pnpm refresh-assets
 pnpm i18n-validate && pnpm i18n-extract --check
 ```
 
-`apply.mjs` checks the whole file first, then runs every proposed and retained text through `pnpm i18n-validate --entries`. It writes only valid, high-confidence text, in each catalog's format and key order, and records exactly those pairs in the ledger. Unresolved, low-confidence and invalid entries change nothing, lose any earlier approval, and come back on the next run. It touches no key outside the dispositions; check `git diff --stat` shows only catalogs, compiled locales, `packages/assets/translations` and `internal/i18n`. Send held-back entries back for a focused review pass rather than editing JSON. One exception: a missing translation shows in English, so `run.mjs` writes low-confidence text for missing entries, leaving them unverified. For other cases where an unsure fix beats what ships (text the validator or a known bad string flags), pass `--accept-low` with a dispositions file listing just those entries; it does the same for any entry. For comprehensive modes, keep a scratch list with a disposition for every selected key and locale.
+`apply.mjs` checks the whole file first, then runs every proposed and retained text through `pnpm i18n-validate --entries`. It writes only valid, high-confidence text, in each catalog's format and key order, and records exactly those pairs in the ledger. Unresolved, low-confidence and invalid entries change nothing and lose any ledger entry, so they become `unverified`: score mode or a full review picks them up, not the next incremental run. It touches no key outside the dispositions; check `git diff --stat` shows only catalogs, compiled locales, `packages/assets/translations` and `internal/i18n`. Send held-back entries back for a focused review pass rather than editing JSON. One exception: a missing translation shows in English, and one whose English changed translates text the app no longer shows, so `run.mjs` writes low-confidence text for both, leaving it unverified. For other cases where an unsure fix beats what ships (text the validator or a known bad string flags), pass `--accept-low` with a dispositions file listing just those entries; it does the same for any entry. For comprehensive modes, keep a scratch list with a disposition for every selected key and locale.
 
 Where practical, look at longer labels in the running UI, including RTL locales. Report checks not performed; syntax validation never proves translation quality.
 

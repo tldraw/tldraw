@@ -32,7 +32,7 @@ The editor provides methods to convert between these coordinate systems. You'll 
 
 ### Screen space
 
-Screen space uses pixel coordinates from the browser window's top-left corner. These are the values you get from `MouseEvent.clientX` and `MouseEvent.clientY`. Screen coordinates include any space outside the editor container, like browser chrome or other page content.
+Screen space uses CSS pixels relative to the top-left corner of the browser's content area. Use `MouseEvent.clientX` and `MouseEvent.clientY`. These coordinates include any offset between the editor and the edge of the browser viewport. They exclude browser chrome such as the address bar.
 
 ### Viewport space
 
@@ -53,16 +53,15 @@ The camera determines which part of page space is visible. When you zoom in, the
 Use [Editor#screenToPage](?) to convert screen coordinates to page coordinates. This is the most common transformation. It accounts for the editor container's position, the camera position, and the zoom level:
 
 ```typescript
-// Convert mouse event coordinates to page space
-const pagePoint = editor.screenToPage({ x: event.clientX, y: event.clientY })
-
-// Create a shape at the clicked location
-editor.createShape({
-	type: 'geo',
-	x: pagePoint.x,
-	y: pagePoint.y,
-	props: { w: 100, h: 100, geo: 'rectangle' },
-})
+function addRectangle(event: MouseEvent) {
+	const point = editor.screenToPage({ x: event.clientX, y: event.clientY })
+	editor.createShape({
+		type: 'geo',
+		x: point.x,
+		y: point.y,
+		props: { w: 100, h: 100, geo: 'rectangle' },
+	})
+}
 ```
 
 ### Page to screen space
@@ -70,12 +69,13 @@ editor.createShape({
 Use [Editor#pageToScreen](?) to convert page coordinates to screen coordinates, for example to position a DOM element that lives outside the editor container:
 
 ```typescript
-// Convert shape position to screen coordinates
 const shape = editor.getShape(shapeId)
 if (!shape) return
-const screenPoint = editor.pageToScreen({ x: shape.x, y: shape.y })
+// A child shape's x and y are relative to its parent.
+const pageOrigin = editor.getShapePageTransform(shape).point()
+const screenPoint = editor.pageToScreen(pageOrigin)
 
-// Position a DOM element at the shape's screen location
+element.style.position = 'fixed'
 element.style.left = `${screenPoint.x}px`
 element.style.top = `${screenPoint.y}px`
 ```
@@ -115,7 +115,7 @@ const pageBounds = editor.getViewportPageBounds()
 // pageBounds.w, pageBounds.h - visible area dimensions in page units
 ```
 
-Both are reactive, so you can read them inside `track` components or `useValue` and re-render when the user pans or zooms. At higher zoom levels, the visible page-space area is smaller.
+Both methods are reactive, so you can read them inside `track` components or `useValue`. The screen bounds change when the container moves or resizes. The page bounds change as you pan or zoom. Zooming in shows a smaller area of the page.
 
 ## Using the inputs manager
 

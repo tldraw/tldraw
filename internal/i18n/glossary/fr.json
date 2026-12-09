@@ -289,6 +289,14 @@
 			"translation": "Souris"
 		},
 		{
+			"term": "Move down (reorder)",
+			"translation": "Déplacer vers le bas"
+		},
+		{
+			"term": "Move up (reorder)",
+			"translation": "Déplacer vers le haut"
+		},
+		{
 			"term": "Opacity",
 			"translation": "Opacité"
 		},
@@ -501,6 +509,10 @@
 		{
 			"term": "Tools",
 			"translation": "Outils"
+		},
+		{
+			"term": "tooltip",
+			"translation": "infobulle"
 		},
 		{
 			"term": "Trackpad",

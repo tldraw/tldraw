@@ -27,6 +27,7 @@ const schema = createTLSchema()
 vi.mock('@tldraw/editor/src/lib/editor/managers/TickManager/TickManager.ts', () => {
 	return {
 		TickManager: class {
+			dispose() {}
 			start() {
 				// noop
 			}
@@ -64,8 +65,6 @@ class FuzzTestInstance extends RandomSource {
 	socketPair: TestSocketPair<TLRecord>
 	id: string
 
-	hasLoaded = false
-
 	constructor(
 		public readonly seed: number,
 		server: TestServer<TLRecord>
@@ -97,6 +96,7 @@ class FuzzTestInstance extends RandomSource {
 
 		disposables.push(() => {
 			this.client.close()
+			this.editor?.editor.dispose()
 		})
 	}
 }
@@ -107,9 +107,6 @@ function assertPeerStoreIsUsable(peer: FuzzTestInstance) {
 		throw new Error(`store of ${peer.id} was not usable\n${prettyPrintDiff(diffToEnsureUsable)}`)
 	}
 }
-
-let totalNumShapes = 0
-let totalNumPages = 0
 
 function arrowsAreSound(editor: Editor) {
 	const arrows = editor.getCurrentPageShapes().filter((s) => s.type === 'arrow')
@@ -134,6 +131,7 @@ function arrowsAreSound(editor: Editor) {
 function runTest(seed: number) {
 	reseed(seed)
 	const server = new TestServer(schema)
+	disposables.push(() => server.room.close())
 	const instance = new FuzzTestInstance(seed, server)
 
 	const peers = [instance, new FuzzTestInstance(instance.randomInt(), server)]
@@ -158,17 +156,6 @@ function runTest(seed: number) {
 		}
 		if (peers.some((p) => p.editor?.editor && !arrowsAreSound(p.editor.editor))) {
 			throw new Error(`peer editor arrows are not sound (${when})`)
-		}
-		const numOtherPeersConnected = peers.filter((p) => p.hasLoaded).length - 1
-		if (
-			peers.some(
-				(p) =>
-					p.hasLoaded &&
-					p.editor?.editor.store.query.ids('instance_presence').get().size !==
-						numOtherPeersConnected
-			)
-		) {
-			throw new Error(`not all peer editors have instance presence (${when})`)
 		}
 	}
 
@@ -226,8 +213,9 @@ function runTest(seed: number) {
 			}
 		}
 
-		while (peers.some((p) => p.socketPair.getNeedsFlushing())) {
+		while (true) {
 			server.flushDebouncingMessages()
+			if (!peers.some((p) => p.socketPair.getNeedsFlushing())) break
 
 			for (const peer of peers) {
 				if (peer.socketPair.getNeedsFlushing()) {
@@ -240,8 +228,21 @@ function runTest(seed: number) {
 			}
 		}
 
-		// peers should all be usable without changes:
+		// Only after the drain can we expect every peer to have received everyone else's presence.
 		for (const peer of peers) {
+			expect(peer.editor).not.toBeNull()
+			expect(peer.client.isConnectedToRoom).toBe(true)
+			const expectedUsers = peers
+				.filter((other) => other !== peer)
+				.map((other) => createUserId(other.id))
+				.sort()
+			expect(
+				peer.store.query
+					.records('instance_presence')
+					.get()
+					.map((record) => record.userId)
+					.sort()
+			).toEqual(expectedUsers)
 			assertPeerStoreIsUsable(peer)
 		}
 
@@ -256,8 +257,10 @@ function runTest(seed: number) {
 			}
 		}
 
-		totalNumPages += peers[0].store.query.ids('page').get().size
-		totalNumShapes += peers[0].store.query.ids('shape').get().size
+		return {
+			pages: peers[0].store.query.ids('page').get().size,
+			shapes: peers[0].store.query.ids('shape').get().size,
+		}
 	} catch (e) {
 		console.error('seed', seed)
 		console.error(
@@ -301,10 +304,8 @@ for (let i = 0; i < NUM_TESTS; i++) {
 	})
 }
 
-test('totalNumPages', () => {
-	expect(totalNumPages).not.toBe(0)
-})
-
-test('totalNumShapes', () => {
-	expect(totalNumShapes).not.toBe(0)
+test('the deterministic fuzz batch produces pages and shapes', () => {
+	const results = [101, 102, 103, 104].map(runTest)
+	expect(results.some(({ pages }) => pages > 0)).toBe(true)
+	expect(results.some(({ shapes }) => shapes > 0)).toBe(true)
 })

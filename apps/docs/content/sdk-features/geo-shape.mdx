@@ -27,24 +27,24 @@ The geo shape supports a variety of built-in forms, grouped by type:
 
 ### Basic shapes
 
-| Form        | Description                                  |
-| ----------- | -------------------------------------------- |
-| `rectangle` | Four-sided shape with right angles (default) |
-| `ellipse`   | Oval or circular shape                       |
-| `triangle`  | Three-sided shape pointing upward            |
-| `diamond`   | Square rotated 45 degrees                    |
-| `oval`      | Stadium shape (rectangle with rounded ends)  |
+| Form        | Description                                                      |
+| ----------- | ---------------------------------------------------------------- |
+| `rectangle` | Four-sided shape with right angles (default)                     |
+| `ellipse`   | Oval or circular shape                                           |
+| `triangle`  | Three-sided shape pointing upward                                |
+| `diamond`   | Diamond with vertices at the midpoints of its bounding box edges |
+| `oval`      | Stadium shape (rectangle with rounded ends)                      |
 
 ### Polygons
 
-| Form       | Description                 |
-| ---------- | --------------------------- |
-| `pentagon` | Five-sided regular polygon  |
-| `hexagon`  | Six-sided regular polygon   |
-| `octagon`  | Eight-sided regular polygon |
-| `star`     | Five-pointed star           |
+| Form       | Description         |
+| ---------- | ------------------- |
+| `pentagon` | Five-sided polygon  |
+| `hexagon`  | Six-sided polygon   |
+| `octagon`  | Eight-sided polygon |
+| `star`     | Five-pointed star   |
 
-### Parallelograms
+### Other quadrilaterals
 
 | Form        | Description                                   |
 | ----------- | --------------------------------------------- |
@@ -75,8 +75,6 @@ The geo shape supports a variety of built-in forms, grouped by type:
 Create a geo shape using [Editor#createShape](?):
 
 ```tsx
-import { toRichText } from 'tldraw'
-
 editor.createShape({
 	type: 'geo',
 	x: 100,
@@ -95,9 +93,11 @@ editor.createShape({
 
 ### Adding text labels
 
-Geo shapes support rich text labels positioned inside the shape:
+Use [toRichText](?) to add a plain string as a rich text label.
 
 ```tsx
+import { toRichText } from 'tldraw'
+
 editor.createShape({
 	type: 'geo',
 	x: 100,
@@ -115,7 +115,7 @@ editor.createShape({
 })
 ```
 
-The label text wraps within the shape bounds. When text overflows the shape height, the shape grows vertically and tracks the extra height in `growY`. If the label's minimum width is wider than the shape, the shape widens to fit it.
+The label text wraps within the shape bounds. When text overflows the shape height, the shape grows vertically and tracks the extra height in `growY`. When you edit the label, the shape also widens if needed to fit the text.
 
 ### Changing the geometric form
 
@@ -149,7 +149,7 @@ The geo tool creates shapes through click or click-and-drag interactions.
 
 ### Click to create
 
-Click anywhere on the canvas to create a shape at the default size. The shape centers on your click position. Different geometric forms have different default sizes:
+Click anywhere on the canvas to create a shape at the default size. The tool centers the shape on your click. These are the tool's sizes at scale 1. Calling `editor.createShape({ type: 'geo' })` directly uses the shape util's default of 100 × 100.
 
 | Form    | Default size |
 | ------- | ------------ |
@@ -223,12 +223,12 @@ const MyGeoShapeUtil = GeoShapeUtil.configure({
 })
 ```
 
-Each entry in `customGeoTypes` is a [GeoTypeDefinition](?). Keys that collide with a built-in form are ignored with a console warning.
+Pass the configured util to `<Tldraw shapeUtils={[MyGeoShapeUtil]} />`. Each entry in `customGeoTypes` is a [GeoTypeDefinition](?). Tldraw ignores keys that collide with a built-in form and logs a warning in development.
 
 | Field           | Type                                        | Description                                                                                          |
 | --------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `getPath`       | `(w, h, shape, strokeWidth) => PathBuilder` | Returns the path geometry for this type at the given dimensions.                                     |
-| `snapType`      | `'polygon' \| 'blobby'`                     | `'polygon'` snaps to vertices and center; `'blobby'` snaps to center only.                           |
+| `snapType`      | `'polygon' \| 'blobby'`                     | `'polygon'` adds snap points at the vertices and center. `'blobby'` adds only the center.            |
 | `icon`          | `string`                                    | Icon name used in the style panel's geo picker.                                                      |
 | `defaultSize`   | `{ w: number; h: number }` (optional)       | Size used when the shape is created via click rather than drag. Defaults to 200 × 200.               |
 | `onDoubleClick` | `(shape) => { props } \| void` (optional)   | Custom double-click handler. Return a partial props update to mutate the shape, or nothing to no-op. |
@@ -279,7 +279,7 @@ The cloud shape generates its bumps procedurally based on the shape's ID. Each c
 
 ### Handle snap geometry
 
-When you drag a line handle (or any custom handle with `snapType` set) near a geo shape, it snaps to the shape's outline. Polygon-based forms (rectangle, triangle, pentagon, and so on) also snap to each vertex and the center; curved forms (ellipse, oval, cloud, heart) snap only to the center. Arrow terminals bind to geo shapes through a separate system; see [Bindings](/sdk-features/bindings).
+With [snapping](/sdk-features/snapping) active, a line handle or a custom handle with `snapType: 'point'` can snap to a geo shape's outline or center. Polygon-based forms also offer each vertex as a snap point. Arrow terminals use [bindings](/sdk-features/bindings) instead.
 
 ## Dynamic resize mode
 

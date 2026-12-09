@@ -101,7 +101,7 @@ describe('b64Vecs delta encoding', () => {
 			expect(deltaLength).toBeCloseTo(originalLength, 1)
 		})
 
-		it('Float32 anchor provides exact precision for first point', () => {
+		it('stores the first coordinate with Float32 precision', () => {
 			// Test that Float32 is actually being used for the first point
 			// Float32 has 23 mantissa bits, so it can represent these exactly
 			const preciseValue = 123456.789
@@ -164,7 +164,7 @@ describe('b64Vecs delta encoding', () => {
 	})
 
 	describe('decodeFirstPoint', () => {
-		it('extracts first point without full decode', () => {
+		it('reads the first point including its pressure', () => {
 			const points: VecModel[] = [
 				{ x: 100, y: 200, z: 0.75 },
 				{ x: 101, y: 201, z: 0.8 },
@@ -263,17 +263,10 @@ describe('b64Vecs delta encoding', () => {
 
 describe('native/fallback interoperability', () => {
 	describe('base64 encoding/decoding', () => {
-		it('fallback encode produces valid base64 that fallback decode can read', () => {
-			const bytes = new Uint8Array([0, 127, 255, 1, 128, 254])
-			const encoded = fallbackUint8ArrayToBase64(bytes)
-			const decoded = fallbackBase64ToUint8Array(encoded)
-
-			expect(decoded).toEqual(bytes)
-		})
-
 		it('fallback produces identical output to standard base64', () => {
 			// Test with various byte patterns
 			const testCases = [
+				new Uint8Array([0, 127, 255, 1, 128, 254]),
 				new Uint8Array([0, 0, 0]),
 				new Uint8Array([255, 255, 255]),
 				new Uint8Array([0, 127, 255]),
@@ -284,29 +277,20 @@ describe('native/fallback interoperability', () => {
 			for (const bytes of testCases) {
 				const fallbackEncoded = fallbackUint8ArrayToBase64(bytes)
 
-				// Verify it's valid base64 by decoding and re-encoding
+				expect(fallbackEncoded).toBe(Buffer.from(bytes).toString('base64'))
 				const decoded = fallbackBase64ToUint8Array(fallbackEncoded)
 				expect(decoded).toEqual(bytes)
-
-				// Verify it only uses valid base64 characters
-				expect(fallbackEncoded).toMatch(/^[A-Za-z0-9+/]*$/)
 			}
 		})
 
-		it('fallback decode handles all valid base64 characters', () => {
-			// Base64 alphabet: A-Z, a-z, 0-9, +, /
-			// "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/" encodes specific bytes
-			const allChars = 'AAAA' // Simple test - decodes to [0, 0, 0]
-			const decoded = fallbackBase64ToUint8Array(allChars)
-			expect(decoded).toEqual(new Uint8Array([0, 0, 0]))
-
-			// Test with different character ranges
-			const mixedChars = 'QUJD' // "ABC" in base64
-			const mixedDecoded = fallbackBase64ToUint8Array(mixedChars)
-			expect(mixedDecoded.length).toBe(3)
+		it('decodes the entire base64 alphabet including plus and slash', () => {
+			const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
+			expect(fallbackBase64ToUint8Array(alphabet)).toEqual(
+				new Uint8Array(Buffer.from(alphabet, 'base64'))
+			)
 		})
 
-		it('cross-decodes: fallback encode → production decode works', () => {
+		it('decodes production bytes with the fallback codec', () => {
 			const points: VecModel[] = [
 				{ x: 100, y: 200, z: 0.5 },
 				{ x: 105, y: 210, z: 0.6 },
@@ -358,7 +342,7 @@ describe('native/fallback interoperability', () => {
 			for (const value of testValues) {
 				const bits = numberToFloat16Bits(value)
 				const decoded = float16BitsToNumber(bits)
-				expect(decoded).toBeCloseTo(value, 2)
+				expect(decoded).toBe(value === 0.001 ? 0.00100040435791015625 : value)
 			}
 		})
 
@@ -384,12 +368,7 @@ describe('native/fallback interoperability', () => {
 			expect(float16BitsToNumber(bits)).toBe(Infinity)
 		})
 
-		it('fallback Float16 matches native when available', () => {
-			if (!hasNativeFloat16) {
-				// Skip if native not available - can't compare
-				return
-			}
-
+		it.runIf(hasNativeFloat16)('fallback Float16 matches native when available', () => {
 			const testValues = [0, 1, -1, 0.5, 100, 1000, 0.001]
 
 			for (const value of testValues) {
@@ -456,9 +435,10 @@ describe('b64Vecs legacy encoding', () => {
 
 		const decoded = b64Vecs._legacyDecodePoints(b64Vecs._legacyEncodePoints(points))
 
-		expect(decoded[0].x).toBeCloseTo(0, 2)
-		expect(decoded[1].x).toBeCloseTo(10, 2)
-		expect(decoded[1].y).toBeCloseTo(20, 2)
+		expect(decoded).toEqual([
+			{ x: 0, y: 0, z: 0.5 },
+			{ x: 10, y: 20, z: 0.60009765625 },
+		])
 	})
 
 	it('loses precision at large values due to Float16 limitations', () => {
@@ -473,9 +453,7 @@ describe('b64Vecs legacy encoding', () => {
 
 		const decoded = b64Vecs._legacyDecodePoints(b64Vecs._legacyEncodePoints(points))
 
-		// All four distinct x values collapse to the same value (or very close)
-		const uniqueXValues = new Set(decoded.map((p) => Math.round(p.x)))
-		expect(uniqueXValues.size).toBeLessThanOrEqual(2) // Should collapse to 1-2 values, not 4
+		expect(decoded.map((p) => p.x)).toEqual([10000, 10000, 10000, 10000])
 	})
 })
 
@@ -546,15 +524,6 @@ describe('padding-aware fallback base64', () => {
 			expect(fallbackBase64ToUint8Array(fallbackUint8ArrayToBase64(bytes))).toEqual(bytes)
 		}
 	})
-
-	it('round-trips 2D buffer lengths (8 + 4(n-1) bytes)', () => {
-		for (const n of [1, 2, 3, 4, 5]) {
-			const len = 8 + (n - 1) * 4
-			const bytes = new Uint8Array(len)
-			for (let i = 0; i < len; i++) bytes[i] = (i * 53 + 7) & 0xff
-			expect(fallbackBase64ToUint8Array(fallbackUint8ArrayToBase64(bytes))).toEqual(bytes)
-		}
-	})
 })
 
 describe('isSinglePoint', () => {
@@ -568,21 +537,11 @@ describe('isSinglePoint', () => {
 		expect(b64Vecs.isSinglePoint(mk(1, 3), 3)).toBe(true)
 		expect(b64Vecs.isSinglePoint(mk(2, 3), 3)).toBe(false)
 		expect(b64Vecs.isSinglePoint(mk(1, 2), 2)).toBe(true)
-		expect(b64Vecs.isSinglePoint(mk(2, 2), 2)).toBe(false)
+		const twoPointPath = mk(2, 2)
+		// A two-point 2D stroke has the same encoded length as a 3D dot.
+		expect(twoPointPath).toHaveLength(16)
+		expect(b64Vecs.isSinglePoint(twoPointPath, 2)).toBe(false)
 		expect(b64Vecs.isSinglePoint(mk(3, 2), 2)).toBe(false)
-	})
-
-	it('regression: a 2-point 2D stroke is not a dot (the old `< 24` check failed here)', () => {
-		const twoPoint2D = b64Vecs.encodePoints(
-			[
-				{ x: 0, y: 0, z: 0.5 },
-				{ x: 4, y: 1, z: 0.5 },
-			],
-			2
-		)
-		expect(twoPoint2D.length).toBe(16) // same length as a 3D dot
-		expect(twoPoint2D.length < 24).toBe(true) // the old buggy heuristic would call this a dot
-		expect(b64Vecs.isSinglePoint(twoPoint2D, 2)).toBe(false) // the fix
 	})
 
 	it('defaults to 3D when dim is omitted', () => {

@@ -89,8 +89,8 @@ describe('CubicSpline2d.bounds', () => {
 
 describe('CubicSpline2d.getLength', () => {
 	it('sums the segment lengths', () => {
-		const s = line()
-		expect(s.length).toBeCloseTo(200)
+		const s = new CubicSpline2d({ points: [new Vec(0, 0), new Vec(30, 0), new Vec(100, 0)] })
+		expect(s.length).toBeCloseTo(100)
 		expect(s.length).toBeCloseTo(s.segments[0].length + s.segments[1].length)
 	})
 

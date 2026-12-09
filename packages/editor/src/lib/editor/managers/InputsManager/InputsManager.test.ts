@@ -53,11 +53,12 @@ describe('InputsManager', () => {
 		point.y = 0
 		editor.emit('frame', 16)
 
+		expect(editor.inputs.getPointerVelocity()).toMatchObject({ x: 0, y: 0 })
 		point.x = 100
 		point.y = 0
 		editor.emit('frame', 16)
 
-		expect(editor.inputs.getPointerVelocity().len()).toBeGreaterThan(0)
+		expect(editor.inputs.getPointerVelocity()).toMatchObject({ x: 3.125, y: 0 })
 	})
 
 	describe('markActivity', () => {
@@ -163,8 +164,9 @@ describe('InputsManager', () => {
 					capture: true,
 				})
 
+				const listener = addEventListener.mock.calls.find(([name]) => name === 'pointermove')![1]
 				soloEditor.store.remove([createPresence(soloEditor).id])
-				expect(removeEventListener).toHaveBeenCalledWith('pointermove', expect.anything(), {
+				expect(removeEventListener).toHaveBeenCalledWith('pointermove', listener, {
 					capture: true,
 				})
 			} finally {

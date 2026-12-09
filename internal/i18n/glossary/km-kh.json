@@ -2,6 +2,10 @@
 	"register": "",
 	"terms": [
 		{
+			"term": "(fine)",
+			"translation": "(ល្អិត)"
+		},
+		{
 			"term": "Bold",
 			"translation": "ដិត"
 		},
@@ -15,6 +19,14 @@
 			"note": "Person role; not កម្មវិធីនិពន្ធ (editor software)"
 		},
 		{
+			"term": "Justify (text alignment)",
+			"translation": "តម្រឹមសងខាង"
+		},
+		{
+			"term": "Landscape (orientation)",
+			"translation": "ផ្ដេក"
+		},
+		{
 			"term": "library",
 			"translation": "បណ្ណាល័យ"
 		},
@@ -23,8 +35,25 @@
 			"translation": "X + ស្រាល"
 		},
 		{
+			"term": "Octagon",
+			"translation": "អដ្ឋកោណ"
+		},
+		{
+			"term": "Pack (arrange)",
+			"translation": "រៀបឱ្យណែន"
+		},
+		{
 			"term": "page",
 			"translation": "ទំព័រ"
+		},
+		{
+			"term": "Pentagon",
+			"translation": "បញ្ចកោណ",
+			"note": "Not មន្ទីរបញ្ចកោណ (the building)"
+		},
+		{
+			"term": "Position",
+			"translation": "ទីតាំង"
 		},
 		{
 			"term": "Publish",
@@ -51,6 +80,10 @@
 		{
 			"term": "toggle (show/hide)",
 			"translation": "បិទបើក"
+		},
+		{
+			"term": "Zoom out",
+			"translation": "បង្រួម"
 		}
 	]
 }

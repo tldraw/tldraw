@@ -55,7 +55,7 @@ You can also reference an environment variable explicitly:
 
 ### Automatic environment variable detection
 
-The SDK also checks for license keys in common environment variables. If you set one of these, you don't need to pass the `licenseKey` prop:
+If your bundler exposes one of these variables to the browser, you can omit the `licenseKey` prop on `Tldraw` and `TldrawEditor`.
 
 - `TLDRAW_LICENSE_KEY`
 - `NEXT_PUBLIC_TLDRAW_LICENSE_KEY` (Next.js)
@@ -76,7 +76,7 @@ The SDK checks both `process.env` and `import.meta.env` versions of each variabl
 
 ### Trial licenses
 
-Get a free 100-day trial by completing the [trial license form](https://tldraw.dev/get-a-license/trial). You'll receive a license key immediately by email. One trial per company or project.
+Get a free 100-day trial by completing the [trial license form](https://tldraw.dev/get-a-license/trial). We'll email you the key. See [Trial license](/community/license#Trial-license) for eligibility and when the trial starts.
 
 ### Commercial licenses
 
@@ -88,11 +88,11 @@ For non-commercial projects, request a [hobby license](https://tldraw.dev/get-a-
 
 ## Development vs production
 
-In development environments, the SDK works without a license key. The SDK treats the environment as development if any of these are true: the protocol is not HTTPS, the hostname is `localhost` or a loopback address (`127.x.x.x`, `::1`), or `NODE_ENV` is not `'production'`.
+You can develop without a key when `NODE_ENV` differs from `'production'`. Even in a production build, the SDK treats ordinary HTTP pages and HTTPS loopback hosts (`localhost`, `127.x.x.x`, and `::1`) as development. For hostnames ending in `.localhost`, such as `tauri.localhost`, the build environment alone determines the mode.
 
-In production (HTTPS on a non-loopback domain with `NODE_ENV=production`), the SDK requires a valid license key. Without one, the SDK logs errors to the console and, after five seconds, stops rendering the editor.
+In production, the SDK requires a valid license key. Without one, it logs errors to the console and stops rendering the editor after five seconds.
 
-Keys are only verified when `crypto.subtle` is available. On plain HTTP in development, the browser doesn't expose it, so the SDK skips verification and logs a note asking you to check the key in production separately.
+The SDK needs `crypto.subtle` to verify a key. If the browser doesn't expose it in development, the SDK skips verification and asks you to check the key in production.
 
 ## Domain validation
 
@@ -104,28 +104,21 @@ If you deploy to a domain not covered by your license, the SDK treats it as unli
 
 ## Grace period
 
-Annual and perpetual licenses have a 30-day grace period after expiration. During this period, the SDK continues working but logs a message to the console. This gives you time to renew without service interruption. After the grace period the SDK stops rendering the editor.
+An annual license keeps working for five days after its expiration date. During this grace period, the SDK logs a reminder to renew. After that, the editor stops rendering.
 
-Evaluation (trial) licenses have no grace period. They stop working immediately on expiration.
+Trial licenses expire at the end of the expiration date (UTC), with no grace period.
 
 ## Perpetual licenses
 
-Perpetual licenses don't have a time-based expiration. Instead, they're tied to a version: they work with any patch release indefinitely, but major or minor versions released after the license expiration date (plus the 30-day grace period) require renewal.
+A perpetual license covers major and minor versions released through the end of the five-day grace period. You can use those versions and all their patches indefinitely. To upgrade to a later major or minor version, you'll need to renew.
 
 Early versions of tldraw were sold with a perpetual license. While we no longer sell these licenses (except in exceptional cases), we still support them for existing customers.
 
 ## Data collection
 
-Data collection differs by license type:
+In production, the SDK sends a usage request to tldraw for trial licenses, licenses that show a watermark, and keys marked for tracking. It also reports deployments where the key is missing, can't be verified, or doesn't cover the domain. The SDK skips usage reporting in development.
 
-| License type | Data sent                                           |
-| ------------ | --------------------------------------------------- |
-| Commercial   | None by default                                     |
-| Hobby        | License ID, license type, SDK version, and page URL |
-| Trial        | License ID, license type, SDK version, and page URL |
-| Unlicensed   | SDK version and page URL (production only)          |
-
-Commercial licenses send nothing unless the key is issued as tracked, for example a key without a fixed domain. Tracked keys send the same ping as trial keys. Trial and hobby licenses ping tldraw's servers with the license ID, license type, SDK version, build environment, and deployment URL for analytics. No user data, canvas content, or personally identifiable information is collected. Nothing is sent from development environments.
+The request includes the SDK version, license category, and **full page URL** (`window.location.href`), including the query string and fragment. It also includes the build environment, license ID, and product type when available. The SDK doesn't attach the canvas document. Avoid putting sensitive information in URLs.
 
 ## Troubleshooting
 
@@ -135,7 +128,7 @@ Commercial licenses send nothing unless the key is issued as tracked, for exampl
 
 **Console shows "Your tldraw evaluation license has expired"**: Trial licenses have no grace period. Contact sales@tldraw.com to purchase a full license.
 
-**Console shows "Your tldraw license has been expired for more than 30 days"**: Your license is past the 30-day grace period. Contact sales@tldraw.com to renew.
+**Console shows "Your tldraw license has been expired for more than 5 days"**: Your license is past the five-day grace period. Contact sales@tldraw.com to renew.
 
 **Key works locally but not in production**: Development mode doesn't require a key. Make sure you're passing the key correctly in your production build and that the domain matches your license.
 

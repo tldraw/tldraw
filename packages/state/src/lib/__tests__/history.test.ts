@@ -274,14 +274,23 @@ describe('computed history (H)', () => {
 
 	it('[H3] records no history entry for the first computation', () => {
 		const a = atom('', 1)
+		const diffs: number[] = []
 		const derivation = computed('', () => a.get() * 2, {
 			historyLength: 3,
-			computeDiff: (a, b) => b - a,
+			computeDiff: (a, b) => {
+				diffs.push(b - a)
+				return b - a
+			},
 		})
 
 		const startEpoch = getGlobalEpoch()
 		expect(derivation.get()).toBe(2)
 		expect(derivation.getDiffSince(startEpoch)).toEqual([])
+		expect(diffs).toEqual([])
+		a.set(2)
+		expect(derivation.get()).toBe(4)
+		expect(diffs).toEqual([2])
+		expect(derivation.getDiffSince(startEpoch)).toEqual([2])
 	})
 
 	it('[C5] does not record history when the recomputed value is equal', () => {

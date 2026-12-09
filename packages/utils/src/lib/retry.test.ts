@@ -50,7 +50,18 @@ describe('retry', () => {
 		expect(failFn).toHaveBeenCalledTimes(2)
 	})
 
-	it('retries only errors that match the filter', async () => {
+	it('propagates an unmatched error without another attempt', async () => {
+		const error = new TypeError('invalid input')
+		const fn = vi.fn().mockRejectedValueOnce(error).mockResolvedValue('unexpected retry')
+
+		await Promise.all([
+			expect(retry(fn, { matchError: () => false })).rejects.toBe(error),
+			vi.runAllTimersAsync(),
+		])
+		expect(fn).toHaveBeenCalledTimes(1)
+	})
+
+	it('retries matching errors until the operation succeeds', async () => {
 		class NetworkError extends Error {
 			constructor(message: string) {
 				super(message)

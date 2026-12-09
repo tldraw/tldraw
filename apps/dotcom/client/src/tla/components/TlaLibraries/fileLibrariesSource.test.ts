@@ -1,4 +1,5 @@
 import { LibraryPermissionError, LibraryRecordType, type TLLibrary } from '@tldraw/libraries'
+import { getIndexAbove, getIndices, type IndexKey } from '@tldraw/utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createFakeLibrariesBackend } from './fakeLibrariesBackend'
 import { TldrawAppFileLibrariesSource } from './fileLibrariesSource'
@@ -19,6 +20,7 @@ function addStoredItem(backend: ReturnType<typeof createFakeLibrariesBackend>, l
 							{
 								id: `item-${row.items.length}`,
 								libraryId: row.id,
+								index: getIndexAbove(row.items.at(-1)?.index as IndexKey | undefined),
 								name: 'Star',
 								thumbnail: null,
 								createdBy: 'user_me',
@@ -55,7 +57,7 @@ describe('TldrawAppFileLibrariesSource', () => {
 		const kit = await libraries.createLibrary('Kit', { ownerId: 'acme' })
 		const other = await libraries.createLibrary('Other', { ownerId: 'acme' })
 		backend.fileLibraries.set([
-			{ fileId: 'file-a', libraryId: rowId(kit), addedBy: 'x', addedAt: 0 },
+			{ fileId: 'file-a', libraryId: rowId(kit), addedBy: 'x', addedAt: 0, sortIndex: null },
 		])
 		expect(names(source.getLibraries())).toEqual(['My stash', 'Kit'])
 		const [mine] = source.getLibraries()
@@ -63,6 +65,71 @@ describe('TldrawAppFileLibrariesSource', () => {
 		expect(source.getLibraryPlacement(kit.id)).toBe('added')
 		expect(source.getLibraryPlacement(other.id)).toBeUndefined()
 		expect(names(source.getAvailableLibraries())).toEqual(['Other'])
+	})
+
+	it('moves a library up and down among those added to the file', async () => {
+		const { backend, libraries, source } = setUp()
+		libraries.ensureDefaultLibrary()
+		const kit = await libraries.createLibrary('Kit', { ownerId: 'acme' })
+		const icons = await libraries.createLibrary('Icons', { ownerId: 'acme' })
+		const notes = await libraries.createLibrary('Notes', { ownerId: 'acme' })
+		for (const library of [kit, icons, notes]) await source.addLibraryToDocument(library.id)
+		const added = () => names(source.getLibraries()).filter((name) => name !== 'My stash')
+		expect(added()).toEqual(['Kit', 'Icons', 'Notes'])
+		expect(source.can('moveLibraryUp', kit.id)).toBe(false)
+		expect(source.can('moveLibraryDown', notes.id)).toBe(false)
+		await expect(source.moveLibraryInDocument(kit.id, 'up')).rejects.toThrow(LibraryPermissionError)
+
+		await source.moveLibraryInDocument(notes.id, 'up')
+		expect(added()).toEqual(['Kit', 'Notes', 'Icons'])
+		await source.moveLibraryInDocument(kit.id, 'down')
+		expect(added()).toEqual(['Notes', 'Kit', 'Icons'])
+		expect(source.can('moveLibraryUp', notes.id)).toBe(false)
+
+		// One added since goes after the ordered ones.
+		const late = await libraries.createLibrary('Late', { ownerId: 'acme' })
+		await source.addLibraryToDocument(late.id)
+		expect(added()).toEqual(['Notes', 'Kit', 'Icons', 'Late'])
+		await source.moveLibraryInDocument(late.id, 'up')
+		expect(added()).toEqual(['Notes', 'Kit', 'Late', 'Icons'])
+
+		backend.readOnlyFiles.add('file-a')
+		expect(source.can('moveLibraryUp', kit.id)).toBe(false)
+	})
+
+	it("never moves the user's default, even once it's added to the file", async () => {
+		const { backend, libraries, source } = setUp()
+		libraries.ensureDefaultLibrary()
+		const kit = await libraries.createLibrary('Kit', { ownerId: 'acme' })
+		const icons = await libraries.createLibrary('Icons', { ownerId: 'acme' })
+		const [mine] = source.getLibraries()
+		backend.fileLibraries.set(
+			[kit, mine, icons].map((library, i) => ({
+				fileId: 'file-a',
+				libraryId: rowId(library),
+				addedBy: 'x',
+				addedAt: 0,
+				sortIndex: getIndices(3)[i],
+			}))
+		)
+		expect(source.can('moveLibraryUp', mine.id)).toBe(false)
+		expect(source.can('moveLibraryDown', mine.id)).toBe(false)
+		await source.moveLibraryInDocument(icons.id, 'up')
+		expect(names(source.getLibraries()).filter((name) => name !== 'My stash')).toEqual([
+			'Icons',
+			'Kit',
+		])
+		expect(source.can('moveLibraryUp', icons.id)).toBe(false)
+	})
+
+	it('offers removing a library as deleting it only while it has no items', async () => {
+		const { backend, libraries, source } = setUp()
+		const kit = await libraries.createLibrary('Kit', { ownerId: 'acme' })
+		await source.addLibraryToDocument(kit.id)
+		await vi.waitFor(() => expect(source.removeDeletesLibrary(kit.id)).toBe(true))
+
+		addStoredItem(backend, kit)
+		await vi.waitFor(() => expect(source.removeDeletesLibrary(kit.id)).toBe(false))
 	})
 
 	it("offers only the file's workspace, for adding libraries and new ones", async () => {
@@ -116,16 +183,22 @@ describe('TldrawAppFileLibrariesSource', () => {
 		const kit = await libraries.createLibrary('Kit', { ownerId: 'acme', meta: { packId: 'math' } })
 		addStoredItem(backend, kit)
 		await source.addLibraryToDocument(kit.id)
-		const elsewhere = { fileId: 'file-b', libraryId: rowId(kit), addedBy: 'user_me', addedAt: 0 }
+		const elsewhere = {
+			fileId: 'file-b',
+			libraryId: rowId(kit),
+			addedBy: 'user_me',
+			addedAt: 0,
+			sortIndex: null,
+		}
 		backend.fileLibraries.update((all) => [...all, elsewhere])
 		expect(source.deletesOnRemove(kit.id)).toBe(false)
 
 		backend.fileLibraries.update((all) => all.filter((fl) => fl !== elsewhere))
 		expect(source.deletesOnRemove(kit.id)).toBe(true)
+		expect(source.removeDeletesLibrary(kit.id)).toBe(false)
 		await source.removeLibraryFromDocument(kit.id)
 		expect(backend.rows.get()).toEqual([])
 	})
-
 	it('removes a changed pack copy from the file and keeps it', async () => {
 		const { backend, libraries, source } = setUp()
 		const kit = await libraries.createLibrary('Kit', { ownerId: 'acme', meta: { packId: 'math' } })
@@ -162,7 +235,7 @@ describe('TldrawAppFileLibrariesSource', () => {
 			},
 		])
 		backend.fileLibraries.set([
-			{ fileId: 'file-a', libraryId: 'theirs', addedBy: 'someone', addedAt: 0 },
+			{ fileId: 'file-a', libraryId: 'theirs', addedBy: 'someone', addedAt: 0, sortIndex: null },
 		])
 		const theirs = LibraryRecordType.createId('theirs')
 		expect(source.deletesOnRemove(theirs)).toBe(false)
@@ -180,9 +253,10 @@ describe('TldrawAppFileLibrariesSource', () => {
 		await expect(source.removeLibraryFromDocument(mine.id)).rejects.toThrow(LibraryPermissionError)
 	})
 
-	it('adds a library it creates to the file', async () => {
+	it("creates a library in the file's workspace, and adds it to the file", async () => {
 		const { backend, source } = setUp()
 		const kit = await source.createLibrary('Kit')
+		expect(kit.ownerId).toBe('acme')
 		expect(source.getLibraries()).toEqual([kit])
 		expect(source.getLibraryPlacement(kit.id)).toBe('added')
 		expect(backend.fileLibraries.get()).toMatchObject([{ fileId: 'file-a', libraryId: rowId(kit) }])
@@ -231,6 +305,7 @@ describe('TldrawAppFileLibrariesSource', () => {
 					{
 						id: 'star',
 						libraryId: 'theirs',
+						index: 'a1',
 						name: 'Star',
 						thumbnail: 'https://content.test/star.png',
 						createdBy: 'someone',
@@ -242,7 +317,7 @@ describe('TldrawAppFileLibrariesSource', () => {
 			},
 		])
 		backend.fileLibraries.set([
-			{ fileId: 'file-a', libraryId: 'theirs', addedBy: 'someone', addedAt: 0 },
+			{ fileId: 'file-a', libraryId: 'theirs', addedBy: 'someone', addedAt: 0, sortIndex: null },
 		])
 		const theirs = LibraryRecordType.createId('theirs')
 		expect(source.getLibraries()).toMatchObject([{ id: theirs, ownerId: 'elsewhere' }])

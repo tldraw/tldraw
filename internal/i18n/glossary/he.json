@@ -252,6 +252,10 @@
 			"translation": "עכבר"
 		},
 		{
+			"term": "Move up (reorder)",
+			"translation": "הזזה למעלה"
+		},
+		{
 			"term": "notification",
 			"translation": "התראה"
 		},
@@ -356,6 +360,10 @@
 			"note": "SDK action.save-copy"
 		},
 		{
+			"term": "Select on wrap",
+			"translation": "בחירה בהקפה מלאה"
+		},
+		{
 			"term": "Shape",
 			"translation": "צורה"
 		},
@@ -390,6 +398,10 @@
 		{
 			"term": "Toggle X",
 			"translation": "הפעלה/כיבוי X"
+		},
+		{
+			"term": "tooltip",
+			"translation": "תיאור כלי"
 		},
 		{
 			"term": "Trackpad",

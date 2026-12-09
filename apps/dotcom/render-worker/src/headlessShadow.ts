@@ -9,7 +9,7 @@ import { Environment } from './types'
 // browser-run-thumbnails.md.
 //
 // Runs only in `ctx.waitUntil`, and swallows every failure into a telemetry row, so it can never
-// change or delay a render. Inert unless HEADLESS_WORKER is bound (staging only) and sync-worker's
+// change or delay a render. Inert unless HEADLESS_WORKER is bound (staging and production) and sync-worker's
 // `headless_shadow` flag picked the board.
 
 /** The headless worker's `compare` call, copied from its own contract. Keep them in step by hand. */
@@ -29,6 +29,12 @@ export type HeadlessCompareResult =
 			diff: { fair: number; strict: number } | null
 			headless: [number, number]
 			reference: [number, number] | null
+			/**
+			 * What headless's picture lacks: images it couldn't fetch or read, videos (drawn as grey boxes)
+			 * and characters none of its fonts have. Null without a reference; absent from a headless worker
+			 * older than it.
+			 */
+			leftOut?: { images: number; videos: number; characters: number } | null
 	  }
 	| { ok: false; reason: string }
 
@@ -87,6 +93,7 @@ export async function compareScreenshotInShadow(
 		browserMs: browser.browserMs,
 		compareMs,
 		content,
+		leftOut: answered?.leftOut ?? null,
 	})
 }
 
@@ -111,8 +118,9 @@ function diffReasonOf({ diff, reference }: Extract<HeadlessCompareResult, { ok: 
 // The same event as sync-worker's measure shadow, told apart by `op`. blob1–5 line up with it (name,
 // worker, op, reference, outcome); the doubles are positional and mean something else per `op`, so
 // every panel filters on `op`. Screenshot doubles, whose order must not change: [fair, strict,
-// browserMs, compareMs, records, pageShapes, mediaAssets, imageMegapixels], with -1 for a diff that
-// wasn't made; blob8 says why (rows before it have none). No board identity.
+// browserMs, compareMs, records, pageShapes, mediaAssets, imageMegapixels, imagesLeftOut,
+// videosLeftOut, charactersLeftOut], with -1 for a diff that wasn't made (blob8 says why; rows before
+// it have none) and for left-out counts headless didn't give. No board identity.
 function writeShadowCompareTelemetry(
 	env: Environment,
 	{
@@ -124,6 +132,7 @@ function writeShadowCompareTelemetry(
 		browserMs,
 		compareMs,
 		content,
+		leftOut,
 	}: {
 		outcome: string
 		browser: string
@@ -133,6 +142,7 @@ function writeShadowCompareTelemetry(
 		browserMs: number
 		compareMs: number
 		content: RenderContentSummary
+		leftOut: { images: number; videos: number; characters: number } | null
 	}
 ) {
 	writeDataPoint(env.MEASURE, env.WORKER_NAME, 'render_shadow_compare', {
@@ -153,6 +163,9 @@ function writeShadowCompareTelemetry(
 			content.pageShapes,
 			content.mediaAssets,
 			content.imageMegapixels,
+			leftOut?.images ?? -1,
+			leftOut?.videos ?? -1,
+			leftOut?.characters ?? -1,
 		],
 	})
 }

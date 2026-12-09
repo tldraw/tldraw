@@ -31,6 +31,15 @@ const messages = defineMessages({
 		defaultMessage:
 			'Delete “{name}” and its {count, plural, one {# item} other {# items}} from this file?',
 	},
+	deleteEmptyBody: {
+		id: 'libraries.delete-empty-library-dialog.body',
+		defaultMessage: 'Delete “{name}”?',
+	},
+	removeDeletesEmptyBody: {
+		id: 'libraries.remove-deletes-empty-library-dialog.body',
+		defaultMessage:
+			'Removing a library with no items left will delete the library. Delete “{name}”?',
+	},
 	removeTitle: {
 		id: 'libraries.remove-library-dialog.title',
 		defaultMessage: 'Remove from this file',
@@ -57,13 +66,18 @@ export interface LibraryActions {
 	onRenameCancel(): void
 	/**
 	 * Props for a {@link LibraryMenu}: each action is left out when the source doesn't allow it.
-	 * Deleting asks first in a dialog; copying shows a toast once done.
+	 * Deleting asks first in a dialog; copying shows a toast once done. Removing a library from the
+	 * document is `onDelete` instead where the source deletes it too (see
+	 * {@link LibrarySource.removeDeletesLibrary}).
 	 */
-	menuActions: Pick<LibraryMenuProps, 'onRename' | 'onDelete' | 'onRemoveFromDocument' | 'copy'>
+	menuActions: Pick<
+		LibraryMenuProps,
+		'onRename' | 'onDelete' | 'onRemoveFromDocument' | 'onMoveUp' | 'onMoveDown' | 'copy'
+	>
 }
 
 /**
- * A library's rename, delete, removal from the document and copy, as the source allows them,
+ * A library's rename, delete, removal from the document, moves up and down and copy, as the source allows them,
  * for its header and its menu, as each section of the {@link LibrariesPanel} uses them. Renaming
  * starts from the menu, or when the library is new, and ends with the header's input. Failures
  * show a toast.
@@ -96,6 +110,9 @@ export function useLibraryActions(source: LibrarySource, library: TLLibrary): Li
 					(isNested || (placement !== 'added' && placement !== 'default')),
 				removeFromDocument:
 					!!source.removeLibraryFromDocument && source.can('removeLibraryFromDocument', libraryId),
+				removeDeletes: !!source.removeDeletesLibrary && source.removeDeletesLibrary(libraryId),
+				moveUp: !!source.moveLibraryInDocument && source.can('moveLibraryUp', libraryId),
+				moveDown: !!source.moveLibraryInDocument && source.can('moveLibraryDown', libraryId),
 			}
 		},
 		[source, libraryId, isNested]
@@ -127,10 +144,14 @@ export function useLibraryActions(source: LibrarySource, library: TLLibrary): Li
 			component: ({ onClose }) => (
 				<ConfirmDeleteDialog
 					title={msg(messages.deleteTitle)}
-					body={msg(housed ? messages.deleteHousedBody : messages.deleteBody, {
-						name: library.name,
-						count,
-					})}
+					body={msg(
+						count === 0
+							? messages.deleteEmptyBody
+							: housed
+								? messages.deleteHousedBody
+								: messages.deleteBody,
+						{ name: library.name, count }
+					)}
 					onClose={onClose}
 					onConfirm={() => source.deleteLibrary(libraryId).catch(showError)}
 				/>
@@ -139,12 +160,15 @@ export function useLibraryActions(source: LibrarySource, library: TLLibrary): Li
 	}
 
 	const removeFromDocument = () => {
+		const deletes = can.removeDeletes
+		const count = deletes ? getLibraryItemCount(source, libraryId) : 0
+		const deleteBody = count === 0 ? messages.removeDeletesEmptyBody : messages.deleteBody
 		addDialog({
 			component: ({ onClose }) => (
 				<ConfirmDeleteDialog
-					title={msg(messages.removeTitle)}
-					body={msg(messages.removeBody, { name: library.name })}
-					confirmLabel={msg(messages.removeConfirm)}
+					title={msg(deletes ? messages.deleteTitle : messages.removeTitle)}
+					body={msg(deletes ? deleteBody : messages.removeBody, { name: library.name, count })}
+					confirmLabel={deletes ? undefined : msg(messages.removeConfirm)}
 					onClose={onClose}
 					onConfirm={() => {
 						if (source.removeLibraryFromDocument) {
@@ -163,10 +187,12 @@ export function useLibraryActions(source: LibrarySource, library: TLLibrary): Li
 		}).then(
 			(copy) => {
 				activeLibraryId.set(editor, copy.id)
-				addToast({
-					title: msg(messages.copiedTitle),
-					description: owner && msg(messages.copiedDescription, { name: owner.name }),
-				})
+				// "Copied to …" says it all, so the title is only for when the owner's name is missing.
+				addToast(
+					owner
+						? { description: msg(messages.copiedDescription, { name: owner.name }) }
+						: { title: msg(messages.copiedTitle) }
+				)
 			},
 			(error) => {
 				const tooNew = getContentTooNewToast(error, msg)
@@ -176,13 +202,20 @@ export function useLibraryActions(source: LibrarySource, library: TLLibrary): Li
 		)
 	}
 
-	const menuActions: Pick<
-		LibraryMenuProps,
-		'onRename' | 'onDelete' | 'onRemoveFromDocument' | 'copy'
-	> = {
+	const move = (direction: 'up' | 'down') => {
+		if (source.moveLibraryInDocument) {
+			source.moveLibraryInDocument(libraryId, direction).catch(showError)
+		}
+	}
+
+	const removes = can.removeFromDocument && !can.removeDeletes
+	const removesByDeleting = can.removeFromDocument && can.removeDeletes
+	const menuActions: LibraryActions['menuActions'] = {
 		onRename: can.rename ? () => renamingLibraryId.set(editor, libraryId) : undefined,
-		onDelete: can.delete ? deleteLibrary : undefined,
-		onRemoveFromDocument: can.removeFromDocument ? removeFromDocument : undefined,
+		onDelete: can.delete ? deleteLibrary : removesByDeleting ? removeFromDocument : undefined,
+		onRemoveFromDocument: removes ? removeFromDocument : undefined,
+		onMoveUp: can.moveUp ? () => move('up') : undefined,
+		onMoveDown: can.moveDown ? () => move('down') : undefined,
 		copy: copyOwners.length > 0 ? { owners: copyOwners, onSelect: copyToOwner } : undefined,
 	}
 

@@ -132,11 +132,22 @@ describe('tooltip timing', () => {
 
 	it('does not leave cancelled delays tracked by the editor', async () => {
 		const { editor } = await setup()
+		const scheduled = vi.spyOn(editor.timers, 'setTimeout')
 		const clearTimeoutSpy = vi.spyOn(editor.timers, 'clearTimeout')
-		enter('a')
-		wait(DELAY - 100)
-		leave('a')
-		expect(clearTimeoutSpy).toHaveBeenCalledTimes(1)
+		try {
+			enter('a')
+			const index = scheduled.mock.calls.findIndex(([, delay]) => delay === DELAY)
+			expect(index).toBeGreaterThanOrEqual(0)
+			const handle = scheduled.mock.results[index].value
+			wait(DELAY - 100)
+			leave('a')
+			expect(clearTimeoutSpy).toHaveBeenCalledWith(handle)
+			wait(DELAY)
+			expect(isShowing('Tip A')).toBe(false)
+		} finally {
+			scheduled.mockRestore()
+			clearTimeoutSpy.mockRestore()
+		}
 	})
 
 	it('shows tooltips at once when the tooltipDelayMs option is 0', async () => {

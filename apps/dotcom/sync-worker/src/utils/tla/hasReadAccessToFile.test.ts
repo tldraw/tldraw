@@ -78,20 +78,18 @@ describe('hasReadAccessToFile', () => {
 		expect(lastQuery.columns).toEqual(['id', 'name', 'owningGroupId', 'shared', 'isDeleted'])
 	})
 
-	// Unlike the write check, `sharedLinkType` is irrelevant: a link shared for editing is also one
-	// that can be viewed, and this only ever grants viewing.
-	it('admits anyone for a link-shared file, whatever the link type', async () => {
-		mockFileRow({ shared: true })
-		expect(await hasReadAccessToFile(env, 'user-1', 'file-1')).toEqual(granted())
-	})
-
 	it('admits a group member who can access the group’s files', async () => {
 		mockFileRow({ owningGroupId: 'group-1' })
 		vi.mocked(getRole).mockResolvedValue('member' as any)
 		expect(await hasReadAccessToFile(env, 'user-1', 'file-1')).toEqual(granted())
+		expect(getRole).toHaveBeenCalledWith(
+			vi.mocked(createPostgresConnectionPool).mock.results[0].value,
+			'user-1',
+			'group-1'
+		)
 	})
 
-	it('refuses a group member whose role cannot access files', async () => {
+	it('denies an unshared workspace file when no membership is found', async () => {
 		mockFileRow({ owningGroupId: 'group-1' })
 		vi.mocked(getRole).mockResolvedValue(null as any)
 		expect(await hasReadAccessToFile(env, 'user-1', 'file-1')).toEqual(DENIED)
@@ -119,7 +117,7 @@ describe('hasReadAccessToFile', () => {
 	// Handed back so the resolution that follows can re-apply the gate to it rather than dialling
 	// Postgres again for a strict subset of the same columns. The name rides along because
 	// get_board_info reports it, and the row is the only place it is always right.
-	it('hands back the row it read', async () => {
+	it('grants access to a link-shared file and returns its row', async () => {
 		mockFileRow({ shared: true })
 		expect(await hasReadAccessToFile(env, 'user-1', 'file-1')).toEqual({
 			ok: true,
@@ -130,10 +128,11 @@ describe('hasReadAccessToFile', () => {
 	// createPostgresConnectionPool news up a pg.Pool per call, so a leaked one accumulates in the
 	// isolate across every MCP resolve.
 	it('closes the pool on both outcomes', async () => {
-		mockFileRow({})
-		await hasReadAccessToFile(env, 'user-1', 'file-1')
+		mockFileRow({ shared: true })
+		expect(await hasReadAccessToFile(env, 'user-1', 'file-1')).toEqual(granted())
+		expect(destroy).toHaveBeenCalledOnce()
 		mockFileRow(undefined)
-		await hasReadAccessToFile(env, 'user-1', 'file-1')
+		expect(await hasReadAccessToFile(env, 'user-1', 'file-1')).toEqual(DENIED)
 		expect(destroy).toHaveBeenCalledTimes(2)
 	})
 })

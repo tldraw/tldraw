@@ -113,6 +113,7 @@ export function createAppRouter({
 					/>
 				</>
 			)}
+			<Route path={ROUTES.perf} lazy={() => import('./perf/PerformancePage')} />
 			<Route lazy={() => import('./tla/providers/TlaRootProviders')}>
 				<Route
 					path={ROUTES.tlaRoot}

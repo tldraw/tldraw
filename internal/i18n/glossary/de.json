@@ -10,6 +10,10 @@
 			"translation": "Konto"
 		},
 		{
+			"term": "Added to file (library status)",
+			"translation": "Zur Datei hinzugefügt"
+		},
+		{
 			"term": "Align left",
 			"translation": "Links ausrichten"
 		},
@@ -403,12 +407,20 @@
 			"translation": "Maus"
 		},
 		{
+			"term": "Move down (reorder)",
+			"translation": "Nach unten verschieben"
+		},
+		{
 			"term": "Move to",
 			"translation": "Verschieben nach"
 		},
 		{
 			"term": "Move to (relocate file)",
 			"translation": "Verschieben nach"
+		},
+		{
+			"term": "Move up (reorder)",
+			"translation": "Nach oben verschieben"
 		},
 		{
 			"term": "Note (sticky)",
@@ -668,6 +680,10 @@
 			"note": "Loanword used for the toolbar label"
 		},
 		{
+			"term": "tooltip",
+			"translation": "Tooltip"
+		},
+		{
 			"term": "Trackpad",
 			"translation": "Trackpad"
 		},
@@ -682,6 +698,11 @@
 		{
 			"term": "Ungroup",
 			"translation": "Gruppierung auflösen"
+		},
+		{
+			"term": "Unpin (file)",
+			"translation": "lösen",
+			"note": "Opposite of anheften"
 		},
 		{
 			"term": "Untitled",

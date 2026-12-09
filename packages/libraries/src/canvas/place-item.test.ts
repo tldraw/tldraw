@@ -50,6 +50,17 @@ afterEach(() => editor.dispose())
 const rootShapes = () =>
 	editor.getCurrentPageShapes().filter((s) => s.parentId === editor.getCurrentPageId())
 
+function expectPlacedFrame(ids: TLShapeId[]) {
+	expect(ids).toHaveLength(1)
+	expect(editor.getShape(ids[0])).toMatchObject({
+		type: 'frame',
+		parentId: editor.getCurrentPageId(),
+	})
+	const children = editor.getSortedChildIdsForParent(ids[0])
+	expect(children).toHaveLength(1)
+	expect(editor.getShape(children[0])).toMatchObject({ type: 'geo', props: { w: 50, h: 50 } })
+}
+
 describe('placeLibraryItem', () => {
 	it('resolves with the root shapes it placed, selected, in the middle of the viewport', async () => {
 		const ids = await placeLibraryItem(editor, source, itemId)
@@ -61,12 +72,14 @@ describe('placeLibraryItem', () => {
 	})
 
 	it('centres on a point and leaves the selection alone when asked', async () => {
+		const selected = createShapeId()
+		editor.createShape({ id: selected, type: 'geo', x: -500, y: -500 }).select(selected)
 		const ids = await placeLibraryItem(editor, source, itemId, {
 			point: { x: 1000, y: 500 },
 			select: false,
 		})
 		expect(editor.getShapePageBounds(ids[0])!.center).toMatchObject({ x: 1000, y: 500 })
-		expect(editor.getSelectedShapeIds()).toEqual([])
+		expect(editor.getSelectedShapeIds()).toEqual([selected])
 	})
 
 	it('returns a shape placed inside an existing frame as a root', async () => {
@@ -83,10 +96,22 @@ describe('placeLibraryItem', () => {
 		).rejects.toBeInstanceOf(LibraryNotFoundError)
 	})
 
-	it('can be undone in one step', async () => {
-		await placeLibraryItem(editor, source, itemId)
-		editor.undo()
+	it('places nothing, and leaves no undo step, while the editor is read-only', async () => {
+		editor.updateInstanceState({ isReadonly: true })
+		editor.clearHistory()
+		expect(editor.getCanUndo()).toBe(false)
+		expect(await placeLibraryItem(editor, source, itemId)).toEqual([])
 		expect(editor.getCurrentPageShapes()).toEqual([])
+		expect(editor.getCanUndo()).toBe(false)
+	})
+
+	it('can be undone in one step', async () => {
+		const earlier = createShapeId()
+		editor.createShape({ id: earlier, type: 'geo', x: -500, y: -500 })
+		const ids = await placeLibraryItem(editor, source, itemId)
+		expectPlacedFrame(ids)
+		editor.undo()
+		expect(editor.getCurrentPageShapes().map((shape) => shape.id)).toEqual([earlier])
 	})
 })
 
@@ -126,6 +151,7 @@ describe('defaultPlaceLibraryItem', () => {
 			select: false,
 			via: 'click',
 		})
+		expectPlacedFrame(ids)
 		expect(ids).toEqual(rootShapes().map((s) => s.id))
 	})
 })

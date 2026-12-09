@@ -22,7 +22,7 @@ notes: 'Brief intro that links to sdk-features articles.'
 
 The `tldraw` package includes a complete user interface with menus, toolbars, keyboard shortcuts, and style panels. You can hide it entirely, listen to events, or customize individual components.
 
-Each of those is a prop on `<Tldraw>`: `hideUi` hides everything, `components` replaces or removes individual pieces, and `onUiEvent` reports every UI interaction:
+Set `hideUi` to hide the default interface. To change just one part, pass a replacement in `components`, or pass `null` to remove it. This example hides the page menu and logs [UI events](/examples/events/ui-events) such as undo and tool changes through `onUiEvent`.
 
 ```tsx
 import { Tldraw } from 'tldraw'
@@ -31,11 +31,7 @@ import 'tldraw/tldraw.css'
 export default function App() {
 	return (
 		<div style={{ position: 'fixed', inset: 0 }}>
-			<Tldraw
-				hideUi={false}
-				components={{ PageMenu: null }}
-				onUiEvent={(name, data) => console.log(name, data)}
-			/>
+			<Tldraw components={{ PageMenu: null }} onUiEvent={(name, data) => console.log(name, data)} />
 		</div>
 	)
 }

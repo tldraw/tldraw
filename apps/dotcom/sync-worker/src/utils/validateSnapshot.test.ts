@@ -1,5 +1,15 @@
-import { LibraryRecordType, commentSchemaRecords, createTLSchema, TLRecord } from '@tldraw/tlschema'
+import {
+	createComment,
+	createCommentThreadId,
+	PageRecordType,
+	toRichText,
+	LibraryRecordType,
+	commentSchemaRecords,
+	createTLSchema,
+	TLRecord,
+} from '@tldraw/tlschema'
 import { describe, expect, it } from 'vitest'
+import { fileSnapshotSchema } from '../fileSchema'
 import { validateSnapshot } from './validateSnapshot'
 
 const snapshotOf = (records: object[]) =>
@@ -25,11 +35,19 @@ describe('validateSnapshot', () => {
 	})
 
 	it('rejects a comment, which is never part of a document', () => {
-		const comment = { id: 'comment:1', typeName: 'comment' }
+		const comment = createComment({
+			threadId: createCommentThreadId(),
+			pageId: PageRecordType.createId(),
+			authorId: 'user_1',
+			body: toRichText('A real comment'),
+		})
+		const comments = createTLSchema({ records: commentSchemaRecords })
+		expect(comments.getType('comment').validate(comment)).toEqual(comment)
 		const result = validateSnapshot({
-			schema: createTLSchema({ records: commentSchemaRecords }).serialize(),
+			schema: comments.serialize(),
 			snapshot: snapshotOf([comment]),
 		})
-		expect(result.ok).toBe(false)
+		expect(fileSnapshotSchema.types).not.toHaveProperty('comment')
+		expect(result).toEqual({ ok: false, error: 'migration-error' })
 	})
 })

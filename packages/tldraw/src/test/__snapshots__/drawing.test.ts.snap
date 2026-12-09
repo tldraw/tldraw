@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`Draws a bunch > draw shape 1`] = `
+exports[`serializes a freehand stroke from recorded screen points at 1× > draw shape 1`] = `
 {
   "index": "a1",
   "isLocked": false,

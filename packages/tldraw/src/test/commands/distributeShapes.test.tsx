@@ -270,9 +270,9 @@ describe('when shapes are overlapping', () => {
 		expect(editor.getShape(ids.boxC)!.x).toBeCloseTo(200 + 50 + 16.7 + 16.67, 1)
 	})
 
-	it('aligns horizontally', () => {
+	it('distributes the inner shapes vertically with equal gaps', () => {
 		editor.selectAll().distributeShapes([ids.boxA, ids.boxB, ids.boxC, ids.boxD], 'vertical')
-		// total range is 150 (boxA.maxX = 200, boxD.minX = 350)
+		// total range is 150 (boxA.maxY = 200, boxD.minY = 350)
 		// spaced used by inner shapes is 100 (50 + 50)
 		// gap should be ((150 - 100) / 3) = 16.666666666666668
 

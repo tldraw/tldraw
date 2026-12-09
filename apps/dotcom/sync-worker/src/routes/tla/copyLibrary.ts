@@ -13,6 +13,7 @@ import {
 	getLibraryAccess,
 	getWorkspaceRole,
 	isClientPickedId,
+	isForeignKeyViolation,
 	limitReached,
 } from '../../libraryStorage'
 import { LibraryItemInsertRow, toThumbnailColumn } from '../../libraryThumbnails'
@@ -107,7 +108,7 @@ export async function copyLibrary(request: IRequest, env: Environment) {
 					.selectFrom('library_item')
 					.selectAll()
 					.where('libraryId', '=', libraryId)
-					.orderBy('createdAt')
+					.orderBy('index')
 					.orderBy('id')
 					.forKeyShare()
 					.execute()
@@ -139,11 +140,12 @@ export async function copyLibrary(request: IRequest, env: Environment) {
 				const rows: LibraryItemInsertRow[] = toCopy.map(({ item, newId }, index) => ({
 					id: newId,
 					libraryId: id,
+					// The copy is a new library, so its items keep their indexes, and their order.
+					index: item.index,
 					name: item.name,
 					thumbnail: toThumbnailColumn(item.thumbnail),
 					contentKey: item.contentKey,
 					createdBy: auth.userId,
-					// Items are listed by createdAt, so each copy's is a step later to keep their order.
 					createdAt: now + index,
 					updatedAt: now,
 					meta: item.meta,
@@ -173,6 +175,11 @@ export async function copyLibrary(request: IRequest, env: Environment) {
 			})
 		} catch (error) {
 			if (error instanceof IdTakenError) return conflict()
+			// The destination was deleted after the caller's role in it was read: the answer a retry
+			// gets.
+			if (isForeignKeyViolation(error, 'library_owning_group_id_fkey')) {
+				return Response.json({ error: 'Forbidden' }, { status: 403 })
+			}
 			throw error
 		}
 		if (refused) return limitReached(refused)

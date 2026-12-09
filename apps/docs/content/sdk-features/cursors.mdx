@@ -71,7 +71,7 @@ You can update just the type or just the rotation—the other property keeps its
 
 ```typescript
 // Change only the type
-editor.setCursor({ type: 'grab' })
+editor.setCursor({ type: 'ew-resize' })
 
 // Change only the rotation
 editor.setCursor({ rotation: Math.PI / 4 })
@@ -116,11 +116,11 @@ For tools with child states, each state can set its own cursor. A drawing state 
 
 ## Cursor colors
 
-Dynamic cursors (resize and rotate types) receive the active [theme](/sdk-features/themes)'s `cursor` color for the current color mode: black in the default light theme, white in the default dark theme. The built-in SVGs use fixed black and white fills for contrast, so this color only shows in custom cursor SVGs.
+Changing the `cursor` color in your [theme](/sdk-features/themes) has no visible effect on the built-in resize and rotate cursors. Their SVGs use fixed black and white fills.
 
 ## Collaborator cursors
 
-In multiplayer sessions, each user's cursor appears on other users' canvases. These remote cursors use the user's presence color—a randomly assigned color from the user color palette.
+In multiplayer sessions, each user's cursor appears on other users' canvases. Each remote cursor uses the color in that user's presence record. By default, it comes from the user's preferences. If you supply a custom [user store](/sdk-features/collaboration#User-identity), set the color there.
 
 ### User color palette
 
@@ -163,9 +163,10 @@ Remote cursors render as DOM elements in a dedicated layer stacked above the can
 
 A collaborator whose cursor is outside your viewport shows as a small hint arrow clamped to the viewport edge, pointing toward them. [CollaboratorHintOverlayUtil](?) draws the hints on the overlay canvas rather than as DOM elements.
 
-To customize the cursor, pass your own component via the `components` prop's `CollaboratorCursor` slot (see [DefaultCursor](?) and [TLCursorProps](?)):
+Replace `components.CollaboratorCursor` to customize remote cursors. Open this example in two different browser profiles so each has its own user ID. See [DefaultCursor](?) and [TLCursorProps](?).
 
 ```tsx
+import { useSyncDemo } from '@tldraw/sync'
 import { TLCursorProps, Tldraw } from 'tldraw'
 import 'tldraw/tldraw.css'
 
@@ -189,10 +190,13 @@ function CustomCollaboratorCursor({ point, color, name, zoom }: TLCursorProps) {
 	)
 }
 
+const components = { CollaboratorCursor: CustomCollaboratorCursor }
+
 export default function App() {
+	const store = useSyncDemo({ roomId: 'my-cursor-demo' })
 	return (
 		<div style={{ position: 'fixed', inset: 0 }}>
-			<Tldraw components={{ CollaboratorCursor: CustomCollaboratorCursor }} />
+			<Tldraw store={store} components={components} />
 		</div>
 	)
 }
@@ -200,20 +204,19 @@ export default function App() {
 
 ### Cursor position in presence
 
-Collaborator cursor positions are stored in presence records ([TLInstancePresence](?)). The cursor field includes position, type, and rotation:
+Collaborator cursor positions are stored in presence records ([TLInstancePresence](?)). The `cursor` field contains the pointer's page coordinates, cursor type, and rotation. It can be `null`.
 
 ```typescript
-{
-  cursor: {
-    x: number
-    y: number
-    type: TLCursorType
-    rotation: number
-  } | null
+import { TLInstancePresence } from 'tldraw'
+
+function getCursorPoint(presence: TLInstancePresence) {
+	const cursor = presence.cursor
+	if (!cursor) return null
+	return { x: cursor.x, y: cursor.y }
 }
 ```
 
-The editor automatically broadcasts cursor position updates to other users in the same room. `cursor` is `null` only when presence hasn't been populated yet or a custom presence derivation omits it. The editor hides a collaborator's cursor when it's outside your viewport or the user has been inactive.
+The editor automatically broadcasts cursor position updates to other users in the same room. `cursor` is `null` only when presence hasn't been populated yet or a custom presence derivation omits it. The editor hides inactive collaborators' cursors unless you're following them or their cursors are highlighted.
 
 ## Related articles
 

@@ -1,9 +1,10 @@
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import {
 	defineMessages,
 	TldrawUiMenuGroup,
 	TldrawUiMenuItem,
 	TldrawUiMenuSubmenu,
+	useCommandPaletteQuery,
 	useDialogs,
 	useEditor,
 	useTranslation,
@@ -11,17 +12,16 @@ import {
 	useValue,
 	type TLLibraryId,
 } from 'tldraw'
-import type { LibrarySource } from '../lib/LibrarySource'
+import type { LibrarySource, TLLibraryOwner } from '../lib/LibrarySource'
 import { BrowseLibrariesDialog, type LibraryBrowseGroup } from './browse-libraries-dialog'
 import { useLibrariesEnabled } from './license'
-import { getLibraryMenuTargets } from './menu-targets'
-import { canCreateNewLibrary } from './new-library'
+import { getLibrariesToSearch } from './panel-search'
 import type { LibraryItemPlacer } from './place-item'
 import type { PrepareItemContent } from './save-shapes'
 import { librariesPanelOpen, toggleLibrariesPanel } from './state'
+import { useAddSelectionToLibrary } from './use-add-selection-to-library'
 import { useLibraryCreate } from './use-create-library'
 import { usePlaceItem } from './use-place-item'
-import { useSaveSelectionToLibrary } from './use-save-selection-to-library'
 
 const messages = defineMessages({
 	title: { id: 'libraries.title', defaultMessage: 'Libraries' },
@@ -47,6 +47,12 @@ export interface CommandPaletteLibrariesGroupProps {
 	prepareItemContent?: PrepareItemContent
 	/** The host's own libraries to browse, as the {@link LibrariesPanel} takes them. */
 	getBrowseGroups?(): LibraryBrowseGroup[]
+	/**
+	 * What Browse says under an owner with no libraries, such as "No workspace libraries" where the
+	 * owners are workspaces. Called while rendering, so it can use the host's translations. Returns
+	 * `undefined` to keep the default, "No libraries yet".
+	 */
+	getNoLibrariesLabel?(owner: TLLibraryOwner): string | undefined
 	/** Command palette items of the host's own, listed after the group's commands. */
 	children?: ReactNode
 }
@@ -54,10 +60,13 @@ export interface CommandPaletteLibrariesGroupProps {
 /**
  * The libraries' commands for tldraw's command palette: open or close the {@link LibrariesPanel},
  * add the selection to a library, as {@link AddToLibraryMenuItem} does, and browse more libraries,
- * as the panel's footer does. While the palette has a
- * query, it also lists the best matching items, by their name or their library's, and picking one
- * places it in the middle of the viewport, as clicking its tile does. Renders nothing when
- * libraries aren't enabled. Pass it to `DefaultCommandPalette` with the groups you keep.
+ * as the panel's footer does. It also lists an "Insert from" submenu for each library with named
+ * items, and a query finds those items by their name or their library's. Picking one places it in
+ * the middle of the viewport, as clicking its tile does. A source that fetches a library's items
+ * separately (see {@link LibrarySource.loadItems}) is asked for those of each library a query may
+ * match, so such a library is listed only once a query has loaded it or the panel has shown it.
+ * Renders nothing when libraries aren't enabled. Pass it to `DefaultCommandPalette` with the
+ * groups you keep.
  *
  * @example
  * ```tsx
@@ -77,6 +86,7 @@ export function CommandPaletteLibrariesGroup({
 	placeItem,
 	prepareItemContent,
 	getBrowseGroups,
+	getNoLibrariesLabel,
 	children,
 }: CommandPaletteLibrariesGroupProps) {
 	const editor = useEditor()
@@ -112,6 +122,7 @@ export function CommandPaletteLibrariesGroup({
 								<BrowseLibrariesDialog
 									source={source}
 									getBrowseGroups={getBrowseGroups}
+									getNoLibrariesLabel={getNoLibrariesLabel}
 									create={create}
 									onClose={onClose}
 								/>
@@ -130,23 +141,12 @@ function AddSelectionToLibrary({
 	source,
 	prepareItemContent,
 }: Pick<CommandPaletteLibrariesGroupProps, 'source' | 'prepareItemContent'>) {
-	const editor = useEditor()
-	const hasSelection = useValue('has selection', () => editor.getSelectedShapeIds().length > 0, [
-		editor,
-	])
-	const targets = useValue(
-		'add to library targets',
-		() =>
-			getLibraryMenuTargets(
-				source,
-				source.getLibraries().filter((library) => source.can('addItem', library.id))
-			),
-		[source]
+	const { canAdd, targets, canCreate, saveSelection, saveToNewLibrary } = useAddSelectionToLibrary(
+		source,
+		prepareItemContent
 	)
-	const canCreate = useValue('can create library', () => canCreateNewLibrary(source), [source])
-	const { saveSelection, saveToNewLibrary } = useSaveSelectionToLibrary(source, prepareItemContent)
 
-	if (!hasSelection || (targets.length === 0 && !canCreate)) return null
+	if (!canAdd) return null
 
 	return (
 		<TldrawUiMenuSubmenu id="add-to-library" label={messages.addToLibrary.id}>
@@ -176,6 +176,17 @@ function InsertFromLibraries({
 }: Pick<CommandPaletteLibrariesGroupProps, 'source' | 'placeItem'>) {
 	const msg = useTranslation()
 	const place = usePlaceItem(source, placeItem)
+	const query = useCommandPaletteQuery()
+	const searched = useValue(
+		'command palette libraries to search',
+		() => getLibrariesToSearch(source, source.getLibraries(), query),
+		[source, query]
+	)
+	useEffect(() => {
+		const { loadItems } = source
+		if (!loadItems) return
+		for (const library of searched) loadItems.call(source, library.id)
+	}, [source, searched])
 	const libraries = useValue(
 		'command palette libraries',
 		() =>

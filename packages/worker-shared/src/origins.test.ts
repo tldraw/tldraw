@@ -37,9 +37,12 @@ describe('isAllowedOrigin', () => {
 })
 
 describe('blockUnknownOrigins', () => {
-	it('allows a same-origin request', async () => {
+	it('allows a same-origin navigation', async () => {
 		expect(
-			await blockUnknownOrigins(request({ 'sec-fetch-site': 'same-origin' }), env)
+			await blockUnknownOrigins(
+				request({ 'sec-fetch-mode': 'navigate', 'sec-fetch-site': 'same-origin' }),
+				env
+			)
 		).toBeUndefined()
 	})
 
@@ -99,10 +102,13 @@ describe('blockUnknownOrigins', () => {
 	)
 
 	it.each(['none', 'same-site'])(
-		'allows a %s request that carries no origin',
+		'allows a %s navigation that carries no origin',
 		async (secFetchSite) => {
 			expect(
-				await blockUnknownOrigins(request({ 'sec-fetch-site': secFetchSite }), env)
+				await blockUnknownOrigins(
+					request({ 'sec-fetch-mode': 'navigate', 'sec-fetch-site': secFetchSite }),
+					env
+				)
 			).toBeUndefined()
 		}
 	)
@@ -121,12 +127,14 @@ describe('blockUnknownOrigins', () => {
 		).toBeUndefined()
 	})
 
-	it('allows anything when running locally', async () => {
-		expect(
-			await blockUnknownOrigins(
-				request({ 'sec-fetch-site': 'cross-site', 'sec-fetch-mode': 'navigate' }),
-				{ IS_LOCAL: 'true' }
-			)
-		).toBeUndefined()
-	})
+	it.each([
+		{ origin: 'https://evil.com' },
+		{ 'sec-fetch-site': 'cross-site', 'sec-fetch-mode': 'navigate' },
+	] as Record<string, string>[])(
+		'allows a normally blocked request locally: %j',
+		async (headers) => {
+			expect((await blockUnknownOrigins(request(headers), env))?.status).toBe(403)
+			expect(await blockUnknownOrigins(request(headers), { IS_LOCAL: 'true' })).toBeUndefined()
+		}
+	)
 })

@@ -2,6 +2,9 @@ import { createBuilder, mustGetQuery } from '@rocicorp/zero'
 import { Database, QueryDelegate } from '@rocicorp/zero/zqlite'
 import { describe, expect, it } from 'vitest'
 import { LIBRARY_PREVIEW_ITEM_COUNT } from './constants'
+
+/** Padded, as the query orders a library's items by id after index. */
+const privateItemId = (i: number) => `i_private_${String(i).padStart(2, '0')}`
 import { queries, ZeroContext } from './queries'
 import { schema } from './tlaSchema'
 
@@ -91,7 +94,7 @@ describe('feed query shape', () => {
 		['mentionComments', {}, 0],
 		['reactions', {}, 0],
 		['fileComments', { fileId: 'file:1' }, 1],
-	])('keeps the file access gate one hop from the root: %s', (name, args, depth) => {
+	])('checks the expected file depth for each feed: %s', (name, args, depth) => {
 		const ast = astOf(name as keyof typeof queries, args)
 		expect(accessGateDepth(ast, 'file')).toBe(depth)
 	})
@@ -118,6 +121,12 @@ describe('feed query shape', () => {
 			expect(ast.where.type).toBe('and')
 			const ors = ast.where.conditions.filter((c: any) => c.type === 'or')
 			expect(ors).toHaveLength(1)
+			for (const branch of ors[0].conditions) {
+				expect(branch.related.correlation).toEqual({
+					parentField: ['fileId'],
+					childField: ['fileId'],
+				})
+			}
 			// nor one nested in a subquery: an OR of reasons inside `thread` has no single seek
 			expect(countOrs(ast)).toBe(1)
 			expect(ors[0].conditions.map((b: any) => [b.type, b.related?.subquery.table])).toEqual([
@@ -336,7 +345,9 @@ describe('feed query results', () => {
 		['mentionComments'],
 		['comments'],
 	] as const)('bounds %s to the most recent comments', (name) => {
-		expect(astOf(name).limit).toBe(50)
+		const ast = astOf(name)
+		expect(ast.limit).toBe(50)
+		expect(ast.orderBy[0]).toEqual(['createdAt', 'desc'])
 	})
 })
 
@@ -366,7 +377,7 @@ describe('libraries query', () => {
 			{ id: 'i_x', libraryId: 'c_x', createdAt: 1 },
 			// more than the libraries query previews, oldest first
 			...Array.from({ length: LIBRARY_PREVIEW_ITEM_COUNT + 2 }, (_, i) => ({
-				id: `i_private_${i}`,
+				id: privateItemId(i),
 				libraryId: 'c_private',
 				createdAt: 10 + i,
 			})),
@@ -374,7 +385,7 @@ describe('libraries query', () => {
 	})
 
 	const privateItemIds = (count: number) =>
-		Array.from({ length: count }, (_, i) => `i_private_${i}`)
+		Array.from({ length: count }, (_, i) => privateItemId(i))
 
 	it("returns the libraries of every workspace I'm in, home included, with their first items", async () => {
 		const result = await delegate.run(queries.libraries.fn({ ctx, args: undefined }))
@@ -420,8 +431,20 @@ describe('libraryItems query, through a file', () => {
 			{ id: 'i_unshared', libraryId: 'c_unshared', createdAt: 1 },
 		],
 		file_library: [
-			{ fileId: 'f_shared', libraryId: 'c_shared', addedBy: 'user_other', addedAt: 1 },
-			{ fileId: 'f_x', libraryId: 'c_unshared', addedBy: 'user_other', addedAt: 1 },
+			{
+				fileId: 'f_shared',
+				libraryId: 'c_shared',
+				addedBy: 'user_other',
+				addedAt: 1,
+				sortIndex: null,
+			},
+			{
+				fileId: 'f_x',
+				libraryId: 'c_unshared',
+				addedBy: 'user_other',
+				addedAt: 1,
+				sortIndex: null,
+			},
 		],
 	})
 

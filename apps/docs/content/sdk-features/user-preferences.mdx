@@ -18,7 +18,7 @@ accuracy: 9
 notes: Reading preferences snippet only shows 6 of 15 available getters. Some passive constructions. Persistence section could be condensed.
 ---
 
-User preferences store per-user settings that persist across sessions and synchronize across browser tabs. Access them through `editor.user`, a [UserPreferencesManager](?):
+Use `editor.user`, a [UserPreferencesManager](?), to read and update settings such as language, color scheme, and snap mode. By default, preferences persist across sessions and sync between tabs.
 
 ```tsx
 import { Tldraw, useEditor, useValue } from 'tldraw'
@@ -37,7 +37,11 @@ function PreferencesPanel() {
 		})
 	}
 
-	return <button onClick={toggleDarkMode}>Toggle theme</button>
+	return (
+		<button style={{ pointerEvents: 'all' }} onClick={toggleDarkMode}>
+			Toggle theme
+		</button>
+	)
 }
 
 export default function App() {
@@ -48,8 +52,6 @@ export default function App() {
 	)
 }
 ```
-
-Preferences cover visual settings (color scheme, animation speed), interaction settings (snap mode, edge scroll speed), and identity (user name, color, locale). By default the editor stores them in localStorage and syncs them across tabs with a BroadcastChannel.
 
 To supply preferences from your own auth or state instead, pass a `user` created with [useTldrawCurrentUser](?) (or [createTLCurrentUser](?)) to the `Tldraw` component. Preferences you provide this way are yours to persist and sync. See [Collaboration](/sdk-features/collaboration#Integrating-with-useTldrawCurrentUser) for a full example.
 
@@ -69,11 +71,11 @@ const isSnapMode = editor.user.getIsSnapMode()
 // The user's id as a `user:` prefixed record id, for presence and attribution
 const userId = editor.user.getRecordId()
 
-// All preferences as an object, with defaults resolved
+// A summary of common preferences, including the resolved isDarkMode flag
 const allPrefs = editor.user.getUserPreferences()
 ```
 
-The tables below list the getter for each preference. Every preference in [TLUserPreferences](?) is optional; `null` or `undefined` means "use the default".
+The tables below list the getter for each preference. [TLUserPreferences](?) requires an `id`. Omit other fields to use their defaults. Some fields also accept `null`.
 
 ## Updating preferences
 
@@ -87,7 +89,7 @@ editor.user.updateUserPreferences({
 })
 ```
 
-Changes apply immediately, save to localStorage, and broadcast to other tabs.
+Pass only the fields you want to change. The manager keeps the other preferences.
 
 ## Available preferences
 
@@ -96,7 +98,7 @@ Changes apply immediately, save to localStorage, and broadcast to other tabs.
 | Preference         | Getter                | Type                            | Default                                        | Description                                                                                            |
 | ------------------ | --------------------- | ------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | `colorScheme`      | `getIsDarkMode`       | `'light' \| 'dark' \| 'system'` | `'light'`                                      | Theme mode                                                                                             |
-| `animationSpeed`   | `getAnimationSpeed`   | `number`                        | `1`, or `0` if the user prefers reduced motion | Multiplier for animation durations                                                                     |
+| `animationSpeed`   | `getAnimationSpeed`   | `number`                        | `1`, or `0` if the user prefers reduced motion | Animation speed multiplier. Set to `0` to skip animations.                                             |
 | `enhancedA11yMode` | `getEnhancedA11yMode` | `boolean`                       | `false`                                        | Additional UI labels and visual aids                                                                   |
 | `showTooltips`     | `getShowTooltips`     | `boolean`                       | `true`                                         | Show tooltips and native `title` hints when hovering the UI. Tooltips marked `informative` always show |
 

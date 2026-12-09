@@ -1,4 +1,5 @@
 import { TlaFile } from '@tldraw/dotcom-shared'
+import { promiseWithResolve } from '@tldraw/utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { deleteOgImage, enqueuePublishThumbnailRender } from '../routes/tla/ogImageQueue'
 import { Environment } from '../types'
@@ -68,10 +69,11 @@ describe('publishSnapshot', () => {
 
 	it('puts the snapshot to KV and R2 on the happy path', async () => {
 		const env = makeEnv()
-		const awaitPersist = vi.fn(async () => {})
+		const persist = promiseWithResolve<void>()
+		const awaitPersist = vi.fn(async () => persist)
 		env.TLDR_DOC.get.mockReturnValue({ awaitPersist })
 		env.ROOMS.get.mockResolvedValue({ blob: async () => new Blob(['x']), size: 1 })
-		await publishSnapshot(
+		const publishing = publishSnapshot(
 			env as any as Environment,
 			file({ id: 'f1', publishedSlug: 'slug-1' }),
 			vi.fn()
@@ -79,28 +81,34 @@ describe('publishSnapshot', () => {
 
 		expect(awaitPersist).toHaveBeenCalledTimes(1)
 		expect(awaitPersist).toHaveBeenCalledWith({ throwOnFailure: true })
+		expect(env.ROOMS.get).not.toHaveBeenCalled()
+		persist.resolve()
+		await publishing
 		expect(env.ROOMS.get).toHaveBeenCalledWith('app_rooms/f1')
 		expect(env.SNAPSHOT_SLUG_TO_PARENT_SLUG.put).toHaveBeenCalledWith('slug-1', 'f1')
 		expect(env.ROOM_SNAPSHOTS.put).toHaveBeenCalledTimes(2)
 		expect(env.ROOM_SNAPSHOTS.put.mock.calls[0][0]).toBe('app_rooms/f1/slug-1')
 		expect(env.ROOM_SNAPSHOTS.put.mock.calls[1][0]).toMatch(/^app_rooms\/f1\/slug-1\|/)
 
-		// awaitPersist must resolve before the snapshot is read from R2, or the read can race a
-		// stale blob.
-		const awaitPersistOrder = awaitPersist.mock.invocationCallOrder[0]
-		const roomsGetOrder = env.ROOMS.get.mock.invocationCallOrder[0]
-		expect(awaitPersistOrder).toBeLessThan(roomsGetOrder)
+		for (const [, body] of env.ROOM_SNAPSHOTS.put.mock.calls) expect(await body.text()).toBe('x')
 	})
 
 	it('asks for the published OG thumbnail once the snapshot is published', async () => {
 		const env = makeEnv()
 		env.ROOMS.get.mockResolvedValue({ blob: async () => new Blob(['x']), size: 1 })
 		const reportProblem = vi.fn()
-		await publishSnapshot(
+		const finalPut = promiseWithResolve<void>()
+		env.ROOM_SNAPSHOTS.put.mockResolvedValueOnce(undefined).mockReturnValueOnce(finalPut)
+		const publishing = publishSnapshot(
 			env as any as Environment,
 			file({ id: 'f1', publishedSlug: 'slug-1' }),
 			reportProblem
 		)
+		await vi.waitFor(() => expect(env.ROOM_SNAPSHOTS.put).toHaveBeenCalledTimes(2))
+		expect(enqueuePublishThumbnailRender).not.toHaveBeenCalled()
+		finalPut.resolve()
+		await publishing
+		expect(enqueuePublishThumbnailRender).toHaveBeenCalledOnce()
 		expect(enqueuePublishThumbnailRender).toHaveBeenCalledWith(env, 'slug-1', reportProblem)
 		expect(reportProblem).not.toHaveBeenCalled()
 	})

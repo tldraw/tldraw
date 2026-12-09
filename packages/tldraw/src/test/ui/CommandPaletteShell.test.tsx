@@ -1048,7 +1048,14 @@ describe('CommandPaletteShell', () => {
 		}
 		const { rendered } = await renderShell(<RerendersWithPalette />)
 		await rendered.findByTestId('command-palette.item.beta')
-		expect(renders).toBeLessThan(10)
+		await rendered.findByTestId('command-palette.item.alpha')
+		const settled = renders
+		await act(async () => {
+			await Promise.resolve()
+		})
+		expect(renders).toBe(settled)
+		for (const id of ['alpha', 'beta'])
+			expect(rendered.getByTestId('command-palette.item.' + id)).toBeTruthy()
 	})
 
 	it("runs an item's latest onSelect, and a prompt's latest onSubmit even if it changes while open", async () => {

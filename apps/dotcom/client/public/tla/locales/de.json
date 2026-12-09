@@ -63,7 +63,7 @@
     "translation": "Veröffentlichen"
   },
   "12a6766ba1": {
-    "translation": "Datei aufheben"
+    "translation": "Datei lösen"
   },
   "13cad4c2e8": {
     "translation": "Dieser Arbeitsbereich hat die maximale Anzahl an Bibliotheken erreicht. Löschen Sie alte Bibliotheken, bevor Sie neue erstellen."
@@ -241,6 +241,9 @@
   },
   "4d1c8263ba": {
     "translation": "Neu laden"
+  },
+  "4ef134d6f6": {
+    "translation": "Keine Arbeitsbereich-Bibliotheken"
   },
   "5097d89907": {
     "translation": "Nicht unterstütztes Diagramm, es wird stattdessen eine SVG-Datei generiert."

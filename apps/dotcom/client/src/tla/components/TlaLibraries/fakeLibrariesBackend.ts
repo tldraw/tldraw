@@ -6,7 +6,7 @@ import {
 	type TlaLibraryItem,
 	type TlaLibraryItemThumbnail,
 } from '@tldraw/dotcom-shared'
-import type { JsonObject } from '@tldraw/utils'
+import { getIndicesAbove, type IndexKey, type JsonObject } from '@tldraw/utils'
 import { atom, computed } from 'tldraw'
 import { vi } from 'vitest'
 import type { TldrawApp } from '../../app/TldrawApp'
@@ -181,17 +181,28 @@ export function createFakeLibrariesBackend({
 		},
 		file_library: {
 			add: ({ fileId, libraryId }: any) => {
-				if (readOnlyFiles.has(fileId) || !rows.get().some((row) => row.id === libraryId)) {
-					return rejected()
-				}
+				const row = rows.get().find((r) => r.id === libraryId)
+				if (readOnlyFiles.has(fileId) || !row || row.isDefault) return rejected()
 				if (fileLibraries.get().some((fl) => fl.fileId === fileId && fl.libraryId === libraryId)) {
 					return change(() => {})
 				}
 				return change(() =>
 					fileLibraries.update((all) => [
 						...all,
-						{ fileId, libraryId, addedBy: userId, addedAt: Date.now() },
+						{ fileId, libraryId, addedBy: userId, addedAt: Date.now(), sortIndex: null },
 					])
+				)
+			},
+			reorder: ({ fileId, libraryIds }: any) => {
+				if (readOnlyFiles.has(fileId)) return rejected()
+				const sortIndexes = getIndicesAbove(null, libraryIds.length)
+				return change(() =>
+					fileLibraries.update((all) =>
+						all.map((fl) => {
+							const at = fl.fileId === fileId ? libraryIds.indexOf(fl.libraryId) : -1
+							return at === -1 ? fl : { ...fl, sortIndex: sortIndexes[at] }
+						})
+					)
 				)
 			},
 			remove: ({ fileId, libraryId, deleteIfDisposable }: any) => {
@@ -233,6 +244,12 @@ export function createFakeLibrariesBackend({
 					)
 					if (libraryId) clearPackId(libraryId)
 				}),
+			reorder: ({ id, index }: any) =>
+				change(() => {
+					const libraryId = libraryOfItem(id)
+					updateItem(id, (item) => ({ ...item, index }))
+					if (libraryId) clearPackId(libraryId)
+				}),
 			move: ({ id, libraryId }: any) => {
 				const item = rows
 					.get()
@@ -244,7 +261,7 @@ export function createFakeLibrariesBackend({
 							...row,
 							items:
 								row.id === libraryId
-									? [...row.items, { ...item, libraryId }]
+									? [...row.items, { ...item, libraryId, index: indexesAfter(row.items, 1)[0] }]
 									: row.items.filter((i) => i.id !== id),
 						}))
 					)
@@ -255,8 +272,11 @@ export function createFakeLibrariesBackend({
 		},
 	}
 
+	const indexesAfter = (items: TlaLibraryItem[], n: number) =>
+		getIndicesAbove((items.at(-1)?.index ?? null) as IndexKey | null, n)
 	const newItem = (
 		id: string,
+		index: string,
 		libraryId: string,
 		name: string | null,
 		thumbnail: TlaLibraryItemThumbnail | null,
@@ -264,6 +284,7 @@ export function createFakeLibrariesBackend({
 	): TlaLibraryItem => ({
 		id,
 		libraryId,
+		index,
 		name,
 		thumbnail,
 		createdBy: userId,
@@ -284,9 +305,14 @@ export function createFakeLibrariesBackend({
 			const listed: { id: string; name?: string }[] = JSON.parse(form.get('items') as string)
 			const libraryId = match[1]
 			const now = Date.now()
+			const indexes = indexesAfter(
+				rows.get().find((row) => row.id === libraryId)?.items ?? [],
+				listed.length
+			)
 			const items = listed.map(({ id, name }, index) => ({
 				...newItem(
 					id,
+					indexes[index],
 					libraryId,
 					name ?? null,
 					newThumbnail(
@@ -308,7 +334,12 @@ export function createFakeLibrariesBackend({
 			)
 			for (const item of items) contents.set(item.id, form.get(`content:${item.id}`) as string)
 			return Response.json({
-				items: items.map(({ id, createdAt, thumbnail }) => ({ id, createdAt, thumbnail })),
+				items: items.map(({ id, index, createdAt, thumbnail }) => ({
+					id,
+					index,
+					createdAt,
+					thumbnail,
+				})),
 			})
 		}
 		match = url.match(/^\/api\/app\/libraries\/([^/]+)\/copy$/)
@@ -323,6 +354,7 @@ export function createFakeLibrariesBackend({
 				return [
 					newItem(
 						copyId,
+						item.index,
 						id,
 						item.name,
 						newThumbnail(thumbnail !== null, typeof thumbnail === 'object' && thumbnail !== null),
@@ -386,6 +418,9 @@ export function createFakeLibrariesBackend({
 	})
 
 	const toasts = { addToast: vi.fn() }
+	// Like the app's, `msg` doesn't track the locale: only `locale$` does.
+	const locale$ = atom('fake app locale', 'en')
+	const translations = new Map<string, Record<string, string>>()
 	const app = {
 		userId,
 		toasts,
@@ -402,7 +437,10 @@ export function createFakeLibrariesBackend({
 			id: fileId,
 			owningGroupId: fileWorkspaces.get().get(fileId) ?? workspaces[0]?.id ?? userId,
 		}),
-		msg: (message: { defaultMessage: string }) => message.defaultMessage,
+		locale$,
+		msg: (message: { defaultMessage: string }) =>
+			translations.get(locale$.__unsafe__getWithoutCapture())?.[message.defaultMessage] ??
+			message.defaultMessage,
 		showMutationRejectionToast,
 		trackEvent,
 	} as unknown as TldrawApp
@@ -415,6 +453,8 @@ export function createFakeLibrariesBackend({
 		readOnlyFiles,
 		librariesLoaded,
 		fileWorkspaces,
+		locale$,
+		translations,
 		watchFileLibraries,
 		watchLibraryItems,
 		holdLibraryItems: () => (itemsHold = createHold()),
