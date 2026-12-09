@@ -225,7 +225,7 @@ export class EditingShape extends StateNode {
 		const currentEditingShape = this.editor.getEditingShape()
 		const isEditToEditAction = currentEditingShape && currentEditingShape.id !== hitShape.id
 		this.editor.setEditingShape(hitShape.id)
-		// Keep onEditEnd changes, such as trimming an arrow label, with the previous edit.
+		// Undoing the next edit should leave the previous shape’s onEditEnd changes intact.
 		this.editor.markHistoryStoppingPoint('editing on pointer up')
 
 		const isMobile = tlenv.isIos || tlenv.isAndroid

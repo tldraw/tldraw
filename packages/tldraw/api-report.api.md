@@ -2107,6 +2107,8 @@ export class FrameShapeUtil extends BaseFrameLikeShapeUtil<TLFrameShape> {
         y: number;
     } | undefined;
     // (undocumented)
+    onEditEnd(shape: TLFrameShape): void;
+    // (undocumented)
     options: FrameShapeOptions;
     // (undocumented)
     static props: RecordProps<TLFrameShape>;
