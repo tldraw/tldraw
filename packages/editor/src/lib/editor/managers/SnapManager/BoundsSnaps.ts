@@ -583,11 +583,10 @@ class AxisSnaps {
 			const { startNode, endNode, startEdge, endEdge, length, breadthIntersection } = snap.gap
 			const intersection = rangeIntersection(...breadthIntersection, crossMin, crossMax)!
 			const spacing = snap.position === 'center' ? (length - size) / 2 : length
-			const guide: GapsSnapIndicator['gaps'] = []
-
-			if (snap.position !== 'before') {
-				guide.push(...findAdjacentGaps(gaps, startNode.id, spacing, 'backward', intersection))
-			}
+			let guide: GapsSnapIndicator['gaps'] =
+				snap.position === 'before'
+					? []
+					: findAdjacentGaps(gaps, startNode.id, spacing, 'backward', intersection)
 
 			switch (snap.position) {
 				case 'before':
@@ -608,7 +607,8 @@ class AxisSnaps {
 			}
 
 			if (snap.position !== 'after') {
-				guide.push(...findAdjacentGaps(gaps, endNode.id, spacing, 'forward', intersection))
+				// A branching guide can exceed the argument limit of push(...gaps).
+				guide = guide.concat(findAdjacentGaps(gaps, endNode.id, spacing, 'forward', intersection))
 			}
 
 			lines.push({ type: 'gaps', direction, id: uniqueId(), gaps: guide })
