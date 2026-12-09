@@ -48,6 +48,22 @@ class GeoPinningFrameShapeUtil extends FrameShapeUtil {
 	}
 }
 
+describe('editing frame names', () => {
+	it.each([
+		['  Project  overview  ', 'Project  overview'],
+		['  \t ', ''],
+	])('trims %j only when editing ends', (name, expected) => {
+		const id = createShapeId()
+		editor.createShape({ id, type: 'frame' })
+		editor.setEditingShape(id)
+		editor.updateShape({ id, type: 'frame', props: { name } })
+		expect(editor.getShape<TLFrameShape>(id)!.props.name).toBe(name)
+
+		editor.setEditingShape(null)
+		expect(editor.getShape<TLFrameShape>(id)!.props.name).toBe(expected)
+	})
+})
+
 describe('creating frames', () => {
 	it('creates a selected frame at the drag bounds', () => {
 		editor.setCurrentTool('frame')
