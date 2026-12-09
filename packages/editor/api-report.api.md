@@ -59,6 +59,8 @@ import { TLBindingId } from '@tldraw/tlschema';
 import { TLBindingUpdate } from '@tldraw/tlschema';
 import { TLBookmarkAsset } from '@tldraw/tlschema';
 import { TLCamera } from '@tldraw/tlschema';
+import { TLComment } from '@tldraw/tlschema';
+import { TLCommentThread } from '@tldraw/tlschema';
 import { TLCreateShapePartial } from '@tldraw/tlschema';
 import { TLCursor } from '@tldraw/tlschema';
 import { TLCursorType } from '@tldraw/tlschema';
@@ -110,7 +112,7 @@ import { VecModel } from '@tldraw/tlschema';
 export function activeElementShouldCaptureKeys(includeButtonsAndMenus?: boolean, doc?: Document): boolean;
 
 // @public
-export const allPermissions: readonly ["create-shapes", "edit-shapes", "delete-shapes", "create-page", "edit-page", "delete-page"];
+export const allPermissions: readonly ["create-shapes", "edit-shapes", "delete-shapes", "create-page", "edit-page", "delete-page", "add-comment", "react-to-comment", "resolve-comment-thread", "edit-comment", "delete-comment", "delete-comment-thread"];
 
 // @public
 export function angleDistance(fromAngle: number, toAngle: number, direction: number): number;
@@ -553,6 +555,9 @@ export class CollaboratorsManager {
     getVisibleCollaborators(): TLInstancePresence[];
     getVisibleCollaboratorsOnCurrentPage(): TLInstancePresence[];
 }
+
+// @public (undocumented)
+export const commentPermissions: readonly ["add-comment", "react-to-comment", "resolve-comment-thread", "edit-comment", "delete-comment", "delete-comment-thread"];
 
 // @public (undocumented)
 export function ContainerProvider({ container, children }: ContainerProviderProps): JSX.Element;
@@ -4635,10 +4640,21 @@ export type TLPermission = keyof TLPermissions;
 
 // @public
 export interface TLPermissions {
+    'add-comment': {
+        thread?: TLCommentThread;
+    };
     // (undocumented)
     'create-page': null;
     'create-shapes': {
         shapes: TLCreateShapePartial[];
+    };
+    // (undocumented)
+    'delete-comment': {
+        comment: TLComment;
+    };
+    // (undocumented)
+    'delete-comment-thread': {
+        thread: TLCommentThread;
     };
     // (undocumented)
     'delete-page': {
@@ -4649,12 +4665,23 @@ export interface TLPermissions {
         shapes: TLShape[];
     };
     // (undocumented)
+    'edit-comment': {
+        comment: TLComment;
+    };
+    // (undocumented)
     'edit-page': {
         page: TLPage;
     };
     // (undocumented)
     'edit-shapes': {
         shapes: TLShape[];
+    };
+    // (undocumented)
+    'react-to-comment': {
+        comment: TLComment;
+    };
+    'resolve-comment-thread': {
+        thread: TLCommentThread;
     };
 }
 
