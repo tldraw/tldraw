@@ -3,7 +3,7 @@ import { useQuickReactor, useValue } from '@tldraw/state-react'
 import { TLShapeId } from '@tldraw/tlschema'
 import { objectMapValues } from '@tldraw/utils'
 import classNames from 'classnames'
-import { Fragment, JSX, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, JSX, RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { tlenv } from '../../globals/environment'
 import { useEditorComponents } from '../../hooks/EditorComponentsContext'
 import { useCanvasEvents } from '../../hooks/useCanvasEvents'
@@ -24,7 +24,7 @@ import { MenuClickCapture } from '../MenuClickCapture'
 import { Shape } from '../Shape'
 import { CanvasOverlays } from './CanvasOverlays'
 import { DefaultShapeWrapper } from './DefaultShapeWrapper'
-import { setupSafariIframeLayers } from './safariIframeLayers'
+import { SafariSlotBatch, setupSafariIframeLayers } from './safariIframeLayers'
 
 /** @public */
 export interface TLCanvasComponentProps {
@@ -41,11 +41,11 @@ export function DefaultCanvas({ className }: TLCanvasComponentProps) {
 	const rHtmlLayer = useRef<HTMLDivElement>(null)
 	const container = useContainer()
 
+	// A custom sibling could paint between two shapes that would share a slot.
+	const enableIframeLayers = tlenv.isSafari && !OnTheCanvas && ShapeWrapper === DefaultShapeWrapper
 	useLayoutEffect(() => {
-		// A custom sibling could paint between two shapes that would share a slot.
-		if (!tlenv.isSafari || OnTheCanvas || ShapeWrapper !== DefaultShapeWrapper) return
-		return setupSafariIframeLayers(rHtmlLayer.current!)
-	}, [OnTheCanvas, ShapeWrapper])
+		if (enableIframeLayers) return setupSafariIframeLayers(rHtmlLayer.current!)
+	}, [enableIframeLayers])
 
 	useScreenBounds(rCanvas)
 	useDocumentEvents()
@@ -133,7 +133,12 @@ export function DefaultCanvas({ className }: TLCanvasComponentProps) {
 				{isGridMode && Grid && <GridWrapper />}
 				<div ref={rHtmlLayer} className="tl-html-layer tl-shapes" draggable={false}>
 					<OnTheCanvasWrapper />
-					{hideShapes ? null : <ShapesLayer canvasRef={rCanvas} />}
+					{hideShapes ? null : (
+						<ShapesLayer
+							canvasRef={rCanvas}
+							layerRef={enableIframeLayers ? rHtmlLayer : undefined}
+						/>
+					)}
 				</div>
 				<CanvasOverlays />
 				<MovingCameraHitTestBlocker />
@@ -173,13 +178,20 @@ function GridWrapper() {
 	return <Grid x={x} y={y} z={z} size={gridSize} />
 }
 
-function ShapesLayer({ canvasRef }: { canvasRef: { readonly current: HTMLDivElement | null } }) {
+function ShapesLayer({
+	canvasRef,
+	layerRef,
+}: {
+	canvasRef: RefObject<HTMLDivElement | null>
+	layerRef?: RefObject<HTMLDivElement | null>
+}) {
 	const editor = useEditor()
 	const debugSvg = useValue('debug svg', () => debugFlags.debugSvg.get(), [debugFlags])
 	const renderingShapes = useValue('rendering shapes', () => editor.getRenderingShapes(), [editor])
 
 	return (
 		<ShapeCullingProvider>
+			{layerRef && <SafariSlotBatch layerRef={layerRef} count={renderingShapes.length} />}
 			{renderingShapes.map((result) =>
 				debugSvg ? (
 					<Fragment key={result.id + '_fragment'}>

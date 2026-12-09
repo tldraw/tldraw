@@ -51,6 +51,19 @@ describe('Safari iframe compositing', () => {
 		expect(geo.assignedSlot!.parentElement!.style.zIndex).toBe(geo.style.zIndex)
 
 		act(() => {
+			editor.bringToFront([embed])
+		})
+		await waitFor(() => expect(geo.assignedSlot?.name).toBe(''))
+		expect(foreground.assignedSlot?.name).toBe('')
+		expect(layer.querySelector('iframe')).toBe(iframe)
+
+		act(() => {
+			editor.sendToBack([embed])
+		})
+		await waitFor(() => expect(geo.assignedSlot?.name).toBeTruthy())
+		expect(foreground.assignedSlot).toBe(geo.assignedSlot)
+
+		act(() => {
 			editor.sendToBack([id])
 		})
 		await waitFor(() => expect(geo.assignedSlot?.name).toBe(''))
@@ -63,6 +76,29 @@ describe('Safari iframe compositing', () => {
 		})
 		await waitFor(() => expect(foreground.hasAttribute('slot')).toBe(false))
 		expect(layer.shadowRoot!.querySelectorAll('slot')).toHaveLength(1)
+	})
+
+	it('restores the surviving slot after deleting many shapes at once', async () => {
+		const { editor, layer } = await setup()
+		const ids = Array.from({ length: 25 }, () => createShapeId())
+		act(() => {
+			editor.createShapes([
+				{ type: 'embed', props: { url: 'https://example.com' } },
+				...ids.map((id) => ({ id, type: 'geo' as const })),
+			])
+		})
+		const slot = await waitFor(() => {
+			const slot = layer.shadowRoot?.querySelector<HTMLSlotElement>('slot[name]')
+			expect(slot?.assignedElements()).toHaveLength(ids.length)
+			return slot!
+		})
+		const iframe = layer.querySelector('iframe')
+		act(() => {
+			editor.deleteShapes(ids.slice(1))
+		})
+		await waitFor(() => expect(slot.assignedElements()).toHaveLength(1))
+		expect(slot.assignedElements()[0]).toBe(layer.querySelector(`[data-shape-id="${ids[0]}"]`))
+		expect(layer.querySelector('iframe')).toBe(iframe)
 	})
 
 	it('restores separate groups after a custom canvas component is removed', async () => {
@@ -90,7 +126,7 @@ describe('Safari iframe compositing', () => {
 		restored.forEach((iframe, i) => expect(iframe).toBe(iframes[i]))
 	})
 
-	it('responds when an iframe is inserted, culled or removed inside a mounted shape', async () => {
+	it('keeps the same slot across culling and releases it when the iframe is removed', async () => {
 		const { editor, layer } = await setup()
 		const id = createShapeId()
 		const other = createShapeId()
@@ -109,15 +145,51 @@ describe('Safari iframe compositing', () => {
 		expect(layer.shadowRoot).toBeNull()
 		const iframe = first.appendChild(document.createElement('iframe'))
 		await waitFor(() => expect(second.assignedSlot?.name).toBeTruthy())
+		const slot = second.assignedSlot!
+		const group = slot.parentElement!
 		act(() => {
 			editor.updateShape({ id, type: 'geo', x: 2000 })
 		})
-		await waitFor(() => expect(second.assignedSlot?.name).toBe(''))
+		await waitFor(() => expect(group.style.transform).toBe('none'))
+		expect(second.assignedSlot).toBe(slot)
 		act(() => {
 			editor.updateShape({ id, type: 'geo', x: 0 })
 		})
-		await waitFor(() => expect(second.assignedSlot?.name).toBeTruthy())
+		await waitFor(() => expect(group.style.transform).toBe('translateZ(0)'))
+		expect(second.assignedSlot).toBe(slot)
 		iframe.remove()
 		await waitFor(() => expect(second.assignedSlot?.name).toBe(''))
+	})
+
+	it('only composites groups above the lowest visible iframe', async () => {
+		const { editor, layer } = await setup()
+		const lower = createShapeId()
+		const upper = createShapeId()
+		act(() => {
+			editor.createShapes([
+				{ id: lower, type: 'embed', props: { url: 'https://example.com' } },
+				{ type: 'geo' },
+				{ id: upper, type: 'embed', props: { url: 'https://example.org' } },
+				{ type: 'geo' },
+			])
+		})
+		const transforms = () =>
+			Array.from(
+				layer.shadowRoot?.querySelectorAll('slot[name]') ?? [],
+				(slot) => slot.parentElement!.style.transform
+			)
+		await waitFor(() => expect(transforms()).toEqual(['translateZ(0)', 'translateZ(0)']))
+		act(() => {
+			editor.updateShape({ id: lower, type: 'embed', x: 2000 })
+		})
+		await waitFor(() => expect(transforms()).toEqual(['none', 'translateZ(0)']))
+		act(() => {
+			editor.updateShape({ id: upper, type: 'embed', x: 2000 })
+		})
+		await waitFor(() => expect(transforms()).toEqual(['none', 'none']))
+		act(() => {
+			editor.updateShape({ id: lower, type: 'embed', x: 0 })
+		})
+		await waitFor(() => expect(transforms()).toEqual(['translateZ(0)', 'translateZ(0)']))
 	})
 })
