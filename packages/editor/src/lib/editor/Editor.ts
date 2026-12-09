@@ -1107,8 +1107,11 @@ export class Editor extends EventEmitter<TLEventMap> {
 	}
 
 	/**
-	 * Ask the handlers registered for a permission whether the user can do it. A readonly editor can
-	 * do no permission. A permission with no registered handler is allowed. Reactive.
+	 * Ask the handlers registered for a permission whether the user can do it. A permission with no
+	 * registered handler is allowed. Reactive.
+	 *
+	 * This doesn't check readonly mode. Check {@link Editor.getIsReadonly} too, where the action
+	 * changes the document.
 	 *
 	 * @example
 	 * ```ts
@@ -1123,9 +1126,6 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 * @public
 	 */
 	can<P extends TLPermission>(permission: P, data?: TLPermissions[P]): boolean {
-		if (this.getIsReadonly()) {
-			return false
-		}
 		for (const { handler } of this._permissionHandlers.get(permission) ?? EMPTY_ARRAY) {
 			if (
 				getRejection(
@@ -2999,8 +2999,10 @@ export class Editor extends EventEmitter<TLEventMap> {
 		const util = this.getShapeUtil(_shape)
 		const _info: TLEditStartInfo = info ?? { type: 'unknown' }
 		if (!util.canEdit(_shape, _info)) return false // shape is not editable
-		// includes readonly
-		if (!this.can('update-shapes', { shapes: [_shape] }) && !util.canEditInReadonly(_shape))
+		if (
+			(this.getIsReadonly() || !this.can('update-shapes', { shapes: [_shape] })) &&
+			!util.canEditInReadonly(_shape)
+		)
 			return false
 		if (this.isShapeOrAncestorLocked(_shape) && !util.canEditWhileLocked(_shape)) return false // locked and no exception. Note here: we're not distinguishing between a locked shape and a shape that is the descendant of a locked shape.
 		return true // shape is editable
@@ -9767,8 +9769,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 		info: TLExternalContent<E>,
 		opts = {} as { force?: boolean }
 	): Promise<void> {
-		// includes readonly
-		if (!opts.force && !this.can('create-shapes')) return
+		if (!opts.force && (this.getIsReadonly() || !this.can('create-shapes'))) return
 
 		return this.externalContentHandlers[info.type]?.(info as any)
 	}
@@ -9784,7 +9785,10 @@ export class Editor extends EventEmitter<TLEventMap> {
 		opts = {} as { force?: boolean }
 	): Promise<void> {
 		const shape = 'shapeId' in info && info.shapeId ? this.getShape(info.shapeId) : undefined
-		if (!opts.force && !this.can('update-shapes', shape ? { shapes: [shape] } : undefined)) {
+		if (
+			!opts.force &&
+			(this.getIsReadonly() || !this.can('update-shapes', shape ? { shapes: [shape] } : undefined))
+		) {
 			return
 		}
 		return this.externalContentHandlers[info.type]?.(info as any)

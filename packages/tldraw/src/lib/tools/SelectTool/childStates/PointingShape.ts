@@ -241,6 +241,7 @@ export class PointingShape extends StateNode {
 	}
 
 	private startTranslating(info: TLPointerEventInfo) {
+		if (this.editor.getIsReadonly()) return
 		const selected = this.editor.getSelectedShapes()
 		const shapes = selected.length ? selected : [this.hitShapeForPointerUp]
 		if (!this.editor.can('update-shapes', { shapes })) return

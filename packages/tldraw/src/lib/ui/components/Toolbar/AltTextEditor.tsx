@@ -38,7 +38,8 @@ export function AltTextEditor({ shapeId, onClose, source }: AltTextEditorProps) 
 	const ref = useRef<HTMLInputElement>(null)
 	const trackEvent = useUiEvents()
 	const shape = editor.getShape(shapeId)
-	const canUpdate = editor.can('update-shapes', shape ? { shapes: [shape] } : undefined)
+	const canUpdate =
+		!editor.getIsReadonly() && editor.can('update-shapes', shape ? { shapes: [shape] } : undefined)
 
 	const handleComplete = useCallback(() => {
 		trackEvent('set-alt-text', { source })

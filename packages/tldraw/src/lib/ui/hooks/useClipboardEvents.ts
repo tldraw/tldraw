@@ -910,8 +910,8 @@ export function useNativeClipboardEvents() {
 				const text = e.clipboardData?.getData('text/plain')
 				if (text?.trim()) {
 					preventDefault(e)
-					// Skips putExternalContent, which checks create-shapes
-					if (!editor.can('create-shapes')) return
+					// Skips putExternalContent, which checks readonly and create-shapes
+					if (editor.getIsReadonly() || !editor.can('create-shapes')) return
 					const point = editor.user.getIsPasteAtCursorMode()
 						? editor.inputs.getCurrentPagePoint()
 						: editor.getViewportPageBounds().center

@@ -85,7 +85,8 @@ export const DefaultImageToolbarContent = track(function DefaultImageToolbarCont
 	const source = 'image-toolbar'
 	const sliderRef = useRef<HTMLDivElement>(null)
 	const shape = editor.getShape(imageShapeId)
-	const canUpdate = editor.can('update-shapes', shape ? { shapes: [shape] } : undefined)
+	const canUpdate =
+		!editor.getIsReadonly() && editor.can('update-shapes', shape ? { shapes: [shape] } : undefined)
 
 	const crop = useValue('crop', () => editor.getShape<TLImageShape>(imageShapeId)!.props.crop, [
 		editor,

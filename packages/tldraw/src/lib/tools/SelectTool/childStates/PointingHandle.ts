@@ -109,6 +109,7 @@ export class PointingHandle extends StateNode {
 
 	private startDraggingHandle() {
 		const { editor } = this
+		if (editor.getIsReadonly()) return
 		const { shape, handle } = this.info
 		if (!editor.can('update-shapes', { shapes: [shape] })) return
 

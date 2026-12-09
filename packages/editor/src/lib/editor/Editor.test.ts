@@ -1447,9 +1447,10 @@ describe('Editor.can', () => {
 		expect(editor.can('create-pages')).toBe(true)
 	})
 
-	it('allows nothing in a readonly editor', () => {
+	it('ignores readonly mode', () => {
 		editor.updateInstanceState({ isReadonly: true })
-		expect(editor.can('update-shapes')).toBe(false)
+		expect(editor.can('update-shapes')).toBe(true)
+		editor.registerPermissionHandler('create-pages', () => false)
 		expect(editor.can('create-pages')).toBe(false)
 	})
 
