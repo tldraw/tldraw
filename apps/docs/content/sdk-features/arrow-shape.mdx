@@ -130,6 +130,8 @@ editor.updateShape({
 
 Arrows can have a rich text label, stored in the `richText` prop. Use [toRichText](?) to create one from a plain string. The `labelPosition` prop (0–1) places the label along the arrow's path, with `0.5` (the default) at the midpoint. Users can drag the label along the arrow to reposition it. The `labelColor` and `font` props style the label's text.
 
+When you finish editing an arrow label, tldraw trims leading and trailing whitespace. Formatting and spacing inside the label stay intact. If the label contains only whitespace, the arrow line closes the gap.
+
 ## Configuration
 
 [ArrowShapeUtil](?) exposes options for tuning arrow behavior, like snap distances, precise-targeting timeouts, and whether new arrows bind exactly. Use the static `configure` method to override them:

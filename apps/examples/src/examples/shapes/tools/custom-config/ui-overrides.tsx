@@ -5,7 +5,7 @@ import {
 	DefaultToolbarContent,
 	TLComponents,
 	TLUiOverrides,
-	TldrawUiMenuItem,
+	TldrawUiMenuToolItem,
 	useIsToolSelected,
 	useTools,
 } from 'tldraw'
@@ -32,16 +32,15 @@ export const components: TLComponents = {
 		const isCardSelected = useIsToolSelected(tools['card'])
 		return (
 			<DefaultToolbar {...props}>
-				<TldrawUiMenuItem {...tools['card']} isSelected={isCardSelected} />
+				<TldrawUiMenuToolItem toolId="card" isSelected={isCardSelected} />
 				<DefaultToolbarContent />
 			</DefaultToolbar>
 		)
 	},
 	KeyboardShortcutsDialog: (props) => {
-		const tools = useTools()
 		return (
 			<DefaultKeyboardShortcutsDialog {...props}>
-				<TldrawUiMenuItem {...tools['card']} />
+				<TldrawUiMenuToolItem toolId="card" />
 				<DefaultKeyboardShortcutsDialogContent />
 			</DefaultKeyboardShortcutsDialog>
 		)

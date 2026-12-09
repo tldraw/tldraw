@@ -6,7 +6,7 @@ import {
 	TLUiAssetUrlOverrides,
 	TLUiOverrides,
 	Tldraw,
-	TldrawUiMenuItem,
+	TldrawUiMenuToolItem,
 	useEditor,
 	useIsToolSelected,
 	useTools,
@@ -44,7 +44,7 @@ function CustomToolbar() {
 	const isScreenshotSelected = useIsToolSelected(tools['screenshot'])
 	return (
 		<DefaultToolbar>
-			<TldrawUiMenuItem {...tools['screenshot']} isSelected={isScreenshotSelected} />
+			<TldrawUiMenuToolItem toolId="screenshot" isSelected={isScreenshotSelected} />
 			<DefaultToolbarContent />
 		</DefaultToolbar>
 	)

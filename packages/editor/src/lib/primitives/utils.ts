@@ -325,14 +325,10 @@ export function pointInPolygon(A: VecLike, points: VecLike[]): boolean {
 	// which tested if A lies exactly on edge (a, b). Removed because it cost 3 sqrts per vertex
 	// and exact float equality with sqrt results essentially never fires in practice.
 	let windingNumber = 0
-	let a: VecLike
-	let b: VecLike
-
+	let a = points[points.length - 1]
 	for (let i = 0; i < points.length; i++) {
-		a = points[i]
-		if (a.x === A.x && a.y === A.y) return true
-
-		b = points[(i + 1) % points.length]
+		const b = points[i]
+		if (b.x === A.x && b.y === A.y) return true
 
 		if (a.y <= A.y) {
 			if (b.y > A.y && cross(a, b, A) > 0) {
@@ -341,6 +337,7 @@ export function pointInPolygon(A: VecLike, points: VecLike[]): boolean {
 		} else if (b.y <= A.y && cross(a, b, A) < 0) {
 			windingNumber -= 1
 		}
+		a = b
 	}
 
 	return windingNumber !== 0

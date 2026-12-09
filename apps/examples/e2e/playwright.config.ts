@@ -30,7 +30,6 @@ const config: PlaywrightTestConfig = {
 		},
 	},
 	// Run tests fully in parallel for faster execution.
-	// Clipboard tests are already skipped due to flakiness.
 	fullyParallel: true,
 	/* Fail the build on CI if you accidentally left test.only in the source code. */
 	forbidOnly: false, // !!process.env.CI,

@@ -877,3 +877,87 @@ test('getEmbedInfo recovers the watch URL and start time from a YouTube embed', 
 		embedUrl,
 	})
 })
+
+test.each([
+	'https://tlwww.draw.com/r/room',
+	'https://tldraw.com/o/room',
+	'https://tldraw.com/|/room',
+	'https://google.com.example.org/maps/@1,2,3z',
+	'https://google.example/maps/embed?pb=1',
+	'https://google.example/maps/embed/v1/view?center=1,2&zoom=3',
+	'https://calendar.google.example.org/calendar/u/0?cid=abc',
+	'https://calendar.google.example.org/calendar/embed?src=abc',
+	'https://docs.google.example.org/presentation/d/e/abc/pub',
+	'https://docs.google.example.org/presentation/d/e/abc/embed',
+	'https://google.com/maps/@foo,bar,zoom',
+	'https://google.com/maps/@1,2,3zoom',
+	'https://google.com/search?q=/maps/@1,2,3z',
+	'https://google.com/search?q=/maps/embed?pb=foo',
+	'https://www.youtube.com/watchlater?v=ZMklf0vUl18',
+	'https://www.youtube.com/watch',
+	'https://www.youtube.com/watch?v=',
+	'https://www.youtube.com/watch?v=one%2Ftwo',
+	'https://youtu.be/',
+	'https://youtu.be/one/two',
+	'https://www.youtube.com/embed/one/two',
+	'https://scratch.mit.edu/projects/invalid',
+	'javascript://scratch.mit.edu/projects/embed/123',
+	'https://google.com/maps/@1,2,0m',
+	'https://vimeo.com/123oops',
+	'https://player.vimeo.com/video/123oops',
+])('rejects unsupported embed URL %s', (url) => {
+	expect(getEmbedInfo(DEFAULT_EMBED_DEFINITIONS, url, TEST_EMBED_CONFIG)).toBeUndefined()
+})
+
+test.each(['f', 'p', 'r', 'ro', 's', 'v'])(
+	'recognizes tldraw /%s/ links in both directions',
+	(route) => {
+		const url = `https://www.tldraw.com/${route}/room/?page=1`
+		expect(matchUrl(DEFAULT_EMBED_DEFINITIONS, url)?.embedUrl).toBe(url)
+		expect(matchEmbedUrl(DEFAULT_EMBED_DEFINITIONS, url)?.url).toBe(url)
+	}
+)
+
+test.each([
+	'https://scratch.mit.edu/projects/embed/97246945',
+	'https://scratch.mit.edu/projects/97246945/embed',
+])('recovers the original project from %s', (embedUrl) => {
+	expect(getEmbedInfo(DEFAULT_EMBED_DEFINITIONS, embedUrl)).toMatchObject({
+		url: 'https://scratch.mit.edu/projects/97246945',
+		embedUrl,
+	})
+})
+
+test('converts Slides links with trailing slashes in both directions', () => {
+	const url = 'https://docs.google.com/presentation/d/e/abc/pub'
+	const embedUrl = 'https://docs.google.com/presentation/d/e/abc/embed'
+	expect(matchUrl(DEFAULT_EMBED_DEFINITIONS, url + '/')?.embedUrl).toBe(embedUrl)
+	expect(matchEmbedUrl(DEFAULT_EMBED_DEFINITIONS, embedUrl + '/')?.url).toBe(url)
+})
+
+test('matches regional Maps URLs with negative coordinates and fractional zoom', () => {
+	const url = 'https://www.google.com.au/maps/place/Sydney/@-33.86,151.21,12.5z/data=!3m1'
+	expect(matchUrl(DEFAULT_EMBED_DEFINITIONS, url, TEST_EMBED_CONFIG)?.embedUrl).toBe(
+		`https://google.com.au/maps/embed/v1/view?key=${GOOGLE_MAPS_API_KEY}&center=-33.86,151.21&zoom=12.5&maptype=roadmap`
+	)
+})
+
+test.each(['editor', 'fullscreen'])('preserves Scratch %s links', (view) => {
+	const url = `https://scratch.mit.edu/projects/97246945/${view}/`
+	expect(matchUrl(DEFAULT_EMBED_DEFINITIONS, url)?.embedUrl).toBe(
+		'https://scratch.mit.edu/projects/embed/97246945'
+	)
+})
+
+test('preserves the privacy hash of unlisted Vimeo videos in both directions', () => {
+	const url = 'https://vimeo.com/59749737/913062c8ff'
+	const embedUrl = 'https://player.vimeo.com/video/59749737?h=913062c8ff&title=0&byline=0'
+	expect(matchUrl(DEFAULT_EMBED_DEFINITIONS, url)?.embedUrl).toBe(embedUrl)
+	expect(matchEmbedUrl(DEFAULT_EMBED_DEFINITIONS, embedUrl)?.url).toBe(url)
+})
+
+test('continues to ignore a leading www when matching custom subdomain wildcards', () => {
+	const definitions = [{ ...DEFAULT_EMBED_DEFINITIONS[0], hostnames: ['*.example.org'] }]
+	expect(getEmbedInfo(definitions, 'https://www.example.org/r/room')).toBeUndefined()
+	expect(getEmbedInfo(definitions, 'https://app.example.org/r/room')).toBeDefined()
+})

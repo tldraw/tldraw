@@ -51,9 +51,10 @@ export class CubicSpline2d extends Geometry2d {
 	}
 
 	getVertices() {
-		const vertices = this.segments.reduce((acc, segment) => {
-			return acc.concat(segment.vertices)
-		}, [] as Vec[])
+		const vertices: Vec[] = []
+		for (const segment of this.segments) {
+			for (const vertex of segment.vertices) vertices.push(vertex)
+		}
 		vertices.push(this._points[this._points.length - 1])
 		return vertices
 	}

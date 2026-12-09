@@ -23,6 +23,7 @@ import {
 	defaultShapeUtils,
 	getArrowInfo,
 	keyedSelector,
+	objectMapKeys,
 	react,
 	registerDefaultSideEffects,
 	transact,
@@ -62,7 +63,11 @@ function createEditor(cleanup: Array<() => void>, capacity = 4000) {
 }
 
 function createGrid(editor: Editor, size: number) {
-	const ids = Array.from({ length: size }, (_, i) => createShapeId('micro' + i))
+	// V8 can internalize concatenated strings mid-run, changing the cost of ID
+	// comparisons by 10× in deselect. Start with internalized keys for every board.
+	const keys: Record<TLShapeId, true> = {}
+	for (let i = 0; i < size; i++) keys[createShapeId('micro' + i)] = true
+	const ids = objectMapKeys(keys)
 	editor.createShapes(
 		ids.map((id, i) => ({
 			id,
@@ -85,7 +90,11 @@ function onBoard(
 	return (cleanup) => {
 		const editor = createEditor(cleanup, capacity)
 		const ids = createGrid(editor, size)
-		return setup(editor, ids)
+		const batch = setup(editor, ids)
+		// No animation frame runs between synchronous edits. Squashing the initial grid
+		// together with thousands of updates can dominate editor disposal.
+		editor.store._flushHistory()
+		return batch
 	}
 }
 

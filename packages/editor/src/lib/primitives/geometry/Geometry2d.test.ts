@@ -894,6 +894,29 @@ describe('Geometry2d measurements', () => {
 		expect(s.area).toBe(10000)
 	})
 
+	it('caches zero area and length', () => {
+		const points = [new Vec(0, 0), new Vec(0, 0), new Vec(0, 0)]
+		const shape = new TestPolygon(points)
+		expect(shape.area).toBe(0)
+		expect(shape.length).toBe(0)
+		points[1].x = 10
+		points[2].y = 10
+		expect(shape.area).toBe(0)
+		expect(shape.length).toBe(0)
+	})
+
+	it('keeps filtered lengths independent of the default vertices', () => {
+		class FilteredLine extends TestPolygon {
+			override getVertices(filters = Geometry2dFilters.EXCLUDE_LABELS) {
+				return [new Vec(), new Vec(filters.includeLabels ? 20 : 10, 0)]
+			}
+		}
+		const line = new FilteredLine([], { isClosed: false })
+		expect(line.length).toBe(10)
+		expect(line.getLength(Geometry2dFilters.INCLUDE_ALL)).toBe(20)
+		expect(line.length).toBe(10)
+	})
+
 	it('computes the length, closing the path only for closed geometry', () => {
 		expect(square().length).toBe(400)
 		expect(openL().length).toBe(200)

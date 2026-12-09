@@ -23,9 +23,15 @@ const importsRegex =
 // Locate @font-face declarations:
 const fontFaceRegex = /@font-face\s*{([^}]+)}/gi
 
-// Parse url() calls within a CSS value:
-// https://developer.mozilla.org/en-US/docs/Web/CSS/url#syntax
-const urlsRegex = /url\s*\(\s*(?:"([^"]+)"|'([^']+)'|([^'")]+))\s*\)/gi
+// A CSS escape can include a space, either directly or as the terminator of a hex escape.
+// Keep the spelling of escapes intact so the embedder can replace the original token.
+// https://www.w3.org/TR/css-syntax-3/#consume-url-token
+const quotedUrl = /"((?:[^"\\]|\\[\s\S])+)"|'((?:[^'\\]|\\[\s\S])+)'/
+const unquotedUrl = /((?:[^'"()\\ \t\n\r\f]|\\(?:[a-f0-9]{1,6}[ \t\n\r\f]|[^\n\r\f]))+)/
+const urlsRegex = new RegExp(
+	String.raw`url\([ \t\n\r\f]*(?:${quotedUrl.source}|${unquotedUrl.source})[ \t\n\r\f]*\)`,
+	'gi'
+)
 
 // Locate and parse the value of `font-family` within a @font-face declaration:
 // https://developer.mozilla.org/en-US/docs/Web/CSS/@font-face/font-family#formal_syntax
@@ -42,13 +48,10 @@ export function parseCssImports(css: string) {
 export function parseCssFontFaces(css: string, baseUrl: string) {
 	return Array.from(css.matchAll(fontFaceRegex), (m): ParsedFontFace => {
 		const fontFace = m[1]
-		const urls = Array.from(fontFace.matchAll(urlsRegex), (m) => {
-			const original = m[1] || m[2] || m[3]
-			return {
-				original,
-				resolved: safeParseUrl(original, baseUrl)?.href ?? null,
-			}
-		})
+		const urls = matchCssUrls(fontFace).map(({ url: original }) => ({
+			original,
+			resolved: safeParseUrl(original, baseUrl)?.href ?? null,
+		}))
 		const fontFamilies = new Set(
 			Array.from(fontFace.matchAll(fontFamilyRegex), (m) => (m[1] || m[2] || m[3]).toLowerCase())
 		)
@@ -104,9 +107,16 @@ export function parseCss(css: string, baseUrl: string) {
 	}
 }
 
+function matchCssUrls(value: string) {
+	const urls = []
+	for (const match of value.matchAll(urlsRegex)) {
+		// A word boundary also matches inside CSS identifiers like my-url(...).
+		if (match.index && /[\w\u0080-\uffff-]/.test(value[match.index - 1])) continue
+		urls.push({ original: match[0], url: match[1] || match[2] || match[3] })
+	}
+	return urls
+}
+
 export function parseCssValueUrls(value: string) {
-	return Array.from(value.matchAll(urlsRegex), (m) => ({
-		original: m[0],
-		url: m[1] || m[2] || m[3],
-	})).filter((m) => !m.url.startsWith('#'))
+	return matchCssUrls(value).filter(({ url }) => !url.startsWith('#'))
 }
