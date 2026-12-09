@@ -218,15 +218,38 @@ export function Component() {
 					</section>
 
 					<section className="section">
+						<h2 className="section__title">SDK and package dialogs</h2>
+						<p className="section__note">
+							Dialogs dotcom opens from the SDK and the libraries package. All use{' '}
+							<code>TldrawUiDialog</code>; none is exported, so each is shown as a card with its
+							real width in the meta.
+						</p>
+						<div className="grid grid--dialogs">
+							{PACKAGE_DIALOGS.map((d) => (
+								<Specimen
+									key={d.name}
+									label={d.name}
+									code={d.source}
+									meta={`${d.width} · ${d.purpose}`}
+									mock
+								>
+									<DialogCard name={d.name} mechanism="TldrawUiDialog" purpose={d.purpose} />
+								</Specimen>
+							))}
+						</div>
+					</section>
+
+					<section className="section">
 						<h2 className="section__title">Width divergence (the real cleanup)</h2>
 						<p className="section__note">
 							Two inconsistencies at once. <strong>Mechanism</strong>: 7 bodies set width via inline{' '}
 							<code>
 								style={'{{'} maxWidth {'}}'}
 							</code>
-							, 8 via a <code>className</code> — same goal, two idioms in sibling files.{' '}
-							<strong>Value</strong>: <code>maxWidth: 350</code> is hand-typed inline 6 times, with
-							no shared rung. A single <code>size</code> prop (or one width class) collapses both.
+							, 6 via a body <code>className</code>, and sign-in and legal via a container class
+							around the whole dialog. <strong>Value</strong>: <code>maxWidth: 350</code> is
+							hand-typed inline 6 times in dotcom and twice more in the packages, and three other
+							dialogs sit at 360px through three different classes.
 						</p>
 						<table className="matrix">
 							<thead>
@@ -281,30 +304,73 @@ const DIALOGS: ReadonlyArray<readonly [string, string, string, string]> = [
 	['TlaDeleteFileDialog', 'TldrawUiDialog', '350', 'delete-file confirm'],
 	['SneakyLargeFileHandler', 'TldrawUiDialog', '350', 'large-file warning'],
 	['shouldOverrideDocument', 'TldrawUiDialog', '350', 'override-document prompt'],
-	['TlaSignInDialog', 'TldrawUiDialog', '450 (auth)', 'sign in (Clerk)'],
+	['TlaSignInDialog', 'TldrawUiDialog', '360 (.authContainer)', 'sign in (Clerk)'],
 	['SubmitFeedbackDialog', 'TldrawUiDialog', '— (500)', 'feedback form (textarea)'],
 	['TlaInviteDialog', 'TldrawUiDialog', '— (500)', 'accept workspace invite'],
 	['TlaInviteExpiredDialog', 'TldrawUiDialog', '— (500)', 'invite expired'],
 	[
 		'TlaLegalAcceptance',
 		'TldrawUiDialog',
-		'— (legalBody)',
+		'360 (.legalContainer)',
 		'accept terms of use · reopens until accepted',
 	],
 	['TlaManageCookiesDialog', 'TldrawUiDialog', '— (500)', 'cookie settings'],
-	['WorkspaceSettingsDialog', 'TldrawUiDialog', '— (500)', 'workspace settings (large)'],
-	['SneakyLegacyModal', 'TldrawUiDialog', '— (500)', 'legacy editor modal'],
+	[
+		'WorkspaceSettingsDialog',
+		'TldrawUiDialog',
+		'360 (.workspaceSettingsBody)',
+		'workspace settings',
+	],
+	['SneakyLegacyModal', 'TldrawUiDialog', '— (SDK default)', 'legacy editor modal'],
+	[
+		'perf Popup',
+		'TldrawUiDialog',
+		'— (SDK default)',
+		'perf dashboard · its own Radix root, not addDialog',
+	],
 	['MaybeForceUserRefresh', 'bespoke', 'full-screen', 'force-refresh outdated client'],
 ]
 
 const SDK_COUNT = DIALOGS.filter((d) => d[1] === 'TldrawUiDialog').length
 
+const PACKAGE_DIALOGS: ReadonlyArray<{
+	name: string
+	width: string
+	purpose: string
+	source: string
+}> = [
+	{
+		name: 'Browse libraries',
+		width: '578px · .tlui-libraries-browse',
+		purpose: 'every library, from the panel or the command palette',
+		source: '@tldraw/libraries canvas/browse-libraries-dialog.tsx',
+	},
+	{
+		name: 'Item details',
+		width: '424px · .tlui-libraries-details',
+		purpose: 'one item, opened inside Browse libraries',
+		source: '@tldraw/libraries canvas/item-details-dialog.tsx',
+	},
+	{
+		name: 'Confirm delete',
+		width: 'maxWidth 350 inline',
+		purpose: 'delete a library or an item',
+		source: '@tldraw/libraries canvas/confirm-delete-dialog.tsx',
+	},
+	{
+		name: 'Open external link?',
+		width: 'maxWidth 350 inline',
+		purpose: 'a link into another app on the device (#11561)',
+		source: 'tldraw ui/components/ConfirmOpenLinkDialog.tsx',
+	},
+]
+
 const WIDTHS: ReadonlyArray<readonly [string, string, string]> = [
-	['350px', '6', 'drift — hand-typed inline, no shared class'],
+	['350px', '6 + 2', 'drift — hand-typed inline in dotcom, and again in libraries and the SDK'],
+	['360px', '3', 'drift — three classes: .authContainer, .legalContainer, .workspaceSettingsBody'],
 	['300px', '1', 'ConfirmDialog'],
-	['450px', '1', 'auth (sign-in)'],
-	['500px', 'default', '.dialogBody base'],
-	['360 / 240px', '2', 'other dialog elements'],
+	['500px', '5 bodies', '.dialogBody'],
+	['SDK default', '2', 'SneakyLegacyModal · perf Popup'],
 ]
 
 const PAGE_CSS = `
