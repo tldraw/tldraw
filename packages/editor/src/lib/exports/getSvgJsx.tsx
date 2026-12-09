@@ -167,9 +167,13 @@ async function renderShapesToSvg(
 	const defs: Record<string, ReactElement> = {}
 
 	const layers = await Promise.all(
-		renderingShapes.map(async (renderingShape) => {
-			const { id, shape, util, opacity, index, backgroundIndex } = renderingShape
-			if (id === singleFrameShapeId || editor.isShapeOfType(shape, 'group')) return []
+		renderingShapes.map(async ({ id, opacity, index, backgroundIndex }) => {
+			if (id === singleFrameShapeId) return []
+
+			// The browser yields before mounting. Stale dimensions can clip a shape after a rotation.
+			const shape = editor.getShape(id)
+			if (!shape || editor.isShapeOfType(shape, 'group')) return []
+			const util = editor.getShapeUtil(shape)
 
 			// Don't await a missing hook: that would change the order in which shapes register defs.
 			let parts = renderShape ? await renderShape(shape, context) : undefined
@@ -184,7 +188,7 @@ async function renderShapesToSvg(
 			let foreground: ReactElement | undefined
 			let background: ReactElement | undefined
 			if (parts) {
-				const props = getSvgGroupProps(editor, renderingShape, idPrefix, defs)
+				const props = getSvgGroupProps(editor, shape, opacity, idPrefix, defs)
 				if (parts.foreground) {
 					foreground = (
 						<g key={`fg_${id}`} {...props}>
@@ -225,7 +229,8 @@ async function renderShapesToSvg(
 
 function getSvgGroupProps(
 	editor: Editor,
-	{ shape, opacity }: TLRenderingShape,
+	shape: TLShape,
+	opacity: number,
 	idPrefix: SafeId,
 	defs: Record<string, ReactElement>
 ) {

@@ -1,3 +1,4 @@
+import { createElement } from 'react'
 import {
 	BaseFrameLikeShapeUtil,
 	Geometry2d,
@@ -11,6 +12,7 @@ import {
 import { createTLStore } from '../config/createTLStore'
 import { Editor } from '../editor/Editor'
 import { Box } from '../primitives/Box'
+import { exportToSvg } from './exportToSvg'
 import { getExportDefaultBounds } from './getSvgJsx'
 
 const TEST_SHAPE_TYPE = 'test-shape'
@@ -51,6 +53,10 @@ class TestShape extends ShapeUtil<ITestShape> {
 		})
 	}
 
+	override toSvg({ props }: ITestShape) {
+		return createElement('rect', { width: props.w, height: props.h })
+	}
+
 	override isExportBoundsContainer(shape: ITestShape): boolean {
 		return shape.props.isContainer ?? false
 	}
@@ -71,6 +77,30 @@ beforeEach(() => {
 		store: createTLStore({ shapeUtils: [TestShape], bindingUtils: [] }),
 		getContainer: () => document.body,
 	})
+})
+
+afterEach(() => editor.dispose())
+
+it('keeps geometry and transform together when a shape changes before the SVG mounts', async () => {
+	const id = createShapeId('rectangle')
+	editor.createShape({ id, type: TEST_SHAPE_TYPE, props: { w: 100, h: 50 } })
+
+	// exportToSvg yields between measuring and mounting. Keep the same page bounds across the edit.
+	const pending = exportToSvg(editor, [id], { padding: 0 })
+	editor.updateShape({
+		id,
+		type: TEST_SHAPE_TYPE,
+		x: 100,
+		rotation: Math.PI / 2,
+		props: { w: 50, h: 100 },
+	})
+
+	const { svg } = (await pending)!
+	expect(svg.getAttribute('viewBox')).toBe('0 0 100 50')
+	const group = svg.querySelector(':scope > g')!
+	const rect = group.querySelector('rect')!
+	expect(group.getAttribute('transform')).toBe('matrix(0, 1, -1, 0, 100, 0)')
+	expect([rect.getAttribute('width'), rect.getAttribute('height')]).toEqual(['50', '100'])
 })
 
 describe('getExportDefaultBounds', () => {
