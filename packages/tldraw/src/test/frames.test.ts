@@ -62,6 +62,24 @@ describe('editing frame names', () => {
 		editor.setEditingShape(null)
 		expect(editor.getShape<TLFrameShape>(id)!.props.name).toBe(expected)
 	})
+
+	it('keeps the frame name trimmed when undoing an edit to the next label', () => {
+		const frame = createShapeId()
+		const box = createShapeId()
+		editor.createShapes([
+			{ id: frame, type: 'frame', x: 200, y: 200 },
+			{ id: box, type: 'geo', props: { richText: toRichText('Box') } },
+		])
+		editor.setEditingShape(frame)
+		editor.updateShape({ id: frame, type: 'frame', props: { name: '  Overview  ' } })
+		editor.click(50, 50)
+		expect(editor.getEditingShapeId()).toBe(box)
+		editor.updateShape({ id: box, type: 'geo', props: { richText: toRichText('Edited') } })
+		editor.complete().undo()
+
+		editor.expectShapeToMatch({ id: box, props: { richText: toRichText('Box') } })
+		editor.expectShapeToMatch({ id: frame, props: { name: 'Overview' } })
+	})
 })
 
 describe('creating frames', () => {
