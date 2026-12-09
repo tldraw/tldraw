@@ -11,6 +11,7 @@ import {
 	TldrawUiPopoverTrigger,
 	useToasts,
 } from 'tldraw'
+import { noop } from './dev-comment-fixtures'
 import { Specimen, SPECIMEN_CSS } from './dev-components-kit'
 import 'tldraw/tldraw.css'
 import '../tla/styles/tla.css'
@@ -27,17 +28,15 @@ import { IsolationProviders } from './dev-editor-harness'
  * Route: /dev/components/overlays.
  */
 
-const FireToast = ({
-	toast,
-}: {
-	toast: { title: string; sev: Sev; keepOpen?: boolean; source: string }
-}): ReactNode => {
+const FireToast = ({ toast }: { toast: ToastRow }): ReactNode => {
 	const { addToast, toasts } = useToasts()
 	useEffect(() => {
 		if (toasts.get().length > 0) return
 		addToast({
 			id: toast.source,
 			title: toast.title,
+			description: toast.description,
+			actions: toast.action ? [{ type: 'primary', label: toast.action, onClick: noop }] : undefined,
 			severity: toast.sev === 'default' ? undefined : toast.sev,
 			keepOpen: true,
 		})
@@ -53,17 +52,32 @@ const FireToast = ({
  * outside the page IsolationProviders). The stage's transform is a containing
  * block so the viewport's fixed positioning stays in the card.
  */
-const ToastCard = ({
-	toast,
-}: {
-	toast: { title: string; sev: Sev; keepOpen?: boolean; source: string }
-}): ReactNode => (
+const ToastCard = ({ toast }: { toast: ToastRow }): ReactNode => (
 	<IsolationProviders>
 		<div className="toastCardStage">
 			<FireToast toast={toast} />
 			<DefaultToasts />
 		</div>
 	</IsolationProviders>
+)
+
+const toastSpecimen = (t: ToastRow): ReactNode => (
+	<Specimen
+		key={t.source}
+		label={t.title ?? t.description ?? ''}
+		code={[
+			`severity: ${t.sev}`,
+			t.keepOpen && 'keepOpen',
+			!t.title && 'no title',
+			t.action && `action: ${t.action}`,
+		]
+			.filter(Boolean)
+			.join(' · ')}
+		meta={[t.keepOpen ? 'manual dismiss' : 'auto-dismiss', t.note].filter(Boolean).join(' · ')}
+		source={t.source}
+	>
+		<ToastCard toast={t} />
+	</Specimen>
 )
 
 /**
@@ -109,25 +123,25 @@ export function Component() {
 				</header>
 
 				<section className="section">
-					<h2 className="section__title">Toasts — all {TOASTS.length}, each live</h2>
+					<h2 className="section__title">
+						Toasts — all {TOASTS.length} dotcom call sites, each live
+					</h2>
 					<p className="section__note">
-						Every <code>addToast(&#123; title, severity?, keepOpen? &#125;)</code> call site,
-						rendered as a real toast. Each card has its own <code>TldrawUiToastsProvider</code> and
-						fires its one toast <code>keepOpen</code> on mount — real SDK toast UI, no trigger.
+						Every <code>addToast</code> call site in the app, rendered as a real toast with its real
+						strings. Each card has its own <code>TldrawUiToastsProvider</code> and fires its one
+						toast <code>keepOpen</code> on mount — real SDK toast UI, no trigger.
 					</p>
-					<div className="grid grid--toasts">
-						{TOASTS.map((t) => (
-							<Specimen
-								key={t.source}
-								label={t.title}
-								code={`severity: ${t.sev}${t.keepOpen ? ' · keepOpen' : ''}`}
-								meta={t.keepOpen ? 'manual dismiss' : 'auto-dismiss'}
-								source={t.source}
-							>
-								<ToastCard toast={t} />
-							</Specimen>
-						))}
-					</div>
+					<div className="grid grid--toasts">{TOASTS.map(toastSpecimen)}</div>
+				</section>
+
+				<section className="section">
+					<h2 className="section__title">Libraries toasts — {LIBRARY_TOASTS.length} shapes</h2>
+					<p className="section__note">
+						The libraries package calls <code>addToast</code> from many hooks but with four shapes,
+						so these are one per shape. Two of them have no title, only a description, and the move,
+						copy and save confirmations carry an action.
+					</p>
+					<div className="grid grid--toasts">{LIBRARY_TOASTS.map(toastSpecimen)}</div>
 				</section>
 
 				<IsolationProviders>
@@ -143,6 +157,38 @@ export function Component() {
 							<LiveTooltip label="ⓘ" content="More information about this setting" />
 							<LiveTooltip label="Copy" content="Copy link" />
 						</div>
+					</section>
+
+					<section className="section">
+						<h2 className="section__title">
+							Tooltips the preference leaves on — {INFORMATIVE_TOOLTIPS.length}
+						</h2>
+						<p className="section__note">
+							A <code>showTooltips</code> preference (#11699) hides tooltips that only name a
+							control. Two mechanisms honour it: <code>TldrawUiTooltip</code> renders only its
+							children, and components with a native <code>title</code> read{' '}
+							<code>useShowTooltips()</code> and drop it themselves. Outside an editor, dotcom sets
+							it with <code>TldrawUiShowTooltipsProvider</code>. A tooltip marked{' '}
+							<code>informative</code> holds text found nowhere else and stays on.
+						</p>
+						<table className="matrix">
+							<thead>
+								<tr>
+									<th>informative tooltip</th>
+									<th>shows</th>
+									<th>source</th>
+								</tr>
+							</thead>
+							<tbody>
+								{INFORMATIVE_TOOLTIPS.map((t) => (
+									<tr key={t.source}>
+										<td>{t.on}</td>
+										<td>{t.shows}</td>
+										<td>{t.source}</td>
+									</tr>
+								))}
+							</tbody>
+						</table>
 					</section>
 
 					<section className="section">
@@ -172,28 +218,180 @@ export function Component() {
 
 type Sev = 'error' | 'warning' | 'info' | 'success' | 'default'
 
-const TOASTS: ReadonlyArray<{ title: string; sev: Sev; keepOpen?: boolean; source: string }> = [
-	{ title: 'Shared document open error', sev: 'error', source: 'SneakyOnDropOverride:28' },
-	{ title: 'Unsupported mermaid diagram', sev: 'warning', source: 'SneakyMermaidHandler:55' },
-	{ title: 'Mutation error', sev: 'default', source: 'TldrawApp:391' },
-	{ title: 'Max files reached', sev: 'default', keepOpen: true, source: 'TldrawApp:696' },
-	{ title: 'Uploading .tldr files…', sev: 'info', source: 'TldrawApp:1111' },
-	{ title: 'Unknown error', sev: 'error', keepOpen: true, source: 'TldrawApp:1149' },
-	{ title: 'Adding .tldr files', sev: 'success', source: 'TldrawApp:1176' },
-	{ title: 'Copied invite link', sev: 'default', source: 'TldrawApp:1280' },
-	{ title: 'Error accepting invite', sev: 'error', source: 'TldrawApp:1298' },
-	{ title: 'Error accepting invite', sev: 'error', source: 'TldrawApp:1313' },
-	{ title: 'Copied link', sev: 'default', source: 'TlaFileMenu:147' },
+interface ToastRow {
+	title?: string
+	description?: string
+	sev: Sev
+	keepOpen?: boolean
+	action?: string
+	source: string
+	note?: string
+}
+
+const TOASTS: ReadonlyArray<ToastRow> = [
 	{
-		title: 'Workspace invite error',
+		title: 'Could not open file',
+		description: 'Opening files from shared projects is not supported.',
+		sev: 'error',
+		source: 'SneakyOnDropOverride.ts:30',
+	},
+	{
+		title: 'Unsupported Mermaid diagram',
+		description: 'Unsupported diagram, will generate SVG instead',
+		sev: 'warning',
+		source: 'SneakyMermaidHandler.tsx:61',
+	},
+	{
+		title: 'Error',
+		description: 'Please refresh the page to get the latest version of tldraw.',
+		sev: 'default',
+		source: 'TldrawApp.ts:779',
+		note: 'description varies by error code',
+	},
+	{
+		title: 'File limit reached',
+		description:
+			'You have reached the maximum number of files. You need to delete old files before creating new ones.',
+		sev: 'default',
+		keepOpen: true,
+		source: 'TldrawApp.ts:1004',
+	},
+	{
+		title: 'Uploading 2 of 5 .tldr files…',
+		description: '40%',
+		sev: 'info',
+		keepOpen: true,
+		source: 'TldrawApp.ts:1471',
+		note: 'updated in place as files upload',
+	},
+	{
+		title: 'An unexpected error occurred.',
 		sev: 'error',
 		keepOpen: true,
-		source: 'WorkspaceInviteHandler:122',
+		source: 'TldrawApp.ts:1509',
 	},
-	{ title: 'Already a member', sev: 'default', source: 'WorkspaceInviteHandler:155' },
-	{ title: 'Feedback submitted', sev: 'success', source: 'SubmitFeedbackDialog:107' },
-	{ title: 'Debug mode', sev: 'default', keepOpen: true, source: 'SneakyDebugModeToast:26' },
-	{ title: 'Import failed', sev: 'error', keepOpen: true, source: 'local.tsx:99' },
+	{ title: 'Added 5 .tldr files.', sev: 'success', keepOpen: true, source: 'TldrawApp.ts:1538' },
+	{ title: 'Copied invite link', sev: 'default', source: 'TldrawApp.ts:1664' },
+	{
+		title: 'Error accepting invite',
+		description: 'Please try again.',
+		sev: 'error',
+		source: 'TldrawApp.ts:1689',
+		note: 'description varies by error code',
+	},
+	{
+		title: 'Error accepting invite',
+		description: 'Please try again.',
+		sev: 'error',
+		source: 'TldrawApp.ts:1706',
+	},
+	{ title: 'Copied link', sev: 'default', source: 'TlaCommandPalette.tsx:297' },
+	{
+		title: 'Could not restore your local drawing. Try reloading this page.',
+		sev: 'warning',
+		keepOpen: true,
+		source: 'TlaEditor.tsx:163',
+	},
+	{ title: 'This comment was deleted.', sev: 'info', source: 'SneakyCommentDeepLink.tsx:63' },
+	{
+		description: 'Want to build with tldraw?',
+		sev: 'default',
+		keepOpen: true,
+		action: 'Get started',
+		source: 'SneakyDebugModeToast.tsx:27',
+	},
+	{ title: 'Copied link', sev: 'default', source: 'TlaFileMenu.tsx:194' },
+	{ title: "Couldn't save to library", sev: 'error', source: 'librariesSource.ts:645' },
+	{
+		title: 'Something went wrong loading this invite. Please try again.',
+		sev: 'error',
+		keepOpen: true,
+		source: 'WorkspaceInviteHandler.tsx:124',
+	},
+	{
+		title: 'You are already a member of this workspace',
+		sev: 'default',
+		source: 'WorkspaceInviteHandler.tsx:157',
+	},
+	{
+		title: 'Could not submit feedback',
+		description: 'Please try again.',
+		sev: 'error',
+		source: 'SubmitFeedbackDialog.tsx:125',
+	},
+	{
+		title: 'Feedback submitted',
+		description: 'Thanks for helping us improve tldraw!',
+		sev: 'success',
+		source: 'SubmitFeedbackDialog.tsx:135',
+	},
+	{ title: "Couldn't change library", sev: 'error', source: 'WorkspaceLibrariesList.tsx:118' },
+	{
+		title: 'Import failed',
+		description: 'The file could not be read.',
+		sev: 'error',
+		keepOpen: true,
+		source: 'local.tsx:99',
+		note: 'description is the import error',
+	},
+]
+
+const LIBRARY_TOASTS: ReadonlyArray<ToastRow> = [
+	{
+		title: "Couldn't change library",
+		sev: 'error',
+		source: '@tldraw/libraries · 10 titles across the canvas hooks',
+		note: 'title only · add, change, create, copy, delete, load, move, place, rename, save',
+	},
+	{
+		title: 'Made with a newer version of tldraw',
+		description: 'Reload tldraw to use this item.',
+		sev: 'error',
+		source: '@tldraw/libraries canvas/content-too-new-toast.ts · 5 call sites',
+		note: "placing, dragging or copying content this version can't load",
+	},
+	{
+		description: 'Moved to Wireframing.',
+		sev: 'default',
+		action: 'Open',
+		source: '@tldraw/libraries use-library-item-actions.tsx · use-save-selection-to-library.ts',
+		note: 'move, copy and save · "Moved to", "Copied to", "Added to"',
+	},
+	{
+		description: 'Copied to Ada.',
+		sev: 'default',
+		source: '@tldraw/libraries canvas/use-library-actions.tsx:191',
+		note: 'copy a library · no action',
+	},
+]
+
+const INFORMATIVE_TOOLTIPS: ReadonlyArray<{ on: string; shows: string; source: string }> = [
+	{ on: 'agent byline', shows: 'on behalf of a person', source: 'TlaCommentByline.tsx:49' },
+	{ on: 'comment timestamp', shows: 'full date and time', source: 'TlaCommentByline.tsx:65' },
+	{ on: 'shared file link', shows: 'who shared it', source: 'TlaSidebarFileLink.tsx:352' },
+	{
+		on: 'notification timestamp',
+		shows: 'full date and time',
+		source: 'TlaSidebarNotificationsPanel.tsx:222',
+	},
+	{
+		on: 'disabled Leave workspace',
+		shows: 'why the only owner cannot leave',
+		source: 'WorkspaceSettingsDialog.tsx:564',
+	},
+	{ on: 'settings ⓘ hint', shows: 'the hint text', source: 'tla-menu.tsx:76' },
+	{ on: 'settings select option', shows: "the option's tooltip", source: 'tla-menu.tsx:223' },
+	{
+		on: 'comment timestamp',
+		shows: 'full date and time',
+		source: '@tldraw/commenting byline.tsx:30',
+	},
+	{ on: 'reaction', shows: 'who reacted', source: '@tldraw/commenting reaction.tsx:105' },
+	{
+		on: 'sticky note attribution',
+		shows: 'the author',
+		source: 'tldraw DefaultNoteShapeAttribution.tsx:63',
+	},
 ]
 
 const PAGE_CSS = `
