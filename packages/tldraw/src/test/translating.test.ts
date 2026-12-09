@@ -1103,6 +1103,24 @@ describe('Snap-between behavior', () => {
 		expect(pointLines[1].points).toHaveLength(6)
 	})
 
+	it('prefers a point over an equally close gap until the gap is closer', () => {
+		editor.createShapes([
+			box(ids.box1, 100, 0, 10, 100),
+			box(ids.box2, 190, 0, 10, 100),
+			box(ids.boxD, 131, 150),
+			box(ids.boxX, 400, 20),
+		])
+
+		// The left edge at 143 can align with D at 141 or center the box in the gap at 145.
+		editor.pointerDown(405, 25, ids.boxX).pointerMove(148, 25, { ctrlKey: true })
+		expect(editor.getShape(ids.boxX)).toMatchObject({ x: 141, y: 20 })
+		expect(getSnapLines(editor)).toEqual(['141,20 141,30 141,150 141,160'])
+
+		editor.pointerMove(149, 25, { ctrlKey: true })
+		expect(editor.getShape(ids.boxX)).toMatchObject({ x: 145, y: 20 })
+		expect(editor.snaps.getIndicators()).toMatchObject([{ type: 'gaps', direction: 'horizontal' }])
+	})
+
 	it.each(['horizontal', 'vertical'])('preserves the first equally close %s gap', (direction) => {
 		const horizontal = direction === 'horizontal'
 		const rect = (id: TLShapeId, x: number, y: number, height = 10) =>
