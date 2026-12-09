@@ -313,6 +313,8 @@ describe('keyboard shortcuts with a held key', () => {
 		expect(editor.getPath()).toBe('select.resizing')
 
 		keydown(editor, { ...shortcut, repeat: true }, canvas)
+		expect(editor.getPath()).toBe('select.resizing')
+
 		fireEvent.pointerUp(canvas, { clientX: 150, clientY: 125, button: 0 })
 		expect(editor.getCurrentPageShapeIds().size).toBe(1)
 	})
