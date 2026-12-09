@@ -52,6 +52,16 @@ class __EffectScheduler__<Result> implements EffectScheduler<Result> {
 	/** @internal */
 	lastTraversedEpoch = GLOBAL_START_EPOCH
 
+	/**
+	 * Run as soon as a traversal reaches this scheduler, not in the pass after it. For an effect
+	 * that keeps atoms in step with its parents (`keyedSelector`): an observed computed reading
+	 * those atoms skips re-checking them until they are written, so otherwise a reaction that
+	 * changes the parents and then reads the computed would get its old value (P7).
+	 *
+	 * @internal
+	 */
+	runsOnTraverse = false
+
 	/** @internal */
 	private lastReactedEpoch = GLOBAL_START_EPOCH
 
