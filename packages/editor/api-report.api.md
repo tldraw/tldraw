@@ -78,6 +78,8 @@ import { TLOpacityType } from '@tldraw/tlschema';
 import { TLPage } from '@tldraw/tlschema';
 import { TLPageId } from '@tldraw/tlschema';
 import { TLParentId } from '@tldraw/tlschema';
+import { TLPermission } from '@tldraw/tlschema';
+import { TLPermissions } from '@tldraw/tlschema';
 import { TLPropsMigrations } from '@tldraw/tlschema';
 import { TLRecord } from '@tldraw/tlschema';
 import { TLRejection } from '@tldraw/tlschema';
@@ -107,9 +109,6 @@ import { VecModel } from '@tldraw/tlschema';
 
 // @internal (undocumented)
 export function activeElementShouldCaptureKeys(includeButtonsAndMenus?: boolean, doc?: Document): boolean;
-
-// @public
-export const allPermissions: readonly ["create-shapes", "update-shapes", "delete-shapes", "create-pages", "update-pages", "delete-pages"];
 
 // @public
 export function angleDistance(fromAngle: number, toAngle: number, direction: number): number;
@@ -2788,9 +2787,6 @@ export abstract class OverlayUtil<T extends TLOverlay = TLOverlay> {
     static type: string;
 }
 
-// @public (undocumented)
-export const pagePermissions: readonly ["create-pages", "update-pages", "delete-pages"];
-
 // @public
 export function parseDeepLinkString(deepLinkString: string): TLDeepLink;
 
@@ -3093,9 +3089,6 @@ export function setRuntimeOverrides(input: Partial<typeof runtime>): void;
 
 // @public (undocumented)
 export function setUserPreferences(user: TLUserPreferences): void;
-
-// @public (undocumented)
-export const shapePermissions: readonly ["create-shapes", "update-shapes", "delete-shapes"];
 
 // @public (undocumented)
 export abstract class ShapeUtil<Shape extends TLShape = TLShape> {
@@ -4638,34 +4631,6 @@ export interface TLPerfLongAnimationFrameScript {
     duration: number;
     invoker: string;
     sourceURL: string;
-}
-
-// @public (undocumented)
-export type TLPermission = keyof TLPermissions;
-
-// @public
-export interface TLPermissions {
-    // (undocumented)
-    'create-pages': null;
-    'create-shapes': {
-        shapes: TLCreateShapePartial[];
-    };
-    // (undocumented)
-    'delete-pages': {
-        pages: TLPage[];
-    };
-    // (undocumented)
-    'delete-shapes': {
-        shapes: TLShape[];
-    };
-    // (undocumented)
-    'update-pages': {
-        pages: TLPage[];
-    };
-    // (undocumented)
-    'update-shapes': {
-        shapes: TLShape[];
-    };
 }
 
 // @public (undocumented)

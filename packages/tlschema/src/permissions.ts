@@ -1,9 +1,10 @@
-import { TLCreateShapePartial, TLPage, TLShape } from '@tldraw/tlschema'
+import { TLPage } from './records/TLPage'
+import { TLCreateShapePartial, TLShape } from './records/TLShape'
 
 /**
  * The permissions that the UI asks about before it offers an action, with the data each one can
  * carry. The data is the minimum a handler needs, and a caller can leave it out, so a handler must
- * work without it. Add your own with `declare module '@tldraw/editor'`.
+ * work without it. Add your own with `declare module '@tldraw/tlschema'`.
  *
  * @public
  */

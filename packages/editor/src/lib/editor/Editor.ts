@@ -45,6 +45,8 @@ import {
 	TLPage,
 	TLPageId,
 	TLParentId,
+	TLPermission,
+	TLPermissions,
 	TLRecord,
 	TLRejection,
 	TLShape,
@@ -216,7 +218,6 @@ import {
 	TLSvgJsxOptions,
 	TLUpdatePointerOptions,
 } from './types/misc-types'
-import { TLPermissions, TLPermission } from './types/permission-types'
 import { TLAdjacentDirection, TLResizeHandle } from './types/selection-types'
 
 /** @public */

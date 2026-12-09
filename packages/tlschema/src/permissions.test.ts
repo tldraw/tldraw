@@ -1,5 +1,5 @@
 import { describe, expect, expectTypeOf, it } from 'vitest'
-import { TLPermission, allPermissions, pagePermissions, shapePermissions } from './permission-types'
+import { TLPermission, allPermissions, pagePermissions, shapePermissions } from './permissions'
 
 describe('permission lists', () => {
 	it('list every built-in permission once, in a group', () => {

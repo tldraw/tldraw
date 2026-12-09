@@ -85,6 +85,13 @@ export { opacityValidator, type TLOpacityType } from './misc/TLOpacity'
 export { richTextValidator, toRichText, type TLRichText } from './misc/TLRichText'
 export { scribbleValidator, TL_SCRIBBLE_STATES, type TLScribble } from './misc/TLScribble'
 export {
+	allPermissions,
+	pagePermissions,
+	shapePermissions,
+	type TLPermission,
+	type TLPermissions,
+} from './permissions'
+export {
 	assetMigrations,
 	AssetRecordType,
 	createAssetPropsMigrationIds,
