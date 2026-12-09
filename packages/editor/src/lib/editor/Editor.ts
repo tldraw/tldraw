@@ -7518,12 +7518,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 * @public
 	 */
 	sendToBack(shapes: TLShapeId[] | TLShape[]): this {
-		const ids = toShapeIds(shapes)
-		const changes = getReorderingShapesChanges(this, 'toBack', ids, {
-			considerAllShapes: true,
-		})
-		if (changes) this.updateShapes(changes)
-		return this
+		return this.updateShapes(getReorderingShapesChanges(this, 'toBack', toShapeIds(shapes)))
 	}
 
 	/**
@@ -7549,10 +7544,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 * @public
 	 */
 	sendBackward(shapes: TLShapeId[] | TLShape[], opts: { considerAllShapes?: boolean } = {}): this {
-		const ids = toShapeIds(shapes)
-		const changes = getReorderingShapesChanges(this, 'backward', ids, opts)
-		if (changes) this.updateShapes(changes)
-		return this
+		return this.updateShapes(getReorderingShapesChanges(this, 'backward', toShapeIds(shapes), opts))
 	}
 
 	/**
@@ -7578,10 +7570,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 * @public
 	 */
 	bringForward(shapes: TLShapeId[] | TLShape[], opts: { considerAllShapes?: boolean } = {}): this {
-		const ids = toShapeIds(shapes)
-		const changes = getReorderingShapesChanges(this, 'forward', ids, opts)
-		if (changes) this.updateShapes(changes)
-		return this
+		return this.updateShapes(getReorderingShapesChanges(this, 'forward', toShapeIds(shapes), opts))
 	}
 
 	/**
@@ -7598,10 +7587,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 * @public
 	 */
 	bringToFront(shapes: TLShapeId[] | TLShape[]): this {
-		const ids = toShapeIds(shapes)
-		const changes = getReorderingShapesChanges(this, 'toFront', ids)
-		if (changes) this.updateShapes(changes)
-		return this
+		return this.updateShapes(getReorderingShapesChanges(this, 'toFront', toShapeIds(shapes)))
 	}
 
 	/**
