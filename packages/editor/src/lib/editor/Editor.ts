@@ -7232,7 +7232,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 			const shapeIdSet = this.getShapeAndDescendantIds(ids)
 
 			const orderedShapeIds = [...shapeIdSet].reverse()
-			const shapeIds = new Map<TLShapeId, TLShapeId>()
+			const shapeIds = new Map<TLParentId, TLShapeId>()
 			for (const shapeId of shapeIdSet) {
 				shapeIds.set(shapeId, createShapeId())
 			}
@@ -7272,8 +7272,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 								y: originalShape.y + oy,
 								// Use a dummy index for now, it will get updated outside of the `withIsolatedShapes`
 								index: 'a1' as IndexKey,
-								parentId:
-									shapeIds.get(originalShape.parentId as TLShapeId) ?? originalShape.parentId,
+								parentId: shapeIds.get(originalShape.parentId) ?? originalShape.parentId,
 							},
 							originalShape,
 						})

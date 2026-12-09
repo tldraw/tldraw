@@ -251,6 +251,7 @@ test('copying reads internal bindings after isolation hooks and restores the ori
 
 test.each(['paste', 'duplicate'])('%s gives bindings new IDs and connects the copies', (action) => {
 	const shapes = [ids.box1, ids.box2]
+	editor.updateShape({ id: ids.box1, type: 'geo', meta: { source: true } })
 	const id = bindShapes(ids.box1, ids.box2)
 	const original = editor.getBinding(id)!
 
@@ -260,12 +261,14 @@ test.each(['paste', 'duplicate'])('%s gives bindings new IDs and connects the co
 		editor.duplicateShapes(shapes)
 	}
 
-	const [fromId, toId] = editor.getSelectedShapeIds()
+	const copies = editor.getSelectedShapes()
+	const fromId = copies.find((shape) => shape.meta.source)!.id
+	const toId = copies.find((shape) => !shape.meta.source)!.id
 	expect(shapes).not.toContain(fromId)
 	expect(shapes).not.toContain(toId)
-	const copies = editor.getBindingsInvolvingShape(fromId)
-	expect(copies).toEqual([{ ...original, id: expect.any(String), fromId, toId }])
-	expect(copies[0].id).not.toBe(id)
+	const bindings = editor.getBindingsInvolvingShape(fromId)
+	expect(bindings).toEqual([{ ...original, id: expect.any(String), fromId, toId }])
+	expect(bindings[0].id).not.toBe(id)
 	expect(editor.getBinding(id)).toEqual(original)
 })
 
