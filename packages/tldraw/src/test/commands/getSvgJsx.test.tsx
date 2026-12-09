@@ -64,6 +64,28 @@ describe('getSvgJsx', () => {
 		expect(svg.querySelectorAll('defs pattern').length).toBeGreaterThan(0)
 	})
 
+	it.each(['getSvgJsx', 'getSvgElement'] as const)(
+		'%s keeps shared defs in registration order when the first one resolves last',
+		async (method) => {
+			const getElement = vi.fn(async () => {
+				await Promise.resolve()
+				return <pattern className="first" />
+			})
+			vi.spyOn(editor.getShapeUtil('geo'), 'toSvg').mockImplementation((_shape, context) => {
+				context.addExportDef({ key: 'first', getElement })
+				context.addExportDef({ key: 'second', getElement: () => <pattern className="second" /> })
+				return <rect />
+			})
+
+			const { svg } =
+				method === 'getSvgJsx' ? await getSvg() : (await editor.getSvgElement([ids.a, ids.b]))!
+			expect(getElement).toHaveBeenCalledTimes(1)
+			expect(
+				Array.from(svg.querySelectorAll('defs pattern'), (el) => el.getAttribute('class'))
+			).toEqual(['first', 'second'])
+		}
+	)
+
 	it('clips shapes to their frame', async () => {
 		editor.createShapes([
 			{ id: ids.frame, type: 'frame', x: 0, y: 200, props: { w: 100, h: 100 } },
@@ -72,6 +94,34 @@ describe('getSvgJsx', () => {
 		const { svg } = await getSvg([ids.frame])
 		const clipPathId = svg.querySelector('defs clipPath')!.id
 		expect(svg.querySelector(':scope > g')!.getAttribute('clip-path')).toBe(`url(#${clipPathId})`)
+	})
+
+	it('orders both layers by shape index and applies the same transform, opacity and clip', async () => {
+		editor.createShapes([
+			{ id: ids.frame, type: 'frame', x: 0, y: 200, props: { w: 100, h: 100 } },
+			{
+				id: ids.child,
+				type: 'geo',
+				parentId: ids.frame,
+				x: 50,
+				y: 50,
+				opacity: 0.5,
+				props: { w: 100, h: 100, scale: 2 },
+			},
+		])
+		const { svg } = await getSvg([ids.frame], {
+			renderShape: () => ({ foreground: <rect />, background: <circle /> }),
+		})
+
+		const groups = Array.from(svg.querySelectorAll(':scope > g'))
+		expect(groups.map((g) => g.firstElementChild?.tagName)).toEqual(['circle', 'rect'])
+		const clip = svg.querySelector('defs clipPath')!
+		expect(clip.querySelector('path')!.getAttribute('d')).toBe('M-25,-25L25,-25L25,25L-25,25Z')
+		for (const group of groups) {
+			expect(group.getAttribute('transform')).toContain('scale(2, 2)')
+			expect(group.getAttribute('opacity')).toBe('0.5')
+			expect(group.getAttribute('clip-path')).toBe(`url(#${clip.id})`)
+		}
 	})
 
 	it('gives each export its own clip path ids', async () => {
