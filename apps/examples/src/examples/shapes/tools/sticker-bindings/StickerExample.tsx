@@ -16,7 +16,7 @@ import {
 	TLUiAssetUrlOverrides,
 	TLUiOverrides,
 	Tldraw,
-	TldrawUiMenuItem,
+	TldrawUiMenuToolItem,
 	VecModel,
 	createShapeId,
 	invLerp,
@@ -242,7 +242,7 @@ const components: TLComponents = {
 		const isStickerSelected = useIsToolSelected(sticker)
 		return (
 			<DefaultToolbar {...props}>
-				<TldrawUiMenuItem {...sticker} isSelected={isStickerSelected} />
+				<TldrawUiMenuToolItem toolId="sticker" isSelected={isStickerSelected} />
 				<DefaultToolbarContent />
 			</DefaultToolbar>
 		)

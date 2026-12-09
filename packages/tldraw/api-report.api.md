@@ -5987,6 +5987,8 @@ export interface TLUiToolItem<TranslationKey extends string = string, IconType e
     icon: IconType | TLUiIconJsx;
     // (undocumented)
     id: string;
+    isAvailable?(editor: Editor): boolean;
+    isEnabled?(editor: Editor): boolean;
     kbd?: string;
     // (undocumented)
     label: TranslationKey;
@@ -5998,7 +6000,6 @@ export interface TLUiToolItem<TranslationKey extends string = string, IconType e
     onDragStart?(source: TLUiEventSource, info: TLPointerEventInfo): void;
     // (undocumented)
     onSelect(source: TLUiEventSource): void;
-    // (undocumented)
     readonlyOk?: boolean;
     // (undocumented)
     shortcutsLabel?: TranslationKey;
