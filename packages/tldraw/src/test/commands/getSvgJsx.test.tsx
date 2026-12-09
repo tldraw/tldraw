@@ -118,7 +118,7 @@ describe('getSvgJsx', () => {
 		const clip = svg.querySelector('defs clipPath')!
 		expect(clip.querySelector('path')!.getAttribute('d')).toBe('M-25,-25L25,-25L25,25L-25,25Z')
 		for (const group of groups) {
-			expect(group.getAttribute('transform')).toContain('scale(2, 2)')
+			expect(group.getAttribute('transform')).toBe('matrix(1, 0, 0, 1, 50, 250) scale(2, 2)')
 			expect(group.getAttribute('opacity')).toBe('0.5')
 			expect(group.getAttribute('clip-path')).toBe(`url(#${clip.id})`)
 		}
