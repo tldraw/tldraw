@@ -4,25 +4,22 @@ import { TLShapeId } from '@tldraw/tlschema'
 import { objectMapValues } from '@tldraw/utils'
 import classNames from 'classnames'
 import { Fragment, JSX, useEffect, useRef, useState } from 'react'
-import { tlenv } from '../../globals/environment'
 import { useEditorComponents } from '../../hooks/EditorComponentsContext'
 import { useCanvasEvents } from '../../hooks/useCanvasEvents'
 import { useCoarsePointer } from '../../hooks/useCoarsePointer'
-import { useContainer } from '../../hooks/useContainer'
 import { useDocumentEvents } from '../../hooks/useDocumentEvents'
 import { useEditor } from '../../hooks/useEditor'
 import { useFixSafariDoubleTapZoomPencilEvents } from '../../hooks/useFixSafariDoubleTapZoomPencilEvents'
 import { useGestureEvents } from '../../hooks/useGestureEvents'
 import { useScreenBounds } from '../../hooks/useScreenBounds'
-import { ShapeCullingProvider, useShapeCulling } from '../../hooks/useShapeCulling'
+import { ShapeCullingProvider } from '../../hooks/useShapeCulling'
 import { Box } from '../../primitives/Box'
 import { debugFlags } from '../../utils/debug-flags'
-import { setStyleProperty } from '../../utils/dom'
-import { getHtmlLayerTransform } from '../../utils/getHtmlLayerTransform'
 import { LiveCollaborators } from '../LiveCollaborators'
 import { MenuClickCapture } from '../MenuClickCapture'
 import { Shape } from '../Shape'
 import { CanvasOverlays } from './CanvasOverlays'
+import { useCanvasPan } from './useCanvasPan'
 
 /** @public */
 export interface TLCanvasComponentProps {
@@ -36,8 +33,7 @@ export function DefaultCanvas({ className }: TLCanvasComponentProps) {
 	const { Background, SvgDefs } = useEditorComponents()
 
 	const rCanvas = useRef<HTMLDivElement>(null)
-	const rHtmlLayer = useRef<HTMLDivElement>(null)
-	const container = useContainer()
+	const { scrollRef, layerRef, scrollOrigin, onScroll } = useCanvasPan()
 
 	useScreenBounds(rCanvas)
 	useDocumentEvents()
@@ -62,14 +58,6 @@ export function DefaultCanvas({ className }: TLCanvasComponentProps) {
 			)
 		},
 		[editor]
-	)
-
-	useQuickReactor(
-		'position layers',
-		function positionLayersWhenCameraMoves() {
-			setStyleProperty(rHtmlLayer.current, 'transform', getHtmlLayerTransform(editor))
-		},
-		[editor, container]
 	)
 
 	const events = useCanvasEvents()
@@ -123,9 +111,17 @@ export function DefaultCanvas({ className }: TLCanvasComponentProps) {
 					</div>
 				)}
 				{isGridMode && Grid && <GridWrapper />}
-				<div ref={rHtmlLayer} className="tl-html-layer tl-shapes" draggable={false}>
-					<OnTheCanvasWrapper />
-					{hideShapes ? null : <ShapesLayer canvasRef={rCanvas} />}
+				<div
+					ref={scrollRef}
+					onScroll={onScroll}
+					className="tl-camera-scroll"
+					style={{ '--tl-scroll-origin': `${scrollOrigin}px` } as React.CSSProperties}
+					tabIndex={-1}
+				>
+					<div ref={layerRef} className="tl-html-layer tl-shapes" draggable={false}>
+						<OnTheCanvasWrapper />
+						{hideShapes ? null : <ShapesLayer canvasRef={rCanvas} />}
+					</div>
 				</div>
 				<CanvasOverlays />
 				<MovingCameraHitTestBlocker />
@@ -171,7 +167,7 @@ function ShapesLayer({ canvasRef }: { canvasRef: { readonly current: HTMLDivElem
 	const renderingShapes = useValue('rendering shapes', () => editor.getRenderingShapes(), [editor])
 
 	return (
-		<ShapeCullingProvider>
+		<ShapeCullingProvider canvasRef={canvasRef}>
 			{renderingShapes.map((result) =>
 				debugSvg ? (
 					<Fragment key={result.id + '_fragment'}>
@@ -182,50 +178,8 @@ function ShapesLayer({ canvasRef }: { canvasRef: { readonly current: HTMLDivElem
 					<Shape key={result.id + '_shape'} {...result} />
 				)
 			)}
-			<CullingController />
-			{tlenv.isSafari && <ReflowIfNeeded canvasRef={canvasRef} />}
 		</ShapeCullingProvider>
 	)
-}
-function ReflowIfNeeded({ canvasRef }: { canvasRef: { readonly current: HTMLDivElement | null } }) {
-	const editor = useEditor()
-	const culledShapesRef = useRef<Set<TLShapeId>>(new Set())
-	useQuickReactor(
-		'reflow for culled shapes',
-		() => {
-			const culledShapes = editor.getCulledShapes()
-			if (culledShapesRef.current === culledShapes) return
-
-			culledShapesRef.current = culledShapes
-			const canvas = canvasRef.current
-			if (!canvas) return
-			// This causes a reflow
-			// https://gist.github.com/paulirish/5d52fb081b3570c81e3a
-			const _height = canvas.offsetHeight
-		},
-		[editor, canvasRef]
-	)
-	return null
-}
-
-/**
- * Centralized culling controller that updates shape container visibility.
- * This single reactor replaces per-shape subscriptions for O(1) instead of O(N) subscriptions.
- */
-function CullingController() {
-	const editor = useEditor()
-	const { updateCulling } = useShapeCulling()
-
-	useQuickReactor(
-		'update shape culling',
-		() => {
-			const culledShapes = editor.getCulledShapes()
-			updateCulling(culledShapes)
-		},
-		[editor, updateCulling]
-	)
-
-	return null
 }
 
 function DebugSvgCopy({ id, mode }: { id: TLShapeId; mode: 'img' | 'iframe' }) {

@@ -344,6 +344,42 @@ input,
 	z-index: var(--tl-layer-canvas-in-front);
 }
 
+.tl-camera-scroll {
+	display: contents;
+}
+
+.tl-camera-scroll[data-native-pan] {
+	display: block;
+	position: absolute;
+	inset: 0;
+	overflow: auto;
+	/* Keep scrollLeft positive even inside an RTL document. */
+	direction: ltr;
+	overflow-anchor: none;
+	overscroll-behavior: none;
+	scroll-behavior: auto;
+	scrollbar-width: none;
+	pointer-events: none;
+	z-index: var(--tl-layer-canvas-shapes);
+}
+
+/* Provide scroll range in both directions even when the page is nearly empty. */
+.tl-camera-scroll[data-native-pan]::before {
+	content: '';
+	position: absolute;
+	inset: 0 calc(-2 * var(--tl-scroll-origin)) calc(-2 * var(--tl-scroll-origin)) 0;
+}
+
+.tl-camera-scroll[data-native-pan] > .tl-shapes {
+	pointer-events: auto;
+	left: var(--tl-scroll-origin);
+	top: var(--tl-scroll-origin);
+}
+
+.tl-camera-scroll[data-native-pan]:dir(rtl) > .tl-shapes {
+	direction: rtl;
+}
+
 .tl-shapes {
 	position: relative;
 	z-index: var(--tl-layer-canvas-shapes);

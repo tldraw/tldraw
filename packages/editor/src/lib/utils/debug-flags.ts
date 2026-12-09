@@ -5,10 +5,14 @@ import { deleteFromSessionStorage, getFromSessionStorage, setInSessionStorage } 
 //
 // Define your debug values and feature flags here. Use `createDebugValue` to
 // create an arbitrary value with defaults for production, staging, and
-// development. Use `createFeatureFlag` to create a boolean flag which will be
-// `true` by default in development and staging, and `false` in production.
+// development. Add experimental boolean flags to featureFlags to expose them in the debug menu.
 /** @internal */
-export const featureFlags: Record<string, DebugFlag<boolean>> = {}
+export const featureFlags: Record<string, DebugFlag<boolean>> = {
+	nativeScrollPan: createDebugValue('nativeScrollPan', {
+		defaults: { all: false, development: true, staging: true },
+		shouldStoreForSession: false,
+	}),
+}
 
 /** @internal */
 export const pointerCaptureTrackingObject = createDebugValue(

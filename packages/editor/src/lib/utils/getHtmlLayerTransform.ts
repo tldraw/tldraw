@@ -4,8 +4,8 @@ import { toDomPrecision } from '../primitives/utils'
 
 /**
  * The CSS `transform` that puts a 1px-sized html layer into page space under the current camera.
- * Shared by every camera-tracked DOM layer (the canvas's shape layer, the collaborator cursor
- * layer) so they line up exactly and can't drift apart.
+ * The shapes and collaborator layers share this transform. Native panning temporarily
+ * applies the camera delta with scroll offsets, which can round to device pixels.
  *
  * The offset compensates for the layer's 1px width/height when zoomed, so it registers precisely
  * with the other layers.

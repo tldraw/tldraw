@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import {
 	Editor,
 	TLComponents,
@@ -5,7 +6,9 @@ import {
 	Tldraw,
 	TldrawUiButton,
 	createShapeId,
+	featureFlags,
 	useEditor,
+	useValue,
 } from 'tldraw'
 import 'tldraw/tldraw.css'
 
@@ -97,28 +100,100 @@ function generateShapes(editor: Editor, count: number) {
 
 function Controls() {
 	const editor = useEditor()
+	const nativePan = useValue(featureFlags.nativeScrollPan)
+	const [running, setRunning] = useState(false)
+	const [result, setResult] = useState('')
+
+	useEffect(() => {
+		const initial = featureFlags.nativeScrollPan.get()
+		return () => {
+			featureFlags.nativeScrollPan.set(initial)
+		}
+	}, [])
+
+	const runPanTest = () => {
+		const { x, y, z } = editor.getCamera()
+		setRunning(true)
+		setResult('')
+		let frame = 0
+		let start = 0
+		const step = (now: number) => {
+			if (frame === 0) start = now
+			if (frame === 120) {
+				setResult(`${nativePan ? 'On' : 'Off'} · ${Math.round((frame * 1000) / (now - start))} fps`)
+				setRunning(false)
+				return
+			}
+			frame++
+			const distance = Math.min(frame, 120 - frame) * 5
+			editor.setCamera({ x: x - distance / z, y, z })
+			editor.timers.requestAnimationFrame(step)
+		}
+		editor.timers.requestAnimationFrame(step)
+	}
 
 	const handleGenerate = (count: number) => {
-		generateShapes(editor, count)
-		editor.zoomToFit({ animation: { duration: 300 } })
+		if (count <= 0) return
+		setResult('')
+		// Match repeated clicks on Add 1000 so the dense case has overlapping shapes.
+		editor.run(() => {
+			for (let remaining = count; remaining > 0; remaining -= 1000) {
+				generateShapes(editor, Math.min(remaining, 1000))
+			}
+		})
+		editor.zoomToFit({ animation: { duration: 0 } })
 	}
 
 	const handleClear = () => {
+		setResult('')
 		editor.deleteShapes([...editor.getCurrentPageShapeIds()])
 	}
 
 	return (
-		<div style={{ display: 'flex', gap: 4, padding: 8, flexWrap: 'wrap' }}>
-			<TldrawUiButton type="normal" onClick={() => handleGenerate(200)}>
+		<div
+			style={{
+				display: 'flex',
+				gap: 4,
+				padding: 4,
+				margin: 8,
+				flexWrap: 'wrap',
+				background: 'var(--tl-color-panel)',
+				borderRadius: 'var(--tl-radius-3)',
+				boxShadow: 'var(--tl-shadow-2)',
+				alignItems: 'center',
+				justifyContent: 'center',
+			}}
+		>
+			<TldrawUiButton type="normal" disabled={running} onClick={() => handleGenerate(200)}>
 				Add 200 shapes
 			</TldrawUiButton>
-			<TldrawUiButton type="normal" onClick={() => handleGenerate(500)}>
+			<TldrawUiButton type="normal" disabled={running} onClick={() => handleGenerate(500)}>
 				Add 500 shapes
 			</TldrawUiButton>
-			<TldrawUiButton type="normal" onClick={() => handleGenerate(1000)}>
+			<TldrawUiButton type="normal" disabled={running} onClick={() => handleGenerate(1000)}>
 				Add 1000 shapes
 			</TldrawUiButton>
-			<TldrawUiButton type="normal" onClick={handleClear}>
+			<TldrawUiButton
+				type="normal"
+				disabled={running}
+				onClick={() => handleGenerate(4000 - editor.getCurrentPageShapeIds().size)}
+			>
+				Fill to 4,000
+			</TldrawUiButton>
+			<TldrawUiButton
+				type="normal"
+				disabled={running}
+				aria-pressed={nativePan}
+				isActive={nativePan}
+				onClick={() => featureFlags.nativeScrollPan.set(!nativePan)}
+			>
+				Native pan {nativePan ? 'on' : 'off'}
+			</TldrawUiButton>
+			<TldrawUiButton type="primary" disabled={running} onClick={runPanTest}>
+				{running ? 'Panning…' : 'Run pan test'}
+			</TldrawUiButton>
+			<output style={{ fontVariantNumeric: 'tabular-nums' }}>{result}</output>
+			<TldrawUiButton type="normal" disabled={running} onClick={handleClear}>
 				Clear all
 			</TldrawUiButton>
 		</div>

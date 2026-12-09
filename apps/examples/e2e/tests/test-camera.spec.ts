@@ -82,6 +82,76 @@ const scrollZoom = async ({
 test.describe('camera', () => {
 	test.beforeEach(setupOrReset)
 
+	test('native panning tracks the camera across scroll limits and settles at subpixel precision', async ({
+		page,
+	}) => {
+		const result = await page.evaluate(() => {
+			const flags = window as typeof window & { tldrawNativeScrollPan: boolean }
+			const initial = flags.tldrawNativeScrollPan
+			const layer = document.querySelector<HTMLElement>('.tl-shapes')!
+			const frame = layer.parentElement!
+			const position = () => {
+				const { x, y } = layer.getBoundingClientRect()
+				return { x, y }
+			}
+			try {
+				flags.tldrawNativeScrollPan = true
+				const transform = layer.style.transform
+				const start = position()
+				editor.setCamera({ x: -125, y: 75, z: 1 })
+				const pan = position()
+				const scrolled = layer.style.transform === transform && frame.scrollLeft > 0
+
+				editor.setCamera({ x: -9000, y: 5000, z: 1 })
+				const jump = position()
+				editor.setCamera({ x: 100, y: 100, z: 2 })
+				const zoom = position()
+				editor.setCamera({ x: 110, y: 95, z: 2 })
+				const afterZoom = position()
+
+				editor.setCamera({ x: 110.2, y: 95.3, z: 2 })
+				editor.emit('tick', editor.options.cameraMovingTimeoutMs)
+				const settled = position()
+				flags.tldrawNativeScrollPan = false
+				return {
+					scrolled,
+					pan: [pan.x - start.x, pan.y - start.y],
+					jump: [jump.x - start.x, jump.y - start.y],
+					afterZoom: [afterZoom.x - zoom.x, afterZoom.y - zoom.y],
+					settled,
+					withoutScroll: position(),
+				}
+			} finally {
+				flags.tldrawNativeScrollPan = initial
+			}
+		})
+		expect(result.scrolled).toBe(true)
+		expect(result.pan).toEqual([-125, 75])
+		expect(result.jump).toEqual([-9000, 5000])
+		expect(result.afterZoom).toEqual([20, -10])
+		expect(result.settled.x).toBeCloseTo(result.withoutScroll.x, 3)
+		expect(result.settled.y).toBeCloseTo(result.withoutScroll.y, 3)
+	})
+
+	test('restores the scroll offset when a hidden canvas becomes visible', async ({ page }) => {
+		await page.evaluate(() => {
+			const flags = window as typeof window & { tldrawNativeScrollPan: boolean }
+			const container = editor.getContainer()
+			flags.tldrawNativeScrollPan = false
+			container.style.display = 'none'
+			flags.tldrawNativeScrollPan = true
+			container.style.removeProperty('display')
+		})
+		await expect
+			.poll(() =>
+				page.locator('.tl-shapes').evaluate((el) => {
+					const { x, y } = el.getBoundingClientRect()
+					return Math.max(Math.abs(x), Math.abs(y))
+				})
+			)
+			.toBeLessThan(1)
+	})
+
 	test('panning', async ({ isMobile, page }) => {
 		test.skip(!isMobile)
 		client = await page.context().newCDPSession(page)
