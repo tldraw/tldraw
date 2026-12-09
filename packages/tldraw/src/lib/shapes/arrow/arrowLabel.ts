@@ -12,9 +12,10 @@ import {
 	TLShape,
 	TLTheme,
 	Vec,
-	VecLike,
+	WeakCache,
 	clamp,
 	createComputedCache,
+	debugFlags,
 	exhaustiveSwitchError,
 	getChangedKeys,
 	maxBy,
@@ -34,8 +35,13 @@ function getArrowDisplayValues(editor: Editor, shape: TLArrowShape): ArrowShapeU
 	return getDisplayValues(editor.getShapeUtil('arrow') as any, shape)
 }
 
+const bodyCache = new WeakCache<TLArrowInfo, Edge2d | Arc2d | Polyline2d>()
+
 export function getArrowBodyGeometry(editor: Editor, shape: TLArrowShape) {
-	const info = getArrowInfo(editor, shape)!
+	return bodyCache.get(getArrowInfo(editor, shape)!, createArrowBodyGeometry)
+}
+
+function createArrowBodyGeometry(info: TLArrowInfo) {
 	switch (info.type) {
 		case 'straight':
 			return new Edge2d({
@@ -161,9 +167,6 @@ function getArrowLabelRange(
 	info: TLArrowInfo,
 	bodyGeom: Geometry2d
 ) {
-	const dbgPoints: VecLike[] = []
-	const dbg: Geometry2d[] = [new Group2d({ children: [bodyGeom], debugColor: 'lime' })]
-
 	const labelSize = getArrowLabelSize(editor, shape)
 	const labelToArrowPadding = getLabelToArrowPadding(shape, editor.getCurrentTheme())
 	const paddingRelative = labelToArrowPadding / bodyGeom.length
@@ -177,14 +180,12 @@ function getArrowLabelRange(
 		// for elbow arrows, because they have multiple segments but are always axis-aligned, we can use
 		// an expanded box. This helps keep the box from partially covering the first segment when it's
 		// very small.
-		dbgPoints.push(info.start.point, info.end.point)
 		startBox = Box.FromCenter(info.start.point, labelSize).expandBy(labelToArrowPadding)
 		endBox = Box.FromCenter(info.end.point, labelSize).expandBy(labelToArrowPadding)
 	} else {
 		// for other arrows, we move along the arrow by the padding amount to find the start/end points
 		const startPoint = bodyGeom.interpolateAlongEdge(paddingRelative)
 		const endPoint = bodyGeom.interpolateAlongEdge(1 - paddingRelative)
-		dbgPoints.push(startPoint, endPoint)
 		startBox = Box.FromCenter(startPoint, labelSize)
 		endBox = Box.FromCenter(endPoint, labelSize)
 	}
@@ -202,8 +203,13 @@ function getArrowLabelRange(
 		endRelative = 0.5
 	}
 
-	for (const pt of [...startIntersections, ...endIntersections, ...dbgPoints]) {
-		dbg.push(
+	if (!debugFlags.debugGeometry.get()) {
+		return { start: startRelative, end: endRelative, labelSize, debugGeom: [] }
+	}
+
+	const debugGeom: Geometry2d[] = []
+	for (const pt of [...startIntersections, ...endIntersections, startBox.center, endBox.center]) {
+		debugGeom.push(
 			new Circle2d({
 				x: pt.x - 3,
 				y: pt.y - 3,
@@ -214,35 +220,21 @@ function getArrowLabelRange(
 			})
 		)
 	}
-	dbg.push(
-		new Polygon2d({
-			points: startBox.corners,
-			debugColor: 'lime',
-			isFilled: false,
-			ignore: true,
-		}),
-		new Polygon2d({
-			points: endBox.corners,
-			debugColor: 'lime',
-			isFilled: false,
-			ignore: true,
-		})
-	)
-
-	return { start: startRelative, end: endRelative, labelSize, debugGeom: dbg }
-}
-
-export function getArrowLabelPosition(
-	editor: Editor,
-	shape: TLArrowShape,
-	isEditing: boolean,
-	bodyGeom = getArrowBodyGeometry(editor, shape)
-) {
-	if (!isEditing && isEmptyRichText(shape.props.richText)) {
-		const labelCenter = bodyGeom.interpolateAlongEdge(0.5)
-		return { box: Box.FromCenter(labelCenter, new Vec(0, 0)), debugGeom: [] }
+	for (const box of [startBox, endBox]) {
+		debugGeom.push(
+			new Polygon2d({
+				points: box.corners,
+				debugColor: 'lime',
+				isFilled: false,
+				ignore: true,
+			})
+		)
 	}
 
+	return { start: startRelative, end: endRelative, labelSize, debugGeom }
+}
+
+export function getArrowLabelPosition(editor: Editor, shape: TLArrowShape, bodyGeom: Geometry2d) {
 	const info = getArrowInfo(editor, shape)!
 	const range = getArrowLabelRange(editor, shape, info, bodyGeom)
 	const position = clamp(

@@ -4,6 +4,7 @@ import {
 	TLArrowShape,
 	TLShapeId,
 	createShapeId,
+	debugFlags,
 	getIndexBetween,
 	getIndicesAbove,
 	toRichText,
@@ -137,6 +138,39 @@ it('keeps arrow geometry when editing another shape and adds a label when editin
 
 	editor.setEditingShape(null)
 	expect(geometry().children).toHaveLength(1)
+})
+
+it('reuses the body when the label moves and updates both when a bound shape moves', () => {
+	const geometry = () => editor.getShapeGeometry<Group2d>(ids.arrow1)
+	editor.updateShape({ id: ids.arrow1, type: 'arrow', props: { richText: toRichText('Label') } })
+	const [body, label] = geometry().children
+
+	editor.updateShape({ id: ids.arrow1, type: 'arrow', props: { labelPosition: 0.25 } })
+	const [sameBody, movedLabel] = geometry().children
+	expect(sameBody).toBe(body)
+	expect(movedLabel.center.x).toBeLessThan(label.center.x)
+
+	editor.updateShape({ id: ids.box2, type: 'geo', x: 600 })
+	const [newBody, newLabel] = geometry().children
+	expect(newBody).not.toBe(body)
+	expect(newLabel.center.x).toBeGreaterThan(movedLabel.center.x)
+})
+
+it('shows and hides arrow label guides when geometry debugging changes', () => {
+	const guides = () => editor.getShapeGeometry<Group2d>(ids.arrow1).ignoredChildren
+	const previous = debugFlags.debugGeometry.get()
+	try {
+		debugFlags.debugGeometry.set(false)
+		editor.setEditingShape(ids.arrow1)
+		expect(guides()).toHaveLength(0)
+		debugFlags.debugGeometry.set(true)
+		expect(guides().length).toBeGreaterThan(0)
+		expect(editor.getShapeGeometry<Group2d>(ids.arrow1).children).toHaveLength(2)
+		debugFlags.debugGeometry.set(false)
+		expect(guides()).toHaveLength(0)
+	} finally {
+		debugFlags.debugGeometry.set(previous)
+	}
 })
 
 describe('When editing an arrow label', () => {

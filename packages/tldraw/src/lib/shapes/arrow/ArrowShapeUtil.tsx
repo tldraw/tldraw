@@ -41,7 +41,6 @@ import {
 	toRichText,
 	track,
 	useEditor,
-	useIsEditing,
 	useSharedSafeId,
 	useValue,
 } from '@tldraw/editor'
@@ -100,6 +99,10 @@ const ArrowHandles = {
 	End: 'end',
 } as const
 type ArrowHandles = (typeof ArrowHandles)[keyof typeof ArrowHandles]
+
+function getLabelBounds(geometry: Group2d): Box | undefined {
+	return geometry.children[1]?.bounds
+}
 
 function getLabelIndicatorPath(bounds: Box, radius: number) {
 	const path = new Path2D()
@@ -267,7 +270,7 @@ export class ArrowShapeUtil extends ShapeUtil<TLArrowShape> {
 		const body = getArrowBodyGeometry(this.editor, shape)
 		const children: Geometry2d[] = [body]
 		if (info.isValid && (isEditing || !isEmptyRichText(shape.props.richText))) {
-			const { box, debugGeom } = getArrowLabelPosition(this.editor, shape, isEditing, body)
+			const { box, debugGeom } = getArrowLabelPosition(this.editor, shape, body)
 			children.push(
 				new Rectangle2d({
 					x: box.x,
@@ -276,9 +279,9 @@ export class ArrowShapeUtil extends ShapeUtil<TLArrowShape> {
 					height: box.h,
 					isFilled: true,
 					isLabel: true,
-				})
+				}),
+				...debugGeom
 			)
-			if (debugFlags.debugGeometry.get()) children.push(...debugGeom)
 		}
 
 		return new Group2d({ children })
@@ -689,16 +692,10 @@ export class ArrowShapeUtil extends ShapeUtil<TLArrowShape> {
 			[editor, shape.id]
 		)
 
-		const isEditing = useValue('is editing', () => editor.getEditingShapeId() === shape.id, [
-			editor,
-			shape.id,
-		])
-
 		const info = getArrowInfo(editor, shape)
 		if (!info?.isValid) return null
 
-		const labelPosition = getArrowLabelPosition(editor, shape, isEditing)
-		const showArrowLabel = isEditing || !isEmptyRichText(shape.props.richText)
+		const labelBounds = getLabelBounds(editor.getShapeGeometry<Group2d>(shape))
 
 		return (
 			<>
@@ -708,7 +705,7 @@ export class ArrowShapeUtil extends ShapeUtil<TLArrowShape> {
 						<ElbowArrowDebug arrow={shape} />
 					)}
 				</SVGContainer>
-				{showArrowLabel && (
+				{labelBounds && (
 					<RichTextLabel
 						shapeId={shape.id}
 						type="arrow"
@@ -721,12 +718,12 @@ export class ArrowShapeUtil extends ShapeUtil<TLArrowShape> {
 						labelColor={dv.labelColor}
 						richText={shape.props.richText}
 						textWidth={
-							(labelPosition.box.w - dv.labelPadding * 2 * shape.props.scale) / shape.props.scale
+							(labelBounds.w - dv.labelPadding * 2 * shape.props.scale) / shape.props.scale
 						}
 						isSelected={isSelected}
 						padding={0}
 						style={{
-							transform: `translate(${labelPosition.box.center.x}px, ${labelPosition.box.center.y}px)${shape.props.scale !== 1 ? ` scale(${shape.props.scale})` : ''}`,
+							transform: `translate(${labelBounds.center.x}px, ${labelBounds.center.y}px)${shape.props.scale !== 1 ? ` scale(${shape.props.scale})` : ''}`,
 						}}
 					/>
 				)}
@@ -744,9 +741,9 @@ export class ArrowShapeUtil extends ShapeUtil<TLArrowShape> {
 		const dv = getDisplayValues(this, shape)
 		const geometry = this.editor.getShapeGeometry<Group2d>(shape)
 		const isEditing = isArrowEditing.get(this.editor, shape.id)
-		const label = isEditing || !isEmptyRichText(shape.props.richText) ? geometry.children[1] : null
+		const labelBounds = getLabelBounds(geometry)
 		const labelPath =
-			label && getLabelIndicatorPath(label.getBounds(), dv.labelBorderRadius * shape.props.scale)
+			labelBounds && getLabelIndicatorPath(labelBounds, dv.labelBorderRadius * shape.props.scale)
 		if (isEditing && labelPath) return labelPath
 
 		const strokeWidth = dv.strokeWidth * shape.props.scale
@@ -813,12 +810,17 @@ export class ArrowShapeUtil extends ShapeUtil<TLArrowShape> {
 		const dv = getDisplayValues(this, shape, ctx.colorMode)
 		const scaleFactor = 1 / shape.props.scale
 
-		const showArrowLabel = !isEmptyRichText(shape.props.richText)
+		// Zero-length arrows have no label geometry, but their text still exports.
+		const geometry = this.editor.getShapeGeometry<Group2d>(shape)
+		const labelBounds =
+			!isEmptyRichText(shape.props.richText) &&
+			(getLabelBounds(geometry) ??
+				getArrowLabelPosition(this.editor, shape, geometry.children[0]).box)
 
 		return (
 			<g transform={`scale(${scaleFactor})`}>
 				<ArrowSvg shape={shape} displayValues={dv} />
-				{showArrowLabel && (
+				{labelBounds && (
 					<RichTextSVG
 						fontSize={dv.labelFontSize * shape.props.scale}
 						fontFamily={dv.labelFontFamily}
@@ -828,9 +830,7 @@ export class ArrowShapeUtil extends ShapeUtil<TLArrowShape> {
 						verticalAlign="middle"
 						labelColor={dv.labelColor}
 						richText={shape.props.richText}
-						bounds={getArrowLabelPosition(this.editor, shape, false)
-							.box.clone()
-							.expandBy(-dv.labelPadding * shape.props.scale)}
+						bounds={labelBounds.clone().expandBy(-dv.labelPadding * shape.props.scale)}
 						padding={0}
 					/>
 				)}
@@ -874,18 +874,15 @@ const ArrowSvg = track(function ArrowSvg({
 	const info = getArrowInfo(editor, shape)
 	const isForceSolid = useEfficientZoomThreshold(0.25 / shape.props.scale)
 	const clipPathId = useSharedSafeId(shape.id + '_clip')
-	const isEditing = useIsEditing(shape.id)
-	const geometry = editor.getShapeGeometry(shape)
+	const geometry = editor.getShapeGeometry<Group2d>(shape)
 	if (!geometry) return null
 	const bounds = Box.ZeroFix(geometry.bounds)
-	const isEmpty = isEmptyRichText(shape.props.richText)
 
 	if (!info?.isValid) return null
 
 	const strokeWidth = dv.strokeWidth * shape.props.scale
 	const arrowheads = getArrowheadPaths(info, strokeWidth)
 	const clipped = arrowheads.filter((head) => head.clip)
-	const labelPosition = getArrowLabelPosition(editor, shape, isEditing)
 
 	return (
 		<>
@@ -893,9 +890,8 @@ const ArrowSvg = track(function ArrowSvg({
 				<clipPath id={clipPathId}>
 					<ArrowClipPath
 						radius={(dv.labelBorderRadius ?? 3.5) * shape.props.scale}
-						hasText={isEditing || !isEmpty}
 						bounds={bounds}
-						labelBounds={labelPosition.box}
+						labelBounds={getLabelBounds(geometry)}
 						arrowheads={clipped.map((head) => head.d).join('')}
 					/>
 				</clipPath>
@@ -952,15 +948,13 @@ const ArrowSvg = track(function ArrowSvg({
 
 function ArrowClipPath({
 	radius,
-	hasText,
 	bounds,
 	labelBounds,
 	arrowheads,
 }: {
 	radius: number
-	hasText: boolean
 	bounds: Box
-	labelBounds: Box
+	labelBounds: Box | undefined
 	arrowheads: string
 }) {
 	const path = useMemo(() => {
@@ -977,7 +971,7 @@ function ArrowClipPath({
 			.lineTo(bounds.left - 100, bounds.bottom + 100)
 			.close()
 
-		if (hasText) {
+		if (labelBounds) {
 			// We create this one in the counter-clockwise direction, which cuts out the label box
 			path
 				.moveTo(labelBounds.left, labelBounds.top + radius)
@@ -993,18 +987,7 @@ function ArrowClipPath({
 		}
 
 		return path.toD()
-	}, [
-		radius,
-		hasText,
-		bounds.bottom,
-		bounds.left,
-		bounds.right,
-		bounds.top,
-		labelBounds.bottom,
-		labelBounds.left,
-		labelBounds.right,
-		labelBounds.top,
-	])
+	}, [radius, bounds.bottom, bounds.left, bounds.right, bounds.top, labelBounds])
 
 	return <path d={path + arrowheads} />
 }
