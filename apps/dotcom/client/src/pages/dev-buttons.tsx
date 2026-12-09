@@ -21,6 +21,7 @@ import { AdminButton } from './admin/AdminButton'
 import { AdminScope } from './dev-components-kit'
 import { DevComponentsNav } from './dev-components-nav'
 import { IsolationProviders, MinimalEditorHarness } from './dev-editor-harness'
+import authStyles from '../tla/components/dialogs/auth.module.css'
 import dialogStyles from '../tla/components/dialogs/dialogs.module.css'
 import inviteStyles from '../tla/components/dialogs/TlaInviteDialog.module.css'
 import menuStyles from '../tla/components/tla-menu/menu.module.css'
@@ -253,6 +254,18 @@ export function Component() {
 							<TlaCtaButton canvas>
 								<span>Share</span>
 							</TlaCtaButton>
+						</Specimen>
+						<Specimen
+							label="in the legal dialog"
+							code={`<div className={styles.legalContainer}><TlaCtaButton>`}
+							meta="black: .legalContainer swaps --tl-color-primary to text-0 (#11426) · the sign-in dialog swaps only selected and focus, so its CTA stays blue"
+							source="auth.module.css:11 · TlaLegalAcceptance.tsx:64"
+						>
+							<div className={authStyles.legalContainer}>
+								<TlaCtaButton className={authStyles.authCtaButton}>
+									<span>Accept and continue</span>
+								</TlaCtaButton>
+							</div>
 						</Specimen>
 						<Specimen
 							label="secondary"
