@@ -131,9 +131,12 @@ const getValidHttpURLList = (url: string) => {
 	return uniq(urls)
 }
 
-/** @public */
 const isSvgText = (text: string) => {
-	return /^<svg/.test(text)
+	if (/^<svg[\s/>]/.test(text)) return true
+	if (!/^(?:<\?xml\s|<!--|<!DOCTYPE\s)/.test(text)) return false
+
+	// Exporters can put comments and a doctype between the XML declaration and the root.
+	return new DOMParser().parseFromString(text, 'image/svg+xml').documentElement.tagName === 'svg'
 }
 
 /**
@@ -162,6 +165,7 @@ const handleText = (
 	sources?: TLExternalContentSource[],
 	clipboardPasteSource: 'native-event' | 'clipboard-read' = 'native-event'
 ) => {
+	const trimmed = data.trimStart()
 	const validUrlList = getValidHttpURLList(data)
 	if (validUrlList) {
 		if (validUrlList.length === 1) {
@@ -179,13 +183,13 @@ const handleText = (
 		}
 	} else if (isValidHttpURL(data)) {
 		pasteUrl(editor, data, point, sources, clipboardPasteSource)
-	} else if (isSvgText(data)) {
+	} else if (isSvgText(trimmed)) {
 		editor.markHistoryStoppingPoint('paste')
 		putPastedExternalContent(
 			editor,
 			{
 				type: 'svg-text',
-				text: data,
+				text: trimmed,
 				point,
 				sources,
 			},
