@@ -901,6 +901,8 @@ test.each([
 	'https://youtu.be/one/two',
 	'https://www.youtube.com/embed/one/two',
 	'https://scratch.mit.edu/projects/invalid',
+	'javascript://scratch.mit.edu/projects/embed/123',
+	'https://google.com/maps/@1,2,0m',
 	'https://vimeo.com/123oops',
 	'https://player.vimeo.com/video/123oops',
 ])('rejects unsupported embed URL %s', (url) => {
@@ -916,8 +918,10 @@ test.each(['f', 'p', 'r', 'ro', 's', 'v'])(
 	}
 )
 
-test('recognizes an existing Scratch embed before treating its path as a project ID', () => {
-	const embedUrl = 'https://scratch.mit.edu/projects/embed/97246945'
+test.each([
+	'https://scratch.mit.edu/projects/embed/97246945',
+	'https://scratch.mit.edu/projects/97246945/embed',
+])('recovers the original project from %s', (embedUrl) => {
 	expect(getEmbedInfo(DEFAULT_EMBED_DEFINITIONS, embedUrl)).toMatchObject({
 		url: 'https://scratch.mit.edu/projects/97246945',
 		embedUrl,
@@ -936,4 +940,24 @@ test('matches regional Maps URLs with negative coordinates and fractional zoom',
 	expect(matchUrl(DEFAULT_EMBED_DEFINITIONS, url, TEST_EMBED_CONFIG)?.embedUrl).toBe(
 		`https://google.com.au/maps/embed/v1/view?key=${GOOGLE_MAPS_API_KEY}&center=-33.86,151.21&zoom=12.5&maptype=roadmap`
 	)
+})
+
+test.each(['editor', 'fullscreen'])('preserves Scratch %s links', (view) => {
+	const url = `https://scratch.mit.edu/projects/97246945/${view}/`
+	expect(matchUrl(DEFAULT_EMBED_DEFINITIONS, url)?.embedUrl).toBe(
+		'https://scratch.mit.edu/projects/embed/97246945'
+	)
+})
+
+test('preserves the privacy hash of unlisted Vimeo videos in both directions', () => {
+	const url = 'https://vimeo.com/59749737/913062c8ff'
+	const embedUrl = 'https://player.vimeo.com/video/59749737?h=913062c8ff&title=0&byline=0'
+	expect(matchUrl(DEFAULT_EMBED_DEFINITIONS, url)?.embedUrl).toBe(embedUrl)
+	expect(matchEmbedUrl(DEFAULT_EMBED_DEFINITIONS, embedUrl)?.url).toBe(url)
+})
+
+test('continues to ignore a leading www when matching custom subdomain wildcards', () => {
+	const definitions = [{ ...DEFAULT_EMBED_DEFINITIONS[0], hostnames: ['*.example.org'] }]
+	expect(getEmbedInfo(definitions, 'https://www.example.org/r/room')).toBeUndefined()
+	expect(getEmbedInfo(definitions, 'https://app.example.org/r/room')).toBeDefined()
 })

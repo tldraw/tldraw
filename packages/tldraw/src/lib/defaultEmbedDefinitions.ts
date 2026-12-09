@@ -233,11 +233,17 @@ export const DEFAULT_EMBED_DEFINITIONS = [
 		doesResize: false,
 		embedOnPaste: true,
 		toEmbedUrl: (url) => {
-			const match = safeParseUrl(url)?.pathname.match(/^\/projects\/(\d+)\/?$/)
+			const parsed = safeParseUrl(url)
+			if (!parsed || (parsed.protocol !== 'https:' && parsed.protocol !== 'http:')) return
+			const match = parsed.pathname.match(/^\/projects\/(\d+)(?:\/(?:editor|fullscreen))?\/?$/)
 			if (match) return `https://scratch.mit.edu/projects/embed/${match[1]}`
 		},
 		fromEmbedUrl: (url) => {
-			const match = safeParseUrl(url)?.pathname.match(/^\/projects\/embed\/(\d+)\/?$/)
+			const parsed = safeParseUrl(url)
+			if (parsed?.protocol !== 'https:') return
+			const match =
+				parsed.pathname.match(/^\/projects\/embed\/(\d+)\/?$/) ??
+				parsed.pathname.match(/^\/projects\/(\d+)\/embed\/?$/)
 			if (match) return `https://scratch.mit.edu/projects/${match[1]}`
 		},
 	},
@@ -511,24 +517,21 @@ export const DEFAULT_EMBED_DEFINITIONS = [
 		sizeToContentAspectRatio: true,
 		toEmbedUrl: (url) => {
 			const urlObj = safeParseUrl(url)
-			if (urlObj && urlObj.hostname === 'vimeo.com') {
-				if (urlObj.pathname.match(/^\/\d+\/?$/)) {
-					return (
-						'https://player.vimeo.com/video/' + urlObj.pathname.split('/')[1] + '?title=0&byline=0'
-					)
-				}
-			}
-			return
+			if (urlObj?.hostname !== 'vimeo.com') return
+			const match = urlObj.pathname.match(/^\/(\d+)(?:\/([a-f0-9]+))?\/?$/i)
+			if (!match) return
+			// Unlisted videos require the privacy hash before any player options.
+			const hash = match[2] ? `h=${match[2]}&` : ''
+			return `https://player.vimeo.com/video/${match[1]}?${hash}title=0&byline=0`
 		},
 		fromEmbedUrl: (url) => {
 			const urlObj = safeParseUrl(url)
-			if (urlObj && urlObj.hostname === 'player.vimeo.com') {
-				const matches = urlObj.pathname.match(/^\/video\/(\d+)\/?$/)
-				if (matches) {
-					return 'https://vimeo.com/' + matches[1]
-				}
-			}
-			return
+			if (urlObj?.hostname !== 'player.vimeo.com') return
+			const match = urlObj.pathname.match(/^\/video\/(\d+)\/?$/)
+			if (!match) return
+			const hash = urlObj.searchParams.get('h')
+			if (hash && !/^[a-f0-9]+$/i.test(hash)) return
+			return `https://vimeo.com/${match[1]}${hash ? '/' + hash : ''}`
 		},
 	},
 	{
