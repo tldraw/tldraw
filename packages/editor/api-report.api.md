@@ -3411,7 +3411,7 @@ export interface SvgExportContext {
 // @public
 export function SvgExportContextProvider({ context, editor, children, }: SvgExportContextProviderProps): JSX.Element;
 
-// @public
+// @public (undocumented)
 export interface SvgExportContextProviderProps {
     children: ReactNode;
     context: SvgExportContext;

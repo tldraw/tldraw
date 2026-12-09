@@ -61,11 +61,7 @@ export interface SvgExportContext {
 	readonly pixelRatio: number | null
 }
 
-/**
- * Props for {@link SvgExportContextProvider}.
- *
- * @public
- */
+/** @public */
 export interface SvgExportContextProviderProps {
 	/** The export's context, returned by {@link useSvgExportContext} inside the provider. */
 	context: SvgExportContext
