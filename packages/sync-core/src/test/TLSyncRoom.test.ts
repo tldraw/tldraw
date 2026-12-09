@@ -2079,6 +2079,58 @@ describe('24. Push handling (RP)', () => {
 			expect(parentOf(storage, 'shape:f2')).toBe('shape:f1')
 		})
 
+		it('checks an unrelated branch only once during cascading refusals', () => {
+			// Reversing the chain with a self-parent at the end exposes one cycle per refusal.
+			const chain = Array.from({ length: 256 }, (_, i) =>
+				frame(String(i), i ? createShapeId(String(i - 1)) : pageRecord.id)
+			)
+			const target = frame('target')
+			const sibling = frame('sibling')
+			const { room, storage } = makeRoom({
+				snapshot: makeSnapshot([...records, ...chain, target, sibling]),
+			})
+			connectSession(room, 'a')
+			const reads = vi.spyOn(storage.documents, 'get')
+			disposables.push(() => reads.mockRestore())
+
+			room.handleMessage('a', {
+				type: 'push',
+				clientClock: 1,
+				diff: {
+					[sibling.id]: ['patch', { parentId: ['put', target.id] }],
+					...Object.fromEntries(
+						chain.map((shape, i) => [
+							shape.id,
+							['patch', { parentId: ['put', chain[i + 1]?.id ?? shape.id] }],
+						])
+					),
+				},
+			} as TLPushRequest<TLRecord>)
+
+			expect(reads.mock.calls.filter(([id]) => id === target.id)).toHaveLength(1)
+			expect(parentOf(storage, sibling.id)).toBe(target.id)
+			expect(chain.map(({ id }) => parentOf(storage, id))).toEqual(chain.map((s) => s.parentId))
+		})
+
+		it('stops when a refused move restores a cycle already in storage', () => {
+			const a = frame('a', createShapeId('b'))
+			const b = frame('b', a.id)
+			const { room, storage } = makeRoom({ snapshot: makeSnapshot([...records, a, b]) })
+			connectSession(room, 'a')
+
+			room.handleMessage('a', {
+				type: 'push',
+				clientClock: 1,
+				diff: {
+					[a.id]: ['patch', { parentId: ['put', a.id] }],
+					'shape:c': ['put', frame('c')],
+				},
+			} as TLPushRequest<TLRecord>)
+
+			expect(parentOf(storage, a.id)).toBe(b.id)
+			expect(parentOf(storage, 'shape:c')).toBe(pageRecord.id)
+		})
+
 		it('refuses a shape that is its own parent', () => {
 			const { room, storage } = makeRoom()
 			connectSession(room, 'a')
