@@ -49,6 +49,7 @@ export const debugFlags = {
 	editOnType: createDebugValue('editOnType', { defaults: { all: false } }),
 	a11y: createDebugValue('a11y', { defaults: { all: false } }),
 	debugElbowArrows: createDebugValue('debugElbowArrows', { defaults: { all: false } }),
+	warnOnFanOut: createDebugValue('warnOnFanOut', { defaults: { all: false } }),
 } as const
 
 // --- 2. USE ---

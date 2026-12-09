@@ -216,6 +216,7 @@ import {
 	TLUpdatePointerOptions,
 } from './types/misc-types'
 import { TLAdjacentDirection, TLResizeHandle } from './types/selection-types'
+import { warnOnFanOut } from './warnOnFanOut'
 
 /** @public */
 export type TLResizeShapeOptions = Partial<{
@@ -417,6 +418,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 		this.disposables.add(() => this._spatialIndex.dispose())
 
 		this.disposables.add(this.timers.dispose)
+		this.disposables.add(warnOnFanOut(this))
 
 		// Merge camera options: options.cameraOptions takes precedence over deprecated cameraOptions prop
 		this._cameraOptions.set({
