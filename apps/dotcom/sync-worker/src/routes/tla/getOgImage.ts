@@ -12,7 +12,7 @@ import {
 	resolveThumbnailBoard,
 	writeScreenshotTelemetry,
 } from './thumbnailRender'
-import { cacheStatusOf, etagMatches, reportThumbnailError } from './thumbnailShared'
+import { cacheStatusOf, etagMatches, reportSwallowedError } from './thumbnailShared'
 
 // Almost a pure read. Two questions and nothing else: is this board publicly viewable (published, or
 // shared via link), and does a thumbnail for it exist? Both yes, serve it. Anything else, redirect to
@@ -42,7 +42,7 @@ export async function getOgImage(
 		// Resolution reads Postgres and R2, so a throw here is infrastructure failing, not a board
 		// that isn't public — but both produce the same default-image redirect. Report it, or an
 		// outage is indistinguishable from a quiet day of unpublished boards.
-		reportThumbnailError(error, {
+		reportSwallowedError(error, {
 			ctx,
 			env,
 			request,
@@ -158,7 +158,7 @@ async function repairMissingPublishedImage(
 	if (board.kind !== 'published') return
 	if (await isOgImageRepairOnCooldown(env, board)) return
 	const enqueued = enqueueOgImageRender(env, board, { reason: 'crawler' }).catch((error) => {
-		reportThumbnailError(error, {
+		reportSwallowedError(error, {
 			ctx,
 			env,
 			surface: 'og_route',

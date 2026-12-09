@@ -8,7 +8,7 @@ import { IRequest } from 'itty-router'
 import { Environment } from '../../types'
 import { writeDataPoint } from '../../utils/analytics'
 import { verifyThumbnailRenderToken } from '../../utils/renderTokens'
-import { RenderPageError, reportThumbnailError } from './thumbnailShared'
+import { RenderPageError, reportSwallowedError } from './thumbnailShared'
 
 // The render page's beacons: phase timings on success, its own error on failure. A signed token
 // proves the POST comes from a render we asked for. Telemetry only — nothing downstream waits on
@@ -61,7 +61,7 @@ export async function putThumbnailRenderResult(
 		writeDataPoint(undefined, env.MEASURE, env, 'render_page_error', {
 			blobs: [`surface:${surface}`, `mode:${mode}`, `phase:${phase}`],
 		})
-		reportThumbnailError(
+		reportSwallowedError(
 			new RenderPageError({ detail: message.slice(0, THUMBNAIL_RENDER_ERROR_MAX_LENGTH), phase }),
 			{
 				ctx,

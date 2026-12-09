@@ -220,7 +220,7 @@ describe('getThumbnailSnapshot', () => {
 	// capture surfaces it as a generic render failure), so the report is the only thing that says
 	// what actually broke.
 	it('reports the underlying cause behind the 404', async () => {
-		// No ctx is passed, so reportThumbnailError logs instead of reaching Sentry.
+		// No ctx is passed, so reportSwallowedError logs instead of reaching Sentry.
 		const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
 
 		const cause = new Error('connection terminated')
