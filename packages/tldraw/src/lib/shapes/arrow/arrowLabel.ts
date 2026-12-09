@@ -207,9 +207,9 @@ function getArrowLabelRange(
 		return { start: startRelative, end: endRelative, labelSize, debugGeom: [] }
 	}
 
-	const dbg: Geometry2d[] = [new Group2d({ children: [bodyGeom], debugColor: 'lime' })]
+	const debugGeom: Geometry2d[] = []
 	for (const pt of [...startIntersections, ...endIntersections, startBox.center, endBox.center]) {
-		dbg.push(
+		debugGeom.push(
 			new Circle2d({
 				x: pt.x - 3,
 				y: pt.y - 3,
@@ -220,50 +220,32 @@ function getArrowLabelRange(
 			})
 		)
 	}
-	dbg.push(
-		new Polygon2d({
-			points: startBox.corners,
-			debugColor: 'lime',
-			isFilled: false,
-			ignore: true,
-		}),
-		new Polygon2d({
-			points: endBox.corners,
-			debugColor: 'lime',
-			isFilled: false,
-			ignore: true,
-		})
-	)
-
-	return { start: startRelative, end: endRelative, labelSize, debugGeom: dbg }
-}
-
-export function getArrowLabelPosition(editor: Editor, shape: TLArrowShape, isEditing: boolean) {
-	if (!isEditing && isEmptyRichText(shape.props.richText)) {
-		const labelCenter = getArrowBodyGeometry(editor, shape).interpolateAlongEdge(0.5)
-		return { box: Box.FromCenter(labelCenter, new Vec(0, 0)), debugGeom: [] }
+	for (const box of [startBox, endBox]) {
+		debugGeom.push(
+			new Polygon2d({
+				points: box.corners,
+				debugColor: 'lime',
+				isFilled: false,
+				ignore: true,
+			})
+		)
 	}
 
-	return labelPositionCache.get(editor, shape.id)!
+	return { start: startRelative, end: endRelative, labelSize, debugGeom }
 }
 
-const labelPositionCache = createComputedCache(
-	'arrow label position',
-	(editor: Editor, shape: TLArrowShape) => {
-		const info = getArrowInfo(editor, shape)!
-		const bodyGeom = getArrowBodyGeometry(editor, shape)
-		const range = getArrowLabelRange(editor, shape, info, bodyGeom)
-		const position = clamp(
-			shape.props.labelPosition,
-			info.start.arrowhead !== 'none' || info.bindings.start ? range.start : 0,
-			info.end.arrowhead !== 'none' || info.bindings.end ? range.end : 1
-		)
+export function getArrowLabelPosition(editor: Editor, shape: TLArrowShape, bodyGeom: Geometry2d) {
+	const info = getArrowInfo(editor, shape)!
+	const range = getArrowLabelRange(editor, shape, info, bodyGeom)
+	const position = clamp(
+		shape.props.labelPosition,
+		info.start.arrowhead !== 'none' || info.bindings.start ? range.start : 0,
+		info.end.arrowhead !== 'none' || info.bindings.end ? range.end : 1
+	)
 
-		const labelCenter = bodyGeom.interpolateAlongEdge(position)
-		return { box: Box.FromCenter(labelCenter, range.labelSize), debugGeom: range.debugGeom }
-	},
-	{ areRecordsEqual: (a, b) => a.props === b.props }
-)
+	const labelCenter = bodyGeom.interpolateAlongEdge(position)
+	return { box: Box.FromCenter(labelCenter, range.labelSize), debugGeom: range.debugGeom }
+}
 
 export function getArrowLabelDefaultPosition(editor: Editor, shape: TLArrowShape) {
 	const info = getArrowInfo(editor, shape)!
