@@ -24,6 +24,7 @@ import {
 	TLFontFace,
 	TLRichText,
 	WeakCache,
+	toRichText,
 } from '@tldraw/editor'
 import { DefaultFontFaces } from '../../shapes/shared/defaultFonts'
 import { LiteralTypingExtension } from './literalTyping'
@@ -299,6 +300,52 @@ export function isEmptyRichText(richText: TLRichText) {
 		if (!node.content || node.content.length === 0) return true
 	}
 	return false
+}
+
+export function trimRichText(richText: TLRichText): TLRichText {
+	if (isEmptyRichText(richText)) return richText
+
+	function trimEdge(
+		node: JSONContent,
+		edge: 'start' | 'end',
+		parentType?: string
+	): JSONContent | null {
+		if (node.type === 'hardBreak') return null
+		if (node.type === 'text' && node.text !== undefined) {
+			const text = edge === 'start' ? node.text.trimStart() : node.text.trimEnd()
+			if (!text) return null
+			return text === node.text ? node : { ...node, text }
+		}
+
+		const content = node.content ?? []
+		for (let i = 0; i < content.length; i++) {
+			const index = edge === 'start' ? i : content.length - 1 - i
+			const child = content[index]
+			const trimmed = trimEdge(child, edge, node.type)
+			if (!trimmed) continue
+			if (i === 0 && trimmed === child) return node
+			return {
+				...node,
+				content:
+					edge === 'start'
+						? [trimmed, ...content.slice(index + 1)]
+						: [...content.slice(0, index), trimmed],
+			}
+		}
+
+		// A list item needs its first paragraph, even when that paragraph is empty.
+		if (
+			node.type === 'doc' ||
+			(parentType === 'doc' && (node.type === 'paragraph' || node.type === 'heading'))
+		) {
+			return null
+		}
+		return content.length ? { ...node, content: [] } : node
+	}
+
+	const start = trimEdge(richText as JSONContent, 'start')
+	const trimmed = start && trimEdge(start, 'end')
+	return trimmed ? (trimmed as TLRichText) : toRichText('')
 }
 
 /**
