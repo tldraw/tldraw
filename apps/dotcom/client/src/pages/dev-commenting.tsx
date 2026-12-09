@@ -2,22 +2,20 @@
 import {
 	Avatar,
 	Byline,
-	CommentAuthor,
 	CommentCard,
 	CommentComposer,
-	CommentListItemProps,
 	CommentPin,
 	CommentsList,
 	CommentThread,
 	CountBadge,
 	EmojiPicker,
-	ReactionSummary,
 	Reactions,
 	SendButton,
 } from '@tldraw/commenting'
 import { Helmet } from 'react-helmet-async'
 import 'tldraw/tldraw.css'
 import '../tla/styles/tla.css'
+import { ADA, GRACE, hoursAgo, LIST_ITEMS, noop, REACTIONS } from './dev-comment-fixtures'
 import { Specimen, SPECIMEN_CSS } from './dev-components-kit'
 import { DevComponentsNav } from './dev-components-nav'
 import { IsolationProviders } from './dev-editor-harness'
@@ -31,43 +29,6 @@ import { IsolationProviders } from './dev-editor-harness'
  *
  * Route: /dev/components/commenting.
  */
-
-const noop = () => {}
-
-const ADA: CommentAuthor = { name: 'Ada Lovelace', color: '#e85d75' }
-const GRACE: CommentAuthor = { name: 'Grace Hopper', color: '#4465e9' }
-const HOURS_AGO = (h: number) => new Date(Date.now() - h * 60 * 60 * 1000).toISOString()
-
-const REACTIONS: ReactionSummary[] = [
-	{
-		emoji: '👍',
-		count: 2,
-		active: true,
-		reactors: [
-			{ name: 'You', you: true },
-			{ name: 'Grace Hopper', you: false },
-		],
-	},
-	{ emoji: '🎉', count: 1, active: false, reactors: [{ name: 'Ada Lovelace', you: false }] },
-]
-
-const LIST_ITEMS: CommentListItemProps[] = [
-	{
-		id: 'a',
-		author: ADA,
-		preview: 'Can we line these two frames up?',
-		date: HOURS_AGO(2),
-		count: 3,
-		reactions: REACTIONS,
-	},
-	{
-		id: 'b',
-		author: GRACE,
-		preview: 'Moved the legend under the chart.',
-		date: HOURS_AGO(26),
-		resolved: true,
-	},
-]
 
 export function Component() {
 	return (
@@ -131,7 +92,7 @@ export function Component() {
 								meta="relative time · full date in a TldrawUiTooltip"
 								source="ui/byline.tsx"
 							>
-								<Byline author={GRACE} date={HOURS_AGO(2)} edited />
+								<Byline author={GRACE} date={hoursAgo(2)} edited />
 							</Specimen>
 							<Specimen
 								label="CommentPin"
@@ -207,7 +168,7 @@ export function Component() {
 									<CommentCard
 										author={ADA}
 										body="Can we line these two frames up?"
-										date={HOURS_AGO(2)}
+										date={hoursAgo(2)}
 										you={false}
 										footer={<Reactions reactions={REACTIONS} canReact onToggle={noop} />}
 									/>
@@ -225,13 +186,13 @@ export function Component() {
 											{
 												author: ADA,
 												body: 'Can we line these two frames up?',
-												date: HOURS_AGO(2),
+												date: hoursAgo(2),
 												you: false,
 											},
 											{
 												author: GRACE,
 												body: 'Done — snapped to the grid.',
-												date: HOURS_AGO(1),
+												date: hoursAgo(1),
 												you: true,
 											},
 										]}
