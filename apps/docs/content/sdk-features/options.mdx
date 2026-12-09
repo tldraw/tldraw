@@ -17,13 +17,11 @@ accuracy: 10
 notes: ''
 ---
 
-The tldraw editor accepts two kinds of configuration: **editor options** for core behavior (timing, limits, performance) and **component props** for UI, persistence, and content handling. Editor options are fixed after initialization; component props configure how the editor sets up.
+Pass `options` to [Tldraw](?) or [TldrawEditor](?) to configure limits, interaction timing, and rendering. Use separate component props for the UI, storage, and custom shapes.
 
 ## Editor options
 
-The `options` prop accepts a `Partial<`[TldrawOptions](?)`>` object that configures core editor behavior: limits like maximum pages and shapes, timing for interactions and animations, sizing for handles and hit testing, and feature toggles.
-
-Options are set once when the editor initializes and cannot change afterward. Pass a partial options object to override specific values; everything else uses the defaults.
+Supply just the [TldrawOptions](?) you want to change. For example, this editor allows up to three pages with 1,000 shapes each.
 
 ```tsx
 import { Tldraw, TldrawOptions } from 'tldraw'
@@ -47,7 +45,7 @@ const maxPages = editor.options.maxPages
 const animationDuration = editor.options.animationMediumMs
 ```
 
-The options object is readonly. Attempting to modify it has no effect and TypeScript will flag the error.
+Treat `editor.options` as fixed for the lifetime of the editor. Changing the `options` prop can recreate the editor. For settings with a runtime API, such as [Editor#setCameraOptions](?), use that API to update the current editor.
 
 ## Editor option categories
 
@@ -67,12 +65,12 @@ Setting `maxPages` to 1 effectively disables multi-page functionality and remove
 
 Configure how the editor interprets user input timing:
 
-| Option                  | Default | Description                                       |
-| ----------------------- | ------- | ------------------------------------------------- |
-| `doubleClickDurationMs` | 450     | Maximum interval for double-click detection       |
-| `multiClickDurationMs`  | 200     | Window for triple- and quadruple-click detection  |
-| `longPressDurationMs`   | 500     | Duration to trigger long press                    |
-| `animationMediumMs`     | 320     | Duration for camera animations (zoom, pan to fit) |
+| Option                  | Default | Description                                          |
+| ----------------------- | ------- | ---------------------------------------------------- |
+| `doubleClickDurationMs` | 450     | Maximum interval for double-click detection          |
+| `multiClickDurationMs`  | 200     | Wait for another click before a double-click settles |
+| `longPressDurationMs`   | 500     | Duration to trigger long press                       |
+| `animationMediumMs`     | 320     | Duration for camera animations (zoom, pan to fit)    |
 
 ### Drag detection
 
@@ -89,12 +87,12 @@ Values are squared to avoid computing square roots during drag detection. The la
 
 ### Handle and hit testing
 
-Configure selection handles and click target areas:
+Configure the hit areas for shapes and their handles.
 
 | Option                | Default | Description                                   |
 | --------------------- | ------- | --------------------------------------------- |
-| `handleRadius`        | 12      | Radius of selection handles                   |
-| `coarseHandleRadius`  | 20      | Handle radius for touch input                 |
+| `handleRadius`        | 12      | Hit radius for shape handles                  |
+| `coarseHandleRadius`  | 20      | Hit radius for shape handles on touchscreens  |
 | `hitTestMargin`       | 4.5     | Additional margin around shapes for hit tests |
 | `coarseHitTestMargin` | 4       | Hit test margin when using a coarse pointer   |
 
@@ -116,16 +114,16 @@ See [Edge scrolling](/sdk-features/edge-scrolling) for details on how these opti
 
 Control camera movement and viewport behavior:
 
-| Option                    | Default                  | Description                                                                       |
-| ------------------------- | ------------------------ | --------------------------------------------------------------------------------- |
-| `cameraSlideFriction`     | 0.09                     | Friction applied to camera momentum                                               |
-| `cameraMovingTimeoutMs`   | 64                       | Time before camera is considered stopped                                          |
-| `followChaseViewportSnap` | 2                        | Snap threshold when following collaborators                                       |
-| `spacebarPanning`         | true                     | Enable spacebar to activate pan mode                                              |
-| `rightClickPanning`       | true                     | Enable right-click and drag to pan the camera                                     |
-| `zoomToFitPadding`        | 128                      | Padding around content when zooming to fit bounds                                 |
-| `camera`                  | `DEFAULT_CAMERA_OPTIONS` | Initial [TLCameraOptions](?); change at runtime with [Editor#setCameraOptions](?) |
-| `deepLinks`               | undefined                | Sync camera state with the URL: `true` or a [TLDeepLinkOptions](?) object         |
+| Option                    | Default                       | Description                                                                       |
+| ------------------------- | ----------------------------- | --------------------------------------------------------------------------------- |
+| `cameraSlideFriction`     | 0.09                          | Friction applied to camera momentum                                               |
+| `cameraMovingTimeoutMs`   | 64                            | Time before camera is considered stopped                                          |
+| `followChaseViewportSnap` | 2                             | Snap threshold when following collaborators                                       |
+| `spacebarPanning`         | true                          | Enable spacebar to activate pan mode                                              |
+| `rightClickPanning`       | true                          | Enable right-click and drag to pan the camera                                     |
+| `zoomToFitPadding`        | 128                           | Padding around content when zooming to fit bounds                                 |
+| `camera`                  | `defaultTldrawOptions.camera` | Initial [TLCameraOptions](?); change at runtime with [Editor#setCameraOptions](?) |
+| `deepLinks`               | undefined                     | Sync camera state with the URL: `true` or a [TLDeepLinkOptions](?) object         |
 
 The `camera` and `deepLinks` options replace the deprecated `cameraOptions` and `deepLinks` props on the component. See [Camera](/sdk-features/camera) for the camera options.
 
@@ -179,35 +177,36 @@ gridSteps: [
 ]
 ```
 
-Each entry defines a grid step size based on zoom level. The `min` and `mid` values define the zoom range where the `step` applies. Zoomed out, the grid uses larger steps; zoomed in, finer ones.
+Each `step` sets dot spacing as a multiple of the document's grid size. Dots start to appear at zoom `min` and reach full opacity at `mid`. These settings change the visible grid. The document's `gridSize` controls snapping.
 
 ### Performance
 
 Options that affect rendering performance:
 
-| Option                       | Default  | Description                              |
-| ---------------------------- | -------- | ---------------------------------------- |
-| `debouncedZoom`              | true     | Use cached zoom while camera is moving   |
-| `debouncedZoomThreshold`     | 500      | Shape count threshold for debounced zoom |
-| `maxFontsToLoadBeforeRender` | Infinity | Fonts to load before showing canvas      |
+| Option                       | Default  | Description                                                       |
+| ---------------------------- | -------- | ----------------------------------------------------------------- |
+| `debouncedZoom`              | true     | Use cached zoom while camera is moving                            |
+| `debouncedZoomThreshold`     | 500      | Shape count threshold for debounced zoom                          |
+| `maxFontsToLoadBeforeRender` | Infinity | Show the canvas immediately if it needs more than this many fonts |
 
-When `debouncedZoom` is enabled and the page has more shapes than `debouncedZoomThreshold`, the editor returns a cached zoom level during camera movement. This reduces re-renders of complex documents.
+When `debouncedZoom` is enabled and the page has more shapes than `debouncedZoomThreshold`, [Editor#getEfficientZoomLevel](?) returns a cached zoom level while the camera moves. This reduces re-renders of complex documents. [Editor#getZoomLevel](?) always returns the current zoom.
 
 ### UI and features
 
-| Option                           | Default   | Description                                                                                             |
-| -------------------------------- | --------- | ------------------------------------------------------------------------------------------------------- |
-| `createTextOnCanvasDoubleClick`  | true      | Create text shape on empty canvas double-click                                                          |
-| `enableToolbarKeyboardShortcuts` | true      | Enable number keys (1-9, 0) for toolbar items                                                           |
-| `actionShortcutsLocation`        | 'swap'    | Where the quick actions (undo, redo, delete, duplicate) render                                          |
-| `tooltipDelayMs`                 | 700       | Delay before showing tooltips                                                                           |
-| `laserDelayMs`                   | 1200      | Duration laser pointer remains visible                                                                  |
-| `laserFadeoutMs`                 | 500       | Duration for laser pointer fadeout animation                                                            |
-| `quickZoomPreservesScreenBounds` | true      | Whether quick zoom brush keeps viewport scale                                                           |
-| `branding`                       | undefined | App name for accessibility labels                                                                       |
-| `nonce`                          | undefined | CSP nonce for inline styles                                                                             |
-| `adjacentShapeMargin`            | 10        | Gap used when placing adjacent notes, duplicating, stacking, and packing shapes                         |
-| `text`                           | `{}`      | [TLTextOptions](?): TipTap configuration and font handling (replaces the deprecated `textOptions` prop) |
+| Option                           | Default                                     | Description                                                                                             |
+| -------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `createTextOnCanvasDoubleClick`  | true                                        | Create text shape on empty canvas double-click                                                          |
+| `enableToolbarKeyboardShortcuts` | true                                        | Enable number keys (1-9, 0) for toolbar items                                                           |
+| `actionShortcutsLocation`        | 'swap'                                      | Where the quick actions (undo, redo, delete, duplicate) render                                          |
+| `tooltipDelayMs`                 | 700                                         | Delay before showing tooltips                                                                           |
+| `laserDelayMs`                   | 1200                                        | Duration laser pointer remains visible                                                                  |
+| `laserFadeoutMs`                 | 500                                         | Duration for laser pointer fadeout animation                                                            |
+| `quickZoomPreservesScreenBounds` | true                                        | Keep the quick zoom brush the same size on screen as you zoom the overview                              |
+| `trustedLinkProtocols`           | `defaultTldrawOptions.trustedLinkProtocols` | URL protocols that [openLink](?) opens without confirmation. Unsafe links stay blocked.                 |
+| `branding`                       | undefined                                   | App name for accessibility labels                                                                       |
+| `nonce`                          | undefined                                   | CSP nonce for inline styles                                                                             |
+| `adjacentShapeMargin`            | 10                                          | Gap used when placing adjacent notes, duplicating, stacking, and packing shapes                         |
+| `text`                           | `{}`                                        | [TLTextOptions](?): TipTap configuration and font handling (replaces the deprecated `textOptions` prop) |
 
 The `actionShortcutsLocation` option controls where the quick actions render:
 
@@ -231,7 +230,7 @@ These callbacks let you intercept and customize clipboard operations:
 | `onBeforePasteFromClipboard` | Called before pasted content is processed and shapes are created. Return `false` to cancel, a modified content object to transform, or `void` to pass through. Only fires for paste, not file drops. |
 | `onClipboardPasteRaw`        | Called first for keyboard and menu paste, before tldraw parses clipboard data. Return `false` to cancel default paste handling, or `void` to continue.                                               |
 
-See [Clipboard](/sdk-features/clipboard) for more details on clipboard operations.
+Pasting as plain text skips both paste hooks when the clipboard contains text. See [Clipboard](/sdk-features/clipboard) for how the editor handles other formats.
 
 ### Drop handling
 
@@ -247,15 +246,6 @@ The [defaultTldrawOptions](?) export provides all default values:
 import { defaultTldrawOptions } from 'tldraw'
 
 console.log(defaultTldrawOptions.maxPages) // 40
-```
-
-Use this to check defaults or spread into your own options:
-
-```typescript
-const options: Partial<TldrawOptions> = {
-	...defaultTldrawOptions,
-	maxPages: 10,
-}
 ```
 
 ## Tldraw component props
@@ -289,12 +279,12 @@ function CustomEditor() {
 
 These props control how the editor handles dropped or pasted files:
 
-| Prop                     | Default                         | Description                                             |
-| ------------------------ | ------------------------------- | ------------------------------------------------------- |
-| `maxImageDimension`      | 5000                            | Maximum width/height for images (larger images resized) |
-| `maxAssetSize`           | 10485760                        | Maximum file size in bytes (10 MB)                      |
-| `acceptedImageMimeTypes` | `DEFAULT_SUPPORTED_IMAGE_TYPES` | Allowed image MIME types                                |
-| `acceptedVideoMimeTypes` | `DEFAULT_SUPPORT_VIDEO_TYPES`   | Allowed video MIME types                                |
+| Prop                     | Default                         | Description                                                                          |
+| ------------------------ | ------------------------------- | ------------------------------------------------------------------------------------ |
+| `maxImageDimension`      | 5000                            | Maximum width or height recorded for static images. The original file still uploads. |
+| `maxAssetSize`           | 10485760                        | Maximum file size in bytes (10 MB)                                                   |
+| `acceptedImageMimeTypes` | `DEFAULT_SUPPORTED_IMAGE_TYPES` | Allowed image MIME types                                                             |
+| `acceptedVideoMimeTypes` | `DEFAULT_SUPPORT_VIDEO_TYPES`   | Allowed video MIME types                                                             |
 
 ```tsx
 function App() {
@@ -344,22 +334,23 @@ See [Embed shape](/sdk-features/embed-shape#Custom-embed-definitions) for the fu
 
 These props configure how the editor initializes:
 
-| Prop                 | Type                                                    | Description                                             |
-| -------------------- | ------------------------------------------------------- | ------------------------------------------------------- |
-| `autoFocus`          | `boolean`                                               | Automatically focus the editor on mount                 |
-| `initialState`       | `string`                                                | Initial tool state (`<Tldraw>` defaults to `'select'`)  |
-| `shapeUtils`         | `TLAnyShapeUtilConstructor[]`                           | Custom shape utilities                                  |
-| `bindingUtils`       | `TLAnyBindingUtilConstructor[]`                         | Custom binding utilities                                |
-| `overlayUtils`       | `TLAnyOverlayUtilConstructor[]`                         | Custom [overlay utilities](/sdk-features/overlay-utils) |
-| `tools`              | `TLStateNodeConstructor[]`                              | Custom tools                                            |
-| `onMount`            | `TLOnMountHandler`                                      | Callback when editor mounts                             |
-| `getShapeVisibility` | `(shape, editor) => 'visible' \| 'hidden' \| 'inherit'` | Conditionally hide shapes                               |
-| `user`               | `TLCurrentUser`                                         | Current user information                                |
-| `colorScheme`        | `'light' \| 'dark' \| 'system'`                         | Color scheme (defaults to `'light'`)                    |
-| `licenseKey`         | `string`                                                | License key to remove watermark                         |
-| `themes`             | `Partial<TLThemes>`                                     | Named themes for the editor                             |
-| `initialTheme`       | `TLThemeId`                                             | Initially active theme (defaults to `'default'`)        |
-| `locale`             | `string`                                                | UI locale; overrides browser and user preferences       |
+| Prop                 | Type                                                                         | Description                                                                                          |
+| -------------------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `autoFocus`          | `boolean`                                                                    | Automatically focus the editor on mount                                                              |
+| `initialState`       | `string`                                                                     | Initial tool state (`<Tldraw>` defaults to `'select'`)                                               |
+| `shapeUtils`         | `readonly TLAnyShapeUtilConstructor[]`                                       | Custom shape utilities                                                                               |
+| `bindingUtils`       | `readonly TLAnyBindingUtilConstructor[]`                                     | Custom binding utilities                                                                             |
+| `assetUtils`         | `readonly TLAnyAssetUtilConstructor[]`                                       | Custom asset utilities                                                                               |
+| `overlayUtils`       | `readonly TLAnyOverlayUtilConstructor[]`                                     | Custom [overlay utilities](/sdk-features/overlay-utils)                                              |
+| `tools`              | `readonly TLStateNodeConstructor[]`                                          | Custom tools                                                                                         |
+| `onMount`            | `TLOnMountHandler`                                                           | Callback when editor mounts                                                                          |
+| `getShapeVisibility` | `(shape, editor) => 'visible' \| 'hidden' \| 'inherit' \| null \| undefined` | Conditionally hide shapes                                                                            |
+| `user`               | `TLCurrentUser`                                                              | Current user information                                                                             |
+| `colorScheme`        | `'light' \| 'dark' \| 'system'`                                              | Color scheme (defaults to `'light'`)                                                                 |
+| `licenseKey`         | `string`                                                                     | [License key](/sdk-features/license-key) for production                                              |
+| `themes`             | `Partial<TLThemes>`                                                          | Named themes for the editor                                                                          |
+| `initialTheme`       | `TLThemeId`                                                                  | Initially active theme (defaults to `'default'`)                                                     |
+| `locale`             | `string`                                                                     | Loading UI locale. Set the editor language in [user preferences](/sdk-features/internationalization) |
 
 The `cameraOptions`, `deepLinks`, `textOptions`, and `embeds` props are deprecated. Use `options.camera`, `options.deepLinks`, `options.text`, and `EmbedShapeUtil.configure` instead.
 
@@ -382,20 +373,22 @@ The `getShapeVisibility` callback lets you conditionally hide shapes based on th
 
 When not providing your own store, these props configure automatic store creation:
 
-| Prop             | Type                  | Description                                           |
-| ---------------- | --------------------- | ----------------------------------------------------- |
-| `persistenceKey` | `string`              | Key for IndexedDB persistence (enables local storage) |
-| `sessionId`      | `string`              | Session identifier for persistence                    |
-| `snapshot`       | `TLEditorSnapshot`    | Initial document state                                |
-| `migrations`     | `MigrationSequence[]` | Additional migrations for custom schemas              |
+| Prop             | Type                                    | Description                                                       |
+| ---------------- | --------------------------------------- | ----------------------------------------------------------------- |
+| `persistenceKey` | `string`                                | Key for IndexedDB persistence (enables local storage)             |
+| `sessionId`      | `string`                                | Session identifier for persistence                                |
+| `snapshot`       | `TLEditorSnapshot` or `TLStoreSnapshot` | Initial document state, plus session state for `TLEditorSnapshot` |
+| `migrations`     | `readonly MigrationSequence[]`          | Additional migrations for custom schemas                          |
 
 ```tsx
 function App() {
-	return <Tldraw persistenceKey="my-document" snapshot={savedSnapshot} />
+	return <Tldraw persistenceKey="my-document" />
 }
 ```
 
-Alternatively, provide your own store with the `store` prop for full control over data management.
+If you're loading a saved snapshot, pass `snapshot` on its own. Combining it with `persistenceKey` can bring back shapes you've deleted. The editor loads the snapshot first, then merges in records from IndexedDB.
+
+You can also pass your own store with the `store` prop. See [Persistence](/docs/persistence) for examples.
 
 ## Examples
 

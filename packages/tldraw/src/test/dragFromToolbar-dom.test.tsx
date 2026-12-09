@@ -1,6 +1,9 @@
 import { act } from '@testing-library/react'
-import { Box, Editor } from '@tldraw/editor'
+import { Box, createShapeId, Editor } from '@tldraw/editor'
 import { Tldraw } from '../lib/Tldraw'
+import { TldrawUiMenuToolItem } from '../lib/ui/components/primitives/menus/TldrawUiMenuToolItem'
+import { DefaultToolbar } from '../lib/ui/components/Toolbar/DefaultToolbar'
+import { TLUiComponents } from '../lib/ui/context/components'
 import { renderTldrawComponentWithEditor } from './testutils/renderTldrawComponent'
 
 // These tests drive the toolbar button's real pointer handlers (useDraggableEvents) rather than
@@ -28,10 +31,11 @@ function pointerEvent(type: string, x: number, y: number, pointerType: PointerTy
 let editor: Editor
 let button: HTMLElement
 
-beforeEach(async () => {
-	;({ editor } = await renderTldrawComponentWithEditor((onMount) => <Tldraw onMount={onMount} />, {
-		waitForPatterns: false,
-	}))
+async function mount(components?: TLUiComponents) {
+	;({ editor } = await renderTldrawComponentWithEditor(
+		(onMount) => <Tldraw onMount={onMount} components={components} />,
+		{ waitForPatterns: false }
+	))
 	button = document.querySelector('[data-testid="tools.arrow"]') as HTMLElement
 	const toolbar = button.closest('.tlui-toolbar') as HTMLElement
 	toolbar.getBoundingClientRect = () =>
@@ -46,7 +50,7 @@ beforeEach(async () => {
 	// jsdom's viewport is 1×1, which puts every pointer at the screen edge. The editor's real tick
 	// loop then edge-scrolls the camera once 200ms pass mid-drag, so slow runs fail.
 	editor.updateViewportScreenBounds(new Box(0, 0, 1200, 1000))
-})
+}
 
 async function press(x: number, y: number, pointerType: PointerType) {
 	await act(async () => {
@@ -83,6 +87,8 @@ function shapeTypes() {
 }
 
 describe('dragging a tool out of the toolbar', () => {
+	beforeEach(() => mount())
+
 	it('does not start a drag while the pointer stays inside the toolbar, however far it moves', async () => {
 		await press(300, 924, 'mouse')
 		await move(306, 924, 'mouse') // past the 4px mouse threshold
@@ -149,5 +155,37 @@ describe('dragging a tool out of the toolbar', () => {
 		})
 		await move(300, 890, 'pen') // 12px travelled: past the mouse threshold, not the pen one
 		expect(shapeTypes()).toEqual([])
+	})
+})
+
+describe('dragging a disabled tool out of the toolbar', () => {
+	beforeEach(() =>
+		mount({
+			Toolbar: () => (
+				<DefaultToolbar>
+					<TldrawUiMenuToolItem toolId="arrow" disabled />
+				</DefaultToolbar>
+			),
+		})
+	)
+
+	it('leaves the current tool, the selection and the page alone', async () => {
+		const id = createShapeId()
+		act(() => {
+			editor.createShape({ id, type: 'geo', x: 0, y: 0 })
+			editor.select(id)
+			editor.setCurrentTool('hand')
+		})
+		expect((button as HTMLButtonElement).disabled).toBe(true)
+
+		await press(300, 924, 'mouse')
+		await move(300, 880, 'mouse')
+		await release(300, 880, 'mouse')
+
+		expect({
+			tool: editor.getCurrentToolId(),
+			selection: editor.getSelectedShapeIds(),
+			shapes: shapeTypes(),
+		}).toEqual({ tool: 'hand', selection: [id], shapes: ['geo'] })
 	})
 })

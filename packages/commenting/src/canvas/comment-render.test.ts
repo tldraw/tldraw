@@ -16,6 +16,14 @@ describe('renderCommentHtml', () => {
 		const html = renderCommentHtml(doc(para(text('hi', [{ type: 'bold' }]))))
 		expect(html).toContain('<strong>hi</strong>')
 
+		const href = 'https://example.com/comment'
+		const linked = renderCommentHtml(
+			doc(para(text('read more', [{ type: 'link', attrs: { href } }])))
+		)
+		const link = new DOMParser().parseFromString(linked, 'text/html').querySelector('a')
+		expect(link?.getAttribute('href')).toBe(href)
+		expect(link?.textContent).toBe('read more')
+
 		const list = renderCommentHtml(
 			doc({
 				type: 'bulletList',

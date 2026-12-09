@@ -220,13 +220,15 @@ describe('getThumbnailSnapshot', () => {
 	// capture surfaces it as a generic render failure), so the report is the only thing that says
 	// what actually broke.
 	it('reports the underlying cause behind the 404', async () => {
-		// No ctx is passed, so reportThumbnailError logs instead of reaching Sentry.
+		// No ctx is passed, so reportSwallowedError logs instead of reaching Sentry.
 		const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
 
-		vi.mocked(getPublishedRoomSnapshot).mockRejectedValue(new Error('connection terminated'))
+		const cause = new Error('connection terminated')
+		vi.mocked(getPublishedRoomSnapshot).mockRejectedValue(cause)
 		expect((await getThumbnailSnapshot(makeRequest(await mintToken()), env)).status).toBe(404)
 		expect(logged).toHaveBeenCalledTimes(1)
 
+		expect(logged).toHaveBeenCalledWith('[thumbnails:thumbnail_snapshot]', expect.anything(), cause)
 		logged.mockRestore()
 	})
 

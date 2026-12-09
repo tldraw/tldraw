@@ -52,6 +52,10 @@
 			"translation": "no sentido dos ponteiros do relógio / no sentido contrário ao dos ponteiros do relógio"
 		},
 		{
+			"term": "Close",
+			"translation": "Fechar"
+		},
+		{
 			"term": "comment",
 			"translation": "comentário"
 		},
@@ -176,6 +180,10 @@
 			"note": "European Portuguese; not the pt-br 'mouse'"
 		},
 		{
+			"term": "Move up (reorder)",
+			"translation": "Mover para cima"
+		},
+		{
 			"term": "Paste",
 			"translation": "Colar"
 		},
@@ -296,6 +304,10 @@
 		{
 			"term": "Tools",
 			"translation": "Ferramentas"
+		},
+		{
+			"term": "tooltip",
+			"translation": "dica de ferramentas"
 		},
 		{
 			"term": "trapezoid",

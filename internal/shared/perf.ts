@@ -3,6 +3,10 @@ export const workloads = {
 	zoom: 'Zoom',
 	drag: 'Drag one shape',
 	'drag-many': 'Drag 100 shapes',
+	resize: 'Resize one shape',
+	'resize-many': 'Resize 100 shapes',
+	rotate: 'Rotate one shape',
+	'rotate-many': 'Rotate 100 shapes',
 }
 
 export const sizes = [100, 1000, 3500]
@@ -23,7 +27,23 @@ export const metrics = {
 export type Metric = keyof typeof metrics
 export type Workload = keyof typeof workloads
 export type Values = Record<Metric, number>
-export interface Run {
+export const microMetrics = {
+	time: 'Time',
+	allocated: 'Allocated bytes',
+	heap: 'Post-GC heap change',
+}
+export type MicroMetric = keyof typeof microMetrics
+export interface Summary {
+	value: number
+	mad: number
+}
+export interface MicroValues<T> {
+	time: T
+	allocated?: T
+	heap?: T
+}
+export type MicroDetails = Record<string, MicroValues<number[]>>
+interface RunInfo {
 	id: string
 	date: string
 	historicalCommitDate?: string
@@ -33,16 +53,27 @@ export interface Run {
 	cores?: number
 	memory?: number
 	chrome: string
+	node?: string
 	os: string
 	viewport: string
-	budget: number
 	repetitions: number
+}
+export interface Run extends RunInfo {
+	budget: number
 	results: Record<string, Values>
 }
 
-export interface History {
+export interface MicroRun extends RunInfo {
+	localChanges: boolean
+	operations: Record<
+		string,
+		MicroValues<Summary> & { operationsPerSample: number; memoryOperationsPerSample?: number }
+	>
+}
+export type BenchmarkRun = Run | MicroRun
+export interface History<T extends BenchmarkRun = Run> {
 	version: 1
-	runs: Run[]
+	runs: T[]
 }
 
 export type Details = Record<string, Values[]>
@@ -61,6 +92,10 @@ export const benchmarkCases = scenarios.flatMap((scenario) =>
 		}))
 	)
 )
+// Runs recorded before resize and rotate were added only measured these, so later cases are
+// optional when reading the feed or a run's details.
+const requiredScenarios: Workload[] = ['pan', 'zoom', 'drag', 'drag-many']
+const isRequired = (c: { scenario: Workload }) => requiredScenarios.includes(c.scenario)
 const metricNames = Object.keys(metrics) as Metric[]
 function validValues(values: Values) {
 	return values && metricNames.every((key) => Number.isFinite(values[key]))
@@ -68,16 +103,23 @@ function validValues(values: Values) {
 
 export function parseDetails(value: unknown, repetitions: number): Details {
 	const details = value as Details
-	for (const { key } of benchmarkCases) {
-		const samples = details?.[key]
+	for (const c of benchmarkCases) {
+		const samples = details?.[c.key]
+		if (samples === undefined && !isRequired(c)) continue
 		if (!Array.isArray(samples) || samples.length !== repetitions || !samples.every(validValues))
 			throw Error('Invalid benchmark samples')
 	}
 	return details
 }
 
-export function parseHistory(value: unknown): History {
-	const history = value as History
+export type IndexFile = 'history.json' | 'sdk.json'
+export function parseHistory(value: unknown): History
+export function parseHistory(value: unknown, file: IndexFile): History<BenchmarkRun>
+export function parseHistory(
+	value: unknown,
+	file: IndexFile = 'history.json'
+): History<BenchmarkRun> {
+	const history = value as History<BenchmarkRun>
 	if (history?.version !== 1 || !Array.isArray(history.runs))
 		throw Error('Unsupported benchmark history')
 	for (const r of history.runs) {
@@ -90,12 +132,52 @@ export function parseHistory(value: unknown): History {
 			(r.machineId !== undefined &&
 				(typeof r.machineId !== 'string' || !/^[a-f0-9]{16}$/.test(r.machineId))) ||
 			[r.cores, r.memory].some((v) => v !== undefined && (!Number.isSafeInteger(v) || v <= 0)) ||
-			!Number.isFinite(r.budget) ||
+			(r.node !== undefined && (typeof r.node !== 'string' || !r.node || r.chrome !== '')) ||
 			!Number.isInteger(r.repetitions) ||
 			![r.machine, r.chrome, r.os, r.viewport].every((v) => typeof v === 'string')
 		)
 			throw Error('Invalid benchmark run')
-		if (!benchmarkCases.every(({ key }) => validValues(r.results[key])))
+		if (file === 'sdk.json') {
+			if (
+				!('operations' in r) ||
+				typeof r.localChanges !== 'boolean' ||
+				r.repetitions < 1 ||
+				!Object.keys(r.operations).length
+			)
+				throw Error('Invalid microbenchmark')
+			for (const [name, result] of Object.entries(r.operations)) {
+				if (
+					!name.trim() ||
+					!Number.isSafeInteger(result.operationsPerSample) ||
+					result.operationsPerSample < 1 ||
+					(result.memoryOperationsPerSample !== undefined &&
+						(!Number.isSafeInteger(result.memoryOperationsPerSample) ||
+							result.memoryOperationsPerSample < 1)) ||
+					!result.time ||
+					!!result.allocated !== !!result.heap
+				)
+					throw Error('Incomplete microbenchmark')
+				for (const key of Object.keys(microMetrics) as MicroMetric[]) {
+					const stat = result[key]
+					if (stat === undefined) continue
+					if (
+						!Number.isFinite(stat.value) ||
+						!Number.isFinite(stat.mad) ||
+						stat.mad < 0 ||
+						(key === 'time' && stat.value <= 0) ||
+						(key === 'allocated' && stat.value < 0)
+					)
+						throw Error('Invalid microbenchmark summary')
+				}
+			}
+			continue
+		}
+		if ('operations' in r || !Number.isFinite(r.budget)) throw Error('Invalid canvas benchmark')
+		if (
+			!benchmarkCases.every(
+				(c) => (r.results[c.key] === undefined && !isRequired(c)) || validValues(r.results[c.key])
+			)
+		)
 			throw Error('Incomplete benchmark history')
 	}
 	return history

@@ -1,9 +1,11 @@
 import {
 	createShapeId,
+	TLArrowShape,
 	TLFrameShape,
 	TLGeoShape,
 	TLGroupShape,
 	TLLineShape,
+	toRichText,
 	Vec,
 } from '@tldraw/editor'
 import { vi } from 'vitest'
@@ -155,9 +157,31 @@ describe('When interacting with a shape...', () => {
 		expect(calls).toEqual(['start', 'change', 'change', 'cancel'])
 	})
 
-	it('cleans up events', () => {
-		const util = editor.getShapeUtil<TLGeoShape>('geo')
-		expect(util.onRotateStart).toBeUndefined()
+	it('clips arrow indicators behind arrowheads and labels', () => {
+		const id = createShapeId('arrow-indicator')
+		editor.createShape({ id, type: 'arrow', props: { end: { x: 300, y: 0 } } })
+		const util = editor.getShapeUtil<TLArrowShape>('arrow')
+		const indicator = () => util.getIndicatorPath(editor.getShape<TLArrowShape>(id)!)
+		expect(indicator()).toBeInstanceOf(Path2D)
+
+		editor.updateShape({
+			id,
+			type: 'arrow',
+			props: { arrowheadStart: 'dot', arrowheadEnd: 'triangle' },
+		})
+		expect(indicator()).toMatchObject({
+			clipPath: expect.any(Path2D),
+			additionalPaths: [expect.any(Path2D), expect.any(Path2D)],
+		})
+
+		editor.updateShape({ id, type: 'arrow', props: { richText: toRichText('Label') } })
+		expect(indicator()).toMatchObject({
+			clipPath: expect.any(Path2D),
+			additionalPaths: [expect.any(Path2D), expect.any(Path2D), expect.any(Path2D)],
+		})
+
+		editor.setEditingShape(id)
+		expect(indicator()).toBeInstanceOf(Path2D)
 	})
 
 	it('returns a dashed indicator path for groups', () => {
@@ -204,7 +228,7 @@ describe('When interacting with a shape...', () => {
 		expect(fnStart).toHaveBeenCalledTimes(1)
 	})
 
-	it('Fires resisizing events', () => {
+	it('fires resize start, change and end events in order', () => {
 		const util = editor.getShapeUtil<TLFrameShape>('frame')
 
 		const calls: string[] = []
@@ -441,7 +465,7 @@ describe('When interacting with a shape...', () => {
 		expect(calls).toEqual(['start', 'change', 'change', 'cancel'])
 	})
 
-	it('Uses the shape utils onClick handler', () => {
+	it('selects the frame when onClick returns undefined', () => {
 		const util = editor.getShapeUtil<TLFrameShape>('frame')
 
 		const fnClick = vi.fn()
@@ -453,9 +477,12 @@ describe('When interacting with a shape...', () => {
 		// If a shape has an onClick handler, and if the handler returns nothing,
 		// then normal selection rules should apply.
 		expect(editor.getSelectedShapeIds().length).toBe(1)
+		expect(fnClick).toHaveBeenCalledTimes(1)
+		expect(fnClick.mock.calls[0][0].id).toBe(ids.frame1)
+		expect(editor.getSelectedShapeIds()).toEqual([ids.frame1])
 	})
 
-	it('Uses the shape utils onClick handler', () => {
+	it('applies the returned frame position without selecting it', () => {
 		const util = editor.getShapeUtil<TLFrameShape>('frame')
 
 		const fnClick = vi.fn((shape: any) => {
@@ -474,6 +501,9 @@ describe('When interacting with a shape...', () => {
 		// If a shape has an onClick handler, and it returns something, then
 		// it should not be selected.
 		expect(editor.getSelectedShapeIds().length).toBe(0)
+		expect(fnClick).toHaveBeenCalledTimes(1)
+		expect(fnClick.mock.calls[0][0].id).toBe(ids.frame1)
+		expect(editor.getShape(ids.frame1)).toMatchObject({ x: 100, y: 100 })
 	})
 
 	it('Allows dragging to translate a shape with an onClick handler', () => {

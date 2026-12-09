@@ -6,22 +6,20 @@ import {
 	BindingUtil,
 	Editor,
 	Geometry2dFilters,
-	IndexKey,
 	TLArrowBinding,
 	TLArrowBindingProps,
 	TLArrowShape,
 	TLParentId,
 	TLShape,
 	TLShapeId,
-	TLShapePartial,
 	Vec,
 	approximately,
 	arrowBindingMigrations,
 	arrowBindingProps,
-	getIndexAbove,
 	getIndexBetween,
 	intersectLineSegmentCircle,
 } from '@tldraw/editor'
+import { TLArcInfo } from '../../shapes/arrow/arrow-types'
 import { getArrowInfo } from '../../shapes/arrow/getArrowInfo'
 import { getArrowBindings, removeArrowBinding } from '../../shapes/arrow/shared'
 
@@ -43,40 +41,24 @@ export class ArrowBindingUtil extends BindingUtil<TLArrowBinding> {
 		}
 	}
 
-	// when the binding itself changes
 	override onAfterCreate({ binding }: BindingOnCreateOptions<TLArrowBinding>): void {
-		const arrow = this.editor.getShape(binding.fromId) as TLArrowShape | undefined
-		if (!arrow) return
-		arrowDidUpdate(this.editor, arrow)
+		arrowDidUpdate(this.editor, binding.fromId)
 	}
 
-	// when the binding itself changes
 	override onAfterChange({ bindingAfter }: BindingOnChangeOptions<TLArrowBinding>): void {
-		const arrow = this.editor.getShape(bindingAfter.fromId) as TLArrowShape | undefined
-		if (!arrow) return
-		arrowDidUpdate(this.editor, arrow)
+		arrowDidUpdate(this.editor, bindingAfter.fromId)
 	}
 
-	// when the arrow itself changes
 	override onAfterChangeFromShape({
 		shapeBefore,
 		shapeAfter,
 		reason,
 	}: BindingOnShapeChangeOptions<TLArrowBinding>): void {
-		// When translating arrows together with their bound shapes, only x/y changes.
-		// In this case, bindings remain valid and no reparenting is needed.
-		// This is a significant performance optimization when moving many bound shapes.
-		if (
-			reason !== 'ancestry' &&
-			shapeBefore.parentId === shapeAfter.parentId &&
-			shapeBefore.index === shapeAfter.index
-		) {
-			return
+		if (didHierarchyChange(shapeBefore, shapeAfter, reason)) {
+			arrowDidUpdate(this.editor, shapeAfter as TLArrowShape)
 		}
-		arrowDidUpdate(this.editor, shapeAfter as TLArrowShape)
 	}
 
-	// when the shape an arrow is bound to changes
 	override onAfterChangeToShape({
 		binding,
 		shapeBefore,
@@ -97,17 +79,11 @@ export class ArrowBindingUtil extends BindingUtil<TLArrowBinding> {
 			updateBindingAnchorIfOutsideShape(this.editor, binding, shapeAfter)
 		}
 
-		if (
-			reason !== 'ancestry' &&
-			shapeBefore.parentId === shapeAfter.parentId &&
-			shapeBefore.index === shapeAfter.index
-		) {
-			return
+		if (didHierarchyChange(shapeBefore, shapeAfter, reason)) {
+			reparentArrow(this.editor, binding.fromId)
 		}
-		reparentArrow(this.editor, binding.fromId)
 	}
 
-	// when the arrow is isolated we need to update its (x,y) positions
 	override onBeforeIsolateFromShape({
 		binding,
 	}: BindingOnShapeIsolateOptions<TLArrowBinding>): void {
@@ -123,6 +99,15 @@ export class ArrowBindingUtil extends BindingUtil<TLArrowBinding> {
 			terminal: binding.props.terminal,
 		})
 	}
+}
+
+// Moving many bound shapes together would otherwise recheck every arrow on every pointer move.
+function didHierarchyChange(
+	before: TLShape,
+	after: TLShape,
+	reason: BindingOnShapeChangeOptions['reason']
+) {
+	return reason === 'ancestry' || before.parentId !== after.parentId || before.index !== after.index
 }
 
 /**
@@ -168,8 +153,7 @@ function updateBindingAnchorIfOutsideShape(
 function reparentArrow(editor: Editor, arrowId: TLShapeId) {
 	const arrow = editor.getShape<TLArrowShape>(arrowId)
 	if (!arrow) return
-	const bindings = getArrowBindings(editor, arrow)
-	const { start, end } = bindings
+	const { start, end } = getArrowBindings(editor, arrow)
 	const startShape = start ? editor.getShape(start.toId) : undefined
 	const endShape = end ? editor.getShape(end.toId) : undefined
 
@@ -185,20 +169,13 @@ function reparentArrow(editor: Editor, arrowId: TLShapeId) {
 			getCommonFrameLikeBindingAncestor(editor, startShape, endShape) ??
 			editor.findCommonAncestor([startShape, endShape]) ??
 			parentPageId
-	} else if (startShape || endShape) {
-		const bindingParentId = (startShape || endShape)?.parentId
-		// If the arrow and the shape that it is bound to have the same parent, then keep that parent
-		if (bindingParentId && bindingParentId === arrow.parentId) {
-			nextParentId = arrow.parentId
-		} else {
-			// if arrow has one binding, keep arrow on its own page
-			nextParentId = parentPageId
-		}
 	} else {
-		return
+		const target = startShape ?? endShape
+		if (!target) return
+		nextParentId = target.parentId === arrow.parentId ? arrow.parentId : parentPageId
 	}
 
-	if (nextParentId && nextParentId !== arrow.parentId) {
+	if (nextParentId !== arrow.parentId) {
 		editor.reparentShapes([arrowId], nextParentId)
 	}
 
@@ -208,52 +185,39 @@ function reparentArrow(editor: Editor, arrowId: TLShapeId) {
 	const startSibling = editor.getShapeNearestSibling(reparentedArrow, startShape)
 	const endSibling = editor.getShapeNearestSibling(reparentedArrow, endShape)
 
-	let highestSibling: TLShape | undefined
-
-	if (startSibling && endSibling) {
-		highestSibling = startSibling.index > endSibling.index ? startSibling : endSibling
-	} else if (startSibling && !endSibling) {
+	let highestSibling = endSibling
+	if (startSibling && (!endSibling || startSibling.index > endSibling.index)) {
 		highestSibling = startSibling
-	} else if (endSibling && !startSibling) {
-		highestSibling = endSibling
-	} else {
-		return
+	}
+	if (!highestSibling) return
+
+	const siblingIds = editor.getSortedChildIdsForParent(highestSibling.parentId)
+
+	// Concurrent edits can leave several siblings at the same index. Skip all of them
+	// so getIndexBetween always receives two distinct indices.
+	let low = 0
+	let high = siblingIds.length
+	while (low < high) {
+		const mid = Math.floor((low + high) / 2)
+		if (editor.getShape(siblingIds[mid])!.index <= highestSibling.index) low = mid + 1
+		else high = mid
 	}
 
-	let finalIndex: IndexKey
-
-	const higherSiblings = editor
-		.getSortedChildIdsForParent(highestSibling.parentId)
-		.map((id) => editor.getShape(id)!)
-		.filter((sibling) => sibling.index > highestSibling!.index)
-
-	if (higherSiblings.length) {
-		// there are siblings above the highest bound sibling, we need to
-		// insert between them.
-
-		// if the next sibling is also a bound arrow though, we can end up
-		// all fighting for the same indexes. so lets find the next
-		// non-arrow sibling...
-		const nextHighestNonArrowSibling = higherSiblings.find((sibling) => sibling.type !== 'arrow')
-
-		if (
-			// ...then, if we're above the last shape we want to be above...
-			reparentedArrow.index > highestSibling.index &&
-			// ...but below the next non-arrow sibling...
-			(!nextHighestNonArrowSibling || reparentedArrow.index < nextHighestNonArrowSibling.index)
-		) {
-			// ...then we're already in the right place. no need to update!
-			return
+	// Bound arrows can share the gap above their targets. Moving one past another
+	// would make them repeatedly reorder each other as their bindings update.
+	if (reparentedArrow.index > highestSibling.index) {
+		let i = low
+		while (i < siblingIds.length) {
+			const sibling = editor.getShape(siblingIds[i])!
+			if (sibling.index > reparentedArrow.index) return
+			if (sibling.type !== 'arrow') break
+			i++
 		}
-
-		// otherwise, we need to find the index between the highest sibling
-		// we want to be above, and the next highest sibling we want to be
-		// below:
-		finalIndex = getIndexBetween(highestSibling.index, higherSiblings[0].index)
-	} else {
-		// if there are no siblings above us, we can just get the next index:
-		finalIndex = getIndexAbove(highestSibling.index)
+		if (i === siblingIds.length) return
 	}
+
+	const nextIndex = low < siblingIds.length ? editor.getShape(siblingIds[low])!.index : undefined
+	const finalIndex = getIndexBetween(highestSibling.index, nextIndex)
 
 	if (finalIndex !== reparentedArrow.index) {
 		editor.updateShapes([{ id: arrowId, type: 'arrow', index: finalIndex }])
@@ -277,22 +241,20 @@ function getCommonFrameLikeBindingAncestor(
 	return ancestor && editor.isShapeFrameLike(ancestor) ? ancestor.id : undefined
 }
 
-function arrowDidUpdate(editor: Editor, arrow: TLArrowShape) {
+function arrowDidUpdate(editor: Editor, arrowOrId: TLArrowShape | TLShapeId) {
+	const arrow = typeof arrowOrId === 'string' ? editor.getShape<TLArrowShape>(arrowOrId) : arrowOrId
+	if (!arrow) return
+
 	const bindings = getArrowBindings(editor, arrow)
-	// if the shape is an arrow and its bound shape is on another page
-	// or was deleted, unbind it
-	for (const handle of ['start', 'end'] as const) {
-		const binding = bindings[handle]
+	for (const terminal of ['start', 'end'] as const) {
+		const binding = bindings[terminal]
 		if (!binding) continue
-		const boundShape = editor.getShape(binding.toId)
-		const isShapeInSamePageAsArrow =
-			editor.getAncestorPageId(arrow) === editor.getAncestorPageId(boundShape)
-		if (!boundShape || !isShapeInSamePageAsArrow) {
-			updateArrowTerminal({ editor, arrow, terminal: handle, unbind: true })
+		const target = editor.getShape(binding.toId)
+		if (!target || editor.getAncestorPageId(arrow) !== editor.getAncestorPageId(target)) {
+			updateArrowTerminal({ editor, arrow, terminal, unbind: true })
 		}
 	}
 
-	// always check the arrow parents
 	reparentArrow(editor, arrow.id)
 }
 
@@ -315,87 +277,50 @@ export function updateArrowTerminal({
 		throw new Error('expected arrow info')
 	}
 
-	const startPoint = getValidTerminalPoint(
-		useHandle ? info.start.handle : info.start.point,
-		arrow.props.start
+	const point = getValidTerminalPoint(
+		useHandle ? info[terminal].handle : info[terminal].point,
+		arrow.props[terminal]
 	)
-	const endPoint = getValidTerminalPoint(
-		useHandle ? info.end.handle : info.end.point,
-		arrow.props.end
-	)
-	const point = terminal === 'start' ? startPoint : endPoint
+	let bend = arrow.props.bend
+	if (info.type === 'arc') {
+		const start =
+			terminal === 'start' ? point : getValidTerminalPoint(info.start.handle, arrow.props.start)
+		const end = terminal === 'end' ? point : getValidTerminalPoint(info.end.handle, arrow.props.end)
+		bend = getBendAfterMovingTerminal(start, end, info.handleArc, bend)
+	}
 
-	const update = {
+	editor.updateShape<TLArrowShape>({
 		id: arrow.id,
 		type: 'arrow',
-		props: {
-			[terminal]: { x: point.x, y: point.y },
-			bend: arrow.props.bend,
-		},
-	} satisfies TLShapePartial<TLArrowShape>
+		props: { [terminal]: { x: point.x, y: point.y }, bend },
+	})
+	if (unbind) removeArrowBinding(editor, arrow, terminal)
+}
 
-	// fix up the bend:
-	if (info.type === 'arc') {
-		// find the new start/end points of the resulting arrow
-		const newStart =
-			terminal === 'start'
-				? startPoint
-				: getValidTerminalPoint(info.start.handle, arrow.props.start)
-		const newEnd =
-			terminal === 'end' ? endPoint : getValidTerminalPoint(info.end.handle, arrow.props.end)
-		const newMidPoint = Vec.Med(newStart, newEnd)
-		const arrowDirection = Vec.Sub(newStart, newEnd)
-		if (approximately(Vec.Len2(arrowDirection), 0)) {
-			editor.updateShape(update)
-			if (unbind) {
-				removeArrowBinding(editor, arrow, terminal)
-			}
-			return
-		}
+function getBendAfterMovingTerminal(
+	start: Vec,
+	end: Vec,
+	{ center, radius }: TLArcInfo,
+	bend: number
+) {
+	const direction = Vec.Sub(start, end)
+	if (approximately(Vec.Len2(direction), 0)) return bend
 
-		// intersect a line segment perpendicular to the new arrow with the old arrow arc to
-		// find the new mid-point
-		const lineSegment = arrowDirection
-			.per()
-			.uni()
-			.mul(info.handleArc.radius * 2 * Math.sign(arrow.props.bend))
-		const targetPoint = Vec.Add(newMidPoint, lineSegment)
-		if (
-			!Vec.IsFinite(info.handleArc.center) ||
-			!Number.isFinite(info.handleArc.radius) ||
-			!Vec.IsFinite(targetPoint)
-		) {
-			editor.updateShape(update)
-			if (unbind) {
-				removeArrowBinding(editor, arrow, terminal)
-			}
-			return
-		}
+	const midpoint = Vec.Med(start, end)
+	const offset = direction
+		.per()
+		.uni()
+		.mul(radius * 2 * Math.sign(bend))
+	const target = Vec.Add(midpoint, offset)
+	if (!Vec.IsFinite(center) || !Number.isFinite(radius) || !Vec.IsFinite(target)) return bend
 
-		// find the intersections with the old arrow arc:
-		const intersections = intersectLineSegmentCircle(
-			info.handleArc.center,
-			targetPoint,
-			info.handleArc.center,
-			info.handleArc.radius
-		)
+	// A segment starting at the circle's center can cross its outline only once.
+	const intersection = intersectLineSegmentCircle(center, target, center, radius)?.[0]
+	if (!intersection) return bend
 
-		if (intersections?.length) {
-			const intersection = intersections.reduce((closest, candidate) =>
-				Vec.Dist2(candidate, targetPoint) < Vec.Dist2(closest, targetPoint) ? candidate : closest
-			)
-			const bend = Vec.Dist(newMidPoint, intersection) * Math.sign(arrow.props.bend)
-			// use `approximately` to avoid endless update loops
-			if (!approximately(bend, update.props.bend)) {
-				update.props.bend = bend
-			}
-		}
-	}
-
-	editor.updateShape(update)
-	if (unbind) {
-		removeArrowBinding(editor, arrow, terminal)
-	}
+	const nextBend = Vec.Dist(midpoint, intersection) * Math.sign(bend)
+	// Tiny rounding differences can trigger an endless cycle of binding updates.
+	return approximately(nextBend, bend) ? bend : nextBend
 }
 
 function getValidTerminalPoint(

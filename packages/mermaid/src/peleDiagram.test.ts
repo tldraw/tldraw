@@ -14,7 +14,7 @@ async function render(text: string) {
 }
 
 describe('parsePeleDiagram', () => {
-	it('detects, loads and parses each diagram type on demand', async () => {
+	it('identifies flowchart, state, sequence and mindmap sources and rejects plain text', async () => {
 		expect((await parsePeleDiagram('graph TD\n  A --> B'))?.type).toBe('flowchart')
 		expect((await parsePeleDiagram('stateDiagram-v2\n  [*] --> A'))?.type).toBe('state')
 		expect((await parsePeleDiagram('sequenceDiagram\n  A->>B: hi'))?.type).toBe('sequence')
@@ -24,7 +24,7 @@ describe('parsePeleDiagram', () => {
 })
 
 describe('parsePeleLayout', () => {
-	it('reads nodes, clusters, edges and edge labels from any diagram type', async () => {
+	it('reads flowchart nodes, clusters, edges and labels', async () => {
 		const { root, model } = await render(`flowchart LR
   A[Start] -->|go| B{Choice}
   subgraph S1 [Group]
@@ -60,11 +60,16 @@ describe('parsePeleLayout', () => {
 		const bp = flowchartToBlueprint(layout, flowchart.nodes, flowchart.edges)
 
 		const label = bp.nodes.find((node) => node.id === 'A')!.label!
-		expect(label.split('\n').length).toBeGreaterThan(1)
-		expect(label.replace(/\n/g, ' ')).toBe(
+		const nodeLines = layout.nodes.get('A')!.lines!
+		const edgeLines = layout.edgeLabels.get('L_A_B_0')!.lines!
+		expect(nodeLines.length).toBeGreaterThan(1)
+		expect(edgeLines.length).toBeGreaterThan(1)
+		expect(label.split('\n')).toEqual(nodeLines)
+		expect(bp.edges[0].label!.split('\n')).toEqual(edgeLines)
+		expect(nodeLines.join(' ')).toBe(
 			'System validates whether the currently selected shipping address is complete'
 		)
-		expect(bp.edges[0].label!.split('\n').length).toBeGreaterThan(1)
+		expect(edgeLines.join(' ')).toBe('a fairly long edge label that should wrap somewhere')
 		expect(bp.edges[0].labelPosition).toBeGreaterThan(0)
 		expect(bp.edges[0].labelPosition).toBeLessThan(1)
 	})
@@ -305,7 +310,49 @@ describe('state self-loops', () => {
 })
 
 describe('parsePathPoints', () => {
+	it('resolves relative axis runs and arcs from the previous endpoint', () => {
+		expect(parsePathPoints('M10 20h5 -2v7 -3a3 4 0 0 1 2 1')).toEqual([
+			{ x: 10, y: 20 },
+			{ x: 15, y: 20 },
+			{ x: 13, y: 20 },
+			{ x: 13, y: 27 },
+			{ x: 13, y: 24 },
+			{ x: 15, y: 25 },
+		])
+	})
+
+	it('offsets each curve’s controls and endpoint from the start of that segment', () => {
+		expect(parsePathPoints('M10 20c1 2 3 4 5 6 1 2 3 4 5 6q1 2 3 4s1 2 3 4')).toEqual([
+			{ x: 10, y: 20 },
+			{ x: 11, y: 22 },
+			{ x: 13, y: 24 },
+			{ x: 15, y: 26 },
+			{ x: 16, y: 28 },
+			{ x: 18, y: 30 },
+			{ x: 20, y: 32 },
+			{ x: 21, y: 34 },
+			{ x: 23, y: 36 },
+			{ x: 24, y: 38 },
+			{ x: 26, y: 40 },
+		])
+	})
+
+	it('resumes at the subpath start after closing a path', () => {
+		expect(parsePathPoints('M10 20l5 2z m2 3 4 5Zl1 2')).toEqual([
+			{ x: 10, y: 20 },
+			{ x: 15, y: 22 },
+			{ x: 12, y: 23 },
+			{ x: 16, y: 28 },
+			{ x: 13, y: 25 },
+		])
+	})
+
 	it('reads route points from absolute and relative path commands', () => {
+		expect(parsePathPoints('M10,20l5,-2l3,4')).toEqual([
+			{ x: 10, y: 20 },
+			{ x: 15, y: 18 },
+			{ x: 18, y: 22 },
+		])
 		expect(parsePathPoints('M0,0L10,0C15,0 15,5 15,10V20H30')).toEqual([
 			{ x: 0, y: 0 },
 			{ x: 10, y: 0 },

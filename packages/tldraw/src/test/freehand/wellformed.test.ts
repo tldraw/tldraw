@@ -24,7 +24,17 @@ describe('svg path data is well formed', () => {
 		expect(svg.startsWith('M')).toBe(true)
 		expect(svg).not.toContain('NaN')
 		expect(svg).not.toContain('Infinity')
-		// only valid path characters
+		const arity: Record<string, number> = { M: 2, L: 2, Q: 4, T: 2, A: 7, C: 6, Z: 0 }
+		for (const [, command, raw] of svg.matchAll(/([a-z])([^a-z]*)/gi)) {
+			const values = raw.trim().split(/[ ,]+/).filter(Boolean)
+			const size = arity[command.toUpperCase()]
+			if (size === 0) expect(values).toHaveLength(0)
+			else {
+				expect(values.length).toBeGreaterThanOrEqual(size)
+				expect(values.length % size).toBe(0)
+				expect(values.every((value) => Number.isFinite(Number(value)))).toBe(true)
+			}
+		}
 		expect(svg).toMatch(/^[MLQTACZmlqtacz0-9 ,.-]+$/)
 	})
 })

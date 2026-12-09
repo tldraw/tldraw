@@ -8,6 +8,12 @@ declare const editor: Editor
 const target = 'shape:bench'
 export const viewport = { width: 1280, height: 720 }
 export const steps = 90
+// Pointer scenarios press on the target and drag it, or one of the selection's handles.
+const handles = { drag: null, resize: 'bottom_right', rotate: 'bottom_right_rotate' } as const
+const gesture = (scenario: string) =>
+	scenario.replace('-many', '') as 'pan' | 'zoom' | keyof typeof handles
+const interactions = { drag: 'translating', resize: 'resizing', rotate: 'rotating' } as const
+const usesPointer = (scenario: string) => Object.hasOwn(handles, gesture(scenario))
 
 export async function setup(browser: Browser, url: string, w: Workload) {
 	const page = await browser.newPage({ viewport, deviceScaleFactor: 1 })
@@ -26,9 +32,9 @@ export async function setup(browser: Browser, url: string, w: Workload) {
 	if ((await minimap.isVisible()) !== w.minimap)
 		await page.getByTestId('minimap.toggle-button').click()
 	await minimap.waitFor({ state: w.minimap ? 'visible' : 'hidden' })
-	const drag = w.scenario.startsWith('drag')
+	const drag = usesPointer(w.scenario)
 	const board = await page.evaluateHandle(
-		async ({ target, drag, many, size }) => {
+		async ({ target, drag, many, size, handle }) => {
 			if (editor.getCurrentPageShapeIds().size !== size) throw Error('Board size mismatch')
 			editor.selectNone()
 			if (drag) {
@@ -45,30 +51,57 @@ export async function setup(browser: Browser, url: string, w: Workload) {
 			await document.fonts.ready
 			const ids = drag ? [target as TLShapeId] : []
 			if (many) for (let i = 1; i < 100; i++) ids.push(('shape:' + i) as TLShapeId)
-			const originals = ids.map((id) => {
-				const { x, y } = editor.getShape(id)!
-				return { id, x, y }
-			})
+			const originals = ids.map((id) => editor.getShape(id)!)
+			const transform = (id: TLShapeId) => {
+				const { x, y, rotation, props } = editor.getShape(id)!
+				return JSON.stringify([x, y, rotation, props])
+			}
+			const before = new Map(ids.map((id) => [id, transform(id)]))
 			return {
 				reset() {
 					editor.selectNone()
 					if (originals.length) {
-						editor.updateShapes(originals.map((s) => ({ ...editor.getShape(s.id)!, ...s })))
+						editor.updateShapes(originals)
 						editor.select(...ids)
 					}
+				},
+				// The page point to press so the hit test lands on the handle rather than a neighbour.
+				pressPoint() {
+					if (!handle) return { x: 1500, y: 1250 }
+					const util = editor.overlays.getOverlayUtil('selection_foreground') as any
+					const overlay = util.getOverlays().find((o: any) => o.id === 'selection_fg:' + handle)
+					if (!overlay) throw Error('Missing selection handle ' + handle)
+					const point = { ...util.getGeometry(overlay).center }
+					const bounds = editor.getSelectionPageBounds()!
+					const out = handle.endsWith('_rotate') ? 1 : -1
+					const dx = point.x - bounds.center.x
+					const dy = point.y - bounds.center.y
+					const len = Math.hypot(dx, dy) || 1
+					for (let i = 0; i < 20; i++) {
+						if (editor.overlays.getOverlayAtPoint(point)?.id === overlay.id) return point
+						point.x += (out * dx) / len
+						point.y += (out * dy) / len
+					}
+					throw Error('Could not reach selection handle ' + handle)
 				},
 				valid() {
 					return (
 						editor.getCurrentPageShapeIds().size === size &&
 						editor.getSelectedShapeIds().length === ids.length &&
-						originals.every(
-							(s) => editor.getSelectedShapeIds().includes(s.id) && editor.getShape(s.id)!.x !== s.x
+						ids.every(
+							(id) => editor.getSelectedShapeIds().includes(id) && transform(id) !== before.get(id)
 						)
 					)
 				},
 			}
 		},
-		{ target, drag, many: w.scenario === 'drag-many', size: w.size }
+		{
+			target,
+			drag,
+			many: w.scenario.endsWith('-many'),
+			size: w.size,
+			handle: drag ? handles[gesture(w.scenario) as keyof typeof handles] : null,
+		}
 	)
 	const session = await page.context().newCDPSession(page)
 	await session.send('Performance.enable')
@@ -81,7 +114,8 @@ export async function setup(browser: Browser, url: string, w: Workload) {
 			const idle = await board.evaluate(async (board, zoom) => {
 				board.reset()
 				editor.setCamera({ x: 0, y: 0, z: zoom ? 0.25 : 1 })
-				editor.centerOnPoint({ x: 1500, y: 1250 })
+				// The pointer rests at the centre of the viewport, over the target or handle.
+				editor.centerOnPoint(board.pressPoint())
 				await document.fonts.ready
 				const times: number[] = []
 				while (times.length < 30) {
@@ -91,9 +125,11 @@ export async function setup(browser: Browser, url: string, w: Workload) {
 				return times.slice(6).map((t, i) => t - times[i + 5])
 			}, w.scenario === 'zoom')
 			const budgetMs = median(idle)
+			const kind = gesture(w.scenario)
 			const tracker = await page.evaluateHandle(startTracking, {
 				target,
 				scenario: w.scenario,
+				name: kind === 'pan' || kind === 'zoom' ? null : interactions[kind],
 			})
 			const before = await counters(session)
 			await interact(page, session, w)
@@ -137,7 +173,7 @@ async function counters(session: CDPSession) {
 }
 
 async function interact(page: Page, session: CDPSession, w: Workload) {
-	const drag = w.scenario.startsWith('drag')
+	const drag = usesPointer(w.scenario)
 	if (drag) await page.mouse.down()
 	// Waiting for each wheel acknowledgement limits Chrome to roughly 30 inputs per second.
 	await Promise.all(
@@ -166,13 +202,21 @@ async function interact(page: Page, session: CDPSession, w: Workload) {
 	if (drag) await page.mouse.up()
 }
 
-function startTracking({ target, scenario }: { target: string; scenario: string }) {
+function startTracking({
+	target,
+	scenario,
+	name,
+}: {
+	target: string
+	scenario: string
+	name: string | null
+}) {
 	performance.mark('bench-start')
-	const drag = scenario.startsWith('drag')
+	const drag = name !== null
 	const events: unknown[] = []
 	const unsubscribe = drag
 		? editor.performance.on('interaction-end', (e) => {
-				if (e.name === 'translating') events.push(e)
+				if (e.name === name) events.push(e)
 			})
 		: editor.performance.on('camera-end', (e) => {
 				if (e.type === (scenario === 'zoom' ? 'zooming' : 'panning')) events.push(e)
@@ -194,8 +238,12 @@ function startTracking({ target, scenario }: { target: string; scenario: string 
 	window.addEventListener(input, count, true)
 	const state = () => {
 		if (scenario === 'zoom') return { x: editor.getZoomLevel(), y: 0 }
-		return drag ? editor.getShape(target as TLShapeId)! : editor.getCamera()
+		if (!drag) return editor.getCamera()
+		const { x, y, rotation, props } = editor.getShape(target as TLShapeId)!
+		return { x, y, rotation, props }
 	}
+	const changed = (a: ReturnType<typeof state>, b: ReturnType<typeof state>) =>
+		a.x !== b.x || a.y !== b.y || JSON.stringify(a) !== JSON.stringify(b)
 	let previous = state()
 	const visible = () => editor.getCurrentPageShapeIds().size - editor.getNotVisibleShapes().size
 	let minVisible = visible(),
@@ -208,7 +256,7 @@ function startTracking({ target, scenario }: { target: string; scenario: string 
 		if (last) frames.push(time - last)
 		last = time
 		const current = state()
-		if (current.x !== previous.x || current.y !== previous.y) {
+		if (changed(current, previous)) {
 			updates++
 			previous = current
 		}

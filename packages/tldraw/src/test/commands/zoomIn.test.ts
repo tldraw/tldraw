@@ -23,7 +23,7 @@ it('zooms by increments', () => {
 	expect(editor.getZoomLevel()).toBe(cameraOptions.zoomSteps[7])
 })
 
-it('is ignored by undo/redo', () => {
+it('undo preserves the resulting camera', () => {
 	const cameraOptions = editor.getCameraOptions()
 
 	editor.markHistoryStoppingPoint()
@@ -54,7 +54,7 @@ it('preserves the screen center when offset', () => {
 	expect(editor.getViewportScreenCenter().toJson()).toCloselyMatchObject(screenCenter)
 })
 
-it('zooms to from B to D when B >= (C - A)/2, else zooms from B to C', () => {
+it('zooms from B to D at or above the midpoint (A + C) / 2 and to C below it', () => {
 	const cameraOptions = DEFAULT_CAMERA_OPTIONS
 
 	editor.setCamera({ x: 0, y: 0, z: (cameraOptions.zoomSteps[2] + cameraOptions.zoomSteps[3]) / 2 })

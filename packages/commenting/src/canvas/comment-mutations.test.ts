@@ -13,7 +13,7 @@ import {
 	toRichText,
 	createComment as tlCreateComment,
 } from 'tldraw'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
 	commitCommentMutation,
 	deleteComment,
@@ -42,6 +42,7 @@ import { openThreadId } from './state'
 let editors: Editor[] = []
 
 afterEach(() => {
+	vi.restoreAllMocks()
 	for (const editor of editors) editor.dispose()
 	editors = []
 })
@@ -99,11 +100,13 @@ describe('editComment', () => {
 		const { comment } = makeThread(editor)
 		expect(comment.editedAt).toBe(null)
 
+		const editedAt = comment.createdAt + 5000
+		vi.spyOn(Date, 'now').mockReturnValue(editedAt)
 		editComment(editor, comment, toRichText('changed'))
 
 		const updated = readComment(editor, comment)!
 		expect(updated.body).toEqual(toRichText('changed'))
-		expect(typeof updated.editedAt).toBe('number')
+		expect(updated.editedAt).toBe(editedAt)
 	})
 
 	// The caller's record is a snapshot. Writing it back would revert every field it doesn't mean
@@ -139,11 +142,12 @@ describe('resolveThread and reopenThread', () => {
 		const editor = makeEditor()
 		const { thread } = makeThread(editor)
 
+		const resolvedAt = thread.createdAt + 5000
+		vi.spyOn(Date, 'now').mockReturnValue(resolvedAt)
 		resolveThread(editor, thread, 'ada')
 
 		const resolved = readThread(editor, thread)!.resolved!
-		expect(resolved.by).toBe('ada')
-		expect(typeof resolved.at).toBe('number')
+		expect(resolved).toEqual({ by: 'ada', at: resolvedAt })
 	})
 
 	it('clears the resolution when reopened', () => {
@@ -420,6 +424,7 @@ describe('history', () => {
 			({ put }) => put([{ ...thread, anchor: { type: 'point', x: 50, y: 50 } }]),
 			'drag'
 		)
+		expect(readThread(editor, thread)!.anchor).toEqual({ type: 'point', x: 50, y: 50 })
 		editor.undo()
 
 		expect(readThread(editor, thread)!.anchor).toEqual({ type: 'point', x: 0, y: 0 })

@@ -74,6 +74,11 @@ const snapshots: Snapshots = {
 				<TL.geo dash="solid" richText={toRichText('\n\n\n\n\n\ntext')} w={200} h={30} scale={2} />
 			),
 			'rich text': <TL.geo dash="solid" richText={richText} align="start" w={300} h={300} />,
+			// Inline code in a mono label has the label's font, which the browser's own stylesheet
+			// (`code { font-family: monospace }`) would replace if the export left it to inheritance.
+			'rich text, mono font': (
+				<TL.geo dash="solid" font="mono" richText={richText} align="start" w={300} h={300} />
+			),
 			// The checkbox is a styled <span> rather than the <input>, because form controls aren't
 			// rendered when an SVG is loaded as an image. Without this, a CSS change could empty every
 			// exported checkbox and nothing would catch it.

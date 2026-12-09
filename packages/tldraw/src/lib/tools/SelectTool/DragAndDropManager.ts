@@ -69,10 +69,10 @@ export class DragAndDropManager {
 			this.initialIndices.set(shape.id, shape.index)
 		}
 
-		const zIndexById = new Map(editor.getCurrentPageShapesSorted().map((s, i) => [s.id, i]))
+		const order = editor.getPageShapeOrder()
 		this.shapesToActuallyMove = Array.from(shapesToActuallyMove)
 			.filter((s) => !s.isLocked)
-			.sort((a, b) => zIndexById.get(a.id)! - zIndexById.get(b.id)!)
+			.sort((a, b) => order.get(a.id)! - order.get(b.id)!)
 
 		this.initialDraggingOverShape = editor.getDraggingOverShape(point, this.shapesToActuallyMove)
 

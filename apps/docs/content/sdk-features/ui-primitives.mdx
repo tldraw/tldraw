@@ -19,9 +19,7 @@ accuracy: 10
 notes: ''
 ---
 
-The `tldraw` package exports a set of UI primitive components that you can use when building custom interfaces. These components match the look and feel of tldraw's default UI and integrate with the editor's theming, translations, and accessibility features.
-
-Use these primitives when you want your custom UI to feel like a natural part of tldraw rather than something bolted on. See the [UI primitives example](/examples/ui/ui-primitives) for all of them in one place.
+Build custom menus, dialogs, and toolbars with the same React components as the default tldraw UI. They use the editor's theme and translations. Try them in the [UI primitives example](/examples/ui/ui-primitives).
 
 ## Buttons
 
@@ -49,7 +47,7 @@ function MyButtons() {
 				<TldrawUiButtonLabel>Danger</TldrawUiButtonLabel>
 			</TldrawUiButton>
 
-			<TldrawUiButton type="icon" onClick={() => console.log('clicked')}>
+			<TldrawUiButton type="icon" aria-label="Add" onClick={() => console.log('clicked')}>
 				<TldrawUiButtonIcon icon="plus" />
 			</TldrawUiButton>
 		</>
@@ -73,7 +71,7 @@ The `type` prop controls the button's appearance:
 Use `isActive` to indicate a selected or active state, and `tooltip` to show a tooltip on hover:
 
 ```tsx
-<TldrawUiButton type="tool" isActive={true} tooltip="Draw">
+<TldrawUiButton type="tool" isActive={true} aria-label="Draw" tooltip="Draw">
 	<TldrawUiButtonIcon icon="tool-pencil" />
 </TldrawUiButton>
 ```
@@ -83,25 +81,33 @@ Use `isActive` to indicate a selected or active state, and `tooltip` to show a t
 Build up button contents using these components:
 
 ```tsx
-import { TldrawUiButton, TldrawUiButtonIcon, TldrawUiButtonLabel, TldrawUiButtonCheck } from 'tldraw'
+import {
+	TldrawUiButton,
+	TldrawUiButtonIcon,
+	TldrawUiButtonLabel,
+	TldrawUiButtonCheck,
+} from 'tldraw'
 
-// Icon button
-<TldrawUiButton type="icon">
-	<TldrawUiButtonIcon icon="trash" />
-</TldrawUiButton>
-
-// Button with icon and label
-<TldrawUiButton type="menu">
-	<TldrawUiButtonIcon icon="plus" />
-	<TldrawUiButtonLabel>Add item</TldrawUiButtonLabel>
-</TldrawUiButton>
-
-// Button with checkmark (for toggles in menus)
-<TldrawUiButton type="menu">
-	<TldrawUiButtonCheck checked={true} />
-	<TldrawUiButtonLabel>Show grid</TldrawUiButtonLabel>
-</TldrawUiButton>
+function MenuButtons() {
+	return (
+		<>
+			<TldrawUiButton type="icon" aria-label="Delete">
+				<TldrawUiButtonIcon icon="trash" />
+			</TldrawUiButton>
+			<TldrawUiButton type="menu">
+				<TldrawUiButtonIcon icon="plus" />
+				<TldrawUiButtonLabel>Add item</TldrawUiButtonLabel>
+			</TldrawUiButton>
+			<TldrawUiButton type="menu">
+				<TldrawUiButtonCheck checked={true} />
+				<TldrawUiButtonLabel>Show grid</TldrawUiButtonLabel>
+			</TldrawUiButton>
+		</>
+	)
+}
 ```
+
+Give icon-only buttons an `aria-label` so screen readers can announce the action. `TldrawUiButtonIcon` treats its icon as decorative.
 
 ## Icons
 
@@ -110,9 +116,15 @@ import { TldrawUiButton, TldrawUiButtonIcon, TldrawUiButtonLabel, TldrawUiButton
 ```tsx
 import { TldrawUiIcon } from 'tldraw'
 
-<TldrawUiIcon icon="tool-pencil" label="Draw tool" />
-<TldrawUiIcon icon="arrow-left" label="Go back" small />
-<TldrawUiIcon icon="check" label="Complete" color="green" />
+function Icons() {
+	return (
+		<>
+			<TldrawUiIcon icon="tool-pencil" label="Draw tool" />
+			<TldrawUiIcon icon="arrow-left" label="Go back" small />
+			<TldrawUiIcon icon="check" label="Complete" color="green" />
+		</>
+	)
+}
 ```
 
 The `label` prop is required for accessibility—it becomes the icon's `aria-label`. Use `small` for a smaller icon size.
@@ -159,7 +171,7 @@ The props are:
 | `label`      | Display text (supports translation keys)                                        |
 | `icon`       | Icon for icon-style menus and toolbars (not shown in dropdown or context menus) |
 | `iconLeft`   | Icon shown on the left in dropdown and context menus                            |
-| `kbd`        | Keyboard shortcut to display                                                    |
+| `kbd`        | Shortcut to display. Register it separately on an action or tool.               |
 | `onSelect`   | Called when the item is clicked                                                 |
 | `disabled`   | Whether the item is disabled                                                    |
 | `readonlyOk` | If true, item is shown even in readonly mode                                    |
@@ -273,6 +285,7 @@ The `onClose` function is passed to your dialog component automatically. Call it
 ```tsx
 <TldrawUiInput
 	label="Name"
+	aria-label="Name"
 	defaultValue="Untitled"
 	onComplete={(value) => {
 		// Called when user presses Enter
@@ -283,7 +296,7 @@ The `onClose` function is passed to your dialog component automatically. Call it
 		// Value is reset to initial value
 	}}
 	onValueChange={(value) => {
-		// Called on every keystroke
+		// Called when the text changes
 	}}
 	autoSelect // Select all text on focus
 	autoFocus
@@ -293,8 +306,10 @@ The `onClose` function is passed to your dialog component automatically. Call it
 Add icons to the input using `iconLeft` (left side) or `icon` (right side):
 
 ```tsx
-<TldrawUiInput iconLeft="zoom-in" placeholder="Search shapes..." onValueChange={setSearchQuery} />
-<TldrawUiInput icon="check" placeholder="Confirmed value" />
+<>
+	<TldrawUiInput aria-label="Search shapes" iconLeft="zoom-in" onValueChange={setSearchQuery} />
+	<TldrawUiInput aria-label="Confirmed value" icon="check" />
+</>
 ```
 
 ## Layout
@@ -302,29 +317,35 @@ Add icons to the input using `iconLeft` (left side) or `icon` (right side):
 [TldrawUiRow](?), [TldrawUiColumn](?), and [TldrawUiGrid](?) organize UI controls with proper spacing and orientation-aware tooltips.
 
 ```tsx
-import { TldrawUiRow, TldrawUiColumn, TldrawUiGrid } from 'tldraw'
+import {
+	TldrawUiRow,
+	TldrawUiColumn,
+	TldrawUiGrid,
+	TldrawUiButton,
+	TldrawUiButtonIcon,
+} from 'tldraw'
 
-// Horizontal row of buttons
-<TldrawUiRow>
-	<TldrawUiButton type="icon"><TldrawUiButtonIcon icon="align-left" /></TldrawUiButton>
-	<TldrawUiButton type="icon"><TldrawUiButtonIcon icon="align-center-horizontal" /></TldrawUiButton>
-	<TldrawUiButton type="icon"><TldrawUiButtonIcon icon="align-right" /></TldrawUiButton>
-</TldrawUiRow>
-
-// Vertical column
-<TldrawUiColumn>
-	<TldrawUiButton type="menu"><TldrawUiButtonLabel>Option 1</TldrawUiButtonLabel></TldrawUiButton>
-	<TldrawUiButton type="menu"><TldrawUiButtonLabel>Option 2</TldrawUiButtonLabel></TldrawUiButton>
-</TldrawUiColumn>
-
-// 4-column grid (useful for color pickers, shape selectors, etc.)
-<TldrawUiGrid>
-	{colors.map(color => (
-		<TldrawUiButton key={color} type="icon" onClick={() => setColor(color)}>
-			<div style={{ background: color, width: 16, height: 16 }} />
-		</TldrawUiButton>
-	))}
-</TldrawUiGrid>
+function Layout() {
+	return (
+		<TldrawUiColumn>
+			<TldrawUiRow>
+				<TldrawUiButton type="icon" aria-label="Align left">
+					<TldrawUiButtonIcon icon="align-left" />
+				</TldrawUiButton>
+				<TldrawUiButton type="icon" aria-label="Align right">
+					<TldrawUiButtonIcon icon="align-right" />
+				</TldrawUiButton>
+			</TldrawUiRow>
+			<TldrawUiGrid>
+				{['red', 'green', 'blue'].map((color) => (
+					<TldrawUiButton key={color} type="icon" aria-label={color}>
+						<div style={{ background: color, width: 16, height: 16 }} />
+					</TldrawUiButton>
+				))}
+			</TldrawUiGrid>
+		</TldrawUiColumn>
+	)
+}
 ```
 
 These components set up an orientation context. By default, tooltips appear below items in rows and to the right of items in columns; nested layouts inherit the side until the orientation changes. Pass `tooltipSide` to override it.
@@ -341,16 +362,25 @@ These components set up an orientation context. By default, tooltips appear belo
 
 ### TldrawUiSlider
 
-[TldrawUiSlider](?) is a slider control with discrete integer steps rather than a continuous range:
+[TldrawUiSlider](?) moves in integer steps. Store the current value in state and update it in `onValueChange`.
 
 ```tsx
-<TldrawUiSlider
-	title="Opacity"
-	label="style-panel.opacity"
-	value={5}
-	steps={10}
-	onValueChange={(value) => console.log(value)}
-/>
+import { useState } from 'react'
+import { TldrawUiSlider } from 'tldraw'
+
+function OpacitySlider() {
+	const [value, setValue] = useState(5)
+
+	return (
+		<TldrawUiSlider
+			title={`${value * 10}%`}
+			label="style-panel.opacity"
+			value={value}
+			steps={10}
+			onValueChange={setValue}
+		/>
+	)
+}
 ```
 
 The props are:
@@ -363,7 +393,7 @@ The props are:
 | `steps`         | Maximum value                                                        |
 | `min`           | Optional minimum value (defaults to 0)                               |
 | `onValueChange` | Called with the new value when it changes                            |
-| `onHistoryMark` | Called on pointer down so you can mark a history stopping point      |
+| `onHistoryMark` | Called on pointer down or once per key press that adjusts the slider |
 
 ### TldrawUiPopover
 
@@ -372,7 +402,7 @@ The props are:
 ```tsx
 <TldrawUiPopover id="my-popover">
 	<TldrawUiPopoverTrigger>
-		<TldrawUiButton type="icon">
+		<TldrawUiButton type="icon" aria-label="More options">
 			<TldrawUiButtonIcon icon="dots-vertical" />
 		</TldrawUiButton>
 	</TldrawUiPopoverTrigger>

@@ -13,8 +13,7 @@ pnpm install --frozen-lockfile
 
 # Only record success after the feed is written, so failures and busy nights retry.
 sdk=$(pnpm exec tsx internal/scripts/benchmark-inputs.ts)
-chrome=$(plutil -extract CFBundleShortVersionString raw '/Applications/Google Chrome.app/Contents/Info.plist')
-inputs="$sdk $chrome ${PERF_PUBLISH:-0}"
+inputs="$sdk $(node --version) ${PERF_PUBLISH:-0}"
 if [[ -f .bench/nightly-inputs && "$(cat .bench/nightly-inputs)" == "$inputs" ]]; then
  echo "Skipping unchanged SDK and benchmark inputs"
  exit 0
@@ -34,10 +33,9 @@ done
 mkdir -p .bench
 log=$(mktemp .bench/nightly.XXXXXX)
 trap 'rm -f "$log"' EXIT
-caffeinate -i pnpm --config.verifyDepsBeforeRun=false exec tsx apps/examples/bench/run.ts | tee "$log"
-report="$(sed -n 's/^Results //p' "$log" | tail -1)/working.json"
-pnpm --config.verifyDepsBeforeRun=false bench:feed "$report"
+caffeinate -i pnpm --config.verifyDepsBeforeRun=false bench | tee "$log"
 if [[ "${PERF_PUBLISH:-0}" == 1 ]]; then
+ report="$(sed -n 's/^Results //p' "$log" | tail -1)"
  pnpm --config.verifyDepsBeforeRun=false bench:feed "$report" --publish
 fi
 printf '%s\n' "$inputs" > .bench/nightly-inputs

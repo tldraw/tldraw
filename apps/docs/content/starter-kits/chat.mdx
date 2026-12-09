@@ -5,7 +5,7 @@ status: published
 author: tldraw
 date: 9/16/2024
 order: 3
-description: The Chat Starter Kit shows how to integrate tldraw's infinite canvas into an existing chat application. Built on [Vercel's useChat hook](https://ai-sdk.dev/docs/reference/ai-sdk-ui/use-chat), this template shows you how to add visual annotation capabilities to any app (in this case, a chat).
+description: The chat starter kit shows how to add a whiteboard to an existing chat app. You can sketch or mark up an image, send it to the model, and come back later to edit the drawing.
 embed: chat
 githubLink: https://github.com/tldraw/tldraw/tree/main/templates/chat
 keywords:
@@ -15,23 +15,23 @@ keywords:
   - communication
 ---
 
-To build with a chat starter kit, run this command in your terminal:
+## Getting started
 
 ```bash
 npm create tldraw@latest -- --template chat
 ```
 
-Once you've followed the instructions, you'll need to create a `.env.local` file with an API key from [Google AI Studio](https://aistudio.google.com/apikey):
+Create `.env.local` in the project root and add a key from [Google AI Studio](https://aistudio.google.com/apikey).
 
 ```
 GOOGLE_GENERATIVE_AI_API_KEY=<your key>
 ```
 
+In the project directory, run `npm install` and `npm run dev`. Open the local URL printed in your terminal.
+
 ---
 
 ## Use cases
-
-This starter kit shows how to add visual capabilities to:
 
 <StarterKitBento type="chat" />
 
@@ -39,49 +39,36 @@ This starter kit shows how to add visual capabilities to:
 
 ## How it works
 
-This starter kit demonstrates how to add tldraw's visual capabilities to an existing chat application. The integration uses a modal to bring annotation tools directly into your chat UI.
+Try attaching an image to a message. The app opens a tldraw editor so you can crop the image, draw on it, or add labels before sending it.
 
 ![A screenshot of a chat interface with labels pointing to different features. The interface includes a text box with two previously added sketches/images, and icons to upload and annotate an image, create a whiteboard sketch, and send a message. Red arrows with labels point to features: “Start a new chat,” “Message history,” “Previously added images & sketches,” “Upload & annotate an image,” “Create a whiteboard sketch,” and “Send message.”](/images/starter-kits/chat-screenshot.png)
 
-### 1. Whiteboard modal
+The app uses [Vercel's `useChat` hook](https://ai-sdk.dev/docs/reference/ai-sdk-ui/use-chat) to manage the conversation.
 
-The whiteboard opens a modal tldraw editor whenever users want to create or edit visual content. The modal supports uploaded images, freehand drawing, and editing of images from chat history.
+### Editing an attachment
 
-### 2. Automatic image annotation
+`src/components/WhiteboardModal.tsx` opens a blank canvas for a new sketch. For a new image, it creates and selects an image shape, fits it in the viewport, and calls `editor.setCurrentTool('select.crop')`.
 
-When an image is uploaded for the first time, the editor places it on the canvas, centers the camera on it, and switches into cropping mode using `editor.setCurrentTool('select.crop')`. From there, users can quickly crop their image to the desired section or add annotations on top.
+### Saving an editable copy
 
-### 3. Snapshot saving
-
-Once the user has finished sketching or annotating, the editor exports the work as a PNG ready to send to the LLM. At the same time, it saves a tldraw snapshot of the session. This allows users to reopen the image as a whiteboard and continue working from where they left off, without flattening the individual shapes into pixels.
+When you finish, the modal exports a PNG and takes an editor snapshot. The chat sends the PNG to the model and saves the snapshot with the message in your browser. When you reopen the attachment, the modal loads the snapshot so you can still move or delete individual annotations.
 
 ---
 
 ## Customization
 
-This starter kit provides a minimal integration between tldraw and a chat app. You can tailor the modal's appearance, available tools, and overall behavior.
-
-### Modifying the upload workflow
-
-You can customize the automatic crop behavior, add image processing steps, or extend support for additional file types to match your app's needs.
-
-See `src/components/WhiteboardModal.tsx:195` for the automatic crop activation and `src/components/Chat.tsx:148` for drag-and-drop handling.
-
-### Adapting to your design system
-
-Since tldraw is built with React, you can adapt both the modal behavior and its appearance to integrate with your chat interface. This includes controlling when the modal opens, how it looks, and which tools are available.
-
-For example, see `src/components/WhiteboardModal.tsx:92` for UI component overrides, `src/components/Chat.tsx:113` for the history image click handler, and `src/app/styles.css` for styling.
+- To skip automatic cropping, change the tool selection in `src/components/WhiteboardModal.tsx`. This file also sets the editor's UI component overrides.
+- To change when the whiteboard opens, edit `src/components/ChatInput.tsx` for the upload and sketch buttons. `src/components/Chat.tsx` handles dropped images and clicks on images in chat history.
+- To restyle the app, edit `src/app/styles.css`.
+- To change how the model responds to attachments, edit the system prompt in `src/app/api/chat/route.ts`.
 
 ---
 
 ## Further reading
 
-- **[Custom shape utilities](/docs/shapes#Custom-shapes)**: Learn how to create custom shapes with their own interactions.
-
-- **[Editor API](/docs/editor)**: Learn about the tldraw Editor.
-
-- **[Customize the user interface](/docs/user-interface)**: Learn how to customize the user interface of your tldraw application.
+- [Export images](/sdk-features/image-export)
+- [Customize the user interface](/docs/user-interface)
+- [Control the canvas with the editor](/docs/editor)
 
 ---
 

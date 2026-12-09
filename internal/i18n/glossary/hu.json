@@ -853,6 +853,10 @@
 			"translation": "Eszközök"
 		},
 		{
+			"term": "tooltip",
+			"translation": "eszköztipp"
+		},
+		{
 			"term": "trackpad",
 			"translation": "érintőpad"
 		},

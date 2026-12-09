@@ -7,10 +7,6 @@ vi.mock('cloudflare-workers-unfurl', () => ({
 	unfurl: vi.fn(),
 }))
 
-vi.mock('./handleRequest', () => ({
-	parseRequestQuery: vi.fn(),
-}))
-
 // Mock global fetch
 const mockFetch = vi.fn()
 Object.defineProperty(global, 'fetch', {
@@ -26,7 +22,6 @@ Object.defineProperty(global, 'crypto', {
 
 // Import mocked modules
 const { unfurl } = await import('cloudflare-workers-unfurl')
-const { parseRequestQuery } = await import('./handleRequest')
 
 describe('bookmarks', () => {
 	const mockRequest = {
@@ -45,15 +40,13 @@ describe('bookmarks', () => {
 	})
 
 	describe('handleExtractBookmarkMetadataRequest', () => {
-		it('throws validation error for invalid URL', async () => {
-			const validationError = new StatusError(400, 'Query parameters: Invalid URL')
-			vi.mocked(parseRequestQuery).mockImplementation(() => {
-				throw validationError
+		it('rejects non-HTTP URLs before unfurling', async () => {
+			const request = { ...mockRequest, query: { url: 'ftp://example.org/document' } }
+			await expect(handleExtractBookmarkMetadataRequest({ request })).rejects.toMatchObject({
+				status: 400,
+				message: expect.stringContaining('Query parameters'),
 			})
-
-			await expect(handleExtractBookmarkMetadataRequest({ request: mockRequest })).rejects.toThrow(
-				validationError
-			)
+			expect(unfurl).not.toHaveBeenCalled()
 		})
 
 		it('successfully extracts metadata', async () => {
@@ -64,13 +57,16 @@ describe('bookmarks', () => {
 				favicon: 'https://example.com/favicon.ico',
 			}
 
-			vi.mocked(parseRequestQuery).mockReturnValue({ url: 'https://example.com' })
 			vi.mocked(unfurl).mockResolvedValue({
 				ok: true,
 				value: mockMetadata,
 			})
 
-			const response = await handleExtractBookmarkMetadataRequest({ request: mockRequest })
+			const url = 'https://blog.example.org/article/42?source=board'
+			const response = await handleExtractBookmarkMetadataRequest({
+				request: { ...mockRequest, query: { url } },
+			})
+			expect(unfurl).toHaveBeenCalledExactlyOnceWith(url)
 			const result = await response.json()
 
 			expect(result).toEqual(mockMetadata)
@@ -78,7 +74,6 @@ describe('bookmarks', () => {
 		})
 
 		it('handles unfurl bad-param error', async () => {
-			vi.mocked(parseRequestQuery).mockReturnValue({ url: 'https://example.com' })
 			vi.mocked(unfurl).mockResolvedValue({
 				ok: false,
 				error: 'bad-param',
@@ -90,7 +85,6 @@ describe('bookmarks', () => {
 		})
 
 		it('handles unfurl failed-fetch error', async () => {
-			vi.mocked(parseRequestQuery).mockReturnValue({ url: 'https://example.com' })
 			vi.mocked(unfurl).mockResolvedValue({
 				ok: false,
 				error: 'failed-fetch',
@@ -101,52 +95,50 @@ describe('bookmarks', () => {
 			)
 		})
 
-		it('processes images when uploadImage is provided', async () => {
-			const mockMetadata = {
+		it('optimizes both bookmark images and preserves the other metadata', async () => {
+			const metadata = {
 				title: 'Test Page',
+				description: 'Read more',
+				author: 'Ada',
 				image: 'https://example.com/image.jpg',
 				favicon: 'https://example.com/favicon.ico',
 			}
-
-			vi.mocked(parseRequestQuery).mockReturnValue({ url: 'https://example.com' })
-			vi.mocked(unfurl).mockResolvedValue({
-				ok: true,
-				value: mockMetadata,
-			})
-
-			const mockImageResponse = {
-				ok: true,
-				headers: new Headers({ 'content-type': 'image/jpeg' }),
-				body: new ReadableStream(),
-			}
-
-			mockFetch.mockResolvedValue(mockImageResponse)
-			const mockUploadImage = vi
-				.fn()
-				.mockResolvedValueOnce('https://cdn.example.com/processed-image')
-				.mockResolvedValueOnce('https://cdn.example.com/processed-favicon')
-
-			const request = { ...mockRequest, method: 'POST' }
-
+			vi.mocked(unfurl).mockResolvedValue({ ok: true, value: { ...metadata } })
+			mockFetch.mockImplementation(
+				async () => new Response('image', { headers: { 'content-type': 'image/jpeg' } })
+			)
+			const uploadImage = vi.fn(
+				async (_headers: Headers, _body: ReadableStream | null, name: string) =>
+					`https://cdn.example.com/${name}`
+			)
 			const response = await handleExtractBookmarkMetadataRequest({
-				request,
-				uploadImage: mockUploadImage,
+				request: { ...mockRequest, method: 'POST' },
+				uploadImage,
 			})
-
-			const result = (await response.json()) as any
-
-			// Should update metadata with processed image URLs
-			expect(result.image).toBe('https://cdn.example.com/processed-image')
-			// Hosts like Wikimedia refuse an image request with no user agent.
-			for (const [, init] of mockFetch.mock.calls) {
-				expect(init.headers['user-agent']).toMatch(/^tldraw-bot\//)
+			expect(response.status).toBe(200)
+			expect(mockFetch).toHaveBeenCalledTimes(2)
+			for (const [url, width] of [
+				[metadata.image, 600],
+				[metadata.favicon, 64],
+			]) {
+				expect(mockFetch).toHaveBeenCalledWith(
+					url,
+					expect.objectContaining({
+						headers: { 'user-agent': expect.stringMatching(/^tldraw-bot\//) },
+						cf: { image: expect.objectContaining({ width }) },
+					})
+				)
 			}
-			expect(result.favicon).toBe('https://cdn.example.com/processed-favicon')
+			expect(uploadImage).toHaveBeenCalledTimes(2)
+			expect(await response.json()).toEqual({
+				...metadata,
+				image: 'https://cdn.example.com/bookmark-image-test-uuid-123',
+				favicon: 'https://cdn.example.com/bookmark-favicon-test-uuid-123',
+			})
 		})
 
 		it('skips image processing when URLs are not present', async () => {
 			const metadataWithoutImages = { title: 'Test Page' }
-			vi.mocked(parseRequestQuery).mockReturnValue({ url: 'https://example.com' })
 			vi.mocked(unfurl).mockResolvedValue({
 				ok: true,
 				value: metadataWithoutImages,
@@ -171,10 +163,9 @@ describe('bookmarks', () => {
 				favicon: 'https://example.com/favicon.ico',
 			}
 
-			vi.mocked(parseRequestQuery).mockReturnValue({ url: 'https://example.com' })
 			vi.mocked(unfurl).mockResolvedValue({
 				ok: true,
-				value: mockMetadata,
+				value: { ...mockMetadata },
 			})
 
 			mockFetch.mockResolvedValue({ ok: false, status: 404 })
@@ -187,57 +178,14 @@ describe('bookmarks', () => {
 				uploadImage: mockUploadImage,
 			})
 
-			// Should not throw, should continue with original metadata
+			expect(mockFetch.mock.calls.map(([url]) => url).sort()).toEqual([
+				mockMetadata.favicon,
+				mockMetadata.image,
+			])
+			expect(mockUploadImage).not.toHaveBeenCalled()
 			expect(response.status).toBe(200)
 			const result = await response.json()
 			expect(result).toEqual(mockMetadata)
-		})
-	})
-
-	it('handles complete bookmark extraction workflow with image processing', async () => {
-		const testUrl = 'https://blog.example.com/article'
-		const mockMetadata = {
-			title: 'Amazing Blog Post',
-			description: 'This is an amazing blog post about technology',
-			image: 'https://blog.example.com/hero.jpg',
-			favicon: 'https://blog.example.com/favicon.png',
-			author: 'John Doe',
-		}
-
-		vi.mocked(parseRequestQuery).mockReturnValue({ url: testUrl })
-		vi.mocked(unfurl).mockResolvedValue({
-			ok: true,
-			value: mockMetadata,
-		})
-
-		const mockImageResponse = {
-			ok: true,
-			headers: new Headers({ 'content-type': 'image/jpeg' }),
-			body: new ReadableStream(),
-		}
-
-		mockFetch.mockResolvedValue(mockImageResponse)
-
-		const mockUploadImage = vi
-			.fn()
-			.mockResolvedValueOnce('https://cdn.example.com/optimized-hero.jpg')
-			.mockResolvedValueOnce('https://cdn.example.com/optimized-favicon.png')
-
-		const request = { method: 'POST', query: { url: testUrl } } as any
-
-		const response = await handleExtractBookmarkMetadataRequest({
-			request,
-			uploadImage: mockUploadImage,
-		})
-
-		const result = await response.json()
-
-		expect(result).toEqual({
-			title: 'Amazing Blog Post',
-			description: 'This is an amazing blog post about technology',
-			image: 'https://cdn.example.com/optimized-hero.jpg',
-			favicon: 'https://cdn.example.com/optimized-favicon.png',
-			author: 'John Doe',
 		})
 	})
 })

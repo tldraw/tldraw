@@ -109,7 +109,7 @@ describe(ArraySet, () => {
 		expect(as.size()).toBe(1)
 	})
 
-	it('works with small numbers of things', () => {
+	it('interleaves insertion, repeated removal and reinsertion in a small set', () => {
 		const as = new ArraySet<number>()
 
 		expect(as.isEmpty).toBe(true)
@@ -158,7 +158,7 @@ describe(ArraySet, () => {
 		expect(as.isEmpty).toBe(true)
 	})
 
-	it('works with large numbers of things', () => {
+	it('preserves all 100 entries through promotion and empties after removal', () => {
 		const as = new ArraySet<number>()
 
 		expect(as.isEmpty).toBe(true)

@@ -5,7 +5,7 @@ const ctx = { waitUntil: () => {} } as any
 
 describe('sentry', () => {
 	describe('createSentry', () => {
-		it('returns null in development environment', () => {
+		it('returns null in development without a DSN', () => {
 			const env: SentryEnvironment = {
 				TLDRAW_ENV: 'development',
 			}

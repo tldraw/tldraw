@@ -17,7 +17,7 @@ const packages: Workspace[] = JSON.parse(
 			'--filter-prod',
 			'tldraw...',
 			'--filter-prod',
-			'@tldraw/mermaid...',
+			'@tldraw/sync...',
 			'list',
 			'--prod',
 			'--depth',
@@ -37,15 +37,9 @@ const inputs = [
 	'assets',
 	'packages/assets/urls.js',
 	'packages/assets/utils.js',
-	'apps/examples/bench',
-	'apps/examples/e2e/fixtures/heavy-board-generator.ts',
-	'apps/examples/src/misc/end-to-end.tsx',
-	'apps/examples/src/misc/EndToEndApi.tsx',
-	'apps/examples/src/misc/mermaidReadability.ts',
-	'apps/examples/src/index.html',
-	'apps/examples/src/index.tsx',
-	'apps/examples/src/styles.css',
-	'apps/examples/vite.config.ts',
+	'apps/examples/bench/micro',
+	'apps/examples/bench/machine.ts',
+	'apps/examples/bench/report.ts',
 	':(exclude)**/src/test/**',
 	':(exclude)**/*.test.*',
 	':(exclude)**/__snapshots__/**',
@@ -55,7 +49,7 @@ const files = execFileSync('git', ['ls-files', '--stage', '--', ...inputs], {
 	maxBuffer: 16 * 1024 * 1024,
 })
 const hash = createHash('sha256').update(files).update(JSON.stringify(packages))
-for (const name of ['react', 'react-dom', 'vite', '@playwright/test']) {
+for (const name of ['react', 'react-dom', 'vite', 'jsdom']) {
 	hash.update(readFileSync('apps/examples/node_modules/' + name + '/package.json'))
 }
 log(hash.digest('hex'))

@@ -41,21 +41,21 @@ The method keeps only bindings where both the `fromId` and `toId` shapes are in 
 [Editor#putContentOntoCurrentPage](?) handles paste operations. It takes [TLContent](?) and reconstructs shapes on the current page:
 
 ```ts
-// Paste at a specific point
-editor.putContentOntoCurrentPage(content, {
-	point: { x: 100, y: 100 },
-	select: true,
-})
-
-// Paste and preserve original positions
-editor.putContentOntoCurrentPage(content, {
-	preservePosition: true,
-})
+if (content) {
+	editor.putContentOntoCurrentPage(content, {
+		point: { x: 100, y: 100 },
+		select: true,
+	})
+}
 ```
+
+To keep the shapes in their original positions, pass `preservePosition: true` in place of `point`.
 
 The method migrates the content through the store's schema system to handle version differences (it throws if `content.schema` is missing), remaps shape and binding IDs to prevent collisions, and finds an appropriate parent for the pasted shapes.
 
-Parent selection depends on how you paste. With a `point`, the editor uses the deepest shape under that point that can receive every pasted root shape (via `ShapeUtil#canReceiveNewChildrenOfType`). Without a point, it looks at the current selection: for each selected shape it takes the nearest container that accepts the content (the shape itself, an accepting ancestor, or its parent), and if the selection spans several containers it uses their deepest common accepting ancestor. A shape is never pasted into itself. Shapes that land on the page are then reparented into any frame that contains their center.
+Parent selection depends on how you paste. With a `point`, the editor uses the deepest shape under that point that can receive every pasted root shape (via `ShapeUtil#canReceiveNewChildrenOfType`). If you omit both `point` and `preservePosition`, the editor looks at the current selection. For each selected shape it takes the nearest container that accepts the content (the shape itself, an accepting ancestor, or its parent), and if the selection spans several containers it uses their deepest common accepting ancestor. If the selected container is itself being copied, the editor skips it.
+
+For shapes pasted onto the page, the editor checks whether each shape's center falls inside a frame or other container that accepts it. If so, the editor can reparent the shape into that container.
 
 ### Browser clipboard integration
 
@@ -63,9 +63,13 @@ The editor writes clipboard data in multiple formats. For HTML-aware application
 
 The clipboard uses a versioned format with compression. Version 3 (the current format) stores assets as plain JSON and compresses other data using LZ compression. This keeps the payload small while asset information stays quickly accessible. Older version 1 and 2 payloads are still read on paste.
 
-When pasting, the editor tries the browser's Clipboard API first because it preserves metadata that the clipboard event API strips out. If that fails, it falls back to reading from the paste event's clipboard data, and it prefers the event's files when the API only returned file names. The editor handles images, files, URLs, HTML, and plain text, routing each through the appropriate handler. To copy shapes as an image instead, use [copyAs](?), which shares the same pipeline.
+When pasting, the editor tries the browser's Clipboard API first because it preserves metadata that the clipboard event API strips out. If that fails, it falls back to reading from the paste event's clipboard data, and it prefers the event's files when the API only returned file names. The editor handles images, files, URLs, HTML, and plain text, routing each through the appropriate handler. To copy shapes as a PNG or SVG, use [copyAs](?). It exports the image directly and skips the copy hook.
 
-Three hooks on [TldrawOptions](?) let you intercept these flows. `onClipboardPasteRaw` fires before tldraw parses the clipboard, so you can read the raw `ClipboardEvent` yourself; return `false` to short-circuit the default pipeline. `onBeforePasteFromClipboard` receives the parsed external content and can transform it or return `false` to cancel. `onBeforeCopyToClipboard` receives the [TLContent](?) about to be written and can transform it or return `false` to cancel the copy (for a cut, nothing is deleted).
+Three hooks on [TldrawOptions](?) let you intercept clipboard operations.
+
+- `onClipboardPasteRaw` receives an object with the native `ClipboardEvent` in `event` or an array of `ClipboardItem`s in `clipboardItems`. Return `false` to stop the paste before tldraw parses the data.
+- `onBeforePasteFromClipboard` receives the parsed external content. Return modified content or `false` to cancel the paste.
+- `onBeforeCopyToClipboard` receives the [TLContent](?) about to be written. Return modified content or `false` to cancel the copy or cut.
 
 ### Asset resolution
 
@@ -77,27 +81,21 @@ const resolved = await editor.resolveAssetsInContent(content)
 // local assets in resolved.assets now have data URLs for src
 ```
 
-This makes the content portable across editor instances without relying on URLs that only work in the source app.
+If the editor can't resolve or fetch a file, it keeps the original asset record. In that case, the destination still needs access to the original source.
 
 ### Cut operations
 
-Cut combines copy and delete. The editor first copies the selected shapes to the clipboard, then deletes the originals, so a failed copy leaves your shapes intact.
+If `onBeforeCopyToClipboard` returns `false`, the editor leaves the selected shapes intact. Otherwise, it starts the clipboard write and deletes the originals without waiting for the browser to confirm the write.
 
 ### Pasting a link onto a shape
 
-A url on the clipboard normally becomes a bookmark or an embed. When a single shape that can hold a link is selected — a geo, note, image, video, or bookmark shape — the url becomes that shape's link instead, and nothing is created. Embed shapes are excluded, since their `url` is the embedded content's source.
+Pasting a URL normally creates a bookmark or an embed. If you've selected a single shape that supports links, such as a geo, note, image, video, or bookmark, the paste updates its link instead, unless the shape or one of its ancestors is locked. Embed shapes use `url` for the embedded content itself, so this shortcut skips them.
 
-The clipboard signals this by setting `shapeId` on the `url` external content, so a custom `url` handler can take over or ignore it:
-
-```ts
-editor.registerExternalContentHandler('url', async ({ url, point, shapeId }) => {
-	// ignore shapeId to always create a bookmark
-})
-```
+A custom `url` external content handler receives the selected shape's ID in `shapeId` when this shortcut applies. Use it to update the shape, or ignore it if your handler should always create new content.
 
 ### Plain text paste
 
-`Cmd+Shift+V` (or `Ctrl+Shift+V` on Windows and Linux) pastes the clipboard as plain text. HTML and rich formatting are stripped. This is the standard "paste without formatting" shortcut. It's handy when styled text from a browser or word processor would otherwise bring its fonts and colors onto the canvas with it. If the clipboard has no plain text (a copied PNG, say), the shortcut falls through to the normal paste.
+`Cmd+Shift+V` (or `Ctrl+Shift+V` on Windows and Linux) pastes the clipboard as plain text. This shortcut calls the default text handler directly. It skips the paste hooks and any custom `text` handler. It's handy when styled text from a browser or word processor would otherwise bring its fonts and colors onto the canvas with it. If the clipboard has no plain text (a copied PNG, say), the shortcut falls through to the normal paste.
 
 ## Content structure
 
@@ -128,7 +126,7 @@ interface TLContent {
 - By default, shapes paste in place if any of them is on screen; otherwise the group is centered in the viewport
 - When pasting into a selected container, shapes are centered in that container
 - With the `point` option, shapes are centered on that point. The UI passes the cursor position when the paste-at-cursor preference is on, when you paste from the context menu, or when you press `Cmd+Option+V` (`Ctrl+Alt+V`), which inverts the preference for one paste
-- The `preservePosition` option places shapes at their exact stored coordinates
+- With no `point`, `preservePosition: true` keeps the original coordinates and skips the selected container
 
 The editor uses `preservePosition` internally when moving shapes between pages, where position preservation matters.
 
@@ -165,7 +163,9 @@ await editor.putExternalContent({
 })
 ```
 
-Serialized tldraw content goes through the same route: `editor.putExternalContent({ type: 'tldraw', content })` marks a history stopping point, pastes with [Editor#putContentOntoCurrentPage](?), and selects the result. Register custom handlers with [Editor#registerExternalContentHandler](?) to customize how different content types are processed. See [External content](/sdk-features/external-content) for details on the handler system.
+For serialized tldraw content, call `editor.putExternalContent({ type: 'tldraw', content })`. The default handler marks a history stopping point, unlocks the root shapes, and calls [Editor#putContentOntoCurrentPage](?). It keeps the current selection if you're dragging a shape or handle, resizing, or rotating. Otherwise, it selects the pasted shapes.
+
+Use [Editor#registerExternalContentHandler](?) to change how the editor handles a content type. See [External content](/sdk-features/external-content) for details.
 
 ## Related examples
 

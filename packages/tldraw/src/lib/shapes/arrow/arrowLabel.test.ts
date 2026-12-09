@@ -1,4 +1,4 @@
-import { createShapeId, debugFlags, TLArrowShape, toRichText } from '@tldraw/editor'
+import { createShapeId, debugFlags, Group2d, TLArrowShape, toRichText } from '@tldraw/editor'
 import { TestEditor } from '../../../test/TestEditor'
 import { getArrowLabelPosition } from './arrowLabel'
 import { createOrUpdateArrowBinding } from './shared'
@@ -28,6 +28,14 @@ it('shares the label box until the arrow changes', () => {
 	expect(label().box.center.x).toBeGreaterThan(first.center.x)
 })
 
+it('moves the label without rebuilding the body when only the label position changes', () => {
+	const first = label().box
+	const body = editor.getShapeGeometry<Group2d>(id).children[0]
+	editor.updateShape({ id, type: 'arrow', props: { labelPosition: 0.25 } })
+	expect(label().box.center.x).toBeLessThan(first.center.x)
+	expect(editor.getShapeGeometry<Group2d>(id).children[0]).toBe(body)
+})
+
 it('moves the label when a bound target moves', () => {
 	const target = createShapeId()
 	editor.createShape({ id: target, type: 'geo', x: 400 })
@@ -39,7 +47,9 @@ it('moves the label when a bound target moves', () => {
 		snap: 'none',
 	})
 	const first = label().box
+	const body = editor.getShapeGeometry<Group2d>(id).children[0]
 	editor.updateShape({ id: target, type: 'geo', x: 600 })
+	expect(editor.getShapeGeometry<Group2d>(id).children[0]).not.toBe(body)
 	expect(label().box.center.x).toBeGreaterThan(first.center.x)
 })
 
@@ -49,7 +59,8 @@ it('builds debug geometry only while it is enabled', () => {
 		debugFlags.debugGeometry.set(false)
 		expect(label().debugGeom).toHaveLength(0)
 		debugFlags.debugGeometry.set(true)
-		expect(label().debugGeom.length).toBeGreaterThan(0)
+		const debugBody = label().debugGeom[0] as Group2d
+		expect(debugBody.children[0]).toBe(editor.getShapeGeometry<Group2d>(id).children[0])
 		debugFlags.debugGeometry.set(false)
 		expect(label().debugGeom).toHaveLength(0)
 	} finally {

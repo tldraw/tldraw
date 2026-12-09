@@ -43,7 +43,7 @@ export class CustomDragState extends StateNode {
 }
 ```
 
-[EdgeScrollManager#getIsEdgeScrolling](?) returns true while the pointer is inside the edge zone, including during the start delay, and false once it leaves. Use it to show an indicator in your own UI.
+After each update, [EdgeScrollManager#getIsEdgeScrolling](?) tells you whether the pointer is in the edge zone, even during the start delay. If you use it to show an indicator, clear the indicator when the drag ends. The manager keeps its last value between updates.
 
 ## Configuration options
 
@@ -53,7 +53,7 @@ Customize edge scrolling through [TldrawOptions](?). Set `edgeScrollSpeed` to `0
 | ------------------------ | ------- | ----------------------------------------------------------------------- |
 | `edgeScrollDelay`        | 200     | Milliseconds the pointer must stay in the edge zone before scrolling    |
 | `edgeScrollEaseDuration` | 200     | Milliseconds to ramp up to full speed after the delay                   |
-| `edgeScrollSpeed`        | 25      | Base scroll speed in pixels per tick                                    |
+| `edgeScrollSpeed`        | 25      | Base speed in screen pixels per 60 Hz frame                             |
 | `edgeScrollDistance`     | 8       | Width of the edge scroll zone in pixels                                 |
 | `coarsePointerWidth`     | 12      | Extra pointer width on each side for coarse (touch) pointers, in pixels |
 
@@ -89,7 +89,7 @@ Edge detection respects the instance state's `insets` array, in CSS order `[top,
 
 Once the pointer enters the zone, the manager waits `edgeScrollDelay` before moving the camera, which prevents accidental scrolling when the pointer briefly crosses the edge. It then ramps up over `edgeScrollEaseDuration` using `EASINGS.easeInCubic`. Leaving the zone stops scrolling and resets the timer.
 
-The scroll delta per tick is `edgeScrollSpeed` multiplied by the user's edge scroll speed preference, the proximity factor, and a 0.612 factor on any axis where the viewport is narrower than 1000 pixels. It is divided by the zoom level so canvas-space velocity stays constant across zoom levels.
+The manager scales movement by elapsed time so a 120 Hz display scrolls at the same speed as a 60 Hz display. It applies the user's speed preference, the proximity to the edge, and a factor of 0.612 on axes shorter than 1000 pixels. Dividing by the zoom level keeps the speed consistent in screen pixels as you zoom.
 
 ## Related examples
 

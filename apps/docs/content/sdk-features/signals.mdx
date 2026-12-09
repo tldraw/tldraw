@@ -21,7 +21,7 @@ notes: ''
 
 The tldraw SDK uses signals for state management. Signals automatically track dependencies: when state changes, only the parts of your application that depend on that state update.
 
-The editor exposes many of its internal values as signals. Methods like `editor.getSelectedShapeIds()` and `editor.getCurrentPageShapes()` return reactive values that update automatically when the underlying state changes. The React bindings connect these signals to components. You don't need to manage subscriptions yourself.
+Editor getters such as `editor.getSelectedShapeIds()` read signals and return their current values. To keep a React component up to date, call the getter inside `useValue` or a component wrapped in `track`. Saving the returned array in a variable gives you the selection at that moment.
 
 The signals library lives in `@tldraw/state` and its React bindings in `@tldraw/state-react`. Both are re-exported from `tldraw`, so `import { atom, useValue, track } from 'tldraw'` also works.
 
@@ -111,17 +111,15 @@ r.start() // Begin listening
 r.stop() // Stop listening
 ```
 
-Effects track which signals they read and re-run when those signals change. The `scheduleEffect` option lets you batch updates, for example using `requestAnimationFrame`:
+Effects track which signals they read and re-run when those signals change. Use `scheduleEffect` to control when an effect runs. Here the effect reads `count` and updates the document title on an animation frame.
 
 ```ts
-react(
-	'update-dom',
+const stopUpdatingTitle = react(
+	'update title',
 	() => {
-		// DOM updates based on signal state
+		document.title = String(count.get())
 	},
-	{
-		scheduleEffect: (execute) => requestAnimationFrame(execute),
-	}
+	{ scheduleEffect: (execute) => requestAnimationFrame(execute) }
 )
 ```
 
@@ -170,7 +168,7 @@ The `@tldraw/state-react` package connects signals to React components.
 
 ### useValue
 
-The most common hook. It reads a signal value and subscribes the component to changes:
+Use `useValue` to read a signal and subscribe the component to changes.
 
 ```tsx
 import { atom } from '@tldraw/state'
@@ -187,7 +185,9 @@ function Counter() {
 You can also compute a value inline with a dependency array:
 
 ```tsx
-function ShapeInfo({ editor }) {
+import { Editor, useValue } from 'tldraw'
+
+function ShapeInfo({ editor }: { editor: Editor }) {
 	const selectedCount = useValue('selected count', () => editor.getSelectedShapeIds().length, [
 		editor,
 	])
@@ -277,7 +277,7 @@ function CustomComponent() {
 
 ## Signals in the editor
 
-The editor uses signals extensively. Most getter methods return reactive values:
+Most editor getters read signals. Here, each `useValue` subscribes to the signals its getter reads.
 
 ```tsx
 function SelectionInfo({ editor }) {

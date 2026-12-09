@@ -15,7 +15,7 @@ keywords:
   - simulation
 ---
 
-You can drive the tldraw editor programmatically with the `@tldraw/driver` package. It wraps an [Editor](?) with an imperative, fluent API for simulating user input, using only public editor methods. You can use it for scripting, automation, REPL sessions, and writing tests.
+You can drive the tldraw editor programmatically with the `@tldraw/driver` package. The [Driver](?) sends input directly to the [Editor](?), so you can try out a tool from a REPL or write a test without dispatching browser events.
 
 ## Quick start
 
@@ -25,7 +25,7 @@ Install the package alongside `tldraw`:
 npm install @tldraw/driver
 ```
 
-Wrap an [Editor](?) instance with a [Driver](?) and dispatch input:
+Here's how to draw a stroke and switch back to the select tool.
 
 ```tsx
 import { Driver } from '@tldraw/driver'
@@ -39,8 +39,9 @@ export default function App() {
 				onMount={(editor) => {
 					const driver = new Driver(editor)
 
-					driver.click(100, 200).pointerDown(300, 400).pointerMove(500, 600).pointerUp()
-					driver.keyPress('a')
+					editor.setCurrentTool('draw')
+					driver.pointerDown(100, 100).pointerMove(200, 150).pointerUp()
+					editor.setCurrentTool('select')
 
 					return () => driver.dispose()
 				}}
@@ -50,7 +51,7 @@ export default function App() {
 }
 ```
 
-Every input method returns `this`, so calls can be chained. Coordinates default to the current pointer position when omitted, which is why `pointerUp()` needs none. Call `dispose` when you're done so the driver can clean up its side-effect handlers.
+Each input method returns `this`, so you can chain calls. Call `dispose` when you're done so the driver can clean up its side-effect handlers.
 
 ## Simulating input
 
@@ -64,9 +65,11 @@ driver.pointerMove(200, 140)
 driver.pointerUp()
 ```
 
-Pointer coordinates are in screen space. For page-space positions, use `editor.pageToScreen` to convert before dispatching.
+Pointer coordinates are in screen space. Convert page points with [Editor#pageToScreen](?) before dispatching.
 
-Pointer methods take two optional trailing arguments. The third is either a partial `TLPointerEventInfo` or a shape id, which targets that shape. The fourth overrides modifier keys for that one event:
+If you omit the coordinates, the driver uses the current pointer position relative to the editor container. That works for a full-screen editor. If the editor is offset from the top-left corner of the browser window, pass explicit screen coordinates to `pointerUp()` too.
+
+The default target is the canvas. To target a shape, pass its ID as the third argument. You can also pass partial `TLPointerEventInfo`, for example to target a selection handle. The fourth argument overrides modifiers for that event.
 
 ```ts
 driver.click(100, 100, shapeId, { shiftKey: true })
@@ -80,11 +83,13 @@ driver.click(100, 100, { target: 'canvas' })
 driver.keyUp('Shift')
 ```
 
-Each input method emits a tick after dispatching. Tools that do work over several frames may need more; call `forceTick(count)` to emit extra ticks.
+The driver emits ticks as it dispatches input. If a tool needs more frames to finish, call `driver.forceTick(count)`.
 
 ## Manipulating the selection
 
-Selection helpers work in page coordinates and convert to screen space internally, so you can move, rotate, and resize the current selection without computing pointer paths by hand:
+The selection helpers work in page coordinates. The driver converts them to screen coordinates and works out where to drag each handle for you.
+
+In a full-screen editor, select a rectangle. Try moving it 50 page units to the right, rotating it by 45 degrees, and doubling its width.
 
 ```ts
 driver.translateSelection(50, 0)
@@ -94,7 +99,7 @@ driver.resizeSelection({ scaleX: 2 }, 'bottom_right')
 
 ## Clipboard
 
-The driver keeps its own in-memory clipboard, independent of the system clipboard. Useful for scripted copy, cut, and paste flows and testing:
+The driver keeps its own in-memory clipboard. You can test copy, cut, and paste without changing the system clipboard.
 
 ```ts
 driver.copy() // copies the current selection
@@ -103,7 +108,7 @@ driver.paste({ x: 400, y: 400 }) // page point; ignored while Shift is held
 
 ## Queries
 
-The driver registers an `editor.sideEffects` handler that records every shape created while it's attached, whatever created it, so you can grab the most recent result of a scripted action:
+The driver uses `editor.sideEffects` to track recently created shapes, including shapes created outside your script. After drawing a stroke, for example, you can get the new shape with `getLastCreatedShape()`.
 
 ```ts
 const shape = driver.getLastCreatedShape()

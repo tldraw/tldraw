@@ -102,6 +102,8 @@ describe('useTranslation', () => {
 		const msg = msgWith({})
 		expect(msg('comments.replies', { count: 1 })).toBe('1 reply')
 		expect(msg('comments.replies', { count: 4 })).toBe('4 replies')
+		expect(msg('comments.replies', { count: 0 })).toBe('0 replies')
+		expect(msgWith({}, 'fr')('comments.replies', { count: 0 })).toBe('0 reply')
 	})
 
 	// Apps are documented to pass their own keys and plain text through `msg`.
@@ -114,7 +116,7 @@ describe('useTranslation', () => {
 		expect(msgWith({ 'action.copy': '' })('action.copy')).toBe('')
 	})
 
-	it('passes a nullish id straight through', () => {
+	it('passes an undefined id through unchanged', () => {
 		expect(msgWith({})(undefined)).toBeUndefined()
 	})
 

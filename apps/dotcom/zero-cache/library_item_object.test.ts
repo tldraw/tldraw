@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'fs'
 import { dirname, join } from 'path'
 import { fileURLToPath } from 'url'
 import pg from 'pg'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Integration test for the library tables, the library_item_object rows naming the R2 objects
 // items use, their delete trigger, which queues an object for TLFileEffectProcessor to delete
@@ -192,17 +192,30 @@ describeMaybe('library_item_object effect_outbox trigger', () => {
 		const first = await connect()
 		const second = await connect()
 		try {
+			const firstPid = (await first.query('SELECT pg_backend_pid() AS pid')).rows[0].pid
+			const secondPid = (await second.query('SELECT pg_backend_pid() AS pid')).rows[0].pid
 			await first.query('BEGIN')
 			await first.query(`DELETE FROM library_item WHERE "id" = 'i1'`)
 			// waits for the first transaction, whose check locked copy1's row
 			const secondDelete = second.query(`DELETE FROM library_item WHERE "id" = 'copy1'`)
+			await vi.waitFor(
+				async () => {
+					const { rows } = await client.query('SELECT pg_blocking_pids($1) AS blockers', [
+						secondPid,
+					])
+					expect(rows[0].blockers).toContain(firstPid)
+				},
+				{ timeout: 2000, interval: 20 }
+			)
 			await first.query('COMMIT')
 			await secondDelete
 		} finally {
 			await first.end()
 			await second.end()
 		}
-		expect((await outbox()).map((r) => r.entityId)).toContain('rooms/content-1')
+		expect((await outbox()).filter((row) => row.entityId === 'rooms/content-1')).toEqual([
+			queued('rooms', 'content-1'),
+		])
 	})
 
 	it('makes a delete of an item wait for a transaction that has it locked to copy', async () => {

@@ -11,7 +11,7 @@ keywords:
   - installation
 ---
 
-Have five minutes? Run this command in your terminal to explore tldraw [starter kits](/starter-kits):
+Have five minutes? Run this command in your terminal to try one of our [starter kits](/starter-kits).
 
 ```bash
 npm create tldraw@latest
@@ -29,7 +29,7 @@ First, install the `tldraw` package from npm:
 npm install tldraw
 ```
 
-Next, in your React project, import the `Tldraw` component and tldraw's CSS styles. Then render the `Tldraw` component inside a full screen container:
+Next, import the `Tldraw` component and its stylesheet. The canvas fills its parent, so we'll give it a container that fills the browser window.
 
 ```tsx
 import { Tldraw } from 'tldraw'
@@ -44,13 +44,11 @@ export default function App() {
 }
 ```
 
-That's pretty much it! At this point, you should have a complete working single-user canvas. You can draw, write, add images and video, zoom, pan, copy and paste, undo and redo—everything you'd expect from a canvas.
-
-You'll be starting from our default [shapes](/docs/shapes), [tools](/docs/tools), and [user interface](/docs/user-interface), but you can customize all of these things for your project if you wish. For now, let's show off a few more features.
+That's pretty much it! You've got a working single-user canvas. Try drawing a few shapes, dropping in an image, or undoing your last change. You can customize all of the default [shapes](/docs/shapes), [tools](/docs/tools), and [user interface](/docs/user-interface).
 
 ## Local persistence
 
-Let's add local persistence by passing a `persistenceKey` prop to the `Tldraw` component:
+If you refresh the page, you'll lose your drawing. Let's save it in the browser by passing a `persistenceKey` to `Tldraw`.
 
 <FocusLines lines={[4]}>
 
@@ -66,11 +64,15 @@ export default function App() {
 
 </FocusLines>
 
-The `persistenceKey` prop saves your project to the browser's storage so that it survives a refresh. It also synchronizes the project with other instances that share the same key—even in other browser tabs! Give it a try by opening your app in a second window.
+Draw another shape and refresh. This time, tldraw restores your drawing from IndexedDB.
+
+Try opening your app in a second tab and drawing in both. Tabs in the same browser profile share edits when they use the same origin and `persistenceKey`.
 
 ## Real-time collaboration
 
-To add support for multiple users collaborating in real time, you can use the [**tldraw sync**](/docs/sync) library. Its demo hook connects your app to tldraw's demo server, which hosts temporary rooms.
+To edit across browsers or devices, replace `persistenceKey` with a synced store. The [tldraw sync](/docs/sync) demo server hosts temporary rooms so you can try this without running a backend.
+
+> Anyone who knows the room ID can read and edit the document. Demo rooms expire after about a day. Use a unique room ID and keep private data out of the demo.
 
 First, install the `@tldraw/sync` package:
 
@@ -78,7 +80,7 @@ First, install the `@tldraw/sync` package:
 npm install @tldraw/sync
 ```
 
-Next, import the `useSyncDemo` hook from the `@tldraw/sync` package. Call it in your component with a unique ID and pass the store that it returns to the `Tldraw` component:
+Call `useSyncDemo` with a room ID of your own and pass the store it returns to `Tldraw`.
 
 <FocusLines lines={[2,6,10]}>
 
@@ -100,18 +102,18 @@ export default function App() {
 
 </FocusLines>
 
-Try it out by opening your project in a second incognito window, or else access it from another device. You should see all of tldraw's multiplayer features: live cursors, user names, viewport following, cursor chat, and more.
+Try opening the app in a private window or on another device. You'll see each other's cursors as you draw. You can even [follow a collaborator](/sdk-features/user-following) around the canvas or press `/` to start a [cursor chat](/sdk-features/cursor-chat).
 
-If you want to go further with real-time collaboration, be sure to check out our guide to the [**tldraw sync**](/docs/sync) library.
+For production, [deploy your own sync server](/docs/sync).
 
 ## Controlling the canvas
 
-The tldraw [editor](/docs/editor) has a runtime JavaScript API. Everything that can happen in tldraw can be done programmatically through the [Editor](?) instance.
+You can also control the canvas from JavaScript. The `Tldraw` component gives you an [Editor](?) instance in its `onMount` callback.
 
-For simplicity's sake, let's roll back our persistence and sync code. We can then use the `Tldraw` component's `onMount` callback to get access to the Editor instance. We'll use the editor to create a new shape on the canvas, select it, then slowly zoom to it.
+Let's take out the sync code so we start with an empty canvas again. We'll use the editor to create a text shape, select it, then slowly zoom in on it.
 
 ```tsx
-import { Editor, Tldraw, toRichText } from 'tldraw'
+import { type Editor, Tldraw, toRichText } from 'tldraw'
 import 'tldraw/tldraw.css'
 
 export default function App() {
@@ -140,8 +142,6 @@ export default function App() {
 }
 ```
 
-The Editor is tldraw's main interface for controlling the canvas. Be sure to check out the [Editor](?) API documentation for more information on what you can do with it, as well as our [guide on using the editor](/docs/editor).
-
 ## Next steps
 
 Now that you've seen how the tldraw canvas works, you can:
@@ -151,8 +151,6 @@ Now that you've seen how the tldraw canvas works, you can:
 - Learn more about the [editor](/docs/editor)
 - Explore our [examples](/examples)
 - Build with our [starter kits](/starter-kits)
-
-The SDK lets you customize shapes, tools, UI, and more. In addition to our long-form docs, we have dozens of examples in our [examples section](/examples) that cover more of its functionality. You can run these locally with the tldraw [GitHub repository](https://github.com/tldraw/tldraw).
 
 ## Join our community
 

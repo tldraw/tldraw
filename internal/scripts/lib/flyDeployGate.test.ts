@@ -148,18 +148,18 @@ describe('parseDeployedInputHash', () => {
 		})
 	})
 
-	it('returns null for an app with no machines', () => {
+	it('reports no-machines for an empty list or null', () => {
 		expect(parseDeployedInputHash('[]')).toEqual({ reason: 'no-machines' })
 		expect(parseDeployedInputHash('null')).toEqual({ reason: 'no-machines' })
 	})
 
-	it('returns null when machines predate the stamp, so the first deploy after the change runs', () => {
+	it('reports unstamped when every machine lacks the hash', () => {
 		expect(
 			parseDeployedInputHash(JSON.stringify([machine(undefined), machine(undefined)]))
 		).toEqual({ reason: 'unstamped' })
 	})
 
-	it('returns null when machines disagree, so the deploy converges them', () => {
+	it('reports mixed for conflicting or partially missing stamps', () => {
 		expect(parseDeployedInputHash(JSON.stringify([machine('abc'), machine('def')]))).toEqual({
 			reason: 'mixed',
 		})

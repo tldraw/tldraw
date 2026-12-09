@@ -120,6 +120,8 @@ class TestBindingUtil extends BindingUtil {
 	}
 }
 
+afterEach(() => editor.dispose())
+
 beforeEach(() => {
 	editor = new TestEditor({ bindingUtils: [TestBindingUtil] })
 
@@ -228,6 +230,58 @@ test('copying both bound shapes does not trigger the isolation operations', () =
 	calls.length = 0
 	editor.copy()
 	expect(calls).toMatchInlineSnapshot(`[]`)
+})
+
+test('copying reads internal bindings after isolation hooks and restores the originals', () => {
+	const kept = bindShapes(ids.box1, ids.box2)
+	const removed = bindShapes(ids.box2, ids.box1)
+	bindShapes(ids.box1, ids.box3)
+	const original = editor.getBinding(kept)!
+	mockOnBeforeFromShapeIsolate.mockImplementationOnce(() => {
+		editor.updateBinding({ id: kept, type: TEST_TYPE, meta: { isolated: true } })
+		editor.deleteBinding(removed)
+	})
+
+	const content = editor.getContentFromCurrentPage([ids.box1, ids.box2])!
+
+	expect(content.bindings).toEqual([{ ...original, meta: { isolated: true } }])
+	expect(editor.getBinding(kept)).toEqual(original)
+	expect(editor.getBinding(removed)).toBeDefined()
+})
+
+test.each(['paste', 'duplicate'])('%s gives bindings new IDs and connects the copies', (action) => {
+	const shapes = [ids.box1, ids.box2]
+	editor.updateShape({ id: ids.box1, type: 'geo', meta: { source: true } })
+	const id = bindShapes(ids.box1, ids.box2)
+	const original = editor.getBinding(id)!
+
+	if (action === 'paste') {
+		editor.putContentOntoCurrentPage(editor.getContentFromCurrentPage(shapes)!, { select: true })
+	} else {
+		editor.duplicateShapes(shapes)
+	}
+
+	const copies = editor.getSelectedShapes()
+	const fromId = copies.find((shape) => shape.meta.source)!.id
+	const toId = copies.find((shape) => !shape.meta.source)!.id
+	expect(shapes).not.toContain(fromId)
+	expect(shapes).not.toContain(toId)
+	const bindings = editor.getBindingsInvolvingShape(fromId)
+	expect(bindings).toEqual([{ ...original, id: expect.any(String), fromId, toId }])
+	expect(bindings[0].id).not.toBe(id)
+	expect(editor.getBinding(id)).toEqual(original)
+})
+
+test('pasting with preserveIds keeps the binding and both endpoint IDs', () => {
+	const shapes = [ids.box1, ids.box2]
+	const id = bindShapes(ids.box1, ids.box2)
+	const content = editor.getContentFromCurrentPage(shapes)!
+	const original = editor.getBinding(id)!
+
+	editor.deleteShapes(shapes)
+	editor.putContentOntoCurrentPage(content, { preserveIds: true })
+
+	expect(editor.getBinding(id)).toEqual(original)
 })
 
 test('copying the from shape on its own does trigger isolation operations', () => {
@@ -350,11 +404,13 @@ test('cascading deletes in beforeToShapeDelete are handled correctly', () => {
 })
 
 test('onBeforeCreate is called before the binding is created', () => {
+	expect.assertions(3)
 	mockOnBeforeCreate.mockImplementationOnce(() => {
 		expect(editor.getBindingsFromShape(ids.box1, 'test')).toHaveLength(0)
 	})
 	bindShapes(ids.box1, ids.box2)
 	expect(editor.getBindingsFromShape(ids.box1, 'test')).toHaveLength(1)
+	expect(mockOnBeforeCreate).toHaveBeenCalledTimes(1)
 })
 
 test('onAfterCreate is called after the binding is created', () => {
@@ -441,6 +497,51 @@ test('onAfterChangeToShape is called after the to shape is updated', () => {
 		foo: 'bar',
 	})
 	expect.assertions(3)
+})
+
+test('reparenting notifies the moved shape before its descendants', () => {
+	const outer = createShapeId()
+	const inner = createShapeId()
+	editor.createShapes([
+		{ id: outer, type: 'frame' },
+		{ id: inner, type: 'frame' },
+	])
+	editor.reparentShapes([ids.box1], inner)
+	const binding = editor.getBinding(bindShapes(inner, ids.box1))!
+	const before = editor.getShape(inner)!
+	const child = editor.getShape(ids.box1)!
+	const changes: BindingOnShapeChangeOptions[] = []
+	mockOnAfterChangeFromShape.mockImplementation((change) => changes.push(change))
+	mockOnAfterChangeToShape.mockImplementation((change) => changes.push(change))
+	mockOnOperationComplete.mockClear()
+
+	editor.reparentShapes([inner], outer)
+
+	const after = editor.getShape(inner)!
+	expect(changes).toEqual([
+		{ binding, shapeBefore: before, shapeAfter: after, reason: 'self' },
+		{ binding, shapeBefore: after, shapeAfter: after, reason: 'ancestry' },
+		{ binding, shapeBefore: child, shapeAfter: child, reason: 'ancestry' },
+	])
+	expect(mockOnOperationComplete).toHaveBeenCalledTimes(1)
+})
+
+test('retargeting a self-binding preserves previous lookups and unrelated binding arrays', () => {
+	const id = bindShapes(ids.box1, ids.box1)
+	bindShapes(ids.box3, ids.box4)
+	const before = editor.getBindingsInvolvingShape(ids.box1)
+	const unrelated = editor.getBindingsInvolvingShape(ids.box3)
+
+	editor.updateBinding({ id, type: TEST_TYPE, toId: ids.box2 })
+	const updated = editor.getBinding(id)!
+	expect(before).toMatchObject([{ fromId: ids.box1, toId: ids.box1 }])
+	expect(editor.getBindingsInvolvingShape(ids.box1)).toEqual([updated])
+	expect(editor.getBindingsInvolvingShape(ids.box2)).toEqual([updated])
+	expect(editor.getBindingsInvolvingShape(ids.box3)).toBe(unrelated)
+
+	editor.updateBinding({ id, type: TEST_TYPE, fromId: ids.box2 })
+	expect(editor.getBindingsInvolvingShape(ids.box1)).toEqual([])
+	expect(editor.getBindingsInvolvingShape(ids.box2)).toEqual([editor.getBinding(id)])
 })
 
 test('a binding from a shape to itself is indexed once', () => {

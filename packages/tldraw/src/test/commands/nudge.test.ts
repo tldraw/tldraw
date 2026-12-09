@@ -219,7 +219,24 @@ describe('When a shape is selected...', () => {
 		expect(nudgeAndGet([ids.boxA], 'ArrowLeft', true)).toMatchObject([{ x: 10, y: 10 }])
 	})
 
-	it.todo('updates bound shapes')
+	it('moves a bound arrow endpoint with its nudged target', () => {
+		const id = createShapeId()
+		editor.createShape({ id, type: 'arrow', x: -100, y: 60, props: { end: { x: 160, y: 0 } } })
+		editor.createBinding({
+			type: 'arrow',
+			fromId: id,
+			toId: ids.boxA,
+			props: { terminal: 'end', isExact: true, normalizedAnchor: { x: 0.5, y: 0.5 } },
+		})
+		const endpoint = () =>
+			editor
+				.getShapePageTransform(id)
+				.applyToPoint(editor.getShapeHandles(id)!.find((h) => h.id === 'end')!)
+		const before = endpoint()
+		editor.nudgeShapes([ids.boxA], { x: 10, y: 0 })
+		expect(endpoint()).toCloselyMatchObject({ x: before.x + 10, y: before.y })
+		expect(editor.getBindingsFromShape(id, 'arrow')).toMatchObject([{ toId: ids.boxA }])
+	})
 })
 
 describe('When grid is enabled...', () => {

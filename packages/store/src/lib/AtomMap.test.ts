@@ -206,7 +206,7 @@ describe('AtomMap', () => {
 			])
 			expect(map.size).toBe(4)
 
-			const deleted = map.deleteMany(['a', 'c', 'nonexistent'])
+			const deleted = map.deleteMany(['a', 'missing', 'c', 'nonexistent'])
 			expect(deleted).toEqual([
 				['a', 1],
 				['c', 3],
@@ -280,22 +280,6 @@ describe('AtomMap', () => {
 			expect(deleted).toEqual([])
 			expect(reactor).toHaveBeenCalledTimes(1)
 			expect(map.size).toBe(2)
-		})
-
-		it('[AM4] returns only the entries that were actually deleted', () => {
-			const map = new AtomMap('test', [
-				['a', 1],
-				['b', 2],
-				['c', 3],
-			])
-
-			const deleted = map.deleteMany(['a', 'nonexistent1', 'b', 'nonexistent2'])
-			expect(deleted).toEqual([
-				['a', 1],
-				['b', 2],
-			])
-			expect(map.size).toBe(1)
-			expect(Array.from(map.entries())).toEqual([['c', 3]])
 		})
 
 		it('[AM4] does not include entries that were already deleted', () => {
@@ -514,7 +498,9 @@ describe('AtomMap', () => {
 			map.set('a', 1)
 			expect(reactor).toHaveLastReturnedWith(1)
 
-			map.set('a', 2) // updating keeps the same size
+			expect(reactor).toHaveBeenCalledTimes(2)
+			map.set('a', 2)
+			expect(reactor).toHaveBeenCalledTimes(2) // updating keeps the same size
 			expect(reactor).toHaveLastReturnedWith(1)
 
 			map.delete('a')
@@ -562,12 +548,15 @@ describe('AtomMap', () => {
 			expect(reactor).toHaveLastReturnedWith([['b', 2]])
 		})
 
-		it('[AM6] uses the provided thisArg', () => {
+		it('[AM6] calls forEach with the provided receiver', () => {
 			const map = new AtomMap('test', [['a', 1]])
-			const thisArg = { test: true }
-			map.forEach(function (this: any) {
-				expect(this).toBe(thisArg)
-			}, thisArg)
+			const receiver = {}
+			const seen: unknown[] = []
+			map.forEach(function (this: unknown) {
+				seen.push(this)
+			}, receiver)
+			expect(seen).toHaveLength(1)
+			expect(seen[0]).toBe(receiver)
 		})
 	})
 

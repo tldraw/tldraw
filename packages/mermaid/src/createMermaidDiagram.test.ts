@@ -36,35 +36,35 @@ describe('createMermaidDiagram', () => {
 			type: 'unsupported',
 		})
 	})
+})
 
-	describe('config set inside the diagram', () => {
-		const source = `flowchart LR
+describe('Pele renderer configuration', () => {
+	const source = `flowchart LR
     A[Some label] --> B[Another label]`
 
-		async function width(text: string, config?: Record<string, any>) {
-			const { pele } = (await parsePeleDiagram(text))!
-			return pele.render(text, { fontSize: 25, config }).width
-		}
+	async function width(text: string, config?: Record<string, any>) {
+		const { pele } = (await parsePeleDiagram(text))!
+		return pele.render(text, { fontSize: 25, config }).width
+	}
 
-		it.each([
-			['an init directive', `%%{init: {"themeVariables": {"fontSize": "10px"}}}%%\n${source}`],
-			['frontmatter', `---\nconfig:\n  themeVariables:\n    fontSize: 10px\n---\n${source}`],
-		])('cannot shrink the layout font size from %s', async (_, text) => {
-			// A smaller layout font sizes every box for text narrower than tldraw draws it.
-			expect(await width(text)).toBe(await width(source))
-		})
+	it.each([
+		['an init directive', `%%{init: {"themeVariables": {"fontSize": "10px"}}}%%\n${source}`],
+		['frontmatter', `---\nconfig:\n  themeVariables:\n    fontSize: 10px\n---\n${source}`],
+	])('keeps the host font size when %s requests smaller text', async (_, text) => {
+		// A smaller layout font sizes every box for text narrower than tldraw draws it.
+		expect(await width(text)).toBe(await width(source))
+	})
 
-		it("applies the host's layout settings when the diagram sets none", async () => {
-			expect(await width(source, { flowchart: { rankSpacing: 300 } })).toBeGreaterThan(
-				await width(source)
-			)
-		})
+	it("applies the host's layout settings when the diagram sets none", async () => {
+		expect(await width(source, { flowchart: { rankSpacing: 300 } })).toBeGreaterThan(
+			await width(source)
+		)
+	})
 
-		it("outranks the host's layout settings", async () => {
-			const spaced = `---\nconfig:\n  flowchart:\n    rankSpacing: 300\n---\n${source}`
+	it('uses diagram rank spacing when both the host and diagram set it', async () => {
+		const spaced = `---\nconfig:\n  flowchart:\n    rankSpacing: 300\n---\n${source}`
 
-			expect(await width(spaced, { flowchart: { rankSpacing: 10 } })).toBe(await width(spaced))
-			expect(await width(spaced)).toBeGreaterThan(await width(source))
-		})
+		expect(await width(spaced, { flowchart: { rankSpacing: 10 } })).toBe(await width(spaced))
+		expect(await width(spaced)).toBeGreaterThan(await width(source))
 	})
 })

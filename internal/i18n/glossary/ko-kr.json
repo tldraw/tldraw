@@ -318,6 +318,10 @@
 			"translation": "더보기"
 		},
 		{
+			"term": "Move up (reorder)",
+			"translation": "위로 이동"
+		},
+		{
 			"term": "Notifications",
 			"translation": "알림"
 		},
@@ -495,6 +499,10 @@
 		{
 			"term": "Tools",
 			"translation": "도구"
+		},
+		{
+			"term": "tooltip",
+			"translation": "툴팁"
 		},
 		{
 			"term": "Undo",

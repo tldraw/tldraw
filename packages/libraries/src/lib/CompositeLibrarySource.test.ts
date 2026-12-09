@@ -305,6 +305,9 @@ describe('CompositeLibrarySource', () => {
 		const item = await added(source.addItem(from.id, { name: 'Star', content: content('star') }))
 		await source.moveItem!(item.id, to.id)
 		expect(team.getItems(to.id).map((i) => i.name)).toEqual(['Star'])
+		const [moved] = team.getItems(to.id)
+		expect(moved.id).not.toBe(item.id)
+		expect(await team.getItemContent(moved.id)).toEqual(content('star'))
 		await vi.waitFor(() => expect(mine.getItems(from.id)).toEqual([]))
 	})
 

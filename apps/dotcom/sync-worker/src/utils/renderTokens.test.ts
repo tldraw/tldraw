@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { THUMBNAIL_RENDER_TOKEN_TTL_MS } from '../config'
 import { makeFakeThumbnailsBucket } from '../routes/tla/screenshotTestHelpers'
@@ -348,11 +349,9 @@ describe('render token records', () => {
 
 			const lightToken = await mintThumbnailRenderToken(envWithBucket, light)
 			await recordMintedRenderToken(envWithBucket, light, lightToken)
-			await recordMintedRenderToken(
-				envWithBucket,
-				dark,
-				await mintThumbnailRenderToken(envWithBucket, dark)
-			)
+			const darkToken = await mintThumbnailRenderToken(envWithBucket, dark)
+			await recordMintedRenderToken(envWithBucket, dark, darkToken)
+			expect(await isMintedRenderToken(envWithBucket, dark, darkToken)).toBe(true)
 
 			expect(await isMintedRenderToken(envWithBucket, light, lightToken)).toBe(true)
 		})
@@ -535,7 +534,10 @@ describe('render token records', () => {
 
 		const stored = JSON.stringify([...(envWithBucket.THUMBNAILS as any).store])
 		expect(stored).not.toContain(token)
-		expect(stored).toContain('tokenHash')
+		const records = [...(envWithBucket.THUMBNAILS as any).store.values()]
+		expect(records).toMatchObject([
+			{ customMetadata: { tokenHash: createHash('sha256').update(token).digest('hex') } },
+		])
 	})
 })
 

@@ -1,21 +1,13 @@
 import { execFileSync } from 'node:child_process'
 import { log } from 'node:console'
-import { randomBytes } from 'node:crypto'
-import {
-	appendFileSync,
-	mkdirSync,
-	mkdtempSync,
-	readFileSync,
-	renameSync,
-	rmSync,
-	writeFileSync,
-} from 'node:fs'
+import { appendFileSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
 import { chromium, type Browser, type CDPSession } from '@playwright/test'
 import { preview } from 'vite'
 import { setup, viewport, steps } from './browser'
+import { machineId } from './machine'
 import {
 	key,
 	printReport,
@@ -122,25 +114,12 @@ async function runCase(
 	}
 }
 
-// A per-user random ID survives checkout changes without publishing a hostname or serial number.
-function machineId() {
-	const dir = path.join(os.homedir(), '.config', 'tldraw')
-	const file = path.join(dir, 'benchmark-machine-id')
-	mkdirSync(dir, { recursive: true })
-	try {
-		writeFileSync(file, randomBytes(8).toString('hex'), { flag: 'wx' })
-	} catch (error) {
-		if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
-	}
-	const id = readFileSync(file, 'utf8').trim()
-	if (!/^[a-f0-9]{16}$/.test(id)) throw Error('Invalid benchmark machine ID in ' + file)
-	return id
-}
-
 async function main() {
 	if (values.help) {
 		log(
-			'pnpm bench [--against REF] [--scenario pan|zoom|drag|drag-many] [--size N] [--repeat N] [--quick] [--trace] [--details]\npnpm bench --compare reference.json candidate.json'
+			'pnpm bench:canvas [--against REF] [--scenario ' +
+				scenarios.join('|') +
+				'] [--size N] [--repeat N] [--quick] [--trace] [--details]\npnpm bench:canvas --compare reference.json candidate.json'
 		)
 		return
 	}
@@ -167,7 +146,7 @@ async function main() {
 		sizes.some((n) => !Number.isInteger(n) || n < 100 || n > 4000) ||
 		selected.some((s) => !scenarios.includes(s))
 	)
-		throw Error('Invalid arguments. See pnpm bench --help (size 100–4000, repeat >= 1).')
+		throw Error('Invalid arguments. See pnpm bench:canvas --help (size 100–4000, repeat >= 1).')
 	const out = file('.bench/' + new Date().toISOString().replaceAll(':', '-'))
 	const tmp = mkdtempSync(path.join(os.tmpdir(), 'tldraw-bench-'))
 	const cleanup: Array<() => unknown> = [() => rmSync(tmp, { recursive: true, force: true })]

@@ -95,16 +95,9 @@ export class Erasing extends StateNode {
 
 		// Create bounds around line segment with margin
 		const lineBounds = Box.FromPoints([previousPagePoint, currentPagePoint]).expandBy(minDist)
-		const candidateIds = editor.getShapeIdsInsideBounds(lineBounds)
-
-		// Early return if no candidates - avoid expensive getCurrentPageRenderingShapesSorted()
-		if (candidateIds.size === 0) {
-			editor.setErasingShapes(Array.from(erasing))
-			return
-		}
-
-		const allShapes = editor.getCurrentPageRenderingShapesSorted()
-		const currentPageShapes = allShapes.filter((shape) => candidateIds.has(shape.id))
+		const currentPageShapes = editor.getSortedShapesInBounds(lineBounds, {
+			renderingOnly: true,
+		})
 
 		for (const shape of currentPageShapes) {
 			if (editor.isShapeOfType(shape, 'group')) continue

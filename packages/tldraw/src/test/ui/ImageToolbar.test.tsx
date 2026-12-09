@@ -1,5 +1,5 @@
 import { act, fireEvent, screen } from '@testing-library/react'
-import { createShapeId, Editor, TLImageShape } from '@tldraw/editor'
+import { Box, createShapeId, Editor, TLImageShape } from '@tldraw/editor'
 import { Tldraw } from '../../lib/Tldraw'
 import { renderTldrawComponentWithEditor } from '../testutils/renderTldrawComponent'
 
@@ -32,6 +32,24 @@ async function enterCropMode() {
 }
 
 describe('Image toolbar in crop mode', () => {
+	it('moves the toolbar with the first pan while cropping', () => {
+		act(() => {
+			editor.updateViewportScreenBounds(new Box(0, 0, 800, 600))
+			editor.setCamera({ x: 100, y: 100, z: 1 })
+		})
+		act(() => {
+			editor.setCroppingShape(imageId)
+			editor.setCurrentTool('select.crop.idle')
+		})
+		const toolbar = screen.getByTestId('contextual-toolbar')
+		toolbar.getBoundingClientRect = () => new DOMRect(0, 0, 100, 40)
+
+		act(() => {
+			editor.setCamera({ x: 200, y: 100, z: 1 })
+		})
+		expect(toolbar.style.transform).toContain('translate(200px,')
+	})
+
 	it('keeps the image selected when Escape is pressed on the zoom slider', async () => {
 		const thumb = await enterCropMode()
 

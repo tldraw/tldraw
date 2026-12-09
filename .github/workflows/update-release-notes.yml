@@ -90,6 +90,18 @@ jobs:
           GEMINI_CLI_TRUST_WORKSPACE: 'true'
           GH_TOKEN: ${{ steps.generate_token.outputs.token }}
 
+      # The skill asks for this too, but the agent doesn't always run it. Re-syncs the
+      # draft GitHub release so it keeps matching next.mdx.
+      - name: Sort API changes
+        run: |
+          OUTPUT=$(node skills/update-release-notes/scripts/sort-api-changes.mjs apps/docs/content/releases/*.mdx)
+          echo "$OUTPUT"
+          if echo "$OUTPUT" | grep -q 'next.mdx'; then
+            skills/update-release-notes/scripts/update-draft-release.sh .
+          fi
+        env:
+          GH_TOKEN: ${{ steps.generate_token.outputs.token }}
+
       - name: Check for changes
         id: changes
         run: |

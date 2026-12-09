@@ -456,6 +456,10 @@
 			"note": "as in tool-panel.title 'Hulpmiddelen'"
 		},
 		{
+			"term": "tooltip",
+			"translation": "tooltip"
+		},
+		{
 			"term": "Transparent",
 			"translation": "Transparant"
 		},

@@ -145,9 +145,11 @@ describe('useStateTracking', () => {
 
 		expect(numRenders).toBe(2)
 
+		expect(a.children.isEmpty).toBe(false)
 		await act(() => {
 			view!.unmount()
 		})
+		expect(a.children.isEmpty).toBe(true)
 
 		await act(() => {
 			a.set(2)

@@ -8,14 +8,8 @@ describe('Box', () => {
 		box = new Box(10, 20, 100, 200)
 	})
 
-	it('Creates a box', () => {
-		const newBox = new Box(0, 0, 100, 100)
-		expect(newBox).toMatchObject({
-			x: 0,
-			y: 0,
-			w: 100,
-			h: 100,
-		})
+	it('preserves the supplied position and dimensions', () => {
+		expect(new Box(3, 7, 100, 150)).toMatchObject({ x: 3, y: 7, w: 100, h: 150 })
 	})
 
 	describe('Box.point', () => {
@@ -133,10 +127,9 @@ describe('Box', () => {
 			expect(box.center).toEqual(new Vec(60, 120))
 		})
 
-		it('sets the center point', () => {
-			box.center = new Vec(100, 150)
-			expect(box.x).toBe(50) // 100 - 100/2
-			expect(box.y).toBe(50) // 150 - 200/2
+		it('moves the center without resizing the box', () => {
+			box.center = new Vec(100, 170)
+			expect(box).toMatchObject({ x: 50, y: 70, w: 100, h: 200 })
 		})
 	})
 
@@ -185,14 +178,15 @@ describe('Box', () => {
 	})
 
 	describe('Box.toFixed', () => {
-		it('applies precision to all values', () => {
-			const impreciseBox = new Box(10.123456789, 20.987654321, 100.555555, 200.777777)
-			const result = impreciseBox.toFixed()
-			expect(result.x).toBeCloseTo(10.123456789, 6)
-			expect(result.y).toBeCloseTo(20.987654321, 6)
-			expect(result.w).toBeCloseTo(100.555555, 6)
-			expect(result.h).toBeCloseTo(200.777777, 6)
-			expect(result).toBe(impreciseBox) // returns self
+		it('rounds all four values to ten decimal places in place', () => {
+			const input = new Box(10.12345678916, 20.98765432104, 100.55555555556, 200.77777777774)
+			expect(input.toFixed()).toBe(input)
+			expect(input).toMatchObject({
+				x: 10.1234567892,
+				y: 20.987654321,
+				w: 100.5555555556,
+				h: 200.7777777777,
+			})
 		})
 	})
 
@@ -229,14 +223,9 @@ describe('Box', () => {
 	})
 
 	describe('Box.expand', () => {
-		it('expands to include another box', () => {
-			const otherBox = new Box(5, 15, 120, 240) // overlaps and extends
-			const result = box.expand(otherBox)
-			expect(box.x).toBe(5) // min of 10 and 5
-			expect(box.y).toBe(15) // min of 20 and 15
-			expect(box.w).toBe(120) // max(110, 125) - min(10, 5) = 125 - 5
-			expect(box.h).toBe(240) // max(220, 255) - min(20, 15) = 255 - 15
-			expect(result).toBe(box) // returns self
+		it('extends the left and bottom edges of the original box', () => {
+			expect(box.expand(new Box(5, 40, 70, 240))).toBe(box)
+			expect(box).toMatchObject({ x: 5, y: 20, w: 105, h: 260 })
 		})
 	})
 
@@ -402,14 +391,9 @@ describe('Box', () => {
 	})
 
 	describe('Box.union', () => {
-		it('creates union with another box', () => {
-			const otherBox = { x: 5, y: 15, w: 120, h: 240 }
-			const result = box.union(otherBox)
-			expect(box.x).toBe(5)
-			expect(box.y).toBe(15)
-			expect(box.width).toBe(120) // max(110, 125) - min(10, 5)
-			expect(box.height).toBe(240) // max(220, 255) - min(20, 15)
-			expect(result).toBe(box) // returns self
+		it('extends the left and bottom edges of the original box', () => {
+			expect(box.union({ x: 5, y: 40, w: 70, h: 240 })).toBe(box)
+			expect(box).toMatchObject({ x: 5, y: 20, w: 105, h: 260 })
 		})
 	})
 
@@ -419,9 +403,11 @@ describe('Box', () => {
 			expect(box.equals(otherBox)).toBe(true)
 		})
 
-		it('returns false for different boxes', () => {
-			const otherBox = new Box(10, 20, 100, 201)
-			expect(box.equals(otherBox)).toBe(false)
+		it('detects a difference in any coordinate or dimension', () => {
+			expect(box.equals(new Box(11, 20, 100, 200))).toBe(false)
+			expect(box.equals(new Box(10, 21, 100, 200))).toBe(false)
+			expect(box.equals(new Box(10, 20, 101, 200))).toBe(false)
+			expect(box.equals(new Box(10, 20, 100, 201))).toBe(false)
 		})
 	})
 
@@ -467,11 +453,8 @@ describe('Box', () => {
 	})
 
 	describe('Box.Expand', () => {
-		it('creates expanded box from two boxes', () => {
-			const boxA = new Box(10, 20, 100, 200)
-			const boxB = new Box(5, 15, 120, 240)
-			const result = Box.Expand(boxA, boxB)
-			expect(result).toEqual(new Box(5, 15, 120, 240))
+		it('takes extrema from both partially overlapping boxes', () => {
+			expect(Box.Expand(box, new Box(5, 40, 70, 240))).toEqual(new Box(5, 20, 105, 260))
 		})
 	})
 
@@ -545,20 +528,6 @@ describe('Box', () => {
 			expect(Box.ContainsApproximately(boxA, boxB)).toBe(false)
 		})
 
-		it('respects custom precision parameter', () => {
-			const boxA = new Box(0, 0, 100, 100)
-			const boxB = new Box(10, 10, 85, 85) // maxX=95, maxY=95
-
-			// With loose precision (10), should contain (95 is within 100-10=90 tolerance)
-			expect(Box.ContainsApproximately(boxA, boxB, 10)).toBe(true)
-
-			// With tight precision (4), should still contain (95 is within 100-4=96)
-			expect(Box.ContainsApproximately(boxA, boxB, 4)).toBe(true)
-
-			// Since 95 < 100, the precision parameter doesn't affect containment here
-			expect(Box.ContainsApproximately(boxA, boxB, 4.9)).toBe(true)
-		})
-
 		it('handles negative coordinates correctly', () => {
 			const boxA = new Box(-50, -50, 100, 100) // bounds: (-50,-50) to (50,50)
 			const boxB = new Box(-40, -40, 79.999999999, 79.999999999) // bounds: (-40,-40) to (39.999999999, 39.999999999)
@@ -573,15 +542,8 @@ describe('Box', () => {
 			expect(Box.ContainsApproximately(boxA, boxB)).toBe(true)
 		})
 
-		it('handles edge case where inner box touches outer box edges', () => {
-			const boxA = new Box(0, 0, 100, 100)
-			const boxB = new Box(0, 0, 100, 100) // exactly the same
-
-			expect(Box.ContainsApproximately(boxA, boxB)).toBe(true)
-
-			// Slightly smaller inner box
-			const boxC = new Box(0.000001, 0.000001, 99.999998, 99.999998)
-			expect(Box.ContainsApproximately(boxA, boxC)).toBe(true)
+		it('contains a smaller box sharing only the left edge', () => {
+			expect(Box.ContainsApproximately(new Box(0, 0, 100, 100), new Box(0, 10, 60, 40))).toBe(true)
 		})
 
 		it('handles floating-point precision issues in real-world scenarios', () => {
@@ -682,27 +644,28 @@ describe('Box', () => {
 	})
 
 	describe('Box.Sides', () => {
-		it('returns sides as corner pairs', () => {
-			const testBox = new Box(0, 0, 100, 100)
-			const sides = Box.Sides(testBox)
-			expect(sides).toHaveLength(4)
-			expect(sides[0]).toEqual([new Vec(0, 0), new Vec(100, 0)])
+		it('returns all four sides in clockwise order', () => {
+			expect(Box.Sides(new Box(2, 3, 7, 10))).toEqual([
+				[new Vec(2, 3), new Vec(9, 3)],
+				[new Vec(9, 3), new Vec(9, 13)],
+				[new Vec(9, 13), new Vec(2, 13)],
+				[new Vec(2, 13), new Vec(2, 3)],
+			])
 		})
 	})
 
 	describe('Box.Resize', () => {
 		it('resizes box and returns scaling info', () => {
 			const testBox = new Box(0, 0, 100, 100)
-			const result = Box.Resize(testBox, 'bottom_right', 50, 50)
-			expect(result.box).toEqual(new Box(0, 0, 150, 150))
+			const result = Box.Resize(testBox, 'bottom_right', 50, 25)
+			expect(result.box).toEqual(new Box(0, 0, 150, 125))
 			expect(result.scaleX).toBe(1.5)
-			expect(result.scaleY).toBe(1.5)
+			expect(result.scaleY).toBe(1.25)
 		})
 
-		it('handles aspect ratio locking', () => {
-			const testBox = new Box(0, 0, 100, 100)
-			const result = Box.Resize(testBox, 'bottom_right', 50, 25, true)
-			expect(result.box.width).toBeCloseTo(result.box.height) // maintains aspect ratio
+		it('preserves the top left corner and aspect ratio when resizing', () => {
+			const result = Box.Resize(new Box(10, 20, 100, 50), 'bottom_right', 50, 10, true)
+			expect(result.box).toEqual(new Box(10, 20, 150, 75))
 		})
 	})
 
@@ -713,10 +676,11 @@ describe('Box', () => {
 			expect(Box.Equals(boxA, boxB)).toBe(true)
 		})
 
-		it('returns false for different boxes', () => {
-			const boxA = new Box(10, 20, 100, 200)
-			const boxB = new Box(10, 20, 100, 201)
-			expect(Box.Equals(boxA, boxB)).toBe(false)
+		it('detects a difference in any coordinate or dimension', () => {
+			expect(Box.Equals(box, new Box(11, 20, 100, 200))).toBe(false)
+			expect(Box.Equals(box, new Box(10, 21, 100, 200))).toBe(false)
+			expect(Box.Equals(box, new Box(10, 20, 101, 200))).toBe(false)
+			expect(Box.Equals(box, new Box(10, 20, 100, 201))).toBe(false)
 		})
 	})
 

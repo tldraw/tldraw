@@ -29,25 +29,15 @@ export const FrameHeading = memo(function FrameHeading({
 	showColors: boolean
 }) {
 	const editor = useEditor()
-	const { side, translation } = useValue(
-		'shape rotation',
+	const side = useValue(
+		'frame heading side',
 		() => {
 			const shape = editor.getShape<TLFrameShape>(id)
-			if (!shape) {
-				// meh
-				return {
-					side: 0,
-					translation: 'translate(0, 0)',
-				}
-			}
-			const labelSide = getFrameHeadingSide(editor, shape)
-			return {
-				side: labelSide,
-				translation: getFrameHeadingTranslation(shape, labelSide, false),
-			}
+			return shape ? getFrameHeadingSide(editor, shape) : 0
 		},
-		[editor, offsetX, id]
+		[editor, id]
 	)
+	const translation = getFrameHeadingTranslation({ w: width, h: height }, side, false)
 
 	const rInput = useRef<HTMLInputElement>(null)
 	const isEditing = useIsEditing(id)

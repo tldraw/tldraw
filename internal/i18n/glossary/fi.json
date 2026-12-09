@@ -177,6 +177,11 @@
 			"translation": "Poista"
 		},
 		{
+			"term": "delete permanently (vs remove)",
+			"translation": "poistaa pysyvästi",
+			"note": "Use when remove and delete would both be 'poistaa'"
+		},
+		{
 			"term": "Details",
 			"translation": "Tiedot"
 		},
@@ -600,6 +605,10 @@
 		{
 			"term": "Tools",
 			"translation": "Työkalut"
+		},
+		{
+			"term": "tooltip",
+			"translation": "työkaluvihje"
 		},
 		{
 			"term": "trackpad",

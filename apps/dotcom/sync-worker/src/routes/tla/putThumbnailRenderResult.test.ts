@@ -134,12 +134,12 @@ describe('the timing beacon', () => {
 		expect((env.MEASURE as any).writeDataPoint).not.toHaveBeenCalled()
 	})
 
-	it('refuses non-finite stamps rather than polluting the dataset', async () => {
+	it.each(['"NaN"', '1e400'])('refuses an invalid timing stamp encoded as %s', async (raw) => {
 		const env = makeScreenshotTestEnv() as unknown as Environment
 		const token = await mintThumbnailRenderToken(env, JOB)
 
 		const response = await putThumbnailRenderResult(
-			makeRequest({ token, timings: { ...TIMINGS, settledAt: 'NaN' } }),
+			makeRequest({ token, timings: { ...TIMINGS, settledAt: JSON.parse(raw) } }),
 			env
 		)
 
@@ -180,7 +180,7 @@ describe('the timing beacon', () => {
 })
 
 describe('the failure beacon', () => {
-	it('records the phase and reports the message to Sentry, not to the dataset', async () => {
+	it('records the phase and logs the message outside the dataset without a reporting context', async () => {
 		const env = makeScreenshotTestEnv() as unknown as Environment
 		const token = await mintThumbnailRenderToken(env, { ...JOB, surface: 'og' })
 		const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -192,6 +192,7 @@ describe('the failure beacon', () => {
 
 		expect(response.status).toBe(200)
 		const point = (env.MEASURE as any).writeDataPoint.mock.calls[0][0]
+		expect(JSON.stringify(point)).not.toContain('Could not load render job (404)')
 		expect(point.blobs[0]).toBe('render_page_error')
 		expect(point.blobs.slice(2)).toEqual(['surface:og', 'mode:screenshot', 'phase:boot'])
 		// Without a ctx there is no Sentry client, so the report is logged with the same context.

@@ -6,21 +6,24 @@ import {
 	TldrawUiDialogBody,
 	TldrawUiDialogFooter,
 } from 'tldraw'
-import type { Run } from '../../../../../internal/shared/perf'
+import type { BenchmarkRun } from '../../../../../internal/shared/perf'
 import { TlaMenuSelect } from '../tla/components/tla-menu/tla-menu'
 import { TlaButton } from '../tla/components/TlaButton/TlaButton'
 import { TlaCtaButton } from '../tla/components/TlaCtaButton/TlaCtaButton'
 import { TlaIcon } from '../tla/components/TlaIcon/TlaIcon'
 import { fmt, machineLabel, timestamp } from './data'
+import { toggleMode, type Mode } from './theme'
 import sidebar from '../tla/components/TlaSidebar/sidebar.module.css'
 
 export function Menu({
 	name,
+	label,
 	value,
 	items,
 	onChange,
 }: {
 	name: string
+	label?: string
 	value: string
 	items: [string, string][]
 	onChange(value: string): void
@@ -29,7 +32,7 @@ export function Menu({
 		<TlaMenuSelect
 			id={useId()}
 			aria-label={name}
-			label={items.find(([id]) => id === value)?.[1] ?? name}
+			label={label ?? items.find(([id]) => id === value)?.[1] ?? name}
 			value={value || 'none'}
 			options={items.map(([id, label]) => ({ value: id || 'none', label }))}
 			onChange={(id) => onChange(id === 'none' ? '' : id)}
@@ -37,7 +40,7 @@ export function Menu({
 	)
 }
 
-export function Popup({
+function Popup({
 	title,
 	trigger,
 	children,
@@ -72,7 +75,7 @@ export function Popup({
 	)
 }
 
-export function RunDetails({ run }: { run: Run }) {
+export function RunDetails({ run }: { run: BenchmarkRun }) {
 	const fields = {
 		Measured: timestamp(run.date),
 		'Commit date': run.historicalCommitDate && timestamp(run.historicalCommitDate),
@@ -80,9 +83,10 @@ export function RunDetails({ run }: { run: Run }) {
 		'Logical CPUs': run.cores,
 		Memory: run.memory && fmt(run.memory / 2 ** 30) + ' GiB',
 		System: run.os,
-		Chrome: run.chrome,
-		Viewport: run.viewport,
-		'Idle frame interval': fmt(run.budget) + ' ms',
+		Chrome: run.chrome || undefined,
+		Node: run.node,
+		Viewport: run.node ? undefined : run.viewport,
+		'Idle frame interval': 'budget' in run ? fmt(run.budget) + ' ms' : undefined,
 		'Repetitions per case': run.repetitions,
 		Commit: (
 			<a href={'https://github.com/tldraw/tldraw/commit/' + run.revision}>
@@ -111,6 +115,35 @@ export function RunDetails({ run }: { run: Run }) {
 				)}
 			</dl>
 		</Popup>
+	)
+}
+
+export function ThemeToggle({ mode }: { mode: Mode }) {
+	const label = mode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'
+	return (
+		<button
+			className={sidebar.sidebarToggle + ' theme-toggle'}
+			aria-label={label}
+			title={label + ' (' + (/Mac|iP/.test(navigator.platform) ? '⌘' : 'Ctrl+') + '/)'}
+			onClick={() => toggleMode(mode)}
+		>
+			<svg viewBox="0 0 18 18" width="15" height="15" aria-hidden="true">
+				{mode === 'dark' ? (
+					<g fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+						<circle cx="9" cy="9" r="3.25" />
+						<path d="M9 1.75v1.5M9 14.75v1.5M1.75 9h1.5M14.75 9h1.5M3.87 3.87l1.06 1.06M13.07 13.07l1.06 1.06M3.87 14.13l1.06-1.06M13.07 4.93l1.06-1.06" />
+					</g>
+				) : (
+					<path
+						d="M15.25 10.6A6.5 6.5 0 1 1 7.4 2.75a5 5 0 0 0 7.85 7.85Z"
+						fill="none"
+						stroke="currentColor"
+						strokeWidth="1.5"
+						strokeLinejoin="round"
+					/>
+				)}
+			</svg>
+		</button>
 	)
 }
 

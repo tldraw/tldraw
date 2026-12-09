@@ -1,9 +1,19 @@
-import { expect } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import { type Editor } from 'tldraw'
 import test from '../fixtures/fixtures'
-import { sleep } from '../shared-e2e'
+import { pasteWithKeyboard, waitForClipboardType } from '../shared-e2e'
 
 declare const editor: Editor
+
+async function copyShapes(page: Page) {
+	await page.evaluate(() => navigator.clipboard.writeText(''))
+	await page.keyboard.press('ControlOrMeta+c')
+	await waitForClipboardType(page, 'text/html')
+}
+
+async function getLog(page: Page) {
+	return page.evaluate(() => (window as any).__tldraw_clipboard_log)
+}
 
 test.describe('clipboard event callbacks', () => {
 	test.beforeEach(async ({ page, context }) => {
@@ -33,75 +43,47 @@ test.describe('clipboard event callbacks', () => {
 		await page.locator('.tl-container').focus()
 	})
 
-	test('onBeforeCopyToClipboard runs on keyboard copy', async ({ page, isMac }) => {
-		const modifier = isMac ? 'Meta' : 'Control'
-		await page.keyboard.down(modifier)
-		await page.keyboard.press('KeyC')
-		await page.keyboard.up(modifier)
-		await sleep(100)
+	test('onBeforeCopyToClipboard runs on keyboard copy', async ({ page }) => {
+		await page.keyboard.press('ControlOrMeta+c')
 
-		const log = await page.evaluate(() => (window as any).__tldraw_clipboard_log)
-		expect(log).toHaveLength(1)
-		expect(log[0]).toMatchObject({ action: 'copy', source: 'native', prevented: false })
+		await expect
+			.poll(() => getLog(page))
+			.toMatchObject([{ action: 'copy', source: 'native', prevented: false }])
 	})
 
-	test('onBeforeCopyToClipboard runs on keyboard cut', async ({ page, isMac }) => {
-		const modifier = isMac ? 'Meta' : 'Control'
-		await page.keyboard.down(modifier)
-		await page.keyboard.press('KeyX')
-		await page.keyboard.up(modifier)
-		await sleep(100)
+	test('onBeforeCopyToClipboard runs on keyboard cut', async ({ page }) => {
+		await page.keyboard.press('ControlOrMeta+x')
 
-		const log = await page.evaluate(() => (window as any).__tldraw_clipboard_log)
-		expect(log).toHaveLength(1)
-		expect(log[0]).toMatchObject({ action: 'cut', source: 'native', prevented: false })
+		await expect
+			.poll(() => getLog(page))
+			.toMatchObject([{ action: 'cut', source: 'native', prevented: false }])
 	})
 
-	test('onBeforePasteFromClipboard runs on keyboard paste', async ({ page, isMac }) => {
-		const modifier = isMac ? 'Meta' : 'Control'
-		await page.keyboard.down(modifier)
-		await page.keyboard.press('KeyC')
-		await page.keyboard.up(modifier)
-		await sleep(100)
+	test('onBeforePasteFromClipboard runs on keyboard paste', async ({ page }) => {
+		await copyShapes(page)
 
-		await page.keyboard.down(modifier)
-		await page.keyboard.press('KeyV')
-		await page.keyboard.up(modifier)
-		await sleep(100)
+		await page.keyboard.press('ControlOrMeta+v')
 
-		const log = await page.evaluate(() => (window as any).__tldraw_clipboard_log)
-		const pasteEntry = log.find((e: any) => e.action === 'paste')
-		expect(pasteEntry).toMatchObject({
-			action: 'paste',
-			source: 'native-event',
-			prevented: false,
-		})
+		await expect
+			.poll(() => getLog(page))
+			.toContainEqual({ action: 'paste', source: 'native-event', prevented: false })
 	})
 
-	test('onBeforeCopyToClipboard can block copy', async ({ page, isMac }) => {
+	test('onBeforeCopyToClipboard can block copy', async ({ page }) => {
 		await page.evaluate(() => {
 			;(window as any).__tldraw_clipboard_state.disableCopy = true
 		})
 
-		const modifier = isMac ? 'Meta' : 'Control'
-		await page.keyboard.down(modifier)
-		await page.keyboard.press('KeyC')
-		await page.keyboard.up(modifier)
-		await sleep(100)
+		await page.keyboard.press('ControlOrMeta+c')
 
-		const log = await page.evaluate(() => (window as any).__tldraw_clipboard_log)
-		expect(log).toHaveLength(1)
-		expect(log[0]).toMatchObject({ action: 'copy', source: 'native', prevented: true })
+		await expect
+			.poll(() => getLog(page))
+			.toMatchObject([{ action: 'copy', source: 'native', prevented: true }])
 	})
 
-	test('onBeforePasteFromClipboard can block paste', async ({ page, isMac }) => {
-		const modifier = isMac ? 'Meta' : 'Control'
-
+	test('onBeforePasteFromClipboard can block paste', async ({ page }) => {
 		// Copy normally first
-		await page.keyboard.down(modifier)
-		await page.keyboard.press('KeyC')
-		await page.keyboard.up(modifier)
-		await sleep(100)
+		await copyShapes(page)
 
 		// Now block paste
 		await page.evaluate(() => {
@@ -109,43 +91,32 @@ test.describe('clipboard event callbacks', () => {
 			;(window as any).__tldraw_clipboard_log = []
 		})
 
-		await page.keyboard.down(modifier)
-		await page.keyboard.press('KeyV')
-		await page.keyboard.up(modifier)
-		await sleep(200)
+		await page.keyboard.press('ControlOrMeta+v')
 
-		const log = await page.evaluate(() => (window as any).__tldraw_clipboard_log)
-		const pasteEntry = log.find((e: any) => e.action === 'paste')
-		expect(pasteEntry).toMatchObject({
-			action: 'paste',
-			source: 'native-event',
-			prevented: true,
-		})
+		await expect
+			.poll(() => getLog(page))
+			.toContainEqual({ action: 'paste', source: 'native-event', prevented: true })
 
 		const shapeCount = await page.evaluate(() => editor.getCurrentPageShapes().length)
 		expect(shapeCount).toBe(1)
 	})
 
-	test('onBeforeCopyToClipboard can block cut', async ({ page, isMac }) => {
+	test('onBeforeCopyToClipboard can block cut', async ({ page }) => {
 		await page.evaluate(() => {
 			;(window as any).__tldraw_clipboard_state.disableCopy = true
 		})
 
-		const modifier = isMac ? 'Meta' : 'Control'
-		await page.keyboard.down(modifier)
-		await page.keyboard.press('KeyX')
-		await page.keyboard.up(modifier)
-		await sleep(100)
+		await page.keyboard.press('ControlOrMeta+x')
 
-		const log = await page.evaluate(() => (window as any).__tldraw_clipboard_log)
-		expect(log).toHaveLength(1)
-		expect(log[0]).toMatchObject({ action: 'cut', source: 'native', prevented: true })
+		await expect
+			.poll(() => getLog(page))
+			.toMatchObject([{ action: 'cut', source: 'native', prevented: true }])
 
 		const shapeCount = await page.evaluate(() => editor.getCurrentPageShapes().length)
 		expect(shapeCount).toBe(1)
 	})
 
-	test('onBeforeCopyToClipboard can filter shapes from copy', async ({ page, isMac }) => {
+	test('onBeforeCopyToClipboard can filter shapes from copy', async ({ page }) => {
 		// Create a red shape and a blue shape
 		await page.evaluate(() => {
 			editor.selectAll().deleteShapes(editor.getSelectedShapeIds())
@@ -158,31 +129,22 @@ test.describe('clipboard event callbacks', () => {
 			;(window as any).__tldraw_clipboard_state.filterRedOnCopy = true
 		})
 
-		const modifier = isMac ? 'Meta' : 'Control'
-
 		// Copy (should filter out the red shape)
-		await page.keyboard.down(modifier)
-		await page.keyboard.press('KeyC')
-		await page.keyboard.up(modifier)
-		await sleep(200)
+		await copyShapes(page)
 
 		// Delete all shapes, then paste
 		await page.evaluate(() => {
 			editor.selectAll().deleteShapes(editor.getSelectedShapeIds())
 		})
 
-		await page.keyboard.down(modifier)
-		await page.keyboard.press('KeyV')
-		await page.keyboard.up(modifier)
-		await sleep(200)
+		await page.keyboard.press('ControlOrMeta+v')
 
 		// Only the blue shape should have been pasted
-		const shapes = await page.evaluate(() =>
-			editor.getCurrentPageShapes().map((s: any) => s.props.color)
-		)
-		expect(shapes).toEqual(['blue'])
+		await expect
+			.poll(() => page.evaluate(() => editor.getCurrentPageShapes()))
+			.toMatchObject([{ type: 'geo', props: { color: 'blue' } }])
 
-		const log = await page.evaluate(() => (window as any).__tldraw_clipboard_log)
+		const log = await getLog(page)
 		const filterEntry = log.find((e: any) => e.action === 'filter-copy')
 		expect(filterEntry).toMatchObject({
 			action: 'filter-copy',
@@ -190,7 +152,7 @@ test.describe('clipboard event callbacks', () => {
 		})
 	})
 
-	test('onBeforePasteFromClipboard can filter shapes on paste', async ({ page, isMac }) => {
+	test('onBeforePasteFromClipboard can filter shapes on paste', async ({ page }) => {
 		// Create a red shape and a blue shape, then copy them normally
 		await page.evaluate(() => {
 			editor.selectAll().deleteShapes(editor.getSelectedShapeIds())
@@ -202,13 +164,8 @@ test.describe('clipboard event callbacks', () => {
 			;(window as any).__tldraw_clipboard_log = []
 		})
 
-		const modifier = isMac ? 'Meta' : 'Control'
-
 		// Copy both shapes normally
-		await page.keyboard.down(modifier)
-		await page.keyboard.press('KeyC')
-		await page.keyboard.up(modifier)
-		await sleep(200)
+		await copyShapes(page)
 
 		// Enable paste filter and delete all shapes
 		await page.evaluate(() => {
@@ -218,17 +175,13 @@ test.describe('clipboard event callbacks', () => {
 		})
 
 		// Paste (should filter out the red shape on the paste side)
-		await page.keyboard.down(modifier)
-		await page.keyboard.press('KeyV')
-		await page.keyboard.up(modifier)
-		await sleep(200)
+		await page.keyboard.press('ControlOrMeta+v')
 
-		const shapes = await page.evaluate(() =>
-			editor.getCurrentPageShapes().map((s: any) => s.props.color)
-		)
-		expect(shapes).toEqual(['blue'])
+		await expect
+			.poll(() => page.evaluate(() => editor.getCurrentPageShapes()))
+			.toMatchObject([{ type: 'geo', props: { color: 'blue' } }])
 
-		const log = await page.evaluate(() => (window as any).__tldraw_clipboard_log)
+		const log = await getLog(page)
 		const filterEntry = log.find((e: any) => e.action === 'filter-paste')
 		expect(filterEntry).toMatchObject({
 			action: 'filter-paste',
@@ -238,25 +191,17 @@ test.describe('clipboard event callbacks', () => {
 
 	test('onClipboardPasteRaw runs before parsed paste and can take over (keyboard)', async ({
 		page,
-		isMac,
 	}) => {
 		await page.evaluate(() => {
 			;(window as any).__tldraw_clipboard_state.handleRawPaste = true
 			;(window as any).__tldraw_clipboard_log = []
 		})
 
-		const modifier = isMac ? 'Meta' : 'Control'
-		await page.keyboard.down(modifier)
-		await page.keyboard.press('KeyC')
-		await page.keyboard.up(modifier)
-		await sleep(100)
+		await copyShapes(page)
 
-		await page.keyboard.down(modifier)
-		await page.keyboard.press('KeyV')
-		await page.keyboard.up(modifier)
-		await sleep(200)
+		await pasteWithKeyboard(page, { expectClipboardRead: false })
 
-		const log = await page.evaluate(() => (window as any).__tldraw_clipboard_log)
+		const log = await getLog(page)
 		const rawEntry = log.find((e: any) => e.action === 'raw-paste')
 		expect(rawEntry).toMatchObject({ source: 'native-event' })
 		expect(rawEntry.detail).toContain('string')

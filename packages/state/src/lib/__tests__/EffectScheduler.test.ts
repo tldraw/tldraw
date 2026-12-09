@@ -159,6 +159,7 @@ describe('reactor (E)', () => {
 
 		r.stop()
 		a.set(2)
+		expect(rfn).toHaveBeenCalledTimes(1)
 
 		r.start()
 
@@ -205,7 +206,7 @@ describe('reactor (E)', () => {
 		expect(rfn).toHaveBeenCalledTimes(2)
 	})
 
-	it('[E9] maybeScheduleEffect is a no-op when the reactor is stopped', () => {
+	it('[E9] maybeScheduleEffect does nothing before the reactor starts', () => {
 		const a = atom('', 1)
 		const rfn = vi.fn(() => {
 			a.get()

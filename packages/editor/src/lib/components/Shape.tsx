@@ -4,7 +4,7 @@ import { TLShape, TLShapeId } from '@tldraw/tlschema'
 import { warnOnce } from '@tldraw/utils'
 import { memo, useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import { Editor } from '../editor/Editor'
-import { ShapeUtil } from '../editor/shapes/ShapeUtil'
+import { hasCustomFontFaces, ShapeUtil } from '../editor/shapes/ShapeUtil'
 import { useEditorComponents } from '../hooks/EditorComponentsContext'
 import { useEditor } from '../hooks/useEditor'
 import { useShapeCulling } from '../hooks/useShapeCulling'
@@ -47,11 +47,12 @@ export const Shape = memo(function Shape({
 	const bgContainerRef = useRef<HTMLDivElement>(null)
 
 	useEffect(() => {
+		if (!hasCustomFontFaces(util)) return
 		return react('load fonts', () => {
 			const fonts = editor.fonts.getShapeFontFaces(id)
 			editor.fonts.requestFonts(fonts)
 		})
-	}, [editor, id])
+	}, [editor, id, util])
 
 	const memoizedStuffRef = useRef({
 		transform: '',

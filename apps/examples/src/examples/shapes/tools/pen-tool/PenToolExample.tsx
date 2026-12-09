@@ -5,10 +5,9 @@ import {
 	DefaultToolbarContent,
 	StateNode,
 	Tldraw,
-	TldrawUiMenuItem,
+	TldrawUiMenuToolItem,
 	track,
 	useEditor,
-	useTools,
 	Vec,
 	type TLClickEventInfo,
 	type TLComponents,
@@ -345,11 +344,10 @@ const overrides: TLUiOverrides = {
 
 const components: TLComponents = {
 	Toolbar: track(function PenToolbar(props) {
-		const tools = useTools()
 		const editor = useEditor()
 		return (
 			<DefaultToolbar {...props}>
-				<TldrawUiMenuItem {...tools.pen} isSelected={editor.isIn('pen')} />
+				<TldrawUiMenuToolItem toolId="pen" isSelected={editor.isIn('pen')} />
 				<DefaultToolbarContent />
 			</DefaultToolbar>
 		)

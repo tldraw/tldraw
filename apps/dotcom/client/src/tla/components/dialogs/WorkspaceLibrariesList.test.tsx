@@ -117,9 +117,9 @@ it('shows no more than four thumbnails', () => {
 	])
 })
 
-it("picks each thumbnail's image for the app's colour scheme", () => {
-	mocks.theme = 'dark'
-	expect(renderList([{ light: 'light.png', dark: 'dark.png' }])[0]).toBe('dark.png')
+it.each(['light', 'dark'] as const)('picks the %s variant of a themed thumbnail', (theme) => {
+	mocks.theme = theme
+	expect(renderList([{ light: 'light.png', dark: 'dark.png' }])[0]).toBe(`${theme}.png`)
 })
 
 it('asks the source for thumbnails sized for the tiles', () => {

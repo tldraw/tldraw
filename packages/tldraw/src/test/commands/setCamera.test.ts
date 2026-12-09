@@ -284,6 +284,8 @@ describe('Non-finite camera values', () => {
 
 		editor.forceTick()
 		expect(editor.getCamera()).not.toMatchObject({ x: 0, y: 0, z: 1 })
+		for (let i = 0; i < 10; i++) editor.forceTick()
+		expect(editor.getCamera()).toCloselyMatchObject({ x: 100, y: 100, z: 1 })
 	})
 })
 
@@ -497,7 +499,9 @@ describe('CameraOptions.panSpeed', () => {
 			.pointerMove(50, 50)
 
 		editor.inputs.setPointerVelocity(new Vec(1, 1))
+		const before = editor.getCamera()
 		editor.pointerUp().forceTick()
+		expect(editor.getCamera().x).toBeGreaterThan(before.x)
 
 		expect(editor.getCamera().z).toBe(1)
 	})
@@ -570,7 +574,7 @@ describe('CameraOptions.zoomSpeed', () => {
 		editor.dispatch({
 			...pinchEvent,
 			name: 'pinch',
-			delta: new Vec(0, 0, 1),
+			point: new Vec(0, 0, 0.5),
 		})
 		editor.forceTick()
 		editor.dispatch({
@@ -578,8 +582,9 @@ describe('CameraOptions.zoomSpeed', () => {
 			name: 'pinch_end',
 		})
 		editor.forceTick()
-		expect(editor.getCamera()).toMatchObject({ x: 0, y: 0, z: 1 })
+		expect(editor.getCamera()).toMatchObject({ x: 0, y: 0, z: 0.5 })
 	})
+
 	it('Does not affect pinch zooming (0.5x)', () => {
 		editor
 			.setCameraOptions({ ...DEFAULT_CAMERA_OPTIONS, zoomSpeed: 0.5 })
@@ -591,7 +596,7 @@ describe('CameraOptions.zoomSpeed', () => {
 		editor.dispatch({
 			...pinchEvent,
 			name: 'pinch',
-			delta: new Vec(0, 0, 1),
+			point: new Vec(0, 0, 0.5),
 		})
 		editor.forceTick()
 		editor.dispatch({
@@ -599,8 +604,9 @@ describe('CameraOptions.zoomSpeed', () => {
 			name: 'pinch_end',
 		})
 		editor.forceTick()
-		expect(editor.getCamera()).toMatchObject({ x: 0, y: 0, z: 1 })
+		expect(editor.getCamera()).toMatchObject({ x: 0, y: 0, z: 0.5 })
 	})
+
 	it('Does not affect zoom tool zooming (2x)', () => {
 		editor.setCameraOptions({ ...DEFAULT_CAMERA_OPTIONS, zoomSpeed: 2 })
 		expect(editor.getCamera()).toMatchObject({ x: 0, y: 0, z: 1 })
@@ -1058,7 +1064,7 @@ describe('Padding', () => {
 		expect(editor.getCamera()).toCloselyMatchObject({ x: 111.11, y: 0, z: 1.125 }, 2)
 	})
 
-	it('sets when padding is 100, 0', () => {
+	it('fits and resets the camera when horizontal padding leaves no spare space', () => {
 		editor
 			.setCameraOptions({
 				...DEFAULT_CAMERA_OPTIONS,
@@ -1265,7 +1271,7 @@ describe('Allows mixed values for x and y', () => {
 	})
 })
 
-test('it animated towards the constrained viewport rather than the given viewport', () => {
+test('passes the constrained viewport to the animation', () => {
 	// @ts-expect-error
 	const mockAnimateToViewport = (editor._animateToViewport = vi.fn())
 	editor.setCameraOptions({

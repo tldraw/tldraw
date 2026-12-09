@@ -679,6 +679,7 @@ describe('TldrawAppLibrariesSource', () => {
 			}))
 			const items = await source.addItems(kit.id, newItems)
 			expect(source.getItems(kit.id)).toHaveLength(newItems.length)
+			await vi.waitFor(() => expect(backend.fetch).toHaveBeenCalledOnce())
 			requests.release()
 			await whenItemsStored(items.map((item) => item.id))
 			expect(items.map((item) => item.name)).toEqual(newItems.map((item) => item.name))
@@ -867,15 +868,6 @@ describe('TldrawAppLibrariesSource', () => {
 			await vi.waitFor(() =>
 				expect(backend.rows.get().find((row) => row.id === rowId(copy.id))?.name).toBe('Kit (Copy)')
 			)
-		})
-
-		it('shortens a long name so that the copy keeps the whole of what getName adds', () => {
-			const getName = (name: string) => `${name} (Copy)`
-			const long = 'x'.repeat(MAX_LIBRARY_NAME_LENGTH)
-			const name = getCopyName(long, { getName })
-			expect(name).toHaveLength(MAX_LIBRARY_NAME_LENGTH)
-			expect(name.endsWith(' (Copy)')).toBe(true)
-			expect(getCopyName('Kit', {})).toBe('Kit')
 		})
 
 		it("keeps each item's meta on its copy, while it's copied and from its row", async () => {

@@ -1,6 +1,6 @@
 import { parseCss, parseCssFontFamilyValue, parseCssValueUrls } from './parseCss'
 
-test('parseCss', () => {
+test('extracts font faces and imports while ignoring unrelated CSS rules', () => {
 	expect(parseCss(``, 'https://example.com')).toMatchInlineSnapshot(`
 		{
 		  "fontFaces": [],
@@ -136,7 +136,7 @@ test('parseCss', () => {
 	`)
 })
 
-test('parseCssFontFamilyValue', () => {
+test('lowercases font families and strips quotes while retaining embedded commas', () => {
 	expect(parseCssFontFamilyValue('Inter')).toMatchInlineSnapshot(`
 		Set {
 		  "inter",
@@ -157,216 +157,83 @@ test('parseCssFontFamilyValue', () => {
 	`)
 })
 
-test('parseCssValueUrls', () => {
-	expect(parseCssValueUrls(`url(http://example.com/image.png)`)).toMatchInlineSnapshot(`
-		[
-		  {
-		    "original": "url(http://example.com/image.png)",
-		    "url": "http://example.com/image.png",
-		  },
-		]
-	`)
-	expect(parseCssValueUrls(`url('http://example.com/image.png')`)).toMatchInlineSnapshot(`
-		[
-		  {
-		    "original": "url('http://example.com/image.png')",
-		    "url": "http://example.com/image.png",
-		  },
-		]
-	`)
-	expect(parseCssValueUrls(`url("http://example.com/image.png")`)).toMatchInlineSnapshot(`
-		[
-		  {
-		    "original": "url("http://example.com/image.png")",
-		    "url": "http://example.com/image.png",
-		  },
-		]
-	`)
-	expect(parseCssValueUrls(`url( http://example.com/image.png )   `)).toMatchInlineSnapshot(`
-		[
-		  {
-		    "original": "url( http://example.com/image.png )",
-		    "url": "http://example.com/image.png ",
-		  },
-		]
-	`)
-	expect(parseCssValueUrls(`url( http://example.com/white space.png )`)).toMatchInlineSnapshot(`
-		[
-		  {
-		    "original": "url( http://example.com/white space.png )",
-		    "url": "http://example.com/white space.png ",
-		  },
-		]
-	`)
-	expect(parseCssValueUrls(`url( 'http://example.com/white space.png' )`)).toMatchInlineSnapshot(`
-		[
-		  {
-		    "original": "url( 'http://example.com/white space.png' )",
-		    "url": "http://example.com/white space.png",
-		  },
-		]
-	`)
-	expect(parseCssValueUrls(`url( "http://example.com/white space.png" )`)).toMatchInlineSnapshot(`
-		[
-		  {
-		    "original": "url( "http://example.com/white space.png" )",
-		    "url": "http://example.com/white space.png",
-		  },
-		]
-	`)
-	expect(parseCssValueUrls(`url(../images/image.png)`)).toMatchInlineSnapshot(`
-		[
-		  {
-		    "original": "url(../images/image.png)",
-		    "url": "../images/image.png",
-		  },
-		]
-	`)
-	expect(parseCssValueUrls(`url('../images/image.png')`)).toMatchInlineSnapshot(`
-		[
-		  {
-		    "original": "url('../images/image.png')",
-		    "url": "../images/image.png",
-		  },
-		]
-	`)
-	expect(parseCssValueUrls(`url("../images/image.png")`)).toMatchInlineSnapshot(`
-		[
-		  {
-		    "original": "url("../images/image.png")",
-		    "url": "../images/image.png",
-		  },
-		]
-	`)
-	expect(parseCssValueUrls(`url(http://example.com/image.png?size=large)`)).toMatchInlineSnapshot(`
-		[
-		  {
-		    "original": "url(http://example.com/image.png?size=large)",
-		    "url": "http://example.com/image.png?size=large",
-		  },
-		]
-	`)
-	expect(parseCssValueUrls(`url(http://example.com/image.png#section1)`)).toMatchInlineSnapshot(`
-		[
-		  {
-		    "original": "url(http://example.com/image.png#section1)",
-		    "url": "http://example.com/image.png#section1",
-		  },
-		]
-	`)
-	expect(parseCssValueUrls(`url(http://example.com/image.png?size=large#section1)`))
-		.toMatchInlineSnapshot(`
-		[
-		  {
-		    "original": "url(http://example.com/image.png?size=large#section1)",
-		    "url": "http://example.com/image.png?size=large#section1",
-		  },
-		]
-	`)
-	expect(parseCssValueUrls(`url(http://example.com/image.png`)).toMatchInlineSnapshot(`[]`)
-	expect(parseCssValueUrls(`noturl(http://example.com/image.png)`)).toMatchInlineSnapshot(`
-		[
-		  {
-		    "original": "url(http://example.com/image.png)",
-		    "url": "http://example.com/image.png",
-		  },
-		]
-	`)
-	expect(parseCssValueUrls(`url()`)).toMatchInlineSnapshot(`[]`)
-	expect(
-		parseCssValueUrls(`url(http://example.com/image1.png), url("http://example.com/image2.png");`)
-	).toMatchInlineSnapshot(`
-		[
-		  {
-		    "original": "url(http://example.com/image1.png)",
-		    "url": "http://example.com/image1.png",
-		  },
-		  {
-		    "original": "url("http://example.com/image2.png")",
-		    "url": "http://example.com/image2.png",
-		  },
-		]
-	`)
-	expect(parseCssValueUrls(`#ffffff url(http://example.com/image.png) no-repeat;`))
-		.toMatchInlineSnapshot(`
-		[
-		  {
-		    "original": "url(http://example.com/image.png)",
-		    "url": "http://example.com/image.png",
-		  },
-		]
-	`)
-	expect(parseCssValueUrls(`url(http://example.com/im@ge.png)`)).toMatchInlineSnapshot(`
-		[
-		  {
-		    "original": "url(http://example.com/im@ge.png)",
-		    "url": "http://example.com/im@ge.png",
-		  },
-		]
-	`)
-	expect(parseCssValueUrls(`url(http://example.com/im%20age.png)`)).toMatchInlineSnapshot(`
-		[
-		  {
-		    "original": "url(http://example.com/im%20age.png)",
-		    "url": "http://example.com/im%20age.png",
-		  },
-		]
-	`)
-	expect(parseCssValueUrls(`url(   'http://example.com/image.png'   )`)).toMatchInlineSnapshot(`
-		[
-		  {
-		    "original": "url(   'http://example.com/image.png'   )",
-		    "url": "http://example.com/image.png",
-		  },
-		]
-	`)
-	expect(parseCssValueUrls(`url(http://example.com/image\\ space.png)`)).toMatchInlineSnapshot(`
-		[
-		  {
-		    "original": "url(http://example.com/image\\ space.png)",
-		    "url": "http://example.com/image\\ space.png",
-		  },
-		]
-	`)
-	expect(parseCssValueUrls(`url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAUA)`))
-		.toMatchInlineSnapshot(`
-		[
-		  {
-		    "original": "url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAUA)",
-		    "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAUA",
-		  },
-		]
-	`)
-	expect(parseCssValueUrls(`#ffffff;`)).toMatchInlineSnapshot(`[]`)
-	expect(
-		parseCssValueUrls(`url(http://example.com/image1.png) noturl(http://example.com/image2.png);`)
-	).toMatchInlineSnapshot(`
-		[
-		  {
-		    "original": "url(http://example.com/image1.png)",
-		    "url": "http://example.com/image1.png",
-		  },
-		  {
-		    "original": "url(http://example.com/image2.png)",
-		    "url": "http://example.com/image2.png",
-		  },
-		]
-	`)
-	expect(parseCssValueUrls(`url(http://example.com/im@ge$.png)`)).toMatchInlineSnapshot(`
-		[
-		  {
-		    "original": "url(http://example.com/im@ge$.png)",
-		    "url": "http://example.com/im@ge$.png",
-		  },
-		]
-	`)
-	expect(parseCssValueUrls(`url(http://example.com/image(name).png)`)).toMatchInlineSnapshot(`
-		[
-		  {
-		    "original": "url(http://example.com/image(name)",
-		    "url": "http://example.com/image(name",
-		  },
-		]
-	`)
-	expect(parseCssValueUrls(`url(#arrowhead)`)).toMatchInlineSnapshot(`[]`)
+describe('parseCssValueUrls', () => {
+	const base = 'http://example.com/image.png'
+	test.each([
+		base,
+		'../images/image.png',
+		base + '?size=large',
+		base + '#section1',
+		base + '?size=large#section1',
+		'http://example.com/im@ge.png',
+		'http://example.com/im@ge$.png',
+		'http://example.com/im%20age.png',
+		'http://example.com/image\\ space.png',
+		'image\\(name\\).png',
+		'image\\20 name.png',
+		'image\u00a0name.png',
+		'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAUA',
+	])('extracts an unquoted URL and preserves its source text for %s', (url) => {
+		const original = 'url(' + url + ')'
+		expect(parseCssValueUrls(original)).toEqual([{ original, url }])
+	})
+	test.each([
+		base,
+		'../images/image.png',
+		'http://example.com/white space.png',
+		'http://example.com/image(name).png',
+		'image\\\nname.png',
+	])('preserves quoted URL contents for %s', (url) => {
+		for (const quote of ["'", '"']) {
+			const original = 'url(   ' + quote + url + quote + '   )'
+			expect(parseCssValueUrls(original)).toEqual([{ original, url }])
+		}
+	})
+	test.each(['url(#arrowhead)', 'url()', 'url(   )', '#ffffff;', 'url(' + base])(
+		'ignores local fragments and missing URLs in %s',
+		(value) => {
+			expect(parseCssValueUrls(value)).toEqual([])
+		}
+	)
+	test('extracts multiple URLs in order among other CSS values', () => {
+		expect(parseCssValueUrls('#fff url(a.png), url("b.png") no-repeat;')).toEqual([
+			{ original: 'url(a.png)', url: 'a.png' },
+			{ original: 'url("b.png")', url: 'b.png' },
+		])
+	})
+	test('ignores longer function names alongside a valid URL', () => {
+		expect(parseCssValueUrls('url(a.png) noturl(b.png) my-url(c.png)')).toEqual([
+			{ original: 'url(a.png)', url: 'a.png' },
+		])
+	})
+
+	test('excludes surrounding whitespace but keeps the original token for replacement', () => {
+		expect(parseCssValueUrls('url( image.png )')).toEqual([
+			{ original: 'url( image.png )', url: 'image.png' },
+		])
+	})
+
+	test.each(['url(image(name).png)', 'url(white space.png)'])(
+		'ignores invalid unquoted CSS %s without losing the next URL',
+		(value) => {
+			expect(parseCssValueUrls(value + ', url(ok.png)')).toEqual([
+				{ original: 'url(ok.png)', url: 'ok.png' },
+			])
+		}
+	)
+
+	test('preserves escaped quotes and spaces inside a quoted URL', () => {
+		const original = 'URL( "a\\" b.png" )'
+		expect(parseCssValueUrls(original)).toEqual([{ original, url: 'a\\" b.png' }])
+	})
+})
+
+test('resolves padded font URLs and ignores unrelated functions', () => {
+	const { fontFaces } = parseCss(
+		'@font-face { src: noturl(wrong.woff2), url( font.woff2 ) format("woff2"); }',
+		'https://example.com/fonts/style.css'
+	)
+	expect(fontFaces[0].urls).toEqual([
+		{ original: 'font.woff2', resolved: 'https://example.com/fonts/font.woff2' },
+	])
 })
