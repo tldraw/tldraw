@@ -1610,6 +1610,30 @@
 			"Names a setting; 'lock' means keep the tool selected, not lock shapes"
 		]
 	},
+	"action.toggle-tooltips": {
+		"sourceHash": "4cd3bc6642c7bfa9a97df8c4d916f2a1ab118d179b055ae6e6c448ea4eb74a93",
+		"role": "action",
+		"meaning": "Default label of the 'toggle-tooltips' action, used for the command palette (Preferences group). Running it flips the user preference showTooltips, turning hover tooltips on or off across the editor UI. 'Toggle' means switch on/off.",
+		"callSites": [
+			"packages/tldraw/src/lib/ui/context/actions.tsx"
+		],
+		"constraints": [
+			"Command-palette entry; imperative/verbal-noun form",
+			"Distinct from the '.menu' variant, which is the checkbox label"
+		]
+	},
+	"action.toggle-tooltips.menu": {
+		"sourceHash": "425bdf57f69974239ff8b39cf30cf815fc04527a6636c8277cd46312aedcfcf5",
+		"role": "label",
+		"meaning": "Menu variant of the toggle-tooltips action: a checkbox item in the preferences menu that shows a check when hover tooltips are enabled. Selecting it flips the showTooltips user preference. 'Show' is a verb describing the setting, not a noun.",
+		"callSites": [
+			"packages/tldraw/src/lib/ui/context/actions.tsx"
+		],
+		"constraints": [
+			"Checkbox menu item; keep short",
+			"Describes the state being enabled, not a command to toggle"
+		]
+	},
 	"action.toggle-trackpad": {
 		"sourceHash": "a7d8491f7b63299033218c8e801e302084938491469acb7d57817081387a3cbb",
 		"role": "label",
@@ -4179,18 +4203,6 @@
 			"Also used as the help button's tooltip/accessible name; keep short"
 		]
 	},
-	"libraries.add-libraries": {
-		"sourceHash": "4c31761a7125ae72574786ea20375cab4ad206e0ef9b90df858a5feff85f3892",
-		"role": "action",
-		"meaning": "Button in the libraries panel that opens the browse dialog so the user can add more shape libraries to the current file. A library is a reusable collection of saved shapes/items.",
-		"callSites": [
-			"packages/libraries/src/canvas/browse-more-button.tsx"
-		],
-		"constraints": [
-			"Button label; keep short",
-			"'Library' means a collection of reusable shapes, not a code library or a building with books"
-		]
-	},
 	"libraries.add-selection": {
 		"sourceHash": "3f2526a731ee70435f16efdbca98692b3428df0831488b95b1cc57ee19242f1c",
 		"role": "action",
@@ -4299,17 +4311,6 @@
 		"callSites": [
 			"packages/libraries/src/canvas/browse-libraries-dialog.tsx"
 		]
-	},
-	"libraries.browse.item-count": {
-		"sourceHash": "4031be6515409ace57ef85fb5649d7778dfb46aa5bc26a4bf96fbbde6b0f78d0",
-		"role": "label",
-		"meaning": "Detail line under a suggested library's name saying how many items it contains.",
-		"callSites": [
-			"packages/libraries/src/canvas/suggested-libraries.tsx"
-		],
-		"placeholders": {
-			"count": "Number of items in the library, 0 or more"
-		}
 	},
 	"libraries.browse.load-error.title": {
 		"sourceHash": "577c6ba298997db6919f2d471da0a2a635f11ec06aa1a0fe1c11e106b984168e",
@@ -5215,32 +5216,12 @@
 			"Screen-reader-only label"
 		]
 	},
-	"libraries.this-file.add": {
-		"sourceHash": "b071c943d8da1500f4663ca45e70f5bca8855790bdf13be23264a06a39121176",
-		"role": "action",
-		"meaning": "Button next to a suggested library under 'Suggested libraries' that adds that library to the current file. Also prefixes the library name in its accessible label ('Add <library name>').",
-		"callSites": [
-			"packages/libraries/src/canvas/suggested-libraries.tsx"
-		],
-		"constraints": [
-			"Small button; keep very short",
-			"Accessible label is this word followed by the library name, so it must read naturally before a name"
-		]
-	},
 	"libraries.this-file.empty": {
 		"sourceHash": "cd7a0f146d85cf059d5e1af410424ad147a636e9df21d7587020c4624cdd1e23",
 		"role": "state",
 		"meaning": "Empty-state text on the 'This file' view of the libraries panel when no libraries have been added to the current file yet.",
 		"callSites": [
 			"packages/libraries/src/canvas/empty-this-file.tsx"
-		]
-	},
-	"libraries.this-file.suggested": {
-		"sourceHash": "22354af5c194525232aa93742ec4ab0cf4567080a5822662a6556b8dea5dc312",
-		"role": "heading",
-		"meaning": "Heading (and section label) above a short list of libraries offered to add to the current file, shown when it has none yet.",
-		"callSites": [
-			"packages/libraries/src/canvas/suggested-libraries.tsx"
 		]
 	},
 	"libraries.title": {

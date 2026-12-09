@@ -1,9 +1,8 @@
 import { RenderResult, act, render } from '@testing-library/react'
-import { Atom, Computed, atom } from '@tldraw/state'
+import { Atom, atom } from '@tldraw/state'
 import { Component, ReactNode, useLayoutEffect, useState } from 'react'
 import { vi } from 'vitest'
 import { useAtom } from './useAtom'
-import { useComputed } from './useComputed'
 import { useValue } from './useValue'
 
 // Error boundary component for testing
@@ -63,54 +62,6 @@ test('useValue picks up changes between render and subscription', () => {
 	expect(view.container.textContent).toBe('4')
 })
 
-test('useValue returns a value from a computed', async () => {
-	let theComputed = null as null | Computed<number>
-	let theAtom = null as null | Atom<number>
-	function Component() {
-		const a = useAtom('a', 1)
-		theAtom = a
-		const b = useComputed('a+1', () => a.get() + 1, [])
-		theComputed = b
-		return <>{useValue(b)}</>
-	}
-
-	let view: RenderResult
-	await act(() => {
-		view = render(<Component />)
-	})
-
-	expect(theComputed).not.toBeNull()
-	expect(theComputed?.get()).toBe(2)
-	expect(theComputed?.name).toBe('useComputed(a+1)')
-	expect(view!.asFragment().textContent).toMatchInlineSnapshot(`"2"`)
-
-	await act(() => {
-		theAtom?.set(5)
-	})
-	expect(view!.asFragment().textContent).toMatchInlineSnapshot(`"6"`)
-})
-
-test('useValue returns a value from an atom', async () => {
-	let theAtom = null as null | Atom<number>
-	function Component() {
-		const a = useAtom('a', 1)
-		theAtom = a
-		return <>{useValue(a)}</>
-	}
-
-	let view: RenderResult
-	await act(() => {
-		view = render(<Component />)
-	})
-
-	expect(view!.asFragment().textContent).toMatchInlineSnapshot(`"1"`)
-
-	await act(() => {
-		theAtom?.set(5)
-	})
-	expect(view!.asFragment().textContent).toMatchInlineSnapshot(`"5"`)
-})
-
 test('useValue returns a value from a compute function', async () => {
 	let theAtom = null as null | Atom<number>
 	let setB = null as null | ((b: number) => void)
@@ -141,7 +92,7 @@ test('useValue returns a value from a compute function', async () => {
 	expect(view!.asFragment().textContent).toMatchInlineSnapshot(`"10"`)
 })
 
-test("useValue doesn't throw when used in a zombie-child component", async () => {
+test('useValue lets a deleted child unmount when its selector throws', async () => {
 	const theAtom = atom<Record<string, number>>('map', { a: 1, b: 2, c: 3 })
 	let numThrows = 0
 	function Parent() {

@@ -15,27 +15,13 @@ status: published
 date: 1/31/2026
 ---
 
-Shape highlighting shows visual indicators on shapes to provide feedback during user interactions. The editor tracks two types of highlighting: **hover** (the shape under the pointer) and **hints** (shapes you want to emphasize programmatically).
+The editor outlines the shape under the pointer when you **hover**. Use **hints** to outline one or more shapes yourself. For example, a custom tool can highlight possible drop targets as the user drags a shape.
 
 ```tsx
-import { Tldraw } from 'tldraw'
-import 'tldraw/tldraw.css'
+editor.setHintingShapes(dropTargetIds)
 
-export default function App() {
-	return (
-		<div style={{ position: 'fixed', inset: 0 }}>
-			<Tldraw
-				onMount={(editor) => {
-					// Highlight specific shapes with a visual indicator
-					const shapes = editor.getCurrentPageShapes()
-					if (shapes.length > 0) {
-						editor.setHintingShapes([shapes[0]])
-					}
-				}}
-			/>
-		</div>
-	)
-}
+// Clear the hints when the drag ends.
+editor.setHintingShapes([])
 ```
 
 ## Hover highlighting
@@ -75,7 +61,9 @@ The select tool overwrites this value on the next pointer move while it's idle o
 
 ### Automatic hover detection
 
-The select tool updates hover state as the pointer moves (throttled to 32ms, and paused while the camera is moving). The hover indicator appears when:
+The select tool checks for a new hovered shape at most once every 32ms. While the camera moves, the current shape stays hovered until the pointer leaves it. The editor waits for the camera to stop before it hovers another shape.
+
+The hover indicator appears when:
 
 - The select tool is in `idle` or `editing_shape`
 - The pointer is over the canvas (not UI elements)
@@ -83,11 +71,9 @@ The select tool updates hover state as the pointer moves (throttled to 32ms, and
 - The editor is not changing styles
 - The shape is not already selected
 
-Touch devices don't show hover indicators because touch has no hovering concept.
-
 ## Hint highlighting
 
-Hints let you highlight multiple shapes programmatically. Unlike hover (single shape, automatic), hints are set explicitly and can include any number of shapes. The select tool uses them too: it hints the drop target during drag-and-drop and the shapes a new frame will enclose, so hints you set may be replaced while the user is dragging.
+The select tool also sets hints during a drag. It highlights drop targets and the shapes a new frame will enclose. This can replace hints you set yourself.
 
 ### Reading hints
 
@@ -114,7 +100,7 @@ editor.setHintingShapes([shape1.id, shape2.id])
 editor.setHintingShapes([])
 ```
 
-Hinted shapes render with a thicker stroke (2.5 screen pixels) than selected or hovered shapes (1.5). Setting hints never creates an undo entry, and ids are deduplicated on write.
+By default, hints use a 2px stroke. Selection and hover outlines use 1.5px. The editor removes duplicate IDs and keeps hints out of the undo history.
 
 For example, to hint the arrows bound to the selected shape, react to the selection:
 

@@ -332,6 +332,15 @@ describe('maybeSlurp', () => {
 			'Slurp found incomplete local data in an existing database',
 			{ level: 'warning', extra: { fileId: opts.fileId, reason: 'no_local_data' } }
 		)
+
+		opts = { ...opts, fileId: `file:test-${nextFileId++}` }
+		await slurp()
+		await slurp()
+		expect(captureMessage).toHaveBeenCalledTimes(2)
+		expect(captureMessage).toHaveBeenLastCalledWith(
+			'Slurp found incomplete local data in an existing database',
+			{ level: 'warning', extra: { fileId: opts.fileId, reason: 'no_local_data' } }
+		)
 	})
 
 	it.each(['read_error', 'restore_error'])(

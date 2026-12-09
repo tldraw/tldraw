@@ -147,13 +147,19 @@ For each PR not already in `next.mdx`:
 
 ### 8. Verify
 
-Check that:
+Sort the API changes so 💥 breaking changes come first, then 🔜 deprecations, then everything else. Run this after every edit, including archival:
+
+```bash
+node <skill-dir>/scripts/sort-api-changes.mjs /tmp/tldraw/apps/docs/content/releases/next.mdx
+```
+
+Then check that:
 
 - Every PR referenced in `next.mdx` is in the current PR set (from `main` or `production` depending on `source`)
 - PR links are correct
 - Community contributors are credited
 - Sections are in the correct order
-- Breaking changes are marked with 💥
+- Breaking changes are marked with 💥, and listed before deprecations and other API changes
 - Deprecations are marked with 🔜
 
 **Note**: When `source` is `"main"`, the entries are preliminary. Some may be pruned later when the production branch is cut and the source switches to `"production"`.

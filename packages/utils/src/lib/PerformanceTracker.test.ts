@@ -107,7 +107,7 @@ describe('PerformanceTracker', () => {
 		expect(mockRequestAnimationFrame).not.toHaveBeenCalled()
 	})
 
-	it('handles zero duration gracefully', () => {
+	it('logs zero fps for a zero-duration session', () => {
 		// Zero duration should not crash
 		mockPerformanceNow.mockReturnValue(100)
 		tracker.start('instant')

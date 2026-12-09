@@ -297,6 +297,11 @@
 			"translation": "Mus"
 		},
 		{
+			"term": "Move down (reorder)",
+			"translation": "Flytta ner",
+			"note": "Pairs with Flytta upp"
+		},
+		{
 			"term": "Move up/down",
 			"translation": "Flytta upp/ner"
 		},
@@ -359,6 +364,11 @@
 		{
 			"term": "Privacy Policy",
 			"translation": "Integritetspolicy"
+		},
+		{
+			"term": "quotation marks",
+			"translation": "”…”",
+			"note": "Swedish uses ” on both sides"
 		},
 		{
 			"term": "read-only",
@@ -482,6 +492,10 @@
 		{
 			"term": "Tools",
 			"translation": "Verktyg"
+		},
+		{
+			"term": "tooltip",
+			"translation": "verktygstips"
 		},
 		{
 			"term": "Top / Bottom (vertical align)",

@@ -454,7 +454,7 @@ function runTest(seed: number) {
 
 for (let i = 0; i < NUM_TESTS; i++) {
 	const seed = Math.floor(Math.random() * 1000000)
-	test('fuzzzzzz ' + seed, () => {
+	test('reactive graph matches the reference model for seed ' + seed, () => {
 		runTest(seed)
 	})
 }

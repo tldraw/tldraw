@@ -180,12 +180,17 @@ describe('answerTabRender', () => {
 	// board that's behind.
 	it('catches up with the server before reading, without waiting on its own edits', async () => {
 		const { editor } = setupEditor()
-		const flushChanges = vi.fn(() => new Promise<boolean>(() => {}))
+		const flushChanges = vi.fn(() => {
+			editor.store.mergeRemoteChanges(() =>
+				editor.renamePage(editor.getCurrentPageId(), 'From server')
+			)
+			return new Promise<boolean>(() => {})
+		})
 
 		await answerTabRender(editor, flushChanges, 'file-1', readOf({ kind: 'ordinal', ordinal: 0 }))
 
 		expect(flushChanges).toHaveBeenCalled()
-		expect(replies.at(-1)).toMatchObject({ status: 'page_read' })
+		expect(replies.at(-1)).toMatchObject({ status: 'page_read', read: { pageName: 'From server' } })
 		editor.dispose()
 	})
 
@@ -445,6 +450,8 @@ describe('answerTabRender', () => {
 	it('reports what the user has selected, what page they are on and where they are looking', async () => {
 		const { editor, firstPageId, firstShapeId } = setupEditor()
 		editor.select(firstShapeId)
+		editor.setCamera({ x: 120, y: -80, z: 2 })
+		const { w, h } = editor.getViewportScreenBounds()
 
 		await answerTabRender(editor, null, 'file-1', job({ mode: 'user_state' }))
 
@@ -453,7 +460,7 @@ describe('answerTabRender', () => {
 			pageId: firstPageId,
 			pageName: editor.getCurrentPage().name,
 			selectedShapeIds: [firstShapeId],
-			viewport: expect.objectContaining({ w: expect.any(Number), h: expect.any(Number) }),
+			viewport: { x: -120, y: 80, w: w / 2, h: h / 2 },
 		})
 		editor.dispose()
 	})

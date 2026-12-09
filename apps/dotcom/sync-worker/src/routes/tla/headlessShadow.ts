@@ -24,10 +24,10 @@ import { ResolvedThumbnailBoard, loadBoardSnapshot } from './thumbnailRender'
 // It never touches the answer the caller already has: the whole comparison runs in `ctx.waitUntil`
 // after the tool has returned, and every failure is swallowed into a telemetry row.
 //
-// Rollout follows the HEADLESS_WORKER binding, which only staging has (the worker is deployed
-// separately as `staging-tldraw-headless-worker`). The `headless_shadow` flag is the
-// one control: staging runs it at 100%; production and dev leave the binding unbound, so it is fully
-// inert there, and the flag is hidden where no binding backs it (see getAllFeatureFlagValues).
+// Rollout follows the HEADLESS_WORKER binding, which staging and production have (the worker is
+// deployed separately, from tldraw/tldraw-headless). The `headless_shadow` flag is the one control
+// there; dev and previews leave the binding unbound, so it is fully inert, and the flag is hidden
+// where no binding backs it (see getAllFeatureFlagValues).
 //
 // No board identifier leaves this pipeline: the row carries only counts and deltas, like the rest of
 // the render telemetry.

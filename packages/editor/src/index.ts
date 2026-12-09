@@ -296,6 +296,8 @@ export {
 	type TLGetShapeAtPointOptions,
 	type TLImageExportOptions,
 	type TLSvgExportOptions,
+	type TLShapeSvgParts,
+	type TLSvgJsxOptions,
 	type TLUpdatePointerOptions,
 } from './lib/editor/types/misc-types'
 export {
@@ -304,9 +306,11 @@ export {
 	type TLSelectionHandle,
 } from './lib/editor/types/selection-types'
 export {
+	SvgExportContextProvider,
 	useDelaySvgExport,
 	useSvgExportContext,
 	type SvgExportContext,
+	type SvgExportContextProviderProps,
 	type SvgExportDef,
 } from './lib/editor/types/SvgExportContext'
 export { getOwnerDocument, getOwnerWindow } from './lib/exports/domUtils'

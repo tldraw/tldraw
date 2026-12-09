@@ -23,14 +23,22 @@ describe.each(keys)('published skill: %s', (key) => {
 	// The reason this is an archive at all. tldraw-migrate shells out to `detect-versions.mjs` in the
 	// first block an agent runs; publishing `SKILL.md` on its own handed over a skill that failed on
 	// first invocation. Any skill added later with the same shape fails here instead of in the wild.
-	it('ships every sibling file its SKILL.md names', () => {
-		const onDisk = new Set(readdirSync(resolveSkillDir(PUBLISHED_SKILLS[key].sourceDir)))
-		const referenced = [...skill.markdown.matchAll(/[\w-]+\.(?:mjs|md)/g)]
-			.map((m) => m[0])
-			.filter((f) => onDisk.has(f) && f !== 'SKILL.md')
-
-		expect(referenced.length).toBeGreaterThan(0)
-		expect(listArchive(skill.archive)).toEqual(expect.arrayContaining(referenced))
+	it('ships all required sibling files on disk and in the archive', () => {
+		const required: Record<SkillKey, string[]> = {
+			'tldraw-migrate': [
+				'detect-versions.mjs',
+				'detect-target.mjs',
+				'fetch-release-notes.mjs',
+				'type-errors.md',
+			],
+		}
+		const onDisk = readdirSync(resolveSkillDir(PUBLISHED_SKILLS[key].sourceDir))
+		const archived = listArchive(skill.archive)
+		for (const name of required[key]) {
+			expect(skill.markdown).toContain(name)
+			expect(onDisk).toContain(name)
+			expect(archived).toContain(name)
+		}
 	})
 
 	// An unpacking client looks for SKILL.md at the root; a wrapper directory would hide it.

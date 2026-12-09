@@ -45,72 +45,45 @@ export default function App() {
 A theme definition is a [TLTheme](?) object with an `id`, color palettes ([TLThemeColors](?)) for both light and dark modes, font definitions, and shared `fontSize`, `lineHeight`, and `strokeWidth` values. [DEFAULT_THEME](?) is the built-in theme:
 
 ```typescript
-import { DEFAULT_THEME, TLTheme } from 'tldraw'
+import { DEFAULT_THEME, type TLTheme } from 'tldraw'
 
 const myTheme: TLTheme = {
-	id: 'custom',
-	fontSize: 16,
-	lineHeight: 1.35,
-	strokeWidth: 2,
-	fonts: DEFAULT_THEME.fonts,
+	...DEFAULT_THEME,
+	fontSize: 18,
+	strokeWidth: 3,
 	colors: {
+		...DEFAULT_THEME.colors,
 		light: {
-			text: '#000000',
+			...DEFAULT_THEME.colors.light,
 			background: '#f8f8f8',
 			negativeSpace: '#f8f8f8',
-			solid: '#fcfcfc',
-			cursor: '#000000',
-			noteBorder: '#e8e8e8',
-			// ... other UI colors (selection, brush, snap, laser)
-			black: {
-				solid: '#1d1d1d',
-				semi: '#e8e8e8',
-				pattern: '#494949',
-				fill: '#1d1d1d',
-				linedFill: '#e8e8e8',
-				frameHeadingStroke: '#1d1d1d',
-				frameHeadingFill: '#f5f5f5',
-				frameStroke: '#e2e2e2',
-				frameFill: '#fcfcfc',
-				frameText: '#1d1d1d',
-				noteFill: '#fddd00',
-				noteText: '#000000',
-				highlightSrgb: '#fddd00',
-				highlightP3: 'color(display-p3 0.972 0.8705 0.05)',
-			},
-			blue: {
-				solid: '#4263eb',
-				// ... other variants
-			},
-			// ... other colors
-		},
-		dark: {
-			// ... dark mode equivalents
 		},
 	},
 }
 ```
 
+This example keeps the `default` ID and inherits the built-in fonts, dark palette, and remaining light colors.
+
 Each [TLTheme](?) has a unique `id` used as the key in the theme registry, and always contains both `light` and `dark` palettes under `colors`. To get the palette for the current color mode, index into `theme.colors` with the result of [Editor#getColorMode](?).
 
 Each color in the palette is a [TLDefaultColor](?) with variants for different contexts:
 
-| Variant              | Purpose                                        |
-| -------------------- | ---------------------------------------------- |
-| `solid`              | Full-opacity color for strokes and solid fills |
-| `semi`               | Muted color for the semi fill style            |
-| `pattern`            | Color used in pattern/hatch fills              |
-| `fill`               | Explicit fill color (usually same as solid)    |
-| `linedFill`          | Slightly lighter fill for lined patterns       |
-| `frameHeadingStroke` | Stroke color for frame headings                |
-| `frameHeadingFill`   | Fill color for frame headings                  |
-| `frameStroke`        | Stroke color for frame borders                 |
-| `frameFill`          | Fill color for frame backgrounds               |
-| `frameText`          | Text color inside frames                       |
-| `noteFill`           | Fill color for note shapes                     |
-| `noteText`           | Text color inside note shapes                  |
-| `highlightSrgb`      | Highlighter color in sRGB color space          |
-| `highlightP3`        | Highlighter color in Display P3 color space    |
+| Variant              | Purpose                                     |
+| -------------------- | ------------------------------------------- |
+| `solid`              | Color for strokes and text                  |
+| `semi`               | Muted color for the `solid` fill style      |
+| `pattern`            | Color used in pattern/hatch fills           |
+| `fill`               | Explicit fill color (usually same as solid) |
+| `linedFill`          | Slightly lighter fill for lined patterns    |
+| `frameHeadingStroke` | Stroke color for frame headings             |
+| `frameHeadingFill`   | Fill color for frame headings               |
+| `frameStroke`        | Stroke color for frame borders              |
+| `frameFill`          | Fill color for frame backgrounds            |
+| `frameText`          | Text color inside frames                    |
+| `noteFill`           | Fill color for note shapes                  |
+| `noteText`           | Text color inside note shapes               |
+| `highlightSrgb`      | Highlighter color in sRGB color space       |
+| `highlightP3`        | Highlighter color in Display P3 color space |
 
 The palette also includes thirteen UI colors ([TLThemeUiColorKeys](?)) that every theme must define:
 
@@ -119,7 +92,7 @@ The palette also includes thirteen UI colors ([TLThemeUiColorKeys](?)) that ever
 | `text`                             | Default text color                                                       |
 | `background`                       | Canvas background color used in SVG exports                              |
 | `negativeSpace`                    | Areas that "cut through" to the background, e.g. frame heading knockouts |
-| `solid`                            | Default solid surface color                                              |
+| `solid`                            | Surface color used by the `semi` fill style                              |
 | `cursor`                           | Cursor color                                                             |
 | `noteBorder`                       | Note shape borders                                                       |
 | `selectionStroke`, `selectionFill` | Selection box                                                            |
@@ -132,20 +105,22 @@ In the default theme, `background` and `negativeSpace` have the same value, but 
 
 > The `background` property is used for SVG exports and the fill of selection handles, not for the canvas itself. The visible canvas background comes from the `--tl-color-background` CSS variable. If you customize `background` in your theme, set the CSS variable to match, otherwise exports use a different background than the canvas.
 
-In addition to colors, each theme has a `fontSize` (default `16`), `lineHeight` (default `1.35`), and `strokeWidth` (default `2`). All default shape font sizes are derived by multiplying the base `fontSize` by a per-shape-type multiplier, and stroke widths work the same way with `strokeWidth`, so changing these base values scales text and strokes proportionally. Because these are shared across light and dark modes, you only set them once per theme definition.
+In addition to colors, each theme has a `fontSize` (default `16`), `lineHeight` (default `1.35`), and `strokeWidth` (default `2`). Shapes like arrows and geos multiply `fontSize` and `strokeWidth` by a factor for each size preset. Both color modes share these base values.
 
 ## Reading the current theme
 
-Use [Editor#getCurrentTheme](?) to get the resolved theme. This is reactive: components that read it will re-render when the theme changes.
+Use [Editor#getCurrentTheme](?) to read the active theme. Wrap your component in `track` so it updates when the theme or color mode changes.
 
 ```tsx
-function MyComponent() {
+import { track, useEditor } from 'tldraw'
+
+const MyComponent = track(function MyComponent() {
 	const editor = useEditor()
 	const theme = editor.getCurrentTheme()
 	const colors = theme.colors[editor.getColorMode()]
 
 	return <div style={{ color: colors.blue.solid }}>Blue text</div>
-}
+})
 ```
 
 Inside a shape util, access the theme through `this.editor`:
@@ -224,26 +199,24 @@ const theme = editor.getTheme('default')!
 editor.updateTheme({ ...theme, fontSize: 18, strokeWidth: 3 })
 ```
 
-You can also pass theme definitions as the `themes` prop on the [Tldraw](?) or [TldrawEditor](?) component, typed as `Partial<`[TLThemes](?)`>`. The prop is reactive: when it changes, the editor's themes update automatically. Use the `initialTheme` prop or [Editor#setCurrentTheme](?) to pick which registered theme is active; see the [multiple themes example](/examples/ui/multiple-themes).
+To register a second theme, add its ID to [TLThemes](?) and pass the theme to [Tldraw](?) or [TldrawEditor](?). Choose the starting theme with `initialTheme` and switch later with [Editor#setCurrentTheme](?). You can update a theme after mount by passing a new `themes` prop. See the [multiple themes example](/examples/ui/multiple-themes).
 
 ```tsx
-import { DEFAULT_THEME, TLThemes } from 'tldraw'
+import { DEFAULT_THEME, Tldraw, type TLTheme } from 'tldraw'
 
-const themes: Partial<TLThemes> = {
-	default: {
-		id: 'default',
-		fontSize: 16,
-		lineHeight: 1.35,
-		strokeWidth: 2,
-		fonts: DEFAULT_THEME.fonts,
-		colors: {
-			light: { /* ... */ },
-			dark: { /* ... */ },
-		},
-	},
+declare module '@tldraw/tlschema' {
+	interface TLThemes {
+		large: TLTheme
+	}
 }
 
-<Tldraw themes={themes} />
+const themes = {
+	large: { ...DEFAULT_THEME, id: 'large', fontSize: 20 } satisfies TLTheme,
+}
+
+function App() {
+	return <Tldraw themes={themes} initialTheme="large" />
+}
 ```
 
 ## Adding custom colors
@@ -263,7 +236,7 @@ declare module '@tldraw/tlschema' {
 The augmentation is type-only; your theme definitions supply the runtime values:
 
 ```tsx
-import { DEFAULT_THEME, TLThemes } from 'tldraw'
+import { DEFAULT_THEME, Tldraw, TLThemes } from 'tldraw'
 
 const themes: Partial<TLThemes> = {
 	default: {
@@ -291,16 +264,18 @@ const themes: Partial<TLThemes> = {
 			dark: {
 				...DEFAULT_THEME.colors.dark,
 				pink: {
+					...DEFAULT_THEME.colors.dark.red,
 					solid: '#f06baf',
 					semi: '#3d1a2e',
-					// ... other variants
 				},
 			},
 		},
 	},
 }
 
-<Tldraw themes={themes} />
+function App() {
+	return <Tldraw themes={themes} />
+}
 ```
 
 tldraw validates shape properties (including colors) when data enters the store, for example when loading from IndexedDB or syncing from a server. Passing `themes` tells tldraw about your custom colors _before_ data is loaded, so they pass validation. If you create your own store, pass the same `themes` to [createTLStore](?) so the colors are registered before the store loads data.
@@ -324,23 +299,30 @@ declare module '@tldraw/tlschema' {
 }
 ```
 
-Then omit those colors when building your theme object:
+The built-in palettes still contain those colors at runtime. Remove them from copies of both palettes and pass the result to `<Tldraw themes={themes} />`.
 
 ```typescript
-const {
-	'light-violet': _,
-	'light-blue': __,
-	'light-green': ___,
-	'light-red': ____,
-	...kept
-} = DEFAULT_THEME.colors.light
+import { DEFAULT_THEME } from 'tldraw'
+
+const colors = {
+	light: { ...DEFAULT_THEME.colors.light },
+	dark: { ...DEFAULT_THEME.colors.dark },
+}
+
+for (const palette of Object.values(colors)) {
+	for (const key of ['light-violet', 'light-blue', 'light-green', 'light-red']) {
+		Reflect.deleteProperty(palette, key)
+	}
+}
+
+const themes = { default: { ...DEFAULT_THEME, colors } }
 ```
 
 Colors that are absent from every registered theme are removed from the color style and won't appear in the style panel. The UI colors listed in [TLThemeUiColorKeys](?) cannot be removed.
 
 ## Using themes in shape utils
 
-For built-in shapes, override how theme colors are applied using `getCustomDisplayValues` on a configured shape util. The `theme` and `colorMode` parameters provide the theme definition and active color mode for the current context (which may differ from the editor's active theme during SVG export):
+For built-in shapes, override how theme colors are applied using `getCustomDisplayValues` on a configured shape util. Use the `theme` and `colorMode` arguments to look up colors. An SVG export can use a different color mode from the canvas.
 
 ```typescript
 import { GeoShapeUtil, type GeoShapeUtilDisplayValues } from 'tldraw'
@@ -363,7 +345,6 @@ import { DEFAULT_THEME, TLTheme } from 'tldraw'
 
 const myTheme: TLTheme = {
 	...DEFAULT_THEME,
-	id: 'custom',
 	colors: {
 		light: {
 			...DEFAULT_THEME.colors.light,
@@ -387,7 +368,7 @@ const myTheme: TLTheme = {
 
 The same approach works for frame colors (`frameFill`, `frameStroke`, `frameHeadingFill`, `frameHeadingStroke`, `frameText`) and highlight colors (`highlightSrgb`, `highlightP3`).
 
-For custom shapes, call `this.editor.getCurrentTheme()` or `useEditor().getCurrentTheme()` directly in your `component` and `indicator` methods:
+For custom shapes, read the theme in `component`. The [indicator overlay](/sdk-features/indicators) applies its own stroke color to the path you return from `getIndicatorPath`.
 
 ```tsx
 class MyShapeUtil extends ShapeUtil<MyShape> {

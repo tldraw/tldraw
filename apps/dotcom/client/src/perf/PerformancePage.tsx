@@ -31,9 +31,9 @@ import {
 	updateFilters,
 	sameEnvironment,
 } from './data'
-import { groupTitle, microGroups, orderedGroups } from './micro-data'
+import { groupTitle, microGroups, orderedGroups, sdkHistory } from './micro-data'
 import { Microbenchmarks } from './Microbenchmarks'
-import { Charts, Measurements } from './results'
+import { Charts } from './results'
 import { SdkDashboard } from './SdkDashboard'
 import { Shell, Unavailable, type Nav, type Section } from './Shell'
 import { useMode, type Mode } from './theme'
@@ -52,22 +52,6 @@ const transforms: Partial<Record<Interaction, [Workload, Workload]>> = {
 	rotate: ['rotate', 'rotate-many'],
 	translate: ['drag', 'drag-many'],
 }
-function describe(interaction: Interaction, many: boolean, size: number) {
-	const board = ' on a board of ' + fmt(size) + ' shapes.'
-	const what = many ? '100 selected shapes' : 'one selected shape'
-	switch (interaction) {
-		case 'pan':
-			return 'Scrolls the camera around' + board
-		case 'zoom':
-			return 'Zooms the camera out and back in' + board
-		case 'resize':
-			return 'Drags the bottom-right selection handle to resize ' + what + board
-		case 'rotate':
-			return 'Drags the rotation handle to rotate ' + what + board
-		case 'translate':
-			return 'Drags ' + what + board
-	}
-}
 function parseInteraction(params: URLSearchParams): [Interaction, boolean] {
 	const requested = params.get('interaction') ?? ''
 	// Links from before Translate replaced the separate drag interactions.
@@ -75,15 +59,6 @@ function parseInteraction(params: URLSearchParams): [Interaction, boolean] {
 		return ['translate', requested === 'drag-many']
 	const interaction = Object.hasOwn(interactions, requested) ? (requested as Interaction) : 'pan'
 	return [interaction, params.get('selected') === '100']
-}
-
-function CanvasInstructions() {
-	return (
-		<>
-			Run <code>pnpm bench</code> for the full canvas suite, then import the report with{' '}
-			<code>pnpm bench:feed .bench/&lt;timestamp&gt;/working.json</code> and reload this page.
-		</>
-	)
 }
 
 function CanvasDashboard({ feed, mode, nav }: { feed: Run[]; mode: Mode; nav: Nav }) {
@@ -113,17 +88,10 @@ function CanvasDashboard({ feed, mode, nav }: { feed: Run[]; mode: Mode; nav: Na
 			.filter(Boolean)
 			.join(' · ')
 	const choices = runs.map((r): [string, string] => [r.id, label(r)])
-	const historical = (historyView ? timeline : [active, ...(other ? [other] : [])]).some(
-		(r) => r.historicalCommitDate
-	)
-	const exceedsOriginalLimit = (run: Run) => chartDate(run) < '2024-05-19'
-	const showBoardLimit =
-		exceedsOriginalLimit(active) ||
-		(other && exceedsOriginalLimit(other)) ||
-		(historyView && size === 3500 && timeline.some(exceedsOriginalLimit))
 	const warning =
-		(other && !sameEnvironment(active, other)) ||
-		(historyView && timeline.some((r) => r !== active && !sameEnvironment(active, r)))
+		historyView &&
+		((other && !sameEnvironment(active, other)) ||
+			timeline.some((r) => r !== active && !sameEnvironment(active, r)))
 
 	function change(patch: Partial<Record<keyof typeof selection | 'selected', string>>) {
 		setParams(updateFilters(params, selection, patch), { replace: true, preventScrollReset: true })
@@ -148,20 +116,6 @@ function CanvasDashboard({ feed, mode, nav }: { feed: Run[]; mode: Mode; nav: Na
 						selected: transforms[next as Interaction] && selection.selected,
 					})
 			}}
-			howWeMeasure={
-				<>
-					<p>
-						Each production build runs in Chrome on the same seeded boards. We schedule 90 inputs
-						over 1.5 seconds, with the minimap open and closed. Each result is the median across
-						repetitions after a warm-up.
-					</p>
-					<p>
-						P95 is the frame interval at or below which 95% of intervals fall. Lower frame times are
-						better. Animation callbacks approximate what reaches the display. Chrome can combine
-						inputs, so check observed updates alongside CPU time.
-					</p>
-				</>
-			}
 			active={active}
 			choices={choices}
 			onRun={selectRun}
@@ -201,70 +155,40 @@ function CanvasDashboard({ feed, mode, nav }: { feed: Run[]; mode: Mode; nav: Na
 									onChange={(selected) => change({ selected })}
 								/>
 							)}
-							<Menu
-								name="Shapes on the board"
-								value={String(size)}
-								items={sizes.map((n) => [String(n), fmt(n) + ' shapes on the board'])}
-								onChange={(size) => change({ size })}
-							/>
+							{historyView && (
+								<Menu
+									name="Shapes on the board"
+									value={String(size)}
+									items={sizes.map((n) => [String(n), fmt(n) + ' shapes on the board'])}
+									onChange={(size) => change({ size })}
+								/>
+							)}
 						</div>
 					</div>
-					<p className="description">{describe(interaction, many, size)}</p>
-					{!available && (
-						<p role="status">
-							No runs match this interaction{machine && ' on this machine'}.{' '}
-							{machine && 'Choose another machine or collect new measurements. '}
-							<CanvasInstructions />
-						</p>
-					)}
-					{available && historical && (
-						<p>
-							Historical SDK builds are plotted by commit date and measured on a fixed test page.
-							Dependencies were reconstructed and may differ from the original build. Run details
-							show when each build was measured.
-							{showBoardLimit &&
-								' Before May 19, 2024, the editor limited shape creation to 2,000 per page. The 3,500-shape test loads the board in batches to exceed that limit.'}
-						</p>
-					)}
+					{!available && <p role="status">No matching runs for this interaction.</p>}
 					{available && warning && (
 						<p id="warning" role="status">
-							These runs may use different environments. Hardware, browser and refresh rate changes
-							can affect the comparison.
+							Different machines, browsers or refresh rates.
 						</p>
 					)}
 					{available && (
 						<Charts
-							runs={timeline}
+							timeline={timeline}
+							runs={runs}
+							other={other}
+							choices={choices}
+							onCompare={(compare) => change({ compare })}
 							active={active}
 							scenario={scenario}
 							historyView={historyView}
 							size={size}
 							label={label}
-							onSelect={selectRun}
 						/>
 					)}
 				</TlaMenuTabsPage>
 			</TlaMenuTabsRoot>
-			{available && (
-				<>
-					<div className="heading">
-						<h2>Measurements</h2>
-						<Menu
-							name="Compare with"
-							value={other?.id ?? ''}
-							items={[['', 'Compare with…'], ...choices.filter(([id]) => id !== active.id)]}
-							onChange={(compare) => change({ compare })}
-						/>
-					</div>
-					{other && (
-						<p>
-							Comparing the selected run with {label(other)}. Changes are relative to this
-							reference.
-						</p>
-					)}
-					<Measurements active={active} other={other} scenario={scenario} size={size} />
-					{all.some((r) => r.historicalCommitDate) && <Microbenchmarks machine={machine} />}
-				</>
+			{available && all.some((r) => r.historicalCommitDate) && (
+				<Microbenchmarks machine={machine} />
 			)}
 		</Shell>
 	)
@@ -309,30 +233,31 @@ function useFeed<T extends BenchmarkRun>(file: 'history.json' | 'sdk.json') {
 function PerformancePage({ mode }: { mode: Mode }) {
 	const [params, setParams] = useSearchParams()
 	const canvas = useFeed<Run>('history.json')
-	const sdk = useFeed<MicroRun>('sdk.json')
-	if (canvas === undefined || sdk === undefined)
+	const sdkRuns = useFeed<MicroRun>('sdk.json')
+	if (canvas === undefined || sdkRuns === undefined)
 		return <Status message="Loading benchmark history…" />
-	if (!canvas?.length && !sdk?.length)
+	if (!canvas?.length && !sdkRuns?.length)
 		return (
 			<Status
 				message={
-					canvas === null && sdk === null
-						? 'Benchmark history is unavailable. Please try again.'
+					canvas === null && sdkRuns === null
+						? 'Benchmark history is unavailable.'
 						: 'No benchmark runs have been published yet.'
 				}
 				retry
 			/>
 		)
+	const { feed: sdk, runtime, canSwitch } = sdkHistory(sdkRuns ?? [], params)
 	const sections: Section[] = []
+	if (sdk.length)
+		sections.push({
+			title: 'Microbenchmarks',
+			items: orderedGroups(microGroups(sdk)).map((k) => ['sdk:' + k, groupTitle(k)]),
+		})
 	if (canvas?.length)
 		sections.push({
 			title: 'Interactions',
 			items: Object.entries(interactions).map(([k, label]) => ['canvas:' + k, label]),
-		})
-	if (sdk?.length)
-		sections.push({
-			title: 'Microbenchmarks',
-			items: orderedGroups(microGroups(sdk)).map((k) => ['sdk:' + k, groupTitle(k)]),
 		})
 	const nav: Nav = {
 		sections,
@@ -344,14 +269,19 @@ function PerformancePage({ mode }: { mode: Mode }) {
 			if (machine && feed.some((r) => machineKey(r) === machine)) next.set('machine', machine)
 			const range = params.get('range')
 			if (range) next.set('range', range)
+			if (kind === 'sdk') next.set('runtime', runtime)
 			next.set(kind === 'sdk' ? 'group' : 'interaction', id)
 			setParams(next)
 		},
 	}
-	const showSdk =
-		!!sdk?.length && (params.has('group') || params.get('suite') === 'sdk' || !canvas?.length)
+	const canvasLink =
+		params.has('interaction') ||
+		params.has('view') ||
+		params.get('suite') === 'canvas' ||
+		canvas?.some((run) => run.id === params.get('run'))
+	const showSdk = !!sdk.length && (!canvas?.length || !canvasLink)
 	return showSdk ? (
-		<SdkDashboard feed={sdk} mode={mode} nav={nav} />
+		<SdkDashboard feed={sdk} mode={mode} nav={nav} runtime={runtime} canSwitch={canSwitch} />
 	) : (
 		<CanvasDashboard feed={canvas!} mode={mode} nav={nav} />
 	)
@@ -363,15 +293,7 @@ function Status({ message, retry }: { message: string; retry?: boolean }) {
 			<a href="/">tldraw</a>
 			<h1>SDK performance</h1>
 			<p role="status">{message}</p>
-			{retry && (
-				<>
-					<p>
-						<CanvasInstructions /> For SDK microbenchmarks, run <code>pnpm bench:micro</code> and
-						reload.
-					</p>
-					<TlaButton onClick={() => location.reload()}>Try again</TlaButton>
-				</>
-			)}
+			{retry && <TlaButton onClick={() => location.reload()}>Try again</TlaButton>}
 		</div>
 	)
 }

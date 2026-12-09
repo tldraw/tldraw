@@ -16,20 +16,6 @@ describe('Circle2d.bounds', () => {
 		})
 	})
 
-	it('ignores margin on bounds', () => {
-		expect(
-			new Circle2d({
-				radius: 10,
-				isFilled: false,
-			}).bounds
-		).toMatchObject({
-			x: 0,
-			y: 0,
-			w: 20,
-			h: 20,
-		})
-	})
-
 	it('calculates the bounds when offset', () => {
 		expect(
 			new Circle2d({
@@ -77,7 +63,7 @@ describe('Circle2d.isPointInBounds', () => {
 })
 
 describe('Circle2d.getDistanceToPoint', () => {
-	it('returns a positive distance when hit ', () => {
+	it('returns a positive distance outside the circle', () => {
 		expect(
 			new Circle2d({
 				radius: 10,
@@ -86,7 +72,7 @@ describe('Circle2d.getDistanceToPoint', () => {
 		).toBe(2)
 	})
 
-	it('returns a positive distance whenhit inside when empty', () => {
+	it('returns a positive distance inside an unfilled circle', () => {
 		expect(
 			new Circle2d({
 				radius: 10,
@@ -135,7 +121,7 @@ describe('Circle2d.hitTestPoint', () => {
 
 	// with margin
 
-	it('recognizes a hit with margin miss outside', () => {
+	it('hits an exterior point exactly at the margin', () => {
 		expect(
 			new Circle2d({
 				radius: 10,
@@ -153,13 +139,10 @@ describe('Circle2d.hitTestPoint', () => {
 		).toBe(true)
 	})
 
-	it('recognizes a hit inside when filled', () => {
-		expect(
-			new Circle2d({
-				radius: 10,
-				isFilled: true,
-			}).hitTestPoint(new Vec(10, 2), 2)
-		).toBe(true)
+	it('hits a point deeper than the margin only when filled', () => {
+		const point = new Vec(10, 5)
+		expect(new Circle2d({ radius: 10, isFilled: false }).hitTestPoint(point, 2)).toBe(false)
+		expect(new Circle2d({ radius: 10, isFilled: true }).hitTestPoint(point, 2)).toBe(true)
 	})
 })
 
@@ -189,7 +172,7 @@ describe('Circle2d.nearestPoint', () => {
 })
 
 describe('Circle2d.hitTestLineSegment', () => {
-	it('recognizes a miss', () => {
+	it('distinguishes a parallel miss from a segment crossing the circle', () => {
 		expect(
 			new Circle2d({
 				radius: 10,

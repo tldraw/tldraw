@@ -252,6 +252,10 @@
 			"translation": "עכבר"
 		},
 		{
+			"term": "Move up (reorder)",
+			"translation": "הזזה למעלה"
+		},
+		{
 			"term": "notification",
 			"translation": "התראה"
 		},
@@ -394,6 +398,10 @@
 		{
 			"term": "Toggle X",
 			"translation": "הפעלה/כיבוי X"
+		},
+		{
+			"term": "tooltip",
+			"translation": "תיאור כלי"
 		},
 		{
 			"term": "Trackpad",

@@ -22,11 +22,11 @@ When you hover over or select a shape, tldraw draws an outline that matches the 
 
 Indicators appear in three contexts:
 
-| Context  | When it appears                                                                                   | Stroke weight |
-| -------- | ------------------------------------------------------------------------------------------------- | ------------- |
-| Selected | Shape is in the current selection                                                                 | 1.5px         |
-| Hovered  | Pointer is over an unselected shape while the select tool is idle (fine pointers only, not touch) | 1.5px         |
-| Hinting  | Shape is a drop target during drag operations                                                     | 2.5px         |
+| Context  | When it appears                                                                     | Stroke weight |
+| -------- | ----------------------------------------------------------------------------------- | ------------- |
+| Selected | Shape is in the current selection                                                   | 1.5px         |
+| Hovered  | A fine pointer is over an unselected shape while the select tool is idle or editing | 1.5px         |
+| Hinting  | A tool or your code highlights the shape, for example as a drop target              | 2px           |
 
 For collaborative editing, [CollaboratorShapeIndicatorOverlayUtil](?) also shows which shapes other users have selected, in each collaborator's cursor color. Locked shapes never show indicators.
 
@@ -121,7 +121,7 @@ override getIndicatorPath(shape: MyShape) {
 
 ## Hinting shapes
 
-Hinting shapes are shapes that receive a highlighted indicator during drag operations. Use [Editor#setHintingShapes](?) to mark shapes as drop targets:
+Use [Editor#setHintingShapes](?) to highlight one or more shapes. For example, you can show where a user can drop a shape during a drag.
 
 ```tsx
 // Highlight a shape as a potential drop target

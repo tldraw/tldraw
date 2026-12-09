@@ -19,9 +19,9 @@ accuracy: 10
 notes: ''
 ---
 
-The editor's history system tracks changes to the [store](/sdk-features/store) and provides undo/redo. Changes are organized into batches separated by marks, which act as stopping points, so a complex interaction undoes as one step instead of many.
+The editor records changes to the [store](/sdk-features/store) so users can undo and redo them. **Marks** separate undo steps. For example, the editor can update a shape hundreds of times during a drag, but the user can undo the whole drag in one step.
 
-The history manager captures all user-initiated store changes automatically and batches rapid changes into single undo steps. You control which changes are recorded with history options. The default UI binds undo to Cmd/Ctrl+Z and redo to Cmd/Ctrl+Shift+Z.
+When you change shapes in code, add a mark before each operation you want users to undo separately. The time between changes doesn't determine where undo stops.
 
 ## How it works
 
@@ -48,7 +48,7 @@ editor.rotateShapesBy(editor.getSelectedShapeIds(), Math.PI / 4)
 // Undoing will return to this mark
 ```
 
-Each mark has a unique identifier that you can use with [bailToMark](#bailing) or [squashToMark](#squashing). Creating a mark flushes pending changes onto the undo stack. It doesn't clear the redo stack; the next recorded change does that.
+Each mark has a unique identifier that you can use with [bailToMark](#Bailing) or [squashToMark](#Squashing). Creating a mark flushes pending changes onto the undo stack. It leaves the redo stack intact until the next change in `record` mode.
 
 ## Basic operations
 
@@ -95,7 +95,7 @@ editor.run(
 // Record but preserve redo stack
 editor.run(
 	() => {
-		editor.updateShape({ id: myShapeId, type: 'geo', x: 100 })
+		editor.updateShape({ id: myShapeId, type: 'geo', x: 200 })
 	},
 	{ history: 'record-preserveRedoStack' }
 )
@@ -113,7 +113,7 @@ The three history modes are:
 
 > We use `ignore` when writing your own pointer position for collaborators to see. Where your cursor was doesn't need to be undoable. (Changes that arrive from other users are marked `'remote'` and are never recorded.)
 
-Nested `run` calls keep the outer mode unless they set their own, and no mode is applied while an undo or redo is in progress.
+Nested `run` calls inherit the outer history mode by default. They can change it unless recording is paused, as it is inside a `run` with `history: 'ignore'` or during undo and redo.
 
 ## Advanced features
 
@@ -139,7 +139,9 @@ editor.bailToMark(markId) // Roll back and discard all changes since mark
 ```typescript
 const markId = editor.markHistoryStoppingPoint('bump shapes')
 editor.nudgeShapes(shapes, { x: 10, y: 0 })
+editor.markHistoryStoppingPoint()
 editor.nudgeShapes(shapes, { x: 0, y: 10 })
+editor.markHistoryStoppingPoint()
 editor.nudgeShapes(shapes, { x: -5, y: -5 })
 editor.squashToMark(markId) // All three nudges become one undo step
 ```
@@ -166,4 +168,4 @@ The three history modes map onto three internal states: `Recording`, `RecordingP
 ## Related examples
 
 - [Timeline scrubber](/examples/use-cases/timeline-scrubber) - A visual timeline that lets users scrub through document history.
-- [Store events](/examples/events/store-events) - Listen to store changes, which is how the history manager tracks modifications.
+- [Store events](/examples/events/store-events) - Inspect the records added, updated, or removed by local changes.

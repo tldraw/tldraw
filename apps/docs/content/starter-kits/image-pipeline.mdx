@@ -5,7 +5,7 @@ status: published
 author: tldraw
 date: 2/8/2026
 order: 5
-description: Demonstrates how to build visual node-based image generation pipelines on infinite canvas. Features a type-safe port system with six data types, parallel DAG execution, AI image generation via Replicate, and a Cloudflare Worker backend. Includes 17 node types across input, processing, and output categories.
+description: The image pipeline starter kit lets you build an image generator by connecting nodes on the canvas. You can change the prompt, swap models, or branch the pipeline to compare two versions of the same image.
 embed: image-pipeline
 githubLink: https://github.com/tldraw/tldraw/tree/main/templates/image-pipeline
 keywords:
@@ -17,23 +17,23 @@ keywords:
   - comfyui
 ---
 
-To build with an image pipeline starter kit, run this command in your terminal:
+## Getting started
 
 ```bash
 npm create tldraw@latest -- --template image-pipeline
 ```
 
-The template works out of the box with placeholder images. To connect real AI providers, create a `.dev.vars` file:
+You can filter a local image without an API token. To generate images, add a Replicate token to `.dev.vars` in the project root. Add `.dev.vars` to `.gitignore` so you don't commit your token.
 
 ```
 REPLICATE_API_TOKEN=<your key>
 ```
 
+In the project directory, run `npm install` and `npm run dev`. Open the local URL printed in your terminal.
+
 ---
 
 ## Use cases
-
-Use the image pipeline starter kit to build:
 
 <StarterKitBento type="image-pipeline" />
 
@@ -41,25 +41,23 @@ Use the image pipeline starter kit to build:
 
 ## How it works
 
-### 1. Shape system: Nodes and connections
+The kit starts with four unconnected nodes. Drag from the Model and Prompt outputs to the matching inputs on Generate. Connect the Generate output to the Image input on Preview.
 
-Nodes are custom tldraw shapes that represent pipeline steps. Each node has typed input and output ports — there are six port data types (image, text, model, number, latent, and any) that enforce connection compatibility. Connections are also shapes, rendered as color-coded bezier curves that use tldraw's binding system to stay attached to specific ports.
+Press play on the connected group to send the prompt and model settings to `/api/generate`. The Cloudflare Worker calls Replicate and returns an image URL, which flows to the Preview node.
 
-### 2. Type-safe port system
+To try a filter without a token, add a Load image node, choose a file, and connect it to an Adjust node. Press play on this pair to run the filter in your browser.
 
-Ports are color-coded by data type and enforce compatibility during connection. When you drag a connection, only compatible ports highlight as valid targets. The system also prevents cycles, replaces existing connections on single-input ports, and supports multi-input ports that accept multiple connections.
+### Nodes and connections
 
-### 3. Pipeline execution
+Each node and connection is a tldraw shape. Bindings keep the ends of each connection attached to ports when a node moves.
 
-The execution engine builds a DAG (directed acyclic graph) from your node connections and resolves dependencies automatically. Independent branches execute in parallel. Each node receives its input values, runs its operation, and passes results downstream. Nodes show loading states during execution and cache their results.
+Ports use six data types (`image`, `text`, `model`, `number`, `latent`, and `any`). Drag from a port to highlight compatible targets. Connecting to an occupied single-input port replaces its previous connection. Multi-input ports can keep several connections.
 
-### 4. AI image generation
+### Pipeline execution
 
-The starter kit integrates with AI providers through a Cloudflare Worker backend. The Generate node sends prompts, model selection, and parameters (steps, CFG scale, seed) to the worker, which dispatches to providers like Replicate. When no backend is configured, the system returns placeholder SVGs so you can explore the full UI without API credentials.
+The editor prevents connections that would create cycles. When you run a pipeline, each node waits for its inputs, runs its operation, and passes the result downstream. Independent branches can run in parallel.
 
-### 5. Image processing pipeline
-
-Beyond generation, the template includes processing nodes for upscaling, style transfer, ControlNet-guided generation, IP-Adapter reference images, blending, and image adjustments. These can be chained together to build complex multi-step image processing workflows.
+For example, connect one generated image to two Adjust nodes with different settings. Connect each to its own Preview node to compare the results.
 
 ---
 
@@ -67,66 +65,45 @@ Beyond generation, the template includes processing nodes for upscaling, style t
 
 ### Adding custom nodes
 
-To add a custom node type, create a new file in `src/nodes/types/`. The easiest approach is to duplicate an existing node like `AdjustNode.tsx`.
+The Adjust node is a good starting point for an image filter. Its validator describes what gets saved on the canvas.
 
-Define your node's data shape:
-
-```tsx
+```ts
 import { T } from 'tldraw'
 
-export const CustomNode = T.object({
-	type: T.literal('custom'),
-	// your node's parameters...
+export const AdjustNode = T.object({
+	type: T.literal('adjust'),
+	brightness: T.number,
+	contrast: T.number,
+	saturation: T.number,
+	lastResultUrl: T.string.nullable(),
 })
-
-export type CustomNode = T.TypeOf<typeof CustomNode>
 ```
 
-Then create a node definition:
+The three numbers come from the sliders. When the node runs, `execute` applies the filter and saves the image in `lastResultUrl` so the node can show a preview between runs.
 
-```tsx
-export class CustomNodeDefinition extends NodeDefinition<CustomNode> {
-	static type = 'custom'
-	static validator = CustomNode
-
-	title = 'My custom node'
-	icon = <span>🔧</span>
-	category = 'process'
-
-	getDefault() { ... }
-	getBodyHeightPx(shape, node) { ... }
-	getPorts(shape, node) { ... }
-	async execute(shape, node, inputs) { ... }
-	getOutputInfo(shape, node, inputs) { ... }
-	Component = CustomNodeComponent
-}
-```
-
-Register your node in `src/nodes/nodeTypes.tsx` by adding it to `NodeDefinitions`, and add it to the sidebar in `src/components/ImagePipelineSidebar.tsx`.
+1. Copy [`AdjustNode.tsx`](https://github.com/tldraw/tldraw/blob/main/templates/image-pipeline/src/nodes/types/AdjustNode.tsx) in `src/nodes/types/`. Give the copy a unique type in both its validator and its definition's static `type`.
+2. Update `getDefault` and the React component for the new settings. Use `getPorts` to define the input and output types.
+3. Implement `execute` to process the inputs. Return a value for each output port. Use `getOutputInfo` to show the latest result and whether it's out of date.
+4. Import the definition in `src/nodes/nodeTypes.tsx` and add it to `NodeDefinitions`. The sidebar lists visible nodes by category. To offer the node in the on-canvas picker too, add it in `src/components/OnCanvasNodePicker.tsx`.
 
 ### Adding AI providers
 
-The worker uses a provider abstraction. To add a new provider, create a class implementing the `ImageProvider` interface in `worker/providers/`. The provider receives generation parameters and returns image URLs. Register it in the provider resolution logic so it can be selected from the Model node.
+The Model node sends a `provider:model` string. By default, `getProvider` in `worker/providers/index.ts` returns the Replicate implementation for every provider name.
+
+To route requests elsewhere, implement `ImageProvider` in `worker/providers/` and update `getProvider` to select it. Add the corresponding options to `PROVIDERS` in `src/nodes/types/ModelNode.tsx`. Keep provider credentials in the Worker.
 
 ### UI customization
 
-The template overrides several tldraw UI components:
-
-- A sidebar node palette replaces the default toolbar, organized by category (input, process, output, utility)
-- Region overlays detect connected node groups and provide per-region play/stop controls
-- An on-canvas node picker appears when dragging a connection to empty space, filtered to show only type-compatible nodes
-- A template system lets users save and restore workflow configurations
-
-To further customize the UI, read up on [customizing tldraw's UI as a whole](/docs/user-interface).
+`src/App.tsx` places the node sidebar alongside the canvas and replaces the default toolbar. To change the controls that appear over each connected group of nodes, edit `src/components/PipelineRegions.tsx`.
 
 ---
 
 ## Further reading
 
-- **[Shape utilities](/docs/shapes)**: Learn how to create custom shapes and extend tldraw's shape system with advanced geometry, rendering, and interaction patterns.
-- **[Binding system](/sdk-features/bindings)**: Learn more about tldraw's binding system for creating relationships between shapes, automatic updates, and connection management.
-- **[Editor state management](/docs/editor)**: Learn how to work with tldraw's reactive state system, editor lifecycle, and event handling for complex canvas applications.
-- **[Customize the user interface](/docs/user-interface)**: Learn how to customize the user interface of your tldraw application.
+- [Run connected nodes in the workflow starter kit](/starter-kits/workflow)
+- [Create custom shapes](/docs/shapes#Custom-shapes)
+- [Connect shapes with bindings](/sdk-features/bindings)
+- [Customize the user interface](/docs/user-interface)
 
 ---
 

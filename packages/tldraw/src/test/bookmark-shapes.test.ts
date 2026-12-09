@@ -695,7 +695,7 @@ describe('defaultHandleExternalUrlAsset', () => {
 
 	// Pins behaviour we'd like to change, so that changing it is deliberate.
 	describe('behaviour to revisit', () => {
-		it('extracts nothing at all from a cross-origin page', async () => {
+		it('falls back to empty metadata for an empty no-cors response', async () => {
 			// `mode: 'no-cors'` makes the response opaque cross-origin, and an
 			// opaque body always reads as ''.
 			mockResponseBody('')

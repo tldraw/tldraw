@@ -14,16 +14,16 @@ function click(overrides: Partial<MouseEvent> = {}): MouseEvent {
 }
 
 describe('isMultiSelectPick', () => {
-	it('keeps the palette open on a shift pick', () => {
+	it('returns true for a Shift pick', () => {
 		expect(isMultiSelectPick(click({ shiftKey: true }))).toBe(true)
 	})
 
-	it('closes on a plain pick', () => {
+	it('returns false for a plain pick', () => {
 		expect(isMultiSelectPick(click())).toBe(false)
 	})
 
 	// custom palettes may call onSelect without an event; that must keep today's close-on-pick
-	it('closes when no event is given', () => {
+	it('returns false without an event', () => {
 		expect(isMultiSelectPick(undefined)).toBe(false)
 	})
 

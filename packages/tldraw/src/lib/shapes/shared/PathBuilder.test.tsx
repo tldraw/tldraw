@@ -159,6 +159,31 @@ describe('PathBuilder', () => {
 	})
 
 	describe('toGeometry', () => {
+		it('compares each sample with its immediate predecessor even when that sample was skipped', () => {
+			const geometry = new PathBuilder()
+				.moveTo(0, 0)
+				.lineTo(0.00008, 0)
+				.lineTo(0.00016, 0)
+				.lineTo(1, 0)
+				.toGeometry()
+
+			expect(geometry.vertices.map((v) => v.x)).toEqual([0, 1])
+		})
+
+		it('preserves the outline and path length across bounds and hit queries', () => {
+			const geometry = new PathBuilder()
+				.moveTo(0, 0)
+				.lineTo(10, 0)
+				.cubicBezierTo(20, 0, 10, 10, 20, 10)
+				.close()
+				.toGeometry()
+
+			expect(geometry.bounds).toMatchObject({ x: 0, y: 0, w: 20, h: 7.5 })
+			expect(geometry.distanceToPoint({ x: 15, y: 8 })).toBe(0.5)
+			expect(geometry.vertices).toHaveLength(13)
+			expect(geometry.length).toBeCloseTo(49.92)
+		})
+
 		it('should combine multiple lineTos into a single line', () => {
 			const geometry = new PathBuilder()
 				.moveTo(0, 0)

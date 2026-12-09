@@ -17,7 +17,7 @@ accuracy: 10
 notes: ''
 ---
 
-Deep links serialize editor state into URL-safe strings. They let users share links that open the editor at specific locations: individual shapes, viewport positions, or entire pages.
+A deep link opens a particular page, set of shapes, or region of the canvas. The link identifies a location within a document. Your app still needs to load that document and give the viewer access to it.
 
 The simplest way to enable deep links is with the `deepLinks` option:
 
@@ -34,7 +34,7 @@ export default function App() {
 }
 ```
 
-With `deepLinks` enabled, the editor reads the `d` query parameter on mount and navigates to it, then keeps the URL up to date as users navigate. Anyone opening the URL sees the same page and viewport position.
+With `deepLinks` enabled, the editor reads the `d` query parameter on mount and navigates to it, then keeps the URL up to date as users navigate. This example stores the document locally. To share a link across devices, load the same document on both devices, for example with [sync](/docs/sync).
 
 For more control, use the editor methods directly. [Editor#createDeepLink](?) generates URLs with encoded state, [Editor#navigateToDeepLink](?) moves the editor to a specified location, and [Editor#registerDeepLinkListener](?) updates URLs automatically as users navigate.
 
@@ -56,7 +56,11 @@ Deep links are encoded as compact strings with a single-character prefix identif
 - Viewport links (`v`) encode rounded bounding box coordinates: `v<x>.<y>.<w>.<h>` with optional page ID
 - Page links (`p`) encode a page ID: `p<pageId>`
 
-All IDs are URL-encoded to handle special characters. The default query parameter is `d`, but you can customize this with the `param` option. When navigating to a shapes deep link, the editor switches to the page containing the most shapes and zooms to fit them. Viewport links set the camera to the exact specified bounds. If the parameter is missing or invalid, or the shapes or page no longer exist, the editor zooms to fit the page content instead. Use [createDeepLinkString](?) and [parseDeepLinkString](?) to encode and decode these strings without an editor.
+The editor strips the `shape:` and `page:` prefixes before it URL-encodes the IDs. Use [createDeepLinkString](?) and [parseDeepLinkString](?) to encode and decode these strings without an editor.
+
+If the linked shapes span several pages, the editor switches to the page with the most linked shapes and zooms to fit them. For viewport links, the camera fits the requested bounds. A wider or taller screen can show extra space.
+
+If the parameter is missing or invalid, the editor zooms to fit the current page's content. It does the same if the target page is gone or none of the linked shapes exist.
 
 ## API methods
 
@@ -101,13 +105,10 @@ editor.navigateToDeepLink({
 
 ### registerDeepLinkListener
 
-Sets up automatic URL updates as the viewport changes. The listener debounces updates (500ms by default) to avoid excessive history entries:
+Call `editor.registerDeepLinkListener()` to keep the URL in sync with the viewport. By default, the listener waits 500 ms after navigation stops and replaces the current URL without adding a browser history entry. Customize the delay and handler if needed.
 
 ```ts
-// Use default behavior (replaces the current URL without adding history entries)
-const unlisten = editor.registerDeepLinkListener()
-
-// Custom change handler with longer debounce
+// Replace the current URL after a one-second pause in navigation.
 const unlisten = editor.registerDeepLinkListener({
 	onChange(url) {
 		window.history.replaceState({}, document.title, url.toString())

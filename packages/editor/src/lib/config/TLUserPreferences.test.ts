@@ -1,44 +1,52 @@
 import { deleteFromLocalStorage, setInLocalStorage } from '@tldraw/utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { defaultUserPreferences, userTypeValidator } from './TLUserPreferences'
+import {
+	type TLUserPreferences,
+	USER_COLORS,
+	defaultUserPreferences,
+	userTypeValidator,
+} from './TLUserPreferences'
 
 describe('TLUserPreferences consistency', () => {
-	// When adding a new user preference, add it to this list AND update:
-	// 1. TLUserPreferences interface
-	// 2. userTypeValidator
-	// 3. defaultUserPreferences
-	// 4. Versions enum and migrateSnapshot()
-	const interfaceKeys = [
-		'name',
-		'color',
-		'locale',
-		'animationSpeed',
-		'areKeyboardShortcutsEnabled',
-		'edgeScrollSpeed',
-		'colorScheme',
-		'isSnapMode',
-		'isWrapMode',
-		'isDynamicSizeMode',
-		'isPasteAtCursorMode',
-		'enhancedA11yMode',
-		'inputMode',
-		'isZoomDirectionInverted',
-		'showTooltips',
-	] as const
+	const valid = {
+		id: 'user-1',
+		name: 'Sam',
+		color: '#123456',
+		locale: 'fr',
+		animationSpeed: 1.5,
+		areKeyboardShortcutsEnabled: true,
+		edgeScrollSpeed: 2,
+		colorScheme: 'dark',
+		isSnapMode: false,
+		isWrapMode: true,
+		isDynamicSizeMode: false,
+		isPasteAtCursorMode: true,
+		enhancedA11yMode: true,
+		inputMode: 'mouse',
+		isZoomDirectionInverted: false,
+		showTooltips: true,
+	} satisfies Required<TLUserPreferences>
 
 	it('defaultUserPreferences contains all TLUserPreferences keys (except id)', () => {
 		const defaultKeys = Object.keys(defaultUserPreferences).sort()
-		const expected = [...interfaceKeys].sort()
+		const expected = Object.keys(valid)
+			.filter((key) => key !== 'id')
+			.sort()
 
 		expect(defaultKeys).toEqual(expected)
 	})
 
-	it('userTypeValidator validates all TLUserPreferences keys', () => {
-		// Access the internal config property to check which keys the validator covers
-		const validatorKeys = Object.keys((userTypeValidator as any).config).sort()
-		const expected = ['id', ...interfaceKeys].sort()
-
-		expect(validatorKeys).toEqual(expected)
+	it('accepts a complete set of preferences', () => {
+		expect(userTypeValidator.validate(valid)).toEqual(valid)
+	})
+	it.each(Object.entries(valid))('rejects an invalid value for %s', (key, value) => {
+		const invalid =
+			key === 'colorScheme' || key === 'inputMode'
+				? 'unknown'
+				: typeof value === 'string'
+					? 42
+					: 'invalid'
+		expect(() => userTypeValidator.validate({ ...valid, [key]: invalid })).toThrow()
 	})
 })
 
@@ -54,6 +62,19 @@ describe('loading stored preferences', () => {
 	])('falls back to fresh preferences for %s', async (_label, stored) => {
 		setInLocalStorage('TLDRAW_USER_DATA_v3', stored)
 		const { getUserPreferences } = await import('./TLUserPreferences')
-		expect(getUserPreferences().id).toEqual(expect.any(String))
+		const { id, color } = getUserPreferences()
+		expect(id).toMatch(/\S/)
+		expect(USER_COLORS).toContain(color)
+		vi.resetModules()
+		setInLocalStorage('TLDRAW_USER_DATA_v3', stored)
+		const fresh = await import('./TLUserPreferences')
+		expect(fresh.getUserPreferences().id).not.toBe(id)
+	})
+
+	it('retains valid stored preferences', async () => {
+		const user = { id: 'saved-user', color: '#123456', name: 'Sam' }
+		setInLocalStorage('TLDRAW_USER_DATA_v3', JSON.stringify({ version: 14, user }))
+		const { getUserPreferences } = await import('./TLUserPreferences')
+		expect(getUserPreferences()).toEqual(user)
 	})
 })

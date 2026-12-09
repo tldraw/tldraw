@@ -16,23 +16,19 @@ keywords:
   - image resolution
 ---
 
-The tldraw SDK uses several techniques to maintain smooth performance even with thousands of shapes on the canvas. This article covers what the SDK does for you and what to do in custom shapes.
+On a large canvas, the cost of a pan or zoom depends on how many shapes need to update. tldraw hides off-screen shapes, caches geometry, and tracks which values each component reads.
 
 ## How tldraw optimizes rendering
 
 ### Viewport culling
 
-Shapes outside the viewport don't need to render. The editor maintains a spatial index that tracks which shapes are visible, and hides off-screen shapes by setting `display: none` on their DOM elements. This means a canvas with 10,000 shapes might only render 50 if the rest are out of view.
+The editor uses a spatial index to find off-screen shapes and sets `display: none` on their DOM elements. These shapes stay mounted and remain in the store. The browser can skip layout and painting for them, but their React components can still update.
 
-Culling happens automatically for all shapes. The shapes remain in the store and can still be selected or updated; they just don't incur rendering cost. Selected shapes and the shape being edited are never culled. See [Culling](/sdk-features/culling) for details on how to control this behavior for custom shapes.
+The editor keeps selected shapes and the shape being edited visible. See [Culling](/sdk-features/culling) for how to opt out in a custom shape.
 
 ### Reactive signals
 
-The SDK uses reactive [signals](/sdk-features/signals) instead of React's built-in state management. Signals automatically track dependencies and update only the parts of your application that actually depend on changed data.
-
-When a shape's props change, only that shape's component re-renders—not the entire canvas. The system tracks dependencies at a granular level, so changing a shape's color won't trigger updates for shapes that don't care about color.
-
-This is why methods like `editor.getSelectedShapeIds()` return reactive values. If you access them inside a `track()` component or `useValue()` hook, your code automatically re-runs when the underlying data changes.
+Read editor state inside a `track` component or a `useValue` hook. [Signals](/sdk-features/signals) track which values you read and update the component when those values change. For example, a toolbar button that reads `editor.getSelectedShapeIds()` can respond to selection changes without re-rendering every time a shape moves.
 
 ### Batched store updates
 
@@ -51,9 +47,9 @@ For complex operations spanning multiple calls, wrap them in `editor.run()`:
 
 ```ts
 editor.run(() => {
-	editor.createShapes([...])
-	editor.updateShapes([...])
-	editor.deleteShapes([...])
+	editor.createShape({ type: 'note', x: 0, y: 0 })
+	editor.updateShape({ id: shape1.id, type: 'geo', x: 200 })
+	editor.deleteShape(shape2.id)
 })
 // All changes applied together, listeners notified once
 ```
@@ -62,7 +58,7 @@ editor.run(() => {
 
 When the camera moves, shape components receive the new zoom level to scale stroke widths and other visual properties. On documents with many shapes, recalculating everything mid-zoom causes jank.
 
-The editor provides [Editor#getEfficientZoomLevel](?), which returns a stable value during camera movement when the document has more than 500 shapes (configurable via the `debouncedZoomThreshold` option). Once the camera stops, the value updates to the true zoom level.
+The editor provides [Editor#getEfficientZoomLevel](?), which returns a stable value during camera movement when the current page has more than 500 shapes (configurable via the `debouncedZoomThreshold` option). Once the camera stops, the value updates to the true zoom level.
 
 Shape components should use this value rather than `editor.getZoomLevel()` for properties that affect rendering:
 
@@ -80,9 +76,9 @@ function MyShapeComponent({ shape }: { shape: MyShape }) {
 
 ### Geometry caching
 
-Computing a shape's geometry (bounds, hit test regions, outline) can be expensive. The editor caches these computations and invalidates them only when a shape's props change.
+Computing a shape's geometry (bounds, hit test regions, outline) can be expensive. The editor caches these computations and recomputes them when their inputs change.
 
-Access cached geometry through [Editor#getShapeGeometry](?) rather than calling `shapeUtil.getGeometry()` directly. The editor handles caching, transforms, and bounds calculation.
+Use [Editor#getShapeGeometry](?) to get cached geometry in the shape's local coordinates. For bounds in page coordinates, use [Editor#getShapePageBounds](?).
 
 ### Level of detail
 
@@ -90,17 +86,22 @@ tldraw adjusts rendering fidelity based on zoom level and on-screen size, a tech
 
 **Image resolution scaling**
 
-When you zoom out or resize an image shape, tldraw requests a lower-resolution version from your asset store. The `resolve` method on [TLAssetStore](?) receives a [TLAssetContext](?) with `steppedScreenScale`: the ratio of the shape's on-screen size (in CSS pixels) to the image's native size, rounded up to the nearest power of two. Multiply by `dpr` to get device pixels:
+By default, tldraw uses the image's original URL at every zoom level. If your image server supports resizing, implement `resolve` on [TLAssetStore](?) to request a smaller image when the shape takes up less space on screen.
+
+The [TLAssetContext](?) passed to `resolve` includes `steppedScreenScale`. That's the ratio of the shape's on-screen width in CSS pixels to the image's native width, rounded up to the nearest power of two. Multiply the scaled width by `dpr` to get device pixels.
 
 ```ts
-const assetStore: TLAssetStore = {
-	async resolve(asset, context) {
-		if (asset.type !== 'image') return asset.props.src
+import type { TLAssetStore } from 'tldraw'
 
-		// Request a version of the image scaled to what's actually visible on screen
-		const width = Math.ceil(asset.props.w * context.steppedScreenScale * context.dpr)
-		return `${asset.props.src}?w=${width}`
-	},
+// This image server accepts a width parameter.
+const resolve: TLAssetStore['resolve'] = (asset, context) => {
+	const src = asset.props.src
+	if (asset.type !== 'image' || !src || context.shouldResolveToOriginal) return src
+
+	const width = Math.ceil(asset.props.w * context.steppedScreenScale * context.dpr)
+	const url = new URL(src, document.baseURI)
+	url.searchParams.set('w', String(Math.min(width, asset.props.w)))
+	return url.href
 }
 ```
 
@@ -108,9 +109,9 @@ A 4000px-wide photo zoomed out to take up 200px on screen has a screen scale of 
 
 **Built-in shape simplifications**
 
-The built-in shapes reduce rendering complexity at low zoom levels. Sticky notes drop their box shadow in favor of a plain bottom border. Dashed and dotted freehand strokes render as solid lines. The hatch pattern fill switches to a solid fallback color.
+The built-in shapes reduce rendering complexity at low zoom levels. Sticky notes drop their box shadow in favor of a plain bottom border. Thin freehand lines in the draw style switch from a variable-width outline to a simple stroke. The hatch pattern fill switches to a solid fallback color.
 
-These transitions use [Editor#getEfficientZoomLevel](?) so they stay stable during camera movement rather than updating every frame. Custom shapes can use the same technique. See [Simplify at small sizes](#simplify-at-small-sizes) below.
+These transitions use [Editor#getEfficientZoomLevel](?) so they stay stable during camera movement on pages with more than `debouncedZoomThreshold` shapes. Custom shapes can use the same technique. See [Simplify at small sizes](#Simplify-at-small-sizes) below.
 
 ## Tips for custom shapes
 
@@ -145,7 +146,7 @@ function MyShapeComponent({ shape }: { shape: MyShape }) {
 
 ### Avoid shape animations
 
-Animating shape properties causes continuous re-renders. A spinning shape triggers updates every frame. If you have many shapes or complex rendering, this adds up quickly.
+Animating a shape updates its record on every frame. The editor can apply a rotation directly to the shape's DOM element, but changing `shape.props` also re-renders its component. That adds up quickly if you animate many shapes at once.
 
 If you need animation, use CSS animations for purely visual effects that don't change shape data, use a canvas for particle systems or complex effects, and keep the number of concurrently animating shapes small.
 
@@ -156,16 +157,10 @@ The [Animation](/sdk-features/animation) article covers the editor's animation s
 Shape components render frequently. Avoid expensive operations inside them:
 
 ```tsx
-// Avoid: expensive calculation every render
-function MyShapeComponent({ shape }) {
-	const complexData = computeExpensiveData(shape) // runs every render
-	return <div>{complexData}</div>
-}
-
-// Better: use memoization or move to getGeometry
-function MyShapeComponent({ shape }) {
-	const complexData = useMemo(() => computeExpensiveData(shape), [shape.props.relevantProp])
-	return <div>{complexData}</div>
+function MyShapeComponent({ shape }: { shape: MyShape }) {
+	const { points } = shape.props
+	const path = useMemo(() => computePath(points), [points])
+	return <path d={path} />
 }
 ```
 
@@ -213,7 +208,7 @@ function App() {
 
 ## Measuring performance
 
-When investigating performance issues, start with the numbers: `editor.getCurrentPageShapeIds().size` tells you how many shapes are on the current page and [Editor#getCulledShapes](?) tells you how many of them are hidden by culling. Then use React DevTools and Chrome's Performance tab to find slow components, and test with a production build, since development mode has overhead that production builds don't.
+Compare `editor.getCurrentPageShapeIds().size` with `editor.getCulledShapes().size` to see how many shapes on the page the editor has culled. Then use React DevTools and Chrome's Performance tab to find slow components, and test with a production build, since development mode has overhead that production builds don't.
 
 If performance degrades with many shapes, look for shapes that disable culling unnecessarily, components that use `getZoomLevel()` instead of `getEfficientZoomLevel()`, expensive calculations inside component render functions, and continuous animations on many shapes.
 
@@ -228,9 +223,9 @@ const unsub = editor.performance.on('interaction-end', (event) => {
 // later: unsub()
 ```
 
-The `'interaction-end'` event fires when an interaction state exits, with `fps`, `p95FrameTime`, and (in supporting browsers) Long Animation Frame attribution. `'camera-end'` fires after pan/zoom debounce with the same shape. `'shapes-created'`, `'shapes-updated'`, and `'shapes-deleted'` carry per-type counts. `'frame'` fires every animation frame while a listener is attached. See [TLPerfEventMap](?) for the full set.
+The `'interaction-end'` event fires when an interaction state exits, with `fps`, `p95FrameTime`, and (in supporting browsers) Long Animation Frame attribution. `'camera-end'` reports the same frame-time stats after a short delay when panning or zooming stops. `'shapes-created'`, `'shapes-updated'`, and `'shapes-deleted'` carry per-type counts. `'frame'` fires on each editor frame while a listener is attached. See [TLPerfEventMap](?) for the full set.
 
-Custom tools opt into interaction tracking by setting [StateNode#trackPerformance](?) on the state node class. When the state is entered, the manager starts a tracking window; when it exits, it emits `'interaction-start'` / `'interaction-end'` with the state path. Built-in interactions like `select.translating` and `draw.drawing` already track, so you only need this for custom states.
+Custom tools opt into interaction tracking by setting [StateNode#trackPerformance](?) on the state node class. The manager emits `'interaction-start'` on entry and `'interaction-end'` on exit. Both include the state path. Built-in interactions like `select.translating` and `draw.drawing` already track, so you only need this for custom states.
 
 If you're profiling in Chrome DevTools, [PerformanceApiAdapter](?) wires the same events into native `performance.mark()` / `performance.measure()` calls so they show up on the Performance timeline:
 

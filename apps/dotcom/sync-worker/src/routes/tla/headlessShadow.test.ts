@@ -73,12 +73,12 @@ describe('diffClusterReads', () => {
 	})
 
 	it('skips matched clusters that either side could not measure', () => {
-		const tab = read([cluster('cluster:a', 1, null), cluster('cluster:b', 1, BOX_A)])
-		const headless = read([cluster('cluster:a', 1, BOX_B), cluster('cluster:b', 1, BOX_A)])
-		const diff = diffClusterReads(tab, headless)
-		// cluster:a has a null side so it is left out of the deltas; cluster:b agrees exactly.
-		expect(diff.matchedClusters).toBe(2)
-		expect(diff.maxBoundsDelta).toBe(0)
-		expect(diff.meanBoundsDelta).toBe(0)
+		const tab = read([cluster('a', 1, null), cluster('b', 1, BOX_A), cluster('c', 1, BOX_A)])
+		const headless = read([cluster('a', 1, BOX_B), cluster('b', 1, BOX_B), cluster('c', 1, null)])
+		expect(diffClusterReads(tab, headless)).toMatchObject({
+			matchedClusters: 3,
+			maxBoundsDelta: 50,
+			meanBoundsDelta: 50,
+		})
 	})
 })

@@ -252,6 +252,10 @@
 			"translation": "Ratón"
 		},
 		{
+			"term": "Move up (reorder)",
+			"translation": "Mover hacia arriba"
+		},
+		{
 			"term": "Opacity",
 			"translation": "Opacidad"
 		},
@@ -477,6 +481,10 @@
 		{
 			"term": "Tool lock",
 			"translation": "Bloqueo de herramienta"
+		},
+		{
+			"term": "tooltip",
+			"translation": "información sobre herramientas"
 		},
 		{
 			"term": "Trackpad",

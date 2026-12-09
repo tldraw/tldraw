@@ -114,9 +114,10 @@ describe('ensureUser', () => {
 
 	// Only a 404 means the user is gone; anything else is Clerk failing and must not read as that.
 	it('rethrows any other Clerk error', async () => {
-		getUser.mockRejectedValue(new ClerkAPIResponseError('Server Error', { data: [], status: 500 }))
+		const failure = new ClerkAPIResponseError('Server Error', { data: [], status: 500 })
+		getUser.mockRejectedValue(failure)
 		const { db } = makeDb()
-		await expect(ensureUser(makeEnv(), db, 'user-1')).rejects.toThrow()
+		await expect(ensureUser(makeEnv(), db, 'user-1')).rejects.toBe(failure)
 	})
 
 	it('reports a Clerk user without an email', async () => {
@@ -147,10 +148,14 @@ describe('ensureMcpUserRows', () => {
 
 		await ensureMcpUserRows(makeEnv(), 'user-1')
 
-		expect(inserted.map((row) => row.table)).toContain('user')
+		expect(inserted).toMatchObject([
+			{ table: 'user', row: { id: 'user-1' } },
+			{ table: 'group', row: { id: 'user-1' } },
+			{ table: 'group_user', row: { userId: 'user-1', groupId: 'user-1', role: 'owner' } },
+		])
 	})
 
-	it('ensures the rows once per isolate', async () => {
+	it('ensures the rows once per account per isolate', async () => {
 		const { db } = makeDb('someone@example.com')
 		const selectFrom = vi.spyOn(db, 'selectFrom')
 		pool.current = db
@@ -159,6 +164,10 @@ describe('ensureMcpUserRows', () => {
 		await ensureMcpUserRows(makeEnv(), 'user-1')
 
 		expect(selectFrom).toHaveBeenCalledTimes(1)
+		await ensureMcpUserRows(makeEnv(), 'user-2')
+		await ensureMcpUserRows(makeEnv(), 'user-2')
+		await ensureMcpUserRows(makeEnv(), 'user-1')
+		expect(selectFrom).toHaveBeenCalledTimes(2)
 	})
 
 	// The rows are best effort: a database blip must not refuse an otherwise valid caller.
@@ -268,8 +277,14 @@ describe('handleInitUser', () => {
 
 	it('sends a session token to requireAuth, never the access token verifier', async () => {
 		vi.mocked(requireAuth).mockResolvedValue({ userId: 'user-1' } as any)
-		const response = await handleInitUser(makeRequest(SESSION_TOKEN), makeEnv())
+		const request = makeRequest(SESSION_TOKEN)
+		const env = makeEnv()
+		const response = await handleInitUser(request, env)
+		expect(requireAuth).toHaveBeenCalledWith(request, env)
 		expect(response.status).toBe(200)
+		const failure = new Error('expired session')
+		vi.mocked(requireAuth).mockRejectedValueOnce(failure)
+		await expect(handleInitUser(makeRequest(SESSION_TOKEN), env)).rejects.toBe(failure)
 		expect(verifyOAuthAccessToken).not.toHaveBeenCalled()
 	})
 })

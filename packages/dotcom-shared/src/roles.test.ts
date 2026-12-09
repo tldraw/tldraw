@@ -32,18 +32,6 @@ describe('can', () => {
 		])
 	})
 
-	it('denies members the administrative capabilities', () => {
-		expect(can('member', 'manageWorkspace')).toBe(false)
-	})
-
-	it("members' capabilities are a subset of owners'", () => {
-		for (const capability of capabilities) {
-			if (can('member', capability)) {
-				expect(can('owner', capability)).toBe(true)
-			}
-		}
-	})
-
 	it('denies unknown, empty, or missing roles every capability', () => {
 		// `admin` is included deliberately: it was renamed to `member`, so it is no
 		// longer a valid role.

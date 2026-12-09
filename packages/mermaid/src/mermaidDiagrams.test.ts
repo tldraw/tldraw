@@ -418,7 +418,7 @@ describe('flowchartToBlueprint', () => {
 		const edges = [flowEdge('A', 'B')]
 
 		const bp = flowchartToBlueprint(layout, vertices, edges)
-		expect(bp.edges[0].bend).not.toBe(0)
+		expect(bp.edges[0].bend).toBeCloseTo(-40, 0)
 	})
 
 	it('handles self-loop edges with non-zero bend', () => {
@@ -439,7 +439,7 @@ describe('flowchartToBlueprint', () => {
 		const bp = flowchartToBlueprint(layout, vertices, edges)
 		expect(bp.edges[0].startNodeId).toBe('D')
 		expect(bp.edges[0].endNodeId).toBe('D')
-		expect(bp.edges[0].bend).not.toBe(0)
+		expect(bp.edges[0].bend).toBe(-40)
 	})
 
 	it('loops out of the side the layout routed it and reaches out to its label', () => {
@@ -670,11 +670,13 @@ describe('stateToBlueprint', () => {
 
 	it('breaks a state name at each \\n written in it', () => {
 		const layout = diagramLayout([node('Drafting', 0, 0, 120, 60)])
-		const states = new Map([stateStmt('Drafting', { descriptions: ['Drafting\\nwith autosave'] })])
+		const states = new Map([
+			stateStmt('Drafting', { descriptions: ['Drafting\\nwith\\nautosave'] }),
+		])
 
 		const bp = stateToBlueprint(layout, states, [])
 
-		expect(findNode(bp, 'Drafting')!.label).toBe('Drafting\nwith autosave')
+		expect(findNode(bp, 'Drafting')!.label).toBe('Drafting\nwith\nautosave')
 	})
 
 	it('spreads the ends of a merge across a fork bar drawn wider than its layout box', () => {
@@ -731,6 +733,11 @@ describe('stateToBlueprint', () => {
 			{ id1: 'Drafting', id2: 'Done', relationTitle: 'close' },
 		])
 
+		expect(findEdge(bp, 'Drafting', 'Drafting')).toMatchObject({
+			anchorStartX: 1,
+			anchorEndX: 1,
+			label: 'type',
+		})
 		expect(findEdge(bp, 'Drafting', 'Done')).toMatchObject({ anchorStartX: 0.5, anchorEndX: 0.5 })
 	})
 
@@ -821,9 +828,9 @@ describe('stateToBlueprint', () => {
 		expectNodeGeo(findNode(bp, 'D')!, 'diamond', 'state')
 	})
 
-	it('maps fork/join states to wide bars', () => {
+	it.each(['fork', 'join'] as const)('maps %s states to wide bars', (type) => {
 		const layout = diagramLayout([node('F', 100, 100, 20, 20)])
-		const states = new Map([stateStmt('F', { type: 'fork' })])
+		const states = new Map([stateStmt('F', { type })])
 
 		const bp = stateToBlueprint(layout, states, [])
 
@@ -902,7 +909,7 @@ describe('stateToBlueprint', () => {
 		const relations = [{ id1: 'A', id2: 'B' }]
 
 		const bp = stateToBlueprint(layout, states, relations)
-		expect(findEdge(bp, 'A', 'B')!.bend).not.toBe(0)
+		expect(findEdge(bp, 'A', 'B')!.bend).toBeCloseTo(-30)
 	})
 
 	it('filters out edges referencing missing nodes', () => {
@@ -1059,7 +1066,7 @@ describe('sequenceToBlueprint', () => {
 		)
 		expect(selfEdge).toBeDefined()
 		expect(selfEdge!.label).toBe('execute()')
-		expect(selfEdge!.bend).not.toBe(0)
+		expect(selfEdge!.bend).toBe(-40)
 	})
 
 	it('creates loop fragments', () => {
@@ -1600,7 +1607,7 @@ describe('sequenceToBlueprint', () => {
 		})
 	})
 
-	it('maps actor types to correct geo', () => {
+	it('draws a sequence actor as an ellipse', () => {
 		const layout = actorLayout([0])
 		const actors = new Map([actor('User', { type: 'actor' })])
 		const messages = [msg(LINETYPE.SOLID, 'User', 'User', 'think')]
@@ -1683,7 +1690,16 @@ describe('sequenceToBlueprint', () => {
 			const actors = new Map([boxed('A', participantBox())])
 			const bp = sequenceToBlueprint(actorLayout([0]), actors, ['A'], [])
 
-			expect(boxNodes(bp)[0].y).toBe(-220)
+			const labeled = sequenceToBlueprint(
+				actorLayout([0]),
+				new Map([boxed('A', participantBox({ name: 'Team' }))]),
+				['A'],
+				[]
+			)
+			const plainBox = boxNodes(bp)[0]
+			const labeledBox = boxNodes(labeled)[0]
+			expect(labeledBox.y).toBeLessThan(plainBox.y)
+			expect(labeledBox.y + labeledBox.h).toBe(plainBox.y + plainBox.h)
 		})
 
 		it('keeps neighboring boxes apart when participants are close together', () => {
@@ -1942,6 +1958,8 @@ describe('mindmapToBlueprint', () => {
 		expect(bp.diagramKind).toBe('mindmap')
 		expect(bp.nodes).toHaveLength(3)
 
+		expect(findNodeByLabel(bp, 'Child A')).toMatchObject({ x: -240, y: 80 })
+		expect(findNodeByLabel(bp, 'Child B')).toMatchObject({ x: 160, y: 80 })
 		const root = findNodeByLabel(bp, 'Root')!
 		expect(root).toBeDefined()
 		expect(root.x).toBe(0 - 120 / 2)
@@ -1975,7 +1993,7 @@ describe('mindmapToBlueprint', () => {
 
 		const bp = mindmapToBlueprint(layout, mindmapModel(tree), emptySvg)
 
-		expect(bp.edges).toHaveLength(2)
+		expect(bp.edges.map((e) => e.endNodeId).sort()).toEqual(['1', '2'])
 		for (const e of bp.edges) {
 			expect(e.startNodeId).toBe('0')
 			expect(e.arrowheadEnd).toBe('none')
@@ -2166,6 +2184,7 @@ describe('mindmapToBlueprint', () => {
 
 		const bp = mindmapToBlueprint(layout, mindmapModel(tree), emptySvg)
 
+		expect(bp.nodes.map((n) => n.id).sort()).toEqual(['0', '1'])
 		for (const n of bp.nodes) {
 			expect(n.fill).toBe('solid')
 		}

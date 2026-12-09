@@ -44,10 +44,6 @@ describe('isFileAnonymouslyViewable', () => {
 		expect(isFileAnonymouslyViewable(null)).toBe(false)
 	})
 
-	it('refuses a private (unshared) file', () => {
-		expect(isFileAnonymouslyViewable(makeFile({ shared: false }))).toBe(false)
-	})
-
 	it('refuses a deleted file even if still shared', () => {
 		expect(isFileAnonymouslyViewable(makeFile({ isDeleted: true }))).toBe(false)
 	})

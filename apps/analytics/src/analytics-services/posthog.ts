@@ -61,6 +61,23 @@ class PosthogAnalyticsService extends AnalyticsService {
 		_posthog.capture('click_copy_code', copyEventMetadata(data))
 	}
 
+	getCopyIdentity() {
+		if (!this.isEnabled) return undefined
+		try {
+			if (_posthog.has_opted_out_capturing() !== false) return undefined
+			const distinctId = _posthog.get_distinct_id()
+			if (typeof distinctId !== 'string' || !/^[a-zA-Z0-9_-]{1,200}$/.test(distinctId))
+				return undefined
+			return {
+				posthog_distinct_id: distinctId,
+				posthog_is_identified: _posthog.get_property('$user_id') != null,
+			}
+		} catch {
+			// Copy delivery can precede SDK readiness and does not depend on identity recovery.
+			return undefined
+		}
+	}
+
 	override trackFormSubmission(data: {
 		prospectId?: string
 		enquiry_type: string
@@ -81,7 +98,7 @@ class PosthogAnalyticsService extends AnalyticsService {
 			isProspectId(data.prospectId) &&
 			(!knownId || knownId === data.prospectId)
 		) {
-			_posthog.identify(data.prospectId, { email: data.user_email.trim().toLowerCase() })
+			this.identify(data.prospectId, { email: data.user_email.trim().toLowerCase() })
 		}
 		_posthog.capture('form submitted', { form: data.enquiry_type })
 	}

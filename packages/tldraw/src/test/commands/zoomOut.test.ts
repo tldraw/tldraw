@@ -6,7 +6,7 @@ beforeEach(() => {
 	editor = new TestEditor()
 })
 
-it('zooms out and in by increments', () => {
+it('zooms out in steps to the default minimum', () => {
 	const cameraOptions = editor.getCameraOptions()
 
 	// Starts at 1
@@ -24,7 +24,7 @@ it('zooms out and in by increments', () => {
 	expect(editor.getZoomLevel()).toBe(cameraOptions.zoomSteps[0])
 })
 
-it('is ignored by undo/redo', () => {
+it('undo preserves the resulting camera', () => {
 	const cameraOptions = editor.getCameraOptions()
 
 	editor.markHistoryStoppingPoint()
@@ -41,7 +41,7 @@ it('does not zoom out when camera is frozen', () => {
 	expect(editor.getCamera()).toMatchObject({ x: 0, y: 0, z: 1 })
 })
 
-it('zooms out and in by increments when the camera options have constraints but no base zoom', () => {
+it('zooms out to the constrained minimum with no explicit base zoom', () => {
 	const cameraOptions = editor.getCameraOptions()
 	editor.setCameraOptions({
 		...cameraOptions,
@@ -69,7 +69,7 @@ it('zooms out and in by increments when the camera options have constraints but 
 	expect(editor.getZoomLevel()).toBe(cameraOptions.zoomSteps[0])
 })
 
-it('zooms out and in by increments when the camera options have constraints and a base zoom', () => {
+it('zooms out to the constrained minimum with a base zoom', () => {
 	const cameraOptions = editor.getCameraOptions()
 	const vsb = editor.getViewportScreenBounds()
 	editor.setCameraOptions({

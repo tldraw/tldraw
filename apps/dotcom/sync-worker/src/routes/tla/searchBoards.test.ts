@@ -112,7 +112,7 @@ describe('searchAccessibleBoards', () => {
 	// `"owningGroupId" = ANY(:groups)` is not the single equality the index needs, so it seq-scans
 	// every board in scope. Each arm has to take a whole page — take fewer and a workspace that owns
 	// the whole page cannot fill it.
-	it('takes a page from each workspace and merges them', async () => {
+	it('issues a limited lateral read for each workspace', async () => {
 		const { queries } = mockPool([[{ groupId: 'g1', role: 'member' }, HOME_MEMBERSHIP[0]], []])
 		await searchAccessibleBoards(env, 'user-1', { terms: [], cursor: null })
 		const { sql, parameters } = fileQuery(queries)
@@ -289,6 +289,14 @@ describe('searchAccessibleBoards', () => {
 		expect(sql).toContain('"file"."owningGroupId" not in')
 		// 'user-1' twice: once as the home group this read reads, once as a workspace it excludes.
 		expect(parameters.filter((value) => value === 'user-1')).toHaveLength(2)
+
+		const excluded = sql.match(/"file"\."owningGroupId" not in \(([^)]+)\)/)![1]
+		expect(
+			excluded
+				.split(', ')
+				.map((slot) => parameters[Number(slot.slice(1)) - 1])
+				.sort()
+		).toEqual(['g1', 'user-1'])
 	})
 
 	// The columns `053_group_file_created_at_index.sql` indexes. Sorting or seeking on file.createdAt

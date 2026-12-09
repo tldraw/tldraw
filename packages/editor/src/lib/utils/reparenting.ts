@@ -57,8 +57,10 @@ export function kickoutOccludedShapes(
 		}
 	}
 
-	// Get all of the shapes on the current page, sorted by their index
-	const sortedShapeIds = editor.getCurrentPageShapesSorted().map((s) => s.id)
+	if (!parentsToLostChildren.size) return
+
+	const order = editor.getPageShapeOrder()
+	const rank = (id: TLShapeId) => order.get(id) ?? -1
 
 	const parentsToNewChildren: Record<
 		TLParentId,
@@ -76,10 +78,7 @@ export function kickoutOccludedShapes(
 			(shape, maybeNewParent) => {
 				// If we're filtering out a potential parent, don't reparent shapes to the filtered out shape
 				if (opts?.filter && !opts.filter(maybeNewParent)) return false
-				return (
-					maybeNewParent.id !== prevParent.id &&
-					sortedShapeIds.indexOf(maybeNewParent.id) < sortedShapeIds.indexOf(shape.id)
-				)
+				return maybeNewParent.id !== prevParent.id && rank(maybeNewParent.id) < rank(shape.id)
 			}
 		)
 
@@ -139,7 +138,7 @@ export function kickoutOccludedShapes(
 		Object.values(parentsToNewChildren).forEach(({ parentId, shapeIds, index }) => {
 			if (shapeIds.length === 0) return
 			// Before we reparent, sort the new shape ids by their place in the original absolute order on the page
-			shapeIds.sort((a, b) => (sortedShapeIds.indexOf(a) < sortedShapeIds.indexOf(b) ? -1 : 1))
+			shapeIds.sort((a, b) => rank(a) - rank(b))
 			editor.reparentShapes(shapeIds, parentId, index)
 		})
 	})

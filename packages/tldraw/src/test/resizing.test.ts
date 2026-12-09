@@ -143,30 +143,13 @@ describe('When pointing a resizer handle...', () => {
 })
 
 describe('When dragging a resize handle...', () => {
-	it('enters and exits the resizing state', () => {
+	it.each(['pointerUp', 'cancel'] as const)('exits resizing on %s', (exit) => {
 		editor
 			.select(ids.boxA)
 			.pointerDownOnHandle('bottom_right')
 			.pointerMoveBy(-50, -50)
 			.expectToBeIn('select.resizing')
-	})
-
-	it('exits the resizing state on pointer up', () => {
-		editor
-			.select(ids.boxA)
-			.pointerDownOnHandle('bottom_right')
-			.pointerMoveBy(-50, -50)
-			.pointerUp()
-			.expectToBeIn('select.idle')
-	})
-
-	it('exits the resizing state when cancelled', () => {
-		editor
-			.select(ids.boxA)
-			.pointerDownOnHandle('bottom_right')
-			.pointerMoveBy(-50, -50)
-			.cancel()
-			.expectToBeIn('select.idle')
+		editor[exit]().expectToBeIn('select.idle')
 	})
 })
 
@@ -260,10 +243,6 @@ describe('When resizing mulitple shapes...', () => {
 	])(
 		'Resizes B and C when: \n\tA = { x: %s, y: %s, rotation: %s }\n\tB = { rotation: %s }',
 		(x, y, rotation, rotationB) => {
-			const shapeA = editor.getShape(ids.boxA)!
-			const shapeB = editor.getShape(ids.boxB)!
-			const shapeC = editor.getShape(ids.boxC)!
-
 			editor.updateShapes([
 				{
 					id: ids.boxA,
@@ -291,6 +270,10 @@ describe('When resizing mulitple shapes...', () => {
 			])
 
 			// boxA's rotation is already set above via updateShapes; no interactive rotation needed.
+			const shapeA = editor.getShape(ids.boxA)!
+			const shapeB = editor.getShape(ids.boxB)!
+			const shapeC = editor.getShape(ids.boxC)!
+
 			editor.select(ids.boxA)
 
 			expect(canonicalizeRotation(shapeA.rotation) % Math.PI).toBeCloseTo(
@@ -312,7 +295,10 @@ describe('When resizing mulitple shapes...', () => {
 			const resizeStart = initialBounds.point
 			const resizeEnd = Vec.Sub(resizeStart, offset)
 
-			expect(Vec.Dist(resizeStart, resizeEnd)).toBeCloseTo(offset.len())
+			const children = [shapeB, shapeC].map((shape) => ({
+				id: shape.id,
+				bounds: editor.getShapePageBounds(shape)!.clone(),
+			}))
 			expect(
 				Vec.Min(editor.getShapePageBounds(shapeB)!.point, editor.getShapePageBounds(shapeC)!.point)
 			).toCloselyMatchObject(resizeStart)
@@ -327,6 +313,14 @@ describe('When resizing mulitple shapes...', () => {
 				.pointerMove(resizeEnd.x + hOffset.x, resizeEnd.y + hOffset.y)
 				.pointerUp()
 
+			for (const { id, bounds } of children) {
+				const resized = editor.getShapePageBounds(id)!
+				expect(resized.width).toBeGreaterThan(bounds.width)
+				expect(resized.height).toBeGreaterThan(bounds.height)
+				expect(resized.width / resized.height).toBeCloseTo(bounds.width / bounds.height)
+				expect(resized.x).toBeLessThan(bounds.x)
+				expect(resized.y).toBeLessThan(bounds.y)
+			}
 			expect(editor.getSelectionPageBounds()!.point).toCloselyMatchObject(resizeEnd)
 			expect(new Vec(initialBounds.maxX, initialBounds.maxY)).toCloselyMatchObject(
 				new Vec(editor.getSelectionPageBounds()!.maxX, editor.getSelectionPageBounds()!.maxY)
@@ -722,7 +716,7 @@ describe('Reisizing a selection of multiple shapes', () => {
 		expect(roundedPageBounds(ids.boxA)).toMatchObject({ x: -15, y: -15, w: 20, h: 20 })
 		expect(roundedPageBounds(ids.boxB)).toMatchObject({ x: 25, y: 25, w: 20, h: 20 })
 	})
-	it('will not change the apsect ratio on shapes that have been rotated by some number that is not a multiple of 90 degrees', () => {
+	it('preserves aspect ratio for rotations between quarter turns', () => {
 		// Note: the original test attempted an interactive rotation of box B, but
 		// box B is 10x10 — too small for rotate handles to be shown — so the
 		// rotation was a no-op. Preserve the original (no-rotation) behavior.
@@ -2902,7 +2896,7 @@ describe('snapping while resizing an inverted shape', () => {
       ]
     `)
 	})
-	it('should work for the bototm left corner', () => {
+	it('snaps the inverted bottom-left corner to 20 by 20 bounds at (100, 20)', () => {
 		//      0  20    40  60   80  100  120  140
 		//   0                ┌───┐
 		//                    │ A │
@@ -3453,7 +3447,7 @@ describe('resizing a selection of mixed rotations', () => {
 		expect(roundedPageBounds(ids.boxA, 0.5)).toMatchObject({ x: 0, y: 0, w: 20, h: 20 })
 	})
 
-	it('does lock the aspect ratio if one of the shapes has a child with an incompatible aspect ratio', () => {
+	it('locks the selection aspect ratio when a child is one degree off a half turn', () => {
 		editor.updateShapes([
 			{ id: ids.boxC, type: 'geo', rotation: Math.PI + Math.PI / 180, parentId: ids.boxA },
 		])

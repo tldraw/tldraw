@@ -1,4 +1,4 @@
-import { getIndexAbove, ZERO_INDEX_KEY } from '@tldraw/utils'
+import { getIndexAbove, promiseWithResolve, ZERO_INDEX_KEY } from '@tldraw/utils'
 import { act, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import {
@@ -16,6 +16,7 @@ import {
 import { InMemoryLibrarySource } from '../lib/InMemoryLibrarySource'
 import type { LibrarySource } from '../lib/LibrarySource'
 import { LibraryItemRecordType, type TLLibraryItem, type TLLibraryItemContent } from '../lib/schema'
+import { getItemPreviewUrl } from './item-previews'
 import { collapsedLibraryIds } from './state'
 import { useLibraries } from './use-libraries'
 import { useLibraryCan } from './use-library-can'
@@ -212,17 +213,26 @@ describe('useLibraryThumbnailUrls', () => {
 
 	it('stops rendering previews once nobody is showing them', async () => {
 		renderItemPreview.mockClear()
-		renderItemPreview.mockImplementation(
-			() => new Promise((resolve) => setTimeout(() => resolve(null), 20))
-		)
+		const first = promiseWithResolve<Blob | null>()
+		renderItemPreview.mockReturnValueOnce(first)
 		const items = [makeItem('A', 1), makeItem('B', 2), makeItem('C', 3), makeItem('D', 4)]
-		const source = makeSource(items)
+		const last = makeItem('Queue marker', 5)
+		const source = makeSource([...items, last])
 		renderHook(() => useLibraryThumbnailUrls(source, items))
-		act(() => root.unmount())
-		await new Promise((resolve) => setTimeout(resolve, 200))
-		expect(renderItemPreview.mock.calls.length).toBeLessThanOrEqual(1)
-		renderItemPreview.mockImplementation(async () => null)
-		root = createRoot(container)
+		await vi.waitFor(() => expect(renderItemPreview).toHaveBeenCalledTimes(1))
+		act(() => root.render(null))
+		first.resolve(null)
+		// This job runs after all of the unmounted hook's requests have left the queue.
+		const done = vi.fn(async () => null)
+		await getItemPreviewUrl(
+			editor,
+			source,
+			last,
+			{ theme: editor.getCurrentTheme(), darkMode: false },
+			done
+		)
+		expect(done).toHaveBeenCalledTimes(1)
+		expect(renderItemPreview).toHaveBeenCalledTimes(1)
 	})
 
 	it("drops one source's previews when the hook switches to another source", async () => {
@@ -284,7 +294,7 @@ describe('useLibraryThumbnailUrls', () => {
 		renderItemPreview.mockResolvedValue(null)
 	})
 
-	it("shows an item's name, not the old preview, when a preview for the new colour mode fails", async () => {
+	it('clears the light preview URL when rendering in dark mode fails', async () => {
 		renderItemPreview.mockReset()
 		renderItemPreview.mockImplementation(async (_editor, _content, options) =>
 			(options as { darkMode: boolean }).darkMode ? null : new Blob(['light'])

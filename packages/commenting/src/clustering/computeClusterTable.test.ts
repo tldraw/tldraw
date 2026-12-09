@@ -163,6 +163,12 @@ describe('computeClusterTable leaves output', () => {
 		rt.seed(1)
 		rt.onCamera(0.1)
 		expect([...rt.getVisible().keys()]).toEqual(['only'])
+
+		const empty = createClusterRuntime(computeClusterTable([], ZOOM_BOUNDS))
+		empty.seed(1)
+		expect(empty.getVisible().size).toBe(0)
+		empty.onCamera(0.1)
+		expect(empty.getVisible().size).toBe(0)
 	})
 })
 
@@ -190,7 +196,7 @@ describe('computeClusterTable determinism', () => {
 describe('computeClusterTable validation', () => {
 	const leaves = [leaf('a', 0, 0), leaf('b', 10, 0)]
 
-	it('rejects every invalid option combination', () => {
+	it('rejects invalid thresholds, zoom ranges and non-finite inputs', () => {
 		expect(() => computeClusterTable(leaves, { Tc: 0, ...ZOOM_BOUNDS })).toThrow()
 		expect(() => computeClusterTable(leaves, { Tc: -5, ...ZOOM_BOUNDS })).toThrow()
 		expect(() => computeClusterTable(leaves, { Tc: 40, Tu: 40, ...ZOOM_BOUNDS })).toThrow()
@@ -261,14 +267,9 @@ describe('computeClusterTable end-to-end scenarios', () => {
 		const soloB = tableShapes(computeClusterTable(groupB, opts))
 
 		const merged = [...soloA, ...soloB].sort((a, b) => b.zMerge - a.zMerge)
-		expect(combined.map((e) => e.result).sort()).toEqual(merged.map((e) => e.result).sort())
-		expect(combined).toHaveLength(soloA.length + soloB.length)
-
-		// no event ever mixes members across the gap
-		for (const ev of combined) {
-			const far = ev.members.filter((m) => m.startsWith('far-')).length
-			expect(far === 0 || far === ev.members.length).toBe(true)
-		}
+		expect(soloA.length).toBeGreaterThan(0)
+		expect(soloB.length).toBeGreaterThan(0)
+		expect(combined).toEqual(merged)
 	})
 
 	it('keeps group memberships unmixed at default eps too (thresholds may synchronize)', () => {
@@ -280,10 +281,13 @@ describe('computeClusterTable end-to-end scenarios', () => {
 			point: { x: l.point.x + 10000, y: l.point.y },
 		}))
 		const combined = computeClusterTable([...groupA, ...groupB], { ...ZOOM_BOUNDS })
+		const groups = new Set<boolean>()
 		for (const ev of combined.events) {
+			groups.add(ev.result.members[0].startsWith('far-'))
 			const far = ev.result.members.filter((m) => m.startsWith('far-')).length
 			expect(far === 0 || far === ev.result.members.length).toBe(true)
 		}
+		expect(groups).toEqual(new Set([true, false]))
 	})
 })
 

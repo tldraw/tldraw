@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`Matches a snapshot > Basic SVG 1`] = `
+exports[`exports the selected shapes as SVG markup > Basic SVG 1`] = `
 <wrapper>
   <svg
     class="tl-container tl-theme__force-sRGB tl-theme__light"

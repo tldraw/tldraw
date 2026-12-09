@@ -16,7 +16,7 @@ describe('useQuickReactor', () => {
 	})
 
 	describe('basic functionality', () => {
-		it('executes the effect function immediately on mount', async () => {
+		it('runs the effect once on mount', async () => {
 			function Component() {
 				useQuickReactor('test-reactor', mockEffectFn, [])
 				return <div>test</div>
@@ -29,7 +29,7 @@ describe('useQuickReactor', () => {
 			expect(mockEffectFn).toHaveBeenCalledTimes(1)
 		})
 
-		it('executes the effect function immediately when tracked signals change', async () => {
+		it('observes the latest tracked value after a write', async () => {
 			let theAtom: Atom<number>
 			function Component() {
 				theAtom = useAtom('counter', 0)
@@ -89,7 +89,7 @@ describe('useQuickReactor', () => {
 	})
 
 	describe('dependency array behavior', () => {
-		it('recreates the reactor when dependencies change', async () => {
+		it('uses the new dependency value after rerender', async () => {
 			const dep = 'dep1'
 			let setDep: (newDep: string) => void
 			const reactorExecutions: string[] = []
@@ -294,7 +294,7 @@ describe('useQuickReactor', () => {
 	})
 
 	describe('complex scenarios', () => {
-		it('handles complex dependency tracking with multiple atoms', async () => {
+		it('updates the sum when any of three atoms changes', async () => {
 			let atom1: Atom<number>
 			let atom2: Atom<number>
 			let atom3: Atom<number>

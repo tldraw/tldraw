@@ -65,9 +65,16 @@ describe('translateMessage', () => {
 })
 
 describe('defineMessages', () => {
-	it('returns the messages unchanged', () => {
-		const declared = { a: { id: 'x', defaultMessage: 'X' } }
-		expect(defineMessages(declared)).toEqual(declared)
+	it('preserves explicit ids and uses the English text when an id is missing', () => {
+		const declared = { a: { id: 'x', defaultMessage: 'X' }, b: { defaultMessage: 'Second' } }
+		expect(defineMessages(declared)).toEqual({
+			a: { id: 'x', defaultMessage: 'X' },
+			b: { id: 'Second', defaultMessage: 'Second' },
+		})
+		expect(declared).toEqual({
+			a: { id: 'x', defaultMessage: 'X' },
+			b: { defaultMessage: 'Second' },
+		})
 	})
 
 	// The SDK bundles no separate English catalog; a key looked up by id resolves against this.

@@ -9,9 +9,12 @@ import {
 	MCP_TAB_PER_USER_RATE_LIMIT,
 	MCP_SEARCH_PER_USER_RATE_LIMIT,
 } from '../../config'
+import { PageEdit } from '../../mcpPages'
 import { Environment, envFlagWord } from '../../types'
 import { writeDataPoint } from '../../utils/analytics'
 import { base64ToArrayBuffer } from '../../utils/base64'
+import { readRequestColo } from '../../utils/connectRouting'
+import { getRoomDurableObject } from '../../utils/durableObjects'
 import { getPublicOrigin } from '../../utils/getPublicOrigin'
 import { sha256 } from '../../utils/hash'
 import { getAdminEmail, hasReadAccessToFile } from '../../utils/tla/getAuth'
@@ -38,6 +41,15 @@ import {
 	SEARCH_BOARDS_TOOL_NAME,
 	SEND_FEEDBACK_TOOL_NAME,
 	ADD_IMAGE_TOOL_NAME,
+	CREATE_PAGE_TOOL_NAME,
+	DELETE_PAGE_TOOL_NAME,
+	MOVE_PAGE_TOOL_NAME,
+	RENAME_PAGE_TOOL_NAME,
+	getPageEditRefusalMessage,
+	parseCreatePageInput,
+	parseDeletePageInput,
+	parseMovePageInput,
+	parseRenamePageInput,
 	CREATE_IMAGE_UPLOAD_TOOL_NAME,
 	getAddImageRefusalMessage,
 	getAddImageResult,
@@ -75,7 +87,8 @@ import {
 	parseSearchBoardsInput,
 	parseSendFeedbackInput,
 	pageLookupFailure,
-	resolveSnapshotPage,
+	getSnapshotOutline,
+	type BoardOutline,
 	parseUserStateInput,
 	parseWriteCommentInput,
 	pickClusterShapes,
@@ -415,6 +428,9 @@ function writeMcpToolCallTelemetry(
 			`user:${data.userId}`,
 			// `stream` drops a multi-byte character the cut lands inside, instead of decoding it as U+FFFD.
 			`params:${new TextDecoder().decode(params.subarray(0, MAX_TOOL_PARAMS_BYTES), { stream: true })}`,
+			// The data centre that took the call. Last, so the blob positions existing queries read stay
+			// where they were.
+			`colo:${readRequestColo(request) ?? 'none'}`,
 		],
 		// The untruncated size, so a row whose params were cut can be told from one that fits.
 		doubles: [data.durationMs, params.byteLength],
@@ -514,6 +530,26 @@ const TOOL_HANDLERS = new Map<
 	[SEND_FEEDBACK_TOOL_NAME, callSendFeedbackTool],
 	[CREATE_IMAGE_UPLOAD_TOOL_NAME, callCreateImageUploadTool],
 	[ADD_IMAGE_TOOL_NAME, callAddImageTool],
+	[
+		CREATE_PAGE_TOOL_NAME,
+		pageEditTool(parseCreatePageInput, ({ name, position }) => ({
+			kind: 'create',
+			name,
+			position,
+		})),
+	],
+	[
+		RENAME_PAGE_TOOL_NAME,
+		pageEditTool(parseRenamePageInput, ({ page, name }) => ({ kind: 'rename', page, name })),
+	],
+	[
+		DELETE_PAGE_TOOL_NAME,
+		pageEditTool(parseDeletePageInput, ({ page }) => ({ kind: 'delete', page })),
+	],
+	[
+		MOVE_PAGE_TOOL_NAME,
+		pageEditTool(parseMovePageInput, ({ page, position }) => ({ kind: 'move', page, position })),
+	],
 ])
 
 export async function mcpServer(
@@ -968,15 +1004,17 @@ async function callReadPageCommentsTool(
 		const refusal = await checkCommentsRateLimit(env, userId, mcpTelemetryWriter(env))
 		if (refusal) return refusal
 
-		// The snapshot names the page and the shapes threads are pinned to; the threads themselves
+		// The room names the page and the shapes threads are pinned to; the threads themselves
 		// live in Postgres, under the file's id, which for a file is its board id.
-		const loaded = await loadBoardForTool(env, input.boardId, userId)
+		const loaded = await loadBoardForTool(env, input.boardId, userId, input.page)
 		if (!loaded.ok) return loaded.result
 		// A published board has no comments, and its slug names no file to read them under.
 		if (!loaded.isFile) {
 			return toolError(COMMENTS_ON_PUBLISHED_BOARD_MESSAGE, 'comments_unavailable')
 		}
-		const resolved = resolveSnapshotPage(loaded.snapshot, input.page)
+		const lookup = loaded.outline.page
+		if (!lookup) throw new Error('The board was read without the page asked for')
+		const resolved = lookup.ok ? lookup : pageLookupFailure(lookup, input.page)
 		if (!resolved.ok) return withTelemetryReason(resolved.result, resolved.reason)
 		if (input.cursor && input.cursor.pageId !== resolved.page.pageId) {
 			return toolError(COMMENT_CURSOR_WRONG_PAGE_MESSAGE, 'invalid_input')
@@ -1129,6 +1167,50 @@ async function callAddImageTool(
 	}
 }
 
+/** One handler shape for the four page tools: they differ only in what they parse. */
+function pageEditTool<T extends { boardId: string }>(
+	parse: (input: unknown) => T,
+	toEdit: (input: T) => PageEdit
+) {
+	return async (
+		argumentsValue: unknown,
+		request: Request,
+		env: Environment,
+		userId: string,
+		ctx?: ExecutionContext
+	): Promise<ToolCallResult> => {
+		const parsed = parseToolInput(() => parse(argumentsValue))
+		if (!parsed.ok) return parsed.result
+		const input = parsed.input
+		const edit = toEdit(input)
+
+		try {
+			// The budget every tool that goes through the board's durable object shares.
+			const limited = await checkTabRateLimit(env, userId, mcpTelemetryWriter(env))
+			if (limited) return limited
+
+			const written = await getRoomDurableObject(env, input.boardId).writeMcpPageEdit({
+				fileId: input.boardId,
+				userId,
+				edit,
+			})
+			if (!written.ok) return toolError(getPageEditRefusalMessage(written), written.reason)
+			const { ok: _ok, ...outcome } = written
+			return toolJsonResult(outcome)
+		} catch (error) {
+			return toolFailure(error, {
+				env,
+				request,
+				ctx,
+				surface: 'mcp_page_edit',
+				extras: { boardId: input.boardId, edit: edit.kind },
+				summary: `Could not ${edit.kind} the page`,
+				recordAs: recordAsBoardLookupError,
+			})
+		}
+	}
+}
+
 async function callSendFeedbackTool(
 	argumentsValue: unknown,
 	request: Request,
@@ -1201,13 +1283,13 @@ async function callBoardInfoTool(
 		return null
 	})
 	try {
-		const loaded = await loadBoardForTool(env, input.boardId, userId)
+		const loaded = await loadBoardForTool(env, input.boardId, userId, null)
 		if (!loaded.ok) return loaded.result
 		// A published copy has no comments, so it lists none.
 		const roster = loaded.isFile ? await peopleRead : null
 		const people =
 			roster?.map((person) => ({ ...person, isCurrentUser: person.id === userId })) ?? null
-		return getBoardInfo(loaded.snapshot, loaded.fileName, people)
+		return getBoardInfo(loaded.outline, loaded.fileName, people)
 	} catch (error) {
 		// No `telemetry`: this tool isn't on the screenshot ledger.
 		return toolFailure(error, {
@@ -1271,45 +1353,47 @@ type LoadedBoard =
 	| {
 			ok: true
 			fileName: string | null
-			snapshot: import('@tldraw/sync-core').RoomSnapshot
+			outline: BoardOutline
 			/** A file the caller can open, rather than a published copy. */
 			isFile: boolean
 	  }
 	| { ok: false; result: ToolCallResult }
 
+/**
+ * A file board is read from its durable object's live storage, so an agent sees a page it has just
+ * created: the R2 snapshot is persisted on a throttle, seconds behind. A published board has no room
+ * behind it, so it is read from its published snapshot.
+ */
 async function loadBoardForTool(
 	env: Environment,
 	boardId: string,
-	userId: string
+	userId: string,
+	page: PageSelector | null
 ): Promise<LoadedBoard> {
-	const resolved = await resolveSharedBoardForUser(env, boardId, userId)
-	if (!resolved.ok) {
-		return {
-			ok: false,
-			result:
-				resolved.reason === 'board_empty'
-					? toolError(BOARD_EMPTY_MESSAGE, 'board_empty')
-					: toolError(BOARD_NOT_FOUND_MESSAGE, 'not_found'),
+	const readAccess = await hasReadAccessToFile(env, userId, boardId)
+	if (readAccess.ok) {
+		const read = await getRoomDurableObject(env, boardId).readMcpBoardOutline({
+			fileId: boardId,
+			userId,
+			page,
+		})
+		if (read.ok) {
+			return { ok: true, fileName: readAccess.file.name, outline: read.outline, isFile: true }
+		}
+		// An empty file is still the caller's board, so it does not fall through to the published
+		// lookup and get misreported as not found.
+		if (read.reason === 'board_empty') {
+			return { ok: false, result: toolError(BOARD_EMPTY_MESSAGE, 'board_empty') }
 		}
 	}
 
-	// Read under the gate the board resolved under, not a fixed one, so a private file the caller
-	// owns is readable and a published board is still held to the published check.
-	//
-	// `file` is the row the resolve above already gated on, handed back so this read re-applies the
-	// gate without asking Postgres the same question a second time. Safe here because the two are
-	// microseconds apart inside one function.
-	const snapshot = await loadBoardSnapshot(env, resolved.board, {
-		access: resolved.board.access,
-		file: resolved.board.file,
-	})
-	if (!snapshot) return { ok: false, result: toolError(BOARD_EMPTY_MESSAGE, 'board_empty') }
-	return {
-		ok: true,
-		fileName: resolved.fileName,
-		snapshot,
-		isFile: resolved.board.access === 'render',
+	const published = await resolveThumbnailBoard(env, 'published', boardId, { access: 'public' })
+	if (!published.ok) {
+		return { ok: false, result: toolError(BOARD_NOT_FOUND_MESSAGE, 'not_found') }
 	}
+	const snapshot = await loadBoardSnapshot(env, published.board, { access: 'public' })
+	if (!snapshot) return { ok: false, result: toolError(BOARD_EMPTY_MESSAGE, 'board_empty') }
+	return { ok: true, fileName: null, outline: getSnapshotOutline(snapshot, page), isFile: false }
 }
 
 type BoardPageRead = { ok: true; read: McpPageRead } | { ok: false; result: ToolCallResult }

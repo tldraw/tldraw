@@ -82,8 +82,9 @@ describe('locality bounds (the culling contract)', () => {
 			const leaves = randomLeaves(50, seed)
 			const table = computeClusterTable(leaves, OPTS)
 			const pts = pointsOf(leaves)
-			for (const ev of table.events) {
-				if (!Number.isFinite(ev.zMerge)) continue
+			const finiteEvents = table.events.filter((ev) => Number.isFinite(ev.zMerge))
+			expect(finiteEvents.length).toBeGreaterThan(0)
+			for (const ev of finiteEvents) {
 				const diag = memberDiag(ev.result.members, pts)
 				expect(ev.zMerge * diag).toBeLessThanOrEqual((1 + OPTS.eps) * OPTS.Dmax * SLACK)
 			}
@@ -99,10 +100,12 @@ describe('locality bounds (the culling contract)', () => {
 			const rt = createClusterRuntime(table)
 			const walk = zoomWalk(200, seed)
 			rt.seed(walk[0])
+			let checkedClusters = 0
 			for (const zoom of walk) {
 				rt.onCamera(zoom)
 				for (const cluster of rt.getVisible().values()) {
 					if (cluster.count === 1) continue
+					checkedClusters++
 					for (const id of cluster.members) {
 						const p = pts.get(id)!
 						const dist = Math.hypot(p.x - cluster.centroid.x, p.y - cluster.centroid.y)
@@ -110,6 +113,7 @@ describe('locality bounds (the culling contract)', () => {
 					}
 				}
 			}
+			expect(checkedClusters).toBeGreaterThan(0)
 		}
 	})
 
@@ -145,7 +149,7 @@ describe('move lifecycle (pick up = delete, drop = insert — CLUSTERING.md §9.
 		}))
 	}
 
-	it('drop-then-rebuild equals a fresh build of the final positions', () => {
+	it('produces the same events for a moved leaf reinserted at the end or in place', () => {
 		const before = randomLeaves(20, 11)
 		// pick up leaf-5 (delete)…
 		const during = before.filter((l) => l.id !== 'leaf-5')
@@ -159,17 +163,19 @@ describe('move lifecycle (pick up = delete, drop = insert — CLUSTERING.md §9.
 		)
 	})
 
-	it('the mid-drag table is simply the table without the picked-up comment', () => {
-		const before = randomLeaves(12, 13)
-		const during = before.filter((l) => l.id !== 'leaf-3')
-		const table = computeClusterTable(during, OPTS)
-		expect(table.leaves.some((l) => l.id === 'leaf-3')).toBe(false)
-		for (const ev of table.events) {
-			expect(ev.result.members).not.toContain('leaf-3')
-		}
+	it('detaches only the picked-up leaf from the visible partition', () => {
+		const leaves = randomLeaves(12, 13)
+		const runtime = createClusterRuntime(computeClusterTable(leaves, OPTS))
+		runtime.seed(OPTS.minZoom)
+		const visibleMembers = () =>
+			[...runtime.getVisible().values()].flatMap((node) => node.members).sort()
+		const ids = leaves.map((leaf) => leaf.id).sort()
+		expect(visibleMembers()).toEqual(ids)
+		runtime.detachLeaf('leaf-3')
+		expect(visibleMembers()).toEqual(ids.filter((id) => id !== 'leaf-3'))
 	})
 
-	it('re-seeding after the rebuild matches seeding the fresh table directly', () => {
+	it('seeds the same visible clusters for forward and reversed leaf order', () => {
 		const before = randomLeaves(20, 17)
 		const after = [...before.filter((l) => l.id !== 'leaf-5'), leaf('leaf-5', 777, 333)]
 		const rebuilt = createClusterRuntime(computeClusterTable(after, OPTS))

@@ -92,18 +92,23 @@ export interface TLUiToolItem<
 	readonlyOk?: boolean
 	/**
 	 * Whether the tool exists for the user right now, for example for their role. When false, the
-	 * toolbar and menus hide the tool, its shortcut does nothing, `onSelect` and `onDragStart` do
-	 * nothing, and a user who is in the tool goes back to select (when the item's `id` is the id of the
-	 * tool it selects). Readonly mode hides every tool that
-	 * isn't `readonlyOk` in the same way. Runs reactively, so read editor state or atoms here. If it
-	 * throws, the tool shows as disabled.
+	 * toolbar and menus hide the tool, its shortcut does nothing, and a user who is in the tool goes
+	 * back to select (when the item's `id` is the id of the tool it selects). `onSelect` and
+	 * `onDragStart` also do nothing on items from {@link useTools}, but the `tools` map passed to
+	 * `overrides` isn't gated, so calling them there skips this check. Readonly mode hides every tool
+	 * that isn't `readonlyOk` in the same way. Runs reactively, so read editor state or atoms here.
+	 * If it throws, the tool shows as disabled. {@link TldrawUiMenuToolItem} hides the tool; spreading
+	 * the item into {@link TldrawUiMenuItem} only gates the click.
 	 */
 	isAvailable?(editor: Editor): boolean
 	/**
 	 * Whether the tool can be used now. While it returns false, the toolbar and menus show the tool
-	 * as disabled, its shortcut, `onSelect` and `onDragStart` do nothing, and a user who is in the
-	 * tool goes back to select (when the item's `id` is the id of the tool it selects). Runs reactively, so read editor state or atoms here. If it throws,
-	 * the tool shows as disabled.
+	 * as disabled, its shortcut does nothing, and a user who is in the tool goes back to select (when
+	 * the item's `id` is the id of the tool it selects). `onSelect` and `onDragStart` also do nothing
+	 * on items from {@link useTools}, but the `tools` map passed to `overrides` isn't gated, so
+	 * calling them there skips this check. Runs reactively, so read editor state or atoms here. If it
+	 * throws, the tool shows as disabled. {@link TldrawUiMenuToolItem} disables the tool; spreading
+	 * the item into {@link TldrawUiMenuItem} only gates the click.
 	 */
 	isEnabled?(editor: Editor): boolean
 	meta?: {
@@ -426,18 +431,16 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 	// or disables. Only a change within the same tool counts, so code can still select such a tool on
 	// purpose. Picking a geo style counts as a change within the geo tool. A ref, so that a rebuild of
 	// `tools` in the same update as the change does not forget the state from before it.
-	const prevCurrentTool = React.useRef<{ editor: Editor; toolId: string; usable: boolean } | null>(
-		null
-	)
+	const lastTool = React.useRef<{ editor: Editor; toolId: string; usable: boolean } | null>(null)
 	React.useEffect(() => {
 		if (!editor) return
 		return react('leave an unusable tool', () => {
 			const toolId = editor.getCurrentToolId()
 			const item = tools[getToolItemIdForTool(editor, toolId)]
 			const usable = !item || isToolRunnable(editor, item)
-			const prev = prevCurrentTool.current
-			prevCurrentTool.current = { editor, toolId, usable }
-			if (!usable && prev?.editor === editor && prev.toolId === toolId && prev.usable) {
+			const last = lastTool.current
+			lastTool.current = { editor, toolId, usable }
+			if (!usable && last?.editor === editor && last.toolId === toolId && last.usable) {
 				editor.setCurrentTool('select')
 			}
 		})

@@ -40,7 +40,9 @@ Use before handlers to modify the record being operated on, and after handlers t
 
 ### Source tracking
 
-Every handler receives a `source` parameter indicating whether the change came from user interaction (`'user'`) or remote synchronization (`'remote'`). This lets you handle local and synced changes differently:
+Each handler receives a `source`. Local changes, including calls from your code, use `'user'`. Changes applied through `mergeRemoteChanges` use `'remote'`. If an after handler writes to the store in response, those writes count as local changes.
+
+Here's how to log only local shape creations.
 
 ```typescript
 editor.sideEffects.registerAfterCreateHandler('shape', (shape, source) => {
@@ -50,30 +52,29 @@ editor.sideEffects.registerAfterCreateHandler('shape', (shape, source) => {
 })
 ```
 
-You might auto-save only after user operations, or skip validation for trusted remote data.
-
 ### Registration and cleanup
 
 Register side effects using the type-specific methods on `editor.sideEffects`. Each method returns a cleanup function you can call to remove the handler:
 
 ```typescript
-const cleanup = editor.sideEffects.registerAfterCreateHandler('shape', (shape, source) => {
-	if (shape.type === 'note') {
-		editor.updateShape({ id: shape.id, type: 'note', meta: { createdAt: Date.now() } })
+const cleanup = editor.sideEffects.registerBeforeCreateHandler('shape', (shape, source) => {
+	if (source !== 'user' || shape.type !== 'note' || shape.meta.createdAt !== undefined) {
+		return shape
 	}
+	return { ...shape, meta: { ...shape.meta, createdAt: Date.now() } }
 })
 
 // Later, when no longer needed
 cleanup()
 ```
 
-To register several handlers at once, pass an object keyed by type name to `editor.sideEffects.register({ shape: { afterCreate, beforeDelete } })`; it returns a single cleanup function.
+If you register several handlers, keep the cleanup function from each call and run them all when you're done.
 
 ### Execution order
 
 Handlers execute in registration order. If one handler reads a value another handler writes, register the writer first.
 
-Before handlers run inline as each record is written. After handlers are queued and run when the outermost store operation completes, so changes made inside them belong to the same transaction and the same undo step. If an after handler makes further changes, their handlers run in a follow-up pass. The `operationComplete` handler runs once at the end, after every pass has finished.
+Before handlers run as the store writes each record. The store queues after handlers until the end of the outermost store operation. If one of those handlers writes to the store, the store runs another pass of after handlers in the same transaction.
 
 ## Use cases
 
@@ -95,7 +96,10 @@ editor.sideEffects.registerBeforeChangeHandler('shape', (prev, next, source) => 
 You can cascade deletions to related records. This example deletes a frame when its last child is removed:
 
 ```typescript
-editor.sideEffects.registerAfterDeleteHandler('shape', (shape, source) => {
+import { isShapeId } from 'tldraw'
+
+editor.sideEffects.registerAfterDeleteHandler('shape', (shape) => {
+	if (!isShapeId(shape.parentId)) return
 	const parent = editor.getShape(shape.parentId)
 	if (parent && parent.type === 'frame') {
 		const siblings = editor.getSortedChildIdsForParent(parent.id)
@@ -108,7 +112,7 @@ editor.sideEffects.registerAfterDeleteHandler('shape', (shape, source) => {
 
 ### Batch processing with operationComplete
 
-The `operationComplete` handler runs once after all changes in a transaction finish. Use it for expensive operations that should happen once per batch rather than on every record change:
+Use `operationComplete` to schedule work once the after handlers finish. If an `operationComplete` handler writes to the store, the store processes those changes and calls the completion handlers again.
 
 ```typescript
 editor.sideEffects.registerOperationCompleteHandler((source) => {

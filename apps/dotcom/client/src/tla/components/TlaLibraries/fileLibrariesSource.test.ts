@@ -123,10 +123,13 @@ describe('TldrawAppFileLibrariesSource', () => {
 	})
 
 	it('offers removing a library as deleting it only while it has no items', async () => {
-		const { libraries, source } = setUp()
+		const { backend, libraries, source } = setUp()
 		const kit = await libraries.createLibrary('Kit', { ownerId: 'acme' })
 		await source.addLibraryToDocument(kit.id)
 		await vi.waitFor(() => expect(source.removeDeletesLibrary(kit.id)).toBe(true))
+
+		addStoredItem(backend, kit)
+		await vi.waitFor(() => expect(source.removeDeletesLibrary(kit.id)).toBe(false))
 	})
 
 	it("offers only the file's workspace, for adding libraries and new ones", async () => {
@@ -192,10 +195,10 @@ describe('TldrawAppFileLibrariesSource', () => {
 
 		backend.fileLibraries.update((all) => all.filter((fl) => fl !== elsewhere))
 		expect(source.deletesOnRemove(kit.id)).toBe(true)
+		expect(source.removeDeletesLibrary(kit.id)).toBe(false)
 		await source.removeLibraryFromDocument(kit.id)
 		expect(backend.rows.get()).toEqual([])
 	})
-
 	it('removes a changed pack copy from the file and keeps it', async () => {
 		const { backend, libraries, source } = setUp()
 		const kit = await libraries.createLibrary('Kit', { ownerId: 'acme', meta: { packId: 'math' } })

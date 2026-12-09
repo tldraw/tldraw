@@ -151,7 +151,12 @@ describe('readPageCommentRows', () => {
 		})
 		expect(fake.queries).toHaveLength(1)
 		const { sql, parameters } = fake.queries[0]
-		expect(sql).toContain('"isDeleted" = $')
+		const filters = [...sql.matchAll(/((?:"\w+"\.)?"isDeleted") = \$(\d+)/g)]
+		expect(filters.map(([, column, n]) => [column, parameters[Number(n) - 1]])).toEqual([
+			['"isDeleted"', false],
+			['"comment"."isDeleted"', false],
+			['"c"."isDeleted"', false],
+		])
 		expect(parameters.filter((p) => p === BOARD_ID)).toHaveLength(3)
 		expect(parameters.filter((p) => p === 'page:a')).toHaveLength(1)
 		expect(sql).not.toContain('"resolvedAt" is null')
@@ -159,7 +164,7 @@ describe('readPageCommentRows', () => {
 		expect(fake.destroy).toHaveBeenCalled()
 	})
 
-	it('leaves resolved threads and their comments out in the query', async () => {
+	it('filters the thread query by resolvedAt', async () => {
 		const fake = createFakeKysely([[{ threadRows: [], commentRows: [] }]])
 		vi.mocked(createPostgresConnectionPool).mockReturnValue(fake.db)
 		await readPageCommentRows(env, BOARD_ID, 'page:a', { includeResolved: false, after: null })

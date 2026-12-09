@@ -320,6 +320,10 @@ describe('add_image', () => {
 	it('copies an image from the web into storage before placing it', async () => {
 		const { env, objects, queue } = makeEnv()
 		const writeMcpImage = mockRoom()
+		writeMcpImage.mockImplementationOnce(async ({ image }) => {
+			expect(objects.has(image.objectName)).toBe(true)
+			return PLACED
+		})
 		vi.stubGlobal(
 			'fetch',
 			vi.fn(async () => new Response(jpegBytes(640, 480)))

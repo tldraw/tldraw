@@ -20,13 +20,13 @@ accuracy: 10
 notes: "Opening paragraph overly dense - break into shorter sentences. Voice issues: formulaic phrases ('These operations fall into two categories', 'particularly useful for'), passive 'is called' in rotation section."
 ---
 
-Shape transforms are operations that manipulate multiple shapes together: grouping, aligning, distributing, stacking, packing, stretching, flipping, and rotating. Each operation has a dedicated method on the [Editor](?) class.
+Use the [Editor](?) to arrange, rotate, flip, or group shapes. Pass an array of shapes or their IDs. To transform the current selection, pass `editor.getSelectedShapeIds()`.
 
-All transform operations respect the editor's parent-child coordinate system and work with shapes that have different parents or rotations. Shapes connected by arrow bindings move together as clusters.
+To align a flowchart with its title, select the nodes, the arrows connecting them, and the title. The editor moves the diagram as a unit, so the spacing between nodes stays the same.
 
 ## Transform operations
 
-Transform methods take an array of shape IDs or shape objects; pass `editor.getSelectedShapeIds()` to operate on the selection. All of them are no-ops when the editor is read-only. Grouping changes the shape hierarchy. The spatial operations reposition shapes without changing their parent relationships.
+These methods do nothing in readonly mode.
 
 ### Grouping and ungrouping
 
@@ -38,9 +38,9 @@ editor.groupShapes([shape1, shape2], { groupId: myGroupId, select: false })
 editor.ungroupShapes([groupShape])
 ```
 
-`groupShapes` only runs while the select tool is active, and it cancels any in-progress select interaction first. It needs at least two shapes.
+Grouping needs at least two unlocked shapes. You can call it with any tool active. If the select tool is mid-interaction, the editor cancels that interaction first.
 
-[Editor#ungroupShapes](?) reverses this: it moves the group's children back to the group's parent and deletes the group shape. The shapes keep their page positions but return to their original parent's coordinate space.
+[Editor#ungroupShapes](?) moves the children to the group's parent and deletes the group. Each child keeps its current position and rotation on the page, even if it originally belonged to a different parent.
 
 ### Alignment
 
@@ -54,7 +54,7 @@ editor.alignShapes([box1, box2], 'center-vertical')
 editor.alignShapes([box1, box2], 'center')
 ```
 
-Selected shapes connected by arrow bindings move together as a cluster during alignment. If shapes A and B are connected by an arrow and you align them with shape C, A and B move together as a single unit.
+Pass `[a, arrow, b, c]` and the editor treats A, B, and their connecting arrow as one cluster. It aligns that cluster with C. Pass `[a, b, c]` to align the three shapes individually.
 
 ### Distribution
 
@@ -127,9 +127,9 @@ Align, distribute, stack, and pack calculate movement in page space but apply it
 
 ## Shape clustering via arrow bindings
 
-Align, distribute, stack, and pack group shapes into clusters based on arrow bindings. Starting from each shape, the editor follows arrow bindings recursively and collects every connected shape that is also in the input list. If A connects to B via an arrow but only A is passed in, B is not included.
+When you align, distribute, stack, pack, or stretch shapes, the editor treats shapes connected by arrows as a cluster. The editor follows bindings recursively, but only through shapes and arrows you pass to the method.
 
-Each cluster is treated as a single unit with a common bounding box. When the transform calculates movement for the cluster, it applies that movement to every shape in the cluster, so their relative positions and arrow relationships stay intact.
+Each cluster has a common bounding box. Align, distribute, stack, and pack move every shape in the cluster by the same amount. Stretch scales the cluster along the chosen axis.
 
 ## Opting out with canBeLaidOut
 

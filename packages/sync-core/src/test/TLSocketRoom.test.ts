@@ -64,6 +64,7 @@ function connectSession(
 		schema: createTLSchema().serialize(),
 	}
 	room.handleSocketMessage(sessionId, JSON.stringify(connectRequest))
+	return connectRequest
 }
 
 async function flushAsync() {
@@ -78,42 +79,25 @@ interface TestSessionMeta {
 
 describe('28. TLSocketRoom (SR)', () => {
 	describe('construction', () => {
-		it('[SR1] allows being initialized with a non-empty TLStoreSnapshot', () => {
+		it('[SR1] initializes the room with the supplied TLStoreSnapshot records', () => {
 			const store = getStore()
-			// populate with an empty document (document:document and page:page records)
 			store.ensureStoreIsUsable()
-			const snapshot = store.getStoreSnapshot()
-			const room = new TLSocketRoom({
-				initialSnapshot: snapshot,
+			const page = PageRecordType.create({
+				id: PageRecordType.createId('imported'),
+				name: 'Imported page',
+				index: 'a2' as IndexKey,
 			})
-			expect(room.getCurrentSnapshot()).not.toMatchObject({ clock: 0, documents: [] })
-			expect(room.getCurrentSnapshot().documentClock).toBe(0)
-			expect(
-				room.getCurrentSnapshot().documents.sort((a, b) => a.state.id.localeCompare(b.state.id))
-			).toMatchInlineSnapshot(`
-			[
-			  {
-			    "lastChangedClock": 0,
-			    "state": {
-			      "gridSize": 10,
-			      "id": "document:document",
-			      "meta": {},
-			      "name": "",
-			      "typeName": "document",
-			    },
-			  },
-			  {
-			    "lastChangedClock": 0,
-			    "state": {
-			      "id": "page:page",
-			      "index": "a1",
-			      "meta": {},
-			      "name": "Page 1",
-			      "typeName": "page",
-			    },
-			  },
-			]
-		`)
+			store.put([page])
+			const snapshot = store.getStoreSnapshot()
+			const room = new TLSocketRoom({ initialSnapshot: snapshot })
+			const result = room.getCurrentSnapshot()
+			expect(result.documentClock).toBe(0)
+			expect(result.documents.sort((a, b) => sortById(a.state, b.state))).toEqual(
+				Object.values(snapshot.store)
+					.sort(sortById)
+					.map((state) => ({ state, lastChangedClock: 0 }))
+			)
+			room.close()
 		})
 
 		it('[SR1] throws when both storage and initialSnapshot are provided', () => {
@@ -139,13 +123,24 @@ describe('28. TLSocketRoom (SR)', () => {
 			])
 		})
 
-		it('[SR1] accepts a room snapshot as initialSnapshot', () => {
-			const source = new TLSocketRoom({})
-			const roomSnapshot = source.getCurrentSnapshot()
+		it('[SR1] restores records and their clocks from the supplied room snapshot', () => {
+			const page = PageRecordType.create({
+				id: PageRecordType.createId('restored'),
+				name: 'Restored page',
+				index: ZERO_INDEX_KEY,
+			})
+			const roomSnapshot = {
+				...DEFAULT_INITIAL_SNAPSHOT,
+				documentClock: 9,
+				documents: [DEFAULT_INITIAL_SNAPSHOT.documents[0], { state: page, lastChangedClock: 7 }],
+			}
 			const room = new TLSocketRoom({ initialSnapshot: roomSnapshot })
-			expect(
-				room.getCurrentSnapshot().documents.sort((a, b) => sortById(a.state, b.state))
-			).toEqual(roomSnapshot.documents.sort((a, b) => sortById(a.state, b.state)))
+			const result = room.getCurrentSnapshot()
+			expect(result.documentClock).toBe(9)
+			expect(result.documents.sort((a, b) => sortById(a.state, b.state))).toEqual(
+				roomSnapshot.documents
+			)
+			room.close()
 		})
 	})
 
@@ -354,25 +349,26 @@ describe('28. TLSocketRoom (SR)', () => {
 			const room = new TLSocketRoom({ onBeforeSendMessage })
 			const socket = createMockSocket()
 			connectSession(room, 'test-session', socket)
-
-			expect(onBeforeSendMessage).toHaveBeenCalled()
-			const call = onBeforeSendMessage.mock.calls[0][0]
-			expect(call.sessionId).toBe('test-session')
-			expect(call.message).toBeDefined()
-			expect(call.stringified).toBeDefined()
+			expect(socket.send).toHaveBeenCalledTimes(1)
+			const stringified = String(vi.mocked(socket.send).mock.calls[0][0])
+			const message = JSON.parse(stringified)
+			expect(message).toMatchObject({ type: 'connect', connectRequestId: 'connect-test-session' })
+			expect(onBeforeSendMessage).toHaveBeenCalledExactlyOnceWith(
+				expect.objectContaining({ sessionId: 'test-session', message, stringified })
+			)
+			room.close()
 		})
 
 		it('[SR4][SR5] calls onAfterReceiveMessage for valid incoming messages', () => {
 			const onAfterReceiveMessage = vi.fn()
 			const room = new TLSocketRoom({ onAfterReceiveMessage })
 			const socket = createMockSocket()
-			connectSession(room, 'test-session', socket)
-
-			expect(onAfterReceiveMessage).toHaveBeenCalled()
-			const call = onAfterReceiveMessage.mock.calls[0][0]
-			expect(call.sessionId).toBe('test-session')
-			expect(call.message).toBeDefined()
-			expect(call.stringified).toBeDefined()
+			const message = connectSession(room, 'test-session', socket)
+			const stringified = JSON.stringify(message)
+			expect(onAfterReceiveMessage).toHaveBeenCalledExactlyOnceWith(
+				expect.objectContaining({ sessionId: 'test-session', message, stringified })
+			)
+			room.close()
 		})
 	})
 
@@ -536,25 +532,21 @@ describe('28. TLSocketRoom (SR)', () => {
 			expect(log.error).not.toHaveBeenCalled()
 		})
 
-		it('[SR5] prunes timed-out sessions during handleSocketMessage', async () => {
-			const room = new TLSocketRoom({
-				clientTimeout: 1,
-			})
-			const socket = createMockSocket()
-			connectSession(room, 'test', socket)
-			expect(room.getNumActiveSessions()).toBe(1)
-
-			// Wait for both the client timeout and the prune throttle window (1s) to expire
-			await new Promise((r) => setTimeout(r, 1100))
-
-			// Connect a second session and send a message to trigger pruning
-			const socket2 = createMockSocket()
-			connectSession(room, 'test2', socket2)
-
-			// The timed-out socket should have been closed
-			expect(socket.close).toHaveBeenCalled()
-
-			room.close()
+		it('[SR5] prunes a stale session when another client sends a message', () => {
+			vi.useFakeTimers()
+			const room = new TLSocketRoom({ clientTimeout: 500 })
+			try {
+				const socket = createMockSocket()
+				connectSession(room, 'stale', socket)
+				connectSession(room, 'active', createMockSocket())
+				vi.setSystemTime(Date.now() + 1100)
+				expect(socket.close).not.toHaveBeenCalled()
+				room.handleSocketMessage('active', JSON.stringify({ type: 'ping' }))
+				expect(socket.close).toHaveBeenCalledTimes(1)
+			} finally {
+				room.close()
+				vi.useRealTimers()
+			}
 		})
 
 		it('[SR5] runs prune after handleMessage so the sender is not evicted by their own message', () => {
@@ -749,14 +741,30 @@ describe('28. TLSocketRoom (SR)', () => {
 	})
 
 	describe('getRecord', () => {
-		it('[SR8] returns a deep clone that is safe to mutate', () => {
-			const room = new TLSocketRoom({})
-			const page = room.getRecord('page:page') as TLPage
-			expect(page).toMatchObject({ id: 'page:page', name: 'Page 1' })
-
-			// mutating the returned record must not affect the store
-			page.name = 'mutated'
-			expect((room.getRecord('page:page') as TLPage).name).toBe('Page 1')
+		it('[SR8] returns a mutable deep clone of nested page metadata', () => {
+			const page = PageRecordType.create({
+				id: PageRecordType.createId('nested'),
+				name: 'Imported',
+				index: ZERO_INDEX_KEY,
+				meta: { settings: { color: 'red' } },
+			})
+			const room = new TLSocketRoom({
+				initialSnapshot: {
+					...DEFAULT_INITIAL_SNAPSHOT,
+					documents: [DEFAULT_INITIAL_SNAPSHOT.documents[0], { state: page, lastChangedClock: 0 }],
+				},
+			})
+			const copy = room.getRecord(page.id) as typeof page & {
+				meta: { settings: { color: string } }
+			}
+			copy.name = 'mutated'
+			copy.meta.settings.color = 'blue'
+			expect(copy.meta.settings.color).toBe('blue')
+			expect(room.getRecord(page.id)).toMatchObject({
+				name: 'Imported',
+				meta: { settings: { color: 'red' } },
+			})
+			room.close()
 		})
 
 		it('[SR8] returns undefined for missing records', () => {
@@ -805,7 +813,11 @@ describe('28. TLSocketRoom (SR)', () => {
 			const storage = new InMemorySyncStorage<TLRecord>({ snapshot: DEFAULT_INITIAL_SNAPSHOT })
 			const room = new TLSocketRoom<TLRecord, undefined>({ storage })
 
-			expect(room.getCurrentSnapshot()).toEqual(storage.getSnapshot())
+			const snapshot = { ...DEFAULT_INITIAL_SNAPSHOT, documentClock: 42 }
+			const read = vi.spyOn(storage, 'getSnapshot').mockReturnValue(snapshot)
+			expect(room.getCurrentSnapshot()).toEqual(snapshot)
+			expect(read).toHaveBeenCalledTimes(1)
+			room.close()
 		})
 
 		it('[SR9] getCurrentSnapshot throws when the storage does not support snapshots', () => {
@@ -939,11 +951,13 @@ describe('28. TLSocketRoom (SR)', () => {
 
 			const originalSchema = room.getCurrentSnapshot().schema
 
-			// Reset with a new snapshot
+			const page = PageRecordType.create({ name: 'New page', index: 'a2' as IndexKey })
+			store.put([page])
 			const newSnapshot = store.getStoreSnapshot()
 			room.loadSnapshot(newSnapshot)
 
 			const result = room.getCurrentSnapshot()
+			expect(room.getRecord(page.id)).toEqual(page)
 			expect(result.schema).toEqual(originalSchema)
 		})
 
@@ -955,27 +969,32 @@ describe('28. TLSocketRoom (SR)', () => {
 			connectSession(room, 'observer', socket)
 			vi.mocked(socket.send).mockClear()
 
-			store.put([
-				PageRecordType.create({
-					id: PageRecordType.createId('extra'),
-					name: 'Extra page',
-					index: 'a3' as IndexKey,
-				}),
-			])
+			const page = PageRecordType.create({
+				id: PageRecordType.createId('extra'),
+				name: 'Extra page',
+				index: 'a3' as IndexKey,
+			})
+			store.put([page])
 			room.loadSnapshot(store.getStoreSnapshot())
-
-			// storage onChange notifications are delivered asynchronously
 			await flushAsync()
-
-			const sent = vi.mocked(socket.send).mock.calls.map((c) => String(c[0]))
-			expect(sent.some((m) => m.includes('Extra page'))).toBe(true)
-
+			expect(vi.mocked(socket.send).mock.calls.map(([text]) => JSON.parse(String(text)))).toEqual([
+				{
+					type: 'data',
+					data: [
+						{
+							type: 'patch',
+							diff: { [page.id]: ['put', page] },
+							serverClock: room.getCurrentDocumentClock(),
+						},
+					],
+				},
+			])
 			room.close()
 		})
 	})
 
 	describe('closing rooms and sessions', () => {
-		it('[SR11] closes room correctly', () => {
+		it('[SR11] closes all sockets, forgets sessions and ignores late messages', () => {
 			const room = new TLSocketRoom({})
 			const socket = createMockSocket()
 			connectSession(room, 'test-session', socket)
@@ -987,6 +1006,12 @@ describe('28. TLSocketRoom (SR)', () => {
 
 			// Room should be marked as closed
 			expect(room.isClosed()).toBe(true)
+			expect(socket.close).toHaveBeenCalledTimes(1)
+			expect(room.getSessions()).toEqual([])
+			vi.mocked(socket.send).mockClear()
+			room.handleSocketMessage('test-session', JSON.stringify({ type: 'ping' }))
+			expect(socket.send).not.toHaveBeenCalled()
+			expect(room.getSessions()).toEqual([])
 		})
 
 		it('[SR11][SR12] close clears pending session snapshot timers', () => {
@@ -1073,12 +1098,14 @@ describe('28. TLSocketRoom (SR)', () => {
 			expect(socket.send).toHaveBeenCalledWith(JSON.stringify({ type: 'custom', data: customData }))
 		})
 
-		it('[SR11] handles custom message to non-existent session gracefully', () => {
+		it('[SR11] never sends a message for a missing session to another client', () => {
 			const room = new TLSocketRoom({})
-			// Should not throw an error
-			expect(() => {
-				room.sendCustomMessage('nonexistent-session', { test: 'data' })
-			}).not.toThrow()
+			const bystander = createMockSocket()
+			connectSession(room, 'bystander', bystander)
+			vi.mocked(bystander.send).mockClear()
+			room.sendCustomMessage('nonexistent-session', { test: 'data' })
+			expect(bystander.send).not.toHaveBeenCalled()
+			room.close()
 		})
 	})
 
@@ -2108,19 +2135,25 @@ describe('29. updateStore (US)', () => {
 			store.put(page)
 		})
 
-		expect(storage.getClock()).toBeGreaterThan(initialClock)
+		expect(storage.getClock()).toBe(initialClock + 1)
+		expect(room.getRecord('page:new-page')).toMatchObject({ id: 'page:new-page', name: 'New Page' })
 	})
 
 	it('[US5] commits all changes in a single transaction, advancing the clock at most once', async () => {
 		const clock = storage.getClock()
+		const third = PageRecordType.create({ name: 'page 3', index: 'a3' as IndexKey })
+		const fourth = PageRecordType.create({ name: 'page 4', index: 'a4' as IndexKey })
 
 		await room.updateStore((store) => {
-			store.put(PageRecordType.create({ name: 'page 3', index: 'a3' as IndexKey }))
-			store.put(PageRecordType.create({ name: 'page 4', index: 'a4' as IndexKey }))
+			store.put(third)
+			store.put(fourth)
 			store.delete('page:page')
 		})
 
 		expect(storage.getClock()).toBe(clock + 1)
+		expect(room.getRecord(third.id)).toEqual(third)
+		expect(room.getRecord(fourth.id)).toEqual(fourth)
+		expect(room.getRecord('page:page')).toBeUndefined()
 	})
 
 	it('[US5] triggers onChange events on the storage if something changed', async () => {
@@ -2147,13 +2180,17 @@ describe('29. updateStore (US)', () => {
 	})
 
 	it('[US5] propagates updater errors and commits nothing', async () => {
+		const before = structuredClone(storage.getSnapshot())
 		const clock = storage.getClock()
 		await expect(async () => {
-			await room.updateStore(() => {
+			await room.updateStore((store) => {
+				store.put(PageRecordType.create({ name: 'Uncommitted', index: 'a3' as IndexKey }))
+				store.delete('page:page')
 				throw new Error('Test error')
 			})
 		}).rejects.toThrow('Test error')
 		expect(storage.getClock()).toBe(clock)
+		expect(storage.getSnapshot()).toEqual(before)
 	})
 
 	it('[US6] makes all context methods fail after the updater completes', async () => {

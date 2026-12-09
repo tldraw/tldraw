@@ -167,7 +167,6 @@ export class EditingShape extends StateNode {
 						} else {
 							this.hitLabelOnShapeForPointerUp = selectingShape
 
-							this.editor.markHistoryStoppingPoint('editing on pointer up')
 							this.editor.select(selectingShape.id)
 							return
 						}
@@ -229,6 +228,8 @@ export class EditingShape extends StateNode {
 		const currentEditingShape = this.editor.getEditingShape()
 		const isEditToEditAction = currentEditingShape && currentEditingShape.id !== hitShape.id
 		this.editor.setEditingShape(hitShape.id)
+		// Undoing the next edit should leave the previous shape’s onEditEnd changes intact.
+		this.editor.markHistoryStoppingPoint('editing on pointer up')
 
 		const isMobile = tlenv.isIos || tlenv.isAndroid
 		if (!isMobile || !isEditToEditAction) {

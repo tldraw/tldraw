@@ -16,7 +16,8 @@ export interface MicroReport {
 	environment: {
 		cpu: string
 		os: string
-		chrome: string
+		chrome?: string
+		node?: string
 		machineId?: string
 		cores?: number
 		memory?: number
@@ -41,6 +42,14 @@ export function validateReport(value: unknown): MicroReport {
 		!Object.keys(report.cases ?? {}).length
 	)
 		throw Error('Expected a version 1 microbenchmark report')
+	const { node, chrome } = report.environment
+	const runtime = node ?? chrome
+	if (
+		typeof runtime !== 'string' ||
+		!runtime.trim() ||
+		(node !== undefined && chrome !== undefined)
+	)
+		throw Error('Expected one Node or Chrome version')
 	for (const [name, { operationsPerSample, nsPerOperation, memory }] of Object.entries(
 		report.cases
 	)) {

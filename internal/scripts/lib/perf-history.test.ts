@@ -61,6 +61,10 @@ describe('public benchmark feed', () => {
 		const invalid = fixture()
 		invalid.cases[0].samples[0].metrics.budgetMs = NaN
 		expect(() => normalize(invalid, '2026-01-02')).toThrow()
+
+		const missing = fixture()
+		Reflect.deleteProperty(missing.cases[0].samples[0].metrics, 'budgetMs')
+		expect(() => normalize(missing, '2026-01-02')).toThrow()
 	})
 	it('reads runs recorded before resize and rotate, but publishes only full runs', () => {
 		const { run, details } = normalize(fixture(), '2026-01-02')
@@ -105,6 +109,20 @@ describe('microbenchmark history', () => {
 			},
 		},
 	}
+	it('records the Node version without changing the format of existing Chrome runs', () => {
+		const { run } = normalizeMicro({
+			...report,
+			environment: { cpu: 'M4', os: 'macOS', node: '24.23.0' },
+		})
+		expect(run.node).toBe('24.23.0')
+		expect(run.chrome).toBe('')
+		const chrome = normalizeMicro(report).run
+		const history = { version: 1, runs: [chrome, run] }
+		expect(parseHistory(history, 'sdk.json')).toEqual(history)
+		expect(() =>
+			parseHistory({ version: 1, runs: [{ ...run, chrome: '158' }] }, 'sdk.json')
+		).toThrow()
+	})
 	it('keeps summaries small, normalizes bytes per step and preserves signed samples', () => {
 		const { run, details } = normalizeMicro(report)
 		expect(run.operations['camera / pan / 100 shapes']).toEqual({

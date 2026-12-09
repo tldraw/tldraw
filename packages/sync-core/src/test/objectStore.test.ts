@@ -320,10 +320,14 @@ describe('object store lane', () => {
 			push(room, 'reader', {
 				[note.id]: [RecordOpType.Patch, { text: [ValueOpType.Put, 'tampered'] }],
 			})
-			expect(lastPushResult(reader)).toMatchObject({ action: 'discard' })
+			room._flushDataMessages('reader')
+			expect(lastPushResult(reader)).toMatchObject({ action: 'discard', clientClock: 1 })
+			expect(storage.getObjectsSnapshot()).toEqual([{ state: note, lastChangedClock: 0 }])
 
 			push(room, 'reader', { [note.id]: [RecordOpType.Remove] }, 2)
-			expect(lastPushResult(reader)).toMatchObject({ action: 'discard' })
+			room._flushDataMessages('reader')
+			expect(lastPushResult(reader)).toMatchObject({ action: 'discard', clientClock: 2 })
+			expect(storage.getObjectsSnapshot()).toEqual([{ state: note, lastChangedClock: 0 }])
 			expect(storedIds(storage)).toEqual([note.id])
 
 			// a readonly-but-object-writable session can remove the object record

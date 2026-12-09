@@ -1,4 +1,5 @@
 import { Box } from '@tldraw/editor'
+import { vi } from 'vitest'
 import { TestEditor } from '../TestEditor'
 
 let editor: TestEditor
@@ -72,20 +73,28 @@ describe('getCameraState', () => {
 	})
 
 	it('does not add multiple tick listeners when camera changes rapidly', () => {
-		// This test verifies the fix: we should not have redundant listeners
-		expect(editor.getCameraState()).toBe('idle')
+		const on = vi.spyOn(editor, 'on')
+		const off = vi.spyOn(editor, 'off')
+		try {
+			expect(editor.getCameraState()).toBe('idle')
 
-		// Change camera multiple times rapidly
-		editor.setCamera({ x: 100, y: 100, z: 1 })
-		editor.setCamera({ x: 200, y: 200, z: 1 })
-		editor.setCamera({ x: 300, y: 300, z: 1 })
+			// Change camera multiple times rapidly
+			editor.setCamera({ x: 100, y: 100, z: 1 })
+			editor.setCamera({ x: 200, y: 200, z: 1 })
+			editor.setCamera({ x: 300, y: 300, z: 1 })
 
-		expect(editor.getCameraState()).toBe('moving')
+			expect(editor.getCameraState()).toBe('moving')
 
-		// After timeout, should return to idle exactly once
-		// If there were multiple listeners, the state might behave unexpectedly
-		editor.forceTick(5)
-		expect(editor.getCameraState()).toBe('idle')
+			const ticks = on.mock.calls.filter(([name]) => name === 'tick')
+			expect(ticks).toHaveLength(1)
+			// If there were multiple listeners, the state might behave unexpectedly
+			editor.forceTick(5)
+			expect(editor.getCameraState()).toBe('idle')
+			expect(off).toHaveBeenCalledWith('tick', ticks[0][1])
+		} finally {
+			on.mockRestore()
+			off.mockRestore()
+		}
 	})
 
 	it('resets timeout when camera changes while already moving', () => {

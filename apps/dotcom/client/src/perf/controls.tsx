@@ -17,11 +17,13 @@ import sidebar from '../tla/components/TlaSidebar/sidebar.module.css'
 
 export function Menu({
 	name,
+	label,
 	value,
 	items,
 	onChange,
 }: {
 	name: string
+	label?: string
 	value: string
 	items: [string, string][]
 	onChange(value: string): void
@@ -30,7 +32,7 @@ export function Menu({
 		<TlaMenuSelect
 			id={useId()}
 			aria-label={name}
-			label={items.find(([id]) => id === value)?.[1] ?? name}
+			label={label ?? items.find(([id]) => id === value)?.[1] ?? name}
 			value={value || 'none'}
 			options={items.map(([id, label]) => ({ value: id || 'none', label }))}
 			onChange={(id) => onChange(id === 'none' ? '' : id)}
@@ -38,7 +40,7 @@ export function Menu({
 	)
 }
 
-export function Popup({
+function Popup({
 	title,
 	trigger,
 	children,
@@ -81,8 +83,9 @@ export function RunDetails({ run }: { run: BenchmarkRun }) {
 		'Logical CPUs': run.cores,
 		Memory: run.memory && fmt(run.memory / 2 ** 30) + ' GiB',
 		System: run.os,
-		Chrome: run.chrome,
-		Viewport: run.viewport,
+		Chrome: run.chrome || undefined,
+		Node: run.node,
+		Viewport: run.node ? undefined : run.viewport,
 		'Idle frame interval': 'budget' in run ? fmt(run.budget) + ' ms' : undefined,
 		'Repetitions per case': run.repetitions,
 		Commit: (

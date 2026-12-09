@@ -55,6 +55,7 @@ import {
 	TLSyncRoom,
 } from '../lib/TLSyncRoom'
 import {
+	loadSnapshotIntoStorage,
 	TLSyncStorage,
 	TLSyncStorageOnChangeCallbackProps,
 	TLSyncStorageTransaction,
@@ -344,7 +345,7 @@ describe('22. Room construction (RC)', () => {
 		).toEqual(records)
 	})
 
-	it('[RC3] running migrations twice does not cause issues', () => {
+	it('[RC3] reopening migrated storage leaves the entire snapshot unchanged', () => {
 		const serializedSchema = schema.serialize()
 		const oldSerializedSchema: SerializedSchemaV2 = {
 			schemaVersion: 2,
@@ -361,13 +362,13 @@ describe('22. Room construction (RC)', () => {
 		})
 
 		// First migration (simulating what TLSyncRoom constructor does)
-		const _room1 = new TLSyncRoom<TLRecord, undefined>({
+		const room1 = new TLSyncRoom<TLRecord, undefined>({
 			schema,
 			storage,
 		})
 
-		// Get state after first migration
-		const snapshotAfterFirst = storage.getSnapshot()
+		room1.close()
+		const snapshotAfterFirst = structuredClone(storage.getSnapshot())
 		const arrowAfterFirst = snapshotAfterFirst.documents.find((r) => r.state.id === oldArrow.id)
 			?.state as TLArrowShape
 
@@ -375,24 +376,14 @@ describe('22. Room construction (RC)', () => {
 		expect(arrowAfterFirst.props.labelColor).toBe('black')
 
 		// Create another room with the same storage (simulating a second migration attempt)
-		const _room2 = new TLSyncRoom<TLRecord, undefined>({
+		const room2 = new TLSyncRoom<TLRecord, undefined>({
 			schema,
 			storage,
 		})
 
-		// Get state after second "migration"
-		const snapshotAfterSecond = storage.getSnapshot()
-		const arrowAfterSecond = snapshotAfterSecond.documents.find((r) => r.state.id === oldArrow.id)
-			?.state as TLArrowShape
-
-		// Should still have the migrated value
-		expect(arrowAfterSecond.props.labelColor).toBe('black')
-
-		// Document count should be the same
-		expect(snapshotAfterSecond.documents.length).toBe(snapshotAfterFirst.documents.length)
-
-		// Schema should be up to date
-		expect(snapshotAfterSecond.schema).toEqual(schema.serialize())
+		room2.close()
+		expect(snapshotAfterFirst.schema).toEqual(schema.serialize())
+		expect(storage.getSnapshot()).toEqual(snapshotAfterFirst)
 	})
 
 	it('[RC3] already migrated data is not modified again', () => {
@@ -621,24 +612,19 @@ describe('22. Room construction (RC)', () => {
 		// Wait for any microtasks
 		await Promise.resolve()
 
-		// Client A should get push_result
-		const clientAMessages = sentMessages(socketA)
-		expect(clientAMessages.length).toBeGreaterThan(0)
-		const lastAMessage = clientAMessages.at(-1)! as any
-		expect(lastAMessage.type).toBe('data')
-		expect(lastAMessage.data[0].type).toBe('push_result')
-
-		// Client B should get exactly one patch (from the push), not a duplicate
-		// from external change detection
-		const clientBMessages = sentMessages(socketB) as any[]
-		expect(clientBMessages.length).toBe(1)
-		expect(clientBMessages[0].type).toBe('data')
-		expect(clientBMessages[0].data[0].type).toBe('patch')
+		room._flushDataMessages('session-a')
+		room._flushDataMessages('session-b')
+		expect(sentDataMessages(socketA)).toEqual([
+			{ type: 'push_result', clientClock: 1, serverClock: 1, action: 'commit' },
+		])
+		expect(sentDataMessages(socketB)).toEqual([
+			{ type: 'patch', serverClock: 1, diff: { [newPage.id]: ['put', newPage] } },
+		])
 	})
 
 	it('fires onCommittedChanges once with the committed document diff after a push', async () => {
 		const onCommittedChanges = vi.fn()
-		const { room } = makeRoom({ onCommittedChanges })
+		const { room, storage } = makeRoom({ onCommittedChanges })
 		connectSession(room, 'session-a')
 
 		const newPage = makePage('committed_page', 'Committed Page')
@@ -650,13 +636,13 @@ describe('22. Room construction (RC)', () => {
 			},
 		} as TLPushRequest<TLRecord>)
 
-		// the tap fires in a microtask, like onPresenceChange
+		expect(onCommittedChanges).not.toHaveBeenCalled()
 		await Promise.resolve()
-
-		expect(onCommittedChanges).toHaveBeenCalledTimes(1)
-		const arg = onCommittedChanges.mock.calls[0][0]
-		expect(arg.diff.puts[newPage.id]).toBeTruthy()
-		expect(typeof arg.documentClock).toBe('number')
+		expect(storage.getClock()).toBe(1)
+		expect(onCommittedChanges).toHaveBeenCalledExactlyOnceWith({
+			diff: { puts: { [newPage.id]: newPage }, deletes: [] },
+			documentClock: storage.getClock(),
+		})
 	})
 
 	it('[RC4] handles multiple rapid external changes', async () => {
@@ -677,31 +663,27 @@ describe('22. Room construction (RC)', () => {
 		// Wait for all microtasks to settle
 		await Promise.resolve()
 
-		// Client should have received patches for both changes
-		expect(socket.sendMessage).toHaveBeenCalled()
-		const allDiffs = combinedPatchDiff(socket)
-		expect(allDiffs[page1.id]).toBeDefined()
-		expect(allDiffs[page2.id]).toBeDefined()
+		room._flushDataMessages('test-session')
+		expect(combinedPatchDiff(socket)).toEqual({
+			[page1.id]: ['put', page1],
+			[page2.id]: ['put', page2],
+		})
 	})
 
 	it('[RC4] broadcasts changes when a snapshot is loaded via a storage transaction during an active session', async () => {
 		const { room, storage } = makeRoom()
 		const socket = connectSession(room, 'active-session')
 
-		// Load a new snapshot with additional page
 		const newPage = makePage('new_page', 'New Page')
-
-		storage.transaction((txn) => {
-			txn.set(newPage.id, newPage)
-		})
-
-		// Wait for onChange to fire
+		storage.transaction((txn) =>
+			loadSnapshotIntoStorage(txn, schema, makeSnapshot([documentRecord, newPage]))
+		)
 		await Promise.resolve()
-
-		// Client should have received the new page
-		expect(socket.sendMessage).toHaveBeenCalled()
-		const allDiffs = combinedPatchDiff(socket)
-		expect(allDiffs[newPage.id]).toBeDefined()
+		room._flushDataMessages('active-session')
+		expect(combinedPatchDiff(socket)).toEqual({
+			[newPage.id]: ['put', newPage],
+			[pageRecord.id]: ['remove'],
+		})
 	})
 
 	it('[RC4] broadcasts document deletions made during an active session', async () => {
@@ -772,7 +754,9 @@ describe('22. Room construction (RC)', () => {
 	it('[RC6] a clientTimeout of Infinity or 0 disables the periodic prune interval', () => {
 		vi.useFakeTimers()
 		for (const clientTimeout of [Infinity, 0]) {
+			const timersBefore = vi.getTimerCount()
 			const { room } = makeRoom({ clientTimeout })
+			expect(vi.getTimerCount()).toBe(timersBefore)
 			connectSession(room, 'idle')
 
 			vi.advanceTimersByTime(10 * SESSION_IDLE_TIMEOUT)
@@ -912,29 +896,6 @@ describe('23. Connect handshake (HS)', () => {
 		)
 	})
 
-	it('[HS4] handles a client with lastServerClock greater than the current documentClock', () => {
-		const { room } = makeRoom({ snapshot: makeSnapshot(records, { documentClock: 10 }) })
-
-		// Client claims to have clock 100, but server is only at 10
-		const socket = connectSession(room, 'future-clock-client', {
-			lastServerClock: 100,
-			clear: false,
-		})
-
-		// Session should still connect successfully
-		expect(room.sessions.get('future-clock-client')?.state).toBe(RoomSessionState.Connected)
-
-		// Check the connect response
-		const connectResponse = socket.__lastMessage
-		expect(connectResponse?.type).toBe('connect')
-		if (connectResponse?.type === 'connect') {
-			// Should receive wipe_all to reset client state
-			expect(connectResponse.hydrationType).toBe('wipe_all')
-			// Should receive all documents
-			expect(Object.keys(connectResponse.diff).length).toBe(2)
-		}
-	})
-
 	it('[HS4][HS5] provides all documents when the client has a future clock', () => {
 		const { room } = makeRoom({
 			snapshot: makeSnapshot(records, {
@@ -951,12 +912,16 @@ describe('23. Connect handshake (HS)', () => {
 			clear: false,
 		})
 
+		expect(room.sessions.get('future-client')?.state).toBe(RoomSessionState.Connected)
 		const connectResponse = socket.__lastMessage
 		expect(connectResponse?.type).toBe('connect')
 		if (connectResponse?.type === 'connect') {
 			// Both documents should be included regardless of their lastChangedClock
-			expect(connectResponse.diff[records[0].id]).toBeDefined()
-			expect(connectResponse.diff[records[1].id]).toBeDefined()
+			expect(connectResponse.hydrationType).toBe('wipe_all')
+			expect(connectResponse.diff).toEqual({
+				[documentRecord.id]: ['put', documentRecord],
+				[pageRecord.id]: ['put', pageRecord],
+			})
 		}
 	})
 
@@ -1691,7 +1656,11 @@ describe('24. Push handling (RP)', () => {
 			presence: presencePut('Test User'),
 		} as TLPushRequest<TLRecord>)
 
-		// Document clock should not have changed
+		const presenceId = room.sessions.get('presence-test')!.presenceId!
+		expect(room.presenceStore.get(presenceId)).toMatchObject({
+			id: presenceId,
+			userName: 'Test User',
+		})
 		expect(storage.getClock()).toBe(clockBefore)
 	})
 
@@ -1701,12 +1670,12 @@ describe('24. Push handling (RP)', () => {
 
 		const presenceId = room.sessions.get('presence-test')!.presenceId!
 
-		// Send a presence update whose record has a client-chosen id
+		const [, clientPresence] = presencePut('Test User')!
 		room.handleMessage('presence-test', {
 			type: 'push',
 			clientClock: 1,
 			diff: undefined,
-			presence: presencePut('Test User'),
+			presence: ['put', { ...clientPresence, typeName: 'page' }],
 		} as TLPushRequest<TLRecord>)
 
 		// Presence should be in presenceStore under the session's presence id,
@@ -2406,7 +2375,11 @@ describe('26. Session lifecycle (SES)', () => {
 			isReadonly: false,
 		})
 
-		vi.setSystemTime(Date.now() + SESSION_START_WAIT_TIME + 1)
+		vi.setSystemTime(Date.now() + SESSION_START_WAIT_TIME - 1)
+		room.pruneSessions()
+		expect(room.sessions.get('never-connects')?.state).toBe(RoomSessionState.AwaitingConnectMessage)
+		// Move beyond the one-second throttle without running the background interval.
+		vi.setSystemTime(Date.now() + 1001)
 		room.pruneSessions()
 
 		expect(room.sessions.size).toBe(0)
@@ -2734,11 +2707,23 @@ describe('26. Session lifecycle (SES)', () => {
 		})
 	})
 
-	it('[SES7] a message from an unknown session id logs a warning and is ignored', () => {
+	it('[SES7] a message from an unknown session id logs a warning and is ignored', async () => {
 		const warn = vi.fn()
-		const { room } = makeRoom({ log: { warn } })
+		const { room, storage } = makeRoom({ log: { warn } })
 
-		room.handleMessage('unknown-session', { type: 'ping' })
+		const observer = connectSession(room, 'observer')
+		const page = makePage('unregistered', 'Unregistered')
+		const before = storage.getClock()
+		await room.handleMessage('unknown-session', {
+			type: 'push',
+			clientClock: 1,
+			diff: { [page.id]: ['put', page] },
+		})
+		room._flushDataMessages('observer')
+		expect(storage.documents.has(page.id)).toBe(false)
+		expect(storage.getClock()).toBe(before)
+		expect([...room.sessions.keys()]).toEqual(['observer'])
+		expect(observer.sendMessage).not.toHaveBeenCalled()
 
 		expect(warn).toHaveBeenCalledWith('Received message from unknown session')
 	})

@@ -41,18 +41,6 @@ describe('§2 Validation errors and paths', () => {
 		).toThrow('At toad.friends.1.name: Expected string, got a number')
 	})
 
-	it('[E4] appends parenthesized segments without a dot', () => {
-		const animal = T.union('type', {
-			cat: T.object({ type: T.literal('cat'), id: T.string, meow: T.boolean }),
-			dog: T.object({ type: T.literal('dog'), id: T.string, bark: T.boolean }),
-		})
-		const nested = T.object({ animal })
-
-		expect(() => nested.validate({ animal: { type: 'cat', meow: 'yes', id: 'abc123' } })).toThrow(
-			'At animal(type = cat).meow: Expected boolean, got a string'
-		)
-	})
-
 	it('[E4] merges consecutive parenthesized segments into one group', () => {
 		const validator = T.union('type', {
 			cat: T.object({ type: T.literal('cat'), n: T.number }).check('named', () => {

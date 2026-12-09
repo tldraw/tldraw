@@ -113,7 +113,7 @@ test('apply with acceptLow writes low-confidence text but leaves it unverified',
 	assert.equal(plan(root, ['es']).counts.current, 0)
 })
 
-test("apply with acceptLow 'missing' fills missing text but won't replace existing text", (t) => {
+test("apply with acceptLow 'outdated' fills missing text but won't replace current text", (t) => {
 	const { root, readJson } = fixture(t)
 	const result = apply(
 		root,
@@ -123,7 +123,7 @@ test("apply with acceptLow 'missing' fills missing text but won't replace existi
 				disposition({ key: 'cut', decision: 'revise', text: 'Recortar', confidence: 'low' }),
 			],
 		},
-		{ ...valid, acceptLow: 'missing' }
+		{ ...valid, acceptLow: 'outdated' }
 	)
 	assert.deepEqual(
 		{ ...result, unresolved: result.unresolved.map((u) => u.key) },
@@ -342,6 +342,34 @@ test('apply withdraws the approval of a current entry it holds back', (t) => {
 	assert.equal(plan(root, ['es']).counts.current, 1)
 	apply(root, { entries: [disposition({ key: 'copy', decision: 'retain', confidence: 'low' })] }, valid)
 	assert.equal(plan(root, ['es']).counts.current, 0)
+})
+
+test("apply with acceptLow 'outdated' replaces text whose English changed, leaving it unverified", (t) => {
+	// From tldraw#11820: "Added" became "Added to file", and an unsure reviewer's new text was held
+	// back, keeping the old translation and blocking auto-merge every week.
+	const { root, write, readJson } = fixture(t)
+	apply(root, { entries: [disposition({ key: 'cut', decision: 'retain' })] }, valid)
+	write('assets/translations/main.json', { copy: 'Copy', cut: 'Cut shapes', paste: 'Paste' })
+	assert.equal(plan(root, ['es']).entries.find((e) => e.key === 'cut').reason, 'sourceChanged')
+	const result = apply(
+		root,
+		{ entries: [disposition({ key: 'cut', decision: 'revise', text: 'Cortar formas', confidence: 'low' })] },
+		{ ...valid, acceptLow: 'outdated' }
+	)
+	assert.deepEqual(
+		{ ...result, unresolved: result.unresolved.length },
+		{ applied: 1, retained: 0, writtenUnverified: 1, unresolved: 0 }
+	)
+	assert.equal(readJson('assets/translations/es.json').cut, 'Cortar formas')
+	assert.equal(plan(root, ['es']).entries.find((e) => e.key === 'cut').reason, 'unverified')
+})
+
+test('apply makes a held-back entry with a changed English unverified, not pending again', (t) => {
+	const { root, write } = fixture(t)
+	apply(root, { entries: [disposition({ key: 'cut', decision: 'retain' })] }, valid)
+	write('assets/translations/main.json', { copy: 'Copy', cut: 'Cut shapes', paste: 'Paste' })
+	apply(root, { entries: [disposition({ key: 'cut', decision: 'unresolved' })] }, valid)
+	assert.equal(plan(root, ['es']).entries.find((e) => e.key === 'cut').reason, 'unverified')
 })
 
 test('apply checks the glossary before writing anything', (t) => {

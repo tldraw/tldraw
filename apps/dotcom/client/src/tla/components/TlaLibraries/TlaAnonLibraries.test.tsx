@@ -291,11 +291,17 @@ describe('with libraries_anonymous on', () => {
 		const editor = await renderEditor()
 		await openPanel(editor)
 		await unfold('Diagramming')
-		const tile = tiles()[0]
+		const tile = [...tiles()].find((tile) => tile.getAttribute('aria-label') === 'Process')!
+		const before = editor.getCurrentPageShapeIds()
 
 		act(() => tile.click())
 
-		await vi.waitFor(() => expect(editor.getCurrentPageShapeIds().size).toBeGreaterThan(0))
+		await vi.waitFor(() => {
+			const added = editor.getCurrentPageShapes().filter((shape) => !before.has(shape.id))
+			expect(added).toMatchObject([
+				{ type: 'geo', props: { geo: 'rectangle', w: 200, h: 100, color: 'blue' } },
+			])
+		})
 	})
 
 	it("lists the board's own libraries before the packs, read-only too", async () => {

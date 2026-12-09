@@ -295,7 +295,7 @@ it('pastes at the point where the menu was opened, not where the item was chosen
 	})
 })
 
-it('tunnels context menu', async () => {
+it('renders a custom child button when the default context menu opens', async () => {
 	const components: TLComponents = {
 		ContextMenu: (props) => {
 			return (

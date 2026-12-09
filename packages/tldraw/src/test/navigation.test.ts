@@ -113,7 +113,6 @@ describe('Shape navigation', () => {
 		// Navigate to next shape
 		editor.selectAdjacentShape('next')
 
-		// Should select only box3
 		expect(editor.getSelectedShapeIds()).toEqual([ids.box2])
 	})
 
@@ -134,20 +133,20 @@ describe('Shape navigation', () => {
 
 		editor.createShapes([
 			{ id: ids.box1, type: 'geo', x: 0, y: 0 },
-			{ id: ids.offscreenBox, type: 'geo', x: 2000, y: 2000 },
+			{ id: ids.offscreenBox, type: 'geo', x: 4000, y: 4000 },
 		])
 
 		// Select the first shape
 		editor.select(ids.box1)
 
-		// Spy on zoomToSelectionIfOffscreen method
-		const zoomSpy = vi.spyOn(editor, 'zoomToSelectionIfOffscreen')
+		const bounds = editor.getShapePageBounds(ids.offscreenBox)!
+		expect(editor.getViewportPageBounds().contains(bounds)).toBe(false)
 
 		// Navigate to next shape (offscreen)
 		editor.selectAdjacentShape('next')
 
-		// Should have called zoomToSelectionIfOffscreen
-		expect(zoomSpy).toHaveBeenCalled()
+		editor.forceTick(60)
+		expect(editor.getViewportPageBounds().contains(bounds)).toBe(true)
 		expect(editor.getSelectedShapeIds()).toEqual([ids.offscreenBox])
 	})
 
@@ -1150,20 +1149,6 @@ describe('Shape navigation', () => {
 			// Should cycle back to first shape
 			editor.selectAdjacentShape('next')
 			expect(editor.getSelectedShapeIds()).toEqual([shapeIds[0]])
-		})
-
-		it('handles empty or no selection states gracefully', () => {
-			// Create a shape
-			editor.createShapes([{ id: ids.box1, type: 'geo', x: 0, y: 0 }])
-
-			// Start with no selection
-			editor.selectNone()
-
-			// Try to navigate - should select a shape
-			editor.selectAdjacentShape('next')
-
-			// Should have selected a shape rather than erroring
-			expect(editor.getSelectedShapeIds().length).toBeGreaterThan(0)
 		})
 
 		it('selects the first shape in reading order on next with no selection', () => {

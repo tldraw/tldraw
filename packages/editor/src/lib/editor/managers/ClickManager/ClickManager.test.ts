@@ -69,18 +69,11 @@ describe('ClickManager', () => {
 		it('should initialize with idle state', () => {
 			expect(clickManager.clickState).toBe('idle')
 		})
-
-		it('should store reference to editor', () => {
-			expect(clickManager.editor).toBe(editor)
-		})
-
-		it('should initialize lastPointerInfo as empty object', () => {
-			expect(clickManager.lastPointerInfo).toEqual({})
-		})
 	})
 
 	describe('single click behavior', () => {
 		it('should handle pointer_down in idle state', () => {
+			expect(clickManager.lastPointerInfo).toEqual({})
 			const pointerEvent = createPointerEvent('pointer_down', { x: 100, y: 100 })
 
 			const result = clickManager.handlePointerEvent(pointerEvent)
@@ -95,7 +88,8 @@ describe('ClickManager', () => {
 			const upEvent = createPointerEvent('pointer_up', { x: 100, y: 100 })
 
 			clickManager.handlePointerEvent(downEvent)
-			clickManager.handlePointerEvent(upEvent)
+			expect(clickManager.handlePointerEvent(upEvent)).toBe(upEvent)
+			expect(editor.dispatch).not.toHaveBeenCalled()
 
 			expect(clickManager.clickState).toBe('pendingDouble')
 		})
@@ -236,48 +230,20 @@ describe('ClickManager', () => {
 	})
 
 	describe('timeout behavior and settle events', () => {
-		it('should track press/release state across the pending window (settle-down then release → settle-up)', () => {
-			const down = createPointerEvent('pointer_down', { x: 100, y: 100 })
-			const up = createPointerEvent('pointer_up', { x: 100, y: 100 })
-
+		it('uses separate double-click and overflow timeout durations', () => {
+			Object.assign(editor.options, { doubleClickDurationMs: 220, multiClickDurationMs: 450 })
+			const down = createPointerEvent('pointer_down')
 			clickManager.handlePointerEvent(down)
-			clickManager.handlePointerEvent(up)
-			clickManager.handlePointerEvent(down) // second press — pointer is down...
-			clickManager.handlePointerEvent(up) // ...but released before timeout
-
-			vi.advanceTimersByTime(350)
-
-			expect(editor.dispatch).toHaveBeenCalledWith(
-				expect.objectContaining({
-					name: 'double_click',
-					phase: 'settle-up',
-				})
-			)
-		})
-
-		it('should use different timeout durations for different states', () => {
-			const pointerDown = createPointerEvent('pointer_down', { x: 100, y: 100 })
-
-			// First click - should use doubleClickDurationMs
-			clickManager.handlePointerEvent(pointerDown)
-			expect(mockTimers.setTimeout).toHaveBeenCalledWith(
-				expect.any(Function),
-				editor.options.doubleClickDurationMs
-			)
-
-			vi.clearAllMocks()
-
-			// Second click - should use multiClickDurationMs
-			clickManager.handlePointerEvent(pointerDown)
-			expect(mockTimers.setTimeout).toHaveBeenCalledWith(
-				expect.any(Function),
-				editor.options.multiClickDurationMs
-			)
+			expect(mockTimers.setTimeout).toHaveBeenLastCalledWith(expect.any(Function), 220)
+			clickManager.handlePointerEvent(down)
+			expect(mockTimers.setTimeout).toHaveBeenLastCalledWith(expect.any(Function), 450)
+			clickManager.handlePointerEvent(down)
+			expect(mockTimers.setTimeout).toHaveBeenLastCalledWith(expect.any(Function), 450)
 		})
 	})
 
 	describe('distance-based click cancellation', () => {
-		it('should reset to idle if clicks are too far apart', () => {
+		it('starts a new pending double click when presses are too far apart', () => {
 			const firstDown = createPointerEvent('pointer_down', { x: 0, y: 0 })
 			const secondDown = createPointerEvent('pointer_down', { x: 50, y: 50 }) // > 40px distance
 
@@ -321,44 +287,34 @@ describe('ClickManager', () => {
 			expect(clickManager.clickState).toBe('idle')
 		})
 
-		it('should use coarse drag distance for coarse pointers', () => {
+		it('allows a five-pixel drag only for coarse pointers', () => {
+			const down = createPointerEvent('pointer_down')
+			const move = createPointerEvent('pointer_move', { x: 3, y: 4 })
+			clickManager.handlePointerEvent(down)
+			clickManager.handlePointerEvent(move)
+			expect(clickManager.clickState).toBe('idle')
 			editor.getInstanceState.mockReturnValue({
 				...editor.getInstanceState(),
 				isCoarsePointer: true,
 			})
-
-			const downEvent = createPointerEvent('pointer_down', { x: 0, y: 0 })
-			const moveEvent1 = createPointerEvent('pointer_move', { x: 1, y: 1 })
-			const moveEvent2 = createPointerEvent('pointer_move', { x: 5, y: 5 }) // 50
-
-			clickManager.handlePointerEvent(downEvent)
+			clickManager.handlePointerEvent(down)
+			clickManager.handlePointerEvent(move)
 			expect(clickManager.clickState).toBe('pendingDouble')
-
-			// Should not cancel for coarse pointer with small movement
-			const currentScreenPoint1 = editor.inputs.getCurrentScreenPoint()
-			currentScreenPoint1.x = 1
-			currentScreenPoint1.y = 1
-			clickManager.handlePointerEvent(moveEvent1)
-			expect(clickManager.clickState).toBe('pendingDouble')
-
-			const currentScreenPoint2 = editor.inputs.getCurrentScreenPoint()
-			currentScreenPoint2.x = 5
-			currentScreenPoint2.y = 5
-			clickManager.handlePointerEvent(moveEvent2)
-
+			clickManager.handlePointerEvent(createPointerEvent('pointer_move', { x: 5, y: 5 }))
 			expect(clickManager.clickState).toBe('idle')
 		})
 
-		it('should not cancel in idle state', () => {
-			const moveEvent = createPointerEvent('pointer_move', { x: 100, y: 100 })
-
-			const currentScreenPoint = editor.inputs.getCurrentScreenPoint()
-			currentScreenPoint.x = 100
-			currentScreenPoint.y = 100
-
-			clickManager.handlePointerEvent(moveEvent)
-
-			expect(clickManager.clickState).toBe('idle')
+		it('passes through idle movement without cancelling again', () => {
+			clickManager.handlePointerEvent(createPointerEvent('pointer_down'))
+			clickManager.cancelDoubleClickTimeout()
+			const move = createPointerEvent('pointer_move', { x: 100, y: 100 })
+			const cancel = vi.spyOn(clickManager, 'cancelDoubleClickTimeout')
+			try {
+				expect(clickManager.handlePointerEvent(move)).toBe(move)
+				expect(cancel).not.toHaveBeenCalled()
+			} finally {
+				cancel.mockRestore()
+			}
 		})
 	})
 
@@ -369,12 +325,14 @@ describe('ClickManager', () => {
 			clickManager.handlePointerEvent(pointerDown)
 			expect(clickManager.clickState).toBe('pendingDouble')
 
+			expect(vi.getTimerCount()).toBe(1)
 			clickManager.cancelDoubleClickTimeout()
+			expect(vi.getTimerCount()).toBe(0)
 
 			expect(clickManager.clickState).toBe('idle')
 		})
 
-		it('should prevent timeout callback from executing after cancellation', () => {
+		it('suppresses the settle event after cancellation', () => {
 			const pointerDown = createPointerEvent('pointer_down', { x: 100, y: 100 })
 
 			clickManager.handlePointerEvent(pointerDown)
@@ -388,23 +346,6 @@ describe('ClickManager', () => {
 
 			expect(editor.dispatch).not.toHaveBeenCalled()
 			expect(clickManager.clickState).toBe('idle')
-		})
-	})
-
-	describe('edge cases', () => {
-		it('should handle overflow state correctly', () => {
-			const pointerDown = createPointerEvent('pointer_down', { x: 100, y: 100 })
-			const pointerUp = createPointerEvent('pointer_up', { x: 100, y: 100 })
-
-			// Get to overflow state
-			clickManager.handlePointerEvent(pointerDown) // 1
-			clickManager.handlePointerEvent(pointerDown) // 2
-			clickManager.handlePointerEvent(pointerDown) // 3 -> overflow
-
-			expect(clickManager.clickState).toBe('overflow')
-
-			// pointer_up in overflow should just return the event
-			clickManager.handlePointerEvent(pointerUp)
 		})
 	})
 })

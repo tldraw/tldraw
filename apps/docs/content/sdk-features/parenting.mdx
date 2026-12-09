@@ -27,11 +27,11 @@ Every shape record has a `parentId` property that points to its parent. For shap
 ```typescript
 // A shape on the page
 const shape = editor.getShape(myShapeId)
-console.log(shape.parentId) // "page:somePage"
+console.log(shape?.parentId) // "page:somePage"
 
 // A shape inside a group
 const groupedShape = editor.getShape(childShapeId)
-console.log(groupedShape.parentId) // "shape:someGroup"
+console.log(groupedShape?.parentId) // "shape:someGroup"
 ```
 
 You can check what type of parent a shape has using `isPageId` and `isShapeId`, both exported from `tldraw`:
@@ -39,11 +39,11 @@ You can check what type of parent a shape has using `isPageId` and `isShapeId`, 
 ```typescript
 import { isPageId, isShapeId } from 'tldraw'
 
-if (isPageId(shape.parentId)) {
+if (shape && isPageId(shape.parentId)) {
 	// Shape is directly on a page
 }
 
-if (isShapeId(shape.parentId)) {
+if (shape && isShapeId(shape.parentId)) {
 	// Shape is inside another shape (group, frame, etc.)
 }
 ```
@@ -141,7 +141,7 @@ For recursive traversal, use [Editor#visitDescendants](?):
 ```typescript
 editor.visitDescendants(frameId, (childId) => {
 	const child = editor.getShape(childId)
-	console.log('Found:', child.type)
+	if (child) console.log('Found:', child.type)
 	// Return false to skip this shape's children
 })
 ```
@@ -167,10 +167,10 @@ editor.reparentShapes([shapeA, shapeB], editor.getCurrentPageId())
 
 The method handles coordinate transformation automatically. If the parent is rotated, children's positions and rotations are adjusted so they appear in the same place on the page.
 
-You can pass an `IndexKey` (a fractional index string, not a numeric position) as the third argument to control z-ordering. The reparented shapes are inserted at that key among the new parent's children:
+You can pass an `IndexKey` (a fractional index string, not a numeric position) as the third argument to control z-ordering. The editor inserts the shapes just above that key, before the next sibling.
 
 ```typescript
-// Put the child where the group sat in its parent's stack
+// Put the child just above the group in its parent's stack
 editor.reparentShapes([newChild], group.parentId, group.index)
 ```
 
@@ -183,12 +183,11 @@ Parent-child relationships affect coordinate systems. A child shape's `x` and `y
 Use [Editor#getPointInShapeSpace](?) and [Editor#getShapePageTransform](?) to convert between coordinate systems:
 
 ```typescript
-// Convert a page point to a shape's local space
-const localPoint = editor.getPointInShapeSpace(parentShape, pagePoint)
+// Find the child's origin on the page, even when its parent is rotated.
+const pagePoint = editor.getShapePageTransform(childShape).point()
 
-// Get a shape's position in page coordinates
-const pageTransform = editor.getShapePageTransform(childShape)
-const pagePoint = pageTransform.point()
+// Express that same point in the parent's local coordinates.
+const localPoint = editor.getPointInShapeSpace(parentShape, pagePoint)
 ```
 
 [Editor#getShapeParentTransform](?) and [Editor#getShapeLocalTransform](?) give you the other two pieces of the composition.
@@ -223,15 +222,15 @@ if (editor.isShapeOrAncestorLocked(myShape)) {
 }
 ```
 
-The editor uses this for pointer interactions and [Editor#updateShapes](?). Bulk operations such as [Editor#deleteShapes](?) only check each shape's own `isLocked`. See [Locked shapes](/sdk-features/locked-shapes).
+The editor checks ancestor locks for pointer interactions and bulk operations such as [Editor#updateShapes](?) and [Editor#deleteShapes](?). See [Locked shapes](/sdk-features/locked-shapes).
 
 ## Hidden shapes
 
-Visibility also inherits through the hierarchy: a shape is hidden if the `getShapeVisibility` prop returns `'hidden'` for it or for any ancestor, unless the shape returns `'visible'`. Check with [Editor#isShapeHidden](?). See [Visibility](/sdk-features/visibility).
+By default, a shape inherits its parent's visibility. Return `'hidden'` or `'visible'` from `getShapeVisibility` to override the inherited value. The shape's children then inherit that new value. Check with [Editor#isShapeHidden](?). See [Visibility](/sdk-features/visibility).
 
 ## The focused group
 
-The editor tracks a "focused group" that determines which level of the hierarchy you're working in. When you're focused inside a group, new shapes are created as children of that group. See [Groups](/sdk-features/groups) for details on focused groups.
+The editor tracks a "focused group" that determines which level of the hierarchy you're working in. New shapes go into the focused group by default, unless you specify a parent or create them over a container such as a frame. See [Groups](/sdk-features/groups) for details on focused groups.
 
 ## Related examples
 

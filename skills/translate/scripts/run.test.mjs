@@ -15,6 +15,8 @@ const FAKE_CLAUDE = `#!/usr/bin/env node
 const { existsSync } = require('node:fs')
 const args = process.argv.slice(2)
 const schema = JSON.parse(args[args.indexOf('--json-schema') + 1])
+// --bare leaves only Read of the tools asked for, so no agent could search the code.
+if (args.includes('--bare')) process.exit(5)
 let stdin = ''
 process.stdin.on('data', (d) => (stdin += d)).on('end', () => {
 	const input = JSON.parse(stdin.slice(stdin.indexOf('Input (JSON):') + 'Input (JSON):'.length))
@@ -190,6 +192,19 @@ test('incremental runs skip unverified entries and take only missing and changed
 	process.env.CLAUDE_BIN = join(root, 'bin/claude')
 	t.after(() => delete process.env.CLAUDE_BIN)
 
+	const accepted = accept(root, [
+		scored('es', 'copy', 9, 'Copy', 'Copiar'),
+		scored('es', 'cut', 9, 'Cut', 'Cortar'),
+	])
+	assert.deepEqual(accepted, { accepted: 2, stale: 0 })
+	writeFileSync(
+		join(root, 'assets/translations/main.json'),
+		JSON.stringify({ copy: 'Copy selection', cut: 'Cut', paste: 'Paste' })
+	)
+	writeFileSync(
+		join(root, 'assets/translations/es.json'),
+		JSON.stringify({ copy: 'Copiar', cut: 'Recortar' })
+	)
 	const summary = await run(root, {
 		mode: 'incremental',
 		locales: ['es', 'pl'],
@@ -198,11 +213,15 @@ test('incremental runs skip unverified entries and take only missing and changed
 		log: () => {},
 		validate: () => ({}),
 	})
-	// es copy/cut, pl copy and dotcom es abc are unverified; the rest are missing.
-	assert.equal(summary.pending, 4)
+	assert.equal(summary.pending, 6)
+	const { entries } = JSON.parse(readFileSync(join(out, 'dispositions.json'), 'utf8'))
+	assert.deepEqual(
+		entries.map((e) => `${e.project}:${e.locale}:${e.key}`).sort(),
+		['dotcom:pl:abc', 'sdk:es:copy', 'sdk:es:cut', 'sdk:es:paste', 'sdk:pl:cut', 'sdk:pl:paste']
+	)
 	assert.deepEqual(JSON.parse(readFileSync(join(root, 'assets/translations/es.json'), 'utf8')), {
 		copy: 'Copiar',
-		cut: 'Cortar',
+		cut: 'Recortar',
 		paste: 'Paste-es',
 	})
 })
@@ -212,7 +231,12 @@ test('score mode back-translates and scores unverified entries without changing 
 	const out = join(root, '..', `${root.split('/').pop()}-out`)
 	t.after(() => rmSync(out, { recursive: true, force: true }))
 	process.env.CLAUDE_BIN = join(root, 'bin/claude')
-	t.after(() => delete process.env.CLAUDE_BIN)
+	// CI has an API key, which used to switch on --bare.
+	process.env.ANTHROPIC_API_KEY = 'test'
+	t.after(() => {
+		delete process.env.CLAUDE_BIN
+		delete process.env.ANTHROPIC_API_KEY
+	})
 	mkdirSync(join(root, 'internal/i18n/context'), { recursive: true })
 	writeFileSync(
 		join(root, 'internal/i18n/context/sdk.json'),

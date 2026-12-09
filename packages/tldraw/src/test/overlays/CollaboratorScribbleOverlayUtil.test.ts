@@ -5,6 +5,19 @@ import { TestEditor } from '../TestEditor'
 
 let editor: TestEditor
 
+function addVisiblePeer() {
+	editor.store.put([
+		InstancePresenceRecordType.create({
+			id: InstancePresenceRecordType.createId('peer'),
+			userId: createUserId('peer'),
+			userName: 'Peer',
+			currentPageId: editor.getCurrentPageId(),
+			cursor: { x: 540, y: 360, rotation: 0, type: 'default' },
+			lastActivityTimestamp: Date.now(),
+		}),
+	])
+	expect(editor.getVisibleCollaboratorsOnCurrentPage()).toHaveLength(1)
+}
 beforeEach(() => {
 	editor = new TestEditor({ overlayUtils: defaultOverlayUtils })
 })
@@ -12,6 +25,7 @@ beforeEach(() => {
 describe('CollaboratorScribbleOverlayUtil', () => {
 	describe('isActive', () => {
 		it('returns false when no collaborators have scribbles', () => {
+			addVisiblePeer()
 			const util =
 				editor.overlays.getOverlayUtil<CollaboratorScribbleOverlayUtil>('collaborator_scribble')
 			expect(util.isActive()).toBe(false)
@@ -48,6 +62,7 @@ describe('CollaboratorScribbleOverlayUtil', () => {
 
 	describe('getOverlays', () => {
 		it('returns empty array when no collaborators have scribbles', () => {
+			addVisiblePeer()
 			const util =
 				editor.overlays.getOverlayUtil<CollaboratorScribbleOverlayUtil>('collaborator_scribble')
 			expect(util.getOverlays()).toEqual([])

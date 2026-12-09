@@ -30,7 +30,7 @@ describe('When in the idle state', () => {
 })
 
 describe('When in the pointing state', () => {
-	it('createes on pointer up', () => {
+	it('retains one line, clears hints and returns to line.idle after a click', () => {
 		const shapesBefore = editor.getCurrentPageShapes().length
 		editor.setCurrentTool('line').pointerDown(0, 0, { target: 'canvas' }).pointerUp(0, 0)
 		const shapesAfter = editor.getCurrentPageShapes().length
@@ -133,10 +133,10 @@ describe('When extending the line with the shift-key in tool-lock mode', () => {
 
 	it('extends a line after a click by shift-click dragging', () => {
 		editor.updateInstanceState({ isToolLocked: true })
+		editor.setCurrentTool('line').pointerDown(0, 0, { target: 'canvas' }).pointerUp(0, 0)
+
+		const original = editor.getCurrentPageShapes()[0]
 		editor
-			.setCurrentTool('line')
-			.pointerDown(0, 0, { target: 'canvas' })
-			.pointerUp(0, 0)
 			.keyDown('Shift')
 			.pointerDown(20, 10, { target: 'canvas' })
 			.pointerMove(30, 10)
@@ -145,6 +145,18 @@ describe('When extending the line with the shift-key in tool-lock mode', () => {
 		const line = editor.getCurrentPageShapes()[editor.getCurrentPageShapes().length - 1]
 		assert(editor.isShapeOfType(line, 'line'))
 		expect(Object.keys(line.props.points).length).toBe(2)
+		expect(editor.getCurrentPageShapes()).toHaveLength(1)
+		expect(line.id).toBe(original.id)
+		const endpoints = editor
+			.getShapeHandles(line)!
+			.filter((h) => h.type === 'vertex')
+			.map((h) => editor.getShapePageTransform(line).applyToPoint(h))
+		const length = Math.hypot(30, 10)
+		// Shift constrains this drag to the nearest 15-degree step.
+		expect(endpoints).toCloselyMatchObject([
+			{ x: 0, y: 0 },
+			{ x: length * Math.cos(Math.PI / 12), y: length * Math.sin(Math.PI / 12) },
+		])
 	})
 
 	it('extends a line by shift-click dragging', () => {
@@ -276,7 +288,7 @@ describe('minimum bend distance for shift-clicked handles is measured in screen 
 })
 
 describe('tool lock bug', () => {
-	it('works as expected when tool lock is on but shift is off', () => {
+	it('creates two separate lines with tool lock on and Shift up', () => {
 		expect(editor.getCurrentPageShapes().length).toBe(0)
 		editor
 			.updateInstanceState({ isToolLocked: true })

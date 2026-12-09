@@ -4,7 +4,7 @@ import {
 	ZErrorCode,
 } from '@tldraw/dotcom-shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createFakeKysely } from '../../test/fakeKysely'
+import { createFakeKysely, insertedRows } from '../../test/fakeKysely'
 import { createFakeR2 } from '../../test/fakeR2'
 import { Environment } from '../../types'
 
@@ -127,23 +127,18 @@ describe('copyLibrary', () => {
 		expect(insertOf(fake, 'library')!.parameters).toEqual(
 			expect.arrayContaining([NEW_ID, 'Shapes', V, ME])
 		)
-		const params = insertOf(fake, 'library_item')!.parameters
-		expect(params).toEqual(
-			expect.arrayContaining([
-				newItemId(0),
-				newItemId(1),
-				newItemId(2),
-				NEW_ID,
-				contentKey('item_a'),
-				contentKey('item_b'),
-				contentKey('item_c'),
-				JSON.stringify(url('thumb_a-png')),
-				JSON.stringify(pair),
-			])
-		)
-		for (const source of ['item_a', 'item_b', 'item_c']) expect(params).not.toContain(source)
-		expect(params).toEqual(
-			expect.arrayContaining([{ category: 'Category item_a' }, { category: 'Category item_b' }])
+		const copies = insertedRows(insertOf(fake, 'library_item')!)
+		expect(copies).toMatchObject(
+			items.map((item, i) => ({
+				id: newItemId(i),
+				libraryId: NEW_ID,
+				createdBy: ME,
+				contentKey: item.contentKey,
+				name: item.name,
+				index: item.index,
+				meta: item.meta,
+				thumbnail: item.thumbnail === null ? null : JSON.stringify(item.thumbnail),
+			}))
 		)
 	})
 
@@ -173,7 +168,10 @@ describe('copyLibrary', () => {
 	it("keeps each item's index, as the copy is a library of its own", async () => {
 		const fake = mockPool(copying([item('item_a', null), item('item_b', null)]))
 		await copyLibrary(request(V, { itemIds: itemIdsFor(['item_a', 'item_b']) }), makeEnv())
-		expect(insertOf(fake, 'library_item')!.parameters).toEqual(expect.arrayContaining(['aa', 'ab']))
+		expect(insertedRows(insertOf(fake, 'library_item')!)).toMatchObject([
+			{ id: newItemId(0), index: 'aa' },
+			{ id: newItemId(1), index: 'ab' },
+		])
 		const select = fake.queries.find((q) => q.sql.startsWith('select * from "library_item"'))!
 		expect(select.sql).toContain('order by "index", "id"')
 	})
@@ -181,12 +179,11 @@ describe('copyLibrary', () => {
 	it('gives the copies increasing createdAt values, in the library order', async () => {
 		const fake = mockPool(copying([item('item_a', null), item('item_b', null)]))
 		await copyLibrary(request(V, { itemIds: itemIdsFor(['item_a', 'item_b']) }), makeEnv())
-		const params = insertOf(fake, 'library_item')!.parameters
-		// createdAt, then updatedAt, for each row
-		const [firstCreatedAt, , secondCreatedAt] = params.filter(
-			(p): p is number => typeof p === 'number'
-		)
-		expect(secondCreatedAt).toBe(firstCreatedAt + 1)
+		const copies = insertedRows(insertOf(fake, 'library_item')!)
+		expect(copies).toMatchObject([
+			{ id: newItemId(0), createdAt: expect.any(Number) },
+			{ id: newItemId(1), createdAt: Number(copies[0].createdAt) + 1 },
+		])
 	})
 
 	it("names the source items' objects for each copy, in one transaction", async () => {

@@ -1,4 +1,5 @@
 import {
+	DefaultColorStyle,
 	IndexKey,
 	ShapeUtil,
 	TLArrowShape,
@@ -35,7 +36,9 @@ beforeEach(() => {
 describe('TLSelectTool.Idle', () => {
 	it('Updates hovered ID on pointer move', () => {
 		editor.pointerMove(100, 100)
-		expect(editor.getHoveredShapeId()).not.toBeNull()
+		expect(editor.getHoveredShapeId()).toBe(ids.box1)
+		editor.pointerMove(400, 400)
+		expect(editor.getHoveredShapeId()).toBeNull()
 	})
 
 	it('Transitions to pointing_shape on shape pointer down', () => {
@@ -350,7 +353,7 @@ describe('TLSelectTool.PointingShape when the shape is deleted mid-click', () =>
 		editor.expectToBeIn('select.idle')
 	})
 
-	it('still moves the label on ctrl-drag over a live arrow label', () => {
+	it('moves the label along a live arrow on drag', () => {
 		editor.createShapes([
 			{
 				id: ids.arrow1,
@@ -360,10 +363,14 @@ describe('TLSelectTool.PointingShape when the shape is deleted mid-click', () =>
 				props: { richText: toRichText('label'), start: { x: 0, y: 0 }, end: { x: 200, y: 0 } },
 			},
 		])
-		const shape = editor.getShape(ids.arrow1)!
-		editor.pointerDown(200, 100, { target: 'shape', shape, accelKey: true })
-		editor.pointerMove(220, 120, { accelKey: true })
+		const shape = editor.getShape<TLArrowShape>(ids.arrow1)!
+		editor.pointerDown(200, 100, { target: 'shape', shape })
+		editor.pointerMove(220, 120)
 		editor.expectToBeIn('select.pointing_arrow_label')
+		editor.pointerMove(260, 100).pointerUp().expectToBeIn('select.idle')
+		expect(editor.getShape<TLArrowShape>(ids.arrow1)!.props.labelPosition).toBeGreaterThan(
+			shape.props.labelPosition
+		)
 	})
 
 	it('still brushes on ctrl-drag when the pointed shape is deleted', () => {
@@ -1083,7 +1090,7 @@ describe('When double clicking the selection edge', () => {
 		expect(editor.getEditingShapeId()).toBe(id)
 	})
 
-	it('Selects a geo shape when double clicking on its edge', () => {
+	it('starts editing the selected geo on double click at its left edge', () => {
 		const id = createShapeId()
 		editor
 			.selectAll()
@@ -1270,35 +1277,25 @@ describe('When editing shapes', () => {
 		expect(editor.getOnlySelectedShapeId()).toBe(ids.text1)
 	})
 
-	// The behavior described here will only work end to end, not with the library,
-	// because useEditablePlainText implements the behavior in React
-	it.skip('Pointing a shape of a different type selects it and leaves editing', () => {
-		expect(editor.getEditingShapeId()).toBe(null)
-		expect(editor.getSelectedShapeIds().length).toBe(0)
-
-		// start editing the geo shape
-		editor.doubleClick(50, 50, { target: 'shape', shape: editor.getShape(ids.geo1) })
-		expect(editor.getEditingShapeId()).toBe(ids.geo1)
-		expect(editor.getOnlySelectedShapeId()).toBe(ids.geo1)
-		// point the other geo shape
-		editor.pointerDown(50, 50, { target: 'shape', shape: editor.getShape(ids.geo2) })
-		// that other shape should now be editing and selected!
-		expect(editor.getEditingShapeId()).toBe(ids.geo2)
-		expect(editor.getOnlySelectedShapeId()).toBe(ids.geo2)
-	})
-
-	// This works but only end to end — the logic had to move to React
-	it.skip('Works with text, too', () => {
-		expect(editor.getEditingShapeId()).toBe(null)
-		expect(editor.getSelectedShapeIds().length).toBe(0)
-
-		// start editing the geo shape
-		editor.doubleClick(50, 50, { target: 'shape', shape: editor.getShape(ids.text1) })
-		editor.pointerDown(50, 50, { target: 'shape', shape: editor.getShape(ids.text2) })
-		// that other shape should now be editing and selected!
-		expect(editor.getEditingShapeId()).toBe(ids.text2)
-		expect(editor.getOnlySelectedShapeId()).toBe(ids.text2)
-	})
+	it.each(['geo', 'text'] as const)(
+		'transfers editing between two %s labels on pointer up',
+		(type) => {
+			const first = ids[`${type}1`]
+			const second = ids[`${type}2`]
+			editor.updateShape({ id: second, type, x: 300 })
+			const start = editor.getShapePageBounds(first)!.center
+			const end = editor.getShapePageBounds(second)!.center
+			editor.doubleClick(start.x, start.y, first)
+			expect(editor.getEditingShapeId()).toBe(first)
+			expect(editor.getOnlySelectedShapeId()).toBe(first)
+			editor.pointerDown(end.x, end.y, second)
+			expect(editor.getOnlySelectedShapeId()).toBe(second)
+			expect(editor.getEditingShapeId()).toBe(first)
+			editor.pointerUp(end.x, end.y, second)
+			expect(editor.getOnlySelectedShapeId()).toBe(second)
+			expect(editor.getEditingShapeId()).toBe(second)
+		}
+	)
 
 	it('Double clicking the canvas creates a new text shape', () => {
 		expect(editor.getEditingShapeId()).toBe(null)
@@ -1346,7 +1343,11 @@ describe('When editing shapes', () => {
 		expect(editor.getShape(shapeId)).toBe(undefined)
 	})
 
-	it.todo('restores selection after changing styles')
+	it('preserves the selected text shape when changing its color', () => {
+		editor.select(ids.text1).setStyleForSelectedShapes(DefaultColorStyle, 'red')
+		expect(editor.getShape(ids.text1)?.props).toMatchObject({ color: 'red' })
+		expect(editor.getSelectedShapeIds()).toEqual([ids.text1])
+	})
 })
 
 describe('When in readonly mode', () => {
@@ -1566,19 +1567,21 @@ describe('when passing a string to onInteractionEnd', () => {
 
 		editor.setCurrentTool('select.cropping', {
 			handle: 'bottom_right',
-			onInteractionEnd: 'select.idle',
+			onInteractionEnd: 'hand',
 		})
+		editor.expectToBeIn('select.cropping')
 		editor.pointerUp(50, 50)
 
-		editor.expectToBeIn('select.idle')
+		editor.expectToBeIn('hand.idle')
 	})
 
 	it('transitions to the tool for pointing crop handle', () => {
 		editor.setCurrentTool('select.crop.pointing_crop_handle', {
-			onInteractionEnd: 'select.idle',
+			onInteractionEnd: 'hand',
 		})
+		editor.expectToBeIn('select.crop.pointing_crop_handle')
 		editor.pointerUp(50, 50)
-		editor.expectToBeIn('select.idle')
+		editor.expectToBeIn('hand.idle')
 	})
 
 	it('transitions to the tool for pointing arrow label', () => {
@@ -1600,30 +1603,33 @@ describe('when passing a string to onInteractionEnd', () => {
 
 		editor.setCurrentTool('select.pointing_arrow_label', {
 			shape: arrow,
-			onInteractionEnd: 'select.idle',
+			onInteractionEnd: 'hand',
 		})
+		editor.expectToBeIn('select.pointing_arrow_label')
 		editor.pointerUp(50, 50)
-		editor.expectToBeIn('select.idle')
+		editor.expectToBeIn('hand.idle')
 	})
 
 	it('transitions to the tool for pointing a resize handle', () => {
 		editor.setCurrentTool('select.pointing_resize_handle', {
 			target: 'selection',
 			handle: 'bottom_right',
-			onInteractionEnd: 'select.idle',
+			onInteractionEnd: 'hand',
 		})
+		editor.expectToBeIn('select.pointing_resize_handle')
 		editor.pointerUp(50, 50)
-		editor.expectToBeIn('select.idle')
+		editor.expectToBeIn('hand.idle')
 	})
 
 	it('transitions to the tool for pointing a rotate handle', () => {
 		editor.setCurrentTool('select.pointing_rotate_handle', {
 			target: 'selection',
 			handle: 'bottom_right_rotate',
-			onInteractionEnd: 'select.idle',
+			onInteractionEnd: 'hand',
 		})
+		editor.expectToBeIn('select.pointing_rotate_handle')
 		editor.pointerUp(50, 50)
-		editor.expectToBeIn('select.idle')
+		editor.expectToBeIn('hand.idle')
 	})
 
 	it('transitions to the tool for resizing', () => {
@@ -1639,13 +1645,15 @@ describe('when passing a string to onInteractionEnd', () => {
 
 		editor.select(id)
 
+		editor.updateInstanceState({ isToolLocked: true })
 		editor.setCurrentTool('select.resizing', {
 			target: 'selection',
 			handle: 'bottom_right',
-			onInteractionEnd: 'select.idle',
+			onInteractionEnd: 'hand',
 		})
+		editor.expectToBeIn('select.resizing')
 		editor.pointerUp(50, 50)
-		editor.expectToBeIn('select.idle')
+		editor.expectToBeIn('hand.idle')
 	})
 
 	it('transitions to the tool for translating', () => {
@@ -1660,10 +1668,12 @@ describe('when passing a string to onInteractionEnd', () => {
 		])
 		editor.select(id)
 
+		editor.updateInstanceState({ isToolLocked: true })
 		editor.setCurrentTool('select.translating', {
-			onInteractionEnd: 'select.idle',
+			onInteractionEnd: 'hand',
 		})
+		editor.expectToBeIn('select.translating')
 		editor.pointerUp(50, 50)
-		editor.expectToBeIn('select.idle')
+		editor.expectToBeIn('hand.idle')
 	})
 })
