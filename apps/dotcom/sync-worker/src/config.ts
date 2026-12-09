@@ -139,8 +139,9 @@ export const THUMBNAIL_RENDER_TOKEN_TTL_MS = 60_000
  *   MCP_BOARD_INFO_PER_USER_RATE_LIMIT ->  MCP_SERVER_BOARD_INFO_RATE_LIMITER (limit = 60)
  *
  * A binding counts each Cloudflare location separately, so an account calling from several gets
- * the budget in each. Comments is the one budget that is also counted in Postgres, where it holds
- * across locations, and there this constant is the deployed limit too: see countCommentsRead.
+ * the budget in each. Comments is the one budget that is also counted in the board's durable object,
+ * where it holds across locations, and there this constant is the deployed limit too: see
+ * McpCallCounter.
  *
  * The window matches the period configured on the Cloudflare bindings, which only support 60s (or
  * 10s) periods — this is the one number here that is Cloudflare's rather than ours.

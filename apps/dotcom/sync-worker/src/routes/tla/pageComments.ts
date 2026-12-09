@@ -1,5 +1,4 @@
 import { McpAgentClient } from '@tldraw/dotcom-shared'
-import { sql } from 'kysely'
 import { jsonArrayFrom } from 'kysely/helpers/postgres'
 import { selectMentionableUsers } from '../../mcpCommentWrite'
 import { createPostgresConnectionPool } from '../../postgres'
@@ -144,38 +143,6 @@ export async function readPageCommentRows(
 					meta: row.meta,
 				})),
 		}
-	} finally {
-		await db.destroy()
-	}
-}
-
-/**
- * Counts one `read_page_comments` call against the account and returns how many its current window
- * now holds, this one included.
- *
- * The count is one Postgres row, so it is the same wherever the call landed. The Cloudflare rate
- * limit binding counts each location separately: an account polling from ten of them stayed under
- * the binding's limit in every one while reading comments at ten locations' worth.
- *
- * Windows are timed by the database's clock, so isolates need not agree on the time.
- */
-export async function countCommentsRead(
-	env: Environment,
-	userId: string,
-	windowMs: number
-): Promise<number> {
-	const db = createPostgresConnectionPool(env, 'sync-worker/countCommentsRead')
-	try {
-		const lapsed = sql`mcp_call_count."windowStart" + make_interval(secs => ${windowMs / 1000}) <= now()`
-		const { rows } = await sql<{ count: number }>`
-			INSERT INTO mcp_call_count ("userId", budget, "windowStart", count)
-			VALUES (${userId}, 'comments', now(), 1)
-			ON CONFLICT ("userId", budget) DO UPDATE SET
-				count = CASE WHEN ${lapsed} THEN 1 ELSE mcp_call_count.count + 1 END,
-				"windowStart" = CASE WHEN ${lapsed} THEN now() ELSE mcp_call_count."windowStart" END
-			RETURNING count
-		`.execute(db)
-		return rows[0].count
 	} finally {
 		await db.destroy()
 	}

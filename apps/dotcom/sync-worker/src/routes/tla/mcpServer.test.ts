@@ -44,12 +44,7 @@ import {
 	resetRateLimitFallbackForTests,
 	mcpServer,
 } from './mcpServer'
-import {
-	countCommentsRead,
-	readMentionableUsers,
-	readPageCommentRows,
-	writeCommentForUser,
-} from './pageComments'
+import { readMentionableUsers, readPageCommentRows, writeCommentForUser } from './pageComments'
 import { renameBoardForUser } from './renameBoard'
 import {
 	blobValuesOf,
@@ -118,7 +113,6 @@ vi.mock('./renameBoard', () => ({ renameBoardForUser: vi.fn() }))
 // Postgres and the file's Durable Object are covered in pageComments.test.ts and
 // mcpCommentWrite.test.ts; these tests are about the dispatch around them.
 vi.mock('./pageComments', () => ({
-	countCommentsRead: vi.fn(async () => 1),
 	readPageCommentRows: vi.fn(),
 	writeCommentForUser: vi.fn(),
 	readMentionableUsers: vi.fn(async () => []),
@@ -1171,50 +1165,33 @@ describe('read_page_comments', () => {
 		)
 	})
 
-	// The binding counts each Cloudflare location on its own, so the Postgres count is the only
-	// one that sees an account spread across them.
-	it('refuses a caller whose count across locations is over the limit', async () => {
+	// The binding counts each Cloudflare location on its own, so the board's count is the only one
+	// that sees an account spread across them.
+	it('has the board count the call, and refuses a caller the board says is over the limit', async () => {
 		grantSharedFile()
-		vi.mocked(countCommentsRead).mockResolvedValueOnce(MCP_COMMENTS_PER_USER_RATE_LIMIT + 1)
-		const env = makeEnv({ ROOMS: makeFakeRoomsBucket() })
+		const readMcpBoardOutline = vi.fn(async () => ({ ok: false, reason: 'rate_limited' }))
+		const env = makeEnv({
+			TLDR_DOC: makeFakeFileDurableObjectNamespace(openTab(), { readMcpBoardOutline }),
+		})
 
 		const result = await callTool('read_page_comments', { boardId: 'f1' }, env, 'user_spread')
 
 		expect(result.isError).toBe(true)
 		expect(result.content[0].text).toContain('Reading board comments rate limited.')
-		expect(countCommentsRead).toHaveBeenCalledWith(env, 'user_spread', MCP_RATE_LIMIT_WINDOW_MS)
+		expect(readMcpBoardOutline).toHaveBeenCalledWith({
+			fileId: 'f1',
+			userId: 'user_spread',
+			page: { kind: 'ordinal', ordinal: 0 },
+			budget: {
+				name: 'comments',
+				limit: MCP_COMMENTS_PER_USER_RATE_LIMIT,
+				windowMs: MCP_RATE_LIMIT_WINDOW_MS,
+			},
+		})
 		expect(readPageCommentRows).not.toHaveBeenCalled()
 		expect(blobValuesOf(env, 'mcp_server_tool_call', 'reason')).toEqual(['rate_limited_comments'])
-	})
-
-	it('lets a caller through at exactly the limit', async () => {
-		grantSharedFile()
-		vi.mocked(countCommentsRead).mockResolvedValueOnce(MCP_COMMENTS_PER_USER_RATE_LIMIT)
-		vi.mocked(readPageCommentRows).mockResolvedValue({ threads: [], comments: [], hasMore: false })
-
-		const result = await callTool(
-			'read_page_comments',
-			{ boardId: 'f1' },
-			makeEnv({ ROOMS: makeFakeRoomsBucket() })
-		)
-
-		expect(result.isError).toBeUndefined()
-	})
-
-	it('refuses the call when the count cannot be taken, without calling it a rate limit', async () => {
-		grantSharedFile()
-		vi.mocked(countCommentsRead).mockRejectedValueOnce(new Error('connection refused'))
-		const env = makeEnv({ ROOMS: makeFakeRoomsBucket() })
-
-		const result = await callTool('read_page_comments', { boardId: 'f1' }, env)
-
-		expect(result.isError).toBe(true)
-		expect(result.content[0].text).toBe(
-			'Could not read comments: a rate limit could not be checked.'
-		)
-		expect(readPageCommentRows).not.toHaveBeenCalled()
-		expect(blobValuesOf(env, 'mcp_server_tool_call', 'reason')).toEqual([
-			'rate_limiter_unavailable',
+		expect(blobValuesOf(env, 'mcp_shared_board_screenshot', 'failure')).toEqual([
+			'rate_limited_comments',
 		])
 	})
 })

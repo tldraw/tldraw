@@ -12,7 +12,7 @@ vi.mock('../../utils/durableObjects', () => ({
 
 const { createPostgresConnectionPool } = await import('../../postgres')
 const { getRoomDurableObject } = await import('../../utils/durableObjects')
-const { countCommentsRead, readMentionableUsers, readPageCommentRows, writeCommentForUser } =
+const { readMentionableUsers, readPageCommentRows, writeCommentForUser } =
 	await import('./pageComments')
 
 const env = {} as Environment
@@ -198,30 +198,6 @@ describe('readPageCommentRows', () => {
 		expect(read.comments).toHaveLength(COMMENT_THREADS_PAGE_SIZE)
 		expect(read.threads.at(-1)?.createdAt).toBe(100 - COMMENT_THREADS_PAGE_SIZE + 1)
 		expect(fake.queries[0].parameters).toEqual(expect.arrayContaining([101, 'comment-thread:zz']))
-	})
-})
-
-describe('countCommentsRead', () => {
-	it('counts the call in one statement and returns the window’s count', async () => {
-		const fake = createFakeKysely([[{ count: 7 }]])
-		vi.mocked(createPostgresConnectionPool).mockReturnValue(fake.db)
-
-		expect(await countCommentsRead(env, USER_ID, 60_000)).toBe(7)
-
-		expect(fake.queries).toHaveLength(1)
-		expect(fake.queries[0].sql).toContain('INSERT INTO mcp_call_count')
-		expect(fake.queries[0].sql).toContain('ON CONFLICT ("userId", budget) DO UPDATE')
-		// The account, then the window in seconds once for each of the two columns it resets.
-		expect(fake.queries[0].parameters).toEqual([USER_ID, 60, 60])
-		expect(fake.destroy).toHaveBeenCalled()
-	})
-
-	it('closes its connection when the count fails', async () => {
-		const fake = createFakeKysely([new Error('connection refused')])
-		vi.mocked(createPostgresConnectionPool).mockReturnValue(fake.db)
-
-		await expect(countCommentsRead(env, USER_ID, 60_000)).rejects.toThrow('connection refused')
-		expect(fake.destroy).toHaveBeenCalled()
 	})
 })
 

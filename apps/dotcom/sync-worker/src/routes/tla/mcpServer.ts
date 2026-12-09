@@ -10,6 +10,7 @@ import {
 	MCP_TAB_PER_USER_RATE_LIMIT,
 	MCP_SEARCH_PER_USER_RATE_LIMIT,
 } from '../../config'
+import { McpCallBudget } from '../../mcpCallCounter'
 import { PageEdit } from '../../mcpPages'
 import { Environment, envFlagWord } from '../../types'
 import { writeDataPoint } from '../../utils/analytics'
@@ -112,12 +113,7 @@ import {
 	readPageInOpenTab,
 	readUserStateInOpenTab,
 } from './mcpTabRender'
-import {
-	countCommentsRead,
-	readMentionableUsers,
-	readPageCommentRows,
-	writeCommentForUser,
-} from './pageComments'
+import { readMentionableUsers, readPageCommentRows, writeCommentForUser } from './pageComments'
 import { renameBoardForUser } from './renameBoard'
 import { searchAccessibleBoards } from './searchBoards'
 import {
@@ -1016,7 +1012,11 @@ async function callReadPageCommentsTool(
 
 		// The room names the page and the shapes threads are pinned to; the threads themselves
 		// live in Postgres, under the file's id, which for a file is its board id.
-		const loaded = await loadBoardForTool(env, input.boardId, userId, input.page)
+		const loaded = await loadBoardForTool(env, input.boardId, userId, input.page, {
+			name: 'comments',
+			limit: MCP_COMMENTS_PER_USER_RATE_LIMIT,
+			windowMs: MCP_RATE_LIMIT_WINDOW_MS,
+		})
 		if (!loaded.ok) return loaded.result
 		// A published board has no comments, and its slug names no file to read them under.
 		if (!loaded.isFile) {
@@ -1381,7 +1381,8 @@ async function loadBoardForTool(
 	env: Environment,
 	boardId: string,
 	userId: string,
-	page: PageSelector | null
+	page: PageSelector | null,
+	budget?: McpCallBudget
 ): Promise<LoadedBoard> {
 	const readAccess = await hasReadAccessToFile(env, userId, boardId)
 	if (readAccess.ok) {
@@ -1389,9 +1390,16 @@ async function loadBoardForTool(
 			fileId: boardId,
 			userId,
 			page,
+			...(budget && { budget }),
 		})
 		if (read.ok) {
 			return { ok: true, fileName: readAccess.file.name, outline: read.outline, isFile: true }
+		}
+		if (read.reason === 'rate_limited') {
+			return {
+				ok: false,
+				result: await refuseCommentsRead(userId, mcpTelemetryWriter(env)),
+			}
 		}
 		// An empty file is still the caller's board, so it does not fall through to the published
 		// lookup and get misreported as not found.
@@ -1610,14 +1618,23 @@ async function checkCommentsRateLimit(
 	userId: string,
 	telemetry: McpTelemetryWriter
 ): Promise<ToolCallResult | undefined> {
-	// The binding goes first: it answers from the caller's own location without a round trip, and
-	// turns a burst away before it can reach Postgres. It counts each location separately, though, so
-	// the count that holds across locations is the Postgres one behind it.
-	const limited =
-		(await isRateLimited(env.MCP_SERVER_COMMENTS_RATE_LIMITER, commentsRateLimitKey(userId), {
+	// The binding goes first: it answers from the caller's own location without a round trip. It
+	// counts each location separately, though, and only approximately, so the count that holds is the
+	// one the board's durable object keeps: see the budget passed to loadBoardForTool.
+	if (
+		!(await isRateLimited(env.MCP_SERVER_COMMENTS_RATE_LIMITER, commentsRateLimitKey(userId), {
 			fallbackLimit: MCP_COMMENTS_PER_USER_RATE_LIMIT,
-		})) || (await isOverCommentsLimitEverywhere(env, userId))
-	if (!limited) return undefined
+		}))
+	) {
+		return undefined
+	}
+	return refuseCommentsRead(userId, telemetry)
+}
+
+async function refuseCommentsRead(
+	userId: string,
+	telemetry: McpTelemetryWriter
+): Promise<ToolCallResult> {
 	telemetry({
 		rateLimitAllowed: false,
 		failureReason: 'rate_limited_comments',
@@ -1627,18 +1644,6 @@ async function checkCommentsRateLimit(
 		'Reading board comments rate limited. In order to increase your limits, email hello@tldraw.com with your use case.',
 		'rate_limited_comments'
 	)
-}
-
-async function isOverCommentsLimitEverywhere(env: Environment, userId: string) {
-	let count: number
-	try {
-		count = await countCommentsRead(env, userId, MCP_RATE_LIMIT_WINDOW_MS)
-	} catch (error) {
-		// Refused, as a binding outage is. The tool reads its comments from the same database, so
-		// letting the call through would only fail it one query later.
-		throw new RateLimiterUnavailableError(error)
-	}
-	return count > MCP_COMMENTS_PER_USER_RATE_LIMIT
 }
 
 /**
