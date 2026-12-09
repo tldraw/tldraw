@@ -349,6 +349,22 @@ input,
 	z-index: var(--tl-layer-canvas-shapes);
 }
 
+/* Chromium can update an animated transform without rebuilding the layer tree.
+   The additive identity preserves the camera transform set by DefaultCanvas. */
+@supports (animation-composition: add) {
+	@keyframes tl-camera-transform {
+		from,
+		to {
+			transform: translateX(0px);
+		}
+	}
+
+	.tl-shapes[data-camera-moving] {
+		animation: tl-camera-transform 1s paused both;
+		animation-composition: add;
+	}
+}
+
 .tl-svg-context {
 	position: absolute;
 	top: 0px;
