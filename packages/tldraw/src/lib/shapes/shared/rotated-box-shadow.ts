@@ -1,4 +1,8 @@
-import { Vec } from '@tldraw/editor'
+import { Editor, TLShapeId, Vec, useValue } from '@tldraw/editor'
+
+export function usePageRotation(editor: Editor, id: TLShapeId) {
+	return useValue('page rotation', () => editor.getShapePageTransform(id).rotation(), [editor, id])
+}
 
 const ROTATING_BOX_SHADOWS = [
 	{
