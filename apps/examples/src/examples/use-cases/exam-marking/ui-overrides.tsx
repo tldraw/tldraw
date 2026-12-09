@@ -4,7 +4,7 @@ import {
 	DefaultToolbar,
 	DefaultToolbarContent,
 	TLComponents,
-	TldrawUiMenuItem,
+	TldrawUiMenuToolItem,
 	TLUiOverrides,
 	useIsToolSelected,
 	useTools,
@@ -33,16 +33,15 @@ export const components: TLComponents = {
 		const isMarkingToolSelected = useIsToolSelected(tools['mark'])
 		return (
 			<DefaultToolbar {...props}>
-				<TldrawUiMenuItem {...tools['mark']} isSelected={isMarkingToolSelected} />
+				<TldrawUiMenuToolItem toolId="mark" isSelected={isMarkingToolSelected} />
 				<DefaultToolbarContent />
 			</DefaultToolbar>
 		)
 	},
 	KeyboardShortcutsDialog: (props) => {
-		const tools = useTools()
 		return (
 			<DefaultKeyboardShortcutsDialog {...props}>
-				<TldrawUiMenuItem {...tools['mark']} />
+				<TldrawUiMenuToolItem toolId="mark" />
 				<DefaultKeyboardShortcutsDialogContent />
 			</DefaultKeyboardShortcutsDialog>
 		)

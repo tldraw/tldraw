@@ -5,7 +5,7 @@ import {
 	TLComponents,
 	Tldraw,
 	TldrawUiButton,
-	TldrawUiMenuItem,
+	TldrawUiMenuToolItem,
 	TLGeoShapeProps,
 	TLTextShapeProps,
 	TLUiOverrides,
@@ -69,7 +69,7 @@ function CustomToolbar() {
 
 	return (
 		<DefaultToolbar>
-			<TldrawUiMenuItem {...tools['circle-clip']} isSelected={isCircleClipSelected} />
+			<TldrawUiMenuToolItem toolId="circle-clip" isSelected={isCircleClipSelected} />
 			<DefaultToolbarContent />
 		</DefaultToolbar>
 	)

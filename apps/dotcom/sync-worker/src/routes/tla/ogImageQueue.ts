@@ -28,7 +28,7 @@ import {
 import {
 	classifyScreenshotFailure,
 	RenderWorkerError,
-	reportThumbnailError,
+	reportSwallowedError,
 } from './thumbnailShared'
 
 // Queue-backed async board thumbnail generation. Renders are asked for by the things that change a
@@ -422,7 +422,7 @@ export async function handleOgImageRenderMessage(
 		// (see `lastAttempt`), so reporting here too would file the job twice.
 		const reportedByWorker = error instanceof RenderWorkerError && error.reportedByWorker
 		if (message.attempts >= OG_MAX_RENDER_ATTEMPTS && !reportedByWorker) {
-			reportThumbnailError(error, {
+			reportSwallowedError(error, {
 				ctx,
 				env,
 				surface: 'og_queue',
@@ -488,7 +488,7 @@ async function enqueueFollowUpIfBoardMoved(
 		if (String(current) === String(rendered.version)) return
 		await enqueueOgImageRender(env, rendered, { reason, followUp: true })
 	} catch (error) {
-		reportThumbnailError(error, {
+		reportSwallowedError(error, {
 			ctx,
 			env,
 			surface: 'og_queue',

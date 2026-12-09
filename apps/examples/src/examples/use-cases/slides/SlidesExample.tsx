@@ -6,7 +6,7 @@ import {
 	TLComponents,
 	TLUiOverrides,
 	Tldraw,
-	TldrawUiMenuItem,
+	TldrawUiMenuToolItem,
 	computed,
 	useIsToolSelected,
 	useTools,
@@ -27,16 +27,15 @@ const components: TLComponents = {
 		const isSlideSelected = useIsToolSelected(tools['slide'])
 		return (
 			<DefaultToolbar {...props}>
-				<TldrawUiMenuItem {...tools['slide']} isSelected={isSlideSelected} />
+				<TldrawUiMenuToolItem toolId="slide" isSelected={isSlideSelected} />
 				<DefaultToolbarContent />
 			</DefaultToolbar>
 		)
 	},
 	KeyboardShortcutsDialog: (props) => {
-		const tools = useTools()
 		return (
 			<DefaultKeyboardShortcutsDialog {...props}>
-				<TldrawUiMenuItem {...tools['slide']} />
+				<TldrawUiMenuToolItem toolId="slide" />
 				<DefaultKeyboardShortcutsDialogContent />
 			</DefaultKeyboardShortcutsDialog>
 		)

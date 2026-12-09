@@ -1,0 +1,103 @@
+apiVersion: rules.alerting.grafana.app/v0alpha1
+kind: AlertRule
+metadata:
+  annotations:
+    grafana.app/folder: dotcom
+    grafana.com/provenance: ''
+  labels:
+    grafana.app/folder: dotcom
+    grafana.com/group: codex-plugin-alerts
+    grafana.com/group-index: '1'
+  name: codex-plugin-client-too-old
+  namespace: stacks-890472
+spec:
+  annotations:
+    description: 'Counts board_failure rows with cause sync:CLIENT_TOO_OLD (the plugin
+      worker''s codex_app_production dataset) over the last 15 minutes and fires at 5 or
+      more. Each row is a board the tldraw plugin for ChatGPT and Codex could not open
+      because the file room rejected its sync schema as older than tldraw.com''s.
+
+
+      This is what a tldraw.com release does when it adds a migration with no down and
+      the plugin has not been redeployed since: every board in the plugin shows "tldraw
+      has been updated" until the plugin is redeployed. It happened on 2026-12-02, for
+      about a day, and on 2026-12-09, for about 100 minutes.
+
+
+      What to do: in tldraw/tldraw-internal, check that the "bump internal tldraw
+      packages" PR for the release has merged, then run the "Deploy codex-plugin
+      production" workflow on main. Failures that continue at a low rate after that
+      deploy come from views cached before it, and stop as hosts reload them.
+
+
+      Where to look: the "Board failures by cause" panel on the "tldraw codex app: RED"
+      dashboard (uid codex-app-red). The threshold is a first estimate: the row has only
+      been written since 2026-12-09.'
+    summary: 'tldraw plugin for ChatGPT and Codex: 5 or more boards refused as
+      CLIENT_TOO_OLD in the last 15 minutes. The production plugin probably needs a
+      redeploy after a tldraw.com release.'
+  execErrState: Error
+  expressions:
+    A:
+      datasourceUID: bdgu7tk03irr4e
+      model:
+        dateTimeType: DATETIME
+        editorMode: code
+        extrapolate: true
+        format: table
+        formatAs: table
+        intervalFactor: 1
+        # See dotcom-version-chain-verify-failures: rawQuery is the boolean, and the
+        # SQL lives only in `query`, or $from reaches the plugin uninterpolated.
+        # Weighted by _sample_interval because Analytics Engine samples rows.
+        query: |-
+          SELECT sum(_sample_interval) as failures
+          FROM codex_app_production
+          WHERE timestamp >= toDateTime($from) AND timestamp <= toDateTime($to)
+          AND blob1 = 'board_failure'
+          AND blob2 = 'sync:CLIENT_TOO_OLD'
+        rawQuery: true
+        refId: A
+        round: 0s
+        skip_comments: true
+        step: ''
+      relativeTimeRange:
+        from: 15m0s
+        to: 0s
+    C:
+      model:
+        conditions:
+          - evaluator:
+              params:
+                - 4
+              type: gt
+            operator:
+              type: and
+            query:
+              params:
+                - C
+            reducer:
+              params: []
+              type: last
+            type: query
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        intervalMs: 1000
+        maxDataPoints: 43200
+        refId: C
+        type: threshold
+      queryType: expression
+      source: true
+  for: 0s
+  labels:
+    service: codex-plugin
+    severity: warning
+  noDataState: Ok
+  notificationSettings:
+    receiver: Discord
+    type: SimplifiedRouting
+  title: Codex plugin boards refused as too old
+  trigger:
+    interval: 5m

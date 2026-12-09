@@ -17,6 +17,7 @@ import {
 	createComputedCache,
 	exhaustiveSwitchError,
 	getChangedKeys,
+	maxBy,
 	pointInPolygon,
 	toRichText,
 } from '@tldraw/editor'
@@ -154,8 +155,12 @@ function getLabelToArrowPadding(shape: TLArrowShape, theme: TLTheme) {
  * Return the range of possible label positions for an arrow. The full possible range is 0 to 1, but
  * as the label itself takes up space the usable range is smaller.
  */
-function getArrowLabelRange(editor: Editor, shape: TLArrowShape, info: TLArrowInfo) {
-	const bodyGeom = getArrowBodyGeometry(editor, shape)
+function getArrowLabelRange(
+	editor: Editor,
+	shape: TLArrowShape,
+	info: TLArrowInfo,
+	bodyGeom: Geometry2d
+) {
 	const dbgPoints: VecLike[] = []
 	const dbg: Geometry2d[] = [new Group2d({ children: [bodyGeom], debugColor: 'lime' })]
 
@@ -186,8 +191,8 @@ function getArrowLabelRange(editor: Editor, shape: TLArrowShape, info: TLArrowIn
 	const startIntersections = bodyGeom.intersectPolygon(startBox.corners)
 	const endIntersections = bodyGeom.intersectPolygon(endBox.corners)
 
-	const startConstrained = furthest(info.start.point, startIntersections)
-	const endConstrained = furthest(info.end.point, endIntersections)
+	const startConstrained = maxBy(startIntersections, (p) => Vec.Dist2(info.start.point, p))
+	const endConstrained = maxBy(endIntersections, (p) => Vec.Dist2(info.end.point, p))
 
 	let startRelative = startConstrained ? bodyGeom.uninterpolateAlongEdge(startConstrained) : 0.5
 	let endRelative = endConstrained ? bodyGeom.uninterpolateAlongEdge(endConstrained) : 0.5
@@ -224,91 +229,36 @@ function getArrowLabelRange(editor: Editor, shape: TLArrowShape, info: TLArrowIn
 		})
 	)
 
-	return { start: startRelative, end: endRelative, dbg }
+	return { start: startRelative, end: endRelative, labelSize, debugGeom: dbg }
 }
 
-interface ArrowheadInfo {
-	hasStartBinding: boolean
-	hasEndBinding: boolean
-	hasStartArrowhead: boolean
-	hasEndArrowhead: boolean
-}
-export function getArrowLabelPosition(editor: Editor, shape: TLArrowShape, isEditing: boolean) {
+export function getArrowLabelPosition(
+	editor: Editor,
+	shape: TLArrowShape,
+	isEditing: boolean,
+	bodyGeom = getArrowBodyGeometry(editor, shape)
+) {
 	if (!isEditing && isEmptyRichText(shape.props.richText)) {
-		// Short-circuit for empty labels.
-		const bodyGeom = getArrowBodyGeometry(editor, shape)
 		const labelCenter = bodyGeom.interpolateAlongEdge(0.5)
 		return { box: Box.FromCenter(labelCenter, new Vec(0, 0)), debugGeom: [] }
 	}
 
-	const debugGeom: Geometry2d[] = []
 	const info = getArrowInfo(editor, shape)!
-
-	const arrowheadInfo: ArrowheadInfo = {
-		hasStartBinding: !!info.bindings.start,
-		hasEndBinding: !!info.bindings.end,
-		hasStartArrowhead: info.start.arrowhead !== 'none',
-		hasEndArrowhead: info.end.arrowhead !== 'none',
-	}
-
-	const range = getArrowLabelRange(editor, shape, info)
-	if (range.dbg) debugGeom.push(...range.dbg)
-
-	const clampedPosition = getClampedPosition(shape, range, arrowheadInfo)
-	const bodyGeom = getArrowBodyGeometry(editor, shape)
-	const labelCenter = bodyGeom.interpolateAlongEdge(clampedPosition)
-	const labelSize = getArrowLabelSize(editor, shape)
-
-	return { box: Box.FromCenter(labelCenter, labelSize), debugGeom }
-}
-
-function getClampedPosition(
-	shape: TLArrowShape,
-	range: { start: number; end: number },
-	arrowheadInfo: ArrowheadInfo
-) {
-	const { hasEndArrowhead, hasEndBinding, hasStartBinding, hasStartArrowhead } = arrowheadInfo
-	const clampedPosition = clamp(
+	const range = getArrowLabelRange(editor, shape, info, bodyGeom)
+	const position = clamp(
 		shape.props.labelPosition,
-		hasStartArrowhead || hasStartBinding ? range.start : 0,
-		hasEndArrowhead || hasEndBinding ? range.end : 1
+		info.start.arrowhead !== 'none' || info.bindings.start ? range.start : 0,
+		info.end.arrowhead !== 'none' || info.bindings.end ? range.end : 1
 	)
 
-	return clampedPosition
-}
-
-function furthest(from: VecLike, candidates: VecLike[]): VecLike | null {
-	let furthest: VecLike | null = null
-	let furthestDist = -Infinity
-
-	for (const candidate of candidates) {
-		const dist = Vec.Dist2(from, candidate)
-		if (dist > furthestDist) {
-			furthest = candidate
-			furthestDist = dist
-		}
-	}
-
-	return furthest
+	const labelCenter = bodyGeom.interpolateAlongEdge(position)
+	return { box: Box.FromCenter(labelCenter, range.labelSize), debugGeom: range.debugGeom }
 }
 
 export function getArrowLabelDefaultPosition(editor: Editor, shape: TLArrowShape) {
 	const info = getArrowInfo(editor, shape)!
-	switch (info.type) {
-		case 'straight':
-		case 'arc':
-			return 0.5
-		case 'elbow': {
-			const midpointHandle = info.route.midpointHandle
-			const bodyGeom = getArrowBodyGeometry(editor, shape)
-			if (midpointHandle && bodyGeom) {
-				return bodyGeom.uninterpolateAlongEdge(midpointHandle.point)
-			}
-			return 0.5
-		}
-		default:
-			exhaustiveSwitchError(info, 'type')
-	}
+	if (info.type !== 'elbow' || !info.route.midpointHandle) return 0.5
+	return getArrowBodyGeometry(editor, shape).uninterpolateAlongEdge(info.route.midpointHandle.point)
 }
 
 /** @internal */

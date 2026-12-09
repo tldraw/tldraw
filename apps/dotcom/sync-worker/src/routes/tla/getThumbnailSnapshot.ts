@@ -14,7 +14,7 @@ import {
 import { getPublishedRoomSnapshot } from './getPublishedFile'
 import { getSharedFileRoomSnapshot } from './getSharedFile'
 import { sliceSnapshotForRender } from './sliceSnapshotForRender'
-import { reportThumbnailError } from './thumbnailShared'
+import { reportSwallowedError } from './thumbnailShared'
 
 // Serves snapshot data to the thumbnail render page. Only accepts short-lived render tokens
 // minted by this worker, so the render page cannot be pointed at arbitrary boards even though
@@ -59,7 +59,7 @@ export async function getThumbnailSnapshot(
 		// A load failure and a genuinely missing board both answer 404 here, which the render page
 		// turns into an error state and the capture surfaces as a generic render failure. Report the
 		// real cause so a broken snapshot read doesn't hide behind that.
-		reportThumbnailError(error, {
+		reportSwallowedError(error, {
 			ctx,
 			env,
 			request,

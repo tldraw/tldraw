@@ -818,6 +818,32 @@ type = "ratelimit"
 namespace_id = "1040"
 simple = { limit = 20, period = 60 }
 
+# MCP server per-account `get_board_info` guard. Bounds Postgres and snapshot reads — see
+# MCP_BOARD_INFO_PER_USER_RATE_LIMIT in config.ts before changing this.
+[[env.dev.unsafe.bindings]]
+name = "MCP_SERVER_BOARD_INFO_RATE_LIMITER"
+type = "ratelimit"
+namespace_id = "1041"
+simple = { limit = 60, period = 60 }
+
+[[env.preview.unsafe.bindings]]
+name = "MCP_SERVER_BOARD_INFO_RATE_LIMITER"
+type = "ratelimit"
+namespace_id = "1042"
+simple = { limit = 60, period = 60 }
+
+[[env.staging.unsafe.bindings]]
+name = "MCP_SERVER_BOARD_INFO_RATE_LIMITER"
+type = "ratelimit"
+namespace_id = "1043"
+simple = { limit = 60, period = 60 }
+
+[[env.production.unsafe.bindings]]
+name = "MCP_SERVER_BOARD_INFO_RATE_LIMITER"
+type = "ratelimit"
+namespace_id = "1044"
+simple = { limit = 60, period = 60 }
+
 #################### Queues ####################
 [[env.dev.queues.producers]]
 queue = "tldraw-multiplayer-queue-dev"
