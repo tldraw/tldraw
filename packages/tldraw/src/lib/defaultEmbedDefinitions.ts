@@ -236,7 +236,8 @@ export const DEFAULT_EMBED_DEFINITIONS = [
 			const parsed = safeParseUrl(url)
 			if (!parsed || (parsed.protocol !== 'https:' && parsed.protocol !== 'http:')) return
 			const match = parsed.pathname.match(/^\/projects\/(\d+)(?:\/(?:editor|fullscreen))?\/?$/)
-			if (match) return `https://scratch.mit.edu/projects/embed/${match[1]}`
+			if (!match) return
+			return `https://scratch.mit.edu/projects/embed/${match[1]}`
 		},
 		fromEmbedUrl: (url) => {
 			const parsed = safeParseUrl(url)
@@ -244,7 +245,8 @@ export const DEFAULT_EMBED_DEFINITIONS = [
 			const match =
 				parsed.pathname.match(/^\/projects\/embed\/(\d+)\/?$/) ??
 				parsed.pathname.match(/^\/projects\/(\d+)\/embed\/?$/)
-			if (match) return `https://scratch.mit.edu/projects/${match[1]}`
+			if (!match) return
+			return `https://scratch.mit.edu/projects/${match[1]}`
 		},
 	},
 	{
