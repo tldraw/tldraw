@@ -61,6 +61,20 @@ export interface SvgExportContext {
 	readonly pixelRatio: number | null
 }
 
+/**
+ * Props for {@link SvgExportContextProvider}.
+ *
+ * @public
+ */
+export interface SvgExportContextProviderProps {
+	/** The export's context, returned by {@link useSvgExportContext} inside the provider. */
+	context: SvgExportContext
+	/** The editor to provide to the components inside. */
+	editor: Editor
+	/** The components to render inside the export. */
+	children: ReactNode
+}
+
 const Context = createContext<SvgExportContext | null>(null)
 
 /**
@@ -74,11 +88,7 @@ export function SvgExportContextProvider({
 	context,
 	editor,
 	children,
-}: {
-	context: SvgExportContext
-	editor: Editor
-	children: ReactNode
-}) {
+}: SvgExportContextProviderProps) {
 	const Provider = editor.options.exportProvider
 
 	return (
