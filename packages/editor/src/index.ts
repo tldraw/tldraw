@@ -303,6 +303,7 @@ export {
 	useDelaySvgExport,
 	useSvgExportContext,
 	type SvgExportContext,
+	type SvgExportContextProviderProps,
 	type SvgExportDef,
 } from './lib/editor/types/SvgExportContext'
 export { getOwnerDocument, getOwnerWindow } from './lib/exports/domUtils'
