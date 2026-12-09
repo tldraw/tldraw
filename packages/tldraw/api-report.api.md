@@ -2322,6 +2322,8 @@ export class GeoShapeUtil extends BaseBoxShapeUtil<TLGeoShape> {
         y: number;
     } | undefined;
     // (undocumented)
+    onEditEnd(shape: TLGeoShape): void;
+    // (undocumented)
     onResize(shape: TLGeoShape, { handle, newPoint, scaleX, scaleY, initialShape }: TLResizeInfo<TLGeoShape>): {
         props: {
             flipX: boolean;

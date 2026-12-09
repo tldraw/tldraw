@@ -54,7 +54,7 @@ import { updateArrowTerminal } from '../../bindings/arrow/ArrowBindingUtil'
 import {
 	isEmptyRichText,
 	renderPlaintextFromRichText,
-	trimRichText,
+	trimShapeRichText,
 } from '../../utils/text/richText'
 import {
 	ARROW_LABEL_FONT_SIZES,
@@ -1020,10 +1020,7 @@ export class ArrowShapeUtil extends ShapeUtil<TLArrowShape> {
 	}
 
 	override onEditEnd(shape: TLArrowShape) {
-		const richText = trimRichText(shape.props.richText)
-		if (richText !== shape.props.richText) {
-			this.editor.updateShape<TLArrowShape>({ id: shape.id, type: shape.type, props: { richText } })
-		}
+		trimShapeRichText(this.editor, shape)
 	}
 
 	override toSvg(shape: TLArrowShape, ctx: SvgExportContext) {

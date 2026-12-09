@@ -26,6 +26,7 @@ import { useCallback } from 'react'
 import {
 	renderHtmlFromRichTextForMeasurement,
 	renderPlaintextFromRichText,
+	trimShapeRichText,
 } from '../../utils/text/richText'
 import {
 	FONT_SIZES,
@@ -273,12 +274,12 @@ export class TextShapeUtil extends ShapeUtil<TLTextShape> {
 	}
 
 	override onEditEnd(shape: TLTextShape) {
-		// todo: find a way to check if the rich text has any nodes that aren't empty spaces
-		const trimmedText = renderPlaintextFromRichText(this.editor, shape.props.richText).trimEnd()
-
-		if (trimmedText.length === 0) {
+		if (renderPlaintextFromRichText(this.editor, shape.props.richText).trim() === '') {
 			this.editor.deleteShapes([shape.id])
+			return
 		}
+
+		trimShapeRichText(this.editor, shape)
 	}
 
 	override onBeforeUpdate(prev: TLTextShape, next: TLTextShape) {

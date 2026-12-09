@@ -41,6 +41,7 @@ import {
 	isEmptyRichText,
 	renderHtmlFromRichTextForMeasurement,
 	renderPlaintextFromRichText,
+	trimShapeRichText,
 } from '../../utils/text/richText'
 import {
 	LABEL_FONT_SIZES,
@@ -615,6 +616,10 @@ export class GeoShapeUtil extends BaseBoxShapeUtil<TLGeoShape> {
 				...getFlipForResize(initialShape.props, { scaleX, scaleY }),
 			},
 		}
+	}
+
+	override onEditEnd(shape: TLGeoShape) {
+		trimShapeRichText(this.editor, shape)
 	}
 
 	override onBeforeCreate(shape: TLGeoShape) {

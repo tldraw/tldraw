@@ -1,4 +1,4 @@
-import { createShapeId, toRichText } from '@tldraw/editor'
+import { createShapeId, TLGeoShape, TLTextShape, toRichText } from '@tldraw/editor'
 import { TestEditor } from './TestEditor'
 
 let editor: TestEditor
@@ -11,6 +11,37 @@ afterEach(() => {
 })
 
 describe('When editing text', () => {
+	it.each(['geo', 'text'] as const)(
+		'trims only the outer whitespace of a %s shape on edit end',
+		(type) => {
+			const id = createShapeId()
+			const richText = toRichText('\n  Next  step  \n\n  Details  \n')
+			editor.createShape({ id, type })
+			editor.setEditingShape(id)
+			editor.updateShape({ id, type, props: { richText } })
+			expect(editor.getShape<TLGeoShape | TLTextShape>(id)!.props.richText).toEqual(richText)
+
+			editor.setEditingShape(null)
+			expect(editor.getShape<TLGeoShape | TLTextShape>(id)!.props.richText).toEqual(
+				toRichText('Next  step  \n\n  Details')
+			)
+		}
+	)
+
+	it('clears a whitespace-only geo label but deletes a whitespace-only text shape', () => {
+		const geo = createShapeId()
+		const text = createShapeId()
+		const richText = toRichText('  \n\t')
+		editor.createShapes([
+			{ id: geo, type: 'geo', props: { richText } },
+			{ id: text, type: 'text', props: { richText } },
+		])
+		editor.setEditingShape(geo).setEditingShape(text).setEditingShape(null)
+
+		expect(editor.getShape<TLGeoShape>(geo)!.props.richText).toEqual(toRichText(''))
+		expect(editor.getShape(text)).toBeUndefined()
+	})
+
 	it('preserves the top center when center aligned', () => {
 		const id = createShapeId()
 		editor.createShapes([

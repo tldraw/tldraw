@@ -165,6 +165,8 @@ Click and drag to create a shape at a custom size. The shape's corner follows yo
 
 Press Enter while a geo shape is selected to edit its label. The shape enters edit mode, where you can type or modify the rich text content. Press Escape to exit edit mode.
 
+When you finish editing, tldraw trims leading and trailing whitespace. If the label contains only whitespace, tldraw clears the label and keeps the shape.
+
 ### Tool lock
 
 When tool lock is enabled (via the toolbar or `editor.updateInstanceState({ isToolLocked: true })`), you can create multiple shapes without returning to the select tool after each one.

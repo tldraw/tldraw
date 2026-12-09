@@ -18,6 +18,7 @@ import { Selection, TextSelection } from '@tiptap/pm/state'
 import { StarterKit, type StarterKitOptions } from '@tiptap/starter-kit'
 import {
 	Editor,
+	ExtractShapeByProps,
 	getOwnProperty,
 	RichTextFontVisitorState,
 	T,
@@ -300,6 +301,16 @@ export function isEmptyRichText(richText: TLRichText) {
 		if (!node.content || node.content.length === 0) return true
 	}
 	return false
+}
+
+export function trimShapeRichText(
+	editor: Editor,
+	shape: ExtractShapeByProps<{ richText: TLRichText }>
+) {
+	const richText = trimRichText(shape.props.richText)
+	if (richText !== shape.props.richText) {
+		editor.updateShape({ id: shape.id, type: shape.type, props: { richText } })
+	}
 }
 
 export function trimRichText(richText: TLRichText): TLRichText {
