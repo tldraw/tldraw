@@ -23,9 +23,15 @@ const importsRegex =
 // Locate @font-face declarations:
 const fontFaceRegex = /@font-face\s*{([^}]+)}/gi
 
-// Parse url() calls within a CSS value:
-// https://developer.mozilla.org/en-US/docs/Web/CSS/url#syntax
-const urlsRegex = /url\s*\(\s*(?:"([^"]+)"|'([^']+)'|([^'")]+))\s*\)/gi
+// A CSS escape can include a space, either directly or as the terminator of a hex escape.
+// Keep the spelling of escapes intact so the embedder can replace the original token.
+// https://www.w3.org/TR/css-syntax-3/#consume-url-token
+const quotedUrl = /"((?:[^"\\]|\\.)+)"|'((?:[^'\\]|\\.)+)'/
+const unquotedUrl = /((?:[^'"()\\ \t\n\r\f]|\\(?:[a-f0-9]{1,6}[ \t\n\r\f]|[^\n\r\f]))+)/
+const urlsRegex = new RegExp(
+	String.raw`(?<![\w\u0080-\uffff-])url\([ \t\n\r\f]*(?:${quotedUrl.source}|${unquotedUrl.source})[ \t\n\r\f]*\)`,
+	'gi'
+)
 
 // Locate and parse the value of `font-family` within a @font-face declaration:
 // https://developer.mozilla.org/en-US/docs/Web/CSS/@font-face/font-family#formal_syntax
