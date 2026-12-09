@@ -3,7 +3,8 @@ import { useQuickReactor, useValue } from '@tldraw/state-react'
 import { TLShapeId } from '@tldraw/tlschema'
 import { objectMapValues } from '@tldraw/utils'
 import classNames from 'classnames'
-import { Fragment, JSX, useEffect, useRef, useState } from 'react'
+import { Fragment, JSX, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { tlenv } from '../../globals/environment'
 import { useEditorComponents } from '../../hooks/EditorComponentsContext'
 import { useCanvasEvents } from '../../hooks/useCanvasEvents'
 import { useCoarsePointer } from '../../hooks/useCoarsePointer'
@@ -22,6 +23,8 @@ import { LiveCollaborators } from '../LiveCollaborators'
 import { MenuClickCapture } from '../MenuClickCapture'
 import { Shape } from '../Shape'
 import { CanvasOverlays } from './CanvasOverlays'
+import { DefaultShapeWrapper } from './DefaultShapeWrapper'
+import { setupSafariIframeLayers } from './safariIframeLayers'
 
 /** @public */
 export interface TLCanvasComponentProps {
@@ -32,11 +35,17 @@ export interface TLCanvasComponentProps {
 export function DefaultCanvas({ className }: TLCanvasComponentProps) {
 	const editor = useEditor()
 
-	const { Background, SvgDefs } = useEditorComponents()
+	const { Background, SvgDefs, OnTheCanvas, ShapeWrapper } = useEditorComponents()
 
 	const rCanvas = useRef<HTMLDivElement>(null)
 	const rHtmlLayer = useRef<HTMLDivElement>(null)
 	const container = useContainer()
+
+	useLayoutEffect(() => {
+		// A custom sibling could paint between two shapes that would share a slot.
+		if (!tlenv.isSafari || OnTheCanvas || ShapeWrapper !== DefaultShapeWrapper) return
+		return setupSafariIframeLayers(rHtmlLayer.current!)
+	}, [OnTheCanvas, ShapeWrapper])
 
 	useScreenBounds(rCanvas)
 	useDocumentEvents()
