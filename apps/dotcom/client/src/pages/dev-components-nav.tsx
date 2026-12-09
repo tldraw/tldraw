@@ -8,7 +8,10 @@ export function DevComponentsNav(): ReactNode {
 		<nav
 			style={{
 				display: 'flex',
-				gap: 16,
+				flexWrap: 'wrap',
+				columnGap: 16,
+				rowGap: 6,
+				whiteSpace: 'nowrap',
 				marginBottom: 24,
 				fontFamily: 'var(--tla-font-ui)',
 				fontSize: 13,
