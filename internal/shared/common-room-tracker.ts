@@ -10,6 +10,7 @@ interface CommonRoomIdentity {
 
 interface CommonRoomTrackerOptions {
 	watchPageChanges?: boolean
+	decoratePageUrl?(url: string): string
 }
 
 interface CommonRoomWindow extends Window {
@@ -26,6 +27,7 @@ export class CommonRoomTracker {
 	private lastPageUrl: string | null = null
 	private pageviewInterval: ReturnType<typeof setInterval> | undefined
 	private identifiedUser: CommonRoomIdentity | undefined
+	private decoratePageUrl: CommonRoomTrackerOptions['decoratePageUrl']
 
 	private getSignals() {
 		return (this.iframe?.contentWindow as CommonRoomWindow | null)?.signals
@@ -53,6 +55,7 @@ export class CommonRoomTracker {
 
 	enable(options: CommonRoomTrackerOptions = {}): boolean {
 		if (this.iframe) return true
+		this.decoratePageUrl = options.decoratePageUrl
 
 		const iframe = document.createElement('iframe')
 		iframe.id = 'common-room-iframe-loader'
@@ -106,6 +109,7 @@ export class CommonRoomTracker {
 		this.iframe = null
 		this.lastPageUrl = null
 		this.identifiedUser = undefined
+		this.decoratePageUrl = undefined
 		this.clearIdentityCookies()
 	}
 
@@ -113,11 +117,12 @@ export class CommonRoomTracker {
 		const wasEnabled = this.iframe !== null
 		const watchPageChanges = this.pageviewInterval !== undefined
 		const lastPageUrl = this.lastPageUrl
+		const decoratePageUrl = this.decoratePageUrl
 		this.disable()
 		if (!wasEnabled) return false
 		// Reset identity without reporting the same page again when rebuilding the SDK context.
 		this.lastPageUrl = lastPageUrl
-		return this.enable({ watchPageChanges })
+		return this.enable({ watchPageChanges, decoratePageUrl })
 	}
 
 	identify(user: CommonRoomIdentity) {
@@ -143,6 +148,6 @@ export class CommonRoomTracker {
 		if (!signals || this.lastPageUrl === window.location.href) return
 		this.syncPageUrl()
 		this.lastPageUrl = window.location.href
-		signals.page(this.lastPageUrl)
+		signals.page(this.decoratePageUrl?.(this.lastPageUrl) ?? this.lastPageUrl)
 	}
 }

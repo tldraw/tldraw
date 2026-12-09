@@ -38,8 +38,15 @@ describe('stampRoomRequest', () => {
 	})
 
 	it('leaves non-websocket requests alone', () => {
-		const req = new Request('https://sync.tldraw.xyz/app/file/abc/download')
+		const req = new Request('https://sync.tldraw.xyz/app/file/abc/download', {
+			headers: { accept: 'text/plain' },
+		})
+		const before = [...req.headers]
 		expect(stampRoomRequest(req, 1)).toBe(req)
+
+		expect([...req.headers]).toEqual(before)
+		expect(req.headers.has(RECEIVED_AT_HEADER)).toBe(false)
+		expect(req.headers.has(EDGE_COLO_HEADER)).toBe(false)
 	})
 })
 

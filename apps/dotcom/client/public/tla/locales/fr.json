@@ -54,7 +54,7 @@
     "translation": "Marquer toutes les notifications comme lues"
   },
   "1063e38cb5": {
-    "translation": "Supprimer"
+    "translation": "Retirer"
   },
   "10fb1df194": {
     "translation": "Copier dans l'espace de travail personnel"
@@ -64,6 +64,9 @@
   },
   "12a6766ba1": {
     "translation": "Détacher le fichier"
+  },
+  "13cad4c2e8": {
+    "translation": "Cet espace de travail a atteint le nombre maximal de bibliothèques. Supprimez d’anciennes bibliothèques avant d’en créer de nouvelles."
   },
   "13ddd375ad": {
     "translation": "Exporter en tant que"
@@ -77,8 +80,11 @@
   "181b90f889": {
     "translation": "Créer un fichier"
   },
+  "1914dedd04": {
+    "translation": "Créé par moi"
+  },
   "1a7222b4e5": {
-    "translation": "Passer à"
+    "translation": "Déplacer vers"
   },
   "1da2e8106b": {
     "translation": "Une erreur inattendue s'est produite."
@@ -89,6 +95,9 @@
   "1ffd709937": {
     "translation": "Un espace de travail doit avoir au moins un propriétaire. Commencez par désigner quelqu'un d'autre comme propriétaire."
   },
+  "20746febc9": {
+    "translation": "Ma réserve"
+  },
   "21f66c9c00": {
     "translation": "Nom de l'espace de travail"
   },
@@ -97,6 +106,9 @@
   },
   "250ddea65c": {
     "translation": "À propos de tldraw"
+  },
+  "26111f65cc": {
+    "translation": "Cette bibliothèque a atteint le nombre maximal d’éléments. Supprimez d’anciens éléments avant d’en ajouter de nouveaux."
   },
   "28b2464e1f": {
     "translation": "Impossible de soumettre les commentaires"
@@ -111,13 +123,13 @@
     "translation": "Bienvenue dans votre espace de travail"
   },
   "2a37324bb4": {
-    "translation": "Recherche..."
+    "translation": "Rechercher..."
   },
   "2d3cdcfdd4": {
     "translation": "Veuillez réessayer."
   },
   "2de510be71": {
-    "translation": "La régénération remplace le lien d'invitation actuel par un nouveau. Toute personne utilisant l'ancien lien aura besoin du nouveau pour s'inscrire."
+    "translation": "La régénération remplace le lien d’invitation actuel par un nouveau. Toute personne utilisant l’ancien lien aura besoin du nouveau pour rejoindre l’espace."
   },
   "2e2b3c700b": {
     "translation": "Inclure le lien vers le fichier actuel"
@@ -125,17 +137,20 @@
   "2e9856a31e": {
     "translation": "Régénérer le lien d'invitation"
   },
+  "2f42560ef5": {
+    "translation": "{name} (vous)"
+  },
   "31246941ad": {
     "translation": "Vous devez vous connecter pour consulter ce fichier."
   },
   "31418ce4ad": {
-    "translation": "i18n : surlignement manquant"
+    "translation": "i18n : surligner les traductions manquantes"
   },
   "324a0f3182": {
     "translation": "Retour à tldraw"
   },
   "32811caa8c": {
-    "translation": "Fichier dupliqué"
+    "translation": "Dupliquer le fichier"
   },
   "335defdafe": {
     "translation": "Veuillez essayer de recharger la page."
@@ -150,7 +165,7 @@
     "translation": "Gérer"
   },
   "375396d6e5": {
-    "translation": "Supprimer un membre"
+    "translation": "Retirer le membre"
   },
   "398f51738e": {
     "translation": "Connectez-vous pour accepter cette invitation."
@@ -173,8 +188,14 @@
   "402bf0c47e": {
     "translation": "Thème de couleurs"
   },
+  "4236087d6b": {
+    "translation": "Menu de la bibliothèque"
+  },
   "42e53c47c1": {
     "translation": "Contactez le propriétaire pour demander l'accès."
+  },
+  "42ff290cc4": {
+    "translation": "Actes…"
   },
   "44db318ee5": {
     "translation": "Obtenir de l'aide sur Discord"
@@ -197,6 +218,12 @@
   "47f493a590": {
     "translation": "Épingler le fichier"
   },
+  "4970317944": {
+    "translation": "Objet"
+  },
+  "49800157c1": {
+    "translation": "Modifié le {time}"
+  },
   "49ee308734": {
     "translation": "Nom"
   },
@@ -206,11 +233,17 @@
   "4a95fa0c08": {
     "translation": "<name>{author}</name> a commenté"
   },
+  "4c4a28e97a": {
+    "translation": "Ce fichier"
+  },
   "4d0d3ddec9": {
     "translation": "Ce site utilise des cookies pour faire fonctionner l'application et collecter des analyses."
   },
   "4d1c8263ba": {
     "translation": "Recharger"
+  },
+  "4ef134d6f6": {
+    "translation": "Aucune bibliothèque d'espace de travail"
   },
   "5097d89907": {
     "translation": "Diagramme non pris en charge, un SVG sera généré à la place."
@@ -224,8 +257,14 @@
   "517bb809d9": {
     "translation": "Menu de la page"
   },
+  "517f5f3544": {
+    "translation": "Aucun fichier ici pour le moment."
+  },
+  "536b51486d": {
+    "translation": "Exporter…"
+  },
   "53770fd374": {
-    "translation": "Non lu"
+    "translation": "Non lues"
   },
   "542248f0ba": {
     "translation": "Ce fichier est désormais en lecture seule"
@@ -253,6 +292,9 @@
   },
   "56c34c6410": {
     "translation": "Politique de confidentialité"
+  },
+  "56cabd57d5": {
+    "translation": "Les fichiers archivés apparaîtront ici."
   },
   "5a95a425f7": {
     "translation": "Partager"
@@ -284,11 +326,14 @@
   "61057a0c84": {
     "translation": "Plus tard"
   },
+  "623cddd380": {
+    "translation": "Récents"
+  },
   "625fd29749": {
     "translation": "Plus ancien"
   },
   "639bae9ac6": {
-    "translation": "toi"
+    "translation": "vous"
   },
   "63a6a88c06": {
     "translation": "Rafraîchir"
@@ -306,7 +351,7 @@
     "translation": "Nouveau fichier"
   },
   "68240daa8f": {
-    "translation": "<name>{a}</name>, <name>{b}</name> et {count, plural, one {# other} other {# others}} ont réagi"
+    "translation": "<name>{a}</name>, <name>{b}</name> et {count, plural, one {# autre} other {# autres}} ont réagi"
   },
   "6832ac5936": {
     "translation": "Saisissez votre adresse e-mail"
@@ -314,8 +359,11 @@
   "694f82ed9d": {
     "translation": "Supprimer l'espace de travail"
   },
+  "697c59072d": {
+    "translation": "Connectez-vous pour enregistrer"
+  },
   "69ce6a28fb": {
-    "translation": "{count, plural, one {Quelqu'un a réagi} other {# réactions des gens}}"
+    "translation": "{count, plural, one {Quelqu’un a réagi} other {# personnes ont réagi}}"
   },
   "6a26f54883": {
     "translation": "Aide"
@@ -375,13 +423,19 @@
     "translation": "Demande invalide."
   },
   "7827371d1a": {
-    "translation": "Ce fichier tldraw multijoueur anonyme est désormais en lecture seule. Pour continuer à le modifier, veuillez vous connecter et le copier dans vos fichiers."
+    "translation": "Ce fichier collaboratif tldraw anonyme est désormais en lecture seule. Pour continuer à le modifier, veuillez vous connecter et le copier dans vos fichiers."
+  },
+  "7897a855d3": {
+    "translation": "Aucune bibliothèque pour le moment."
   },
   "78e9815992": {
     "translation": "J'ai compris"
   },
   "797799f35e": {
     "translation": "Soumettre un problème sur GitHub"
+  },
+  "797c5be9a7": {
+    "translation": "· Sur ce forum maintenant"
   },
   "7a1920d611": {
     "translation": "Par défaut"
@@ -395,8 +449,14 @@
   "7c0747a5df": {
     "translation": "Ouvrir tldraw"
   },
+  "7c10d4771a": {
+    "translation": "Connectez-vous pour modifier les paramètres du profil"
+  },
   "7cb5f8b4a5": {
     "translation": "Oublier"
+  },
+  "7d69b3cb4c": {
+    "translation": "Archivé"
   },
   "7daeced9ff": {
     "translation": "Publier les modifications"
@@ -428,17 +488,23 @@
   "86c66437fd": {
     "translation": "Renommer le fichier"
   },
+  "8718bcf921": {
+    "translation": "Espace de travail sans titre"
+  },
   "87fdb09de6": {
     "translation": "Vous êtes déjà membre de cet espace de travail"
   },
   "887479cb61": {
-    "translation": "<name>{author}</name> et {count, plural, one {# other} other {# others}} ont réagi"
+    "translation": "<name>{author}</name> et {count, plural, one {# autre} other {# autres}} ont réagi"
   },
   "88bf6ab42c": {
-    "translation": "Ce lien d'invitation a expiré."
+    "translation": "Ce lien d’invitation a expiré"
   },
   "8c2d3d730c": {
     "translation": "Consultez votre boîte mail pour obtenir un code de vérification."
+  },
+  "8cf04a9734": {
+    "translation": "Maison"
   },
   "8eb2c00e96": {
     "translation": "Partagé avec vous"
@@ -479,11 +545,17 @@
   "985a4b720f": {
     "translation": "Conditions d'utilisation"
   },
+  "987453f3dd": {
+    "translation": "Essayer le serveur MCP"
+  },
   "9914a0ce04": {
     "translation": "Clair"
   },
   "9983381c21": {
     "translation": "Effacer la recherche"
+  },
+  "9ac3b80777": {
+    "translation": "Fichier non enregistré"
   },
   "9b33f5c63c": {
     "translation": "Vous n'avez pas reçu de code ? <resend>Renvoyer</resend>."
@@ -494,23 +566,29 @@
   "9c228b6834": {
     "translation": "Vous semblez être hors ligne. Vérifiez votre connexion et réessayez."
   },
+  "9c48785253": {
+    "translation": "{count, plural, one {# élément} many {# éléments} other {# éléments}}"
+  },
   "9ccb565b86": {
     "translation": "Nous rencontrons des difficultés pour nous connecter à notre service d'authentification. Ce problème est généralement temporaire. Veuillez actualiser la page."
   },
   "9ceb927baa": {
     "translation": "Publier ce fichier"
   },
+  "9d102330ee": {
+    "translation": "Supprimer <strong>{name}</strong> et {count, plural, one {son # élément} many {ses # éléments} other {ses # éléments}} ?"
+  },
   "9e076f5885": {
     "translation": "Introuvable"
   },
   "9e93c98d88": {
-    "translation": "Se désengager"
+    "translation": "Refuser"
   },
   "a078644c42": {
     "translation": "Vous avez été invité à rejoindre <strong>{workspaceName}</strong>."
   },
   "a0a19d5145": {
-    "translation": "{count, plural, one {# non lu} other {# non lu}}"
+    "translation": "{count, plural, one {# non lue} other {# non lues}}"
   },
   "a104439641": {
     "translation": "Marge intérieure"
@@ -546,7 +624,10 @@
     "translation": "Analytique"
   },
   "a8873770ab": {
-    "translation": "Le fichier devient volumineux."
+    "translation": "Le fichier devient volumineux"
+  },
+  "a8c92ffd87": {
+    "translation": "Supprimer la bibliothèque"
   },
   "a9ded1e5ce": {
     "translation": "Arrière-plan"
@@ -558,7 +639,7 @@
     "translation": "Quelqu'un"
   },
   "ab0df9ba36": {
-    "translation": "Limite de fichier atteinte"
+    "translation": "Limite de fichiers atteinte"
   },
   "ac863f346e": {
     "translation": "Application"
@@ -568,7 +649,7 @@
   },
   "af3dc88931": {
     "notes": "This is used to show the last time the file was published. An example is 'Last published 5 minutes ago'.",
-    "translation": "Publié pour la dernière fois il y a <date></date>"
+    "translation": "Dernière publication <date></date>"
   },
   "b028909917": {
     "translation": "Utilisateur invité"
@@ -577,7 +658,7 @@
     "translation": "<name>{author}</name> a répondu"
   },
   "b1c94ca2fb": {
-    "translation": "Tous"
+    "translation": "Toutes"
   },
   "b2326c3a34": {
     "translation": "Régénérer"
@@ -590,6 +671,9 @@
   },
   "b357b524e7": {
     "translation": "Adresse email"
+  },
+  "b3d7c37eb8": {
+    "translation": "Vue en grille"
   },
   "b48becc771": {
     "translation": "Activer les invitations"
@@ -620,6 +704,9 @@
   },
   "bd8aac2696": {
     "translation": "Fichier actuel"
+  },
+  "bf9c7b5670": {
+    "translation": "Rechercher…"
   },
   "c17466812d": {
     "translation": "Gérer l'espace de travail"
@@ -705,8 +792,14 @@
   "dbf9b24193": {
     "translation": "Quitter l'espace de travail"
   },
+  "dfdb78a4e4": {
+    "translation": "Indicateurs de débogage de l’app"
+  },
   "e0aa021e21": {
     "translation": "D'accord"
+  },
+  "e1cbe6f097": {
+    "translation": "Impossible de modifier la bibliothèque"
   },
   "e2198d6228": {
     "translation": "Copier le lien d'invitation"
@@ -721,7 +814,7 @@
     "translation": "ou"
   },
   "ea13ecec38": {
-    "translation": "Historique des fichiers"
+    "translation": "Historique du fichier"
   },
   "ea4788705e": {
     "translation": "Annuler"
@@ -738,6 +831,9 @@
   "ec611e9a08": {
     "translation": "Menu du compte"
   },
+  "ed6241a422": {
+    "translation": "Aucun fichier ne correspond à votre recherche."
+  },
   "ed75712b0e": {
     "translation": "Dupliquer"
   },
@@ -751,13 +847,22 @@
     "translation": "Membres"
   },
   "ef7de3f485": {
-    "translation": "choisi"
+    "translation": "sélectionné"
+  },
+  "f07e75296c": {
+    "translation": "Partagé avec moi"
   },
   "f09b16bc5f": {
     "translation": "Nous utilisons des cookies pour vous garder connecté, pour synchroniser vos fichiers et pour collecter des analyses pour nous aider à améliorer tldraw."
   },
   "f0e8bff6f9": {
     "translation": "Paramètres utilisateur"
+  },
+  "f129f24bec": {
+    "translation": "· Dans aucun fichier"
+  },
+  "f13001876b": {
+    "translation": "Vue liste"
   },
   "f2569594b2": {
     "translation": "Nous utilisons ces cookies pour enregistrer vos fichiers et vos paramètres."
@@ -775,10 +880,10 @@
     "translation": "Pour le moment, vous pouvez <a>exporter en tant que fichier {extension}</a> pour l'utiliser ici."
   },
   "fa2ead697d": {
-    "translation": "politique de confidentialité"
+    "translation": "Politique de confidentialité"
   },
   "fb15c53f22": {
-    "translation": "Visionneuse"
+    "translation": "Lecteur"
   },
   "fc9d47046b": {
     "translation": "Êtes-vous sûr de vouloir quitter cet espace de travail ?"
@@ -786,8 +891,11 @@
   "fed5ec05eb": {
     "translation": "Lien copié"
   },
+  "feebd72b89": {
+    "translation": "Bibliothèques publiques"
+  },
   "ff2fefd3c6": {
-    "translation": "Êtes-vous sûr de vouloir supprimer {name} de cet espace de travail ?"
+    "translation": "Voulez-vous vraiment retirer {name} de cet espace de travail ?"
   },
   "ff52811b98": {
     "translation": "Créez un compte gratuit pour sauvegarder vos fichiers et dessiner avec vos coéquipiers."

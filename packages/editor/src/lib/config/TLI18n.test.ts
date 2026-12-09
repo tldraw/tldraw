@@ -43,7 +43,7 @@ describe('translateMessage', () => {
 		expect(translateMessage(undefined, messages.somethingWentWrong)).toBe('Something went wrong')
 	})
 
-	// A message that hasn't been through Lokalise yet is absent from every catalog. Showing the id
+	// A message that hasn't been translated yet is absent from every catalog. Showing the id
 	// to someone would be worse than English.
 	it('falls back to the English when the catalog has no entry', () => {
 		expect(translateMessage(i18nWith({}), messages.somethingWentWrong)).toBe('Something went wrong')
@@ -65,9 +65,16 @@ describe('translateMessage', () => {
 })
 
 describe('defineMessages', () => {
-	it('returns the messages unchanged', () => {
-		const declared = { a: { id: 'x', defaultMessage: 'X' } }
-		expect(defineMessages(declared)).toEqual(declared)
+	it('preserves explicit ids and uses the English text when an id is missing', () => {
+		const declared = { a: { id: 'x', defaultMessage: 'X' }, b: { defaultMessage: 'Second' } }
+		expect(defineMessages(declared)).toEqual({
+			a: { id: 'x', defaultMessage: 'X' },
+			b: { id: 'Second', defaultMessage: 'Second' },
+		})
+		expect(declared).toEqual({
+			a: { id: 'x', defaultMessage: 'X' },
+			b: { defaultMessage: 'Second' },
+		})
 	})
 
 	// The SDK bundles no separate English catalog; a key looked up by id resolves against this.

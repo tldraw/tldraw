@@ -55,10 +55,12 @@ import {
 import {
 	DATA_MESSAGE_DEBOUNCE_INTERVAL,
 	RoomSnapshot,
+	TLRecordAuthorizers,
 	TLRoomSocket,
 	TLSyncRoom,
 } from '../lib/TLSyncRoom'
 import {
+	loadSnapshotIntoStorage,
 	TLSyncStorage,
 	TLSyncStorageOnChangeCallbackProps,
 	TLSyncStorageTransaction,
@@ -189,6 +191,7 @@ const disposables: Array<() => void> = []
 function makeRoom(
 	opts: {
 		snapshot?: RoomSnapshot
+		authorizeRecord?: TLRecordAuthorizers<TLRecord, undefined>
 		clientTimeout?: number
 		log?: { warn?: Mock; error?: Mock }
 		onPresenceChange?(): void
@@ -201,6 +204,7 @@ function makeRoom(
 	const room = new TLSyncRoom<TLRecord, undefined>({
 		schema,
 		storage,
+		authorizeRecord: opts.authorizeRecord,
 		clientTimeout: opts.clientTimeout,
 		log: opts.log,
 		onPresenceChange: opts.onPresenceChange,
@@ -348,7 +352,7 @@ describe('22. Room construction (RC)', () => {
 		).toEqual(records)
 	})
 
-	it('[RC3] running migrations twice does not cause issues', () => {
+	it('[RC3] reopening migrated storage leaves the entire snapshot unchanged', () => {
 		const serializedSchema = schema.serialize()
 		const oldSerializedSchema: SerializedSchemaV2 = {
 			schemaVersion: 2,
@@ -365,13 +369,13 @@ describe('22. Room construction (RC)', () => {
 		})
 
 		// First migration (simulating what TLSyncRoom constructor does)
-		const _room1 = new TLSyncRoom<TLRecord, undefined>({
+		const room1 = new TLSyncRoom<TLRecord, undefined>({
 			schema,
 			storage,
 		})
 
-		// Get state after first migration
-		const snapshotAfterFirst = storage.getSnapshot()
+		room1.close()
+		const snapshotAfterFirst = structuredClone(storage.getSnapshot())
 		const arrowAfterFirst = snapshotAfterFirst.documents.find((r) => r.state.id === oldArrow.id)
 			?.state as TLArrowShape
 
@@ -379,24 +383,14 @@ describe('22. Room construction (RC)', () => {
 		expect(arrowAfterFirst.props.labelColor).toBe('black')
 
 		// Create another room with the same storage (simulating a second migration attempt)
-		const _room2 = new TLSyncRoom<TLRecord, undefined>({
+		const room2 = new TLSyncRoom<TLRecord, undefined>({
 			schema,
 			storage,
 		})
 
-		// Get state after second "migration"
-		const snapshotAfterSecond = storage.getSnapshot()
-		const arrowAfterSecond = snapshotAfterSecond.documents.find((r) => r.state.id === oldArrow.id)
-			?.state as TLArrowShape
-
-		// Should still have the migrated value
-		expect(arrowAfterSecond.props.labelColor).toBe('black')
-
-		// Document count should be the same
-		expect(snapshotAfterSecond.documents.length).toBe(snapshotAfterFirst.documents.length)
-
-		// Schema should be up to date
-		expect(snapshotAfterSecond.schema).toEqual(schema.serialize())
+		room2.close()
+		expect(snapshotAfterFirst.schema).toEqual(schema.serialize())
+		expect(storage.getSnapshot()).toEqual(snapshotAfterFirst)
 	})
 
 	it('[RC3] already migrated data is not modified again', () => {
@@ -625,24 +619,19 @@ describe('22. Room construction (RC)', () => {
 		// Wait for any microtasks
 		await Promise.resolve()
 
-		// Client A should get push_result
-		const clientAMessages = sentMessages(socketA)
-		expect(clientAMessages.length).toBeGreaterThan(0)
-		const lastAMessage = clientAMessages.at(-1)! as any
-		expect(lastAMessage.type).toBe('data')
-		expect(lastAMessage.data[0].type).toBe('push_result')
-
-		// Client B should get exactly one patch (from the push), not a duplicate
-		// from external change detection
-		const clientBMessages = sentMessages(socketB) as any[]
-		expect(clientBMessages.length).toBe(1)
-		expect(clientBMessages[0].type).toBe('data')
-		expect(clientBMessages[0].data[0].type).toBe('patch')
+		room._flushDataMessages('session-a')
+		room._flushDataMessages('session-b')
+		expect(sentDataMessages(socketA)).toEqual([
+			{ type: 'push_result', clientClock: 1, serverClock: 1, action: 'commit' },
+		])
+		expect(sentDataMessages(socketB)).toEqual([
+			{ type: 'patch', serverClock: 1, diff: { [newPage.id]: ['put', newPage] } },
+		])
 	})
 
 	it('fires onCommittedChanges once with the committed document diff after a push', async () => {
 		const onCommittedChanges = vi.fn()
-		const { room } = makeRoom({ onCommittedChanges })
+		const { room, storage } = makeRoom({ onCommittedChanges })
 		connectSession(room, 'session-a')
 
 		const newPage = makePage('committed_page', 'Committed Page')
@@ -654,13 +643,13 @@ describe('22. Room construction (RC)', () => {
 			},
 		} as TLPushRequest<TLRecord>)
 
-		// the tap fires in a microtask, like onPresenceChange
+		expect(onCommittedChanges).not.toHaveBeenCalled()
 		await Promise.resolve()
-
-		expect(onCommittedChanges).toHaveBeenCalledTimes(1)
-		const arg = onCommittedChanges.mock.calls[0][0]
-		expect(arg.diff.puts[newPage.id]).toBeTruthy()
-		expect(typeof arg.documentClock).toBe('number')
+		expect(storage.getClock()).toBe(1)
+		expect(onCommittedChanges).toHaveBeenCalledExactlyOnceWith({
+			diff: { puts: { [newPage.id]: newPage }, deletes: [] },
+			documentClock: storage.getClock(),
+		})
 	})
 
 	it('[RC4] handles multiple rapid external changes', async () => {
@@ -681,31 +670,27 @@ describe('22. Room construction (RC)', () => {
 		// Wait for all microtasks to settle
 		await Promise.resolve()
 
-		// Client should have received patches for both changes
-		expect(socket.sendMessage).toHaveBeenCalled()
-		const allDiffs = combinedPatchDiff(socket)
-		expect(allDiffs[page1.id]).toBeDefined()
-		expect(allDiffs[page2.id]).toBeDefined()
+		room._flushDataMessages('test-session')
+		expect(combinedPatchDiff(socket)).toEqual({
+			[page1.id]: ['put', page1],
+			[page2.id]: ['put', page2],
+		})
 	})
 
 	it('[RC4] broadcasts changes when a snapshot is loaded via a storage transaction during an active session', async () => {
 		const { room, storage } = makeRoom()
 		const socket = connectSession(room, 'active-session')
 
-		// Load a new snapshot with additional page
 		const newPage = makePage('new_page', 'New Page')
-
-		storage.transaction((txn) => {
-			txn.set(newPage.id, newPage)
-		})
-
-		// Wait for onChange to fire
+		storage.transaction((txn) =>
+			loadSnapshotIntoStorage(txn, schema, makeSnapshot([documentRecord, newPage]))
+		)
 		await Promise.resolve()
-
-		// Client should have received the new page
-		expect(socket.sendMessage).toHaveBeenCalled()
-		const allDiffs = combinedPatchDiff(socket)
-		expect(allDiffs[newPage.id]).toBeDefined()
+		room._flushDataMessages('active-session')
+		expect(combinedPatchDiff(socket)).toEqual({
+			[newPage.id]: ['put', newPage],
+			[pageRecord.id]: ['remove'],
+		})
 	})
 
 	it('[RC4] broadcasts document deletions made during an active session', async () => {
@@ -776,7 +761,9 @@ describe('22. Room construction (RC)', () => {
 	it('[RC6] a clientTimeout of Infinity or 0 disables the periodic prune interval', () => {
 		vi.useFakeTimers()
 		for (const clientTimeout of [Infinity, 0]) {
+			const timersBefore = vi.getTimerCount()
 			const { room } = makeRoom({ clientTimeout })
+			expect(vi.getTimerCount()).toBe(timersBefore)
 			connectSession(room, 'idle')
 
 			vi.advanceTimersByTime(10 * SESSION_IDLE_TIMEOUT)
@@ -916,29 +903,6 @@ describe('23. Connect handshake (HS)', () => {
 		)
 	})
 
-	it('[HS4] handles a client with lastServerClock greater than the current documentClock', () => {
-		const { room } = makeRoom({ snapshot: makeSnapshot(records, { documentClock: 10 }) })
-
-		// Client claims to have clock 100, but server is only at 10
-		const socket = connectSession(room, 'future-clock-client', {
-			lastServerClock: 100,
-			clear: false,
-		})
-
-		// Session should still connect successfully
-		expect(room.sessions.get('future-clock-client')?.state).toBe(RoomSessionState.Connected)
-
-		// Check the connect response
-		const connectResponse = socket.__lastMessage
-		expect(connectResponse?.type).toBe('connect')
-		if (connectResponse?.type === 'connect') {
-			// Should receive wipe_all to reset client state
-			expect(connectResponse.hydrationType).toBe('wipe_all')
-			// Should receive all documents
-			expect(Object.keys(connectResponse.diff).length).toBe(2)
-		}
-	})
-
 	it('[HS4][HS5] provides all documents when the client has a future clock', () => {
 		const { room } = makeRoom({
 			snapshot: makeSnapshot(records, {
@@ -955,12 +919,16 @@ describe('23. Connect handshake (HS)', () => {
 			clear: false,
 		})
 
+		expect(room.sessions.get('future-client')?.state).toBe(RoomSessionState.Connected)
 		const connectResponse = socket.__lastMessage
 		expect(connectResponse?.type).toBe('connect')
 		if (connectResponse?.type === 'connect') {
 			// Both documents should be included regardless of their lastChangedClock
-			expect(connectResponse.diff[records[0].id]).toBeDefined()
-			expect(connectResponse.diff[records[1].id]).toBeDefined()
+			expect(connectResponse.hydrationType).toBe('wipe_all')
+			expect(connectResponse.diff).toEqual({
+				[documentRecord.id]: ['put', documentRecord],
+				[pageRecord.id]: ['put', pageRecord],
+			})
 		}
 	})
 
@@ -1022,6 +990,69 @@ describe('23. Connect handshake (HS)', () => {
 
 		expect(room.sessions.get('current-client-session')?.state).toBe(RoomSessionState.Connected)
 		expect(socket.__lastMessage?.type).toBe('connect')
+	})
+
+	it('[HS7] emits session_connected once, after the connect reply is sent', () => {
+		const { room } = makeRoom()
+		const connected = vi.fn()
+		const sentBeforeEmit: string[][] = []
+		room.events.on('session_connected', (args) => {
+			connected(args)
+			const socket = room.sessions.get(args.sessionId)!.socket as MockSocket
+			sentBeforeEmit.push(sentMessages(socket).map((m) => m.type))
+		})
+		connectSession(room, 's1', { clear: false })
+
+		expect(connected).toHaveBeenCalledTimes(1)
+		expect(connected).toHaveBeenCalledWith({ sessionId: 's1', meta: undefined })
+		expect(sentBeforeEmit).toEqual([['connect']])
+	})
+
+	it('[HS7] logs a throwing session_connected listener without rejecting the session', () => {
+		const log = { warn: vi.fn(), error: vi.fn() }
+		const { room } = makeRoom({ log })
+		const error = new Error('listener failed')
+		room.events.on('session_connected', () => {
+			throw error
+		})
+
+		const socket = connectSession(room, 's1', { clear: false })
+
+		expect(log.error).toHaveBeenCalledWith('session_connected listener threw', error)
+		expect(socket.close).not.toHaveBeenCalled()
+		expect(room.sessions.get('s1')?.state).toBe(RoomSessionState.Connected)
+		expect(sentMessages(socket).map((m) => m.type)).toEqual(['connect'])
+	})
+
+	it('[HS7] does not emit session_connected for a rejected connect request', () => {
+		const { room } = makeRoom()
+		const connected = vi.fn()
+		room.events.on('session_connected', connected)
+
+		const socket = connectSession(room, 'too-old', { protocolVersion: 4, clear: false })
+
+		expect(socket.close).toHaveBeenCalled()
+		expect(connected).not.toHaveBeenCalled()
+	})
+
+	it('[HS7] does not emit session_connected when the socket closed before the reply', () => {
+		const { room } = makeRoom()
+		const connected = vi.fn()
+		room.events.on('session_connected', connected)
+
+		const socket = makeSocket()
+		room.handleNewSession({ sessionId: 's1', socket, meta: undefined, isReadonly: false })
+		socket.isOpen = false
+		room.handleMessage('s1', {
+			type: 'connect',
+			connectRequestId: 'connect-s1',
+			lastServerClock: 0,
+			protocolVersion: getTlsyncProtocolVersion(),
+			schema: room.serializedSchema,
+		} satisfies TLConnectRequest)
+
+		expect(room.sessions.get('s1')?.state).toBe(RoomSessionState.AwaitingRemoval)
+		expect(connected).not.toHaveBeenCalled()
 	})
 
 	it('[RC5][HS6] a wipeAll during a handshake closes connected sessions but hydrates the connecting one', async () => {
@@ -1632,7 +1663,11 @@ describe('24. Push handling (RP)', () => {
 			presence: presencePut('Test User'),
 		} as TLPushRequest<TLRecord>)
 
-		// Document clock should not have changed
+		const presenceId = room.sessions.get('presence-test')!.presenceId!
+		expect(room.presenceStore.get(presenceId)).toMatchObject({
+			id: presenceId,
+			userName: 'Test User',
+		})
 		expect(storage.getClock()).toBe(clockBefore)
 	})
 
@@ -1642,12 +1677,12 @@ describe('24. Push handling (RP)', () => {
 
 		const presenceId = room.sessions.get('presence-test')!.presenceId!
 
-		// Send a presence update whose record has a client-chosen id
+		const [, clientPresence] = presencePut('Test User')!
 		room.handleMessage('presence-test', {
 			type: 'push',
 			clientClock: 1,
 			diff: undefined,
-			presence: presencePut('Test User'),
+			presence: ['put', { ...clientPresence, typeName: 'page' }],
 		} as TLPushRequest<TLRecord>)
 
 		// Presence should be in presenceStore under the session's presence id,
@@ -1751,6 +1786,71 @@ describe('24. Push handling (RP)', () => {
 		} finally {
 			consoleSpy.mockRestore()
 		}
+	})
+
+	it('[RP12] a push with an invalid record writes nothing, not even the valid records before it', () => {
+		const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+		try {
+			const { room, storage, socketA } = setupTwoSessions()
+			// record every write the room makes to storage, including ones a rollback would undo
+			const writes: string[] = []
+			const transaction = storage.transaction.bind(storage)
+			vi.spyOn(storage, 'transaction').mockImplementation((callback, opts) =>
+				transaction((txn) => {
+					const set = txn.set.bind(txn)
+					const del = txn.delete.bind(txn)
+					txn.set = (id, record) => (writes.push(id), set(id, record))
+					txn.delete = (id) => (writes.push(id), del(id))
+					return callback(txn)
+				}, opts)
+			)
+			const valid = makePage('valid', 'Valid')
+
+			room.handleMessage('a', {
+				type: 'push',
+				clientClock: 1,
+				diff: {
+					[valid.id]: ['put', valid],
+					'unknown:record': ['put', { id: 'unknown:record', typeName: 'unknown_type' } as any],
+				},
+			} as TLPushRequest<TLRecord>)
+
+			expect(writes).toEqual([])
+			expect(storage.documents.get(valid.id)).toBeUndefined()
+			expect(socketA.close).toHaveBeenCalledWith(
+				TLSyncErrorCloseEventCode,
+				TLSyncErrorCloseEventReason.INVALID_RECORD
+			)
+		} finally {
+			consoleSpy.mockRestore()
+		}
+	})
+
+	it('[RP3][RP5][RP6][RP8] applies a create, an update and a delete from one push, in the order of the push', () => {
+		const doomed = makePage('doomed', 'Doomed', 'a3' as IndexKey)
+		const { room, storage } = makeRoom({ snapshot: makeSnapshot([...records, doomed]) })
+		connectSession(room, 'a')
+		const socketB = connectSession(room, 'b')
+		const created = makePage('created', 'Created', 'a4' as IndexKey)
+
+		room.handleMessage('a', {
+			type: 'push',
+			clientClock: 1,
+			diff: {
+				[created.id]: ['put', created],
+				[pageRecord.id]: ['patch', { name: ['put', 'Renamed'] }],
+				[doomed.id]: ['remove'],
+			},
+		} as TLPushRequest<TLRecord>)
+
+		expect(Object.entries(combinedPatchDiff(socketB))).toEqual([
+			[created.id, ['put', created]],
+			[pageRecord.id, ['patch', { name: ['put', 'Renamed'] }]],
+			[doomed.id, ['remove']],
+		])
+		expect(storage.documents.get(created.id)?.state).toEqual(created)
+		expect(storage.documents.get(pageRecord.id)?.state).toEqual({ ...pageRecord, name: 'Renamed' })
+		expect(storage.documents.get(doomed.id)).toBeUndefined()
 	})
 
 	it('[RP13] when storage modifies a pushed change, the pusher is rebased with the storage actual changes and others receive them', () => {
@@ -1933,6 +2033,50 @@ describe('24. Push handling (RP)', () => {
 
 			expect(parentOf(storage, 'shape:f1')).toBe('shape:f2')
 			expect(parentOf(storage, 'shape:f2')).toBe(pageRecord.id)
+		})
+
+		it('checks the remaining moves after an authorizer vetoes half of a nesting swap', () => {
+			const { room, storage } = makeRoom({
+				snapshot: makeSnapshot([...records, frame('f1'), frame('f2', createShapeId('f1'))]),
+				authorizeRecord: {
+					shape: ({ next }) => (next?.id === 'shape:f2' ? null : next),
+				},
+			})
+			connectSession(room, 'a')
+
+			room.handleMessage('a', {
+				type: 'push',
+				clientClock: 1,
+				diff: {
+					'shape:f1': ['patch', { parentId: ['put', 'shape:f2'] }],
+					'shape:f2': ['patch', { parentId: ['put', pageRecord.id] }],
+					'shape:f3': ['put', frame('f3')],
+				},
+			} as TLPushRequest<TLRecord>)
+
+			expect(parentOf(storage, 'shape:f1')).toBe(pageRecord.id)
+			expect(parentOf(storage, 'shape:f2')).toBe('shape:f1')
+			expect(parentOf(storage, 'shape:f3')).toBe(pageRecord.id)
+		})
+
+		it('checks for cycles exposed by restoring a refused move', () => {
+			const { room, storage } = makeRoom({
+				snapshot: makeSnapshot([...records, frame('f1'), frame('f2', createShapeId('f1'))]),
+			})
+			connectSession(room, 'a')
+
+			// Refusing f2's self-parent puts it back inside f1, so f1 cannot move into f2.
+			room.handleMessage('a', {
+				type: 'push',
+				clientClock: 1,
+				diff: {
+					'shape:f1': ['patch', { parentId: ['put', 'shape:f2'] }],
+					'shape:f2': ['patch', { parentId: ['put', 'shape:f2'] }],
+				},
+			} as TLPushRequest<TLRecord>)
+
+			expect(parentOf(storage, 'shape:f1')).toBe(pageRecord.id)
+			expect(parentOf(storage, 'shape:f2')).toBe('shape:f1')
 		})
 
 		it('refuses a shape that is its own parent', () => {
@@ -2399,7 +2543,11 @@ describe('26. Session lifecycle (SES)', () => {
 			isReadonly: false,
 		})
 
-		vi.setSystemTime(Date.now() + SESSION_START_WAIT_TIME + 1)
+		vi.setSystemTime(Date.now() + SESSION_START_WAIT_TIME - 1)
+		room.pruneSessions()
+		expect(room.sessions.get('never-connects')?.state).toBe(RoomSessionState.AwaitingConnectMessage)
+		// Move beyond the one-second throttle without running the background interval.
+		vi.setSystemTime(Date.now() + 1001)
 		room.pruneSessions()
 
 		expect(room.sessions.size).toBe(0)
@@ -2727,11 +2875,23 @@ describe('26. Session lifecycle (SES)', () => {
 		})
 	})
 
-	it('[SES7] a message from an unknown session id logs a warning and is ignored', () => {
+	it('[SES7] a message from an unknown session id logs a warning and is ignored', async () => {
 		const warn = vi.fn()
-		const { room } = makeRoom({ log: { warn } })
+		const { room, storage } = makeRoom({ log: { warn } })
 
-		room.handleMessage('unknown-session', { type: 'ping' })
+		const observer = connectSession(room, 'observer')
+		const page = makePage('unregistered', 'Unregistered')
+		const before = storage.getClock()
+		await room.handleMessage('unknown-session', {
+			type: 'push',
+			clientClock: 1,
+			diff: { [page.id]: ['put', page] },
+		})
+		room._flushDataMessages('observer')
+		expect(storage.documents.has(page.id)).toBe(false)
+		expect(storage.getClock()).toBe(before)
+		expect([...room.sessions.keys()]).toEqual(['observer'])
+		expect(observer.sendMessage).not.toHaveBeenCalled()
 
 		expect(warn).toHaveBeenCalledWith('Received message from unknown session')
 	})

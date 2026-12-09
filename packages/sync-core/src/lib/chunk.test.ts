@@ -10,6 +10,7 @@ import {
 describe('chunk (CH1–CH3)', () => {
 	describe('size boundary (CH1)', () => {
 		it('[CH1] returns the message as a single chunk when its length is strictly less than maxSize', () => {
+			expect(chunk('a', 100)).toEqual(['a'])
 			expect(chunk('hello', 100)).toEqual(['hello'])
 			expect(chunk('x'.repeat(9), 10)).toEqual(['x'.repeat(9)])
 		})
@@ -25,12 +26,10 @@ describe('chunk (CH1–CH3)', () => {
 			expect(chunk('', 100)).toEqual([''])
 		})
 
-		it('[CH1] handles single character strings', () => {
-			expect(chunk('a', 100)).toEqual(['a'])
-		})
-
 		it('[CH1] uses the default max size when none is provided', () => {
-			const longString = 'x'.repeat(262145) // larger than the 262144 default
+			const unframed = 'x'.repeat(262143)
+			expect(chunk(unframed)).toEqual([unframed])
+			const longString = 'x'.repeat(262144)
 			const result = chunk(longString)
 			expect(result.length).toBeGreaterThan(1)
 			expect(result[0]).toMatch(/^\d+_x+$/)
@@ -206,42 +205,30 @@ describe('JsonChunkAssembler (CH4–CH8)', () => {
 	})
 
 	describe('JSON messages mid-sequence (CH5)', () => {
-		it('[CH5] returns an error when a { message interrupts a chunk sequence and resets to idle', () => {
-			const unchunker = new JsonChunkAssembler()
+		it.each([1, 2])(
+			'[CH5] rejects an unframed message after %i chunks and resets to idle',
+			(count) => {
+				const unchunker = new JsonChunkAssembler()
 
-			// start a chunk sequence
-			expect(unchunker.handleMessage('2_hello')).toBeNull()
+				for (const part of ['2_hello', '1_world'].slice(0, count)) {
+					expect(unchunker.handleMessage(part)).toBeNull()
+				}
 
-			// interrupt with a JSON message: both the partial sequence and this
-			// message are discarded
-			const result = unchunker.handleMessage('{"interrupt": true}')
-			assert(result && 'error' in result, 'expected error result')
-			expect(result.error.message).toBe('Unexpected non-chunk message')
+				// interrupt with a JSON message: both the partial sequence and this
+				// message are discarded
+				const result = unchunker.handleMessage('{"interrupt": true}')
+				assert(result && 'error' in result, 'expected error result')
+				expect(result.error.message).toBe('Unexpected non-chunk message')
 
-			// the assembler reset to idle, so the next message works
-			expect(unchunker.handleMessage('{"ok": true}')).toMatchObject({ data: { ok: true } })
-		})
-
-		it('[CH5] returns an error when the chunk stream ends abruptly', () => {
-			const chunks = chunk('{"hello": world"}', 10)
-
-			const unchunker = new JsonChunkAssembler()
-			expect(unchunker.handleMessage(chunks[0])).toBeNull()
-			expect(unchunker.handleMessage(chunks[1])).toBeNull()
-
-			const res = unchunker.handleMessage('{"hello": "world"}')
-			assert(res, 'expected a result')
-			assert('error' in res, 'expected an error')
-			expect(res.error.message).toBe('Unexpected non-chunk message')
-
-			// and the next one should be fine
-			expect(unchunker.handleMessage('{"ok": true}')).toMatchObject({ data: { ok: true } })
-		})
+				// the assembler reset to idle, so the next message works
+				expect(unchunker.handleMessage('{"ok": true}')).toMatchObject({ data: { ok: true } })
+			}
+		)
 	})
 
 	describe('chunk accumulation (CH6)', () => {
 		it.each([1, 5, 20, 200])(
-			'[CH6] returns null until the final chunk, then the parsed json (split at %s bytes)',
+			'[CH6] returns null until the final chunk, then the parsed json (split at %s UTF-16 code units)',
 			(size) => {
 				const chunks = chunk(JSON.stringify(testObject), size)
 
@@ -309,25 +296,13 @@ describe('JsonChunkAssembler (CH4–CH8)', () => {
 				expect(unchunker.handleMessage(c)).toBeNull()
 			}
 
-			const node18Error = `Unexpected token w in JSON at position 10`
-			const node20Error = `Unexpected token 'w', "\\{"hello": world"}" is not valid JSON`
 			const res = unchunker.handleMessage(chunks[chunks.length - 1])
 			assert(res, 'expected a result')
 			assert('error' in res, 'expected an error')
-			expect(res.error.message).toMatch(new RegExp(`${node18Error}|${node20Error}`))
+			expect(res.error).toBeInstanceOf(SyntaxError)
 
 			// and the next one should be fine
 			expect(unchunker.handleMessage('{"ok": true}')).toMatchObject({ data: { ok: true } })
-		})
-
-		it('[CH6] returns an error object when chunks form invalid json', () => {
-			const unchunker = new JsonChunkAssembler()
-
-			expect(unchunker.handleMessage('1_{"invalid":')).toBeNull()
-			const result = unchunker.handleMessage('0_ }')
-
-			assert(result && 'error' in result, 'expected error result')
-			expect(result.error).toBeInstanceOf(Error)
 		})
 	})
 
@@ -428,31 +403,18 @@ describe('JsonChunkAssembler (CH4–CH8)', () => {
 			expect(unchunker.state).not.toBe('idle')
 		})
 
-		it('[CH10] rejects an assembly once its accumulated bodies pass MAX_ASSEMBLED_MESSAGE_CHARS', () => {
+		it('[CH10] accepts the exact assembly limit, rejects one extra character and recovers', () => {
 			const unchunker = new JsonChunkAssembler()
-			// A chunk stream that never sends its final chunk. Before CH10 this accumulated
-			// without limit for as long as the sender kept sending.
 			const body = 'x'.repeat(1024 * 1024)
-			const chunksNeeded = Math.ceil(MAX_ASSEMBLED_MESSAGE_CHARS / body.length) + 1
-
-			let result = null
-			for (let i = 0; i < chunksNeeded; i++) {
-				result = unchunker.handleMessage(`${chunksNeeded - i}_${body}`)
-				if (result) break
+			const count = Math.ceil(MAX_ASSEMBLED_MESSAGE_CHARS / body.length)
+			for (let i = 0; i < count; i++) {
+				const part = body.slice(0, MAX_ASSEMBLED_MESSAGE_CHARS - i * body.length)
+				expect(unchunker.handleMessage(`${count + 1 - i}_${part}`)).toBeNull()
 			}
-
-			expect(result).toMatchObject({ error: expect.any(MessageTooLargeError) })
+			expect(unchunker.handleMessage('1_x')).toMatchObject({
+				error: expect.any(MessageTooLargeError),
+			})
 			expect(unchunker.state).toBe('idle')
-		})
-
-		it('[CH10] leaves the assembler usable after rejecting an oversized assembly', () => {
-			const unchunker = new JsonChunkAssembler()
-			const body = 'x'.repeat(1024 * 1024)
-			const chunksNeeded = Math.ceil(MAX_ASSEMBLED_MESSAGE_CHARS / body.length) + 1
-			for (let i = 0; i < chunksNeeded; i++) {
-				if (unchunker.handleMessage(`${chunksNeeded - i}_${body}`)) break
-			}
-
 			expect(unchunker.handleMessage('{"test": true}')).toMatchObject({ data: { test: true } })
 		})
 	})

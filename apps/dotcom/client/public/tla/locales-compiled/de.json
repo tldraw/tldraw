@@ -50,7 +50,7 @@
   "04a2dd56d6": [
     {
       "type": 0,
-      "value": "Lade Teamkollegen ein"
+      "value": "Teammitglieder einladen"
     }
   ],
   "05b2656486": [
@@ -66,7 +66,7 @@
     },
     {
       "type": 0,
-      "value": " hat dich erwähnt"
+      "value": " hat Sie erwähnt"
     }
   ],
   "05f43078e9": [
@@ -90,7 +90,7 @@
   "08331c1710": [
     {
       "type": 0,
-      "value": "Ratenbegrenzung überschritten, bitte versuchen Sie es später."
+      "value": "Anfragelimit überschritten, bitte versuchen Sie es später erneut."
     }
   ],
   "08bd40c754": [
@@ -106,7 +106,7 @@
     },
     {
       "type": 0,
-      "value": "-Dateien können noch nicht geöffnet werden."
+      "value": "-Dateien können noch nicht geöffnet werden"
     }
   ],
   "0a91f7fa87": [
@@ -166,7 +166,13 @@
   "12a6766ba1": [
     {
       "type": 0,
-      "value": "Datei aufheben"
+      "value": "Datei lösen"
+    }
+  ],
+  "13cad4c2e8": [
+    {
+      "type": 0,
+      "value": "Dieser Arbeitsbereich hat die maximale Anzahl an Bibliotheken erreicht. Löschen Sie alte Bibliotheken, bevor Sie neue erstellen."
     }
   ],
   "13ddd375ad": [
@@ -184,7 +190,7 @@
   "15bf4fead9": [
     {
       "type": 0,
-      "value": "Switch-Arbeitsbereich"
+      "value": "Arbeitsbereich wechseln"
     }
   ],
   "181b90f889": [
@@ -193,10 +199,16 @@
       "value": "Datei erstellen"
     }
   ],
+  "1914dedd04": [
+    {
+      "type": 0,
+      "value": "Von mir erstellt"
+    }
+  ],
   "1a7222b4e5": [
     {
       "type": 0,
-      "value": "Bewegen nach"
+      "value": "Verschieben nach"
     }
   ],
   "1da2e8106b": [
@@ -217,6 +229,12 @@
       "value": "Ein Arbeitsbereich muss mindestens einen Eigentümer haben. Machen Sie zunächst jemand anderen zum Eigentümer."
     }
   ],
+  "20746febc9": [
+    {
+      "type": 0,
+      "value": "Meine Sammlung"
+    }
+  ],
   "21f66c9c00": [
     {
       "type": 0,
@@ -226,7 +244,7 @@
   "23dcace54a": [
     {
       "type": 0,
-      "value": "Sie wurden eingeladen, dem "
+      "value": "Sie wurden eingeladen, "
     },
     {
       "children": [
@@ -247,6 +265,12 @@
     {
       "type": 0,
       "value": "Über tldraw"
+    }
+  ],
+  "26111f65cc": [
+    {
+      "type": 0,
+      "value": "Diese Bibliothek hat die maximale Anzahl an Elementen erreicht. Löschen Sie alte Elemente, bevor Sie neue hinzufügen."
     }
   ],
   "28b2464e1f": [
@@ -307,6 +331,16 @@
       "value": "Einladungslink neu generieren"
     }
   ],
+  "2f42560ef5": [
+    {
+      "type": 1,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " (du)"
+    }
+  ],
   "31246941ad": [
     {
       "type": 0,
@@ -316,7 +350,7 @@
   "31418ce4ad": [
     {
       "type": 0,
-      "value": "i18n: Markierung fehlt"
+      "value": "i18n: Fehlende Übersetzungen hervorheben"
     }
   ],
   "324a0f3182": [
@@ -328,7 +362,7 @@
   "32811caa8c": [
     {
       "type": 0,
-      "value": "Doppelte Datei"
+      "value": "Datei duplizieren"
     }
   ],
   "335defdafe": [
@@ -370,7 +404,7 @@
   "3bc7d6ea2f": [
     {
       "type": 0,
-      "value": "Mit der E-Mail fortfahren"
+      "value": "Weiter mit E-Mail"
     }
   ],
   "3bd1b98dbd": [
@@ -403,10 +437,22 @@
       "value": "Farbthema"
     }
   ],
+  "4236087d6b": [
+    {
+      "type": 0,
+      "value": "Bibliotheksmenü"
+    }
+  ],
   "42e53c47c1": [
     {
       "type": 0,
       "value": "Kontaktieren Sie den Eigentümer, um Zugriff anzufordern."
+    }
+  ],
+  "42ff290cc4": [
+    {
+      "type": 0,
+      "value": "Aktionen…"
     }
   ],
   "44db318ee5": [
@@ -456,13 +502,29 @@
   "477df802ca": [
     {
       "type": 0,
-      "value": "Um die Bearbeitung fortzusetzen, kopieren Sie bitte die Datei in Ihren Dateien."
+      "value": "Um die Bearbeitung fortzusetzen, kopieren Sie die Datei bitte in Ihre Dateien."
     }
   ],
   "47f493a590": [
     {
       "type": 0,
-      "value": "Pin-Datei"
+      "value": "Datei anheften"
+    }
+  ],
+  "4970317944": [
+    {
+      "type": 0,
+      "value": "Objekt"
+    }
+  ],
+  "49800157c1": [
+    {
+      "type": 0,
+      "value": "Bearbeitet "
+    },
+    {
+      "type": 1,
+      "value": "time"
     }
   ],
   "49ee308734": [
@@ -474,7 +536,7 @@
   "4a8165368a": [
     {
       "type": 0,
-      "value": "Link zum veröffentlichten Link kopieren"
+      "value": "Veröffentlichten Link kopieren"
     }
   ],
   "4a95fa0c08": [
@@ -493,6 +555,12 @@
       "value": " hat kommentiert"
     }
   ],
+  "4c4a28e97a": [
+    {
+      "type": 0,
+      "value": "Diese Datei"
+    }
+  ],
   "4d0d3ddec9": [
     {
       "type": 0,
@@ -503,6 +571,12 @@
     {
       "type": 0,
       "value": "Neu laden"
+    }
+  ],
+  "4ef134d6f6": [
+    {
+      "type": 0,
+      "value": "Keine Arbeitsbereich-Bibliotheken"
     }
   ],
   "5097d89907": [
@@ -529,6 +603,18 @@
       "value": "Seitenmenü"
     }
   ],
+  "517f5f3544": [
+    {
+      "type": 0,
+      "value": "Hier sind noch keine Dateien vorhanden."
+    }
+  ],
+  "536b51486d": [
+    {
+      "type": 0,
+      "value": "Export…"
+    }
+  ],
   "53770fd374": [
     {
       "type": 0,
@@ -538,7 +624,7 @@
   "542248f0ba": [
     {
       "type": 0,
-      "value": "Diese Datei ist jetzt schreibgeschützt."
+      "value": "Diese Datei ist jetzt schreibgeschützt"
     }
   ],
   "54286b1d01": [
@@ -599,6 +685,12 @@
       "value": "Datenschutzrichtlinie"
     }
   ],
+  "56cabd57d5": [
+    {
+      "type": 0,
+      "value": "Archivierte Dateien werden hier angezeigt."
+    }
+  ],
   "5a95a425f7": [
     {
       "type": 0,
@@ -650,13 +742,19 @@
   "60a68c29d6": [
     {
       "type": 0,
-      "value": "Melden Sie sich an, um einen Kommentar zu hinterlassen."
+      "value": "Anmelden, um zu kommentieren"
     }
   ],
   "61057a0c84": [
     {
       "type": 0,
       "value": "Später"
+    }
+  ],
+  "623cddd380": [
+    {
+      "type": 0,
+      "value": "Aktuelles"
     }
   ],
   "625fd29749": [
@@ -668,7 +766,7 @@
   "639bae9ac6": [
     {
       "type": 0,
-      "value": "Du"
+      "value": "Sie"
     }
   ],
   "63a6a88c06": [
@@ -740,7 +838,7 @@
             },
             {
               "type": 0,
-              "value": " other"
+              "value": " weitere Person"
             }
           ]
         },
@@ -751,7 +849,7 @@
             },
             {
               "type": 0,
-              "value": " others"
+              "value": " weitere Personen"
             }
           ]
         }
@@ -762,19 +860,25 @@
     },
     {
       "type": 0,
-      "value": " reagierten"
+      "value": " haben reagiert"
     }
   ],
   "6832ac5936": [
     {
       "type": 0,
-      "value": "Geben Sie Ihre E-Mail-Adresse ein."
+      "value": "E-Mail-Adresse eingeben"
     }
   ],
   "694f82ed9d": [
     {
       "type": 0,
       "value": "Arbeitsbereich löschen"
+    }
+  ],
+  "697c59072d": [
+    {
+      "type": 0,
+      "value": "Melden Sie sich an, um zu speichern"
     }
   ],
   "69ce6a28fb": [
@@ -785,7 +889,7 @@
           "value": [
             {
               "type": 0,
-              "value": "Jemand hat reagiert."
+              "value": "Jemand hat reagiert"
             }
           ]
         },
@@ -796,7 +900,7 @@
             },
             {
               "type": 0,
-              "value": " Reaktionen"
+              "value": " Personen haben reagiert"
             }
           ]
         }
@@ -867,7 +971,7 @@
   "747ee44424": [
     {
       "type": 0,
-      "value": "Speichern Sie den Inhalt als .tldr-Datei: Wählen Sie dazu im Menü oben links die Option „Kopie speichern“."
+      "value": "Speichern Sie den Inhalt als .tldr-Datei: Wählen Sie im Menü oben links „Eine Kopie speichern“."
     }
   ],
   "74ff4bad28": [
@@ -927,19 +1031,31 @@
   "7827371d1a": [
     {
       "type": 0,
-      "value": "Diese anonyme tldraw-Multiplayer-Datei ist jetzt schreibgeschützt. Um die Bearbeitung fortzusetzen, melden Sie sich bitte an und kopieren Sie die Datei in Ihren Ordner."
+      "value": "Diese anonyme tldraw-Multiplayer-Datei ist jetzt schreibgeschützt. Um weiterzubearbeiten, melden Sie sich bitte an und kopieren Sie sie in Ihre Dateien."
+    }
+  ],
+  "7897a855d3": [
+    {
+      "type": 0,
+      "value": "Noch keine Bibliotheken."
     }
   ],
   "78e9815992": [
     {
       "type": 0,
-      "value": "Habe es"
+      "value": "Verstanden"
     }
   ],
   "797799f35e": [
     {
       "type": 0,
-      "value": "Senden Sie ein Problem auf GitHub"
+      "value": "Problem auf GitHub melden"
+    }
+  ],
+  "797c5be9a7": [
+    {
+      "type": 0,
+      "value": "• Jetzt auf diesem Board"
     }
   ],
   "7a1920d611": [
@@ -963,13 +1079,25 @@
   "7c0747a5df": [
     {
       "type": 0,
-      "value": "Öffne tldraw"
+      "value": "tldraw öffnen"
+    }
+  ],
+  "7c10d4771a": [
+    {
+      "type": 0,
+      "value": "Melden Sie sich an, um die Profileinstellungen zu bearbeiten."
     }
   ],
   "7cb5f8b4a5": [
     {
       "type": 0,
       "value": "Vergessen"
+    }
+  ],
+  "7d69b3cb4c": [
+    {
+      "type": 0,
+      "value": "Archiviert"
     }
   ],
   "7daeced9ff": [
@@ -1065,13 +1193,19 @@
   "85a082de1b": [
     {
       "type": 0,
-      "value": "Bitte aktualisieren Sie die Seite und holden Sie sich die neueste Version von tldraw."
+      "value": "Bitte laden Sie die Seite neu, um die neueste Version von tldraw zu erhalten."
     }
   ],
   "86c66437fd": [
     {
       "type": 0,
       "value": "Datei umbenennen"
+    }
+  ],
+  "8718bcf921": [
+    {
+      "type": 0,
+      "value": "Unbenannter Arbeitsbereich"
     }
   ],
   "87fdb09de6": [
@@ -1105,7 +1239,7 @@
             },
             {
               "type": 0,
-              "value": " other"
+              "value": " weitere Person"
             }
           ]
         },
@@ -1116,7 +1250,7 @@
             },
             {
               "type": 0,
-              "value": " others"
+              "value": " weitere Personen"
             }
           ]
         }
@@ -1127,19 +1261,25 @@
     },
     {
       "type": 0,
-      "value": " reagierten"
+      "value": " haben reagiert"
     }
   ],
   "88bf6ab42c": [
     {
       "type": 0,
-      "value": "Dieser Einladungslink ist abgelaufen."
+      "value": "Dieser Einladungslink ist abgelaufen"
     }
   ],
   "8c2d3d730c": [
     {
       "type": 0,
       "value": "Prüfen Sie Ihr E-Mail-Postfach auf einen Bestätigungscode."
+    }
+  ],
+  "8cf04a9734": [
+    {
+      "type": 0,
+      "value": "Heim"
     }
   ],
   "8eb2c00e96": [
@@ -1157,7 +1297,7 @@
   "8ff3d0a705": [
     {
       "type": 0,
-      "value": "Rate begrenzt"
+      "value": "Anfragelimit erreicht"
     }
   ],
   "902b0d55fd": [
@@ -1201,7 +1341,7 @@
   "930390d222": [
     {
       "type": 0,
-      "value": "Kopierter Einladungslink"
+      "value": "Einladungslink kopiert"
     }
   ],
   "95aacd4d4a": [
@@ -1244,6 +1384,12 @@
       "value": "Nutzungsbedingungen"
     }
   ],
+  "987453f3dd": [
+    {
+      "type": 0,
+      "value": "MCP-Server ausprobieren"
+    }
+  ],
   "9914a0ce04": [
     {
       "type": 0,
@@ -1254,6 +1400,12 @@
     {
       "type": 0,
       "value": "Suche löschen"
+    }
+  ],
+  "9ac3b80777": [
+    {
+      "type": 0,
+      "value": "Nicht gespeicherte Datei"
     }
   ],
   "9b33f5c63c": [
@@ -1288,6 +1440,38 @@
       "value": "Sie scheinen offline zu sein. Überprüfen Sie Ihre Verbindung und versuchen Sie es erneut."
     }
   ],
+  "9c48785253": [
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " Element"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " Elemente"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    }
+  ],
   "9ccb565b86": [
     {
       "type": 0,
@@ -1300,6 +1484,64 @@
       "value": "Diese Datei veröffentlichen"
     }
   ],
+  "9d102330ee": [
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "name"
+        }
+      ],
+      "type": 8,
+      "value": "strong"
+    },
+    {
+      "type": 0,
+      "value": " und "
+    },
+    {
+      "offset": 0,
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "das "
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " Element"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "die "
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " Elemente"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": " darin löschen?"
+    }
+  ],
   "9e076f5885": [
     {
       "type": 0,
@@ -1309,13 +1551,13 @@
   "9e93c98d88": [
     {
       "type": 0,
-      "value": "Opt-out"
+      "value": "Ablehnen"
     }
   ],
   "a078644c42": [
     {
       "type": 0,
-      "value": "Sie wurden eingeladen, dem "
+      "value": "Sie wurden eingeladen, "
     },
     {
       "children": [
@@ -1367,7 +1609,7 @@
   "a104439641": [
     {
       "type": 0,
-      "value": "Füllung"
+      "value": "Abstand"
     }
   ],
   "a18366b217": [
@@ -1421,7 +1663,7 @@
   "a6cc403d56": [
     {
       "type": 0,
-      "value": "Jeder mit einem Link"
+      "value": "Jeder mit dem Link"
     }
   ],
   "a768caa988": [
@@ -1433,7 +1675,13 @@
   "a8873770ab": [
     {
       "type": 0,
-      "value": "Die Datei wird immer größer."
+      "value": "Die Datei wird immer größer"
+    }
+  ],
+  "a8c92ffd87": [
+    {
+      "type": 0,
+      "value": "Bibliothek löschen"
     }
   ],
   "a9ded1e5ce": [
@@ -1515,7 +1763,7 @@
   "b2326c3a34": [
     {
       "type": 0,
-      "value": "Regenerieren"
+      "value": "Neu generieren"
     }
   ],
   "b2c3c2e30c": [
@@ -1534,6 +1782,12 @@
     {
       "type": 0,
       "value": "E-Mail-Adresse"
+    }
+  ],
+  "b3d7c37eb8": [
+    {
+      "type": 0,
+      "value": "Rasteransicht"
     }
   ],
   "b48becc771": [
@@ -1586,16 +1840,12 @@
           "value": [
             {
               "type": 0,
-              "value": ".tldr-Datei wird hochgeladen …"
+              "value": ".tldr-Datei wird hochgeladen…"
             }
           ]
         },
         "other": {
           "value": [
-            {
-              "type": 0,
-              "value": "Hochladen von "
-            },
             {
               "type": 1,
               "value": "uploaded"
@@ -1610,7 +1860,7 @@
             },
             {
               "type": 0,
-              "value": " .tldr-Dateien…"
+              "value": " .tldr-Dateien werden hochgeladen…"
             }
           ]
         }
@@ -1638,6 +1888,12 @@
     {
       "type": 0,
       "value": "Aktuelle Datei"
+    }
+  ],
+  "bf9c7b5670": [
+    {
+      "type": 0,
+      "value": "Suchen…"
     }
   ],
   "c17466812d": [
@@ -1765,7 +2021,7 @@
   "d28d6bbc42": [
     {
       "type": 0,
-      "value": "Datei veröffentlichen"
+      "value": "Veröffentlichung der Datei aufheben"
     }
   ],
   "d3d2e61733": [
@@ -1853,7 +2109,7 @@
   "dbbebf3c03": [
     {
       "type": 0,
-      "value": "Nur einladen"
+      "value": "Nur auf Einladung"
     }
   ],
   "dbf9b24193": [
@@ -1862,10 +2118,22 @@
       "value": "Arbeitsbereich verlassen"
     }
   ],
+  "dfdb78a4e4": [
+    {
+      "type": 0,
+      "value": "App-Debug-Flags"
+    }
+  ],
   "e0aa021e21": [
     {
       "type": 0,
       "value": "OK"
+    }
+  ],
+  "e1cbe6f097": [
+    {
+      "type": 0,
+      "value": "Bibliothek konnte nicht geändert werden"
     }
   ],
   "e2198d6228": [
@@ -1883,7 +2151,7 @@
   "e404559826": [
     {
       "type": 0,
-      "value": "Servicebedingungen"
+      "value": "Nutzungsbedingungen"
     }
   ],
   "e81c4e4f2b": [
@@ -1926,6 +2194,12 @@
     {
       "type": 0,
       "value": "Kontomenü"
+    }
+  ],
+  "ed6241a422": [
+    {
+      "type": 0,
+      "value": "Ihre Suche ergab keine Treffer."
     }
   ],
   "ed75712b0e": [
@@ -1972,6 +2246,12 @@
       "value": "ausgewählt"
     }
   ],
+  "f07e75296c": [
+    {
+      "type": 0,
+      "value": "Mit mir geteilt"
+    }
+  ],
   "f09b16bc5f": [
     {
       "type": 0,
@@ -1982,6 +2262,18 @@
     {
       "type": 0,
       "value": "Benutzereinstellungen"
+    }
+  ],
+  "f129f24bec": [
+    {
+      "type": 0,
+      "value": "· In keiner Datei"
+    }
+  ],
+  "f13001876b": [
+    {
+      "type": 0,
+      "value": "Listenansicht"
     }
   ],
   "f2569594b2": [
@@ -2039,13 +2331,13 @@
   "fa2ead697d": [
     {
       "type": 0,
-      "value": "Datenschutzrichtlinie"
+      "value": "Datenschutzerklärung"
     }
   ],
   "fb15c53f22": [
     {
       "type": 0,
-      "value": "Viewer"
+      "value": "Betrachter"
     }
   ],
   "fc9d47046b": [
@@ -2058,6 +2350,12 @@
     {
       "type": 0,
       "value": "Link kopiert"
+    }
+  ],
+  "feebd72b89": [
+    {
+      "type": 0,
+      "value": "Öffentliche Bibliotheken"
     }
   ],
   "ff2fefd3c6": [
@@ -2077,7 +2375,7 @@
   "ff52811b98": [
     {
       "type": 0,
-      "value": "Erstelle ein kostenloses Konto, um deine Dateien zu speichern und mit deinen Teamkollegen zu zeichnen."
+      "value": "Erstellen Sie ein kostenloses Konto, um Ihre Dateien zu speichern und mit Ihrem Team in tldraw zu zeichnen."
     }
   ],
   "ffad261a48": [
@@ -2113,7 +2411,7 @@
     },
     {
       "type": 0,
-      "value": " reagierten"
+      "value": " haben reagiert"
     }
   ],
   "ffcd73e997": [

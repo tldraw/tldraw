@@ -67,20 +67,32 @@ describe('Editor.moveShapesToPage', () => {
 
 	it('Does nothing on an empty ids array', () => {
 		editor.getHistory().clear()
+		const before = editor.store.serialize()
+		const page = editor.getCurrentPageId()
 		editor.moveShapesToPage([], ids.page2)
 		expect(editor.getHistory().getNumUndos()).toBe(0)
+		expect(editor.store.serialize()).toEqual(before)
+		expect(editor.getCurrentPageId()).toBe(page)
 	})
 
 	it('Does nothing if the new page is not found or is deleted', () => {
 		editor.getHistory().clear()
+		const before = editor.store.serialize()
+		const page = editor.getCurrentPageId()
 		editor.moveShapesToPage([ids.box1], PageRecordType.createId('missing'))
 		expect(editor.getHistory().getNumUndos()).toBe(0)
+		expect(editor.store.serialize()).toEqual(before)
+		expect(editor.getCurrentPageId()).toBe(page)
 	})
 
 	it('Does not move shapes to the current page', () => {
 		editor.getHistory().clear()
+		const before = editor.store.serialize()
+		const page = editor.getCurrentPageId()
 		editor.moveShapesToPage([ids.box1], ids.page1)
 		expect(editor.getHistory().getNumUndos()).toBe(0)
+		expect(editor.store.serialize()).toEqual(before)
+		expect(editor.getCurrentPageId()).toBe(page)
 	})
 
 	it('Restores on undo / redo', () => {

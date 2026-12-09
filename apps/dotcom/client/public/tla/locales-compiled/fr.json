@@ -152,7 +152,7 @@
   "1063e38cb5": [
     {
       "type": 0,
-      "value": "Supprimer"
+      "value": "Retirer"
     }
   ],
   "10fb1df194": [
@@ -171,6 +171,12 @@
     {
       "type": 0,
       "value": "Détacher le fichier"
+    }
+  ],
+  "13cad4c2e8": [
+    {
+      "type": 0,
+      "value": "Cet espace de travail a atteint le nombre maximal de bibliothèques. Supprimez d’anciennes bibliothèques avant d’en créer de nouvelles."
     }
   ],
   "13ddd375ad": [
@@ -197,10 +203,16 @@
       "value": "Créer un fichier"
     }
   ],
+  "1914dedd04": [
+    {
+      "type": 0,
+      "value": "Créé par moi"
+    }
+  ],
   "1a7222b4e5": [
     {
       "type": 0,
-      "value": "Passer à"
+      "value": "Déplacer vers"
     }
   ],
   "1da2e8106b": [
@@ -219,6 +231,12 @@
     {
       "type": 0,
       "value": "Un espace de travail doit avoir au moins un propriétaire. Commencez par désigner quelqu'un d'autre comme propriétaire."
+    }
+  ],
+  "20746febc9": [
+    {
+      "type": 0,
+      "value": "Ma réserve"
     }
   ],
   "21f66c9c00": [
@@ -253,6 +271,12 @@
       "value": "À propos de tldraw"
     }
   ],
+  "26111f65cc": [
+    {
+      "type": 0,
+      "value": "Cette bibliothèque a atteint le nombre maximal d’éléments. Supprimez d’anciens éléments avant d’en ajouter de nouveaux."
+    }
+  ],
   "28b2464e1f": [
     {
       "type": 0,
@@ -284,7 +308,7 @@
   "2a37324bb4": [
     {
       "type": 0,
-      "value": "Recherche..."
+      "value": "Rechercher..."
     }
   ],
   "2d3cdcfdd4": [
@@ -296,7 +320,7 @@
   "2de510be71": [
     {
       "type": 0,
-      "value": "La régénération remplace le lien d'invitation actuel par un nouveau. Toute personne utilisant l'ancien lien aura besoin du nouveau pour s'inscrire."
+      "value": "La régénération remplace le lien d’invitation actuel par un nouveau. Toute personne utilisant l’ancien lien aura besoin du nouveau pour rejoindre l’espace."
     }
   ],
   "2e2b3c700b": [
@@ -311,6 +335,16 @@
       "value": "Régénérer le lien d'invitation"
     }
   ],
+  "2f42560ef5": [
+    {
+      "type": 1,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": " (vous)"
+    }
+  ],
   "31246941ad": [
     {
       "type": 0,
@@ -320,7 +354,7 @@
   "31418ce4ad": [
     {
       "type": 0,
-      "value": "i18n : surlignement manquant"
+      "value": "i18n : surligner les traductions manquantes"
     }
   ],
   "324a0f3182": [
@@ -332,7 +366,7 @@
   "32811caa8c": [
     {
       "type": 0,
-      "value": "Fichier dupliqué"
+      "value": "Dupliquer le fichier"
     }
   ],
   "335defdafe": [
@@ -362,7 +396,7 @@
   "375396d6e5": [
     {
       "type": 0,
-      "value": "Supprimer un membre"
+      "value": "Retirer le membre"
     }
   ],
   "398f51738e": [
@@ -407,10 +441,22 @@
       "value": "Thème de couleurs"
     }
   ],
+  "4236087d6b": [
+    {
+      "type": 0,
+      "value": "Menu de la bibliothèque"
+    }
+  ],
   "42e53c47c1": [
     {
       "type": 0,
       "value": "Contactez le propriétaire pour demander l'accès."
+    }
+  ],
+  "42ff290cc4": [
+    {
+      "type": 0,
+      "value": "Actes…"
     }
   ],
   "44db318ee5": [
@@ -469,6 +515,22 @@
       "value": "Épingler le fichier"
     }
   ],
+  "4970317944": [
+    {
+      "type": 0,
+      "value": "Objet"
+    }
+  ],
+  "49800157c1": [
+    {
+      "type": 0,
+      "value": "Modifié le "
+    },
+    {
+      "type": 1,
+      "value": "time"
+    }
+  ],
   "49ee308734": [
     {
       "type": 0,
@@ -497,6 +559,12 @@
       "value": " a commenté"
     }
   ],
+  "4c4a28e97a": [
+    {
+      "type": 0,
+      "value": "Ce fichier"
+    }
+  ],
   "4d0d3ddec9": [
     {
       "type": 0,
@@ -507,6 +575,12 @@
     {
       "type": 0,
       "value": "Recharger"
+    }
+  ],
+  "4ef134d6f6": [
+    {
+      "type": 0,
+      "value": "Aucune bibliothèque d'espace de travail"
     }
   ],
   "5097d89907": [
@@ -533,10 +607,22 @@
       "value": "Menu de la page"
     }
   ],
+  "517f5f3544": [
+    {
+      "type": 0,
+      "value": "Aucun fichier ici pour le moment."
+    }
+  ],
+  "536b51486d": [
+    {
+      "type": 0,
+      "value": "Exporter…"
+    }
+  ],
   "53770fd374": [
     {
       "type": 0,
-      "value": "Non lu"
+      "value": "Non lues"
     }
   ],
   "542248f0ba": [
@@ -603,6 +689,12 @@
       "value": "Politique de confidentialité"
     }
   ],
+  "56cabd57d5": [
+    {
+      "type": 0,
+      "value": "Les fichiers archivés apparaîtront ici."
+    }
+  ],
   "5a95a425f7": [
     {
       "type": 0,
@@ -663,6 +755,12 @@
       "value": "Plus tard"
     }
   ],
+  "623cddd380": [
+    {
+      "type": 0,
+      "value": "Récents"
+    }
+  ],
   "625fd29749": [
     {
       "type": 0,
@@ -672,7 +770,7 @@
   "639bae9ac6": [
     {
       "type": 0,
-      "value": "toi"
+      "value": "vous"
     }
   ],
   "63a6a88c06": [
@@ -744,7 +842,7 @@
             },
             {
               "type": 0,
-              "value": " other"
+              "value": " autre"
             }
           ]
         },
@@ -755,7 +853,7 @@
             },
             {
               "type": 0,
-              "value": " others"
+              "value": " autres"
             }
           ]
         }
@@ -781,6 +879,12 @@
       "value": "Supprimer l'espace de travail"
     }
   ],
+  "697c59072d": [
+    {
+      "type": 0,
+      "value": "Connectez-vous pour enregistrer"
+    }
+  ],
   "69ce6a28fb": [
     {
       "offset": 0,
@@ -789,7 +893,7 @@
           "value": [
             {
               "type": 0,
-              "value": "Quelqu'un a réagi"
+              "value": "Quelqu’un a réagi"
             }
           ]
         },
@@ -800,7 +904,7 @@
             },
             {
               "type": 0,
-              "value": " réactions des gens"
+              "value": " personnes ont réagi"
             }
           ]
         }
@@ -931,7 +1035,13 @@
   "7827371d1a": [
     {
       "type": 0,
-      "value": "Ce fichier tldraw multijoueur anonyme est désormais en lecture seule. Pour continuer à le modifier, veuillez vous connecter et le copier dans vos fichiers."
+      "value": "Ce fichier collaboratif tldraw anonyme est désormais en lecture seule. Pour continuer à le modifier, veuillez vous connecter et le copier dans vos fichiers."
+    }
+  ],
+  "7897a855d3": [
+    {
+      "type": 0,
+      "value": "Aucune bibliothèque pour le moment."
     }
   ],
   "78e9815992": [
@@ -944,6 +1054,12 @@
     {
       "type": 0,
       "value": "Soumettre un problème sur GitHub"
+    }
+  ],
+  "797c5be9a7": [
+    {
+      "type": 0,
+      "value": "· Sur ce forum maintenant"
     }
   ],
   "7a1920d611": [
@@ -970,10 +1086,22 @@
       "value": "Ouvrir tldraw"
     }
   ],
+  "7c10d4771a": [
+    {
+      "type": 0,
+      "value": "Connectez-vous pour modifier les paramètres du profil"
+    }
+  ],
   "7cb5f8b4a5": [
     {
       "type": 0,
       "value": "Oublier"
+    }
+  ],
+  "7d69b3cb4c": [
+    {
+      "type": 0,
+      "value": "Archivé"
     }
   ],
   "7daeced9ff": [
@@ -1078,6 +1206,12 @@
       "value": "Renommer le fichier"
     }
   ],
+  "8718bcf921": [
+    {
+      "type": 0,
+      "value": "Espace de travail sans titre"
+    }
+  ],
   "87fdb09de6": [
     {
       "type": 0,
@@ -1109,7 +1243,7 @@
             },
             {
               "type": 0,
-              "value": " other"
+              "value": " autre"
             }
           ]
         },
@@ -1120,7 +1254,7 @@
             },
             {
               "type": 0,
-              "value": " others"
+              "value": " autres"
             }
           ]
         }
@@ -1137,13 +1271,19 @@
   "88bf6ab42c": [
     {
       "type": 0,
-      "value": "Ce lien d'invitation a expiré."
+      "value": "Ce lien d’invitation a expiré"
     }
   ],
   "8c2d3d730c": [
     {
       "type": 0,
       "value": "Consultez votre boîte mail pour obtenir un code de vérification."
+    }
+  ],
+  "8cf04a9734": [
+    {
+      "type": 0,
+      "value": "Maison"
     }
   ],
   "8eb2c00e96": [
@@ -1248,6 +1388,12 @@
       "value": "Conditions d'utilisation"
     }
   ],
+  "987453f3dd": [
+    {
+      "type": 0,
+      "value": "Essayer le serveur MCP"
+    }
+  ],
   "9914a0ce04": [
     {
       "type": 0,
@@ -1258,6 +1404,12 @@
     {
       "type": 0,
       "value": "Effacer la recherche"
+    }
+  ],
+  "9ac3b80777": [
+    {
+      "type": 0,
+      "value": "Fichier non enregistré"
     }
   ],
   "9b33f5c63c": [
@@ -1292,6 +1444,49 @@
       "value": "Vous semblez être hors ligne. Vérifiez votre connexion et réessayez."
     }
   ],
+  "9c48785253": [
+    {
+      "offset": 0,
+      "options": {
+        "many": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " éléments"
+            }
+          ]
+        },
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " élément"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " éléments"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    }
+  ],
   "9ccb565b86": [
     {
       "type": 0,
@@ -1304,6 +1499,83 @@
       "value": "Publier ce fichier"
     }
   ],
+  "9d102330ee": [
+    {
+      "type": 0,
+      "value": "Supprimer "
+    },
+    {
+      "children": [
+        {
+          "type": 1,
+          "value": "name"
+        }
+      ],
+      "type": 8,
+      "value": "strong"
+    },
+    {
+      "type": 0,
+      "value": " et "
+    },
+    {
+      "offset": 0,
+      "options": {
+        "many": {
+          "value": [
+            {
+              "type": 0,
+              "value": "ses "
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " éléments"
+            }
+          ]
+        },
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "son "
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " élément"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "ses "
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " éléments"
+            }
+          ]
+        }
+      },
+      "pluralType": "cardinal",
+      "type": 6,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": " ?"
+    }
+  ],
   "9e076f5885": [
     {
       "type": 0,
@@ -1313,7 +1585,7 @@
   "9e93c98d88": [
     {
       "type": 0,
-      "value": "Se désengager"
+      "value": "Refuser"
     }
   ],
   "a078644c42": [
@@ -1347,7 +1619,7 @@
             },
             {
               "type": 0,
-              "value": " non lu"
+              "value": " non lue"
             }
           ]
         },
@@ -1358,7 +1630,7 @@
             },
             {
               "type": 0,
-              "value": " non lu"
+              "value": " non lues"
             }
           ]
         }
@@ -1437,7 +1709,13 @@
   "a8873770ab": [
     {
       "type": 0,
-      "value": "Le fichier devient volumineux."
+      "value": "Le fichier devient volumineux"
+    }
+  ],
+  "a8c92ffd87": [
+    {
+      "type": 0,
+      "value": "Supprimer la bibliothèque"
     }
   ],
   "a9ded1e5ce": [
@@ -1461,7 +1739,7 @@
   "ab0df9ba36": [
     {
       "type": 0,
-      "value": "Limite de fichier atteinte"
+      "value": "Limite de fichiers atteinte"
     }
   ],
   "ac863f346e": [
@@ -1479,7 +1757,7 @@
   "af3dc88931": [
     {
       "type": 0,
-      "value": "Publié pour la dernière fois il y a "
+      "value": "Dernière publication "
     },
     {
       "children": [
@@ -1513,7 +1791,7 @@
   "b1c94ca2fb": [
     {
       "type": 0,
-      "value": "Tous"
+      "value": "Toutes"
     }
   ],
   "b2326c3a34": [
@@ -1538,6 +1816,12 @@
     {
       "type": 0,
       "value": "Adresse email"
+    }
+  ],
+  "b3d7c37eb8": [
+    {
+      "type": 0,
+      "value": "Vue en grille"
     }
   ],
   "b48becc771": [
@@ -1638,6 +1922,12 @@
     {
       "type": 0,
       "value": "Fichier actuel"
+    }
+  ],
+  "bf9c7b5670": [
+    {
+      "type": 0,
+      "value": "Rechercher…"
     }
   ],
   "c17466812d": [
@@ -1862,10 +2152,22 @@
       "value": "Quitter l'espace de travail"
     }
   ],
+  "dfdb78a4e4": [
+    {
+      "type": 0,
+      "value": "Indicateurs de débogage de l’app"
+    }
+  ],
   "e0aa021e21": [
     {
       "type": 0,
       "value": "D'accord"
+    }
+  ],
+  "e1cbe6f097": [
+    {
+      "type": 0,
+      "value": "Impossible de modifier la bibliothèque"
     }
   ],
   "e2198d6228": [
@@ -1895,7 +2197,7 @@
   "ea13ecec38": [
     {
       "type": 0,
-      "value": "Historique des fichiers"
+      "value": "Historique du fichier"
     }
   ],
   "ea4788705e": [
@@ -1926,6 +2228,12 @@
     {
       "type": 0,
       "value": "Menu du compte"
+    }
+  ],
+  "ed6241a422": [
+    {
+      "type": 0,
+      "value": "Aucun fichier ne correspond à votre recherche."
     }
   ],
   "ed75712b0e": [
@@ -1969,7 +2277,13 @@
   "ef7de3f485": [
     {
       "type": 0,
-      "value": "choisi"
+      "value": "sélectionné"
+    }
+  ],
+  "f07e75296c": [
+    {
+      "type": 0,
+      "value": "Partagé avec moi"
     }
   ],
   "f09b16bc5f": [
@@ -1982,6 +2296,18 @@
     {
       "type": 0,
       "value": "Paramètres utilisateur"
+    }
+  ],
+  "f129f24bec": [
+    {
+      "type": 0,
+      "value": "· Dans aucun fichier"
+    }
+  ],
+  "f13001876b": [
+    {
+      "type": 0,
+      "value": "Vue liste"
     }
   ],
   "f2569594b2": [
@@ -2035,13 +2361,13 @@
   "fa2ead697d": [
     {
       "type": 0,
-      "value": "politique de confidentialité"
+      "value": "Politique de confidentialité"
     }
   ],
   "fb15c53f22": [
     {
       "type": 0,
-      "value": "Visionneuse"
+      "value": "Lecteur"
     }
   ],
   "fc9d47046b": [
@@ -2056,10 +2382,16 @@
       "value": "Lien copié"
     }
   ],
+  "feebd72b89": [
+    {
+      "type": 0,
+      "value": "Bibliothèques publiques"
+    }
+  ],
   "ff2fefd3c6": [
     {
       "type": 0,
-      "value": "Êtes-vous sûr de vouloir supprimer "
+      "value": "Voulez-vous vraiment retirer "
     },
     {
       "type": 1,
@@ -2067,7 +2399,7 @@
     },
     {
       "type": 0,
-      "value": " de cet espace de travail ?"
+      "value": " de cet espace de travail ?"
     }
   ],
   "ff52811b98": [

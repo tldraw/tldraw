@@ -16,11 +16,11 @@ beforeEach(() => {
 })
 
 describe('When panning with the spacebar...', () => {
-	it.todo(
-		'enters panning mode when spacebar is pressed, starts panning on pointer down, pans when the pointer moves, stops panning on pointer up, restores cursor on spacebar up'
-	)
-	it.todo(
-		'does not pan when the spacebar is pressed and the ctrl (or command on mac) key is pressed'
-	)
-	it.todo('Stops panning when the window blurs.')
+	it.each(['Control', 'Meta'])('does not pan with %s and Space held', (key) => {
+		const before = editor.getCamera()
+		editor.keyDown(key).keyDown(' ').pointerDown(100, 100).pointerMove(200, 200)
+		expect(editor.inputs.getIsPanning()).toBe(false)
+		expect(editor.getCamera()).toEqual(before)
+		editor.pointerUp()
+	})
 })

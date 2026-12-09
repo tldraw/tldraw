@@ -1,73 +1,56 @@
 import { UnknownRecord } from '@tldraw/store'
-import { NetworkDiff, RecordOpType, ValueOpType } from './diff'
-
-type ParentChainRecord = UnknownRecord & { parentId?: unknown }
+import { isShape, isShapeId, TLParentId } from '@tldraw/tlschema'
 
 /**
- * Ids of the ops in `diff` that would leave a shape inside its own parent chain once the whole
- * diff is applied. Two concurrent reparents can each be valid alone and form a cycle together,
- * which overflows the stack on every client (#6152).
- *
- * Judged against the end state, not op by op: a diff that moves f2 out of f1 and then f1 into f2
- * is valid whichever op is applied first. Dropping an op can strand another one that depended on
- * it, so this repeats until no new ops are refused.
- *
- * Sync is otherwise record-type agnostic; tldraw shapes are the only records with a parent chain.
+ * Concurrent moves can each be valid alone but put a shape inside itself together (#6152).
+ * Check the final records so a nesting swap is valid in either order, even when a patch
+ * encodes the new parent as a string append.
  */
-export function getParentCycleOpIds<R extends UnknownRecord>(
-	diff: NetworkDiff<R>,
-	getStored: (id: string) => UnknownRecord | undefined
-): Set<string> {
-	const refused = new Set<string>()
-	const proposed = new Map<string, unknown>()
-	for (const [id, op] of Object.entries(diff)) {
-		const parentId = getProposedParentId(op)
-		if (parentId !== undefined) proposed.set(id, parentId)
-	}
-	if (proposed.size === 0) return refused
+export class ParentChanges {
+	private readonly parents = new Map<string, TLParentId | null>()
 
-	const parentOf = (id: string): unknown => {
-		if (proposed.has(id) && !refused.has(id)) return proposed.get(id)
-		if (diff[id]?.[0] === RecordOpType.Remove && !refused.has(id)) return undefined
-		const stored = getStored(id) as ParentChainRecord | undefined
-		return stored?.typeName === 'shape' ? stored.parentId : undefined
+	add(id: string, prev: UnknownRecord | null, next: UnknownRecord | null) {
+		const before = prev && isShape(prev) ? prev.parentId : null
+		const after = next && isShape(next) ? next.parentId : null
+		if (before !== after) this.parents.set(id, after)
 	}
 
-	// Flag a whole pass before refusing any of it, so every op of a cycle is refused together
-	// rather than the first one found breaking it and leaving the rest pointing at it.
-	while (true) {
-		const inCycle = [...proposed.keys()].filter(
-			(id) => !refused.has(id) && isOwnAncestor(id, parentOf)
-		)
-		if (inCycle.length === 0) return refused
-		for (const id of inCycle) refused.add(id)
-	}
-}
+	getCycleIds(getStored: (id: string) => UnknownRecord | undefined) {
+		const refused = new Set<string>()
+		if (!this.parents.size) return refused
 
-/**
- * The parent an op sets, if any. Reads only the op, never storage, because this runs on every
- * push. Only shapes have a `parentId`, so a patch that sets one is a shape patch.
- */
-function getProposedParentId(op: NetworkDiff<UnknownRecord>[string]): unknown {
-	if (op[0] === RecordOpType.Put) {
-		const next = op[1] as ParentChainRecord
-		return next.typeName === 'shape' ? next.parentId : undefined
-	}
-	if (op[0] === RecordOpType.Patch) {
-		const parentOp = op[1].parentId
-		return parentOp?.[0] === ValueOpType.Put ? parentOp[1] : undefined
-	}
-	return undefined
-}
+		const parentOf = (id: string) => {
+			if (this.parents.has(id)) return this.parents.get(id)
+			const record = getStored(id)
+			return isShape(record) ? record.parentId : null
+		}
 
-function isOwnAncestor(id: string, parentOf: (id: string) => unknown): boolean {
-	// `visited` ends the walk if the ancestors already loop without passing through `id`.
-	const visited = new Set<string>()
-	let current = parentOf(id)
-	while (typeof current === 'string' && !visited.has(current)) {
-		if (current === id) return true
-		visited.add(current)
-		current = parentOf(current)
+		// Refusing a move restores the old parent, which can make another move cyclic.
+		// Reject all changed edges in each cycle together before checking the fallback paths.
+		while (true) {
+			const visited = new Set<string>()
+			const cycles: string[] = []
+			for (const [id, parent] of this.parents) {
+				if (!parent || !isShapeId(parent) || visited.has(id)) continue
+				const path: string[] = []
+				let current: string | null | undefined = id
+				while (current && isShapeId(current) && !visited.has(current)) {
+					visited.add(current)
+					path.push(current)
+					current = parentOf(current)
+				}
+				if (!current) continue
+				const start = path.indexOf(current)
+				if (start === -1) continue
+				for (let i = start; i < path.length; i++) {
+					if (this.parents.has(path[i])) cycles.push(path[i])
+				}
+			}
+			if (!cycles.length) return refused
+			for (const id of cycles) {
+				refused.add(id)
+				this.parents.delete(id)
+			}
+		}
 	}
-	return false
 }

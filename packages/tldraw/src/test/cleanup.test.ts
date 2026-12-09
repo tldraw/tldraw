@@ -46,7 +46,7 @@ describe('restoring bound arrows', () => {
 			.pointerUp()
 	})
 
-	it('removes bound arrows on delete, restores them on undo but only when change was done by user', () => {
+	it('restores a user-deleted arrow end binding on undo and removes it on redo', () => {
 		editor.markHistoryStoppingPoint('deleting')
 		editor.deleteShapes([ids.box2])
 		expect(bindings().end).toBeUndefined()

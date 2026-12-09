@@ -76,7 +76,7 @@ class __EffectScheduler__<Result> implements EffectScheduler<Result> {
 	/** @internal */
 	readonly parentSet = new ArraySet<Signal<any, any>>()
 	/** @internal */
-	readonly parentEpochs: number[] = []
+	parentEpochs: number | number[] = GLOBAL_START_EPOCH
 	/** @internal */
 	readonly parents: Signal<any, any>[] = []
 	/** @internal */
@@ -266,7 +266,7 @@ export interface EffectScheduler<Result> {
 	readonly parentSet: ArraySet<Signal<any, any>>
 
 	/** @internal */
-	readonly parentEpochs: number[]
+	readonly parentEpochs: number | number[]
 
 	/** @internal */
 	readonly parents: Signal<any, any>[]

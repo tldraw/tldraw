@@ -69,6 +69,7 @@ function makeCtx() {
 }
 
 beforeEach(() => {
+	poke.mockClear()
 	inserts.length = 0
 })
 
@@ -179,7 +180,14 @@ describe('createBoardForUser', () => {
 	it('does not wake the outbox when nothing was created', async () => {
 		mockPool([WORKSPACE_ROWS])
 		const { ctx, waitUntil } = makeCtx()
-		await createBoardForUser(env, USER_ID, { name: 'Roadmap', workspace: 'Nope' }, ctx)
+		const result = await createBoardForUser(
+			env,
+			USER_ID,
+			{ name: 'Roadmap', workspace: 'Nope' },
+			ctx
+		)
+		expect(result).toMatchObject({ ok: false, reason: 'workspace_not_found' })
+		expect(poke).not.toHaveBeenCalled()
 		expect(waitUntil).not.toHaveBeenCalled()
 	})
 })

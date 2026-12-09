@@ -4,14 +4,19 @@ import { act, render, renderHook, screen, waitFor } from '@testing-library/react
 import { defineMessages, getDeclaredMessages } from '@tldraw/editor'
 import * as React from 'react'
 import { IntlProvider } from 'react-intl'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defaultUiAssetUrls } from '../assetUrls'
+import { clearTranslationCache, preloadTranslation } from '../hooks/useTranslation/translations'
 import { TldrawUiTranslationProvider, useTranslation } from '../hooks/useTranslation/useTranslation'
 import { AssetUrlsProvider } from './asset-urls'
 import { F, useTldrawI18n } from './i18n'
 
 vi.unmock('./useTranslation')
 vi.unmock('../hooks/useTranslation/useTranslation')
+
+beforeEach(() => {
+	clearTranslationCache()
+})
 
 const messages = defineMessages({
 	copy: { id: 'action.copy', defaultMessage: 'Copy' },
@@ -83,16 +88,37 @@ describe('TldrawUiTranslationProvider', () => {
 	// An override is local data. Merging it used to live in the same effect as the fetch, so a
 	// changed override only landed after another round trip — and an app assembling its overrides
 	// as it loads its own strings refetched this catalogue on every identity change.
-	it('applies a changed override without refetching', () => {
-		const { result, rerender } = renderHook(() => useTranslation(), {
-			wrapper: withLocale('en', { en: { 'app.title': 'First' } }),
-		})
-		expect(result.current('app.title')).toBe('First')
-		rerender()
-		const { result: second } = renderHook(() => useTranslation(), {
-			wrapper: withLocale('en', { en: { 'app.title': 'Second' } }),
-		})
-		expect(second.current('app.title')).toBe('Second')
+	it('applies a changed override without refetching', async () => {
+		const fetchSpy = vi
+			.spyOn(window, 'fetch')
+			.mockImplementation(
+				async () => ({ ok: true, json: async () => ({ 'action.copy': 'Copier' }) }) as Response
+			)
+		function Title() {
+			const msg = useTranslation()
+			return (
+				<span>
+					{msg('action.copy')} {msg('app.title')}
+				</span>
+			)
+		}
+		const tree = (title: string) => (
+			<AssetUrlsProvider assetUrls={defaultUiAssetUrls}>
+				<TldrawUiTranslationProvider locale="fr" overrides={{ fr: { 'app.title': title } }}>
+					<Title />
+				</TldrawUiTranslationProvider>
+			</AssetUrlsProvider>
+		)
+		try {
+			const mounted = render(tree('First'))
+			await screen.findByText('Copier First')
+			expect(fetchSpy).toHaveBeenCalledTimes(1)
+			mounted.rerender(tree('Second'))
+			await screen.findByText('Copier Second')
+			expect(fetchSpy).toHaveBeenCalledTimes(1)
+		} finally {
+			fetchSpy.mockRestore()
+		}
 	})
 
 	// A locale the SDK ships nothing for falls back to English, and its overrides still have to
@@ -158,6 +184,66 @@ describe('TldrawUiTranslationProvider', () => {
 			expect(result.current('action.copy')).toBe('Copy')
 			// The app's own catalog still comes through both.
 			expect(result.current('app.hello')).toBe('Bonjour')
+		} finally {
+			fetchSpy.mockRestore()
+		}
+	})
+
+	function mockFrenchCatalog() {
+		return vi
+			.spyOn(window, 'fetch')
+			.mockImplementation(
+				async () => ({ ok: true, json: async () => ({ 'action.copy': 'Copier' }) }) as Response
+			)
+	}
+
+	// Each `<Tldraw>` mounts its own provider. Each used to start in English and refetch a catalog
+	// that was already loaded, so opening a board flashed English for a frame.
+	it('renders an already-loaded catalog on its first render', async () => {
+		const fetchSpy = mockFrenchCatalog()
+		try {
+			const first = renderHook(() => useTranslation(), { wrapper: withLocale('fr') })
+			await waitFor(() => expect(first.result.current('action.copy')).toBe('Copier'))
+			first.unmount()
+
+			const firstRenders: string[] = []
+			renderHook(
+				() => {
+					const msg = useTranslation()
+					if (!firstRenders.length) firstRenders.push(msg('action.copy'))
+				},
+				{ wrapper: withLocale('fr') }
+			)
+			expect(firstRenders).toEqual(['Copier'])
+			expect(fetchSpy).toHaveBeenCalledTimes(1)
+		} finally {
+			fetchSpy.mockRestore()
+		}
+	})
+
+	it('renders a preloaded catalog on its first render', async () => {
+		const fetchSpy = mockFrenchCatalog()
+		try {
+			await preloadTranslation('fr')
+			const { result } = renderHook(() => useTranslation(), { wrapper: withLocale('fr') })
+			expect(result.current('action.copy')).toBe('Copier')
+			expect(fetchSpy).toHaveBeenCalledTimes(1)
+		} finally {
+			fetchSpy.mockRestore()
+		}
+	})
+
+	// A failure cached for good would leave the UI English until a reload.
+	it('retries a catalog that failed to load', async () => {
+		const fetchSpy = vi.spyOn(window, 'fetch').mockRejectedValueOnce(new Error('offline'))
+		try {
+			await expect(preloadTranslation('fr')).resolves.toBeUndefined()
+			fetchSpy.mockImplementation(
+				async () => ({ ok: true, json: async () => ({ 'action.copy': 'Copier' }) }) as Response
+			)
+			const { result } = renderHook(() => useTranslation(), { wrapper: withLocale('fr') })
+			await waitFor(() => expect(result.current('action.copy')).toBe('Copier'))
+			expect(fetchSpy).toHaveBeenCalledTimes(2)
 		} finally {
 			fetchSpy.mockRestore()
 		}
@@ -315,7 +401,8 @@ describe('the declared English', () => {
 
 	// Stands in for the English catalog the SDK no longer bundles. Fails when a declaring module is
 	// never imported, as `consumerMessages` wasn't. Exempt: messages inline on an `<F>`, which carry
-	// their own English, and @tldraw/commenting's, which `tldraw` doesn't import.
+	// their own English, and @tldraw/commenting's and @tldraw/libraries', which `tldraw` doesn't
+	// import.
 	it('covers main.json once the package has loaded', async () => {
 		await import('../../../index')
 		// The one test that reads the catalog file, since matching it is the point.
@@ -336,6 +423,7 @@ describe('the declared English', () => {
 				!(id in declared) &&
 				!inlineIds.has(id) &&
 				!id.startsWith('comments.') &&
+				!id.startsWith('libraries.') &&
 				id !== 'tool.comment'
 		)
 		expect(missing).toEqual([])

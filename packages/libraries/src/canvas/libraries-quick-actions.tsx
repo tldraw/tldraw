@@ -1,20 +1,12 @@
 import {
 	DefaultQuickActions,
 	DefaultQuickActionsContent,
-	defineMessages,
 	TldrawUiButtonIcon,
 	TldrawUiToolbarButton,
-	useEditor,
-	useTranslation,
-	useValue,
 	type TLUiQuickActionsProps,
 } from 'tldraw'
 import { LibraryIcon } from '../ui/library-icon'
-import { librariesPanelOpen, toggleLibrariesPanel } from './state'
-
-const messages = defineMessages({
-	title: { id: 'libraries.title', defaultMessage: 'Libraries' },
-})
+import { useLibrariesPanelToggle } from './libraries-panel-button'
 
 /**
  * A `QuickActions` override: tldraw's quick actions followed by a button that opens and closes the
@@ -36,18 +28,35 @@ export function LibrariesQuickActions({ children }: TLUiQuickActionsProps) {
 	)
 }
 
-function LibrariesToolbarButton() {
-	const editor = useEditor()
-	const msg = useTranslation()
-	const open = useValue('libraries panel open', () => librariesPanelOpen.get(editor), [editor])
+/**
+ * The button {@link LibrariesQuickActions} adds: opens and closes the {@link LibrariesPanel}, and
+ * shows nothing when libraries aren't enabled. Use it to keep the button while choosing which of
+ * tldraw's quick actions to show.
+ *
+ * @example
+ * ```tsx
+ * const components: TLComponents = {
+ * 	QuickActions: () => (
+ * 		<DefaultQuickActions>
+ * 			<LibrariesToolbarButton />
+ * 		</DefaultQuickActions>
+ * 	),
+ * }
+ * ```
+ * @public @react
+ */
+export function LibrariesToolbarButton() {
+	const { enabled, open, label, toggle } = useLibrariesPanelToggle()
+
+	if (!enabled) return null
 
 	return (
 		<TldrawUiToolbarButton
 			type="icon"
 			aria-pressed={open}
 			isActive={open}
-			title={msg(messages.title)}
-			onClick={() => toggleLibrariesPanel(editor)}
+			title={label}
+			onClick={toggle}
 		>
 			<TldrawUiButtonIcon icon={<LibraryIcon />} small />
 		</TldrawUiToolbarButton>

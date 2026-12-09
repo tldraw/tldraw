@@ -6,9 +6,10 @@ import {
 	createShapeId,
 	toRichText,
 } from '@tldraw/tlschema'
-import { IndexKey } from '@tldraw/utils'
+import { FileHelpers, IndexKey } from '@tldraw/utils'
 import { Mock, Mocked, vi } from 'vitest'
 import { Editor } from '../../Editor'
+import { ShapeUtil } from '../../shapes/ShapeUtil'
 import { clearFontFaceCacheForTests, FontManager } from './FontManager'
 
 // Mock the Editor class
@@ -109,13 +110,15 @@ describe('FontManager', () => {
 	})
 
 	describe('constructor', () => {
-		it('should initialize with editor reference', () => {
-			expect(fontManager).toBeDefined()
-		})
-
-		it('should initialize without assetUrls', () => {
-			const managerWithoutUrls = new FontManager(editor)
-			expect(managerWithoutUrls).toBeDefined()
+		it('loads the original URL without an asset map', async () => {
+			const manager = new FontManager(editor)
+			await manager.ensureFontIsLoaded(createMockFont())
+			expect(global.FontFace).toHaveBeenCalledWith(
+				'Test Font',
+				'url("test-font.woff2")',
+				expect.any(Object)
+			)
+			expect(vi.mocked(document.fonts.add).mock.calls[0][0].load).toHaveBeenCalledTimes(1)
 		})
 	})
 
@@ -218,22 +221,20 @@ describe('FontManager', () => {
 			expect(result).toEqual([])
 		})
 
-		it('should accept shape ID as parameter', () => {
-			const shapeId = createShapeId('test')
-			const result = fontManager.getShapeFontFaces(shapeId)
-			expect(result).toEqual([])
+		it('returns the faces cached for the requested id', () => {
+			const id = createShapeId('label')
+			const face = createMockFont()
+			mockShapeFontFacesCacheGet.mockImplementation((key) => (key === id ? [face] : []))
+			expect(fontManager.getShapeFontFaces(id)).toEqual([face])
 		})
 	})
 
 	describe('trackFontsForShape', () => {
-		it('should track fonts for shape without throwing', () => {
+		it('tracks the same load state for a shape and its id', () => {
 			const shape = createMockShape()
-			expect(() => fontManager.trackFontsForShape(shape)).not.toThrow()
-		})
-
-		it('should track fonts for shape ID without throwing', () => {
-			const shapeId = createShapeId('test')
-			expect(() => fontManager.trackFontsForShape(shapeId)).not.toThrow()
+			fontManager.trackFontsForShape(shape)
+			fontManager.trackFontsForShape(shape.id)
+			expect(mockShapeFontLoadStateCacheGet.mock.calls).toEqual([[shape.id], [shape.id]])
 		})
 	})
 
@@ -242,28 +243,50 @@ describe('FontManager', () => {
 			await expect(fontManager.loadRequiredFontsForCurrentPage()).resolves.toBeUndefined()
 		})
 
-		it('should respect font limit', async () => {
-			const shapeIds = Array.from({ length: 5 }, (_, i) => createShapeId(`test${i}`))
-			const shapes = shapeIds.map(createMockShape)
+		it('only queries the font cache for utils that can supply fonts', async () => {
+			const plain = createMockShape(createShapeId('plain'))
+			const custom = createMockShape(createShapeId('custom'))
+			editor.getCurrentPageShapeIds.mockReturnValue(new Set([plain.id, custom.id]))
+			editor.getShape.mockReturnValueOnce(plain).mockReturnValueOnce(custom)
+			editor.getShapeUtil.mockReturnValueOnce(ShapeUtil.prototype)
 
-			editor.getCurrentPageShapeIds.mockReturnValue(new Set(shapeIds))
-			editor.getShape.mockImplementation((id: any) => shapes.find((s) => s.id === id))
+			await fontManager.loadRequiredFontsForCurrentPage()
+			expect(mockShapeFontFacesCacheGet.mock.calls).toEqual([[custom.id]])
+		})
 
-			await expect(fontManager.loadRequiredFontsForCurrentPage(3)).resolves.toBeUndefined()
+		it('loads every distinct face at the limit and none above it', async () => {
+			const shapes = ['a', 'b', 'c'].map((key) => createMockShape(createShapeId(key)))
+			const first = createMockFont({ family: 'First' })
+			const second = createMockFont({ family: 'Second' })
+			editor.getCurrentPageShapeIds.mockReturnValue(new Set(shapes.map((shape) => shape.id)))
+			editor.getShape.mockImplementation((id) => shapes.find((shape) => shape.id === id))
+			mockShapeFontFacesCacheGet.mockImplementation((id) =>
+				id === shapes[1].id ? [second] : [first]
+			)
+			const load = vi.spyOn(fontManager, 'ensureFontIsLoaded').mockResolvedValue(undefined)
+			try {
+				await fontManager.loadRequiredFontsForCurrentPage(1)
+				expect(load).not.toHaveBeenCalled()
+				await fontManager.loadRequiredFontsForCurrentPage(2)
+				expect(load.mock.calls).toEqual([[first], [second]])
+			} finally {
+				load.mockRestore()
+			}
 		})
 	})
 
 	describe('ensureFontIsLoaded', () => {
-		it('should create and load font face', async () => {
-			const font = createMockFont()
-
-			await fontManager.ensureFontIsLoaded(font)
-
+		it('loads the resolved font URL and registers the loaded face', async () => {
+			await fontManager.ensureFontIsLoaded(createMockFont())
 			expect(global.FontFace).toHaveBeenCalledWith(
-				font.family,
-				expect.stringContaining('url('),
+				'Test Font',
+				'url("https://example.com/fonts/test-font.woff2")',
 				expect.any(Object)
 			)
+			const face = vi.mocked(document.fonts.add).mock.calls[0][0]
+			expect(face.load).toHaveBeenCalledTimes(1)
+			expect(document.fonts.add).toHaveBeenLastCalledWith(face)
+			expect(document.fonts.add).toHaveBeenCalledTimes(2)
 		})
 
 		it('should handle font loading errors gracefully', async () => {
@@ -297,80 +320,77 @@ describe('FontManager', () => {
 	})
 
 	describe('requestFonts', () => {
-		it('should queue fonts for loading', () => {
-			const fonts = [createMockFont({ family: 'Font1' }), createMockFont({ family: 'Font2' })]
-
-			fontManager.requestFonts(fonts)
-
-			expect(queueMicrotask).toHaveBeenCalled()
+		it('loads each queued font after the microtask runs', async () => {
+			const load = vi.spyOn(fontManager, 'ensureFontIsLoaded').mockResolvedValue(undefined)
+			try {
+				const first = createMockFont({ family: 'First' })
+				const second = createMockFont({ family: 'Second' })
+				fontManager.requestFonts([first, second])
+				expect(load).not.toHaveBeenCalled()
+				await Promise.resolve()
+				expect(load.mock.calls).toEqual([[first], [second]])
+			} finally {
+				load.mockRestore()
+			}
 		})
 
-		it('should deduplicate font requests', () => {
-			const font = createMockFont()
-
-			fontManager.requestFonts([font])
-			fontManager.requestFonts([font])
-
-			expect(queueMicrotask).toHaveBeenCalledTimes(1)
+		it('coalesces repeated requests for the same font', async () => {
+			const load = vi.spyOn(fontManager, 'ensureFontIsLoaded').mockResolvedValue(undefined)
+			try {
+				const font = createMockFont()
+				fontManager.requestFonts([font])
+				fontManager.requestFonts([font])
+				expect(queueMicrotask).toHaveBeenCalledTimes(1)
+				await Promise.resolve()
+				expect(load.mock.calls).toEqual([[font]])
+			} finally {
+				load.mockRestore()
+			}
 		})
 
-		it('should handle editor disposal during async loading', () => {
-			const fonts = [createMockFont()]
-			editor.isDisposed = true
-
-			fontManager.requestFonts(fonts)
-
-			const callback = (queueMicrotask as Mock).mock.calls[0][0]
-			expect(() => callback()).not.toThrow()
+		it('skips queued fonts if the editor is disposed before the microtask', async () => {
+			const load = vi.spyOn(fontManager, 'ensureFontIsLoaded').mockResolvedValue(undefined)
+			try {
+				fontManager.requestFonts([createMockFont()])
+				editor.isDisposed = true
+				await Promise.resolve()
+				expect(load).not.toHaveBeenCalled()
+			} finally {
+				load.mockRestore()
+			}
 		})
 	})
 
 	describe('toEmbeddedCssDeclaration', () => {
-		it('should generate font CSS without data conversion (simplified test)', async () => {
-			const font = createMockFont()
-
-			// Mock the actual method implementation to avoid FileHelpers dependency
-			const mockCssDeclaration = `@font-face {
-  font-family: "${font.family}";
-  src: url("mock-data-url");
-}`
-
-			vi.spyOn(fontManager, 'toEmbeddedCssDeclaration').mockResolvedValue(mockCssDeclaration)
-
-			const result = await fontManager.toEmbeddedCssDeclaration(font)
-
-			expect(result).toContain(`font-family: "${font.family}";`)
-			expect(result).toContain('src:')
-			expect(result).toContain('@font-face {')
-			expect(result).toContain('}')
-		})
-
-		it('should call toEmbeddedCssDeclaration method', async () => {
-			const font = createMockFont()
-
-			// Simple spy to verify the method is called
-			const spy = vi.spyOn(fontManager, 'toEmbeddedCssDeclaration').mockResolvedValue('mock-css')
-
-			await fontManager.toEmbeddedCssDeclaration(font)
-
-			expect(spy).toHaveBeenCalledWith(font)
-			spy.mockRestore()
+		it('embeds the resolved font as a data URL with its descriptors', async () => {
+			const convert = vi
+				.spyOn(FileHelpers, 'urlToDataUrl')
+				.mockResolvedValue('data:font/woff2;base64,AA==')
+			try {
+				const css = await fontManager.toEmbeddedCssDeclaration(
+					createMockFont({ weight: 'bold', style: 'italic' })
+				)
+				expect(convert).toHaveBeenCalledWith('https://example.com/fonts/test-font.woff2')
+				expect(css).toBe(`@font-face {
+  font-family: "Test Font";
+  font-style: italic;
+  font-weight: bold;
+  src: url("data:font/woff2;base64,AA==");
+}`)
+			} finally {
+				convert.mockRestore()
+			}
 		})
 	})
 
 	describe('error handling and edge cases', () => {
-		it('should handle empty getCurrentPageShapeIds', () => {
-			editor.getCurrentPageShapeIds.mockReturnValue(new Set())
-
-			expect(() => fontManager.loadRequiredFontsForCurrentPage()).not.toThrow()
-		})
-
-		it('should handle null shape from getShape', async () => {
+		it('rejects when a listed page shape can no longer be resolved', async () => {
 			const shapeId = createShapeId('test')
 			editor.getCurrentPageShapeIds.mockReturnValue(new Set([shapeId]))
 			editor.getShape.mockReturnValue(undefined)
 
 			await expect(fontManager.loadRequiredFontsForCurrentPage()).rejects.toThrow()
+			expect(editor.getShape).toHaveBeenCalledWith(shapeId)
 		})
 
 		it('should handle fonts with minimal properties', async () => {
@@ -379,7 +399,14 @@ describe('FontManager', () => {
 				src: { url: 'minimal.woff2' },
 			}
 
-			await expect(fontManager.ensureFontIsLoaded(minimalFont)).resolves.toBeUndefined()
+			await fontManager.ensureFontIsLoaded(minimalFont)
+			expect(global.FontFace).toHaveBeenCalledWith(
+				'Minimal Font',
+				'url("minimal.woff2")',
+				expect.any(Object)
+			)
+			expect(vi.mocked(document.fonts.add).mock.calls[0][0].load).toHaveBeenCalledTimes(1)
+			expect(document.fonts.add).toHaveBeenCalledTimes(2)
 		})
 	})
 

@@ -17,7 +17,7 @@ accuracy: 9
 notes: Add API link formatting using [Editor#methodName](?) syntax. Fix blockquote formatting for examples link.
 ---
 
-Groups are logical containers that combine multiple shapes into a single selectable unit. Unlike frames, groups draw nothing of their own apart from a dashed outline while the group is focused. Their geometry is the union of their children's geometries, their bounds update automatically as children change, and they clean themselves up when their contents are deleted. Groups can be nested inside other groups.
+A group lets you select, move, and resize several shapes together. Its bounds follow its children, which can include other groups. A group has no background or border of its own. When you focus a group to edit its children, tldraw draws a dashed outline around it.
 
 ## Creating groups
 
@@ -41,7 +41,7 @@ editor.groupShapes([shapeId1, shapeId2], {
 
 Grouping requires at least two shapes. The method does nothing if you pass fewer, and it skips [locked shapes](/sdk-features/locked-shapes). Users can also group shapes with Ctrl+G (Cmd+G on Mac). Pressing the shortcut again with the resulting group selected ungroups it. The shortcut belongs to the `toggle-group` action, so override that action to rebind it.
 
-The new group is positioned at the top-left of the combined bounds of all grouped shapes. It takes the z-index of the topmost grouped shape, so it sits where that shape was in its parent's layer stack.
+The new group is positioned at the top-left of the combined bounds of all grouped shapes. When the shapes share a parent, the group takes the topmost shape's place in the layer stack.
 
 ## Ungrouping
 
@@ -86,7 +86,7 @@ The editor manages focus automatically based on selection:
 
 - Selecting a shape inside a group focuses that group
 - Selecting shapes across multiple groups focuses their common ancestor
-- Pressing Escape pops focus one level up (or back to the page)
+- Pressing Escape with a child selected moves focus up one level and selects the group
 - Pressing Enter with only groups selected selects their children
 - Clearing selection keeps the current focus
 
@@ -94,8 +94,8 @@ The editor manages focus automatically based on selection:
 
 Clicking shapes inside groups follows a layered pattern:
 
-1. First click selects the outermost group
-2. Second click focuses the group and selects the parent of the target shape (or the shape if directly inside)
+1. The first click selects the outermost group
+2. The second click focuses that group and selects its child under the pointer, which may itself be a group
 3. Further clicks drill down through nested groups
 
 This lets you work at different levels of the hierarchy without keyboard modifiers.
@@ -105,14 +105,11 @@ This lets you work at different levels of the hierarchy without keyboard modifie
 Groups can contain other groups, creating hierarchies:
 
 ```typescript
-// Create a nested structure
-editor.select(boxA, boxB)
-editor.groupShapes(editor.getSelectedShapeIds())
-const innerGroupId = editor.getOnlySelectedShapeId()
+const innerGroupId = createShapeId()
+const outerGroupId = createShapeId()
 
-editor.select(innerGroupId, boxC, boxD)
-editor.groupShapes(editor.getSelectedShapeIds())
-const outerGroupId = editor.getOnlySelectedShapeId()
+editor.groupShapes([boxA, boxB], { groupId: innerGroupId })
+editor.groupShapes([innerGroupId, boxC, boxD], { groupId: outerGroupId })
 
 // Result:
 // outerGroup
@@ -123,13 +120,11 @@ const outerGroupId = editor.getOnlySelectedShapeId()
 // └── boxD
 ```
 
-When grouping shapes that already have different parents, the editor finds their common ancestor and creates the group there. This prevents orphaning shapes from their natural hierarchy.
+When grouping shapes that already have different parents, the editor finds their common ancestor and creates the group there.
 
 ## Automatic cleanup
 
 Groups maintain themselves through the [ShapeUtil#onChildrenChange](?) lifecycle hook. If you delete all children of a group, the group is removed. If a group ends up with only one child, it dissolves and reparents that child to the group's parent.
-
-This cleanup happens immediately when children change, so you never end up with degenerate groups.
 
 ```typescript
 // Start with a group containing boxA and boxB
@@ -153,7 +148,7 @@ const updatedBounds = editor.getShapePageBounds(groupId)
 
 When you transform a group (move, rotate, resize), all children transform with it. The group's position and rotation are applied to children through the standard parent-child transform composition.
 
-Position preservation works both ways. When you group shapes, their page positions are preserved—only their `parentId` and local coordinates change. When you ungroup, shapes return to their original page positions even if the group was rotated.
+Grouping and ungrouping preserve each child's current position and rotation on the page. For example, if you rotate a group and then ungroup it, the children keep that rotation. The editor recalculates each child's local coordinates for its new parent.
 
 ## Creating shapes inside groups
 
@@ -174,7 +169,7 @@ editor.createShape({
 // The new shape's parentId is the focused group
 ```
 
-If no group is focused, new shapes are created on the current page.
+If you want to choose the parent explicitly, pass its ID as `parentId` when you create the shape.
 
 ## Limitations
 
@@ -182,7 +177,7 @@ Arrows can't bind to groups. [ShapeUtil#canBind](?) returns `false` for group sh
 
 Groups have no visual properties. You can't style a group itself, only its children.
 
-Both grouping and ungrouping require the select tool to be active, and do nothing in readonly mode. If you're in the middle of another interaction, the editor cancels it before running the operation.
+You can call `groupShapes` and `ungroupShapes` with any tool active. If the select tool is mid-interaction, the editor cancels that interaction first. Both methods do nothing in readonly mode.
 
 ## Related examples
 

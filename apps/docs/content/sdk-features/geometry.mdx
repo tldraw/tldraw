@@ -130,6 +130,8 @@ new Polyline2d({
 
 Polylines are never filled since they don't enclose an area. Polygon2d extends Polyline2d but sets `isClosed` to true.
 
+If you subclass `Polyline2d`, use adjacent pairs in `this.vertices` to visit the segments. For a closed path, include the segment from the last vertex back to the first. If you previously overrode `segments` or the `vertices` getter, move your outline to `getVertices()` so length and hit tests use the same points. Create a new geometry when the outline changes so cached values such as bounds and length stay consistent.
+
 ### Edge2d
 
 A single line segment between two points.
@@ -173,7 +175,7 @@ new Stadium2d({
 
 ### CubicBezier2d
 
-A single cubic bezier curve segment.
+A single cubic Bézier curve segment.
 
 ```typescript
 new CubicBezier2d({
@@ -186,7 +188,7 @@ new CubicBezier2d({
 
 ### CubicSpline2d
 
-A smooth curve through multiple points, automatically generating smooth cubic bezier segments between them.
+A smooth curve through multiple points. The spline connects them with cubic Bézier segments.
 
 ```typescript
 new CubicSpline2d({
@@ -205,7 +207,7 @@ new Point2d({
 })
 ```
 
-The `margin` option doesn't expand the hit area: hit-test margins are supplied by the editor at query time, like every other geometry.
+The constructor requires `margin`, but hit tests use the margin you pass at query time. For example, `pointGeometry.hitTestLineSegment(a, b, 5)` checks whether the point is less than 5 units from the segment.
 
 ### Group2d
 
@@ -248,21 +250,25 @@ For curves, this returns a discretized approximation. By default `vertices` excl
 
 ### Hit testing
 
-Test if a point hits the geometry:
+Geometry methods take points in the shape's local coordinates. To hit-test the current pointer against a shape, convert the pointer from page space with [Editor#getPointInShapeSpace](?).
 
 ```typescript
-geometry.hitTestPoint(point, margin, hitInside)
+const geometry = editor.getShapeGeometry(shape)
+const point = editor.getPointInShapeSpace(shape, editor.inputs.getCurrentPagePoint())
+const margin = 4 / editor.getZoomLevel() // four screen pixels at any zoom
+const hitInside = false
+const hit = geometry.hitTestPoint(point, margin, hitInside)
 ```
 
 The `margin` expands the hit area. The `hitInside` parameter controls whether points inside unfilled shapes count as hits.
 
-Test if a line segment passes within `distance` of the geometry:
+Use `hitTestLineSegment` to check whether a line segment hits the geometry. The `distance` argument adds a margin where supported. For example, `Polyline2d` uses the margin, but `Arc2d` and `Ellipse2d` only check for intersections.
 
 ```typescript
 geometry.hitTestLineSegment(A, B, distance)
 ```
 
-After a hit succeeds, the editor calls `geometry.ignoreHit(point)`. Override it to reject hits at specific points and let shapes behind this one be selected instead; the image shape uses this for transparent pixels.
+When [Editor#getShapeAtPoint](?) finds a hit on a filled shape, it calls `geometry.ignoreHit(point)`. Return `true` to let the editor check shapes behind it. The image shape does this for transparent pixels.
 
 ### Distance and intersection
 
@@ -294,7 +300,7 @@ Get the perimeter length and area:
 
 ```typescript
 const length = geometry.length // perimeter length
-const area = geometry.area // enclosed area (0 for open paths)
+const area = geometry.area // signed area (0 for open paths)
 ```
 
 A Group2d reports the area of its first child, not the union of its children.
@@ -319,7 +325,7 @@ const pathData = geometry.toSimpleSvgPath() // "M0,0 L100,0 L100,100 L0,100 Z"
 
 ## Implementing getGeometry
 
-The `getGeometry` method receives the shape and returns geometry in shape-local coordinates (origin at top-left of shape).
+Return geometry relative to the shape's origin. For a typical box, the origin is the top-left corner. A line or freehand stroke can extend above or to the left of its origin, so its bounds can start at negative coordinates.
 
 ### Simple shapes
 
@@ -435,13 +441,17 @@ The `isInternal` flag marks geometry that exists for internal calculations but s
 ```typescript
 // Mark geometry as a label
 new Rectangle2d({
-	// ...
+	width: 80,
+	height: 24,
+	isFilled: true,
 	isLabel: true,
 })
 
 // Mark geometry as internal (not part of main outline)
 new Rectangle2d({
-	// ...
+	width: 20,
+	height: 20,
+	isFilled: false,
 	isInternal: true,
 })
 ```
@@ -486,7 +496,9 @@ new Group2d({
 	children: [
 		mainGeometry,
 		new Rectangle2d({
-			// ...
+			width: 20,
+			height: 20,
+			isFilled: false,
 			ignore: true, // won't participate in group operations
 		}),
 	],
@@ -516,7 +528,7 @@ The [TransformedGeometry2d](?) class wraps a geometry with a transformation matr
 const transformed = geometry.transform(matrix)
 ```
 
-All operations on the transformed geometry apply the transformation automatically. One limitation: transformed geometry throws from `getSvgPathData()`. Call it on the source geometry and transform the result if you need path data.
+`TransformedGeometry2d` requires the same scale on both axes. Its `getSvgPathData()` method throws, so if you need SVG path data, get it from the source geometry and apply the transform to the path.
 
 ## Related examples
 

@@ -155,7 +155,7 @@ describe('computing diffs (D)', () => {
 	})
 
 	describe('nested diffs (D4)', () => {
-		it('[D4] recursively patches object values inside props', () => {
+		it('[D4] adds a scalar field to props without replacing the other fields', () => {
 			const prev = { id: 'test:1', props: { color: 'red' } }
 			const next = { id: 'test:1', props: { color: 'red', size: 'large' } }
 
@@ -197,15 +197,6 @@ describe('computing diffs (D)', () => {
 
 			expect(diffRecord(prev, next)).toEqual({
 				props: [ValueOpType.Put, 100],
-			})
-		})
-
-		it('[D4] still patches object values inside props normally', () => {
-			const prev = { id: 'shape:1', props: { color: 'red' } }
-			const next = { id: 'shape:1', props: { color: 'blue' } }
-
-			expect(diffRecord(prev, next)).toEqual({
-				props: [ValueOpType.Patch, { color: [ValueOpType.Put, 'blue'] }],
 			})
 		})
 	})

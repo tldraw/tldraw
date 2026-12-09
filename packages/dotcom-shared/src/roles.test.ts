@@ -4,7 +4,13 @@ import { can, isRole } from './roles'
 
 describe('capabilities', () => {
 	it('is the expected set, with no duplicates', () => {
-		expect([...capabilities]).toEqual(['accessFiles', 'addFiles', 'removeFiles', 'manageWorkspace'])
+		expect([...capabilities]).toEqual([
+			'accessFiles',
+			'addFiles',
+			'removeFiles',
+			'manageWorkspace',
+			'manageLibraries',
+		])
 		expect(new Set(capabilities).size).toBe(capabilities.length)
 	})
 })
@@ -18,19 +24,12 @@ describe('can', () => {
 
 	it('grants members the non-administrative capabilities only', () => {
 		const memberCapabilities = capabilities.filter((capability) => can('member', capability))
-		expect(memberCapabilities).toEqual(['accessFiles', 'addFiles', 'removeFiles'])
-	})
-
-	it('denies members the administrative capabilities', () => {
-		expect(can('member', 'manageWorkspace')).toBe(false)
-	})
-
-	it("members' capabilities are a subset of owners'", () => {
-		for (const capability of capabilities) {
-			if (can('member', capability)) {
-				expect(can('owner', capability)).toBe(true)
-			}
-		}
+		expect(memberCapabilities).toEqual([
+			'accessFiles',
+			'addFiles',
+			'removeFiles',
+			'manageLibraries',
+		])
 	})
 
 	it('denies unknown, empty, or missing roles every capability', () => {

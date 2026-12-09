@@ -86,7 +86,7 @@ describe('OverlayManager', () => {
 			expect(geom).toBeTruthy()
 			const center = geom!.bounds.center
 			const hit = editor.overlays.getOverlayAtPoint(center)
-			expect(hit).toBeTruthy()
+			expect(hit?.id).toBe(anyOverlay!.id)
 		})
 
 		it('returns null when point is outside all overlay geometries', () => {
@@ -98,7 +98,7 @@ describe('OverlayManager', () => {
 			expect(miss).toBeNull()
 		})
 
-		it('hits the bounded edge handle hit area regardless of margin', () => {
+		it('hits the bounded top edge at zero margin', () => {
 			editor.createShapes([{ id: ids.box1, type: 'geo', x: 0, y: 0, props: { w: 100, h: 100 } }])
 			editor.select(ids.box1)
 			// Edge handles are filled polygons of half-thickness hitTargetSizeY (~4.5px at zoom 1);
@@ -162,6 +162,14 @@ describe('OverlayManager', () => {
 			editor.overlays.setHoveredOverlay('foo')
 			expect(editor.overlays.getHoveredOverlayId()).toBe('foo')
 			// Not found overlay returns null
+			expect(editor.overlays.getHoveredOverlay()).toBeNull()
+			editor.createShape({ id: ids.box1, type: 'geo' }).select(ids.box1)
+			const overlay = editor.overlays
+				.getCurrentOverlays()
+				.find((o) => o.type === 'selection_foreground')!
+			editor.overlays.setHoveredOverlay(overlay.id)
+			expect(editor.overlays.getHoveredOverlay()).toEqual(overlay)
+			editor.overlays.setHoveredOverlay(null)
 			expect(editor.overlays.getHoveredOverlay()).toBeNull()
 		})
 	})

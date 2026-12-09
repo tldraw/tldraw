@@ -349,9 +349,10 @@ describe('clusterInputIdsEqual', () => {
 
 	it('still rejects a leaf that gained or lost its offset — a precision change, not a gesture', () => {
 		const leaves = [leaf('t1', 0, 0)]
-		expect(
-			clusterInputIdsEqual(input(leaves), input(leaves, new Map([['t1', { x: -20, y: 20 }]])))
-		).toBe(false)
+		const plain = input(leaves)
+		const offset = input(leaves, new Map([['t1', { x: -20, y: 20 }]]))
+		expect(clusterInputIdsEqual(plain, offset)).toBe(false)
+		expect(clusterInputIdsEqual(offset, plain)).toBe(false)
 	})
 
 	it('rejects a reorder', () => {

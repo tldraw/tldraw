@@ -1,7 +1,7 @@
 import { type ComponentType, createContext, type ReactNode, useContext } from 'react'
-import { useShallowObjectIdentity } from 'tldraw'
+import { useShallowObjectIdentity, type TLLibrary } from 'tldraw'
 import type { LibrarySource } from '../lib/LibrarySource'
-import type { TLLibrary, TLLibraryItem } from '../lib/schema'
+import type { TLLibraryItem } from '../lib/schema'
 import type { ItemMenuProps } from '../ui/item-menu'
 import type { ItemTileProps } from '../ui/item-tile'
 import type { LibraryMenuProps } from '../ui/library-menu'
@@ -9,8 +9,6 @@ import type { AddSelectionTileProps } from './add-selection-tile'
 import type { EmptyLibraryProps } from './empty-library'
 import type { LibrariesPanelHeaderProps } from './libraries-panel-header'
 import type { LibrarySectionHeaderProps } from './library-section-header'
-import type { LibraryTabLabelProps } from './library-tab-label'
-import type { NoLibrariesProps } from './no-libraries'
 
 /**
  * Component overrides for the {@link LibrariesPanel}. Each slot replaces a built-in piece: leave a
@@ -21,20 +19,22 @@ import type { NoLibrariesProps } from './no-libraries'
  */
 export interface LibrariesComponents {
 	/**
-	 * The panel's header: its title, "New library" button and ⋯ menu. Replaces the default
+	 * The panel's header: its title and ⋯ menu. Replaces the default
 	 * {@link LibrariesPanelHeader}.
 	 */
 	LibrariesPanelHeader?: ComponentType<LibrariesPanelHeaderProps> | null
 	/**
-	 * What an owner's tab shows, for a source with two or more owners. Replaces the default
-	 * {@link LibraryTabLabel}, the owner's icon and name.
+	 * Shown in place of the libraries when there are none, for a source that doesn't place its
+	 * libraries. A source that does shows `NoDocumentLibraries` instead. Replaces the default
+	 * {@link NoLibraries} message.
 	 */
-	LibraryTabLabel?: ComponentType<LibraryTabLabelProps> | null
+	NoLibraries?: ComponentType | null
 	/**
-	 * Shown in place of the libraries when there are none, or none in a tab. Replaces the
-	 * default {@link NoLibraries} message.
+	 * Shown in "This file" when the document has no libraries, for a source that places its
+	 * libraries (see {@link LibrarySource.getLibraryPlacement}). Replaces the default
+	 * {@link NoDocumentLibraries} message.
 	 */
-	NoLibraries?: ComponentType<NoLibrariesProps> | null
+	NoDocumentLibraries?: ComponentType | null
 	/**
 	 * A library's header: its name, which folds the library shut, and its ⋯ menu, passed as `menu`
 	 * from the `LibraryMenu` slot. Replaces the default {@link LibrarySectionHeader}. An override

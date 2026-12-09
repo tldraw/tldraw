@@ -18,17 +18,15 @@ import { FuzzEditor } from './FuzzEditor'
 import { TestServer } from './TestServer'
 import { TestSocketPair } from './TestSocketPair'
 
-// Regression test for #6152: two clients each reparent a frame into the other before seeing the
-// other's change. Each move is valid alone; merged, they form a parent cycle, and every client
-// used to overflow the stack in Editor.visitDescendants while applying it.
-
 vi.mock('@tldraw/editor/src/lib/editor/managers/TickManager/TickManager.ts', () => ({
 	TickManager: class {
 		start() {}
+		dispose() {}
 	},
 }))
-// @ts-expect-error
-global.requestAnimationFrame = (cb: () => any) => cb()
+beforeEach(() => {
+	vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => cb(0))
+})
 
 const schema = createTLSchema()
 
@@ -58,7 +56,10 @@ class Peer {
 			)(this.store),
 		})
 		this.socketPair.connect()
-		disposables.push(() => this.client.close())
+		disposables.push(() => {
+			this.client.close()
+			this.editor?.dispose()
+		})
 	}
 
 	sendPending() {
@@ -86,6 +87,7 @@ const disposables: Array<() => void> = []
 afterEach(() => {
 	while (disposables.length) disposables.pop()!()
 	vi.restoreAllMocks()
+	vi.unstubAllGlobals()
 })
 
 const f1 = createShapeId('f1')
@@ -94,6 +96,7 @@ const f2 = createShapeId('f2')
 function setup() {
 	const errorSpy = vi.spyOn(console, 'error')
 	const server = new TestServer(schema)
+	disposables.push(() => server.room.close())
 	const a = new Peer('a', server)
 	a.sync()
 	const b = new Peer('b', server)
@@ -136,6 +139,40 @@ it('converges without a cycle when two clients nest frames in each other concurr
 	b.receivePending()
 	a.sync()
 	b.sync()
+
+	expectEveryoneToHave({ [f1]: f2, [f2]: pageId })
+})
+
+it('rejects cyclic moves encoded as string appends to the parent id', () => {
+	const { a, b, expectEveryoneToHave } = setup()
+	const outer = createShapeId('f')
+	a.editor.createShape({ id: outer, type: 'frame', x: 800, y: 0 })
+	a.editor.reparentShapes([f1, f2], outer)
+	a.sync()
+	b.sync()
+
+	a.editor.reparentShapes([f1], f2)
+	b.editor.reparentShapes([f2], f1)
+	a.sendPending()
+	b.receivePending()
+	expect(b.parentOf(f1)).toBe(f2)
+	expect(b.parentOf(f2)).toBe(outer)
+	b.sync()
+	a.sync()
+
+	expectEveryoneToHave({ [f1]: f2, [f2]: outer })
+})
+
+it('drops a conflicting offline reparent when reconnecting', () => {
+	const { a, b, pageId, expectEveryoneToHave } = setup()
+	b.socketPair.disconnect()
+	b.editor.reparentShapes([f2], f1)
+	a.editor.reparentShapes([f1], f2)
+	a.sync()
+
+	b.socketPair.connect()
+	b.sync()
+	a.sync()
 
 	expectEveryoneToHave({ [f1]: f2, [f2]: pageId })
 })

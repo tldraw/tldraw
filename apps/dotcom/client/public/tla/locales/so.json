@@ -21,13 +21,13 @@
     "translation": "Waxaad gaartay tirada ugu badan ee goobaha shaqada. Waxaad u baahan tahay inaad tirtirto goobaha shaqada ee hore ka hor intaadan abuurin kuwo cusub."
   },
   "06b9281e39": {
-    "translation": "Baabuur"
+    "translation": "Otomaatig"
   },
   "07dbd11b21": {
     "translation": "Fayl aan cinwaan lahayn"
   },
   "08331c1710": {
-    "translation": "Xadka qiimaha waa dhaafey, isku day mar kale hadhow."
+    "translation": "Xadka codsiyada waa la dhaafay, isku day mar kale hadhow."
   },
   "08bd40c754": {
     "translation": "Xisaab"
@@ -60,10 +60,13 @@
     "translation": "Nuqul u dir goobta shaqada ee shaqsiga ah"
   },
   "110a4b01be": {
-    "translation": "Daabac"
+    "translation": "Faafi"
   },
   "12a6766ba1": {
-    "translation": "Furaha faylka"
+    "translation": "Faylka sare ka daa"
+  },
+  "13cad4c2e8": {
+    "translation": "Goobtan shaqada waxay gaartay tirada ugu badan ee maktabadaha. Tirtir maktabadaha duugga ah kahor intaadan abuurin kuwo cusub."
   },
   "13ddd375ad": {
     "translation": "Dhoofinta sida"
@@ -77,6 +80,9 @@
   "181b90f889": {
     "translation": "Samee fayl"
   },
+  "1914dedd04": {
+    "translation": "Anigaa sameeyay"
+  },
   "1a7222b4e5": {
     "translation": "U guur"
   },
@@ -89,6 +95,9 @@
   "1ffd709937": {
     "translation": "Goobta shaqadu waa inay ugu yaraan hal milkiile haysataa. Marka hore qof kale ka dhig mulkiile."
   },
+  "20746febc9": {
+    "translation": "Kaydkayga"
+  },
   "21f66c9c00": {
     "translation": "Magaca goobta shaqada"
   },
@@ -98,6 +107,9 @@
   "250ddea65c": {
     "translation": "Ku saabsan tldraw"
   },
+  "26111f65cc": {
+    "translation": "Maktabaddan waxay gaartay tirada ugu badan ee walxaha. Tirtir walxaha duugga ah kahor intaadan ku darin kuwo cusub."
+  },
   "28b2464e1f": {
     "translation": "Ma soo gudbin karin jawaab celin"
   },
@@ -105,7 +117,7 @@
     "translation": "Magaca {name}"
   },
   "299cb00a7a": {
-    "translation": "Soo dejintu waa fashilantay"
+    "translation": "Soo gelintu way fashilantay"
   },
   "2a1167f869": {
     "translation": "Ku soo dhawoow goobtaada shaqada"
@@ -123,7 +135,10 @@
     "translation": "Ku dar xiriirinta faylka hadda jira"
   },
   "2e9856a31e": {
-    "translation": "Dib u soo celi xiriirka casuumaadda"
+    "translation": "Dib u samee linkiga casuumaadda"
+  },
+  "2f42560ef5": {
+    "translation": "{name} (adiga)"
   },
   "31246941ad": {
     "translation": "Waxaad u baahan tahay inaad gasho si aad u aragto faylkan."
@@ -135,7 +150,7 @@
     "translation": "Ku laabo tldraw"
   },
   "32811caa8c": {
-    "translation": "Faylka nuqulka ah"
+    "translation": "Nuqul ka samee faylka"
   },
   "335defdafe": {
     "translation": "Fadlan isku day inaad dib u cusbooneysiiso bogga"
@@ -173,8 +188,14 @@
   "402bf0c47e": {
     "translation": "Mawduuca midabka"
   },
+  "4236087d6b": {
+    "translation": "Liiska maktabadda"
+  },
   "42e53c47c1": {
     "translation": "La xidhiidh mulkiilaha si aad u codsato gelitaanka"
+  },
+  "42ff290cc4": {
+    "translation": "Ficillada…"
   },
   "44db318ee5": {
     "translation": "Caawimo ka hel Discord"
@@ -195,7 +216,13 @@
     "translation": "Si aad u sii waddo tafatirka fadlan ku koobbi faylka faylashaada."
   },
   "47f493a590": {
-    "translation": "Gal gal"
+    "translation": "Faylka sare ku xaji"
+  },
+  "4970317944": {
+    "translation": "Shay"
+  },
+  "49800157c1": {
+    "translation": "Wax laga beddelay {time}"
   },
   "49ee308734": {
     "translation": "Magaca"
@@ -206,23 +233,35 @@
   "4a95fa0c08": {
     "translation": "<name>{author}</name> ayaa faallo ka bixiyay"
   },
+  "4c4a28e97a": {
+    "translation": "Faylkan"
+  },
   "4d0d3ddec9": {
     "translation": "Goobtani waxay isticmaashaa cookies si ay abka uga dhigto mid shaqaynaysa iyo si ay u ururiso falanqaynta."
   },
   "4d1c8263ba": {
     "translation": "Dib u soo deji"
   },
+  "4ef134d6f6": {
+    "translation": "Maktabado goobta shaqada ma jiraan"
+  },
   "5097d89907": {
     "translation": "Jaantus aan la taageerin, ayaa beddelka soo saari doona SVG"
   },
   "50db1b7e1e": {
-    "translation": "Lama daabici karo faylka"
+    "translation": "Lama joojin karin faafinta faylka."
   },
   "51317dcad5": {
     "translation": "Kani waa goobtaada shaqada gaarka ah. Samee goob shaqo oo cusub si aad ugu martiqaado asxaabtaada."
   },
   "517bb809d9": {
     "translation": "Liiska bogga"
+  },
+  "517f5f3544": {
+    "translation": "Faylal halkan weli ma jiraan."
+  },
+  "536b51486d": {
+    "translation": "Dhoofinta…"
   },
   "53770fd374": {
     "translation": "Aan la akhrin"
@@ -252,7 +291,10 @@
     "translation": "Waxaan isticmaalnaa cookies-ka falanqaynta si aan tldraw uga dhigno mid wanagsan."
   },
   "56c34c6410": {
-    "translation": "Siyaasada gaarka ah"
+    "translation": "Siyaasadda asturnaanta"
+  },
+  "56cabd57d5": {
+    "translation": "Faylasha la kaydiyay ayaa halkan ka soo muuqan doona."
   },
   "5a95a425f7": {
     "translation": "La wadaag"
@@ -273,7 +315,7 @@
     "translation": "Jawaab celin waa la gudbiyay"
   },
   "5fb63579fc": {
-    "translation": "Nuqul"
+    "translation": "Koobi"
   },
   "608e9d366e": {
     "translation": "Wax cusub ma jiraan."
@@ -284,8 +326,11 @@
   "61057a0c84": {
     "translation": "Ka dib"
   },
+  "623cddd380": {
+    "translation": "Dhawaanahan"
+  },
   "625fd29749": {
-    "translation": "Ka weyn"
+    "translation": "Kuwii hore"
   },
   "639bae9ac6": {
     "translation": "adiga"
@@ -314,8 +359,11 @@
   "694f82ed9d": {
     "translation": "Tirtir goobta shaqada"
   },
+  "697c59072d": {
+    "translation": "Soo gal si aad u kaydiso"
+  },
   "69ce6a28fb": {
-    "translation": "{count, plural, one {Qof ayaa ka jawaabay} other {# dadku way ka jawaabeen}}"
+    "translation": "{count, plural, one {Qof ayaa falceliyay} other {# qof ayaa falceliyay}}"
   },
   "6a26f54883": {
     "translation": "Caawin"
@@ -377,11 +425,17 @@
   "7827371d1a": {
     "translation": "Faylka ciyaartoy badan oo tldraw aan la garanayn hadda waa akhrin-kaliya. Si aad u sii waddo tafatirka, fadlan soo gal oo koobi ka geli faylashaada."
   },
+  "7897a855d3": {
+    "translation": "Weli maktabado ma jiraan."
+  },
   "78e9815992": {
-    "translation": "Helay"
+    "translation": "Waan fahmay"
   },
   "797799f35e": {
     "translation": "Ku soo gudbi arrin GitHub"
+  },
+  "797c5be9a7": {
+    "translation": "· Hadda waxaa saaran looxan"
   },
   "7a1920d611": {
     "translation": "Caadiga ah"
@@ -395,8 +449,14 @@
   "7c0747a5df": {
     "translation": "Fur tldraw"
   },
+  "7c10d4771a": {
+    "translation": "Soo gal si aad wax uga beddesho dejimaha bogga"
+  },
   "7cb5f8b4a5": {
     "translation": "Iska ilow"
+  },
+  "7d69b3cb4c": {
+    "translation": "La kaydiyay"
   },
   "7daeced9ff": {
     "translation": "Daabac isbeddellada"
@@ -428,6 +488,9 @@
   "86c66437fd": {
     "translation": "Magaca beddelo faylka"
   },
+  "8718bcf921": {
+    "translation": "Goobta shaqada ee aan cinwaan lahayn"
+  },
   "87fdb09de6": {
     "translation": "Waxaad horey xubin uga ahayd goobta shaqadan"
   },
@@ -440,6 +503,9 @@
   "8c2d3d730c": {
     "translation": "Hubi iimaylkaga koodka xaqiijinta"
   },
+  "8cf04a9734": {
+    "translation": "Bogga Hore"
+  },
   "8eb2c00e96": {
     "translation": "kula wadaagay"
   },
@@ -447,7 +513,7 @@
     "translation": "Ku saabsan"
   },
   "8ff3d0a705": {
-    "translation": "Qiimaha xaddidan"
+    "translation": "Codsiyada waa la xaddiday"
   },
   "902b0d55fd": {
     "translation": "Khalad"
@@ -479,11 +545,17 @@
   "985a4b720f": {
     "translation": "Shuruudaha Isticmaalka"
   },
+  "987453f3dd": {
+    "translation": "Tijaabi server-ka MCP"
+  },
   "9914a0ce04": {
     "translation": "Iftiin"
   },
   "9983381c21": {
     "translation": "Nadiifi raadinta"
+  },
+  "9ac3b80777": {
+    "translation": "Faylka aan la keydin"
   },
   "9b33f5c63c": {
     "translation": "kood ma helin? <resend>dib u dir </resend>."
@@ -494,11 +566,17 @@
   "9c228b6834": {
     "translation": "Waxaad u muuqataa inaad offline tahay. Hubi xiriirkaaga oo isku day mar kale."
   },
+  "9c48785253": {
+    "translation": "{count, plural, one {# shay} other {# shay}}"
+  },
   "9ccb565b86": {
     "translation": "Waxaan dhibaato kala kulannaa ku xidhnaanta adeeggayaga xaqiijinta. Tani badanaa waa ku meel gaar. Fadlan isku day inaad cusboonaysiiso bogga."
   },
   "9ceb927baa": {
-    "translation": "Daabac faylkan"
+    "translation": "Faafi faylkan"
+  },
+  "9d102330ee": {
+    "translation": "Ma tirtiraa <strong>{name}</strong> iyo {count, plural, one {# shay} other {# shay}} ku jira?"
   },
   "9e076f5885": {
     "translation": "Lama helin"
@@ -513,7 +591,7 @@
     "translation": "{count, plural, one {# aan la akhrin} other {# aan la akhrin}}"
   },
   "a104439641": {
-    "translation": "suufka"
+    "translation": "Gees bannaan"
   },
   "a18366b217": {
     "translation": "Madow"
@@ -548,8 +626,11 @@
   "a8873770ab": {
     "translation": "Faylku wuu weynaaday"
   },
+  "a8c92ffd87": {
+    "translation": "Tirtir maktabadda"
+  },
   "a9ded1e5ce": {
-    "translation": "Asalkii hore"
+    "translation": "Gadaasha"
   },
   "aac449eef6": {
     "translation": "Samee goobta shaqada"
@@ -580,7 +661,7 @@
     "translation": "Dhammaan"
   },
   "b2326c3a34": {
-    "translation": "Dib u soo noolee"
+    "translation": "Dib u samee"
   },
   "b2c3c2e30c": {
     "translation": "Faylku wuu buuxaa"
@@ -590,6 +671,9 @@
   },
   "b357b524e7": {
     "translation": "Ciwaanka iimaylka"
+  },
+  "b3d7c37eb8": {
+    "translation": "Aragtida shabaqyada"
   },
   "b48becc771": {
     "translation": "Daar martiqaadyada"
@@ -601,7 +685,7 @@
     "translation": "Mulkiilaha"
   },
   "b74dbb40c5": {
-    "translation": "Faylka u jiid dhinaca dambe ee boggan. Ama dooro ikhtiyaarka 'Soo dejiso faylka' ee ku yaal liiska Faylka ee ku yaal bidixda sare."
+    "translation": "Faylka ku jiid bar-dhinaceedka boggan. Ama ka dooro 'Soo rar faylka' liiska Faylka ee geeska bidix ee sare."
   },
   "b758336699": {
     "translation": "Koobiga isku xirka"
@@ -620,6 +704,9 @@
   },
   "bd8aac2696": {
     "translation": "Faylka hadda jira"
+  },
+  "bf9c7b5670": {
+    "translation": "Raadi…"
   },
   "c17466812d": {
     "translation": "Maaree goobta shaqada"
@@ -643,7 +730,7 @@
     "translation": "Nuqul u dir goobta shaqadayda"
   },
   "c87aacf567": {
-    "translation": "Saxiix"
+    "translation": "Ka bax"
   },
   "c8a59e7135": {
     "translation": "Iska dhaaf"
@@ -688,7 +775,7 @@
     "translation": "Kahor intaadan bilaabin, fadlan aqbal <tos>shuruudaha isticmaalka</tos> iyo <privacy>siyaasadda asturnaanta</privacy>."
   },
   "d721757161": {
-    "translation": "Dulucda"
+    "translation": "Muuqaalka"
   },
   "d876a9fe1a": {
     "translation": "Isku day Mar Kale"
@@ -705,8 +792,14 @@
   "dbf9b24193": {
     "translation": "Ka bax goobta shaqada"
   },
+  "dfdb78a4e4": {
+    "translation": "Calamada khaladaadka abka"
+  },
   "e0aa021e21": {
     "translation": "Hagaag"
+  },
+  "e1cbe6f097": {
+    "translation": "Maktabadda lama beddeli karin"
   },
   "e2198d6228": {
     "translation": "Nuqul ka samee xidhiidhka martiqaadka"
@@ -738,6 +831,9 @@
   "ec611e9a08": {
     "translation": "Liiska xisaabta"
   },
+  "ed6241a422": {
+    "translation": "Ma jiraan faylal la mid ah raadintaada."
+  },
   "ed75712b0e": {
     "translation": "nuqul"
   },
@@ -753,11 +849,20 @@
   "ef7de3f485": {
     "translation": "la doortay"
   },
+  "f07e75296c": {
+    "translation": "Aniga ayaa ila wadaagay"
+  },
   "f09b16bc5f": {
     "translation": "Waxaan u isticmaalnaa cookies si aan kuu soo galno, si aan u waafajino faylashaada, iyo si aan u ururino falanqaynta si ay nooga caawiso horumarinta tldraw."
   },
   "f0e8bff6f9": {
     "translation": "Dejinta isticmaalaha"
+  },
+  "f129f24bec": {
+    "translation": "· Kuma jirto wax fayl ah"
+  },
+  "f13001876b": {
+    "translation": "Aragtida liiska"
   },
   "f2569594b2": {
     "translation": "Waxaan u isticmaalnaa cookies-kan si aan u kaydiyo faylashaada iyo dejintaada."
@@ -784,7 +889,10 @@
     "translation": "Ma hubtaa inaad rabto inaad ka baxdo goobta shaqada?"
   },
   "fed5ec05eb": {
-    "translation": "Xiriirinta la guuriyay"
+    "translation": "Linkiga waa la koobiyeeyay"
+  },
+  "feebd72b89": {
+    "translation": "Maktabadaha dadweynaha"
   },
   "ff2fefd3c6": {
     "translation": "Ma hubtaa inaad rabto inaad ka saarto {name} goobta shaqada?"

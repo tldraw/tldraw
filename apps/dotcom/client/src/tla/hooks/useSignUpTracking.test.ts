@@ -10,6 +10,8 @@ describe('isNewSignUp', () => {
 
 	it('returns true within the new-account window', () => {
 		expect(isNewSignUp({ createdAt: new Date(now - NEW_ACCOUNT_WINDOW_MS + 1) }, now)).toBe(true)
+
+		expect(isNewSignUp({ createdAt: new Date(now - 30 * 60 * 1000) }, now)).toBe(true)
 	})
 
 	it('covers a multi-minute email verification delay', () => {

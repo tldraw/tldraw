@@ -11,7 +11,6 @@ import {
 	useReactor,
 	useValue,
 } from '@tldraw/editor'
-import classNames from 'classnames'
 import React, { useMemo } from 'react'
 import { openLink } from '../../utils/openLink'
 import {
@@ -51,7 +50,6 @@ export interface RichTextLabelProps {
 	textHeight?: number
 	padding?: number
 	hasCustomTabBehavior?: boolean
-	showTextOutline?: boolean
 }
 
 /**
@@ -81,7 +79,6 @@ export const RichTextLabel = React.memo(function RichTextLabel({
 	textWidth,
 	textHeight,
 	hasCustomTabBehavior,
-	showTextOutline = true,
 }: RichTextLabelProps) {
 	const editor = useEditor()
 	const fontCheckboxStyle = useValue(
@@ -94,17 +91,10 @@ export const RichTextLabel = React.memo(function RichTextLabel({
 	const { rInput, isEmpty, isEditing, isReadyForEditing, ...editableTextRest } =
 		useEditableRichText(shapeId, type, richText)
 
-	const html = useMemo(() => {
-		if (richText) {
-			return renderHtmlFromRichText(editor, richText)
-		}
-		return undefined
-	}, [editor, richText])
-
-	const selectToolActive = useValue(
-		'isSelectToolActive',
-		() => editor.getCurrentToolId() === 'select',
-		[editor]
+	// React can replace the entire label DOM when the wrapper object changes, even for identical HTML.
+	const html = useMemo(
+		() => ({ __html: richText ? renderHtmlFromRichText(editor, richText) : '' }),
+		[editor, richText]
 	)
 
 	useReactor(
@@ -127,7 +117,7 @@ export const RichTextLabel = React.memo(function RichTextLabel({
 			// This mousedown prevent default is to let dragging when over a link work.
 			preventDefault(e)
 
-			if (!selectToolActive) return
+			if (editor.getCurrentToolId() !== 'select') return
 			const link = e.target.closest('a')?.getAttribute('href') ?? ''
 			// We don't get the mouseup event later because we preventDefault
 			// so we have to do it manually.
@@ -168,7 +158,8 @@ export const RichTextLabel = React.memo(function RichTextLabel({
 	 */
 	const handleTaskItemPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
 		if (!richText || !richTextHasTaskList(richText)) return false
-		if (!selectToolActive || isEditing || !editor.canEditShape(shapeId)) return false
+		if (editor.getCurrentToolId() !== 'select' || isEditing || !editor.canEditShape(shapeId))
+			return false
 		// Modifiers mean selection: shift-click to add the shape, and so on.
 		if (e.button !== 0 || e.shiftKey || e.altKey || isAccelKey(e)) return false
 
@@ -218,10 +209,7 @@ export const RichTextLabel = React.memo(function RichTextLabel({
 	const cssPrefix = classNamePrefix || 'tl-text'
 	return (
 		<div
-			className={classNames(
-				`${cssPrefix}-label tl-text-wrapper tl-rich-text-wrapper`,
-				showTextOutline ? 'tl-text__outline' : 'tl-text__no-outline'
-			)}
+			className={`${cssPrefix}-label tl-text-wrapper tl-rich-text-wrapper`}
 			aria-hidden={!isEditing}
 			data-hastext={!isEmpty}
 			data-isediting={isEditing}
@@ -268,9 +256,7 @@ export const RichTextLabel = React.memo(function RichTextLabel({
 					{richText && (
 						<div
 							className="tl-rich-text"
-							data-is-select-tool-active={selectToolActive}
-							// todo: see if I can abuse this
-							dangerouslySetInnerHTML={{ __html: html || '' }}
+							dangerouslySetInnerHTML={html}
 							onPointerDown={handlePointerDown}
 							onClick={handleLinkClick}
 							onAuxClick={handleLinkClick}
@@ -313,7 +299,6 @@ export interface RichTextSVGProps {
 	wrap?: boolean
 	labelColor: string
 	padding: number
-	showTextOutline?: boolean
 }
 
 /**
@@ -333,7 +318,6 @@ export function RichTextSVG({
 	wrap,
 	labelColor,
 	padding,
-	showTextOutline = true,
 }: RichTextSVGProps) {
 	const editor = useEditor()
 	const html = renderHtmlFromRichText(editor, richText)
@@ -368,7 +352,6 @@ export function RichTextSVG({
 		wordWrap: 'break-word' as const,
 		overflowWrap: 'break-word' as const,
 		whiteSpace: 'pre-wrap',
-		textShadow: showTextOutline ? 'var(--tl-text-outline)' : 'none',
 		tabSize: 'var(--tl-tab-size, 2)',
 	}
 
@@ -378,10 +361,7 @@ export function RichTextSVG({
 			y={bounds.minY}
 			width={bounds.w}
 			height={bounds.h}
-			className={classNames(
-				'tl-export-embed-styles tl-rich-text tl-rich-text-svg',
-				showTextOutline ? 'tl-text__outline' : 'tl-text__no-outline'
-			)}
+			className="tl-export-embed-styles tl-rich-text tl-rich-text-svg"
 		>
 			<div style={wrapperStyle}>
 				<div dangerouslySetInnerHTML={{ __html: html }} style={style} />

@@ -14,9 +14,9 @@ status: published
 date: 01/31/2026
 ---
 
-Cursor chat lets users send short messages that appear as bubbles near their cursor. It's designed for quick, ephemeral communication during collaborative sessions: a fast "look here" or "nice work" that doesn't interrupt the canvas workflow.
+Cursor chat shows a short message beside a user's cursor. Collaborators see the message as the user types. It disappears after a few seconds and there's no saved chat history.
 
-Cursor chat only appears when collaboration UI is enabled, which means the store has to be collaborative. The simplest way to get one is [useSyncDemo](?):
+The default chat bubble and keyboard shortcut need a collaborative store. The simplest way to get one is [useSyncDemo](?).
 
 ```tsx
 import { useSyncDemo } from '@tldraw/sync'
@@ -40,16 +40,16 @@ export default function App() {
 }
 ```
 
-On desktop, users press `/` to open the chat input, type their message (up to 64 characters), and press Enter to send. The message follows their cursor. Once the input closes, the message stays visible for two seconds and then clears.
+Press `/` to open the chat input. Enter clears the field so you can type another message, leaving the previous message visible. Escape or Enter on an empty field closes the input.
 
 ## Chat state
 
 Chat state lives in instance state with two properties:
 
-| Property      | Type      | Description                             |
-| ------------- | --------- | --------------------------------------- |
-| `isChatting`  | `boolean` | Whether the user is actively typing     |
-| `chatMessage` | `string`  | The current message (max 64 characters) |
+| Property      | Type      | Description                                                          |
+| ------------- | --------- | -------------------------------------------------------------------- |
+| `isChatting`  | `boolean` | Whether the user is actively typing                                  |
+| `chatMessage` | `string`  | The current message. The default input displays up to 64 characters. |
 
 Read the current state with [Editor#getInstanceState](?):
 
@@ -83,30 +83,28 @@ When a user starts chatting:
 5. When they press Escape, press Enter with an empty input, or the input loses focus, `isChatting` becomes `false`
 6. The message stays visible for 2 seconds, then clears automatically
 
-While the input is open, chat times out after 5 seconds of inactivity.
+If the input stays open for 5 seconds without a message change, the default bubble closes it and clears the message immediately.
 
 ## Keyboard shortcuts
 
 The default keyboard action for cursor chat is `/`. You can find it under the action ID `open-cursor-chat`. The action is only registered when collaboration UI is enabled, and the default context menu shows it as [CursorChatItem](?):
 
 ```tsx
-import { Tldraw, useActions } from 'tldraw'
+import { useActions } from 'tldraw'
 
 function ChatButton() {
-	const actions = useActions()
-
-	return (
-		<button onClick={() => actions['open-cursor-chat'].onSelect('menu')}>Open cursor chat</button>
-	)
+	const action = useActions()['open-cursor-chat']
+	if (!action) return null
+	return <button onClick={() => action.onSelect('menu')}>Open cursor chat</button>
 }
 ```
 
 Inside the chat input:
 
-| Key      | Action                                                                 |
-| -------- | ---------------------------------------------------------------------- |
-| `Enter`  | Send the message (if content exists) or stop chatting (if input empty) |
-| `Escape` | Stop chatting                                                          |
+| Key      | Action                                                            |
+| -------- | ----------------------------------------------------------------- |
+| `Enter`  | Clear the input for another message, or close it if already empty |
+| `Escape` | Stop chatting                                                     |
 
 ## Presence synchronization
 
@@ -117,7 +115,7 @@ import { createUserId, InstancePresenceRecordType } from 'tldraw'
 
 // Inside onMount: create a remote user's presence with a chat message
 const peerPresence = InstancePresenceRecordType.create({
-	id: InstancePresenceRecordType.createId(editor.store.id),
+	id: InstancePresenceRecordType.createId('peer-session'),
 	currentPageId: editor.getCurrentPageId(),
 	userId: createUserId('peer-1'),
 	userName: 'Alice',
@@ -134,7 +132,7 @@ The presence derivation includes the local user's `chatMessage` from instance st
 
 ## Customizing the chat bubble
 
-You can replace the default chat bubble by providing a custom `CursorChatBubble` component through [TLUiComponents](?). The slot is only rendered when collaboration UI is enabled, so this example needs a collaborative store too:
+To replace the local chat UI, set `components.CursorChatBubble` on [Tldraw](?). Your component needs to handle input and decide when to clear the message. For example, this version shares text as you type and clears it as soon as you leave the input.
 
 ```tsx
 import { useSyncDemo } from '@tldraw/sync'
@@ -144,24 +142,21 @@ import 'tldraw/tldraw.css'
 const CustomCursorChat = track(function CustomCursorChat() {
 	const editor = useEditor()
 	const { isChatting, chatMessage } = editor.getInstanceState()
-
-	if (!isChatting && !chatMessage) return null
+	if (!isChatting) return null
 
 	return (
-		<div
-			style={{
-				position: 'fixed',
-				bottom: 20,
-				left: '50%',
-				transform: 'translateX(-50%)',
-				padding: '8px 16px',
-				background: editor.user.getColor(),
-				borderRadius: 8,
-				color: 'white',
+		<input
+			autoFocus
+			aria-label="Cursor chat"
+			maxLength={64}
+			style={{ position: 'absolute', bottom: 80, left: '50%', pointerEvents: 'all' }}
+			value={chatMessage}
+			onChange={(event) => editor.updateInstanceState({ chatMessage: event.target.value })}
+			onKeyDown={(event) => {
+				if (event.key === 'Escape' || event.key === 'Enter') event.currentTarget.blur()
 			}}
-		>
-			{isChatting ? 'Typing...' : chatMessage}
-		</div>
+			onBlur={() => editor.updateInstanceState({ isChatting: false, chatMessage: '' })}
+		/>
 	)
 })
 
@@ -183,21 +178,7 @@ Remote users' chat messages render as part of the collaborator cursor, in the DO
 
 ## Availability
 
-Cursor chat requires:
-
-- Collaboration enabled (`editor.store.props.collaboration !== undefined`)
-- A non-touch device (disabled on mobile/tablet)
-
-Setting `isChatting` isn't gated, but the bubble won't render without both, so check availability before triggering chat programmatically:
-
-```tsx
-const hasCollaboration = editor.store.props.collaboration !== undefined
-const isTouchDevice = editor.getInstanceState().isCoarsePointer
-
-if (hasCollaboration && !isTouchDevice) {
-	editor.updateInstanceState({ isChatting: true })
-}
-```
+The default UI registers `open-cursor-chat` when the store supports collaboration. The action is unavailable while `isCoarsePointer` is true, which can change on devices with both touch and mouse input. Setting `isChatting` directly bypasses that check.
 
 ## Related articles
 

@@ -48,14 +48,18 @@ describe('forwardRoomRequest', () => {
 	})
 
 	it('writes nothing when the request has no loadId', async () => {
-		const { env, writeDataPoint } = makeEnv(async () => new Response('ok'))
-		await forwardRoomRequest(makeRequest(), env)
+		const { env, fetch, writeDataPoint } = makeEnv(async () => new Response('ok'))
+		const response = await forwardRoomRequest(makeRequest(), env)
+		expect(response.status).toBe(200)
+		expect(fetch).toHaveBeenCalledOnce()
 		expect(writeDataPoint).not.toHaveBeenCalled()
 	})
 
 	it('writes nothing when loadId does not match the expected shape', async () => {
-		const { env, writeDataPoint } = makeEnv(async () => new Response('ok'))
-		await forwardRoomRequest(makeRequest('not valid!'), env)
+		const { env, fetch, writeDataPoint } = makeEnv(async () => new Response('ok'))
+		const response = await forwardRoomRequest(makeRequest('not valid!'), env)
+		expect(response.status).toBe(200)
+		expect(fetch).toHaveBeenCalledOnce()
 		expect(writeDataPoint).not.toHaveBeenCalled()
 	})
 })

@@ -17,7 +17,7 @@ beforeEach(() => {
 	editor = new TestEditor()
 })
 
-describe('distributeShapes command', () => {
+describe('stackShapes command', () => {
 	beforeEach(() => {
 		editor.selectAll()
 		editor.deleteShapes(editor.getSelectedShapeIds())
@@ -50,7 +50,7 @@ describe('distributeShapes command', () => {
 	})
 
 	describe('when less than three shapes are selected', () => {
-		it('does nothing', () => {
+		it('leaves an already flush pair unchanged', () => {
 			editor.setSelectedShapes([ids.boxA, ids.boxB])
 			const fn = vi.fn()
 			editor.store.listen(fn)
@@ -143,7 +143,16 @@ describe('distributeShapes command', () => {
 			})
 		})
 
-		it('keeps an arrow and its bound shapes together regardless of input order', () => {
+		it.each([
+			{
+				includeArrow: true,
+				expected: 'keeps the bound shapes together when the arrow comes first',
+			},
+			{
+				includeArrow: false,
+				expected: 'stacks the shapes independently when the arrow is outside the input',
+			},
+		])('$expected', ({ includeArrow }) => {
 			const arrowId = createShapeId('arrow')
 			editor.updateShapes([
 				{ id: ids.boxB, type: 'geo', x: 300, y: 0 },
@@ -174,14 +183,14 @@ describe('distributeShapes command', () => {
 					},
 				},
 			])
-			// the arrow comes first: seeding its cluster from bindings *to* it alone would leave
-			// it (and then A and B) in clusters of their own and pull B up against A
-			editor.stackShapes([arrowId, ids.boxA, ids.boxB, ids.boxC], 'horizontal', 10)
+			const shapes = [ids.boxA, ids.boxB, ids.boxC]
+			if (includeArrow) shapes.unshift(arrowId)
+			editor.stackShapes(shapes, 'horizontal', 10)
 			vi.advanceTimersByTime(1000)
 			editor.expectShapeToMatch(
 				{ id: ids.boxA, x: 0 },
-				{ id: ids.boxB, x: 300 },
-				{ id: ids.boxC, x: 410 }
+				{ id: ids.boxB, x: includeArrow ? 300 : 110 },
+				{ id: ids.boxC, x: includeArrow ? 410 : 220 }
 			)
 		})
 

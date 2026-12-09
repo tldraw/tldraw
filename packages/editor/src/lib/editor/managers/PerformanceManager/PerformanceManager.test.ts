@@ -46,15 +46,6 @@ function createMockEditor() {
 
 describe('PerformanceManager', () => {
 	describe('listener management', () => {
-		it('returns an unsubscribe function from on()', () => {
-			const editor = createMockEditor()
-			const pm = new PerformanceManager(editor)
-			const fn = vi.fn()
-			const unsub = pm.on('interaction-end', fn)
-			expect(typeof unsub).toBe('function')
-			unsub()
-		})
-
 		it('attaches frame listener lazily when interaction listener subscribes', () => {
 			const editor = createMockEditor()
 			const pm = new PerformanceManager(editor)
@@ -220,7 +211,7 @@ describe('PerformanceManager', () => {
 			expect(event.duration).toBeGreaterThan(0)
 		})
 
-		it('does not emit when no listeners', () => {
+		it('tolerates interaction notifications without listeners', () => {
 			const editor = createMockEditor()
 			const pm = new PerformanceManager(editor)
 
@@ -336,16 +327,16 @@ describe('PerformanceManager', () => {
 
 			pm._notifyInteractionStart('translating', 'select.translating')
 
-			// 10 frames: 10, 11, 12, 13, 14, 15, 16, 17, 18, 100
-			for (let i = 10; i <= 18; i++) editor.emit('frame', i)
-			editor.emit('frame', 100)
-
+			// Multiplication by 37 permutes the integers modulo 100.
+			for (let i = 0; i < 100; i++) editor.emit('frame', 1 + ((i * 37) % 100))
 			pm._notifyInteractionEnd()
-
-			const event = fn.mock.calls[0][0]
-			expect(event.minFrameTime).toBe(10)
-			expect(event.maxFrameTime).toBe(100)
-			expect(event.medianFrameTime).toBe(14)
+			expect(fn.mock.calls[0][0]).toMatchObject({
+				minFrameTime: 1,
+				medianFrameTime: 50,
+				p95FrameTime: 95,
+				p99FrameTime: 99,
+				maxFrameTime: 100,
+			})
 		})
 
 		it('handles single frame', () => {
@@ -405,7 +396,7 @@ describe('PerformanceManager', () => {
 			expect(fn).toHaveBeenCalledWith({ type: 'redo', undoDepth: 4, redoDepth: 3 })
 		})
 
-		it('skips when no listeners', () => {
+		it('tolerates undo notifications without listeners', () => {
 			const editor = createMockEditor()
 			const pm = new PerformanceManager(editor)
 			// Should not throw
@@ -573,30 +564,33 @@ describe('PerformanceManager', () => {
 			expect(fn.mock.calls[0][0].longAnimationFrames).toBeUndefined()
 		})
 
-		it('starts LoAF observer only when interaction-end or camera-end listeners exist', () => {
-			const origPO = globalThis.PerformanceObserver
-			const mockObserve = vi.fn()
-			globalThis.PerformanceObserver = class MockPO {
-				constructor(_cb: any) {}
-				observe = mockObserve
-				disconnect = vi.fn()
-				static supportedEntryTypes = ['long-animation-frame']
-			} as any
-
-			const editor = createMockEditor()
-			const pm = new PerformanceManager(editor)
-
-			// interaction-start alone should NOT start LoAF observer
-			const unsub1 = pm.on('interaction-start', vi.fn())
-			expect(mockObserve).not.toHaveBeenCalled()
-			unsub1()
-
-			// interaction-end should start LoAF observer
-			const unsub2 = pm.on('interaction-end', vi.fn())
-			expect(mockObserve).toHaveBeenCalledTimes(1)
-			unsub2()
-
-			globalThis.PerformanceObserver = origPO
-		})
+		it.each(['interaction-end', 'camera-end'] as const)(
+			'observes long frames only while subscribed to %s',
+			(event) => {
+				const observe = vi.fn()
+				const disconnect = vi.fn()
+				vi.stubGlobal(
+					'PerformanceObserver',
+					class {
+						static supportedEntryTypes = ['long-animation-frame']
+						observe = observe
+						disconnect = disconnect
+					}
+				)
+				try {
+					const pm = new PerformanceManager(createMockEditor())
+					const unsubscribeStart = pm.on('interaction-start', vi.fn())
+					expect(observe).not.toHaveBeenCalled()
+					unsubscribeStart()
+					const unsubscribeEnd = pm.on(event, vi.fn())
+					expect(observe).toHaveBeenCalledTimes(1)
+					expect(disconnect).not.toHaveBeenCalled()
+					unsubscribeEnd()
+					expect(disconnect).toHaveBeenCalledTimes(1)
+				} finally {
+					vi.unstubAllGlobals()
+				}
+			}
+		)
 	})
 })

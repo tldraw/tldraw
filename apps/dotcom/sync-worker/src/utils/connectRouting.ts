@@ -7,13 +7,19 @@ function isWebSocketUpgrade(request: Request) {
 	return request.headers.get('upgrade')?.toLowerCase() === 'websocket'
 }
 
+/** The Cloudflare data centre that received the request, or undefined outside the Workers runtime. */
+export function readRequestColo(request: Request): string | undefined {
+	const colo = (request as Request & { cf?: { colo?: unknown } }).cf?.colo
+	return typeof colo === 'string' && COLO.test(colo) ? colo : undefined
+}
+
 /** Always overwrites, so a browser can't forge the room's route timing or colo. */
 export function stampRoomRequest(request: Request, receivedAt: number): Request {
 	if (!isWebSocketUpgrade(request)) return request
 	const stamped = new Request(request)
 	stamped.headers.set(RECEIVED_AT_HEADER, String(receivedAt))
-	const colo = (request as Request & { cf?: { colo?: unknown } }).cf?.colo
-	if (typeof colo === 'string' && COLO.test(colo)) stamped.headers.set(EDGE_COLO_HEADER, colo)
+	const colo = readRequestColo(request)
+	if (colo) stamped.headers.set(EDGE_COLO_HEADER, colo)
 	else stamped.headers.delete(EDGE_COLO_HEADER)
 	return stamped
 }

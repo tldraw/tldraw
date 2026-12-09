@@ -1,6 +1,9 @@
-import { Editor as TextEditor, Extensions, JSONContent } from '@tiptap/core'
-import { Editor, TLRichText, toRichText } from '@tldraw/editor'
+import { Editor as TextEditor, Extensions, getSchema, JSONContent } from '@tiptap/core'
+import { Node } from '@tiptap/pm/model'
+import { Editor, TLFontFace, TLRichText, toRichText } from '@tldraw/editor'
+import { DefaultFontFaces } from '../../shapes/shared/defaultFonts'
 import {
+	defaultAddFontsFromNode,
 	isEditingRichTextList,
 	isEditingRichTextTaskItem,
 	isEmptyRichText,
@@ -501,5 +504,45 @@ describe('trailing node', () => {
 		} finally {
 			textEditor.destroy()
 		}
+	})
+})
+
+describe('defaultAddFontsFromNode', () => {
+	const getFonts = (content: TLRichText['content']) => {
+		const doc = Node.fromJSON(getSchema(tipTapDefaultExtensions), { type: 'doc', content })
+		const fonts = new Set<TLFontFace>()
+		const visit = (node: Node, state: Parameters<typeof defaultAddFontsFromNode>[1]) => {
+			state = defaultAddFontsFromNode(node, state, (font) => fonts.add(font))
+			node.forEach((child) => visit(child, state))
+		}
+		visit(doc, { family: 'tldraw_draw', weight: 'normal', style: 'normal' })
+		return fonts
+	}
+
+	it('uses the bold face for headings, which the browser renders bold', () => {
+		const fonts = getFonts([
+			{
+				type: 'heading',
+				attrs: { level: 2 },
+				content: [{ type: 'text', text: 'Current feelings' }],
+			},
+		])
+		expect(fonts).toContain(DefaultFontFaces.tldraw_draw.normal.bold)
+	})
+
+	it('uses the bold italic face for italic text in a heading', () => {
+		const fonts = getFonts([
+			{
+				type: 'heading',
+				attrs: { level: 1 },
+				content: [{ type: 'text', text: 'hi', marks: [{ type: 'italic' }] }],
+			},
+		])
+		expect(fonts).toContain(DefaultFontFaces.tldraw_draw.italic.bold)
+	})
+
+	it('keeps the regular face for paragraphs', () => {
+		const fonts = getFonts([{ type: 'paragraph', content: [{ type: 'text', text: 'hi' }] }])
+		expect([...fonts]).toEqual([DefaultFontFaces.tldraw_draw.normal.normal])
 	})
 })

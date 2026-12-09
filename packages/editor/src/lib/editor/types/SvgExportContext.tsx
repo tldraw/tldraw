@@ -61,16 +61,30 @@ export interface SvgExportContext {
 	readonly pixelRatio: number | null
 }
 
+/** @public */
+export interface SvgExportContextProviderProps {
+	/** The export's context, returned by {@link useSvgExportContext} inside the provider. */
+	context: SvgExportContext
+	/** The editor to provide to the components inside. */
+	editor: Editor
+	/** The components to render inside the export. */
+	children: ReactNode
+}
+
 const Context = createContext<SvgExportContext | null>(null)
+
+/**
+ * Provides the editor and an export's {@link SvgExportContext} to the components inside it. The
+ * result of {@link Editor.getSvgJsx} already includes one. Use it to render a shape's component
+ * yourself, for example in {@link TLSvgJsxOptions.renderShape}.
+ *
+ * @public @react
+ */
 export function SvgExportContextProvider({
 	context,
 	editor,
 	children,
-}: {
-	context: SvgExportContext
-	editor: Editor
-	children: ReactNode
-}) {
+}: SvgExportContextProviderProps) {
 	const Provider = editor.options.exportProvider
 
 	return (

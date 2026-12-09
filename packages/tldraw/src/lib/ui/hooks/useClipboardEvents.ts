@@ -206,35 +206,11 @@ const handleText = (
 	}
 }
 
-/**
- * Something found on the clipboard, either through the event's clipboard data or the browser's clipboard API.
- * @internal
- */
-type ClipboardThing =
-	| {
-			type: 'file'
-			source: Promise<File | null>
-	  }
-	| {
-			type: 'blob'
-			source: Promise<Blob | null>
-	  }
-	| {
-			type: 'url'
-			source: Promise<string>
-	  }
-	| {
-			type: 'html'
-			source: Promise<string>
-	  }
-	| {
-			type: 'text'
-			source: Promise<string>
-	  }
-	| {
-			type: string
-			source: Promise<string>
-	  }
+// Start all reads while the browser still grants access to the clipboard.
+interface ClipboardThings {
+	files: Promise<Blob | null>[]
+	strings: { type: string; source: Promise<string> }[]
+}
 
 /**
  * Handle a paste using event clipboard data. This is the "original"
@@ -258,23 +234,19 @@ export async function handlePasteFromEventClipboardData(
 		throw Error('No clipboard data')
 	}
 
-	const things: ClipboardThing[] = []
+	const things: ClipboardThings = { files: [], strings: [] }
 
 	for (const item of Object.values(clipboardData.items)) {
 		switch (item.kind) {
 			case 'file': {
-				// files are always blobs
-				things.push({
-					type: 'file',
-					source: new Promise((r) => r(item.getAsFile())) as Promise<File | null>,
-				})
+				things.files.push(Promise.resolve(item.getAsFile()))
 				break
 			}
 			case 'string': {
 				// strings can be text or html
 				const type =
 					item.type === 'text/html' ? 'html' : item.type === 'text/plain' ? 'text' : item.type
-				things.push({ type, source: new Promise<string>((r) => item.getAsString(r)) })
+				things.strings.push({ type, source: new Promise<string>((r) => item.getAsString(r)) })
 				break
 			}
 		}
@@ -311,19 +283,13 @@ export async function handlePasteFromClipboardApi({
 	fallbackFiles?: File[]
 	clipboardPasteSource: 'native-event' | 'clipboard-read'
 }) {
-	// We need to populate the array of clipboard things
-	// based on the ClipboardItems from the Clipboard API.
-	// This is done in a different way than when using
-	// the clipboard data from the paste event.
-
-	const things: ClipboardThing[] = []
+	const things: ClipboardThings = { files: [], strings: [] }
 
 	for (const item of clipboardItems) {
 		const matchingTypes = expectedPasteFileMimeTypes.filter((t) => item.types.includes(t))
 		if (matchingTypes.length > 0) {
-			things.push({
-				type: 'blob',
-				source: (async () => {
+			things.files.push(
+				(async () => {
 					for (const type of matchingTypes) {
 						const blob = await item.getType(type)
 						// Chrome 147 stable regression: web custom-format blobs come back as
@@ -340,13 +306,13 @@ export async function handlePasteFromClipboardApi({
 						return FileHelpers.rewriteMimeType(blob, getCanonicalClipboardReadType(type))
 					}
 					return null
-				})(),
-			})
+				})()
+			)
 		}
 
 		for (const [mimeType, type] of clipboardApiTextTypes) {
 			if (item.types.includes(mimeType)) {
-				things.push({
+				things.strings.push({
 					type,
 					source: item.getType(mimeType).then((blob) => FileHelpers.blobToText(blob)),
 				})
@@ -354,18 +320,15 @@ export async function handlePasteFromClipboardApi({
 		}
 	}
 
-	// Files pasted in Safari from your computer don't have types, so we need to use the fallback files directly
-	// if they're available. This only works if pasted keyboard shortcuts. Pasting from the menu in Safari seems to never
-	// let you access files that are copied from your computer.
+	// Safari may expose only a filename through clipboard.read() for files copied from Finder.
 	if (
 		fallbackFiles?.length &&
-		(things.length === 0 || (things.length === 1 && things[0].type === 'text'))
+		things.files.length === 0 &&
+		(things.strings.length === 0 ||
+			(things.strings.length === 1 && things.strings[0].type === 'text'))
 	) {
-		things.splice(
-			0,
-			things.length,
-			...fallbackFiles.map((f): ClipboardThing => ({ type: 'file', source: Promise.resolve(f) }))
-		)
+		things.files = fallbackFiles.map((file) => Promise.resolve(file))
+		things.strings = []
 	}
 
 	return await handleClipboardThings(editor, things, point, clipboardPasteSource)
@@ -388,275 +351,161 @@ function pasteIframeEmbed(editor: Editor, html: string, point: VecLike | undefin
 	return true
 }
 
+function parseTldrawClipboardData(payload: string): TLExternalContentSource {
+	try {
+		// Versions 2 and 3 use plain JSON. Older versions compressed the entire payload.
+		let json
+		try {
+			json = JSON.parse(payload)
+		} catch {
+			const decompressed = lz.decompressFromBase64(payload)
+			if (decompressed === null) {
+				return {
+					type: 'error',
+					data: null,
+					reason: 'found tldraw data comment but could not parse',
+				}
+			}
+			json = JSON.parse(decompressed)
+		}
+
+		if (json.type !== 'application/tldraw') {
+			return {
+				type: 'error',
+				data: json,
+				reason: `found tldraw data comment but JSON was of a different type: ${json.type}`,
+			}
+		}
+
+		if (json.version === 3) {
+			// Assets are already encoded, so only the rest of the content is compressed.
+			try {
+				const otherData = JSON.parse(lz.decompressFromBase64(json.data.otherCompressed) || '{}')
+				return { type: 'tldraw', data: { assets: json.data.assets || [], ...otherData } }
+			} catch (error) {
+				return {
+					type: 'error',
+					data: json,
+					reason: `failed to decompress version 2 clipboard data: ${error}`,
+				}
+			}
+		}
+
+		if (json.version !== 2 && typeof json.data === 'string') {
+			return {
+				type: 'error',
+				data: json,
+				reason: 'found tldraw json but data was a string instead of a TLClipboardModel object',
+			}
+		}
+
+		return { type: 'tldraw', data: json.data }
+	} catch {
+		return {
+			type: 'error',
+			data: payload,
+			reason: 'found tldraw json but data was a string instead of a TLClipboardModel object',
+		}
+	}
+}
+
+function parseClipboardText(type: string, text: string): TLExternalContentSource {
+	const payload = text.match(/<div data-tldraw[^>]*>(.*)<\/div>/)?.[1]
+	if (payload) return parseTldrawClipboardData(payload)
+
+	if (type === 'html' || type === 'url') {
+		return { type: 'text', data: text, subtype: type }
+	}
+
+	try {
+		const json = JSON.parse(text)
+		if (json.type === 'excalidraw/clipboard') {
+			return { type: 'excalidraw', data: json }
+		}
+		return { type: 'text', data: text, subtype: 'json' }
+	} catch {
+		return { type: 'text', data: text, subtype: 'text' }
+	}
+}
+
 async function handleClipboardThings(
 	editor: Editor,
-	things: ClipboardThing[],
+	{ files, strings }: ClipboardThings,
 	point: VecLike | undefined,
 	clipboardPasteSource: 'native-event' | 'clipboard-read'
 ) {
-	// 1. Generate clipboard results for non-file things
-	//
-	// Getting the source from the items is async, however they must be accessed syncronously;
-	// we can't await them in a loop. So we'll map them to promises and await them all at once,
-	// then make decisions based on what we find.
-
-	const results = await Promise.all<TLExternalContentSource>(
-		things
-			.filter((t) => t.type !== 'file' && t.type !== 'blob')
-			.map(
-				(t) =>
-					new Promise((r) => {
-						const thing = t as Exclude<ClipboardThing, { type: 'file' } | { type: 'blob' }>
-
-						const parsed = thing.source.then((text) => {
-							// first, see if we can find tldraw content, which is JSON inside of an html comment
-							const tldrawHtmlComment = text.match(/<div data-tldraw[^>]*>(.*)<\/div>/)?.[1]
-
-							if (tldrawHtmlComment) {
-								try {
-									// First try parsing as plain JSON (version 2/3 formats)
-									let json
-									try {
-										json = JSON.parse(tldrawHtmlComment)
-									} catch {
-										// Fall back to LZ decompression (legacy format)
-										const jsonComment = lz.decompressFromBase64(tldrawHtmlComment)
-										if (jsonComment === null) {
-											r({
-												type: 'error',
-												data: null,
-												reason: `found tldraw data comment but could not parse`,
-											})
-											return
-										}
-										json = JSON.parse(jsonComment)
-									}
-
-									if (json.type !== 'application/tldraw') {
-										r({
-											type: 'error',
-											data: json,
-											reason: `found tldraw data comment but JSON was of a different type: ${json.type}`,
-										})
-										return
-									}
-
-									// Handle versioned clipboard format
-									if (json.version === 3) {
-										// Version 3: Assets are plain, decompress only other data
-										try {
-											const otherData = JSON.parse(
-												lz.decompressFromBase64(json.data.otherCompressed) || '{}'
-											)
-											const reconstructedData = {
-												assets: json.data.assets || [],
-												...otherData,
-											}
-
-											r({ type: 'tldraw', data: reconstructedData })
-											return
-										} catch (error) {
-											r({
-												type: 'error',
-												data: json,
-												reason: `failed to decompress version 2 clipboard data: ${error}`,
-											})
-											return
-										}
-									}
-									if (json.version === 2) {
-										// Version 2: Everything is plain, this had issues with encoding... :-/
-										// TODO: nix this support after some time.
-										r({ type: 'tldraw', data: json.data })
-									} else {
-										// Version 1 or no version: Legacy format
-										if (typeof json.data === 'string') {
-											r({
-												type: 'error',
-												data: json,
-												reason:
-													'found tldraw json but data was a string instead of a TLClipboardModel object',
-											})
-											return
-										}
-
-										r({ type: 'tldraw', data: json.data })
-										return
-									}
-								} catch {
-									r({
-										type: 'error',
-										data: tldrawHtmlComment,
-										reason:
-											'found tldraw json but data was a string instead of a TLClipboardModel object',
-									})
-									return
-								}
-							} else {
-								if (thing.type === 'html') {
-									r({ type: 'text', data: text, subtype: 'html' })
-									return
-								}
-
-								if (thing.type === 'url') {
-									r({ type: 'text', data: text, subtype: 'url' })
-									return
-								}
-
-								// if we have not found a tldraw comment, Otherwise, try to parse the text as JSON directly.
-								try {
-									const json = JSON.parse(text)
-									if (json.type === 'excalidraw/clipboard') {
-										// If the clipboard contains content copied from excalidraw, then paste that
-										r({ type: 'excalidraw', data: json })
-										return
-									} else {
-										r({ type: 'text', data: text, subtype: 'json' })
-										return
-									}
-								} catch {
-									// If we could not parse the text as JSON, then it's just text
-									r({ type: 'text', data: text, subtype: 'text' })
-									return
-								}
-							}
-
-							r({ type: 'error', data: text, reason: 'unhandled case' })
-						})
-
-						// If we can't read one of the clipboard items (e.g. the browser rejects a
-						// getType call), or the handler above throws, resolve this thing to an
-						// error source rather than hanging the whole paste.
-						parsed.catch((error) => {
-							r({ type: 'error', data: null, reason: `error reading clipboard data: ${error}` })
-						})
-					})
-			)
+	const sources = await Promise.all(
+		strings.map(async ({ type, source }): Promise<TLExternalContentSource> => {
+			try {
+				return parseClipboardText(type, await source)
+			} catch (error) {
+				// A failed read of one format shouldn't prevent pasting the others.
+				return { type: 'error', data: null, reason: `error reading clipboard data: ${error}` }
+			}
+		})
 	)
 
-	// 2. Handle files
-	//
-	// We need to handle files separately because if we want them to
-	// be placed next to each other, we need to create them all at once.
-	// We pass along the other clipboard sources (e.g. text and html found
-	// on the clipboard next to an image) so that external content handlers
-	// can make use of them.
-
-	const files = things.filter((t) => t.type === 'file' || t.type === 'blob') as Extract<
-		ClipboardThing,
-		{ type: 'file' } | { type: 'blob' }
-	>[]
-
-	// Paste the files, carrying the other sources along with them
+	// Paste files together so they can be placed side by side.
 	if (files.length) {
-		if (files.length > editor.options.maxFilesAtOnce) {
-			throw Error('Too many files')
-		}
-		const fileBlobs = compact(await Promise.all(files.map((t) => t.source)))
-		return await pasteFiles(editor, fileBlobs, point, results, clipboardPasteSource)
+		if (files.length > editor.options.maxFilesAtOnce) throw Error('Too many files')
+		return pasteFiles(
+			editor,
+			compact(await Promise.all(files)),
+			point,
+			sources,
+			clipboardPasteSource
+		)
 	}
 
-	// 3.
-	//
-	// Now that we know what kind of stuff we're dealing with, we can actual create some content.
-	// There are priorities here, so order matters: we've already handled images and files, which
-	// take first priority; then we want to handle tldraw content, then excalidraw content, then
-	// html content, then links, and finally text content.
-
-	// Try to paste tldraw content
-	for (const result of results) {
-		if (result.type === 'tldraw') {
-			editor.markHistoryStoppingPoint('paste')
-			putPastedExternalContent(
-				editor,
-				{ type: 'tldraw', content: result.data, point },
-				{ source: clipboardPasteSource, point }
-			)
-			return
-		}
+	const drawing =
+		sources.find((s) => s.type === 'tldraw') ?? sources.find((s) => s.type === 'excalidraw')
+	if (drawing) {
+		editor.markHistoryStoppingPoint('paste')
+		putPastedExternalContent(
+			editor,
+			{ type: drawing.type, content: drawing.data, point },
+			{ source: clipboardPasteSource, point }
+		)
+		return
 	}
 
-	// Try to paste excalidraw content
-	for (const result of results) {
-		if (result.type === 'excalidraw') {
-			editor.markHistoryStoppingPoint('paste')
-			putPastedExternalContent(
-				editor,
-				{ type: 'excalidraw', content: result.data, point },
-				{ source: clipboardPasteSource, point }
-			)
-			return
+	const textSources = sources.filter((s) => s.type === 'text')
+	for (const { subtype, data } of textSources) {
+		if (subtype !== 'html' && subtype !== 'text') continue
+		if (pasteIframeEmbed(editor, data, point)) return
+		if (subtype !== 'html') continue
+
+		// Edge on Windows can represent a copied URL as a single anchor.
+		const body = new DOMParser().parseFromString(data, 'text/html').body
+		const href =
+			body.childElementCount === 1 && body.firstElementChild?.tagName === 'A'
+				? body.firstElementChild.getAttribute('href')
+				: null
+		if (href) return handleText(editor, href, point, sources, clipboardPasteSource)
+
+		const text = stripHtml(data)
+		if (!text) continue
+		if (!textSources.some((s) => s.subtype !== 'html')) {
+			return handleText(editor, text, point, sources, clipboardPasteSource)
 		}
+
+		editor.markHistoryStoppingPoint('paste')
+		putPastedExternalContent(
+			editor,
+			{ type: 'text', text, html: data, point, sources },
+			{ source: clipboardPasteSource, point }
+		)
+		return
 	}
 
-	// Try to paste html content
-	for (const result of results) {
-		if (result.type === 'text' && result.subtype === 'html') {
-			// Check for iframe embeds in HTML before stripping content
-			if (pasteIframeEmbed(editor, result.data, point)) return
-
-			// try to find a link
-
-			// Edge on Windows 11 home appears to paste a link as a single <a/> in
-			// the HTML document. If we're pasting a single like tag we'll just
-			// assume the user meant to paste the URL.
-			const bodyNode = new DOMParser().parseFromString(result.data, 'text/html').body
-			const href =
-				bodyNode.childElementCount === 1 && bodyNode.firstElementChild?.tagName === 'A'
-					? bodyNode.firstElementChild.getAttribute('href')
-					: null
-			if (href) {
-				handleText(editor, href, point, results, clipboardPasteSource)
-				return
-			}
-
-			const text = stripHtml(result.data)
-			if (text) {
-				// If the html is NOT a link, and we have other texty content, then paste the html as a text shape
-				if (results.some((r) => r.type === 'text' && r.subtype !== 'html')) {
-					editor.markHistoryStoppingPoint('paste')
-					putPastedExternalContent(
-						editor,
-						{
-							type: 'text',
-							text,
-							html: result.data,
-							point,
-							sources: results,
-						},
-						{ source: clipboardPasteSource, point }
-					)
-				} else {
-					// If the html is NOT a link, and we have NO OTHER texty content, then paste the html as text
-					handleText(editor, text, point, results, clipboardPasteSource)
-				}
-				return
-			}
-		}
-
-		// Allow pasting any <iframe> embed code onto the canvas.
-		// Extracts the iframe src and dimensions, then creates an embed shape.
-		if (result.type === 'text' && result.subtype === 'text') {
-			if (pasteIframeEmbed(editor, result.data, point)) return
-		}
+	const url = textSources.find((s) => s.subtype === 'url')
+	if (url) {
+		pasteUrl(editor, url.data, point, sources, clipboardPasteSource)
+		return
 	}
 
-	// Try to paste a link
-	for (const result of results) {
-		if (result.type === 'text' && result.subtype === 'url') {
-			pasteUrl(editor, result.data, point, results, clipboardPasteSource)
-			return
-		}
-	}
-
-	// Finally, if we haven't bailed on anything yet, we can paste text content
-	for (const result of results) {
-		if (result.type === 'text' && result.subtype === 'text' && result.data.trim()) {
-			// The clipboard may include multiple text items, but we only want to paste the first one
-			handleText(editor, result.data, point, results, clipboardPasteSource)
-			return
-		}
-	}
+	const text = textSources.find((s) => s.subtype === 'text' && s.data.trim())
+	if (text) handleText(editor, text.data, point, sources, clipboardPasteSource)
 }
 
 /**

@@ -103,6 +103,22 @@ describe('CubicBezier2d.nearestPoint', () => {
 		expect(arch().nearestPoint(new Vec(110, 0))).toMatchObject({ x: 100, y: 0 })
 	})
 
+	it('lets callers move the nearest point without changing the sampled curve', () => {
+		const curve = arch()
+		curve.nearestPoint(new Vec(-10, 0)).set(20, 30)
+		expect(curve.vertices[0]).toEqual(new Vec(0, 0))
+	})
+
+	it('keeps the projection when its distance rounds to the same value as the endpoint', () => {
+		expect(arch(1).nearestPoint(new Vec(1e-9, 1))).toMatchObject({ x: 1e-9, y: 0 })
+	})
+
+	it('has no nearest point or line hits without a sampled segment', () => {
+		const curve = arch(0)
+		expect(() => curve.nearestPoint(new Vec())).toThrow('nearest point not found')
+		expect(curve.hitTestLineSegment(new Vec(), new Vec(1, 1), Infinity)).toBe(false)
+	})
+
 	it('projects onto the straight curve', () => {
 		const p = straight().nearestPoint(new Vec(20, 10))
 		expect(p.x).toBeCloseTo(15)
@@ -117,7 +133,7 @@ describe('CubicBezier2d.distanceToPoint', () => {
 		expect(straight().distanceToPoint(new Vec(20, 10))).toBeCloseTo(Math.hypot(5, 5))
 	})
 
-	it('is always positive, even under the arch with hitInside', () => {
+	it('returns a positive distance below the arch with hitInside', () => {
 		expect(arch().distanceToPoint(new Vec(50, 30), true)).toBeGreaterThan(0)
 	})
 })

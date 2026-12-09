@@ -23,7 +23,7 @@ import {
 	getNetworkDiff,
 } from './diff'
 import { interval } from './interval'
-import { getParentCycleOpIds } from './parentCycles'
+import { ParentChanges } from './parentCycles'
 import {
 	TLObjectStoreAccess,
 	TLPushRequest,
@@ -794,7 +794,7 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 				}
 
 				// then apply the upstream changes
-				this.applyNetworkDiff({ ...wipeDiff, ...event.diff }, true)
+				this.applyNetworkDiff({ ...wipeDiff, ...event.diff }, 'server')
 
 				this.isConnectedToRoom = true
 
@@ -804,7 +804,7 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 				if (!networkDiff) return
 				const speculativeChanges = this.store.filterChangesByScope(
 					this.store.extractingChanges(() => {
-						this.applySpeculativeDiff(networkDiff)
+						this.applyNetworkDiff(networkDiff, 'speculative')
 					}),
 					'document'
 				)
@@ -818,13 +818,16 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 				isReadonly: event.isReadonly,
 				objectAccess: event.objectAccess ?? 'write',
 			})
-			const presence = this.presenceState?.get()
-			if (presence) {
-				this.pushPresence(presence)
-			}
 		})
 
 		this.lastServerClock = event.serverClock
+
+		// After the transaction, not inside it: `pushPresence` flushes document changes so that
+		// they are sent before presence, and a flush cannot deliver an operation that is still open.
+		const presence = this.presenceState?.get()
+		if (presence) {
+			this.pushPresence(presence)
+		}
 	}
 
 	private incomingDiffBuffer: TLSocketServerSentDataEvent<R>[] = []
@@ -926,35 +929,22 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 	}
 
 	/**
-	 * Re-applies this client's unconfirmed changes on top of fresh server state, minus any op the
-	 * room will refuse for closing a parent cycle with a change that beat it there (#6152). Applying
-	 * it anyway would put the cycle in the store until the push result arrives, and the editor
-	 * overflows the stack walking it.
-	 */
-	private applySpeculativeDiff(diff: NetworkDiff<R>) {
-		const refused = getParentCycleOpIds(diff, (id) =>
-			this.store.unsafeGetWithoutCapture(id as RecordId<any>)
-		)
-		if (refused.size > 0) {
-			diff = { ...diff }
-			for (const id of refused) delete diff[id]
-		}
-		this.applyNetworkDiff(diff, true)
-	}
-
-	/**
 	 * Applies a 'network' diff to the store this does value-based equality checking so that if the
 	 * data is the same (as opposed to merely identical with ===), then no change is made and no
 	 * changes will be propagated back to store listeners
 	 */
-	private applyNetworkDiff(diff: NetworkDiff<R>, runCallbacks: boolean) {
+	private applyNetworkDiff(diff: NetworkDiff<R>, source: 'server' | 'speculative') {
 		this.debug('applyNetworkDiff', diff)
 		const changes: RecordsDiff<R> = { added: {} as any, updated: {} as any, removed: {} as any }
 		type k = keyof typeof changes.updated
+		// Replaying a losing reparent over the winner would expose a cycle to the editor
+		// until the room's push result arrives. Never drop the winning server change.
+		const parents = source === 'speculative' ? new ParentChanges() : null
 		let hasChanges = false
-		for (const [id, op] of objectMapEntries(diff)) {
+		for (const [id, op] of Object.entries(diff)) {
 			if (op[0] === RecordOpType.Put) {
 				const existing = this.store.get(id as RecordId<any>)
+				parents?.add(id, existing ?? null, op[1])
 				if (existing && !isEqual(existing, op[1])) {
 					hasChanges = true
 					changes.updated[id as k] = [existing, op[1]]
@@ -969,17 +959,29 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 					continue
 				}
 				const patched = applyObjectDiff(record, op[1])
+				parents?.add(id, record, patched)
 				hasChanges = true
 				changes.updated[id as k] = [record, patched]
 			} else if (op[0] === RecordOpType.Remove) {
-				if (this.store.has(id as RecordId<any>)) {
+				const record = this.store.get(id as RecordId<any>)
+				if (record) {
+					parents?.add(id, record, null)
 					hasChanges = true
-					changes.removed[id as k] = this.store.get(id as RecordId<any>)
+					changes.removed[id as k] = record
 				}
 			}
 		}
 		if (hasChanges) {
-			this.store.applyDiff(changes, { runCallbacks })
+			if (parents) {
+				const refused = parents.getCycleIds((id) =>
+					this.store.unsafeGetWithoutCapture(id as RecordId<any>)
+				)
+				for (const id of refused) {
+					delete changes.added[id as k]
+					delete changes.updated[id as k]
+				}
+			}
+			this.store.applyDiff(changes)
 		}
 	}
 
@@ -1001,7 +1003,7 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 				// then apply network diffs on top of known-to-be-synced data
 				for (const diff of diffs) {
 					if (diff.type === 'patch') {
-						this.applyNetworkDiff(diff.diff, true)
+						this.applyNetworkDiff(diff.diff, 'server')
 						continue
 					}
 					// handling push_result
@@ -1018,10 +1020,10 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 					} else if (diff.action === 'commit') {
 						const request = this.pendingPushRequests.shift()!
 						if ('diff' in request && request.diff) {
-							this.applyNetworkDiff(request.diff, true)
+							this.applyNetworkDiff(request.diff, 'server')
 						}
 					} else {
-						this.applyNetworkDiff(diff.action.rebaseWithDiff, true)
+						this.applyNetworkDiff(diff.action.rebaseWithDiff, 'server')
 						this.pendingPushRequests.shift()
 					}
 				}
@@ -1030,12 +1032,12 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 					this.speculativeChanges = this.store.extractingChanges(() => {
 						for (const request of this.pendingPushRequests) {
 							if (!('diff' in request) || !request.diff) continue
-							this.applySpeculativeDiff(request.diff)
+							this.applyNetworkDiff(request.diff, 'speculative')
 						}
 						if (!this.unsentChanges.nextDiff) return
 						const diff = getNetworkDiff(this.unsentChanges.nextDiff)
 						if (!diff) return
-						this.applySpeculativeDiff(diff)
+						this.applyNetworkDiff(diff, 'speculative')
 					})
 				} catch (e) {
 					console.error(e)

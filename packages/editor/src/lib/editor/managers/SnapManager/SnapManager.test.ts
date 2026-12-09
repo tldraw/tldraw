@@ -1,3 +1,4 @@
+import { atom } from '@tldraw/state'
 import {
 	TLFrameShape,
 	TLGroupShape,
@@ -93,22 +94,12 @@ describe('SnapManager', () => {
 	})
 
 	describe('constructor and initialization', () => {
-		it('should initialize with editor reference', () => {
+		it('shares the editor and snap manager with both collaborators', () => {
 			expect(snapManager.editor).toBe(editor)
-		})
-
-		it('should create BoundsSnaps instance', () => {
 			expect(BoundsSnaps).toHaveBeenCalledWith(snapManager)
 			expect(snapManager.shapeBounds).toBeInstanceOf(BoundsSnaps)
-		})
-
-		it('should create HandleSnaps instance', () => {
 			expect(HandleSnaps).toHaveBeenCalledWith(snapManager)
 			expect(snapManager.handles).toBeInstanceOf(HandleSnaps)
-		})
-
-		it('should initialize snap indicators as undefined', () => {
-			expect(snapManager.getIndicators()).toEqual([])
 		})
 	})
 
@@ -118,8 +109,13 @@ describe('SnapManager', () => {
 				expect(snapManager.getIndicators()).toEqual([])
 			})
 
-			it('should return set indicators', () => {
+			it('round trips both plain points and vectors', () => {
 				const indicators: PointsSnapIndicator[] = [
+					{
+						id: 'vectors',
+						type: 'points',
+						points: [new Vec(10, 20), new Vec(30, 40)],
+					},
 					{
 						id: 'test-indicator',
 						type: 'points',
@@ -136,19 +132,6 @@ describe('SnapManager', () => {
 		})
 
 		describe('setIndicators', () => {
-			it('should set points indicators', () => {
-				const indicators: PointsSnapIndicator[] = [
-					{
-						id: 'points-indicator',
-						type: 'points',
-						points: [new Vec(10, 20), new Vec(30, 40)],
-					},
-				]
-
-				snapManager.setIndicators(indicators)
-				expect(snapManager.getIndicators()).toEqual(indicators)
-			})
-
 			it('should set gaps indicators', () => {
 				const indicators: GapsSnapIndicator[] = [
 					{
@@ -230,30 +213,15 @@ describe('SnapManager', () => {
 	})
 
 	describe('getSnapThreshold', () => {
-		it('should calculate threshold based on zoom level', () => {
-			editor.getZoomLevel.mockReturnValue(1)
-			expect(snapManager.getSnapThreshold()).toBe(8)
-		})
-
-		it('should adjust threshold for different zoom levels', () => {
-			// Create a new SnapManager for each zoom level to avoid computed value caching
-			editor.getZoomLevel.mockReturnValue(2)
-			const snapManager2 = new SnapManager(editor)
-			expect(snapManager2.getSnapThreshold()).toBe(4)
-
-			editor.getZoomLevel.mockReturnValue(0.5)
-			const snapManager3 = new SnapManager(editor)
-			expect(snapManager3.getSnapThreshold()).toBe(16)
-		})
-
-		it('should handle very small zoom levels', () => {
-			editor.getZoomLevel.mockReturnValue(0.1)
-			expect(snapManager.getSnapThreshold()).toBe(80)
-		})
-
-		it('should handle very large zoom levels', () => {
-			editor.getZoomLevel.mockReturnValue(10)
-			expect(snapManager.getSnapThreshold()).toBe(0.8)
+		it.each([
+			[0.1, 80],
+			[0.5, 16],
+			[1, 8],
+			[2, 4],
+			[10, 0.8],
+		])('at zoom %f uses a threshold of %f', (zoom, threshold) => {
+			editor.getZoomLevel.mockReturnValue(zoom)
+			expect(snapManager.getSnapThreshold()).toBe(threshold)
 		})
 
 		it('should use custom snap threshold when configured', () => {
@@ -280,7 +248,7 @@ describe('SnapManager', () => {
 			expect(editor.findCommonAncestor).toHaveBeenCalledWith(selectedShapes)
 		})
 
-		it('should return null when no common ancestor found', () => {
+		it('returns undefined without a common ancestor', () => {
 			editor.getSelectedShapes.mockReturnValue([])
 			editor.findCommonAncestor.mockReturnValue(undefined)
 
@@ -334,6 +302,7 @@ describe('SnapManager', () => {
 				canSnap: vi.fn(() => false),
 			} as any)
 
+			editor.getShapePageBounds.mockReturnValue(new Box(10, 10, 50, 50))
 			const result = snapManager.getSnappableShapes()
 			expect(result.has(shapeId)).toBe(false)
 		})
@@ -410,12 +379,10 @@ describe('SnapManager', () => {
 			const parentFrame = createMockFrameShape(parentFrameId)
 			const childFrame = createMockFrameShape(childFrameId)
 
-			// Override the getCurrentCommonAncestor mock for this specific test
-			const originalGetCurrentCommonAncestor = snapManager.getCurrentCommonAncestor
-			vi.spyOn(snapManager, 'getCurrentCommonAncestor').mockReturnValue(parentFrameId)
-
-			editor.getSortedChildIdsForParent.mockReturnValueOnce([childFrameId]) // Children of parent frame
-
+			editor.findCommonAncestor.mockReturnValue(parentFrameId)
+			editor.getSortedChildIdsForParent.mockImplementation((id) =>
+				id === parentFrameId ? [childFrameId] : []
+			)
 			editor.getShape.mockImplementation((id: any) => {
 				if (id === parentFrameId) return parentFrame as any
 				if (id === childFrameId) return childFrame as any
@@ -431,10 +398,7 @@ describe('SnapManager', () => {
 			const result = snapManager.getSnappableShapes()
 			expect(result.has(childFrameId)).toBe(true)
 
-			// Restore original method
-			vi.spyOn(snapManager, 'getCurrentCommonAncestor').mockImplementation(
-				originalGetCurrentCommonAncestor
-			)
+			expect(editor.getSortedChildIdsForParent).toHaveBeenCalledWith(parentFrameId)
 		})
 
 		it('should handle missing shape bounds gracefully', () => {
@@ -483,46 +447,26 @@ describe('SnapManager', () => {
 	})
 
 	describe('computed properties behavior', () => {
-		it('should calculate threshold based on current zoom level', () => {
-			// Test with different SnapManager instances to verify the computation works
-			editor.getZoomLevel.mockReturnValue(1)
-			const snapManager1 = new SnapManager(editor)
-			const threshold1 = snapManager1.getSnapThreshold()
-
-			editor.getZoomLevel.mockReturnValue(2)
-			const snapManager2 = new SnapManager(editor)
-			const threshold2 = snapManager2.getSnapThreshold()
-
-			expect(threshold1).toBe(8)
-			expect(threshold2).toBe(4)
+		it('recomputes the threshold when zoom changes', () => {
+			const zoom = atom('zoom', 1)
+			editor.getZoomLevel.mockImplementation(() => zoom.get())
+			expect(snapManager.getSnapThreshold()).toBe(8)
+			zoom.set(2)
+			expect(snapManager.getSnapThreshold()).toBe(4)
 		})
 
-		it('should calculate snappable shapes based on current editor state', () => {
-			const shapeId1 = createShapeId('shape1')
-			const shapeId2 = createShapeId('shape2')
-
-			// Test with first set of shapes
-			editor.getSortedChildIdsForParent.mockReturnValue([shapeId1])
-			editor.getShape.mockReturnValue(createMockShape(shapeId1) as any)
+		it('recomputes snappable shapes when children change', () => {
+			const first = createShapeId('first')
+			const second = createShapeId('second')
+			const children = atom('children', [first])
+			editor.getSortedChildIdsForParent.mockImplementation(() => children.get())
+			editor.getShape.mockImplementation((id) =>
+				id === first ? createMockShape(first) : id === second ? createMockShape(second) : undefined
+			)
 			editor.getShapePageBounds.mockReturnValue(new Box(10, 10, 50, 50))
-
-			const snapManager1 = new SnapManager(editor)
-			const result1 = snapManager1.getSnappableShapes()
-			expect(result1.has(shapeId1)).toBe(true)
-			expect(result1.has(shapeId2)).toBe(false)
-
-			// Test with second set of shapes
-			editor.getSortedChildIdsForParent.mockReturnValue([shapeId1, shapeId2])
-			editor.getShape.mockImplementation((id: any) => {
-				if (id === shapeId1) return createMockShape(shapeId1) as any
-				if (id === shapeId2) return createMockShape(shapeId2) as any
-				return undefined
-			})
-
-			const snapManager2 = new SnapManager(editor)
-			const result2 = snapManager2.getSnappableShapes()
-			expect(result2.has(shapeId1)).toBe(true)
-			expect(result2.has(shapeId2)).toBe(true)
+			expect(snapManager.getSnappableShapes()).toEqual(new Set([first]))
+			children.set([first, second])
+			expect(snapManager.getSnappableShapes()).toEqual(new Set([first, second]))
 		})
 	})
 })

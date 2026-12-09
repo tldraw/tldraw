@@ -103,7 +103,9 @@ const extensions = getTipTapDefaultExtensions({ heading: false })
 
 ### Task lists
 
-Typing `[ ] ` or `[x] ` at the start of a line turns it into a task list, as do the markdown spellings `[] `, `-[ ] ` and `- [ ] ` (or `x` in place of the space), and the checklist button in the rich text toolbar (cmd/ctrl+shift+9). Tab and Shift+Tab nest and un-nest items.
+To start a task list, type `[ ]` or `[x]` followed by a space at the start of a line. The editor also accepts Markdown variants such as `[]`, `-[ ]`, and `- [ ]`. You can use the checklist button in the rich text toolbar or press Cmd/Ctrl+Shift+9. Use Tab and Shift+Tab to change the nesting level.
+
+Press Cmd/Ctrl+Enter to toggle the current task. If you select several tasks, they all take the first task's new state.
 
 With the select tool, clicking a checkbox ticks it in one click, whether or not the shape is being edited. Outside of edit mode the click toggles the item on the shape directly and doesn't select the shape or start a drag; hold Shift, Alt or cmd/ctrl to select it instead.
 
@@ -119,11 +121,13 @@ const extensions = tipTapDefaultExtensions.filter(
 
 ### Typography
 
-Typography rewrites punctuation as it's typed: quotes curl, `--` becomes an em dash, `...` an ellipsis, `->` an arrow. Backspace immediately after a rewrite restores what was typed. `WrapSelectionExtension` handles the other half: with text selected, typing either half of a bracket or quote pair wraps the selection rather than replacing it, so selecting `hello` and pressing `¡` — or the `!` that closes it, which is on every keyboard — gives `¡hello!`. See [defaultWrappingPairs](?) for the pairs, which the extension's `pairs` option replaces.
+Typography converts punctuation as you type. Quotes curl, `--` becomes an em dash, `...` becomes an ellipsis, and `->` becomes an arrow. Press Backspace immediately after a change to undo it.
 
-Code is the exception to both. Typing inside inline code, or between a backtick and the closing one that turns the text into code, leaves punctuation as typed, so `` `say "hi"` `` keeps its straight quotes. Wrapping code in quotes uses straight ones too, and a backtick over a selection toggles the code mark on it instead of wrapping it in literal backticks. Text in a monospace font, such as a shape with the mono font, keeps straight quotes as well, both when typed and when wrapping; the other rewrites still apply there.
+[WrapSelectionExtension](?) wraps selected text when you type either character of a matching pair. For example, select `hello` and type `!` or `¡` to get `¡hello!`. Set the extension's `pairs` option to replace [defaultWrappingPairs](?).
 
-To opt out of either, filter it from the list — both are separate entries in the array, unlike the StarterKit sub-extensions:
+Inline code keeps punctuation as typed, even before you type the closing backtick, so `` `say "hi"` `` keeps its straight quotes. Wrapping code in quotes uses straight ones too. Typing a backtick with text selected toggles the code mark. Monospace text also keeps straight quotes, but the other typography rules still apply.
+
+You can remove either extension from the list. For example, to turn off typography, filter out `typography`.
 
 ```typescript
 import { getTipTapDefaultExtensions } from 'tldraw'
@@ -146,14 +150,6 @@ const CustomMark = Mark.create({
 	},
 	renderHTML({ HTMLAttributes }) {
 		return ['span', mergeAttributes({ class: 'custom' }, HTMLAttributes), 0]
-	},
-	addCommands() {
-		return {
-			toggleCustom:
-				() =>
-				({ commands }) =>
-					commands.toggleMark(this.name),
-		}
 	},
 })
 
@@ -184,7 +180,7 @@ Extensions tldraw doesn't re-export still need their own package. Install them a
 
 ### Rich text toolbar
 
-The rich text toolbar appears when editing any rich-text shape (it's hidden on touch devices). It gives you quick access to formatting commands like bold, italic, and lists, and shows which formats are active at the current cursor position.
+Select text while editing a shape to show the rich text toolbar. It shows which formats are active and gives you quick access to commands like bold, italic, and lists. The toolbar stays hidden while you're using a coarse pointer, such as a finger or stylus.
 
 You can customize the toolbar by overriding the `RichTextToolbar` component. Use [Editor#getRichTextEditor](?) to get the TipTap editor instance and execute formatting commands:
 
@@ -236,7 +232,7 @@ Four default shapes have a `richText` prop: text, note, geo, and arrow. Each ren
 
 ## Font management
 
-Rich text can include multiple fonts and font styles within a single text block. Shapes report the fonts they need from [ShapeUtil#getFontFaces](?), and the font manager loads them before rendering to prevent layout shifts.
+Rich text can include multiple fonts and font styles within a single text block. Shapes report the fonts they need from [ShapeUtil#getFontFaces](?), and the font manager requests those fonts.
 
 Use [getFontsFromRichText](?) to collect the required font faces from the text content and formatting marks:
 
@@ -275,12 +271,11 @@ See the [rich text font extensions example](/examples/shapes/tools/rich-text-fon
 
 ## Programmatic formatting
 
-You can apply formatting to rich text programmatically by accessing the TipTap editor instance. This enables bulk operations like applying formatting to multiple shapes or implementing custom formatting commands:
+Use the active TipTap editor to format the shape the user is editing. This example selects all the text in that shape and toggles bold.
 
 ```typescript
 const textEditor = editor.getRichTextEditor()
 if (textEditor) {
-	// Make all selected text bold
 	textEditor.chain().focus().selectAll().toggleBold().run()
 }
 ```
@@ -290,29 +285,19 @@ The chain API lets you compose multiple operations. Each command returns a chain
 For operations outside the editing context, you can manipulate the rich text JSON directly. `TLRichText.content` is typed as `unknown[]`, so cast to TipTap's `JSONContent` when walking the tree:
 
 ```typescript
-import { JSONContent } from 'tldraw'
+import type { JSONContent, TLRichText } from 'tldraw'
+
+function addBold(node: JSONContent): JSONContent {
+	if (node.type === 'text') {
+		const marks = node.marks ?? []
+		if (marks.some((mark) => mark.type === 'bold')) return node
+		return { ...node, marks: [...marks, { type: 'bold' }] }
+	}
+	return node.content ? { ...node, content: node.content.map(addBold) } : node
+}
 
 function makeAllTextBold(richText: TLRichText): TLRichText {
-	const content = (richText.content as JSONContent[]).map((paragraph) => {
-		if (!paragraph.content) return paragraph
-
-		return {
-			...paragraph,
-			content: paragraph.content.map((node) => {
-				if (node.type !== 'text') return node
-
-				const marks = node.marks || []
-				if (marks.some((m) => m.type === 'bold')) return node
-
-				return {
-					...node,
-					marks: [...marks, { type: 'bold' }],
-				}
-			}),
-		}
-	})
-
-	return { ...richText, content }
+	return { ...richText, content: (richText.content as JSONContent[]).map(addBold) }
 }
 ```
 
@@ -327,7 +312,7 @@ const html = renderHtmlFromRichTextForMeasurement(editor, richText)
 // Returns HTML wrapped in measurement container
 ```
 
-The measurement system accounts for formatting that affects layout, like bold text or lists. Font loading completes before measurement so dimensions are accurate.
+The measurement system accounts for formatting that affects layout, like bold text or lists. If a font is still loading, the browser measures the text with a fallback font. See how to [track font loading](/sdk-features/text-measurement#Tracking-fonts-reactively) so the editor can measure the text again.
 
 For SVG export, the [RichTextSVG](?) component renders rich text as a `foreignObject` element. Exported images keep the same formatting and layout as the canvas.
 
@@ -339,7 +324,7 @@ For SVG export, the [RichTextSVG](?) component renders rich text as a `foreignOb
 const options = {
 	text: {
 		tipTapConfig: {
-			extensions: [...],
+			extensions: tipTapDefaultExtensions,
 			editorProps: {
 				attributes: {
 					class: 'custom-editor',
