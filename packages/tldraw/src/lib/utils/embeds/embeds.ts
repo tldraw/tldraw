@@ -16,9 +16,8 @@ function escapeStringRegexp(string: string) {
 export function matchEmbedUrl(definitions: readonly TLEmbedDefinition[], url: string) {
 	const parsed = safeParseUrl(url)
 	if (!parsed) return undefined
-	const host = parsed.host.replace('www.', '')
 	for (const localEmbedDef of definitions) {
-		if (checkHostnames(localEmbedDef.hostnames, host)) {
+		if (checkHostnames(localEmbedDef.hostnames, parsed.host)) {
 			const originalUrl = localEmbedDef.fromEmbedUrl(url)
 			if (originalUrl) {
 				return {
@@ -57,9 +56,8 @@ export function matchUrl(
 ) {
 	const parsed = safeParseUrl(url)
 	if (!parsed) return undefined
-	const host = parsed.host.replace('www.', '')
 	for (const localEmbedDef of definitions) {
-		if (checkHostnames(localEmbedDef.hostnames, host)) {
+		if (checkHostnames(localEmbedDef.hostnames, parsed.host)) {
 			const embedUrl = localEmbedDef.toEmbedUrl(url, embedConfig?.[localEmbedDef.type])
 
 			if (embedUrl) {

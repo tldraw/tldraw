@@ -1,7 +1,29 @@
 import { safeParseUrl } from '@tldraw/editor'
 
-// Only allow multiplayer embeds. If we add additional routes later for example '/help' this won't match
-const TLDRAW_APP_RE = /(^\/[f|p|r|ro|s|v]\/[^/]+\/?$)/
+const TLDRAW_APP_RE = /^\/(?:f|p|r|ro|s|v)\/[^/]+\/?$/
+
+// The google.* glob also matches unrelated domains. Only trust suffixes from
+// https://www.google.com/supported_domains before granting permissions or adding a Maps key.
+const GOOGLE_DOMAIN_SUFFIXES = new Set(
+	`ad ae al am as at az ba be bf bg bi bj bs bt by ca cat cd cf cg ch ci cl cm cn co.ao co.bw
+co.ck co.cr co.id co.il co.in co.jp co.ke co.kr co.ls co.ma co.mz co.nz co.th co.tz co.ug co.uk
+co.uz co.ve co.vi co.za co.zm co.zw com com.af com.ag com.ar com.au com.bd com.bh com.bn com.bo
+com.br com.bz com.co com.cu com.cy com.do com.ec com.eg com.et com.fj com.gh com.gi com.gt
+com.hk com.jm com.kh com.kw com.lb com.ly com.mm com.mt com.mx com.my com.na com.ng com.ni
+com.np com.om com.pa com.pe com.pg com.ph com.pk com.pr com.py com.qa com.sa com.sb com.sg
+com.sl com.sv com.tj com.tr com.tw com.ua com.uy com.vc com.vn cv cz de dj dk dm dz ee es fi fm
+fr ga ge gg gl gm gr gy hn hr ht hu ie im iq is it je jo kg ki kz la li lk lt lu lv md me mg mk
+ml mn mu mv mw ne nl no nr nu pl pn ps pt ro rs ru rw sc se sh si sk sm sn so sr st td tg tl tm
+tn to tt vu ws`.split(/\s+/)
+)
+
+function parseGoogleUrl(url: string, service: 'maps' | 'calendar' | 'docs') {
+	const parsed = safeParseUrl(url)
+	if (!parsed || (parsed.protocol !== 'https:' && parsed.protocol !== 'http:')) return
+	const match = parsed.host.match(/^(?:www\.)?(?:(maps|calendar|docs)\.)?google\.(.+)$/)
+	if (!match || (match[1] ?? 'maps') !== service || !GOOGLE_DOMAIN_SUFFIXES.has(match[2])) return
+	return parsed
+}
 
 /** @public */
 export const DEFAULT_EMBED_DEFINITIONS = [
@@ -20,8 +42,6 @@ export const DEFAULT_EMBED_DEFINITIONS = [
 		toEmbedUrl: (url) => {
 			const urlObj = safeParseUrl(url)
 			if (urlObj && urlObj.pathname.match(TLDRAW_APP_RE)) {
-				// Add the "clean=true" search param to the URL to hide the sidebar
-				urlObj.searchParams.append('embed', 'true')
 				return url
 			}
 			return
@@ -29,8 +49,6 @@ export const DEFAULT_EMBED_DEFINITIONS = [
 		fromEmbedUrl: (url) => {
 			const urlObj = safeParseUrl(url)
 			if (urlObj && urlObj.pathname.match(TLDRAW_APP_RE)) {
-				// Add the "clean=true" search param to the URL to hide the sidebar
-				urlObj.searchParams.delete('embed')
 				return url
 			}
 			return
@@ -112,33 +130,28 @@ export const DEFAULT_EMBED_DEFINITIONS = [
 			'allow-presentation': true,
 		},
 		toEmbedUrl: (url, config?: GoogleMapsEmbedConfig) => {
-			if (url.includes('/maps/embed?')) {
-				return url
-			} else if (url.includes('/maps/')) {
-				const match = url.match(/@(.*?),(.*?),(.*?)(z|m)/)
-				let result: string
-				if (match) {
-					const [, lat, lng, zoomOrMeters, mapTypeSymbol] = match
-					const mapType = mapTypeSymbol === 'z' ? 'roadmap' : 'satellite'
-					// Note: This meters to zoom equation is a rough approximation and not canonical.
-					const z =
-						mapType === 'roadmap'
-							? zoomOrMeters
-							: -Math.log2(parseInt(zoomOrMeters) / 14772321) / 0.8
-					const host = new URL(url).host.replace('www.', '')
-					// TODO: remove the process.env fallback once all consumers pass `apiKey` via `embedConfig`.
-					const apiKey = config?.apiKey ?? process.env.NEXT_PUBLIC_GC_API_KEY
-					result = `https://${host}/maps/embed/v1/view?key=${apiKey}&center=${lat},${lng}&zoom=${z}&maptype=${mapType}`
-				} else {
-					result = ''
-				}
+			const urlObj = parseGoogleUrl(url, 'maps')
+			if (!urlObj || !urlObj.pathname.startsWith('/maps/')) return
+			if (urlObj.pathname === '/maps/embed' && urlObj.search) return url
 
-				return result
-			}
-			return
+			const match = urlObj.pathname.match(
+				/\/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?),(\d+(?:\.\d+)?)([zm])(?:[,/]|$)/
+			)
+			if (!match) return
+
+			const [, lat, lng, zoomOrMeters, unit] = match
+			const mapType = unit === 'z' ? 'roadmap' : 'satellite'
+			// This meters to zoom equation is a rough approximation and not canonical.
+			const z =
+				unit === 'z' ? Number(zoomOrMeters) : -Math.log2(Number(zoomOrMeters) / 14772321) / 0.8
+			if (!Number.isFinite(z)) return
+			const host = urlObj.host.replace(/^www\./, '')
+			// TODO: remove the process.env fallback once all consumers pass `apiKey` via `embedConfig`.
+			const apiKey = config?.apiKey ?? process.env.NEXT_PUBLIC_GC_API_KEY
+			return `https://${host}/maps/embed/v1/view?key=${apiKey}&center=${lat},${lng}&zoom=${z}&maptype=${mapType}`
 		},
 		fromEmbedUrl: (url) => {
-			const urlObj = safeParseUrl(url)
+			const urlObj = parseGoogleUrl(url, 'maps')
 			if (!urlObj) return
 
 			const matches = urlObj.pathname.match(/^\/maps\/embed\/v1\/view\/?$/)
@@ -220,22 +233,12 @@ export const DEFAULT_EMBED_DEFINITIONS = [
 		doesResize: false,
 		embedOnPaste: true,
 		toEmbedUrl: (url) => {
-			const SCRATCH_URL_REGEXP = /https?:\/\/scratch.mit.edu\/projects\/([^/]+)/
-			const matches = url.match(SCRATCH_URL_REGEXP)
-			if (matches) {
-				const [_, id] = matches
-				return `https://scratch.mit.edu/projects/embed/${id}`
-			}
-			return
+			const match = safeParseUrl(url)?.pathname.match(/^\/projects\/(\d+)\/?$/)
+			if (match) return `https://scratch.mit.edu/projects/embed/${match[1]}`
 		},
 		fromEmbedUrl: (url) => {
-			const SCRATCH_EMBED_REGEXP = /https:\/\/scratch.mit.edu\/projects\/embed\/([^/]+)/
-			const matches = url.match(SCRATCH_EMBED_REGEXP)
-			if (matches) {
-				const [_, id] = matches
-				return `https://scratch.mit.edu/projects/${id}`
-			}
-			return
+			const match = safeParseUrl(url)?.pathname.match(/^\/projects\/embed\/(\d+)\/?$/)
+			if (match) return `https://scratch.mit.edu/projects/${match[1]}`
 		},
 	},
 	{
@@ -258,41 +261,33 @@ export const DEFAULT_EMBED_DEFINITIONS = [
 			const urlObj = safeParseUrl(url)
 			if (!urlObj) return
 
-			const hostname = urlObj.hostname.replace(/^www./, '')
+			const hostname = urlObj.hostname.replace(/^www\./, '')
+			let videoId
 			if (hostname === 'youtu.be') {
-				const videoId = urlObj.pathname.split('/').filter(Boolean)[0]
-				const searchParams = new URLSearchParams(urlObj.search)
-				const timeStart = searchParams.get('t')
-				if (timeStart) {
-					searchParams.set('start', timeStart)
-					searchParams.delete('t')
-				}
-				const search = searchParams.toString() ? '?' + searchParams.toString() : ''
-				return `https://www.youtube.com/embed/${videoId}${search}`
+				videoId = urlObj.pathname.match(/^\/([\w-]+)\/?$/)?.[1]
 			} else if (
 				(hostname === 'youtube.com' || hostname === 'm.youtube.com') &&
-				urlObj.pathname.match(/^\/watch/)
+				/^\/watch\/?$/.test(urlObj.pathname)
 			) {
-				const videoId = urlObj.searchParams.get('v')
-				const searchParams = new URLSearchParams(urlObj.search)
-				searchParams.delete('v')
-				const timeStart = searchParams.get('t')
-				if (timeStart) {
-					searchParams.set('start', timeStart)
-					searchParams.delete('t')
-				}
-				const search = searchParams.toString() ? '?' + searchParams.toString() : ''
-				return `https://www.youtube.com/embed/${videoId}${search}`
+				videoId = urlObj.searchParams.get('v')
+				urlObj.searchParams.delete('v')
 			}
-			return
+			if (!videoId || !/^[\w-]+$/.test(videoId)) return
+
+			const timeStart = urlObj.searchParams.get('t')
+			if (timeStart) {
+				urlObj.searchParams.set('start', timeStart)
+				urlObj.searchParams.delete('t')
+			}
+			return `https://www.youtube.com/embed/${videoId}${urlObj.search}`
 		},
 		fromEmbedUrl: (url) => {
 			const urlObj = safeParseUrl(url)
 			if (!urlObj) return
 
-			const hostname = urlObj.hostname.replace(/^www./, '')
+			const hostname = urlObj.hostname.replace(/^www\./, '')
 			if (hostname === 'youtube.com') {
-				const matches = urlObj.pathname.match(/^\/embed\/([^/]+)\/?/)
+				const matches = urlObj.pathname.match(/^\/embed\/([\w-]+)\/?$/)
 				if (matches) {
 					const params = new URLSearchParams(urlObj.search)
 					params.set('v', matches?.[1] ?? '')
@@ -322,7 +317,7 @@ export const DEFAULT_EMBED_DEFINITIONS = [
 		},
 		embedOnPaste: true,
 		toEmbedUrl: (url) => {
-			const urlObj = safeParseUrl(url)
+			const urlObj = parseGoogleUrl(url, 'calendar')
 			const cidQs = urlObj?.searchParams.get('cid')
 
 			if (urlObj?.pathname.match(/\/calendar\/u\/0/) && cidQs) {
@@ -338,7 +333,7 @@ export const DEFAULT_EMBED_DEFINITIONS = [
 			return
 		},
 		fromEmbedUrl: (url) => {
-			const urlObj = safeParseUrl(url)
+			const urlObj = parseGoogleUrl(url, 'calendar')
 			const srcQs = urlObj?.searchParams.get('src')
 
 			if (urlObj?.pathname.match(/\/calendar\/embed/) && srcQs) {
@@ -367,10 +362,10 @@ export const DEFAULT_EMBED_DEFINITIONS = [
 		},
 		embedOnPaste: true,
 		toEmbedUrl: (url) => {
-			const urlObj = safeParseUrl(url)
+			const urlObj = parseGoogleUrl(url, 'docs')
 
-			if (urlObj?.pathname.match(/^\/presentation/) && urlObj?.pathname.match(/\/pub\/?$/)) {
-				urlObj.pathname = urlObj.pathname.replace(/\/pub$/, '/embed')
+			if (urlObj?.pathname.startsWith('/presentation/') && urlObj.pathname.match(/\/pub\/?$/)) {
+				urlObj.pathname = urlObj.pathname.replace(/\/pub\/?$/, '/embed')
 				const keys = Array.from(urlObj.searchParams.keys())
 				for (const key of keys) {
 					urlObj.searchParams.delete(key)
@@ -380,10 +375,10 @@ export const DEFAULT_EMBED_DEFINITIONS = [
 			return
 		},
 		fromEmbedUrl: (url) => {
-			const urlObj = safeParseUrl(url)
+			const urlObj = parseGoogleUrl(url, 'docs')
 
-			if (urlObj?.pathname.match(/^\/presentation/) && urlObj?.pathname.match(/\/embed\/?$/)) {
-				urlObj.pathname = urlObj.pathname.replace(/\/embed$/, '/pub')
+			if (urlObj?.pathname.startsWith('/presentation/') && urlObj.pathname.match(/\/embed\/?$/)) {
+				urlObj.pathname = urlObj.pathname.replace(/\/embed\/?$/, '/pub')
 				const keys = Array.from(urlObj.searchParams.keys())
 				for (const key of keys) {
 					urlObj.searchParams.delete(key)
@@ -517,7 +512,7 @@ export const DEFAULT_EMBED_DEFINITIONS = [
 		toEmbedUrl: (url) => {
 			const urlObj = safeParseUrl(url)
 			if (urlObj && urlObj.hostname === 'vimeo.com') {
-				if (urlObj.pathname.match(/^\/[0-9]+/)) {
+				if (urlObj.pathname.match(/^\/\d+\/?$/)) {
 					return (
 						'https://player.vimeo.com/video/' + urlObj.pathname.split('/')[1] + '?title=0&byline=0'
 					)
@@ -528,7 +523,7 @@ export const DEFAULT_EMBED_DEFINITIONS = [
 		fromEmbedUrl: (url) => {
 			const urlObj = safeParseUrl(url)
 			if (urlObj && urlObj.hostname === 'player.vimeo.com') {
-				const matches = urlObj.pathname.match(/^\/video\/([^/]+)\/?$/)
+				const matches = urlObj.pathname.match(/^\/video\/(\d+)\/?$/)
 				if (matches) {
 					return 'https://vimeo.com/' + matches[1]
 				}
