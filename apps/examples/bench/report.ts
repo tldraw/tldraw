@@ -5,6 +5,7 @@ export const scenarios = [
 	'pan',
 	'zoom',
 	'hover',
+	'select',
 	'drag',
 	'drag-many',
 	'resize',
