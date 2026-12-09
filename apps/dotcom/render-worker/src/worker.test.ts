@@ -1,6 +1,7 @@
 import { createSentry } from '@tldraw/worker-shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ScreenshotRequest } from './api'
+import { BrowserRenderError } from './errors'
 import { runRenderSession } from './render'
 import { Environment } from './types'
 import { RenderWorker } from './worker'
@@ -24,13 +25,14 @@ const request = {
 
 function setup() {
 	const captureException = vi.fn()
+	const setExtras = vi.fn()
 	vi.mocked(createSentry).mockReturnValue({
-		withScope: (fn: (scope: { setExtras(): void }) => void) => fn({ setExtras() {} }),
+		withScope: (fn: (scope: { setExtras: typeof setExtras }) => void) => fn({ setExtras }),
 		captureException,
 	} as any)
 	vi.mocked(runRenderSession).mockRejectedValue(new Error('Render produced an empty screenshot'))
 	const worker = new (RenderWorker as any)({ waitUntil() {} }, {} as Environment) as RenderWorker
-	return { worker, captureException }
+	return { worker, captureException, setExtras }
 }
 
 afterEach(() => {
@@ -48,6 +50,29 @@ describe('RenderWorker.screenshot failure reporting', () => {
 		const { worker, captureException } = setup()
 		await worker.screenshot({ ...request, lastAttempt: true })
 		expect(captureException).toHaveBeenCalledTimes(1)
+	})
+
+	// The bounded reason crosses the RPC boundary; what Browser Run actually said goes to Sentry only.
+	it('reports what Browser Run said and returns only the reason', async () => {
+		const { worker, captureException, setExtras } = setup()
+		const error = new BrowserRenderError({
+			status: 422,
+			detail: 'Navigation timeout of 45000 ms exceeded',
+			durationMs: 45_100,
+			timeoutMs: 45_000,
+		})
+		vi.mocked(runRenderSession).mockRejectedValue(error)
+
+		expect(await worker.screenshot(request)).toEqual({ ok: false, reason: 'browser_timeout' })
+
+		expect(setExtras).toHaveBeenCalledExactlyOnceWith({
+			browser_render_status: 422,
+			browser_render_detail: 'Navigation timeout of 45000 ms exceeded',
+			browser_render_duration_ms: 45_100,
+			browser_render_timeout_ms: 45_000,
+			browser_render_reason: 'browser_timeout',
+		})
+		expect(captureException).toHaveBeenCalledExactlyOnceWith(error)
 	})
 
 	// One failing job should file one event, not one per delivery.
