@@ -182,6 +182,7 @@ describe('parseCssValueUrls', () => {
 		'../images/image.png',
 		'http://example.com/white space.png',
 		'http://example.com/image(name).png',
+		'image\\\nname.png',
 	])('preserves quoted URL contents for %s', (url) => {
 		for (const quote of ["'", '"']) {
 			const original = 'url(   ' + quote + url + quote + '   )'
