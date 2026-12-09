@@ -1,8 +1,8 @@
-// The Browser Rendering `/screenshot` request contract shared by the sync-worker's thumbnail
-// captures (thumbnailRender.ts, via the BROWSER binding's Quick Action) and the dev capture script
-// (apps/dotcom/client/scripts/browser-run-thumbnail.ts, via the REST API). Both drive the same
-// render pages, so the wait strategy, terminal selectors, and capture target live here — one place
-// — and the local harness can't drift from production.
+// The Browser Rendering `/screenshot` request contract shared by the render worker's captures
+// (render.ts, via the BROWSER binding's Quick Action) and the client dev server's stand-in for
+// Browser Run (vite-thumbnail-screenshot-plugin.ts). Both drive the same render page, so the wait
+// strategy, terminal selectors, and capture target live here — one place — and local dev can't
+// drift from production.
 
 import type { ThumbnailSnapshotResponseBody } from './types'
 
@@ -11,7 +11,7 @@ import type { ThumbnailSnapshotResponseBody } from './types'
 // sets data-thumbnail-error. The screenshot wait resolves on EITHER, so a failed render returns as
 // soon as it errors instead of burning the whole render timeout holding scarce Browser Run
 // capacity.
-export const THUMBNAIL_SETTLED_SELECTOR = '[data-thumbnail-ready="true"], [data-thumbnail-error]'
+const THUMBNAIL_SETTLED_SELECTOR = '[data-thumbnail-ready="true"], [data-thumbnail-error]'
 // The element the screenshot actually captures. It exists only on the success path, so when the
 // wait above resolves on a failure there is nothing to screenshot and the capture returns an error
 // immediately (surfaced as a render failure) rather than capturing the error page. Scoped to

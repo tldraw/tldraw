@@ -13,7 +13,6 @@
 	"scripts": {
 		"dev": "pnpm exec tsx scripts/dev-app.ts",
 		"build": "pnpm exec tsx scripts/build.ts",
-		"browser-run-thumbnail": "pnpm exec tsx scripts/browser-run-thumbnail.ts",
 		"build-i18n": "pnpm run -w i18n-extract --project=dotcom",
 		"start": "VITE_PREVIEW=1 pnpm exec tsx scripts/dev-app.ts",
 		"lint": "pnpm exec tsx ../../../internal/scripts/lint.ts",

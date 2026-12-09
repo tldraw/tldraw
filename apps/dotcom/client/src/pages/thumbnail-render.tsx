@@ -208,17 +208,8 @@ function ThumbnailRenderPage({
 // Displays the exported PNG at the exact output size and signals readiness once it has painted, so
 // the worker's screenshot (which waits on data-thumbnail-ready) captures the export pixel-for-pixel.
 // The editor DOM is gone by now — React swaps it out in the same commit that renders this — so the
-// page is quiescent when the screenshot is taken. Also used by the dev fixture page
-// (dev-browser-run-thumbnail.tsx), so its ready/error markers stay identical to production's.
-export function ThumbnailImage({
-	src,
-	width,
-	height,
-}: {
-	src: string
-	width: number
-	height: number
-}) {
+// page is quiescent when the screenshot is taken.
+function ThumbnailImage({ src, width, height }: { src: string; width: number; height: number }) {
 	return (
 		<img
 			ref={signalThumbnailReadyIfComplete}
@@ -280,7 +271,7 @@ function ThumbnailRenderError({ message }: { message: string }) {
 
 // Sizes the document to exactly the requested thumbnail dimensions so Browser Run's viewport
 // capture sees only the canvas.
-export function useThumbnailPageSize(width: number, height: number) {
+function useThumbnailPageSize(width: number, height: number) {
 	useEffect(() => {
 		const previousBodyStyle = {
 			margin: document.body.style.margin,
@@ -311,7 +302,7 @@ export function useThumbnailPageSize(width: number, height: number) {
 	}, [height, width])
 }
 
-export function clampThumbnailDimension(value: number) {
+function clampThumbnailDimension(value: number) {
 	if (!Number.isFinite(value)) return DEFAULT_THUMBNAIL_WIDTH
 	return Math.max(MIN_THUMBNAIL_DIMENSION, Math.min(MAX_THUMBNAIL_DIMENSION, Math.floor(value)))
 }
@@ -382,7 +373,7 @@ function fitExportCamera(
 // exports that would otherwise finish in time. A broken asset only burns the settle budget, then the
 // export runs anyway. Export failures surface as data-thumbnail-error; the worker's screenshot wait
 // never sees the ready selector and times out.
-export function ThumbnailExportSignal({
+function ThumbnailExportSignal({
 	theme,
 	width,
 	height,

@@ -46,7 +46,7 @@ What remains is a **repair for published boards with no image at all** (`repairM
 
 Because it is the one render ask an unauthenticated request can cause, it is bounded twice. The pending marker dedupes it while a job is alive, and a **repair cooldown** (`OG_REPAIR_COOLDOWN_MS`, 1 hour) bounds it after one dies: when a crawler-triggered job burns its whole retry budget, the give-up arms a per-board cooldown that the repair consults before enqueueing. Without it, the give-up clearing the pending marker would let the next crawl re-arm a full retry chain immediately — a published board that deterministically fails to render (a huge board that times out, say) would cost a chain of captures every ~4 minutes for as long as anything an attacker controls fetched its URL. With it, such a board costs one chain per hour. Only the crawler-reason give-up arms the cooldown, and only the repair consults it, so a publish-triggered render that fails transiently still gets one immediate repair on the next crawl, and a genuine republish renders straight away regardless. The publish trigger also _clears_ the cooldown, because an in-place republish reuses the slug: the cooldown is evidence about the snapshot that failed to render, and it must not outlive that snapshot and suppress the new one's repair. A republished board that still cannot render simply re-arms it on the next crawler give-up.
 
-3. The queue consumer (`ogImageQueue.ts`, dispatched from the worker's `queue()` handler) re-resolves the board at render time under `access: 'render'`: a board deleted or unpublished while queued is dropped without rendering, an unshared one still renders (see "Rendering every board"), and the version is re-read so bursts of enqueues coalesce into one capture of the newest content. It loads the snapshot to pick the first page that _has content_ (so a board with an empty first page still unfurls with a meaningful image), mints a render token with `camera: 'content'` and that `pageId`, screenshots it through the same `env.BROWSER.quickAction` path as the MCP tool, and writes the PNG to the cache key the route reads. If the snapshot can't be read it fails there and then rather than paying for a capture that would fail on the render page for the same reason. If no page has content it skips the capture and deletes the board's image, so both routes fall back (the OG route to the site-wide default, the board view to its placeholder) instead of serving a blank card or a picture of content that has since been erased; the next edit that draws something asks again. Genuine transient failures retry up to three times with backoff, then drop. There is no capacity check: thumbnail rendering is uncapped (see "Request limits").
+3. The queue consumer (`ogImageQueue.ts`, dispatched from the worker's `queue()` handler) re-resolves the board at render time under `access: 'render'`: a board deleted or unpublished while queued is dropped without rendering, an unshared one still renders (see "Rendering every board"), and the version is re-read so bursts of enqueues coalesce into one capture of the newest content. It loads the snapshot to pick the first page that _has content_ (so a board with an empty first page still unfurls with a meaningful image), builds a render job with `camera: 'content'` and that `pageId`, hands it to the render worker for the screenshot, and writes the PNG to the cache key the route reads. If the snapshot can't be read it fails there and then rather than paying for a capture that would fail on the render page for the same reason. If no page has content it skips the capture and deletes the board's image, so both routes fall back (the OG route to the site-wide default, the board view to its placeholder) instead of serving a blank card or a picture of content that has since been erased; the next edit that draws something asks again. Genuine transient failures retry up to three times with backoff, then drop. There is no capacity check: thumbnail rendering is uncapped (see "Request limits").
 
 #### Default-image fallback
 
@@ -69,7 +69,7 @@ Nothing renders on crawler demand any more, so a board's thumbnail has to exist 
 
   `pendingSince`, the max-wait anchor, is still in memory only. Losing it to an eviction restarts the five minute window, which can delay a render but never duplicate one.
 
-- **The debounce is the rate control; the pending marker is not.** `OG_PENDING_MARKER_TTL_MS` (5 minutes) reads like a render interval but isn't one — the consumer deletes the marker as soon as a render lands, so on a healthy board it never lives out its TTL. It is a single-flight that stops a second ask being queued while one is in flight, plus a crash ceiling. The TTL is sized above a job's worst-case retry chain (three captures at the full 45s timeout plus 30s and 60s of backoff, ~3.75 minutes) so the marker cannot lapse while its job is still alive — a lapse would let a second job for the same board overlap the first and clobber its render token record. A test pins that inequality. The 45s per capture is enforced, not assumed: the quick action's navigation and settle timers are per-phase and would sum to roughly twice it, so the worker abandons a capture at the single budget (`abandonAtRenderTimeout` in thumbnailRender.ts). To change how often a board renders, change the debounce.
+- **The debounce is the rate control; the pending marker is not.** `OG_PENDING_MARKER_TTL_MS` (5 minutes) reads like a render interval but isn't one — the consumer deletes the marker as soon as a render lands, so on a healthy board it never lives out its TTL. It is a single-flight that stops a second ask being queued while one is in flight, plus a crash ceiling. The TTL is sized above a job's worst-case retry chain (three captures at the full 45s timeout plus 30s and 60s of backoff, ~3.75 minutes) so the marker cannot lapse while its job is still alive — a lapse would let a second job for the same board overlap the first. A test pins that inequality. The 45s per capture is enforced, not assumed: the quick action's navigation and settle timers are per-phase and would sum to roughly twice it, so the render worker abandons a capture at the single budget (`abandonAtRenderTimeout` in its render.ts). To change how often a board renders, change the debounce.
 
   **The marker drops asks rather than deferring them,** which matters because nothing upstream retries one. The debouncer resets the moment it fires and neither caller reads the enqueue result, so an ask turned away is simply gone. A capture takes seconds, so an ask landing during one hits this: without help, the board would keep a thumbnail that predates whatever prompted that ask until something happened to ask again.
 
@@ -116,7 +116,7 @@ Worth being explicit that **no per-board mechanism can cap total spend**, becaus
 
 The MCP tools have no limit in this pipeline, because they don't use it: they work in the caller's own tab. Every tool that goes through the board's durable object shares a per-account budget instead, `MCP_TAB_PER_USER_RATE_LIMIT`, because everyone on the board shares that object. `search_boards`, `create_board` and `rename_board` keep budgets of their own, because those bound Postgres and writes. See `config.ts`.
 
-The thing to watch instead of a cap is Browser Rendering's own account limits: a render can hold a session for the full 45s `THUMBNAIL_RENDER_TIMEOUT_MS`, so sustained edit volume is bounded in practice by concurrent-session and new-session-per-minute limits rather than by anything in this worker. Browser Rendering bills by browser duration, so thumbnail spend now scales with editing activity. `fetch-screenshot-metrics.ts` (below) is how that gets watched.
+The thing to watch instead of a cap is Browser Rendering's own account limits: a render can hold a session for the full 45s `THUMBNAIL_RENDER_TIMEOUT_MS`, so sustained edit volume is bounded in practice by concurrent-session and new-session-per-minute limits rather than by anything in this worker. Browser Rendering bills by browser duration, so thumbnail spend now scales with editing activity. The telemetry below is how that gets watched.
 
 ### What it costs
 
@@ -226,21 +226,7 @@ Telemetry goes the other way on purpose: **one datapoint per delivery, and a fai
 
 If timeouts turn out to dominate, the knob Cloudflare points at is `actionTimeout` (default none, max 5 minutes), which bounds the capture itself rather than the page load; it is not currently set in `getThumbnailScreenshotRequestBody`.
 
-`internal/scripts/fetch-screenshot-metrics.ts` queries the Analytics Engine SQL API and reports request volume, failure rate, timeout rate, cache hit rate, rate-limit blocks, and Browser Run render time per source (wall-clock `double3`, summed over rows that actually rendered — `double4` billed ms is not currently recorded, always -1):
-
-```bash
-CLOUDFLARE_ACCOUNT_ID=... CLOUDFLARE_ANALYTICS_API_TOKEN=... \
-npx tsx internal/scripts/fetch-screenshot-metrics.ts --last 24h --worker main-tldraw-multiplayer
-```
-
-For alerting, run it with `--check` on a schedule (cron CI job or any monitor that can run a command); it exits non-zero when a threshold is breached:
-
-```bash
-npx tsx internal/scripts/fetch-screenshot-metrics.ts --last 1h --check \
-  --max-failure-rate 0.2 --max-timeout-rate 0.1 --max-render-minutes 60
-```
-
-The API token only needs the "Account Analytics: Read" permission. Ad-hoc dashboard queries can use the same SQL API, e.g. failure breakdown over the last day:
+Ad-hoc queries go to the Analytics Engine SQL API, which needs an API token with the "Account Analytics: Read" permission. For example, the failure breakdown over the last day:
 
 ```sql
 SELECT blob3 AS source, blob5 AS failure, SUM(_sample_interval) AS requests
@@ -343,40 +329,6 @@ Start the dotcom app from the repo root:
 
 ```bash
 pnpm dev-app
-```
-
-The dev-only fixture page renders allowlisted example snapshots without a worker, published file, or token:
-
-```
-/dev/browser-run-thumbnail?fixture=layer-panel&x=340&y=120&z=0.82&width=1200&height=630&theme=dark
-```
-
-Capture it locally without Cloudflare credentials:
-
-```bash
-pnpm --filter dotcom browser-run-thumbnail \
-  --mode local \
-  --base-url http://127.0.0.1:3000 \
-  --fixture snapshot-example \
-  --output tmp/browser-run-thumbnail/local-thumbnail.png
-```
-
-To capture through real Browser Run, use a preview/dev deployment or a tunnel (Browser Run cannot reach `127.0.0.1`):
-
-```bash
-CLOUDFLARE_ACCOUNT_ID=... \
-CLOUDFLARE_API_TOKEN=... \
-pnpm --filter dotcom browser-run-thumbnail \
-  --mode browser-run \
-  --base-url https://your-dev-or-preview-origin.example \
-  --fixture layer-panel \
-  --output tmp/browser-run-thumbnail/browser-run-thumbnail.png
-```
-
-When tunnelling with Vite's host checks, start the client with:
-
-```bash
-VITE_ALLOWED_HOSTS=your-tunnel-host.example pnpm --filter dotcom exec vite dev --host 127.0.0.1 --port 3000 --strictPort
 ```
 
 ### The local screenshot service
@@ -576,9 +528,8 @@ Client registration is the other thing to configure. Clients identify themselves
 
 - **Move thumbnail rendering onto its own queue and cap it with `max_concurrency`.** This is the only mechanism in this stack that bounds total render rate: per-board rules cannot (total is `boards × rate`), and Cloudflare's rate limit bindings apply per location. Because the consumer captures one screenshot at a time, the arithmetic is exact — at the measured 6.3s capture, `renders/min ≈ 9.6 × max_concurrency`, so 4 is ~38/min and 5 is ~48/min. Its real merit is the failure mode: a capped consumer defers, where an over-limit Browser Run call fails and retries three times, so a cap converts overload into queue depth rather than amplification.
 
-  Two prerequisites, which are why this is a follow-up rather than a config line. **The queue has to be split first** — `tldraw-multiplayer-queue` also carries `asset-upload`, and `max_concurrency` is a per-consumer setting, so capping the shared queue would throttle uploads too. And **`OG_PENDING_MARKER_TTL_MS` has to be re-derived from the cap**: it is sized against a job's retry chain (~3.75 minutes) on the assumption that queue latency is negligible, which is true only while nothing throttles. Once depth can build, a message can wait longer than its marker lives, the marker lapses, the next edit enqueues a second job for the same board, and the two clobber each other's per-board render token record — adding load exactly when the queue is already behind. Either refresh the marker when the job starts or derive its TTL from the cap.
+  Two prerequisites, which are why this is a follow-up rather than a config line. **The queue has to be split first** — `tldraw-multiplayer-queue` also carries `asset-upload`, and `max_concurrency` is a per-consumer setting, so capping the shared queue would throttle uploads too. And **`OG_PENDING_MARKER_TTL_MS` has to be re-derived from the cap**: it is sized against a job's retry chain (~3.75 minutes) on the assumption that queue latency is negligible, which is true only while nothing throttles. Once depth can build, a message can wait longer than its marker lives, the marker lapses, the next edit enqueues a second job for the same board, and the two render the same board at once — adding load exactly when the queue is already behind. Either refresh the marker when the job starts or derive its TTL from the cap.
 
-- Schedule `fetch-screenshot-metrics.ts --check` somewhere (cron CI job or an external monitor) and point a dashboard at the SQL queries above; the script and queries exist, the scheduling is an ops decision.
 - Keep current-viewport screenshots, arbitrary shape selectors, and arbitrary URLs out of the MCP scope; boards stay limited to what the authenticated caller could already open in a browser.
 
 ## System map
@@ -702,7 +653,7 @@ This isn't just a crawler fix. The result is a board thumbnail that's reliably c
 
 ### Phase 0 — measure (still worth doing, no longer a gate)
 
-Pull two numbers from existing telemetry (`mcp_shared_board_screenshot` dataset via `internal/scripts/fetch-screenshot-metrics.ts`; `room_empty`/persist log events):
+Pull two numbers from existing telemetry (the `mcp_shared_board_screenshot` dataset; `room_empty`/persist log events):
 
 - daily unique boards with contentful edit sessions
 - daily unique boards receiving og-image fetches

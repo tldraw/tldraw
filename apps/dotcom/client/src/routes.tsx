@@ -102,16 +102,7 @@ export function createAppRouter({
 			}}
 		>
 			{includeDevRoutes && (
-				<>
-					<Route
-						path="/dev/reset-local-state"
-						lazy={() => import('./pages/dev-reset-local-state')}
-					/>
-					<Route
-						path="/dev/browser-run-thumbnail"
-						lazy={() => import('./pages/dev-browser-run-thumbnail')}
-					/>
-				</>
+				<Route path="/dev/reset-local-state" lazy={() => import('./pages/dev-reset-local-state')} />
 			)}
 			<Route path={ROUTES.perf} lazy={() => import('./perf/PerformancePage')} />
 			<Route lazy={() => import('./tla/providers/TlaRootProviders')}>
