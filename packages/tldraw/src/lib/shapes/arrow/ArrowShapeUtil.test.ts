@@ -92,6 +92,48 @@ it('keeps arrow geometry when editing another shape and adds a label when editin
 	expect(geometry().children).toHaveLength(1)
 })
 
+describe('When editing an arrow label', () => {
+	it('trims only the outer whitespace when editing ends', () => {
+		const richText = toRichText('\n  Next  step  \n\n  More details  \n')
+		editor.setEditingShape(ids.arrow1)
+		editor.updateShape<TLArrowShape>({ id: ids.arrow1, type: 'arrow', props: { richText } })
+		expect(arrow().props.richText).toEqual(richText)
+
+		editor.setEditingShape(null)
+		expect(arrow().props.richText).toEqual(toRichText('Next  step  \n\n  More details'))
+	})
+
+	it('keeps formatting when whitespace spans multiple text nodes', () => {
+		const bold = { type: 'text', text: '  Next step  ', marks: [{ type: 'bold' }] }
+		const space = { type: 'text', text: ' ' }
+		const richText = {
+			type: 'doc',
+			content: [{ type: 'paragraph', content: [space, bold, space] }],
+		}
+		editor.setEditingShape(ids.arrow1)
+		editor.updateShape<TLArrowShape>({ id: ids.arrow1, type: 'arrow', props: { richText } })
+		editor.setEditingShape(null)
+
+		expect(arrow().props.richText).toEqual({
+			type: 'doc',
+			content: [{ type: 'paragraph', content: [{ ...bold, text: 'Next step' }] }],
+		})
+	})
+
+	it('removes the label gap when the label contains only whitespace', () => {
+		editor.setEditingShape(ids.arrow1)
+		editor.updateShape<TLArrowShape>({
+			id: ids.arrow1,
+			type: 'arrow',
+			props: { richText: toRichText(' \t\n  ') },
+		})
+		editor.setEditingShape(null)
+
+		expect(arrow().props.richText).toEqual(toRichText(''))
+		expect(editor.getShapeGeometry<Group2d>(ids.arrow1).children).toHaveLength(1)
+	})
+})
+
 it.each([-100, 100])('keeps the same arc when deleting a target with bend %i', (bend) => {
 	editor.updateShapes([
 		{ id: ids.box2, type: 'geo', y: 100 },

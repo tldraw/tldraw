@@ -1653,6 +1653,33 @@ describe('When double clicking an editable shape', () => {
 		editor.expectToBeIn('select.editing_shape')
 	})
 
+	it('undoes and redoes a trimmed arrow label separately from the next edit', () => {
+		editor.updateShape({ id: ids.box1, type: 'geo', props: { richText: toRichText('Box') } })
+		editor.doubleClick(250, 50)
+		editor.updateShape({
+			id: ids.box2,
+			type: 'arrow',
+			props: { richText: toRichText('  Arrow  ') },
+		})
+		editor.click(50, 50)
+		expect(editor.getEditingShapeId()).toBe(ids.box1)
+		editor.updateShape({ id: ids.box1, type: 'geo', props: { richText: toRichText('Edited') } })
+		editor.complete().undo()
+
+		editor.expectShapeToMatch({ id: ids.box1, props: { richText: toRichText('Box') } })
+		editor.expectShapeToMatch({ id: ids.box2, props: { richText: toRichText('Arrow') } })
+
+		editor.undo()
+		editor.expectShapeToMatch({ id: ids.box2, props: { richText: toRichText('') } })
+
+		editor.redo()
+		editor.expectShapeToMatch({ id: ids.box2, props: { richText: toRichText('Arrow') } })
+		editor.expectShapeToMatch({ id: ids.box1, props: { richText: toRichText('Box') } })
+
+		editor.redo()
+		editor.expectShapeToMatch({ id: ids.box1, props: { richText: toRichText('Edited') } })
+	})
+
 	it('starts editing a child of a group after selecting into the group', () => {
 		editor.createShape({ id: ids.box2, type: 'geo', x: 300, y: 0 })
 		editor.groupShapes([ids.box1, ids.box2], { groupId: ids.group1 })
