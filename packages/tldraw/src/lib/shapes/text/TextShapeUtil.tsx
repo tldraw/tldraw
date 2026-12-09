@@ -402,7 +402,7 @@ function useTextShapeKeydownHandler(id: TLShapeId) {
 
 	return useCallback(
 		(e: KeyboardEvent) => {
-			if (editor.getEditingShapeId() !== id) return
+			if (!editor.isShapeEditing(id)) return
 
 			switch (e.key) {
 				case 'Enter': {

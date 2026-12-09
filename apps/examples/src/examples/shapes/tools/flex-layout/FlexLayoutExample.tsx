@@ -709,7 +709,7 @@ function getDropIndicator(editor: Editor, shape: FlexLayoutShape, children: TLSh
 	const isDraggingChild = selectedShapes.some(
 		(selectedShape) => selectedShape.parentId === shape.id
 	)
-	const isDraggingOver = editor.getHintingShapeIds().includes(shape.id)
+	const isDraggingOver = editor.isShapeHinting(shape.id)
 
 	if (isInside && (isDraggingOver || isDraggingChild)) {
 		return {

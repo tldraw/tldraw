@@ -58,7 +58,7 @@ export function useEditablePlainText(
 	// When the user presses ctrl / meta enter, complete the editing state.
 	const handleKeyDown = useCallback(
 		(e: KeyboardEvent) => {
-			if (editor.getEditingShapeId() !== shapeId) return
+			if (!editor.isShapeEditing(shapeId)) return
 
 			switch (e.key) {
 				case 'Enter': {
@@ -75,7 +75,7 @@ export function useEditablePlainText(
 	// When the text changes, update the text value.
 	const handleChange = useCallback(
 		({ plaintext }: { plaintext: string }) => {
-			if (editor.getEditingShapeId() !== shapeId) return
+			if (!editor.isShapeEditing(shapeId)) return
 
 			const normalizedPlaintext = TextHelpers.normalizeText(plaintext || '')
 			editor.updateShape({
@@ -141,7 +141,7 @@ export function useEditableTextCommon(shapeId: TLShapeId) {
 
 	const handlePaste = useCallback(
 		(e: ClipboardEvent | React.ClipboardEvent<HTMLTextAreaElement>) => {
-			if (editor.getEditingShapeId() !== shapeId) return
+			if (!editor.isShapeEditing(shapeId)) return
 			if (e.clipboardData) {
 				// find html in the clipboard and look for the tldraw data
 				const html = e.clipboardData.getData('text/html')

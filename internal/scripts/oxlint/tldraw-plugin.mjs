@@ -1097,6 +1097,94 @@ const rules = {
 		},
 	},
 
+	// Comparing a page-state id with a shape's own id (`getHoveredShapeId() === shape.id`) makes
+	// each shape a reader of the whole page state: every hover then visits every shape, which is
+	// what made hovering slow on large boards. The keyed `isShape*` methods change only for the
+	// shapes whose answer changes. Comparing with `null` asks about the editor, not a shape, so it's
+	// allowed. Checked in ShapeUtil classes and under a `shapes/` folder, where code runs per shape.
+	'prefer-keyed-shape-state': {
+		meta: {
+			messages: {
+				compare: 'Use editor.{{method}}(id) instead of comparing {{getter}}() with an id.',
+				includes: 'Use editor.{{method}}(id) instead of {{getter}}().includes(id).',
+			},
+			type: 'suggestion',
+			schema: [],
+		},
+		create(context) {
+			const COMPARED = {
+				getHoveredShapeId: 'isShapeHovered',
+				getEditingShapeId: 'isShapeEditing',
+				getOnlySelectedShapeId: 'isShapeOnlySelected',
+			}
+			const LISTED = {
+				getSelectedShapeIds: 'isShapeSelected',
+				getErasingShapeIds: 'isShapeErasing',
+				getHintingShapeIds: 'isShapeHinting',
+			}
+			const calleeName = (callee) =>
+				callee.type === 'MemberExpression' && !callee.computed
+					? getStaticPropertyName(callee.property)
+					: null
+			const inShapesFolder = normalizePath(context.filename).includes('/shapes/')
+			let shapeUtilDepth = 0
+			const isShapeUtilClass = (node) =>
+				node.superClass?.type === 'Identifier' && node.superClass.name.endsWith('ShapeUtil')
+			const getterName = (node, names) => {
+				node = unwrapExpression(node)
+				if (node?.type !== 'CallExpression' || node.arguments.length > 0) return null
+				const name = calleeName(node.callee)
+				return name && Object.hasOwn(names, name) ? name : null
+			}
+			const isNullish = (node) =>
+				(node.type === 'Literal' && node.value === null) ||
+				(node.type === 'Identifier' && node.name === 'undefined')
+			const enter = (node) => {
+				if (isShapeUtilClass(node)) shapeUtilDepth++
+			}
+			const exit = (node) => {
+				if (isShapeUtilClass(node)) shapeUtilDepth--
+			}
+
+			return {
+				ClassDeclaration: enter,
+				'ClassDeclaration:exit': exit,
+				ClassExpression: enter,
+				'ClassExpression:exit': exit,
+				BinaryExpression(node) {
+					if (!inShapesFolder && shapeUtilDepth === 0) return
+					if (!['===', '!==', '==', '!='].includes(node.operator)) return
+					for (const [side, other] of [
+						[node.left, node.right],
+						[node.right, node.left],
+					]) {
+						const getter = getterName(side, COMPARED)
+						if (getter && !isNullish(other)) {
+							context.report({
+								node,
+								messageId: 'compare',
+								data: { getter, method: COMPARED[getter] },
+							})
+							return
+						}
+					}
+				},
+				CallExpression(node) {
+					if (!inShapesFolder && shapeUtilDepth === 0) return
+					if (calleeName(node.callee) !== 'includes') return
+					const getter = getterName(node.callee.object, LISTED)
+					if (getter) {
+						context.report({
+							node,
+							messageId: 'includes',
+							data: { getter, method: LISTED[getter] },
+						})
+					}
+				},
+			}
+		},
+	},
+
 	// `msg()` takes any string, so a mistyped key renders as itself and nothing catches it: not the
 	// types, and not `i18n-extract --check`, which only sees ids declared through `defineMessages`.
 	// A template with placeholders is left alone — a key built at runtime can't be declared.

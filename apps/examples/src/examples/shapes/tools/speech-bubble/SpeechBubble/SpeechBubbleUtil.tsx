@@ -192,7 +192,7 @@ export class SpeechBubbleUtil extends ShapeUtil<SpeechBubbleShape> {
 		} = shape
 		const vertices = getSpeechBubbleVertices(shape)
 		const pathData = 'M' + vertices[0] + 'L' + vertices.slice(1) + 'Z'
-		const isSelected = shape.id === this.editor.getOnlySelectedShapeId()
+		const isSelected = this.editor.isShapeOnlySelected(shape.id)
 		const theme = this.editor.getCurrentTheme()
 		const colors = theme.colors[this.editor.getColorMode()]
 

@@ -92,13 +92,13 @@ export const RichTextArea = React.forwardRef<HTMLDivElement, TextAreaProps>(func
 
 	useLayoutEffect(() => {
 		function selectAllIfEditing(event: { shapeId: TLShapeId }) {
-			if (event.shapeId === editor.getEditingShapeId()) {
+			if (editor.isShapeEditing(event.shapeId)) {
 				rCreateInfo.current.selectAll = true
 			}
 		}
 
 		function placeCaret(event: { shapeId: TLShapeId; point: { x: number; y: number } }) {
-			if (event.shapeId === editor.getEditingShapeId()) {
+			if (editor.isShapeEditing(event.shapeId)) {
 				rCreateInfo.current.caretPosition = event.point
 			}
 		}
@@ -140,7 +140,7 @@ export const RichTextArea = React.forwardRef<HTMLDivElement, TextAreaProps>(func
 			// onCreate is called after a `setTimeout(0)`
 			onCreate: (props) => {
 				// If we're not still editing the original shape, then don't do anything.
-				if (editor.getEditingShapeId() !== shapeId) return
+				if (!editor.isShapeEditing(shapeId)) return
 
 				const textEditor = props.editor
 				editor.setRichTextEditor(textEditor)

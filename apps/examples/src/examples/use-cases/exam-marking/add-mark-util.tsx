@@ -38,7 +38,7 @@ export class ExamMarkUtil extends ShapeUtil<IExamMarkShape> {
 	// [2]
 	override component(shape: IExamMarkShape) {
 		// [a]
-		const isEditing = this.editor.getEditingShapeId() === shape.id
+		const isEditing = this.editor.isShapeEditing(shape.id)
 
 		// [b]
 		/* eslint-disable react-hooks/rules-of-hooks */

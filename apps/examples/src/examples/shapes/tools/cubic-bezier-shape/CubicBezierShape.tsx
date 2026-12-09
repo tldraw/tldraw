@@ -66,15 +66,15 @@ export class BezierCurveShapeUtil extends ShapeUtil<MyBezierCurveShape> {
 	}
 
 	override hideSelectionBoundsBg(shape: MyBezierCurveShape): boolean {
-		return this.editor.getEditingShapeId() === shape.id
+		return this.editor.isShapeEditing(shape.id)
 	}
 
 	override hideSelectionBoundsFg(shape: MyBezierCurveShape): boolean {
-		return this.editor.getEditingShapeId() === shape.id
+		return this.editor.isShapeEditing(shape.id)
 	}
 
 	override hideResizeHandles(shape: MyBezierCurveShape): boolean {
-		return this.editor.getEditingShapeId() === shape.id
+		return this.editor.isShapeEditing(shape.id)
 	}
 
 	override canFlip() {

@@ -108,7 +108,7 @@ function CustomShapeComponent({ shape }: { shape: ICustomShape }) {
 
 	const isOnlySelected = useValue(
 		'flowchartUtilOnlySelected',
-		() => shape.id === editor.getOnlySelectedShapeId(),
+		() => editor.isShapeOnlySelected(shape.id),
 		[editor, shape.id]
 	)
 

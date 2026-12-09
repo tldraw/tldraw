@@ -47,7 +47,7 @@ export class EditableShapeUtil extends BaseBoxShapeUtil<IMyEditableShape> {
 	// [2]
 	component(shape: IMyEditableShape) {
 		// [a]
-		const isEditing = this.editor.getEditingShapeId() === shape.id
+		const isEditing = this.editor.isShapeEditing(shape.id)
 
 		return (
 			<HTMLContainer

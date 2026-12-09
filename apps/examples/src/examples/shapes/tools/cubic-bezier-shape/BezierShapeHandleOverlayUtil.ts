@@ -16,8 +16,6 @@ export class BezierShapeHandleOverlayUtil extends ShapeHandleOverlayUtil {
 
 		if (editor.isInAny('select.pointing_handle', 'select.dragging_handle')) return true
 
-		return (
-			editor.getEditingShapeId() === onlySelectedShape.id && editor.isIn('select.editing_shape')
-		)
+		return editor.isShapeEditing(onlySelectedShape.id) && editor.isIn('select.editing_shape')
 	}
 }

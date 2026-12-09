@@ -256,7 +256,7 @@ export class FrameShapeUtil extends BaseFrameLikeShapeUtil<TLFrameShape> {
 				const info = (resizingState as typeof resizingState & { info: { isCreating: boolean } })
 					?.info
 				if (!info) return false
-				return info.isCreating && this.editor.getOnlySelectedShapeId() === shape.id
+				return info.isCreating && this.editor.isShapeOnlySelected(shape.id)
 			},
 			[shape.id]
 		)

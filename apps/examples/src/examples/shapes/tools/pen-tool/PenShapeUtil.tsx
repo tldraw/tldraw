@@ -232,7 +232,7 @@ export class PenShapeUtil extends ShapeUtil<PenShape> {
 
 	component(shape: PenShape) {
 		const zoom = this.editor.getZoomLevel()
-		const editing = this.editor.isIn('pen') && this.editor.getOnlySelectedShapeId() === shape.id
+		const editing = this.editor.isIn('pen') && this.editor.isShapeOnlySelected(shape.id)
 		let preview: string | undefined
 		if (editing && this.editor.isIn('pen.drawing') && !this.editor.inputs.getIsPointing()) {
 			const last = shape.props.points[shape.props.points.length - 1]

@@ -32,7 +32,7 @@ export function useEditableRichText(
 	// When the user presses ctrl / meta enter, complete the editing state.
 	const handleKeyDown = useCallback(
 		(e: KeyboardEvent) => {
-			if (editor.getEditingShapeId() !== shapeId) return
+			if (!editor.isShapeEditing(shapeId)) return
 			if (e.key === 'Enter' && isAccelKey(e)) editor.complete()
 		},
 		[editor, shapeId]
@@ -41,7 +41,7 @@ export function useEditableRichText(
 	// When the text changes, update the text value.
 	const handleChange = useCallback(
 		({ richText }: { richText: TLRichText }) => {
-			if (editor.getEditingShapeId() !== shapeId) return
+			if (!editor.isShapeEditing(shapeId)) return
 
 			editor.updateShape({
 				id: shapeId,

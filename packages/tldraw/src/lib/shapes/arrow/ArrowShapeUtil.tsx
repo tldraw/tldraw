@@ -562,7 +562,7 @@ export class ArrowShapeUtil extends ShapeUtil<TLArrowShape> {
 		const bindings = getArrowBindings(this.editor, shape)
 
 		// ...if the user is dragging ONLY this arrow, for elbow shapes, we can't maintain the bindings well just yet so we remove them entirely
-		if (shape.props.kind === 'elbow' && this.editor.getOnlySelectedShapeId() === shape.id) {
+		if (shape.props.kind === 'elbow' && this.editor.isShapeOnlySelected(shape.id)) {
 			const info = getArrowInfo(this.editor, shape)
 			if (!info) return
 			const update: TLShapePartial<TLArrowShape> = { id: shape.id, type: 'arrow', props: {} }

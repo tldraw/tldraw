@@ -38,7 +38,7 @@ class AgGridShapeUtil extends BaseBoxShapeUtil<AgGridShape> {
 
 	override component(shape: AgGridShape) {
 		// [2]
-		const isEditing = this.editor.getEditingShapeId() === shape.id
+		const isEditing = this.editor.isShapeEditing(shape.id)
 		// [3]
 		const isReady = useDelaySvgExport()
 
