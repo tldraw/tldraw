@@ -120,7 +120,7 @@ interface TLUrlExternalContent extends TLBaseExternalContent {
 
 ### SVG text
 
-SVG text content handles raw SVG markup. The handler sanitizes and parses the SVG, extracts dimensions, creates an image asset, and inserts an image shape.
+The editor recognizes pasted SVG markup even when it starts with whitespace or an XML declaration. The default handler sanitizes the SVG and passes it to the file asset handler to determine its dimensions and create the image asset. The editor then inserts an image shape.
 
 ```typescript
 interface TLSvgTextExternalContent extends TLBaseExternalContent {

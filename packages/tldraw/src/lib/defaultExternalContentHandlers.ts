@@ -375,24 +375,7 @@ export async function defaultHandleExternalSvgTextContent(
 			? editor.inputs.getCurrentPagePoint()
 			: editor.getViewportPageBounds().center)
 
-	const svg = new DOMParser().parseFromString(text, 'image/svg+xml').querySelector('svg')
-	if (!svg) {
-		throw new Error('No <svg/> element present')
-	}
-
-	let width = parseFloat(svg.getAttribute('width') || '0')
-	let height = parseFloat(svg.getAttribute('height') || '0')
-
-	if (!(width && height)) {
-		const doc = editor.getContainerDocument()
-		doc.body.appendChild(svg)
-		const box = svg.getBoundingClientRect()
-		doc.body.removeChild(svg)
-
-		width = box.width
-		height = box.height
-	}
-
+	// The asset handler measures the image. Mounting the SVG itself would apply its CSS to the page.
 	const asset = await editor.getAssetForExternalContent({
 		type: 'file',
 		file: new File([text], 'asset.svg', { type: 'image/svg+xml' }),
