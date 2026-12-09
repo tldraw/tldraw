@@ -1653,7 +1653,7 @@ describe('When double clicking an editable shape', () => {
 		editor.expectToBeIn('select.editing_shape')
 	})
 
-	it('keeps the arrow label trimmed when undoing an edit to the next label', () => {
+	it('undoes and redoes a trimmed arrow label separately from the next edit', () => {
 		editor.updateShape({ id: ids.box1, type: 'geo', props: { richText: toRichText('Box') } })
 		editor.doubleClick(250, 50)
 		editor.updateShape({
@@ -1668,6 +1668,16 @@ describe('When double clicking an editable shape', () => {
 
 		editor.expectShapeToMatch({ id: ids.box1, props: { richText: toRichText('Box') } })
 		editor.expectShapeToMatch({ id: ids.box2, props: { richText: toRichText('Arrow') } })
+
+		editor.undo()
+		editor.expectShapeToMatch({ id: ids.box2, props: { richText: toRichText('') } })
+
+		editor.redo()
+		editor.expectShapeToMatch({ id: ids.box2, props: { richText: toRichText('Arrow') } })
+		editor.expectShapeToMatch({ id: ids.box1, props: { richText: toRichText('Box') } })
+
+		editor.redo()
+		editor.expectShapeToMatch({ id: ids.box1, props: { richText: toRichText('Edited') } })
 	})
 
 	it('starts editing a child of a group after selecting into the group', () => {
