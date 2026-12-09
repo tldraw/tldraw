@@ -29,6 +29,7 @@ import {
 	TlaMenuTabsTabs,
 } from '../tla/components/tla-menu/tla-menu'
 import '../tla/styles/tla.css'
+import { TlaCommandPalette } from '../tla/components/TlaCommandPalette/TlaCommandPalette'
 import { Specimen, SPECIMEN_CSS } from './dev-components-kit'
 import { DevComponentsNav } from './dev-components-nav'
 import { IsolationProviders, MinimalEditorHarness } from './dev-editor-harness'
@@ -248,6 +249,42 @@ export function Component() {
 					</section>
 
 					<section className="section">
+						<h2 className="section__title">The command palette (live)</h2>
+						<p className="section__note">
+							Cmd/Ctrl+K (#11158) is a third renderer for the same <code>TldrawUiMenu*</code> parts:
+							action groups render as searchable rows rather than dropdown items. Dotcom wraps the
+							SDK palette in <code>TlaCommandPalette</code> (#11159) and adds file, share,
+							workspace, notification and account groups. Those need the app, so this one, rendered
+							outside it, is the signed-out palette.
+						</p>
+						<MinimalEditorHarness height={460}>
+							<TlaCommandPalette position="top" onClose={noop} />
+						</MinimalEditorHarness>
+					</section>
+
+					<section className="section">
+						<h2 className="section__title">Where menus open</h2>
+						<table className="matrix matrix--wide">
+							<thead>
+								<tr>
+									<th>opens</th>
+									<th>how</th>
+									<th>source</th>
+								</tr>
+							</thead>
+							<tbody>
+								{OPENERS.map((o) => (
+									<tr key={o[0]}>
+										<td>{o[0]}</td>
+										<td>{o[1]}</td>
+										<td>{o[2]}</td>
+									</tr>
+								))}
+							</tbody>
+						</table>
+					</section>
+
+					<section className="section">
 						<h2 className="section__title">
 							SDK TldrawUiMenu* — {SDK_PARTS.length} parts used in dotcom
 						</h2>
@@ -370,6 +407,21 @@ const SDK_PARTS: ReadonlyArray<{ name: string; kind: PartKind; meta: string; sam
 		meta: 'Radix shell · ×3',
 		sample: 'content',
 	},
+]
+
+const OPENERS: ReadonlyArray<readonly [string, string, string]> = [
+	['from a button', 'TldrawUiDropdownMenu anchored to its trigger', 'every action menu'],
+	[
+		'at the pointer, on the canvas',
+		'Radix ContextMenu, which positions itself at the pointer',
+		'tldraw DefaultContextMenu.tsx',
+	],
+	[
+		'at the pointer, on a page row',
+		'the same dropdown, re-anchored to a zero-size span placed at the click (#11704)',
+		'tldraw PageMenu/PageItemSubmenu.tsx',
+	],
+	['from the keyboard', 'Cmd/Ctrl+K command palette, not a Radix menu', 'tldraw CommandPalette/'],
 ]
 
 const PAGE_CSS = `
