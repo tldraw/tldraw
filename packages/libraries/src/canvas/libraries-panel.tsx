@@ -23,6 +23,7 @@ import { LibrariesPanelHeader as DefaultLibrariesPanelHeader } from './libraries
 import { LibrariesSheet } from './libraries-sheet'
 import { LibrarySection } from './library-section'
 import { useLibrariesEnabled } from './license'
+import { withHandlers } from './long-press'
 import { NearViewProvider } from './near-view'
 import { NoDocumentLibraries as DefaultNoDocumentLibraries } from './no-document-libraries'
 import { NoLibraries as DefaultNoLibraries } from './no-libraries'
@@ -35,6 +36,7 @@ import { librariesPanelOpen, librariesSearchQuery } from './state'
 import { useLibraryCreate } from './use-create-library'
 import { useIsPhone } from './use-is-phone'
 import { useLibraryItemDrag } from './use-item-drag'
+import { useItemMoveDrop } from './use-item-move-drop'
 import { useItemOrdering } from './use-item-ordering'
 import { useLibraries } from './use-libraries'
 import { useLibraryDrop } from './use-library-drop'
@@ -190,9 +192,16 @@ function LibrariesPanelContent({
 			return ids
 		}
 	}, [isPhone, placeItem])
-	const getItemProps = useLibraryItemDrag(source, { placeItem: placeAndClose })
+	const getDragProps = useLibraryItemDrag(source, { placeItem: placeAndClose })
 	const [panel, setPanel] = useState<HTMLElement | null>(null)
-	const dropTarget = useLibraryDrop(source, panel, prepareItemContent)
+	const shapesDropTarget = useLibraryDrop(source, panel, prepareItemContent)
+	const itemMoveDrop = useItemMoveDrop(source, panel)
+	const { getMoveProps } = itemMoveDrop
+	const getItemProps = useCallback(
+		(itemId: TLLibraryItemId) => withHandlers(getDragProps(itemId), getMoveProps(itemId)),
+		[getDragProps, getMoveProps]
+	)
+	const dropTarget = shapesDropTarget ?? itemMoveDrop.target
 	const placeOnClick = usePlaceItem(source, placeAndClose)
 	const placeItemOnClick = useCallback(
 		(itemId: TLLibraryItemId) => placeOnClick(itemId, 'libraries'),
