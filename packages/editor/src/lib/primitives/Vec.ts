@@ -466,25 +466,7 @@ export class Vec {
 	}
 
 	static DistanceToLineSegment(A: VecLike, B: VecLike, P: VecLike, clamp = true): number {
-		// Inlined: Vec.Dist(P, Vec.NearestPointOnLineSegment(A, B, P, clamp))
-		// Computes the nearest point via parametric t-projection then returns the scalar distance,
-		// avoiding the intermediate Vec allocation that NearestPointOnLineSegment would create.
-		const dx = B.x - A.x
-		const dy = B.y - A.y
-		const d2 = dx * dx + dy * dy
-
-		if (d2 === 0) return Vec.Dist(A, P)
-
-		let t = ((P.x - A.x) * dx + (P.y - A.y) * dy) / d2
-
-		if (clamp) {
-			if (t < 0) t = 0
-			else if (t > 1) t = 1
-		}
-
-		const nx = A.x + t * dx - P.x
-		const ny = A.y + t * dy - P.y
-		return Math.sqrt(nx * nx + ny * ny)
+		return Math.sqrt(distanceToLineSegmentSquared(A, B, P, clamp))
 	}
 
 	static Snap(A: VecLike, step = 1) {
@@ -653,4 +635,23 @@ export class Vec {
 	static SnapToGrid(A: VecLike, gridSize = 8) {
 		return new Vec(Math.round(A.x / gridSize) * gridSize, Math.round(A.y / gridSize) * gridSize)
 	}
+}
+
+export function distanceToLineSegmentSquared(A: VecLike, B: VecLike, P: VecLike, clamp = true) {
+	const dx = B.x - A.x
+	const dy = B.y - A.y
+	const d2 = dx * dx + dy * dy
+
+	if (d2 === 0) return Vec.Dist2(A, P)
+
+	let t = ((P.x - A.x) * dx + (P.y - A.y) * dy) / d2
+
+	if (clamp) {
+		if (t < 0) t = 0
+		else if (t > 1) t = 1
+	}
+
+	const nx = A.x + t * dx - P.x
+	const ny = A.y + t * dy - P.y
+	return nx * nx + ny * ny
 }

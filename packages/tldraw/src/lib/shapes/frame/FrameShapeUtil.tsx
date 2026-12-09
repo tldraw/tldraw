@@ -124,6 +124,13 @@ export class FrameShapeUtil extends BaseFrameLikeShapeUtil<TLFrameShape> {
 		return info.type === 'click-header' || info.type === 'unknown'
 	}
 
+	override onEditEnd(shape: TLFrameShape) {
+		const name = shape.props.name.trim()
+		if (name !== shape.props.name) {
+			this.editor.updateShape({ id: shape.id, type: shape.type, props: { name } })
+		}
+	}
+
 	override canResize(shape: TLFrameShape) {
 		return true
 	}

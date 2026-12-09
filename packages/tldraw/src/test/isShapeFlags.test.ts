@@ -1,4 +1,13 @@
-import { Group2d, PageRecordType, TLShapeId, createShapeId, react } from '@tldraw/editor'
+import {
+	Group2d,
+	PageRecordType,
+	TLShapeId,
+	atom,
+	computed,
+	createShapeId,
+	react,
+	transaction,
+} from '@tldraw/editor'
 import { TestEditor } from './TestEditor'
 
 let editor: TestEditor
@@ -133,4 +142,35 @@ it('updates cached geometry inside the transaction that starts editing', () => {
 		editor.setEditingShape(arrow)
 		expect(labels()).toBe(1)
 	})
+})
+
+it('a computed over isShapeHovered is correct after a rolled-back transaction', () => {
+	const id = ids[0]
+	const hovered = computed('hovered', () => editor.isShapeHovered(id))
+	const inside: boolean[] = []
+	transaction((rollback) => {
+		editor.setHoveredShape(id)
+		inside.push(hovered.get())
+		editor.setHoveredShape(null)
+		inside.push(hovered.get())
+		rollback()
+	})
+	expect({ inside, after: hovered.get() }).toEqual({ inside: [true, false], after: false })
+})
+
+it('an observed computed over isShapeHovered is fresh inside the reaction that hovers', () => {
+	const id = ids[0]
+	const hovered = computed('hovered', () => editor.isShapeHovered(id))
+	const stopObserving = react('observe', () => hovered.get())
+	const trigger = atom('trigger', false)
+	const seen: boolean[][] = []
+	const stopHovering = react('hover', () => {
+		if (!trigger.get()) return
+		editor.setHoveredShape(id)
+		seen.push([editor.getHoveredShapeId() === id, hovered.get()])
+	})
+	trigger.set(true)
+	stopHovering()
+	stopObserving()
+	expect(seen[0]).toEqual([true, true])
 })

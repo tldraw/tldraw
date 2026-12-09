@@ -50,7 +50,11 @@ import {
 } from '@tldraw/editor'
 import React, { useMemo } from 'react'
 import { updateArrowTerminal } from '../../bindings/arrow/ArrowBindingUtil'
-import { isEmptyRichText, renderPlaintextFromRichText } from '../../utils/text/richText'
+import {
+	isEmptyRichText,
+	renderPlaintextFromRichText,
+	trimRichText,
+} from '../../utils/text/richText'
 import {
 	ARROW_LABEL_FONT_SIZES,
 	ARROW_LABEL_PADDING,
@@ -1005,6 +1009,13 @@ export class ArrowShapeUtil extends ShapeUtil<TLArrowShape> {
 				type: shape.type,
 				props: { labelPosition },
 			})
+		}
+	}
+
+	override onEditEnd(shape: TLArrowShape) {
+		const richText = trimRichText(shape.props.richText)
+		if (richText !== shape.props.richText) {
+			this.editor.updateShape<TLArrowShape>({ id: shape.id, type: shape.type, props: { richText } })
 		}
 	}
 

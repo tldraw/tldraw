@@ -27,7 +27,7 @@ import {
 import { TLEmbedResult, getCorrectedEmbedSize, getEmbedInfo } from '../../utils/embeds/embeds'
 import { BookmarkShapeComponent } from '../bookmark/BookmarkShapeUtil'
 import { ShapeOptionsWithDisplayValues, getDisplayValues } from '../shared/getDisplayValues'
-import { getRotatedBoxShadow } from '../shared/rotated-box-shadow'
+import { getRotatedBoxShadow, usePageRotation } from '../shared/rotated-box-shadow'
 
 /** @public */
 export interface EmbedShapeUtilDisplayValues {
@@ -275,7 +275,7 @@ export class EmbedShapeUtil extends BaseBoxShapeUtil<TLEmbedShape> {
 			[]
 		)
 
-		const pageRotation = this.editor.getShapePageTransform(shape)!.rotation()
+		const pageRotation = usePageRotation(this.editor, shape.id)
 
 		if (svgExport) {
 			// for SVG exports, we show a blank embed

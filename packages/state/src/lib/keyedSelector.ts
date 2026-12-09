@@ -1,7 +1,9 @@
+import { ArraySet } from './ArraySet'
 import { _Atom } from './Atom'
 import { isCapturing, unsafe__withoutCapture } from './capture'
-import { react } from './EffectScheduler'
-import { getGlobalEpoch, transact } from './transactions'
+import { EffectScheduler } from './EffectScheduler'
+import { getGlobalEpoch, onTransactionAbort, transact } from './transactions'
+import { Child } from './types'
 
 /**
  * Answers "is this key in the source?" for many keys, with one reactive flag per key. See
@@ -31,9 +33,10 @@ class SelectorFlag extends _Atom<boolean> {
 	constructor(
 		name: string,
 		value: boolean,
-		private readonly selector: { syncUntracked(): void }
+		private readonly selector: { syncUntracked(): void; listened: Set<SelectorFlag> }
 	) {
 		super(name, value)
+		this.children = new FlagChildren(this, selector.listened)
 	}
 	override __unsafe__getWithoutCapture(ignoreErrors?: boolean) {
 		this.selector.syncUntracked()
@@ -45,10 +48,33 @@ class SelectorFlag extends _Atom<boolean> {
 	}
 }
 
+// A flag's listeners are reachable from it but don't hold it: an effect whose stop function was
+// discarded and the flag it reads form a cycle that only the weak map reaches, and collecting it
+// would silently stop the effect. So the selector holds a flag strongly while anything listens.
+class FlagChildren extends ArraySet<Child> {
+	constructor(
+		private readonly flag: SelectorFlag,
+		private readonly listened: Set<SelectorFlag>
+	) {
+		super()
+	}
+	override add(child: Child) {
+		if (!super.add(child)) return false
+		this.listened.add(this.flag)
+		return true
+	}
+	override remove(child: Child) {
+		if (!super.remove(child)) return false
+		if (this.isEmpty) this.listened.delete(this.flag)
+		return true
+	}
+}
+
 class __KeyedSelector__<K> implements KeyedSelector<K> {
 	// Weak values, not eager deletion (on unmount or record deletion): an idle computed can still
 	// hold a flag, and if a new flag replaced it, that computed would never see it change again.
 	private readonly flags = new Map<K, WeakRef<SelectorFlag>>()
+	readonly listened = new Set<SelectorFlag>()
 	private readonly registry = new FinalizationRegistry<K>((key) => {
 		if (!this.flags.get(key)?.deref()) this.flags.delete(key)
 	})
@@ -57,14 +83,21 @@ class __KeyedSelector__<K> implements KeyedSelector<K> {
 	// Every write advances the global epoch, so while it hasn't moved since the last sync the source
 	// can't have changed, and a read skips re-reading it (and the closure that would allocate).
 	private syncedEpoch = -1
+	// Set when a rollback restored flags behind `current`'s back: the next sync rewrites them all.
+	private flagsRestored = false
 	private disposed = false
-	private readonly stop: () => void
+	private readonly scheduler: EffectScheduler<void>
 
 	constructor(
 		readonly name: string,
 		private readonly getSource: () => K | null | readonly K[]
 	) {
-		this.stop = react(name, () => this.sync(this.getSource()))
+		const scheduler = new EffectScheduler(name, () => this.sync(this.getSource()))
+		// Internal, so not on the public `EffectScheduler` interface.
+		;(scheduler as EffectScheduler<void> & { runsOnTraverse: boolean }).runsOnTraverse = true
+		this.scheduler = scheduler
+		this.scheduler.attach()
+		this.scheduler.scheduleEffect()
 	}
 
 	has(key: K): boolean {
@@ -88,13 +121,21 @@ class __KeyedSelector__<K> implements KeyedSelector<K> {
 
 	dispose() {
 		this.disposed = true
-		this.stop()
+		this.scheduler.detach()
 	}
 
 	private sync(source: K | null | readonly K[]) {
 		this.applySource(source)
 		// After applying: writing the flags advances the epoch.
 		this.syncedEpoch = getGlobalEpoch()
+	}
+
+	// Passed to `onTransactionAbort` on each sync, so bound once.
+	// eslint-disable-next-line tldraw/prefer-class-methods
+	private readonly didAbort = () => {
+		this.flagsRestored = true
+		this.lastSource = UNSET
+		this.syncedEpoch = -1
 	}
 
 	private applySource(source: K | null | readonly K[]) {
@@ -110,7 +151,17 @@ class __KeyedSelector__<K> implements KeyedSelector<K> {
 						: new Set(source as readonly K[])
 					: new Set([source as K])
 		this.current = next
+		if (this.flagsRestored) {
+			this.flagsRestored = false
+			onTransactionAbort(this.didAbort)
+			transact(() => {
+				for (const [key, ref] of this.flags) ref.deref()?.set(next.has(key))
+			})
+			return
+		}
 		if (prev.size === 0 && next.size === 0) return
+		// A rollback restores the flags written below but not `current`, which would then skip them.
+		onTransactionAbort(this.didAbort)
 		transact(() => {
 			for (const key of prev) if (!next.has(key)) this.flags.get(key)?.deref()?.set(false)
 			for (const key of next) if (!prev.has(key)) this.flags.get(key)?.deref()?.set(true)
