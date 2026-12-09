@@ -429,6 +429,26 @@ describe('pasting non-file content from the clipboard API', () => {
 		expect(spy.mock.calls[0][0]).toMatchObject({ type: 'url', url: 'https://example.com/' })
 	})
 
+	it.each(['text/html', 'text/plain'])('prefers an iframe in %s over a uri-list', async (type) => {
+		const spy = mockPutExternalContent()
+
+		await handlePasteFromClipboardApi({
+			editor,
+			clipboardItems: [
+				makeClipboardItem({
+					[type]: '<iframe src="https://example.com/embed"></iframe>',
+					'text/uri-list': 'https://example.com/',
+				}),
+			],
+			clipboardPasteSource: 'clipboard-read',
+		})
+
+		expect(spy).toHaveBeenCalledExactlyOnceWith(
+			expect.objectContaining({ type: 'embed', url: 'https://example.com/embed' })
+		)
+		spy.mockRestore()
+	})
+
 	it('pastes a uri-list as a url', async () => {
 		const spy = mockPutExternalContent()
 
