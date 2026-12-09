@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test'
 import { type Editor } from 'tldraw'
 import test from '../fixtures/fixtures'
-import { clickMenu, pasteWithKeyboard, setup, waitForClipboardType } from '../shared-e2e'
+import { clickMenu, pasteWithKeyboard, setup, waitForClipboardType, withMenu } from '../shared-e2e'
 
 declare const editor: Editor
 
@@ -59,7 +59,9 @@ test.describe('copy and paste', () => {
 	for (const source of ['keyboard', 'context menu'] as const) {
 		test(`preserves PNG pixel density when pasting via the ${source}`, async ({ page }) => {
 			await page.mouse.click(150, 150, { button: 'right' })
-			await clickMenu(page, 'context-menu.copy-as.copy-as-png')
+			// Moving the pointer directly to PNG can close the submenu when it opens to the left.
+			await withMenu(page, 'context-menu.copy-as.copy-as-png', (item) => item.focus())
+			await page.keyboard.press('Enter')
 			await waitForClipboardType(page, 'image/png')
 			// Measure the actual export because the bounds vary with the hand-drawn stroke.
 			const pixels = await page.evaluate(async () => {
