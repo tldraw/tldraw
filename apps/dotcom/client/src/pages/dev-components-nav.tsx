@@ -39,6 +39,9 @@ export function DevComponentsNav(): ReactNode {
 			<a href="/dev/components/cards" style={link}>
 				cards
 			</a>
+			<a href="/dev/components/panels" style={link}>
+				panels
+			</a>
 			<a href="/dev/components/links" style={link}>
 				links
 			</a>

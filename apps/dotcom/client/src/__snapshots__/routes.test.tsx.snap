@@ -83,6 +83,10 @@ exports[`the_routes 1`] = `
     "vercelRouterPattern": "^/dev/components/overlays/?$",
   },
   {
+    "reactRouterPattern": "/dev/components/panels",
+    "vercelRouterPattern": "^/dev/components/panels/?$",
+  },
+  {
     "reactRouterPattern": "/dev/components/presence",
     "vercelRouterPattern": "^/dev/components/presence/?$",
   },
