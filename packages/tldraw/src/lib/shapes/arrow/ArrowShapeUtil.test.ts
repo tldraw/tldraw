@@ -92,6 +92,23 @@ it('keeps arrow geometry when editing another shape and adds a label when editin
 	expect(geometry().children).toHaveLength(1)
 })
 
+it.each([-100, 100])('keeps the same arc when deleting a target with bend %i', (bend) => {
+	editor.updateShapes([
+		{ id: ids.box2, type: 'geo', y: 100 },
+		{ id: ids.arrow1, type: 'arrow', props: { bend, arrowheadEnd: 'none' } },
+	])
+	const { x, y } = getArrowInfo(editor, ids.arrow1)!.end.point
+
+	editor.deleteShape(ids.box2)
+
+	expect(bindings().end).toBeUndefined()
+	expect(arrow().props.end).toCloselyMatchObject({ x, y })
+	expect(getArrowInfo(editor, ids.arrow1)).toCloselyMatchObject({
+		type: 'arc',
+		handleArc: { center: { x: 100, y: 0 }, radius: 100 },
+	})
+})
+
 describe('When translating a bound shape', () => {
 	it('updates the arrow when straight', () => {
 		editor.select(ids.box2)
