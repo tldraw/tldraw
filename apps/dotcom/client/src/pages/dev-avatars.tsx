@@ -325,6 +325,33 @@ export function Component() {
 							</tbody>
 						</table>
 					</section>
+
+					<section className="section">
+						<h2 className="section__title">Marker tokens</h2>
+						<p className="section__note">
+							Commenting&rsquo;s pins and count badges are sized and lifted by their own tokens, set
+							on <code>.tl-container</code>. The marker shadow&rsquo;s comment says it leaves out{' '}
+							<code>--tl-shadow-3</code>&rsquo;s inset ring; its value includes it.
+						</p>
+						<table className="matrix">
+							<thead>
+								<tr>
+									<th>token</th>
+									<th>value</th>
+									<th>source</th>
+								</tr>
+							</thead>
+							<tbody>
+								{MARKER_TOKENS.map(([token, value, source]) => (
+									<tr key={token}>
+										<td>{token}</td>
+										<td>{value}</td>
+										<td>{source}</td>
+									</tr>
+								))}
+							</tbody>
+						</table>
+					</section>
 				</div>
 			</IsolationProviders>
 		</div>
@@ -394,6 +421,24 @@ const AVATARS: ReadonlyArray<{
 		initial: '12px · bold',
 		source: 'dialogs.module.css:265',
 	},
+]
+
+const MARKER_TOKENS: ReadonlyArray<readonly [string, string, string]> = [
+	['--tlui-cmt-pin-size', '28px', 'comments.css:542'],
+	['--tlui-cmt-marker-size', 'var(--tlui-cmt-pin-size)', 'comments.css:547'],
+	[
+		'--tlui-cmt-marker-shadow',
+		'0 1px 2px hsl(0 0% 0% / 28%), 0 2px 6px hsl(0 0% 0% / 14%), inset 0 0 0 1px panel-contrast',
+		'comments.css:551',
+	],
+	[
+		'--tlui-cmt-marker-shadow-hover',
+		'0 1px 2px hsl(0 0% 0% / 32%), 0 2px 6px hsl(0 0% 0% / 14%), inset 0 0 0 1px panel-contrast',
+		'comments.css:554',
+	],
+	['--tlui-cmt-marker-hover-scale', '1.08', 'comments.css:557'],
+	['--tlui-cmt-marker-transition', '0.08s ease', 'comments.css:558'],
+	['--tlui-cmt-draft-avatar-centre', 'calc(4px + var(--tlui-cmt-pin-size) / 2)', 'canvas.css:458'],
 ]
 
 const DOTS: ReadonlyArray<{

@@ -214,6 +214,28 @@ export function Component() {
 							</tbody>
 						</table>
 					</section>
+
+					<section className="section">
+						<h2 className="section__title">Thread tokens</h2>
+						<table className="matrix">
+							<thead>
+								<tr>
+									<th>token</th>
+									<th>value</th>
+									<th>what</th>
+								</tr>
+							</thead>
+							<tbody>
+								{THREAD_TOKENS.map(([token, value, what]) => (
+									<tr key={token}>
+										<td>{token}</td>
+										<td>{value}</td>
+										<td>{what}</td>
+									</tr>
+								))}
+							</tbody>
+						</table>
+					</section>
 				</div>
 			</IsolationProviders>
 		</div>
@@ -226,6 +248,16 @@ const Stat = ({ n, label, accent }: { n: string; label: string; accent?: boolean
 		<div className="stat__label">{label}</div>
 	</div>
 )
+
+const THREAD_TOKENS: ReadonlyArray<readonly [string, string, string]> = [
+	['--tlui-cmt-thread-padding', '12px', 'inline padding of a thread’s comments · comments.css:559'],
+	['--tlui-cmt-thread-gap', '0px', 'space between comments · comments.css:560'],
+	[
+		'--tlui-cmt-thread-action-size',
+		'40px',
+		'hit area of one action button, drawn as a 32px square · comments.css:562',
+	],
+]
 
 const PANELS: ReadonlyArray<{
 	name: string

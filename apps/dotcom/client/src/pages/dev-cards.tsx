@@ -115,7 +115,7 @@ export function Component() {
 							<Specimen
 								label=".tlui-cmt-preview-card"
 								code={`<div className="tlui-cmt-preview-card"><CommentCard /></div>`}
-								meta="same rule as the stack card · the hover preview over a marker"
+								meta="same rule as the stack card · the hover preview over a marker · --tlui-cmt-preview-bridge sizes the strip that keeps it open while the pointer crosses from the marker (canvas.css:212)"
 								source="@tldraw/commenting canvas/thread-preview.tsx:262 · canvas.css:260"
 								mock
 							>

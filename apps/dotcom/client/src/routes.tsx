@@ -130,7 +130,6 @@ export function createAppRouter({
 					<Route path="/dev/components/logo" lazy={() => import('./pages/dev-logo')} />
 					<Route path="/dev/components/states" lazy={() => import('./pages/dev-states')} />
 					<Route path="/dev/components/empty" lazy={() => import('./pages/dev-empty')} />
-					<Route path="/dev/components/commenting" lazy={() => import('./pages/dev-commenting')} />
 					<Route path="/dev/components/tiles" lazy={() => import('./pages/dev-tiles')} />
 					<Route path="/dev/components/cards" lazy={() => import('./pages/dev-cards')} />
 					<Route path="/dev/components/panels" lazy={() => import('./pages/dev-panels')} />

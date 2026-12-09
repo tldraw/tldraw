@@ -448,6 +448,28 @@ export function Component() {
 						</Specimen>
 					</Section>
 
+					<section className="section">
+						<h2 className="section__title">Raw &lt;button&gt;s in the comment packages</h2>
+						<table className="matrix">
+							<thead>
+								<tr>
+									<th>file</th>
+									<th>raw &lt;button&gt;s</th>
+									<th>what</th>
+								</tr>
+							</thead>
+							<tbody>
+								{PACKAGE_RAW_BUTTONS.map((b) => (
+									<tr key={b.file}>
+										<td>{b.file}</td>
+										<td>{b.count}</td>
+										<td>{b.what}</td>
+									</tr>
+								))}
+							</tbody>
+						</table>
+					</section>
+
 					<Section
 						title="AdminButton — the admin panel's own"
 						note="The admin panel is on its own internal design language (--admin-* tokens), so it has its own button rather than TlaButton. Rendered inside .adminLayout so the tokens resolve."
@@ -583,6 +605,24 @@ const ADMIN_VARIANTS: ReadonlyArray<
 	['secondary', false, 'Download'],
 	['danger', false, 'Delete'],
 	['primary', true, 'Find user'],
+]
+
+const PACKAGE_RAW_BUTTONS: ReadonlyArray<{ file: string; count: number; what: string }> = [
+	{ file: 'commenting canvas/thread-pin.tsx', count: 1, what: 'the pin on the canvas' },
+	{
+		file: 'commenting canvas/thread-stack.tsx',
+		count: 2,
+		what: 'stack badge · the card action covering a stack-list card',
+	},
+	{ file: 'commenting canvas/cluster-badge.tsx', count: 1, what: 'cluster count badge' },
+	{ file: 'commenting canvas/thread-view.tsx', count: 1, what: 'see more (.tlui-cmt-see-more)' },
+	{ file: 'commenting ui/send-button.tsx', count: 1, what: 'the send arrow' },
+	{ file: 'commenting ui/emoji-picker.tsx', count: 1, what: 'each emoji cell' },
+	{
+		file: 'mentions mention-list.tsx',
+		count: 1,
+		what: 'each member row, carrying the SDK menu-row classes',
+	},
 ]
 
 const MATRIX: ReadonlyArray<readonly [string, string, string, string, string, string, string]> = [

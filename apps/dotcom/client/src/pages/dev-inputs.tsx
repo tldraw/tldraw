@@ -1,12 +1,15 @@
 /* eslint-disable tldraw/jsx-no-literals */
+import { CommentComposer } from '@tldraw/commenting'
 import { ReactNode } from 'react'
 import { Helmet } from 'react-helmet-async'
 import { TldrawUiInput } from 'tldraw'
 import 'tldraw/tldraw.css'
 import { TlaMenuSwitch } from '../tla/components/tla-menu/tla-menu'
 import '../tla/styles/tla.css'
+import { GRACE } from './dev-comment-fixtures'
 import { AdminScope, Specimen, SPECIMEN_CSS } from './dev-components-kit'
 import { DevComponentsNav } from './dev-components-nav'
+import { IsolationProviders } from './dev-editor-harness'
 import adminStyles from './admin/admin.module.css'
 
 /**
@@ -148,6 +151,24 @@ export function Component() {
 							<RawInput el={i.el} placeholder={i.placeholder} />
 						</Specimen>
 					))}
+				</Section>
+
+				<Section
+					title="Package inputs"
+					note="The comment packages bring a rich-text field of their own: a tiptap editor with @-mentions, neither TldrawUiInput nor a raw input."
+				>
+					<Specimen
+						label="CommentComposer"
+						code={`<CommentComposer author placeholder />`}
+						meta="tiptap · @-mentions · Enter sends"
+						source="@tldraw/commenting ui/comment-composer.tsx"
+					>
+						<IsolationProviders>
+							<div className="composerStage">
+								<CommentComposer author={GRACE} placeholder="Add a comment" />
+							</div>
+						</IsolationProviders>
+					</Specimen>
 				</Section>
 
 				<Section
@@ -348,10 +369,12 @@ const MATRIX: ReadonlyArray<readonly [string, string, string]> = [
 	['verification code', 'inputMode=numeric', '✗ no inputMode'],
 	['feedback', '<textarea> (multi-line)', '✗ single-line input only'],
 	['sharing toggle', 'type=checkbox · role=switch', '✗ not a text field'],
+	['comment composer', 'rich text · @-mentions · Enter sends', '— its own tiptap editor'],
 	['admin panel', 'its own design language (.searchInput)', '— separate system (internal)'],
 ]
 
 const PAGE_CSS = `
+.composerStage { width: 280px; text-align: left; }
 .page {
 	min-height: 100vh;
 	background: var(--tl-color-background);
