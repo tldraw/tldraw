@@ -3,6 +3,7 @@ import { BaseRecord, RecordId, Store, StoreSchema, createRecordType } from '@tld
 import { TLOnBeforeCommit, TLRejection } from '@tldraw/tlschema'
 import { afterEach, describe, expect, it } from 'vitest'
 import { TLSyncClient } from '../lib/TLSyncClient'
+import { TLRoomOnBeforeCommit } from '../lib/TLSyncRoom'
 import { TestServer } from './TestServer'
 import { TestSocketPair } from './TestSocketPair'
 
@@ -23,7 +24,7 @@ afterEach(() => {
 
 const aliceDoc = DocType.create({ id: DocType.createId('alice'), owner: 'alice', text: '' })
 
-function setup(onBeforeCommit: TLOnBeforeCommit<Doc>, userId = 'bob') {
+function setup(onBeforeCommit: TLRoomOnBeforeCommit<Doc, undefined>, userId = 'bob') {
 	const server = new TestServer<Doc>(
 		schema,
 		{
@@ -34,8 +35,12 @@ function setup(onBeforeCommit: TLOnBeforeCommit<Doc>, userId = 'bob') {
 		},
 		{ onBeforeCommit }
 	)
-	const socketPair = new TestSocketPair<Doc>('session-1', server)
-	server.connect(socketPair, { userId })
+	return { server, ...connectClient(server, 'session-1', userId) }
+}
+
+function connectClient(server: TestServer<Doc>, sessionId: string, userId: string, meta?: unknown) {
+	const socketPair = new TestSocketPair<Doc>(sessionId, server)
+	server.connect(socketPair, { userId, meta })
 
 	const store = new Store<Doc>({ schema, props: {} })
 	const rejections: TLRejection[] = []
@@ -60,7 +65,7 @@ function setup(onBeforeCommit: TLOnBeforeCommit<Doc>, userId = 'bob') {
 		}
 	}
 	flush()
-	return { server, store, rejections, flush }
+	return { store, rejections, flush }
 }
 
 // only the owner may change a doc
@@ -113,6 +118,30 @@ describe('onBeforeCommit in the room', () => {
 		store.put([{ ...aliceDoc, text: 'new' }, bobDoc])
 		flush()
 		expect(seen).toEqual([{ userId: 'alice', before: ['', undefined], after: ['new', 'hi'] }])
+	})
+
+	it('passes the session that pushed, so two sessions of one user can be told apart', () => {
+		const seen: unknown[] = []
+		const { server, store, flush } = setup(({ session }) => {
+			seen.push(session)
+			return session.sessionId !== 'session-2'
+		})
+		store.put([{ ...aliceDoc, text: 'from session 1' }])
+		flush()
+		expect(seen).toEqual([{ sessionId: 'session-1', isReadonly: false }])
+		expect(server.storage.documents.get(aliceDoc.id)?.state.text).toBe('from session 1')
+
+		// the same user, in a second session
+		const second = connectClient(server, 'session-2', 'bob', { role: 'viewer' })
+		second.store.put([{ ...aliceDoc, text: 'from session 2' }])
+		second.flush()
+		expect(seen.at(-1)).toEqual({
+			sessionId: 'session-2',
+			isReadonly: false,
+			meta: { role: 'viewer' },
+		})
+		expect(server.storage.documents.get(aliceDoc.id)?.state.text).toBe('from session 1')
+		expect(second.rejections).toEqual([{ reason: 'rejected' }])
 	})
 
 	it('rejects with reason error when the check throws', () => {

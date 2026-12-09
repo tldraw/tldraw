@@ -27,12 +27,17 @@ export class TestServer<R extends UnknownRecord, P = unknown> {
 
 	connect(
 		socketPair: TestSocketPair<R>,
-		opts?: { isReadonly?: boolean; objectAccess?: TLObjectStoreAccess; userId?: string }
+		opts?: {
+			isReadonly?: boolean
+			objectAccess?: TLObjectStoreAccess
+			userId?: string
+			meta?: unknown
+		}
 	): void {
 		this.room.handleNewSession({
 			sessionId: socketPair.id,
 			socket: socketPair.roomSocket,
-			meta: undefined,
+			meta: opts?.meta as undefined,
 			userId: opts?.userId,
 			isReadonly: opts?.isReadonly ?? false,
 			objectAccess: opts?.objectAccess,

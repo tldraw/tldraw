@@ -487,6 +487,15 @@ export class TLRemoteSyncError extends Error {
     readonly reason: string | TLSyncErrorCloseEventReason;
 }
 
+// @public
+export type TLRoomOnBeforeCommit<R extends UnknownRecord, SessionMeta> = (commit: Parameters<TLOnBeforeCommit<R>>[0] & {
+    session: {
+        isReadonly: boolean;
+        meta: SessionMeta;
+        sessionId: string;
+    };
+}) => ReturnType<TLOnBeforeCommit<R>>;
+
 // @internal
 export interface TLRoomSocket<R extends UnknownRecord> {
     close(code?: number, reason?: string): void;
@@ -568,7 +577,7 @@ export interface TLSocketRoomOptions<R extends UnknownRecord, SessionMeta> {
         sessionId: string;
         stringified: string;
     }) => void;
-    onBeforeCommit?: TLOnBeforeCommit<R>;
+    onBeforeCommit?: TLRoomOnBeforeCommit<R, SessionMeta>;
     // (undocumented)
     onBeforeSendMessage?: (args: {
         message: TLSocketServerSentEvent<R>;
@@ -735,7 +744,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
         }): void;
         authorizeRecord?: TLRecordAuthorizers<R, SessionMeta>;
         objectTypes?: readonly string[];
-        onBeforeCommit?: TLOnBeforeCommit<R>;
+        onBeforeCommit?: TLRoomOnBeforeCommit<R, SessionMeta>;
         clientTimeout?: number;
         log?: TLSyncLog;
         onPresenceChange?(): void;

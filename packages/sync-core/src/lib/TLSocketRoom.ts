@@ -1,10 +1,5 @@
 import type { SerializedSchema, StoreSchema, UnknownRecord } from '@tldraw/store'
-import {
-	createTLSchema,
-	TLOnBeforeCommit,
-	TLInstancePresence,
-	TLStoreSnapshot,
-} from '@tldraw/tlschema'
+import { createTLSchema, TLInstancePresence, TLStoreSnapshot } from '@tldraw/tlschema'
 import { getOwnProperty, hasOwnProperty, isEqual, structuredClone } from '@tldraw/utils'
 import { JsonChunkAssembler, MessageTooLargeError } from './chunk'
 import { DEFAULT_INITIAL_SNAPSHOT, InMemorySyncStorage } from './InMemorySyncStorage'
@@ -12,7 +7,7 @@ import { TLObjectStoreAccess, TLSocketServerSentEvent } from './protocol'
 import { RoomSessionState } from './RoomSession'
 import { ServerSocketAdapter, WebSocketMinimal } from './ServerSocketAdapter'
 import { TLSyncErrorCloseEventReason } from './TLSyncClient'
-import { RoomSnapshot, TLRecordAuthorizers, TLSyncRoom } from './TLSyncRoom'
+import { RoomSnapshot, TLRecordAuthorizers, TLRoomOnBeforeCommit, TLSyncRoom } from './TLSyncRoom'
 import {
 	convertStoreSnapshotToRoomSnapshot,
 	loadSnapshotIntoStorage,
@@ -195,8 +190,10 @@ export interface TLSocketRoomOptions<R extends UnknownRecord, SessionMeta> {
 	 * Your diff check. The room runs it on the document changes of each client push, after
 	 * `isReadonly` and `objectAccess`. If it rejects, the room stores and sends nothing from the
 	 * push, and tells the client why. A check that throws rejects, with reason `'error'`.
+	 *
+	 * Also gets `session`; otherwise two sessions of one user can't be told apart.
 	 */
-	onBeforeCommit?: TLOnBeforeCommit<R>
+	onBeforeCommit?: TLRoomOnBeforeCommit<R, SessionMeta>
 	/**
 	 * When set, the room will call {@link TLSocketRoom.getSessionSnapshot} after
 	 * no message activity for a session for 5s and pass the result to this callback.

@@ -201,6 +201,19 @@ export type TLRecordAuthorizer<Rec extends UnknownRecord, SessionMeta> = (
 ) => Rec | null
 
 /**
+ * The room's diff check: a `TLOnBeforeCommit` plus the pushing session. A check typed as
+ * `TLOnBeforeCommit` still fits.
+ *
+ * @public
+ */
+export type TLRoomOnBeforeCommit<R extends UnknownRecord, SessionMeta> = (
+	commit: Parameters<TLOnBeforeCommit<R>>[0] & {
+		/** The session that pushed: a user can have several, and `userId` can't tell them apart. */
+		session: { sessionId: string; isReadonly: boolean; meta: SessionMeta }
+	}
+) => ReturnType<TLOnBeforeCommit<R>>
+
+/**
  * A map from record `typeName` to a {@link TLRecordAuthorizer} for that record type. Only listed
  * types are authorized; every other record writes through untouched, so this stays off the hot path
  * for the vast majority of writes (shape drags etc.).
@@ -364,7 +377,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 	private onPresenceChange?(): void
 	private onCommittedChanges?(args: { diff: TLSyncForwardDiff<R>; documentClock: number }): void
 	private readonly authorizeRecord?: TLRecordAuthorizers<R, SessionMeta>
-	private readonly onBeforeCommit?: TLOnBeforeCommit<R>
+	private readonly onBeforeCommit?: TLRoomOnBeforeCommit<R, SessionMeta>
 	private readonly sessionIdleTimeout: number
 
 	/**
@@ -414,7 +427,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 		 */
 		authorizeRecord?: TLRecordAuthorizers<R, SessionMeta>
 		/** The diff check that each client push must pass. See {@link TLSocketRoomOptions.onBeforeCommit}. */
-		onBeforeCommit?: TLOnBeforeCommit<R>
+		onBeforeCommit?: TLRoomOnBeforeCommit<R, SessionMeta>
 		storage: TLSyncStorage<R>
 		clientTimeout?: number
 	}) {
@@ -1639,6 +1652,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 								this.onBeforeCommit!({
 									diff: staged.diff,
 									userId: session.userId,
+									session: authSession!,
 									before,
 									after: getRecordsAfterDiff(staged.diff, before),
 								}),

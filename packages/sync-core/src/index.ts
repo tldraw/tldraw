@@ -72,6 +72,7 @@ export {
 	type RoomSnapshot,
 	type TLRecordAuthorizer,
 	type TLRecordAuthorizers,
+	type TLRoomOnBeforeCommit,
 	type TLRoomSocket,
 } from './lib/TLSyncRoom'
 export {
