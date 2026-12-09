@@ -48,6 +48,9 @@ export function DevComponentsNav(): ReactNode {
 			<a href="/dev/components/rows" style={link}>
 				rows
 			</a>
+			<a href="/dev/components/avatars" style={link}>
+				avatars
+			</a>
 			<a href="/dev/components/links" style={link}>
 				links
 			</a>
