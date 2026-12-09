@@ -20,13 +20,45 @@ export interface HeadlessCompareRequest {
 }
 
 /**
+ * Where a diff's fair differences are, each a fraction of all the picture's pixels: inside images and
+ * videos, bookmarks and embeds (drawn as HTML), text, and everything else. They add up to `fair`.
+ */
+export interface HeadlessDiffWhere {
+	images: number
+	html: number
+	text: number
+	other: number
+}
+
+/**
+ * A kind of shape a difference is on: its type and tldraw's style values, colours left out (fixed
+ * names, nothing of what the shapes hold), how many the picture draws, and the fractions of the
+ * picture's pixels it covers and that differ there.
+ */
+export interface HeadlessShapeDiff {
+	label: string
+	shapes: number
+	pixels: number
+	differing: number
+}
+
+/** The diff of two pictures: how much differs, and, from a headless worker that says, where. */
+export interface HeadlessDiff {
+	fair: number
+	strict: number
+	where?: HeadlessDiffWhere
+	/** The 5 kinds of shape with the most differing pixels, most first. */
+	shapes?: HeadlessShapeDiff[]
+}
+
+/**
  * The fractions of pixels that differ, and both images' sizes. `diff` is null with no reference, one
  * that isn't a PNG (`reference` null), or one of another size: those aren't diffed.
  */
 export type HeadlessCompareResult =
 	| {
 			ok: true
-			diff: { fair: number; strict: number } | null
+			diff: HeadlessDiff | null
 			headless: [number, number]
 			reference: [number, number] | null
 			/**
@@ -95,6 +127,7 @@ export async function compareScreenshotInShadow(
 		content,
 		leftOut: answered?.leftOut ?? null,
 	})
+	if (diff?.shapes) writeShadowShapesTelemetry(env, diff.fair, diff.shapes)
 }
 
 /** Whether the two agreed on drawing the board at all, which is what decides the cutover. */
@@ -119,8 +152,9 @@ function diffReasonOf({ diff, reference }: Extract<HeadlessCompareResult, { ok: 
 // worker, op, reference, outcome); the doubles are positional and mean something else per `op`, so
 // every panel filters on `op`. Screenshot doubles, whose order must not change: [fair, strict,
 // browserMs, compareMs, records, pageShapes, mediaAssets, imageMegapixels, imagesLeftOut,
-// videosLeftOut, charactersLeftOut], with -1 for a diff that wasn't made (blob8 says why; rows before
-// it have none) and for left-out counts headless didn't give. No board identity.
+// videosLeftOut, charactersLeftOut, differingInImages, differingInHtml, differingInText,
+// differingElsewhere], with -1 for a diff that wasn't made (blob8 says why; rows before it have
+// none) and for counts headless didn't give. No board identity.
 function writeShadowCompareTelemetry(
 	env: Environment,
 	{
@@ -137,7 +171,7 @@ function writeShadowCompareTelemetry(
 		outcome: string
 		browser: string
 		headless: string
-		diff: { fair: number; strict: number } | null
+		diff: HeadlessDiff | null
 		diffReason: string
 		browserMs: number
 		compareMs: number
@@ -166,6 +200,28 @@ function writeShadowCompareTelemetry(
 			leftOut?.images ?? -1,
 			leftOut?.videos ?? -1,
 			leftOut?.characters ?? -1,
+			diff?.where?.images ?? -1,
+			diff?.where?.html ?? -1,
+			diff?.where?.text ?? -1,
+			diff?.where?.other ?? -1,
 		],
+	})
+}
+
+/** Long enough for any kind of shape tldraw's own shapes make; a guard, not a limit expected to bite. */
+const MAX_SHAPE_LABEL = 256
+
+// One `render_shadow_shapes` row per kind of shape a compared screenshot's difference is on, up to
+// 5, so panels can rank kinds of shape across boards. blob3 `op:screenshot`, blob4 `shape:` and the
+// kind (its type and style values, such as `geo dash draw · fill pattern · geo rectangle · size m`:
+// fixed names only). Doubles, whose order must not change: [rank, shapes, pixels, differing, fair],
+// the last three fractions of the picture's pixels, `fair` the whole picture's. The rows of one
+// comparison can't be told from another's, or joined to a board.
+function writeShadowShapesTelemetry(env: Environment, fair: number, shapes: HeadlessShapeDiff[]) {
+	shapes.slice(0, 5).forEach((shape, i) => {
+		writeDataPoint(env.MEASURE, env.WORKER_NAME, 'render_shadow_shapes', {
+			blobs: ['op:screenshot', `shape:${shape.label.slice(0, MAX_SHAPE_LABEL)}`],
+			doubles: [i + 1, shape.shapes, shape.pixels, shape.differing, fair],
+		})
 	})
 }
