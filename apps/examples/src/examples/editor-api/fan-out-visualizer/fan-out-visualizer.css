@@ -1,0 +1,78 @@
+.fanout-canvas {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	pointer-events: none;
+	z-index: 400;
+}
+
+.fanout-panel {
+	position: absolute;
+	top: 56px;
+	right: 8px;
+	z-index: 500;
+	width: 280px;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 10px;
+	border-radius: 8px;
+	background: rgba(15, 23, 42, 0.92);
+	color: #e2e8f0;
+	font:
+		12px/1.4 system-ui,
+		sans-serif;
+	box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+}
+
+.fanout-title {
+	font-weight: 600;
+	font-size: 13px;
+}
+
+.fanout-row {
+	display: flex;
+	gap: 4px;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.fanout-panel button,
+.fanout-panel select {
+	flex: 1;
+	padding: 3px 6px;
+	border: 1px solid #334155;
+	border-radius: 4px;
+	background: #1e293b;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+
+.fanout-panel button[data-active='true'] {
+	background: #3b82f6;
+	border-color: #3b82f6;
+}
+
+.fanout-muted {
+	color: #94a3b8;
+}
+
+.fanout-summary code,
+.fanout-summary li {
+	font-family: ui-monospace, monospace;
+	font-size: 11px;
+}
+
+.fanout-summary ul {
+	margin: 4px 0 0;
+	padding-left: 16px;
+}
+
+.fanout-legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	font-size: 11px;
+}

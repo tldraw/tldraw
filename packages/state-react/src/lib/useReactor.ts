@@ -1,6 +1,6 @@
 import { EffectScheduler } from '@tldraw/state'
 import { throttleToNextFrame } from '@tldraw/utils'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 
 /**
  * A React hook that runs a side effect in response to changes in signals (reactive state).
@@ -75,6 +75,8 @@ import { useEffect } from 'react'
  * @public
  */
 export function useReactor(name: string, reactFn: () => void, deps: undefined | any[] = []) {
+	// Unused here: holds the scheduler where debugging tools that walk the React tree can find it.
+	const schedulerRef = useRef<EffectScheduler<void> | null>(null)
 	useEffect(() => {
 		let cancelFn: (() => void) | undefined
 		const scheduler = new EffectScheduler(name, reactFn, {
@@ -82,6 +84,7 @@ export function useReactor(name: string, reactFn: () => void, deps: undefined | 
 				cancelFn = throttleToNextFrame(cb)
 			},
 		})
+		schedulerRef.current = scheduler
 		scheduler.attach()
 		scheduler.execute()
 		return () => {

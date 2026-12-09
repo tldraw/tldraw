@@ -1,5 +1,5 @@
 import { EMPTY_ARRAY, EffectScheduler } from '@tldraw/state'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 
 /**
  * A React hook that runs side effects immediately in response to signal changes, without throttling.
@@ -42,8 +42,11 @@ import { useEffect } from 'react'
  * @public
  */
 export function useQuickReactor(name: string, reactFn: () => void, deps: any[] = EMPTY_ARRAY) {
+	// Unused here: holds the scheduler where debugging tools that walk the React tree can find it.
+	const schedulerRef = useRef<EffectScheduler<void> | null>(null)
 	useEffect(() => {
 		const scheduler = new EffectScheduler(name, reactFn)
+		schedulerRef.current = scheduler
 		scheduler.attach()
 		scheduler.execute()
 		return () => {
