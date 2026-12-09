@@ -1096,13 +1096,19 @@ export class PathBuilderGeometry2d extends Geometry2d {
 	}
 
 	override getVertices(filters: Geometry2dFilters): Vec[] {
-		const vs = this.getSegments()
-			.flatMap((s) => s.getVertices(filters))
-			.filter((vertex, i, vertices) => {
-				const prev = vertices[i - 1]
-				if (!prev) return true
-				return !Vec.Equals(prev, vertex)
-			})
+		const vs: Vec[] = []
+		let prev: Vec | undefined
+		for (const segment of this.getSegments()) {
+			const vertices =
+				filters === Geometry2dFilters.EXCLUDE_LABELS && segment instanceof CubicBezier2d
+					? segment.vertices
+					: segment.getVertices(filters)
+			for (const vertex of vertices) {
+				if (!prev || !Vec.Equals(prev, vertex)) vs.push(vertex)
+				// Equality uses a tolerance, so even a skipped sample can affect the next one.
+				prev = vertex
+			}
+		}
 
 		if (this.isClosed) {
 			const last = vs[vs.length - 1]
