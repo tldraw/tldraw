@@ -1,7 +1,7 @@
 import { _Atom } from './Atom'
 import { isCapturing, unsafe__withoutCapture } from './capture'
 import { react } from './EffectScheduler'
-import { transact } from './transactions'
+import { getGlobalEpoch, transact } from './transactions'
 
 /**
  * Answers "is this key in the source?" for many keys, with one reactive flag per key. See
@@ -54,6 +54,9 @@ class __KeyedSelector__<K> implements KeyedSelector<K> {
 	})
 	private current: ReadonlySet<K> = EMPTY
 	private lastSource: unknown = UNSET
+	// Every write advances the global epoch, so while it hasn't moved since the last sync the source
+	// can't have changed, and a read skips re-reading it (and the closure that would allocate).
+	private syncedEpoch = -1
 	private disposed = false
 	private readonly stop: () => void
 
@@ -79,7 +82,8 @@ class __KeyedSelector__<K> implements KeyedSelector<K> {
 	}
 
 	syncUntracked() {
-		if (!this.disposed) unsafe__withoutCapture(() => this.sync(this.getSource()))
+		if (this.disposed || this.syncedEpoch === getGlobalEpoch()) return
+		unsafe__withoutCapture(() => this.sync(this.getSource()))
 	}
 
 	dispose() {
@@ -88,6 +92,12 @@ class __KeyedSelector__<K> implements KeyedSelector<K> {
 	}
 
 	private sync(source: K | null | readonly K[]) {
+		this.applySource(source)
+		// After applying: writing the flags advances the epoch.
+		this.syncedEpoch = getGlobalEpoch()
+	}
+
+	private applySource(source: K | null | readonly K[]) {
 		if (source === this.lastSource) return
 		this.lastSource = source
 		const prev = this.current
