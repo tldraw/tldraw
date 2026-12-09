@@ -19,7 +19,6 @@ import { TlaSignInDialog } from '../dialogs/TlaSignInDialog'
 import { TlaCtaButton } from '../TlaCtaButton/TlaCtaButton'
 import { latestForeignReactionAt } from '../TlaSidebar/components/commentNotifications'
 import { editorMessages } from './editor-messages'
-import { canCommentIn, useFileRole } from './fileSyncHostContext'
 import { ResolveCommentAuthorContext } from './resolveCommentAuthorContext'
 
 type FileComments = QueryResultType<typeof queries.fileComments>
@@ -270,9 +269,8 @@ export function SignInToComment() {
 	const msg = useTranslation()
 	const editor = useEditor()
 	// Fallback slots render for every non-composing session; the CTA is only honest for a
-	// signed-out visitor whose role may comment — signing in unlocks nothing on view-only.
-	const role = useFileRole()
-	const mayComment = useValue('mayComment', () => canCommentIn(editor, role), [editor, role])
+	// signed-out visitor who may comment — signing in unlocks nothing on view-only.
+	const mayComment = useValue('mayComment', () => editor.can('add-comment'), [editor])
 	const app = useMaybeApp()
 	const { addDialog } = useDialogs()
 	const trackEvent = useTldrawAppUiEvents()
