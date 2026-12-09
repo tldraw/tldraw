@@ -96,7 +96,8 @@ export interface TLUiToolItem<
 	 * `onDragStart` also do nothing on items from {@link useTools}, but the `tools` map passed to
 	 * `overrides` isn't gated, so calling them there skips this check. Readonly mode hides every tool
 	 * that isn't `readonlyOk` in the same way. Runs reactively, so read editor state or atoms here.
-	 * If it throws, the tool shows as disabled.
+	 * If it throws, the tool shows as disabled. {@link TldrawUiMenuToolItem} hides the tool; spreading
+	 * the item into {@link TldrawUiMenuItem} only gates the click.
 	 */
 	isAvailable?(editor: Editor): boolean
 	/**
@@ -105,7 +106,8 @@ export interface TLUiToolItem<
 	 * the item's `id` is the id of the tool it selects). `onSelect` and `onDragStart` also do nothing
 	 * on items from {@link useTools}, but the `tools` map passed to `overrides` isn't gated, so
 	 * calling them there skips this check. Runs reactively, so read editor state or atoms here. If it
-	 * throws, the tool shows as disabled.
+	 * throws, the tool shows as disabled. {@link TldrawUiMenuToolItem} disables the tool; spreading
+	 * the item into {@link TldrawUiMenuItem} only gates the click.
 	 */
 	isEnabled?(editor: Editor): boolean
 	meta?: {
