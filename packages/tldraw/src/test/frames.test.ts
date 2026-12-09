@@ -48,6 +48,40 @@ class GeoPinningFrameShapeUtil extends FrameShapeUtil {
 	}
 }
 
+describe('editing frame names', () => {
+	it.each([
+		['  Project  overview  ', 'Project  overview'],
+		['  \t ', ''],
+	])('trims %j only when editing ends', (name, expected) => {
+		const id = createShapeId()
+		editor.createShape({ id, type: 'frame' })
+		editor.setEditingShape(id)
+		editor.updateShape({ id, type: 'frame', props: { name } })
+		expect(editor.getShape<TLFrameShape>(id)!.props.name).toBe(name)
+
+		editor.setEditingShape(null)
+		expect(editor.getShape<TLFrameShape>(id)!.props.name).toBe(expected)
+	})
+
+	it('keeps the frame name trimmed when undoing an edit to the next label', () => {
+		const frame = createShapeId()
+		const box = createShapeId()
+		editor.createShapes([
+			{ id: frame, type: 'frame', x: 200, y: 200 },
+			{ id: box, type: 'geo', props: { richText: toRichText('Box') } },
+		])
+		editor.setEditingShape(frame)
+		editor.updateShape({ id: frame, type: 'frame', props: { name: '  Overview  ' } })
+		editor.click(50, 50)
+		expect(editor.getEditingShapeId()).toBe(box)
+		editor.updateShape({ id: box, type: 'geo', props: { richText: toRichText('Edited') } })
+		editor.complete().undo()
+
+		editor.expectShapeToMatch({ id: box, props: { richText: toRichText('Box') } })
+		editor.expectShapeToMatch({ id: frame, props: { name: 'Overview' } })
+	})
+})
+
 describe('creating frames', () => {
 	it('creates a selected frame at the drag bounds', () => {
 		editor.setCurrentTool('frame')

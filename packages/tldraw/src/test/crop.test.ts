@@ -38,6 +38,10 @@ beforeEach(() => {
 	shape = editor.getShape<TLImageShape>(id)!
 })
 
+afterEach(() => {
+	editor?.dispose()
+})
+
 describe('Crop box', () => {
 	it('Crops from the top left', () => {
 		const results = getCropBox(shape, {
@@ -898,6 +902,148 @@ describe('Resizing crop box when not aspect-ratio locked', () => {
 				h,
 				crop: { topLeft: { x: 1 - w / 100, y: 1 - h / 100 }, bottomRight: { x: 1, y: 1 } },
 			})
+		}
+	)
+})
+
+describe('Resizing an off-center crop', () => {
+	const uncroppedSize = { w: 200, h: 100 }
+
+	function cropAt(x: number, y: number, w: number, h: number) {
+		return {
+			topLeft: { x: x / uncroppedSize.w, y: y / uncroppedSize.h },
+			bottomRight: { x: (x + w) / uncroppedSize.w, y: (y + h) / uncroppedSize.h },
+		}
+	}
+
+	function croppedImage(x: number, y: number, w: number, h: number) {
+		return { ...shape, props: { ...shape.props, w, h, crop: cropAt(x, y, w, h) } }
+	}
+
+	it.each([
+		// Each handle hits two different image boundaries depending on where the crop starts.
+		['top_left', [20, 30], [-200, -100], [0, 20, 100, 50]],
+		['top_left', [60, 10], [-200, -100], [40, 0, 100, 50]],
+		['top_right', [100, 30], [200, -100], [100, 20, 100, 50]],
+		['top_right', [60, 10], [200, -100], [60, 0, 100, 50]],
+		['bottom_left', [20, 30], [-200, 100], [0, 30, 100, 50]],
+		['bottom_left', [60, 50], [-200, 100], [40, 50, 100, 50]],
+		['bottom_right', [100, 30], [200, 100], [100, 30, 100, 50]],
+		['bottom_right', [60, 50], [200, 100], [60, 50, 100, 50]],
+		['top', [20, 30], [0, -100], [0, 10, 120, 60]],
+		['top', [100, 30], [0, -100], [80, 10, 120, 60]],
+		['bottom', [20, 30], [0, 100], [0, 30, 120, 60]],
+		['bottom', [100, 30], [0, 100], [80, 30, 120, 60]],
+		['left', [60, 10], [-200, 0], [20, 0, 120, 60]],
+		['left', [60, 50], [-200, 0], [20, 40, 120, 60]],
+		['right', [60, 10], [200, 0], [60, 0, 120, 60]],
+		['right', [60, 50], [200, 0], [60, 40, 120, 60]],
+	] as const)(
+		'clamps %s from %j while keeping the opposite anchor and aspect ratio',
+		(handle, [x, y], [dx, dy], [left, top, w, h]) => {
+			const image = croppedImage(x, y, 80, 40)
+			const result = getCropBox(image, {
+				handle,
+				change: new Vec(dx, dy),
+				crop: image.props.crop,
+				uncroppedSize,
+				initialShape: image,
+				aspectRatioLocked: true,
+			})
+			expect(result).toCloselyMatchObject({
+				x: image.x + left - x,
+				y: image.y + top - y,
+				props: { w, h, crop: cropAt(left, top, w, h) },
+			})
+		}
+	)
+
+	it.each([
+		['top_left', 10, 12],
+		['top_right', -20, 5],
+		['bottom_left', 20, -5],
+		['bottom_right', -10, -12],
+		['top', 0, 5],
+		['bottom', 0, -5],
+		['left', 10, 0],
+		['right', -10, 0],
+	] as const)(
+		'keeps the rotated crop centered and proportional when dragging %s',
+		(handle, dx, dy) => {
+			const image = { ...croppedImage(20, 20, 80, 40), rotation: Math.PI / 2 }
+			const result = getCropBox(image, {
+				handle,
+				change: new Vec(dx, dy),
+				crop: image.props.crop,
+				uncroppedSize,
+				initialShape: image,
+				aspectRatioLocked: true,
+				isResizingFromCenter: true,
+			})
+			expect(result).toCloselyMatchObject({
+				x: 95,
+				y: 110,
+				props: { w: 60, h: 30, crop: cropAt(30, 25, 60, 30) },
+			})
+		}
+	)
+
+	it.each([
+		['top and left edges', false, [20, 20], 100, [0, 0, 120, 60]],
+		['bottom and right edges', false, [100, 60], 100, [80, 40, 120, 60]],
+		['left edge', true, [20, 20], 100, [0, 15, 120, 30]],
+		['right edge', true, [100, 60], 100, [80, 55, 120, 30]],
+		['top edge', true, [60, 5], 100, [40, 0, 120, 30]],
+		['bottom edge', true, [60, 75], 100, [40, 70, 120, 30]],
+		['minimum size', false, [20, 20], -100, [48, 24, 24, 12]],
+		['minimum size', true, [20, 20], -100, [36, 24, 48, 12]],
+	] as const)(
+		'stops a centered corner drag at the %s (locked %s)',
+		(_, aspectRatioLocked, [x, y], delta, [left, top, w, h]) => {
+			const image = croppedImage(x, y, 80, 20)
+			const result = getCropBox(
+				image,
+				{
+					handle: 'bottom_right',
+					change: new Vec(delta, delta),
+					crop: image.props.crop,
+					uncroppedSize,
+					initialShape: image,
+					aspectRatioLocked,
+					isResizingFromCenter: true,
+				},
+				{ minWidth: 24, minHeight: 12 }
+			)
+			expect(result).toCloselyMatchObject({
+				x: image.x + left - x,
+				y: image.y + top - y,
+				props: { w, h, crop: cropAt(left, top, w, h) },
+			})
+		}
+	)
+
+	it.each([
+		['bottom', false, { minHeight: 30 }],
+		['right', false, { minWidth: 50 }],
+		['right', true, { minHeight: 30 }],
+	] as const)(
+		'ignores a centered %s drag when the minimum cannot fit (locked %s)',
+		(handle, aspectRatioLocked, options) => {
+			const image = croppedImage(0, 0, 40, 20)
+			const result = getCropBox(
+				image,
+				{
+					handle,
+					change: new Vec(10, 10),
+					crop: image.props.crop,
+					uncroppedSize,
+					initialShape: image,
+					aspectRatioLocked,
+					isResizingFromCenter: true,
+				},
+				options
+			)
+			expect(result).toBeUndefined()
 		}
 	)
 })
