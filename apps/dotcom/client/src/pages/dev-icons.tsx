@@ -1,12 +1,17 @@
+import { CommentPin, ReactionPicker, SendButton } from '@tldraw/commenting'
+import { LibrariesPanelButton } from '@tldraw/libraries'
 /* eslint-disable tldraw/jsx-no-literals, react/no-unescaped-entities */
 import { ReactNode } from 'react'
 import { Helmet } from 'react-helmet-async'
-import { TldrawUiContextProvider, TldrawUiIcon } from 'tldraw'
+import { TldrawUiIcon } from 'tldraw'
 import 'tldraw/tldraw.css'
+import { getAgentLogo } from '../tla/components/TlaEditor/agent-logos'
+import { AgentLogo } from '../tla/components/TlaEditor/AgentLogo'
 import { TlaIcon } from '../tla/components/TlaIcon/TlaIcon'
 import '../tla/styles/tla.css'
 import { Specimen, SPECIMEN_CSS } from './dev-components-kit'
 import { DevComponentsNav } from './dev-components-nav'
+import { IsolationProviders, MinimalEditorHarness } from './dev-editor-harness'
 
 /**
  * Dev-only inventory of the dotcom app's icon mechanisms. Three ways to render
@@ -36,7 +41,7 @@ export function Component() {
 			</Helmet>
 			<style>{PAGE_CSS + SPECIMEN_CSS}</style>
 
-			<TldrawUiContextProvider forceMobile={false}>
+			<IsolationProviders>
 				<div className="page">
 					<DevComponentsNav />
 					<header className="page__header">
@@ -50,11 +55,30 @@ export function Component() {
 
 					<section className="section">
 						<h2 className="section__title">Usage</h2>
-						<div className="stats">
-							<Stat n="32" label="TlaIcon (dotcom sprite)" />
-							<Stat n="6" label="TldrawUiIcon (SDK)" />
-							<Stat n="2" label="inline <svg>" />
-						</div>
+						<p className="section__note">
+							Icon call sites per mechanism, per family. Charts and outlines drawn as SVG are left
+							out; only icons count.
+						</p>
+						<table className="matrix">
+							<thead>
+								<tr>
+									<th></th>
+									{USAGE_FAMILIES.map((f) => (
+										<th key={f}>{f}</th>
+									))}
+								</tr>
+							</thead>
+							<tbody>
+								{USAGE.map(([mechanism, ...counts]) => (
+									<tr key={mechanism}>
+										<td className="rowhead">{mechanism}</td>
+										{counts.map((n, i) => (
+											<td key={USAGE_FAMILIES[i]}>{n}</td>
+										))}
+									</tr>
+								))}
+							</tbody>
+						</table>
 					</section>
 
 					<section className="section">
@@ -168,6 +192,87 @@ export function Component() {
 					</section>
 
 					<section className="section">
+						<h2 className="section__title">Inline &lt;svg&gt; icons, every family (live)</h2>
+						<p className="section__note">
+							Each rendered inside the public component that draws it. Several have an asset-set
+							counterpart that the package can&rsquo;t reach without an{' '}
+							<code>AssetUrlsProvider</code>.
+						</p>
+						<div className="grid">
+							<Specimen
+								label="PinCheckIcon"
+								code={`<CommentPin resolved />`}
+								meta="commenting · the asset check reads too light on a 28px pin"
+								source="@tldraw/commenting ui/icons.tsx"
+							>
+								<CommentPin resolved />
+							</Specimen>
+							<Specimen
+								label="SendIcon"
+								code={`<SendButton label="Send" />`}
+								meta="commenting · no counterpart in the asset set"
+								source="@tldraw/commenting ui/icons.tsx"
+							>
+								<SendButton label="Send" onClick={noop} />
+							</Specimen>
+							<Specimen
+								label="SmileyIcon"
+								code={`<ReactionPicker />`}
+								meta="commenting · no counterpart in the asset set"
+								source="@tldraw/commenting ui/icons.tsx"
+							>
+								<ReactionPicker onSelect={noop} />
+							</Specimen>
+							<Specimen
+								label="LibraryIcon"
+								code={`<LibrariesPanelButton />`}
+								meta="libraries · same path data as the dotcom sprite's library-strong"
+								source="@tldraw/libraries ui/library-icon.tsx"
+							>
+								<div className="editorStage">
+									<MinimalEditorHarness height={48} bare>
+										<div className="editorStage__inner">
+											<LibrariesPanelButton />
+										</div>
+									</MinimalEditorHarness>
+								</div>
+							</Specimen>
+							<Specimen
+								label="AgentLogo"
+								code={`<AgentLogo logo={getAgentLogo('claude')} />`}
+								meta="dotcom · brand marks, coloured per agent"
+								source="TlaEditor/AgentLogo.tsx · agent-logos.ts"
+							>
+								<div className="row">
+									{AGENT_LOGOS.map((logo, i) => (
+										<AgentLogo key={i} logo={logo} className="agentLogo" />
+									))}
+								</div>
+							</Specimen>
+						</div>
+						<table className="matrix matrix--wide" style={{ marginTop: 24 }}>
+							<thead>
+								<tr>
+									<th>icon</th>
+									<th>family</th>
+									<th>where</th>
+									<th>why inline</th>
+								</tr>
+							</thead>
+							<tbody>
+								{INLINE.map((row) => (
+									<tr key={row[0]}>
+										<td className="rowhead">{row[0]}</td>
+										<td>{row[1]}</td>
+										<td>{row[2]}</td>
+										<td>{row[3]}</td>
+									</tr>
+								))}
+							</tbody>
+						</table>
+					</section>
+
+					<section className="section">
 						<h2 className="section__title">Three mechanisms, compared</h2>
 						<table className="matrix matrix--wide">
 							<thead>
@@ -201,17 +306,68 @@ export function Component() {
 							editor&rsquo;s <code>AssetUrlsProvider</code>. So the dotcom app, which renders chrome{' '}
 							<em>outside</em> the editor, needs its own icon component and its own sprite —{' '}
 							<strong>partly justified</strong>. But the two can&rsquo;t share an icon set, and a
-							design-system icon would have to bridge both. The two inline SVGs — ErrorPage&rsquo;s
-							two-colour face, and the sign-in dialog&rsquo;s Google logo as a data URI on an{' '}
-							<code>&lt;img&gt;</code> — are genuine exceptions: a monochrome mask can&rsquo;t
-							render either, and the error page must work offline.
+							design-system icon would have to bridge both. ErrorPage&rsquo;s two-colour face and
+							the sign-in dialog&rsquo;s Google logo (a data URI on an <code>&lt;img&gt;</code>) are
+							exceptions a monochrome mask can&rsquo;t render, and the error page must work offline.
+							The other inline icons are the packages working around the same context gap.
 						</div>
 					</section>
 				</div>
-			</TldrawUiContextProvider>
+			</IsolationProviders>
 		</div>
 	)
 }
+
+const noop = () => {}
+
+const AGENT_LOGOS = (['claude', 'openai'] as const).flatMap((client) => {
+	const logo = getAgentLogo(client)
+	return logo ? [logo] : []
+})
+
+const USAGE_FAMILIES = ['dotcom', 'commenting', 'libraries'] as const
+
+const USAGE: ReadonlyArray<readonly [string, number, number, number]> = [
+	['<TlaIcon>', 39, 0, 0],
+	['TlaButton / menu iconLeft · iconRight', 10, 0, 0],
+	['<TldrawUiIcon> · <TldrawUiButtonIcon>', 7, 3, 12],
+	['inline <svg> icon', 5, 7, 1],
+]
+
+const INLINE: ReadonlyArray<readonly [string, string, string, string]> = [
+	['PinCheckIcon', 'commenting', 'resolved pin', 'the asset check reads too light on a 28px pin'],
+	['CheckIcon', 'commenting', 'resolved label in the list', 'drawn to match a 12px label'],
+	['SmileyIcon', 'commenting', 'reaction picker trigger', 'no counterpart in the asset set'],
+	['SendIcon', 'commenting', 'send button', 'no counterpart in the asset set'],
+	[
+		'EyeOpenIcon / EyeClosedIcon',
+		'commenting',
+		'comments visibility toggle',
+		'asset exists, no AssetUrlsProvider',
+	],
+	[
+		'MoreMenuIcon',
+		'commenting',
+		'comments filter menu',
+		'asset exists (dots-vertical), no AssetUrlsProvider',
+	],
+	[
+		'LibraryIcon',
+		'libraries',
+		'LibrariesPanelButton · LibrariesToolbarButton',
+		'no SDK asset · copied verbatim into the dotcom sprite as library-strong',
+	],
+	['AgentLogo', 'dotcom', 'agent comment bylines', 'brand marks'],
+	[
+		'anon agent badge',
+		'dotcom',
+		'TlaCommentByline, agent without a logo',
+		'two dots on a 9px badge',
+	],
+	['theme toggle', 'dotcom', 'perf/controls.tsx', 'sun and moon drawn in place'],
+	['error face', 'dotcom', 'ErrorPage', 'two colours · must work offline'],
+	['Google logo', 'dotcom', 'TlaSignInDialog (data URI on an <img>)', 'four brand colours'],
+]
 
 // Every icon id in 0_merged_tla.svg (the merged sprite).
 const ALL_ICONS = [
@@ -253,6 +409,8 @@ const ALL_ICONS = [
 	'import',
 	'info',
 	'invite',
+	'library',
+	'library-strong',
 	'link',
 	'link-strong',
 	'manual',
@@ -260,6 +418,7 @@ const ALL_ICONS = [
 	'notification',
 	'pin',
 	'pin-strong',
+	'plug',
 	'plus',
 	'plus-strong',
 	'qr',
@@ -292,6 +451,7 @@ const USED = new Set<string>([
 	'avatar',
 	'check',
 	'chevron-down',
+	'chevron-right',
 	'chevron-up-down',
 	'close',
 	'comment',
@@ -303,16 +463,21 @@ const USED = new Set<string>([
 	'external',
 	'feedback',
 	'group',
-	'help-circle',
+	'library-strong',
+	'link',
+	'manual',
 	'notification',
 	'pin',
+	'plug',
 	'plus',
 	'search',
 	'settings',
 	'share',
+	'sidebar',
 	'sidebar-strong',
 	'sign-in',
 	'spinner',
+	'update',
 ])
 
 const ROWS: ReadonlyArray<readonly [string, string, string, string]> = [
@@ -332,7 +497,12 @@ const ROWS: ReadonlyArray<readonly [string, string, string, string]> = [
 	['colour', 'currentColor', 'color prop / currentColor', 'fill in the markup'],
 	['a11y', 'aria-hidden + optional ariaLabel', 'label required', 'manual'],
 	['context', 'none — sprite imported', 'needs the editor asset context', 'none'],
-	['where', 'dotcom UI (32)', 'SDK-derived UI (6)', 'ErrorPage face · Google sign-in logo (2)'],
+	[
+		'where',
+		'dotcom UI only',
+		'dotcom, commenting and libraries',
+		'dotcom, commenting and libraries (see above)',
+	],
 ]
 
 const PAGE_CSS = `
@@ -371,7 +541,11 @@ const PAGE_CSS = `
 .matrix th, .matrix td { text-align: left; padding: 6px 18px 6px 0; border-bottom: 1px solid var(--tl-color-divider); vertical-align: top; }
 .matrix th { color: var(--tl-color-text-3); font-weight: 500; }
 .matrix--wide td, .matrix--wide th { padding-right: 24px; max-width: 280px; }
-.matrix .rowhead { color: var(--tl-color-text-3); }
+.matrix .editorStage { width: 100%; height: 48px; }
+.editorStage__inner { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: all; }
+.agentLogo { width: 20px; height: 20px; }
+.row { display: flex; gap: 12px; align-items: center; }
+.rowhead { color: var(--tl-color-text-3); }
 .callout { font-size: 13px; line-height: 1.7; color: var(--tl-color-text-1); background: var(--tl-color-low); border: 1px solid var(--tl-color-divider); border-radius: 8px; padding: 16px 18px; max-width: 840px; }
 .callout strong { color: var(--tl-color-text-0); font-weight: 600; }
 .page__footer { max-width: 760px; font-size: 13px; line-height: 1.7; color: var(--tl-color-text-1); border-top: 1px solid var(--tl-color-divider); padding-top: 20px; }
