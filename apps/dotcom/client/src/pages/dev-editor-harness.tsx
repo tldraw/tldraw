@@ -1,5 +1,5 @@
 /* eslint-disable tldraw/jsx-no-literals */
-import { ReactNode } from 'react'
+import { ReactNode, useState } from 'react'
 import { IntlProvider } from 'react-intl'
 import 'tldraw/tldraw.css'
 import { ContainerProvider, Tldraw, TldrawUiContextProvider } from 'tldraw'
@@ -37,13 +37,19 @@ const Providers = ({
  * useTranslation and <F>) + the SDK UI context (assets, tooltips, SDK
  * translations) + a container element (so useContainer resolves,
  * e.g. TlaMenuSelect). No editor. Use to wrap a whole page so its components
- * render live. document.body is a fine portal container for a dev page.
+ * render live.
+ *
+ * The portal container must sit inside the page's themed `.tla` wrapper: portals
+ * into document.body lose the theme variables, so a select's dropdown renders
+ * with no background. `display: contents` keeps the container out of layout
+ * while the variables still inherit through it.
  */
 export function IsolationProviders({ children }: { children: ReactNode }): ReactNode {
+	const [container, setContainer] = useState<HTMLDivElement | null>(null)
 	return (
-		<Providers container={typeof document !== 'undefined' ? document.body : undefined}>
-			{children}
-		</Providers>
+		<div ref={setContainer} style={{ display: 'contents' }}>
+			{container && <Providers container={container}>{children}</Providers>}
+		</div>
 	)
 }
 
