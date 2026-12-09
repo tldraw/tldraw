@@ -567,6 +567,8 @@ export class ArrowShapeUtil extends ShapeUtil<TLArrowShape> {
 				props: { ...binding.props, isPrecise: true },
 			})
 		}
+
+		return
 	}
 
 	override onTranslate(initialShape: TLArrowShape, shape: TLArrowShape) {
