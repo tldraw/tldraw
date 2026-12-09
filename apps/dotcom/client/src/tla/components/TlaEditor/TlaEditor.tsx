@@ -1,7 +1,7 @@
 import { captureException } from '@sentry/react'
 import { CommentTool, commentToolOverrides } from '@tldraw/commenting'
 import { canEditFile } from '@tldraw/dotcom-shared'
-import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import {
 	commentPermissions,
 	computed,
@@ -113,7 +113,7 @@ const appLoadingUser = createTLCurrentUser({
 // Composing needs a signed-in author who may comment; otherwise the room rejects what they post.
 const tlaCommentTools = [
 	CommentTool.configure({
-		// also gates moving a pin, which asks no permission of its own
+		// otherwise a viewer can drag pins
 		canComment: ({ editor, currentUserId }) => currentUserId !== null && editor.can('add-comment'),
 		components: {
 			ComposerFallback: SignInToComment,
@@ -172,7 +172,8 @@ function SneakyFileRoleReadonly() {
 function SneakyFileRoleCommentPermissions() {
 	const editor = useEditor()
 	const role = useFileRole()
-	useEffect(() => {
+	// Before paint; otherwise a viewer sees the comment tool for a frame.
+	useLayoutEffect(() => {
 		// One answer for every comment permission; otherwise a viewer is offered replies and reactions.
 		const removers = commentPermissions.map((permission) =>
 			editor.registerPermissionHandler(permission, () => canCommentIn(editor, role))
@@ -438,9 +439,7 @@ function TlaEditorInner({ fileSlug, deepLinks, isEmbed = false }: TlaEditorProps
 		}
 	}, [fileId, commentingEnabled])
 
-	// The comment tool overrides stay in for signed-out visitors too: `anonCommentToolOverrides`
-	// turns their button into the sign-in dialog. For a session that can't comment the button and `c`
-	// shortcut hide via `commenterToolOverrides`, and composing is gated by the tool's `canComment`.
+	// Kept for signed-out visitors; otherwise their comment button can't open the sign-in dialog.
 	const editorOverrides = useMemo(
 		() => [
 			overrides,

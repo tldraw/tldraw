@@ -268,8 +268,7 @@ function presenceAuthorsEqual(
 export function SignInToComment() {
 	const msg = useTranslation()
 	const editor = useEditor()
-	// Fallback slots render for every non-composing session; the CTA is only honest for a
-	// signed-out visitor who may comment — signing in unlocks nothing on view-only.
+	// Only prompt when sign-in unlocks commenting; otherwise a viewer signs in for nothing.
 	const mayComment = useValue('mayComment', () => editor.can('add-comment'), [editor])
 	const app = useMaybeApp()
 	const { addDialog } = useDialogs()
