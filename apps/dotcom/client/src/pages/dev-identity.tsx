@@ -22,11 +22,11 @@ import { MinimalEditorHarness } from './dev-editor-harness'
  * SDK presence name) that each drift. Each surface reads a different raw field,
  * with a different empty-name fallback and a different avatar treatment.
  *
- * Two "seed once, never resync" bugs are catalogued here:
- *   1. Clerk fullName -> user.name is create-once (TLUserDurableObject.ts:114,
- *      `if (!user)`); renaming in Clerk never propagates.
- *   2. user.name -> member.userName is write-once (mutators.ts:260/:482); the
- *      workspace members list tracks neither Clerk nor user.name.
+ * One "seed once, never resync" bug is catalogued here:
+ *   Clerk fullName -> user.name is create-once (initUser.ts:142, after the
+ *      existing-user early return at :109); renaming in Clerk never propagates.
+ *   member.userName is a copy of user.name, kept in step by a Postgres trigger
+ *   (zero-cache migrations/023_groups.sql:71).
  *
  * The presence surfaces render live (fake instance_presence); the app-coupled
  * surfaces (user menu, members list) are faithful representations. Candidate for
@@ -127,7 +127,7 @@ export function Component() {
 						</div>
 						<div className="flow__arrow flow__arrow--bug">
 							↓ create-once
-							<span className="flow__sub">TLUserDurableObject.ts:114 · if (!user)</span>
+							<span className="flow__sub">initUser.ts:109 · return if the user exists</span>
 						</div>
 						<div className="flow__node">
 							user record<span className="flow__sub">user.name</span>
@@ -146,11 +146,11 @@ export function Component() {
 								<div className="flow__leaf">user menu</div>
 							</div>
 							<div className="flow__branch">
-								<div className="flow__arrow flow__arrow--bug">
-									↓ write-once<span className="flow__sub">mutators.ts:260</span>
+								<div className="flow__arrow">
+									↓ trigger copy<span className="flow__sub">023_groups.sql:71</span>
 								</div>
 								<div className="flow__node flow__node--snap">
-									member record<span className="flow__sub">member.userName (snapshot)</span>
+									member record<span className="flow__sub">member.userName (copy)</span>
 								</div>
 								<div className="flow__arrow">↓</div>
 								<div className="flow__leaf">workspace members list</div>
@@ -238,20 +238,16 @@ export function Component() {
 				<section className="section">
 					<h2 className="section__title">The bug: seed once, never resync</h2>
 					<div className="callout callout--bug">
-						Two copies are written once and never updated.{' '}
+						One copy is written once and never updated.{' '}
 						<strong>
 							<code>user.name</code> is create-once
 						</strong>{' '}
-						(<code>TLUserDurableObject.ts:114</code> guards the whole bootstrap with{' '}
-						<code>if (!user)</code>, seeding <code>clerkUser.fullName</code>), and there's no Clerk
-						webhook — so renaming yourself in Clerk never reaches dotcom.{' '}
-						<strong>
-							<code>member.userName</code> is write-once
-						</strong>{' '}
-						(<code>mutators.ts:260</code>, no update path). Editing your name in the editor updates{' '}
-						<code>user.name</code> (cursor + menu) but not <code>member.userName</code> — so the
-						workspace members list is <strong>doubly stale</strong>: it tracks neither Clerk nor{' '}
-						<code>user.name</code>.
+						(<code>initUser.ts:109</code> returns early for an existing user, so the insert at{' '}
+						<code>:142</code> seeds <code>clerkUser.fullName</code> only once), and there's no Clerk
+						webhook — so renaming yourself in Clerk never reaches dotcom. The other copy is kept in
+						step: <code>member.userName</code> follows <code>user.name</code> through a Postgres
+						trigger on the user row (<code>023_groups.sql:71</code>), so the members list is exactly
+						as stale as <code>user.name</code> and no staler.
 					</div>
 				</section>
 
@@ -317,10 +313,10 @@ const STORES: ReadonlyArray<readonly [string, string, string, string, boolean]> 
 	],
 	[
 		'member.userName',
-		'user.name / Clerk, at join',
-		'never (write-once)',
+		'user.name, on insert (trigger)',
+		'on every user.name change (trigger)',
 		'workspace members list',
-		true,
+		false,
 	],
 ]
 

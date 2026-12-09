@@ -125,9 +125,9 @@ export function Component() {
 					<div className="grid">
 						<Specimen
 							label="--tlui-cmt-marker-shadow"
-							code="0 1px 2px hsl(0 0% 0% / 28%), 0 2px 6px hsl(0 0% 0% / 14%)"
-							meta="comment pins and badges"
-							source="commenting/src/ui/comments.css:530"
+							code="0 1px 2px hsl(0 0% 0% / 28%), 0 2px 6px hsl(0 0% 0% / 14%), inset 0 0 0 1px var(--tl-color-panel-contrast)"
+							meta="comment pins and badges · light-mode --tl-shadow-3, with no dark override"
+							source="commenting/src/ui/comments.css:551"
 						>
 							<div className="pin-box" style={{ boxShadow: 'var(--tlui-cmt-marker-shadow)' }} />
 						</Specimen>
@@ -135,7 +135,7 @@ export function Component() {
 							label="--tlui-cmt-pill-shadow"
 							code="0 0 0 1px var(--tl-color-divider), 0 1px 3px hsl(0 0% 0% / 0.05)"
 							meta="floating pills over a panel"
-							source="commenting/src/ui/comments.css:542"
+							source="commenting/src/ui/comments.css:567"
 						>
 							<div className="pill-box" style={{ boxShadow: 'var(--tlui-cmt-pill-shadow)' }}>
 								pill
@@ -155,13 +155,14 @@ export function Component() {
 						</Specimen>
 					</div>
 					<div className="callout">
-						The commenting package ran into the same bundling problem from the other side. The
-						marker shadow exists to get <code>--tl-shadow-3</code>&rsquo;s depth <em>without</em>{' '}
-						its inset ring, which &ldquo;reads as a white border on a coloured pin&rdquo; (
-						<code>comments.css:528</code>). And its hover cards can&rsquo;t re-tint the ring either:{' '}
-						<code>--tl-shadow-3</code> is declared on the container, so its <code>var()</code> is
-						substituted there and descendants inherit the finished white. They layer a second ring
-						of the new surface on top instead (<code>canvas.css:282</code>).
+						The commenting package&rsquo;s marker shadow was made to get <code>--tl-shadow-3</code>
+						&rsquo;s depth <em>without</em> its inset ring, and the comment above it still says so (
+						<code>comments.css:547</code>). Its value now carries the ring again, so in light mode
+						it is <code>--tl-shadow-3</code> verbatim; in dark mode <code>--tl-shadow-3</code>{' '}
+						deepens and the marker shadow, with no dark override, keeps the light depth. Its hover
+						cards no longer touch the ring at all: they paint a <code>muted-2</code> wash 4px inside
+						the card&rsquo;s edge (<code>canvas.css:275</code>
+						).
 					</div>
 				</section>
 

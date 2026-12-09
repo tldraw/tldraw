@@ -300,7 +300,7 @@ export function Component() {
 
 					<Section
 						title="SDK TldrawUiButton + a bespoke class"
-						note="The newest buttons start from the SDK icon button and restyle it with a CSS-module class, rather than using TlaButton or a raw <button>. Each sizes itself to 36px, against the SDK button's 40px."
+						note="The newest buttons start from the SDK icon button and restyle it with a CSS-module class, rather than using TlaButton or a raw <button>. The sidebar ones size themselves to 36px against the SDK button's 40px; the top-bar toggles keep 40px."
 						api="TldrawUiButton type='icon' (title, tooltip, aria-pressed, …) + className"
 					>
 						<Specimen
@@ -321,14 +321,14 @@ export function Component() {
 						</Specimen>
 						<Specimen
 							label="comments sidebar toggle"
-							code={`<TldrawUiButton type="icon" className={styles.commentsSidebarButton} aria-pressed>`}
-							meta="36px chip on background · r8 · open state = gradient wash"
-							source="TlaEditorTopRightPanel.tsx:139 · top.module.css:208"
+							code={`<TldrawUiButton type="icon" className={styles.topRightIconButton} aria-pressed>`}
+							meta="40px chip on the canvas colour · 8px literal radius · open = muted-2 ::after + text-1"
+							source="TlaEditorTopRightPanel.tsx:134 · top.module.css:227"
 						>
 							<div style={{ display: 'flex', gap: 8 }}>
 								<TldrawUiButton
 									type="icon"
-									className={topStyles.commentsSidebarButton}
+									className={topStyles.topRightIconButton}
 									aria-pressed={false}
 									title="Comments"
 								>
@@ -336,7 +336,7 @@ export function Component() {
 								</TldrawUiButton>
 								<TldrawUiButton
 									type="icon"
-									className={topStyles.commentsSidebarButton}
+									className={topStyles.topRightIconButton}
 									aria-pressed
 									title="Comments (open)"
 								>
@@ -610,7 +610,15 @@ const MATRIX: ReadonlyArray<readonly [string, string, string, string, string, st
 		'muted-0 pill',
 		'',
 	],
-	['.commentsSidebarButton', '36px', '8px', '—', 'background', 'gradient wash when open', ''],
+	[
+		'.topRightIconButton (comments)',
+		'40px',
+		'8px literal',
+		'—',
+		'background',
+		'text-1 · muted-2 ::after when open',
+		'',
+	],
 	['.sidebarLinkButton (an <a>)', '36px', '— / ::after', '—', 'none', '::after (.hoverable)', ''],
 	[
 		'libraries toggle (.topLeftMainMenuTrigger)',

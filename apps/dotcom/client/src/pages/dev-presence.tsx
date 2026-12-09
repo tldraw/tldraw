@@ -18,7 +18,8 @@ import { MinimalEditorHarness } from './dev-editor-harness'
 /**
  * Dev-only inventory of the dotcom collaboration / presence UI: cursors, avatars,
  * the people menu, the current user. This family is almost entirely DELEGATED to
- * the SDK — dotcom wires up TldrawCurrentUser / PeopleMenu / TldrawUser and the
+ * the SDK — dotcom renders the SDK's PeopleMenu, reads its own user through
+ * useTldrawCurrentUser (hooks/useUser.ts), and the
  * editor renders the live cursors and presence. The app owns colour and wiring,
  * not the UI. Mocked (the real components need a live editor / sync session).
  *
@@ -117,9 +118,9 @@ export function Component() {
 				<section className="section">
 					<h2 className="section__title">What dotcom uses</h2>
 					<div className="stats">
-						<Stat n="9" label="TldrawCurrentUser" />
-						<Stat n="3" label="PeopleMenu" />
-						<Stat n="2" label="TldrawUser" />
+						<Stat n="4" label="useTldrawCurrentUser() calls" />
+						<Stat n="2" label="<PeopleMenu /> renders" />
+						<Stat n="2" label="TldrawUser type refs" />
 					</div>
 				</section>
 
@@ -154,7 +155,7 @@ export function Component() {
 							label="DefaultPeopleMenuFacePile"
 							code={`<DefaultPeopleMenuFacePile userIds />`}
 							meta="all collaborators' avatars"
-							source="TldrawUiSharePanel"
+							source="tldraw SharePanel/DefaultPeopleMenuFacePile.tsx"
 						>
 							<PresenceCard>
 								<DefaultPeopleMenuFacePile
@@ -205,8 +206,16 @@ export function Component() {
 
 const ROWS: ReadonlyArray<readonly [string, string, string]> = [
 	['live cursors', 'SDK editor', 'nothing — rendered from sync presence'],
-	['collaborator avatars', 'SDK share panel / PeopleMenu', 'wires PeopleMenu into the invite tab'],
-	['current user', 'SDK (TldrawCurrentUser)', 'supplies identity + colour via useUser'],
+	[
+		'collaborator avatars',
+		'SDK share panel / PeopleMenu',
+		'renders PeopleMenu in the editor top-right panel',
+	],
+	[
+		'current user',
+		'dotcom (useTldrawCurrentUser)',
+		'its own hook and UserContext in hooks/useUser.ts',
+	],
 	['user colour', 'dotcom + SDK', 'member.userColor seeds the presence colour'],
 ]
 

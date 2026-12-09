@@ -114,8 +114,8 @@ const USES: ReadonlyArray<{
 	{
 		label: 'OAuth consent',
 		code: '<TlaLogo className={styles.logo} />',
-		meta: 'literal 108×36 and #1d1d1d — the route renders outside the app providers, so no tokens',
-		source: 'tla/pages/oauth-consent.tsx:42 · oauth-consent.module.css:15',
+		meta: 'literal 108×36, #1d1d1d light and #f5f5f5 dark (#11265) — the route renders outside the app providers, so no tokens',
+		source: 'tla/pages/oauth-consent.tsx:50 · oauth-consent.module.css:16',
 		w: 108,
 		h: 36,
 		color: '#1d1d1d',
