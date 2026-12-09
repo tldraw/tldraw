@@ -1,5 +1,6 @@
 import { _Atom, Atom } from './Atom'
 import { GLOBAL_START_EPOCH } from './constants'
+import type { EffectScheduler } from './EffectScheduler'
 import { singleton } from './helpers'
 import { Child, Signal } from './types'
 
@@ -181,6 +182,30 @@ function traverseChild(child: Child) {
 }
 
 /**
+ * Called after each flush has collected the effects it visits, before any of them runs. Every
+ * effect visited costs a check even when it doesn't re-run, so this is where fan-out shows.
+ *
+ * @internal
+ */
+export type FlushObserver = (
+	atoms: readonly Atom<unknown>[],
+	visited: ReadonlySet<EffectScheduler<unknown>>
+) => void
+
+const flushObservers = new Set<FlushObserver>()
+
+/**
+ * Observe every flush: the atoms that changed and the effects their change visits. Returns a
+ * function that stops observing. For tests and dev tooling: leave none attached in hot paths.
+ *
+ * @internal
+ */
+export function addFlushObserver(observer: FlushObserver): () => void {
+	flushObservers.add(observer)
+	return () => flushObservers.delete(observer)
+}
+
+/**
  * Collect all of the reactors that need to run for an atom and run them. During the reaction
  * phase the affected effects are instead queued for the cleanup pass, so a change made by an
  * effect never interrupts the pass that is running (P4).
@@ -204,8 +229,16 @@ function flushChanges(atoms: Iterable<_Atom>) {
 
 		const reactors = new Set<Reactor>()
 		traverseReactors = reactors
+		// `atoms` can be a one-shot iterator, so collect them while traversing.
+		const changed: _Atom[] | null = flushObservers.size > 0 ? [] : null
 		for (const atom of atoms) {
+			changed?.push(atom)
 			atom.children.visit(traverseChild)
+		}
+		if (changed) {
+			// Only effect schedulers are collected (see `traverseChild`).
+			const visited = reactors as unknown as ReadonlySet<EffectScheduler<unknown>>
+			for (const observer of flushObservers) observer(changed, visited)
 		}
 
 		// Run each reactor.

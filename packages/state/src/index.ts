@@ -21,6 +21,7 @@ export { keyedSelector } from './lib/keyedSelector'
 export type { KeyedSelector } from './lib/keyedSelector'
 export { localStorageAtom } from './lib/localStorageAtom'
 export {
+	addFlushObserver,
 	beforeTransactionCommit,
 	deferAsyncEffects,
 	getValueBeforeTransaction,
@@ -28,6 +29,7 @@ export {
 	transact,
 	transaction,
 } from './lib/transactions'
+export type { FlushObserver } from './lib/transactions'
 export { RESET_VALUE } from './lib/types'
 export type { Child, ComputeDiff, Signal } from './lib/types'
 

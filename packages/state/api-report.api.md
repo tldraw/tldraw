@@ -5,6 +5,9 @@
 ```ts
 
 // @internal
+export function addFlushObserver(observer: FlushObserver): () => void;
+
+// @internal
 export class ArraySet<T> {
     [Symbol.iterator](): Generator<T, void, unknown>;
     add(elem: T): boolean;
@@ -122,6 +125,9 @@ export interface EffectSchedulerOptions {
 
 // @public (undocumented)
 export const EMPTY_ARRAY: [];
+
+// @internal
+export type FlushObserver = (atoms: readonly Atom<unknown>[], visited: ReadonlySet<EffectScheduler<unknown>>) => void;
 
 // @public
 export function getComputedInstance<Obj extends object, Prop extends keyof Obj>(obj: Obj, propertyName: Prop): Computed<Obj[Prop] extends () => infer Value ? Value : Obj[Prop]>;

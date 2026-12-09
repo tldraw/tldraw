@@ -678,6 +678,7 @@ export const debugFlags: {
     readonly measurePerformance: DebugFlag<boolean>;
     readonly showFps: DebugFlag<boolean>;
     readonly throwToBlob: DebugFlag<boolean>;
+    readonly warnOnFanOut: DebugFlag<boolean>;
 };
 
 // @internal (undocumented)

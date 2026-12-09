@@ -182,3 +182,8 @@ Sections marked **internal** describe supporting machinery (`ArraySet`, `History
 - **KS5** `has` outside a capture context returns the answer without creating per-key state.
 - **KS6** Per-key state is held weakly. Once no computed or effect can read a key's flag, it may be garbage collected, and a later `has` creates a fresh flag with the current answer. A flag that a reader still holds, even an idle computed, is never replaced.
 - **KS7** `dispose()` stops following the source. Flags and `has` keep answering from the last value seen.
+
+## 19. Flush observers — internal (FO)
+
+- **FO1** `addFlushObserver(fn)` calls `fn(atoms, visited)` once per flush, after the flush has collected the effects it visits and before any of them runs. `atoms` are the atoms whose change started the flush; `visited` holds each effect reached from them once, whether or not it will re-run.
+- **FO2** The function `addFlushObserver` returns stops the calls.
