@@ -6,6 +6,7 @@ import {
 	TLUrlExternalContent,
 	createShapeId,
 } from '@tldraw/editor'
+import lz from 'lz-string'
 import { vi } from 'vitest'
 import {
 	handlePasteFromClipboardApi,
@@ -286,6 +287,67 @@ describe('pasting files from the clipboard API', () => {
 })
 
 describe('pasting non-file content from the clipboard API', () => {
+	it('recombines version 3 assets and compressed shapes before pasting', async () => {
+		const spy = mockPutExternalContent()
+		const assets = [{ id: 'asset:image' }]
+		const shapes = [{ id: 'shape:image' }]
+		const payload = JSON.stringify({
+			type: 'application/tldraw',
+			version: 3,
+			data: { assets, otherCompressed: lz.compressToBase64(JSON.stringify({ shapes })) },
+		})
+
+		await handlePasteFromClipboardApi({
+			editor,
+			clipboardItems: [makeClipboardItem({ 'text/html': `<div data-tldraw>${payload}</div>` })],
+			clipboardPasteSource: 'clipboard-read',
+		})
+
+		expect(spy).toHaveBeenCalledExactlyOnceWith({
+			type: 'tldraw',
+			content: { assets, shapes },
+			point: undefined,
+		})
+		spy.mockRestore()
+	})
+
+	it('prefers legacy compressed tldraw content over an earlier Excalidraw item', async () => {
+		const spy = mockPutExternalContent()
+		const data = { shapes: [], assets: [] }
+		const payload = lz.compressToBase64(JSON.stringify({ type: 'application/tldraw', data }))
+
+		await handlePasteFromClipboardApi({
+			editor,
+			clipboardItems: [
+				makeClipboardItem({ 'text/plain': JSON.stringify({ type: 'excalidraw/clipboard' }) }),
+				makeClipboardItem({ 'text/plain': `<div data-tldraw>${payload}</div>` }),
+			],
+			clipboardPasteSource: 'clipboard-read',
+		})
+
+		expect(spy).toHaveBeenCalledExactlyOnceWith({ type: 'tldraw', content: data, point: undefined })
+		spy.mockRestore()
+	})
+
+	it('keeps malformed tldraw data as an error source and falls back to text', async () => {
+		const spy = mockPutExternalContent()
+
+		await handlePasteFromClipboardApi({
+			editor,
+			clipboardItems: [
+				makeClipboardItem({ 'text/html': '<div data-tldraw>invalid</div>', 'text/plain': 'hello' }),
+			],
+			clipboardPasteSource: 'clipboard-read',
+		})
+
+		expect(spy.mock.calls[0][0]).toMatchObject({
+			type: 'text',
+			text: 'hello',
+			sources: [{ type: 'error' }, { type: 'text', subtype: 'text', data: 'hello' }],
+		})
+		spy.mockRestore()
+	})
+
 	it('pastes tldraw content over html and text', async () => {
 		const spy = mockPutExternalContent()
 
