@@ -5,8 +5,8 @@
 This directory currently provisions:
 
 - Eleven dashboards: `Zero on Fly.io — service health` (`zero-fly-health`), `Zero slow queries` (`slow-queries`), and `Zero-cache HTTP edge (Fly.io)` (`ni7hhgd`) in the `Zero` folder; `Anthropic scrape overview` in the `Anthropic` folder; `Dotcom events` (`ni5k8zc`), `Dotcom events V1` (`adgumkhou3chsd`), `File effect outbox`, `MCP server (shared boards)` (`mcp-server`), `MCP app sessions` (`kotx6wj`), and `Bemo analytics` in the `Dotcom` folder; and `Cloudflare platform metrics` (`nivs2rl`), which sits at the root rather than in a folder. The events pipeline currently reports from **staging** — set the environment variable accordingly when a dashboard looks empty.
-- All 16 Grafana-managed alert rules (Zero replication/errors/backups/replica WAL, Fly.io container health, Anthropic cost/usage, file room DO exceptions)
-- The folders `Zero` (dashboards + 10 rules), `Dotcom` (6 dashboards + 1 rule), and `Anthropic` (1 dashboard + 3 rules, see below)
+- All 17 Grafana-managed alert rules (Zero replication/errors/backups/replica WAL, Fly.io container health, Anthropic cost/usage, file room DO exceptions, version chains, Codex plugin boards refused as too old)
+- The folders `Zero` (dashboards + 10 rules), `Dotcom` (6 dashboards + 4 rules), and `Anthropic` (1 dashboard + 3 rules, see below)
 - The OTLP resource attribute promotion config (`mimirotlpconfigurations.*/config.yaml`), which turns zero-cache's `process.worker` and `process.worker_index` into metric labels. Without them every worker process on a machine writes the same series, so counters read as constantly resetting and `rate()` inflates with uptime, and gauges keep one worker's value. The API has no server-side dry-run, so the PR check reports it as skipped.
 - The `discord` and `email` notification templates (`templates/*.gotmpl`, defining `tldraw.discord.title` / `tldraw.discord.text` and `tldraw.email.subject` / `tldraw.email.message`), which compress alert notifications to severity + summary + links (no Silence link on Discord: silence URLs carry one matcher per label and blow Discord’s 2000-char message cap on multi-instance alerts, truncating mid-link) and explain `DatasourceNoData` as a likely metrics-source outage. Templates can't go through `gcx resources push` — gcx ignores the `notifications.alerting.grafana.app` API group — so they live in `templates/` instead of `resources/` and the deploy workflow PUTs them through the classic provisioning API. Each contact point's optional Title/Subject and Message fields reference these templates; those references are set by hand (contact points stay hand-managed), so the templates only take effect while a contact point points at them.
 
@@ -54,7 +54,7 @@ Bootstrap the group once by hand, then let the push adopt it:
 
 `group.json` uses the classic provisioning shape (`{title, folderUid, interval, rules: [...]}`), which is not the shape of the file in this tree: `spec.expressions` becomes a `data` array, the expression carrying `source: true` becomes `condition`, and `spec.trigger.interval` becomes the group's `interval` in seconds. `X-Disable-Provenance: true` is what leaves provenance clear so the push can take ownership afterwards.
 
-`dotcom-file-do-exceptions` was created this way on 2026-08-18, after PR #10052's deploy failed on it.
+`dotcom-file-do-exceptions` was created this way on 2026-08-18, after PR #10052's deploy failed on it, and `codex-plugin-client-too-old` (group `codex-plugin-alerts`) on 2026-12-09.
 
 ## Pulling fresh state
 
