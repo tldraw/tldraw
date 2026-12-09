@@ -9,10 +9,10 @@ const target = 'shape:bench'
 export const viewport = { width: 1280, height: 720 }
 export const steps = 90
 // Pointer scenarios press on the target and drag it, or one of the selection's handles. Hovering
-// moves the pointer without pressing.
+// moves the pointer without pressing. Selecting clicks a different shape at each step.
 const handles = { drag: null, resize: 'bottom_right', rotate: 'bottom_right_rotate' } as const
 const gesture = (scenario: string) =>
-	scenario.replace('-many', '') as 'pan' | 'zoom' | 'hover' | keyof typeof handles
+	scenario.replace('-many', '') as 'pan' | 'zoom' | 'hover' | 'select' | keyof typeof handles
 const interactions = { drag: 'translating', resize: 'resizing', rotate: 'rotating' } as const
 const usesPointer = (scenario: string) => Object.hasOwn(handles, gesture(scenario))
 
@@ -35,7 +35,7 @@ export async function setup(browser: Browser, url: string, w: Workload) {
 	await minimap.waitFor({ state: w.minimap ? 'visible' : 'hidden' })
 	const drag = usesPointer(w.scenario)
 	const board = await page.evaluateHandle(
-		async ({ target, drag, many, size, handle }) => {
+		async ({ target, drag, many, size, handle, select }) => {
 			if (editor.getCurrentPageShapeIds().size !== size) throw Error('Board size mismatch')
 			editor.selectNone()
 			if (drag) {
@@ -85,7 +85,43 @@ export async function setup(browser: Browser, url: string, w: Workload) {
 					}
 					throw Error('Could not reach selection handle ' + handle)
 				},
+				// Shapes on screen that a click at their centre selects, alternating between the ends of
+				// the view so consecutive clicks are too far apart to count as a double click.
+				clickPoints(count: number) {
+					const view = editor.getViewportScreenBounds()
+					const inset = 100
+					const points: { x: number; y: number }[] = []
+					for (const shape of editor.getCurrentPageShapesSorted()) {
+						if (editor.isShapeHidden(shape) || shape.parentId !== editor.getCurrentPageId())
+							continue
+						const center = editor.getShapePageBounds(shape)!.center
+						if (editor.getShapeAtPoint(center, { hitInside: true })?.id !== shape.id) continue
+						const screen = editor.pageToScreen(center)
+						if (
+							screen.x < view.minX + inset ||
+							screen.x > view.maxX - inset ||
+							screen.y < view.minY + inset ||
+							screen.y > view.maxY - inset
+						)
+							continue
+						points.push({ x: screen.x, y: screen.y })
+					}
+					if (points.length < 10) throw Error('Too few shapes to click: ' + points.length)
+					points.sort((a, b) => a.x - b.x)
+					const order: { x: number; y: number }[] = []
+					for (let i = 0; order.length < count; i++) {
+						const j = Math.floor(i / 2) % Math.floor(points.length / 2)
+						order.push(i % 2 ? points[points.length - 1 - j] : points[j])
+					}
+					return order
+				},
 				valid() {
+					if (select)
+						return (
+							editor.getCurrentPageShapeIds().size === size &&
+							editor.getSelectedShapeIds().length === 1 &&
+							editor.getEditingShapeId() === null
+						)
 					return (
 						editor.getCurrentPageShapeIds().size === size &&
 						editor.getSelectedShapeIds().length === ids.length &&
@@ -102,6 +138,7 @@ export async function setup(browser: Browser, url: string, w: Workload) {
 			many: w.scenario.endsWith('-many'),
 			size: w.size,
 			handle: drag ? handles[gesture(w.scenario) as keyof typeof handles] : null,
+			select: w.scenario === 'select',
 		}
 	)
 	const session = await page.context().newCDPSession(page)
@@ -127,13 +164,18 @@ export async function setup(browser: Browser, url: string, w: Workload) {
 			}, w.scenario === 'zoom')
 			const budgetMs = median(idle)
 			const kind = gesture(w.scenario)
+			const clicks =
+				kind === 'select' ? await board.evaluate((board, n) => board.clickPoints(n), steps) : []
 			const tracker = await page.evaluateHandle(startTracking, {
 				target,
 				scenario: w.scenario,
-				name: kind === 'pan' || kind === 'zoom' || kind === 'hover' ? null : interactions[kind],
+				name:
+					kind === 'pan' || kind === 'zoom' || kind === 'hover' || kind === 'select'
+						? null
+						: interactions[kind],
 			})
 			const before = await counters(session)
-			await interact(page, session, w)
+			await interact(page, session, w, clicks)
 			await page.evaluate(
 				() =>
 					new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())))
@@ -173,7 +215,22 @@ async function counters(session: CDPSession) {
 	return Object.fromEntries(metrics.map((m) => [m.name, m.value]))
 }
 
-async function interact(page: Page, session: CDPSession, w: Workload) {
+async function interact(
+	page: Page,
+	session: CDPSession,
+	w: Workload,
+	clicks: { x: number; y: number }[]
+) {
+	if (w.scenario === 'select') {
+		// One at a time: overlapping clicks would interleave presses and releases into drags.
+		const start = Date.now()
+		for (let i = 0; i < clicks.length; i++) {
+			const due = start + ((i + 1) / clicks.length) * 1500 - Date.now()
+			if (due > 0) await wait(due)
+			await page.mouse.click(clicks[i].x, clicks[i].y)
+		}
+		return
+	}
 	const drag = usesPointer(w.scenario)
 	const hover = w.scenario === 'hover'
 	if (drag) await page.mouse.down()
@@ -221,18 +278,21 @@ function startTracking({
 }) {
 	performance.mark('bench-start')
 	const drag = name !== null
-	// Hovering has no editor performance event: each change of hovered shape counts as one.
+	// Hovering and selecting have no editor performance event: each change of hovered or selected
+	// shape counts as one.
 	const hover = scenario === 'hover'
+	const select = scenario === 'select'
 	const events: unknown[] = []
-	const unsubscribe = hover
-		? () => {}
-		: drag
-			? editor.performance.on('interaction-end', (e) => {
-					if (e.name === name) events.push(e)
-				})
-			: editor.performance.on('camera-end', (e) => {
-					if (e.type === (scenario === 'zoom' ? 'zooming' : 'panning')) events.push(e)
-				})
+	const unsubscribe =
+		hover || select
+			? () => {}
+			: drag
+				? editor.performance.on('interaction-end', (e) => {
+						if (e.name === name) events.push(e)
+					})
+				: editor.performance.on('camera-end', (e) => {
+						if (e.type === (scenario === 'zoom' ? 'zooming' : 'panning')) events.push(e)
+					})
 	const frames: number[] = [],
 		longFrames: number[] = []
 	const observer = new PerformanceObserver((list) =>
@@ -246,11 +306,12 @@ function startTracking({
 	const count = () => {
 		inputs++
 	}
-	const input = drag || hover ? 'pointermove' : 'wheel'
+	const input = select ? 'pointerdown' : drag || hover ? 'pointermove' : 'wheel'
 	window.addEventListener(input, count, true)
 	const state = () => {
 		if (scenario === 'zoom') return { x: editor.getZoomLevel(), y: 0 }
 		if (hover) return { x: 0, y: 0, hovered: editor.getHoveredShapeId() }
+		if (select) return { x: 0, y: 0, selected: editor.getSelectedShapeIds().join() }
 		if (!drag) return editor.getCamera()
 		const { x, y, rotation, props } = editor.getShape(target as TLShapeId)!
 		return { x, y, rotation, props }
@@ -271,7 +332,7 @@ function startTracking({
 		const current = state()
 		if (changed(current, previous)) {
 			updates++
-			if (hover) events.push(current)
+			if (hover || select) events.push(current)
 			previous = current
 		}
 		const n = visible()
