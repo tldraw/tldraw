@@ -169,6 +169,16 @@ register('state', 'reader', [1000, 10000], (size) => {
 	return {
 		'change the active key, readers compare it': benchmark(false),
 		'change the active key, readers use a keyed selector': benchmark(true),
+		'read every key with nothing changed'(cleanup) {
+			const source = atom<number | null>('source', 1)
+			const selector = keyedSelector('test', () => source.get())
+			cleanup.push(() => selector.dispose())
+			return createBatch([1, 1], () => {
+				let count = 0
+				for (let i = 0; i < size; i++) if (selector.has(i)) count++
+				return count
+			})
+		},
 	}
 })
 
@@ -383,6 +393,14 @@ register('editor', 'shape', [1000, 3000], (size) => {
 	return {
 		'hover with a reader per shape comparing the hovered id': benchmark(false),
 		'hover with a reader per shape using isShapeHovered': benchmark(true),
+		'check isShapeHovered for every shape with nothing changed': onBoard(size, (editor, ids) => {
+			editor.setHoveredShape(ids[1])
+			return createBatch([1, 1], () => {
+				let count = 0
+				for (const id of ids) if (editor.isShapeHovered(id)) count++
+				return count
+			})
+		}),
 	}
 })
 

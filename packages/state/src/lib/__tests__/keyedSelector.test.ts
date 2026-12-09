@@ -4,7 +4,7 @@ import { atom } from '../Atom'
 import { computed } from '../Computed'
 import { EffectScheduler, react } from '../EffectScheduler'
 import { keyedSelector } from '../keyedSelector'
-import { transact } from '../transactions'
+import { transact, transaction } from '../transactions'
 
 // Tests for SPEC.md §18 (keyed selectors). KS5 and KS6 are about memory, which the public API
 // can't observe, so those tests read the selector's private flag map.
@@ -158,4 +158,43 @@ it('[KS7] stops following the source after dispose', () => {
 	source.set('b')
 	expect({ seen, has: selector.has('b') }).toEqual({ seen: [false], has: false })
 	stop()
+})
+
+it('[KS8] re-reads the source only after a write', () => {
+	const source = atom<string | null>('source', 'a')
+	const other = atom('other', 0)
+	let calls = 0
+	const selector = keyedSelector('test', () => {
+		calls++
+		return source.get()
+	})
+	const before = calls
+	for (let i = 0; i < 10; i++) selector.has('a')
+	const afterReads = calls
+	other.set(1)
+	selector.has('a')
+	selector.has('a')
+	expect({ readsWithoutWrites: afterReads - before, readsAfterAWrite: calls - afterReads }).toEqual(
+		{
+			readsWithoutWrites: 0,
+			readsAfterAWrite: 1,
+		}
+	)
+	selector.dispose()
+})
+
+it('[KS2][KS8] answers from the restored source after a rolled-back transaction', () => {
+	const source = atom<string | null>('source', 'a')
+	const selector = keyedSelector('test', () => source.get())
+	const inside: boolean[] = []
+	transaction((rollback) => {
+		source.set('b')
+		inside.push(selector.has('a'), selector.has('b'))
+		rollback()
+	})
+	expect({ inside, after: [selector.has('a'), selector.has('b')] }).toEqual({
+		inside: [false, true],
+		after: [true, false],
+	})
+	selector.dispose()
 })

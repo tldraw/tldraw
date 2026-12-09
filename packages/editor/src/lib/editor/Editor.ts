@@ -1061,14 +1061,21 @@ export class Editor extends EventEmitter<TLEventMap> {
 	// Created on first read rather than in the constructor: shape geometry can be read while the
 	// constructor is still running, for example when a stored board with arrows loads.
 	private readonly _shapeFlags = new Map<string, KeyedSelector<TLShapeId | TLPageId>>()
-	private _isShapeFlagged(
-		name: string,
-		getSource: () => TLShapeId | TLPageId | null | readonly TLShapeId[],
-		shape: TLShape | TLShapeId
-	) {
+	// Created once: a closure passed on each call would allocate on every read.
+	private readonly _shapeFlagSources = {
+		isShapeEditing: () => this.getEditingShapeId(),
+		isShapeHovered: () => this.getHoveredShapeId(),
+		isShapeSelected: () => this.getSelectedShapeIds(),
+		isShapeOnlySelected: () => this.getOnlySelectedShapeId(),
+		isShapeErasing: () => this.getErasingShapeIds(),
+		isShapeHinting: () => this.getHintingShapeIds(),
+		isShapeFocusedGroup: () => this.getFocusedGroupId(),
+	}
+	private _isShapeFlagged(name: keyof Editor['_shapeFlagSources'], shape: TLShape | TLShapeId) {
 		const id = typeof shape === 'string' ? shape : shape.id
 		let selector = this._shapeFlags.get(name)
 		if (!selector) {
+			const getSource = this._shapeFlagSources[name]
 			// A selector created now would never be disposed.
 			if (this.isDisposed) {
 				const source = getSource()
@@ -1090,7 +1097,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 * @public
 	 */
 	isShapeEditing(shape: TLShape | TLShapeId): boolean {
-		return this._isShapeFlagged('isShapeEditing', () => this.getEditingShapeId(), shape)
+		return this._isShapeFlagged('isShapeEditing', shape)
 	}
 
 	/**
@@ -1099,7 +1106,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 * @public
 	 */
 	isShapeHovered(shape: TLShape | TLShapeId): boolean {
-		return this._isShapeFlagged('isShapeHovered', () => this.getHoveredShapeId(), shape)
+		return this._isShapeFlagged('isShapeHovered', shape)
 	}
 
 	/**
@@ -1108,7 +1115,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 * @public
 	 */
 	isShapeSelected(shape: TLShape | TLShapeId): boolean {
-		return this._isShapeFlagged('isShapeSelected', () => this.getSelectedShapeIds(), shape)
+		return this._isShapeFlagged('isShapeSelected', shape)
 	}
 
 	/**
@@ -1117,7 +1124,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 * @public
 	 */
 	isShapeOnlySelected(shape: TLShape | TLShapeId): boolean {
-		return this._isShapeFlagged('isShapeOnlySelected', () => this.getOnlySelectedShapeId(), shape)
+		return this._isShapeFlagged('isShapeOnlySelected', shape)
 	}
 
 	/**
@@ -1126,7 +1133,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 * @public
 	 */
 	isShapeErasing(shape: TLShape | TLShapeId): boolean {
-		return this._isShapeFlagged('isShapeErasing', () => this.getErasingShapeIds(), shape)
+		return this._isShapeFlagged('isShapeErasing', shape)
 	}
 
 	/**
@@ -1135,7 +1142,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 * @public
 	 */
 	isShapeHinting(shape: TLShape | TLShapeId): boolean {
-		return this._isShapeFlagged('isShapeHinting', () => this.getHintingShapeIds(), shape)
+		return this._isShapeFlagged('isShapeHinting', shape)
 	}
 
 	/**
@@ -1144,7 +1151,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 * @internal
 	 */
 	isShapeFocusedGroup(shape: TLShape | TLShapeId): boolean {
-		return this._isShapeFlagged('isShapeFocusedGroup', () => this.getFocusedGroupId(), shape)
+		return this._isShapeFlagged('isShapeFocusedGroup', shape)
 	}
 
 	private readonly _getShapeVisibility?: TLEditorOptions['getShapeVisibility']
