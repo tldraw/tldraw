@@ -1,5 +1,11 @@
 /* eslint-disable tldraw/jsx-no-literals */
 import { CommentsList, EmptyState } from '@tldraw/commenting'
+import {
+	EmptyLibrary,
+	LibraryRecordType,
+	NoDocumentLibraries,
+	NoLibraries,
+} from '@tldraw/libraries'
 import { Dialog as RadixDialog } from 'radix-ui'
 import { Helmet } from 'react-helmet-async'
 import 'tldraw/tldraw.css'
@@ -40,8 +46,9 @@ export function Component() {
 						<h1 className="page__title">Empty states</h1>
 						<p className="page__lede">
 							What renders when there&rsquo;s nothing to show. {TREATMENTS.length} treatments across
-							dotcom and <code>@tldraw/commenting</code>: one shared list shell, one exported
-							component nothing uses, two inline one-offs, and an empty state built as a dialog.
+							dotcom, <code>@tldraw/commenting</code> and <code>@tldraw/libraries</code>: one shared
+							list shell, one exported component nothing uses, two inline one-offs, two libraries
+							classes, and an empty state built as a dialog.
 						</p>
 					</header>
 
@@ -171,6 +178,46 @@ export function Component() {
 					</section>
 
 					<section className="section">
+						<h2 className="section__title">Libraries (live)</h2>
+						<p className="section__note">
+							Three one-line states, two classes. An empty library and no libraries at all share{' '}
+							<code>.tlui-libraries-panel__empty</code>; the file&rsquo;s own section has its own.
+						</p>
+						<div className="grid">
+							<Specimen
+								label="EmptyLibrary"
+								code={`<EmptyLibrary library />`}
+								meta="a library with no items · “No items yet.”"
+								source="@tldraw/libraries canvas/empty-library.tsx · canvas.css:181"
+							>
+								<div className="librariesStage">
+									<EmptyLibrary library={EMPTY_LIBRARY} />
+								</div>
+							</Specimen>
+							<Specimen
+								label="NoLibraries"
+								code={`<NoLibraries />`}
+								meta="the panel with no libraries · “No libraries yet.”"
+								source="@tldraw/libraries canvas/no-libraries.tsx · canvas.css:181"
+							>
+								<div className="librariesStage">
+									<NoLibraries />
+								</div>
+							</Specimen>
+							<Specimen
+								label="NoDocumentLibraries"
+								code={`<NoDocumentLibraries />`}
+								meta="this file's section, nothing added · “No libraries added yet.”"
+								source="@tldraw/libraries canvas/no-document-libraries.tsx · canvas.css:1250"
+							>
+								<div className="librariesStage">
+									<NoDocumentLibraries />
+								</div>
+							</Specimen>
+						</div>
+					</section>
+
+					<section className="section">
 						<h2 className="section__title">Empty as a dialog</h2>
 						<p className="section__note">
 							An invite link that no longer resolves (404) opens a dialog rather than an inline
@@ -231,6 +278,8 @@ export function Component() {
 	)
 }
 
+const EMPTY_LIBRARY = LibraryRecordType.create({ name: 'Wireframing' })
+
 const TREATMENTS: ReadonlyArray<{
 	label: string
 	type: string
@@ -272,6 +321,22 @@ const TREATMENTS: ReadonlyArray<{
 		copy: 'string literal',
 	},
 	{
+		label: '.tlui-libraries-panel__empty',
+		type: '12px · centred',
+		colour: 'text-3',
+		padding: '24px',
+		icon: '—',
+		copy: 'SDK useTranslation',
+	},
+	{
+		label: '.tlui-libraries-this-file-empty',
+		type: '12px · left',
+		colour: 'text-3',
+		padding: '0 12px 12px, text 0 4px',
+		icon: '—',
+		copy: 'SDK useTranslation',
+	},
+	{
 		label: 'TlaInviteExpiredDialog',
 		type: '16px title · 12px body',
 		colour: 'dialog defaults',
@@ -305,6 +370,7 @@ const DESIGNED_AWAY: ReadonlyArray<{ label: string; instead: string; source: str
 ]
 
 const PAGE_CSS = `
+.librariesStage { width: 336px; background: var(--tl-color-panel); border-radius: 6px; text-align: left; }
 .page {
 	min-height: 100vh;
 	background: var(--tl-color-background);
