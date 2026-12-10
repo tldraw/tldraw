@@ -39,6 +39,10 @@ exports[`the_routes 1`] = `
     "vercelRouterPattern": "^/dev/components/cards/?$",
   },
   {
+    "reactRouterPattern": "/dev/components/colors",
+    "vercelRouterPattern": "^/dev/components/colors/?$",
+  },
+  {
     "reactRouterPattern": "/dev/components/dialogs",
     "vercelRouterPattern": "^/dev/components/dialogs/?$",
   },
