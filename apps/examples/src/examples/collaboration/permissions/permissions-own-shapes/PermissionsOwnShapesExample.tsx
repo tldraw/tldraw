@@ -32,8 +32,8 @@ function isOwnShape(shape: TLShape) {
 
 function handleMount(editor: Editor) {
 	// [3]
-	editor.sideEffects.registerBeforeCreateHandler('shape', (shape) => {
-		if (typeof shape.meta.owner === 'string') return shape
+	editor.sideEffects.registerBeforeCreateHandler('shape', (shape, source) => {
+		if (source !== 'user') return shape
 		return { ...shape, meta: { ...shape.meta, owner: currentUser.get() } }
 	})
 
@@ -50,15 +50,16 @@ function handleMount(editor: Editor) {
 	]
 
 	// [5]
-	editor.createShapes(
-		USERS.map((name, i) => ({
+	USERS.forEach((name, i) => {
+		currentUser.set(name)
+		editor.createShape({
 			type: 'geo',
 			x: 100 + i * 260,
 			y: 100,
 			props: { w: 200, h: 120, richText: toRichText(`${name}'s shape`) },
-			meta: { owner: name },
-		}))
-	)
+		})
+	})
+	currentUser.set(USERS[0])
 
 	return () => removeHandlers.forEach((remove) => remove())
 }
@@ -81,8 +82,10 @@ The rule. Because it reads `currentUser` with `.get()`, every `editor.can()` cal
 depends on the atom, and the UI updates when you switch users.
 
 [3]
-Record who created each shape. A real app would use `editor.getAttributionUserId()` with a
-`TLUserStore`; see the attribution example.
+Record who created each shape. Every shape that this user creates gets their id, also a
+duplicate or a paste of another user's shape, so the copy belongs to the user who made it.
+Shapes from other clients (`source` is `remote`) keep their owner. A real app would use
+`editor.getAttributionUserId()` with a `TLUserStore`; see the attribution example.
 
 [4]
 Register one handler for each permission. A caller can leave out the data, for example when a
@@ -91,6 +94,6 @@ fall back to the selection. `registerPermissionHandler` returns a function that 
 handler; we call them when the editor unmounts.
 
 [5]
-Seed one shape for each user. `createShapes` itself is not blocked by the handlers: they only
-change what the UI offers.
+Seed one shape for each user: we switch the current user so that the side effect stamps each
+shape. `createShape` itself is not blocked by the handlers: they only change what the UI offers.
 */
