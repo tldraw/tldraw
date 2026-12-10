@@ -22,6 +22,7 @@ const categories = [
 	['shapes/tools', 'Shapes & tools'],
 	['users', 'Users'],
 	['collaboration', 'Collaboration'],
+	['collaboration/permissions', 'Permissions'],
 	['data/assets', 'Data & assets'],
 	['use-cases', 'Use cases'],
 ] as const

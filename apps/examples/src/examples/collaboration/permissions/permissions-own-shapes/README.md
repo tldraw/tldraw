@@ -1,7 +1,7 @@
 ---
 title: Permissions for own shapes
 component: ./PermissionsOwnShapesExample.tsx
-priority: 10
+priority: 1
 keywords: [permissions, can, registerPermissionHandler, owner, access, authorization]
 ---
 

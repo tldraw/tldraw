@@ -1,7 +1,7 @@
 ---
 title: Custom permissions
 component: ./PermissionsCustomExample.tsx
-priority: 12
+priority: 3
 keywords: [permissions, can, registerPermissionHandler, custom, declare module, approve]
 ---
 

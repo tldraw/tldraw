@@ -1,7 +1,7 @@
 ---
 title: Permissions by role
 component: ./PermissionsRolesExample.tsx
-priority: 11
+priority: 2
 keywords: [permissions, can, registerPermissionHandler, roles, readonly, access, authorization]
 ---
 
