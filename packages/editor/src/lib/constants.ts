@@ -39,3 +39,11 @@ export const LEFT_MOUSE_BUTTON = 0
 export const RIGHT_MOUSE_BUTTON = 2
 export const MIDDLE_MOUSE_BUTTON = 1
 export const STYLUS_ERASER_BUTTON = 5
+
+/**
+ * How fast a ctrl + middle-button drag zooms: each pixel multiplies the zoom by `e` to this
+ * power, so 10px is roughly one mouse wheel notch (10%).
+ *
+ * @internal
+ */
+export const DRAG_ZOOM_RATE = 0.01

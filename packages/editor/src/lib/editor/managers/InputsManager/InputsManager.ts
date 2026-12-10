@@ -481,7 +481,8 @@ export class InputsManager extends EditorManager {
 
 	private _isPanning = atom<boolean>('isPanning', false)
 	/**
-	 * Whether the user is panning.
+	 * Whether the user is panning. Also true during a ctrl + middle-button zoom drag, which runs on
+	 * the panning state.
 	 */
 	getIsPanning() {
 		return this._isPanning.get()
