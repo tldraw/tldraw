@@ -94,6 +94,7 @@ import { MAX_VERIFY_KEYFRAME_BYTES, PERSIST_INTERVAL_MS } from './config'
 import { fileSyncSchema } from './fileSchema'
 import { Logger } from './Logger'
 import { ensureMcpAgentTables, getOrCreateAgent } from './mcpAgentStorage'
+import { McpCallBudget, McpCallCounter } from './mcpCallCounter'
 import { planMcpComment, resolveCommentMentions } from './mcpCommentWrite'
 import { StoredImage, planMcpImage } from './mcpImage'
 import { PageEdit, PageEditOutcome, planMcpPageEdit } from './mcpPages'
@@ -601,6 +602,7 @@ export class TLFileDurableObject extends DurableObject {
 	private readonly log: Logger
 	/** Map sessionId → ws so onSessionSnapshot can serialize to the right socket. */
 	private readonly sessionIdToWs = new Map<string, WebSocket>()
+	private readonly mcpCallCounter = new McpCallCounter()
 
 	/**
 	 * Only legacy (non-app) rooms ever read from supabase, so don't construct the client until one
@@ -3978,20 +3980,29 @@ export class TLFileDurableObject extends DurableObject {
 	 * The board's pages, and the shapes on `page`, from live storage, for get_board_info and
 	 * read_page_comments. The R2 snapshot is persisted on a throttle, so reading it right after a
 	 * page edit can miss the edit. Reading storage doesn't start the room.
+	 *
+	 * With a `budget`, the call is counted against the account first and refused once over it.
 	 */
 	async readMcpBoardOutline({
 		fileId,
 		userId,
 		page,
+		budget,
 	}: {
 		fileId: string
 		userId: string
 		page: PageSelector | null
+		budget?: McpCallBudget
 	}): Promise<
-		{ ok: true; outline: BoardOutline } | { ok: false; reason: 'not_found' | 'board_empty' }
+		| { ok: true; outline: BoardOutline }
+		| { ok: false; reason: 'not_found' | 'board_empty' | 'rate_limited' }
 	> {
 		const access = await this.checkMcpAccess(fileId, userId)
 		if (!access.ok) return access
+		// After the access check, so only accounts the board lets in can add an entry to the counter.
+		if (budget && this.mcpCallCounter.countAndCheck(userId, budget)) {
+			return { ok: false, reason: 'rate_limited' }
+		}
 		const opened = await this.openMcpStorage(access.file, 'read')
 		if (!opened.ok) return opened
 		const outline = opened.storage.transaction((txn) =>
