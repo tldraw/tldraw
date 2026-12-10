@@ -93,6 +93,9 @@ export function DevComponentsNav(): ReactNode {
 			<a href="/dev/components/colors" style={link}>
 				colors
 			</a>
+			<a href="/dev/components/spacing" style={link}>
+				spacing
+			</a>
 		</nav>
 	)
 }

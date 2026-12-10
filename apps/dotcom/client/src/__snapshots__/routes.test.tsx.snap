@@ -107,6 +107,10 @@ exports[`the_routes 1`] = `
     "vercelRouterPattern": "^/dev/components/sidebar/?$",
   },
   {
+    "reactRouterPattern": "/dev/components/spacing",
+    "vercelRouterPattern": "^/dev/components/spacing/?$",
+  },
+  {
     "reactRouterPattern": "/dev/components/states",
     "vercelRouterPattern": "^/dev/components/states/?$",
   },
