@@ -11,10 +11,11 @@ import {
 	LibraryNotFoundError,
 	LibraryPermissionError,
 	type LibrarySource,
-	type TLLibraryAction,
+	type TLLibraryCheck,
 	type TLLibraryOwner,
+	type TLLibraryPermission,
+	type TLLibraryPermissions,
 	type TLLibraryPlacement,
-	type TLLibraryTarget,
 	type TLLibraryItemPartial,
 	type TLNewLibraryItem,
 	type TLNewLibraryOptions,
@@ -57,12 +58,13 @@ export interface InMemoryLibrarySourceOptions {
 	shownInDocument?: { libraryId: TLLibraryId; placement: TLLibraryPlacement }[]
 	/**
 	 * Decides what the user may do, answering `can` for the source. Leave it out to allow
-	 * everything. A library or owner that doesn't exist is refused before this is asked. New
-	 * libraries are asked about with the owner they will belong to, when there is one, or with the
-	 * library they go inside. A library inside another is asked about as the library at the top of
-	 * its tree, whose permissions it has. Listing
-	 * items and loading their content aren't actions, so they work even when this refuses
-	 * everything.
+	 * everything. Asked once for each record a check names, with the library it is about: the
+	 * library itself, the one an item is in, or the one a new library goes inside. A library
+	 * inside another is asked about as the library at the top of its tree, whose permissions it
+	 * has. A new library at the top level is asked about with the owner it will belong to, when
+	 * there is one, and a check without records with no target. A library or owner that doesn't
+	 * exist is refused before this is asked. Listing items and loading their content aren't
+	 * changes, so they work even when this refuses everything.
 	 *
 	 * @example
 	 * ```ts
@@ -77,7 +79,7 @@ export interface InMemoryLibrarySourceOptions {
 	 * })
 	 * ```
 	 */
-	can?(action: TLLibraryAction, target?: TLLibraryTarget): boolean
+	can?(permission: TLLibraryPermission, target?: TLLibraryId | { ownerId: string }): boolean
 }
 
 type ListedRecord = TLLibrary | TLLibraryItem
@@ -105,9 +107,10 @@ export class InMemoryLibrarySource implements LibrarySource {
 		libraryId: TLLibraryId,
 		direction: 'up' | 'down'
 	) => Promise<void>
+	readonly canMoveLibraryInDocument?: (libraryId: TLLibraryId, direction: 'up' | 'down') => boolean
 	private readonly owners: TLLibraryOwner[]
 	private readonly defaultOwnerId: string | undefined
-	private readonly allows: (action: TLLibraryAction, target?: TLLibraryTarget) => boolean
+	private readonly allows: NonNullable<InMemoryLibrarySourceOptions['can']>
 	private readonly store = new Store<ListedRecord>({ schema, props: {} })
 	private readonly libraries = this.store.query.records('library')
 	private readonly placements: Atom<ReadonlyMap<TLLibraryId, TLLibraryPlacement>> | undefined
@@ -229,14 +232,19 @@ export class InMemoryLibrarySource implements LibrarySource {
 					.filter((library) => !placements.get().has(roots.get(library.id) ?? library.id))
 			}
 			this.addLibraryToDocument = async (libraryId) => {
-				this.getLibrary(libraryId)
+				const library = this.getLibrary(libraryId)
 				if (placements.get().has(libraryId)) return
-				this.assertCan('addLibraryToDocument', libraryId)
+				this.assertCan('update-document-libraries', { libraries: [library] }, libraryId)
 				placements.update((all) => new Map(all).set(libraryId, 'added'))
 			}
 			this.removeLibraryFromDocument = async (libraryId) => {
-				this.getLibrary(libraryId)
-				this.assertCan('removeLibraryFromDocument', libraryId)
+				const library = this.getLibrary(libraryId)
+				this.assertCan('update-document-libraries', { libraries: [library] }, libraryId)
+				// The user's default and the document's own library are always shown, and one housed in
+				// the document is deleted instead.
+				if (placements.get().get(libraryId) !== 'added') {
+					throw new LibraryPermissionError('update-document-libraries', libraryId)
+				}
 				placements.update((all) => {
 					const rest = new Map(all)
 					rest.delete(libraryId)
@@ -245,9 +253,16 @@ export class InMemoryLibrarySource implements LibrarySource {
 				// Forgotten, so that added again it is listed last rather than where it was.
 				this.documentOrder.update((order) => order.filter((id) => id !== libraryId))
 			}
+			this.canMoveLibraryInDocument = (libraryId, direction) => {
+				const movable = this.movableIds.get()
+				const index = movable.indexOf(libraryId)
+				if (index === -1) return false
+				return direction === 'up' ? index > 0 : index < movable.length - 1
+			}
 			this.moveLibraryInDocument = async (libraryId, direction) => {
-				this.getLibrary(libraryId)
-				this.assertCan(direction === 'up' ? 'moveLibraryUp' : 'moveLibraryDown', libraryId)
+				const library = this.getLibrary(libraryId)
+				this.assertCan('update-document-libraries', { libraries: [library] }, libraryId)
+				if (!this.canMoveLibraryInDocument?.(libraryId, direction)) return
 				const order = [...this.movableIds.get()]
 				const from = order.indexOf(libraryId)
 				const to = direction === 'up' ? from - 1 : from + 1
@@ -286,32 +301,43 @@ export class InMemoryLibrarySource implements LibrarySource {
 		return structuredClone(content)
 	}
 
-	can(action: TLLibraryAction, target?: TLLibraryTarget) {
-		if (typeof target === 'string' && !this.store.has(target)) return false
-		// The user's default and the document's own library are always there, under the same name.
-		if ((action === 'renameLibrary' || action === 'deleteLibrary') && typeof target === 'string') {
-			const placement = this.placements?.get().get(target)
-			if (placement === 'default' || placement === 'document') return false
+	can<P extends TLLibraryPermission>(permission: P, data?: TLLibraryPermissions[P]) {
+		const check = { permission, data } as TLLibraryCheck
+		if (!check.data) {
+			if (check.permission === 'update-document-libraries' && !this.placements) return false
+			return this.allows(permission)
 		}
-		if (action === 'addLibraryToDocument' || action === 'removeLibraryFromDocument') {
-			if (typeof target !== 'string' || !this.placements) return false
-			if (this.store.get(target)?.parentId !== undefined) return false
-			const placement = this.placements.get().get(target)
-			const fits = action === 'addLibraryToDocument' ? !placement : placement === 'added'
-			if (!fits) return false
+		switch (check.permission) {
+			case 'create-libraries':
+				return check.data.libraries.every(({ ownerId, parentId }) => {
+					if (parentId !== undefined) return this.allowsIn(permission, parentId)
+					if (ownerId === undefined) return this.allows(permission)
+					if (this.getLibraryOwners().length > 0 && !this.hasOwner(ownerId)) return false
+					return this.allows(permission, { ownerId })
+				})
+			case 'update-libraries':
+			case 'delete-libraries':
+				return check.data.libraries.every(({ id }) => {
+					// The user's default and the document's own library are always there, under the
+					// same name.
+					const placement = this.placements?.get().get(id)
+					if (placement === 'default' || placement === 'document') return false
+					return this.allowsIn(permission, id)
+				})
+			case 'create-library-items':
+			case 'update-library-items':
+			case 'delete-library-items':
+				return check.data.items.every(({ libraryId }) => this.allowsIn(permission, libraryId))
+			// Only a library at the top level is shown in the document by itself: the libraries inside
+			// it come and go with it.
+			case 'update-document-libraries':
+				return (
+					!!this.placements &&
+					check.data.libraries.every(
+						({ id }) => this.store.get(id)?.parentId === undefined && this.allowsIn(permission, id)
+					)
+				)
 		}
-		if (action === 'moveLibraryUp' || action === 'moveLibraryDown') {
-			if (typeof target !== 'string') return false
-			const movable = this.movableIds.get()
-			const index = movable.indexOf(target)
-			if (index === -1) return false
-			if (action === 'moveLibraryUp' ? index === 0 : index === movable.length - 1) return false
-		}
-		if (typeof target === 'object' && this.getLibraryOwners().length > 0) {
-			if (!this.hasOwner(target.ownerId)) return false
-		}
-		if (typeof target === 'string') return this.allows(action, this.rootIds.get().get(target))
-		return this.allows(action, target)
 	}
 
 	getLibraryOwners() {
@@ -332,8 +358,11 @@ export class InMemoryLibrarySource implements LibrarySource {
 			? parent.ownerId
 			: (options.ownerId ?? this.getDefaultOwnerId() ?? this.getLibraryOwners()[0]?.id)
 		if (ownerId !== undefined && !this.hasOwner(ownerId)) throw new LibraryNotFoundError(ownerId)
-		if (parent) this.assertCan('createLibrary', parent.id)
-		else this.assertCan('createLibrary', ownerId === undefined ? undefined : { ownerId })
+		this.assertCan(
+			'create-libraries',
+			{ libraries: [parent ? { parentId: parent.id } : ownerId === undefined ? {} : { ownerId }] },
+			parent?.id
+		)
 		const library = LibraryRecordType.create({
 			name,
 			...(ownerId === undefined ? {} : { ownerId }),
@@ -347,13 +376,13 @@ export class InMemoryLibrarySource implements LibrarySource {
 
 	async renameLibrary(libraryId: TLLibraryId, name: string) {
 		const library = this.getLibrary(libraryId)
-		this.assertCan('renameLibrary', libraryId)
+		this.assertCan('update-libraries', { libraries: [library] }, libraryId)
 		this.store.put([{ ...library, name }])
 	}
 
 	async deleteLibrary(libraryId: TLLibraryId) {
-		this.getLibrary(libraryId)
-		this.assertCan('deleteLibrary', libraryId)
+		const library = this.getLibrary(libraryId)
+		this.assertCan('delete-libraries', { libraries: [library] }, libraryId)
 		const libraryIds = [
 			libraryId,
 			...getLibraryDescendants(this.libraries.get(), libraryId).map((library) => library.id),
@@ -377,7 +406,7 @@ export class InMemoryLibrarySource implements LibrarySource {
 	/** Every item is checked before any is added, so if one is refused, none are. */
 	async addItems(libraryId: TLLibraryId, newItems: TLNewLibraryItem[]) {
 		this.getLibrary(libraryId)
-		this.assertCan('addItem', libraryId)
+		this.assertCan('create-library-items', { items: [{ libraryId }] }, libraryId)
 		const now = Date.now()
 		const indices = getIndicesAbove(this.getHighestItemIndex(libraryId), newItems.length)
 		const checked = newItems.map((newItem, index) => ({
@@ -412,13 +441,13 @@ export class InMemoryLibrarySource implements LibrarySource {
 
 	async updateItem(itemId: TLLibraryItemId, partial: TLLibraryItemPartial) {
 		const item = this.getItem(itemId)
-		this.assertCan('updateItem', item.libraryId)
+		this.assertCan('update-library-items', { items: [item] }, item.libraryId)
 		this.store.put([structuredClone(applyLibraryItemPartial(item, partial))])
 	}
 
 	async deleteItem(itemId: TLLibraryItemId) {
 		const item = this.getItem(itemId)
-		this.assertCan('deleteItem', item.libraryId)
+		this.assertCan('delete-library-items', { items: [item] }, item.libraryId)
 		this.forgetItem(itemId)
 		this.store.remove([itemId])
 	}
@@ -426,8 +455,8 @@ export class InMemoryLibrarySource implements LibrarySource {
 	async moveItem(itemId: TLLibraryItemId, toLibraryId: TLLibraryId) {
 		const item = this.getItem(itemId)
 		this.getLibrary(toLibraryId)
-		this.assertCan('deleteItem', item.libraryId)
-		this.assertCan('addItem', toLibraryId)
+		this.assertCan('delete-library-items', { items: [item] }, item.libraryId)
+		this.assertCan('create-library-items', { items: [{ libraryId: toLibraryId }] }, toLibraryId)
 		if (item.libraryId === toLibraryId) return itemId
 		const [index] = getIndicesAbove(this.getHighestItemIndex(toLibraryId), 1)
 		this.store.put([{ ...item, libraryId: toLibraryId, index }])
@@ -436,7 +465,7 @@ export class InMemoryLibrarySource implements LibrarySource {
 
 	async reorderItem(itemId: TLLibraryItemId, index: IndexKey) {
 		const item = this.getItem(itemId)
-		this.assertCan('updateItem', item.libraryId)
+		this.assertCan('update-library-items', { items: [item] }, item.libraryId)
 		this.store.put([{ ...item, index }])
 	}
 
@@ -466,9 +495,18 @@ export class InMemoryLibrarySource implements LibrarySource {
 		return item
 	}
 
-	private assertCan(action: TLLibraryAction, target?: TLLibraryTarget) {
-		if (this.can(action, target)) return
-		throw new LibraryPermissionError(action, typeof target === 'string' ? target : undefined)
+	private assertCan<P extends TLLibraryPermission>(
+		permission: P,
+		data: TLLibraryPermissions[P],
+		libraryId?: TLLibraryId
+	) {
+		if (!this.can(permission, data)) throw new LibraryPermissionError(permission, libraryId)
+	}
+
+	// Asked about the library at the top of the tree, whose permissions a library inside it has.
+	private allowsIn(permission: TLLibraryPermission, libraryId: TLLibraryId) {
+		if (!this.store.has(libraryId)) return false
+		return this.allows(permission, this.rootIds.get().get(libraryId) ?? libraryId)
 	}
 
 	// Object URLs keep their blob alive until revoked, so a deleted item would otherwise leak it.

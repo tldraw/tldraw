@@ -196,7 +196,9 @@ export async function loadStarterPack(id: string): Promise<LibraryPack> {
  */
 export function getStarterPackOwnerId(source: LibrarySource): string | undefined {
 	const offered = source.getNewLibraryOwnerIds ? source.getNewLibraryOwnerIds() : []
-	const ownerId = offered.find((id) => source.can('createLibrary', { ownerId: id }))
+	const ownerId = offered.find((id) =>
+		source.can('create-libraries', { libraries: [{ ownerId: id }] })
+	)
 	if (ownerId !== undefined) return ownerId
 	return source.getDefaultOwnerId ? source.getDefaultOwnerId() : undefined
 }
@@ -235,7 +237,10 @@ export function getStarterPackBrowseGroup(
 	const shown = source.getLibraries()
 	const available = source.getAvailableLibraries ? source.getAvailableLibraries() : []
 	const ownerId = getStarterPackOwnerId(source)
-	const canCopy = source.can('createLibrary', ownerId === undefined ? undefined : { ownerId })
+	const canCopy = source.can(
+		'create-libraries',
+		ownerId === undefined ? undefined : { libraries: [{ ownerId }] }
+	)
 	return {
 		id: 'starter-packs',
 		label,
@@ -250,7 +255,10 @@ export function getStarterPackBrowseGroup(
 				previews: pack.previews.map((item) => item.thumbnail),
 				added: shownCopy !== undefined,
 				libraryId: shownCopy?.id,
-				canAdd: copy ? source.can('addLibraryToDocument', copy.id) : canCopy,
+				canAdd: copy
+					? !!source.addLibraryToDocument &&
+						source.can('update-document-libraries', { libraries: [copy] })
+					: canCopy,
 				add: async () => {
 					try {
 						const id = await addStarterPack(
@@ -271,7 +279,10 @@ export function getStarterPackBrowseGroup(
 					}
 				},
 				remove:
-					shownCopy && remove && source.can('removeLibraryFromDocument', shownCopy.id)
+					shownCopy &&
+					remove &&
+					source.getLibraryPlacement?.(shownCopy.id) === 'added' &&
+					source.can('update-document-libraries', { libraries: [shownCopy] })
 						? () => remove.call(source, shownCopy.id)
 						: undefined,
 				getItems: async () =>

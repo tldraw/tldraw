@@ -61,7 +61,7 @@ function makeContent(): TLLibraryItemContent {
 async function makeSource() {
 	const source = new InMemoryLibrarySource({
 		id: 'test',
-		can: (action, target) => !(target === pack.id && action !== 'deleteItem'),
+		can: (permission, target) => !(target === pack.id && permission !== 'delete-library-items'),
 		initial: { libraries: [shapes, icons, pack], items: [], contents: {} },
 	})
 	const box = await source.addItem(shapes.id, { name: 'Box', content: makeContent() })
@@ -935,7 +935,7 @@ describe('useItemMoveDrop', () => {
 	it("copies it from a library it can't leave", async () => {
 		const source = new InMemoryLibrarySource({
 			id: 'test',
-			can: (action, target) => !(target === shapes.id && action === 'deleteItem'),
+			can: (permission, target) => !(target === shapes.id && permission === 'delete-library-items'),
 			initial: { libraries: [shapes, icons, pack], items: [], contents: {} },
 		})
 		const box = await source.addItem(shapes.id, { name: 'Box', content: makeContent() })

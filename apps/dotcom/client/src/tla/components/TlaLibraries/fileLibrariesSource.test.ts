@@ -9,6 +9,8 @@ const rowId = (library: TLLibrary) => library.id.slice('library:'.length)
 
 const names = (libraries: TLLibrary[]) => libraries.map((library) => library.name)
 
+const asked = (...libraries: TLLibrary[]) => ({ libraries })
+
 function addStoredItem(backend: ReturnType<typeof createFakeLibrariesBackend>, library: TLLibrary) {
 	backend.rows.update((all) =>
 		all.map((row) =>
@@ -76,15 +78,19 @@ describe('TldrawAppFileLibrariesSource', () => {
 		for (const library of [kit, icons, notes]) await source.addLibraryToDocument(library.id)
 		const added = () => names(source.getLibraries()).filter((name) => name !== 'My stash')
 		expect(added()).toEqual(['Kit', 'Icons', 'Notes'])
-		expect(source.can('moveLibraryUp', kit.id)).toBe(false)
-		expect(source.can('moveLibraryDown', notes.id)).toBe(false)
-		await expect(source.moveLibraryInDocument(kit.id, 'up')).rejects.toThrow(LibraryPermissionError)
+		expect(source.can('update-document-libraries', asked(kit, notes))).toBe(true)
+		expect(source.canMoveLibraryInDocument(kit.id, 'up')).toBe(false)
+		expect(source.canMoveLibraryInDocument(kit.id, 'down')).toBe(true)
+		expect(source.canMoveLibraryInDocument(notes.id, 'down')).toBe(false)
+		// Nowhere to go is nothing to do.
+		await source.moveLibraryInDocument(kit.id, 'up')
+		expect(added()).toEqual(['Kit', 'Icons', 'Notes'])
 
 		await source.moveLibraryInDocument(notes.id, 'up')
 		expect(added()).toEqual(['Kit', 'Notes', 'Icons'])
 		await source.moveLibraryInDocument(kit.id, 'down')
 		expect(added()).toEqual(['Notes', 'Kit', 'Icons'])
-		expect(source.can('moveLibraryUp', notes.id)).toBe(false)
+		expect(source.canMoveLibraryInDocument(notes.id, 'up')).toBe(false)
 
 		// One added since goes after the ordered ones.
 		const late = await libraries.createLibrary('Late', { ownerId: 'acme' })
@@ -94,7 +100,10 @@ describe('TldrawAppFileLibrariesSource', () => {
 		expect(added()).toEqual(['Notes', 'Kit', 'Late', 'Icons'])
 
 		backend.readOnlyFiles.add('file-a')
-		expect(source.can('moveLibraryUp', kit.id)).toBe(false)
+		expect(source.can('update-document-libraries', asked(kit))).toBe(false)
+		await expect(source.moveLibraryInDocument(kit.id, 'down')).rejects.toThrow(
+			LibraryPermissionError
+		)
 	})
 
 	it("never moves the user's default, even once it's added to the file", async () => {
@@ -112,14 +121,14 @@ describe('TldrawAppFileLibrariesSource', () => {
 				sortIndex: getIndices(3)[i],
 			}))
 		)
-		expect(source.can('moveLibraryUp', mine.id)).toBe(false)
-		expect(source.can('moveLibraryDown', mine.id)).toBe(false)
+		expect(source.canMoveLibraryInDocument(mine.id, 'up')).toBe(false)
+		expect(source.canMoveLibraryInDocument(mine.id, 'down')).toBe(false)
 		await source.moveLibraryInDocument(icons.id, 'up')
 		expect(names(source.getLibraries()).filter((name) => name !== 'My stash')).toEqual([
 			'Icons',
 			'Kit',
 		])
-		expect(source.can('moveLibraryUp', icons.id)).toBe(false)
+		expect(source.canMoveLibraryInDocument(icons.id, 'up')).toBe(false)
 	})
 
 	it('offers removing a library as deleting it only while it has no items', async () => {
@@ -140,23 +149,22 @@ describe('TldrawAppFileLibrariesSource', () => {
 		expect(source.getNewLibraryOwnerIds()).toEqual(['acme'])
 		expect(source.getDefaultOwnerId()).toBe('acme')
 		expect(names(source.getAvailableLibraries())).toEqual(['Kit'])
-		expect(source.can('addLibraryToDocument', mine.id)).toBe(false)
-		expect(source.can('addLibraryToDocument', beta.id)).toBe(false)
+		await expect(source.addLibraryToDocument(mine.id)).rejects.toThrow(LibraryPermissionError)
 		await expect(source.addLibraryToDocument(beta.id)).rejects.toThrow(LibraryPermissionError)
 
 		backend.fileWorkspaces.set(new Map([['file-a', 'user_me']]))
 		expect(source.getNewLibraryOwnerIds()).toEqual(['user_me'])
 		expect(names(source.getAvailableLibraries())).toEqual(['Mine'])
-		expect(source.can('addLibraryToDocument', kit.id)).toBe(false)
-		expect(source.can('addLibraryToDocument', mine.id)).toBe(true)
+		expect(source.can('update-document-libraries', asked(mine))).toBe(true)
+		await expect(source.addLibraryToDocument(kit.id)).rejects.toThrow(LibraryPermissionError)
 	})
 
 	it('adds libraries to the file and removes them again', async () => {
 		const { backend, libraries, source } = setUp()
 		const kit = await libraries.createLibrary('Kit', { ownerId: 'acme' })
 		addStoredItem(backend, kit)
-		expect(source.can('addLibraryToDocument', kit.id)).toBe(true)
-		expect(source.can('removeLibraryFromDocument', kit.id)).toBe(false)
+		expect(source.can('update-document-libraries', asked(kit))).toBe(true)
+		expect(source.getLibraryPlacement(kit.id)).toBeUndefined()
 		await source.addLibraryToDocument(kit.id)
 		expect(names(source.getLibraries())).toEqual(['Kit'])
 		expect(source.getLibraryPlacement(kit.id)).toBe('added')
@@ -249,7 +257,7 @@ describe('TldrawAppFileLibrariesSource', () => {
 		libraries.ensureDefaultLibrary()
 		const [mine] = source.getLibraries()
 		expect(source.deletesOnRemove(mine.id)).toBe(false)
-		expect(source.can('removeLibraryFromDocument', mine.id)).toBe(false)
+		expect(source.getLibraryPlacement(mine.id)).toBe('default')
 		await expect(source.removeLibraryFromDocument(mine.id)).rejects.toThrow(LibraryPermissionError)
 	})
 
@@ -281,10 +289,10 @@ describe('TldrawAppFileLibrariesSource', () => {
 		const other = await libraries.createLibrary('Other', { ownerId: 'acme' })
 		await source.addLibraryToDocument(kit.id)
 		backend.readOnlyFiles.add('file-a')
-		expect(source.can('addItem', kit.id)).toBe(true)
-		expect(source.can('removeLibraryFromDocument', kit.id)).toBe(false)
-		expect(source.can('addLibraryToDocument', other.id)).toBe(false)
-		expect(source.can('createLibrary')).toBe(false)
+		expect(source.can('create-library-items', { items: [{ libraryId: kit.id }] })).toBe(true)
+		expect(source.can('update-document-libraries', asked(kit, other))).toBe(false)
+		expect(source.can('create-libraries')).toBe(false)
+		await expect(source.removeLibraryFromDocument(kit.id)).rejects.toThrow(LibraryPermissionError)
 		await expect(source.addLibraryToDocument(other.id)).rejects.toThrow(LibraryPermissionError)
 		await expect(source.createLibrary('New')).rejects.toThrow(LibraryPermissionError)
 	})
@@ -330,9 +338,10 @@ describe('TldrawAppFileLibrariesSource', () => {
 		expect(source.getItems(theirs)).toMatchObject([
 			{ name: 'Star', thumbnail: 'https://content.test/star.png' },
 		])
-		for (const action of ['addItem', 'renameLibrary', 'deleteLibrary'] as const) {
-			expect(source.can(action, theirs)).toBe(false)
-		}
-		expect(source.can('removeLibraryFromDocument', theirs)).toBe(true)
+		const [library] = source.getLibraries()
+		expect(source.can('create-library-items', { items: [{ libraryId: theirs }] })).toBe(false)
+		expect(source.can('update-libraries', asked(library))).toBe(false)
+		expect(source.can('delete-libraries', asked(library))).toBe(false)
+		expect(source.can('update-document-libraries', asked(library))).toBe(true)
 	})
 })

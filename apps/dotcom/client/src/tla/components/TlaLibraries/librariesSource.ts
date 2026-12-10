@@ -25,14 +25,15 @@ import {
 	type LibrarySource,
 	type TLCopyLibraryOptions,
 	type TLLibrary,
-	type TLLibraryAction,
+	type TLLibraryCheck,
 	type TLLibraryId,
 	type TLLibraryItem,
 	type TLLibraryItemContent,
 	type TLLibraryItemDetails,
 	type TLLibraryItemId,
 	type TLLibraryOwner,
-	type TLLibraryTarget,
+	type TLLibraryPermission,
+	type TLLibraryPermissions,
 	type TLLibraryThumbnail,
 	type TLLibraryItemPartial,
 	type TLLibraryThumbnailContext,
@@ -422,13 +423,31 @@ export class TldrawAppLibrariesSource implements LibrarySource {
 		})
 	}
 
-	can(action: TLLibraryAction, target?: TLLibraryTarget) {
-		const changesDefault = action === 'deleteLibrary' || action === 'renameLibrary'
-		if (changesDefault && typeof target === 'string' && this.isDefaultLibrary(target)) return false
-		if (action === 'createLibrary' && typeof target === 'string') return false
-		// Otherwise every member of a workspace can manage its libraries, so the action doesn't matter.
-		const ownerId = this.getTargetOwnerId(target)
-		return ownerId !== undefined && this.canManageIn(ownerId)
+	/**
+	 * Every member of a workspace who may manage its libraries may make any change to them, except
+	 * renaming or deleting the default library. Libraries here don't nest.
+	 */
+	can<P extends TLLibraryPermission>(permission: P, data?: TLLibraryPermissions[P]) {
+		const check = { permission, data } as TLLibraryCheck
+		if (!check.data) return this.canManageIn(this.getDefaultOwnerId())
+		switch (check.permission) {
+			case 'create-libraries':
+				return check.data.libraries.every(
+					({ ownerId, parentId }) =>
+						parentId === undefined && this.canManageIn(ownerId ?? this.getDefaultOwnerId())
+				)
+			case 'update-libraries':
+			case 'delete-libraries':
+				return check.data.libraries.every(
+					({ id }) => !this.isDefaultLibrary(id) && this.canManageLibrary(id)
+				)
+			case 'update-document-libraries':
+				return check.data.libraries.every(({ id }) => this.canManageLibrary(id))
+			case 'create-library-items':
+			case 'update-library-items':
+			case 'delete-library-items':
+				return check.data.items.every(({ libraryId }) => this.canManageLibrary(libraryId))
+		}
 	}
 
 	getLibraryOwners() {
@@ -476,7 +495,7 @@ export class TldrawAppLibrariesSource implements LibrarySource {
 
 	async createLibrary(name: string, options: TLNewLibraryOptions = {}) {
 		const ownerId = options.ownerId ?? this.getDefaultOwnerId()
-		if (!this.canManageIn(ownerId)) throw new LibraryPermissionError('createLibrary')
+		if (!this.canManageIn(ownerId)) throw new LibraryPermissionError('create-libraries')
 		const id = uniqueId()
 		const meta = options.meta ?? {}
 		if (meta.packId !== undefined) this.unfilledPackCopies.add(id)
@@ -484,7 +503,7 @@ export class TldrawAppLibrariesSource implements LibrarySource {
 			this.app.z.mutate.library.create({ id, name, owningGroupId: ownerId, meta }),
 			'create-library',
 			'new',
-			{ action: 'createLibrary' }
+			{ permission: 'create-libraries' }
 		)
 		this.unconfirmedLibraries.set(
 			id,
@@ -503,7 +522,7 @@ export class TldrawAppLibrariesSource implements LibrarySource {
 
 	async renameLibrary(libraryId: TLLibraryId, name: string) {
 		if (this.isDefaultLibrary(libraryId)) {
-			throw new LibraryPermissionError('renameLibrary', libraryId)
+			throw new LibraryPermissionError('update-libraries', libraryId)
 		}
 		const id = await this.getLibraryRowId(libraryId)
 		await this.apply(this.app.z.mutate.library.rename({ id, name }), 'rename-library')
@@ -511,7 +530,7 @@ export class TldrawAppLibrariesSource implements LibrarySource {
 
 	async deleteLibrary(libraryId: TLLibraryId) {
 		if (this.isDefaultLibrary(libraryId)) {
-			throw new LibraryPermissionError('deleteLibrary', libraryId)
+			throw new LibraryPermissionError('delete-libraries', libraryId)
 		}
 		const id = await this.getLibraryRowId(libraryId)
 		const itemIds = this.getItems(libraryId).map((item) => rowId(item.id))
@@ -542,7 +561,7 @@ export class TldrawAppLibrariesSource implements LibrarySource {
 	): Promise<TLLibrary> {
 		const source = this.getLibraries().find((c) => c.id === libraryId)
 		if (!source) throw new LibraryNotFoundError(libraryId)
-		if (!this.canManageIn(ownerId)) throw new LibraryPermissionError('createLibrary')
+		if (!this.canManageIn(ownerId)) throw new LibraryPermissionError('create-libraries')
 		// Listed at once when the source's items are loaded, as they are once it's been added to.
 		this.loadItems(libraryId)
 		if (!this.areItemsLoaded(libraryId)) await this.whenItemsLoaded(libraryId)
@@ -589,7 +608,7 @@ export class TldrawAppLibrariesSource implements LibrarySource {
 				body: JSON.stringify({ owningGroupId: ownerId, id, name, itemIds }),
 			})
 			if (!response.ok) {
-				await this.throwIfResponseAtLimit(response, 'createLibrary')
+				await this.throwIfResponseAtLimit(response, 'create-libraries')
 				throw new Error(`Couldn't copy the library: ${response.status}`)
 			}
 		} catch (error) {
@@ -615,8 +634,8 @@ export class TldrawAppLibrariesSource implements LibrarySource {
 	}
 
 	async addItems(libraryId: TLLibraryId, newItems: TLNewLibraryItem[]) {
-		if (!this.can('addItem', libraryId)) {
-			throw new LibraryPermissionError('addItem', libraryId)
+		if (!this.can('create-library-items', { items: [{ libraryId }] })) {
+			throw new LibraryPermissionError('create-library-items', libraryId)
 		}
 		this.loadItems(libraryId)
 		const now = Date.now()
@@ -674,7 +693,7 @@ export class TldrawAppLibrariesSource implements LibrarySource {
 			this.app.z.mutate.library_item.move({ id, libraryId }),
 			'move-library-item',
 			undefined,
-			{ action: 'addItem', libraryId: toLibraryId }
+			{ permission: 'create-library-items', libraryId: toLibraryId }
 		)
 		return itemId
 	}
@@ -879,7 +898,7 @@ export class TldrawAppLibrariesSource implements LibrarySource {
 			body: form,
 		})
 		if (!response.ok) {
-			await this.throwIfResponseAtLimit(response, 'addItem', libraryId)
+			await this.throwIfResponseAtLimit(response, 'create-library-items', libraryId)
 			throw new Error(`Couldn't add the items: ${response.status}`)
 		}
 		const { items } = (await response.json()) as { items: StoredItem[] }
@@ -1014,10 +1033,8 @@ export class TldrawAppLibrariesSource implements LibrarySource {
 		if (confirmed === false) throw new LibraryNotFoundError(libraryId)
 	}
 
-	private getTargetOwnerId(target?: TLLibraryTarget) {
-		if (target === undefined) return this.getDefaultOwnerId()
-		if (typeof target === 'object') return target.ownerId
-		return this.getLibraries().find((c) => c.id === target)?.ownerId
+	private canManageLibrary(libraryId: TLLibraryId) {
+		return this.canManageIn(this.getLibraries().find((c) => c.id === libraryId)?.ownerId)
 	}
 
 	private isDefaultLibrary(libraryId: TLLibraryId) {
@@ -1025,7 +1042,8 @@ export class TldrawAppLibrariesSource implements LibrarySource {
 		return this.app.getLibraryRows().some((row) => row.id === id && row.isDefault)
 	}
 
-	private canManageIn(workspaceId: string) {
+	private canManageIn(workspaceId: string | undefined) {
+		if (workspaceId === undefined) return false
 		return can(this.app.getWorkspaceMembership(workspaceId)?.role, 'manageLibraries')
 	}
 
@@ -1040,12 +1058,12 @@ export class TldrawAppLibrariesSource implements LibrarySource {
 		mutation: MutatorResult,
 		action: TLAppLibraryAction | undefined,
 		method?: 'new',
-		limit?: { action: TLLibraryAction; libraryId?: TLLibraryId }
+		limit?: { permission: TLLibraryPermission; libraryId?: TLLibraryId }
 	): Promise<{ confirmed: Promise<boolean> }> {
 		const applied = await mutation.client
 		if (applied.type === 'error') {
 			if (limit && applied.error.type === 'app') {
-				this.throwIfAtLimit(applied.error.message, limit.action, limit.libraryId)
+				this.throwIfAtLimit(applied.error.message, limit.permission, limit.libraryId)
 			}
 			throw new Error('The change was rejected', { cause: applied.error })
 		}
@@ -1067,20 +1085,20 @@ export class TldrawAppLibrariesSource implements LibrarySource {
 
 	// A refusal for a limit gets the app's toast explaining it, and counts as the user not being
 	// allowed to rather than as a failure.
-	private throwIfAtLimit(code: unknown, action: TLLibraryAction, libraryId?: TLLibraryId) {
+	private throwIfAtLimit(code: unknown, permission: TLLibraryPermission, libraryId?: TLLibraryId) {
 		if (typeof code !== 'string' || !limitCodes.has(code)) return
 		this.app.showMutationRejectionToast({ type: 'app', message: code, details: undefined })
-		throw new LibraryPermissionError(action, libraryId)
+		throw new LibraryPermissionError(permission, libraryId)
 	}
 
 	private async throwIfResponseAtLimit(
 		response: Response,
-		action: TLLibraryAction,
+		permission: TLLibraryPermission,
 		libraryId?: TLLibraryId
 	) {
 		if (response.status !== 409) return
 		const body = (await response.json().catch(() => null)) as { error?: unknown } | null
-		this.throwIfAtLimit(body?.error, action, libraryId)
+		this.throwIfAtLimit(body?.error, permission, libraryId)
 	}
 
 	private async request(path: string, init: RequestInit = {}) {

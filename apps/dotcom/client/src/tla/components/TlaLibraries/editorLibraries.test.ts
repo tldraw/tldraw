@@ -91,7 +91,7 @@ describe('getEditorLibraries', () => {
 		])
 		const [own] = source.getLibraries()
 		expect(own).toMatchObject({ name: 'This file', ownerId: 'file-a' })
-		expect(source.can('addItem', own.id)).toBe(true)
+		expect(source.can('create-library-items', { items: [{ libraryId: own.id }] })).toBe(true)
 		expect(ofType(editor, 'library')).toEqual([])
 		const { id } = addImage(editor)
 		await added(
@@ -119,20 +119,20 @@ describe('getEditorLibraries', () => {
 
 	it('creates no other libraries on the board, and lists ones it already houses', async () => {
 		const { editor, source } = setUp()
-		expect(source.can('createLibrary', { ownerId: 'file-a' })).toBe(false)
+		expect(source.can('create-libraries', { libraries: [{ ownerId: 'file-a' }] })).toBe(false)
 		await expect(source.createLibrary('Board kit', { ownerId: 'file-a' })).rejects.toThrow()
 		const kit = await new BoardLibrarySource(editor).createLibrary('Board kit')
 		expect(source.getLibraries().map(({ name, ownerId }) => ({ name, ownerId }))).toEqual([
 			{ name: 'This file', ownerId: 'file-a' },
 			{ name: 'Board kit', ownerId: 'file-a' },
 		])
-		expect(source.can('deleteLibrary', kit.id)).toBe(true)
+		expect(source.can('delete-libraries', { libraries: [kit] })).toBe(true)
 	})
 
 	it("creates new libraries in the file's workspace by default, and adds them to the file", async () => {
 		const { editor, backend, source } = setUp()
 		expect(source.getDefaultOwnerId?.()).toBe('acme')
-		expect(source.can('createLibrary')).toBe(true)
+		expect(source.can('create-libraries')).toBe(true)
 		const library = await source.createLibrary('Team kit')
 		expect(library.ownerId).toBe('acme')
 		expect(ofType(editor, 'library')).toEqual([])
@@ -167,7 +167,7 @@ describe('getEditorLibraries', () => {
 		)
 		editor.updateInstanceState({ isReadonly: true })
 		expect(source.getLibraries().map((library) => library.id)).toEqual([own.id])
-		expect(source.can('addItem', own.id)).toBe(false)
+		expect(source.can('create-library-items', { items: [{ libraryId: own.id }] })).toBe(false)
 	})
 
 	it("stops the file's libraries query when the editor is disposed", () => {
@@ -196,10 +196,13 @@ describe('getEditorLibraries', () => {
 		backend.fileWorkspaces.set(new Map([['file-a', 'elsewhere']]))
 		const offered = source.getNewLibraryOwnerIds?.() ?? []
 		expect(offered).toEqual(['elsewhere'])
-		expect(offered.filter((ownerId) => source.can('createLibrary', { ownerId }))).toEqual([])
-		expect(source.can('createLibrary')).toBe(false)
-		expect(source.can('createLibrary', { ownerId: source.getDefaultOwnerId!()! })).toBe(false)
-		expect(source.can('createLibrary', { ownerId: 'home' })).toBe(false)
+		const forOwner = (ownerId: string) => ({ libraries: [{ ownerId }] })
+		expect(offered.filter((ownerId) => source.can('create-libraries', forOwner(ownerId)))).toEqual(
+			[]
+		)
+		expect(source.can('create-libraries')).toBe(false)
+		expect(source.can('create-libraries', forOwner(source.getDefaultOwnerId!()!))).toBe(false)
+		expect(source.can('create-libraries', forOwner('home'))).toBe(false)
 		await expect(source.createLibrary('Kit')).rejects.toThrow()
 		await expect(source.createLibrary('Kit', { ownerId: 'home' })).rejects.toThrow()
 		const [library] = source.getLibraries()
@@ -217,7 +220,9 @@ describe('getEditorLibraries', () => {
 		expect(
 			source
 				.getLibraries()
-				.filter((library) => source.can('addItem', library.id))
+				.filter((library) =>
+					source.can('create-library-items', { items: [{ libraryId: library.id }] })
+				)
 				.map(({ name }) => name)
 		).toEqual(['My stash', 'This file'])
 	})

@@ -4,12 +4,12 @@ import {
 	whenItemsStored,
 	type LibrarySource,
 	type TLLibrary,
-	type TLLibraryAction,
 	type TLLibraryId,
 	type TLLibraryItem,
 	type TLLibraryItemId,
 	type TLLibraryItemPartial,
-	type TLLibraryTarget,
+	type TLLibraryPermission,
+	type TLLibraryPermissions,
 	type TLNewLibraryItem,
 	type TLNewLibraryOptions,
 } from '@tldraw/libraries'
@@ -49,6 +49,7 @@ export class TrackedLibrarySource implements LibrarySource {
 	readonly removeLibraryFromDocument?: LibrarySource['removeLibraryFromDocument']
 	readonly removeDeletesLibrary?: LibrarySource['removeDeletesLibrary']
 	readonly moveLibraryInDocument?: LibrarySource['moveLibraryInDocument']
+	readonly canMoveLibraryInDocument?: LibrarySource['canMoveLibraryInDocument']
 	private readonly fileId: string | undefined
 	private readonly eventSource: TLAppUiEventSource
 
@@ -166,6 +167,9 @@ export class TrackedLibrarySource implements LibrarySource {
 				this.track('reorder-file-libraries')
 			}
 		}
+		if (source.canMoveLibraryInDocument) {
+			this.canMoveLibraryInDocument = source.canMoveLibraryInDocument.bind(source)
+		}
 	}
 
 	getLibraries() {
@@ -187,8 +191,8 @@ export class TrackedLibrarySource implements LibrarySource {
 		}
 	}
 
-	can(action: TLLibraryAction, target?: TLLibraryTarget) {
-		return this.untracked.can(action, target)
+	can<P extends TLLibraryPermission>(permission: P, data?: TLLibraryPermissions[P]) {
+		return this.untracked.can(permission, data)
 	}
 
 	async createLibrary(name: string, options?: TLNewLibraryOptions) {

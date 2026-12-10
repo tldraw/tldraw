@@ -106,8 +106,8 @@ export function WorkspaceLibrariesList({
 						thumbnailUrls: getLibraryPreviewItems(userLibraries, library.id, PREVIEW_COUNT).map(
 							(item) => getThumbnailUrl(userLibraries, item, colorMode)
 						),
-						canRename: source.can('renameLibrary', library.id),
-						canDelete: source.can('deleteLibrary', library.id),
+						canRename: source.can('update-libraries', { libraries: [library] }),
+						canDelete: source.can('delete-libraries', { libraries: [library] }),
 					}
 				})
 		},

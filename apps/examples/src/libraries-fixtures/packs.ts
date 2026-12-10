@@ -66,7 +66,7 @@ export function packSource(id: string, packs: LibraryPack[], options: PackSource
 // that copy from the document, and keeps it.
 export function getPackBrowseGroups(source: LibrarySource, ownerId: string): LibraryBrowseGroup[] {
 	const libraries = source.getLibraries()
-	const canAdd = source.can('createLibrary', { ownerId })
+	const canAdd = source.can('create-libraries', { libraries: [{ ownerId }] })
 	return [
 		{
 			id: 'public',
@@ -84,7 +84,10 @@ export function getPackBrowseGroups(source: LibrarySource, ownerId: string): Lib
 					canAdd,
 					add: () => addPackToDocument(source, pack.id, async () => pack, { ownerId }),
 					remove:
-						shown && remove && source.can('removeLibraryFromDocument', shown.id)
+						shown &&
+						remove &&
+						source.getLibraryPlacement?.(shown.id) === 'added' &&
+						source.can('update-document-libraries', { libraries: [shown] })
 							? () => remove.call(source, shown.id)
 							: undefined,
 					getItems: async () => pack.items,

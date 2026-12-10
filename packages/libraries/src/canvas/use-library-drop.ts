@@ -78,7 +78,7 @@ export function useLibraryDrop(
 					return {
 						libraryId,
 						rect: element.getBoundingClientRect(),
-						accepts: source.can('addItem', libraryId),
+						accepts: source.can('create-library-items', { items: [{ libraryId }] }),
 					}
 				}
 			)

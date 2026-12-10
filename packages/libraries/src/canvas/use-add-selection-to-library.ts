@@ -32,7 +32,11 @@ export function useAddSelectionToLibrary(
 		() =>
 			getLibraryMenuTargets(
 				source,
-				source.getLibraries().filter((library) => source.can('addItem', library.id))
+				source
+					.getLibraries()
+					.filter((library) =>
+						source.can('create-library-items', { items: [{ libraryId: library.id }] })
+					)
 			),
 		[source]
 	)

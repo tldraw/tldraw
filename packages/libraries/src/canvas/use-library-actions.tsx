@@ -103,19 +103,27 @@ export function useLibraryActions(source: LibrarySource, library: TLLibrary): Li
 			const placement = source.getLibraryPlacement
 				? source.getLibraryPlacement(libraryId)
 				: undefined
+			const libraries = [library]
+			const updatesDocument = source.can('update-document-libraries', { libraries })
+			const canMove = (direction: 'up' | 'down') =>
+				!!source.moveLibraryInDocument &&
+				updatesDocument &&
+				(source.canMoveLibraryInDocument
+					? source.canMoveLibraryInDocument(libraryId, direction)
+					: true)
 			return {
-				rename: source.can('renameLibrary', libraryId),
+				rename: source.can('update-libraries', { libraries }),
 				delete:
-					source.can('deleteLibrary', libraryId) &&
+					source.can('delete-libraries', { libraries }) &&
 					(isNested || (placement !== 'added' && placement !== 'default')),
 				removeFromDocument:
-					!!source.removeLibraryFromDocument && source.can('removeLibraryFromDocument', libraryId),
+					!!source.removeLibraryFromDocument && placement === 'added' && updatesDocument,
 				removeDeletes: !!source.removeDeletesLibrary && source.removeDeletesLibrary(libraryId),
-				moveUp: !!source.moveLibraryInDocument && source.can('moveLibraryUp', libraryId),
-				moveDown: !!source.moveLibraryInDocument && source.can('moveLibraryDown', libraryId),
+				moveUp: canMove('up'),
+				moveDown: canMove('down'),
 			}
 		},
-		[source, libraryId, isNested]
+		[source, library, libraryId, isNested]
 	)
 	const copyOwners = useValue('library copy owners', () => getCopyOwners(source, library.ownerId), [
 		source,

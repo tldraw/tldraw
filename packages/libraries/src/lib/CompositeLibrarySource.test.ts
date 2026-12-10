@@ -58,6 +58,12 @@ const acme = { id: 'acme', name: 'Acme workspace' }
 
 const wireframing = LibraryRecordType.createId('wireframing')
 
+// Sources answer for a library by its id, so the rest of the record doesn't matter here.
+const libraries = (...ids: TLLibraryId[]) => ({
+	libraries: ids.map((id) => LibraryRecordType.create({ id, name: 'Library' })),
+})
+const forOwner = (ownerId: string) => ({ libraries: [{ ownerId }] })
+
 // A read-only part, as a host's shared kits might be.
 const shared = () => {
 	const button = LibraryItemRecordType.create({
@@ -219,16 +225,54 @@ describe('CompositeLibrarySource', () => {
 
 	it('delegates permissions to the part', () => {
 		const { source } = setUp()
-		expect(source.can('createLibrary')).toBe(true)
-		expect(source.can('renameLibrary', wireframing)).toBe(false)
-		expect(source.can('addItem', wireframing)).toBe(false)
+		expect(source.can('create-libraries')).toBe(true)
+		expect(source.can('update-libraries', libraries(wireframing))).toBe(false)
+		expect(source.can('create-library-items', { items: [{ libraryId: wireframing }] })).toBe(false)
 	})
 
 	it('answers for an owner from its part', () => {
 		const { source } = setUp()
-		expect(source.can('createLibrary', { ownerId: 'acme' })).toBe(true)
-		expect(source.can('createLibrary', { ownerId: 'tldraw' })).toBe(false)
-		expect(source.can('createLibrary', { ownerId: 'nobody' })).toBe(false)
+		expect(source.can('create-libraries', forOwner('acme'))).toBe(true)
+		expect(source.can('create-libraries', forOwner('tldraw'))).toBe(false)
+		expect(source.can('create-libraries', forOwner('nobody'))).toBe(false)
+	})
+
+	it('asks each part about the records it holds, refusing if any part refuses', async () => {
+		const { source, mine, team } = setUp()
+		const ask = vi.spyOn(team, 'can')
+		const kit = await source.createLibrary('Kit')
+		const icons = await source.createLibrary('Icons', { ownerId: 'acme' })
+		const items = await added(
+			source.addItems(icons.id, [
+				{ name: 'Star', content: content('star') },
+				{ name: 'Moon', content: content('moon') },
+			])
+		)
+		expect(mine.getLibraries().map((c) => c.id)).toEqual([kit.id])
+		ask.mockClear()
+		expect(source.can('update-libraries', libraries(kit.id, icons.id))).toBe(true)
+		expect(ask).toHaveBeenCalledTimes(1)
+		expect(source.can('delete-library-items', { items })).toBe(true)
+		expect(ask).toHaveBeenLastCalledWith('delete-library-items', { items })
+		expect(source.can('update-libraries', libraries(kit.id, wireframing))).toBe(false)
+		expect(
+			source.can('create-library-items', {
+				items: [{ libraryId: kit.id }, { libraryId: wireframing }],
+			})
+		).toBe(false)
+		expect(
+			source.can('delete-libraries', libraries(kit.id, LibraryRecordType.createId('nope')))
+		).toBe(false)
+	})
+
+	it('routes new libraries by parent, by owner, or to the default part', async () => {
+		const { source } = setUp()
+		const kit = await source.createLibrary('Kit', { ownerId: 'acme' })
+		expect(source.can('create-libraries', { libraries: [{ parentId: kit.id }, {}] })).toBe(true)
+		expect(
+			source.can('create-libraries', { libraries: [{ parentId: kit.id }, { ownerId: 'tldraw' }] })
+		).toBe(false)
+		expect(source.can('create-libraries', { libraries: [{ parentId: wireframing }] })).toBe(false)
 	})
 
 	it('passes the owner to a part that lists its own owners', () => {
@@ -237,8 +281,8 @@ describe('CompositeLibrarySource', () => {
 		const source = new CompositeLibrarySource({
 			parts: [{ source: workspaces }, { owner: tldraw, source: shared() }],
 		})
-		expect(source.can('createLibrary', { ownerId: 'acme' })).toBe(true)
-		expect(can).toHaveBeenCalledWith('createLibrary', { ownerId: 'acme' })
+		expect(source.can('create-libraries', forOwner('acme'))).toBe(true)
+		expect(can).toHaveBeenCalledWith('create-libraries', { ownerId: 'acme' })
 	})
 
 	it('creates libraries in the default part, or the part of the owner they name', async () => {
@@ -531,8 +575,8 @@ describe('CompositeLibrarySource', () => {
 
 		it('sends writes for the owner to the first part, and keeps the later part read-only', async () => {
 			const { source, team, generated } = setUpShared()
-			expect(source.can('createLibrary', { ownerId: 'acme' })).toBe(true)
-			expect(source.can('deleteLibrary', wireframing)).toBe(false)
+			expect(source.can('create-libraries', forOwner('acme'))).toBe(true)
+			expect(source.can('delete-libraries', libraries(wireframing))).toBe(false)
 			const kit = await source.createLibrary('Kit', { ownerId: 'acme' })
 			expect(team.getLibraries().map((c) => c.id)).toEqual([kit.id])
 			const copy = await copyLibrary(source, wireframing, 'acme')
@@ -654,8 +698,8 @@ describe('CompositeLibrarySource shown in a document', () => {
 		const { source, workspaces } = setUp()
 		expect(source.getLibraries().map((c) => c.name)).toEqual(['My stash', 'Wireframing'])
 		expect(source.getAvailableLibraries!().map((c) => c.name)).toEqual(['Kit'])
-		expect(source.can('addLibraryToDocument', kit)).toBe(true)
-		expect(source.can('addLibraryToDocument', wireframing)).toBe(false)
+		expect(source.can('update-document-libraries', libraries(kit))).toBe(true)
+		expect(source.can('update-document-libraries', libraries(wireframing))).toBe(false)
 
 		await source.addLibraryToDocument!(kit)
 		expect(workspaces.getLibraryPlacement!(kit)).toBe('added')
@@ -690,11 +734,18 @@ describe('CompositeLibrarySource shown in a document', () => {
 	it("never offers moving, adding or removing a library through a part that can't", () => {
 		const permissive = Object.assign(shared(), { can: () => true })
 		const source = new CompositeLibrarySource({ parts: [{ owner: tldraw, source: permissive }] })
-		expect(source.can('renameLibrary', wireframing)).toBe(true)
-		expect(source.can('moveLibraryUp', wireframing)).toBe(false)
-		expect(source.can('moveLibraryDown', wireframing)).toBe(false)
-		expect(source.can('addLibraryToDocument', wireframing)).toBe(false)
-		expect(source.can('removeLibraryFromDocument', wireframing)).toBe(false)
+		expect(source.can('update-libraries', libraries(wireframing))).toBe(true)
+		expect(source.can('update-document-libraries', libraries(wireframing))).toBe(false)
+	})
+
+	it("asks the library's part whether it has room to move, and never for a part that can't move", async () => {
+		const { source, workspaces } = setUp()
+		const other = await workspaces.createLibrary('Other', { ownerId: 'acme' })
+		await source.addLibraryToDocument!(kit)
+		expect(source.canMoveLibraryInDocument!(kit, 'up')).toBe(false)
+		expect(source.canMoveLibraryInDocument!(kit, 'down')).toBe(true)
+		expect(source.canMoveLibraryInDocument!(other.id, 'up')).toBe(true)
+		expect(source.canMoveLibraryInDocument!(wireframing, 'up')).toBe(false)
 	})
 
 	it("lists each part's owners for new libraries, a fixed-owner part as its owner", () => {

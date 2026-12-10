@@ -118,10 +118,11 @@ describe('TldrawAppLibrariesSource', () => {
 		source.ensureDefaultLibrary()
 		const [mine] = source.getLibraries()
 		const kit = await source.createLibrary('Kit')
-		expect(source.can('deleteLibrary', mine.id)).toBe(false)
-		expect(source.can('renameLibrary', mine.id)).toBe(false)
-		expect(source.can('deleteLibrary', kit.id)).toBe(true)
-		expect(source.can('renameLibrary', kit.id)).toBe(true)
+		expect(source.can('delete-libraries', { libraries: [mine] })).toBe(false)
+		expect(source.can('update-libraries', { libraries: [mine] })).toBe(false)
+		expect(source.can('delete-libraries', { libraries: [kit] })).toBe(true)
+		expect(source.can('update-libraries', { libraries: [kit] })).toBe(true)
+		expect(source.can('delete-libraries', { libraries: [kit, mine] })).toBe(false)
 		await expect(source.deleteLibrary(mine.id)).rejects.toThrow(LibraryPermissionError)
 		await expect(source.renameLibrary(mine.id, 'Everything')).rejects.toThrow(
 			LibraryPermissionError
@@ -146,7 +147,7 @@ describe('TldrawAppLibrariesSource', () => {
 		expect(names.get()).toEqual(['Ma réserve', 'Kit'])
 		expect(backend.rows.get().find((row) => row.isDefault)?.name).toBe('My stash')
 		const [mine] = source.getLibraries()
-		expect(source.can('renameLibrary', mine.id)).toBe(false)
+		expect(source.can('update-libraries', { libraries: [mine] })).toBe(false)
 		await expect(source.renameLibrary(mine.id, 'Stuff')).rejects.toThrow(LibraryPermissionError)
 	})
 
@@ -162,9 +163,12 @@ describe('TldrawAppLibrariesSource', () => {
 
 	it("refuses to create in a workspace the user isn't in", async () => {
 		const { source } = setUp()
-		expect(source.can('createLibrary')).toBe(true)
-		expect(source.can('createLibrary', { ownerId: 'acme' })).toBe(true)
-		expect(source.can('createLibrary', { ownerId: 'elsewhere' })).toBe(false)
+		expect(source.can('create-libraries')).toBe(true)
+		expect(source.can('create-libraries', { libraries: [{ ownerId: 'acme' }] })).toBe(true)
+		expect(source.can('create-libraries', { libraries: [{ ownerId: 'elsewhere' }] })).toBe(false)
+		expect(
+			source.can('create-libraries', { libraries: [{ ownerId: 'acme' }, { ownerId: 'elsewhere' }] })
+		).toBe(false)
 		await expect(source.createLibrary('Kit', { ownerId: 'elsewhere' })).rejects.toThrow()
 	})
 
@@ -325,7 +329,7 @@ describe('TldrawAppLibrariesSource', () => {
 	it('creates and copies a library at the top level when asked to put it inside another', async () => {
 		const { source } = setUp()
 		const kit = await source.createLibrary('Kit')
-		expect(source.can('createLibrary', kit.id)).toBe(false)
+		expect(source.can('create-libraries', { libraries: [{ parentId: kit.id }] })).toBe(false)
 		const icons = await source.createLibrary('Icons', { parentId: kit.id })
 		const copy = await source.copyLibrary(kit.id, 'acme', { parentId: kit.id })
 		expect(icons.parentId).toBeUndefined()
@@ -851,7 +855,7 @@ describe('TldrawAppLibrariesSource', () => {
 				{ name: 'Star', thumbnail: star.thumbnail, libraryId: copy.id },
 				{ name: 'Moon', libraryId: copy.id },
 			])
-			expect(source.can('renameLibrary', copy.id)).toBe(true)
+			expect(source.can('update-libraries', { libraries: [copy] })).toBe(true)
 		})
 
 		it('names the copy with getName, listed at once and sent to the server', async () => {

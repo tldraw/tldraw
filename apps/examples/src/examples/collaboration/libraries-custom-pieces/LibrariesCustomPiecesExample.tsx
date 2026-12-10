@@ -21,7 +21,7 @@ import './libraries-custom-pieces.css'
 const source = packSource(
 	'libraries-custom-pieces',
 	[PACKS.wireframing, { id: 'team-picks', name: 'Team picks', version: 1, items: [] }],
-	{ can: (action) => action !== 'addItem' }
+	{ can: (permission) => permission !== 'create-library-items' }
 )
 
 // [1]

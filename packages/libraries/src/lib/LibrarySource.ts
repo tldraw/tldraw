@@ -3,30 +3,60 @@ import type { IndexKey, JsonObject } from '@tldraw/utils'
 import type { TLLibraryItem, TLLibraryItemContent } from './schema'
 
 /**
- * A change a user can try to make. Sources answer {@link LibrarySource.can}.
+ * The changes a user can try to make, each with the records it would make or change. Sources
+ * answer {@link LibrarySource.can}. The keys and their data take the shape of the SDK's
+ * `TLPermissions`: one key per change to a kind of record, with the records as data.
  *
- * Using items has no action: anything a source lists can be used. A library someone may not
+ * Using items has no permission: anything a source lists can be used. A library someone may not
  * use is simply not listed to them.
+ *
+ * A library inside another has no permissions of its own: it has those of the library at the top
+ * of its tree.
  */
-export type TLLibraryAction =
-	| 'createLibrary'
-	| 'renameLibrary'
-	| 'deleteLibrary'
-	| 'addItem'
-	| 'updateItem'
-	| 'deleteItem'
-	| 'addLibraryToDocument'
-	| 'removeLibraryFromDocument'
-	| 'moveLibraryUp'
-	| 'moveLibraryDown'
+export interface TLLibraryPermissions {
+	/**
+	 * New libraries, each for an owner, inside a parent library, or, with neither, for the source's
+	 * default owner. Asked with a parent, it also answers whether a library may be moved inside it.
+	 */
+	'create-libraries': { libraries: { ownerId?: string; parentId?: TLLibraryId }[] }
+	/** Renaming libraries. */
+	'update-libraries': { libraries: TLLibrary[] }
+	'delete-libraries': { libraries: TLLibrary[] }
+	/** New items, each going into a library. */
+	'create-library-items': { items: { libraryId: TLLibraryId }[] }
+	/** Renaming items, changing their meta, or reordering them. */
+	'update-library-items': { items: TLLibraryItem[] }
+	'delete-library-items': { items: TLLibraryItem[] }
+	/**
+	 * Adding libraries to this document, removing them from it, or moving them up and down in it.
+	 * Whether a library is there to add, added and so removable, or has room to move is the
+	 * document's state rather than a permission: read it from
+	 * {@link LibrarySource.getAvailableLibraries}, {@link LibrarySource.getLibraryPlacement} and
+	 * {@link LibrarySource.canMoveLibraryInDocument}.
+	 */
+	'update-document-libraries': { libraries: TLLibrary[] }
+}
+
+/** A change a user can try to make: a key of {@link TLLibraryPermissions}. */
+export type TLLibraryPermission = keyof TLLibraryPermissions
 
 /**
- * What {@link LibrarySource.can} answers for: a library, by its id, or an owner, by
- * `{ ownerId }`, e.g. whether a library may be created for that owner. A library inside another has
- * no permissions of its own: it has those of the library at the top of its tree. With a library id,
- * `'createLibrary'` asks whether a library may be created, or moved, inside it.
+ * A permission with its data, as one union, so that a `switch` on `permission` narrows `data`:
+ *
+ * ```ts
+ * can<P extends TLLibraryPermission>(permission: P, data?: TLLibraryPermissions[P]) {
+ * 	const check = { permission, data } as TLLibraryCheck
+ * 	switch (check.permission) {
+ * 		case 'create-library-items':
+ * 			return !check.data || check.data.items.every(({ libraryId }) => this.owns(libraryId))
+ * 		// ...
+ * 	}
+ * }
+ * ```
  */
-export type TLLibraryTarget = TLLibraryId | { ownerId: string }
+export type TLLibraryCheck = {
+	[P in TLLibraryPermission]: { permission: P; data?: TLLibraryPermissions[P] }
+}[TLLibraryPermission]
 
 /**
  * Why a library is shown in the document, answered by {@link LibrarySource.getLibraryPlacement}:
@@ -206,11 +236,11 @@ export interface LibrarySource {
 	getItemDetails?(item: TLLibraryItem): TLLibraryItemDetails
 
 	/**
-	 * Whether the current user may do `action`. With a library id, answers for that library;
-	 * with `{ ownerId }`, for that owner (e.g. may they create libraries for it); with neither,
-	 * for the source as a whole (e.g. may they create libraries).
+	 * Whether the current user may make a change. With `data`, answers for every record in it:
+	 * false if any of them is refused. Without it, answers whether they may make the change at
+	 * all, e.g. create libraries for the source's default owner.
 	 */
-	can(action: TLLibraryAction, target?: TLLibraryTarget): boolean
+	can<P extends TLLibraryPermission>(permission: P, data?: TLLibraryPermissions[P]): boolean
 
 	/**
 	 * Creates a library, listed in {@link LibrarySource.getLibraries} once it resolves: a source
@@ -245,8 +275,8 @@ export interface LibrarySource {
 	/**
 	 * Moves an item to another library, keeping its content and thumbnail, and resolves to its id
 	 * there: the same id, unless the source moves it by copying it, as a `CompositeLibrarySource`
-	 * does between its sources. Needs `deleteItem` on the library it leaves and `addItem` on
-	 * the one it joins. Optional: the UI offers "Move to" only for sources that have it.
+	 * does between its sources. Needs `'delete-library-items'` for the item and
+	 * `'create-library-items'` in the library it joins. Optional: the UI offers "Move to" only for sources that have it.
 	 */
 	moveItem?(itemId: TLLibraryItemId, toLibraryId: TLLibraryId): Promise<TLLibraryItemId>
 	/**
@@ -259,7 +289,7 @@ export interface LibrarySource {
 	 * await source.reorderItem(item.id, getIndexBetween(items[2].index, items[3]?.index))
 	 * ```
 	 *
-	 * Needs `updateItem` on the item's library. Optional: without it, items stay in the order they
+	 * Needs `'update-library-items'` for the item. Optional: without it, items stay in the order they
 	 * were added.
 	 */
 	reorderItem?(itemId: TLLibraryItemId, index: IndexKey): Promise<void>
@@ -337,21 +367,30 @@ export interface LibrarySource {
 	 * Moves a library one place up or down among the libraries listed with it in this document,
 	 * for everyone who opens it, swapping it with the nearest one that can move too. Only a library
 	 * at the top level moves, with everything inside it, and never past the user's default or the
-	 * document's own library, which stay first. Ask {@link LibrarySource.can} with
-	 * `'moveLibraryUp'` or `'moveLibraryDown'` whether it has anywhere to go.
+	 * document's own library, which stay first. Needs `'update-document-libraries'`. With nowhere
+	 * to go, it does nothing: ask {@link LibrarySource.canMoveLibraryInDocument} first.
 	 */
 	moveLibraryInDocument?(libraryId: TLLibraryId, direction: 'up' | 'down'): Promise<void>
+	/**
+	 * Whether a library has anywhere to go up or down in this document, as
+	 * {@link LibrarySource.moveLibraryInDocument} moves it. Whether the user may move it is
+	 * `'update-document-libraries'`. Reactive, like the other getters. Optional, with
+	 * `moveLibraryInDocument`: without it, the UI offers moving whenever the user may.
+	 */
+	canMoveLibraryInDocument?(libraryId: TLLibraryId, direction: 'up' | 'down'): boolean
 }
 
 /** Thrown by a source when the current user isn't allowed to do something. */
 export class LibraryPermissionError extends Error {
 	override name = 'LibraryPermissionError'
 	constructor(
-		readonly action: TLLibraryAction,
+		readonly permission: TLLibraryPermission,
 		readonly libraryId?: string
 	) {
 		super(
-			libraryId ? `Not allowed to ${action} in library ${libraryId}` : `Not allowed to ${action}`
+			libraryId
+				? `Not allowed: ${permission} in library ${libraryId}`
+				: `Not allowed: ${permission}`
 		)
 	}
 }

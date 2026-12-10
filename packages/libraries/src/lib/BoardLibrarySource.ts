@@ -22,7 +22,9 @@ import {
 	LibraryNotFoundError,
 	LibraryPermissionError,
 	type LibrarySource,
-	type TLLibraryAction,
+	type TLLibraryCheck,
+	type TLLibraryPermission,
+	type TLLibraryPermissions,
 	type TLLibraryPlacement,
 	type TLLibraryThumbnailContext,
 	type TLLibraryItemPartial,
@@ -227,26 +229,49 @@ export class BoardLibrarySource implements LibrarySource {
 		})
 	}
 
-	can(action: TLLibraryAction, libraryId?: TLLibraryId) {
+	can<P extends TLLibraryPermission>(permission: P, data?: TLLibraryPermissions[P]) {
 		if (this.editor.getIsReadonly()) return false
-		// Its libraries are housed in the document, so they are never added to it or removed from it.
-		if (action === 'addLibraryToDocument' || action === 'removeLibraryFromDocument') return false
-		if (action === 'moveLibraryUp' || action === 'moveLibraryDown') return false
-		if (action === 'createLibrary' && this.documentLibraryName !== undefined) return false
-		if (libraryId === undefined) return true
-		if (this.isDocumentLibrary(libraryId)) {
-			return action !== 'renameLibrary' && action !== 'deleteLibrary'
+		const check = { permission, data } as TLLibraryCheck
+		switch (check.permission) {
+			// Its libraries are housed in the document, so they are never added to it, removed from
+			// it or moved in it.
+			case 'update-document-libraries':
+				return false
+			case 'create-libraries':
+				if (this.documentLibraryName !== undefined) return false
+				// The board doesn't track owners, so a library can't be given one.
+				return (
+					!check.data ||
+					check.data.libraries.every(
+						({ ownerId, parentId }) =>
+							ownerId === undefined && (parentId === undefined || this.hasLibrary(parentId))
+					)
+				)
+			case 'update-libraries':
+			case 'delete-libraries':
+				return (
+					!check.data ||
+					check.data.libraries.every(({ id }) => !this.isDocumentLibrary(id) && this.hasLibrary(id))
+				)
+			case 'create-library-items':
+			case 'update-library-items':
+			case 'delete-library-items':
+				return !check.data || check.data.items.every(({ libraryId }) => this.hasLibrary(libraryId))
 		}
-		return !!this.get<TLLibrary>(libraryId)
 	}
 
 	// The board doesn't track owners, so a library can't be given one.
 	async createLibrary(name: string, options: TLNewLibraryOptions = {}) {
-		this.assertCan('createLibrary', options.parentId)
+		const { parentId } = options
+		this.assertCan(
+			'create-libraries',
+			{ libraries: [parentId === undefined ? {} : { parentId }] },
+			parentId
+		)
 		if (options.ownerId !== undefined) throw new LibraryNotFoundError(options.ownerId)
 		const library = LibraryRecordType.create({
 			name,
-			...(options.parentId === undefined ? {} : { parentId: options.parentId }),
+			...(parentId === undefined ? {} : { parentId }),
 			...(options.meta === undefined ? {} : { meta: options.meta }),
 		})
 		this.write([library])
@@ -255,15 +280,15 @@ export class BoardLibrarySource implements LibrarySource {
 
 	async renameLibrary(libraryId: TLLibraryId, name: string) {
 		const library = this.getLibrary(libraryId)
-		this.assertCan('renameLibrary', libraryId)
+		this.assertCan('update-libraries', { libraries: [library] }, libraryId)
 		this.write([{ ...library, name }])
 	}
 
 	// The content's assets stay: they belong to the document, and its shapes may use them. The
 	// thumbnails belong to the items alone and go with them.
 	async deleteLibrary(libraryId: TLLibraryId) {
-		this.getLibrary(libraryId)
-		this.assertCan('deleteLibrary', libraryId)
+		const library = this.getLibrary(libraryId)
+		this.assertCan('delete-libraries', { libraries: [library] }, libraryId)
 		const libraryIds = [
 			libraryId,
 			...getLibraryDescendants(this.getLibraries(), libraryId).map((library) => library.id),
@@ -300,7 +325,7 @@ export class BoardLibrarySource implements LibrarySource {
 	 */
 	async addItems(libraryId: TLLibraryId, newItems: TLNewLibraryItem[]) {
 		this.getLibrary(libraryId)
-		this.assertCan('addItem', libraryId)
+		this.assertCan('create-library-items', { items: [{ libraryId }] }, libraryId)
 		const now = Date.now()
 		const prepared = await Promise.all(
 			newItems.map(async (newItem) => {
@@ -317,7 +342,7 @@ export class BoardLibrarySource implements LibrarySource {
 		)
 		// Checked again after reading the images, which the library may not have outlived.
 		this.getLibrary(libraryId)
-		this.assertCan('addItem', libraryId)
+		this.assertCan('create-library-items', { items: [{ libraryId }] }, libraryId)
 		const indices = getIndicesAbove(this.getHighestItemIndex(libraryId), prepared.length)
 		const records = prepared.map(({ newItem, assets, rest, newAssets, thumbnail }, index) => {
 			const item: TLLibraryItemRecord = {
@@ -364,21 +389,21 @@ export class BoardLibrarySource implements LibrarySource {
 
 	async updateItem(itemId: TLLibraryItemId, partial: TLLibraryItemPartial) {
 		const item = this.getItem(itemId)
-		this.assertCan('updateItem', item.libraryId)
+		this.assertCan('update-library-items', { items: [item] }, item.libraryId)
 		this.write([structuredClone(applyLibraryItemPartial(item, partial))])
 	}
 
 	async deleteItem(itemId: TLLibraryItemId) {
 		const item = this.getItem(itemId)
-		this.assertCan('deleteItem', item.libraryId)
+		this.assertCan('delete-library-items', { items: [item] }, item.libraryId)
 		this.write([], [itemId, createLibraryItemContentId(itemId)], getThumbnailAssetIds(item))
 	}
 
 	async moveItem(itemId: TLLibraryItemId, toLibraryId: TLLibraryId) {
 		const item = this.getItem(itemId)
 		this.getLibrary(toLibraryId)
-		this.assertCan('deleteItem', item.libraryId)
-		this.assertCan('addItem', toLibraryId)
+		this.assertCan('delete-library-items', { items: [item] }, item.libraryId)
+		this.assertCan('create-library-items', { items: [{ libraryId: toLibraryId }] }, toLibraryId)
 		if (item.libraryId === toLibraryId) return itemId
 		const [index] = getIndicesAbove(this.getHighestItemIndex(toLibraryId), 1)
 		this.write([...this.unstoredLibrary(toLibraryId), { ...item, libraryId: toLibraryId, index }])
@@ -387,7 +412,7 @@ export class BoardLibrarySource implements LibrarySource {
 
 	async reorderItem(itemId: TLLibraryItemId, index: IndexKey) {
 		const item = this.getItem(itemId)
-		this.assertCan('updateItem', item.libraryId)
+		this.assertCan('update-library-items', { items: [item] }, item.libraryId)
 		this.write([{ ...item, index }])
 	}
 
@@ -570,8 +595,17 @@ export class BoardLibrarySource implements LibrarySource {
 		return item
 	}
 
-	private assertCan(action: TLLibraryAction, libraryId?: TLLibraryId) {
-		if (!this.can(action, libraryId)) throw new LibraryPermissionError(action, libraryId)
+	private assertCan<P extends TLLibraryPermission>(
+		permission: P,
+		data: TLLibraryPermissions[P],
+		libraryId?: TLLibraryId
+	) {
+		if (!this.can(permission, data)) throw new LibraryPermissionError(permission, libraryId)
+	}
+
+	// The document's own library is there before anything is saved to it.
+	private hasLibrary(libraryId: TLLibraryId) {
+		return this.isDocumentLibrary(libraryId) || !!this.get<TLLibrary>(libraryId)
 	}
 }
 

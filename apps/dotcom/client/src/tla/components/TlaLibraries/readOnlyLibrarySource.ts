@@ -2,23 +2,20 @@ import {
 	LibraryPermissionError,
 	type LibrarySource,
 	type TLLibrary,
-	type TLLibraryAction,
 	type TLLibraryId,
 	type TLLibraryItem,
 	type TLLibraryItemContent,
 	type TLLibraryItemId,
-	type TLLibraryTarget,
+	type TLLibraryPermission,
 } from '@tldraw/libraries'
 
-function refuse(action: TLLibraryAction, target?: TLLibraryTarget): Promise<never> {
-	return Promise.reject(
-		new LibraryPermissionError(action, typeof target === 'string' ? target : undefined)
-	)
+function refuse(permission: TLLibraryPermission, libraryId?: TLLibraryId): Promise<never> {
+	return Promise.reject(new LibraryPermissionError(permission, libraryId))
 }
 
 /**
  * A source whose libraries can be browsed and their items placed, but not changed: `can` refuses
- * every action and every write rejects with a {@link LibraryPermissionError}. It has no placement
+ * every change and every write rejects with a {@link LibraryPermissionError}. It has no placement
  * or libraries to add, so the panel lists its libraries as they come, without "This file" or
  * "Browse libraries".
  */
@@ -28,32 +25,32 @@ export abstract class ReadOnlyLibrarySource implements LibrarySource {
 	abstract getItems(libraryId: TLLibraryId): TLLibraryItem[]
 	abstract getItemContent(itemId: TLLibraryItemId): Promise<TLLibraryItemContent>
 
-	can(_action: TLLibraryAction, _target?: TLLibraryTarget) {
+	can(_permission: TLLibraryPermission, _data?: unknown) {
 		return false
 	}
 
 	createLibrary(): Promise<never> {
-		return refuse('createLibrary')
+		return refuse('create-libraries')
 	}
 
 	renameLibrary(libraryId: TLLibraryId): Promise<never> {
-		return refuse('renameLibrary', libraryId)
+		return refuse('update-libraries', libraryId)
 	}
 
 	deleteLibrary(libraryId: TLLibraryId): Promise<never> {
-		return refuse('deleteLibrary', libraryId)
+		return refuse('delete-libraries', libraryId)
 	}
 
 	addItem(libraryId: TLLibraryId): Promise<never> {
-		return refuse('addItem', libraryId)
+		return refuse('create-library-items', libraryId)
 	}
 
 	updateItem(): Promise<never> {
-		return refuse('updateItem')
+		return refuse('update-library-items')
 	}
 
 	deleteItem(): Promise<never> {
-		return refuse('deleteItem')
+		return refuse('delete-library-items')
 	}
 }
 

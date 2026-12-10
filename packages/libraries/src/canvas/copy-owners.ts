@@ -7,6 +7,7 @@ import type { LibrarySource } from '../lib/LibrarySource'
 export function getCopyOwners(source: LibrarySource, ownerId: string | undefined) {
 	const owners = source.getLibraryOwners ? source.getLibraryOwners() : []
 	return owners.filter(
-		(owner) => owner.id !== ownerId && source.can('createLibrary', { ownerId: owner.id })
+		(owner) =>
+			owner.id !== ownerId && source.can('create-libraries', { libraries: [{ ownerId: owner.id }] })
 	)
 }

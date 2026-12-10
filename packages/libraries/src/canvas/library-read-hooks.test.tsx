@@ -362,12 +362,16 @@ describe('useLibraryCan', () => {
 	it('answers as the source does and follows its answer', () => {
 		const allowed = atom('allowed', false)
 		const source = makeSource([], { can: () => allowed.get() })
-		const can = renderHook(() => useLibraryCan(source, 'addItem', library.id))
+		const can = renderHook(() =>
+			useLibraryCan(source, 'create-library-items', { items: [{ libraryId: library.id }] })
+		)
 		expect(can()).toBe(false)
 		act(() => allowed.set(true))
 		expect(can()).toBe(true)
 		const missing = renderHook(() =>
-			useLibraryCan(source, 'addItem', 'library:missing' as TLLibraryId)
+			useLibraryCan(source, 'create-library-items', {
+				items: [{ libraryId: 'library:missing' as TLLibraryId }],
+			})
 		)
 		expect(missing()).toBe(false)
 	})

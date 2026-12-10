@@ -360,11 +360,13 @@ describe('starter packs to browse', () => {
 
 	it("can't remove a pack's copy the user may not remove from the file", async () => {
 		const copy = doodlesCopy('home')
+		let locked = false
 		const source = setUpFile({
 			libraries: [copy],
-			can: (action) => action !== 'removeLibraryFromDocument',
+			can: (permission) => !locked || permission !== 'update-document-libraries',
 		})
 		await getStarterPackBrowseGroup(source, [doodles], 'Public', () => {}).entries[0].add()
+		locked = true
 		const [entry] = getStarterPackBrowseGroup(source, [doodles], 'Public', () => {}).entries
 		expect(entry.added).toBe(true)
 		expect(entry.remove).toBeUndefined()
@@ -379,13 +381,13 @@ describe('starter packs to browse', () => {
 	})
 
 	it("can't add a pack the user can neither copy nor has a copy of", () => {
-		const source = setUpFile({ can: (action) => action !== 'createLibrary' })
+		const source = setUpFile({ can: (permission) => permission !== 'create-libraries' })
 		expect(getStarterPackBrowseGroup(source, [doodles], 'Public', () => {}).entries[0].canAdd).toBe(
 			false
 		)
 		const withCopy = setUpFile({
 			libraries: [doodlesCopy('acme')],
-			can: (action) => action !== 'createLibrary',
+			can: (permission) => permission !== 'create-libraries',
 		})
 		expect(
 			getStarterPackBrowseGroup(withCopy, [doodles], 'Public', () => {}).entries[0].canAdd

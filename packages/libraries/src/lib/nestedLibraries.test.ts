@@ -103,8 +103,9 @@ describe('InMemoryLibrarySource nesting', () => {
 			can: (_, target) => target !== pack.id,
 			initial: { libraries: [pack, inside], items: [], contents: {} },
 		})
-		expect(source.can('addItem', inside.id)).toBe(false)
-		expect(source.can('createLibrary', inside.id)).toBe(false)
+		expect(source.can('create-library-items', { items: [{ libraryId: inside.id }] })).toBe(false)
+		expect(source.can('create-libraries', { libraries: [{ parentId: inside.id }] })).toBe(false)
+		expect(source.can('update-libraries', { libraries: [inside] })).toBe(false)
 		await expect(source.createLibrary('deeper', { parentId: inside.id })).rejects.toThrow(
 			LibraryPermissionError
 		)
@@ -158,8 +159,9 @@ describe('InMemoryLibrarySource nesting in a document', () => {
 
 	it('adds and removes only top-level libraries, the rest coming with them', async () => {
 		const source = setUp()
-		expect(source.can('addLibraryToDocument', inOther.id)).toBe(false)
-		expect(source.can('removeLibraryFromDocument', icons.id)).toBe(false)
+		expect(source.can('update-document-libraries', { libraries: [inOther] })).toBe(false)
+		expect(source.can('update-document-libraries', { libraries: [icons] })).toBe(false)
+		expect(source.can('update-document-libraries', { libraries: [kit, other] })).toBe(true)
 		await expect(source.addLibraryToDocument!(inOther.id)).rejects.toThrow(LibraryPermissionError)
 		await source.addLibraryToDocument!(other.id)
 		expect(source.getLibraries().map((c) => c.name)).toEqual(['kit', 'icons', 'other', 'in other'])

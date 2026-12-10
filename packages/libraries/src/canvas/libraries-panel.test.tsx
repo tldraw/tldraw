@@ -255,7 +255,8 @@ it('removes an added library from the file in Browse, where the user may, so it 
 		defaultOwnerId: 'home',
 		initial: { libraries: [icons, pinned], items: [], contents: {} },
 		shownInDocument: [{ libraryId: pinned.id, placement: 'added' }],
-		can: (action, target) => !(action === 'removeLibraryFromDocument' && target === pinned.id),
+		can: (permission, target) =>
+			!(permission === 'update-document-libraries' && target === pinned.id),
 	})
 	const container = await renderPanel(source)
 	await openBrowseFromMenu(container)

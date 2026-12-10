@@ -92,8 +92,10 @@ export function ItemDetailsDialog({
 		() => (source.getItemDetails ? source.getItemDetails(item) : {}),
 		[source, item]
 	)
-	const canRename = useLibraryCan(source, 'updateItem', libraryId)
-	const canDelete = useLibraryCan(source, 'deleteItem', libraryId)
+	// As the library it's shown in has it, which it may not yet while it moves there.
+	const shownItemRecord = item.libraryId === libraryId ? item : { ...item, libraryId }
+	const canRename = useLibraryCan(source, 'update-library-items', { items: [shownItemRecord] })
+	const canDelete = useLibraryCan(source, 'delete-library-items', { items: [shownItemRecord] })
 	const { rename, move, copy, requestDelete, moveTargets, copyTargets } = useLibraryItemActions(
 		source,
 		libraryId

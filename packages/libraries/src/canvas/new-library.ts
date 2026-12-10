@@ -13,8 +13,8 @@ export function createNewLibrary(source: LibrarySource, name: string, ownerId?: 
 /** Whether {@link createNewLibrary}, left without an `ownerId`, is allowed. */
 export function canCreateNewLibrary(source: LibrarySource) {
 	const ownerId = getDefaultOwnerId(source)
-	if (ownerId === undefined) return source.can('createLibrary')
-	return source.can('createLibrary', { ownerId })
+	if (ownerId === undefined) return source.can('create-libraries')
+	return source.can('create-libraries', { libraries: [{ ownerId }] })
 }
 
 /**
@@ -26,5 +26,7 @@ export function getNewLibraryOwners(source: LibrarySource): TLLibraryOwner[] {
 	const offered = source.getNewLibraryOwnerIds
 		? source.getNewLibraryOwnerIds().flatMap((id) => owners.filter((owner) => owner.id === id))
 		: owners
-	return offered.filter((owner) => source.can('createLibrary', { ownerId: owner.id }))
+	return offered.filter((owner) =>
+		source.can('create-libraries', { libraries: [{ ownerId: owner.id }] })
+	)
 }

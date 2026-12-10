@@ -7,13 +7,14 @@ import {
 	type LibrarySource,
 	type TLCopyLibraryOptions,
 	type TLLibrary,
-	type TLLibraryAction,
+	type TLLibraryCheck,
 	type TLLibraryId,
 	type TLLibraryItem,
 	type TLLibraryItemId,
 	type TLLibraryItemPartial,
+	type TLLibraryPermission,
+	type TLLibraryPermissions,
 	type TLLibraryPlacement,
-	type TLLibraryTarget,
 	type TLNewLibraryItem,
 	type TLNewLibraryOptions,
 } from '@tldraw/libraries'
@@ -201,40 +202,30 @@ export class TldrawAppFileLibrariesSource implements LibrarySource {
 		return this.libraries.getItemDetails(item)
 	}
 
-	can(action: TLLibraryAction, target?: TLLibraryTarget) {
-		switch (action) {
-			case 'addLibraryToDocument':
-				return (
-					typeof target === 'string' &&
-					this.app.canUpdateFile(this.fileId) &&
-					this.getAvailableLibraries().some((library) => library.id === target)
-				)
-			case 'removeLibraryFromDocument':
-				return (
-					typeof target === 'string' &&
-					this.app.canUpdateFile(this.fileId) &&
-					this.getLibraryPlacement(target) === 'added'
-				)
-			case 'moveLibraryUp':
-			case 'moveLibraryDown':
-				return (
-					typeof target === 'string' &&
-					this.app.canUpdateFile(this.fileId) &&
-					this.getMovedOrder(target, action === 'moveLibraryUp' ? 'up' : 'down') !== undefined
-				)
-			case 'createLibrary': {
-				const defaultTarget = { ownerId: this.getDefaultOwnerId() }
+	can<P extends TLLibraryPermission>(permission: P, data?: TLLibraryPermissions[P]) {
+		const check = { permission, data } as TLLibraryCheck
+		switch (check.permission) {
+			// Adding, removing and reordering all change the file's own rows. Whether a library is
+			// available, added or has room to move is read from the file's state, not asked here.
+			case 'update-document-libraries':
+				return this.app.canUpdateFile(this.fileId)
+			case 'create-libraries': {
+				const defaultLibrary = { ownerId: this.getDefaultOwnerId() }
 				// A guest who can't create in the file's workspace gets no new libraries from it, not
 				// even in their own workspaces, e.g. by copying one.
 				return (
 					this.app.canUpdateFile(this.fileId) &&
-					this.libraries.can(action, defaultTarget) &&
-					this.libraries.can(action, target ?? defaultTarget)
+					this.libraries.can('create-libraries', { libraries: [defaultLibrary] }) &&
+					this.libraries.can('create-libraries', check.data ?? { libraries: [defaultLibrary] })
 				)
 			}
 			default:
-				return this.libraries.can(action, target)
+				return this.libraries.can(permission, data)
 		}
+	}
+
+	canMoveLibraryInDocument(libraryId: TLLibraryId, direction: 'up' | 'down') {
+		return this.getMovedOrder(libraryId, direction) !== undefined
 	}
 
 	getLibraryOwners() {
@@ -247,8 +238,9 @@ export class TldrawAppFileLibrariesSource implements LibrarySource {
 
 	async addLibraryToDocument(libraryId: TLLibraryId) {
 		if (this.shown$.get().has(libraryId)) return
-		if (!this.can('addLibraryToDocument', libraryId)) {
-			throw new LibraryPermissionError('addLibraryToDocument', libraryId)
+		const library = this.getAvailableLibraries().find((l) => l.id === libraryId)
+		if (!library || !this.can('update-document-libraries', { libraries: [library] })) {
+			throw new LibraryPermissionError('update-document-libraries', libraryId)
 		}
 		await this.add(libraryId)
 	}
@@ -261,15 +253,22 @@ export class TldrawAppFileLibrariesSource implements LibrarySource {
 	 * and keeps the library if it has changed since.
 	 */
 	deletesOnRemove(libraryId: TLLibraryId) {
-		if (!this.app.areLibrariesLoaded() || !this.can('deleteLibrary', libraryId)) return false
+		if (!this.app.areLibrariesLoaded()) return false
+		// Only a library of the user's workspaces can be deleted by them.
+		const library = this.workspaceLibraries$.get().get(libraryId)
+		if (!library || !this.can('delete-libraries', { libraries: [library] })) return false
 		if (this.getItemCount(libraryId) === 0) return true
 		const row = this.watch.rows.get().find((r) => r.id === rowId(libraryId))
 		return !!row && row.meta.packId !== undefined && row.fileCount <= 1
 	}
 
 	async removeLibraryFromDocument(libraryId: TLLibraryId) {
-		if (!this.can('removeLibraryFromDocument', libraryId)) {
-			throw new LibraryPermissionError('removeLibraryFromDocument', libraryId)
+		const shown = this.shown$.get().get(libraryId)
+		if (
+			shown?.placement !== 'added' ||
+			!this.can('update-document-libraries', { libraries: [shown.library] })
+		) {
+			throw new LibraryPermissionError('update-document-libraries', libraryId)
 		}
 		const deleteIfDisposable = this.deletesOnRemove(libraryId)
 		await this.libraries.apply(
@@ -288,9 +287,13 @@ export class TldrawAppFileLibrariesSource implements LibrarySource {
 	}
 
 	async moveLibraryInDocument(libraryId: TLLibraryId, direction: 'up' | 'down') {
-		const action = direction === 'up' ? 'moveLibraryUp' : 'moveLibraryDown'
-		const order = this.can(action, libraryId) ? this.getMovedOrder(libraryId, direction) : undefined
-		if (!order) throw new LibraryPermissionError(action, libraryId)
+		const library = this.shown$.get().get(libraryId)?.library
+		if (!library || !this.can('update-document-libraries', { libraries: [library] })) {
+			throw new LibraryPermissionError('update-document-libraries', libraryId)
+		}
+		// Nowhere to go is nothing to do.
+		const order = this.getMovedOrder(libraryId, direction)
+		if (!order) return
 		await this.libraries.apply(
 			this.app.z.mutate.file_library.reorder({
 				fileId: this.fileId,
@@ -322,14 +325,18 @@ export class TldrawAppFileLibrariesSource implements LibrarySource {
 		// Without the default owner the user's source would put it in their home workspace, where the
 		// file's other members couldn't change it.
 		const ownerId = options.ownerId ?? this.getDefaultOwnerId()
-		if (!this.can('createLibrary', { ownerId })) throw new LibraryPermissionError('createLibrary')
+		if (!this.can('create-libraries', { libraries: [{ ownerId }] })) {
+			throw new LibraryPermissionError('create-libraries')
+		}
 		const library = await this.libraries.createLibrary(name, { ...options, ownerId })
 		await this.add(library.id)
 		return library
 	}
 
 	async copyLibrary(libraryId: TLLibraryId, ownerId: string, options?: TLCopyLibraryOptions) {
-		if (!this.can('createLibrary', { ownerId })) throw new LibraryPermissionError('createLibrary')
+		if (!this.can('create-libraries', { libraries: [{ ownerId }] })) {
+			throw new LibraryPermissionError('create-libraries')
+		}
 		const copy = await this.libraries.copyLibrary(libraryId, ownerId, options)
 		await this.add(copy.id)
 		return copy
