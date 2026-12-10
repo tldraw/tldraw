@@ -207,6 +207,9 @@
 	overflow-y: auto;
 	scrollbar-width: none;
 	padding-bottom: 6px;
+	--tlui-libraries-section-header-height: 40px;
+	/* A tile scrolled into view, e.g. one just added, keeps the grid's gap below it. */
+	scroll-padding-block-end: var(--tl-space-4);
 }
 
 .tlui-libraries-sections > .tlui-libraries-section:nth-of-type(1) > .tlui-libraries-panel__header {
@@ -276,13 +279,29 @@
 	z-index: 1;
 	border-bottom: none;
 	box-sizing: border-box;
-	min-height: 40px;
+	min-height: var(--tlui-libraries-section-header-height, 40px);
+}
+
+/* Clear of its section's sticky header when scrolled into view, with the grid's gap below it. */
+.tlui-libraries-sections .tlui-libraries-grid > li {
+	scroll-margin-block-start: calc(var(--tlui-libraries-section-header-height) + var(--tl-space-4));
 }
 
 /* A library inside others, listed after the library it's in. */
 .tlui-libraries-section {
 	position: relative;
 	margin-inline-start: calc(var(--tlui-libraries-section-depth, 0) * 12px);
+}
+
+/* Over the sticky header, which paints above the section's own outline. */
+.tlui-libraries-section[data-drop-target]::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	z-index: 2;
+	outline: 2px solid var(--tl-color-selected);
+	outline-offset: -2px;
+	pointer-events: none;
 }
 
 /* The name folds the section, with the chevron straight after it. */

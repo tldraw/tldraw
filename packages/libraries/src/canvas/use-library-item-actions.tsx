@@ -2,23 +2,19 @@ import { useCallback } from 'react'
 import {
 	defineMessages,
 	useDialogs,
-	useEditor,
 	useToasts,
 	useTranslation,
 	useValue,
 	type TLLibraryId,
 	type TLLibraryItemId,
 } from 'tldraw'
-import { copyItem } from '../lib/copyLibrary'
 import type { LibrarySource } from '../lib/LibrarySource'
 import type { LibraryMenuTarget } from '../ui/menu-items'
 import { ConfirmDeleteDialog } from './confirm-delete-dialog'
-import { getContentTooNewToast } from './content-too-new-toast'
 import { getLibraryMenuTargets } from './menu-targets'
-import { activeLibraryId, librariesPanelOpen } from './state'
+import { useItemTransfer } from './use-item-transfer'
 
 const messages = defineMessages({
-	copyName: { id: 'libraries.copy-name', defaultMessage: '{name} (Copy)' },
 	deleteItemTitle: { id: 'libraries.delete-item-dialog.title', defaultMessage: 'Delete item' },
 	deleteItemBody: {
 		id: 'libraries.delete-item-dialog.body',
@@ -36,13 +32,6 @@ const messages = defineMessages({
 		id: 'libraries.delete-error.title',
 		defaultMessage: "Couldn't delete item",
 	},
-	movedTitle: { id: 'libraries.moved.title', defaultMessage: 'Moved' },
-	movedDescription: { id: 'libraries.moved.description', defaultMessage: 'Moved to {name}.' },
-	movedOpen: { id: 'libraries.moved.open', defaultMessage: 'Open' },
-	moveErrorTitle: { id: 'libraries.move-error.title', defaultMessage: "Couldn't move item" },
-	copiedTitle: { id: 'libraries.copied.title', defaultMessage: 'Copied' },
-	copiedDescription: { id: 'libraries.copied.description', defaultMessage: 'Copied to {name}.' },
-	copyErrorTitle: { id: 'libraries.copy-error.title', defaultMessage: "Couldn't copy item" },
 })
 
 /** @public */
@@ -81,7 +70,6 @@ export function useLibraryItemActions(
 	source: LibrarySource,
 	libraryId: TLLibraryId
 ): LibraryItemActions {
-	const editor = useEditor()
 	const msg = useTranslation()
 	const { addToast } = useToasts()
 	const { addDialog } = useDialogs()
@@ -110,72 +98,19 @@ export function useLibraryItemActions(
 		},
 		[addToast]
 	)
-	// "Moved to …" and "Copied to …" say it all, so callers give a title only when the library's
-	// name is missing.
-	const showDone = useCallback(
-		(title: string | undefined, description: string | undefined, toLibraryId: TLLibraryId) => {
-			addToast({
-				title,
-				description,
-				actions: [
-					{
-						label: msg(messages.movedOpen),
-						type: 'primary',
-						onClick: () => {
-							activeLibraryId.set(editor, toLibraryId)
-							librariesPanelOpen.set(editor, true)
-						},
-					},
-				],
-			})
-		},
-		[editor, addToast, msg]
-	)
+	const transfer = useItemTransfer(source)
 	const move = useCallback(
-		(itemId: TLLibraryItemId, toLibraryId: TLLibraryId) => {
-			if (!source.moveItem) return Promise.resolve(undefined)
-			const target = moveTargets.find((c) => c.id === toLibraryId)
-			return source.moveItem(itemId, toLibraryId).then(
-				(movedId) => {
-					showDone(
-						target ? undefined : msg(messages.movedTitle),
-						target ? msg(messages.movedDescription, { name: target.name }) : undefined,
-						toLibraryId
-					)
-					return movedId
-				},
-				(error) => {
-					const tooNew = getContentTooNewToast(error, msg)
-					if (tooNew) addToast(tooNew)
-					else showChangeError(msg(messages.moveErrorTitle))
-					return undefined
-				}
-			)
-		},
-		[source, moveTargets, addToast, msg, showDone, showChangeError]
+		(itemId: TLLibraryItemId, toLibraryId: TLLibraryId) =>
+			transfer.move(itemId, toLibraryId, moveTargets.find((c) => c.id === toLibraryId)?.name),
+		[transfer, moveTargets]
 	)
 	const copy = useCallback(
 		(itemId: TLLibraryItemId, toLibraryId: TLLibraryId) => {
 			const item = getItem(itemId)
 			if (!item) return
-			const target = copyTargets.find((c) => c.id === toLibraryId)
-			copyItem(source, item, source, toLibraryId, {
-				getName: (name) => msg(messages.copyName, { name }),
-			}).then(
-				() =>
-					showDone(
-						target ? undefined : msg(messages.copiedTitle),
-						target ? msg(messages.copiedDescription, { name: target.name }) : undefined,
-						toLibraryId
-					),
-				(error) => {
-					const tooNew = getContentTooNewToast(error, msg)
-					if (tooNew) addToast(tooNew)
-					else showChangeError(msg(messages.copyErrorTitle))
-				}
-			)
+			void transfer.copy(item, toLibraryId, copyTargets.find((c) => c.id === toLibraryId)?.name)
 		},
-		[source, getItem, copyTargets, addToast, msg, showDone, showChangeError]
+		[transfer, getItem, copyTargets]
 	)
 	const rename = useCallback(
 		(itemId: TLLibraryItemId, name: string) => {

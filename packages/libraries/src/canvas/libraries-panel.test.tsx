@@ -24,7 +24,13 @@ import type { LibrarySource } from '../lib/LibrarySource'
 import { LibraryItemRecordType, type TLLibraryItemContent } from '../lib/schema'
 import type { LibraryBrowseGroup } from './browse-libraries-dialog'
 import { LibrariesPanel, type LibrariesPanelProps } from './libraries-panel'
-import { collapsedLibraryIds, librariesPanelOpen, librariesSearchQuery } from './state'
+import {
+	activeLibraryId,
+	activeLibraryItemId,
+	collapsedLibraryIds,
+	librariesPanelOpen,
+	librariesSearchQuery,
+} from './state'
 
 beforeAll(() => {
 	globalThis.ResizeObserver ??= class {
@@ -427,6 +433,90 @@ const toggles = (container: Element) =>
 		(el) => `${el.textContent}:${el.getAttribute('aria-expanded')}`
 	)
 
+it("scrolls to an item brought into view after its library's section", async () => {
+	const shapes = makeLibrary('Shapes', ['Box', 'Circle'])
+	const container = await renderPanel(makeSource(InMemoryLibrarySource, [shapes]))
+	await vi.waitFor(() => expect(tileLabels(container)).toEqual(['Box', 'Circle']))
+	const scrolled: Element[] = []
+	const scrollIntoView = vi
+		.spyOn(Element.prototype, 'scrollIntoView')
+		.mockImplementation(function (this: Element) {
+			scrolled.push(this)
+		})
+	try {
+		act(() => {
+			activeLibraryId.set(panelEditor!, shapes.library.id)
+			activeLibraryItemId.set(panelEditor!, shapes.items[1].id)
+		})
+		const section = container.querySelector('.tlui-libraries-section')
+		const circle = container
+			.querySelector('.tlui-libraries-tile__button[aria-label="Circle"]')!
+			.closest('li')
+		await vi.waitFor(() => expect(scrolled).toEqual([section, circle]))
+		expect(activeLibraryItemId.get(panelEditor!)).toBeNull()
+	} finally {
+		scrollIntoView.mockRestore()
+	}
+})
+
+it('scrolls to an item in a library that loads its items once scrolled near the view', async () => {
+	const observed = new Map<Element, (entries: Partial<IntersectionObserverEntry>[]) => void>()
+	vi.stubGlobal(
+		'IntersectionObserver',
+		class {
+			constructor(
+				private callback: (entries: Partial<IntersectionObserverEntry>[]) => void,
+				options?: IntersectionObserverInit
+			) {
+				this.near = !!options && !!options.rootMargin
+			}
+			private near: boolean
+			observe(element: Element) {
+				if (this.near) observed.set(element, this.callback)
+			}
+			unobserve(element: Element) {
+				observed.delete(element)
+			}
+			disconnect() {}
+		}
+	)
+	const scrolled: Element[] = []
+	// Scrolling an element into view brings it near the view, as a real scroll would.
+	const scrollIntoView = vi
+		.spyOn(Element.prototype, 'scrollIntoView')
+		.mockImplementation(function (this: Element) {
+			scrolled.push(this)
+			const onNear = observed.get(this)
+			if (onNear) onNear([{ isIntersecting: true, target: this }])
+		})
+	try {
+		const far = makeLibrary('Far', ['Box', 'Star'])
+		const source = makeSource(LazySource, [far])
+		const container = await renderPanel(source)
+		const section = container.querySelector('.tlui-libraries-section')!
+		await vi.waitFor(() => expect(observed.has(section)).toBe(true))
+		expect(source.requested).toEqual([])
+
+		act(() => {
+			activeLibraryId.set(panelEditor!, far.library.id)
+			activeLibraryItemId.set(panelEditor!, far.items[1].id)
+		})
+		await vi.waitFor(() => expect(source.requested).toEqual([far.library.id]))
+		act(() => source.finish(far.library.id))
+
+		await vi.waitFor(() =>
+			expect(scrolled).toEqual([
+				section,
+				container.querySelector('.tlui-libraries-tile__button[aria-label="Star"]')!.closest('li'),
+			])
+		)
+		expect(activeLibraryItemId.get(panelEditor!)).toBeNull()
+	} finally {
+		scrollIntoView.mockRestore()
+		vi.unstubAllGlobals()
+	}
+})
+
 it('finds an empty library by its name, with its + tile to save into it', async () => {
 	const shapes = makeLibrary('Shapes', ['Box'])
 	const stash = makeLibrary('My stash', [])
@@ -442,6 +532,15 @@ it('finds an empty library by its name, with its + tile to save into it', async 
 	)
 	expect(container.textContent).not.toContain('No items found')
 	expect(container.querySelector('[aria-label="Add selection"]')).not.toBeNull()
+})
+
+it('lists search results under libraries a drag can drop on', async () => {
+	const shapes = makeLibrary('Shapes', ['Box'])
+	const container = await renderPanel(makeSource(InMemoryLibrarySource, [shapes]))
+	act(() => librariesSearchQuery.set(panelEditor!, 'box'))
+	await vi.waitFor(() => expect(tileLabels(container)).toEqual(['Box']))
+	const section = container.querySelector<HTMLElement>('.tlui-libraries-section')!
+	expect(section.dataset.libraryId).toBe(shapes.library.id)
 })
 
 it('searches a folded library, and leaves it folded once the search is cleared', async () => {
