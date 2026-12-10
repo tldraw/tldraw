@@ -45,7 +45,7 @@ export function cleanParamValue(value: string | null | undefined): string | unde
 	return value?.trim().slice(0, MAX_PARAM_VALUE_LENGTH) || undefined
 }
 
-function getExternalReferrer(referrer: string, siteHostname: string): string | undefined {
+function parseExternalReferrer(referrer: string, siteHostname: string): URL | undefined {
 	let url: URL
 	try {
 		url = new URL(referrer)
@@ -60,7 +60,25 @@ function getExternalReferrer(referrer: string, siteHostname: string): string | u
 	) {
 		return undefined
 	}
-	return `${url.protocol}//${url.host}${url.pathname}`
+	return url
+}
+
+function getExternalReferrer(referrer: string, siteHostname: string): string | undefined {
+	const url = parseExternalReferrer(referrer, siteHostname)
+	return url && `${url.protocol}//${url.host}${url.pathname}`
+}
+
+/**
+ * The hostname of an external web referrer, without a leading `www.`: what a page URL's `tl_ref`
+ * carries. App referrers such as `android-app://` are left out because they are not websites.
+ */
+export function getExternalReferrerHostname(
+	referrer: string,
+	siteHostname: string
+): string | undefined {
+	const url = parseExternalReferrer(referrer, siteHostname)
+	if (!url || (url.protocol !== 'http:' && url.protocol !== 'https:')) return undefined
+	return url.hostname.toLowerCase().replace(/^www\./, '')
 }
 
 /** Returns null when the page view says nothing about where the visitor came from. */
