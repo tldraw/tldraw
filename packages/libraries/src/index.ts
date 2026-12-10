@@ -112,6 +112,7 @@ export {
 	type TLNewLibraryOptions,
 } from './lib/LibrarySource'
 export { addItemsToLibrary } from './lib/addItemsToLibrary'
+export { getLibraryRejection, libraryPermissions } from './lib/libraryChecks'
 export { getLibraryTree, type TLLibraryTreeNode } from './lib/libraryTree'
 export { saveErrorMessages } from './lib/saveErrorMessages'
 export { trackItemsStoring, whenItemsStored } from './lib/whenItemsStored'

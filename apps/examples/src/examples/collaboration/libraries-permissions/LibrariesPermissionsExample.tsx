@@ -1,9 +1,12 @@
 import {
 	AddToLibraryMenuItem,
 	BoardLibrarySource,
+	getLibraryRejection,
 	LibrariesPanel,
 	librariesPanelOpen,
+	libraryPermissions,
 	LibrariesQuickActions,
+	type TLLibraryCheck,
 } from '@tldraw/libraries'
 import { useMemo } from 'react'
 import {
@@ -21,6 +24,15 @@ import {
 } from 'tldraw'
 import '@tldraw/libraries/libraries.css'
 import 'tldraw/tldraw.css'
+
+// [1]
+function mayChangeLibraries(check: TLLibraryCheck) {
+	if (check.permission === 'delete-libraries') return false
+	if (check.permission === 'delete-library-items') {
+		return !check.data || check.data.items.every((item) => item.name === undefined)
+	}
+	return true
+}
 
 const sources = new WeakMap<Editor, BoardLibrarySource>()
 
@@ -49,7 +61,12 @@ const components: TLComponents = {
 
 export default function LibrariesPermissionsExample() {
 	const store = useMemo(
-		() => createTLStore({ schema: createTLSchema({ records: librarySchemaRecords }) }),
+		() =>
+			createTLStore({
+				schema: createTLSchema({ records: librarySchemaRecords }),
+				// [3]
+				onBeforeCommit: (commit) => getLibraryRejection(commit, mayChangeLibraries),
+			}),
 		[]
 	)
 
@@ -60,13 +77,12 @@ export default function LibrariesPermissionsExample() {
 				components={components}
 				onMount={(editor) => {
 					librariesPanelOpen.set(editor, true)
-					// [1]
-					editor.registerPermissionHandler('delete-libraries', () => false)
 					// [2]
-					editor.registerPermissionHandler('delete-library-items', (data) => {
-						if (!data) return true
-						return data.items.every((item) => item.name === undefined)
-					})
+					for (const permission of libraryPermissions) {
+						editor.registerPermissionHandler(permission, (data) =>
+							mayChangeLibraries({ permission, data } as TLLibraryCheck)
+						)
+					}
 				}}
 			/>
 		</div>
@@ -75,11 +91,15 @@ export default function LibrariesPermissionsExample() {
 
 /*
 [1]
-A handler that returns `false` refuses the change, and the libraries UI stops offering it. Handlers
-are advice for the UI: they don't stop a write. Enforce the same rule where the records are saved,
-on your server.
+One rule for both sides. It gets a permission and the records the change would touch, so it can
+depend on them. Without data, it is asked whether the user can make the change at all.
 
 [2]
-A handler gets the records the change would touch, so a rule can depend on them. Without data, the
-UI is asking whether the user can make the change at all.
+The libraries UI asks the editor's permission handlers before it offers a change. Handlers are
+advice for the UI: they don't stop a write.
+
+[3]
+`onBeforeCommit` does stop a write. `getLibraryRejection` works out which library permissions a
+change needs and asks the same rule. Pass the same check to your sync room, where it runs on the
+server for every client.
 */
