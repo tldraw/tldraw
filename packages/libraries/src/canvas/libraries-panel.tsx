@@ -23,6 +23,7 @@ import { LibrariesPanelHeader as DefaultLibrariesPanelHeader } from './libraries
 import { LibrariesSheet } from './libraries-sheet'
 import { LibrarySection } from './library-section'
 import { useLibrariesEnabled } from './license'
+import { withHandlers } from './long-press'
 import { NearViewProvider } from './near-view'
 import { NoDocumentLibraries as DefaultNoDocumentLibraries } from './no-document-libraries'
 import { NoLibraries as DefaultNoLibraries } from './no-libraries'
@@ -35,8 +36,10 @@ import { librariesPanelOpen, librariesSearchQuery } from './state'
 import { useLibraryCreate } from './use-create-library'
 import { useIsPhone } from './use-is-phone'
 import { useLibraryItemDrag } from './use-item-drag'
+import { useItemMoveDrop } from './use-item-move-drop'
 import { useItemOrdering } from './use-item-ordering'
 import { useLibraries } from './use-libraries'
+import { useLibraryDrop } from './use-library-drop'
 import { usePlaceItem } from './use-place-item'
 
 const messages = defineMessages({
@@ -87,7 +90,8 @@ export interface LibrariesPanelProps {
  * default, then those in the document, starting with the document's own; any
  * other source lists its libraries as they come. Setting {@link activeLibraryId} brings that
  * library into view. Clicking an item places a copy of it in the middle of the viewport; dragging
- * one out drops it under the pointer. A right-click or a long press on an item or a library's name
+ * one out drops it under the pointer, and dragging shapes from the canvas onto a library's section
+ * saves a copy of them there. A right-click or a long press on an item or a library's name
  * opens its menu, as do the context menu key and Shift+F10 on one that has focus.
  *
  * A drag starts once the pointer has left the panel and moved past the editor's
@@ -188,7 +192,16 @@ function LibrariesPanelContent({
 			return ids
 		}
 	}, [isPhone, placeItem])
-	const getItemProps = useLibraryItemDrag(source, { placeItem: placeAndClose })
+	const getDragProps = useLibraryItemDrag(source, { placeItem: placeAndClose })
+	const [panel, setPanel] = useState<HTMLElement | null>(null)
+	const shapesDropTarget = useLibraryDrop(source, panel, prepareItemContent)
+	const itemMoveDrop = useItemMoveDrop(source, panel)
+	const { getMoveProps } = itemMoveDrop
+	const getItemProps = useCallback(
+		(itemId: TLLibraryItemId) => withHandlers(getDragProps(itemId), getMoveProps(itemId)),
+		[getDragProps, getMoveProps]
+	)
+	const dropTarget = shapesDropTarget ?? itemMoveDrop.target
 	const placeOnClick = usePlaceItem(source, placeAndClose)
 	const placeItemOnClick = useCallback(
 		(itemId: TLLibraryItemId) => placeOnClick(itemId, 'libraries'),
@@ -236,6 +249,7 @@ function LibrariesPanelContent({
 				getItemProps={getItemProps}
 				placeItem={placeItemOnClick}
 				prepareItemContent={prepareItemContent}
+				isDropTarget={library.id === dropTarget}
 			/>
 		))
 
@@ -249,6 +263,7 @@ function LibrariesPanelContent({
 					getItemProps={getItemProps}
 					placeItem={placeItemOnClick}
 					prepareItemContent={prepareItemContent}
+					dropTarget={dropTarget}
 				/>
 			)
 		}
@@ -320,6 +335,7 @@ function LibrariesPanelContent({
 	return (
 		<EditorPortal>
 			<section
+				ref={setPanel}
 				className="tlui-libraries-panel"
 				data-side={side}
 				aria-label={msg(messages.title)}

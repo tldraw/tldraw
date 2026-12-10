@@ -19,28 +19,28 @@ accuracy: 10
 notes: ''
 ---
 
-The store is tldraw's reactive database. It holds all shapes, pages, bindings, assets, and other records that make up your document. The store is reactive: when data changes, the UI updates automatically. It validates all records against a schema and tracks every change for undo/redo, persistence, and synchronization.
+The store holds your drawing, local session state, and collaborator presence. It validates records against a schema and tracks changes so the editor can update the UI, manage undo history, save the document, and sync with other users.
 
-In most cases you won't interact with the store directly. The editor wraps it with higher-level methods like [Editor#createShapes](?) and [Editor#getCurrentPageShapes](?). But understanding the store helps when you need snapshots for persistence, want to listen for changes, or need direct access to records.
+For everyday shape operations, use editor methods such as [Editor#createShapes](?) and [Editor#updateShapes](?). Work directly with the store when you need custom records, queries, or change listeners.
 
 ## Records
 
 Everything in the store is a record. A record is a JSON object with an `id` and a `typeName`. Here's what a shape record looks like:
 
 ```ts
-{
-  id: 'shape:abc123',
-  typeName: 'shape',
-  type: 'geo',
-  x: 100,
-  y: 200,
-  props: {
-    geo: 'rectangle',
-    w: 300,
-    h: 150,
-    color: 'blue',
-  },
-  // ... other fields
+const record = {
+	id: 'shape:abc123',
+	typeName: 'shape',
+	type: 'geo',
+	x: 100,
+	y: 200,
+	props: {
+		geo: 'rectangle',
+		w: 300,
+		h: 150,
+		color: 'blue',
+	},
+	// ... other fields
 }
 ```
 
@@ -60,7 +60,7 @@ Document records are your actual drawing data, saved to storage and synced acros
 
 ## Custom record types
 
-Shapes, bindings, and assets cover most drawing use cases, but some data doesn't fit any of them, like comments attached to a shape or per-user annotations. Register a custom record type and these records live in the store like any other: validated, migrated, persisted, and synced according to the scope you pick.
+Use a custom record for data that has its own identity and lifetime. For example, several annotations can refer to one shape. Giving each annotation its own record lets two users add notes independently.
 
 Pass record definitions to [createTLStore](?) under the `records` option, then give that store to the `Tldraw` component. (Under the hood this calls [createTLSchema](?) with the same `records` option, so you can also build a schema directly.)
 
@@ -69,11 +69,11 @@ import { createTLStore, T, Tldraw } from 'tldraw'
 
 const store = createTLStore({
 	records: {
-		comment: {
+		annotation: {
 			scope: 'document',
 			validator: T.object({
 				id: T.string,
-				typeName: T.literal('comment'),
+				typeName: T.literal('annotation'),
 				shapeId: T.string,
 				authorId: T.string,
 				text: T.string,
@@ -89,13 +89,13 @@ function App() {
 }
 ```
 
-For multiplayer, pass the same `records` option to `useSync`. Type names must not collide with tldraw's built-in types (`shape`, `page`, `asset`, and so on); `createTLSchema` throws if they do.
+For multiplayer, pass the same `records` map to `useSync` on the client and `createTLSchema` on the server. Choose a type name that's unique across your schema, including optional packages such as commenting.
 
 Each entry is a [CustomRecordInfo](?):
 
 | Field                     | Type                                     | Description                                                                                                                                                                              |
 | ------------------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `scope`                   | `'document' \| 'session'`                | `document` for synced and persisted data, `session` for local-only data. Custom `presence`-scoped types aren't supported by tldraw sync, which allows only one presence type per schema. |
+| `scope`                   | `RecordScope`                            | `document` for synced and persisted data, `session` for local-only data. Custom `presence`-scoped types aren't supported by tldraw sync, which allows only one presence type per schema. |
 | `validator`               | `T.Validatable`                          | Validates the full record (including `id` and `typeName`) on every write.                                                                                                                |
 | `createDefaultProperties` | `() => Record<string, unknown>`          | Optional. Default properties used when you build a record with `store.schema.types.<name>.create()`.                                                                                     |
 | `migrations`              | `MigrationSequence \| TLPropsMigrations` | Optional. Schema evolution for the record type. An empty sequence is created automatically if you omit it.                                                                               |
@@ -105,7 +105,7 @@ For type-safe IDs and TypeScript narrowing across your app, augment [TLGlobalRec
 ```ts
 import { BaseRecord, RecordId } from 'tldraw'
 
-interface TLComment extends BaseRecord<'comment', RecordId<TLComment>> {
+interface Annotation extends BaseRecord<'annotation', RecordId<Annotation>> {
 	shapeId: string
 	authorId: string
 	text: string
@@ -114,24 +114,24 @@ interface TLComment extends BaseRecord<'comment', RecordId<TLComment>> {
 
 declare module 'tldraw' {
 	export interface TLGlobalRecordPropsMap {
-		comment: TLComment
+		annotation: Annotation
 	}
 }
 ```
 
 ### Creating and reading custom records
 
-Use [createCustomRecordId](?) to mint IDs that match the `typeName:suffix` convention the store expects. It returns a generic record ID, so cast it to your own ID type. The companion guards [isCustomRecordId](?) and [isCustomRecord](?) check the type name but return plain booleans; they don't narrow the TypeScript type, so cast after checking:
+Use [createCustomRecordId](?) to create an ID with the correct prefix, then cast it to the record's ID type. With the module augmentation above, checking `record.typeName` narrows the record type. The helpers [isCustomRecordId](?) and [isCustomRecord](?) return plain booleans.
 
 ```ts
-import { createCustomRecordId, isCustomRecord, RecordId } from 'tldraw'
+import { createCustomRecordId } from 'tldraw'
 
-const commentId = createCustomRecordId('comment') as RecordId<TLComment>
+const annotationId = createCustomRecordId('annotation') as RecordId<Annotation>
 
 editor.store.put([
 	{
-		id: commentId,
-		typeName: 'comment',
+		id: annotationId,
+		typeName: 'annotation',
 		shapeId: 'shape:abc123',
 		authorId: 'user:alice',
 		text: 'Looks good',
@@ -140,29 +140,35 @@ editor.store.put([
 ])
 
 for (const record of editor.store.allRecords()) {
-	if (isCustomRecord('comment', record)) {
-		console.log((record as TLComment).text)
+	if (record.typeName === 'annotation') {
+		console.log(record.text)
 	}
 }
 ```
 
-Custom records appear in `store.listen` diffs and participate in undo/redo when written through the usual store APIs. `editor.store.query.records('comment')` gives you a typed, reactive list of them. Sync clients include `document`-scoped records in the synced document automatically.
+Custom records appear in `store.listen` diffs and participate in undo/redo when written through the usual store APIs. `editor.store.query.records('annotation').get()` reads the current list. Call it inside a reactive context to track changes. Sync clients include `document`-scoped records in the synced document automatically.
 
 ### Custom record migrations
 
-Define migrations the same way you would for shape props. Use [createCustomRecordMigrationIds](?) to generate the canonical `com.tldraw.<type>/<version>` IDs, then [createCustomRecordMigrationSequence](?) for the sequence itself:
+Custom record migrations receive the whole record. Use [createCustomRecordMigrationIds](?) to assign each change a permanent version number, then define the changes with [createCustomRecordMigrationSequence](?).
+
+If you introduce a document record type in a synced app, older tabs may still connect even though they can't read the new records. Start the new type's sequence with a migration that returns the record unchanged and has no `down` function. The server then rejects clients that predate the type with `CLIENT_TOO_OLD` so they can reload. Registering a type without migrations gives it an empty sequence, which doesn't provide this check.
+
+In this example, version 1 introduces annotations and version 2 adds an author ID. If you've already shipped migrations, keep their IDs and append new versions.
 
 ```ts
 import { createCustomRecordMigrationIds, createCustomRecordMigrationSequence } from 'tldraw'
 
-const commentVersions = createCustomRecordMigrationIds('comment', {
-	AddAuthorId: 1,
+const annotationVersions = createCustomRecordMigrationIds('annotation', {
+	IntroduceAnnotation: 1,
+	AddAuthorId: 2,
 })
 
-const commentMigrations = createCustomRecordMigrationSequence({
+const annotationMigrations = createCustomRecordMigrationSequence({
 	sequence: [
+		{ id: annotationVersions.IntroduceAnnotation, up: (record) => record },
 		{
-			id: commentVersions.AddAuthorId,
+			id: annotationVersions.AddAuthorId,
 			up: (record) => ({ ...record, authorId: record.authorId ?? 'unknown' }),
 			down: ({ authorId, ...rest }) => rest,
 		},
@@ -170,7 +176,7 @@ const commentMigrations = createCustomRecordMigrationSequence({
 })
 ```
 
-Pass `commentMigrations` as the `migrations` field on the comment's `CustomRecordInfo` and the store will run them when loading older snapshots. See the [custom records example](/examples/data/assets/custom-records) for a complete app.
+Pass `annotationMigrations` as the `migrations` field on the annotation's `CustomRecordInfo` and the store will run them when loading older snapshots. See the [custom records example](/examples/data/assets/custom-records) for a complete app.
 
 ## Basic operations
 
@@ -183,7 +189,7 @@ The store provides reactive and non-reactive access to records:
 const shape = editor.store.get(shapeId)
 
 // Non-reactive — for hot paths where you don't want re-renders
-const shape = editor.store.unsafeGetWithoutCapture(shapeId)
+const untrackedShape = editor.store.unsafeGetWithoutCapture(shapeId)
 
 // Check if a record exists
 const exists = editor.store.has(shapeId)
@@ -219,12 +225,10 @@ editor.store.update(shapeId, (shape) => ({
 ### Deleting records
 
 ```ts
-// Remove specific records
 editor.store.remove([shapeId])
-
-// Clear everything
-editor.store.clear()
 ```
+
+Avoid calling `store.clear()` on a mounted editor. It also removes the page and instance records the editor needs.
 
 ## Listening to changes
 
@@ -264,7 +268,7 @@ editor.store.listen(handleChanges, { source: 'user', scope: 'all' })
 editor.store.listen(handleChanges, { source: 'all', scope: 'document' })
 ```
 
-The `source` indicates where the change came from: `'user'` for local edits, `'remote'` for synchronized changes from other users.
+Both filters default to `'all'`. Local changes, including edits from your code, have source `'user'`. Changes applied through [Store#mergeRemoteChanges](?) have source `'remote'`.
 
 To keep data internally consistent, like cleaning up bindings when a shape is deleted, use [side effects](/sdk-features/side-effects) instead. Side effects are lifecycle hooks that can intercept and modify records during operations.
 
@@ -293,8 +297,8 @@ For multiplayer apps, you typically save document state to your server and sessi
 ```ts
 import { loadSnapshot } from 'tldraw'
 
-const saved = JSON.parse(localStorage.getItem('my-drawing'))
-loadSnapshot(editor.store, saved)
+const saved = localStorage.getItem('my-drawing')
+if (saved) loadSnapshot(editor.store, JSON.parse(saved))
 ```
 
 See [getSnapshot](?) and [loadSnapshot](?) for more details.
@@ -303,10 +307,10 @@ You can load document and session separately:
 
 ```ts
 // Load just the document
-loadSnapshot(editor.store, { document: saved.document })
+loadSnapshot(editor.store, { document: snapshot.document })
 
 // Later, restore session state
-loadSnapshot(editor.store, { session: saved.session })
+loadSnapshot(editor.store, { session: snapshot.session })
 ```
 
 ### Initial state
@@ -324,8 +328,8 @@ function App() {
 Snapshots include schema version information. When you load a snapshot from an older schema version, the store migrates it automatically:
 
 ```ts
-// Migrate a snapshot without loading it
-const migrated = editor.store.migrateSnapshot(oldSnapshot)
+// Migrate the document from an editor snapshot without loading it
+const migrated = editor.store.migrateSnapshot(oldSnapshot.document)
 ```
 
 The migration system handles schema changes between tldraw versions. You can also define migrations for custom shape props and custom record types. See [persistence](/sdk-features/persistence#Migrations) for details.
@@ -338,8 +342,8 @@ The store provides indexed queries for efficient lookups through [Store#query](?
 // Create an index by property value
 const shapesByParent = editor.store.query.index('shape', 'parentId')
 
-// Get all shapes with a specific parent
-const childShapes = shapesByParent.get().get(frameId) ?? new Set()
+// Get the IDs of shapes with a specific parent
+const childIds = shapesByParent.get().get(frameId) ?? new Set()
 ```
 
 Indexes are reactive computed values. They update automatically when records change and track dependencies like any other signal.
@@ -358,9 +362,10 @@ Query expressions support `eq` (equals), `neq` (not equals), and `gt` (greater t
 
 ## Transactions
 
-Batch multiple changes with [Editor#run](?). Changes inside the callback are applied together, side effects see a consistent state, and the whole batch becomes one undo step:
+Use [Editor#run](?) to batch changes in a transaction. Undo boundaries are separate. Add a [history mark](/sdk-features/history) before the batch if you want undo to stop there.
 
 ```ts
+editor.markHistoryStoppingPoint()
 editor.run(() => {
 	editor.store.put([shape1, shape2])
 	editor.store.update(shape3Id, (s) => ({ ...s, x: 100 }))
@@ -368,7 +373,7 @@ editor.run(() => {
 })
 ```
 
-Store listeners are already batched: the store collects changes and notifies listeners once per animation frame, squashing adjacent changes from the same source. See [history](/sdk-features/history) for the undo/redo options `run` accepts.
+The store normally delivers changes on the next animation frame. It combines consecutive changes from the same source, so a listener can still run several times in one frame if local and remote changes alternate. See [history](/sdk-features/history) for the undo/redo options `run` accepts.
 
 ## Computed caches
 
@@ -389,8 +394,8 @@ The cache lazily computes values when accessed and invalidates them when the und
 
 Most of the time you use the store through the editor. But you can create a standalone store for testing or headless scenarios using [createTLStore](?):
 
-```ts
-import { createTLStore, loadSnapshot } from 'tldraw'
+```tsx
+import { createTLStore, loadSnapshot, Tldraw } from 'tldraw'
 
 // Create a store and load saved data
 const store = createTLStore()

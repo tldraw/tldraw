@@ -350,6 +350,14 @@
 			"translation": "Мышь"
 		},
 		{
+			"term": "Move down (reorder)",
+			"translation": "Переместить вниз"
+		},
+		{
+			"term": "Move up (reorder)",
+			"translation": "Переместить вверх"
+		},
+		{
 			"term": "multiplayer (collaborative file)",
 			"translation": "многопользовательский"
 		},
@@ -548,6 +556,10 @@
 		{
 			"term": "Tools",
 			"translation": "Инструменты"
+		},
+		{
+			"term": "tooltip",
+			"translation": "подсказка"
 		},
 		{
 			"term": "Trackpad",

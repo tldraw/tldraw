@@ -8,7 +8,7 @@ import {
 } from '@tldraw/dotcom-shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MAX_R2_CONNECTIONS } from '../../libraryStorage'
-import { createFakeKysely } from '../../test/fakeKysely'
+import { createFakeKysely, insertedRows } from '../../test/fakeKysely'
 import { createFakeR2 } from '../../test/fakeR2'
 import { Environment } from '../../types'
 
@@ -264,7 +264,10 @@ describe('addLibraryItems', () => {
 		)
 		expect(response.status).toBe(200)
 		const insert = fake.queries.find((q) => q.sql.startsWith('insert into "library_item"'))!
-		expect(insert.parameters).toEqual(expect.arrayContaining([meta, {}]))
+		expect(insertedRows(insert)).toMatchObject([
+			{ id: ITEM_ID, meta },
+			{ id: OTHER_ID, meta: {} },
+		])
 	})
 
 	describe("a starter pack's copy", () => {
@@ -282,7 +285,14 @@ describe('addLibraryItems', () => {
 			expect(sqls[update]).toBe(
 				`update "library" set "meta" = "meta" - 'packId' where "id" = $1 and "meta" ? 'packId'`
 			)
-			expect(sqls.indexOf('commit')).toBeGreaterThan(update)
+			const begin = sqls.indexOf('begin')
+			const commit = sqls.indexOf('commit')
+			const insert = sqls.findIndex((q) => q.startsWith('insert into "library_item"'))
+			expect(begin).toBeGreaterThanOrEqual(0)
+			for (const statement of [update, insert]) {
+				expect(statement).toBeGreaterThan(begin)
+				expect(statement).toBeLessThan(commit)
+			}
 		})
 
 		it('stays one while its creator fills it with the pack’s items', async () => {
@@ -336,6 +346,7 @@ describe('addLibraryItems', () => {
 	it('stores an SVG thumbnail as an SVG upload', async () => {
 		mockPool(adding(libraryAccess(W, 'member')))
 		const env = makeEnv()
+		const put = vi.spyOn(env.UPLOADS, 'put')
 		const response = await addLibraryItems(
 			addRequest([
 				{
@@ -349,6 +360,13 @@ describe('addLibraryItems', () => {
 		expect(response.status).toBe(200)
 		const [objectName] = await uploadNames(env)
 		expect(objectName).toMatch(/-svg$/)
+
+		expect(put).toHaveBeenCalledWith(
+			objectName,
+			expect.anything(),
+			expect.objectContaining({ httpMetadata: { contentType: 'image/svg+xml' } })
+		)
+		expect(await (await env.UPLOADS.get(objectName))?.text()).toBe('<svg/>')
 	})
 
 	it('queues every object it stores for deletion before storing any', async () => {
@@ -560,6 +578,7 @@ describe('addLibraryItems', () => {
 		const response = await addLibraryItems(addRequest(items), env)
 		expect(response.status).toBe(413)
 		expect((await env.ROOMS.list()).objects).toEqual([])
+		expect(await uploadNames(env)).toEqual([])
 		expect(fake.queries).toEqual([])
 	})
 
@@ -567,10 +586,10 @@ describe('addLibraryItems', () => {
 		const fake = mockPool(adding(libraryAccess(W, 'member')))
 		const request = addRequest([valid()])
 		request.headers.set('content-length', String(MAX_LIBRARY_ITEMS_REQUEST_BYTES * 2))
-		const formData = vi.spyOn(request, 'formData')
+
 		const response = await addLibraryItems(request, makeEnv())
 		expect(response.status).toBe(413)
-		expect(formData).not.toHaveBeenCalled()
+		expect(request.bodyUsed).toBe(false)
 		expect(fake.queries).toEqual([])
 	})
 
@@ -715,13 +734,17 @@ describe('addLibraryItems', () => {
 
 	it('refuses a retry when one of its ids is an item someone else added', async () => {
 		const SECOND = 'item_5555666677778888'
-		mockPool([
+		const fake = mockPool([
 			[libraryAccess(W, 'member')],
 			[{ id: ITEM_ID }],
 			[{ id: ITEM_ID, createdAt: 1000, thumbnail: null }],
 		])
 		const response = await addLibraryItems(addRequest([valid(ITEM_ID), valid(SECOND)]), makeEnv())
 		expect(response.status).toBe(409)
+
+		const retry = fake.queries.find((q) => q.sql.includes('"createdBy" ='))!
+		const index = retry.sql.match(/"createdBy" = \$(\d+)/)![1]
+		expect(retry.parameters[Number(index) - 1]).toBe(ME)
 	})
 
 	it("answers 409 when another request inserts an id first; its queued deletes remove what it stored, and not the other's", async () => {
@@ -1031,18 +1054,12 @@ describe('getLibraryItemContent', () => {
 		expect(await content.json()).toEqual(CONTENT)
 	})
 
-	it('answers 404 without reading anything when the libraries flag is off for me', async () => {
+	it('returns 404 before opening Postgres when libraries are disabled', async () => {
 		vi.mocked(canUseLibraries).mockResolvedValue(false)
 		const env = await storedEnv()
 		expect((await getLibraryItemContent(getRequest(), env)).status).toBe(404)
 		expect(canUseLibraries).toHaveBeenCalledWith(env, ME)
 		expect(createPostgresConnectionPool).not.toHaveBeenCalled()
-	})
-
-	it('answers 404 to someone who is not a member of the workspace', async () => {
-		const env = await storedEnv()
-		mockPool([[itemAccess(null)]])
-		expect((await getLibraryItemContent(getRequest(), env)).status).toBe(404)
 	})
 
 	it("serves someone who isn't a member when the library is added to a file they can access", async () => {

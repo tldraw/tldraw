@@ -207,6 +207,9 @@
 	overflow-y: auto;
 	scrollbar-width: none;
 	padding-bottom: 6px;
+	--tlui-libraries-section-header-height: 40px;
+	/* A tile scrolled into view, e.g. one just added, keeps the grid's gap below it. */
+	scroll-padding-block-end: var(--tl-space-4);
 }
 
 .tlui-libraries-sections > .tlui-libraries-section:nth-of-type(1) > .tlui-libraries-panel__header {
@@ -276,13 +279,29 @@
 	z-index: 1;
 	border-bottom: none;
 	box-sizing: border-box;
-	min-height: 40px;
+	min-height: var(--tlui-libraries-section-header-height, 40px);
+}
+
+/* Clear of its section's sticky header when scrolled into view, with the grid's gap below it. */
+.tlui-libraries-sections .tlui-libraries-grid > li {
+	scroll-margin-block-start: calc(var(--tlui-libraries-section-header-height) + var(--tl-space-4));
 }
 
 /* A library inside others, listed after the library it's in. */
 .tlui-libraries-section {
 	position: relative;
 	margin-inline-start: calc(var(--tlui-libraries-section-depth, 0) * 12px);
+}
+
+/* Over the sticky header, which paints above the section's own outline. */
+.tlui-libraries-section[data-drop-target]::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	z-index: 2;
+	outline: 2px solid var(--tl-color-selected);
+	outline-offset: -2px;
+	pointer-events: none;
 }
 
 /* The name folds the section, with the chevron straight after it. */
@@ -804,10 +823,28 @@
 	gap: 4px;
 }
 
+/* The same 32px pill as a panel section's name, in the same place: 4px in from the dialog's edge
+   and, for the first, 6px under the header. */
 .tlui-button.tlui-libraries-browse__group-toggle {
 	align-self: flex-start;
 	gap: 6px;
 	max-width: 100%;
+	height: 32px;
+	margin: 4px 0 4px -8px;
+}
+
+.tlui-button.tlui-libraries-browse__group-toggle::after {
+	inset: 0;
+}
+
+.tl-container__focused:not(.tl-container__no-focus-ring)
+	.tlui-button.tlui-libraries-browse__group-toggle:focus-visible {
+	border-radius: var(--tl-radius-2);
+	outline-offset: -2px;
+}
+
+.tlui-libraries-browse__group:first-child > .tlui-button.tlui-libraries-browse__group-toggle {
+	margin-top: -6px;
 }
 
 .tlui-libraries-browse__group-toggle > .tlui-button__label {

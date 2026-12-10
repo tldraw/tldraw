@@ -6,10 +6,10 @@ date: 11/7/2023
 order: 0
 ---
 
-The tldraw [user interface](/docs/user-interface) is translated into more than forty languages. Where a key's translation is missing in the user's current language, the default (English) translation is used instead.
+The tldraw [user interface](/docs/user-interface) supports more than forty languages. If a translation is missing, the SDK falls back to English for that string.
 
-Translations live in the tldraw repository, next to the English they come from: the SDK's in `assets/translations/`, and tldraw.com's in `apps/dotcom/client/public/tla/locales/`. Each week a workflow translates new and changed English with Claude. A separate reviewer checks each translation against the code that uses it before it's merged.
+You can find translations in the repository for both the [SDK](https://github.com/tldraw/tldraw/tree/main/assets/translations) and [tldraw.com](https://github.com/tldraw/tldraw/tree/main/apps/dotcom/client/public/tla/locales). A weekly workflow translates new and changed English strings. A separate reviewer checks each translation against the code that uses it.
 
-To fix a translation, edit the locale's JSON file and open a pull request. The next weekly run reviews your change instead of overwriting it.
+To suggest a correction, [open a GitHub issue](https://github.com/tldraw/tldraw/issues/new/choose). Include the language, where you saw the text, the current translation, and your suggested wording.
 
 To learn how the SDK detects and applies languages, see [Internationalization](/sdk-features/internationalization).

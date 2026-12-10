@@ -55,7 +55,7 @@ export class BoardSnapshotReadError extends Error {
 //
 // `message` stays exactly `Browser Rendering screenshot failed (<status>)`. Sentry groups on it, so a
 // varying detail string there would shatter one recurring issue into a stream of new ones;
-// `reportThumbnailError` lifts these fields into the event's context instead.
+// `reportSwallowedError` lifts these fields into the event's context instead.
 export class BrowserRenderError extends Error {
 	readonly status: number
 	readonly detail: string | undefined
@@ -151,7 +151,7 @@ function classifyBrowserRenderFailure(error: BrowserRenderError): string {
 // Derived from the bounded reason code and never from `error.message`: these tools answer anonymous,
 // unauthenticated callers, and Postgres and R2 errors carry internal hostnames, ports, and database
 // usernames (from the pool's connection string). The unbounded
-// original still reaches Sentry through reportThumbnailError, which is where it is useful.
+// original still reaches Sentry through reportSwallowedError, which is where it is useful.
 export function describeThumbnailFailure(reason: string): string {
 	switch (reason) {
 		case 'snapshot_read_error':
@@ -185,7 +185,7 @@ export function describeThumbnailFailure(reason: string): string {
 
 // Which swallowing surface an error came from. Set as a Sentry tag so they can be filtered apart,
 // and kept a closed union so the tag's values stay a small, stable set.
-export type ThumbnailErrorSurface =
+export type SwallowedErrorSurface =
 	| 'og_route'
 	| 'og_queue'
 	| 'thumbnail_snapshot'
@@ -197,6 +197,7 @@ export type ThumbnailErrorSurface =
 	| 'mcp_comment_read'
 	| 'mcp_comment_write'
 	| 'mcp_image'
+	| 'mcp_page_edit'
 	| 'mcp_feedback'
 	| 'mcp_screenshot'
 	// Reaching the caller's open tab (mcpTabRender.ts), for a reason other than the tab being unable to
@@ -218,7 +219,7 @@ export type ThumbnailErrorSurface =
 // `ctx` supplies the waitUntil that lets the report outlive the response — route handlers get one from
 // the router, the queue consumer from the worker entrypoint. Without one (unit tests) we log instead,
 // since createSentry throws when SENTRY_DSN and friends are unset.
-export function reportThumbnailError(
+export function reportSwallowedError(
 	error: unknown,
 	{
 		ctx,
@@ -230,7 +231,7 @@ export function reportThumbnailError(
 		ctx: ExecutionContext | undefined
 		env: Environment
 		request?: Request
-		surface: ThumbnailErrorSurface
+		surface: SwallowedErrorSurface
 		extras?: Record<string, unknown>
 	}
 ) {

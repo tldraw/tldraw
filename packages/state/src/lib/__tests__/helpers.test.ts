@@ -87,6 +87,7 @@ describe('helpers', () => {
 			const obj = { a: 1 }
 			expect(equals(obj, obj)).toBe(true)
 			expect(equals(1, 1)).toBe(true)
+			expect(equals(0, -0)).toBe(true)
 			expect(equals(NaN, NaN)).toBe(true)
 		})
 

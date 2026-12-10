@@ -2,6 +2,7 @@ import {
 	type ButtonHTMLAttributes,
 	type ReactNode,
 	useCallback,
+	useEffect,
 	useLayoutEffect,
 	useMemo,
 	useState,
@@ -31,6 +32,7 @@ import { useLibrariesComponentOverrides } from './libraries-components'
 import { useLongPress, withHandlers } from './long-press'
 import { useHasBeenNearView } from './near-view'
 import type { PrepareItemContent } from './save-shapes'
+import { activeLibraryItemId } from './state'
 import { useLibraryCan } from './use-library-can'
 import { useLibraryItemActions } from './use-library-item-actions'
 import { useLibraryItems } from './use-library-items'
@@ -195,10 +197,28 @@ function NearViewTile({
 	onNear(itemId: TLLibraryItemId): void
 	children: ReactNode
 }) {
+	const editor = useEditor()
 	const [element, setElement] = useState<HTMLLIElement | null>(null)
 	const near = useHasBeenNearView(element)
 	useLayoutEffect(() => {
 		if (near) onNear(itemId)
 	}, [near, itemId, onNear])
+	const isActive = useValue(
+		'library item active',
+		() => activeLibraryItemId.get(editor) === itemId,
+		[editor, itemId]
+	)
+	useEffect(() => {
+		if (!isActive || !element) return
+		// A frame later, so this scroll lands after its section's, which would otherwise cut it short.
+		const frame = editor.timers.requestAnimationFrame(() => {
+			activeLibraryItemId.set(editor, null)
+			element.scrollIntoView({
+				block: 'nearest',
+				behavior: editor.user.getAnimationSpeed() > 0 ? 'smooth' : 'auto',
+			})
+		})
+		return () => editor.timers.cancelAnimationFrame(frame)
+	}, [editor, isActive, element])
 	return <li ref={setElement}>{children}</li>
 }

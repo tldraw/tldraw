@@ -9,18 +9,18 @@ function makeDebouncer() {
 	return new OgRenderDebouncer({ debounceMs: DEBOUNCE, maxWaitMs: MAX_WAIT })
 }
 
-/**
- * Drives a debouncer through a run of persists at a fixed cadence, servicing alarms the way
- * TLFileDurableObject does, and reports what it cost.
- *
- * `renders` is the number of Browser Run captures the run would have paid for; `alarmWrites` is the
- * number of times durable storage was touched, and `alarmFires` the number of alarm invocations —
- * the two halves of the cost, which the durable-deadline design trades against each other.
- */
-function simulate({ persistEveryMs, forMs }: { persistEveryMs: number; forMs: number }) {
-	const debouncer = makeDebouncer()
+function simulate({
+	persistEveryMs,
+	forMs,
+	evictBeforeAlarm = false,
+}: {
+	persistEveryMs: number
+	forMs: number
+	evictBeforeAlarm?: boolean
+}) {
+	let debouncer = makeDebouncer()
 	const renderTimes: number[] = []
-	let alarmWrites = 0
+	let reArms = 0
 	let alarmFires = 0
 	let alarmAt: number | null = null
 	let persists = 0
@@ -35,7 +35,7 @@ function simulate({ persistEveryMs, forMs }: { persistEveryMs: number; forMs: nu
 				renderTimes.push(firedAt)
 			} else {
 				alarmAt = result.reArmAt
-				alarmWrites++
+				reArms++
 			}
 		}
 	}
@@ -45,12 +45,11 @@ function simulate({ persistEveryMs, forMs }: { persistEveryMs: number; forMs: nu
 		persists++
 		// The object arms the alarm on every persist, so the durable copy never lags the deadline.
 		alarmAt = debouncer.onPersist(t)
-		alarmWrites++
 	}
-	// Let the board settle, so the trailing render lands.
+	if (evictBeforeAlarm) debouncer = makeDebouncer()
 	serviceAlarmsUntil(forMs + MAX_WAIT + DEBOUNCE)
 
-	return { renderTimes, renders: renderTimes.length, alarmWrites, alarmFires, persists }
+	return { renderTimes, renders: renderTimes.length, reArms, alarmFires, persists }
 }
 
 describe('OgRenderDebouncer', () => {
@@ -120,39 +119,26 @@ describe('OgRenderDebouncer', () => {
 	// The point of arming the alarm on every persist. Because the alarm carries the deadline itself
 	// rather than a lower bound on it, a revived object renders once, at the right time — leave the
 	// alarm behind the deadline and it renders early and then again when editing settles.
-	it('costs no extra render when the object is evicted mid-session', () => {
-		const live = makeDebouncer()
-		let alarmAt = live.onPersist(0)
-		for (let t = PERSIST; t <= 40_000; t += PERSIST) {
-			alarmAt = live.onPersist(t)
-		}
-		// Last persist at t=40s, so the deadline — and the alarm — sit at t=70s.
-		expect(alarmAt).toBe(70_000)
-
-		// Evicted: every field is gone, only the durable alarm survives.
-		const revived = makeDebouncer()
-
-		// It fires at the deadline the live object chose, and renders exactly once.
-		expect(revived.onAlarm(alarmAt)).toEqual({ render: true })
-		// Nothing is left over to fire a second time.
-		expect(revived.onAlarm(alarmAt + DEBOUNCE)).toEqual({ render: true })
+	it('renders once at the same deadline after eviction as without it', () => {
+		const burst = { persistEveryMs: PERSIST, forMs: 40_000 }
+		const live = simulate(burst)
+		const revived = simulate({ ...burst, evictBeforeAlarm: true })
+		expect(live.renderTimes).toEqual([70_000])
+		expect(revived.renderTimes).toEqual(live.renderTimes)
+		expect(revived.alarmFires).toBe(1)
 	})
 
 	it('starts a fresh cycle after a render', () => {
 		const debouncer = makeDebouncer()
-
 		debouncer.onPersist(0)
-		debouncer.onAlarm(30_000)
-
-		// A later persist schedules again rather than being swallowed by stale state. A returned alarm
-		// time (rather than null) is itself the proof the cycle reset: null means one is outstanding.
-		expect(debouncer.onPersist(100_000)).toBe(130_000)
+		expect(debouncer.onAlarm(30_000)).toEqual({ render: true })
+		expect(debouncer.onPersist(400_000)).toBe(430_000)
 	})
 
 	// The cost claim the design rests on. Ten minutes of unbroken editing is 76 persists, which a 30s
 	// throttle would turn into roughly 20 renders (two per window). The debounce pays only for max-wait
 	// expiries plus one trailing render.
-	it('costs far less than a throttle for a long editing session', () => {
+	it('renders twice over ten minutes of eight-second persists', () => {
 		const { renders, persists } = simulate({ persistEveryMs: PERSIST, forMs: 10 * 60_000 })
 
 		expect(persists).toBe(76)
@@ -170,16 +156,12 @@ describe('OgRenderDebouncer', () => {
 		expect(renderTimes).toEqual([54_000])
 	})
 
-	// The cost of a durable deadline, stated rather than hidden: one alarm write per persist. What it
-	// buys back is alarm invocations — the alarm never fires mid-session just to push itself out, so a
-	// sustained session wakes the object twice rather than ~20 times.
-	it('writes one alarm per persist, and wakes the object only to render', () => {
-		const { alarmWrites, alarmFires, persists, renders } = simulate({
+	it('never re-arms a scheduled alarm during uninterrupted editing', () => {
+		const { reArms, alarmFires, renders } = simulate({
 			persistEveryMs: PERSIST,
 			forMs: 10 * 60_000,
 		})
-
-		expect(alarmWrites).toBe(persists)
+		expect(reArms).toBe(0)
 		expect(alarmFires).toBe(renders)
 		expect(alarmFires).toBe(2)
 	})

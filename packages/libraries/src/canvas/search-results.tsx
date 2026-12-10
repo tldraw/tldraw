@@ -4,6 +4,7 @@ import {
 	useTranslation,
 	useValue,
 	type TLLibrary,
+	type TLLibraryId,
 	type TLLibraryItemId,
 } from 'tldraw'
 import type { LibrarySource } from '../lib/LibrarySource'
@@ -24,6 +25,8 @@ export interface SearchResultsProps {
 	getItemProps(itemId: TLLibraryItemId): ButtonHTMLAttributes<HTMLButtonElement>
 	placeItem(itemId: TLLibraryItemId): void
 	prepareItemContent?: PrepareItemContent
+	/** The library a drag of shapes on the canvas is over, outlined as its drop target. */
+	dropTarget?: TLLibraryId
 }
 
 /**
@@ -31,7 +34,13 @@ export interface SearchResultsProps {
  * Asks the source to load the items of each library the search looks in (see
  * {@link getLibrariesToSearch}), so that a source that fetches them separately is searched in full.
  */
-export function SearchResults({ source, libraries, query, ...itemProps }: SearchResultsProps) {
+export function SearchResults({
+	source,
+	libraries,
+	query,
+	dropTarget,
+	...itemProps
+}: SearchResultsProps) {
 	const msg = useTranslation()
 	const searched = useValue(
 		'libraries to search',
@@ -72,6 +81,7 @@ export function SearchResults({ source, libraries, query, ...itemProps }: Search
 			source={source}
 			library={library}
 			itemIds={items && items.map((item) => item.id)}
+			isDropTarget={library.id === dropTarget}
 			{...itemProps}
 		/>
 	))
@@ -84,8 +94,10 @@ function SearchResultGroup({
 	getItemProps,
 	placeItem,
 	prepareItemContent,
-}: Omit<SearchResultsProps, 'libraries' | 'query'> & {
+	isDropTarget,
+}: Omit<SearchResultsProps, 'libraries' | 'query' | 'dropTarget'> & {
 	library: TLLibrary
+	isDropTarget: boolean
 	/** Left out when the library matched by name, so all its items show. */
 	itemIds?: TLLibraryItemId[]
 }) {
@@ -99,7 +111,13 @@ function SearchResultGroup({
 	}, [key])
 
 	return (
-		<section ref={setElement} className="tlui-libraries-section" aria-label={library.name}>
+		<section
+			ref={setElement}
+			className="tlui-libraries-section"
+			aria-label={library.name}
+			data-library-id={library.id}
+			data-drop-target={isDropTarget || undefined}
+		>
 			<header className="tlui-libraries-panel__header">
 				<h3 className="tlui-libraries-panel__title tlui-libraries-panel__result-title">
 					<span className="tlui-libraries-panel__name">{library.name}</span>

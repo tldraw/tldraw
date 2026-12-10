@@ -18,7 +18,7 @@ import { vi } from 'vitest'
 import { InMemoryLibrarySource } from '../lib/InMemoryLibrarySource'
 import type { LibrarySource } from '../lib/LibrarySource'
 import { LibraryItemContentTooNewError, LibraryItemRecordType } from '../lib/schema'
-import { ItemMenu } from '../ui/item-menu'
+import { getItemMenuId, ItemMenu } from '../ui/item-menu'
 import { MenuItem } from '../ui/menu-items'
 import { type LibrariesComponents, LibrariesComponentsProvider } from './libraries-components'
 import { LibrariesPanel } from './libraries-panel'
@@ -286,13 +286,22 @@ describe('LibrariesPanel item menus on right-click', () => {
 		return event
 	}
 
-	afterEach(() => editor.menus.clearOpenMenus())
+	afterEach(() => {
+		act(() => editor.menus.clearOpenMenus())
+	})
 
-	it('opens a menu whose only entries are the host’s', async () => {
+	it.each([
+		{ mode: 'only the host action', includeDefaults: false, labels: ['Host action'] },
+		{
+			mode: 'the default actions and the host action',
+			includeDefaults: true,
+			labels: ['Insert', 'Details', 'Host action'],
+		},
+	])('opens a read-only item menu with $mode', async ({ includeDefaults, labels }) => {
 		const panel = await renderPanel(
 			{
-				ItemMenu: (props) => (
-					<ItemMenu {...props}>
+				ItemMenu: ({ id, trigger, ...actions }) => (
+					<ItemMenu id={id} trigger={trigger} {...(includeDefaults ? actions : {})}>
 						<MenuItem label="Host action" onClick={() => {}} />
 					</ItemMenu>
 				),
@@ -302,10 +311,14 @@ describe('LibrariesPanel item menus on right-click', () => {
 		)
 		await rightClickBox(panel)
 		expect(editor.menus.getOpenMenus()).toHaveLength(1)
-		expect(document.body.textContent).toContain('Host action')
+		expect(
+			[...document.querySelectorAll('.tlui-libraries-menu [role^="menuitem"]')].map(
+				(item) => item.textContent
+			)
+		).toEqual(labels)
 	})
 
-	it('opens Details for an item the source doesn’t let me change', async () => {
+	it('offers Details in the menu for a read-only item', async () => {
 		const panel = await renderPanel(undefined, undefined, makeReadOnlySource())
 		await rightClickBox(panel)
 		expect(editor.menus.getOpenMenus()).toHaveLength(1)
@@ -340,7 +353,9 @@ describe('LibrariesPanel item menus on right-click', () => {
 	it.each(['ContextMenu', 'F10'])(
 		'opens from the keyboard with %s on a focused tile',
 		async (key) => {
-			const panel = await renderPanel()
+			const source = await makeSource()
+			const [box] = source.getItems(library.id)
+			const panel = await renderPanel(undefined, undefined, source)
 			const tile = panel.querySelector<HTMLButtonElement>('button[aria-label="Box"]')!
 			await act(async () => {
 				tile.focus()
@@ -349,21 +364,32 @@ describe('LibrariesPanel item menus on right-click', () => {
 				)
 			})
 			expect(editor.menus.getOpenMenus()).toHaveLength(1)
+			expect(editor.menus.isMenuOpen(getItemMenuId(box.id))).toBe(true)
 		}
 	)
 
-	it('opens the library menu on a right-click on its name, as well as from its ⋯', async () => {
-		const panel = await renderPanel()
-		expect(
-			panel.querySelector('.tlui-libraries-section [aria-label="Library options"]')
-		).not.toBeNull()
-		await act(async () => {
-			panel
-				.querySelector('.tlui-libraries-panel__toggle')!
-				.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
-		})
-		expect(editor.menus.isMenuOpen(`libraries-library-menu-${library.id}`)).toBe(true)
-	})
+	it.each(['right-click on the name', 'press on the ellipsis'])(
+		'opens the library menu on a %s',
+		async (gesture) => {
+			const panel = await renderPanel()
+			const byName = gesture === 'right-click on the name'
+			const trigger = panel.querySelector(
+				byName
+					? '.tlui-libraries-panel__toggle'
+					: '.tlui-libraries-section [aria-label="Library options"]'
+			)!
+			await act(async () => {
+				trigger.dispatchEvent(
+					new MouseEvent(byName ? 'contextmenu' : 'pointerdown', {
+						bubbles: true,
+						cancelable: true,
+						button: 0,
+					})
+				)
+			})
+			expect(editor.menus.isMenuOpen(`libraries-library-menu-${library.id}`)).toBe(true)
+		}
+	)
 
 	it('leaves the right-click alone when the ItemMenu slot is null', async () => {
 		const panel = await renderPanel({ ItemMenu: null })

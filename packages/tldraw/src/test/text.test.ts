@@ -211,7 +211,7 @@ describe('When changing text size', () => {
 		expect(boundsA!.maxY).not.toEqual(boundsB!.maxY)
 	})
 
-	it('preserves the top right edge when end aligned', () => {
+	it('preserves the right-center anchor when end-aligned text changes size', () => {
 		const id = createShapeId()
 		editor.createShapes([
 			{

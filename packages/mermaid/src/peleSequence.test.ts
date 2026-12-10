@@ -347,17 +347,21 @@ describe('pele sequence renderer', () => {
 		])
 	})
 
-	it("widens a frame around one participant's self-message to hold its title and label", async () => {
-		const { nodes } = await toBlueprint(`sequenceDiagram
-  A->>B: go
-  opt Customer included coupon
-    B->>B: Apply discount rules
-  end`)
-
-		const frame = nodes.find((node) => node.kind === 'sequence_fragment')!
-		const actor = nodes.find((node) => node.id === 'actor-top-B')!
-		// Sized from the lifeline alone, the frame would end 30 past B's box.
-		expect(frame.x + frame.w).toBeGreaterThan(actor.x + actor.w + 60)
+	it('widens a single-participant frame as its title grows', async () => {
+		async function width(title: string) {
+			const { nodes } = await toBlueprint(`sequenceDiagram
+ A->>B: go
+ opt ${title}
+ B->>B: Apply discount rules
+ end`)
+			const frame = nodes.find((n) => n.kind === 'sequence_fragment')!
+			const actor = nodes.find((n) => n.id === 'actor-top-B')!
+			expect(frame.x + frame.w).toBeGreaterThan(actor.x + actor.w)
+			return frame.w
+		}
+		expect(
+			await width('Customer included a coupon that qualifies for a seasonal discount')
+		).toBeGreaterThan(await width('Coupon'))
 	})
 
 	it("ids messages, their labels and notes as i<n>, the event's index in the model", async () => {
@@ -390,10 +394,13 @@ describe('pele sequence renderer', () => {
 		expect(text.getAttribute('dy')).toBeNull()
 		// The label sits above its arrow, with the baseline between the two.
 		const arrowY = Number(line.getAttribute('d')!.match(/^M[-\d.]+,([-\d.]+)/)![1])
-		expect(Number(text.getAttribute('y'))).toBeLessThan(arrowY)
+		const y = text.getAttribute('y')
+		expect(y).toMatch(/\S/)
+		expect(Number.isFinite(Number(y))).toBe(true)
+		expect(Number(y)).toBeLessThan(arrowY)
 	})
 
 	it('rejects text pele cannot parse', async () => {
-		await expect(toBlueprint('sequenceDiagram\n  A->>')).rejects.toThrow()
+		await expect(parsePeleDiagram('sequenceDiagram\n  A->>')).rejects.toThrow(/parse error/i)
 	})
 })

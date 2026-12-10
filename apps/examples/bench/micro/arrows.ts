@@ -1,7 +1,7 @@
 import { createShapeId, getArrowInfo, react, type Editor, type TLShapeId } from 'tldraw'
 import { createBatch } from './measure'
 
-function connectPairs(editor: Editor, pairs: [TLShapeId, TLShapeId][]) {
+export function connectPairs(editor: Editor, pairs: [TLShapeId, TLShapeId][]) {
 	const arrows = pairs.map((_, i) => createShapeId('arrow' + i))
 	editor.createShapes(arrows.map((id) => ({ id, type: 'arrow' })))
 	editor.createBindings(

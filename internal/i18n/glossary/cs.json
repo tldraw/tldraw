@@ -260,6 +260,10 @@
 			"translation": "Myš"
 		},
 		{
+			"term": "Move up (reorder)",
+			"translation": "Posunout nahoru"
+		},
+		{
 			"term": "Name (of workspace)",
 			"translation": "Název"
 		},
@@ -422,6 +426,10 @@
 		{
 			"term": "Tools",
 			"translation": "Nástroje"
+		},
+		{
+			"term": "tooltip",
+			"translation": "popisek"
 		},
 		{
 			"term": "Trackpad",

@@ -59,9 +59,11 @@ The phase system lets tools respond at different points in the click sequence. M
 
 ### Movement cancellation
 
-If the pointer moves too far during a pending click sequence, the system cancels the sequence and returns to idle. This prevents double-click detection during click-drag operations. The movement threshold is `dragDistanceSquared` for fine pointers (mouse, stylus) and `coarseDragDistanceSquared` for coarse pointers (touchscreens), both editor [options](/sdk-features/options).
+If the pointer moves too far during a pending click sequence, the system cancels the sequence and returns to idle. This prevents double-click detection during click-drag operations.
 
-The manager only sees pointer events that match the current pen mode: in pen mode, finger taps don't produce double-clicks, and outside pen mode, pen taps don't.
+The editor uses `coarseDragDistanceSquared` in [coarse pointer mode](/sdk-features/environment#Coarse-pointer-detection) and `dragDistanceSquared` otherwise. You can set both in the editor [options](/sdk-features/options).
+
+In pen mode, only pen taps count toward a double-click. Outside pen mode, mouse, touch, and pen input all count, including taps from a graphics tablet.
 
 ## Handling click events
 
@@ -71,8 +73,8 @@ Tools receive click events through handler methods defined in the [TLEventHandle
 import { StateNode, TLClickEventInfo, Tldraw } from 'tldraw'
 import 'tldraw/tldraw.css'
 
-class ZoomTool extends StateNode {
-	static override id = 'zoom'
+class DoubleClickZoomTool extends StateNode {
+	static override id = 'double-click-zoom'
 
 	override onDoubleClick(info: TLClickEventInfo) {
 		if (info.phase !== 'down') return
@@ -82,17 +84,12 @@ class ZoomTool extends StateNode {
 	}
 }
 
-const customTools = [ZoomTool]
+const customTools = [DoubleClickZoomTool]
 
 export default function App() {
 	return (
 		<div style={{ position: 'fixed', inset: 0 }}>
-			<Tldraw
-				tools={customTools}
-				onMount={(editor) => {
-					editor.setCurrentTool('zoom')
-				}}
-			/>
+			<Tldraw tools={customTools} initialState="double-click-zoom" />
 		</div>
 	)
 }

@@ -6,6 +6,7 @@ import {
 	TLUrlExternalContent,
 	createShapeId,
 } from '@tldraw/editor'
+import lz from 'lz-string'
 import { vi } from 'vitest'
 import {
 	handlePasteFromClipboardApi,
@@ -286,6 +287,67 @@ describe('pasting files from the clipboard API', () => {
 })
 
 describe('pasting non-file content from the clipboard API', () => {
+	it('recombines version 3 assets and compressed shapes before pasting', async () => {
+		const spy = mockPutExternalContent()
+		const assets = [{ id: 'asset:image' }]
+		const shapes = [{ id: 'shape:image' }]
+		const payload = JSON.stringify({
+			type: 'application/tldraw',
+			version: 3,
+			data: { assets, otherCompressed: lz.compressToBase64(JSON.stringify({ shapes })) },
+		})
+
+		await handlePasteFromClipboardApi({
+			editor,
+			clipboardItems: [makeClipboardItem({ 'text/html': `<div data-tldraw>${payload}</div>` })],
+			clipboardPasteSource: 'clipboard-read',
+		})
+
+		expect(spy).toHaveBeenCalledExactlyOnceWith({
+			type: 'tldraw',
+			content: { assets, shapes },
+			point: undefined,
+		})
+		spy.mockRestore()
+	})
+
+	it('prefers legacy compressed tldraw content over an earlier Excalidraw item', async () => {
+		const spy = mockPutExternalContent()
+		const data = { shapes: [], assets: [] }
+		const payload = lz.compressToBase64(JSON.stringify({ type: 'application/tldraw', data }))
+
+		await handlePasteFromClipboardApi({
+			editor,
+			clipboardItems: [
+				makeClipboardItem({ 'text/plain': JSON.stringify({ type: 'excalidraw/clipboard' }) }),
+				makeClipboardItem({ 'text/plain': `<div data-tldraw>${payload}</div>` }),
+			],
+			clipboardPasteSource: 'clipboard-read',
+		})
+
+		expect(spy).toHaveBeenCalledExactlyOnceWith({ type: 'tldraw', content: data, point: undefined })
+		spy.mockRestore()
+	})
+
+	it('keeps malformed tldraw data as an error source and falls back to text', async () => {
+		const spy = mockPutExternalContent()
+
+		await handlePasteFromClipboardApi({
+			editor,
+			clipboardItems: [
+				makeClipboardItem({ 'text/html': '<div data-tldraw>invalid</div>', 'text/plain': 'hello' }),
+			],
+			clipboardPasteSource: 'clipboard-read',
+		})
+
+		expect(spy.mock.calls[0][0]).toMatchObject({
+			type: 'text',
+			text: 'hello',
+			sources: [{ type: 'error' }, { type: 'text', subtype: 'text', data: 'hello' }],
+		})
+		spy.mockRestore()
+	})
+
 	it('pastes tldraw content over html and text', async () => {
 		const spy = mockPutExternalContent()
 
@@ -367,6 +429,26 @@ describe('pasting non-file content from the clipboard API', () => {
 		expect(spy.mock.calls[0][0]).toMatchObject({ type: 'url', url: 'https://example.com/' })
 	})
 
+	it.each(['text/html', 'text/plain'])('prefers an iframe in %s over a uri-list', async (type) => {
+		const spy = mockPutExternalContent()
+
+		await handlePasteFromClipboardApi({
+			editor,
+			clipboardItems: [
+				makeClipboardItem({
+					[type]: '<iframe src="https://example.com/embed"></iframe>',
+					'text/uri-list': 'https://example.com/',
+				}),
+			],
+			clipboardPasteSource: 'clipboard-read',
+		})
+
+		expect(spy).toHaveBeenCalledExactlyOnceWith(
+			expect.objectContaining({ type: 'embed', url: 'https://example.com/embed' })
+		)
+		spy.mockRestore()
+	})
+
 	it('pastes a uri-list as a url', async () => {
 		const spy = mockPutExternalContent()
 
@@ -393,33 +475,40 @@ describe('pasting non-file content from the clipboard API', () => {
 		expect(spy.mock.calls[0][0]).toMatchObject({ type: 'url', url: 'https://example.com/' })
 	})
 
-	it('pastes svg text as svg', async () => {
+	it.each([
+		'',
+		'  \n',
+		'<?xml version="1.0"?>\n',
+		' \n<?xml version="1.0"?>\n',
+		'<?xml version="1.0"?>\n<!-- exported -->\n<!DOCTYPE svg>\n',
+	])('pastes SVG markup with prefix %j as an image', async (prefix) => {
 		const spy = mockPutExternalContent()
-
+		const svg = '<svg xmlns="http://www.w3.org/2000/svg"><rect width="10" height="10"/></svg>'
+		const text = prefix + svg
 		await handlePasteFromClipboardApi({
 			editor,
-			clipboardItems: [
-				makeClipboardItem({ 'text/plain': '<svg xmlns="http://www.w3.org/2000/svg"></svg>' }),
-			],
+			clipboardItems: [makeClipboardItem({ 'text/plain': text })],
 			clipboardPasteSource: 'clipboard-read',
 		})
 
 		expect(spy).toHaveBeenCalledTimes(1)
-		expect(spy.mock.calls[0][0]).toMatchObject({ type: 'svg-text' })
+		expect(spy.mock.calls[0][0]).toMatchObject({ type: 'svg-text', text: text.trimStart() })
+		spy.mockRestore()
 	})
 
-	it('pastes plain text as text', async () => {
-		const spy = mockPutExternalContent()
-
-		await handlePasteFromClipboardApi({
-			editor,
-			clipboardItems: [makeClipboardItem({ 'text/plain': 'hello' })],
-			clipboardPasteSource: 'clipboard-read',
-		})
-
-		expect(spy).toHaveBeenCalledTimes(1)
-		expect(spy.mock.calls[0][0]).toMatchObject({ type: 'text', text: 'hello' })
-	})
+	it.each(['  hello', '<svgish>hello</svgish>', '<?xml version="1.0"?><doc><svg/></doc>'])(
+		'preserves plain text %j',
+		async (text) => {
+			const spy = mockPutExternalContent()
+			await handlePasteFromClipboardApi({
+				editor,
+				clipboardItems: [makeClipboardItem({ 'text/plain': text })],
+				clipboardPasteSource: 'clipboard-read',
+			})
+			expect(spy.mock.calls[0][0]).toMatchObject({ type: 'text', text })
+			spy.mockRestore()
+		}
+	)
 })
 
 describe('pasting from native event clipboard data', () => {

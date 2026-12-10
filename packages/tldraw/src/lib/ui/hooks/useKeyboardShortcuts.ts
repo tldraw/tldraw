@@ -21,7 +21,7 @@ import { useActions } from '../context/actions'
 import { splitKbd } from '../kbd-utils'
 import { useCommentingEnabled } from './useCommentingEnabled'
 import { useReadonly } from './useReadonly'
-import { useTools } from './useTools'
+import { getToolState, useTools } from './useTools'
 
 /** @internal */
 export const SKIP_KBDS = [
@@ -77,14 +77,17 @@ export function useKeyboardShortcuts() {
 					}
 				}
 				preventDefault(event)
+				// G is registered as an action, but reselecting the geo tool cancels a drag in progress.
+				if (event.repeat && action.id === 'select-geo-tool') return
 				action.onSelect('kbd')
 			})
 		}
 
 		for (const tool of Object.values(tools)) {
-			if (!tool.kbd || (!tool.readonlyOk && editor.getIsReadonly())) {
-				continue
-			}
+			if (!tool.kbd) continue
+			// Not redundant with the availability check in the handler: a registered no-op handler
+			// still takes over a held key from an earlier registration that shares it.
+			if (isReadonlyMode && !tool.readonlyOk) continue
 
 			if (SKIP_KBDS.includes(tool.id)) continue
 
@@ -93,8 +96,10 @@ export function useKeyboardShortcuts() {
 
 			register(getHotkeysStringFromKbd(tool.kbd), (event) => {
 				if (areShortcutsDisabled(editor)) return
+				const { available, enabled } = getToolState(editor, tool)
+				if (!available) return
 				preventDefault(event)
-				tool.onSelect('kbd')
+				if (enabled && !event.repeat) tool.onSelect('kbd')
 			})
 		}
 

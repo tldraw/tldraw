@@ -100,13 +100,24 @@ it('Gets the bounding box at the correct size', async () => {
 	expect(svg!.height).toBe(expanded.height)
 })
 
-it('Matches a snapshot', async () => {
+it('exports the selected shapes as SVG markup', async () => {
 	const svg = parseSvg(await editor.getSvgString(editor.getSelectedShapeIds()))
 
 	const elm = document.createElement('wrapper')
 	elm.appendChild(svg)
 
 	expect(elm).toMatchSnapshot('Basic SVG')
+})
+
+it('exports the label of a zero-length arrow', async () => {
+	const id = createShapeId()
+	editor.createShape({
+		id,
+		type: 'arrow',
+		props: { end: { x: 0, y: 0 }, richText: toRichText('Arrow label') },
+	})
+
+	expect((await editor.getSvgString([id]))!.svg).toContain('Arrow label')
 })
 
 it('Accepts a scale option', async () => {

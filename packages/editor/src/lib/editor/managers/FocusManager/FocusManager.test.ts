@@ -71,12 +71,6 @@ describe('FocusManager', () => {
 	})
 
 	describe('constructor', () => {
-		it('should initialize with editor reference', () => {
-			focusManager = new FocusManager(editor)
-			expect(focusManager).toBeInstanceOf(FocusManager)
-			expect(editor.sideEffects.registerAfterChangeHandler).toHaveBeenCalled()
-		})
-
 		it('should register side effect listener for instance state changes', () => {
 			focusManager = new FocusManager(editor)
 			expect(editor.sideEffects.registerAfterChangeHandler).toHaveBeenCalledWith(
@@ -126,26 +120,6 @@ describe('FocusManager', () => {
 	})
 
 	describe('side effect handler', () => {
-		it('should update container class when focus state changes', () => {
-			focusManager = new FocusManager(editor)
-
-			// Get the registered handler function
-			const handlerCall = editor.sideEffects.registerAfterChangeHandler.mock.calls[0]
-			const handler = handlerCall[1]
-
-			// Clear previous calls
-			vi.clearAllMocks()
-
-			// Simulate focus state change
-			const prev = { isFocused: false }
-			const next = { isFocused: true }
-			editor.getInstanceState.mockReturnValue(next)
-
-			handler(prev, next)
-
-			expect(mockContainer.classList.add).toHaveBeenCalledWith('tl-container__focused')
-		})
-
 		it('should not update container class when focus state does not change', () => {
 			focusManager = new FocusManager(editor)
 
@@ -192,12 +166,13 @@ describe('FocusManager', () => {
 			expect(mockContainer.classList.remove).toHaveBeenCalledWith('tl-container__focused')
 		})
 
-		it('should always add no-focus-ring class', () => {
-			editor.getInstanceState.mockReturnValue({ isFocused: true })
-
-			handler({ isFocused: false }, { isFocused: true })
-
-			expect(mockContainer.classList.add).toHaveBeenCalledWith('tl-container__no-focus-ring')
+		it('restores the no-focus-ring class on both focus transitions', () => {
+			for (const focused of [true, false]) {
+				mockContainer.classList.remove('tl-container__no-focus-ring')
+				editor.getInstanceState.mockReturnValue({ isFocused: focused })
+				handler({ isFocused: !focused }, { isFocused: focused })
+				expect(mockContainer.classList.contains('tl-container__no-focus-ring')).toBe(true)
+			}
 		})
 	})
 
@@ -316,17 +291,7 @@ describe('FocusManager', () => {
 			focusManager = new FocusManager(editor)
 		})
 
-		it('should complete editor interactions', () => {
-			focusManager.blur()
-			expect(editor.complete).toHaveBeenCalled()
-		})
-
-		it('should blur the container', () => {
-			focusManager.blur()
-			expect(mockContainer.blur).toHaveBeenCalled()
-		})
-
-		it('should complete before bluring', () => {
+		it('completes interactions before blurring the container', () => {
 			const callOrder: string[] = []
 			editor.complete.mockImplementation(() => callOrder.push('complete'))
 			mockContainer.blur = vi.fn(() => callOrder.push('blur'))
@@ -347,23 +312,15 @@ describe('FocusManager', () => {
 	describe('dispose', () => {
 		beforeEach(() => {
 			focusManager = new FocusManager(editor)
-			vi.clearAllMocks()
 		})
 
-		it('should remove keyboard event listener', () => {
+		it.each(['keydown', 'mousedown'])('removes the registered %s handler', (event) => {
+			const listener = vi
+				.mocked(document.body.addEventListener)
+				.mock.calls.find(([name]) => name === event)?.[1]
+			expect(listener).toBeTypeOf('function')
 			focusManager.dispose()
-			expect(document.body.removeEventListener).toHaveBeenCalledWith(
-				'keydown',
-				expect.any(Function)
-			)
-		})
-
-		it('should remove mouse event listener', () => {
-			focusManager.dispose()
-			expect(document.body.removeEventListener).toHaveBeenCalledWith(
-				'mousedown',
-				expect.any(Function)
-			)
+			expect(document.body.removeEventListener).toHaveBeenCalledWith(event, listener)
 		})
 
 		it('should dispose side effect listener', () => {
@@ -381,40 +338,14 @@ describe('FocusManager', () => {
 	})
 
 	describe('integration scenarios', () => {
-		it('should handle rapid focus state changes', () => {
+		it('updates the focused class after each rapid transition', () => {
 			focusManager = new FocusManager(editor)
-			const handlerCall = editor.sideEffects.registerAfterChangeHandler.mock.calls[0]
-			const handler = handlerCall[1]
-
-			vi.clearAllMocks()
-
-			// Rapid focus changes
-			editor.getInstanceState.mockReturnValue({ isFocused: true })
-			handler({ isFocused: false }, { isFocused: true })
-
-			editor.getInstanceState.mockReturnValue({ isFocused: false })
-			handler({ isFocused: true }, { isFocused: false })
-
-			editor.getInstanceState.mockReturnValue({ isFocused: true })
-			handler({ isFocused: false }, { isFocused: true })
-
-			expect(mockContainer.classList.add).toHaveBeenCalledWith('tl-container__focused')
-			expect(mockContainer.classList.remove).toHaveBeenCalledWith('tl-container__focused')
-		})
-
-		it('should handle keyboard navigation while editing', () => {
-			focusManager = new FocusManager(editor)
-			const addEventListenerCalls = (document.body.addEventListener as Mock).mock.calls
-			const keydownCall = addEventListenerCalls.find((call: any) => call[0] === 'keydown')
-			const keydownHandler = keydownCall![1]
-
-			editor.getEditingShapeId.mockReturnValue('shape:1') // Editing mode
-
-			const event = new KeyboardEvent('keydown', { key: 'Tab' })
-			keydownHandler(event)
-
-			// Should not remove focus ring when editing
-			expect(mockContainer.classList.remove).not.toHaveBeenCalledWith('tl-container__no-focus-ring')
+			const handler = editor.sideEffects.registerAfterChangeHandler.mock.calls[0][1]
+			for (const focused of [true, false, true]) {
+				editor.getInstanceState.mockReturnValue({ isFocused: focused })
+				handler({ isFocused: !focused }, { isFocused: focused })
+				expect(mockContainer.classList.contains('tl-container__focused')).toBe(focused)
+			}
 		})
 
 		it('should handle mouse and keyboard interaction sequence', () => {
@@ -441,19 +372,7 @@ describe('FocusManager', () => {
 	})
 
 	describe('edge cases', () => {
-		it('should handle container being null', () => {
-			editor.getContainer.mockReturnValue(null as any)
-
-			expect(() => new FocusManager(editor)).toThrow()
-		})
-
-		it('should handle missing instance state', () => {
-			editor.getInstanceState.mockReturnValue(null as any)
-
-			expect(() => new FocusManager(editor)).toThrow()
-		})
-
-		it('should handle disposed manager gracefully', () => {
+		it('allows focus and blur calls after disposal', () => {
 			focusManager = new FocusManager(editor)
 			focusManager.dispose()
 

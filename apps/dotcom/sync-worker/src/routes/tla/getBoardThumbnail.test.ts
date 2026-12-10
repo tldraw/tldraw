@@ -101,23 +101,39 @@ describe('getBoardThumbnail', () => {
 	it('answers 404 for a board the caller cannot see', async () => {
 		vi.mocked(resolveSharedBoardForUser).mockResolvedValue({ ok: false, reason: 'not_found' })
 
-		const response = await getBoardThumbnail(
-			makeRequest(),
-			makeScreenshotTestEnv({ THUMBNAILS: makeFakeThumbnailsBucket() })
-		)
+		const bucket = makeFakeThumbnailsBucket()
+		await storeThumbnail(bucket)
+		const get = vi.spyOn(bucket, 'get')
+		const head = vi.spyOn(bucket, 'head')
+		for (const headers of [undefined, { 'if-none-match': '"etag-1"' }]) {
+			const response = await getBoardThumbnail(
+				makeRequest('file-ok', headers),
+				makeScreenshotTestEnv({ THUMBNAILS: bucket })
+			)
 
-		expect(response.status).toBe(404)
+			expect(response.status).toBe(404)
+		}
+		expect(head).not.toHaveBeenCalled()
+		expect(get).not.toHaveBeenCalled()
 	})
 
 	it('answers 404 for a blank board', async () => {
 		vi.mocked(resolveSharedBoardForUser).mockResolvedValue({ ok: false, reason: 'board_empty' })
 
-		const response = await getBoardThumbnail(
-			makeRequest(),
-			makeScreenshotTestEnv({ THUMBNAILS: makeFakeThumbnailsBucket() })
-		)
+		const bucket = makeFakeThumbnailsBucket()
+		await storeThumbnail(bucket)
+		const get = vi.spyOn(bucket, 'get')
+		const head = vi.spyOn(bucket, 'head')
+		for (const headers of [undefined, { 'if-none-match': '"etag-1"' }]) {
+			const response = await getBoardThumbnail(
+				makeRequest('file-ok', headers),
+				makeScreenshotTestEnv({ THUMBNAILS: bucket })
+			)
 
-		expect(response.status).toBe(404)
+			expect(response.status).toBe(404)
+		}
+		expect(head).not.toHaveBeenCalled()
+		expect(get).not.toHaveBeenCalled()
 	})
 
 	// A render is never asked for here: listing boards would become a render per tile.
@@ -173,13 +189,15 @@ describe('getBoardThumbnail', () => {
 		it('sends an expired web session to the session check, not the OAuth one', async () => {
 			vi.mocked(getAuth).mockResolvedValue(null)
 
+			const request = makeRequest('file-ok', { authorization: `Bearer ${SESSION_TOKEN}` })
 			const response = await getBoardThumbnail(
-				makeRequest('file-ok', { authorization: `Bearer ${SESSION_TOKEN}` }),
+				request,
 				makeScreenshotTestEnv({ THUMBNAILS: makeFakeThumbnailsBucket() })
 			)
 
 			expect(response.status).toBe(401)
 			expect(response.headers.get('www-authenticate')).toBeNull()
+			expect(getAuth).toHaveBeenCalledWith(request, expect.anything())
 			expect(getMcpTokenAuth).not.toHaveBeenCalled()
 		})
 

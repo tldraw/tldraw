@@ -1,6 +1,9 @@
-import { BoxModel, TLShape } from '@tldraw/tlschema'
+import { BoxModel, TLAssetId, TLShape } from '@tldraw/tlschema'
+import { Awaitable } from '@tldraw/utils'
+import type { ReactNode } from 'react'
 import { Box } from '../../primitives/Box'
 import { VecLike } from '../../primitives/Vec'
+import type { SvgExportContext } from './SvgExportContext'
 
 /** @public */
 export type RequiredKeys<T, K extends keyof T> = Required<Pick<T, K>> & Omit<T, K>
@@ -76,6 +79,38 @@ export interface TLImageExportOptions extends TLSvgExportOptions {
 	 * The format to export as. Defaults to 'png'.
 	 */
 	format?: TLExportType
+}
+
+/**
+ * A shape's SVG, as {@link TLSvgJsxOptions.renderShape} returns it. Draw in the shape's own space:
+ * the export adds its transform, opacity and clipping.
+ *
+ * @public
+ */
+export interface TLShapeSvgParts {
+	/** Drawn at the shape's place in the z-order, like the result of {@link ShapeUtil.toSvg}. */
+	foreground?: ReactNode
+	/** Drawn behind, like the result of {@link ShapeUtil.toBackgroundSvg}. */
+	background?: ReactNode
+}
+
+/**
+ * Options for {@link Editor.getSvgJsx}.
+ *
+ * @public
+ */
+export interface TLSvgJsxOptions extends TLSvgExportOptions {
+	/**
+	 * Draws a shape in place of its util's `toSvg` and `toBackgroundSvg`, for example where those
+	 * need a browser. Return undefined to draw the shape as usual.
+	 */
+	renderShape?(shape: TLShape, context: SvgExportContext): Awaitable<TLShapeSvgParts | undefined>
+
+	/**
+	 * Resolves the URL of an asset drawn `width` shape-pixels wide, in place of the editor's asset
+	 * store.
+	 */
+	resolveAssetUrl?(assetId: TLAssetId, width: number): Promise<string | null>
 }
 
 /** @public */

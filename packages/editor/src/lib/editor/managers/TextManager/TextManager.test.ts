@@ -107,10 +107,9 @@ describe('TextManager', () => {
 		textManager = new TextManager(mockEditor)
 	})
 
-	describe('constructor', () => {
-		it('should create a TextManager instance', () => {
-			expect(textManager).toBeInstanceOf(TextManager)
-		})
+	afterEach(() => {
+		textManager.dispose()
+		vi.restoreAllMocks()
 	})
 
 	describe('measureText', () => {
@@ -125,7 +124,7 @@ describe('TextManager', () => {
 			padding: '0px',
 		}
 
-		it('should call measureHtml with normalized text', () => {
+		it('forwards plain text and options unchanged to measureHtml', () => {
 			const spy = vi.spyOn(textManager, 'measureHtml')
 			textManager.measureText('Hello World', defaultOpts)
 			expect(spy).toHaveBeenCalledWith('Hello World', defaultOpts)
@@ -134,21 +133,42 @@ describe('TextManager', () => {
 		it('should normalize line breaks', () => {
 			const spy = vi.spyOn(textManager, 'measureHtml')
 			textManager.measureText('Hello\nWorld\r\nTest', defaultOpts)
-			// The text should be normalized to use consistent line breaks
-			expect(spy).toHaveBeenCalled()
+			expect(spy).toHaveBeenCalledWith('Hello\nWorld\nTest', defaultOpts)
 		})
 
-		it('should handle empty text', () => {
-			const result = textManager.measureText('', { ...defaultOpts, measureScrollWidth: true })
-			expect(result).toHaveProperty('x', 0)
-			expect(result).toHaveProperty('y', 0)
-			expect(result).toHaveProperty('w')
-			expect(result).toHaveProperty('h')
-			expect(result).toHaveProperty('scrollWidth')
+		it('reports the measured dimensions and enabled scroll width for empty text', () => {
+			expect(textManager.measureText('', { ...defaultOpts, measureScrollWidth: true })).toEqual({
+				x: 0,
+				y: 0,
+				w: 100,
+				h: 20,
+				scrollWidth: 100,
+			})
 		})
 	})
 
 	describe('measureHtml', () => {
+		function checkStyles(
+			opts: Parameters<TextManager['measureHtml']>[1],
+			expected: Record<string, string>
+		) {
+			const element = mockCreateElement.mock.results[0].value as typeof mockElement
+			const readStyles = () =>
+				Object.fromEntries(
+					Object.keys(expected).map((key) => [key, element.style.getPropertyValue(key)])
+				)
+			const before = readStyles()
+			let during: Record<string, string> | undefined
+			const measure = element.getBoundingClientRect.getMockImplementation()!
+			element.getBoundingClientRect.mockImplementationOnce(() => {
+				during = readStyles()
+				return measure()
+			})
+			textManager.measureHtml('Test', opts)
+			expect(during).toEqual(expected)
+			expect(readStyles()).toEqual(before)
+		}
+
 		const defaultOpts = {
 			fontStyle: 'normal',
 			fontWeight: '400',
@@ -160,57 +180,32 @@ describe('TextManager', () => {
 			padding: '0px',
 		}
 
-		it('should return measurement object with correct structure', () => {
-			const result = textManager.measureHtml('<span>Test</span>', defaultOpts)
-
-			expect(result).toMatchObject({
+		it('returns the measured dimensions and omits scroll width by default', () => {
+			expect(textManager.measureHtml('<span>Test</span>', defaultOpts)).toEqual({
 				x: 0,
 				y: 0,
-				w: expect.any(Number),
-				h: expect.any(Number),
+				w: 100,
+				h: 20,
+				scrollWidth: 0,
 			})
 		})
 
-		it('should handle null maxWidth', () => {
-			const opts = { ...defaultOpts, maxWidth: null }
-			const result = textManager.measureHtml('Test', opts)
-
-			expect(result).toMatchObject({
-				x: 0,
-				y: 0,
-				w: expect.any(Number),
-				h: expect.any(Number),
-			})
+		it('removes an existing max width only during unconstrained measurement', () => {
+			const element = mockCreateElement.mock.results[0].value as typeof mockElement
+			element.style.setProperty('max-width', '300px')
+			checkStyles({ ...defaultOpts, maxWidth: null }, { 'max-width': '' })
 		})
 
-		it('should handle overflow wrap breaking', () => {
-			const opts = { ...defaultOpts, disableOverflowWrapBreaking: true }
-			const result = textManager.measureHtml('Test', opts)
-
-			expect(result).toMatchObject({
-				x: 0,
-				y: 0,
-				w: expect.any(Number),
-				h: expect.any(Number),
-			})
+		it('disables word breaking only during measurement', () => {
+			checkStyles(
+				{ ...defaultOpts, disableOverflowWrapBreaking: true },
+				{ 'overflow-wrap': 'normal', 'max-width': '200px' }
+			)
 		})
 
-		it('should handle other styles', () => {
-			const opts = {
-				...defaultOpts,
-				otherStyles: {
-					'text-decoration': 'underline',
-					color: 'red',
-				},
-			}
-
-			const result = textManager.measureHtml('Test', opts)
-			expect(result).toMatchObject({
-				x: 0,
-				y: 0,
-				w: expect.any(Number),
-				h: expect.any(Number),
-			})
+		it('applies and restores custom HTML styles', () => {
+			const otherStyles = { 'text-decoration': 'underline', color: 'red' }
+			checkStyles({ ...defaultOpts, otherStyles }, { 'text-decoration': 'underline', color: 'red' })
 		})
 	})
 
@@ -223,15 +218,15 @@ describe('TextManager', () => {
 
 			const mockElementWithText = {
 				childNodes: [mockTextNode],
-				getBoundingClientRect: () => ({ left: 0, top: 0 }),
+				getBoundingClientRect: () => ({ left: 4, top: 7 }),
 			}
 
 			const result = textManager.measureElementTextNodeSpans(mockElementWithText as any)
 
-			expect(result).toHaveProperty('spans')
-			expect(result).toHaveProperty('didTruncate')
-			expect(Array.isArray(result.spans)).toBe(true)
-			expect(typeof result.didTruncate).toBe('boolean')
+			expect(result).toEqual({
+				spans: [{ text: 'Hello', box: { x: -4, y: -7, w: 10, h: 16 } }],
+				didTruncate: false,
+			})
 		})
 
 		it('should handle empty elements', () => {
@@ -380,25 +375,6 @@ describe('TextManager', () => {
 				[second, 0],
 			])
 		})
-
-		it('should handle truncation option', () => {
-			const mockTextNode = {
-				nodeType: 3, // TEXT_NODE
-				textContent: 'Hello World',
-			}
-
-			const mockElementWithText = {
-				childNodes: [mockTextNode],
-				getBoundingClientRect: () => ({ left: 0, top: 0 }),
-			}
-
-			const result = textManager.measureElementTextNodeSpans(mockElementWithText as any, {
-				shouldTruncateToFirstLine: true,
-			})
-
-			expect(result).toHaveProperty('spans')
-			expect(result).toHaveProperty('didTruncate')
-		})
 	})
 
 	describe('measureTextSpans', () => {
@@ -434,27 +410,26 @@ describe('TextManager', () => {
 
 			const result = textManager.measureTextSpans('Hello World', defaultOpts)
 
-			expect(Array.isArray(result)).toBe(true)
-			expect(result.length).toBeGreaterThan(0)
-			expect(result[0]).toHaveProperty('text')
-			expect(result[0]).toHaveProperty('box')
+			expect(result).toEqual([{ text: 'Hello World', box: { x: 0, y: 0, w: 100, h: 16 } }])
 		})
 
-		it('should handle wrap overflow', () => {
-			vi.spyOn(textManager, 'measureElementTextNodeSpans').mockReturnValue({
+		it('preserves spans on later lines when wrapping', () => {
+			const measure = vi.spyOn(textManager, 'measureElementTextNodeSpans').mockReturnValue({
 				spans: [
-					{
-						text: 'Hello World',
-						box: { x: 0, y: 0, w: 100, h: 16 },
-					},
+					{ text: 'Hello', box: { x: 0, y: 0, w: 50, h: 16 } },
+					{ text: 'World', box: { x: 0, y: 16, w: 50, h: 16 } },
 				],
 				didTruncate: false,
 			})
-
-			const opts = { ...defaultOpts, overflow: 'wrap' as const }
-			const result = textManager.measureTextSpans('Hello World', opts)
-
-			expect(Array.isArray(result)).toBe(true)
+			const result = textManager.measureTextSpans('Hello World', {
+				...defaultOpts,
+				overflow: 'wrap',
+			})
+			expect(measure).toHaveBeenCalledWith(expect.anything(), { shouldTruncateToFirstLine: false })
+			expect(result).toEqual([
+				{ text: 'Hello', box: { x: 0, y: 0, w: 50, h: 16 } },
+				{ text: 'World', box: { x: 0, y: 16, w: 50, h: 16 } },
+			])
 		})
 
 		it('should handle truncate-ellipsis overflow', () => {
@@ -491,7 +466,10 @@ describe('TextManager', () => {
 			const opts = { ...defaultOpts, overflow: 'truncate-ellipsis' as const }
 			const result = textManager.measureTextSpans('Hello World', opts)
 
-			expect(Array.isArray(result)).toBe(true)
+			expect(result).toEqual([
+				{ text: 'Hello W', box: { x: 0, y: 0, w: 70, h: 16 } },
+				{ text: '…', box: { x: 70, y: 0, w: 10, h: 16 } },
+			])
 		})
 
 		it('should not throw when the truncated remeasure yields no spans', () => {
@@ -533,91 +511,77 @@ describe('TextManager', () => {
 				})
 
 			const opts = { ...defaultOpts, overflow: 'truncate-ellipsis' as const }
-			expect(() => textManager.measureTextSpans('Hello World', opts)).not.toThrow()
+			expect(textManager.measureTextSpans('Hello World', opts)).toEqual([
+				{ text: 'Hello Wo', box: { x: 0, y: 0, w: 80, h: 16 } },
+				{ text: '…', box: { x: 80, y: 0, w: 0, h: 16 } },
+			])
 		})
 
-		it('should handle truncate-clip overflow', () => {
-			vi.spyOn(textManager, 'measureElementTextNodeSpans').mockReturnValue({
-				spans: [
-					{
-						text: 'Hello Wo',
-						box: { x: 0, y: 0, w: 80, h: 16 },
-					},
-				],
+		it('clips to the first line without appending an ellipsis', () => {
+			const measure = vi.spyOn(textManager, 'measureElementTextNodeSpans').mockReturnValue({
+				spans: [{ text: 'Hello Wo', box: { x: 0, y: 0, w: 80, h: 16 } }],
 				didTruncate: true,
 			})
-
-			const opts = { ...defaultOpts, overflow: 'truncate-clip' as const }
-			const result = textManager.measureTextSpans('Hello World', opts)
-
-			expect(Array.isArray(result)).toBe(true)
-		})
-
-		it('should handle different text alignments', () => {
-			vi.spyOn(textManager, 'measureElementTextNodeSpans').mockReturnValue({
-				spans: [
-					{
-						text: 'Test',
-						box: { x: 0, y: 0, w: 40, h: 16 },
-					},
-				],
-				didTruncate: false,
-			})
-
-			const alignments: Array<TLMeasureTextSpanOpts['textAlign']> = ['start', 'middle', 'end']
-
-			alignments.forEach((textAlign) => {
-				const opts = { ...defaultOpts, textAlign }
-				const result = textManager.measureTextSpans('Test', opts)
-				expect(Array.isArray(result)).toBe(true)
-			})
-		})
-
-		it('should handle custom font properties', () => {
-			vi.spyOn(textManager, 'measureElementTextNodeSpans').mockReturnValue({
-				spans: [
-					{
-						text: 'Test',
-						box: { x: 0, y: 0, w: 40, h: 16 },
-					},
-				],
-				didTruncate: false,
-			})
-
-			const opts = {
+			const result = textManager.measureTextSpans('Hello World', {
 				...defaultOpts,
-				fontSize: 18,
-				fontFamily: 'Times',
-				fontWeight: 'bold',
-				fontStyle: 'italic',
-				lineHeight: 1.5,
-			}
-
-			const result = textManager.measureTextSpans('Test', opts)
-			expect(Array.isArray(result)).toBe(true)
+				overflow: 'truncate-clip',
+			})
+			expect(measure).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
+				shouldTruncateToFirstLine: true,
+			})
+			expect(result).toEqual([{ text: 'Hello Wo', box: { x: 0, y: 0, w: 80, h: 16 } }])
 		})
 
-		it('should handle other styles', () => {
-			vi.spyOn(textManager, 'measureElementTextNodeSpans').mockReturnValue({
-				spans: [
-					{
-						text: 'Test',
-						box: { x: 0, y: 0, w: 40, h: 16 },
-					},
-				],
-				didTruncate: false,
+		function checkSpanStyles(
+			opts: Partial<TLMeasureTextSpanOpts>,
+			expected: Record<string, string>
+		) {
+			const element = mockCreateElement.mock.results[0].value as typeof mockElement
+			const keys = Object.keys(expected)
+			const readStyles = (style: Pick<CSSStyleDeclaration, 'getPropertyValue'>) =>
+				Object.fromEntries(keys.map((key) => [key, style.getPropertyValue(key)]))
+			const before = readStyles(element.style)
+			let during: Record<string, string> | undefined
+			vi.spyOn(textManager, 'measureElementTextNodeSpans').mockImplementation((el) => {
+				during = readStyles(el.style)
+				return { spans: [], didTruncate: false }
 			})
+			textManager.measureTextSpans('Test', { ...defaultOpts, ...opts })
+			expect(during).toEqual(expected)
+			expect(readStyles(element.style)).toEqual(before)
+		}
+		it.each([
+			['start', 'left'],
+			['middle', 'center'],
+			['end', 'right'],
+		] as const)('measures %s text with %s alignment and restores it', (textAlign, css) => {
+			checkSpanStyles({ textAlign }, { 'text-align': css })
+		})
 
-			const opts = {
-				...defaultOpts,
-				otherStyles: {
-					'text-shadow': '1px 1px 1px black',
-					'letter-spacing': '1px',
+		it('applies font descriptors and line height only while measuring spans', () => {
+			checkSpanStyles(
+				{
+					fontSize: 18,
+					fontFamily: 'Times',
+					fontStyle: 'italic',
+					fontWeight: 'bold',
+					lineHeight: 1.5,
 				},
-			}
+				{
+					'font-family': 'Times',
+					'font-style': 'italic',
+					'font-weight': 'bold',
+					'font-size': '18px',
+					'line-height': '27px',
+				}
+			)
+		})
 
-			const result = textManager.measureTextSpans('Test', opts)
-			expect(Array.isArray(result)).toBe(true)
+		it('applies and restores extra span styles', () => {
+			checkSpanStyles(
+				{ otherStyles: { 'text-shadow': '1px 1px 1px black', 'letter-spacing': '1px' } },
+				{ 'text-shadow': '1px 1px 1px black', 'letter-spacing': '1px' }
+			)
 		})
 	})
 })

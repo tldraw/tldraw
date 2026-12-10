@@ -190,7 +190,7 @@ describe('createClusterRuntime seeding', () => {
 })
 
 describe('createClusterRuntime edge cases', () => {
-	it('handles an empty table: all leaves visible at any zoom', () => {
+	it('keeps both leaves visible across zooms when there are no events', () => {
 		const table: ClusterTable = { events: [], leaves: [A, B] }
 		const rt = createClusterRuntime(table)
 		rt.seed(3)
@@ -431,12 +431,11 @@ describe('createClusterRuntime properties (random tables, random zoom walks)', (
 		const finalZoom = PIPE_OPTS.maxZoom
 		walked.onCamera(finalZoom)
 		const inBand = table.events.some((e) => finalZoom > e.zMerge && finalZoom < e.zSplit)
-		if (!inBand) {
-			const seeded = createClusterRuntime(table)
-			seeded.seed(finalZoom)
-			expect(seeded.k).toBe(walked.k)
-			expect(visibleIds(seeded)).toEqual(visibleIds(walked))
-		}
+		expect(inBand).toBe(false)
+		const seeded = createClusterRuntime(table)
+		seeded.seed(finalZoom)
+		expect(seeded.k).toBe(walked.k)
+		expect(visibleIds(seeded)).toEqual(visibleIds(walked))
 	})
 })
 
@@ -682,8 +681,9 @@ describe('createClusterRuntime seedFrom (carryover seeding)', () => {
 
 	it('throws on non-positive or non-finite zoom', () => {
 		const rt = createClusterRuntime(microTraceTable())
-		expect(() => rt.seedFrom(0, new Map())).toThrow()
-		expect(() => rt.seedFrom(NaN, new Map())).toThrow()
+		for (const zoom of [0, -1, NaN, Infinity]) {
+			expect(() => rt.seedFrom(zoom, new Map())).toThrow()
+		}
 	})
 })
 

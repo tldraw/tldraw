@@ -73,6 +73,14 @@ describe('ScribbleManager', () => {
 			const item = editor.scribbles.addScribbleToSession(sessionId, { color: 'laser' })
 
 			expect(item.scribble.color).toBe('laser')
+			editor.scribbles.addPointToSession(sessionId, item.id, 10, 20)
+			editor.scribbles.tick(16)
+			expect(editor.getInstanceState().scribbles).toMatchObject([
+				{ id: item.id, points: [{ x: 10, y: 20 }] },
+			])
+			editor.scribbles.clearSession(sessionId)
+			editor.scribbles.tick(16)
+			expect(editor.getInstanceState().scribbles).toEqual([])
 		})
 
 		it('throws for non-existent session', () => {
@@ -151,9 +159,12 @@ describe('ScribbleManager', () => {
 		it('clears all sessions and updates instance state', () => {
 			const sessionId1 = editor.scribbles.startSession()
 			const sessionId2 = editor.scribbles.startSession()
-			editor.scribbles.addScribbleToSession(sessionId1, {})
-			editor.scribbles.addScribbleToSession(sessionId2, {})
-
+			for (const id of [sessionId1, sessionId2]) {
+				const item = editor.scribbles.addScribbleToSession(id, {})
+				editor.scribbles.addPointToSession(id, item.id, 10, 20)
+			}
+			editor.scribbles.tick(16)
+			expect(editor.getInstanceState().scribbles).toHaveLength(2)
 			editor.scribbles.reset()
 
 			expect(editor.scribbles.isSessionActive(sessionId1)).toBe(false)
@@ -180,6 +191,7 @@ describe('ScribbleManager', () => {
 				for (let i = 0; i < 9; i++) {
 					item.next = { x: i * 10, y: i * 10, z: 0.5 }
 					editor.scribbles.tick(16)
+					if (i === 7) expect(item.scribble.state).toBe('starting')
 				}
 
 				expect(item.scribble.state).toBe('active')
@@ -194,14 +206,14 @@ describe('ScribbleManager', () => {
 					editor.scribbles.tick(16)
 				}
 
-				const pointsBefore = item.scribble.points.length
+				const tail = item.scribble.points.slice(1)
 
 				// Add another point - should trigger shrink
 				item.next = { x: 100, y: 100, z: 0.5 }
 				editor.scribbles.tick(16)
 
 				// Should have same length (one added, one removed)
-				expect(item.scribble.points.length).toBe(pointsBefore)
+				expect(item.scribble.points).toEqual([...tail, { x: 100, y: 100, z: 0.5 }])
 			})
 		})
 
@@ -245,10 +257,11 @@ describe('ScribbleManager', () => {
 		})
 
 		describe('grouped fade behavior', () => {
-			it('fades all scribbles together when session stops', () => {
+			it('drains the first stroke before the second during a linear grouped fade', () => {
 				const sessionId = editor.scribbles.startSession({
 					selfConsume: false,
 					fadeMode: 'grouped',
+					fadeEasing: 'linear',
 					fadeDurationMs: 1000,
 				})
 
@@ -262,19 +275,13 @@ describe('ScribbleManager', () => {
 					editor.scribbles.tick(16)
 				}
 
-				const totalBefore = s1.scribble.points.length + s2.scribble.points.length
-
-				// Stop session to trigger grouped fade
+				const lengths = () => [s1.scribble.points.length, s2.scribble.points.length]
+				expect(lengths()).toEqual([10, 10])
 				editor.scribbles.stopSession(sessionId)
-
-				// Tick through the fade
-				for (let i = 0; i < 100; i++) {
-					editor.scribbles.tick(16)
-				}
-
-				// Both should have fewer points
-				const totalAfter = s1.scribble.points.length + s2.scribble.points.length
-				expect(totalAfter).toBeLessThan(totalBefore)
+				editor.scribbles.tick(250)
+				expect(lengths()).toEqual([5, 10])
+				editor.scribbles.tick(750)
+				expect(lengths()).toEqual([0, 0])
 			})
 
 			it('clears all points when fade duration is exceeded', () => {
@@ -328,7 +335,7 @@ describe('ScribbleManager', () => {
 		})
 
 		describe('session cleanup', () => {
-			it('removes completed sessions', () => {
+			it('marks an individually faded session inactive', () => {
 				const sessionId = editor.scribbles.startSession({ fadeMode: 'individual' })
 				const item = editor.scribbles.addScribbleToSession(sessionId, {})
 				item.scribble.points.push({ x: 0, y: 0, z: 0.5 })
@@ -403,23 +410,27 @@ describe('ScribbleManager', () => {
 			expect(editor.scribbles.isSessionActive(sessionId)).toBe(false)
 		})
 
-		it('extendSession can be called on active session', () => {
-			const sessionId = editor.scribbles.startSession({
-				selfConsume: false,
-				idleTimeoutMs: editor.options.laserDelayMs,
-			})
-
-			expect(editor.scribbles.isSessionActive(sessionId)).toBe(true)
-
-			// Should not throw
-			editor.scribbles.extendSession(sessionId)
-
-			expect(editor.scribbles.isSessionActive(sessionId)).toBe(true)
+		it('extends the session idle deadline from the last extension', () => {
+			const id = editor.scribbles.startSession({ selfConsume: false, idleTimeoutMs: 1000 })
+			const item = editor.scribbles.addScribbleToSession(id, {})
+			editor.scribbles.addPointToSession(id, item.id, 10, 20)
+			vi.advanceTimersByTime(600)
+			editor.scribbles.extendSession(id)
+			vi.advanceTimersByTime(500)
+			expect(editor.scribbles.isSessionActive(id)).toBe(true)
+			vi.advanceTimersByTime(500)
+			expect(editor.scribbles.isSessionActive(id)).toBe(false)
 		})
 
-		it('extendSession is no-op for non-existent session', () => {
-			// Should not throw
+		it('extending a missing session leaves other deadlines unchanged', () => {
+			const id = editor.scribbles.startSession({ selfConsume: false, idleTimeoutMs: 1000 })
+			const item = editor.scribbles.addScribbleToSession(id, {})
+			editor.scribbles.addPointToSession(id, item.id, 10, 20)
+			vi.advanceTimersByTime(600)
 			editor.scribbles.extendSession('non-existent')
+			expect(editor.scribbles.isSessionActive(id)).toBe(true)
+			vi.advanceTimersByTime(400)
+			expect(editor.scribbles.isSessionActive(id)).toBe(false)
 		})
 	})
 

@@ -81,14 +81,14 @@ describe('searchAccessibleBoards', () => {
 	// while every other tool on this server keeps working, so the predicate has to be pinned.
 	it('excludes deleted workspaces from the membership lookup', async () => {
 		const { queries } = mockPool([HOME_MEMBERSHIP, []])
-		await searchAccessibleBoards(env, 'user-1', { terms: [], cursor: null })
+		await searchAccessibleBoards(env, 'user-1', { terms: [], sort: 'addedAt', cursor: null })
 		expect(queries[0].sql).toContain('"group"."isDeleted" = $2')
 		expect(queries[0].parameters).toEqual(['user-1', false])
 	})
 
 	it('asks for one row more than a page, newest created first', async () => {
 		const { queries } = mockPool([HOME_MEMBERSHIP, [FILE_ROW]])
-		await searchAccessibleBoards(env, 'user-1', { terms: [], cursor: null })
+		await searchAccessibleBoards(env, 'user-1', { terms: [], sort: 'addedAt', cursor: null })
 		expect(fileQuery(queries).sql).toContain(
 			'order by "file"."createdAt" desc, file.id collate "C" desc limit'
 		)
@@ -102,7 +102,7 @@ describe('searchAccessibleBoards', () => {
 	// caller's own workspace ids, which reads no table at all.
 	it('reads every row from the file table, joining no other table', async () => {
 		const { queries } = mockPool([HOME_MEMBERSHIP, []])
-		await searchAccessibleBoards(env, 'user-1', { terms: [], cursor: null })
+		await searchAccessibleBoards(env, 'user-1', { terms: [], sort: 'addedAt', cursor: null })
 		expect(fileQuery(queries).sql).not.toContain('file_state')
 		expect(fileQuery(queries).sql).not.toContain('group_file')
 		expect(fileQuery(queries).sql.match(/join/g)).toEqual(['join'])
@@ -112,9 +112,9 @@ describe('searchAccessibleBoards', () => {
 	// `"owningGroupId" = ANY(:groups)` is not the single equality the index needs, so it seq-scans
 	// every board in scope. Each arm has to take a whole page — take fewer and a workspace that owns
 	// the whole page cannot fill it.
-	it('takes a page from each workspace and merges them', async () => {
+	it('issues a limited lateral read for each workspace', async () => {
 		const { queries } = mockPool([[{ groupId: 'g1', role: 'member' }, HOME_MEMBERSHIP[0]], []])
-		await searchAccessibleBoards(env, 'user-1', { terms: [], cursor: null })
+		await searchAccessibleBoards(env, 'user-1', { terms: [], sort: 'addedAt', cursor: null })
 		const { sql, parameters } = fileQuery(queries)
 		expect(sql).toContain('cross join lateral')
 		expect(sql).not.toContain('owningGroupId" in')
@@ -125,7 +125,11 @@ describe('searchAccessibleBoards', () => {
 
 	it('matches any term as an escaped, case-insensitive substring', async () => {
 		const { queries } = mockPool([HOME_MEMBERSHIP, []])
-		await searchAccessibleBoards(env, 'user-1', { terms: ['design', '50%'], cursor: null })
+		await searchAccessibleBoards(env, 'user-1', {
+			terms: ['design', '50%'],
+			sort: 'addedAt',
+			cursor: null,
+		})
 		expect(fileQuery(queries).sql).toMatch(
 			/\("file"\."name" ilike \$\d+ or "file"\."name" ilike \$\d+\)/
 		)
@@ -139,7 +143,8 @@ describe('searchAccessibleBoards', () => {
 		const { queries } = mockPool([HOME_MEMBERSHIP, []])
 		await searchAccessibleBoards(env, 'user-1', {
 			terms: ['design', 'roadmap'],
-			cursor: { matched: 1, arrivedAt: 5, id: 'board-9' },
+			sort: 'addedAt',
+			cursor: { matched: 1, sortedAt: 5, id: 'board-9' },
 		})
 		const { sql } = fileQuery(queries)
 		expect(sql).toMatch(
@@ -152,7 +157,7 @@ describe('searchAccessibleBoards', () => {
 
 	it('leaves the rank out of a listing, so the index serves the order', async () => {
 		const { queries } = mockPool([HOME_MEMBERSHIP, []])
-		await searchAccessibleBoards(env, 'user-1', { terms: [], cursor: null })
+		await searchAccessibleBoards(env, 'user-1', { terms: [], sort: 'addedAt', cursor: null })
 		expect(fileQuery(queries).sql).toContain('order by "file"."createdAt" desc')
 	})
 
@@ -160,7 +165,7 @@ describe('searchAccessibleBoards', () => {
 	// not after: filtering afterwards would let one consume a slot on the page.
 	it('excludes deleted and test files in the query', async () => {
 		const { queries } = mockPool([HOME_MEMBERSHIP, []])
-		await searchAccessibleBoards(env, 'user-1', { terms: [], cursor: null })
+		await searchAccessibleBoards(env, 'user-1', { terms: [], sort: 'addedAt', cursor: null })
 		expect(fileQuery(queries).sql).toContain('"file"."isDeleted" = $2')
 		expect(fileQuery(queries).sql).toContain('"file"."id" not like $3')
 		expect(fileQuery(queries).parameters).toContain('test\\_%')
@@ -168,7 +173,7 @@ describe('searchAccessibleBoards', () => {
 
 	it('scopes to the workspaces the caller can access files in', async () => {
 		const { queries } = mockPool([[{ groupId: 'g1', role: 'member' }], []])
-		await searchAccessibleBoards(env, 'user-1', { terms: [], cursor: null })
+		await searchAccessibleBoards(env, 'user-1', { terms: [], sort: 'addedAt', cursor: null })
 		expect(fileQuery(queries).sql).toContain('"file"."owningGroupId" = "g"."groupId"')
 		expect(fileQuery(queries).parameters[0]).toEqual(['g1'])
 	})
@@ -178,7 +183,7 @@ describe('searchAccessibleBoards', () => {
 	// ordering unindexable: a top-level `OR` makes Postgres answer with an unordered `BitmapOr`.
 	it('mentions ownerId nowhere in the query', async () => {
 		const { queries } = mockPool([HOME_MEMBERSHIP, []])
-		await searchAccessibleBoards(env, 'user-1', { terms: [], cursor: null })
+		await searchAccessibleBoards(env, 'user-1', { terms: [], sort: 'addedAt', cursor: null })
 		expect(fileQuery(queries).sql).not.toContain('ownerId')
 		expect(fileQuery(queries).sql).not.toContain(' or ')
 	})
@@ -187,7 +192,9 @@ describe('searchAccessibleBoards', () => {
 	// boards anyway, so there is nothing to ask Postgres.
 	it('runs no file query when the caller is in no workspace', async () => {
 		const { queries } = mockPool([[]])
-		expect(await searchAccessibleBoards(env, 'user-1', { terms: [], cursor: null })).toEqual([])
+		expect(
+			await searchAccessibleBoards(env, 'user-1', { terms: [], sort: 'addedAt', cursor: null })
+		).toEqual([])
 		expect(queries).toHaveLength(1)
 	})
 
@@ -200,7 +207,8 @@ describe('searchAccessibleBoards', () => {
 		const { queries } = mockPool([HOME_MEMBERSHIP, []])
 		await searchAccessibleBoards(env, 'user-1', {
 			terms: [],
-			cursor: { matched: 0, arrivedAt: 1_700_000_000_000, id: 'board-9' },
+			sort: 'addedAt',
+			cursor: { matched: 0, sortedAt: 1_700_000_000_000, id: 'board-9' },
 		})
 		expect(fileQuery(queries).sql).toContain('("file"."createdAt", file.id collate "C") < ($4, $5)')
 		expect(fileQuery(queries).parameters).toContain('board-9')
@@ -208,7 +216,7 @@ describe('searchAccessibleBoards', () => {
 
 	it('adds no cursor predicate on the first page', async () => {
 		const { queries } = mockPool([HOME_MEMBERSHIP, []])
-		await searchAccessibleBoards(env, 'user-1', { terms: [], cursor: null })
+		await searchAccessibleBoards(env, 'user-1', { terms: [], sort: 'addedAt', cursor: null })
 		expect(fileQuery(queries).sql).not.toContain('collate "C") < ')
 	})
 
@@ -219,7 +227,8 @@ describe('searchAccessibleBoards', () => {
 		const { queries } = mockPool([HOME_MEMBERSHIP, []])
 		await searchAccessibleBoards(env, 'user-1', {
 			terms: [],
-			cursor: { matched: 0, arrivedAt: 1, id: 'board-9' },
+			sort: 'addedAt',
+			cursor: { matched: 0, sortedAt: 1, id: 'board-9' },
 		})
 		const sql = fileQuery(queries).sql
 		expect(sql.match(/file\.id collate "C"/g)).toHaveLength(2)
@@ -229,12 +238,17 @@ describe('searchAccessibleBoards', () => {
 	// sort key would compare lexicographically and the cursor would encode a quoted number.
 	it('returns the sort key and the edit time as numbers', async () => {
 		mockPool([HOME_MEMBERSHIP, [FILE_ROW]])
-		const rows = await searchAccessibleBoards(env, 'user-1', { terms: [], cursor: null })
+		const rows = await searchAccessibleBoards(env, 'user-1', {
+			terms: [],
+			sort: 'addedAt',
+			cursor: null,
+		})
 		expect(rows).toEqual([
 			{
 				id: 'board-1',
 				name: 'Roadmap',
 				matched: 0,
+				sortedAt: 1_699_999_000_000,
 				// A workspace board arrives when it is made, so the two are the same instant here.
 				arrivedAt: 1_699_999_000_000,
 				createdAt: 1_699_999_000_000,
@@ -258,7 +272,11 @@ describe('searchAccessibleBoards', () => {
 				{ ...FILE_ROW, id: 'board-2', createdAt: '1699998000000', owningGroupId: 'group-9' },
 			],
 		])
-		const rows = await searchAccessibleBoards(env, 'user-1', { terms: [], cursor: null })
+		const rows = await searchAccessibleBoards(env, 'user-1', {
+			terms: [],
+			sort: 'addedAt',
+			cursor: null,
+		})
 		expect(rows.map((row) => [row.id, row.source])).toEqual([
 			['board-1', 'owned'],
 			['board-2', 'workspace'],
@@ -269,7 +287,7 @@ describe('searchAccessibleBoards', () => {
 	// file stays owned elsewhere, so the caller's own id is the whole of this read's access predicate.
 	it("reads link-shared boards through the caller's home group", async () => {
 		const { queries } = mockPool([HOME_MEMBERSHIP, [], []])
-		await searchAccessibleBoards(env, 'user-1', { terms: [], cursor: null })
+		await searchAccessibleBoards(env, 'user-1', { terms: [], sort: 'addedAt', cursor: null })
 		const { sql, parameters } = sharedQuery(queries)
 		expect(sql).toContain('"group_file"')
 		expect(sql).toContain('"group_file"."groupId" = ')
@@ -284,11 +302,19 @@ describe('searchAccessibleBoards', () => {
 	// from the workspace read.
 	it('excludes boards owned by workspaces the caller is in, their own included', async () => {
 		const { queries } = mockPool([[...HOME_MEMBERSHIP, { groupId: 'g1', role: 'member' }], [], []])
-		await searchAccessibleBoards(env, 'user-1', { terms: [], cursor: null })
+		await searchAccessibleBoards(env, 'user-1', { terms: [], sort: 'addedAt', cursor: null })
 		const { sql, parameters } = sharedQuery(queries)
 		expect(sql).toContain('"file"."owningGroupId" not in')
 		// 'user-1' twice: once as the home group this read reads, once as a workspace it excludes.
 		expect(parameters.filter((value) => value === 'user-1')).toHaveLength(2)
+
+		const excluded = sql.match(/"file"\."owningGroupId" not in \(([^)]+)\)/)![1]
+		expect(
+			excluded
+				.split(', ')
+				.map((slot) => parameters[Number(slot.slice(1)) - 1])
+				.sort()
+		).toEqual(['g1', 'user-1'])
 	})
 
 	// The columns `053_group_file_created_at_index.sql` indexes. Sorting or seeking on file.createdAt
@@ -297,7 +323,8 @@ describe('searchAccessibleBoards', () => {
 		const { queries } = mockPool([HOME_MEMBERSHIP, [], []])
 		await searchAccessibleBoards(env, 'user-1', {
 			terms: [],
-			cursor: { matched: 0, arrivedAt: 1_700_000_000_000, id: 'board-9' },
+			sort: 'addedAt',
+			cursor: { matched: 0, sortedAt: 1_700_000_000_000, id: 'board-9' },
 		})
 		const { sql } = sharedQuery(queries)
 		expect(sql).toContain('("group_file"."createdAt", group_file."fileId" collate "C") < ')
@@ -309,7 +336,11 @@ describe('searchAccessibleBoards', () => {
 	// other's and the merged page means nothing.
 	it('applies the same terms to both reads', async () => {
 		const { queries } = mockPool([HOME_MEMBERSHIP, [], []])
-		await searchAccessibleBoards(env, 'user-1', { terms: ['design'], cursor: null })
+		await searchAccessibleBoards(env, 'user-1', {
+			terms: ['design'],
+			sort: 'addedAt',
+			cursor: null,
+		})
 		for (const query of [fileQuery(queries), sharedQuery(queries)]) {
 			expect(query.sql).toContain('"file"."name" ilike')
 			expect(query.parameters).toContain('%design%')
@@ -327,7 +358,11 @@ describe('searchAccessibleBoards', () => {
 			owningGroupId: 'group-9',
 		}
 		const { queries } = mockPool([HOME_MEMBERSHIP, [FILE_ROW], [oldButJustShared]])
-		const rows = await searchAccessibleBoards(env, 'user-1', { terms: [], cursor: null })
+		const rows = await searchAccessibleBoards(env, 'user-1', {
+			terms: [],
+			sort: 'addedAt',
+			cursor: null,
+		})
 		expect(queries).toHaveLength(3)
 		expect(rows.map((row) => [row.id, row.arrivedAt, row.createdAt])).toEqual([
 			['shared-1', 1_700_000_900_000, 1_600_000_000_000],
@@ -336,6 +371,61 @@ describe('searchAccessibleBoards', () => {
 		// Not `workspace`: the caller is not a member of the workspace that owns a link-shared board,
 		// so calling it one would claim standing there that they do not have.
 		expect(rows.map((row) => row.source)).toEqual(['shared', 'owned'])
+	})
+
+	// The updatedAt sort is the one key that changes under a cursor, so the order and the seek must
+	// both be on that column.
+	it('orders and seeks the workspace read on the edit time under the updatedAt sort', async () => {
+		const { queries } = mockPool([HOME_MEMBERSHIP, [], []])
+		await searchAccessibleBoards(env, 'user-1', {
+			terms: [],
+			sort: 'updatedAt',
+			cursor: { matched: 0, sortedAt: 1_700_000_000_000, id: 'board-9' },
+		})
+		const { sql } = fileQuery(queries)
+		expect(sql).toContain('order by "file"."updatedAt" desc, file.id collate "C" desc limit')
+		expect(sql).toContain('("file"."updatedAt", file.id collate "C") < ')
+		expect(sql).not.toContain('"file"."createdAt" desc')
+	})
+
+	it('orders and seeks the shared read on the edit time under the updatedAt sort', async () => {
+		const { queries } = mockPool([HOME_MEMBERSHIP, [], []])
+		await searchAccessibleBoards(env, 'user-1', {
+			terms: [],
+			sort: 'updatedAt',
+			cursor: { matched: 0, sortedAt: 1_700_000_000_000, id: 'board-9' },
+		})
+		const { sql } = sharedQuery(queries)
+		expect(sql).toContain('order by "file"."updatedAt" desc')
+		expect(sql).toContain('("file"."updatedAt", group_file."fileId" collate "C") < ')
+	})
+
+	// The case the sort exists for: a board made long ago and edited today leads the list.
+	it('merges both reads by edit time under the updatedAt sort', async () => {
+		const oldButJustEdited = {
+			...FILE_ROW,
+			id: 'board-old',
+			createdAt: '1600000000000',
+			updatedAt: '1700000900000',
+		}
+		const sharedEditedEarlier = {
+			...FILE_ROW,
+			id: 'shared-1',
+			arrivedAt: '1700000950000',
+			updatedAt: '1700000100000',
+			owningGroupId: 'group-9',
+		}
+		mockPool([HOME_MEMBERSHIP, [oldButJustEdited, FILE_ROW], [sharedEditedEarlier]])
+		const rows = await searchAccessibleBoards(env, 'user-1', {
+			terms: [],
+			sort: 'updatedAt',
+			cursor: null,
+		})
+		expect(rows.map((row) => [row.id, row.sortedAt])).toEqual([
+			['board-old', 1_700_000_900_000],
+			['shared-1', 1_700_000_100_000],
+			['board-1', 1_700_000_000_000],
+		])
 	})
 
 	it('takes no more than one page plus the surplus row across both reads', async () => {
@@ -351,7 +441,11 @@ describe('searchAccessibleBoards', () => {
 			page('own', 1_700_000_000_000),
 			page('shared', 1_700_000_000_500),
 		])
-		const rows = await searchAccessibleBoards(env, 'user-1', { terms: [], cursor: null })
+		const rows = await searchAccessibleBoards(env, 'user-1', {
+			terms: [],
+			sort: 'addedAt',
+			cursor: null,
+		})
 		expect(queries).toHaveLength(3)
 		expect(rows).toHaveLength(BOARD_SEARCH_PAGE_SIZE + 1)
 		// Both reads offered a full page; the more recently arrived set wins the merge outright.
@@ -369,7 +463,7 @@ describe('searchAccessibleBoards', () => {
 			destroy,
 		} as any)
 		await expect(
-			searchAccessibleBoards(env, 'user-1', { terms: [], cursor: null })
+			searchAccessibleBoards(env, 'user-1', { terms: [], sort: 'addedAt', cursor: null })
 		).rejects.toThrow('connection refused')
 		expect(destroy).toHaveBeenCalled()
 	})

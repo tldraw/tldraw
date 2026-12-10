@@ -48,6 +48,18 @@ describe('§13 JSON values', () => {
 	})
 
 	it('[J5] known-good validation is incremental and identity-preserving for arrays', () => {
+		let reads = 0
+		const shared = {
+			get value() {
+				reads++
+				return 1
+			},
+		}
+		const previous = T.jsonValue.validate([shared, 'x'])
+		expect(reads).toBeGreaterThan(0)
+		reads = 0
+		T.jsonValue.validateUsingKnownGoodVersion(previous, [shared, 'y'])
+		expect(reads).toBe(0)
 		const knownGood = T.jsonValue.validate([1, [2], 'x'])
 		expect(T.jsonValue.validateUsingKnownGoodVersion(knownGood, [1, [2], 'x'])).toBe(knownGood)
 
@@ -62,6 +74,18 @@ describe('§13 JSON values', () => {
 	})
 
 	it('[J5] known-good validation is incremental and identity-preserving for objects', () => {
+		let reads = 0
+		const shared = {
+			get value() {
+				reads++
+				return 1
+			},
+		}
+		const previous = T.jsonValue.validate({ a: shared, b: 'x' })
+		expect(reads).toBeGreaterThan(0)
+		reads = 0
+		T.jsonValue.validateUsingKnownGoodVersion(previous, { a: shared, b: 'y' })
+		expect(reads).toBe(0)
 		const knownGood = T.jsonValue.validate({ a: [1, 2], b: 'x' })
 		expect(T.jsonValue.validateUsingKnownGoodVersion(knownGood, { a: [1, 2], b: 'x' })).toBe(
 			knownGood

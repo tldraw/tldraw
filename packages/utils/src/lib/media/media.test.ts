@@ -36,7 +36,7 @@ describe('MediaHelpers', () => {
 			expect(MediaHelpers.isImageType('text/plain')).toBe(false)
 		})
 
-		it('should handle null and undefined gracefully', () => {
+		it('rejects null in each image type predicate', () => {
 			expect(MediaHelpers.isAnimatedImageType(null)).toBe(false)
 			expect(MediaHelpers.isStaticImageType(null)).toBe(false)
 			expect(MediaHelpers.isVectorImageType(null)).toBe(false)

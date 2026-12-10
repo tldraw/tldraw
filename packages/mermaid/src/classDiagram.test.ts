@@ -106,7 +106,17 @@ describe('class diagrams', () => {
     Node --> Node : next`)
 
 		const loop = shapesOfType(editor, 'arrow').find((arrow) => text(editor, arrow) === 'next')!
-		const node = editor.getShapePageBounds(classNamed(editor, 'Node'))!
+		const cls = classNamed(editor, 'Node')
+		const bindings = getArrowBindings(editor, loop as TLArrowShape)
+		expect(bindings.start?.toId).toBe(cls.id)
+		expect(bindings.end?.toId).toBe(cls.id)
+		const node = editor.getShapePageBounds(cls)!
+		expect(
+			node
+				.clone()
+				.expandBy(Math.max(node.w, node.h))
+				.containsPoint(editor.getShapePageBounds(loop)!.center)
+		).toBe(true)
 		expect(editor.getShapePageBounds(loop)!.h).toBeLessThan(node.h + Math.max(node.w, node.h))
 	})
 

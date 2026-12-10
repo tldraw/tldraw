@@ -24,7 +24,7 @@ import { getPublicOrigin } from '../../utils/getPublicOrigin'
 import { isRoomIdTooLong, roomIdIsTooLong } from '../../utils/roomIdIsTooLong'
 import { isTabRenderJobIdFor, mintTabRenderJobIds } from '../../utils/tabRenderJobIds'
 import { PageSelector, getBoardUsers } from './boardTools'
-import { reportThumbnailError } from './thumbnailShared'
+import { reportSwallowedError } from './thumbnailShared'
 
 // The MCP side of working in an open tab, which is the only way these tools read a page, measure it,
 // capture it or edit it: anything a tab can't do comes back as a message telling the agent what the
@@ -73,7 +73,7 @@ async function runInOpenTab<S extends TabRenderOutcome['status']>(
 			stats,
 		})
 	} catch (error) {
-		reportThumbnailError(error, {
+		reportSwallowedError(error, {
 			ctx,
 			env,
 			request,

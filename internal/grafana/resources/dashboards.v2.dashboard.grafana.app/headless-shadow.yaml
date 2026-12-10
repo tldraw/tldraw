@@ -35,8 +35,8 @@ spec:
     are the screenshot shadow (op:screenshot, reference:browser_run): the render
     worker sends sampled OG and thumbnail renders to the headless worker with
     Browser Run's PNG, which diffs the two; its rows come from
-    <environment>-tldraw-render-worker. Only staging has a HEADLESS_WORKER binding
-    today, so set the Environment variable to staging. See
+    <environment>-tldraw-render-worker. Staging and production have a
+    HEADLESS_WORKER binding; the headless_shadow flag decides how much each compares. See
     apps/dotcom/sync-worker/src/routes/tla/headlessShadow.ts and
     apps/dotcom/render-worker/src/headlessShadow.ts.
   editable: true
@@ -2064,8 +2064,9 @@ spec:
         current:
           text: staging
           value: staging
-        description: Environment to filter by. Only staging has a HEADLESS_WORKER binding today, so
-          only staging has data; production and dev are empty until the worker is bound there.
+        description:
+          Environment to filter by. Only staging and production have a HEADLESS_WORKER binding,
+          and have data only while their headless_shadow flag is above 0%.
         hide: dontHide
         label: 'Environment: staging | production | pr-42'
         name: environment

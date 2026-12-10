@@ -10,9 +10,9 @@ describe('extractMentionIds', () => {
 					type: 'paragraph',
 					content: [
 						{ type: 'text', text: 'hi ' },
-						{ type: 'mention', attrs: { id: 'user_a', label: 'A' } },
 						{ type: 'mention', attrs: { id: 'user_b', label: 'B' } },
-						{ type: 'mention', attrs: { id: 'user_a', label: 'A again' } },
+						{ type: 'mention', attrs: { id: 'user_a', label: 'A' } },
+						{ type: 'mention', attrs: { id: 'user_b', label: 'B again' } },
 					],
 				},
 				{
@@ -31,7 +31,7 @@ describe('extractMentionIds', () => {
 				},
 			],
 		}
-		expect(extractMentionIds(body)).toEqual(['user_a', 'user_b', 'user_c'])
+		expect(extractMentionIds(body)).toEqual(['user_b', 'user_a', 'user_c'])
 	})
 
 	it('returns an empty array for a body without mentions', () => {

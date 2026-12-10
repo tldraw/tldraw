@@ -39,6 +39,7 @@ describe('compareScreenshotInShadow', () => {
 			diff: { fair: 0.0015, strict: 0.04 },
 			headless: [1200, 630],
 			reference: [1200, 630],
+			leftOut: { images: 2, videos: 1, characters: 0 },
 		}))
 		await compareScreenshotInShadow(env, { payload, content }, { ok: true, png, browserMs: 750 })
 
@@ -54,7 +55,96 @@ describe('compareScreenshotInShadow', () => {
 			'headless:ok',
 			'diff:compared',
 		])
-		expect(row.doubles).toEqual([0.0015, 0.04, 750, expect.any(Number), 10, 4, 1, 2.5])
+		expect(row.doubles).toEqual([
+			0.0015,
+			0.04,
+			750,
+			expect.any(Number),
+			10,
+			4,
+			1,
+			2.5,
+			2,
+			1,
+			0,
+			-1,
+			-1,
+			-1,
+			-1,
+		])
+	})
+
+	it('tells a blank Browser Run picture from a compared one, keeping its diff', async () => {
+		const { env, rows } = setup(async () => ({
+			ok: true,
+			diff: { fair: 0.16, strict: 0.2 },
+			headless: [1200, 630],
+			reference: [1200, 630],
+			blankReference: true,
+			leftOut: { images: 0, videos: 0, characters: 0 },
+		}))
+		await compareScreenshotInShadow(env, { payload, content }, { ok: true, png, browserMs: 750 })
+		expect(rows()[0].blobs[7]).toBe('diff:reference_blank')
+		expect(rows()[0].doubles.slice(0, 2)).toEqual([0.16, 0.2])
+	})
+
+	it('records where the difference is, and one row per kind of shape it is on', async () => {
+		const { env, rows } = setup(async () => ({
+			ok: true,
+			diff: {
+				fair: 0.01,
+				strict: 0.04,
+				where: { images: 0.006, html: 0, text: 0.003, other: 0.001 },
+				shapes: [
+					{ label: 'image', shapes: 2, pixels: 0.2, differing: 0.006 },
+					{
+						label: 'geo geo rectangle · size m · text · label',
+						shapes: 3,
+						pixels: 0.05,
+						differing: 0.003,
+					},
+				],
+			},
+			headless: [1200, 630],
+			reference: [1200, 630],
+			leftOut: { images: 0, videos: 0, characters: 0 },
+		}))
+		await compareScreenshotInShadow(env, { payload, content }, { ok: true, png, browserMs: 750 })
+
+		const [compare, ...shapes] = rows()
+		expect(compare.doubles.slice(11)).toEqual([0.006, 0, 0.003, 0.001])
+		expect(shapes).toEqual([
+			{
+				blobs: [
+					'render_shadow_shapes',
+					'staging-tldraw-render-worker',
+					'op:screenshot',
+					'shape:image',
+				],
+				doubles: [1, 2, 0.2, 0.006, 0.01],
+			},
+			{
+				blobs: [
+					'render_shadow_shapes',
+					'staging-tldraw-render-worker',
+					'op:screenshot',
+					'shape:geo geo rectangle · size m · text · label',
+				],
+				doubles: [2, 3, 0.05, 0.003, 0.01],
+			},
+		])
+	})
+
+	it('records left-out counts and where as unknown from a headless worker that gives none', async () => {
+		const { env, rows } = setup(async () => ({
+			ok: true,
+			diff: { fair: 0, strict: 0 },
+			headless: [1200, 630],
+			reference: [1200, 630],
+		}))
+		await compareScreenshotInShadow(env, { payload, content }, { ok: true, png, browserMs: 750 })
+		expect(rows()[0].doubles.slice(8)).toEqual([-1, -1, -1, -1, -1, -1, -1])
+		expect(rows()).toHaveLength(1)
 	})
 
 	it('still asks headless to draw when the browser failed, without a reference', async () => {

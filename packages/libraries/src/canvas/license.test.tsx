@@ -157,11 +157,14 @@ describe('library records without the libraries license', () => {
 		})
 
 		const reloaded = makeUnlicensedEditor()
+		reloaded.licenseManager = licenseManager
+		expect(reloaded.licenseManager.isFeatureEnabled('libraries')).toBe(false)
 		reloaded.loadSnapshot(editor.getSnapshot())
 		const reloadedSource = new BoardLibrarySource(reloaded)
 		expect(reloadedSource.getLibraries()).toEqual([library])
 		expect(reloadedSource.getItems(library.id)).toEqual([item])
 		const { content } = await reloadedSource.getItemContent(item.id)
+		expect(reloaded.getCurrentPageShapes()).toMatchObject([{ id: shapeId, type: 'geo' }])
 		reloaded.putContentOntoCurrentPage(content)
 		expect(reloaded.getCurrentPageShapes().filter((s) => s.type === 'geo')).toHaveLength(2)
 		licenseManager.dispose()

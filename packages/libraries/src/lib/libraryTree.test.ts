@@ -74,7 +74,7 @@ describe('tree lookups', () => {
 		expect(getLibraryDescendants(libraries, id('icons'))).toEqual([])
 	})
 
-	it('maps each library to the top of its tree, whose owner and permissions it has', () => {
+	it('maps each library to the root ID of its tree', () => {
 		const roots = getRootLibraryIds(libraries)
 		expect(roots.get(id('serverless'))).toBe(id('architecture'))
 		expect(roots.get(id('architecture'))).toBe(id('architecture'))

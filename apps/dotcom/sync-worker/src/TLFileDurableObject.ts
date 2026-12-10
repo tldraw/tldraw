@@ -23,6 +23,7 @@ import {
 	can,
 	getBatchKeyMetaEntry,
 	type McpAgentClient,
+	type PageSelector,
 	type Role,
 	type RoomOpenMode,
 } from '@tldraw/dotcom-shared'
@@ -93,8 +94,10 @@ import { MAX_VERIFY_KEYFRAME_BYTES, PERSIST_INTERVAL_MS } from './config'
 import { fileSyncSchema } from './fileSchema'
 import { Logger } from './Logger'
 import { ensureMcpAgentTables, getOrCreateAgent } from './mcpAgentStorage'
+import { McpCallBudget, McpCallCounter } from './mcpCallCounter'
 import { planMcpComment, resolveCommentMentions } from './mcpCommentWrite'
 import { StoredImage, planMcpImage } from './mcpImage'
+import { PageEdit, PageEditOutcome, planMcpPageEdit } from './mcpPages'
 import { TLPostgresPool, getPostgresConnection } from './postgres'
 import { pruneUnusedAssetsForTldr } from './pruneUnusedAssets'
 import {
@@ -114,8 +117,11 @@ import {
 } from './roomEffectHelpers'
 import {
 	AddImageRefusal,
+	PageEditRefusal,
 	CommentTarget,
+	BoardOutline,
 	CommentWriteRefusal,
+	getBoardOutline,
 	getBoardUsers,
 } from './routes/tla/boardTools'
 import { getPublishedRoomSnapshot } from './routes/tla/getPublishedFile'
@@ -596,6 +602,7 @@ export class TLFileDurableObject extends DurableObject {
 	private readonly log: Logger
 	/** Map sessionId → ws so onSessionSnapshot can serialize to the right socket. */
 	private readonly sessionIdToWs = new Map<string, WebSocket>()
+	private readonly mcpCallCounter = new McpCallCounter()
 
 	/**
 	 * Only legacy (non-app) rooms ever read from supabase, so don't construct the client until one
@@ -3813,50 +3820,20 @@ export class TLFileDurableObject extends DurableObject {
 		  }
 		| ({ ok: false } & CommentWriteRefusal)
 	> {
-		if (this._documentInfo) {
-			const info = this._documentInfo
-			if (info.deleted || !info.isApp || info.slug !== fileId) {
-				return { ok: false, reason: 'not_found' }
-			}
-		}
-
-		const fileWithRole = this._documentInfo
-			? await this.getAppFileRecordWithRole(userId)
-			: await getFileRecordWithRole(this.db, fileId, userId)
-		if (!fileWithRole || fileWithRole.file.isDeleted) return { ok: false, reason: 'not_found' }
-		const { file, role } = fileWithRole
-		if (isTestFile(file.id) && !(await canAccessTestProductionFile(this.env, { userId }))) {
-			return { ok: false, reason: 'not_found' }
-		}
-		const access = getFileRoomAccess(file, role)
-		if (access === 'none') return { ok: false, reason: 'not_found' }
+		const access = await this.checkMcpAccess(fileId, userId)
+		if (!access.ok) return access
+		const { file } = access
 		// planMcpComment refuses this too, but by then the agent would be registered on a board it
 		// can't comment on.
-		if (access === 'read') return { ok: false, reason: 'comment_forbidden' }
+		if (access.readOnly) return { ok: false, reason: 'comment_forbidden' }
 
 		const resolved = await resolveCommentMentions(this.db, { fileId: file.id, userId, text })
 		if (!resolved.ok) return resolved
 		const { body } = resolved
 
-		// As appFileRecordCreated does for an object that has never been opened.
-		if (!this._documentInfo) {
-			this._fileRecordCache = file
-			this.setDocumentInfo({ slug: file.id, isApp: true, deleted: false })
-		}
-
-		let storage: TLSyncStorage<TLRecord>
-		try {
-			// With tabs connected, the room has to be running before the write: it is what broadcasts a
-			// storage change to them, and a hibernated object has none — the sockets survive, the room
-			// doesn't. Writing without one, the tabs never hear of the comment: the room that boots
-			// later starts from a clock that already includes it, so nothing replays it until they
-			// reconnect.
-			if (this.state.getWebSockets().length > 0) await this.getRoom()
-			storage = await this.getStorage()
-		} catch (error) {
-			if (error instanceof RoomNotFoundError) return { ok: false, reason: 'board_empty' }
-			throw error
-		}
+		const opened = await this.openMcpStorage(file, 'write')
+		if (!opened.ok) return opened
+		const { storage } = opened
 
 		this.ensureMcpAgents()
 		const agent = getOrCreateAgent(this.ctx.storage.sql, {
@@ -3933,45 +3910,18 @@ export class TLFileDurableObject extends DurableObject {
 		  }
 		| ({ ok: false } & AddImageRefusal)
 	> {
-		if (this._documentInfo) {
-			const info = this._documentInfo
-			if (info.deleted || !info.isApp || info.slug !== fileId) {
-				return { ok: false, reason: 'not_found' }
-			}
-		}
+		const access = await this.checkMcpAccess(fileId, userId)
+		if (!access.ok) return access
+		if (access.readOnly) return { ok: false, reason: 'image_forbidden' }
 
-		const fileWithRole = this._documentInfo
-			? await this.getAppFileRecordWithRole(userId)
-			: await getFileRecordWithRole(this.db, fileId, userId)
-		if (!fileWithRole || fileWithRole.file.isDeleted) return { ok: false, reason: 'not_found' }
-		const { file, role } = fileWithRole
-		if (isTestFile(file.id) && !(await canAccessTestProductionFile(this.env, { userId }))) {
-			return { ok: false, reason: 'not_found' }
-		}
-		const access = getFileRoomAccess(file, role)
-		if (access === 'none') return { ok: false, reason: 'not_found' }
-		if (access === 'read') return { ok: false, reason: 'image_forbidden' }
-
-		// As appFileRecordCreated does for an object that has never been opened.
-		if (!this._documentInfo) {
-			this._fileRecordCache = file
-			this.setDocumentInfo({ slug: file.id, isApp: true, deleted: false })
-		}
-
-		let storage: TLSyncStorage<TLRecord>
-		try {
-			// See writeMcpComment: connected tabs only hear of a write a running room broadcasts.
-			if (this.state.getWebSockets().length > 0) await this.getRoom()
-			storage = await this.getStorage()
-		} catch (error) {
-			if (error instanceof RoomNotFoundError) return { ok: false, reason: 'board_empty' }
-			throw error
-		}
+		const opened = await this.openMcpStorage(access.file, 'write')
+		if (!opened.ok) return opened
+		const { storage } = opened
 
 		const planned = storage.transaction((txn) => {
 			const plan = planMcpImage({
 				records: txn.values(),
-				fileId: file.id,
+				fileId: access.file.id,
 				userId,
 				image,
 				pageId,
@@ -3989,6 +3939,136 @@ export class TLFileDurableObject extends DurableObject {
 
 		const { records: _records, ...written } = planned
 		return written
+	}
+
+	/**
+	 * Creates, renames, deletes or moves a page, for the MCP server's page tools. A storage write like
+	 * writeMcpImage's, so it works with nobody on the board, and tabs that are on it see the change.
+	 */
+	async writeMcpPageEdit({
+		fileId,
+		userId,
+		edit,
+	}: {
+		fileId: string
+		userId: string
+		edit: PageEdit
+	}): Promise<({ ok: true } & PageEditOutcome) | ({ ok: false } & PageEditRefusal)> {
+		const access = await this.checkMcpAccess(fileId, userId)
+		if (!access.ok) return access
+		if (access.readOnly) return { ok: false, reason: 'pages_forbidden' }
+
+		const opened = await this.openMcpStorage(access.file, 'write')
+		if (!opened.ok) return opened
+		const { storage } = opened
+
+		const planned = storage.transaction((txn) => {
+			const plan = planMcpPageEdit({ records: txn.values(), edit })
+			if (plan.ok) {
+				for (const id of plan.deletes) txn.delete(id as TLRecord['id'])
+				for (const record of plan.puts) txn.set(record.id, record as TLRecord)
+			}
+			return plan
+		}).result
+		if (!planned.ok) return planned
+
+		const { puts: _puts, deletes: _deletes, ...written } = planned
+		return written
+	}
+
+	/**
+	 * The board's pages, and the shapes on `page`, from live storage, for get_board_info and
+	 * read_page_comments. The R2 snapshot is persisted on a throttle, so reading it right after a
+	 * page edit can miss the edit. Reading storage doesn't start the room.
+	 *
+	 * With a `budget`, the call is counted against the account first and refused once over it.
+	 */
+	async readMcpBoardOutline({
+		fileId,
+		userId,
+		page,
+		budget,
+	}: {
+		fileId: string
+		userId: string
+		page: PageSelector | null
+		budget?: McpCallBudget
+	}): Promise<
+		| { ok: true; outline: BoardOutline }
+		| { ok: false; reason: 'not_found' | 'board_empty' | 'rate_limited' }
+	> {
+		const access = await this.checkMcpAccess(fileId, userId)
+		if (!access.ok) return access
+		// After the access check, so only accounts the board lets in can add an entry to the counter.
+		if (budget && this.mcpCallCounter.countAndCheck(userId, budget)) {
+			return { ok: false, reason: 'rate_limited' }
+		}
+		const opened = await this.openMcpStorage(access.file, 'read')
+		if (!opened.ok) return opened
+		const outline = opened.storage.transaction((txn) =>
+			getBoardOutline([...txn.values()], page)
+		).result
+		return { ok: true, outline }
+	}
+
+	/**
+	 * Whether `userId` may use this board through an MCP tool. Every MCP read and write of the room
+	 * checks this first; `readOnly` is left to writers so each can refuse with its own reason. One
+	 * refusal for missing, deleted and inaccessible boards: a board id is something the caller types,
+	 * so telling them apart would say which ids exist.
+	 */
+	private async checkMcpAccess(
+		fileId: string,
+		userId: string
+	): Promise<{ ok: true; file: TlaFile; readOnly: boolean } | { ok: false; reason: 'not_found' }> {
+		if (this._documentInfo) {
+			const info = this._documentInfo
+			if (info.deleted || !info.isApp || info.slug !== fileId) {
+				return { ok: false, reason: 'not_found' }
+			}
+		}
+
+		const fileWithRole = this._documentInfo
+			? await this.getAppFileRecordWithRole(userId)
+			: await getFileRecordWithRole(this.db, fileId, userId)
+		if (!fileWithRole || fileWithRole.file.isDeleted) return { ok: false, reason: 'not_found' }
+		const { file, role } = fileWithRole
+		if (isTestFile(file.id) && !(await canAccessTestProductionFile(this.env, { userId }))) {
+			return { ok: false, reason: 'not_found' }
+		}
+		const access = getFileRoomAccess(file, role)
+		if (access === 'none') return { ok: false, reason: 'not_found' }
+		return { ok: true, file, readOnly: access === 'read' }
+	}
+
+	/**
+	 * The room's storage, for an MCP tool to read or write directly, so it works with nobody on the
+	 * board, and a write reaches the tabs that are.
+	 */
+	private async openMcpStorage(
+		file: TlaFile,
+		use: 'read' | 'write'
+	): Promise<
+		{ ok: true; storage: TLSyncStorage<TLRecord> } | { ok: false; reason: 'board_empty' }
+	> {
+		// As appFileRecordCreated does for an object that has never been opened.
+		if (!this._documentInfo) {
+			this._fileRecordCache = file
+			this.setDocumentInfo({ slug: file.id, isApp: true, deleted: false })
+		}
+
+		try {
+			// With tabs connected, the room has to be running before the write: it is what broadcasts a
+			// storage change to them, and a hibernated object has none — the sockets survive, the room
+			// doesn't. Writing without one, the tabs never hear of the change: the room that boots
+			// later starts from a clock that already includes it, so nothing replays it until they
+			// reconnect.
+			if (use === 'write' && this.state.getWebSockets().length > 0) await this.getRoom()
+			return { ok: true, storage: await this.getStorage() }
+		} catch (error) {
+			if (error instanceof RoomNotFoundError) return { ok: false, reason: 'board_empty' }
+			throw error
+		}
 	}
 
 	// Created on first use: most boards never see an agent.

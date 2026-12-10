@@ -4,15 +4,18 @@ import {
 	intersectLineSegmentPolygon,
 	Mat,
 	MatModel,
+	minBy,
 	pointInPolygon,
 	TLArrowBinding,
 	TLArrowBindingProps,
 	TLArrowShape,
+	TLArrowShapeArrowheadStyle,
 	TLShape,
 	TLShapeId,
 	Vec,
 } from '@tldraw/editor'
 import { createComputedCache } from '@tldraw/store'
+import { STROKE_SIZES } from '../shared/default-shape-constants'
 
 const MIN_ARROW_BEND = 8
 // Keep anchors off exact edges/corners to avoid degenerate arrow intersections.
@@ -29,74 +32,82 @@ export function getIsArrowStraight(shape: TLArrowShape) {
 	return Math.abs(shape.props.bend) < MIN_ARROW_BEND * shape.props.scale // snap to +-8px
 }
 
-export interface BoundShapeInfo<T extends TLShape = TLShape> {
-	shape: T
-	didIntersect: boolean
+export interface BoundShapeInfo {
+	shape: TLShape
 	isExact: boolean
-	isClosed: boolean
 	transform: Mat
 	geometry: Geometry2d
 }
 
 export function getBoundShapeInfoForTerminal(
 	editor: Editor,
-	arrow: TLArrowShape,
-	terminalName: 'start' | 'end'
+	binding: TLArrowBinding | undefined,
+	arrowhead: TLArrowShapeArrowheadStyle
 ): BoundShapeInfo | undefined {
-	const binding = editor
-		.getBindingsFromShape(arrow, 'arrow')
-		.find((b) => b.props.terminal === terminalName)
 	if (!binding) return
-
-	const boundShape = editor.getShape(binding.toId)!
+	const boundShape = editor.getShape(binding.toId)
 	if (!boundShape) return
-	const transform = editor.getShapePageTransform(boundShape)!
-	const hasArrowhead =
-		terminalName === 'start'
-			? arrow.props.arrowheadStart !== 'none'
-			: arrow.props.arrowheadEnd !== 'none'
+
+	const transform = editor.getShapePageTransform(boundShape)
 	const geometry = editor.getShapeGeometry(
 		boundShape,
-		hasArrowhead ? undefined : { context: '@tldraw/arrow-without-arrowhead' }
+		arrowhead === 'none' ? { context: '@tldraw/arrow-without-arrowhead' } : undefined
 	)
 
 	return {
 		shape: boundShape,
 		transform,
-		isClosed: geometry.isClosed,
 		isExact: binding.props.isExact,
-		didIntersect: false,
 		geometry,
 	}
 }
 
-export function getArrowTerminalInArrowSpace(
+export function getArrowheadOffsets(
+	editor: Editor,
+	shape: TLArrowShape,
+	arrowStrokeWidth: number | undefined,
+	start: BoundShapeInfo | undefined,
+	end: BoundShapeInfo | undefined
+) {
+	const { scale, arrowheadStart, arrowheadEnd } = shape.props
+	const { strokeWidth } = editor.getCurrentTheme()
+	const arrowWidth = arrowStrokeWidth ?? strokeWidth * STROKE_SIZES[shape.props.size]
+	let minLength = MIN_ARROW_LENGTH * scale
+
+	function getOffset(target: BoundShapeInfo | undefined, arrowhead: TLArrowShapeArrowheadStyle) {
+		if (!target || target.isExact || arrowhead === 'none') return 0
+
+		const { props } = target.shape
+		const targetStrokeWidth = 'size' in props ? strokeWidth * (STROKE_SIZES[props.size] ?? 0) : 0
+		const strokeOffset = arrowWidth / 2 + targetStrokeWidth / 2
+		minLength += strokeOffset * scale
+		return (BOUND_ARROW_OFFSET + strokeOffset) * scale
+	}
+
+	const offsetA = getOffset(start, arrowheadStart)
+	const offsetB = getOffset(end, arrowheadEnd)
+	return { offsetA, offsetB, minLength }
+}
+
+function getArrowTerminalInArrowSpace(
 	editor: Editor,
 	arrowPageTransform: Mat,
 	binding: TLArrowBinding,
-	forceImprecise: boolean
+	forcePrecise: boolean
 ) {
 	const boundShape = editor.getShape(binding.toId)
+	// The target can disappear during a multiplayer deletion.
+	if (!boundShape) return new Vec(0, 0)
 
-	if (!boundShape) {
-		// this can happen in multiplayer contexts where the shape is being deleted
-		return new Vec(0, 0)
-	} else {
-		// Find the actual local point of the normalized terminal on
-		// the bound shape and transform it to page space, then transform
-		// it to arrow space
-		const { point, size } = editor.getShapeGeometry(boundShape).bounds
-		// If the parent is the bound shape, then it's always treated as precise.
-		const shouldUsePreciseAnchor = binding.props.isPrecise || forceImprecise
-		const normalizedAnchor = shouldUsePreciseAnchor
+	const { point, size } = editor.getShapeGeometry(boundShape).bounds
+	const normalizedAnchor =
+		binding.props.isPrecise || forcePrecise
 			? clampNormalizedAnchor(binding.props.normalizedAnchor)
 			: { x: 0.5, y: 0.5 }
 
-		const shapePoint = Vec.Add(point, Vec.MulV(normalizedAnchor, size))
-		const pagePoint = Mat.applyToPoint(editor.getShapePageTransform(boundShape)!, shapePoint)
-		const arrowPoint = Mat.applyToPoint(Mat.Inverse(arrowPageTransform), pagePoint)
-		return arrowPoint
-	}
+	const shapePoint = Vec.Add(point, Vec.MulV(normalizedAnchor, size))
+	const pagePoint = editor.getShapePageTransform(boundShape).applyToPoint(shapePoint)
+	return Mat.applyToPoint(Mat.Inverse(arrowPageTransform), pagePoint)
 }
 
 /** @public */
@@ -284,19 +295,9 @@ export function clampArrowTerminalToMask(
 	const direction = Vec.Sub(pageAnchor, pagePoint).uni()
 	const extendedAnchor = Vec.Add(pageAnchor, Vec.Mul(direction, 1))
 	const intersections = intersectLineSegmentPolygon(extendedAnchor, pagePoint, mask)
-	if (!intersections || intersections.length === 0) return
+	if (!intersections) return
 
-	// Pick the intersection closest to the original point (nearest frame edge to the shape)
-	let closest = intersections[0]
-	let closestDist = Vec.Dist2(closest, pagePoint)
-	for (let i = 1; i < intersections.length; i++) {
-		const dist = Vec.Dist2(intersections[i], pagePoint)
-		if (dist < closestDist) {
-			closest = intersections[i]
-			closestDist = dist
-		}
-	}
-
-	const arrowPoint = Mat.applyToPoint(Mat.Inverse(arrowPageTransform), closest)
-	point.setTo(arrowPoint)
+	// Use the frame edge nearest the original point.
+	const closest = minBy(intersections, (p) => Vec.Dist2(p, pagePoint))
+	if (closest) point.setTo(Mat.applyToPoint(Mat.Inverse(arrowPageTransform), closest))
 }

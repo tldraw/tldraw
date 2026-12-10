@@ -129,10 +129,13 @@ describe('batch keys', () => {
 		Object.hasOwn(tab.getDocumentSettings().meta, getBatchKeyMetaEntry(userId, batchKey))
 
 	it('records the key with the batch, and keeps it when the batch is undone', () => {
+		const before = editor.getCurrentPageShapeIds()
 		applyOps(editor, [{ op: 'add', kind: 'box', text: 'A', at: { x: 0, y: 0 } }], keyed)
 		expect(hasKey(editor, 'u1', 'k1')).toBe(true)
 
+		expect(editor.getCurrentPageShapeIds().size).toBe(before.size + 1)
 		editor.undo()
+		expect(editor.getCurrentPageShapeIds()).toEqual(before)
 		expect(hasKey(editor, 'u1', 'k1')).toBe(true)
 	})
 
@@ -1001,6 +1004,7 @@ describe('batches', () => {
 				text: 'API v2',
 			},
 		])
+		const original = editor.getShape<TLGeoShape>(id('n1'))!.props.color
 		const result = applyOps(editor, [
 			// The update applies, then the ambiguous target throws.
 			{ op: 'place', subject: 'db', color: 'red', relation: 'below', target: { text: 'AP' } },
@@ -1011,8 +1015,11 @@ describe('batches', () => {
 		expect(editor.getShape<TLGeoShape>(id('n1'))!.props.color).toBe('blue')
 		// The rolled-back half-edit must not come back through the undo stack either.
 		editor.undo()
+		expect(editor.getShape<TLGeoShape>(id('n1'))!.props.color).toBe(original)
 		editor.redo()
 		expect(editor.getShape<TLGeoShape>(id('db'))!.props.color).toBe('green')
+
+		expect(editor.getShape<TLGeoShape>(id('n1'))!.props.color).toBe('blue')
 	})
 
 	it('keeps { created } refs to the shapes this run made', () => {

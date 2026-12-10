@@ -23,7 +23,7 @@ Tldraw includes accessibility features for keyboards and assistive technologies.
 
 ## Screen reader announcements
 
-When users select shapes, tldraw announces the selection to screen readers through a live region. The announcement includes the shape type, any descriptive text, and the shape's position in reading order.
+When users select shapes, tldraw announces the selection to screen readers through a live region. The announcement includes the shape type, any descriptive text, and the shape's position in reading order when available.
 
 For a single shape selection, the announcement follows this pattern: "[description], [shape type]. [position] of [total]". For example, selecting an image with alt text might announce "A team photo, image. 3 of 7". Multiple selections announce the count: "4 shapes selected".
 
@@ -40,15 +40,17 @@ function CustomAnnouncement() {
 		a11y.announce({ msg: 'Custom action completed', priority: 'polite' })
 	}
 
-	return <button onClick={handleCustomAction}>Do action</button>
+	return (
+		<button style={{ pointerEvents: 'all' }} onClick={handleCustomAction}>
+			Announce message
+		</button>
+	)
 }
 
 export default function App() {
 	return (
 		<div style={{ position: 'fixed', inset: 0 }}>
-			<Tldraw>
-				<CustomAnnouncement />
-			</Tldraw>
+			<Tldraw components={{ TopPanel: CustomAnnouncement }} />
 		</div>
 	)
 }
@@ -60,11 +62,13 @@ The `priority` option accepts `'polite'` or `'assertive'` and defaults to `'asse
 
 ## Keyboard navigation
 
-Users can navigate between shapes using the keyboard. With a shape selected, Tab moves selection to the next shape in reading order and Shift+Tab moves to the previous shape. Arrow keys with Ctrl/Cmd move selection to the nearest shape in that direction, and Ctrl/Cmd+Shift+Down or Up select a group's first child or its parent. [Editor#selectAdjacentShape](?) is the programmatic equivalent.
+With a shape selected, Tab moves to the next shape in reading order and Shift+Tab moves to the previous one. Ctrl/Cmd plus an arrow key selects the nearest shape in that direction. Use [Editor#selectAdjacentShape](?) to do either in code.
 
-Tldraw determines reading order by analyzing shape positions on the canvas. Shapes are grouped into rows based on their vertical position, then sorted left-to-right within each row. This creates a natural top-to-bottom, left-to-right reading order similar to text. You can access this order programmatically with [Editor#getCurrentPageShapesInReadingOrder](?). Locked shapes are included, so keyboard users can reach a locked shape and unlock it.
+Within a group or frame, Tab cycles through the children. Ctrl/Cmd+Shift+Down selects the first child of the selected shape. Ctrl/Cmd+Shift+Up selects its parent.
 
-A "Move focus to canvas" button appears when users Tab into the editor. It selects the first shape in reading order and zooms to it.
+Tldraw determines reading order by analyzing shape positions on the canvas. Shapes are grouped into rows based on their vertical position, then sorted left-to-right within each row. This creates a natural top-to-bottom, left-to-right reading order similar to text. [Editor#getCurrentPageShapesInReadingOrder](?) returns the top-level shapes in this order. Locked shapes are included, so keyboard users can reach a locked shape and unlock it.
+
+A "Move focus to canvas" button appears when users Tab into the editor. It selects the first shape in reading order and brings it into view if needed.
 
 ### Excluding shapes from keyboard navigation
 
@@ -85,9 +89,7 @@ Shapes that return `false` from `canTabTo()` are skipped during Tab navigation a
 
 ## Shape descriptions for screen readers
 
-When a shape is selected, the announcement includes descriptive text from two sources: the shape's text content and its ARIA descriptor. [ShapeUtil#getText](?) returns the shape's primary text content, while [ShapeUtil#getAriaDescriptor](?) provides alternative text specifically for accessibility purposes.
-
-For most shapes, `getText()` is sufficient. The default implementation returns `undefined`, which produces announcements with just the shape type and position.
+For a selected shape, tldraw reads [ShapeUtil#getAriaDescriptor](?) first. If it returns no description, tldraw uses the shape's text from [ShapeUtil#getText](?). The announcement also includes the shape type and, if the shape is in reading order, its position among its siblings.
 
 ### Providing alt text for media shapes
 
@@ -119,7 +121,7 @@ class CardShapeUtil extends ShapeUtil<CardShape> {
 }
 ```
 
-If your shape has visible text, override [ShapeUtil#getText](?) instead. The announcement system checks `getAriaDescriptor()` first, then falls back to `getText()`:
+If the visible text already describes the shape, implement [ShapeUtil#getText](?) instead.
 
 ```tsx
 class CardShapeUtil extends ShapeUtil<CardShape> {
@@ -133,7 +135,7 @@ class CardShapeUtil extends ShapeUtil<CardShape> {
 
 ## Reduced motion
 
-The SDK respects user motion preferences through the `animationSpeed` user preference. When set to 0, animations are disabled. By default, this value matches the operating system's `prefers-reduced-motion` setting.
+The SDK respects user motion preferences through the `animationSpeed` user preference. It defaults to 0 when the operating system requests reduced motion. At 0, the camera moves without animation. If you call `animateShape()` or `animateShapes()`, [check the preference yourself](/sdk-features/animation#User-preferences).
 
 Use [usePrefersReducedMotion](?) in custom shape components to check whether to show animations:
 
@@ -190,7 +192,7 @@ The default UI includes an accessibility submenu under Preferences in the main m
 
 | Setting                     | Effect                                        |
 | --------------------------- | --------------------------------------------- |
-| Reduce motion               | Disables animations                           |
+| Reduce motion               | Reduces motion, including camera animations   |
 | Keyboard shortcuts          | Enables or disables tldraw keyboard shortcuts |
 | Enhanced accessibility mode | Shows visible labels on UI elements           |
 
@@ -216,12 +218,21 @@ For more on creating custom shapes, see [Custom shapes](/docs/shapes).
 
 ## Debugging accessibility
 
-Enable the `a11y` debug flag to log accessibility announcements to the console:
+Render this component inside `<Tldraw>` to log announcements as you select shapes. Read the latest message from [useA11y](?) inside [useReactor](?) so the log updates when the message changes.
 
 ```tsx
-import { debugFlags } from 'tldraw'
+import { useA11y, useReactor } from 'tldraw'
 
-debugFlags.a11y.set(true)
+function LogAnnouncements() {
+	const { currentMsg } = useA11y()
+	useReactor(
+		'log announcements',
+		() => {
+			const { msg } = currentMsg.get()
+			if (msg) console.log(msg)
+		},
+		[currentMsg]
+	)
+	return null
+}
 ```
-
-With this flag enabled, the console shows each announcement and logs the accessible name of elements as they receive keyboard focus. This is useful for verifying that your custom shapes provide appropriate descriptions.

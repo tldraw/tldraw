@@ -5,7 +5,7 @@ import {
 	DefaultToolbarContent,
 	TLComponents,
 	Tldraw,
-	TldrawUiMenuItem,
+	TldrawUiMenuToolItem,
 	TLUiOverrides,
 	useIsToolSelected,
 	useTools,
@@ -37,17 +37,16 @@ const components: TLComponents = {
 		const isLassoSelected = useIsToolSelected(tools['lasso-select'])
 		return (
 			<DefaultToolbar {...props}>
-				<TldrawUiMenuItem {...tools['lasso-select']} isSelected={isLassoSelected} />
+				<TldrawUiMenuToolItem toolId="lasso-select" isSelected={isLassoSelected} />
 				<DefaultToolbarContent />
 			</DefaultToolbar>
 		)
 	},
 	KeyboardShortcutsDialog: (props) => {
-		const tools = useTools()
 		return (
 			<DefaultKeyboardShortcutsDialog {...props}>
 				<DefaultKeyboardShortcutsDialogContent />
-				<TldrawUiMenuItem {...tools['lasso-select']} />
+				<TldrawUiMenuToolItem toolId="lasso-select" />
 			</DefaultKeyboardShortcutsDialog>
 		)
 	},

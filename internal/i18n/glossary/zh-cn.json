@@ -14,6 +14,10 @@
 			"translation": "添加"
 		},
 		{
+			"term": "Added to file (library status)",
+			"translation": "已添加到文件"
+		},
+		{
 			"term": "Align horizontally",
 			"translation": "水平对齐"
 		},
@@ -361,6 +365,10 @@
 			"translation": "鼠标"
 		},
 		{
+			"term": "Move up (reorder)",
+			"translation": "上移"
+		},
+		{
 			"term": "multiplayer (collaborative file)",
 			"translation": "多人协作"
 		},
@@ -611,6 +619,10 @@
 		{
 			"term": "tool lock",
 			"translation": "工具锁定"
+		},
+		{
+			"term": "tooltip",
+			"translation": "工具提示"
 		},
 		{
 			"term": "Trackpad",

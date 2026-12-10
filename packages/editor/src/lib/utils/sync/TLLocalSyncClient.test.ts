@@ -154,18 +154,22 @@ test('the first db write after a client connects is a full db overwrite', async 
 	expect(client.db.storeChanges).toHaveBeenCalledTimes(1)
 })
 
-test('it clears the diff queue after every write', async () => {
+it('persists only new changes after a successful snapshot', async () => {
 	const { client, tick } = testClient()
 	await tick()
-	client.store.put([PageRecordType.create({ name: 'test', index: 'a0' as IndexKey })])
+	const first = PageRecordType.create({ name: 'first', index: 'a0' as IndexKey })
+	const second = PageRecordType.create({ name: 'second', index: 'a1' as IndexKey })
+	client.store.put([first])
 	await tick()
-	// @ts-expect-error
-	expect(client.diffQueue.length).toBe(0)
-
-	client.store.put([PageRecordType.create({ name: 'test2', index: 'a1' as IndexKey })])
+	expect(client.db.storeSnapshot.mock.calls[0][0].snapshot[first.id]).toEqual(first)
+	client.store.put([second])
 	await tick()
-	// @ts-expect-error
-	expect(client.diffQueue.length).toBe(0)
+	expect(client.db.storeChanges).toHaveBeenCalledTimes(1)
+	expect(client.db.storeChanges.mock.calls[0][0].changes).toEqual({
+		added: { [second.id]: second },
+		updated: {},
+		removed: {},
+	})
 })
 
 test('writes that come in during a persist operation will get persisted afterward', async () => {
@@ -183,7 +187,8 @@ test('writes that come in during a persist operation will get persisted afterwar
 	expect(client.db.storeChanges).toHaveBeenCalledTimes(0)
 
 	// if another change comes in, loads of time can pass, but nothing else should get called
-	client.store.put([PageRecordType.create({ name: 'test', index: 'a2' as IndexKey })])
+	const queued = PageRecordType.create({ name: 'queued', index: 'a2' as IndexKey })
+	client.store.put([queued])
 	await tick()
 	expect(client.db.storeSnapshot).toHaveBeenCalledTimes(1)
 	expect(client.db.storeChanges).toHaveBeenCalledTimes(0)
@@ -192,6 +197,11 @@ test('writes that come in during a persist operation will get persisted afterwar
 	idbOperationResult.resolve()
 	await tick()
 	expect(client.db.storeChanges).toHaveBeenCalledTimes(1)
+	expect(client.db.storeChanges.mock.calls[0][0].changes).toEqual({
+		added: { [queued.id]: queued },
+		updated: {},
+		removed: {},
+	})
 })
 
 test('pagehide flushes pending changes without waiting for the throttle', async () => {
@@ -258,17 +268,6 @@ test('diffs received while the client is still loading are applied once it has l
 	expect(client.db.storeSnapshot.mock.calls[0][0].snapshot[remotePage.id]).toEqual(remotePage)
 })
 
-test('closing the client persists changes that are still queued', async () => {
-	const { client, tick } = testClient()
-	await tick()
-	client.store.put([PageRecordType.create({ name: 'test', index: 'a0' as IndexKey })])
-	expect(client.db.storeSnapshot).not.toHaveBeenCalled()
-
-	// close before the throttled persist fires
-	client.close()
-	expect(client.db.storeSnapshot).toHaveBeenCalledTimes(1)
-})
-
 test('closing the client while a persist is in flight still persists edits queued during the write', async () => {
 	const idbOperationResult = promiseWithResolve<void>()
 	const { client, tick } = testClient()
@@ -303,15 +302,25 @@ test('closing the client with nothing queued does not write to the db', async ()
 })
 
 test('pagehide and visibilitychange listeners are removed when the client closes', async () => {
+	const addWindowListener = vi.spyOn(window, 'addEventListener')
+	const addDocumentListener = vi.spyOn(document, 'addEventListener')
 	const removeWindowListener = vi.spyOn(window, 'removeEventListener')
 	const removeDocumentListener = vi.spyOn(document, 'removeEventListener')
 	try {
 		const { client, tick } = testClient()
 		await tick()
+		const pagehide = addWindowListener.mock.calls.find(([name]) => name === 'pagehide')?.[1]
+		const visibility = addDocumentListener.mock.calls.find(
+			([name]) => name === 'visibilitychange'
+		)?.[1]
+		expect(pagehide).toBeTypeOf('function')
+		expect(visibility).toBeTypeOf('function')
 		client.close()
-		expect(removeWindowListener).toHaveBeenCalledWith('pagehide', expect.any(Function))
-		expect(removeDocumentListener).toHaveBeenCalledWith('visibilitychange', expect.any(Function))
+		expect(removeWindowListener).toHaveBeenCalledWith('pagehide', pagehide)
+		expect(removeDocumentListener).toHaveBeenCalledWith('visibilitychange', visibility)
 	} finally {
+		addWindowListener.mockRestore()
+		addDocumentListener.mockRestore()
 		removeWindowListener.mockRestore()
 		removeDocumentListener.mockRestore()
 	}
@@ -332,6 +341,7 @@ test('closing flushes changes that have not reached the next animation frame', a
 	vi.stubGlobal('__FORCE_RAF_IN_TESTS__', true)
 	try {
 		client.store.put([page])
+		expect(client.db.storeSnapshot).not.toHaveBeenCalled()
 		client.close()
 		expect(client.db.storeSnapshot).toHaveBeenCalledTimes(1)
 		expect(client.db.storeSnapshot.mock.calls[0][0].snapshot[page.id]).toEqual(page)
@@ -431,8 +441,9 @@ test('a schema mismatch does not try to refresh without a window', async () => {
 	vi.advanceTimersByTime(10_000)
 	vi.stubGlobal('window', undefined)
 	try {
+		expect(channel.onmessage).toBeTypeOf('function')
 		expect(() =>
-			channel.onmessage?.({
+			channel.onmessage!({
 				data: {
 					type: 'announce',
 					schema: {
@@ -442,6 +453,7 @@ test('a schema mismatch does not try to refresh without a window', async () => {
 				},
 			} as MessageEvent)
 		).not.toThrow()
+		expect(reloadMock).not.toHaveBeenCalled()
 	} finally {
 		vi.unstubAllGlobals()
 		client.close()

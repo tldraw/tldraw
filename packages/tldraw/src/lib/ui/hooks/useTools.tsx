@@ -4,10 +4,13 @@ import {
 	Editor,
 	GeoShapeGeoStyle,
 	getIndicesBetween,
+	react,
 	TLPointerEventInfo,
 	TLShapeId,
 	toRichText,
+	useComputed,
 	useMaybeEditor,
+	useValue,
 	warnOnce,
 } from '@tldraw/editor'
 import * as React from 'react'
@@ -84,7 +87,29 @@ export interface TLUiToolItem<
 	 * symbols to denote cmd/alt/shift, using `!` for shift, `$` for cmd, and `?` for alt.
 	 */
 	kbd?: string
+	/** When `true`, the tool stays available while the editor is readonly. Defaults to `false`. */
 	readonlyOk?: boolean
+	/**
+	 * Whether the tool exists for the user right now, for example for their role. When false, the
+	 * toolbar and menus hide the tool, its shortcut does nothing, and a user who is in the tool goes
+	 * back to select (when the item's `id` is the id of the tool it selects). `onSelect` and
+	 * `onDragStart` also do nothing on items from {@link useTools}, but the `tools` map passed to
+	 * `overrides` isn't gated, so calling them there skips this check. Readonly mode hides every tool
+	 * that isn't `readonlyOk` in the same way. Runs reactively, so read editor state or atoms here.
+	 * If it throws, the tool shows as disabled. {@link TldrawUiMenuToolItem} hides the tool; spreading
+	 * the item into {@link TldrawUiMenuItem} only gates the click.
+	 */
+	isAvailable?(editor: Editor): boolean
+	/**
+	 * Whether the tool can be used now. While it returns false, the toolbar and menus show the tool
+	 * as disabled, its shortcut does nothing, and a user who is in the tool goes back to select (when
+	 * the item's `id` is the id of the tool it selects). `onSelect` and `onDragStart` also do nothing
+	 * on items from {@link useTools}, but the `tools` map passed to `overrides` isn't gated, so
+	 * calling them there skips this check. Runs reactively, so read editor state or atoms here. If it
+	 * throws, the tool shows as disabled. {@link TldrawUiMenuToolItem} disables the tool; spreading
+	 * the item into {@link TldrawUiMenuItem} only gates the click.
+	 */
+	isEnabled?(editor: Editor): boolean
 	meta?: {
 		[key: string]: any
 	}
@@ -380,14 +405,133 @@ export function ToolsProvider({ overrides, children }: TLUiToolsProviderProps) {
 
 		const tools = Object.fromEntries(toolsArray.map((t) => [t.id, t]))
 
-		if (overrides) {
-			return overrides(editor, tools, helpers)
-		}
-
-		return tools
+		return gateTools(editor, overrides ? overrides(editor, tools, helpers) : tools)
 	}, [overrides, editor, helpers, onToolSelect, trackEvent])
 
+	// A tool can become unavailable or disabled while it is selected, for example when readonly mode
+	// turns on. Leave the tool when that happens, or the user stays in a tool that the toolbar hides
+	// or disables. Only a change within the same tool counts, so code can still select such a tool on
+	// purpose. Picking a geo style counts as a change within the geo tool. A ref, so that a rebuild of
+	// `tools` in the same update as the change does not forget the state from before it.
+	const lastTool = React.useRef<{ editor: Editor; toolId: string; usable: boolean } | null>(null)
+	React.useEffect(() => {
+		if (!editor) return
+		return react('leave an unusable tool', () => {
+			const toolId = editor.getCurrentToolId()
+			// One tool item for each geo style, all on the geo tool
+			const itemId = toolId === 'geo' ? editor.getStyleForNextShape(GeoShapeGeoStyle) : toolId
+			const item = tools[itemId]
+			const usable = !item || isToolRunnable(editor, item)
+			const last = lastTool.current
+			lastTool.current = { editor, toolId, usable }
+			if (!usable && last?.editor === editor && last.toolId === toolId && last.usable) {
+				editor.setCurrentTool('select')
+			}
+		})
+	}, [editor, tools])
+
 	return <ToolsContext.Provider value={tools}>{children}</ToolsContext.Provider>
+}
+
+/** @internal */
+export interface TLUiToolState {
+	/** False hides the tool in the toolbar and menus. */
+	available: boolean
+	enabled: boolean
+}
+
+const NO_EDITOR: TLUiToolState = { available: true, enabled: true }
+const MISSING: TLUiToolState = { available: false, enabled: false }
+
+/**
+ * The toolbar and menus call `isAvailable` and `isEnabled` while they render, so a throw would take
+ * down the whole editor. A throw disables the tool instead; it stays visible unless readonly hides it.
+ *
+ * @internal
+ */
+export function getToolState(editor: Editor, tool: TLUiToolItem): TLUiToolState {
+	if (editor.getIsReadonly() && !tool.readonlyOk) return MISSING
+	const available = runToolPredicate(editor, tool, 'isAvailable')
+	if (available === false) return MISSING
+	if (available === 'threw') return { available: true, enabled: false }
+	return { available: true, enabled: runToolPredicate(editor, tool, 'isEnabled') === true }
+}
+
+/** @internal */
+export function isToolRunnable(editor: Editor, tool: TLUiToolItem) {
+	const { available, enabled } = getToolState(editor, tool)
+	return available && enabled
+}
+
+function runToolPredicate(
+	editor: Editor,
+	tool: TLUiToolItem,
+	name: 'isAvailable' | 'isEnabled'
+): boolean | 'threw' {
+	const predicate = tool[name]
+	if (!predicate) return true
+	try {
+		return !!predicate.call(tool, editor)
+	} catch (error) {
+		reportThrowingPredicate(editor, tool, name, error)
+		return 'threw'
+	}
+}
+
+const reportedPredicates = new WeakMap<Editor, Set<string>>()
+
+function reportThrowingPredicate(editor: Editor, tool: TLUiToolItem, name: string, error: unknown) {
+	const key = `${tool.id}:${name}`
+	let reported = reportedPredicates.get(editor)
+	if (!reported) reportedPredicates.set(editor, (reported = new Set()))
+	if (reported.has(key)) return
+	reported.add(key)
+	console.error(`The "${tool.id}" tool's ${name} threw`, error)
+}
+
+/**
+ * Wraps `onSelect` and `onDragStart` of every tool so they do nothing while the tool is unavailable
+ * or disabled, however they are called: a disabled button still gets pointer events, and custom UI
+ * can call `onSelect` directly. Returns new objects, because overrides may return the same object on
+ * every render, which must not be wrapped twice.
+ */
+function gateTools(editor: Editor, tools: TLUiToolsContextType): TLUiToolsContextType {
+	const gated: TLUiToolsContextType = {}
+	for (const [key, tool] of Object.entries(tools)) {
+		const { onSelect, onDragStart } = tool
+		gated[key] = {
+			...tool,
+			onSelect(source) {
+				const self = gated[key]
+				if (!isToolRunnable(editor, self)) return
+				return onSelect.call(self, source)
+			},
+			onDragStart: onDragStart
+				? (source, info) => {
+						const self = gated[key]
+						if (!isToolRunnable(editor, self)) return
+						return onDragStart.call(self, source, info)
+					}
+				: undefined,
+		}
+	}
+	return gated
+}
+
+function isSameToolState(a: TLUiToolState, b: TLUiToolState) {
+	return a.available === b.available && a.enabled === b.enabled
+}
+
+/** @internal */
+export function useToolState(tool: TLUiToolItem | undefined): TLUiToolState {
+	const editor = useMaybeEditor()
+	const $state = useComputed(
+		'tool state',
+		() => (!tool ? MISSING : !editor ? NO_EDITOR : getToolState(editor, tool)),
+		{ isEqual: isSameToolState },
+		[editor, tool]
+	)
+	return useValue($state)
 }
 
 /** @public */

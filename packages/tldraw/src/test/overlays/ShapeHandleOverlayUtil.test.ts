@@ -1,4 +1,4 @@
-import { createShapeId } from '@tldraw/editor'
+import { Circle2d, createShapeId } from '@tldraw/editor'
 import { defaultOverlayUtils } from '../../lib/defaultOverlayUtils'
 import { ShapeHandleOverlayUtil } from '../../lib/overlays/ShapeHandleOverlayUtil'
 import { TestEditor } from '../TestEditor'
@@ -23,14 +23,20 @@ describe('ShapeHandleOverlayUtil', () => {
 		})
 
 		it('returns false when in readonly mode', () => {
-			editor.updateInstanceState({ isReadonly: true })
+			editor.createShapes([{ id: ids.line1, type: 'line', x: 100, y: 100 }])
+			editor.select(ids.line1)
 			const util = editor.overlays.getOverlayUtil<ShapeHandleOverlayUtil>('shape_handle')
+			expect(util.isActive()).toBe(true)
+			editor.updateInstanceState({ isReadonly: true })
 			expect(util.isActive()).toBe(false)
 		})
 
 		it('returns false when changing style', () => {
-			editor.updateInstanceState({ isChangingStyle: true })
+			editor.createShapes([{ id: ids.line1, type: 'line', x: 100, y: 100 }])
+			editor.select(ids.line1)
 			const util = editor.overlays.getOverlayUtil<ShapeHandleOverlayUtil>('shape_handle')
+			expect(util.isActive()).toBe(true)
+			editor.updateInstanceState({ isChangingStyle: true })
 			expect(util.isActive()).toBe(false)
 		})
 
@@ -83,14 +89,15 @@ describe('ShapeHandleOverlayUtil', () => {
 			expect(util.isActive()).toBe(true)
 		})
 
-		it('returns false in select.editing_shape for non-note shapes', () => {
-			editor.createShapes([
-				{ id: ids.geo1, type: 'geo', x: 100, y: 100, props: { w: 100, h: 100 } },
-			])
-			const shape = editor.getShape(ids.geo1)!
-			editor.setEditingShape(shape)
-			// Even if editing state is entered for geo, util should be inactive (only active for notes)
+		it('hides arrow handles while editing its label', () => {
+			editor
+				.createShape({ id: ids.arrow1, type: 'arrow', props: { end: { x: 200, y: 0 } } })
+				.select(ids.arrow1)
 			const util = editor.overlays.getOverlayUtil<ShapeHandleOverlayUtil>('shape_handle')
+			expect(util.isActive()).toBe(true)
+			editor.doubleClick(100, 0, ids.arrow1)
+			editor.expectToBeIn('select.editing_shape')
+			expect(editor.getEditingShapeId()).toBe(ids.arrow1)
 			expect(util.isActive()).toBe(false)
 		})
 	})
@@ -99,16 +106,6 @@ describe('ShapeHandleOverlayUtil', () => {
 		it('returns empty array when no shape is selected', () => {
 			const util = editor.overlays.getOverlayUtil<ShapeHandleOverlayUtil>('shape_handle')
 			expect(util.getOverlays()).toEqual([])
-		})
-
-		it('returns overlays for the selected shape handles', () => {
-			editor.createShapes([{ id: ids.line1, type: 'line', x: 100, y: 100 }])
-			editor.select(ids.line1)
-			const util = editor.overlays.getOverlayUtil<ShapeHandleOverlayUtil>('shape_handle')
-			const overlays = util.getOverlays()
-			expect(overlays.length).toBeGreaterThan(0)
-			// id format: handle:<shapeId>:<handleId>
-			expect(overlays[0].id.startsWith(`handle:${ids.line1}`)).toBe(true)
 		})
 
 		it('filters virtual handles that are too close to vertex handles', () => {
@@ -126,7 +123,7 @@ describe('ShapeHandleOverlayUtil', () => {
 			const util = editor.overlays.getOverlayUtil<ShapeHandleOverlayUtil>('shape_handle')
 			const overlays = util.getOverlays()
 			// Expect no 'virtual' middle handle due to threshold filter
-			expect(overlays.every((o) => o.props.handle.type !== 'virtual')).toBe(true)
+			expect(overlays.map((o) => o.props.handle.id).sort()).toEqual(['end', 'start'])
 		})
 
 		it('uses coarse handle radius for filtering when pointer is coarse', () => {
@@ -160,15 +157,7 @@ describe('ShapeHandleOverlayUtil', () => {
 			editor.select(ids.line1)
 			const util = editor.overlays.getOverlayUtil<ShapeHandleOverlayUtil>('shape_handle')
 			const types = util.getOverlays().map((o) => o.props.handle.type)
-			// Expect vertices first (for hit-test priority), then non-vertex (create/virtual)
-			// handles at the end; `render` iterates this array in reverse so
-			// vertex handles still paint on top visually.
-			const firstVertexIndex = types.findIndex((t: string) => t === 'vertex')
-			const firstNonVertexIndex = types.findIndex((t: string) => t !== 'vertex')
-			expect(firstVertexIndex).toBeGreaterThanOrEqual(0)
-			expect(firstNonVertexIndex).toBeGreaterThanOrEqual(0)
-			expect(firstVertexIndex).toBeLessThan(firstNonVertexIndex)
-			expect(types[0]).toBe('vertex')
+			expect(types).toEqual(['vertex', 'vertex', 'create'])
 		})
 
 		it('returns empty array when shape is hidden', () => {
@@ -186,30 +175,38 @@ describe('ShapeHandleOverlayUtil', () => {
 			editor.createShapes([{ id: ids.line1, type: 'line', x: 100, y: 100 }])
 			editor.select(ids.line1)
 			const util = editor.overlays.getOverlayUtil<ShapeHandleOverlayUtil>('shape_handle')
-			const overlay = util.getOverlays()[0]
-			expect(overlay.id.startsWith(`handle:${ids.line1}:`)).toBe(true)
-			expect(overlay.id.endsWith(overlay.props.handle.id)).toBe(true)
+			const handles = editor.getShapeHandles(ids.line1)!
+			expect(handles).toHaveLength(3)
+			expect(
+				util
+					.getOverlays()
+					.map((o) => o.id)
+					.sort()
+			).toEqual(handles.map((h) => `handle:${ids.line1}:${h.id}`).sort())
 		})
 	})
 
 	describe('getGeometry', () => {
-		it('returns a circle centered on the handle position in page space', () => {
-			editor.createShapes([{ id: ids.line1, type: 'line', x: 100, y: 100 }])
-			editor.select(ids.line1)
+		it('centers the end handle on the rotated and translated arrow endpoint', () => {
+			editor.createShapes([
+				{
+					id: ids.arrow1,
+					type: 'arrow',
+					x: 50,
+					y: 75,
+					rotation: Math.PI / 2,
+					props: { start: { x: 0, y: 0 }, end: { x: 100, y: 0 } },
+				},
+			])
+			editor.select(ids.arrow1)
 			const util = editor.overlays.getOverlayUtil<ShapeHandleOverlayUtil>('shape_handle')
-			const o = util.getOverlays()[0]
-			const g = util.getGeometry(o)!
-			expect(g).toBeTruthy()
-		})
-
-		it('accounts for shape page transform (rotation, translation)', () => {
-			editor.createShapes([{ id: ids.line1, type: 'line', x: 50, y: 75, rotation: Math.PI / 6 }])
-			editor.select(ids.line1)
-			const util = editor.overlays.getOverlayUtil<ShapeHandleOverlayUtil>('shape_handle')
-			const g = util.getGeometry(util.getOverlays()[0])!
-			const b = g.getBounds()
-			expect(b.x).toBeGreaterThan(0)
-			expect(b.y).toBeGreaterThan(0)
+			const end = util.getOverlays().find((o) => o.props.handle.id === 'end')!
+			const geometry = util.getGeometry(end)!
+			expect(geometry).toBeInstanceOf(Circle2d)
+			expect(geometry.getBounds().width).toBeCloseTo(2 * editor.options.handleRadius)
+			const center = geometry.getBounds().center
+			expect(center.x).toBeCloseTo(50)
+			expect(center.y).toBeCloseTo(175)
 		})
 
 		it('uses coarse handle radius when pointer is coarse', () => {
@@ -238,12 +235,7 @@ describe('ShapeHandleOverlayUtil', () => {
 			// Zoom 2 yields half diameter
 			editor.setCamera({ ...editor.getCamera(), z: 2 })
 			const d2 = util.getGeometry(o)!.getBounds().width
-			expect(d2).toBeLessThan(d1)
-		})
-
-		it('returns null when shape has no page transform', () => {
-			// This scenario is not representable for real shapes; keeping as no-op.
-			expect(true).toBe(true)
+			expect(d2).toBeCloseTo(d1 / 2)
 		})
 	})
 
@@ -252,20 +244,9 @@ describe('ShapeHandleOverlayUtil', () => {
 			editor.createShapes([{ id: ids.line1, type: 'line', x: 100, y: 100 }])
 			editor.select(ids.line1)
 			const util = editor.overlays.getOverlayUtil<ShapeHandleOverlayUtil>('shape_handle')
-			const o = util.getOverlays()[0]
-			expect(util.getCursor(o)).toBe('grab')
-		})
-
-		it('geometry accounts for rotation and translation', () => {
-			editor.createShapes([{ id: ids.line1, type: 'line', x: 200, y: 150, rotation: Math.PI / 4 }])
-			editor.select(ids.line1)
-			const util = editor.overlays.getOverlayUtil<ShapeHandleOverlayUtil>('shape_handle')
-			const o = util.getOverlays()[0]
-			const g = util.getGeometry(o)!
-			const b = g.getBounds()
-			// Expect the transformed geometry to be somewhere near the shape's position
-			expect(b.x).toBeGreaterThan(150)
-			expect(b.y).toBeGreaterThan(100)
+			const overlays = util.getOverlays()
+			expect(overlays.map((o) => o.props.handle.type)).toEqual(['vertex', 'vertex', 'create'])
+			for (const overlay of overlays) expect(util.getCursor(overlay)).toBe('grab')
 		})
 	})
 })

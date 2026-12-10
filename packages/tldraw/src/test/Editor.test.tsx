@@ -376,19 +376,19 @@ describe("App's default tool", () => {
 		editor = new TestEditor()
 		expect(editor.getCurrentToolId()).toBe('select')
 	})
-	it('Is hand for readonly mode', () => {
+	it('allows panning with the hand tool while readonly', () => {
 		editor = new TestEditor()
 		editor.updateInstanceState({ isReadonly: true })
+		editor.expectToBeIn('select.idle')
 		editor.setCurrentTool('hand')
-		expect(editor.getCurrentToolId()).toBe('hand')
+		editor.pointerDown(400, 400).pointerMove(450, 425).pointerUp()
+		expect(editor.getCamera()).toMatchObject({ x: 50, y: 25, z: 1 })
 	})
 })
 
 describe('currentToolId', () => {
-	it('is select by default', () => {
-		expect(editor.getCurrentToolId()).toBe('select')
-	})
 	it('is set to the last used tool', () => {
+		expect(editor.getCurrentToolId()).toBe('select')
 		editor.setCurrentTool('draw')
 		expect(editor.getCurrentToolId()).toBe('draw')
 
@@ -509,37 +509,19 @@ describe('isFocused', () => {
 		expect(editor.getInstanceState().isFocused).toBe(false)
 	})
 
-	it.skip('becomes true when a child of the app container div receives a focusin event', () => {
-		// We need to skip this one because it's not actually true: the focusin event will bubble
-		// to the document.body, resulting in that being the active element. In reality, the editor's
-		// container would also have received a focus event, and after the editor's debounce ends,
-		// the container (or one of its descendants) will be the focused element.
-		editor.elm.blur()
-		const child = document.createElement('div')
-		editor.elm.appendChild(child)
-		vi.advanceTimersByTime(100)
+	it('tracks focus entering and leaving a button inside the editor after debounce', () => {
+		const button = document.createElement('button')
+		editor.elm.appendChild(button)
 		expect(editor.getInstanceState().isFocused).toBe(false)
-		child.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
-		vi.advanceTimersByTime(100)
-		expect(editor.getInstanceState().isFocused).toBe(true)
-		child.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
-		vi.advanceTimersByTime(100)
+		button.focus()
+		expect(document.activeElement).toBe(button)
 		expect(editor.getInstanceState().isFocused).toBe(false)
-	})
-
-	it.skip('becomes false when a child of the app container div receives a focusout event', () => {
-		// This used to be true, but the focusout event doesn't actually bubble up anymore
-		// after we reworked to have the focus manager handle things.
-		const child = document.createElement('div')
-		editor.elm.appendChild(child)
-
-		editor.updateInstanceState({ isFocused: true })
-
+		vi.advanceTimersByTime(32)
 		expect(editor.getInstanceState().isFocused).toBe(true)
-
-		child.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
-
-		vi.advanceTimersByTime(100)
+		button.blur()
+		expect(document.activeElement).not.toBe(button)
+		expect(editor.getInstanceState().isFocused).toBe(true)
+		vi.advanceTimersByTime(32)
 		expect(editor.getInstanceState().isFocused).toBe(false)
 	})
 })
@@ -688,42 +670,26 @@ describe('snapshots', () => {
 	})
 })
 
-describe('when the user prefers dark UI', () => {
-	beforeEach(() => {
-		window.matchMedia = vi.fn().mockImplementation((query) => {
-			return {
-				matches: query === '(prefers-color-scheme: dark)',
-				media: query,
-				onchange: null,
-				addEventListener: vi.fn(),
-				removeEventListener: vi.fn(),
-				dispatchEvent: vi.fn(),
-			}
-		})
-	})
-	it('isDarkMode should be false by default', () => {
-		editor = new TestEditor({})
-		expect(editor.user.getIsDarkMode()).toBe(false)
-	})
-})
-
-describe('when the user prefers light UI', () => {
-	beforeEach(() => {
-		window.matchMedia = vi.fn().mockImplementation((query) => {
-			return {
-				matches: false,
-				media: query,
-				onchange: null,
-				addEventListener: vi.fn(),
-				removeEventListener: vi.fn(),
-				dispatchEvent: vi.fn(),
-			}
-		})
-	})
-	it('isDarkMode should be false by default', () => {
-		editor = new TestEditor({})
-		expect(editor.user.getIsDarkMode()).toBe(false)
-	})
+it.each([true, false])('defaults to a light UI when the system dark preference is %s', (dark) => {
+	const original = window.matchMedia
+	try {
+		window.matchMedia = vi.fn().mockImplementation((query) => ({
+			matches: dark && query === '(prefers-color-scheme: dark)',
+			media: query,
+			onchange: null,
+			addEventListener: vi.fn(),
+			removeEventListener: vi.fn(),
+			dispatchEvent: vi.fn(),
+		}))
+		const fresh = new TestEditor()
+		try {
+			expect(fresh.user.getIsDarkMode()).toBe(false)
+		} finally {
+			fresh.dispose()
+		}
+	} finally {
+		window.matchMedia = original
+	}
 })
 
 describe('middle-click panning', () => {
@@ -738,7 +704,7 @@ describe('middle-click panning', () => {
 		expect(editor.inputs.getIsPanning()).toBe(false)
 	})
 
-	it('does not clear thee isPanning state if the space bar is down', () => {
+	it('keeps panning on middle-button release while Space is held', () => {
 		editor.pointerDown(0, 0, {
 			// middle mouse button
 			button: 1,
@@ -767,7 +733,7 @@ describe('dragging', () => {
 		expect(editor.inputs.getIsDragging()).toBe(true)
 	})
 
-	it('drags correctly at 150% zoom', () => {
+	it('applies the drag threshold at 800% zoom', () => {
 		editor.setCamera({ x: 0, y: 0, z: 8 }).forceTick()
 
 		expect(editor.inputs.getIsDragging()).toBe(false)
@@ -779,7 +745,7 @@ describe('dragging', () => {
 		expect(editor.inputs.getIsDragging()).toBe(true)
 	})
 
-	it('drags correctly at 50% zoom', () => {
+	it('applies the drag threshold at 10% zoom', () => {
 		editor.setCamera({ x: 0, y: 0, z: 0.1 }).forceTick()
 
 		expect(editor.inputs.getIsDragging()).toBe(false)
@@ -833,11 +799,26 @@ describe('getShapeVisibility', () => {
 	})
 
 	it('excludes hidden shapes from the rendering shapes array', () => {
-		expect(editor.getRenderingShapes().length).toBe(3)
+		expect(
+			editor
+				.getRenderingShapes()
+				.map((shape) => shape.id)
+				.sort()
+		).toEqual([ids.box1, ids.box2, ids.box3].sort())
 		editor.updateShape({ id: ids.box1, type: 'geo', meta: { visibility: 'hidden' } })
-		expect(editor.getRenderingShapes().length).toBe(2)
+		expect(
+			editor
+				.getRenderingShapes()
+				.map((shape) => shape.id)
+				.sort()
+		).toEqual([ids.box2, ids.box3].sort())
 		editor.updateShape({ id: ids.box2, type: 'geo', meta: { visibility: 'hidden' } })
-		expect(editor.getRenderingShapes().length).toBe(1)
+		expect(
+			editor
+				.getRenderingShapes()
+				.map((shape) => shape.id)
+				.sort()
+		).toEqual([ids.box3].sort())
 	})
 
 	it('excludes hidden shapes from hit testing', () => {
@@ -888,9 +869,19 @@ describe('getShapeVisibility', () => {
 	})
 
 	it('applies to getCurrentPageRenderingShapesSorted', () => {
-		expect(editor.getCurrentPageRenderingShapesSorted().length).toBe(3)
+		expect(
+			editor
+				.getCurrentPageRenderingShapesSorted()
+				.map((shape) => shape.id)
+				.sort()
+		).toEqual([ids.box1, ids.box2, ids.box3].sort())
 		editor.updateShape({ id: ids.box1, type: 'geo', meta: { visibility: 'hidden' } })
-		expect(editor.getCurrentPageRenderingShapesSorted().length).toBe(2)
+		expect(
+			editor
+				.getCurrentPageRenderingShapesSorted()
+				.map((shape) => shape.id)
+				.sort()
+		).toEqual([ids.box2, ids.box3].sort())
 	})
 
 	it('does not apply to getCurrentPageShapesSorted', () => {

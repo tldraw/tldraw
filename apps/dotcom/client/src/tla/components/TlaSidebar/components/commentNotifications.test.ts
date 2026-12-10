@@ -347,7 +347,7 @@ describe('buildReactionNotifications', () => {
 		expect(result).toEqual([])
 	})
 
-	it('is unread until my read receipt is newer than the newest foreign reaction', () => {
+	it('marks reactions read when the receipt is at or after the latest foreign reaction', () => {
 		const withReadAt = (readAt: number | undefined) =>
 			buildReactionNotifications(
 				[mine({ read: readAt === undefined ? undefined : { readAt } })],

@@ -61,19 +61,23 @@ it('renders an item once for each colour mode', async () => {
 })
 
 it('renders one item at a time', async () => {
-	let finishFirst!: (blob: Blob) => void
-	const render = vi
-		.fn()
-		.mockImplementationOnce(() => new Promise<Blob>((resolve) => (finishFirst = resolve)))
-		.mockResolvedValueOnce(blob)
-	const first = getItemPreviewUrl(editor, source, item, LIGHT, render)
-	const second = getItemPreviewUrl(editor, source, item, DARK, render)
-	await vi.waitFor(() => expect(render).toHaveBeenCalledTimes(1))
-	await new Promise((resolve) => setTimeout(resolve, 10))
-	expect(render).toHaveBeenCalledTimes(1)
-	finishFirst(blob)
-	await Promise.all([first, second])
-	expect(render).toHaveBeenCalledTimes(2)
+	vi.useFakeTimers({ toFake: ['setTimeout'] })
+	try {
+		let finishFirst!: (blob: Blob) => void
+		const render = vi
+			.fn()
+			.mockImplementationOnce(() => new Promise<Blob>((resolve) => (finishFirst = resolve)))
+			.mockResolvedValueOnce(blob)
+		const first = getItemPreviewUrl(editor, source, item, LIGHT, render)
+		const second = getItemPreviewUrl(editor, source, item, DARK, render)
+		await vi.advanceTimersByTimeAsync(0)
+		expect(render).toHaveBeenCalledTimes(1)
+		finishFirst(blob)
+		await Promise.all([first, second])
+		expect(render).toHaveBeenCalledTimes(2)
+	} finally {
+		vi.useRealTimers()
+	}
 })
 
 it('gives no preview for an item that fails to render, and tries it again next time', async () => {

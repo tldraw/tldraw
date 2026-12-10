@@ -231,6 +231,10 @@
 			"translation": "Misto"
 		},
 		{
+			"term": "Move up (reorder)",
+			"translation": "Sposta su"
+		},
+		{
 			"term": "Opacity",
 			"translation": "Opacità"
 		},
@@ -321,6 +325,10 @@
 		{
 			"term": "tools",
 			"translation": "Strumenti"
+		},
+		{
+			"term": "tooltip",
+			"translation": "suggerimento"
 		},
 		{
 			"term": "Undo",

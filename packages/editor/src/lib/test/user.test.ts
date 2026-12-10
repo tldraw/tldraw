@@ -13,12 +13,16 @@ beforeEach(() => {
 	})
 })
 
+afterEach(() => {
+	editor.dispose()
+})
+
 describe('user', () => {
-	it('gets a user with the correct color', () => {
+	it('starts in light mode', () => {
 		expect(editor.user.getIsDarkMode()).toBe(false)
 	})
 
-	it('gets a user with the correct', () => {
+	it('switches to dark mode when the color scheme is set to dark', () => {
 		editor.user.updateUserPreferences({ colorScheme: 'dark' })
 		expect(editor.user.getIsDarkMode()).toBe(true)
 	})

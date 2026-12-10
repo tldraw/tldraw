@@ -1,4 +1,4 @@
-import { areAnglesCompatible, getPointInArcT } from './utils'
+import { areAnglesCompatible, getPointInArcT, pointInPolygon } from './utils'
 
 describe('getPointInArcT', () => {
 	it('should return 0 for the start of the arc', () => {
@@ -41,7 +41,7 @@ describe('getPointInArcT', () => {
 		expect(getPointInArcT(mAB, A, B, P)).toBe(7 / 6)
 	})
 
-	it('should handle edge case where measurement to center is negative but measure to points near the end are positive', () => {
+	it('clamps to the start for a negative measure and a positive point angle', () => {
 		const mAB = -2.8 // Arc measure
 		const A = 0 // Start angle
 		const B = 2.2 // End angle
@@ -49,7 +49,7 @@ describe('getPointInArcT', () => {
 		expect(getPointInArcT(mAB, A, B, P)).toBe(0)
 	})
 
-	it('should handle edge case where measurement to center is negative but measure to points near the end are positive with other endpoint', () => {
+	it('returns the end for a zero arc measure', () => {
 		const mAB = 0 // Arc measure
 		const A = 0 // Start angle
 		const B = 2.2 // End angle
@@ -64,5 +64,31 @@ describe('areAnglesCompatible', () => {
 		expect(areAnglesCompatible(Math.PI / 2 - 1e-9, 0)).toBe(true)
 		expect(areAnglesCompatible(Math.PI, -Math.PI / 2)).toBe(true)
 		expect(areAnglesCompatible(0, Math.PI / 3)).toBe(false)
+	})
+})
+
+describe('pointInPolygon', () => {
+	const triangle = [
+		{ x: 0, y: 0 },
+		{ x: 0, y: 10 },
+		{ x: 10, y: 10 },
+	]
+
+	it('counts the closing edge in either winding direction', () => {
+		for (const points of [triangle, [...triangle].reverse()]) {
+			expect(pointInPolygon({ x: 2, y: 5 }, points)).toBe(true)
+			expect(pointInPolygon({ x: 8, y: 5 }, points)).toBe(false)
+			for (const vertex of points) expect(pointInPolygon(vertex, points)).toBe(true)
+		}
+	})
+
+	it('uses nonzero winding for a polygon traced twice', () => {
+		expect(pointInPolygon({ x: 2, y: 5 }, [...triangle, ...triangle])).toBe(true)
+	})
+
+	it('handles empty and single-point outlines', () => {
+		expect(pointInPolygon(triangle[0], [])).toBe(false)
+		expect(pointInPolygon(triangle[0], [triangle[0]])).toBe(true)
+		expect(pointInPolygon(triangle[1], [triangle[0]])).toBe(false)
 	})
 })

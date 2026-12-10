@@ -43,7 +43,8 @@ export class Group2d extends Geometry2d {
 		const vertices: Vec[] = []
 		for (const child of this.children) {
 			if (child.isExcludedByFilter(filters)) continue
-			const childVertices = child.getVertices(filters)
+			const childVertices =
+				filters === Geometry2dFilters.EXCLUDE_LABELS ? child.vertices : child.getVertices(filters)
 			for (let i = 0, n = childVertices.length; i < n; i++) {
 				vertices.push(childVertices[i])
 			}

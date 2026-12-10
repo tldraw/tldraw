@@ -1,4 +1,4 @@
-import { EditorAtom, type Editor, type TLLibraryId } from 'tldraw'
+import { EditorAtom, type Editor, type TLLibraryId, type TLLibraryItemId } from 'tldraw'
 
 /**
  * Whether the libraries panel is open. Scoped per editor, so two editors on one page don't share
@@ -13,6 +13,15 @@ export const librariesPanelOpen = new EditorAtom<boolean>('librariesPanelOpen', 
  * @public
  */
 export const activeLibraryId = new EditorAtom<TLLibraryId | null>('activeLibraryId', () => null)
+
+/**
+ * An item to bring into view, set with {@link activeLibraryId}: the panel scrolls to its tile
+ * rather than to the library's section, then clears this.
+ */
+export const activeLibraryItemId = new EditorAtom<TLLibraryItemId | null>(
+	'activeLibraryItemId',
+	() => null
+)
 
 /** @public */
 export function toggleLibrariesPanel(editor: Editor) {

@@ -5,6 +5,10 @@ import { Environment } from '../../types'
 import { getDocumentNameFromSnapshot } from '../getDocumentNameFromSnapshot'
 import {
 	APPLY_OPS_TOOL_NAME,
+	CREATE_PAGE_TOOL_NAME,
+	DELETE_PAGE_TOOL_NAME,
+	MOVE_PAGE_TOOL_NAME,
+	RENAME_PAGE_TOOL_NAME,
 	BOARD_INFO_TOOL_NAME,
 	BOARD_NOT_FOUND_MESSAGE,
 	BOARD_USERS_TOOL_NAME,
@@ -22,6 +26,7 @@ import {
 	ToolResult,
 	compareBoardSearchOrder,
 	getBoardInfo,
+	getSnapshotOutline,
 	getBoardSearchResults,
 	getClusterInfo,
 	getPageCommentsResult,
@@ -96,7 +101,7 @@ export function getEvalsFixtureScreenshotPlan(
 	snapshot: RoomSnapshot,
 	measurements: Record<string, ShapeMeasurement>
 ): ScreenshotPlanEntry[] {
-	const pages = JSON.parse(textOf(getBoardInfo(snapshot, null))) as {
+	const pages = JSON.parse(textOf(getBoardInfo(getSnapshotOutline(snapshot, null), null))) as {
 		pages: Array<{ id: string }>
 	}
 	const plan: ScreenshotPlanEntry[] = []
@@ -161,13 +166,16 @@ async function callFixtureTool(
 	try {
 		switch (name) {
 			case SEARCH_BOARDS_TOOL_NAME: {
-				const { terms, cursor } = parseSearchBoardsInput(args)
+				const { terms, sort, cursor } = parseSearchBoardsInput(args)
 				// The session is the whole "account": every board in it is one the caller owns. Names
 				// come from the snapshot, since a fixture has no `file` row to carry one, and
 				// insertion order stands in for creation order — so ordering and paging behave the
 				// way they do in production without fixtures needing timestamps.
 				const rows = [...boards.entries()]
 					.map(([id, board], index) => ({
+						// No edits happen between fixture calls, so updatedAt is the creation time too and
+						// both sorts give the same order.
+						sortedAt: fixtureTimestamp(index),
 						id,
 						name: getDocumentNameFromSnapshot(board.snapshot) ?? '',
 						// A fixture session is the caller's own account, so every board arrived by being
@@ -187,13 +195,15 @@ async function callFixtureTool(
 					.filter((row) => !terms.length || row.matched > 0)
 					.sort(compareBoardSearchOrder)
 					.filter((row) => !cursor || isAfterBoardSearchCursor(row, cursor))
-				return getBoardSearchResults(rows, terms)
+				return getBoardSearchResults(rows, { terms, sort })
 			}
 			case BOARD_INFO_TOOL_NAME: {
 				const { boardId } = parseBoardInfoInput(args)
 				const board = boards.get(boardId)
 				// No file row, so the name comes from the snapshot, as it does for search above.
-				return board ? getBoardInfo(board.snapshot, null) : toolError(BOARD_NOT_FOUND_MESSAGE)
+				return board
+					? getBoardInfo(getSnapshotOutline(board.snapshot, null), null)
+					: toolError(BOARD_NOT_FOUND_MESSAGE)
 			}
 			case PAGE_INFO_TOOL_NAME: {
 				const { boardId, page } = parsePageInfoInput(args)
@@ -250,6 +260,13 @@ async function callFixtureTool(
 			case BOARD_USERS_TOOL_NAME:
 				return toolError(
 					`${HARNESS_GAP_MARKER} Fixtures have nobody on them. Run against staging or production to test presence.`
+				)
+			case CREATE_PAGE_TOOL_NAME:
+			case RENAME_PAGE_TOOL_NAME:
+			case DELETE_PAGE_TOOL_NAME:
+			case MOVE_PAGE_TOOL_NAME:
+				return toolError(
+					`${HARNESS_GAP_MARKER} Pages cannot be edited on fixtures. Run against staging or production to test page edits.`
 				)
 			case APPLY_OPS_TOOL_NAME:
 				return toolError(

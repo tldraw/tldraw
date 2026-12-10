@@ -10,7 +10,7 @@ keywords:
   - state
 ---
 
-In tldraw, a **tool** is a top-level state in our state chart. The select tool, draw tool, and arrow tool are all examples of tools—each defines how the editor responds to user input while that tool is active.
+In tldraw, a **tool** is a top-level state in the editor's state chart. The active tool determines how the editor responds to input. Drag on empty canvas with the select tool and you'll start a selection brush. Do the same with the draw tool and you'll draw a stroke.
 
 <Image
 	src="/images/api/tools.png"
@@ -22,22 +22,30 @@ In tldraw, a **tool** is a top-level state in our state chart. The select tool, 
 
 The `<Tldraw>` component includes default tools like [SelectTool](?), [HandTool](?), [DrawShapeTool](?), and [ArrowShapeTool](?). The core `@tldraw/editor` package has no built-in tools. If you use `<TldrawEditor>` directly, you provide your own.
 
-You can create custom tools by extending [StateNode](?) and passing them to the `tools` prop:
+Extend [StateNode](?) and pass your tool to the `tools` prop. This example starts with the stamp tool active. Click the canvas to place a heart.
 
 ```tsx
 import { StateNode, Tldraw, toRichText } from 'tldraw'
+import 'tldraw/tldraw.css'
 
 class StampTool extends StateNode {
 	static override id = 'stamp'
 
 	override onPointerDown() {
 		const { x, y } = this.editor.inputs.getCurrentPagePoint()
+		this.editor.markHistoryStoppingPoint('stamp')
 		this.editor.createShape({ type: 'text', x, y, props: { richText: toRichText('❤️') } })
 	}
 }
 
+const tools = [StampTool]
+
 export default function App() {
-	return <Tldraw tools={[StampTool]} />
+	return (
+		<div style={{ position: 'fixed', inset: 0 }}>
+			<Tldraw tools={tools} initialState="stamp" />
+		</div>
+	)
 }
 ```
 

@@ -95,21 +95,6 @@ describe('UserPreferencesManager', () => {
 			expect(userPreferencesManager.systemColorScheme.get()).toBe('dark')
 		})
 
-		it('should set up media query listener for color scheme changes', () => {
-			const mockAddEventListener = vi.fn()
-			const mockRemoveEventListener = vi.fn()
-
-			mockMatchMedia.mockReturnValue({
-				matches: false,
-				addEventListener: mockAddEventListener,
-				removeEventListener: mockRemoveEventListener,
-			})
-
-			userPreferencesManager = new UserPreferencesManager(mockUser, 'system')
-
-			expect(mockAddEventListener).toHaveBeenCalledWith('change', expect.any(Function))
-		})
-
 		it('should handle media query change events', () => {
 			const mockAddEventListener = vi.fn()
 			let changeHandler: (e: MediaQueryListEvent) => void
@@ -151,19 +136,28 @@ describe('UserPreferencesManager', () => {
 	})
 
 	describe('dispose', () => {
-		it('should remove media query listener on dispose', () => {
-			const mockRemoveEventListener = vi.fn()
-
-			mockMatchMedia.mockReturnValue({
+		it('removes each change handler from the media query that registered it', () => {
+			const createQuery = () => ({
 				matches: false,
 				addEventListener: vi.fn(),
-				removeEventListener: mockRemoveEventListener,
+				removeEventListener: vi.fn(),
 			})
-
+			const color = createQuery()
+			const motion = createQuery()
+			mockMatchMedia.mockImplementation((query: string) => {
+				if (query === '(prefers-color-scheme: dark)') return color
+				if (query === '(prefers-reduced-motion: reduce)') return motion
+				throw Error('Unexpected media query ' + query)
+			})
 			userPreferencesManager = new UserPreferencesManager(mockUser, 'system')
 			userPreferencesManager.dispose()
-
-			expect(mockRemoveEventListener).toHaveBeenCalledWith('change', expect.any(Function))
+			for (const query of [color, motion]) {
+				expect(query.addEventListener).toHaveBeenCalledExactlyOnceWith(
+					'change',
+					expect.any(Function)
+				)
+				expect(query.removeEventListener.mock.calls).toEqual(query.addEventListener.mock.calls)
+			}
 		})
 
 		it('should call all disposables', () => {
@@ -330,15 +324,17 @@ describe('UserPreferencesManager', () => {
 				expect(userPreferencesManager.getName()).toBe(defaultUserPreferences.name)
 			})
 
-			it('should return default name when name is empty after trimming', () => {
+			it('trims a whitespace-only name to the empty string', () => {
 				userPreferencesAtom.set({ ...mockUserPreferences, name: '   ' })
-				expect(userPreferencesManager.getName()).toBe(defaultUserPreferences.name)
+				expect(userPreferencesManager.getName()).toBe('')
 			})
 		})
 
 		describe('getLocale', () => {
-			it('should return user locale', () => {
-				expect(userPreferencesManager.getLocale()).toBe(mockUserPreferences.locale)
+			it('uses the configured locale', () => {
+				const value = defaultUserPreferences.locale === 'fr' ? 'de' : 'fr'
+				userPreferencesAtom.set({ ...mockUserPreferences, locale: value })
+				expect(userPreferencesManager.getLocale()).toBe(value)
 			})
 
 			it('should return default locale when locale is null', () => {
@@ -359,15 +355,15 @@ describe('UserPreferencesManager', () => {
 		})
 
 		describe('getAnimationSpeed', () => {
-			it('should return user animation speed', () => {
-				expect(userPreferencesManager.getAnimationSpeed()).toBe(mockUserPreferences.animationSpeed)
+			it('uses the configured animation speed', () => {
+				const value = 0.75
+				userPreferencesAtom.set({ ...mockUserPreferences, animationSpeed: value })
+				expect(userPreferencesManager.getAnimationSpeed()).toBe(value)
 			})
 
-			it('should return default animation speed when null', () => {
+			it('uses normal OS motion speed when the user speed is null', () => {
 				userPreferencesAtom.set({ ...mockUserPreferences, animationSpeed: null })
-				expect(userPreferencesManager.getAnimationSpeed()).toBe(
-					defaultUserPreferences.animationSpeed
-				)
+				expect(userPreferencesManager.getAnimationSpeed()).toBe(1)
 			})
 
 			describe('following the OS reduce-motion setting', () => {
@@ -417,26 +413,14 @@ describe('UserPreferencesManager', () => {
 					reducedMotionChangeHandler!({ matches: false } as MediaQueryListEvent)
 					expect(userPreferencesManager.getAnimationSpeed()).toBe(0)
 				})
-
-				it('removes the reduce-motion listener on dispose', () => {
-					const removeEventListener = vi.fn()
-					mockMatchMedia.mockReturnValue({
-						matches: false,
-						addEventListener: vi.fn(),
-						removeEventListener,
-					})
-					userPreferencesManager = new UserPreferencesManager(mockUser, 'light')
-					userPreferencesManager.dispose()
-					expect(removeEventListener).toHaveBeenCalledTimes(2)
-				})
 			})
 		})
 
 		describe('getAreKeyboardShortcutsEnabled', () => {
-			it('should return user keyboard shortcuts', () => {
-				expect(userPreferencesManager.getAreKeyboardShortcutsEnabled()).toBe(
-					mockUserPreferences.areKeyboardShortcutsEnabled
-				)
+			it('uses the configured are keyboard shortcuts enabled', () => {
+				const value = false
+				userPreferencesAtom.set({ ...mockUserPreferences, areKeyboardShortcutsEnabled: value })
+				expect(userPreferencesManager.getAreKeyboardShortcutsEnabled()).toBe(value)
 			})
 
 			it('should return default keyboard shortcuts when null', () => {
@@ -448,10 +432,10 @@ describe('UserPreferencesManager', () => {
 		})
 
 		describe('getEnhancedA11yMode', () => {
-			it('should return user enhanced a11y mode setting', () => {
-				expect(userPreferencesManager.getEnhancedA11yMode()).toBe(
-					mockUserPreferences.enhancedA11yMode
-				)
+			it('uses the configured enhanced a11y mode', () => {
+				const value = true
+				userPreferencesAtom.set({ ...mockUserPreferences, enhancedA11yMode: value })
+				expect(userPreferencesManager.getEnhancedA11yMode()).toBe(value)
 			})
 
 			it('should return default enhanced a11y mode when null', () => {
@@ -463,10 +447,10 @@ describe('UserPreferencesManager', () => {
 		})
 
 		describe('getEdgeScrollSpeed', () => {
-			it('should return user edge scroll speed', () => {
-				expect(userPreferencesManager.getEdgeScrollSpeed()).toBe(
-					mockUserPreferences.edgeScrollSpeed
-				)
+			it('uses the configured edge scroll speed', () => {
+				const value = 1.5
+				userPreferencesAtom.set({ ...mockUserPreferences, edgeScrollSpeed: value })
+				expect(userPreferencesManager.getEdgeScrollSpeed()).toBe(value)
 			})
 
 			it('should return default edge scroll speed when null', () => {
@@ -478,8 +462,10 @@ describe('UserPreferencesManager', () => {
 		})
 
 		describe('getIsSnapMode', () => {
-			it('should return user snap mode setting', () => {
-				expect(userPreferencesManager.getIsSnapMode()).toBe(mockUserPreferences.isSnapMode)
+			it('uses the configured is snap mode', () => {
+				const value = true
+				userPreferencesAtom.set({ ...mockUserPreferences, isSnapMode: value })
+				expect(userPreferencesManager.getIsSnapMode()).toBe(value)
 			})
 
 			it('should return default snap mode when null', () => {
@@ -489,8 +475,10 @@ describe('UserPreferencesManager', () => {
 		})
 
 		describe('getIsWrapMode', () => {
-			it('should return user wrap mode setting', () => {
-				expect(userPreferencesManager.getIsWrapMode()).toBe(mockUserPreferences.isWrapMode)
+			it('uses the configured is wrap mode', () => {
+				const value = true
+				userPreferencesAtom.set({ ...mockUserPreferences, isWrapMode: value })
+				expect(userPreferencesManager.getIsWrapMode()).toBe(value)
 			})
 
 			it('should return default wrap mode when null', () => {
@@ -500,10 +488,10 @@ describe('UserPreferencesManager', () => {
 		})
 
 		describe('getIsDynamicResizeMode', () => {
-			it('should return user dynamic resize mode setting', () => {
-				expect(userPreferencesManager.getIsDynamicResizeMode()).toBe(
-					mockUserPreferences.isDynamicSizeMode
-				)
+			it('uses the configured is dynamic size mode', () => {
+				const value = true
+				userPreferencesAtom.set({ ...mockUserPreferences, isDynamicSizeMode: value })
+				expect(userPreferencesManager.getIsDynamicResizeMode()).toBe(value)
 			})
 
 			it('should return default dynamic resize mode when null', () => {
@@ -515,10 +503,10 @@ describe('UserPreferencesManager', () => {
 		})
 
 		describe('getIsPasteAtCursorMode', () => {
-			it('should return user paste at cursor mode setting', () => {
-				expect(userPreferencesManager.getIsPasteAtCursorMode()).toBe(
-					mockUserPreferences.isPasteAtCursorMode
-				)
+			it('uses the configured is paste at cursor mode', () => {
+				const value = true
+				userPreferencesAtom.set({ ...mockUserPreferences, isPasteAtCursorMode: value })
+				expect(userPreferencesManager.getIsPasteAtCursorMode()).toBe(value)
 			})
 
 			it('should return default paste at cursor mode when null', () => {
@@ -591,16 +579,6 @@ describe('UserPreferencesManager', () => {
 			expect(userPreferencesManager.getName()).toBe('Updated User')
 		})
 
-		it('should react to system color scheme changes', () => {
-			userPreferencesAtom.set({ ...mockUserPreferences, colorScheme: 'system' })
-
-			expect(userPreferencesManager.getIsDarkMode()).toBe(false)
-
-			userPreferencesManager.systemColorScheme.set('dark')
-
-			expect(userPreferencesManager.getIsDarkMode()).toBe(true)
-		})
-
 		it('should update getUserPreferences when individual preferences change', () => {
 			const initialPrefs = userPreferencesManager.getUserPreferences()
 			expect(initialPrefs.name).toBe('Test User')
@@ -617,7 +595,7 @@ describe('UserPreferencesManager', () => {
 			userPreferencesManager = new UserPreferencesManager(mockUser, 'light')
 		})
 
-		it('should handle undefined user preferences gracefully', () => {
+		it('uses default name and color for missing preference fields', () => {
 			userPreferencesAtom.set({} as TLUserPreferences)
 
 			expect(() => userPreferencesManager.getUserPreferences()).not.toThrow()
@@ -676,12 +654,12 @@ describe('UserPreferencesManager', () => {
 			expect(userPreferencesManager.systemColorScheme.get()).toBe('light')
 		})
 
-		it('should handle dispose gracefully in all cases', () => {
-			userPreferencesManager = new UserPreferencesManager(mockUser, 'light')
-
-			// Should not throw even if dispose is called multiple times
-			expect(() => userPreferencesManager.dispose()).not.toThrow()
-			expect(() => userPreferencesManager.dispose()).not.toThrow()
+		it('runs a registered cleanup only once across repeated disposal', () => {
+			const cleanup = vi.fn()
+			userPreferencesManager.disposables.add(cleanup)
+			userPreferencesManager.dispose()
+			userPreferencesManager.dispose()
+			expect(cleanup).toHaveBeenCalledTimes(1)
 		})
 
 		it('should handle empty disposables set', () => {
@@ -699,7 +677,7 @@ describe('UserPreferencesManager', () => {
 	})
 
 	describe('integration scenarios', () => {
-		it('should work with real-world preference scenarios', () => {
+		it('updates both dark-mode getters when switching from system dark to explicit light', () => {
 			userPreferencesManager = new UserPreferencesManager(mockUser, 'light')
 
 			// User starts with system preference

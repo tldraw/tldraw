@@ -176,7 +176,8 @@ describe('highlight shape colors', () => {
 		const util = editor.getShapeUtil('highlight') as HighlightShapeUtil
 		const dv = getDisplayValues(util, shape)
 		// Should be one of the blue highlight colors (srgb or p3 depending on env)
-		expect(dv.strokeColor).toBeTruthy()
+		const blue = editor.getTheme('default')!.colors.light.blue!
+		expect([blue.highlightSrgb, blue.highlightP3]).toContain(dv.strokeColor)
 	})
 
 	it('can be customized via theme overrides', () => {
@@ -221,7 +222,9 @@ describe('arrow strokeWidth from display values', () => {
 		const shape = editor.getShape(arrowId)!
 		const util = editor.getShapeUtil('arrow') as ArrowShapeUtil
 		const dv = getDisplayValues(util, shape)
-		expect(dv.strokeWidth).toBeGreaterThan(0)
+		expect(dv.strokeWidth).toBe(3.5)
+		editor.updateShape({ id: shape.id, type: 'arrow', props: { size: 'xl' } })
+		expect(getDisplayValues(util, editor.getShape(shape.id)!).strokeWidth).toBe(10)
 	})
 
 	it('configure() override of strokeWidth flows to display values', () => {
@@ -254,7 +257,9 @@ describe('draw strokeWidth from display values', () => {
 		const shape = editor.getShape(drawId)!
 		const util = editor.getShapeUtil('draw') as DrawShapeUtil
 		const dv = getDisplayValues(util, shape)
-		expect(dv.strokeWidth).toBeGreaterThan(0)
+		expect(dv.strokeWidth).toBe(3.5)
+		editor.updateShape({ id: shape.id, type: 'draw', props: { size: 'xl' } })
+		expect(getDisplayValues(util, editor.getShape(shape.id)!).strokeWidth).toBe(10)
 	})
 })
 

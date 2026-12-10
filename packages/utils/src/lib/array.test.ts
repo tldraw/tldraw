@@ -14,7 +14,7 @@ describe('rotateArray', () => {
 	test('should rotate array to the left with positive offset', () => {
 		// Based on JSDoc examples, this is the expected behavior
 		expect(rotateArray([1, 2, 3, 4], 1)).toEqual([2, 3, 4, 1])
-		expect(rotateArray([1, 2, 3, 4], 2)).toEqual([3, 4, 1, 2])
+		expect(rotateArray(['a', 'b', 'c'], 2)).toEqual(['c', 'a', 'b'])
 	})
 
 	test('should rotate array to the left with negative offset', () => {
@@ -36,11 +36,6 @@ describe('rotateArray', () => {
 
 	it('should handle empty array', () => {
 		expect(rotateArray([], 1)).toEqual([])
-	})
-
-	test('should work with different types', () => {
-		// Based on JSDoc examples, this is the expected behavior
-		expect(rotateArray(['a', 'b', 'c'], 2)).toEqual(['c', 'a', 'b'])
 	})
 })
 
@@ -143,7 +138,7 @@ describe('minBy', () => {
 
 	it('should handle ties by returning first occurrence', () => {
 		const items = [{ val: 5 }, { val: 3 }, { val: 3 }, { val: 7 }]
-		expect(minBy(items, (x) => x.val)).toEqual({ val: 3 })
+		expect(minBy(items, (x) => x.val)).toBe(items[1])
 	})
 
 	it('should work with negative values', () => {
@@ -171,7 +166,7 @@ describe('maxBy', () => {
 
 	it('should handle ties by returning first occurrence', () => {
 		const items = [{ val: 5 }, { val: 7 }, { val: 7 }, { val: 3 }]
-		expect(maxBy(items, (x) => x.val)).toEqual({ val: 7 })
+		expect(maxBy(items, (x) => x.val)).toBe(items[1])
 	})
 
 	it('should work with negative values', () => {

@@ -80,9 +80,10 @@ describe('Ellipse2d.getVertices', () => {
 		expect(e.bounds).toMatchObject({ x: 0, y: 0, w: 0, h: 0 })
 	})
 
-	it('has a NaN length for a zero size ellipse (known quirk)', () => {
-		// perimeterOfEllipse divides by (rx + ry) ** 2, which is zero here
-		expect(new Ellipse2d({ width: 0, height: 0, isFilled: false }).getLength()).toBeNaN()
+	// The perimeter formula divides by the squared sum of the radii, yielding NaN.
+	const collapsedLength = new Ellipse2d({ width: 0, height: 0, isFilled: false }).getLength()
+	it.fails('has zero perimeter when both radii are zero', () => {
+		expect(collapsedLength).toBe(0)
 	})
 })
 
@@ -108,10 +109,10 @@ describe('Ellipse2d.bounds', () => {
 		expect(ellipse().center).toMatchObject({ x: 50, y: 25 })
 	})
 
-	it('is not affected by the polygon approximation', () => {
-		// the bounds come from the config, not from the sampled vertices
-		const e = new Ellipse2d({ width: 3, height: 7, isFilled: false })
-		expect(e.bounds).toMatchObject({ x: 0, y: 0, w: 3, h: 7 })
+	it('preserves the full bounds when sampled vertices miss the left edge', () => {
+		const e = new Ellipse2d({ width: 50, height: 60, isFilled: false })
+		expect(Math.min(...e.vertices.map((p) => p.x))).toBeGreaterThan(0)
+		expect(e.bounds).toMatchObject({ x: 0, y: 0, w: 50, h: 60 })
 	})
 })
 

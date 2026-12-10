@@ -69,6 +69,7 @@ async function save(shapeIds: TLShapeId[]) {
 	const source = new InMemoryLibrarySource()
 	const library = await source.createLibrary('Kit')
 	await saveShapesToLibrary(editor, source, library.id, shapeIds)
+	expect(exported.map((thumbnail) => thumbnail.darkMode)).toEqual([false, true])
 	return exported
 }
 
@@ -76,11 +77,13 @@ const viewBoxTop = (svg: SVGSVGElement) => Number(svg.getAttribute('viewBox')!.s
 
 it('renders a frame as the frame, border and name, not as a slide of its contents', async () => {
 	const thumbnails = await save([frameId])
-	expect(thumbnails.map((t) => t.darkMode)).toEqual([false, true])
 	for (const { svg } of thumbnails) {
 		// The name sits above the frame's top edge, at y 0.
 		expect(viewBoxTop(svg)).toBeLessThan(-10)
 		expect(svg.textContent).toMatch(/Login\scard/)
+		expect(
+			svg.querySelector('rect[width="320"][height="220"][stroke]:not([stroke="none"])')
+		).not.toBeNull()
 		expect(svg.querySelector('path')).not.toBeNull() // the child
 	}
 })

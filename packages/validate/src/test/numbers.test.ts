@@ -28,6 +28,8 @@ describe('§7 Numbers', () => {
 	})
 
 	it('[N3] nonZeroNumber accepts only positive finite numbers', () => {
+		expect(() => T.nonZeroNumber.validate(Infinity)).toThrow()
+		expect(() => T.nonZeroNumber.validate(NaN)).toThrow()
 		expect(T.nonZeroNumber.validate(0.01)).toBe(0.01)
 
 		expect(() => T.nonZeroNumber.validate(0)).toThrow('Expected a non-zero positive number, got 0')

@@ -5,23 +5,21 @@ author: steveruizok
 order: 3
 ---
 
-Release notes for all tldraw SDK versions. Each minor release has its own page documenting new features, breaking changes, API additions, improvements, and bug fixes. Patch releases are listed within their parent minor release.
-
-For the original releases, see the [GitHub releases page](https://github.com/tldraw/tldraw/releases).
+Use the release notes below to check for breaking changes and migration steps before upgrading. Each minor release has its own page, including any patch releases. For older versions, see [GitHub releases](https://github.com/tldraw/tldraw/releases).
 
 ## How tldraw is versioned
 
-Unlike many JavaScript packages distributed on [NPM](https://www.npmjs.com/), the tldraw SDK does not follow [semantic versioning](https://semver.org/) in its release versions. Instead:
+The SDK does not follow [semantic versioning](https://semver.org/). **Minor releases can include breaking changes.**
 
-- Major version bumps are rare. We reserve them for fundamental changes to how the SDK works.
-- Minor version bumps are released on a regular cadence, approximately monthly. **They may contain breaking changes**. We aim to make breaking changes as minimally disruptive as possible, but tldraw is actively evolving as we add new features. We recommend updating at a similar pace and checking the release notes.
-- Patch version bumps are for bugfixes and hotfixes that can't wait for the next cadence release.
+- We reserve major releases for fundamental changes to how the SDK works.
+- We publish minor releases about once a month. We recommend updating at a similar pace and checking the release notes each time.
+- We publish patches for fixes that can't wait for the next minor release.
 
 ## Latest tldraw versions
 
-- Run `npm install tldraw` to get the latest minor version of tldraw
-- Use `npm install tldraw@next` to get the latest version of tldraw that is used on [tldraw.com](https://www.tldraw.com)
-- The latest changes to the `main` branch of tldraw are available to test through our [pre-release canary builds](https://www.npmjs.com/package/tldraw?activeTab=versions).
+- Run `npm install tldraw@latest` for the latest stable release.
+- Run `npm install tldraw@next` to try the version used on [tldraw.com](https://www.tldraw.com).
+- To test changes from `main`, choose a [canary build on npm](https://www.npmjs.com/package/tldraw?activeTab=versions).
 
 ## Migration skill
 
@@ -40,7 +38,7 @@ We ship an experimental `tldraw-migrate` agent skill that helps a coding agent u
 - [v5.3](/releases/v5.3.0) - Commenting with anchored threads on the canvas, new collaboration packages, geo shape flipping, crop snapping, and faster viewport culling
 - [v5.2](/releases/v5.2.0) - Faster freehand ink, a frame selection action, SDK-wide performance improvements, and breaking changes to the collaborator user-id types and Node support
 - [v5.1](/releases/v5.1.0) - Page menu redesign, copy-styles shortcut, selectable locked shapes, public translation APIs, and performance improvements
-- [v5.0](/releases/v5.0.0) - Custom themes, overlays, performance, extensiblity, and attribution
+- [v5.0](/releases/v5.0.0) - Custom themes, overlays, performance, extensibility, and attribution
 
 ## v4.x
 

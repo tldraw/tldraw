@@ -193,7 +193,7 @@ describe('embed aspect ratio correction', () => {
 		expect(spy).toHaveBeenCalledTimes(2)
 	})
 
-	it('does not resolve during rendering / svg export', async () => {
+	it('SVG export does not start a new aspect ratio lookup', async () => {
 		// getSvgString relies on real async; TestEditor installs fake timers by default
 		vi.useRealTimers()
 		try {

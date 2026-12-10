@@ -4,6 +4,9 @@ import {
 	TLArrowShape,
 	TLShapeId,
 	createShapeId,
+	debugFlags,
+	getIndexBetween,
+	getIndicesAbove,
 	toRichText,
 } from '@tldraw/editor'
 import { vi } from 'vitest'
@@ -75,6 +78,53 @@ beforeEach(() => {
 	})
 })
 
+afterEach(() => editor.dispose())
+
+it.each([-100, 100])(
+	'clips both ends of a semicircle to their bound boxes with bend %i',
+	(bend) => {
+		editor.updateShapes([
+			{ id: ids.box2, type: 'geo', y: 100 },
+			{ id: ids.arrow1, type: 'arrow', props: { bend, arrowheadEnd: 'none' } },
+		])
+
+		// The boxes are centered on the ends of a diameter. The arc crosses each box
+		// at half its radius above or below the center line.
+		const y = bend / 2
+		const dx = Math.sqrt(bend ** 2 - y ** 2)
+		expect(getArrowInfo(editor, ids.arrow1)).toCloselyMatchObject({
+			type: 'arc',
+			start: { handle: { x: 0, y: 0 }, point: { x: 100 - dx, y } },
+			end: { handle: { x: 200, y: 0 }, point: { x: 100 + dx, y } },
+			middle: { x: 100, y: bend },
+		})
+	}
+)
+
+it('keeps the elbow midpoint measured from the start when routing from the end', () => {
+	editor.updateShapes([
+		{ id: ids.box2, type: 'geo', y: -150 },
+		{ id: ids.arrow1, type: 'arrow', props: { kind: 'elbow', elbowMidPoint: 0.25 } },
+	])
+	editor.updateBinding({
+		id: bindings().end!.id,
+		type: 'arrow',
+		props: { isPrecise: true, normalizedAnchor: { x: 0, y: 0.5 } },
+	})
+
+	// Each box reserves 36 units of the gap. The end is to the right and above the start.
+	expect(getArrowInfo(editor, ids.arrow1)).toCloselyMatchObject({
+		type: 'elbow',
+		elbow: {
+			swapOrder: true,
+			midXRange: { lo: 86, hi: 114 },
+			midYRange: { lo: -86, hi: -164 },
+			midX: 93,
+			midY: -105.5,
+		},
+	})
+})
+
 it('keeps arrow geometry when editing another shape and adds a label when editing the arrow', () => {
 	const geometry = () => editor.getShapeGeometry<Group2d>(ids.arrow1)
 	const original = geometry()
@@ -88,6 +138,98 @@ it('keeps arrow geometry when editing another shape and adds a label when editin
 
 	editor.setEditingShape(null)
 	expect(geometry().children).toHaveLength(1)
+})
+
+it('reuses the body when the label moves and updates both when a bound shape moves', () => {
+	const geometry = () => editor.getShapeGeometry<Group2d>(ids.arrow1)
+	editor.updateShape({ id: ids.arrow1, type: 'arrow', props: { richText: toRichText('Label') } })
+	const [body, label] = geometry().children
+
+	editor.updateShape({ id: ids.arrow1, type: 'arrow', props: { labelPosition: 0.25 } })
+	const [sameBody, movedLabel] = geometry().children
+	expect(sameBody).toBe(body)
+	expect(movedLabel.center.x).toBeLessThan(label.center.x)
+
+	editor.updateShape({ id: ids.box2, type: 'geo', x: 600 })
+	const [newBody, newLabel] = geometry().children
+	expect(newBody).not.toBe(body)
+	expect(newLabel.center.x).toBeGreaterThan(movedLabel.center.x)
+})
+
+it('shows and hides arrow label guides when geometry debugging changes', () => {
+	const guides = () => editor.getShapeGeometry<Group2d>(ids.arrow1).ignoredChildren
+	const previous = debugFlags.debugGeometry.get()
+	try {
+		debugFlags.debugGeometry.set(false)
+		editor.setEditingShape(ids.arrow1)
+		expect(guides()).toHaveLength(0)
+		debugFlags.debugGeometry.set(true)
+		expect(guides().length).toBeGreaterThan(0)
+		expect(editor.getShapeGeometry<Group2d>(ids.arrow1).children).toHaveLength(2)
+		debugFlags.debugGeometry.set(false)
+		expect(guides()).toHaveLength(0)
+	} finally {
+		debugFlags.debugGeometry.set(previous)
+	}
+})
+
+describe('When editing an arrow label', () => {
+	it('trims only the outer whitespace when editing ends', () => {
+		const richText = toRichText('\n  Next  step  \n\n  More details  \n')
+		editor.setEditingShape(ids.arrow1)
+		editor.updateShape<TLArrowShape>({ id: ids.arrow1, type: 'arrow', props: { richText } })
+		expect(arrow().props.richText).toEqual(richText)
+
+		editor.setEditingShape(null)
+		expect(arrow().props.richText).toEqual(toRichText('Next  step  \n\n  More details'))
+	})
+
+	it('keeps formatting when whitespace spans multiple text nodes', () => {
+		const bold = { type: 'text', text: '  Next step  ', marks: [{ type: 'bold' }] }
+		const space = { type: 'text', text: ' ' }
+		const richText = {
+			type: 'doc',
+			content: [{ type: 'paragraph', content: [space, bold, space] }],
+		}
+		editor.setEditingShape(ids.arrow1)
+		editor.updateShape<TLArrowShape>({ id: ids.arrow1, type: 'arrow', props: { richText } })
+		editor.setEditingShape(null)
+
+		expect(arrow().props.richText).toEqual({
+			type: 'doc',
+			content: [{ type: 'paragraph', content: [{ ...bold, text: 'Next step' }] }],
+		})
+	})
+
+	it('removes the label gap when the label contains only whitespace', () => {
+		editor.setEditingShape(ids.arrow1)
+		editor.updateShape<TLArrowShape>({
+			id: ids.arrow1,
+			type: 'arrow',
+			props: { richText: toRichText(' \t\n  ') },
+		})
+		editor.setEditingShape(null)
+
+		expect(arrow().props.richText).toEqual(toRichText(''))
+		expect(editor.getShapeGeometry<Group2d>(ids.arrow1).children).toHaveLength(1)
+	})
+})
+
+it.each([-100, 100])('keeps the same arc when deleting a target with bend %i', (bend) => {
+	editor.updateShapes([
+		{ id: ids.box2, type: 'geo', y: 100 },
+		{ id: ids.arrow1, type: 'arrow', props: { bend, arrowheadEnd: 'none' } },
+	])
+	const { x, y } = getArrowInfo(editor, ids.arrow1)!.end.point
+
+	editor.deleteShape(ids.box2)
+
+	expect(bindings().end).toBeUndefined()
+	expect(arrow().props.end).toCloselyMatchObject({ x, y })
+	expect(getArrowInfo(editor, ids.arrow1)).toCloselyMatchObject({
+		type: 'arc',
+		handleArc: { center: { x: 100, y: 0 }, radius: 100 },
+	})
 })
 
 describe('When translating a bound shape', () => {
@@ -215,10 +357,10 @@ describe('When translating the arrow', () => {
 })
 
 describe('Other cases when arrow are moved', () => {
-	it('nudge', () => {
+	it('nudging the arrow alone makes both retained bindings precise', () => {
 		editor.select(ids.arrow1, ids.box2)
 
-		// When box one is not selected, unbinds box1 and keeps binding to box2
+		// Moving the arrow with box2 keeps both bindings imprecise.
 		editor.nudgeShapes(editor.getSelectedShapeIds(), { x: 0, y: -1 })
 		expect(bindings()).toMatchObject({
 			start: { toId: ids.box1, props: { isPrecise: false } },
@@ -235,10 +377,10 @@ describe('Other cases when arrow are moved', () => {
 		})
 	})
 
-	it('align', () => {
+	it('aligning to the top makes the start binding precise and detaches the end', () => {
 		editor.createShapes([{ id: ids.box3, type: 'geo', x: 500, y: 300, props: { w: 100, h: 100 } }])
 
-		// When box one is not selected, unbinds box1 and keeps binding to box2
+		// Moving the arrow with box2 keeps both bindings imprecise.
 		editor.select(ids.arrow1, ids.box2, ids.box3)
 		editor.alignShapes(editor.getSelectedShapeIds(), 'right')
 		vi.advanceTimersByTime(1000)
@@ -259,13 +401,13 @@ describe('Other cases when arrow are moved', () => {
 		})
 	})
 
-	it('distribute', () => {
+	it('distribution preserves bindings until the arrow moves away from its targets', () => {
 		editor.createShapes([
 			{ id: ids.box3, type: 'geo', x: 0, y: 300, props: { w: 100, h: 100 } },
 			{ id: ids.box4, type: 'geo', x: 0, y: 600, props: { w: 100, h: 100 } },
 		])
 
-		// When box one is not selected, unbinds box1 and keeps binding to box2
+		// Moving the arrow with box2 keeps both bindings imprecise.
 		editor.select(ids.arrow1, ids.box2, ids.box3)
 		editor.distributeShapes(editor.getSelectedShapeIds(), 'horizontal')
 		vi.advanceTimersByTime(1000)
@@ -384,6 +526,31 @@ describe('Arrow labels', () => {
 })
 
 describe('resizing', () => {
+	it('mirrors a binding from its initial anchor as a resize crosses both axes', () => {
+		const normalizedAnchor = { x: 0.25, y: 0.75 }
+		editor.updateBinding({
+			id: bindings().start!.id,
+			type: 'arrow',
+			props: { isPrecise: true, normalizedAnchor },
+		})
+		editor.updateShape({ id: ids.arrow1, type: 'arrow', props: { bend: 20 } })
+
+		editor
+			.selectAll()
+			.pointerDown(400, 400, { target: 'selection', handle: 'bottom_right' })
+			.pointerMove(-500, 400)
+		expect(bindings().start!.props.normalizedAnchor).toMatchObject({ x: 0.75, y: 0.75 })
+		expect(arrow().props.bend).toBeCloseTo(-40)
+
+		editor.pointerMove(-500, -200)
+		expect(bindings().start!.props.normalizedAnchor).toMatchObject({ x: 0.75, y: 0.25 })
+		expect(arrow().props.bend).toBeCloseTo(40)
+
+		editor.pointerMove(400, 400).pointerUp()
+		expect(bindings().start!.props.normalizedAnchor).toMatchObject(normalizedAnchor)
+		expect(arrow().props.bend).toBeCloseTo(20)
+	})
+
 	it('resizes', () => {
 		editor
 			.selectAll()
@@ -490,6 +657,57 @@ describe('resizing', () => {
 				bend: 0,
 			},
 		})
+	})
+})
+
+describe('Bound arrow stacking', () => {
+	it('updates a binding without reading every sibling on the page', () => {
+		const siblings = Array.from({ length: 128 }, () => ({
+			id: createShapeId(),
+			type: 'geo' as const,
+		}))
+		editor.createShapes(siblings)
+		const binding = bindings().end!
+		const normalizedAnchor = { x: 0.25, y: 0.5 }
+		const getShape = vi.spyOn(editor, 'getShape')
+		try {
+			editor.updateBinding({
+				id: binding.id,
+				type: 'arrow',
+				props: { normalizedAnchor },
+			})
+			expect(getShape.mock.calls.length).toBeLessThan(siblings.length)
+		} finally {
+			getShape.mockRestore()
+		}
+		expect(bindings().end!.props.normalizedAnchor).toEqual(normalizedAnchor)
+	})
+
+	it('inserts above all siblings tied with the target and below the first higher arrow', () => {
+		const targetIndex = editor.getShape(ids.box2)!.index
+		const [otherArrowIndex, coverIndex] = getIndicesAbove(targetIndex, 2)
+		editor.createShapes([
+			{ id: ids.box3, type: 'geo', index: targetIndex },
+			{ id: createShapeId(), type: 'arrow', index: otherArrowIndex },
+			{ id: ids.box4, type: 'geo', index: coverIndex },
+		])
+
+		editor.updateShape({ id: ids.arrow1, type: 'arrow', index: coverIndex })
+
+		expect(arrow().index).toBe(getIndexBetween(targetIndex, otherArrowIndex))
+	})
+
+	it('keeps the relative order of arrows already between the target and the next shape', () => {
+		const targetIndex = editor.getShape(ids.box2)!.index
+		const [otherArrowIndex, arrowIndex, coverIndex] = getIndicesAbove(targetIndex, 3)
+		editor.createShapes([
+			{ id: createShapeId(), type: 'arrow', index: otherArrowIndex },
+			{ id: ids.box3, type: 'geo', index: coverIndex },
+		])
+
+		editor.updateShape({ id: ids.arrow1, type: 'arrow', index: arrowIndex })
+
+		expect(arrow().index).toBe(arrowIndex)
 	})
 })
 
@@ -981,7 +1199,7 @@ describe('Arrow terminal positioning bug fix', () => {
 		},
 	}
 
-	it('should position straight arrow terminals on shape boundary, not text label boundary', () => {
+	it('keeps both terminals at their precise anchors inside the same labeled rectangle', () => {
 		// Create a geo shape with text label
 		editor.loadSnapshot(data as any)
 
@@ -994,8 +1212,18 @@ describe('Arrow terminal positioning bug fix', () => {
 		})
 
 		const info = getArrowInfo(editor, arrow)
-		expect(info?.start.handle).toEqual(info?.start.point)
-		expect(info?.end.handle).toEqual(info?.end.point)
+		expect(info).toBeDefined()
+		const transform = editor.getShapePageTransform(arrow)
+		const rect = data.document.store['shape:1Hm61DGAsY0uqEO-kt75l']
+		for (const terminal of ['start', 'end'] as const) {
+			const binding = getArrowBindings(editor, arrow)[terminal]!
+			const anchor = binding.props.normalizedAnchor
+			expect(transform.applyToPoint(info![terminal].point)).toCloselyMatchObject({
+				x: rect.x + anchor.x * rect.props.w,
+				y: rect.y + anchor.y * rect.props.h,
+			})
+			expect(info![terminal].handle).toEqual(info![terminal].point)
+		}
 	})
 })
 

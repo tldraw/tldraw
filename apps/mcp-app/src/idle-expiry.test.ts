@@ -108,6 +108,13 @@ describe('session DO idle expiry', () => {
 		// No checkpoint means no lastActivity, which reads as maximally idle: the
 		// first alarm condemns it, and the subsequent destroy alarm wipes it.
 		const sessionId = await initSession(base(), 'idle-expiry')
+		const initial = await mcpPost(
+			base(),
+			{ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} },
+			sessionId
+		)
+		expect(initial.status).toBe(200)
+		expect(await initial.text()).toContain('"tools"')
 		const status = await waitFor(async () => {
 			const res = await mcpPost(
 				base(),

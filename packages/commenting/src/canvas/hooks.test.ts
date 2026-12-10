@@ -1,6 +1,9 @@
+import { createElement, type ReactNode } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import {
 	commentSchemaRecords,
 	createComment,
+	createCommentReaction,
 	createCommentThread,
 	createTLSchema,
 	createTLStore,
@@ -8,11 +11,25 @@ import {
 	defaultShapeUtils,
 	defaultTools,
 	Editor,
+	EditorContext,
 	toRichText,
 } from 'tldraw'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { CommentsListProps } from '../ui/comments-list'
 import { putCommentRecords } from './comment-mutations'
+import { summarizeReactions, useCommentReactions } from './comment-reactions'
+import { CanvasCommentsSidebar } from './comments-sidebar'
 import { getCommentsByThread } from './hooks'
+import { commentsSidebarOpen } from './state'
+
+vi.mock('tldraw', async (importOriginal) => ({
+	...(await importOriginal<typeof import('tldraw')>()),
+	EditorPortal: ({ children }: { children: ReactNode }) => children,
+}))
+vi.mock('./license', () => ({ useCommentingEnabled: () => true }))
+vi.mock('../ui/comments-list', () => ({
+	CommentsList: ({ items }: CommentsListProps) => items.map((item) => item.preview).join(', '),
+}))
 
 let editors: Editor[] = []
 
@@ -60,9 +77,28 @@ describe('getCommentsByThread', () => {
 			body: toRichText('second'),
 			now: comment.createdAt + 1,
 		})
+		const other = makeThreadWithComment(editor, 'another thread')
+		const deleted = createComment({
+			threadId: thread.id,
+			pageId: thread.pageId,
+			authorId: 'user1',
+			body: toRichText('deleted'),
+		})
 		// Inserted newest-first to prove the grouping sorts by createdAt rather than store order.
-		putCommentRecords(editor, [thread, reply, comment])
-		expect(getCommentsByThread(editor).get().get(thread.id)).toEqual([comment, reply])
+		putCommentRecords(editor, [
+			thread,
+			reply,
+			other.thread,
+			other.comment,
+			{ ...deleted, isDeleted: true },
+			comment,
+		])
+		expect(getCommentsByThread(editor).get()).toEqual(
+			new Map([
+				[thread.id, [comment, reply]],
+				[other.thread.id, [other.comment]],
+			])
+		)
 	})
 
 	it("reuses a thread's array when another thread's comments change", () => {
@@ -91,4 +127,67 @@ describe('getCommentsByThread', () => {
 		expect(after.get(b.thread.id)).not.toBe(before.get(b.thread.id))
 		expect(after.get(b.thread.id)).toEqual([b.comment, replyToB])
 	})
+})
+
+it('scopes a reaction tally to the requested comment even within the same thread', () => {
+	const editor = makeEditor()
+	const { thread, comment } = makeThreadWithComment(editor, 'first')
+	const reply = createComment({
+		threadId: thread.id,
+		pageId: thread.pageId,
+		authorId: 'user2',
+		body: toRichText('second'),
+	})
+	const shared = { threadId: thread.id, pageId: thread.pageId, userId: 'user1' }
+	putCommentRecords(editor, [
+		thread,
+		comment,
+		reply,
+		createCommentReaction({ ...shared, commentId: comment.id, emoji: '👍' }),
+		createCommentReaction({ ...shared, commentId: reply.id, emoji: '🎉' }),
+	])
+	const report = vi.fn()
+	function Tally() {
+		const reactions = useCommentReactions(editor, comment.id)
+		report(summarizeReactions(reactions, 'user1'))
+		return null
+	}
+	renderToStaticMarkup(createElement(Tally))
+	expect(report).toHaveBeenCalledWith([
+		{ emoji: '👍', count: 1, active: true, reactors: [{ name: 'Someone', you: true }] },
+	])
+})
+
+it('moves the older thread ahead in the sidebar when it gets a new reply', () => {
+	const editor = makeEditor()
+	const older = makeThreadWithComment(editor, 'Older')
+	const newer = makeThreadWithComment(editor, 'Newer')
+	putCommentRecords(editor, [
+		newer.thread,
+		older.thread,
+		{ ...newer.comment, createdAt: 200 },
+		{ ...older.comment, createdAt: 100 },
+	])
+	commentsSidebarOpen.set(editor, true)
+	const sidebar = () =>
+		renderToStaticMarkup(
+			createElement(
+				EditorContext.Provider,
+				{ value: editor },
+				createElement(CanvasCommentsSidebar, {
+					currentUserId: 'user1',
+					resolveAuthor: () => ({ name: 'Ada' }),
+				})
+			)
+		)
+	expect(sidebar()).toContain('Newer, Older')
+	const reply = createComment({
+		threadId: older.thread.id,
+		pageId: older.thread.pageId,
+		authorId: 'user2',
+		body: toRichText('Reply'),
+		now: 300,
+	})
+	putCommentRecords(editor, [reply])
+	expect(sidebar()).toContain('Older, Newer')
 })

@@ -18,9 +18,7 @@ status: published
 date: 1/31/2026
 ---
 
-Instance state is the per-tab state that tracks your current session. It includes which page you're viewing, whether the grid is visible, if debug mode is on, and transient interaction state like the current cursor.
-
-Unlike document state (shapes, pages, assets), instance state belongs to a single browser tab and isn't synced between collaborators.
+Instance state tracks your editor session, including the current page, grid visibility, debug mode, and cursor. Each editor store has its own instance record. Collaborators share document records such as shapes and pages, but each keeps their own instance state.
 
 ```tsx
 import { Tldraw } from 'tldraw'
@@ -45,7 +43,7 @@ export default function App() {
 
 ## Reading instance state
 
-Use [Editor#getInstanceState](?) to access the current instance state. The returned object contains all session properties:
+Use [Editor#getInstanceState](?) to access the current instance state. For example, you can check which modes are active and which page the user is on.
 
 ```typescript
 const instance = editor.getInstanceState()
@@ -66,7 +64,7 @@ instance.isFocused // whether the editor has focus
 // Screen information
 instance.screenBounds // viewport dimensions
 instance.devicePixelRatio // display scaling factor
-instance.isCoarsePointer // true for touch input
+instance.isCoarsePointer // usually true for touch and pen input
 ```
 
 The result is reactive. When you access it inside a `track` component or `react` callback, your code re-runs when the state changes:
@@ -105,7 +103,7 @@ const { isGridMode } = editor.getInstanceState()
 editor.updateInstanceState({ isGridMode: !isGridMode })
 ```
 
-Changes take effect immediately. By default they are not added to the undo stack; pass `{ history: 'record' }` as the second argument to record them. When using a `persistenceKey`, some properties persist across sessions (see [Session persistence](#session-persistence) below).
+Changes take effect immediately. By default they are not added to the undo stack; pass `{ history: 'record' }` as the second argument to record them. When using a `persistenceKey`, some properties persist across sessions (see [Session persistence](#Session-persistence) below).
 
 Note that `currentPageId` cannot be changed through `updateInstanceState`. Use [Editor#setCurrentPage](?) instead.
 
@@ -115,15 +113,15 @@ Note that `currentPageId` cannot be changed through `updateInstanceState`. Use [
 
 These boolean flags control major editor behaviors:
 
-| Property       | Description                                                                                           | Persists |
-| -------------- | ----------------------------------------------------------------------------------------------------- | -------- |
-| `isGridMode`   | Show grid overlay on the canvas                                                                       | Yes      |
-| `isDebugMode`  | Show the debug panel (current tool state, debug menu)                                                 | Yes      |
-| `isFocusMode`  | Minimize the UI to just the canvas                                                                    | Yes      |
-| `isToolLocked` | Keep current tool active after creating a shape                                                       | Yes      |
-| `isReadonly`   | Prevent document edits, except for shapes whose util allows editing in readonly                       | No       |
-| `isPenMode`    | Set automatically when a direct-display stylus (e.g. Apple Pencil) is used; touch is ignored while on | No       |
-| `isFocused`    | Whether the editor currently has keyboard focus                                                       | No       |
+| Property       | Description                                                                 | Persists |
+| -------------- | --------------------------------------------------------------------------- | -------- |
+| `isGridMode`   | Show grid overlay on the canvas                                             | Yes      |
+| `isDebugMode`  | Show the debug panel (current tool state, debug menu)                       | Yes      |
+| `isFocusMode`  | Minimize the UI to just the canvas                                          | Yes      |
+| `isToolLocked` | Keep current tool active after creating a shape                             | Yes      |
+| `isReadonly`   | Prevent document edits. Some shapes still allow interaction in edit mode.   | No       |
+| `isPenMode`    | Limit drawing and selection to the pen. Two-finger pan and zoom still work. | No       |
+| `isFocused`    | Whether the editor currently has keyboard focus                             | No       |
 
 ### Display state
 
@@ -133,7 +131,7 @@ Properties that track the current display environment:
 | ------------------ | ------------------------------------------------------------------------------------------------ | -------- |
 | `screenBounds`     | Viewport position and dimensions (x, y, w, h)                                                    | No       |
 | `devicePixelRatio` | Display scaling factor (e.g., 2 for Retina)                                                      | No       |
-| `isCoarsePointer`  | Indicates touch or low-precision input is active; mirrors `tlenvReactive`                        | No       |
+| `isCoarsePointer`  | Mirrors `isCoarsePointer` on `tlenvReactive`                                                     | No       |
 | `isHoveringCanvas` | Whether pointer is over the canvas (null if no hover support)                                    | No       |
 | `insets`           | Whether the container is inset from the document edge on each side, `[top, right, bottom, left]` | No       |
 
@@ -185,7 +183,7 @@ Properties for multiplayer features:
 | `meta`             | Arbitrary JSON data for your application | No       |
 | `exportBackground` | Include background color when exporting  | Yes      |
 
-The "Persists" column shows what a `persistenceKey` saves between sessions. Separately, when you call `loadSnapshot`, a wider set of instance properties (screen bounds, pointer type, readonly, and the mode flags above) is preserved from the existing store rather than overwritten by the snapshot; see [TLSessionStateSnapshot](?).
+The "Persists" column shows what a `persistenceKey` saves between sessions. By default, `loadSnapshot` keeps the existing editor's screen bounds, pointer type, readonly state, and preferences such as grid and focus mode. See [TLSessionStateSnapshot](?).
 
 ## Common patterns
 
@@ -241,16 +239,16 @@ editor.updateInstanceState({
 
 See [Cursors](/sdk-features/cursors) for the full list of cursor types and rotation handling.
 
-### Detecting touch input
+### Sizing touch targets
 
-Check `isCoarsePointer` to adapt your UI for touch:
+Inside a [track](?) component, use `isCoarsePointer` to make buttons easier to tap.
 
 ```tsx
 const { isCoarsePointer } = editor.getInstanceState()
-const buttonSize = isCoarsePointer ? 48 : 32 // Larger touch targets
+const buttonSize = isCoarsePointer ? 48 : 32
 ```
 
-The value updates automatically when the user switches between mouse and touch.
+A mouse sets `isCoarsePointer` to `false`. Touch and pen input usually set it to `true`. See [Environment](/sdk-features/environment) for how the editor detects the pointer type.
 
 ## Session persistence
 
@@ -260,7 +258,7 @@ Temporary state like cursor position, selection brushes, and scribbles always re
 
 ## Instance state vs page state
 
-Instance state ([TLInstance](?)) is global to the editor: there's one instance record per browser tab. Page state ([TLInstancePageState](?)) is per-page and tracks selection, hover, editing, cropping, and focused group for that page. See [Selection](/sdk-features/selection).
+Instance state ([TLInstance](?)) is global to the editor: each store has one instance record. Page state ([TLInstancePageState](?)) is per-page and tracks selection, hover, editing, cropping, and focused group for that page. See [Selection](/sdk-features/selection).
 
 ```typescript
 // Instance state: global to the editor
@@ -275,7 +273,7 @@ pageState.editingShapeId // shape being edited on this page
 pageState.hoveredShapeId // shape under cursor on this page
 ```
 
-When you switch pages, the instance's `currentPageId` changes, but each page retains its own selection and editing state.
+Switching pages completes the current interaction and updates `currentPageId`. When you return to a page, its selection is still there.
 
 ## Related articles
 

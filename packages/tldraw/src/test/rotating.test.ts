@@ -74,12 +74,6 @@ describe('When pointing a rotate handle...', () => {
 			.expectToBeIn('select.idle')
 	})
 
-	it('exits the pointing_rotate_handle state on pointer up', () => {
-		editor.select(ids.box1)
-		const p = editor.getSelectionHandlePagePoint('top_right_rotate')
-		editor.pointerMove(p.x, p.y).pointerDown().pointerUp().expectToBeIn('select.idle')
-	})
-
 	it('exits the pointing_rotate_handle state on Escape', () => {
 		editor.select(ids.box1)
 		const p = editor.getSelectionHandlePagePoint('top_right_rotate')
@@ -107,14 +101,17 @@ describe('When rotating...', () => {
 	})
 
 	it('exits the rotating state when cancelled and restores initial points / rotation', () => {
+		const before = editor.getShape(ids.box1)!
 		editor.select(ids.box1)
 		const p = editor.getSelectionHandlePagePoint('top_right_rotate')
 		editor
 			.pointerMove(p.x, p.y)
 			.pointerDown()
 			.pointerMove(p.x, p.y - 10)
-			.cancel()
-			.expectToBeIn('select.idle')
+			.expectToBeIn('select.rotating')
+		expect(editor.getShape(ids.box1)!.rotation).not.toBe(before.rotation)
+		editor.cancel().expectToBeIn('select.idle')
+		expect(editor.getShape(ids.box1)).toEqual(before)
 	})
 
 	it('rotates a single shape', () => {
@@ -219,7 +216,22 @@ describe('When rotating...', () => {
 		expect(center).toMatchObject(box.center)
 	})
 
-	it.todo('rotates a shape with handles')
+	it('rotates both arrow handles a quarter turn around their midpoint', () => {
+		const id = createShapeId()
+		editor
+			.createShape({ id, type: 'arrow', x: 500, y: 100, props: { end: { x: 100, y: 0 } } })
+			.select(id)
+			.rotateSelection(Math.PI / 2)
+		const transform = editor.getShapePageTransform(id)
+		const points = editor
+			.getShapeHandles(id)!
+			.filter((h) => h.type === 'vertex')
+			.map((h) => transform.applyToPoint(h))
+		expect(points).toCloselyMatchObject([
+			{ x: 550, y: 50 },
+			{ x: 550, y: 150 },
+		])
+	})
 
 	it('restores initial points / rotation when cancelled', () => {
 		editor.select(ids.box1, ids.box2)
@@ -241,10 +253,12 @@ describe('When rotating...', () => {
 				{ id: ids.box2, x: 200, y: 200, rotation: 0 }
 			)
 
-		expect(Vec.ToFixed(editor.getPageCenter(shapeA)!)).toMatchObject(centerA.toFixed())
+		expect(Vec.ToFixed(editor.getPageCenter(editor.getShape(ids.box1)!)!)).toMatchObject(
+			centerA.toFixed()
+		)
 
 		// Preserves the selection bounds same center
-		expect(center).toMatchObject(box.center)
+		expect(editor.getSelectionPageBounds()!.center).toMatchObject(center)
 	})
 
 	it('uses the same selection box center when rotating multiple times', () => {
@@ -278,11 +292,11 @@ describe('When rotating...', () => {
 		expect(editor.getShape(ids.box1)).toBeUndefined()
 	})
 
-	// todo
-	it.skip("rotates shapes that aren't the currently selected ones", () => {
+	it('rotates only the supplied shapes and preserves the current selection', () => {
 		editor.select(ids.box1)
 
 		editor.rotateShapesBy([ids.box2], Math.PI * 0.5)
+		expect(editor.getSelectedShapeIds()).toEqual([ids.box1])
 
 		editor.expectShapeToMatch(
 			{ id: ids.box1, rotation: 0 },

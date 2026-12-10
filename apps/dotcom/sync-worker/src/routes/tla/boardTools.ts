@@ -20,6 +20,7 @@ import {
 	toThousandths,
 	type TLShapeWithPlainText,
 } from '@tldraw/dotcom-shared'
+import { UnknownRecord } from '@tldraw/store'
 import { RoomSnapshot } from '@tldraw/sync-core'
 import {
 	BoxModel,
@@ -34,7 +35,7 @@ import {
 	isPage,
 	isShape,
 } from '@tldraw/tlschema'
-import { getDocumentNameFromSnapshot } from '../getDocumentNameFromSnapshot'
+import { cleanName } from '../getDocumentNameFromSnapshot'
 
 // Everything about this MCP server that a model can perceive: the protocol handshake and its
 // instructions, the tool names, titles and descriptions, how arguments are parsed and how bad ones
@@ -73,13 +74,13 @@ export function getMcpServerInstructions(nameMatchingEnabled: boolean) {
 }
 
 const IMAGE_INSTRUCTIONS =
-	'add_image puts an image on a board, whether or not the board is open: one from the web by its url, or a local file you first upload from a shell to the URL create_image_upload gives you.'
+	'add_image puts an image on a board, whether or not the board is open: one from the web by its url, or a local file you first upload from a shell to the URL create_image_upload gives you. create_page, rename_page, delete_page and move_page change a board’s pages, also whether or not it is open.'
 
 const SEARCHING_INSTRUCTIONS =
-	'MCP server for tldraw.com boards you have access to. Start with search_boards to find a board by name, or to list your newest boards, when you do not already have a board id. Then drill down: get_board_info lists a board’s pages, get_page_info lists one page’s clusters (shapes grouped by nearness, containment and the arrows between them) with where each sits on the page, and get_cluster_screenshot returns a PNG of one or more clusters. get_cluster_info describes the shapes inside one or more clusters when those matter. list_workspaces lists the workspaces you belong to, create_board makes a new, empty board in your personal workspace or in a workspace you name, and rename_board changes a board’s name. apply_ops edits a board. read_page_comments lists a page’s comment threads, and write_comment replies in one or starts a new one on a shape or point, posted from your account and marked on tldraw.com as left by your agent. get_board_users says who is on a board, and get_user_state what a user has selected and where they are looking. send_feedback sends a bug report or other feedback about this server to the tldraw team. get_page_info, get_cluster_info, get_cluster_screenshot and apply_ops work through the user’s own browser tab, so the board has to be open at tldraw.com/f/:slug, and for apply_ops in view: if it is not, they say so, and you should ask the user to open it or switch to it. search_boards covers your own boards, your workspaces’ boards, and boards shared with you by link that you have opened.'
+	'MCP server for tldraw.com boards you have access to. Start with search_boards to find a board by name, or to list your most recently changed boards, when you do not already have a board id. Then drill down: get_board_info lists a board’s pages, get_page_info lists one page’s clusters (shapes grouped by nearness, containment and the arrows between them) with where each sits on the page, and get_cluster_screenshot returns a PNG of one or more clusters. get_cluster_info describes the shapes inside one or more clusters when those matter. list_workspaces lists the workspaces you belong to, create_board makes a new, empty board in your personal workspace or in a workspace you name, and rename_board changes a board’s name. apply_ops edits a board. read_page_comments lists a page’s comment threads, and write_comment replies in one or starts a new one on a shape or point, posted from your account and marked on tldraw.com as left by your agent. get_board_users says who is on a board, and get_user_state what a user has selected and where they are looking. send_feedback sends a bug report or other feedback about this server to the tldraw team. get_page_info, get_cluster_info, get_cluster_screenshot and apply_ops work through the user’s own browser tab, so the board has to be open at tldraw.com/f/:slug, and for apply_ops in view: if it is not, they say so, and you should ask the user to open it or switch to it. search_boards covers your own boards, your workspaces’ boards, and boards shared with you by link that you have opened.'
 
 const LISTING_INSTRUCTIONS =
-	'MCP server for tldraw.com boards you have access to. Start with search_boards to list the boards you can reach, when you do not already have a board id. It lists them in the order they reached you and takes no query: searching by name is not available on this deployment, so a board cannot be found by its title here. Then drill down: get_board_info lists a board’s pages, get_page_info lists one page’s clusters (shapes grouped by nearness, containment and the arrows between them) with where each sits on the page, and get_cluster_screenshot returns a PNG of one or more clusters. get_cluster_info describes the shapes inside one or more clusters when those matter. list_workspaces lists the workspaces you belong to, create_board makes a new, empty board in your personal workspace or in a workspace you name, and rename_board changes a board’s name. apply_ops edits a board. read_page_comments lists a page’s comment threads, and write_comment replies in one or starts a new one on a shape or point, posted from your account and marked on tldraw.com as left by your agent. get_board_users says who is on a board, and get_user_state what a user has selected and where they are looking. send_feedback sends a bug report or other feedback about this server to the tldraw team. get_page_info, get_cluster_info, get_cluster_screenshot and apply_ops work through the user’s own browser tab, so the board has to be open at tldraw.com/f/:slug, and for apply_ops in view: if it is not, they say so, and you should ask the user to open it or switch to it. search_boards lists your own boards, your workspaces’ boards, and boards shared with you by link that you have opened. Because it cannot match on names, page through the list rather than expecting a title to narrow it.'
+	'MCP server for tldraw.com boards you have access to. Start with search_boards to list the boards you can reach, when you do not already have a board id. It lists the most recently changed first and takes no query: searching by name is not available on this deployment, so a board cannot be found by its title here. Then drill down: get_board_info lists a board’s pages, get_page_info lists one page’s clusters (shapes grouped by nearness, containment and the arrows between them) with where each sits on the page, and get_cluster_screenshot returns a PNG of one or more clusters. get_cluster_info describes the shapes inside one or more clusters when those matter. list_workspaces lists the workspaces you belong to, create_board makes a new, empty board in your personal workspace or in a workspace you name, and rename_board changes a board’s name. apply_ops edits a board. read_page_comments lists a page’s comment threads, and write_comment replies in one or starts a new one on a shape or point, posted from your account and marked on tldraw.com as left by your agent. get_board_users says who is on a board, and get_user_state what a user has selected and where they are looking. send_feedback sends a bug report or other feedback about this server to the tldraw team. get_page_info, get_cluster_info, get_cluster_screenshot and apply_ops work through the user’s own browser tab, so the board has to be open at tldraw.com/f/:slug, and for apply_ops in view: if it is not, they say so, and you should ask the user to open it or switch to it. search_boards lists your own boards, your workspaces’ boards, and boards shared with you by link that you have opened. Because it cannot match on names, page through the list rather than expecting a title to narrow it.'
 
 export const SEARCH_BOARDS_TOOL_NAME = 'search_boards'
 export const BOARD_INFO_TOOL_NAME = 'get_board_info'
@@ -99,6 +100,10 @@ export const SEND_FEEDBACK_TOOL_NAME = 'send_feedback'
 // serving fixtures has no upload route behind them.
 export const CREATE_IMAGE_UPLOAD_TOOL_NAME = 'create_image_upload'
 export const ADD_IMAGE_TOOL_NAME = 'add_image'
+export const CREATE_PAGE_TOOL_NAME = 'create_page'
+export const RENAME_PAGE_TOOL_NAME = 'rename_page'
+export const DELETE_PAGE_TOOL_NAME = 'delete_page'
+export const MOVE_PAGE_TOOL_NAME = 'move_page'
 
 export const TOOL_NAMES = [
 	SEARCH_BOARDS_TOOL_NAME,
@@ -115,6 +120,10 @@ export const TOOL_NAMES = [
 	READ_PAGE_COMMENTS_TOOL_NAME,
 	WRITE_COMMENT_TOOL_NAME,
 	SEND_FEEDBACK_TOOL_NAME,
+	CREATE_PAGE_TOOL_NAME,
+	RENAME_PAGE_TOOL_NAME,
+	DELETE_PAGE_TOOL_NAME,
+	MOVE_PAGE_TOOL_NAME,
 ] as const
 
 // What a model is told when the board id it was given leads nowhere. The route decides *whether* a
@@ -155,7 +164,10 @@ export interface EnumeratedPage {
 // against. A page "has content" when at least one shape sits directly on it (nested shapes always
 // have a top-level ancestor on their page, so checking direct children is sufficient).
 export function enumerateBoardPages(snapshot: RoomSnapshot): EnumeratedPage[] {
-	const records = snapshot.documents.map((d) => d.state)
+	return enumeratePages(snapshot.documents.map((d) => d.state))
+}
+
+function enumeratePages(records: UnknownRecord[]): EnumeratedPage[] {
 	const parentIdsWithShapes = new Set<string>(records.filter(isShape).map((s) => s.parentId))
 	return orderMcpPages(records.filter(isPage)).map((page) => ({
 		...page,
@@ -163,20 +175,35 @@ export function enumerateBoardPages(snapshot: RoomSnapshot): EnumeratedPage[] {
 	}))
 }
 
-// The shapes belonging to one page, in snapshot order. Nested shapes carry their ancestor's id as
-// `parentId`, so membership is resolved by walking up to a top-level shape whose parent is the page.
+// The shapes belonging to one page, nested ones included, in snapshot order.
 export function getShapesOnPage(snapshot: RoomSnapshot, pageId: string): TLShape[] {
-	const shapes = snapshot.documents.map((d) => d.state).filter(isShape)
-	const byId = new Map(shapes.map((s) => [s.id, s]))
-	return shapes.filter((shape) => {
-		let current: TLShape | undefined = shape
-		// Bounded by the ancestor chain, and guarded against a cyclic parentId in a corrupt snapshot.
-		for (let depth = 0; current && depth < 100; depth++) {
-			if (current.parentId === pageId) return true
-			current = byId.get(current.parentId as TLShape['id'])
+	return getRecordShapesOnPage(
+		snapshot.documents.map((d) => d.state),
+		pageId
+	)
+}
+
+export function getRecordShapesOnPage(records: Iterable<UnknownRecord>, pageId: string): TLShape[] {
+	const shapes: TLShape[] = []
+	const childrenByParent = new Map<string, TLShape[]>()
+	for (const record of records) {
+		if (!isShape(record)) continue
+		shapes.push(record)
+		const siblings = childrenByParent.get(record.parentId)
+		if (siblings) siblings.push(record)
+		else childrenByParent.set(record.parentId, [record])
+	}
+	const onPage = new Set<string>()
+	const queue: string[] = [pageId]
+	while (queue.length > 0) {
+		for (const child of childrenByParent.get(queue.pop()!) ?? []) {
+			// A cyclic parentId in a corrupt snapshot would otherwise loop forever.
+			if (onPage.has(child.id)) continue
+			onPage.add(child.id)
+			queue.push(child.id)
 		}
-		return false
-	})
+	}
+	return shapes.filter((shape) => onPage.has(shape.id))
 }
 
 // --- Input parsing ------------------------------------------------------------------------------
@@ -189,26 +216,37 @@ export const BOARD_SEARCH_MAX_QUERY_LENGTH = 200
 export const BOARD_SEARCH_MAX_TERMS = 8
 
 /**
+ * Which timestamp orders the results, after the match count.
+ *
+ * `updatedAt` is the default because the board a caller means is usually the one being worked on,
+ * and under `addedAt` an old board edited today can be several pages in. But it moves:
+ * `005_update_file_trigger.sql` bumps it on any change to the row. It only ever moves *up*, so a
+ * board edited while a caller pages jumps above the cursor — already-served boards are never
+ * repeated, but one not yet reached is skipped by the rest of that walk, and only a fresh first page
+ * shows it. The tool description says so, and offers `addedAt`
+ * (the row's `arrivedAt`), which is immutable and pages exactly.
+ */
+export type BoardSearchSort = 'addedAt' | 'updatedAt'
+export const BOARD_SEARCH_SORTS: readonly BoardSearchSort[] = ['addedAt', 'updatedAt']
+export const DEFAULT_BOARD_SEARCH_SORT: BoardSearchSort = 'updatedAt'
+
+/**
  * Where a page of search results ended: the sort key of its last row.
  *
- * `arrivedAt` is not unique — boards created in one batch share one — so `id` is the tiebreaker
+ * `sortedAt` is not unique — boards created in one batch share one — so `id` is the tiebreaker
  * that makes "where the page ended" a single point rather than a range.
  */
 export interface BoardSearchCursor {
 	/**
 	 * How many of the query's words the board's name contains; 0 with no query. Leads the order so a
 	 * board matching every word isn't buried under newer boards that match one common word, which
-	 * substring matching makes most of them. Unlike `arrivedAt` it can change, if the board is renamed
+	 * substring matching makes most of them. Like `updatedAt` it can change, if the board is renamed
 	 * mid-paging, which can move it onto a page already served or skip it: a rare cost, and the
 	 * alternative is ordering that hides the best match.
 	 */
 	matched: number
-	/**
-	 * When the board entered this caller's list: created in one of their workspaces, moved into one,
-	 * or opened by them through a share link. Immutable whichever way it arrived, which is what a
-	 * keyset cursor needs; `searchBoards.ts` says why, and reads it from a different column per case.
-	 */
-	arrivedAt: number
+	/** The value of the `BoardSearchSort` timestamp for this board: its `arrivedAt` or `updatedAt`. */
+	sortedAt: number
 	id: string
 }
 
@@ -221,6 +259,7 @@ export function parseSearchBoardsInput(
 	nameMatchingEnabled = true
 ): {
 	terms: string[]
+	sort: BoardSearchSort
 	cursor: BoardSearchCursor | null
 } {
 	const value = requireArgumentsObject(input ?? {})
@@ -233,7 +272,16 @@ export function parseSearchBoardsInput(
 			'Searching by name is not available on this deployment. Omit the query to list boards instead.'
 		)
 	}
-	return { terms, cursor: parseBoardSearchCursor(value.cursor, terms) }
+	const sort = parseBoardSearchSort(value.sort)
+	return { terms, sort, cursor: parseBoardSearchCursor(value.cursor, terms, sort) }
+}
+
+function parseBoardSearchSort(value: unknown): BoardSearchSort {
+	if (value === undefined || value === null) return DEFAULT_BOARD_SEARCH_SORT
+	if (!BOARD_SEARCH_SORTS.includes(value as BoardSearchSort)) {
+		throw new Error(`sort must be one of: ${BOARD_SEARCH_SORTS.join(', ')}`)
+	}
+	return value as BoardSearchSort
 }
 
 // Terms are ORed, so "design roadmap" finds "System design v2" even though the name has no
@@ -264,7 +312,11 @@ function parseSearchTerms(value: unknown): string[] {
  * paged three times and is silently returned to the start sees its own last page repeating, with no
  * signal that its cursor was the problem.
  */
-function parseBoardSearchCursor(value: unknown, terms: string[]): BoardSearchCursor | null {
+function parseBoardSearchCursor(
+	value: unknown,
+	terms: string[],
+	sort: BoardSearchSort
+): BoardSearchCursor | null {
 	if (value === undefined || value === null) return null
 	if (typeof value !== 'string') {
 		throw new Error('cursor must be a string: the nextCursor from a previous search_boards result')
@@ -281,8 +333,10 @@ function parseBoardSearchCursor(value: unknown, terms: string[]): BoardSearchCur
 	// The encoder percent-escapes both the id and the query, and percent-escaping covers the colon,
 	// so these are the only unescaped ones.
 	const parts = decoded.split(':')
-	if (parts.length !== 4) throw invalid
-	const [matchedPart, timestampPart, idPart, queryPart] = parts
+	// Four parts is a cursor minted before `sort` existed, when every order was by addedAt.
+	if (parts.length === 4) parts.push('addedAt')
+	if (parts.length !== 5) throw invalid
+	const [matchedPart, timestampPart, idPart, queryPart, sortPart] = parts
 	if (!/^\d+$/.test(matchedPart)) throw invalid
 	const matched = Number(matchedPart)
 	// `Number()` accepts far more than a timestamp can legitimately be: '' -> 0, '1e3' -> 1000,
@@ -293,7 +347,7 @@ function parseBoardSearchCursor(value: unknown, terms: string[]): BoardSearchCur
 	// only ever writes a non-negative safe integer's `toString()`, which is always plain digits, so
 	// this cannot reject a cursor this server minted.
 	if (!/^\d+$/.test(timestampPart)) throw invalid
-	const arrivedAt = Number(timestampPart)
+	const sortedAt = Number(timestampPart)
 	let id: string
 	let query: string
 	try {
@@ -310,13 +364,20 @@ function parseBoardSearchCursor(value: unknown, terms: string[]): BoardSearchCur
 			'cursor is from a different query. Repeat the query it came from, or omit the cursor to start this one from its first page.'
 		)
 	}
+	// The same reason: a timestamp from one order is a meaningless seek position in the other.
+	if (sortPart !== sort) {
+		if (!BOARD_SEARCH_SORTS.includes(sortPart as BoardSearchSort)) throw invalid
+		throw new Error(
+			`cursor is from a list sorted by ${sortPart}. Pass sort: ${sortPart} with it, or omit the cursor to start this order from its first page.`
+		)
+	}
 	// `Number.isSafeInteger`, not `Number.isInteger`: an all-digit timestamp past MAX_SAFE_INTEGER
 	// passes the check above, then binds as an out-of-range int8 and makes Postgres throw, so caller
 	// garbage would reach a model as "the board database could not be reached" rather than as a bad
-	// cursor. An empty id is refused here too: it would seek on `arrivedAt` alone, re-serving or
+	// cursor. An empty id is refused here too: it would seek on `sortedAt` alone, re-serving or
 	// skipping every board that shares it.
-	if (!Number.isSafeInteger(arrivedAt) || id.length === 0 || matched > terms.length) throw invalid
-	return { matched, arrivedAt, id }
+	if (!Number.isSafeInteger(sortedAt) || id.length === 0 || matched > terms.length) throw invalid
+	return { matched, sortedAt, id }
 }
 
 // Opaque on purpose: a model should only ever hand back a cursor it was given, which leaves the
@@ -327,9 +388,13 @@ function parseBoardSearchCursor(value: unknown, terms: string[]): BoardSearchCur
 // failure. Real file ids are URL-safe ASCII, which percent-encoding leaves byte for byte; fixture
 // ids and search terms are arbitrary strings — a query in any non-Latin script would otherwise
 // throw here — and this is what keeps them round-tripping.
-function encodeBoardSearchCursor(cursor: BoardSearchCursor, terms: string[]): string {
+function encodeBoardSearchCursor(
+	cursor: BoardSearchCursor,
+	terms: string[],
+	sort: BoardSearchSort
+): string {
 	return btoa(
-		`${cursor.matched}:${cursor.arrivedAt}:${encodeURIComponent(cursor.id)}:${encodeURIComponent(normalizeSearchQuery(terms))}`
+		`${cursor.matched}:${cursor.sortedAt}:${encodeURIComponent(cursor.id)}:${encodeURIComponent(normalizeSearchQuery(terms))}:${sort}`
 	)
 }
 
@@ -640,6 +705,79 @@ export function parseRenameBoardInput(input: unknown): { boardId: string; name: 
 	}
 }
 
+export const PAGE_NAME_MAX_LENGTH = 200
+
+export function parseCreatePageInput(input: unknown): {
+	boardId: string
+	name: string | null
+	position: number | null
+} {
+	const value = requireArgumentsObject(input)
+	return {
+		boardId: parseBoardId(value.boardId),
+		// A model that fills in every field sends null, which means the same as leaving it out.
+		name: value.name === undefined || value.name === null ? null : parsePageName(value.name),
+		position:
+			value.position === undefined || value.position === null
+				? null
+				: parsePagePosition(value.position),
+	}
+}
+
+export function parseRenamePageInput(input: unknown): {
+	boardId: string
+	page: PageSelector
+	name: string
+} {
+	const value = requireArgumentsObject(input)
+	return {
+		boardId: parseBoardId(value.boardId),
+		page: parseRequiredPage(value.page),
+		name: parsePageName(value.name),
+	}
+}
+
+export function parseDeletePageInput(input: unknown): { boardId: string; page: PageSelector } {
+	const value = requireArgumentsObject(input)
+	return { boardId: parseBoardId(value.boardId), page: parseRequiredPage(value.page) }
+}
+
+export function parseMovePageInput(input: unknown): {
+	boardId: string
+	page: PageSelector
+	position: number
+} {
+	const value = requireArgumentsObject(input)
+	return {
+		boardId: parseBoardId(value.boardId),
+		page: parseRequiredPage(value.page),
+		position: parsePagePosition(value.position),
+	}
+}
+
+// parsePageSelector defaults a missing page to the first, which is no default for an edit.
+function parseRequiredPage(value: unknown): PageSelector {
+	if (value === undefined || value === null) {
+		throw new Error('page is required: a page id from get_board_info, or a 0-based ordinal')
+	}
+	return parsePageSelector(value)
+}
+
+function parsePagePosition(value: unknown): number {
+	if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
+		throw new Error('position must be a non-negative integer (0 is first)')
+	}
+	return value
+}
+
+function parsePageName(value: unknown): string {
+	const name = typeof value === 'string' ? value.trim() : ''
+	if (!name || name.length > PAGE_NAME_MAX_LENGTH) {
+		throw new Error(`name must be a non-empty string of at most ${PAGE_NAME_MAX_LENGTH} characters`)
+	}
+	return name
+}
+
 function parseBoardName(value: unknown, purpose: string): string {
 	if (typeof value !== 'string' || !value.trim()) {
 		throw new Error(`name is required: ${purpose}`)
@@ -747,9 +885,15 @@ export function toolJsonResult(value: unknown): ToolResult {
 /** One board as the search query returns it, before it is shaped for the model. */
 export interface BoardSearchRow extends BoardSearchCursor {
 	name: string
+	/**
+	 * When the board entered this caller's list: created in one of their workspaces, moved into one,
+	 * or opened by them through a share link. Immutable whichever way it arrived, which is what makes
+	 * the `addedAt` order page exactly; `searchBoards.ts` reads it from a different column per case.
+	 */
+	arrivedAt: number
 	/** When the board itself was made. Reported to the model, but never the sort key — see `arrivedAt`. */
 	createdAt: number
-	/** When the board's row last changed, by anyone — not per-caller, and not the sort key. */
+	/** When the board's row last changed, by anyone — not per-caller. The `updatedAt` sort key. */
 	updatedAt: number
 	/**
 	 * The name of the workspace that owns the board. Only reported for `workspace` boards — see
@@ -769,11 +913,11 @@ export interface BoardSearchRow extends BoardSearchCursor {
 
 /**
  * The order search results come back in: boards whose names contain more of the query's words first,
- * then most recently arrived, then `id` descending to break the ties `arrivedAt` leaves.
+ * then the latest `sortedAt`, then `id` descending to break the ties `sortedAt` leaves.
  *
- * "Arrived", not "created", so a board somebody shared with you this morning leads the list rather
- * than sorting by when its owner happened to make it — which for a long-lived board buries it under
- * everything you have made since.
+ * Under the `addedAt` sort, "arrived", not "created", so a board somebody shared with you this
+ * morning leads the list rather than sorting by when its owner happened to make it — which for a
+ * long-lived board buries it under everything you have made since.
  *
  * The single statement of that rule. `searchBoards.ts` mirrors it in SQL because Postgres does the
  * real ordering, and the eval harness pages through fixtures with this one — if the two disagree,
@@ -783,7 +927,7 @@ export interface BoardSearchRow extends BoardSearchCursor {
  */
 export function compareBoardSearchOrder(a: BoardSearchCursor, b: BoardSearchCursor): number {
 	if (a.matched !== b.matched) return b.matched - a.matched
-	if (a.arrivedAt !== b.arrivedAt) return b.arrivedAt - a.arrivedAt
+	if (a.sortedAt !== b.sortedAt) return b.sortedAt - a.sortedAt
 	return a.id < b.id ? 1 : a.id > b.id ? -1 : 0
 }
 
@@ -810,18 +954,23 @@ export function isAfterBoardSearchCursor(
  * An empty result is a normal result, never `isError`: a model treats `isError` as a failure to
  * recover from and will retry a search that simply matched nothing.
  */
-export function getBoardSearchResults(rows: BoardSearchRow[], terms: string[]): ToolResult {
+export function getBoardSearchResults(
+	rows: BoardSearchRow[],
+	{ terms, sort }: { terms: string[]; sort: BoardSearchSort }
+): ToolResult {
 	const boards = rows.slice(0, BOARD_SEARCH_PAGE_SIZE)
 	const lastBoard = boards.at(-1)
 	const hasMore = rows.length > boards.length
 	return toolJsonResult({
 		boardCount: boards.length,
-		...(hasMore && lastBoard ? { nextCursor: encodeBoardSearchCursor(lastBoard, terms) } : {}),
+		...(hasMore && lastBoard
+			? { nextCursor: encodeBoardSearchCursor(lastBoard, terms, sort) }
+			: {}),
 		boards: boards.map((row) => ({
 			boardId: row.id,
 			name: getReportedBoardName(row.name),
-			// The key the results are sorted by, so a model can see the order rather than guess at it.
-			// Equal to createdAt for a board this account made, and later for one it was shared.
+			// Both sort keys are reported, so a model can see the order rather than guess at it. addedAt
+			// equals createdAt for a board this account made, and is later for one it was shared.
 			addedAt: new Date(row.arrivedAt).toISOString(),
 			createdAt: new Date(row.createdAt).toISOString(),
 			updatedAt: new Date(row.updatedAt).toISOString(),
@@ -852,14 +1001,13 @@ export function getReportedBoardName(name: string | null | undefined): string {
 // substitute for a file board: the room copies the row's name onto it only when the row is
 // updated (renamed, shared, published, moved), so it stays empty until then.
 export function getBoardInfo(
-	snapshot: RoomSnapshot,
+	{ pages, documentName }: Pick<BoardOutline, 'pages' | 'documentName'>,
 	fileName: string | null,
 	/** Who comments on the board can mention; null for a published board, which has no comments. */
 	people: (MentionableUser & { isCurrentUser: boolean })[] | null = null
 ): ToolResult {
-	const pages = enumerateBoardPages(snapshot)
 	return toolJsonResult({
-		name: getReportedBoardName(fileName ?? getDocumentNameFromSnapshot(snapshot)),
+		name: getReportedBoardName(fileName ?? documentName),
 		pageCount: pages.length,
 		// `id` is the stable handle: it survives page reordering, `index` does not. Either can be
 		// passed as `page` to the other tools.
@@ -1033,16 +1181,56 @@ export function resolveSnapshotPage(
 	snapshot: RoomSnapshot,
 	page: PageSelector
 ): { ok: true; page: SnapshotPage } | Extract<PageReadResult, { ok: false }> {
-	const lookup = findMcpPage(snapshot.documents.map((d) => d.state).filter(isPage), page)
-	if (!lookup.ok) return pageLookupFailure(lookup, page)
+	const lookup = findSnapshotPage(
+		snapshot.documents.map((d) => d.state),
+		page
+	)
+	return lookup.ok ? lookup : pageLookupFailure(lookup, page)
+}
+
+export type SnapshotPageLookup =
+	| { ok: true; page: SnapshotPage }
+	| Extract<McpPageLookup, { ok: false }>
+
+function findSnapshotPage(records: UnknownRecord[], page: PageSelector): SnapshotPageLookup {
+	const lookup = findMcpPage(records.filter(isPage), page)
+	if (!lookup.ok) return lookup
 	return {
 		ok: true,
 		page: {
 			pageId: lookup.page.id,
 			pageName: lookup.page.name,
-			shapes: getShapesOnPage(snapshot, lookup.page.id),
+			shapes: getRecordShapesOnPage(records, lookup.page.id),
 		},
 	}
+}
+
+/**
+ * What get_board_info and read_page_comments read of a board: its pages, and the shapes of the one
+ * page asked for. Kept to that so the board's durable object can send it back from live storage
+ * without sending the whole board, which can run to the room size limit.
+ */
+export interface BoardOutline {
+	documentName: string | null
+	pages: EnumeratedPage[]
+	/** The page asked for, with its shapes, or why it was not found. Null when none was asked for. */
+	page: SnapshotPageLookup | null
+}
+
+export function getBoardOutline(records: UnknownRecord[], page: PageSelector | null): BoardOutline {
+	const document = records.find((r) => r.typeName === 'document') as { name?: string } | undefined
+	return {
+		documentName: cleanName(document?.name),
+		pages: enumeratePages(records),
+		page: page ? findSnapshotPage(records, page) : null,
+	}
+}
+
+export function getSnapshotOutline(snapshot: RoomSnapshot, page: PageSelector | null) {
+	return getBoardOutline(
+		snapshot.documents.map((d) => d.state),
+		page
+	)
 }
 
 /**
@@ -2285,6 +2473,34 @@ export function getAddImageResult(added: {
 	return toolJsonResult(added)
 }
 
+export type PageEditRefusal =
+	| { reason: 'not_found' }
+	| { reason: 'board_empty' }
+	| { reason: 'pages_forbidden' }
+	| { reason: 'page_not_found'; page: PageSelector; pageCount: number }
+	| { reason: 'position_out_of_range'; maxPosition: number }
+	| { reason: 'last_page' }
+	| { reason: 'too_many_pages'; maxPages: number }
+
+export function getPageEditRefusalMessage(refusal: PageEditRefusal): string {
+	switch (refusal.reason) {
+		case 'not_found':
+			return BOARD_NOT_FOUND_MESSAGE
+		case 'board_empty':
+			return BOARD_EMPTY_MESSAGE
+		case 'pages_forbidden':
+			return 'This board is shared with you by a view-only link, so you cannot change its pages. Its owner can share an edit link, or add you to the workspace that owns it.'
+		case 'page_not_found':
+			return getPageNotFoundMessage(refusal.page, refusal.pageCount)
+		case 'position_out_of_range':
+			return `position is past the end: the highest position this can take is ${refusal.maxPosition}.`
+		case 'last_page':
+			return 'A board must keep at least one page, so its only page cannot be deleted.'
+		case 'too_many_pages':
+			return `This board already has the most pages a board can have (${refusal.maxPages}).`
+	}
+}
+
 // --- Tool definitions ---------------------------------------------------------------------------
 
 /**
@@ -2299,6 +2515,10 @@ export function getToolDefinitions(nameMatchingEnabled: boolean) {
 		getCreateBoardToolDefinition(),
 		getRenameBoardToolDefinition(),
 		getBoardInfoToolDefinition(),
+		getCreatePageToolDefinition(),
+		getRenamePageToolDefinition(),
+		getDeletePageToolDefinition(),
+		getMovePageToolDefinition(),
 		getPageInfoToolDefinition(),
 		getClusterInfoToolDefinition(),
 		getClusterScreenshotToolDefinition(),
@@ -2335,6 +2555,14 @@ const PAGE_PROPERTY = {
 	default: 0,
 }
 
+const SORT_PROPERTY = {
+	type: 'string',
+	enum: BOARD_SEARCH_SORTS,
+	default: DEFAULT_BOARD_SEARCH_SORT,
+	description:
+		'updatedAt (the default) lists the most recently changed boards first, which finds the board the user is working on now. addedAt lists boards by when they joined this account, newest first. updatedAt moves while you page: a board edited after your first page jumps to the top, so later pages can miss it, and it shows again only from a fresh first page. Pass the same sort with every cursor from that list.',
+} as const
+
 const READ_ONLY_ANNOTATIONS = {
 	readOnlyHint: true,
 	idempotentHint: true,
@@ -2353,11 +2581,12 @@ function getListBoardsToolDefinition() {
 	return {
 		name: SEARCH_BOARDS_TOOL_NAME,
 		title: 'List tldraw boards',
-		description: `List tldraw.com boards this account can reach: the boards in its own workspace, the boards owned by the workspaces it belongs to, and the boards shared with it by link that it has opened. Searching by name is not available on this deployment, so this tool takes no query and lists boards in order instead. Results are ordered by addedAt — when a board joined this account's boards, which is when it was created for its own boards and when the share link was first opened for shared ones — so a board shared this morning leads the list however old it is. createdAt is when the board itself was made, and updatedAt when it last changed, by anyone. Each board's source says how you reach it: owned for your own, workspace for one owned by a workspace you belong to, and shared for one somebody sent you a link to. Returns up to ${BOARD_SEARCH_PAGE_SIZE} boards, each with a boardId that get_board_info and the other tools take. If the result carries a nextCursor there are more boards: call again with that cursor to get the next page. An empty result is a normal result, not an error.`,
+		description: `List tldraw.com boards this account can reach: the boards in its own workspace, the boards owned by the workspaces it belongs to, and the boards shared with it by link that it has opened. Searching by name is not available on this deployment, so this tool takes no query and lists boards in order instead. Results are ordered by updatedAt — when a board last changed, by anyone — so the boards being worked on come first. Pass sort: addedAt to order by when a board joined this account's boards instead: when it was created for its own boards, and when the share link was first opened for shared ones. createdAt is when the board itself was made. Each board's source says how you reach it: owned for your own, workspace for one owned by a workspace you belong to, and shared for one somebody sent you a link to. Returns up to ${BOARD_SEARCH_PAGE_SIZE} boards, each with a boardId that get_board_info and the other tools take. If the result carries a nextCursor there are more boards: call again with that cursor to get the next page. An empty result is a normal result, not an error.`,
 		inputSchema: {
 			type: 'object',
 			additionalProperties: false,
 			properties: {
+				sort: SORT_PROPERTY,
 				cursor: {
 					type: 'string',
 					description:
@@ -2375,7 +2604,7 @@ function getSearchBoardsToolDefinition(nameMatchingEnabled: boolean) {
 	return {
 		name: SEARCH_BOARDS_TOOL_NAME,
 		title: 'Search tldraw boards',
-		description: `Find tldraw.com boards by name among this account's own boards, its workspaces' boards, and boards shared with it by link that it has opened. Write your query as words separated by spaces, up to ${BOARD_SEARCH_MAX_TERMS} words and ${BOARD_SEARCH_MAX_QUERY_LENGTH} characters. A board matches if its name contains any of the words. Boards matching the most words come first, then the newest (by creation, or for a board shared with you, when you first opened it). Omit the query to list boards. Returns ${BOARD_SEARCH_PAGE_SIZE} boards at a time, each with a boardId the other tools take. When there are more, the result has a nextCursor: pass it as cursor for the next ${BOARD_SEARCH_PAGE_SIZE}. No match is an empty result, not an error.`,
+		description: `Find tldraw.com boards by name among this account's own boards, its workspaces' boards, and boards shared with it by link that it has opened. Write your query as words separated by spaces, up to ${BOARD_SEARCH_MAX_TERMS} words and ${BOARD_SEARCH_MAX_QUERY_LENGTH} characters. A board matches if its name contains any of the words. Boards matching the most words come first, then the most recently changed by anyone (updatedAt), or with sort: addedAt the newest by when the board was created, or for a board shared with you, when you first opened it. Omit the query to list boards. Returns ${BOARD_SEARCH_PAGE_SIZE} boards at a time, each with a boardId the other tools take. When there are more, the result has a nextCursor: pass it as cursor for the next ${BOARD_SEARCH_PAGE_SIZE}. No match is an empty result, not an error.`,
 		inputSchema: {
 			type: 'object',
 			additionalProperties: false,
@@ -2383,8 +2612,9 @@ function getSearchBoardsToolDefinition(nameMatchingEnabled: boolean) {
 				query: {
 					type: 'string',
 					maxLength: BOARD_SEARCH_MAX_QUERY_LENGTH,
-					description: `Up to ${BOARD_SEARCH_MAX_TERMS} words to match against board names, separated by spaces. At most ${BOARD_SEARCH_MAX_QUERY_LENGTH} characters. A board matches if its name contains any of them; boards matching more come first. Omit to list your newest boards.`,
+					description: `Up to ${BOARD_SEARCH_MAX_TERMS} words to match against board names, separated by spaces. At most ${BOARD_SEARCH_MAX_QUERY_LENGTH} characters. A board matches if its name contains any of them; boards matching more come first. Omit to list your most recently changed boards.`,
 				},
+				sort: SORT_PROPERTY,
 				cursor: {
 					type: 'string',
 					description: 'The nextCursor from a previous result. Omit for the first page.',
@@ -2858,6 +3088,129 @@ function getAddImageToolDefinition() {
 			readOnlyHint: false,
 			idempotentHint: false,
 			openWorldHint: true,
+			destructiveHint: false,
+		},
+	}
+}
+
+const PAGE_EDIT_PROPERTY = {
+	type: ['string', 'integer'],
+	description:
+		'The page: its id from get_board_info (stable), or its 0-based position in the page list.',
+}
+
+const PAGE_EDIT_RESULT_NOTE =
+	'Works whether or not the board is open in a browser tab, and people on it see the change at once. The result has the page’s id and name, and the board’s pages afterwards, in order.'
+
+function getCreatePageToolDefinition() {
+	return {
+		name: CREATE_PAGE_TOOL_NAME,
+		title: 'Create page on tldraw board',
+		description: `Add a new, empty page to a board, last unless you give a position. ${PAGE_EDIT_RESULT_NOTE}`,
+		inputSchema: {
+			type: 'object',
+			additionalProperties: false,
+			properties: {
+				boardId: {
+					...FILE_BOARD_ID_PROPERTY,
+					description: 'The id of the board to add a page to.',
+				},
+				name: {
+					type: 'string',
+					maxLength: PAGE_NAME_MAX_LENGTH,
+					description: 'The new page’s name. Defaults to the next free "Page N".',
+				},
+				position: {
+					type: 'integer',
+					minimum: 0,
+					description: 'The 0-based position for the new page; 0 is first. Defaults to last.',
+				},
+			},
+			required: ['boardId'],
+		},
+		annotations: {
+			readOnlyHint: false,
+			idempotentHint: false,
+			openWorldHint: false,
+			destructiveHint: false,
+		},
+	}
+}
+
+function getRenamePageToolDefinition() {
+	return {
+		name: RENAME_PAGE_TOOL_NAME,
+		title: 'Rename page on tldraw board',
+		description: `Change the name of one of a board’s pages. ${PAGE_EDIT_RESULT_NOTE}`,
+		inputSchema: {
+			type: 'object',
+			additionalProperties: false,
+			properties: {
+				boardId: { ...FILE_BOARD_ID_PROPERTY, description: 'The id of the board the page is on.' },
+				page: PAGE_EDIT_PROPERTY,
+				name: {
+					type: 'string',
+					maxLength: PAGE_NAME_MAX_LENGTH,
+					description: 'The page’s new name.',
+				},
+			},
+			required: ['boardId', 'page', 'name'],
+		},
+		annotations: {
+			readOnlyHint: false,
+			idempotentHint: true,
+			openWorldHint: false,
+			destructiveHint: false,
+		},
+	}
+}
+
+function getDeletePageToolDefinition() {
+	return {
+		name: DELETE_PAGE_TOOL_NAME,
+		title: 'Delete page from tldraw board',
+		description: `Delete one of a board’s pages and everything on it. A board always keeps at least one page. Check with the user before deleting a page that has content (hasContent in get_board_info). ${PAGE_EDIT_RESULT_NOTE}`,
+		inputSchema: {
+			type: 'object',
+			additionalProperties: false,
+			properties: {
+				boardId: { ...FILE_BOARD_ID_PROPERTY, description: 'The id of the board the page is on.' },
+				page: PAGE_EDIT_PROPERTY,
+			},
+			required: ['boardId', 'page'],
+		},
+		annotations: {
+			readOnlyHint: false,
+			idempotentHint: false,
+			openWorldHint: false,
+			destructiveHint: true,
+		},
+	}
+}
+
+function getMovePageToolDefinition() {
+	return {
+		name: MOVE_PAGE_TOOL_NAME,
+		title: 'Move page on tldraw board',
+		description: `Move one of a board’s pages to a new position in its page list. To reorder several, move them one at a time, first to last. ${PAGE_EDIT_RESULT_NOTE}`,
+		inputSchema: {
+			type: 'object',
+			additionalProperties: false,
+			properties: {
+				boardId: { ...FILE_BOARD_ID_PROPERTY, description: 'The id of the board the page is on.' },
+				page: PAGE_EDIT_PROPERTY,
+				position: {
+					type: 'integer',
+					minimum: 0,
+					description: 'The 0-based position the page ends up at; 0 is first.',
+				},
+			},
+			required: ['boardId', 'page', 'position'],
+		},
+		annotations: {
+			readOnlyHint: false,
+			idempotentHint: true,
+			openWorldHint: false,
 			destructiveHint: false,
 		},
 	}

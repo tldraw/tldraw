@@ -9,7 +9,7 @@ import {
 	TLUiOverrides,
 	Tldraw,
 	TldrawUiButton,
-	TldrawUiMenuItem,
+	TldrawUiMenuToolItem,
 	toRichText,
 	useEditor,
 	useIsToolSelected,
@@ -78,9 +78,7 @@ const components: TLComponents = {
 
 		return (
 			<DefaultToolbar {...props}>
-				{isHeartToolEnabled && (
-					<TldrawUiMenuItem {...tools['heart']} isSelected={isHeartSelected} />
-				)}
+				{isHeartToolEnabled && <TldrawUiMenuToolItem toolId="heart" isSelected={isHeartSelected} />}
 				<DefaultToolbarContent />
 			</DefaultToolbar>
 		)

@@ -23,7 +23,7 @@ import { convertCommonTitleHTMLEntities } from '../../utils/text/text'
 import type { ShapeOptionsWithDisplayValues } from '../shared/getDisplayValues'
 import { HyperlinkButton } from '../shared/HyperlinkButton'
 import { LINK_ICON } from '../shared/icons-editor'
-import { getRotatedBoxShadow } from '../shared/rotated-box-shadow'
+import { getRotatedBoxShadow, usePageRotation } from '../shared/rotated-box-shadow'
 import { useOpenLinkHandler } from '../shared/useOpenLinkHandler'
 import {
 	BOOKMARK_HEIGHT,
@@ -113,7 +113,8 @@ export class BookmarkShapeUtil extends BaseBoxShapeUtil<TLBookmarkShape> {
 	override component(shape: TLBookmarkShape) {
 		const { assetId, url } = shape.props
 		const h = getBookmarkShapeHeight(this.editor, shape)
-		const rotation = this.editor.getShapePageTransform(shape)!.rotation()
+		// eslint-disable-next-line react-hooks/rules-of-hooks
+		const rotation = usePageRotation(this.editor, shape.id)
 
 		return <BookmarkShapeComponent assetId={assetId} url={url} h={h} rotation={rotation} />
 	}

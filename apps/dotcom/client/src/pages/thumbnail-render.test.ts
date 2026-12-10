@@ -220,6 +220,8 @@ describe('measureDimensions', () => {
 		const dimensions = measureDimensions(editor, editor.getShape(id)!)!
 		expect(dimensions.w).toBeGreaterThanOrEqual(150)
 		expect(dimensions.h).toBeGreaterThanOrEqual(40)
+		expect(dimensions.w).toBeLessThan(170)
+		expect(dimensions.h).toBeLessThan(60)
 		editor.dispose()
 	})
 

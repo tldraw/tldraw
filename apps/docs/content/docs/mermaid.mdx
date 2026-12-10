@@ -17,9 +17,9 @@ keywords:
   - visualization
 ---
 
-You can turn [Mermaid](https://mermaid.js.org/) diagram syntax into native, editable tldraw shapes with the `@tldraw/mermaid` package. Instead of rendering a static SVG, it parses Mermaid text and creates real geo shapes, arrows, and groups on the canvas. Users can move, resize, restyle, and connect them like any other shape.
+You can turn [Mermaid](https://mermaid.js.org/) diagrams into editable tldraw shapes with the `@tldraw/mermaid` package. For example, import a flowchart and you can move the boxes around, change their labels, and reconnect the arrows.
 
-The package parses and lays out diagrams with [pele](https://pele.run), a small Mermaid renderer, rather than the `mermaid` library itself. Pele reads the same syntax but has its own layout, so diagrams can look different from Mermaid's own rendering of the same text.
+The package uses [pele](https://pele.run) to parse and lay out each diagram. Spacing and routing can differ from Mermaid's own renderer.
 
 ## Quick start
 
@@ -45,20 +45,37 @@ await createMermaidDiagram(
 )
 ```
 
-By default the diagram is centered on the viewport, or on the pointer when the user's paste-at-cursor preference is on. Pass a `blueprintRender.position` to place it at a specific page point, and set `centerOnPosition: false` to anchor its top-left corner instead of its center. The finished diagram is a single group. Pass `mermaidConfig` to change layout settings such as `flowchart.nodeSpacing` or `state.rankSpacing`, keyed by diagram type as in Mermaid's config. A diagram's own frontmatter config takes precedence.
+By default, tldraw centers the diagram in the viewport, or at the pointer if the user has enabled paste at cursor. If the diagram has more than one top-level shape, tldraw groups them.
+
+Pass `blueprintRender.position` to choose a page point. Set `blueprintRender.centerOnPosition` to `false` to place the top-left corner there. To adjust layout, pass settings such as `flowchart.nodeSpacing` or `state.rankSpacing` in `mermaidConfig`. Settings in the diagram's frontmatter take precedence.
 
 ## Supported diagram types
 
 | Diagram type     | Mermaid keyword                   | What you get                                                                   |
 | ---------------- | --------------------------------- | ------------------------------------------------------------------------------ |
 | Flowchart        | `flowchart`, `graph`              | Geo shapes, arrows, subgraph containers                                        |
-| Sequence diagram | `sequenceDiagram`                 | Actor shapes, lifelines, signal arrows, fragment containers, participant boxes |
+| Sequence diagram | `sequenceDiagram`                 | Actor shapes, lifelines, signal arrows, fragment rectangles, participant boxes |
 | State diagram    | `stateDiagram`, `stateDiagram-v2` | State shapes, transitions, compound state containers, fork/join, choice        |
+| Class diagram    | `classDiagram`                    | Classes, relationships, and labels                                             |
 | Mindmap          | `mindmap`                         | Colored geo shapes and text, parent-child edges, tree hierarchy                |
 
-Subgraphs, fragments, and compound states become geo rectangles with their child shapes parented to them.
+Flowchart subgraphs and compound states become geo rectangles. Move one and its child nodes move with it. In sequence diagrams, tldraw groups each actor with its lifeline and keeps fragment rectangles separate.
 
-For unsupported types such as pie, gantt, class, and ER, pass an `onUnsupportedDiagram` callback. It receives the diagram rendered as an SVG string, which you can import as an image:
+Class diagrams use rectangles by default and include multiplicities such as `1` and `*` in the arrow label. Register the optional utils from `@tldraw/mermaid` to draw UML class boxes and keep multiplicities beside the arrow ends.
+
+```tsx
+import { MermaidClassShapeUtil, MermaidEndLabelBindingUtil } from '@tldraw/mermaid'
+import { Tldraw } from 'tldraw'
+
+const shapeUtils = [MermaidClassShapeUtil]
+const bindingUtils = [MermaidEndLabelBindingUtil]
+
+function DiagramEditor() {
+	return <Tldraw shapeUtils={shapeUtils} bindingUtils={bindingUtils} />
+}
+```
+
+For diagrams that pele can render but tldraw can't convert to shapes, pass `onUnsupportedDiagram`. The callback receives an SVG string that you can insert as an image.
 
 ```tsx
 await createMermaidDiagram(editor, text, {
@@ -72,14 +89,16 @@ Without a callback, `createMermaidDiagram` throws a [MermaidDiagramError](?) for
 
 ## Handling pasted Mermaid text
 
-The most common integration is converting Mermaid text when users paste it onto the canvas. Register an external content handler that sniffs for a Mermaid keyword and dynamically imports the package:
+Want users to be able to paste Mermaid diagrams straight onto the canvas? Register an [external content handler](/sdk-features/external-content) for text.
+
+The handler below only loads `@tldraw/mermaid` if the text starts with a diagram keyword. Ordinary text and diagrams that fail to parse go through the default text handler.
 
 ```tsx
 import { useEffect } from 'react'
 import { defaultHandleExternalTextContent, useEditor } from 'tldraw'
 
 const MERMAID_KEYWORD =
-	/^\s*(flowchart|graph|sequenceDiagram|stateDiagram|classDiagram|erDiagram|gantt|pie|gitGraph|mindmap)/
+	/^\s*(flowchart|graph|sequenceDiagram|stateDiagram|classDiagram|erDiagram|gantt|pie|gitGraph|mindmap)\b/
 
 export function MermaidPasteHandler() {
 	const editor = useEditor()
@@ -94,8 +113,13 @@ export function MermaidPasteHandler() {
 			try {
 				const { createMermaidDiagram } = await import('@tldraw/mermaid')
 				await createMermaidDiagram(editor, content.text, {
+					blueprintRender: { position: content.point },
 					async onUnsupportedDiagram(svgString) {
-						await editor.putExternalContent({ type: 'svg-text', text: svgString })
+						await editor.putExternalContent({
+							type: 'svg-text',
+							text: svgString,
+							point: content.point,
+						})
 					},
 				})
 			} catch {
@@ -108,17 +132,11 @@ export function MermaidPasteHandler() {
 }
 ```
 
-Drop `<MermaidPasteHandler />` inside your [Tldraw](?) component and pasting Mermaid text will render it as shapes. The [Mermaid pasting example](/examples/use-cases/mermaid-pasting) extends this with markdown fence stripping and a toast for unsupported diagrams.
-
-<Callout type="info">
-	`createMermaidDiagram` loads its layout engine lazily on first call, and only the code for the
-	diagram type being converted. The regex above keeps it from being called for ordinary text, so
-	users who never paste Mermaid don't pay the cost.
-</Callout>
+Render `<MermaidPasteHandler />` inside [Tldraw](?) for the lifetime of the editor. The [Mermaid pasting example](/examples/use-cases/mermaid-pasting) also handles Markdown fences and clipboard HTML, and shows a toast when it falls back to SVG.
 
 ## Customizing node shapes
 
-By default, blueprint nodes are materialized as tldraw geo shapes. To render them as your own custom shape type instead, pass `mapNodeToRenderSpec` on `blueprintRender`:
+To render flowchart nodes with your own shape, register the shape with the editor and pass `mapNodeToRenderSpec` in `blueprintRender`.
 
 ```tsx
 await createMermaidDiagram(editor, text, {
@@ -138,7 +156,9 @@ await createMermaidDiagram(editor, text, {
 })
 ```
 
-The callback receives `diagramKind`, `nodeId`, `kind`, and the full [MermaidBlueprintNode](?), and returns a [MermaidBlueprintNodeRenderSpec](?): a `geo` variant, a `text` variant for a bare label (the default for mindmap nodes written without brackets), or a custom `shape` type that's registered on the editor. The package sets `w`, `h`, `fill`, `color`, `dash`, `size`, `richText`, `align`, and `verticalAlign` on every node it creates, so a custom shape's props must accept those keys or validation will fail. See [createMermaidDiagram](?) and [renderBlueprint](?) in the reference for the full API.
+The callback receives `diagramKind`, `nodeId`, `kind`, and the full [MermaidBlueprintNode](?) as `node`. Return a [MermaidBlueprintNodeRenderSpec](?) with variant `geo`, `text`, or `shape`. Return `undefined` to keep the default for that node.
+
+For a custom shape like `pipeline-step`, the renderer supplies `w`, `h`, `fill`, `color`, `dash`, and `size`. Depending on the node, it can also supply `richText`, `align`, and `verticalAlign`. Include these keys in your shape's validators along with any extra props you return, such as `mermaidNodeId`.
 
 ## Examples
 

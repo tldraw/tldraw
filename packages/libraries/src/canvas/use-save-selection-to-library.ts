@@ -7,12 +7,20 @@ import {
 	useTranslation,
 	type Editor,
 	type TLLibraryId,
+	type TLLibraryItemId,
 } from 'tldraw'
 import type { LibrarySource } from '../lib/LibrarySource'
 import { saveErrorMessages } from '../lib/saveErrorMessages'
 import { createNewLibrary } from './new-library'
+import { normalizeQuery } from './panel-search'
 import { saveShapesToLibrary, type PrepareItemContent } from './save-shapes'
-import { activeLibraryId, librariesPanelOpen, renamingLibraryId } from './state'
+import {
+	activeLibraryId,
+	activeLibraryItemId,
+	librariesPanelOpen,
+	librariesSearchQuery,
+	renamingLibraryId,
+} from './state'
 
 const messages = defineMessages({
 	savedTitle: { id: 'libraries.saved.title', defaultMessage: 'Added to library' },
@@ -25,16 +33,19 @@ const messages = defineMessages({
 	},
 })
 
-function showLibrary(editor: Editor, libraryId: TLLibraryId) {
+function showLibrary(editor: Editor, libraryId: TLLibraryId, itemId?: TLLibraryItemId) {
+	librariesSearchQuery.set(editor, '')
 	activeLibraryId.set(editor, libraryId)
+	if (itemId) activeLibraryItemId.set(editor, itemId)
 	librariesPanelOpen.set(editor, true)
 }
 
 /** @public */
 export interface SaveSelectionToLibrary {
 	/**
-	 * Saves the selected shapes to a library as one item. With the {@link LibrariesPanel} open, the
-	 * panel brings that library into view; otherwise a toast confirms the save and can open it.
+	 * Saves the selected shapes to a library as one item. With the {@link LibrariesPanel} open and
+	 * not searching, the panel brings that library into view; otherwise a toast confirms the save
+	 * and can open it.
 	 */
 	saveSelection(libraryId: TLLibraryId): void
 	/**
@@ -68,25 +79,33 @@ export function useSaveSelectionToLibrary(
 					title: msg(saveErrorMessages.saveErrorTitle),
 					severity: 'error',
 				})
-			saveShapesToLibrary(editor, source, libraryId, shapeIds, { prepareItemContent }).then(() => {
-				if (librariesPanelOpen.get(editor)) {
-					activeLibraryId.set(editor, libraryId)
-					return
-				}
-				const library = source.getLibraries().find(({ id }) => id === libraryId)
-				// "Added to …" says it all, so the title is only for when the library's name is missing.
-				addToast({
-					title: library ? undefined : msg(messages.savedTitle),
-					description: library ? msg(messages.savedDescription, { name: library.name }) : undefined,
-					actions: [
-						{
-							label: msg(messages.savedOpen),
-							type: 'primary',
-							onClick: () => showLibrary(editor, libraryId),
-						},
-					],
-				})
-			}, showSaveError)
+			saveShapesToLibrary(editor, source, libraryId, shapeIds, { prepareItemContent }).then(
+				(item) => {
+					// A search may not match the new item, so the panel can't be relied on to show it.
+					const searching = normalizeQuery(librariesSearchQuery.get(editor)) !== ''
+					if (librariesPanelOpen.get(editor) && !searching) {
+						activeLibraryId.set(editor, libraryId)
+						activeLibraryItemId.set(editor, item.id)
+						return
+					}
+					const library = source.getLibraries().find(({ id }) => id === libraryId)
+					// "Added to …" says it all, so the title is only for when the library's name is missing.
+					addToast({
+						title: library ? undefined : msg(messages.savedTitle),
+						description: library
+							? msg(messages.savedDescription, { name: library.name })
+							: undefined,
+						actions: [
+							{
+								label: msg(messages.savedOpen),
+								type: 'primary',
+								onClick: () => showLibrary(editor, libraryId, item.id),
+							},
+						],
+					})
+				},
+				showSaveError
+			)
 		},
 		[editor, source, prepareItemContent, msg, addToast]
 	)

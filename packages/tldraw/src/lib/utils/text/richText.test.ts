@@ -12,6 +12,7 @@ import {
 	TaskItemToggleExtension,
 	tipTapDefaultExtensions,
 	toggleTaskItemInRichText,
+	trimRichText,
 } from './richText'
 
 const render = (content: TLRichText['content']) =>
@@ -98,6 +99,22 @@ describe('renderHtmlFromRichTextWithExtensions', () => {
 		expect(
 			render([{ type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'hi' }] }])
 		).toBe('<h1 dir="auto">hi</h1>')
+	})
+})
+
+describe('trimRichText', () => {
+	it('returns the original document when the edges are already trimmed', () => {
+		const doc = toRichText('Next  step')
+		expect(trimRichText(doc)).toBe(doc)
+	})
+
+	it('keeps the required paragraph when a list item contains only spaces', () => {
+		const list = (paragraph: JSONContent) => ({
+			type: 'doc',
+			content: [{ type: 'bulletList', content: [{ type: 'listItem', content: [paragraph] }] }],
+		})
+		const paragraph = { type: 'paragraph', content: [{ type: 'text', text: '  ' }] }
+		expect(trimRichText(list(paragraph))).toEqual(list({ type: 'paragraph', content: [] }))
 	})
 })
 

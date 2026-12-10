@@ -192,6 +192,7 @@ describe('transactions (T)', () => {
 	it('[T7] an outer rollback undoes an inner transaction committed during the reaction phase', () => {
 		// Regression: committing a nested transaction inside an effect used to skip folding its
 		// initial values into the parent, so the outer rollback could not restore them.
+		const intermediate: string[][] = []
 		const trigger = atom('', 0)
 		const a = atom('', 'a')
 		const b = atom('', 'b')
@@ -203,10 +204,12 @@ describe('transactions (T)', () => {
 				transaction(() => {
 					a.set('A')
 				})
+				intermediate.push([a.__unsafe__getWithoutCapture(), b.__unsafe__getWithoutCapture()])
 				rollback()
 			})
 		})
 		trigger.set(1)
+		expect(intermediate).toEqual([['A', 'B']])
 
 		expect(a.get()).toBe('a')
 		expect(b.get()).toBe('b')
@@ -362,22 +365,26 @@ describe('beforeTransactionCommit (T12)', () => {
 
 	it('runs every abort callback when one throws, then rethrows the first error', () => {
 		const a = atom('', 0)
-		const older = vi.fn()
+		const calls: string[] = []
 		expect(() =>
 			transaction((rollback) => {
 				a.set(1)
-				onTransactionAbort(older)
 				onTransactionAbort(() => {
+					calls.push('older')
+				})
+				onTransactionAbort(() => {
+					calls.push('second')
 					throw new Error('second')
 				})
 				onTransactionAbort(() => {
+					calls.push('first')
 					throw new Error('first')
 				})
 				rollback()
 			})
 		).toThrow('first')
 		expect(a.get()).toBe(0)
-		expect(older).toHaveBeenCalledTimes(1)
+		expect(calls).toEqual(['first', 'second', 'older'])
 	})
 
 	it('keeps the original error when an abort callback also throws', () => {
