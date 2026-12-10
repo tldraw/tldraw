@@ -77,6 +77,8 @@ export function useKeyboardShortcuts() {
 					}
 				}
 				preventDefault(event)
+				// G is registered as an action, but reselecting the geo tool cancels a drag in progress.
+				if (event.repeat && action.id === 'select-geo-tool') return
 				action.onSelect('kbd')
 			})
 		}
@@ -97,7 +99,7 @@ export function useKeyboardShortcuts() {
 				const { available, enabled } = getToolState(editor, tool)
 				if (!available) return
 				preventDefault(event)
-				if (enabled) tool.onSelect('kbd')
+				if (enabled && !event.repeat) tool.onSelect('kbd')
 			})
 		}
 

@@ -10,7 +10,12 @@ import {
 import { RoomSnapshot } from '@tldraw/sync-core'
 import { isPage } from '@tldraw/tlschema'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { MCP_SEARCH_PER_USER_RATE_LIMIT } from '../../config'
+import {
+	MCP_BOARD_INFO_PER_USER_RATE_LIMIT,
+	MCP_COMMENTS_PER_USER_RATE_LIMIT,
+	MCP_RATE_LIMIT_WINDOW_MS,
+	MCP_SEARCH_PER_USER_RATE_LIMIT,
+} from '../../config'
 import { TabRenderOutcome } from '../../tabRenderBroker'
 import { Environment } from '../../types'
 import { getAdminEmail, hasReadAccessToFile } from '../../utils/tla/getAuth'
@@ -1159,6 +1164,36 @@ describe('read_page_comments', () => {
 			'Could not read comments: the board database could not be reached.'
 		)
 	})
+
+	// The binding counts each Cloudflare location on its own, so the board's count is the only one
+	// that sees an account spread across them.
+	it('has the board count the call, and refuses a caller the board says is over the limit', async () => {
+		grantSharedFile()
+		const readMcpBoardOutline = vi.fn(async () => ({ ok: false, reason: 'rate_limited' }))
+		const env = makeEnv({
+			TLDR_DOC: makeFakeFileDurableObjectNamespace(openTab(), { readMcpBoardOutline }),
+		})
+
+		const result = await callTool('read_page_comments', { boardId: 'f1' }, env, 'user_spread')
+
+		expect(result.isError).toBe(true)
+		expect(result.content[0].text).toContain('Reading board comments rate limited.')
+		expect(readMcpBoardOutline).toHaveBeenCalledWith({
+			fileId: 'f1',
+			userId: 'user_spread',
+			page: { kind: 'ordinal', ordinal: 0 },
+			budget: {
+				name: 'comments',
+				limit: MCP_COMMENTS_PER_USER_RATE_LIMIT,
+				windowMs: MCP_RATE_LIMIT_WINDOW_MS,
+			},
+		})
+		expect(readPageCommentRows).not.toHaveBeenCalled()
+		expect(blobValuesOf(env, 'mcp_server_tool_call', 'reason')).toEqual(['rate_limited_comments'])
+		expect(blobValuesOf(env, 'mcp_shared_board_screenshot', 'failure')).toEqual([
+			'rate_limited_comments',
+		])
+	})
 })
 
 describe('write_comment', () => {
@@ -1758,6 +1793,28 @@ describe('send_feedback', () => {
 })
 
 describe('get_board_info', () => {
+	it('gives each account its own budget, and reads nothing for a refused call', async () => {
+		mockPublishedBoard()
+		const env = makeEnv()
+		for (let i = 0; i < MCP_BOARD_INFO_PER_USER_RATE_LIMIT; i++) {
+			expect(
+				(await callTool('get_board_info', { boardId: 'abc' }, env, 'user_info_noisy')).isError
+			).toBeUndefined()
+		}
+		vi.mocked(readMentionableUsers).mockClear()
+		vi.mocked(getPublishedFileInfo).mockClear()
+
+		const noisy = await callTool('get_board_info', { boardId: 'abc' }, env, 'user_info_noisy')
+
+		expect(noisy.isError).toBe(true)
+		expect(noisy.content[0].text).toContain('Rate limited. Reading board info is limited')
+		expect(readMentionableUsers).not.toHaveBeenCalled()
+		expect(getPublishedFileInfo).not.toHaveBeenCalled()
+		expect(
+			(await callTool('get_board_info', { boardId: 'abc' }, env, 'user_info_quiet')).isError
+		).toBeUndefined()
+	})
+
 	it('returns the board name, page count, and stable page ids as well as indexes', async () => {
 		mockPublishedBoard()
 		const result = await callTool('get_board_info', { boardId: 'abc' }, undefined, 'user_1')

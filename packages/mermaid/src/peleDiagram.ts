@@ -219,45 +219,54 @@ function parseNumberPairs(text: string): Vec2[] {
 	return out
 }
 
+const PATH_COMMAND_SIZE: Record<string, number> = {
+	M: 2,
+	L: 2,
+	H: 1,
+	V: 1,
+	C: 6,
+	S: 4,
+	Q: 4,
+	T: 2,
+	A: 7,
+}
+
 /**
- * The points an absolute SVG path passes through, control points included. Pele draws edges as
- * straight runs joined by small rounded corners (`M…L…C…L`), so the control points sit on the
- * corners the route turns at, which is what the bend estimate needs. Relative commands only
- * appear in node outlines, where an approximate extent is enough.
+ * Pele draws edges as straight runs joined by rounded corners. Include the explicit control
+ * points in the route so the bend estimate sees where those corners turn.
  */
 export function parsePathPoints(d: string): Vec2[] {
 	const out: Vec2[] = []
 	let current: Vec2 = { x: 0, y: 0 }
+	let subpathStart = current
 	for (const [, command, args] of d.matchAll(
 		/([MLCQSTHVAZmlcqsthvaz])([^MLCQSTHVAZmlcqsthvaz]*)/g
 	)) {
+		const kind = command.toUpperCase()
+		if (kind === 'Z') {
+			current = subpathStart
+			continue
+		}
+
+		const relative = command !== kind
+		const size = PATH_COMMAND_SIZE[kind]
 		const values = args.match(/-?[\d.]+(?:e[+-]?\d+)?/gi)?.map(Number) ?? []
-		switch (command) {
-			case 'H':
-				for (const x of values) out.push((current = { x, y: current.y }))
-				break
-			case 'V':
-				for (const y of values) out.push((current = { x: current.x, y }))
-				break
-			case 'A':
-				for (let i = 0; i + 6 < values.length; i += 7) {
-					out.push((current = { x: values[i + 5], y: values[i + 6] }))
+		for (let i = 0; i + size <= values.length; i += size) {
+			// All relative controls share the segment's origin, even when the command repeats.
+			const x = relative ? current.x : 0
+			const y = relative ? current.y : 0
+			if (kind === 'H') {
+				out.push({ x: x + values[i], y: current.y })
+			} else if (kind === 'V') {
+				out.push({ x: current.x, y: y + values[i] })
+			} else {
+				// An arc's first five arguments are radii, rotation and flags.
+				for (let j = kind === 'A' ? i + 5 : i; j < i + size; j += 2) {
+					out.push({ x: x + values[j], y: y + values[j + 1] })
 				}
-				break
-			case 'M':
-			case 'L':
-			case 'C':
-			case 'Q':
-			case 'S':
-			case 'T':
-				for (let i = 0; i + 1 < values.length; i += 2) {
-					out.push((current = { x: values[i], y: values[i + 1] }))
-				}
-				break
-			default:
-				for (let i = 0; i + 1 < values.length; i += 2) {
-					out.push((current = { x: current.x + values[i], y: current.y + values[i + 1] }))
-				}
+			}
+			current = out[out.length - 1]
+			if (kind === 'M' && i === 0) subpathStart = current
 		}
 	}
 	return out
