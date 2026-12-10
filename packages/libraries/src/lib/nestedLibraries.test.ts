@@ -3,14 +3,23 @@ import { describe, expect, it } from 'vitest'
 import { CompositeLibrarySource } from './CompositeLibrarySource'
 import { copyLibrary } from './copyLibrary'
 import { InMemoryLibrarySource } from './InMemoryLibrarySource'
+import { LibraryNestingError, LibraryNotFoundError, LibraryPermissionError } from './LibrarySource'
 import {
-	LibraryNestingError,
-	LibraryNotFoundError,
-	LibraryPermissionError,
+	sourceAllows,
 	type LibrarySource,
+	type TLLibraryCheck,
+	type TLLibraryPermission,
+	type TLLibraryPermissions,
 } from './LibrarySource'
 import { flattenLibraryTree, getLibraryTree } from './libraryTree'
 import type { TLLibraryItemContent } from './schema'
+
+// Whether the source's state leaves room for a change, as it checks before each write.
+const allows = <P extends TLLibraryPermission>(
+	source: LibrarySource,
+	permission: P,
+	data?: TLLibraryPermissions[P]
+) => sourceAllows(source, { permission, data } as TLLibraryCheck)
 
 const shapeId = createShapeId('box')
 const owners = [
@@ -100,12 +109,14 @@ describe('InMemoryLibrarySource nesting', () => {
 		const pack = LibraryRecordType.create({ name: 'pack' })
 		const inside = LibraryRecordType.create({ name: 'inside', parentId: pack.id })
 		const source = new InMemoryLibrarySource({
-			can: (_, target) => target !== pack.id,
+			readOnly: (libraryId) => libraryId === pack.id,
 			initial: { libraries: [pack, inside], items: [], contents: {} },
 		})
-		expect(source.can('create-library-items', { items: [{ libraryId: inside.id }] })).toBe(false)
-		expect(source.can('create-libraries', { libraries: [{ parentId: inside.id }] })).toBe(false)
-		expect(source.can('update-libraries', { libraries: [inside] })).toBe(false)
+		expect(allows(source, 'create-library-items', { items: [{ libraryId: inside.id }] })).toBe(
+			false
+		)
+		expect(allows(source, 'create-libraries', { libraries: [{ parentId: inside.id }] })).toBe(false)
+		expect(allows(source, 'update-libraries', { libraries: [inside] })).toBe(false)
 		await expect(source.createLibrary('deeper', { parentId: inside.id })).rejects.toThrow(
 			LibraryPermissionError
 		)
@@ -159,9 +170,9 @@ describe('InMemoryLibrarySource nesting in a document', () => {
 
 	it('adds and removes only top-level libraries, the rest coming with them', async () => {
 		const source = setUp()
-		expect(source.can('update-document-libraries', { libraries: [inOther] })).toBe(false)
-		expect(source.can('update-document-libraries', { libraries: [icons] })).toBe(false)
-		expect(source.can('update-document-libraries', { libraries: [kit, other] })).toBe(true)
+		expect(allows(source, 'update-document-libraries', { libraries: [inOther] })).toBe(false)
+		expect(allows(source, 'update-document-libraries', { libraries: [icons] })).toBe(false)
+		expect(allows(source, 'update-document-libraries', { libraries: [kit, other] })).toBe(true)
 		await expect(source.addLibraryToDocument!(inOther.id)).rejects.toThrow(LibraryPermissionError)
 		await source.addLibraryToDocument!(other.id)
 		expect(source.getLibraries().map((c) => c.name)).toEqual(['kit', 'icons', 'other', 'in other'])

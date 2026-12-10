@@ -36,7 +36,7 @@ function makeReadOnlySource() {
 	})
 	return new InMemoryLibrarySource({
 		id: 'read-only',
-		can: () => false,
+		readOnly: true,
 		initial: {
 			libraries: [library],
 			items: [item],

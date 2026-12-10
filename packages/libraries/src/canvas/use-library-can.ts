@@ -1,9 +1,16 @@
 import { type Editor, type TLPermissions, useEditor, useValue } from 'tldraw'
-import type { LibrarySource, TLLibraryPermission, TLLibraryPermissions } from '../lib/LibrarySource'
+import {
+	sourceAllows,
+	type LibrarySource,
+	type TLLibraryCheck,
+	type TLLibraryPermission,
+	type TLLibraryPermissions,
+} from '../lib/LibrarySource'
 
 /**
- * Whether the current user may make a change: the editor's permission handlers and the source
- * must both allow it. Reactive.
+ * Whether to offer the current user a change: they may make it, as `editor.can` answers from the
+ * host's permission handlers, and the source's state leaves room for it (see
+ * {@link sourceAllows}). Reactive.
  * @public
  */
 export function libraryCan<P extends TLLibraryPermission>(
@@ -13,7 +20,10 @@ export function libraryCan<P extends TLLibraryPermission>(
 	data?: TLLibraryPermissions[P]
 ): boolean {
 	// The same type: `TLPermissions` extends `TLLibraryPermissions`, which a generic key hides.
-	return editor.can(permission, data as TLPermissions[P]) && source.can(permission, data)
+	return (
+		editor.can(permission, data as TLPermissions[P]) &&
+		sourceAllows(source, { permission, data } as TLLibraryCheck)
+	)
 }
 
 /**

@@ -21,6 +21,7 @@ import { getAssetInfo, type TLI18nMessage, type TLUiToastsContextType } from 'tl
 import {
 	LibraryNotFoundError,
 	LibraryPermissionError,
+	sourceAllows,
 	type LibrarySource,
 	type TLLibraryCheck,
 	type TLLibraryPermission,
@@ -229,35 +230,17 @@ export class BoardLibrarySource implements LibrarySource {
 		})
 	}
 
-	can<P extends TLLibraryPermission>(permission: P, data?: TLLibraryPermissions[P]) {
-		if (this.editor.getIsReadonly()) return false
-		const check = { permission, data } as TLLibraryCheck
-		switch (check.permission) {
-			// Its libraries are housed in the document, so they are never added to it, removed from
-			// it or moved in it.
-			case 'update-document-libraries':
-				return false
-			case 'create-libraries':
-				if (this.documentLibraryName !== undefined) return false
-				// The board doesn't track owners, so a library can't be given one.
-				return (
-					!check.data ||
-					check.data.libraries.every(
-						({ ownerId, parentId }) =>
-							ownerId === undefined && (parentId === undefined || this.hasLibrary(parentId))
-					)
-				)
-			case 'update-libraries':
-			case 'delete-libraries':
-				return (
-					!check.data ||
-					check.data.libraries.every(({ id }) => !this.isDocumentLibrary(id) && this.hasLibrary(id))
-				)
-			case 'create-library-items':
-			case 'update-library-items':
-			case 'delete-library-items':
-				return !check.data || check.data.items.every(({ libraryId }) => this.hasLibrary(libraryId))
-		}
+	// A read-only document's records can't change, and its libraries are among them.
+	isReadOnly(libraryId?: TLLibraryId) {
+		if (this.editor.getIsReadonly()) return true
+		return libraryId !== undefined && !this.hasLibrary(libraryId)
+	}
+
+	// The board doesn't track owners, so a library can't be given one. With a document library, it
+	// is the only one.
+	acceptsNewLibraries(target: { ownerId?: string; parentId?: TLLibraryId } = {}) {
+		if (this.documentLibraryName !== undefined || target.ownerId !== undefined) return false
+		return !this.isReadOnly(target.parentId)
 	}
 
 	// The board doesn't track owners, so a library can't be given one.
@@ -600,7 +583,14 @@ export class BoardLibrarySource implements LibrarySource {
 		data: TLLibraryPermissions[P],
 		libraryId?: TLLibraryId
 	) {
-		if (!this.can(permission, data)) throw new LibraryPermissionError(permission, libraryId)
+		// The document's library isn't listed, so has no placement, until something is saved to it.
+		const fixed =
+			(permission === 'update-libraries' || permission === 'delete-libraries') &&
+			libraryId !== undefined &&
+			this.isDocumentLibrary(libraryId)
+		if (fixed || !sourceAllows(this, { permission, data } as TLLibraryCheck)) {
+			throw new LibraryPermissionError(permission, libraryId)
+		}
 	}
 
 	// The document's own library is there before anything is saved to it.

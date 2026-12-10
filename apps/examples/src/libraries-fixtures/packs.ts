@@ -9,6 +9,7 @@ import {
 	type LibraryPackItem,
 	type LibrarySource,
 	LibraryRecordType,
+	sourceAllows,
 	type TLLibraryItem,
 	type TLLibraryItemContent,
 	type TLLibraryItemId,
@@ -27,7 +28,7 @@ export const PACKS = {
 }
 
 export interface PackSourceOptions {
-	can?: InMemoryLibrarySourceOptions['can']
+	readOnly?: InMemoryLibrarySourceOptions['readOnly']
 	/** Extra fields for each item's record, e.g. its `meta`. */
 	itemFields?(
 		item: LibraryPackItem,
@@ -56,7 +57,7 @@ export function packSource(id: string, packs: LibraryPack[], options: PackSource
 	)
 	return new InMemoryLibrarySource({
 		id,
-		can: options.can,
+		readOnly: options.readOnly,
 		initial: { libraries, items: entries.map(({ record }) => record), contents },
 	})
 }
@@ -66,7 +67,10 @@ export function packSource(id: string, packs: LibraryPack[], options: PackSource
 // that copy from the document, and keeps it.
 export function getPackBrowseGroups(source: LibrarySource, ownerId: string): LibraryBrowseGroup[] {
 	const libraries = source.getLibraries()
-	const canAdd = source.can('create-libraries', { libraries: [{ ownerId }] })
+	const canAdd = sourceAllows(source, {
+		permission: 'create-libraries',
+		data: { libraries: [{ ownerId }] },
+	})
 	return [
 		{
 			id: 'public',
@@ -84,10 +88,7 @@ export function getPackBrowseGroups(source: LibrarySource, ownerId: string): Lib
 					canAdd,
 					add: () => addPackToDocument(source, pack.id, async () => pack, { ownerId }),
 					remove:
-						shown &&
-						remove &&
-						source.getLibraryPlacement?.(shown.id) === 'added' &&
-						source.can('update-document-libraries', { libraries: [shown] })
+						shown && remove && source.getLibraryPlacement?.(shown.id) === 'added'
 							? () => remove.call(source, shown.id)
 							: undefined,
 					getItems: async () => pack.items,

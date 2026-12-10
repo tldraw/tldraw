@@ -224,7 +224,7 @@ it('pins Browse libraries below the list, which opens Browse', async () => {
 })
 
 it("leaves only Close in the header's menu, and no Browse libraries, for a source that allows neither", async () => {
-	const container = await renderPanel(new InMemoryLibrarySource({ can: () => false }))
+	const container = await renderPanel(new InMemoryLibrarySource({ readOnly: true }))
 	const items = await headerMenuItems(container)
 	expect(items!.map((item) => item.textContent)).toEqual(['Close'])
 	expect(container.querySelector('.tlui-libraries-panel__browse-more')).toBeNull()
@@ -255,10 +255,14 @@ it('removes an added library from the file in Browse, where the user may, so it 
 		defaultOwnerId: 'home',
 		initial: { libraries: [icons, pinned], items: [], contents: {} },
 		shownInDocument: [{ libraryId: pinned.id, placement: 'added' }],
-		can: (permission, target) =>
-			!(permission === 'update-document-libraries' && target === pinned.id),
 	})
-	const container = await renderPanel(source)
+	const container = await renderPanel((editor) => {
+		editor.registerPermissionHandler(
+			'update-document-libraries',
+			(data) => !data || data.libraries.every((library) => library.id !== pinned.id)
+		)
+		return source
+	})
 	await openBrowseFromMenu(container)
 	expect(actionOf(browseRow('Pinned'))).toBe('Added to file')
 	expect(actionOf(browseRow('Icons'))).toBe('Add to file')
@@ -409,11 +413,11 @@ class LazySource extends InMemoryLibrarySource {
 function makeSource<S extends InMemoryLibrarySource>(
 	Source: new (options: ConstructorParameters<typeof InMemoryLibrarySource>[0]) => S,
 	libraries: ReturnType<typeof makeLibrary>[],
-	can?: () => boolean
+	readOnly = false
 ) {
 	const items = libraries.flatMap((l) => l.items)
 	return new Source({
-		can,
+		readOnly,
 		initial: {
 			libraries: libraries.map((l) => l.library),
 			items,
@@ -562,7 +566,7 @@ it('searches a folded library, and leaves it folded once the search is cleared',
 it('asks a source to load the items of unfolded libraries only, and shows none while they load', async () => {
 	const open = makeLibrary('Open', ['Box'])
 	const folded = makeLibrary('Folded', ['Star'])
-	const source = makeSource(LazySource, [open, folded], () => false)
+	const source = makeSource(LazySource, [open, folded], true)
 	const container = await renderPanel(source, undefined, [folded.library.id])
 
 	await vi.waitFor(() => expect(source.requested).toEqual([open.library.id]))
@@ -601,7 +605,7 @@ it("loads an unfolded library once it scrolls near the panel's view, with one ob
 	try {
 		const near = makeLibrary('Near', ['Box'])
 		const far = makeLibrary('Far', ['Star'])
-		const source = makeSource(LazySource, [near, far], () => false)
+		const source = makeSource(LazySource, [near, far], true)
 		const container = await renderPanel(source)
 		await vi.waitFor(() => expect(observed.size).toBe(2))
 		expect(roots).toEqual([container.querySelector('.tlui-libraries-sections')])
@@ -668,7 +672,7 @@ it("requests preview content only when a tile comes near the panel's view", asyn
 it('loads every library for a search, and says it is still searching until a match arrives', async () => {
 	const open = makeLibrary('Open', ['Box'])
 	const folded = makeLibrary('Folded', ['Star'])
-	const source = makeSource(LazySource, [open, folded], () => false)
+	const source = makeSource(LazySource, [open, folded], true)
 	const container = await renderPanel(source, undefined, [folded.library.id])
 	act(() => source.finish(open.library.id))
 
@@ -698,7 +702,7 @@ class IndexedLazySource extends LazySource {
 it('searches only the libraries the source says may match, and says at once when none do', async () => {
 	const shapes = makeLibrary('Shapes', ['Box'])
 	const stars = makeLibrary('Stars', ['Star'])
-	const source = makeSource(IndexedLazySource, [shapes, stars], () => false)
+	const source = makeSource(IndexedLazySource, [shapes, stars], true)
 	source.names.set(shapes.library.id, ['Box'])
 	source.names.set(stars.library.id, ['Star'])
 	const container = await renderPanel(source, undefined, [shapes.library.id, stars.library.id])

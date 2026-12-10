@@ -61,10 +61,16 @@ function makeContent(): TLLibraryItemContent {
 async function makeSource() {
 	const source = new InMemoryLibrarySource({
 		id: 'test',
-		can: (permission, target) => !(target === pack.id && permission !== 'delete-library-items'),
 		initial: { libraries: [shapes, icons, pack], items: [], contents: {} },
 	})
 	const box = await source.addItem(shapes.id, { name: 'Box', content: makeContent() })
+	// The host's rule: the pack takes no items, and its own can't be renamed.
+	for (const permission of ['create-library-items', 'update-library-items'] as const) {
+		editor.registerPermissionHandler(
+			permission,
+			(data) => !data || data.items.every((item) => item.libraryId !== pack.id)
+		)
+	}
 	return { source, box }
 }
 
@@ -935,10 +941,13 @@ describe('useItemMoveDrop', () => {
 	it("copies it from a library it can't leave", async () => {
 		const source = new InMemoryLibrarySource({
 			id: 'test',
-			can: (permission, target) => !(target === shapes.id && permission === 'delete-library-items'),
 			initial: { libraries: [shapes, icons, pack], items: [], contents: {} },
 		})
 		const box = await source.addItem(shapes.id, { name: 'Box', content: makeContent() })
+		editor.registerPermissionHandler(
+			'delete-library-items',
+			(data) => !data || data.items.every((item) => item.libraryId !== shapes.id)
+		)
 		const { tile } = renderPanel(source, box.id)
 		await dragTile(tile, { x: 50, y: 150 })
 		await release(tile, { x: 50, y: 150 })

@@ -3,7 +3,21 @@ import { describe, expect, it, vi } from 'vitest'
 import { copyPack } from './copyPack'
 import { InMemoryLibrarySource } from './InMemoryLibrarySource'
 import type { LibraryPack } from './LibraryPack'
+import {
+	sourceAllows,
+	type LibrarySource,
+	type TLLibraryCheck,
+	type TLLibraryPermission,
+	type TLLibraryPermissions,
+} from './LibrarySource'
 import type { TLLibraryItemContent } from './schema'
+
+// Whether the source's state leaves room for a change, as it checks before each write.
+const allows = <P extends TLLibraryPermission>(
+	source: LibrarySource,
+	permission: P,
+	data?: TLLibraryPermissions[P]
+) => sourceAllows(source, { permission, data } as TLLibraryCheck)
 
 function content(name: string): TLLibraryItemContent {
 	const id = createShapeId(name)
@@ -43,8 +57,8 @@ describe('copyPack', () => {
 		const items = source.getItems(copy.id)
 		expect(items.map((item) => item.name)).toEqual(['Button', undefined])
 		expect(await source.getItemContent(items[0].id)).toEqual(content('button'))
-		expect(source.can('update-libraries', { libraries: [copy] })).toBe(true)
-		expect(source.can('create-library-items', { items: [{ libraryId: copy.id }] })).toBe(true)
+		expect(allows(source, 'update-libraries', { libraries: [copy] })).toBe(true)
+		expect(allows(source, 'create-library-items', { items: [{ libraryId: copy.id }] })).toBe(true)
 	})
 
 	it("adds the pack's items together, in the pack's order", async () => {

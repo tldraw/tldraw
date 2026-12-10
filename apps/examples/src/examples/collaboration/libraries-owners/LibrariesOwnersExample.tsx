@@ -35,7 +35,7 @@ const source = new CompositeLibrarySource({
 		{
 			owner: { id: 'packs', name: 'Packs' },
 			// [2]
-			source: packSource('libraries-owners-packs', [PACKS.tldrawCharacters], { can: () => false }),
+			source: packSource('libraries-owners-packs', [PACKS.tldrawCharacters], { readOnly: true }),
 		},
 	],
 })

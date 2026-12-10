@@ -9,7 +9,14 @@ import { promiseWithResolve, type IndexKey } from '@tldraw/utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { copyItem, copyLibrary } from './copyLibrary'
 import { InMemoryLibrarySource } from './InMemoryLibrarySource'
-import { LibraryNotFoundError, type LibrarySource } from './LibrarySource'
+import { LibraryNotFoundError } from './LibrarySource'
+import {
+	sourceAllows,
+	type LibrarySource,
+	type TLLibraryCheck,
+	type TLLibraryPermission,
+	type TLLibraryPermissions,
+} from './LibrarySource'
 import {
 	LibraryItemContentTooNewError,
 	LibraryItemRecordType,
@@ -17,6 +24,13 @@ import {
 	type TLLibraryItemContent,
 } from './schema'
 import { whenItemsStored } from './whenItemsStored'
+
+// Whether the source's state leaves room for a change, as it checks before each write.
+const allows = <P extends TLLibraryPermission>(
+	source: LibrarySource,
+	permission: P,
+	data?: TLLibraryPermissions[P]
+) => sourceAllows(source, { permission, data } as TLLibraryCheck)
 
 // An add, once its items are stored as well as listed.
 async function added<T extends TLLibraryItem | TLLibraryItem[]>(adding: Promise<T>) {
@@ -197,11 +211,11 @@ describe('copyLibrary', () => {
 		})
 		const source = new InMemoryLibrarySource({
 			owners,
-			can: (_, libraryId) => libraryId !== pack.id,
+			readOnly: (libraryId) => libraryId === pack.id,
 			initial: { libraries: [pack], items: [item], contents: { [item.id]: content() } },
 		})
 		const copy = await copyLibrary(source, pack.id, 'acme')
-		expect(source.can('create-library-items', { items: [{ libraryId: copy.id }] })).toBe(true)
+		expect(allows(source, 'create-library-items', { items: [{ libraryId: copy.id }] })).toBe(true)
 		expect(source.getItems(copy.id).map((i) => i.name)).toEqual(['Card'])
 	})
 

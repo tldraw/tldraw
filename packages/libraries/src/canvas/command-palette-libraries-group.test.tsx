@@ -37,7 +37,7 @@ async function makeSource({ readOnly = false } = {}) {
 	let seeding = true
 	const source = new InMemoryLibrarySource({
 		id: 'test',
-		can: () => seeding || !readOnly,
+		readOnly: () => !seeding && readOnly,
 		initial: { libraries: [shapes, icons], items: [], contents: {} },
 	})
 	const add = (libraryId: typeof shapes.id, name: string) =>

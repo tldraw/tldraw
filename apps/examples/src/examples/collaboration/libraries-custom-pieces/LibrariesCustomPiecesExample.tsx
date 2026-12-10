@@ -18,11 +18,10 @@ import 'tldraw/tldraw.css'
 import { PACKS, packSource } from '../../../libraries-fixtures/packs'
 import './libraries-custom-pieces.css'
 
-const source = packSource(
-	'libraries-custom-pieces',
-	[PACKS.wireframing, { id: 'team-picks', name: 'Team picks', version: 1, items: [] }],
-	{ can: (permission) => permission !== 'create-library-items' }
-)
+const source = packSource('libraries-custom-pieces', [
+	PACKS.wireframing,
+	{ id: 'team-picks', name: 'Team picks', version: 1, items: [] },
+])
 
 // [1]
 function HeaderWithFoldAll(props: LibrariesPanelHeaderProps) {
@@ -101,6 +100,8 @@ export default function LibrariesCustomPiecesExample() {
 				components={components}
 				onMount={(editor) => {
 					librariesPanelOpen.set(editor, true)
+					// Nobody adds items here, so the empty library shows its empty state.
+					editor.registerPermissionHandler('create-library-items', () => false)
 				}}
 			/>
 		</div>

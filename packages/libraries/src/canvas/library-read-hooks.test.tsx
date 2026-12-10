@@ -50,10 +50,13 @@ function makeItem(name: string, createdAt: number, partial: Partial<TLLibraryIte
 	return LibraryItemRecordType.create({ libraryId: library.id, index, name, createdAt, ...partial })
 }
 
-function makeSource(items: TLLibraryItem[], options: { can?(): boolean; id?: string } = {}) {
+function makeSource(
+	items: TLLibraryItem[],
+	options: { readOnly?: boolean | (() => boolean); id?: string } = {}
+) {
 	return new InMemoryLibrarySource({
 		id: options.id ?? 'test',
-		can: options.can,
+		readOnly: options.readOnly,
 		initial: {
 			libraries: [library],
 			items,
@@ -359,9 +362,9 @@ describe('useLibraryThumbnailUrls', () => {
 })
 
 describe('useLibraryCan', () => {
-	it('answers as the source does and follows its answer', () => {
+	it("follows the source's state", () => {
 		const allowed = atom('allowed', false)
-		const source = makeSource([], { can: () => allowed.get() })
+		const source = makeSource([], { readOnly: () => !allowed.get() })
 		const can = renderHook(() =>
 			useLibraryCan(source, 'create-library-items', { items: [{ libraryId: library.id }] })
 		)
@@ -398,8 +401,8 @@ describe('useLibraryCan', () => {
 		expect(canDelete()).toEqual({ mine: true, theirs: true, rename: true })
 	})
 
-	it('still refuses what the source refuses when a handler allows it', () => {
-		const source = makeSource([], { can: () => false })
+	it('still refuses what a read-only source has no room for when a handler allows it', () => {
+		const source = makeSource([], { readOnly: true })
 		act(() => void editor.registerPermissionHandler('create-library-items', () => true))
 		const can = renderHook(() =>
 			useLibraryCan(source, 'create-library-items', { items: [{ libraryId: library.id }] })

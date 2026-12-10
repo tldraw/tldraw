@@ -3,9 +3,10 @@ import type { IndexKey, JsonObject } from '@tldraw/utils'
 import type { TLLibraryItem, TLLibraryItemContent } from './schema'
 
 /**
- * The changes a user can try to make, each with the records it would make or change. Sources
- * answer {@link LibrarySource.can}. These are also keys of the SDK's `TLPermissions`, so a host
- * can refuse them with `editor.registerPermissionHandler`: the libraries UI asks both.
+ * The changes a user can try to make, each with the records it would make or change. These are
+ * keys of the SDK's `TLPermissions`: the libraries UI asks `editor.can` before it offers one, and
+ * a host decides what its users may do with `editor.registerPermissionHandler`. A source doesn't
+ * answer for permissions, only for its own state (see {@link sourceAllows}).
  *
  * Using items has no permission: anything a source lists can be used. A library someone may not
  * use is simply not listed to them.
@@ -47,18 +48,7 @@ declare module '@tldraw/tlschema' {
 export type TLLibraryPermission = keyof TLLibraryPermissions
 
 /**
- * A permission with its data, as one union, so that a `switch` on `permission` narrows `data`:
- *
- * ```ts
- * can<P extends TLLibraryPermission>(permission: P, data?: TLLibraryPermissions[P]) {
- * 	const check = { permission, data } as TLLibraryCheck
- * 	switch (check.permission) {
- * 		case 'create-library-items':
- * 			return !check.data || check.data.items.every(({ libraryId }) => this.owns(libraryId))
- * 		// ...
- * 	}
- * }
- * ```
+ * A permission with its data, as one union, so that a `switch` on `permission` narrows `data`.
  */
 export type TLLibraryCheck = {
 	[P in TLLibraryPermission]: { permission: P; data?: TLLibraryPermissions[P] }
@@ -242,11 +232,18 @@ export interface LibrarySource {
 	getItemDetails?(item: TLLibraryItem): TLLibraryItemDetails
 
 	/**
-	 * Whether the current user may make a change. With `data`, answers for every record in it:
-	 * false if any of them is refused. Without it, answers whether they may make the change at
-	 * all, e.g. create libraries for the source's default owner.
+	 * Whether a library, or with no library the source as a whole, can't be changed by anyone: a
+	 * pack, say, or libraries kept in a document that is read-only. This is the source's state, not
+	 * a permission: what the user may do is `editor.can`'s to answer. A library the source doesn't
+	 * have is read-only. Reactive, like the other getters. Left out, nothing is read-only.
 	 */
-	can<P extends TLLibraryPermission>(permission: P, data?: TLLibraryPermissions[P]): boolean
+	isReadOnly?(libraryId?: TLLibraryId): boolean
+	/**
+	 * Whether the source has room for a new library: for an owner, inside a parent library, or,
+	 * with neither, for its default owner. State, not a permission. Reactive. Left out, it has
+	 * wherever isn't read-only.
+	 */
+	acceptsNewLibraries?(target?: { ownerId?: string; parentId?: TLLibraryId }): boolean
 
 	/**
 	 * Creates a library, listed in {@link LibrarySource.getLibraries} once it resolves: a source
@@ -386,7 +383,57 @@ export interface LibrarySource {
 	canMoveLibraryInDocument?(libraryId: TLLibraryId, direction: 'up' | 'down'): boolean
 }
 
-/** Thrown by a source when the current user isn't allowed to do something. */
+/**
+ * Whether a source's own state leaves room for a change, whoever makes it: nothing it touches is
+ * read-only ({@link LibrarySource.isReadOnly}), new libraries have somewhere to go
+ * ({@link LibrarySource.acceptsNewLibraries}), and the user's default library and the document's
+ * own are never renamed or deleted ({@link LibrarySource.getLibraryPlacement}). It says nothing of
+ * what the user may do: that is `editor.can`. Sources check it before each write.
+ *
+ * `'update-document-libraries'` only needs a source that can add, remove or move libraries, and
+ * libraries at the top level. Which of them can be added, removed or moved is read from
+ * `getAvailableLibraries`, `getLibraryPlacement` and `canMoveLibraryInDocument`.
+ */
+export function sourceAllows(source: LibrarySource, check: TLLibraryCheck): boolean {
+	const isReadOnly = (libraryId?: TLLibraryId) =>
+		!!source.isReadOnly && source.isReadOnly(libraryId)
+	const accepts = (target?: { ownerId?: string; parentId?: TLLibraryId }) =>
+		source.acceptsNewLibraries ? source.acceptsNewLibraries(target) : !isReadOnly(target?.parentId)
+	const isFixed = (libraryId: TLLibraryId) => {
+		const placement = source.getLibraryPlacement ? source.getLibraryPlacement(libraryId) : undefined
+		return placement === 'default' || placement === 'document'
+	}
+	switch (check.permission) {
+		case 'create-libraries':
+			if (!check.data) return accepts()
+			return check.data.libraries.every(({ ownerId, parentId }) => {
+				if (parentId !== undefined) return accepts({ parentId })
+				return accepts(ownerId === undefined ? undefined : { ownerId })
+			})
+		case 'update-libraries':
+		case 'delete-libraries':
+			if (!check.data) return !isReadOnly()
+			return check.data.libraries.every(({ id }) => !isFixed(id) && !isReadOnly(id))
+		case 'create-library-items':
+		case 'update-library-items':
+		case 'delete-library-items':
+			if (!check.data) return !isReadOnly()
+			return check.data.items.every(({ libraryId }) => !isReadOnly(libraryId))
+		case 'update-document-libraries':
+			return (
+				!!(
+					source.addLibraryToDocument ||
+					source.removeLibraryFromDocument ||
+					source.moveLibraryInDocument
+				) &&
+				// Only a library at the top level is in the document by itself: the libraries inside it
+				// come and go with it.
+				(!check.data || check.data.libraries.every(({ parentId }) => parentId === undefined))
+			)
+	}
+}
+
+/** Thrown by a source when its state doesn't allow a change (see {@link sourceAllows}). */
 export class LibraryPermissionError extends Error {
 	override name = 'LibraryPermissionError'
 	constructor(

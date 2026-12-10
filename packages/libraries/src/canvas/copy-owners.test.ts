@@ -11,19 +11,22 @@ const me = { id: 'me', name: 'Personal' }
 const team = { id: 'team', name: 'Team' }
 const pack = { id: 'pack', name: 'Pack' }
 
-const sourceAllowing = (...ownerIds: string[]) =>
-	new InMemoryLibrarySource({
-		owners: [me, team, pack],
-		can: (_, target) => typeof target === 'object' && ownerIds.includes(target.ownerId),
-	})
+// An editor whose host lets the user create libraries only for these owners.
+const editorAllowing = (...ownerIds: string[]) =>
+	({
+		can: (_: string, data?: { libraries: { ownerId?: string }[] }) =>
+			!data || data.libraries.every(({ ownerId }) => !!ownerId && ownerIds.includes(ownerId)),
+	}) as unknown as Editor
 
-it('offers the other owners that allow creating a library', () => {
-	expect(getCopyOwners(editor, sourceAllowing('me', 'team'), 'me')).toEqual([team])
-	expect(getCopyOwners(editor, sourceAllowing('me', 'team'), 'pack')).toEqual([me, team])
+const source = () => new InMemoryLibrarySource({ owners: [me, team, pack] })
+
+it('offers the other owners the user may create a library for', () => {
+	expect(getCopyOwners(editorAllowing('me', 'team'), source(), 'me')).toEqual([team])
+	expect(getCopyOwners(editorAllowing('me', 'team'), source(), 'pack')).toEqual([me, team])
 })
 
-it('offers nothing when no other owner allows creating a library', () => {
-	expect(getCopyOwners(editor, sourceAllowing('me'), 'me')).toEqual([])
+it('offers nothing when the user may create a library for no other owner', () => {
+	expect(getCopyOwners(editorAllowing('me'), source(), 'me')).toEqual([])
 	expect(getCopyOwners(editor, new InMemoryLibrarySource(), undefined)).toEqual([])
 })
 
@@ -31,7 +34,7 @@ it('offers an owner two parts of a composite name once, as its writable first pa
 	const team = new InMemoryLibrarySource({ id: 'team' })
 	const generated = new InMemoryLibrarySource({
 		owners: [{ id: 'team', name: 'Generated' }],
-		can: () => false,
+		readOnly: true,
 	})
 	const source = new CompositeLibrarySource({
 		parts: [

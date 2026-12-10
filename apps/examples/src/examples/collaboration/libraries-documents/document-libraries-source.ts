@@ -3,6 +3,7 @@ import {
 	LibraryNotFoundError,
 	LibraryPermissionError,
 	type LibrarySource,
+	sourceAllows,
 	type TLLibraryCheck,
 	type TLLibraryId,
 	type TLLibraryItemId,
@@ -101,22 +102,14 @@ export class DocumentLibrariesSource implements LibrarySource {
 		})
 	}
 
-	can<P extends TLLibraryPermission>(permission: P, data?: TLLibraryPermissions[P]) {
-		const check = { permission, data } as TLLibraryCheck
-		switch (check.permission) {
-			// Anyone who opens the document may choose its libraries. Whether one is there to add,
-			// added or has room to move is the document's state, read from its placement.
-			case 'update-document-libraries':
-				return true
-			case 'update-libraries':
-			case 'delete-libraries':
-				return (
-					!check.data?.libraries.some((library) => library.id === this.defaultLibraryId) &&
-					this.libraries.can(permission, data)
-				)
-			default:
-				return this.libraries.can(permission, data)
-		}
+	// The user's libraries answer for their own state. The default library is fixed by its
+	// placement, and which libraries are added or have room to move is read from the document.
+	isReadOnly(libraryId?: TLLibraryId) {
+		return this.libraries.isReadOnly(libraryId)
+	}
+
+	acceptsNewLibraries(target?: { ownerId?: string; parentId?: TLLibraryId }) {
+		return this.libraries.acceptsNewLibraries(target)
 	}
 
 	async createLibrary(name: string, options?: TLNewLibraryOptions) {
@@ -193,6 +186,8 @@ export class DocumentLibrariesSource implements LibrarySource {
 		data: TLLibraryPermissions[P],
 		libraryId: TLLibraryId
 	) {
-		if (!this.can(permission, data)) throw new LibraryPermissionError(permission, libraryId)
+		if (!sourceAllows(this, { permission, data } as TLLibraryCheck)) {
+			throw new LibraryPermissionError(permission, libraryId)
+		}
 	}
 }

@@ -25,6 +25,13 @@ import { copyLibrary } from './copyLibrary'
 import { InMemoryLibrarySource } from './InMemoryLibrarySource'
 import { LibraryNotFoundError, LibraryPermissionError } from './LibrarySource'
 import {
+	sourceAllows,
+	type LibrarySource,
+	type TLLibraryCheck,
+	type TLLibraryPermission,
+	type TLLibraryPermissions,
+} from './LibrarySource'
+import {
 	CURRENT_ITEM_CONTENT_FORMAT_VERSION,
 	LibraryItemContentTooNewError,
 	LibraryItemRecordType,
@@ -32,6 +39,13 @@ import {
 	type TLLibraryItemContent,
 } from './schema'
 import { whenItemsStored } from './whenItemsStored'
+
+// Whether the source's state leaves room for a change, as it checks before each write.
+const allows = <P extends TLLibraryPermission>(
+	source: LibrarySource,
+	permission: P,
+	data?: TLLibraryPermissions[P]
+) => sourceAllows(source, { permission, data } as TLLibraryCheck)
 
 // An add, once its items are stored as well as listed.
 async function added<T extends TLLibraryItem | TLLibraryItem[]>(adding: Promise<T>) {
@@ -180,7 +194,7 @@ describe('BoardLibrarySource', () => {
 		const library = await source.createLibrary('Kit')
 		expect(source.getLibraryPlacement(library.id)).toBe('housed')
 		expect(source.getLibraryPlacement(LibraryRecordType.createId('nope'))).toBeUndefined()
-		expect(source.can('update-document-libraries', { libraries: [library] })).toBe(false)
+		expect(allows(source, 'update-document-libraries', { libraries: [library] })).toBe(false)
 	})
 
 	it('stores the meta a new library is given', async () => {
@@ -232,16 +246,20 @@ describe('BoardLibrarySource', () => {
 	it('allows no owner for a new library, since the board tracks none', async () => {
 		const source = new BoardLibrarySource(makeEditor())
 		const library = await source.createLibrary('Kit')
-		expect(source.can('create-libraries', { libraries: [{}, { parentId: library.id }] })).toBe(true)
-		expect(source.can('create-libraries', { libraries: [{ ownerId: 'home' }] })).toBe(false)
+		expect(allows(source, 'create-libraries', { libraries: [{}, { parentId: library.id }] })).toBe(
+			true
+		)
+		expect(allows(source, 'create-libraries', { libraries: [{ ownerId: 'home' }] })).toBe(false)
 	})
 
 	it('allows adding items only to a library on the board', async () => {
 		const source = new BoardLibrarySource(makeEditor())
 		const library = await source.createLibrary('Kit')
-		expect(source.can('create-library-items', { items: [{ libraryId: library.id }] })).toBe(true)
+		expect(allows(source, 'create-library-items', { items: [{ libraryId: library.id }] })).toBe(
+			true
+		)
 		expect(
-			source.can('create-library-items', {
+			allows(source, 'create-library-items', {
 				items: [{ libraryId: 'library:missing' as typeof library.id }],
 			})
 		).toBe(false)
@@ -945,8 +963,10 @@ describe('BoardLibrarySource', () => {
 		const source = new BoardLibrarySource(editor)
 		const library = await source.createLibrary('Photos')
 		editor.updateInstanceState({ isReadonly: true })
-		expect(source.can('create-libraries')).toBe(false)
-		expect(source.can('create-library-items', { items: [{ libraryId: library.id }] })).toBe(false)
+		expect(allows(source, 'create-libraries')).toBe(false)
+		expect(allows(source, 'create-library-items', { items: [{ libraryId: library.id }] })).toBe(
+			false
+		)
 		await expect(source.renameLibrary(library.id, 'No')).rejects.toThrow(LibraryPermissionError)
 	})
 
@@ -958,7 +978,7 @@ describe('BoardLibrarySource', () => {
 			source.addItem(library.id, { content: contentOf(editor, [addImage(editor)]) })
 		)
 		editor.updateInstanceState({ isReadonly: true })
-		expect(source.can('update-library-items', { items: [item] })).toBe(false)
+		expect(allows(source, 'update-library-items', { items: [item] })).toBe(false)
 		await expect(source.updateItem(item.id, { meta: { starred: true } })).rejects.toThrow(
 			LibraryPermissionError
 		)
@@ -980,7 +1000,7 @@ describe('BoardLibrarySource', () => {
 			expect(source.getLibraries()).toEqual([own])
 			expect(own.name).toBe('This file')
 			expect(source.getLibraryPlacement(own.id)).toBe('document')
-			expect(source.can('create-library-items', { items: [{ libraryId: own.id }] })).toBe(true)
+			expect(allows(source, 'create-library-items', { items: [{ libraryId: own.id }] })).toBe(true)
 			expect(source.getItems(own.id)).toEqual([])
 			expect(allOfType(editor, 'library')).toEqual([])
 		})
@@ -1016,9 +1036,9 @@ describe('BoardLibrarySource', () => {
 
 		it("can't be renamed or deleted, and no other library can be created", async () => {
 			const { source, own } = setUp()
-			expect(source.can('update-libraries', { libraries: [own] })).toBe(false)
-			expect(source.can('delete-libraries', { libraries: [own] })).toBe(false)
-			expect(source.can('create-libraries')).toBe(false)
+			expect(allows(source, 'update-libraries', { libraries: [own] })).toBe(false)
+			expect(allows(source, 'delete-libraries', { libraries: [own] })).toBe(false)
+			expect(allows(source, 'create-libraries')).toBe(false)
 			await expect(source.renameLibrary(own.id, 'Renamed')).rejects.toThrow(LibraryPermissionError)
 			expect(source.getLibraries()).toMatchObject([{ id: own.id, name: documentLibrary.name }])
 			await expect(source.deleteLibrary(own.id)).rejects.toThrow(LibraryPermissionError)
@@ -1033,7 +1053,7 @@ describe('BoardLibrarySource', () => {
 			expect(housed).toEqual(kit)
 			expect(source.getLibraryPlacement(own.id)).toBe('document')
 			expect(source.getLibraryPlacement(kit.id)).toBe('housed')
-			expect(source.can('delete-libraries', { libraries: [kit] })).toBe(true)
+			expect(allows(source, 'delete-libraries', { libraries: [kit] })).toBe(true)
 		})
 
 		it('takes items moved into it, keeping it from then on', async () => {
@@ -1059,7 +1079,7 @@ describe('BoardLibrarySource', () => {
 			editor.updateInstanceState({ isReadonly: true })
 			expect(source.getLibraries()).toEqual([own])
 			expect(source.getItems(own.id)).toEqual([item])
-			expect(source.can('create-library-items', { items: [{ libraryId: own.id }] })).toBe(false)
+			expect(allows(source, 'create-library-items', { items: [{ libraryId: own.id }] })).toBe(false)
 			await expect(source.addItem(own.id, { content })).rejects.toThrow(LibraryPermissionError)
 			expect(source.getItems(own.id)).toEqual([item])
 		})
@@ -1096,7 +1116,7 @@ describe("the document's own library stays flat", () => {
 		const editor = makeEditor()
 		const source = new BoardLibrarySource(editor, { documentLibrary: { name: 'This file' } })
 		const [own] = source.getLibraries()
-		expect(source.can('create-libraries', { libraries: [{ parentId: own.id }] })).toBe(false)
+		expect(allows(source, 'create-libraries', { libraries: [{ parentId: own.id }] })).toBe(false)
 		await expect(source.createLibrary('Inside', { parentId: own.id })).rejects.toThrow(
 			LibraryPermissionError
 		)
