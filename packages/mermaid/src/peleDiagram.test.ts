@@ -310,6 +310,43 @@ describe('state self-loops', () => {
 })
 
 describe('parsePathPoints', () => {
+	it('resolves relative axis runs and arcs from the previous endpoint', () => {
+		expect(parsePathPoints('M10 20h5 -2v7 -3a3 4 0 0 1 2 1')).toEqual([
+			{ x: 10, y: 20 },
+			{ x: 15, y: 20 },
+			{ x: 13, y: 20 },
+			{ x: 13, y: 27 },
+			{ x: 13, y: 24 },
+			{ x: 15, y: 25 },
+		])
+	})
+
+	it('offsets each curve’s controls and endpoint from the start of that segment', () => {
+		expect(parsePathPoints('M10 20c1 2 3 4 5 6 1 2 3 4 5 6q1 2 3 4s1 2 3 4')).toEqual([
+			{ x: 10, y: 20 },
+			{ x: 11, y: 22 },
+			{ x: 13, y: 24 },
+			{ x: 15, y: 26 },
+			{ x: 16, y: 28 },
+			{ x: 18, y: 30 },
+			{ x: 20, y: 32 },
+			{ x: 21, y: 34 },
+			{ x: 23, y: 36 },
+			{ x: 24, y: 38 },
+			{ x: 26, y: 40 },
+		])
+	})
+
+	it('resumes at the subpath start after closing a path', () => {
+		expect(parsePathPoints('M10 20l5 2z m2 3 4 5Zl1 2')).toEqual([
+			{ x: 10, y: 20 },
+			{ x: 15, y: 22 },
+			{ x: 12, y: 23 },
+			{ x: 16, y: 28 },
+			{ x: 13, y: 25 },
+		])
+	})
+
 	it('reads route points from absolute and relative path commands', () => {
 		expect(parsePathPoints('M10,20l5,-2l3,4')).toEqual([
 			{ x: 10, y: 20 },

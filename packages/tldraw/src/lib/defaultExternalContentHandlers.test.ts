@@ -1,4 +1,5 @@
 import {
+	AssetRecordType,
 	AssetUtil,
 	createShapeId,
 	DEFAULT_SUPPORT_VIDEO_TYPES,
@@ -11,6 +12,7 @@ import {
 import { TestEditor } from '../test/TestEditor'
 import { defaultAssetUtils } from './defaultAssetUtils'
 import {
+	defaultHandleExternalSvgTextContent,
 	defaultHandleExternalTextContent,
 	defaultHandleExternalUrlContent,
 	notifyIfFileNotAllowed,
@@ -298,6 +300,30 @@ describe('defaultHandleExternalUrlContent', () => {
 
 		consoleWarn.mockRestore()
 	})
+})
+
+it('creates an image from a viewBox-only SVG without mounting its styles in the editor document', async () => {
+	const editor = new TestEditor()
+	editor.registerExternalAssetHandler('file', async ({ file }) =>
+		AssetRecordType.create({
+			type: 'image',
+			props: { name: file.name, mimeType: file.type, src: null, w: 20, h: 10, isAnimated: false },
+		})
+	)
+	const append = vi.spyOn(editor.getContainerDocument().body, 'appendChild')
+	try {
+		await defaultHandleExternalSvgTextContent(editor, {
+			text: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 10"><style>body { color: red }</style><rect width="20" height="10"/></svg>',
+		})
+
+		expect(append).not.toHaveBeenCalledWith(expect.any(SVGSVGElement))
+		expect(editor.getCurrentPageShapes()).toMatchObject([
+			{ type: 'image', props: { w: 20, h: 10 } },
+		])
+	} finally {
+		append.mockRestore()
+		editor.dispose()
+	}
 })
 
 describe('defaultHandleExternalTextContent', () => {

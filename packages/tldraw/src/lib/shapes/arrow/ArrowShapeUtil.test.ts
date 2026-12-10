@@ -4,6 +4,7 @@ import {
 	TLArrowShape,
 	TLShapeId,
 	createShapeId,
+	debugFlags,
 	getIndexBetween,
 	getIndicesAbove,
 	toRichText,
@@ -77,6 +78,53 @@ beforeEach(() => {
 	})
 })
 
+afterEach(() => editor.dispose())
+
+it.each([-100, 100])(
+	'clips both ends of a semicircle to their bound boxes with bend %i',
+	(bend) => {
+		editor.updateShapes([
+			{ id: ids.box2, type: 'geo', y: 100 },
+			{ id: ids.arrow1, type: 'arrow', props: { bend, arrowheadEnd: 'none' } },
+		])
+
+		// The boxes are centered on the ends of a diameter. The arc crosses each box
+		// at half its radius above or below the center line.
+		const y = bend / 2
+		const dx = Math.sqrt(bend ** 2 - y ** 2)
+		expect(getArrowInfo(editor, ids.arrow1)).toCloselyMatchObject({
+			type: 'arc',
+			start: { handle: { x: 0, y: 0 }, point: { x: 100 - dx, y } },
+			end: { handle: { x: 200, y: 0 }, point: { x: 100 + dx, y } },
+			middle: { x: 100, y: bend },
+		})
+	}
+)
+
+it('keeps the elbow midpoint measured from the start when routing from the end', () => {
+	editor.updateShapes([
+		{ id: ids.box2, type: 'geo', y: -150 },
+		{ id: ids.arrow1, type: 'arrow', props: { kind: 'elbow', elbowMidPoint: 0.25 } },
+	])
+	editor.updateBinding({
+		id: bindings().end!.id,
+		type: 'arrow',
+		props: { isPrecise: true, normalizedAnchor: { x: 0, y: 0.5 } },
+	})
+
+	// Each box reserves 36 units of the gap. The end is to the right and above the start.
+	expect(getArrowInfo(editor, ids.arrow1)).toCloselyMatchObject({
+		type: 'elbow',
+		elbow: {
+			swapOrder: true,
+			midXRange: { lo: 86, hi: 114 },
+			midYRange: { lo: -86, hi: -164 },
+			midX: 93,
+			midY: -105.5,
+		},
+	})
+})
+
 it('keeps arrow geometry when editing another shape and adds a label when editing the arrow', () => {
 	const geometry = () => editor.getShapeGeometry<Group2d>(ids.arrow1)
 	const original = geometry()
@@ -90,6 +138,39 @@ it('keeps arrow geometry when editing another shape and adds a label when editin
 
 	editor.setEditingShape(null)
 	expect(geometry().children).toHaveLength(1)
+})
+
+it('reuses the body when the label moves and updates both when a bound shape moves', () => {
+	const geometry = () => editor.getShapeGeometry<Group2d>(ids.arrow1)
+	editor.updateShape({ id: ids.arrow1, type: 'arrow', props: { richText: toRichText('Label') } })
+	const [body, label] = geometry().children
+
+	editor.updateShape({ id: ids.arrow1, type: 'arrow', props: { labelPosition: 0.25 } })
+	const [sameBody, movedLabel] = geometry().children
+	expect(sameBody).toBe(body)
+	expect(movedLabel.center.x).toBeLessThan(label.center.x)
+
+	editor.updateShape({ id: ids.box2, type: 'geo', x: 600 })
+	const [newBody, newLabel] = geometry().children
+	expect(newBody).not.toBe(body)
+	expect(newLabel.center.x).toBeGreaterThan(movedLabel.center.x)
+})
+
+it('shows and hides arrow label guides when geometry debugging changes', () => {
+	const guides = () => editor.getShapeGeometry<Group2d>(ids.arrow1).ignoredChildren
+	const previous = debugFlags.debugGeometry.get()
+	try {
+		debugFlags.debugGeometry.set(false)
+		editor.setEditingShape(ids.arrow1)
+		expect(guides()).toHaveLength(0)
+		debugFlags.debugGeometry.set(true)
+		expect(guides().length).toBeGreaterThan(0)
+		expect(editor.getShapeGeometry<Group2d>(ids.arrow1).children).toHaveLength(2)
+		debugFlags.debugGeometry.set(false)
+		expect(guides()).toHaveLength(0)
+	} finally {
+		debugFlags.debugGeometry.set(previous)
+	}
 })
 
 describe('When editing an arrow label', () => {
@@ -445,6 +526,31 @@ describe('Arrow labels', () => {
 })
 
 describe('resizing', () => {
+	it('mirrors a binding from its initial anchor as a resize crosses both axes', () => {
+		const normalizedAnchor = { x: 0.25, y: 0.75 }
+		editor.updateBinding({
+			id: bindings().start!.id,
+			type: 'arrow',
+			props: { isPrecise: true, normalizedAnchor },
+		})
+		editor.updateShape({ id: ids.arrow1, type: 'arrow', props: { bend: 20 } })
+
+		editor
+			.selectAll()
+			.pointerDown(400, 400, { target: 'selection', handle: 'bottom_right' })
+			.pointerMove(-500, 400)
+		expect(bindings().start!.props.normalizedAnchor).toMatchObject({ x: 0.75, y: 0.75 })
+		expect(arrow().props.bend).toBeCloseTo(-40)
+
+		editor.pointerMove(-500, -200)
+		expect(bindings().start!.props.normalizedAnchor).toMatchObject({ x: 0.75, y: 0.25 })
+		expect(arrow().props.bend).toBeCloseTo(40)
+
+		editor.pointerMove(400, 400).pointerUp()
+		expect(bindings().start!.props.normalizedAnchor).toMatchObject(normalizedAnchor)
+		expect(arrow().props.bend).toBeCloseTo(20)
+	})
+
 	it('resizes', () => {
 		editor
 			.selectAll()
@@ -555,8 +661,6 @@ describe('resizing', () => {
 })
 
 describe('Bound arrow stacking', () => {
-	afterEach(() => editor.dispose())
-
 	it('updates a binding without reading every sibling on the page', () => {
 		const siblings = Array.from({ length: 128 }, () => ({
 			id: createShapeId(),

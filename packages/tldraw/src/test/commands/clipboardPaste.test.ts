@@ -475,33 +475,40 @@ describe('pasting non-file content from the clipboard API', () => {
 		expect(spy.mock.calls[0][0]).toMatchObject({ type: 'url', url: 'https://example.com/' })
 	})
 
-	it('pastes svg text as svg', async () => {
+	it.each([
+		'',
+		'  \n',
+		'<?xml version="1.0"?>\n',
+		' \n<?xml version="1.0"?>\n',
+		'<?xml version="1.0"?>\n<!-- exported -->\n<!DOCTYPE svg>\n',
+	])('pastes SVG markup with prefix %j as an image', async (prefix) => {
 		const spy = mockPutExternalContent()
-
+		const svg = '<svg xmlns="http://www.w3.org/2000/svg"><rect width="10" height="10"/></svg>'
+		const text = prefix + svg
 		await handlePasteFromClipboardApi({
 			editor,
-			clipboardItems: [
-				makeClipboardItem({ 'text/plain': '<svg xmlns="http://www.w3.org/2000/svg"></svg>' }),
-			],
+			clipboardItems: [makeClipboardItem({ 'text/plain': text })],
 			clipboardPasteSource: 'clipboard-read',
 		})
 
 		expect(spy).toHaveBeenCalledTimes(1)
-		expect(spy.mock.calls[0][0]).toMatchObject({ type: 'svg-text' })
+		expect(spy.mock.calls[0][0]).toMatchObject({ type: 'svg-text', text: text.trimStart() })
+		spy.mockRestore()
 	})
 
-	it('pastes plain text as text', async () => {
-		const spy = mockPutExternalContent()
-
-		await handlePasteFromClipboardApi({
-			editor,
-			clipboardItems: [makeClipboardItem({ 'text/plain': 'hello' })],
-			clipboardPasteSource: 'clipboard-read',
-		})
-
-		expect(spy).toHaveBeenCalledTimes(1)
-		expect(spy.mock.calls[0][0]).toMatchObject({ type: 'text', text: 'hello' })
-	})
+	it.each(['  hello', '<svgish>hello</svgish>', '<?xml version="1.0"?><doc><svg/></doc>'])(
+		'preserves plain text %j',
+		async (text) => {
+			const spy = mockPutExternalContent()
+			await handlePasteFromClipboardApi({
+				editor,
+				clipboardItems: [makeClipboardItem({ 'text/plain': text })],
+				clipboardPasteSource: 'clipboard-read',
+			})
+			expect(spy.mock.calls[0][0]).toMatchObject({ type: 'text', text })
+			spy.mockRestore()
+		}
+	)
 })
 
 describe('pasting from native event clipboard data', () => {

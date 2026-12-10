@@ -6,7 +6,7 @@ import { getAuth, getMcpTokenAuth } from '../../utils/tla/getAuth'
 import { resolveSharedBoardForUser, writeMcpAuthRefusalTelemetry } from './mcpServer'
 import { getOgImageCacheKey } from './ogImageQueue'
 import { writeScreenshotTelemetry } from './thumbnailRender'
-import { cacheStatusOf, etagMatches, reportThumbnailError } from './thumbnailShared'
+import { cacheStatusOf, etagMatches, reportSwallowedError } from './thumbnailShared'
 
 // The owner-facing read of the board thumbnails the edit trigger already renders. Sibling of the OG
 // route, and deliberately not the same route: that one asks "is this board public", this one asks
@@ -78,7 +78,7 @@ export async function getBoardThumbnail(
 	} catch (error) {
 		// Postgres or R2 failing, not a missing board. A 404 here would draw placeholders straight
 		// through an outage and never be counted.
-		reportThumbnailError(error, {
+		reportSwallowedError(error, {
 			ctx,
 			env,
 			request,
@@ -128,7 +128,7 @@ async function authenticate(
 			writeMcpAuthRefusalTelemetry(env, request, bearer.reason, 'thumbnail')
 			return { ok: false, response: new Response(null, { status: 401 }) }
 		} catch (error) {
-			reportThumbnailError(error, { ctx, env, request, surface: 'board_view', extras: {} })
+			reportSwallowedError(error, { ctx, env, request, surface: 'board_view', extras: {} })
 			return { ok: false, response: new Response(null, { status: 500 }) }
 		}
 	}
@@ -136,7 +136,7 @@ async function authenticate(
 	const session = await getAuth(request, env).catch((error) => {
 		// Clerk unreachable, not a signed-out caller: without this report, an outage silently degrades
 		// every cookie-holding request to the same plain 401 a caller with no session gets at all.
-		reportThumbnailError(error, { ctx, env, request, surface: 'board_view', extras: {} })
+		reportSwallowedError(error, { ctx, env, request, surface: 'board_view', extras: {} })
 		return null
 	})
 	if (session?.userId) return { ok: true, userId: session.userId }
