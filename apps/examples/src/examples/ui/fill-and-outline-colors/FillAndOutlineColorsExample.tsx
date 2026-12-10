@@ -48,18 +48,24 @@ const FillColorStyle = StyleProp.define('example:fillColor', {
 	type: T.string,
 })
 
+const FontColorStyle = StyleProp.define('example:fontColor', {
+	defaultValue: '',
+	type: T.string,
+})
+
 // [2]
 declare module '@tldraw/tlschema' {
 	interface TLGeoShapeProps {
 		outlineColor?: string
 		fillColor?: string
+		fontColor?: string
 	}
 }
 
 // [3]
 class CustomColorGeoShapeUtil extends GeoShapeUtil.configure({
 	getCustomDisplayValues(_editor, shape) {
-		const { fill, outlineColor, fillColor } = shape.props
+		const { fill, outlineColor, fillColor, fontColor } = shape.props
 		const values: Partial<GeoShapeUtilDisplayValues> = {}
 
 		if (outlineColor) {
@@ -71,6 +77,10 @@ class CustomColorGeoShapeUtil extends GeoShapeUtil.configure({
 			values.patternFillFallbackColor = fillColor
 		}
 
+		if (fontColor) {
+			values.labelColor = fontColor
+		}
+
 		return values
 	},
 }) {
@@ -78,6 +88,7 @@ class CustomColorGeoShapeUtil extends GeoShapeUtil.configure({
 		...geoShapeProps,
 		outlineColor: OutlineColorStyle,
 		fillColor: FillColorStyle,
+		fontColor: FontColorStyle,
 	}
 
 	override getDefaultProps() {
@@ -85,11 +96,14 @@ class CustomColorGeoShapeUtil extends GeoShapeUtil.configure({
 			...super.getDefaultProps(),
 			outlineColor: OutlineColorStyle.defaultValue,
 			fillColor: FillColorStyle.defaultValue,
+			fontColor: FontColorStyle.defaultValue,
 		}
 	}
 }
 
 const shapeUtils = [CustomColorGeoShapeUtil]
+
+const LabelColorStyle = geoShapeProps.labelColor as StyleProp<TLDefaultColorStyle>
 
 function useThemeColors() {
 	const editor = useEditor()
@@ -109,6 +123,7 @@ function ThemeColorPicker() {
 		onValueChange(style, value)
 		onValueChange(OutlineColorStyle, '')
 		onValueChange(FillColorStyle, '')
+		onValueChange(FontColorStyle, '')
 	}
 
 	return (
@@ -129,18 +144,20 @@ const MIXED_PLACEHOLDER = '#010203'
 function CustomColorInput({
 	label,
 	style,
+	themeStyle = DefaultColorStyle,
 	themeShade,
 	onPick,
 }: {
 	label: string
 	style: StyleProp<string>
+	themeStyle?: StyleProp<TLDefaultColorStyle>
 	themeShade: keyof TLDefaultColor | null
 	onPick?(): void
 }) {
 	const { styles, onValueChange, onHistoryMark } = useStylePanelContext()
 	const colors = useThemeColors()
 	const custom = styles.get(style)
-	const themeColor = styles.get(DefaultColorStyle)
+	const themeColor = styles.get(themeStyle)
 	if (custom === undefined) return null
 
 	// [6]
@@ -149,7 +166,7 @@ function CustomColorInput({
 		if (custom.value) {
 			value = custom.value
 		} else if (themeColor?.type === 'shared' && themeShade) {
-			value = getColorValue(colors, themeColor.value as TLDefaultColorStyle, themeShade)
+			value = getColorValue(colors, themeColor.value, themeShade)
 		}
 	}
 
@@ -214,24 +231,46 @@ function CustomColorInputs() {
 
 	return (
 		<div className="custom-color-inputs">
-			<CustomColorInput label="Outline color" style={OutlineColorStyle} themeShade="solid" />
 			<CustomColorInput
 				label="Fill color"
 				style={FillColorStyle}
 				themeShade={fillShade}
 				onPick={fillEmptyShapes}
 			/>
+			<CustomColorInput label="Outline color" style={OutlineColorStyle} themeShade="solid" />
+			<CustomColorInput
+				label="Font color"
+				style={FontColorStyle}
+				themeStyle={LabelColorStyle}
+				themeShade="solid"
+			/>
 		</div>
 	)
 }
 
 // [10]
+function useIsStylingOnlyGeoShapes() {
+	const editor = useEditor()
+	return useValue(
+		'is styling only geo shapes',
+		() => {
+			const selectedShapes = editor.getSelectedShapes()
+			if (editor.isIn('select') && selectedShapes.length > 0) {
+				return selectedShapes.every((shape) => shape.type === 'geo')
+			}
+			return editor.getCurrentToolId() === 'geo'
+		},
+		[editor]
+	)
+}
+
+// [11]
 function CustomStylePanel(props: TLUiStylePanelProps) {
+	const isStylingOnlyGeoShapes = useIsStylingOnlyGeoShapes()
 	return (
 		<DefaultStylePanel {...props}>
 			<StylePanelSection>
-				<ThemeColorPicker />
-				<CustomColorInputs />
+				{isStylingOnlyGeoShapes ? <CustomColorInputs /> : <ThemeColorPicker />}
 				<StylePanelOpacityPicker />
 			</StylePanelSection>
 			<StylePanelSection>
@@ -277,6 +316,7 @@ export default function FillAndOutlineColorsExample() {
 								fill: 'solid',
 								outlineColor: '#0b6e4f',
 								fillColor: '#f6c945',
+								fontColor: '#8b1e3f',
 								richText: toRichText('Custom colors'),
 							},
 						},
@@ -302,9 +342,9 @@ export default function FillAndOutlineColorsExample() {
 }
 
 /*
-This example gives geo shapes a custom outline color and a custom fill color.
-Each one has a native color input in the style panel. The theme color swatches
-still work, and picking one clears both custom colors.
+This example gives geo shapes separate fill, outline, and font colors. When you
+style geo shapes, the style panel shows a native color input for each one in
+place of the theme color swatches.
 
 [1]
 Each custom color is a style that holds a hex string. An empty string means the
@@ -330,6 +370,8 @@ same way.
 The geo shape resolves the colors it draws with in `getCustomDisplayValues`.
 Overriding them here covers both the canvas and image exports.
 
+The font color sets the color of the shape's label.
+
 The "semi" fill ignores the shape's color. It uses a neutral color from the
 theme: off-white in light mode, near-black in dark mode. We leave it alone.
 
@@ -339,10 +381,11 @@ two look different.
 
 [4]
 This picker is a `StylePanelButtonPicker` bound to `DefaultColorStyle`, like the
-built-in color picker. Our `onValueChange` also clears both custom colors.
-Arrows, text, and other shapes don't have the custom color styles, so the editor
-skips them for those two calls. A selection that mixes geo shapes with other
-shapes gets one color picker that works for all of them.
+built-in color picker. The panel shows it for arrows, text, and other shapes,
+and for a selection that mixes them with geo shapes. Our `onValueChange` also
+clears the custom colors, so the geo shapes in a mixed selection take the theme
+color too. Other shapes don't have the custom color styles, so the editor skips
+them for those calls.
 
 [5]
 A native color input always needs a valid hex value. When the selected shapes
@@ -351,7 +394,9 @@ with CSS. Picking the placeholder color itself wouldn't fire a change event.
 
 [6]
 When a shape has no custom color, the input shows the theme color the shape is
-drawn with.
+drawn with. The label's theme color is its own style, the geo shape's
+`labelColor` prop, so the font input reads that one. tldraw doesn't export that
+style by name, so we take it from `geoShapeProps`.
 
 [7]
 The native picker fires a change for every step while you drag around it. We
@@ -374,8 +419,14 @@ you draw. We check each shape on its own rather than the selection's shared
 fill, so a selection that mixes filled and unfilled shapes works too.
 
 [10]
+The style panel shows styles for the selected shapes, or for the current tool
+when nothing is selected. We check the same things to find out whether every
+shape being styled is a geo shape.
+
+[11]
 We build the style panel from the same sections as the default panel. See
 `DefaultStylePanelContent` for the full list. Forward the panel's props to
 `DefaultStylePanel`: the editor passes `isMobile` when it renders the panel in
-the mobile toolbar popover.
+the mobile toolbar popover. In the color section, geo shapes get the three color
+inputs and everything else gets the theme color swatches.
 */
