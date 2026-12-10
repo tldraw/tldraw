@@ -3,6 +3,7 @@ import { afterEach, expect, it } from 'vitest'
 import { atom } from '../Atom'
 import { computed } from '../Computed'
 import { react } from '../EffectScheduler'
+import { keyedSelector } from '../keyedSelector'
 import { addFlushObserver, transact } from '../transactions'
 
 const cleanups: Array<() => void> = []
@@ -35,6 +36,23 @@ it('[FO1] reports the changed atoms and every effect visited once, before any ru
 		flushes: [{ atoms: ['a', 'b'], visited: ['reads a and b', 'reads parity'], runsSoFar: 0 }],
 		runs: ['ab:5'],
 	})
+})
+
+it('[FO1] reports effects reached by a change made while effects run', () => {
+	const source = atom<string | null>('source', null)
+	const selector = keyedSelector('selected', () => source.get())
+	cleanups.push(() => selector.dispose())
+	for (let i = 0; i < 3; i++) cleanups.push(react(`reads a ${i}`, () => selector.has('a')))
+	const visited: string[] = []
+	cleanups.push(
+		addFlushObserver((_atoms, effects) => visited.push(...[...effects].map((e) => e.name)))
+	)
+	source.set('a')
+	expect(visited.filter((name) => name.startsWith('reads a')).sort()).toEqual([
+		'reads a 0',
+		'reads a 1',
+		'reads a 2',
+	])
 })
 
 it('[FO2] stops reporting once removed', () => {
