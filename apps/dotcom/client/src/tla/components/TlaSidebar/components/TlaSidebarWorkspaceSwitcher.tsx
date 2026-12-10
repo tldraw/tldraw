@@ -157,7 +157,7 @@ export function TlaSidebarWorkspaceSwitcher() {
 	)
 }
 
-function WorkspaceSwitcherItem({
+export function WorkspaceSwitcherItem({
 	isActive,
 	onSelect,
 	testId,

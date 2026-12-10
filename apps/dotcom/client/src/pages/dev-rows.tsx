@@ -1,12 +1,27 @@
 /* eslint-disable tldraw/jsx-no-literals */
 import { CommentsList, MentionList, type MentionMember } from '@tldraw/commenting'
 import classNames from 'classnames'
+import { DropdownMenu as _DropdownMenu } from 'radix-ui'
+import { ReactNode } from 'react'
 import { Helmet } from 'react-helmet-async'
-import { TldrawUiButton, TldrawUiButtonLabel, TldrawUiIcon, TldrawUiKbd } from 'tldraw'
+import { Link } from 'react-router-dom'
+import {
+	TLComponents,
+	Tldraw,
+	TldrawUiButton,
+	TldrawUiButtonLabel,
+	TldrawUiIcon,
+	TldrawUiKbd,
+} from 'tldraw'
 import 'tldraw/tldraw.css'
+import { TLA_MENU_POSITION } from '../tla/components/tla-menu/tla-menu-position'
+import { TlaIcon } from '../tla/components/TlaIcon/TlaIcon'
+import '../tla/styles/tla.css'
+import { GuestBadge } from '../tla/components/TlaSidebar/components/TlaSidebarFileLink'
+import { WorkspaceSwitcherItem } from '../tla/components/TlaSidebar/components/TlaSidebarWorkspaceSwitcher'
+import { assetUrls } from '../utils/assetUrls'
 import { ADA, GRACE, LIST_ITEMS, noop } from './dev-comment-fixtures'
 import { Specimen, SPECIMEN_CSS } from './dev-components-kit'
-import '../tla/styles/tla.css'
 import { DevComponentsNav } from './dev-components-nav'
 import { IsolationProviders } from './dev-editor-harness'
 import dialogStyles from '../tla/components/dialogs/dialogs.module.css'
@@ -88,7 +103,7 @@ export function Component() {
 							<Specimen
 								label="page menu row"
 								code={`<div className="tlui-page-menu__item"><TldrawUiButton type="normal"><TldrawUiButtonLabel /></TldrawUiButton></div>`}
-								meta="SDK · 40px · a normal button in a fixed-height row"
+								meta="SDK · 40px · a normal button in a fixed-height row · mock: DefaultPageMenu reads the pages from the editor and opens on click"
 								source="tldraw PageMenu/DefaultPageMenu.tsx:626 · ui.css:911"
 								mock
 							>
@@ -112,7 +127,7 @@ export function Component() {
 							<Specimen
 								label="command palette row"
 								code={`<div className="tlui-command-palette__item"><span className="tlui-command-palette__row">`}
-								meta="SDK · --tlui-command-palette-row (40px) · highlight follows the pointer and arrow keys"
+								meta="SDK · --tlui-command-palette-row (40px) · highlight follows the pointer and arrow keys · mock: the palette opens from a shortcut and lists the editor's actions"
 								source="tldraw CommandPalette/CommandPaletteList.tsx:152 · ui.css:2504"
 								mock
 							>
@@ -134,6 +149,14 @@ export function Component() {
 										</span>
 									</div>
 								</div>
+							</Specimen>
+							<Specimen
+								label="Page menu and command palette rows, in an editor"
+								code={`<Tldraw components={{ Toolbar: null, StylePanel: null, … }} />`}
+								meta="two pages · click the page menu for its rows · click the canvas, then $k for the palette"
+								source="tldraw PageMenu/DefaultPageMenu.tsx · CommandPalette/CommandPaletteList.tsx"
+							>
+								<PageMenuEditor />
 							</Specimen>
 						</div>
 					</section>
@@ -162,55 +185,28 @@ export function Component() {
 						<div className="grid grid--wide">
 							<Specimen
 								label=".sidebarFileListItem"
-								code={`<div className={styles.sidebarFileListItem}>`}
-								meta="dotcom · 36px · a file in the sidebar"
-								source="TlaSidebar/components/TlaSidebarFileLink.tsx:217 · sidebar.module.css:815"
+								code={`<div className={styles.sidebarFileListItem}><Link /><div className={styles.sidebarFileListItemContent}>…`}
+								meta="dotcom · 36px · a file in the sidebar · the second is shared with you, with the live GuestBadge · mock: TlaSidebarFileLinkInner reads the file, its name and your rights through useApp"
+								source="TlaSidebar/components/TlaSidebarFileLink.tsx:215 · sidebar.module.css:815"
 								mock
 							>
 								<div className="sidebarStage">
-									<div
-										className={classNames(
-											sidebarStyles.sidebarFileListItem,
-											sidebarStyles.hoverable
-										)}
-									>
-										<div className={sidebarStyles.sidebarFileListItemContent}>
-											<div
-												className={classNames(
-													sidebarStyles.sidebarFileListItemLabel,
-													'tla-text_ui__regular'
-												)}
-											>
-												Roadmap
-											</div>
-										</div>
-									</div>
+									<SidebarFileRow name="Roadmap" />
+									<SidebarFileRow name="Launch plan" sharedBy="Ada Lovelace" />
 								</div>
 							</Specimen>
 							<Specimen
-								label=".sidebarWorkspaceSwitcherItem"
-								code={`<DropdownMenu.Item className={styles.sidebarWorkspaceSwitcherItem}>`}
-								meta="dotcom · 40px · a workspace in the switcher menu"
-								source="TlaSidebar/components/TlaSidebarWorkspaceSwitcher.tsx:172 · sidebar.module.css:550"
-								mock
+								label="WorkspaceSwitcherItem"
+								code={`<DropdownMenu.Root open><DropdownMenu.Content><WorkspaceSwitcherItem isActive /></DropdownMenu.Content>`}
+								meta="dotcom · a workspace in the switcher menu · the menu is held open"
+								source="TlaSidebar/components/TlaSidebarWorkspaceSwitcher.tsx:160 · sidebar.module.css:550"
 							>
-								<div className="sidebarStage">
-									<div
-										className={classNames(
-											sidebarStyles.sidebarWorkspaceSwitcherItem,
-											'tla-text_ui__regular'
-										)}
-									>
-										<span className={sidebarStyles.sidebarWorkspaceSwitcherItemLabel}>
-											Design team
-										</span>
-									</div>
-								</div>
+								<WorkspaceSwitcherStage />
 							</Specimen>
 							<Specimen
 								label=".memberItem"
 								code={`<div className={styles.memberItem}>`}
-								meta="dotcom · 36px · a member in workspace settings"
+								meta="dotcom · 36px · a member in workspace settings · mock: inline markup in the member list, not a component"
 								source="dialogs/WorkspaceSettingsDialog.tsx:457 · dialogs.module.css:258"
 								mock
 							>
@@ -261,6 +257,91 @@ export function Component() {
 		</div>
 	)
 }
+
+const PAGE_MENU_COMPONENTS: TLComponents = {
+	Toolbar: null,
+	StylePanel: null,
+	MainMenu: null,
+	NavigationPanel: null,
+	HelpMenu: null,
+	ActionsMenu: null,
+	QuickActions: null,
+	ZoomMenu: null,
+	Minimap: null,
+	HelperButtons: null,
+	DebugPanel: null,
+	DebugMenu: null,
+	SharePanel: null,
+}
+
+const PageMenuEditor = (): ReactNode => (
+	<div className="editorStage">
+		<Tldraw
+			assetUrls={assetUrls}
+			components={PAGE_MENU_COMPONENTS}
+			onMount={(editor) => {
+				editor.createPage({ name: 'Page 2' })
+			}}
+		/>
+	</div>
+)
+
+/**
+ * Without a portal, the menu's position: fixed wrapper is held in the stage by its transform.
+ * Collision checks measure the viewport, so with them on the menu flips above the stage whenever
+ * the stage is off screen.
+ */
+const WorkspaceSwitcherStage = (): ReactNode => (
+	<div className="fixedStage">
+		<_DropdownMenu.Root open modal={false}>
+			<_DropdownMenu.Trigger asChild>
+				<span className="fixedStage__anchor" />
+			</_DropdownMenu.Trigger>
+			<_DropdownMenu.Content
+				className={classNames('tlui-menu', sidebarStyles.sidebarWorkspaceSwitcherMenu)}
+				side="bottom"
+				align="start"
+				{...TLA_MENU_POSITION}
+				avoidCollisions={false}
+			>
+				<WorkspaceSwitcherItem isActive onSelect={noop}>
+					My workspace
+				</WorkspaceSwitcherItem>
+				<WorkspaceSwitcherItem isActive={false} onSelect={noop}>
+					Design team
+				</WorkspaceSwitcherItem>
+			</_DropdownMenu.Content>
+		</_DropdownMenu.Root>
+	</div>
+)
+
+const SidebarFileRow = ({ name, sharedBy }: { name: string; sharedBy?: string }): ReactNode => (
+	<div
+		className={classNames(sidebarStyles.sidebarFileListItem, sidebarStyles.hoverable)}
+		role="listitem"
+	>
+		<Link
+			to="/dev/components/rows"
+			aria-label={name}
+			className={sidebarStyles.sidebarFileListItemButton}
+		/>
+		<div className={sidebarStyles.sidebarFileListItemContent}>
+			<div
+				className={classNames(
+					sidebarStyles.sidebarFileListItemLabel,
+					'tla-text_ui__regular',
+					'notranslate'
+				)}
+			>
+				{name}
+			</div>
+			{sharedBy && <GuestBadge file={{ name, ownerName: sharedBy }} href="/dev/components/rows" />}
+		</div>
+		<TldrawUiButton type="icon" className={sidebarStyles.sidebarFileListItemMenuTrigger}>
+			<TlaIcon icon="dots-vertical-strong" />
+		</TldrawUiButton>
+	</div>
+)
 
 const Stat = ({ n, label, accent }: { n: string; label: string; accent?: boolean }) => (
 	<div className="stat" data-accent={accent || undefined}>
@@ -365,6 +446,9 @@ const PAGE_CSS = `
 .grid--wide { grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); }
 .rowStage { width: 260px; text-align: left; position: relative; }
 .paletteStage { position: relative; width: 300px; height: auto; max-height: none; text-align: left; }
+.editorStage { position: relative; width: 100%; height: 320px; border-radius: 4px; overflow: hidden; }
+.fixedStage { position: relative; width: 100%; height: 140px; transform: translateZ(0); }
+.fixedStage__anchor { position: absolute; top: 0; left: 4px; width: 1px; height: 1px; }
 .sidebarStage { width: 260px; background: var(--tla-color-sidebar); padding: 4px; border-radius: 6px; text-align: left; }
 .matrix { border-collapse: collapse; font-size: 12px; font-family: ui-monospace, monospace; width: 100%; max-width: 1100px; }
 .matrix th, .matrix td { text-align: left; padding: 6px 14px 6px 0; border-bottom: 1px solid var(--tl-color-divider); vertical-align: top; }
