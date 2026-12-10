@@ -25,7 +25,7 @@ import {
 	useTranslation,
 } from 'tldraw'
 import { useMaybeApp } from '../../../hooks/useAppState'
-import { commentLink, reactionBylineMessage } from './commentNotifications'
+import { CommentNotification, commentLink, reactionBylineMessage } from './commentNotifications'
 import {
 	EnrichedCommentNotification,
 	useCommentNotifications,
@@ -127,15 +127,49 @@ function NotificationsOverflowMenu({
 	)
 }
 
+/** Notifications popover contents, wired to the signed-in user's comment feeds and read receipts. */
+export function TlaSidebarNotificationsPanel({ onClose }: { onClose(): void }) {
+	const app = useMaybeApp()
+	const { notifications } = useCommentNotifications()
+
+	const markAllRead = useCallback(() => {
+		if (!app) return
+		// one batched mutation rather than one markRead per comment. A reaction entry carries its
+		// own unread state (a fresh reaction re-unreads a read comment), so this filters on the
+		// entry rather than on the comment's receipt — and repeats are fine, since the mutator
+		// dedupes the batch.
+		app.markCommentsRead(notifications.filter((n) => n.unread).map((n) => n.comment.id))
+	}, [app, notifications])
+
+	const markRead = useCallback((id: string) => app?.markCommentRead(id), [app])
+
+	return (
+		<NotificationsPanel
+			notifications={notifications}
+			onMarkAllRead={markAllRead}
+			onMarkRead={markRead}
+			onClose={onClose}
+		/>
+	)
+}
+
 /**
  * Notifications popover contents. Reuses the comments sidebar's list shell (header, scroll, empty)
  * but renders each row person-first — an author-coloured pin and a name-led byline (who, and why
  * you're being notified), the comment preview beneath, and an unread dot.
  */
-export function TlaSidebarNotificationsPanel({ onClose }: { onClose(): void }) {
+export function NotificationsPanel({
+	notifications,
+	onMarkAllRead,
+	onMarkRead,
+	onClose,
+}: {
+	notifications: CommentNotification[]
+	onMarkAllRead(): void
+	onMarkRead(commentId: string): void
+	onClose(): void
+}) {
 	const msg = useTranslation()
-	const app = useMaybeApp()
-	const { notifications, unreadCount } = useCommentNotifications()
 	const [filter, setFilter] = useState<NotificationFilter>('all')
 	const { locale } = useIntl()
 
@@ -162,24 +196,15 @@ export function TlaSidebarNotificationsPanel({ onClose }: { onClose(): void }) {
 	// Row id → its notification, for the byline's reason/reactors and the unread dot.
 	const notificationById = new Map(visible.map((n) => [n.comment.id, n]))
 
-	const markAllRead = useCallback(() => {
-		if (!app) return
-		// one batched mutation rather than one markRead per comment. A reaction entry carries its
-		// own unread state (a fresh reaction re-unreads a read comment), so this filters on the
-		// entry rather than on the comment's receipt — and repeats are fine, since the mutator
-		// dedupes the batch.
-		app.markCommentsRead(notifications.filter((n) => n.unread).map((n) => n.comment.id))
-	}, [app, notifications])
-
 	const handleSelect = useCallback(
 		(id: string, isNewTab: boolean) => {
 			const n = notifications.find((n) => n.comment.id === id)
 			if (!n) return
-			if (n.unread) app?.markCommentRead(n.comment.id)
+			if (n.unread) onMarkRead(n.comment.id)
 			// keep the popover open when opening in a new tab, so more can be opened
 			if (!isNewTab) onClose()
 		},
-		[notifications, app, onClose]
+		[notifications, onMarkRead, onClose]
 	)
 
 	return (
@@ -192,8 +217,8 @@ export function TlaSidebarNotificationsPanel({ onClose }: { onClose(): void }) {
 						<NotificationsOverflowMenu
 							filter={filter}
 							onFilterChange={setFilter}
-							onMarkAllRead={markAllRead}
-							hasUnread={unreadCount > 0}
+							onMarkAllRead={onMarkAllRead}
+							hasUnread={notifications.some((n) => n.unread)}
 						/>
 					</div>
 				}

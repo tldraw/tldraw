@@ -1,5 +1,11 @@
 /* eslint-disable tldraw/jsx-no-literals */
-import { CommentsList, CommentThread } from '@tldraw/commenting'
+import {
+	CanvasComments,
+	CanvasCommentsSidebar,
+	CommentThread,
+	commentsSidebarOpen,
+	putCommentRecords,
+} from '@tldraw/commenting'
 import {
 	InMemoryLibrarySource,
 	LibrariesPanel,
@@ -10,23 +16,42 @@ import {
 	type TLLibraryItemContent,
 	type TLLibraryItemId,
 } from '@tldraw/libraries'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Helmet } from 'react-helmet-async'
-import { getIndices, useEditor } from 'tldraw'
+import {
+	commentSchemaRecords,
+	ContainerProvider,
+	createComment,
+	createCommentThread,
+	createTLSchema,
+	createTLStore,
+	Editor,
+	getIndices,
+	TLComponents,
+	Tldraw,
+	TldrawUiPopover,
+	TldrawUiPopoverContent,
+	TldrawUiPopoverTrigger,
+	toRichText,
+	useEditor,
+} from 'tldraw'
 import 'tldraw/tldraw.css'
+import { TLA_MENU_POSITION } from '../tla/components/tla-menu/tla-menu-position'
 import { loadStarterPack } from '../tla/components/TlaLibraries/starterPacks'
-import { GRACE, LIST_ITEMS, noop, THREAD } from './dev-comment-fixtures'
+import { CommentNotification } from '../tla/components/TlaSidebar/components/commentNotifications'
+import { NotificationsPanel } from '../tla/components/TlaSidebar/components/TlaSidebarNotificationsPanel'
+import { assetUrls } from '../utils/assetUrls'
+import { ADA, GRACE, noop, resolveAuthor, THREAD } from './dev-comment-fixtures'
 import '../tla/styles/tla.css'
 import { Specimen, SPECIMEN_CSS } from './dev-components-kit'
 import { DevComponentsNav } from './dev-components-nav'
 import { IsolationProviders, MinimalEditorHarness } from './dev-editor-harness'
-import notificationStyles from '../tla/components/TlaSidebar/components/notifications.module.css'
 
 /**
  * Dev-only inventory of panels: a floating surface holding a tool or a list, with a header row,
  * across the SDK, commenting, libraries and dotcom. The libraries panel renders live in a minimal
- * editor from dotcom's starter packs; shells whose components need an editor or app state wrap a
- * live list in their real classes, marked mock.
+ * editor from dotcom's starter packs, the comments sidebar in an editor seeded with threads, and the
+ * notifications panel from fixture notifications in a held-open popover.
  *
  * Route: /dev/components/panels.
  */
@@ -75,6 +100,153 @@ function useStarterPackSource() {
 		}
 	}, [])
 	return source
+}
+
+const SIDEBAR_THREADS = [
+	{
+		by: 'ada',
+		at: { x: 40, y: 60 },
+		texts: ['Can we line these two frames up?', 'Done, snapped to the grid.'],
+	},
+	{ by: 'grace', at: { x: 220, y: 140 }, texts: ['Moved the legend under the chart.'] },
+	{ by: 'ada', at: { x: 80, y: 240 }, texts: ['Should this arrow point the other way?'] },
+]
+
+const SIDEBAR_COMPONENTS: TLComponents = {
+	InFrontOfTheCanvas: () => (
+		<>
+			<CanvasComments currentUserId="me" resolveAuthor={resolveAuthor} />
+			<CanvasCommentsSidebar currentUserId="me" resolveAuthor={resolveAuthor} />
+		</>
+	),
+}
+
+const seedSidebar = (editor: Editor) => {
+	const pageId = editor.getCurrentPageId()
+	for (const { by, at, texts } of SIDEBAR_THREADS) {
+		const thread = createCommentThread({ pageId, anchor: { type: 'point', ...at }, createdBy: by })
+		const comments = texts.map((text, i) =>
+			createComment({
+				threadId: thread.id,
+				pageId,
+				authorId: i === 0 ? by : 'grace',
+				body: toRichText(text),
+			})
+		)
+		putCommentRecords(editor, [thread, ...comments])
+	}
+	commentsSidebarOpen.set(editor, true)
+}
+
+function CommentsSidebarEditor() {
+	const store = useMemo(
+		() => createTLStore({ schema: createTLSchema({ records: commentSchemaRecords }) }),
+		[]
+	)
+	return (
+		<div className="editorStage">
+			<Tldraw
+				hideUi
+				assetUrls={assetUrls}
+				store={store}
+				components={SIDEBAR_COMPONENTS}
+				onMount={seedSidebar}
+			/>
+		</div>
+	)
+}
+
+const minutesAgo = (m: number) => Date.now() - m * 60 * 1000
+
+const NOTIFICATIONS: CommentNotification[] = [
+	{
+		comment: {
+			id: 'n-mention',
+			authorId: 'ada',
+			authorName: ADA.name,
+			authorColor: ADA.color,
+			fileId: 'dev-roadmap',
+			threadId: 't-1',
+			createdAt: minutesAgo(12),
+			body: toRichText('Can you check the legend before the review?'),
+		},
+		reasons: ['mention'],
+		primaryReason: 'mention',
+		timestamp: minutesAgo(12),
+		unread: true,
+	},
+	{
+		comment: {
+			id: 'n-reaction',
+			authorId: 'me',
+			authorName: 'You',
+			authorColor: '#2f80ed',
+			fileId: 'dev-roadmap',
+			threadId: 't-2',
+			createdAt: minutesAgo(300),
+			body: toRichText('Moved the legend under the chart.'),
+			reactions: [
+				{ userId: 'grace', userName: GRACE.name, emoji: '👍', createdAt: minutesAgo(90) },
+				{ userId: 'ada', userName: ADA.name, emoji: '🎉', createdAt: minutesAgo(60) },
+			],
+		},
+		reasons: ['reaction'],
+		primaryReason: 'reaction',
+		timestamp: minutesAgo(60),
+		unread: true,
+	},
+	{
+		comment: {
+			id: 'n-reply',
+			authorId: 'grace',
+			authorName: GRACE.name,
+			authorColor: GRACE.color,
+			fileId: 'dev-launch-plan',
+			threadId: 't-3',
+			createdAt: minutesAgo(26 * 60),
+			body: toRichText('Done, snapped to the grid.'),
+			read: { readAt: minutesAgo(25 * 60) },
+		},
+		reasons: ['reply'],
+		primaryReason: 'reply',
+		timestamp: minutesAgo(26 * 60),
+		unread: false,
+	},
+]
+
+/**
+ * Held open, the popover portals into this stage rather than the page, and the stage's transform
+ * makes it the containing block for the popover's fixed positioning.
+ */
+function NotificationsPopoverStage() {
+	const [container, setContainer] = useState<HTMLDivElement | null>(null)
+	return (
+		<div ref={setContainer} className="popoverHost">
+			{container && (
+				<ContainerProvider container={container}>
+					<TldrawUiPopover id="dev-panels-notifications" open>
+						<TldrawUiPopoverTrigger>
+							<span className="popoverHost__anchor" />
+						</TldrawUiPopoverTrigger>
+						<TldrawUiPopoverContent
+							side="top"
+							align="start"
+							{...TLA_MENU_POSITION}
+							sideOffset={4}
+							autoFocusFirstButton={false}
+						>
+							<NotificationsPanel
+								notifications={NOTIFICATIONS}
+								onMarkAllRead={noop}
+								onMarkRead={noop}
+								onClose={noop}
+							/>
+						</TldrawUiPopoverContent>
+					</TldrawUiPopover>
+				</ContainerProvider>
+			)}
+		</div>
+	)
 }
 
 function OpenPanel() {
@@ -148,27 +320,19 @@ export function Component() {
 						<div className="grid grid--wide">
 							<Specimen
 								label=".tlui-cmt-canvas-sidebar"
-								code={`<div className="tlui-cmt-canvas-sidebar"><CommentsList /></div>`}
-								meta="commenting · 280px · --tl-radius-4 · --tl-shadow-3"
+								code={`<CanvasCommentsSidebar currentUserId resolveAuthor />`}
+								meta="commenting · 280px · --tl-radius-4 · --tl-shadow-3 · click a row to open its thread"
 								source="@tldraw/commenting canvas/comments-sidebar.tsx · canvas.css:582"
-								mock
 							>
-								<div className="tlui-cmt-canvas-sidebar sidebarStage">
-									<CommentsList items={LIST_ITEMS} header="Comments" onSelect={noop} />
-								</div>
+								<CommentsSidebarEditor />
 							</Specimen>
 							<Specimen
 								label="notifications popover"
-								code={`<TldrawUiPopoverContent><div className={styles.wrap}><CommentsList /></div>`}
-								meta="dotcom · 300px × 42vh inside the SDK popover shell"
-								source="TlaSidebarNotificationsButton.tsx:62 · notifications.module.css:4"
-								mock
+								code={`<TldrawUiPopoverContent><NotificationsPanel notifications /></TldrawUiPopoverContent>`}
+								meta="dotcom · 300px × 42vh inside the SDK popover shell, held open"
+								source="TlaSidebarNotificationsPanel.tsx · notifications.module.css:4"
 							>
-								<div className="tlui-popover__content popoverStage">
-									<div className={notificationStyles.wrap}>
-										<CommentsList items={LIST_ITEMS} header="Notifications" onSelect={noop} />
-									</div>
-								</div>
+								<NotificationsPopoverStage />
 							</Specimen>
 							<Specimen
 								label="CommentThread, titled"
@@ -391,8 +555,10 @@ const PAGE_CSS = `
 .stat__label { font-size: 12px; color: var(--tl-color-text-3); }
 .grid--wide { grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); }
 .panelHarness { max-width: 760px; border: 1px solid var(--tl-color-divider); border-radius: 8px; overflow: hidden; }
-.tlui-cmt-canvas-sidebar.sidebarStage { position: relative; top: auto; right: auto; max-height: none; text-align: left; }
-.popoverStage { position: relative; text-align: left; }
+.editorStage { position: relative; width: 100%; height: 360px; border-radius: 4px; overflow: hidden; }
+.popoverHost { position: relative; width: 100%; height: calc(42vh + 24px); text-align: left; transform: translateZ(0); }
+.popoverHost > .tlui-popover { position: absolute; inset: 0; }
+.popoverHost__anchor { position: absolute; bottom: 0; left: 4px; width: 1px; height: 1px; }
 .note { font-size: 11px; color: var(--tl-color-text-3); font-family: ui-monospace, monospace; }
 .matrix { border-collapse: collapse; font-size: 12px; font-family: ui-monospace, monospace; width: 100%; max-width: 1100px; }
 .matrix th, .matrix td { text-align: left; padding: 6px 14px 6px 0; border-bottom: 1px solid var(--tl-color-divider); vertical-align: top; }

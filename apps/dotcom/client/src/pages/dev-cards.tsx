@@ -2,7 +2,6 @@
 import {
 	Byline,
 	CanvasComments,
-	CommentAuthor,
 	CommentCard,
 	CommentThread,
 	putCommentRecords,
@@ -35,7 +34,15 @@ import { TlaIcon } from '../tla/components/TlaIcon/TlaIcon'
 import '../tla/styles/tla.css'
 import { isClientTooOld$ } from '../tla/hooks/useAppState'
 import { assetUrls } from '../utils/assetUrls'
-import { ADA, GRACE, hoursAgo, noop, REACTIONS, THREAD } from './dev-comment-fixtures'
+import {
+	ADA,
+	GRACE,
+	hoursAgo,
+	noop,
+	REACTIONS,
+	resolveAuthor,
+	THREAD,
+} from './dev-comment-fixtures'
 import { Specimen, SPECIMEN_CSS } from './dev-components-kit'
 import { DevComponentsNav } from './dev-components-nav'
 import { IsolationProviders } from './dev-editor-harness'
@@ -370,9 +377,6 @@ const ClientTooOldStage = (): ReactNode => {
 		</div>
 	)
 }
-
-const AUTHORS: Record<string, CommentAuthor> = { ada: ADA, grace: GRACE }
-const resolveAuthor = (id: string): CommentAuthor => AUTHORS[id] ?? { name: id }
 
 const STACKED_THREADS = [
 	{ by: 'ada', text: 'Can we line these two frames up?' },

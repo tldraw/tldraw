@@ -5,6 +5,12 @@ export function noop() {}
 export const ADA: CommentAuthor = { name: 'Ada Lovelace', color: '#e85d75' }
 export const GRACE: CommentAuthor = { name: 'Grace Hopper', color: '#4465e9' }
 
+const AUTHORS: Record<string, CommentAuthor> = { ada: ADA, grace: GRACE }
+
+export function resolveAuthor(id: string): CommentAuthor {
+	return AUTHORS[id] ?? { name: id }
+}
+
 export function hoursAgo(h: number) {
 	return new Date(Date.now() - h * 60 * 60 * 1000).toISOString()
 }
