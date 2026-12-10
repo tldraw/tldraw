@@ -388,11 +388,15 @@ export {
 } from './styles/TLVerticalAlignStyle'
 export {
 	createCachedUserResolve,
+	getRecordsAfterDiff,
+	getRecordsBeforeDiff,
 	getRejection,
 	type TLAssetContext,
 	type TLAssetStore,
-	type TLRejection,
 	type TLSerializedStore,
+	type TLOnBeforeCommit,
+	type TLRecordReader,
+	type TLRejection,
 	type TLStore,
 	type TLStoreProps,
 	type TLStoreSchema,

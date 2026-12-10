@@ -7,6 +7,7 @@
 import { Editor } from 'tldraw';
 import { TLAssetStore } from 'tldraw';
 import { TLObjectStoreAccess } from '@tldraw/sync-core';
+import { TLOnBeforeCommit } from 'tldraw';
 import { TLPersistentClientSocket } from '@tldraw/sync-core';
 import { TLPresenceStateInfo } from 'tldraw';
 import { TLStore } from 'tldraw';
@@ -60,6 +61,7 @@ export type UseSyncOptions = UseSyncOptionsWithConnectFn | UseSyncOptionsWithUri
 export interface UseSyncOptionsBase {
     assets: TLAssetStore;
     getUserPresence?(store: TLStore, user: TLUser): null | TLPresenceStateInfo;
+    onBeforeCommit?: TLOnBeforeCommit;
     onCustomMessageReceived?(data: any): void;
     // @internal (undocumented)
     onMount?(editor: Editor): void;

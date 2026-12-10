@@ -74,6 +74,7 @@ import { TLImageAsset } from '@tldraw/tlschema';
 import { TLInstance } from '@tldraw/tlschema';
 import { TLInstancePageState } from '@tldraw/tlschema';
 import { TLInstancePresence } from '@tldraw/tlschema';
+import { TLOnBeforeCommit } from '@tldraw/tlschema';
 import { TLOpacityType } from '@tldraw/tlschema';
 import { TLPage } from '@tldraw/tlschema';
 import { TLPageId } from '@tldraw/tlschema';
@@ -591,7 +592,7 @@ export function createTLCurrentUser(opts?: {
 export function createTLSchemaFromUtils(opts: TLStoreSchemaOptions): StoreSchema<TLRecord, TLStoreProps>;
 
 // @public
-export function createTLStore({ initialData, defaultName, id, assets, users, onMount, collaboration, themes, ...rest }?: TLStoreOptions): TLStore;
+export function createTLStore({ initialData, defaultName, id, assets, users, onMount, collaboration, themes, onBeforeCommit, ...rest }?: TLStoreOptions): TLStore;
 
 // @public (undocumented)
 export class CubicBezier2d extends Polyline2d {
@@ -4194,6 +4195,11 @@ export interface TLEventMap {
     // (undocumented)
     'before-event': [TLEventInfo];
     // (undocumented)
+    'commit-rejected': [{
+        reason: string;
+        source: 'local' | 'server';
+    }];
+    // (undocumented)
     'confirm-open-link': [{
         url: string;
     }];
@@ -4889,6 +4895,7 @@ export interface TLStoreBaseOptions {
     assets?: TLAssetStore;
     defaultName?: string;
     initialData?: SerializedStore<TLRecord>;
+    onBeforeCommit?: TLOnBeforeCommit;
     onMount?(editor: Editor): (() => void) | void;
     snapshot?: Partial<TLEditorSnapshot> | TLStoreSnapshot;
     themes?: Partial<TLThemes>;

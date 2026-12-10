@@ -64,6 +64,7 @@ import {
 	createBindingId,
 	createShapeId,
 	createUserId,
+	getRecordsBeforeDiff,
 	getRejection,
 	getShapePropKeysByStyle,
 	isPageId,
@@ -1028,6 +1029,43 @@ export class Editor extends EventEmitter<TLEventMap> {
 				}
 			})
 		)
+
+		const { onBeforeCommit } = this.store.props
+		if (onBeforeCommit) {
+			this.disposables.add(
+				this.store.onBeforeCommit((changes, rollback) => {
+					const diff = this.store.filterChangesByScope(changes, 'document')
+					if (!diff) {
+						return
+					}
+					const user = this.store.props.users.currentUser.__unsafe__getWithoutCapture()
+					const after = {
+						get: (id: string) => this.store.unsafeGetWithoutCapture(id as TLRecord['id']),
+					}
+					const rejection = getRejection(
+						() =>
+							onBeforeCommit({
+								diff,
+								userId: user ? UserRecordType.parseId(user.id) : null,
+								before: getRecordsBeforeDiff(diff, after),
+								after,
+							}),
+						(error) => console.error(error)
+					)
+					if (rejection) {
+						rollback()
+						// Emitted after the rollback: a listener runs inside this operation, so what it
+						// changed, for example a toast, would be rolled back too.
+						queueMicrotask(() => {
+							if (this.isDisposed) {
+								return
+							}
+							this.emit('commit-rejected', { reason: rejection.reason, source: 'local' })
+						})
+					}
+				})
+			)
+		}
 	}
 
 	private readonly _permissionHandlers = new AtomMap<
