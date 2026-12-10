@@ -111,6 +111,7 @@ import { TLI18nAdapter, defaultI18n } from '../config/TLI18n'
 import {
 	DEFAULT_ANIMATION_OPTIONS,
 	DEFAULT_CAMERA_OPTIONS,
+	DRAG_ZOOM_RATE,
 	FRAME_MS_60HZ,
 	INTERNAL_POINTER_IDS,
 	LEFT_MOUSE_BUTTON,
@@ -10875,6 +10876,14 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 */
 	private _prevCursor: TLCursorType = 'default'
 
+	/**
+	 * Whether the current middle-button drag zooms instead of panning. Decided at pointer down,
+	 * so releasing ctrl mid-drag doesn't turn the rest of the drag into a pan.
+	 *
+	 * @internal
+	 */
+	private _isDragZooming = false
+
 	/** @internal */
 	private _shiftKeyTimeout = -1 as any
 
@@ -11150,6 +11159,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 				if (this.inputs.getIsPanning() && !this.inputs.keys.has('Space')) {
 					this.inputs.setIsPanning(false)
 					this.inputs.setIsSpacebarPanning(false)
+					this._isDragZooming = false
 					this.setCursor({ type: this._prevCursor, rotation: 0 })
 				}
 			}
@@ -11224,6 +11234,10 @@ export class Editor extends EventEmitter<TLEventMap> {
 							this._didPinch = true
 
 							inputs.setIsPinching(true)
+
+							// A pointer_up during the pinch is dropped, so a zoom drag left on here
+							// would zoom on every hover move afterwards.
+							this._isDragZooming = false
 
 							this.interrupt()
 
@@ -11472,6 +11486,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 								this._prevCursor = this.getInstanceState().cursor.type
 							}
 							this.inputs.setIsPanning(true)
+							this._isDragZooming = info.ctrlKey
 							this.timers.clearTimeout(this._longPressTimeout)
 						} else if (info.button === RIGHT_MOUSE_BUTTON && this.options.rightClickPanning) {
 							this.inputs.setIsRightPointing(true)
@@ -11483,7 +11498,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 						// Also stop here, we don't want the state chart to receive the event
 						if (this.inputs.getIsPanning()) {
 							this.stopCameraAnimation()
-							this.setCursor({ type: 'grabbing', rotation: 0 })
+							this.setCursor({ type: this._isDragZooming ? 'zoom-in' : 'grabbing', rotation: 0 })
 							return this
 						}
 
@@ -11516,10 +11531,28 @@ export class Editor extends EventEmitter<TLEventMap> {
 
 						// If we've started panning, then clear any long press timeout
 						if (this.inputs.getIsPanning() && this.inputs.getIsPointing()) {
-							// Handle spacebar / middle mouse button / right-click panning
+							// Handle spacebar / middle mouse button / right-click panning, and ctrl + middle button zooming
 							const currentScreenPoint = this.inputs.getCurrentScreenPoint()
 							const previousScreenPoint = this.inputs.getPreviousScreenPoint()
 							const offset = Vec.Sub(currentScreenPoint, previousScreenPoint)
+
+							if (this._isDragZooming) {
+								// Up or right zooms in. Anchored on the drag origin rather than the pointer,
+								// which moves during the drag and would make the canvas drift.
+								const delta = offset.x - offset.y
+								// setCamera re-dispatches this move with no offset; float error in the
+								// anchor math would then write the camera a second time.
+								if (delta === 0) return
+								const { x, y } = this.inputs.getOriginScreenPoint()
+								const zoom = cz * Math.exp(delta * DRAG_ZOOM_RATE * cameraOptions.zoomSpeed)
+								this.setCamera(new Vec(cx + x / zoom - x / cz, cy + y / zoom - y / cz, zoom), {
+									immediate: true,
+								})
+								this.maybeTrackPerformance('Zooming')
+								this.performance._notifyCameraOperation('zooming')
+								return
+							}
+
 							this.setCamera(new Vec(cx + offset.x / cz, cy + offset.y / cz, cz), {
 								immediate: true,
 							})
@@ -11579,7 +11612,9 @@ export class Editor extends EventEmitter<TLEventMap> {
 								inputs.setIsSpacebarPanning(false)
 							}
 							const slideDirection = this.inputs.getPointerVelocity()
-							const slideSpeed = Math.min(2, slideDirection.len())
+							// Otherwise releasing a zoom drag flings the camera along the pointer's velocity
+							const slideSpeed = this._isDragZooming ? 0 : Math.min(2, slideDirection.len())
+							this._isDragZooming = false
 
 							switch (info.button) {
 								case LEFT_MOUSE_BUTTON: {
