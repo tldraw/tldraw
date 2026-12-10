@@ -1,15 +1,19 @@
 /* eslint-disable tldraw/jsx-no-literals */
 import { Byline, CommentCard, CommentThread, Reactions } from '@tldraw/commenting'
 import classNames from 'classnames'
+import { ReactNode, useLayoutEffect } from 'react'
 import { Helmet } from 'react-helmet-async'
+import { TldrawUiButton } from 'tldraw'
 import 'tldraw/tldraw.css'
+import { MaybeForceUserRefresh } from '../tla/components/MaybeForceUserRefresh/MaybeForceUserRefresh'
+import { TlaIcon } from '../tla/components/TlaIcon/TlaIcon'
+import '../tla/styles/tla.css'
+import { isClientTooOld$ } from '../tla/hooks/useAppState'
 import { ADA, GRACE, hoursAgo, noop, REACTIONS, THREAD } from './dev-comment-fixtures'
 import { Specimen, SPECIMEN_CSS } from './dev-components-kit'
-import '../tla/styles/tla.css'
 import { DevComponentsNav } from './dev-components-nav'
 import { IsolationProviders } from './dev-editor-harness'
 import dialogStyles from '../tla/components/dialogs/dialogs.module.css'
-import refreshStyles from '../tla/components/MaybeForceUserRefresh/MaybeForceUserRefresh.module.css'
 
 /**
  * Dev-only inventory of cards: a bounded surface holding one thing's content, from the
@@ -157,7 +161,7 @@ export function Component() {
 							<Specimen
 								label=".libraryItem"
 								code={`<div className={styles.libraryItem}>`}
-								meta="dotcom · 3% text tint, no border · 11px (--tl-radius-4) · a library in workspace settings"
+								meta="dotcom · 3% text tint, no border · 11px (--tl-radius-4) · a library in workspace settings · mock: the list reads app.getLibraryRows() through useApp()"
 								source="dialogs/WorkspaceLibrariesList.tsx:167 · dialogs.module.css:291"
 								mock
 							>
@@ -173,6 +177,9 @@ export function Component() {
 												<span className={dialogStyles.libraryName}>Wireframing</span>
 												<span className={dialogStyles.libraryCount}>12 items</span>
 											</div>
+											<TldrawUiButton type="icon" className={dialogStyles.libraryMenuTrigger}>
+												<TlaIcon icon="dots-vertical-strong" />
+											</TldrawUiButton>
 										</div>
 									</div>
 								</div>
@@ -190,7 +197,7 @@ export function Component() {
 							<Specimen
 								label=".cookieConsent"
 								code={`<div className={styles.cookieConsent}>`}
-								meta="dotcom · 240px max · 8px literal · --tla-shadow-3 · sidebar colour"
+								meta="dotcom · 240px max · 8px literal · --tla-shadow-3 · sidebar colour · mock: shows only while no consent is stored and the consent worker says it's required"
 								source="dialogs/TlaCookieConsent.tsx:91 · dialogs.module.css:45"
 								mock
 							>
@@ -199,7 +206,13 @@ export function Component() {
 										This site uses cookies to make the app work and to collect analytics.
 									</p>
 									<div className={dialogStyles.cookieButtonsRow}>
-										<button className={classNames('tla-button-text', dialogStyles.cookieButton)}>
+										<button
+											className={classNames(
+												'tla-button-text',
+												dialogStyles.cookieButton,
+												dialogStyles.hoverable
+											)}
+										>
 											Opt out
 										</button>
 										<div className={dialogStyles.cookieButtons}>
@@ -207,10 +220,22 @@ export function Component() {
 												className={classNames(
 													'tla-button-text',
 													dialogStyles.cookieButton,
-													dialogStyles.cookieAcceptButton
+													dialogStyles.hoverable
 												)}
 											>
-												Accept all
+												Settings
+											</button>
+											<button
+												className={classNames(
+													'tla-button-text',
+													dialogStyles.cookieButton,
+													dialogStyles.cookieAcceptButton,
+													dialogStyles.hoverable
+												)}
+											>
+												<div className={dialogStyles.cookieAcceptButtonTextWrapper}>
+													<div className={dialogStyles.cookieAcceptButtonText}>Accept all</div>
+												</div>
 											</button>
 										</div>
 									</div>
@@ -218,15 +243,11 @@ export function Component() {
 							</Specimen>
 							<Specimen
 								label=".modalContent"
-								code={`<div className={styles.modalContent}>`}
-								meta="dotcom · the outdated-client notice · 8px literal · --tla-shadow-3 · sidebar colour"
+								code={`isClientTooOld$.set(true) · <MaybeForceUserRefresh>`}
+								meta="dotcom · the outdated-client notice · 8px literal · --tla-shadow-3 · sidebar colour · dims the app behind it"
 								source="MaybeForceUserRefresh.tsx:29 · MaybeForceUserRefresh.module.css:15"
-								mock
 							>
-								<div className={refreshStyles.modalContent}>
-									<div className={refreshStyles.modalTitle}>Please reload the page</div>
-									<div>This version of tldraw is no longer supported.</div>
-								</div>
+								<ClientTooOldStage />
 							</Specimen>
 						</div>
 					</section>
@@ -281,6 +302,27 @@ export function Component() {
 					</section>
 				</div>
 			</IsolationProviders>
+		</div>
+	)
+}
+
+/**
+ * MaybeForceUserRefresh shows its notice while the app-wide isClientTooOld$ atom is true, so the
+ * card sets it while mounted. The stage's transform is a containing block for the notice's
+ * position: fixed overlay, which keeps it in the card.
+ */
+const ClientTooOldStage = (): ReactNode => {
+	useLayoutEffect(() => {
+		isClientTooOld$.set(true)
+		return () => {
+			isClientTooOld$.set(false)
+		}
+	}, [])
+	return (
+		<div className="fixedStage">
+			<MaybeForceUserRefresh>
+				<p className="fixedStage__app">the app</p>
+			</MaybeForceUserRefresh>
 		</div>
 	)
 }
@@ -396,6 +438,8 @@ const PAGE_CSS = `
 .stat[data-accent] .stat__n { color: var(--tl-color-warning, #cb4b16); }
 .stat__label { font-size: 12px; color: var(--tl-color-text-3); }
 .grid--wide { grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); }
+.fixedStage { position: relative; width: 100%; height: 200px; transform: translateZ(0); overflow: hidden; background: var(--tl-color-background); border-radius: 4px; }
+.fixedStage__app { margin: 0; padding: 12px; font-size: 12px; }
 .cardStage { width: 300px; text-align: left; list-style: none; margin: 0; padding: 0; }
 .placeholderStrip { height: 48px; border-radius: 6px; background: var(--tl-color-low); }
 .matrix { border-collapse: collapse; font-size: 12px; font-family: ui-monospace, monospace; width: 100%; max-width: 1100px; }
