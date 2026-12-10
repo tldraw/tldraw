@@ -46,6 +46,7 @@ import {
 import { Specimen, SPECIMEN_CSS } from './dev-components-kit'
 import { DevComponentsNav } from './dev-components-nav'
 import { IsolationProviders } from './dev-editor-harness'
+import { EDITOR_WITHOUT_UI } from './dev-editor-without-ui'
 import dialogStyles from '../tla/components/dialogs/dialogs.module.css'
 
 /**
@@ -437,22 +438,8 @@ const librarySource = new InMemoryLibrarySource({
 })
 
 const LIBRARY_COMPONENTS: TLComponents = {
+	...EDITOR_WITHOUT_UI,
 	InFrontOfTheCanvas: () => <LibrariesPanel source={librarySource} />,
-	Toolbar: null,
-	StylePanel: null,
-	MainMenu: null,
-	PageMenu: null,
-	NavigationPanel: null,
-	HelpMenu: null,
-	ActionsMenu: null,
-	QuickActions: null,
-	ZoomMenu: null,
-	Minimap: null,
-	MenuPanel: null,
-	HelperButtons: null,
-	DebugPanel: null,
-	DebugMenu: null,
-	SharePanel: null,
 }
 
 /**

@@ -4,8 +4,10 @@ import {
 	InMemoryLibrarySource,
 	LibrariesPanelButton,
 	LibraryRecordType,
+	LibraryMenuItem,
 	LibrarySectionHeader,
 } from '@tldraw/libraries'
+import { DropdownMenu as _DropdownMenu } from 'radix-ui'
 import { ReactNode, useState } from 'react'
 import { Helmet } from 'react-helmet-async'
 import { TldrawUiButton } from 'tldraw'
@@ -108,6 +110,33 @@ const Section = ({
 		<div className="grid">{children}</div>
 	</section>
 )
+
+/**
+ * Without a portal, the menu's position: fixed wrapper is held in the stage by its transform.
+ * Collision checks measure the viewport, so with them on the menu flips above an off-screen stage.
+ */
+function LibraryMenuStage() {
+	return (
+		<IsolationProviders>
+			<div className="menuStage">
+				<_DropdownMenu.Root open modal={false}>
+					<_DropdownMenu.Trigger asChild>
+						<span className="menuStage__anchor" />
+					</_DropdownMenu.Trigger>
+					<_DropdownMenu.Content
+						className="tlui-menu tlui-libraries-menu"
+						side="bottom"
+						align="start"
+						avoidCollisions={false}
+					>
+						<LibraryMenuItem label="Details" onClick={noop} />
+						<LibraryMenuItem label="Copy to" detail="Acme" onClick={noop} />
+					</_DropdownMenu.Content>
+				</_DropdownMenu.Root>
+			</div>
+		</IsolationProviders>
+	)
+}
 
 export function Component() {
 	return (
@@ -449,15 +478,11 @@ export function Component() {
 						</Specimen>
 						<Specimen
 							label="menu row"
-							code={`<button className="tlui-libraries-menu__item">`}
-							meta="raw <button> inside a dropdown item · only mounts in an open menu"
+							code={`<LibraryMenuItem label detail onClick />`}
+							meta="raw <button> inside a dropdown item · in a held-open menu"
 							source="@tldraw/libraries ui/menu-items.tsx"
-							mock
 						>
-							<button type="button" className="tlui-libraries-menu__item">
-								<span>Copy to</span>
-								<span className="tlui-libraries-menu__item-detail">Acme</span>
-							</button>
+							<LibraryMenuStage />
 						</Specimen>
 					</Section>
 
@@ -765,6 +790,8 @@ const PAGE_CSS = `
 	gap: 12px;
 }
 .specimen__badge { position: absolute; top: 8px; right: 8px; font-size: 9px; font-family: ui-monospace, monospace; text-transform: uppercase; letter-spacing: 0.04em; padding: 1px 6px; border-radius: 999px; background: color-mix(in srgb, var(--tl-color-success, #2a9d3c) 16%, transparent); color: var(--tl-color-success, #2a9d3c); }
+.menuStage { position: relative; width: 100%; height: 100px; text-align: left; transform: translateZ(0); }
+.menuStage__anchor { position: absolute; top: 0; left: 0; width: 1px; height: 1px; }
 .specimen__badge[data-mock] { background: color-mix(in srgb, var(--tl-color-text-3) 18%, transparent); color: var(--tl-color-text-3); }
 .specimen__stage {
 	min-height: 56px;

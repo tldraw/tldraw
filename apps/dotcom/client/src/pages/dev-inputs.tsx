@@ -3,14 +3,16 @@ import { CommentComposer } from '@tldraw/commenting'
 import { LibrariesSearch, RenameInput } from '@tldraw/libraries'
 import { ReactNode } from 'react'
 import { Helmet } from 'react-helmet-async'
-import { TldrawUiIcon, TldrawUiInput } from 'tldraw'
+import { TLComponents, Tldraw, TldrawUiButton, TldrawUiInput, useActions } from 'tldraw'
 import 'tldraw/tldraw.css'
 import { TlaMenuSwitch } from '../tla/components/tla-menu/tla-menu'
 import '../tla/styles/tla.css'
+import { assetUrls } from '../utils/assetUrls'
 import { GRACE, noop } from './dev-comment-fixtures'
 import { AdminScope, Specimen, SPECIMEN_CSS } from './dev-components-kit'
 import { DevComponentsNav } from './dev-components-nav'
 import { IsolationProviders, MinimalEditorHarness } from './dev-editor-harness'
+import { EDITOR_WITHOUT_UI } from './dev-editor-without-ui'
 import adminStyles from './admin/admin.module.css'
 
 /**
@@ -80,6 +82,34 @@ const AdminInput = ({ el, placeholder }: { el: AdminKind; placeholder?: string }
 		<AdminField el={el} placeholder={placeholder} />
 	</AdminScope>
 )
+
+function OpenCommandPaletteButton() {
+	const actions = useActions()
+	return (
+		<div className="paletteOpener">
+			<TldrawUiButton
+				type="normal"
+				onClick={() => actions['open-command-palette'].onSelect('unknown')}
+			>
+				Open the command palette
+			</TldrawUiButton>
+		</div>
+	)
+}
+
+const PALETTE_COMPONENTS: TLComponents = {
+	...EDITOR_WITHOUT_UI,
+	InFrontOfTheCanvas: OpenCommandPaletteButton,
+}
+
+/** Opened on a click: on mount, the palette focuses its input and scrolls the page to it. */
+function CommandPaletteEditor() {
+	return (
+		<div className="editorStage">
+			<Tldraw assetUrls={assetUrls} components={PALETTE_COMPONENTS} />
+		</div>
+	)
+}
 
 export function Component() {
 	return (
@@ -185,31 +215,6 @@ export function Component() {
 						</IsolationProviders>
 					</Specimen>
 					<Specimen
-						label="command palette input"
-						code={`<input className="tlui-input tlui-command-palette__input" role="combobox" aria-activedescendant>`}
-						meta="SDK · raw input wearing TldrawUiInput's class · 40px row · combobox ARIA · raw onKeyDown"
-						source="tldraw CommandPalette/CommandPaletteShell.tsx:447"
-						mock
-					>
-						<IsolationProviders>
-							<div className="tlui-command-palette paletteInputStage">
-								<div className="tlui-command-palette__search">
-									<TldrawUiIcon aria-hidden="true" label="" icon="search" small />
-									<input
-										className="tlui-input tlui-command-palette__input"
-										role="combobox"
-										aria-expanded
-										aria-controls="dev-palette-list"
-										aria-autocomplete="list"
-										placeholder="Search…"
-										autoComplete="off"
-										spellCheck={false}
-									/>
-								</div>
-							</div>
-						</IsolationProviders>
-					</Specimen>
-					<Specimen
 						label="CommentComposer"
 						code={`<CommentComposer author placeholder />`}
 						meta="tiptap · @-mentions · Enter sends"
@@ -221,6 +226,16 @@ export function Component() {
 							</div>
 						</IsolationProviders>
 					</Specimen>
+					<div className="gridSpan">
+						<Specimen
+							label="command palette input"
+							code={`<input className="tlui-input tlui-command-palette__input" role="combobox" aria-activedescendant>`}
+							meta="SDK · raw input wearing TldrawUiInput's class · 40px row · combobox ARIA · raw onKeyDown · click to open"
+							source="tldraw CommandPalette/CommandPaletteShell.tsx:447"
+						>
+							<CommandPaletteEditor />
+						</Specimen>
+					</div>
 				</Section>
 
 				<Section
@@ -434,7 +449,9 @@ const MATRIX: ReadonlyArray<readonly [string, string, string]> = [
 const PAGE_CSS = `
 .composerStage { width: 280px; text-align: left; }
 .searchStage { width: 336px; }
-.paletteInputStage { position: relative; width: 300px; height: auto; max-height: none; text-align: left; }
+.editorStage { position: relative; width: 100%; height: 320px; border-radius: 4px; overflow: hidden; text-align: left; }
+.gridSpan { grid-column: 1 / -1; }
+.paletteOpener { position: absolute; left: 12px; bottom: 12px; pointer-events: auto; }
 .page {
 	min-height: 100vh;
 	background: var(--tl-color-background);
