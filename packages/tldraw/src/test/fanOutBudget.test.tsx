@@ -36,7 +36,7 @@ const describeVisited = (visited: Map<string, number>) =>
 		.join('\n')
 
 async function mountBoard(cells: number) {
-	const { editor } = await renderTldrawComponentWithEditor(
+	const { editor, rendered } = await renderTldrawComponentWithEditor(
 		(onMount) => <Tldraw hideUi onMount={onMount} />,
 		{ waitForPatterns: true }
 	)
@@ -65,7 +65,7 @@ async function mountBoard(cells: number) {
 		editor.selectNone()
 		editor.zoomToFit()
 	})
-	return editor
+	return { editor, rendered }
 }
 
 // Today these visit 12–14 effects. Raise the budget only with a reason.
@@ -126,7 +126,7 @@ const operations: Record<string, Operation> = {
 }
 
 async function measure(cells: number, operation: Operation) {
-	const editor = await mountBoard(cells)
+	const { editor, rendered } = await mountBoard(cells)
 	const geos = editor
 		.getCurrentPageShapes()
 		.filter((s) => s.type === 'geo' && s.parentId === editor.getCurrentPageId())
@@ -135,7 +135,12 @@ async function measure(cells: number, operation: Operation) {
 	act(() => {
 		run = operation.setUp(editor, geos)
 	})
-	return visitedDuring(run)
+	try {
+		return visitedDuring(run)
+	} finally {
+		// Unmounting stops the text editor's DOM flush timer, which throws in jsdom if it fires.
+		act(() => rendered.unmount())
+	}
 }
 
 for (const [name, operation] of Object.entries(operations)) {
