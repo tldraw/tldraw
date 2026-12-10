@@ -6,7 +6,7 @@ import {
 	classifyScreenshotFailure,
 	RateLimiterUnavailableError,
 	describeThumbnailFailure,
-	reportThumbnailError,
+	reportSwallowedError,
 } from './thumbnailShared'
 
 afterEach(() => {
@@ -105,7 +105,7 @@ describe('describeThumbnailFailure', () => {
 	})
 })
 
-describe('reportThumbnailError', () => {
+describe('reportSwallowedError', () => {
 	// Without this the report says only "Browser Rendering screenshot failed (422)", which is equally
 	// true of a crashed page, an OOM render and a timeout — the whole point of reporting is to know
 	// which. Tests get no ExecutionContext, so reporting takes its console fallback.
@@ -116,7 +116,7 @@ describe('reportThumbnailError', () => {
 			durationMs: 45_100,
 		})
 
-		reportThumbnailError(error, {
+		reportSwallowedError(error, {
 			ctx: undefined,
 			env: {} as Environment,
 			surface: 'og_queue',
@@ -141,7 +141,7 @@ describe('reportThumbnailError', () => {
 	it('records the absence of a response body', () => {
 		const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
 
-		reportThumbnailError(makeBrowserRenderError(), {
+		reportSwallowedError(makeBrowserRenderError(), {
 			ctx: undefined,
 			env: {} as Environment,
 			surface: 'mcp_screenshot',
@@ -164,7 +164,7 @@ describe('reportThumbnailError', () => {
 			{ headers: { 'user-agent': 'Twitterbot/1.0' } }
 		)
 
-		reportThumbnailError(new Error('nope'), {
+		reportSwallowedError(new Error('nope'), {
 			ctx: undefined,
 			env: {} as Environment,
 			request,
@@ -188,7 +188,7 @@ describe('reportThumbnailError', () => {
 		const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
 		const error = new BoardSnapshotReadError('postgres is down')
 
-		reportThumbnailError(error, {
+		reportSwallowedError(error, {
 			ctx: undefined,
 			env: {} as Environment,
 			surface: 'og_queue',

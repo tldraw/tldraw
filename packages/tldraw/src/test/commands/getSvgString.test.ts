@@ -109,6 +109,17 @@ it('exports the selected shapes as SVG markup', async () => {
 	expect(elm).toMatchSnapshot('Basic SVG')
 })
 
+it('exports the label of a zero-length arrow', async () => {
+	const id = createShapeId()
+	editor.createShape({
+		id,
+		type: 'arrow',
+		props: { end: { x: 0, y: 0 }, richText: toRichText('Arrow label') },
+	})
+
+	expect((await editor.getSvgString([id]))!.svg).toContain('Arrow label')
+})
+
 it('Accepts a scale option', async () => {
 	const svg1 = (await editor.getSvgString(editor.getSelectedShapeIds(), { scale: 1 }))!
 
