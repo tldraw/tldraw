@@ -359,3 +359,112 @@ test('withdrawal cancels a compatibility fallback awaiting the old receiver resp
 		'revoke_copy_identity'
 	)
 })
+
+describe('landing referrer (tl_ref)', () => {
+	// A full page load: the service reads document.referrer once, in initialize().
+	function land(referrer: string, url = 'https://tldraw.dev/quick-start') {
+		;(globalThis as any).jsdom.reconfigure({ url })
+		vi.spyOn(document, 'referrer', 'get').mockReturnValue(referrer)
+		commonRoomService.initialize()
+	}
+
+	// The URL the tracker would report for a page view, given the options it was last enabled with.
+	function report(url = window.location.href): string {
+		return tracker.enable.mock.lastCall![0].decoratePageUrl(url)
+	}
+
+	afterEach(() => {
+		vi.restoreAllMocks()
+	})
+
+	test('adds the hostname of an external referrer to the first page view only', () => {
+		land('https://github.com/tldraw/tldraw?tab=readme-ov-file#usage')
+		commonRoomService.enable()
+		const visitor = commonRoomService.getCopyVisitorId()
+		expect(report()).toBe(
+			`https://tldraw.dev/quick-start?tl_copy_visitor=${visitor}&tl_ref=github.com`
+		)
+		expect(report('https://tldraw.dev/docs')).toBe(
+			`https://tldraw.dev/docs?tl_copy_visitor=${visitor}`
+		)
+	})
+
+	test.each([
+		['https://www.google.com/search?q=tldraw', 'google.com'],
+		['http://WWW.Example.CO.UK:8080/a/b?c=d', 'example.co.uk'],
+		['https://someone:secret@news.ycombinator.com/item?id=1', 'news.ycombinator.com'],
+		['https://bücher.example/', 'xn--bcher-kva.example'],
+		['https://computer.tldraw.com/projects', 'computer.tldraw.com'],
+	])('sends %s as %s', (referrer, hostname) => {
+		land(referrer)
+		commonRoomService.enable()
+		expect(new URL(report()).searchParams.get('tl_ref')).toBe(hostname)
+	})
+
+	test.each([
+		['an empty referrer', ''],
+		['a malformed referrer', 'not a url'],
+		['the site itself', 'https://tldraw.dev/pricing'],
+		['our own www host', 'https://www.tldraw.dev/'],
+		['our own docs host', 'https://docs.tldraw.dev/'],
+		['tldraw.com', 'https://www.tldraw.com/f/abc'],
+		['tldraw.link', 'https://tldraw.link/x'],
+		['an app scheme', 'android-app://com.google.android.gm/'],
+		['an ftp referrer', 'ftp://files.example.com/readme'],
+		['a single-label host', 'http://localhost:3000/'],
+		['a single label behind www.', 'https://www.intranet/wiki'],
+		['an IPv6 host', 'http://[2001:db8::1]/'],
+		['a host with other characters', 'https://my_site.example.com/'],
+		['a host with a trailing dot', 'https://github.com./tldraw'],
+		['a host over 253 characters', `https://${Array(5).fill('a'.repeat(60)).join('.')}.com/`],
+	])('sends nothing for %s', (_name, referrer) => {
+		land(referrer)
+		commonRoomService.enable()
+		expect(report()).toBe(
+			`https://tldraw.dev/quick-start?tl_copy_visitor=${commonRoomService.getCopyVisitorId()}`
+		)
+	})
+
+	test('removes a tl_ref the visitor arrived with and leaves UTM parameters as they are', () => {
+		const query = 'utm_source=newsletter&utm_medium=email&utm_campaign=launch'
+		land(
+			'https://github.com/tldraw',
+			`https://tldraw.dev/quick-start?tl_ref=forged.example&${query}`
+		)
+		commonRoomService.enable()
+		const visitor = commonRoomService.getCopyVisitorId()
+		expect(report()).toBe(
+			`https://tldraw.dev/quick-start?${query}&tl_copy_visitor=${visitor}&tl_ref=github.com`
+		)
+		expect(report(`https://tldraw.dev/docs?tl_ref=forged.example&${query}#code`)).toBe(
+			`https://tldraw.dev/docs?${query}&tl_copy_visitor=${visitor}#code`
+		)
+	})
+
+	test('a visitor who declines and then accepts still reports the referrer they arrived with', () => {
+		land('https://github.com/tldraw/tldraw')
+		commonRoomService.disable()
+		commonRoomService.enable()
+		expect(new URL(report()).searchParams.get('tl_ref')).toBe('github.com')
+	})
+
+	test('withdrawing and renewing consent in one page load does not send it twice', () => {
+		land('https://github.com/tldraw/tldraw')
+		commonRoomService.enable()
+		expect(new URL(report()).searchParams.get('tl_ref')).toBe('github.com')
+		commonRoomService.disable()
+		commonRoomService.enable()
+		expect(report()).toBe(
+			`https://tldraw.dev/quick-start?tl_copy_visitor=${commonRoomService.getCopyVisitorId()}`
+		)
+	})
+
+	test('the next full page load reads its own referrer', () => {
+		land('https://github.com/tldraw/tldraw')
+		commonRoomService.enable()
+		land('https://tldraw.dev/quick-start', 'https://tldraw.dev/docs')
+		expect(report()).toBe(
+			`https://tldraw.dev/docs?tl_copy_visitor=${commonRoomService.getCopyVisitorId()}`
+		)
+	})
+})

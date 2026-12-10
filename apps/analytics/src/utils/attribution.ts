@@ -45,7 +45,7 @@ export function cleanParamValue(value: string | null | undefined): string | unde
 	return value?.trim().slice(0, MAX_PARAM_VALUE_LENGTH) || undefined
 }
 
-function getExternalReferrer(referrer: string, siteHostname: string): string | undefined {
+function parseExternalReferrer(referrer: string, siteHostname: string): URL | undefined {
 	let url: URL
 	try {
 		url = new URL(referrer)
@@ -60,7 +60,29 @@ function getExternalReferrer(referrer: string, siteHostname: string): string | u
 	) {
 		return undefined
 	}
-	return `${url.protocol}//${url.host}${url.pathname}`
+	return url
+}
+
+function getExternalReferrer(referrer: string, siteHostname: string): string | undefined {
+	const url = parseExternalReferrer(referrer, siteHostname)
+	return url && `${url.protocol}//${url.host}${url.pathname}`
+}
+
+/**
+ * The hostname of an external web referrer, without a leading `www.`: what a page URL's `tl_ref`
+ * carries. The CRM worker that reads the parameter accepts only this shape, so anything else
+ * (another scheme, a single label, an IPv6 literal) is dropped here rather than sent and ignored.
+ */
+export function getExternalReferrerHostname(
+	referrer: string,
+	siteHostname: string
+): string | undefined {
+	const url = parseExternalReferrer(referrer, siteHostname)
+	if (!url || (url.protocol !== 'http:' && url.protocol !== 'https:')) return undefined
+	const hostname = url.hostname.toLowerCase().replace(/^www\./, '')
+	return hostname.length <= 253 && /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(hostname)
+		? hostname
+		: undefined
 }
 
 /** Returns null when the page view says nothing about where the visitor came from. */
