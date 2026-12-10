@@ -1,4 +1,5 @@
 import { Box, StateNode, TLPointerEventInfo, TLShapeId, pointInPolygon } from '@tldraw/editor'
+import { canEraseShape } from '../canEraseShape'
 
 export class Erasing extends StateNode {
 	static override id = 'erasing'
@@ -39,7 +40,7 @@ export class Erasing extends StateNode {
 
 		const hitShapeIds = this.editor
 			.getShapesAtPoint(originPagePoint)
-			.filter((s) => !this.excludedShapeIds.has(s.id))
+			.filter((s) => !this.excludedShapeIds.has(s.id) && canEraseShape(this.editor, s))
 			.map((s) => s.id)
 
 		this.editor.setErasingShapes([
@@ -131,13 +132,10 @@ export class Erasing extends StateNode {
 			// If we started erasing inside a group's bounds, erase child shapes (or nested groups) inside it
 			if (geometry.hitTestLineSegment(A, B, minDist)) {
 				const outermost = editor.getOutermostSelectableShape(shape)
-				if (excludedShapeIds.has(outermost.id)) {
-					erasing.add(
-						editor.getOutermostSelectableShape(shape, (s) => !excludedShapeIds.has(s.id)).id
-					)
-				} else {
-					erasing.add(outermost.id)
-				}
+				const target = excludedShapeIds.has(outermost.id)
+					? editor.getOutermostSelectableShape(shape, (s) => !excludedShapeIds.has(s.id))
+					: outermost
+				if (canEraseShape(editor, target)) erasing.add(target.id)
 			}
 		}
 

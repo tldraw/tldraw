@@ -45,6 +45,7 @@ export class PointingCropHandle extends StateNode {
 
 	private startCropping() {
 		if (this.editor.getIsReadonly()) return
+		if (!this.editor.can('update-shapes', { shapes: this.editor.getSelectedShapes() })) return
 		this.parent.transition('cropping', {
 			...this.info,
 			onInteractionEnd: this.info.onInteractionEnd,

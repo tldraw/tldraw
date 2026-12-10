@@ -341,7 +341,9 @@ export abstract class ShapeUtil<Shape extends TLShape = TLShape> {
 	}
 
 	/**
-	 * Whether the shape can be edited in read-only mode.
+	 * Whether the shape can be edited in read-only mode, or while the `update-shapes` permission is
+	 * rejected. Return true only for shapes whose editing doesn't change the document, like
+	 * interacting with an embed.
 	 *
 	 * @public
 	 */

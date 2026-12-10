@@ -85,6 +85,13 @@ export { opacityValidator, type TLOpacityType } from './misc/TLOpacity'
 export { richTextValidator, toRichText, type TLRichText } from './misc/TLRichText'
 export { scribbleValidator, TL_SCRIBBLE_STATES, type TLScribble } from './misc/TLScribble'
 export {
+	allPermissions,
+	pagePermissions,
+	shapePermissions,
+	type TLPermission,
+	type TLPermissions,
+} from './permissions'
+export {
 	assetMigrations,
 	AssetRecordType,
 	createAssetPropsMigrationIds,
@@ -381,8 +388,10 @@ export {
 } from './styles/TLVerticalAlignStyle'
 export {
 	createCachedUserResolve,
+	getRejection,
 	type TLAssetContext,
 	type TLAssetStore,
+	type TLRejection,
 	type TLSerializedStore,
 	type TLStore,
 	type TLStoreProps,
