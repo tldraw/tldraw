@@ -720,7 +720,7 @@ export class Idle extends StateNode {
 
 		if (!this.editor.options.createTextOnCanvasDoubleClick) return
 
-		this.editor.markHistoryStoppingPoint('creating text shape')
+		const markId = this.editor.markHistoryStoppingPoint('creating text shape')
 
 		const id = createShapeId()
 
@@ -743,7 +743,11 @@ export class Idle extends StateNode {
 		const shape = this.editor.getShape(id)
 		if (!shape) return
 
-		if (!this.editor.canEditShape(shape)) return
+		// If the user can't edit the new shape, remove it. Otherwise it stays empty.
+		if (!this.editor.canEditShape(shape)) {
+			this.editor.bailToMark(markId)
+			return
+		}
 
 		startEditingShapeWithRichText(this.editor, id, { info })
 	}

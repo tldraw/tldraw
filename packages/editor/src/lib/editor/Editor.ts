@@ -1035,8 +1035,10 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 * @example
 	 * ```ts
 	 * editor.registerPermissionHandler('delete-shapes', (data) => {
-	 *   const shapes = data?.shapes ?? editor.getSelectedShapes()
-	 *   return shapes.every((shape) => shape.meta.owner === myUserId)
+	 *   // Without data, the UI asks whether the user can delete shapes at all, for example to
+	 *   // show the eraser. This user can delete their own shapes, so allow it.
+	 *   if (!data) return true
+	 *   return data.shapes.every((shape) => shape.meta.owner === myUserId)
 	 * })
 	 * ```
 	 *

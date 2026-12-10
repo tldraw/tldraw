@@ -26,11 +26,11 @@ export class Pointing extends StateNode {
 				})
 			) {
 				const hitShape = this.editor.getOutermostSelectableShape(shape)
-				if (!canEraseShape(this.editor, hitShape)) continue
 				// If we've hit a frame-like shape after hitting any other shape, stop here
 				if (this.editor.isShapeFrameLike(hitShape) && erasing.size > initialSize) {
 					break
 				}
+				if (!canEraseShape(this.editor, hitShape)) continue
 
 				erasing.add(hitShape.id)
 
