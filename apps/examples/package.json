@@ -105,5 +105,8 @@
 		"vitest": "^5.0.0",
 		"webdriverio": "^9.0.0"
 	},
-	"type": "module"
+	"type": "module",
+	"engines": {
+		"node": ">=22.12.0 <25"
+	}
 }
