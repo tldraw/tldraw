@@ -15,6 +15,7 @@ import { TldrawUiButton } from 'tldraw'
 import 'tldraw/tldraw.css'
 import { AgentAvatar } from '../tla/components/TlaEditor/TlaCommentByline'
 import { TlaIcon } from '../tla/components/TlaIcon/TlaIcon'
+import { GuestBadge } from '../tla/components/TlaSidebar/components/TlaSidebarFileLink'
 import { TlaSidebarMcpLink } from '../tla/components/TlaSidebar/components/TlaSidebarMcpLink'
 import { ADA, GRACE, LIST_ITEMS, noop, REACTIONS } from './dev-comment-fixtures'
 import { Specimen, SPECIMEN_CSS } from './dev-components-kit'
@@ -270,15 +271,12 @@ export function Component() {
 							</Specimen>
 							<Specimen
 								label="GuestBadge"
-								code={`<div className={styles.sidebarFileListItemGuestBadgeTrigger}><TlaIcon icon="group" />`}
-								meta="dotcom · a file shared with you · round icon trigger · mock: GuestBadge isn't exported from TlaSidebarFileLink.tsx"
-								source="TlaSidebar/components/TlaSidebarFileLink.tsx:341 · sidebar.module.css:1001"
-								mock
+								code={`<GuestBadge file={{ name, ownerName }} href />`}
+								meta="dotcom · a file shared with you · round icon trigger · hover for who shared it"
+								source="TlaSidebar/components/TlaSidebarFileLink.tsx:326 · sidebar.module.css:1001"
 							>
-								<div className={sidebarStyles.sidebarFileListItemGuestBadge}>
-									<div className={sidebarStyles.sidebarFileListItemGuestBadgeTrigger}>
-										<TlaIcon icon="group" className="tlui-guest-icon" />
-									</div>
+								<div className="sidebarStage">
+									<GuestBadge file={{ name: 'Roadmap', ownerName: 'Ada Lovelace' }} href="#" />
 								</div>
 							</Specimen>
 						</div>

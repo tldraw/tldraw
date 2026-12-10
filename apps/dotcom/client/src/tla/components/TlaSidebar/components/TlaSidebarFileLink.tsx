@@ -323,7 +323,13 @@ function HighlightedFileName({ name }: { name: string }) {
 	return <>{parts}</>
 }
 
-function GuestBadge({ file, href }: { file: TlaFile; href: string }) {
+export function GuestBadge({
+	file,
+	href,
+}: {
+	file: Pick<TlaFile, 'name' | 'ownerName'>
+	href: string
+}) {
 	const ownerName = file.ownerName.trim()
 	const testId = `guest-badge-${file.name}`
 	const navigate = useNavigate()
