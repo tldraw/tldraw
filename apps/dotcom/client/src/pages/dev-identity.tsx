@@ -1,5 +1,6 @@
 import { MCP_AGENT_COMMENT_META_KEY, MCP_AGENT_ID_PREFIX } from '@tldraw/dotcom-shared'
 /* eslint-disable tldraw/jsx-no-literals, react/no-unescaped-entities */
+import classNames from 'classnames'
 import { ReactNode, useEffect } from 'react'
 import { Helmet } from 'react-helmet-async'
 import 'tldraw/tldraw.css'
@@ -15,12 +16,14 @@ import {
 	useEditor,
 } from 'tldraw'
 import '../tla/styles/tla.css'
+import { MemberIdentity } from '../tla/components/dialogs/WorkspaceSettingsDialog'
 import { TlaCommentByline } from '../tla/components/TlaEditor/TlaCommentByline'
-import { TlaIcon } from '../tla/components/TlaIcon/TlaIcon'
+import { UserSettingsTrigger } from '../tla/components/TlaSidebar/components/TlaSidebarUserSettingsMenu'
 import { ADA, hoursAgo } from './dev-comment-fixtures'
 import { Specimen, SPECIMEN_CSS } from './dev-components-kit'
 import { DevComponentsNav } from './dev-components-nav'
 import { IsolationProviders, MinimalEditorHarness } from './dev-editor-harness'
+import dialogStyles from '../tla/components/dialogs/dialogs.module.css'
 
 /**
  * Dev-only inventory of how a user's DISPLAY NAME is sourced and rendered. There
@@ -69,25 +72,20 @@ const PresenceStage = ({ name, overlay }: { name?: string; overlay?: ReactNode }
 	</MinimalEditorHarness>
 )
 
-/** Faithful representation of the sidebar user-settings trigger, which reads
- * app.getUser().name and falls back to the literal text "Account". Marked mock:
- * the real TlaSidebarUserSettingsMenu needs the app/Zero context. */
+/** The sidebar row is 240px wide on the sidebar's background. */
 const UserMenuTrigger = ({ name }: { name: string }): ReactNode => (
-	<span className="menuTrigger">
-		<TlaIcon icon="avatar" className="menuTrigger__avatar" />
-		<span className="menuTrigger__name">{name || 'Account'}</span>
-		<TlaIcon icon="dots-vertical-strong" className="menuTrigger__dots" />
-	</span>
+	<IsolationProviders>
+		<div className="sidebarStage">
+			<UserSettingsTrigger name={name} />
+		</div>
+	</IsolationProviders>
 )
 
-/** The members-list treatment: an initials chip from userName.charAt(0) + the name. */
+/** The dialog's member row, without its role control. */
 const MemberRow = ({ name }: { name: string }): ReactNode => (
-	<span className="memberRow">
-		<span className="memberRow__initial" style={{ background: USER.color }}>
-			{name.charAt(0).toUpperCase()}
-		</span>
-		<span className="memberRow__name">{name}</span>
-	</span>
+	<div className={classNames('memberStage', dialogStyles.memberItem)}>
+		<MemberIdentity name={name} color={USER.color} isSelf={false} />
+	</div>
 )
 
 export function Component() {
@@ -199,19 +197,17 @@ export function Component() {
 						</Specimen>
 						<Specimen
 							label="user menu (sidebar)"
-							code={`app.getUser().name || 'Account'`}
+							code={`<UserSettingsTrigger name={user?.name} />`}
 							meta="generic avatar icon · fallback text 'Account'"
-							source="TlaSidebarUserSettingsMenu.tsx:67"
-							mock
+							source="TlaSidebarUserSettingsMenu.tsx"
 						>
 							<UserMenuTrigger name={USER.name} />
 						</Specimen>
 						<Specimen
 							label="workspace members"
-							code={`member.userName · userName.charAt(0)`}
-							meta="initials chip from the snapshot name"
-							source="WorkspaceSettingsDialog.tsx:440"
-							mock
+							code={`<MemberIdentity name color isSelf />`}
+							meta="initials chip from the snapshot name · role control omitted"
+							source="WorkspaceSettingsDialog.tsx"
 						>
 							<MemberRow name={USER.name} />
 						</Specimen>
@@ -292,10 +288,10 @@ export function Component() {
 						<Specimen label="cursor" meta="blank label (?? '')" source="SDK">
 							<PresenceStage name="" />
 						</Specimen>
-						<Specimen label="user menu" meta={`text 'Account'`} source="menu" mock>
+						<Specimen label="user menu" meta={`text 'Account'`} source="menu">
 							<UserMenuTrigger name="" />
 						</Specimen>
-						<Specimen label="members list" meta="empty initial + blank" source="members" mock>
+						<Specimen label="members list" meta="empty initial + blank" source="members">
 							<MemberRow name="" />
 						</Specimen>
 					</div>
@@ -380,6 +376,8 @@ const STORES: ReadonlyArray<readonly [string, string, string, string, boolean]> 
 
 const PAGE_CSS = `
 .bylineStage { width: 260px; text-align: left; }
+.sidebarStage { width: 240px; padding: 4px; background: var(--tla-color-sidebar); border-radius: 6px; text-align: left; }
+.memberStage { width: 320px; text-align: left; }
 .page {
 	min-height: 100vh;
 	background: var(--tl-color-background);
@@ -404,13 +402,6 @@ const PAGE_CSS = `
 .stat[data-accent] .stat__n { color: var(--tl-color-warning, #cb4b16); }
 .stat__label { font-size: 12px; color: var(--tl-color-text-1); margin-top: 4px; }
 .idOverlay { position: absolute; top: 12px; right: 12px; z-index: 100; }
-.menuTrigger { display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: var(--tl-radius-2); background: var(--tl-color-panel); border: 1px solid var(--tl-color-divider); font-size: 13px; }
-.menuTrigger__avatar { width: 20px; height: 20px; color: var(--tl-color-text-3); }
-.menuTrigger__name { font-weight: 500; color: var(--tl-color-text-0); }
-.menuTrigger__dots { width: 16px; height: 16px; color: var(--tl-color-text-3); margin-left: 8px; }
-.memberRow { display: inline-flex; align-items: center; gap: 10px; font-size: 13px; }
-.memberRow__initial { width: 26px; height: 26px; border-radius: 50%; color: #fff; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; }
-.memberRow__name { color: var(--tl-color-text-0); }
 .flow { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; font-family: ui-monospace, monospace; padding: 8px 0; }
 .flow__node { border: 1px solid var(--tl-color-divider); border-radius: 8px; padding: 8px 14px; background: var(--tl-color-panel); text-align: center; }
 .flow__node--root { border-color: var(--tl-color-primary); }

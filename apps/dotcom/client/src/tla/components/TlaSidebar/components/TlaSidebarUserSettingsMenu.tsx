@@ -1,4 +1,5 @@
 import classNames from 'classnames'
+import { Ref } from 'react'
 import {
 	defineMessages,
 	F,
@@ -10,6 +11,7 @@ import {
 	TldrawUiDropdownMenuTrigger,
 	TldrawUiMenuContextProvider,
 	TldrawUiMenuGroup,
+	TLUiButtonProps,
 	useMenuIsOpen,
 	useTranslation,
 	useValue,
@@ -33,10 +35,46 @@ const messages = defineMessages({
 
 const USER_SETTINGS_MENU_ID = 'user-settings-sidebar'
 
-export function TlaUserSettingsMenu() {
+/**
+ * The sidebar row that opens the user menu: an avatar icon and the user's name, or "Account"
+ * without one. Takes the props and ref a dropdown trigger passes to its child.
+ */
+export function UserSettingsTrigger({
+	name,
+	ref,
+	...props
+}: { name: string | undefined; ref?: Ref<HTMLButtonElement> } & Omit<
+	TLUiButtonProps,
+	'type' | 'children'
+>) {
 	const msg = useTranslation()
-	const app = useApp()
 	const userMenuLbl = msg(messages.userMenu)
+	return (
+		<TldrawUiButton
+			{...props}
+			ref={ref}
+			type="menu"
+			tooltip={userMenuLbl}
+			title={userMenuLbl}
+			className={classNames(styles.sidebarUserSettingsTrigger, styles.hoverable)}
+			data-testid="tla-sidebar-user-settings-trigger"
+		>
+			<TlaIcon icon="avatar" className={styles.sidebarUserSettingsAvatarIcon} />
+			<div
+				className={classNames(
+					styles.sidebarUserSettingsName,
+					'tla-text_ui__regular',
+					'notranslate'
+				)}
+			>
+				{name || <F defaultMessage="Account" />}
+			</div>
+		</TldrawUiButton>
+	)
+}
+
+export function TlaUserSettingsMenu() {
+	const app = useApp()
 	const user = useValue('auth', () => app.getUser(), [app])
 
 	// The dropdown's open state is keyed globally by its id, so we can reuse the
@@ -47,28 +85,13 @@ export function TlaUserSettingsMenu() {
 		<TldrawUiDropdownMenuRoot id={USER_SETTINGS_MENU_ID}>
 			<TldrawUiMenuContextProvider type="menu" sourceId="dialog">
 				<TldrawUiDropdownMenuTrigger>
-					<TldrawUiButton
-						type="menu"
-						tooltip={userMenuLbl}
-						title={userMenuLbl}
-						className={classNames(styles.sidebarUserSettingsTrigger, styles.hoverable)}
-						data-testid="tla-sidebar-user-settings-trigger"
+					<UserSettingsTrigger
+						name={user?.name}
 						onContextMenu={(e) => {
 							preventDefault(e)
 							onMenuOpenChange(true)
 						}}
-					>
-						<TlaIcon icon="avatar" className={styles.sidebarUserSettingsAvatarIcon} />
-						<div
-							className={classNames(
-								styles.sidebarUserSettingsName,
-								'tla-text_ui__regular',
-								'notranslate'
-							)}
-						>
-							{user?.name || <F defaultMessage="Account" />}
-						</div>
-					</TldrawUiButton>
+					/>
 				</TldrawUiDropdownMenuTrigger>
 				{/* Hang ~8px over the sidebar's right edge (see TlaFileMenu) rather than inset. */}
 				<TldrawUiDropdownMenuContent

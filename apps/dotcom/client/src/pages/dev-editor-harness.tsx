@@ -4,6 +4,7 @@ import { IntlProvider } from 'react-intl'
 import 'tldraw/tldraw.css'
 import { ContainerProvider, Tldraw, TldrawUiContextProvider } from 'tldraw'
 import translationsEnJson from '../../public/tla/locales-compiled/en.json'
+import { assetUrls } from '../utils/assetUrls'
 
 /**
  * Shared harnesses for rendering otherwise-mocked dotcom components live in the
@@ -81,7 +82,7 @@ export function MinimalEditorHarness({
 				overflow: 'hidden',
 			}}
 		>
-			<Tldraw hideUi>
+			<Tldraw hideUi assetUrls={assetUrls}>
 				<Providers>{children}</Providers>
 			</Tldraw>
 		</div>

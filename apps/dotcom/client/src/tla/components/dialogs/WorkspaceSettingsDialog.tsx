@@ -75,6 +75,30 @@ function useScrollbarWhenScrollable() {
 	}, [])
 }
 
+/** A workspace member's initial on their colour, then their name. */
+export function MemberIdentity({
+	name,
+	color,
+	isSelf,
+}: {
+	name: string
+	color: string | null | undefined
+	isSelf: boolean
+}) {
+	const msg = useTranslation()
+	return (
+		<>
+			<div className={styles.memberAvatar} style={{ backgroundColor: color || '#ff6b35' }}>
+				{name.charAt(0).toUpperCase()}
+			</div>
+			<span className={styles.memberName}>
+				{name}
+				{isSelf ? ` (${msg(messages.you)})` : ''}
+			</span>
+		</>
+	)
+}
+
 export function WorkspaceSettingsDialog({ workspaceId, onClose }: WorkspaceSettingsDialogProps) {
 	const msg = useTranslation()
 	const app = useApp()
@@ -455,16 +479,11 @@ export function WorkspaceSettingsDialog({ workspaceId, onClose }: WorkspaceSetti
 													)
 											return (
 												<div key={member.userId} className={styles.memberItem}>
-													<div
-														className={styles.memberAvatar}
-														style={{ backgroundColor: member.userColor || '#ff6b35' }}
-													>
-														{member.userName.charAt(0).toUpperCase()}
-													</div>
-													<span className={styles.memberName}>
-														{member.userName}
-														{isSelf ? ` (${msg(messages.you)})` : ''}
-													</span>
+													<MemberIdentity
+														name={member.userName}
+														color={member.userColor}
+														isSelf={isSelf}
+													/>
 													{canManageWorkspace ? (
 														<TlaMenuSelect
 															id={`workspace-member-role-${member.userId}`}
