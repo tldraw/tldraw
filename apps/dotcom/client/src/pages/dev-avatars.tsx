@@ -9,10 +9,13 @@ import {
 	Reactions,
 	type MentionMember,
 } from '@tldraw/commenting'
+import classNames from 'classnames'
 import { Helmet } from 'react-helmet-async'
+import { TldrawUiButton } from 'tldraw'
 import 'tldraw/tldraw.css'
 import { AgentAvatar } from '../tla/components/TlaEditor/TlaCommentByline'
 import { TlaIcon } from '../tla/components/TlaIcon/TlaIcon'
+import { TlaSidebarMcpLink } from '../tla/components/TlaSidebar/components/TlaSidebarMcpLink'
 import { ADA, GRACE, LIST_ITEMS, noop, REACTIONS } from './dev-comment-fixtures'
 import { Specimen, SPECIMEN_CSS } from './dev-components-kit'
 import { DevComponentsNav } from './dev-components-nav'
@@ -125,7 +128,7 @@ export function Component() {
 							<Specimen
 								label=".tlui-people-menu__avatar"
 								code={`<div className="tlui-people-menu__avatar">`}
-								meta="SDK · 24px · 2px background ring · live on the presence page"
+								meta="SDK · 24px · 2px background ring · mock: the people menu reads editor presence; live on the presence page"
 								source="tldraw SharePanel · ui.css:2048"
 								mock
 							>
@@ -147,7 +150,7 @@ export function Component() {
 							<Specimen
 								label=".memberAvatar"
 								code={`<div className={styles.memberAvatar} style={{ backgroundColor }}>`}
-								meta="dotcom · 24px · bold initial · #ff6b35 when a member has no colour"
+								meta="dotcom · 24px · bold initial · #ff6b35 when a member has no colour · mock: inline markup in the member list, not a component"
 								source="dialogs/WorkspaceSettingsDialog.tsx:459 · dialogs.module.css:265"
 								mock
 							>
@@ -228,20 +231,28 @@ export function Component() {
 						<div className="grid">
 							<Specimen
 								label=".badge (bell)"
-								code={`<span className={styles.badge} />`}
-								meta="dotcom · 7px · 2px sidebar-colour ring · unread notifications"
+								code={`<TlaSidebarNotificationsButton />`}
+								meta="dotcom · 7px · 2px sidebar-colour ring · unread notifications · mock: the badge shows while useCommentNotifications, which reads the app through useMaybeApp, has unread rows"
 								source="TlaSidebarNotificationsButton.tsx · notifications.module.css:94"
 								mock
 							>
 								<div className="bellStage">
-									<TlaIcon icon="bell" />
-									<span className={notificationStyles.badge} />
+									<TldrawUiButton
+										type="icon"
+										className={classNames(
+											sidebarStyles.sidebarCreateFileButton,
+											notificationStyles.button
+										)}
+									>
+										<TlaIcon icon="notification" />
+										<span className={notificationStyles.badge} />
+									</TldrawUiButton>
 								</div>
 							</Specimen>
 							<Specimen
 								label=".unreadDot"
 								code={`<span className={styles.unreadDot} />`}
-								meta="dotcom · 7px · an unread row in the notifications panel"
+								meta="dotcom · 7px · an unread row in the notifications panel · mock: TlaSidebarNotificationsPanel builds its rows from the app's notifications"
 								source="notifications.module.css:68"
 								mock
 							>
@@ -249,17 +260,18 @@ export function Component() {
 							</Specimen>
 							<Specimen
 								label=".sidebarLinkButtonNewDot"
-								code={`<span className={styles.sidebarLinkButtonNewDot} />`}
-								meta="dotcom · 6px · a sidebar link that is new to you"
-								source="sidebar.module.css:352"
-								mock
+								code={`<TlaSidebarMcpLink />`}
+								meta="dotcom · 6px · a sidebar link that is new to you · shows until the link is clicked, stored in localStorage under tldraw-dotcom:sidebar-mcp-link:seen"
+								source="TlaSidebar/components/TlaSidebarMcpLink.tsx · sidebar.module.css:352"
 							>
-								<span className={sidebarStyles.sidebarLinkButtonNewDot} />
+								<div className="sidebarStage">
+									<TlaSidebarMcpLink />
+								</div>
 							</Specimen>
 							<Specimen
 								label="GuestBadge"
 								code={`<div className={styles.sidebarFileListItemGuestBadgeTrigger}><TlaIcon icon="group" />`}
-								meta="dotcom · a file shared with you · round icon trigger"
+								meta="dotcom · a file shared with you · round icon trigger · mock: GuestBadge isn't exported from TlaSidebarFileLink.tsx"
 								source="TlaSidebar/components/TlaSidebarFileLink.tsx:341 · sidebar.module.css:1001"
 								mock
 							>
@@ -522,7 +534,8 @@ const PAGE_CSS = `
 .row { display: flex; gap: 12px; align-items: center; }
 .stage260 { width: 260px; text-align: left; position: relative; }
 .text { font-size: 12px; }
-.bellStage { position: relative; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; background: var(--tla-color-sidebar); border-radius: 6px; }
+.bellStage { display: flex; padding: 4px; background: var(--tla-color-sidebar); border-radius: 6px; }
+.sidebarStage { width: 240px; padding: 4px; background: var(--tla-color-sidebar); border-radius: 6px; }
 .matrix { border-collapse: collapse; font-size: 12px; font-family: ui-monospace, monospace; width: 100%; max-width: 1100px; }
 .matrix th, .matrix td { text-align: left; padding: 6px 14px 6px 0; border-bottom: 1px solid var(--tl-color-divider); vertical-align: top; }
 .matrix th { color: var(--tl-color-text-3); font-weight: 500; }
