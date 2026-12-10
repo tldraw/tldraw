@@ -375,6 +375,37 @@ describe('useLibraryCan', () => {
 		)
 		expect(missing()).toBe(false)
 	})
+
+	it('refuses what an editor permission handler refuses, and follows it', () => {
+		const mine = makeItem('Mine', 1, { meta: { owner: 'me' } })
+		const theirs = makeItem('Theirs', 2, { meta: { owner: 'them' } })
+		const source = makeSource([mine, theirs])
+		const canDelete = renderHook(() => ({
+			mine: useLibraryCan(source, 'delete-library-items', { items: [mine] }),
+			theirs: useLibraryCan(source, 'delete-library-items', { items: [theirs] }),
+			rename: useLibraryCan(source, 'update-library-items', { items: [theirs] }),
+		}))
+		expect(canDelete()).toEqual({ mine: true, theirs: true, rename: true })
+		let remove = () => {}
+		act(() => {
+			remove = editor.registerPermissionHandler(
+				'delete-library-items',
+				(data) => !data || data.items.every((item) => item.meta.owner === 'me')
+			)
+		})
+		expect(canDelete()).toEqual({ mine: true, theirs: false, rename: true })
+		act(() => remove())
+		expect(canDelete()).toEqual({ mine: true, theirs: true, rename: true })
+	})
+
+	it('still refuses what the source refuses when a handler allows it', () => {
+		const source = makeSource([], { can: () => false })
+		act(() => void editor.registerPermissionHandler('create-library-items', () => true))
+		const can = renderHook(() =>
+			useLibraryCan(source, 'create-library-items', { items: [{ libraryId: library.id }] })
+		)
+		expect(can()).toBe(false)
+	})
 })
 
 describe('useLibraryCollapsed', () => {

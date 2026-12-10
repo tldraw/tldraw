@@ -19,6 +19,7 @@ import { findListedItem } from './place-item'
 import { activeLibraryId, activeLibraryItemId } from './state'
 import { useIsPhone } from './use-is-phone'
 import { useItemTransfer } from './use-item-transfer'
+import { libraryCan } from './use-library-can'
 
 interface Press {
 	pointerId: number
@@ -63,13 +64,13 @@ export function useItemMoveDrop(source: LibrarySource, panel: HTMLElement | null
 						rect: element.getBoundingClientRect(),
 						accepts:
 							libraryId !== fromLibraryId &&
-							source.can('create-library-items', { items: [{ libraryId }] }),
+							libraryCan(editor, source, 'create-library-items', { items: [{ libraryId }] }),
 					}
 				}
 			)
 			return getLibraryDropTarget(point, list.getBoundingClientRect(), sections)
 		},
-		[getList, source]
+		[editor, getList, source]
 	)
 
 	const end = useCallback(() => {
@@ -104,7 +105,8 @@ export function useItemMoveDrop(source: LibrarySource, panel: HTMLElement | null
 			const item = findListedItem(source, itemId)
 			if (!item) return
 			const toName = source.getLibraries().find((library) => library.id === toLibraryId)?.name
-			const canMove = !!source.moveItem && source.can('delete-library-items', { items: [item] })
+			const canMove =
+				!!source.moveItem && libraryCan(editor, source, 'delete-library-items', { items: [item] })
 			const done =
 				canMove && !asCopy ? move(itemId, toLibraryId, toName) : copy(item, toLibraryId, toName)
 			void done.then((id) => {

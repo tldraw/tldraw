@@ -18,6 +18,7 @@ import {
 	type LibraryDropSection,
 } from './library-drop-target'
 import type { PrepareItemContent } from './save-shapes'
+import { libraryCan } from './use-library-can'
 import { useSaveSelectionToLibrary } from './use-save-selection-to-library'
 
 const isRelease = (info: TLEventInfo): info is TLPointerEventInfo =>
@@ -78,13 +79,13 @@ export function useLibraryDrop(
 					return {
 						libraryId,
 						rect: element.getBoundingClientRect(),
-						accepts: source.can('create-library-items', { items: [{ libraryId }] }),
+						accepts: libraryCan(editor, source, 'create-library-items', { items: [{ libraryId }] }),
 					}
 				}
 			)
 			return getLibraryDropTarget(point, list.getBoundingClientRect(), sections)
 		},
-		[source]
+		[editor, source]
 	)
 
 	// Checked every frame rather than on pointer moves: sections move under a still pointer when

@@ -36,7 +36,7 @@ export {
 export { useLibrariesEnabled } from './canvas/license'
 export { type TLLibraryItemOrdering } from './canvas/item-order'
 export { useLibraries } from './canvas/use-libraries'
-export { useLibraryCan } from './canvas/use-library-can'
+export { libraryCan, useLibraryCan } from './canvas/use-library-can'
 export { useLibraryCollapsed } from './canvas/use-library-collapsed'
 export { type LibraryItemOrder, useLibraryItemOrder } from './canvas/use-library-item-order'
 export { type LibraryItemsOptions, useLibraryItems } from './canvas/use-library-items'

@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import {
 	defineMessages,
 	useDialogs,
+	useEditor,
 	useToasts,
 	useTranslation,
 	useValue,
@@ -13,6 +14,7 @@ import type { LibraryMenuTarget } from '../ui/menu-items'
 import { ConfirmDeleteDialog } from './confirm-delete-dialog'
 import { getLibraryMenuTargets } from './menu-targets'
 import { useItemTransfer } from './use-item-transfer'
+import { libraryCan } from './use-library-can'
 
 const messages = defineMessages({
 	deleteItemTitle: { id: 'libraries.delete-item-dialog.title', defaultMessage: 'Delete item' },
@@ -70,6 +72,7 @@ export function useLibraryItemActions(
 	source: LibrarySource,
 	libraryId: TLLibraryId
 ): LibraryItemActions {
+	const editor = useEditor()
 	const msg = useTranslation()
 	const { addToast } = useToasts()
 	const { addDialog } = useDialogs()
@@ -83,10 +86,10 @@ export function useLibraryItemActions(
 					.filter(
 						(c) =>
 							c.id !== libraryId &&
-							source.can('create-library-items', { items: [{ libraryId: c.id }] })
+							libraryCan(editor, source, 'create-library-items', { items: [{ libraryId: c.id }] })
 					)
 			),
-		[source, libraryId]
+		[editor, source, libraryId]
 	)
 	// Items may move only where they may be copied, and only when they may leave this library.
 	// Asked for the library's listed items, the ones its menus are for.
@@ -94,10 +97,11 @@ export function useLibraryItemActions(
 		'move targets',
 		() => {
 			const items = source.getItems(libraryId)
-			const canLeave = items.length > 0 && source.can('delete-library-items', { items })
+			const canLeave =
+				items.length > 0 && libraryCan(editor, source, 'delete-library-items', { items })
 			return source.moveItem && canLeave ? copyTargets : []
 		},
-		[source, libraryId, copyTargets]
+		[editor, source, libraryId, copyTargets]
 	)
 	const getItem = useCallback(
 		(itemId: TLLibraryItemId) => source.getItems(libraryId).find((i) => i.id === itemId),

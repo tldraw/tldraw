@@ -4,8 +4,8 @@ import type { TLLibraryItem, TLLibraryItemContent } from './schema'
 
 /**
  * The changes a user can try to make, each with the records it would make or change. Sources
- * answer {@link LibrarySource.can}. The keys and their data take the shape of the SDK's
- * `TLPermissions`: one key per change to a kind of record, with the records as data.
+ * answer {@link LibrarySource.can}. These are also keys of the SDK's `TLPermissions`, so a host
+ * can refuse them with `editor.registerPermissionHandler`: the libraries UI asks both.
  *
  * Using items has no permission: anything a source lists can be used. A library someone may not
  * use is simply not listed to them.
@@ -35,6 +35,12 @@ export interface TLLibraryPermissions {
 	 * {@link LibrarySource.canMoveLibraryInDocument}.
 	 */
 	'update-document-libraries': { libraries: TLLibrary[] }
+}
+
+// Otherwise `editor.can` and `editor.registerPermissionHandler` do not accept the library keys.
+declare module '@tldraw/tlschema' {
+	// oxlint-disable-next-line typescript/no-empty-object-type -- adds the library keys, no members of its own
+	interface TLPermissions extends TLLibraryPermissions {}
 }
 
 /** A change a user can try to make: a key of {@link TLLibraryPermissions}. */

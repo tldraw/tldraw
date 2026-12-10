@@ -1,6 +1,10 @@
+import type { Editor } from 'tldraw'
 import { expect, it } from 'vitest'
 import { InMemoryLibrarySource } from '../lib/InMemoryLibrarySource'
 import { canCreateNewLibrary, createNewLibrary, getNewLibraryOwners } from './new-library'
+
+// An editor with no permission handlers allows everything.
+const editor = { can: () => true } as unknown as Editor
 
 const owners = [
 	{ id: 'pack', name: 'Pack' },
@@ -15,13 +19,13 @@ const sourceDefaultingTo = (defaultOwnerId: string) =>
 	})
 
 it('asks about the default owner when the source has one', () => {
-	expect(canCreateNewLibrary(sourceDefaultingTo('me'))).toBe(true)
-	expect(canCreateNewLibrary(sourceDefaultingTo('pack'))).toBe(false)
+	expect(canCreateNewLibrary(editor, sourceDefaultingTo('me'))).toBe(true)
+	expect(canCreateNewLibrary(editor, sourceDefaultingTo('pack'))).toBe(false)
 })
 
 it('asks about the source as a whole when it has no default owner', () => {
-	expect(canCreateNewLibrary(new InMemoryLibrarySource())).toBe(true)
-	expect(canCreateNewLibrary(new InMemoryLibrarySource({ can: () => false }))).toBe(false)
+	expect(canCreateNewLibrary(editor, new InMemoryLibrarySource())).toBe(true)
+	expect(canCreateNewLibrary(editor, new InMemoryLibrarySource({ can: () => false }))).toBe(false)
 })
 
 it('creates for the owner it is given rather than the default owner', async () => {
@@ -36,8 +40,8 @@ it('offers the owners the user may create in, or only those the source offers', 
 		owners: [...owners, team],
 		can: (_, target) => typeof target !== 'object' || target.ownerId !== 'pack',
 	})
-	expect(getNewLibraryOwners(source).map((o) => o.id)).toEqual(['me', 'team'])
+	expect(getNewLibraryOwners(editor, source).map((o) => o.id)).toEqual(['me', 'team'])
 	const offering = Object.assign(source, { getNewLibraryOwnerIds: () => ['team', 'pack', 'gone'] })
-	expect(getNewLibraryOwners(offering).map((o) => o.id)).toEqual(['team'])
-	expect(getNewLibraryOwners(new InMemoryLibrarySource())).toEqual([])
+	expect(getNewLibraryOwners(editor, offering).map((o) => o.id)).toEqual(['team'])
+	expect(getNewLibraryOwners(editor, new InMemoryLibrarySource())).toEqual([])
 })
