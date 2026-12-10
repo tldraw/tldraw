@@ -1,14 +1,40 @@
 /* eslint-disable tldraw/jsx-no-literals */
-import { Byline, CommentCard, CommentThread, Reactions } from '@tldraw/commenting'
+import {
+	Byline,
+	CanvasComments,
+	CommentAuthor,
+	CommentCard,
+	CommentThread,
+	putCommentRecords,
+	Reactions,
+} from '@tldraw/commenting'
+import {
+	InMemoryLibrarySource,
+	LibrariesPanel,
+	librariesPanelOpen,
+	LibraryRecordType,
+} from '@tldraw/libraries'
 import classNames from 'classnames'
-import { ReactNode, useLayoutEffect } from 'react'
+import { ReactNode, useLayoutEffect, useMemo } from 'react'
 import { Helmet } from 'react-helmet-async'
-import { TldrawUiButton } from 'tldraw'
+import {
+	commentSchemaRecords,
+	createComment,
+	createCommentThread,
+	createTLSchema,
+	createTLStore,
+	Editor,
+	TLComponents,
+	Tldraw,
+	TldrawUiButton,
+	toRichText,
+} from 'tldraw'
 import 'tldraw/tldraw.css'
 import { MaybeForceUserRefresh } from '../tla/components/MaybeForceUserRefresh/MaybeForceUserRefresh'
 import { TlaIcon } from '../tla/components/TlaIcon/TlaIcon'
 import '../tla/styles/tla.css'
 import { isClientTooOld$ } from '../tla/hooks/useAppState'
+import { assetUrls } from '../utils/assetUrls'
 import { ADA, GRACE, hoursAgo, noop, REACTIONS, THREAD } from './dev-comment-fixtures'
 import { Specimen, SPECIMEN_CSS } from './dev-components-kit'
 import { DevComponentsNav } from './dev-components-nav'
@@ -106,7 +132,7 @@ export function Component() {
 							<Specimen
 								label=".tlui-cmt-stack-list__card"
 								code={`<div className="tlui-cmt-stack-list__card"><CommentCard /></div>`}
-								meta="300px · 12px literal · --tl-shadow-3 · a collapsed thread in a stack"
+								meta="300px · 12px literal · --tl-shadow-3 · a collapsed thread in a stack · mock: StackThreadCard isn't exported and its open state, openStackId, is internal"
 								source="@tldraw/commenting canvas/thread-stack.tsx:234 · canvas.css:141"
 								mock
 							>
@@ -119,7 +145,7 @@ export function Component() {
 							<Specimen
 								label=".tlui-cmt-preview-card"
 								code={`<div className="tlui-cmt-preview-card"><CommentCard /></div>`}
-								meta="same rule as the stack card · the hover preview over a marker · --tlui-cmt-preview-bridge sizes the strip that keeps it open while the pointer crosses from the marker (canvas.css:212)"
+								meta="same rule as the stack card · the hover preview over a marker · --tlui-cmt-preview-bridge sizes the strip that keeps it open while the pointer crosses from the marker (canvas.css:212) · mock: the hover state lives inside useMarkerPreview"
 								source="@tldraw/commenting canvas/thread-preview.tsx:262 · canvas.css:260"
 								mock
 							>
@@ -136,6 +162,14 @@ export function Component() {
 									</div>
 								</div>
 							</Specimen>
+							<Specimen
+								label="Stack and preview cards, in an editor"
+								code={`<Tldraw hideUi store components={{ InFrontOfTheCanvas: CanvasComments }} />`}
+								meta="two threads at one point · hover the badge for the preview cards, click it for the stack cards"
+								source="@tldraw/commenting canvas/thread-stack.tsx · canvas/thread-preview.tsx"
+							>
+								<CommentStackEditor />
+							</Specimen>
 						</div>
 					</section>
 
@@ -145,7 +179,7 @@ export function Component() {
 							<Specimen
 								label=".tlui-libraries-browse__row"
 								code={`<li className="tlui-libraries-browse__row">`}
-								meta="libraries · 1px muted-2 border · 10px literal radius · one library in the browse dialog"
+								meta="libraries · 1px muted-2 border · 10px literal radius · one library in the browse dialog · mock: BrowseLibrariesDialog isn't exported"
 								source="@tldraw/libraries canvas/browse-libraries-dialog.tsx:762 · canvas.css:827"
 								mock
 							>
@@ -184,6 +218,16 @@ export function Component() {
 									</div>
 								</div>
 							</Specimen>
+							<div className="gridSpan">
+								<Specimen
+									label="Browse row, in an editor"
+									code={`<LibrariesPanel source={new InMemoryLibrarySource({ shownInDocument })} />`}
+									meta="one library in the file, one available · Browse in the panel opens the dialog"
+									source="@tldraw/libraries canvas/libraries-panel.tsx:202"
+								>
+									<LibrariesBrowseEditor />
+								</Specimen>
+							</div>
 						</div>
 					</section>
 
@@ -327,6 +371,103 @@ const ClientTooOldStage = (): ReactNode => {
 	)
 }
 
+const AUTHORS: Record<string, CommentAuthor> = { ada: ADA, grace: GRACE }
+const resolveAuthor = (id: string): CommentAuthor => AUTHORS[id] ?? { name: id }
+
+const STACKED_THREADS = [
+	{ by: 'ada', text: 'Can we line these two frames up?' },
+	{ by: 'grace', text: 'The second one is 4px lower.' },
+]
+
+const COMMENT_COMPONENTS: TLComponents = {
+	InFrontOfTheCanvas: () => <CanvasComments currentUserId="me" resolveAuthor={resolveAuthor} />,
+}
+
+const seedCommentStack = (editor: Editor) => {
+	const pageId = editor.getCurrentPageId()
+	for (const { by, text } of STACKED_THREADS) {
+		const thread = createCommentThread({
+			pageId,
+			anchor: { type: 'point', x: 0, y: 0 },
+			createdBy: by,
+		})
+		const comment = createComment({
+			threadId: thread.id,
+			pageId,
+			authorId: by,
+			body: toRichText(text),
+		})
+		putCommentRecords(editor, [thread, comment])
+	}
+	editor.setCamera({ x: 48, y: 48, z: 1 })
+}
+
+/** Two threads anchored to one point share a stack badge: hover it for the preview, click it for the stack. */
+const CommentStackEditor = (): ReactNode => {
+	const store = useMemo(
+		() => createTLStore({ schema: createTLSchema({ records: commentSchemaRecords }) }),
+		[]
+	)
+	return (
+		<div className="editorStage">
+			<Tldraw
+				hideUi
+				assetUrls={assetUrls}
+				store={store}
+				components={COMMENT_COMPONENTS}
+				onMount={seedCommentStack}
+			/>
+		</div>
+	)
+}
+
+const LIBRARIES = {
+	inFile: LibraryRecordType.create({ name: 'Wireframing' }),
+	available: LibraryRecordType.create({ name: 'Diagramming' }),
+}
+
+const librarySource = new InMemoryLibrarySource({
+	id: 'dev-cards-libraries',
+	initial: { libraries: Object.values(LIBRARIES), items: [], contents: {} },
+	shownInDocument: [{ libraryId: LIBRARIES.inFile.id, placement: 'document' }],
+})
+
+const LIBRARY_COMPONENTS: TLComponents = {
+	InFrontOfTheCanvas: () => <LibrariesPanel source={librarySource} />,
+	Toolbar: null,
+	StylePanel: null,
+	MainMenu: null,
+	PageMenu: null,
+	NavigationPanel: null,
+	HelpMenu: null,
+	ActionsMenu: null,
+	QuickActions: null,
+	ZoomMenu: null,
+	Minimap: null,
+	MenuPanel: null,
+	HelperButtons: null,
+	DebugPanel: null,
+	DebugMenu: null,
+	SharePanel: null,
+}
+
+/**
+ * The panel's Browse button opens BrowseLibrariesDialog, which lists the library not yet in the
+ * file. Below a 640px editor the panel takes its phone layout, where Browse lists the libraries
+ * inside the panel instead of opening the dialog, so this stage spans the grid row.
+ */
+const LibrariesBrowseEditor = (): ReactNode => (
+	<div className="editorStage editorStage--wide">
+		<Tldraw
+			assetUrls={assetUrls}
+			components={LIBRARY_COMPONENTS}
+			onMount={(editor) => {
+				librariesPanelOpen.set(editor, true)
+			}}
+		/>
+	</div>
+)
+
 const Stat = ({ n, label, accent }: { n: string; label: string; accent?: boolean }) => (
 	<div className="stat" data-accent={accent || undefined}>
 		<div className="stat__n">{n}</div>
@@ -439,6 +580,9 @@ const PAGE_CSS = `
 .stat__label { font-size: 12px; color: var(--tl-color-text-3); }
 .grid--wide { grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); }
 .fixedStage { position: relative; width: 100%; height: 200px; transform: translateZ(0); overflow: hidden; background: var(--tl-color-background); border-radius: 4px; }
+.editorStage { position: relative; width: 100%; height: 280px; border-radius: 4px; overflow: hidden; }
+.editorStage--wide { height: 420px; }
+.gridSpan { grid-column: 1 / -1; }
 .fixedStage__app { margin: 0; padding: 12px; font-size: 12px; }
 .cardStage { width: 300px; text-align: left; list-style: none; margin: 0; padding: 0; }
 .placeholderStrip { height: 48px; border-radius: 6px; background: var(--tl-color-low); }
