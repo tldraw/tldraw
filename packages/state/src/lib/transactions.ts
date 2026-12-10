@@ -232,6 +232,15 @@ export function addFlushObserver(observer: FlushObserver): () => void {
 	return () => flushObservers.delete(observer)
 }
 
+function notifyFlushObservers(changed: readonly _Atom[], reactors: Set<Reactor>) {
+	// Only effect schedulers are collected (see `traverseChild`). Those that run on traverse are
+	// visited too, just collected apart.
+	const visited = (traverseEager
+		? new Set([...reactors, ...traverseEager])
+		: reactors) as unknown as ReadonlySet<EffectScheduler<unknown>>
+	for (const observer of flushObservers) observer(changed, visited)
+}
+
 /**
  * Collect all of the reactors that need to run for an atom and run them. During the reaction
  * phase the affected effects are instead queued for the cleanup pass, so a change made by an
@@ -241,8 +250,20 @@ export function addFlushObserver(observer: FlushObserver): () => void {
  */
 function flushChanges(atoms: Iterable<_Atom>) {
 	if (inst.globalIsReacting) {
-		for (const atom of atoms) {
-			traverseAtomForCleanup(atom)
+		if (flushObservers.size > 0) {
+			// A change made while effects run is flushed within the same pass (P4), but it still
+			// visits effects of its own: report it as a flush too.
+			const changed = [...atoms]
+			const reached = new Set<Reactor>()
+			traverseReactors = reached
+			for (const atom of changed) atom.children.visit(traverseChild)
+			const cleanup = (inst.cleanupReactors ??= new Set())
+			for (const r of reached) cleanup.add(r)
+			notifyFlushObservers(changed, reached)
+		} else {
+			for (const atom of atoms) {
+				traverseAtomForCleanup(atom)
+			}
 		}
 		runEagerReactors()
 		return
@@ -263,14 +284,7 @@ function flushChanges(atoms: Iterable<_Atom>) {
 			changed?.push(atom)
 			atom.children.visit(traverseChild)
 		}
-		if (changed) {
-			// Only effect schedulers are collected (see `traverseChild`). Those that run on traverse
-			// are visited too, just collected apart.
-			const visited = (traverseEager
-				? new Set([...reactors, ...traverseEager])
-				: reactors) as unknown as ReadonlySet<EffectScheduler<unknown>>
-			for (const observer of flushObservers) observer(changed, visited)
-		}
+		if (changed) notifyFlushObservers(changed, reactors)
 		runEagerReactors()
 
 		// Run each reactor.

@@ -186,5 +186,5 @@ Sections marked **internal** describe supporting machinery (`ArraySet`, `History
 
 ## 19. Flush observers — internal (FO)
 
-- **FO1** `addFlushObserver(fn)` calls `fn(atoms, visited)` once per flush, after the flush has collected the effects it visits and before any of them runs. `atoms` are the atoms whose change started the flush; `visited` holds each effect reached from them once, whether or not it will re-run.
+- **FO1** `addFlushObserver(fn)` calls `fn(atoms, visited)` once per flush, after the flush has collected the effects it visits and before any of them runs. `atoms` are the atoms whose change started the flush; `visited` holds each effect reached from them once, whether or not it will re-run. A change made while effects run is flushed within the same pass (P4) and is reported as a flush of its own.
 - **FO2** The function `addFlushObserver` returns stops the calls.
