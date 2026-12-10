@@ -70,8 +70,7 @@ function getExternalReferrer(referrer: string, siteHostname: string): string | u
 
 /**
  * The hostname of an external web referrer, without a leading `www.`: what a page URL's `tl_ref`
- * carries. The CRM worker that reads the parameter accepts only this shape, so anything else
- * (another scheme, a single label, an IPv6 literal) is dropped here rather than sent and ignored.
+ * carries. App referrers such as `android-app://` are left out because they are not websites.
  */
 export function getExternalReferrerHostname(
 	referrer: string,
@@ -79,10 +78,7 @@ export function getExternalReferrerHostname(
 ): string | undefined {
 	const url = parseExternalReferrer(referrer, siteHostname)
 	if (!url || (url.protocol !== 'http:' && url.protocol !== 'https:')) return undefined
-	const hostname = url.hostname.toLowerCase().replace(/^www\./, '')
-	return hostname.length <= 253 && /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(hostname)
-		? hostname
-		: undefined
+	return url.hostname.toLowerCase().replace(/^www\./, '')
 }
 
 /** Returns null when the page view says nothing about where the visitor came from. */

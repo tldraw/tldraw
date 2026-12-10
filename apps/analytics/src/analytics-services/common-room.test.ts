@@ -395,6 +395,8 @@ describe('landing referrer (tl_ref)', () => {
 		['https://someone:secret@news.ycombinator.com/item?id=1', 'news.ycombinator.com'],
 		['https://bücher.example/', 'xn--bcher-kva.example'],
 		['https://computer.tldraw.com/projects', 'computer.tldraw.com'],
+		['http://localhost:3000/', 'localhost'],
+		['http://[2001:db8::1]/', '[2001:db8::1]'],
 	])('sends %s as %s', (referrer, hostname) => {
 		land(referrer)
 		commonRoomService.enable()
@@ -411,12 +413,6 @@ describe('landing referrer (tl_ref)', () => {
 		['tldraw.link', 'https://tldraw.link/x'],
 		['an app scheme', 'android-app://com.google.android.gm/'],
 		['an ftp referrer', 'ftp://files.example.com/readme'],
-		['a single-label host', 'http://localhost:3000/'],
-		['a single label behind www.', 'https://www.intranet/wiki'],
-		['an IPv6 host', 'http://[2001:db8::1]/'],
-		['a host with other characters', 'https://my_site.example.com/'],
-		['a host with a trailing dot', 'https://github.com./tldraw'],
-		['a host over 253 characters', `https://${Array(5).fill('a'.repeat(60)).join('.')}.com/`],
 	])('sends nothing for %s', (_name, referrer) => {
 		land(referrer)
 		commonRoomService.enable()
