@@ -404,6 +404,9 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 	/** Separate scheduler instance for network sync operations */
 	private readonly fpsScheduler: FpsScheduler
 
+	/** Send any unsent push requests to the server, bypassing the throttle */
+	private readonly sendUnsentChangesNow: () => void
+
 	/** Send any unsent push requests to the server */
 	private readonly sendUnsentChanges: {
 		(): void
@@ -511,8 +514,7 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 		// This ensures sync operations have their own queue separate from UI operations
 		this.fpsScheduler = new FpsScheduler(COLLABORATIVE_MODE_FPS)
 
-		// Initialize throttled methods after throttle instance is created
-		this.sendUnsentChanges = this.fpsScheduler.fpsThrottle(() => {
+		this.sendUnsentChangesNow = () => {
 			this.debug('sending unsent changes', {
 				isConnectedToRoom: this.isConnectedToRoom,
 				unsentChanges: this.unsentChanges,
@@ -551,7 +553,8 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 			this.pendingPushRequests.push(pushRequest)
 			this.unsentChanges.nextDiff = undefined
 			this.unsentChanges.nextPresence = undefined
-		})
+		}
+		this.sendUnsentChanges = this.fpsScheduler.fpsThrottle(this.sendUnsentChangesNow)
 
 		this.scheduleRebase = this.fpsScheduler.fpsThrottle(this.rebase)
 
@@ -567,6 +570,23 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 
 		this.presenceState = config.presence
 		this.presenceMode = config.presenceMode
+
+		// Pushes wait for an animation frame, and in solo mode for up to a second, so edits made just
+		// before the tab closes would be lost. `pagehide` is the last reliable event before unload on
+		// desktop; mobile can discard a page without firing it, so we also flush when the tab is hidden.
+		// See #10679.
+		if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+			const onPageHide = () => this.flushUnsentChanges()
+			const onVisibilityChange = () => {
+				if (document.visibilityState === 'hidden') this.flushUnsentChanges()
+			}
+			window.addEventListener('pagehide', onPageHide)
+			document.addEventListener('visibilitychange', onVisibilityChange)
+			this.disposables.push(() => {
+				window.removeEventListener('pagehide', onPageHide)
+				document.removeEventListener('visibilitychange', onVisibilityChange)
+			})
+		}
 
 		this.disposables.push(
 			// when local 'user' changes are made, send them to the server
@@ -876,6 +896,9 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 	 * memory leaks and close the WebSocket connection. After calling close(),
 	 * the client cannot be reused.
 	 *
+	 * If the socket is still online, any local changes not yet sent are pushed first, so
+	 * close the client before the socket to avoid losing recent edits.
+	 *
 	 * @example
 	 * ```ts
 	 * // Clean shutdown
@@ -884,12 +907,32 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 	 */
 	close() {
 		this.debug('closing')
+		try {
+			// Must run before the disposables: it relies on the store listener to hand over changes
+			// that haven't reached the client yet. Cancelling the throttle alone would drop them.
+			this.flushUnsentChanges()
+		} catch (error) {
+			// The flush is best effort; a failure must not leave the client's listeners and timers
+			// running.
+			console.warn('failed to send unsent changes while closing', error)
+		}
 		this.disposables.forEach((dispose) => dispose())
 		this.sendUnsentChanges.cancel?.()
 		this.scheduleRebase.cancel?.()
 		if (typeof window !== 'undefined' && (window as any).tlsync === this) {
 			delete (window as any).tlsync
 		}
+	}
+
+	/** Send unsent changes now instead of waiting for the throttle's next frame. */
+	private flushUnsentChanges() {
+		// Closing the socket emits no status event, so `isConnectedToRoom` can still be true for a
+		// disposed socket, whose `sendMessage` throws.
+		if (this.socket.connectionStatus !== 'online') return
+		// The store also hands changes over on a frame, so without this an edit made a moment ago
+		// hasn't reached `unsentChanges` yet.
+		this.store._flushHistory()
+		this.sendUnsentChangesNow()
 	}
 
 	private lastPushedPresenceState: R | null = null
