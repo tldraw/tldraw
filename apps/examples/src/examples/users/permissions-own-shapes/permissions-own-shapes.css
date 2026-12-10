@@ -1,0 +1,5 @@
+.permissions-controls {
+	display: flex;
+	gap: 4px;
+	margin: 8px;
+}
