@@ -6,16 +6,7 @@ import {
 	commentsSidebarOpen,
 	putCommentRecords,
 } from '@tldraw/commenting'
-import {
-	InMemoryLibrarySource,
-	LibrariesPanel,
-	librariesPanelOpen,
-	LibraryItemRecordType,
-	LibraryRecordType,
-	type LibraryPack,
-	type TLLibraryItemContent,
-	type TLLibraryItemId,
-} from '@tldraw/libraries'
+import { LibrariesPanel, librariesPanelOpen } from '@tldraw/libraries'
 import { useEffect, useMemo, useState } from 'react'
 import { Helmet } from 'react-helmet-async'
 import {
@@ -26,7 +17,6 @@ import {
 	createTLSchema,
 	createTLStore,
 	Editor,
-	getIndices,
 	TLComponents,
 	Tldraw,
 	TldrawUiPopover,
@@ -37,7 +27,6 @@ import {
 } from 'tldraw'
 import 'tldraw/tldraw.css'
 import { TLA_MENU_POSITION } from '../tla/components/tla-menu/tla-menu-position'
-import { loadStarterPack } from '../tla/components/TlaLibraries/starterPacks'
 import { CommentNotification } from '../tla/components/TlaSidebar/components/commentNotifications'
 import { NotificationsPanel } from '../tla/components/TlaSidebar/components/TlaSidebarNotificationsPanel'
 import { assetUrls } from '../utils/assetUrls'
@@ -46,6 +35,7 @@ import '../tla/styles/tla.css'
 import { Specimen, SPECIMEN_CSS } from './dev-components-kit'
 import { DevComponentsNav } from './dev-components-nav'
 import { IsolationProviders, MinimalEditorHarness } from './dev-editor-harness'
+import { useStarterPackSource } from './dev-starter-pack-source'
 
 /**
  * Dev-only inventory of panels: a floating surface holding a tool or a list, with a header row,
@@ -55,52 +45,6 @@ import { IsolationProviders, MinimalEditorHarness } from './dev-editor-harness'
  *
  * Route: /dev/components/panels.
  */
-
-const PACK_IDS = ['wireframing', 'architecture']
-
-function packsSource(packs: LibraryPack[]) {
-	const libraries = packs.map((pack) => LibraryRecordType.create({ name: pack.name }))
-	const entries = packs.flatMap((pack, i) => {
-		const indexes = getIndices(pack.items.length)
-		return pack.items.map((item, index) => ({
-			record: LibraryItemRecordType.create({
-				libraryId: libraries[i].id,
-				index: indexes[index],
-				name: item.name,
-				thumbnail: item.thumbnail,
-			}),
-			content: item.content,
-		}))
-	})
-	const contents: Record<TLLibraryItemId, TLLibraryItemContent> = Object.fromEntries(
-		entries.map(({ record, content }) => [record.id, content])
-	)
-	return new InMemoryLibrarySource({
-		id: 'dev-panels',
-		initial: { libraries, items: entries.map(({ record }) => record), contents },
-	})
-}
-
-function useStarterPackSource() {
-	const [source, setSource] = useState<InMemoryLibrarySource>()
-	useEffect(() => {
-		let cancelled = false
-		let next: InMemoryLibrarySource | undefined
-		Promise.all(PACK_IDS.map(loadStarterPack)).then(
-			(packs) => {
-				if (cancelled) return
-				next = packsSource(packs)
-				setSource(next)
-			},
-			(error) => console.error("Couldn't load the starter packs", error)
-		)
-		return () => {
-			cancelled = true
-			if (next) next.dispose()
-		}
-	}, [])
-	return source
-}
 
 const SIDEBAR_THREADS = [
 	{
@@ -258,7 +202,7 @@ function OpenPanel() {
 }
 
 export function Component() {
-	const source = useStarterPackSource()
+	const source = useStarterPackSource('dev-panels')
 
 	return (
 		<div

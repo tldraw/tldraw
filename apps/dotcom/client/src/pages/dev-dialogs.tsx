@@ -1,8 +1,11 @@
+import { LibrariesPanel, librariesPanelOpen } from '@tldraw/libraries'
 /* eslint-disable tldraw/jsx-no-literals, react/no-unescaped-entities */
 import { Dialog as RadixDialog } from 'radix-ui'
-import { ReactNode } from 'react'
+import { ReactNode, useMemo } from 'react'
 import { Helmet } from 'react-helmet-async'
 import {
+	TLComponents,
+	Tldraw,
 	TldrawUiButton,
 	TldrawUiButtonLabel,
 	TldrawUiDialogBody,
@@ -10,12 +13,16 @@ import {
 	TldrawUiDialogFooter,
 	TldrawUiDialogHeader,
 	TldrawUiDialogTitle,
+	useEditor,
 } from 'tldraw'
 import 'tldraw/tldraw.css'
 import '../tla/styles/tla.css'
+import { assetUrls } from '../utils/assetUrls'
 import { Specimen, SPECIMEN_CSS } from './dev-components-kit'
 import { DevComponentsNav } from './dev-components-nav'
 import { IsolationProviders } from './dev-editor-harness'
+import { EDITOR_WITHOUT_UI } from './dev-editor-without-ui'
+import { useStarterPackSource } from './dev-starter-pack-source'
 
 const preventDefault = (e: Event) => e.preventDefault()
 
@@ -111,6 +118,56 @@ const LiveDialog = (): ReactNode => (
  * /dev/components/dialogs.
  */
 
+function LibrariesDialogsEditor() {
+	const source = useStarterPackSource('dev-dialogs', 1)
+	const components = useMemo<TLComponents>(
+		() => ({
+			...EDITOR_WITHOUT_UI,
+			InFrontOfTheCanvas: () => (source ? <LibrariesPanel source={source} /> : null),
+		}),
+		[source]
+	)
+	if (!source) return <span className="note">loading starter packs…</span>
+	return (
+		<div className="editorStage editorStage--wide">
+			<Tldraw
+				assetUrls={assetUrls}
+				components={components}
+				onMount={(editor) => {
+					librariesPanelOpen.set(editor, true)
+				}}
+			/>
+		</div>
+	)
+}
+
+function OpenLinkButton() {
+	const editor = useEditor()
+	return (
+		<div className="dialogOpener">
+			<TldrawUiButton
+				type="normal"
+				onClick={() => editor.emit('confirm-open-link', { url: 'slack://open' })}
+			>
+				<TldrawUiButtonLabel>Open slack://open</TldrawUiButtonLabel>
+			</TldrawUiButton>
+		</div>
+	)
+}
+
+const OPEN_LINK_COMPONENTS: TLComponents = {
+	...EDITOR_WITHOUT_UI,
+	InFrontOfTheCanvas: OpenLinkButton,
+}
+
+function OpenLinkEditor() {
+	return (
+		<div className="editorStage">
+			<Tldraw assetUrls={assetUrls} components={OPEN_LINK_COMPONENTS} />
+		</div>
+	)
+}
+
 export function Component() {
 	return (
 		<div
@@ -122,8 +179,8 @@ export function Component() {
 			</Helmet>
 			<style>{SPECIMEN_CSS + PAGE_CSS}</style>
 
-			<IsolationProviders>
-				<div className="page">
+			<div className="page">
+				<IsolationProviders>
 					<DevComponentsNav />
 					<header className="page__header">
 						<h1 className="page__title">Dialog inventory</h1>
@@ -216,29 +273,39 @@ export function Component() {
 							))}
 						</div>
 					</section>
+				</IsolationProviders>
 
-					<section className="section">
-						<h2 className="section__title">SDK and package dialogs</h2>
-						<p className="section__note">
-							Dialogs dotcom opens from the SDK and the libraries package. All use{' '}
-							<code>TldrawUiDialog</code>; none is exported, so each is shown as a card with its
-							real width in the meta.
-						</p>
-						<div className="grid grid--dialogs">
-							{PACKAGE_DIALOGS.map((d) => (
-								<Specimen
-									key={d.name}
-									label={d.name}
-									code={d.source}
-									meta={`${d.width} · ${d.purpose}`}
-									mock
-								>
-									<DialogCard name={d.name} mechanism="TldrawUiDialog" purpose={d.purpose} />
-								</Specimen>
-							))}
+				{/* Outside the page's UI providers, so each editor keeps its own dialogs. */}
+				<section className="section">
+					<h2 className="section__title">SDK and package dialogs</h2>
+					<p className="section__note">
+						Dialogs dotcom opens from the SDK and the libraries package. All use{' '}
+						<code>TldrawUiDialog</code> and none is exported, so each opens from its real trigger in
+						an editor. They are modal: Escape closes them.
+					</p>
+					<div className="grid grid--dialogs">
+						<div className="gridSpan">
+							<Specimen
+								label="Browse libraries · Item details · Confirm delete"
+								code={`<LibrariesPanel source />`}
+								meta="Browse libraries from the panel: 578px · .tlui-libraries-browse, its items open a read-only details view that fills it · right-click a tile for Details (424px · .tlui-libraries-details) or Delete (maxWidth 350 inline, 300px for a short name)"
+								source="@tldraw/libraries canvas/browse-libraries-dialog.tsx · item-details-dialog.tsx · confirm-delete-dialog.tsx"
+							>
+								<LibrariesDialogsEditor />
+							</Specimen>
 						</div>
-					</section>
+						<Specimen
+							label="Open external link?"
+							code={`editor.emit('confirm-open-link', { url })`}
+							meta="maxWidth 350 inline · a link into another app on the device (#11561)"
+							source="tldraw ui/components/ConfirmOpenLinkDialog.tsx"
+						>
+							<OpenLinkEditor />
+						</Specimen>
+					</div>
+				</section>
 
+				<IsolationProviders>
 					<section className="section">
 						<h2 className="section__title">Width divergence (the real cleanup)</h2>
 						<p className="section__note">
@@ -283,8 +350,8 @@ export function Component() {
 							audit should leave alone.
 						</div>
 					</section>
-				</div>
-			</IsolationProviders>
+				</IsolationProviders>
+			</div>
 		</div>
 	)
 }
@@ -333,38 +400,6 @@ const DIALOGS: ReadonlyArray<readonly [string, string, string, string]> = [
 
 const SDK_COUNT = DIALOGS.filter((d) => d[1] === 'TldrawUiDialog').length
 
-const PACKAGE_DIALOGS: ReadonlyArray<{
-	name: string
-	width: string
-	purpose: string
-	source: string
-}> = [
-	{
-		name: 'Browse libraries',
-		width: '578px · .tlui-libraries-browse',
-		purpose: 'every library, from the panel or the command palette',
-		source: '@tldraw/libraries canvas/browse-libraries-dialog.tsx',
-	},
-	{
-		name: 'Item details',
-		width: '424px · .tlui-libraries-details',
-		purpose: 'one item, opened inside Browse libraries',
-		source: '@tldraw/libraries canvas/item-details-dialog.tsx',
-	},
-	{
-		name: 'Confirm delete',
-		width: 'maxWidth 350 inline',
-		purpose: 'delete a library or an item',
-		source: '@tldraw/libraries canvas/confirm-delete-dialog.tsx',
-	},
-	{
-		name: 'Open external link?',
-		width: 'maxWidth 350 inline',
-		purpose: 'a link into another app on the device (#11561)',
-		source: 'tldraw ui/components/ConfirmOpenLinkDialog.tsx',
-	},
-]
-
 const WIDTHS: ReadonlyArray<readonly [string, string, string]> = [
 	['350px', '6 + 2', 'drift — hand-typed inline in dotcom, and again in libraries and the SDK'],
 	['360px', '3', 'drift — three classes: .authContainer, .legalContainer, .workspaceSettingsBody'],
@@ -397,6 +432,11 @@ const PAGE_CSS = `
 .stat__label { font-size: 12px; color: var(--tl-color-text-1); margin-top: 4px; }
 .dialogStage { position: relative; transform: translateZ(0); min-height: 260px; display: flex; align-items: center; justify-content: center; padding: 24px; border: 1px solid var(--tl-color-divider); border-radius: 8px; background: var(--tl-color-low); }
 .grid--dialogs { grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); }
+.gridSpan { grid-column: 1 / -1; }
+.note { font-size: 11px; color: var(--tl-color-text-3); font-family: ui-monospace, monospace; }
+.editorStage { position: relative; width: 100%; height: 320px; border-radius: 4px; overflow: hidden; text-align: left; }
+.editorStage--wide { height: 560px; }
+.dialogOpener { position: absolute; left: 12px; bottom: 12px; pointer-events: auto; }
 .dialogCardStage { position: relative; transform: translateZ(0); width: 100%; min-height: 210px; display: flex; align-items: center; justify-content: center; padding: 16px; border-radius: 8px; background: var(--tl-color-low); overflow: hidden; }
 .dialogCardStage .tlui-dialog__content { position: static; width: 100%; min-width: 0; max-width: 340px; box-shadow: 0 4px 16px rgba(0,0,0,0.1); }
 .dialogCardStage--bespoke { min-height: 120px; border: 1px dashed var(--tl-color-warning, #cb4b16); }
