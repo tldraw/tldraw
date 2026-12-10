@@ -143,7 +143,7 @@ export function useDocumentEvents() {
 					// but more specifically, this is so you can tab into an
 					// embed that's being 'edited'. In our world,
 					// editing an embed, means it's interactive.
-					if (hasSelectedShapes && !isEditing) {
+					if (hasSelectedShapes && !isEditing && !e.ctrlKey && !e.metaKey) {
 						// This is used in tandem with shape navigation.
 						preventDefault(e)
 					}

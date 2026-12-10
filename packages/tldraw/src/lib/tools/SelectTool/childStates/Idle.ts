@@ -601,7 +601,8 @@ export class Idle extends StateNode {
 
 		if (info.code === 'Tab') {
 			const selectedShapes = this.editor.getSelectedShapes()
-			if (selectedShapes.length && !info.altKey) {
+			// The browser owns Ctrl+Tab (ctrlKey is also set for Cmd)
+			if (selectedShapes.length && !info.altKey && !info.ctrlKey) {
 				this.editor.selectAdjacentShape(info.shiftKey ? 'prev' : 'next')
 			}
 		}
@@ -679,7 +680,7 @@ export class Idle extends StateNode {
 			}
 			case 'Tab': {
 				const selectedShapes = this.editor.getSelectedShapes()
-				if (selectedShapes.length && !info.altKey) {
+				if (selectedShapes.length && !info.altKey && !info.ctrlKey) {
 					this.editor.selectAdjacentShape(info.shiftKey ? 'prev' : 'next')
 				}
 				break
