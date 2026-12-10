@@ -804,10 +804,28 @@
 	gap: 4px;
 }
 
+/* The same 32px pill as a panel section's name, in the same place: 4px in from the dialog's edge
+   and, for the first, 6px under the header. */
 .tlui-button.tlui-libraries-browse__group-toggle {
 	align-self: flex-start;
 	gap: 6px;
 	max-width: 100%;
+	height: 32px;
+	margin: 4px 0 4px -8px;
+}
+
+.tlui-button.tlui-libraries-browse__group-toggle::after {
+	inset: 0;
+}
+
+.tl-container__focused:not(.tl-container__no-focus-ring)
+	.tlui-button.tlui-libraries-browse__group-toggle:focus-visible {
+	border-radius: var(--tl-radius-2);
+	outline-offset: -2px;
+}
+
+.tlui-libraries-browse__group:first-child > .tlui-button.tlui-libraries-browse__group-toggle {
+	margin-top: -6px;
 }
 
 .tlui-libraries-browse__group-toggle > .tlui-button__label {
