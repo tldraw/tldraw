@@ -4,6 +4,7 @@ import 'tldraw/tldraw.css'
 import { COLORS, FanOutOverlay, Mode, shortAtomLabel } from './overlay'
 import { scanShapeOwners } from './owners'
 import { FlushRecord, FlushRecorder } from './recorder'
+import { buildFanOutReport } from './report'
 import './fan-out-visualizer.css'
 
 // There's a guide at the bottom of this file!
@@ -43,7 +44,14 @@ function seedBoard(editor: Editor) {
 // [2]
 function FanOutVisualizer({ editor }: { editor: Editor }) {
 	const canvasRef = useRef<HTMLCanvasElement>(null)
-	const [recorder] = useState(() => new FlushRecorder(() => scanShapeOwners(editor.getContainer())))
+	const [recorder] = useState(
+		() =>
+			new FlushRecorder(
+				() => scanShapeOwners(editor.getContainer()),
+				() => editor.getPath()
+			)
+	)
+	const [copied, setCopied] = useState(false)
 	const [overlay, setOverlay] = useState<FanOutOverlay | null>(null)
 	const [, rerender] = useReducer((n: number) => n + 1, 0)
 
@@ -52,6 +60,9 @@ function FanOutVisualizer({ editor }: { editor: Editor }) {
 		overlay.onReplayAdvance = rerender
 		setOverlay(overlay)
 		recorder.start()
+		// [3]
+		const report = () => buildFanOutReport(recorder.records, editor.getCurrentPageShapeIds().size)
+		;(window as any).__tldrawFanOut = { report, recorder }
 		// The panel re-renders at most ten times a second, however often the board flushes.
 		let timeout: ReturnType<typeof setTimeout> | null = null
 		const unsubscribe = recorder.subscribe(() => {
@@ -65,6 +76,7 @@ function FanOutVisualizer({ editor }: { editor: Editor }) {
 			if (timeout) clearTimeout(timeout)
 			recorder.stop()
 			overlay.dispose()
+			delete (window as any).__tldrawFanOut
 		}
 	}, [editor, recorder])
 
@@ -116,6 +128,17 @@ function FanOutVisualizer({ editor }: { editor: Editor }) {
 						}}
 					>
 						Clear
+					</button>
+					<button
+						disabled={records.length === 0}
+						onClick={async () => {
+							const report = buildFanOutReport(records, editor.getCurrentPageShapeIds().size)
+							await navigator.clipboard.writeText(report)
+							setCopied(true)
+							setTimeout(() => setCopied(false), 1500)
+						}}
+					>
+						{copied ? 'Copied' : 'Copy report'}
 					</button>
 				</div>
 
@@ -235,8 +258,11 @@ they depend on instead: store records and per-shape caches have the shape's id i
 the recorder walks the effect's dependencies and stops at the first level that names a shape.
 Effects that reach more than three shapes count as board-wide.
 
-Limitations: only top-level flushes are observed, not changes made by effects while a flush runs,
-and "re-ran" means scheduled to re-run in that flush.
+Copy report puts a text summary of the recorded flushes on the clipboard, written to hand to an
+LLM: each kind of change, the effects it visits, which re-ran, and the chain of reads from the
+change to each effect.
+
+Limitation: "re-ran" means scheduled to re-run in that flush.
 
 [1]
 A grid of 300 shapes, a quarter of them labelled, so fan-out across shapes is easy to see.
@@ -244,4 +270,8 @@ A grid of 300 shapes, a quarter of them labelled, so fan-out across shapes is ea
 [2]
 The panel's state lives outside tldraw: it's React state, and the overlay draws with
 `requestAnimationFrame`.
+
+[3]
+The same report is on `window.__tldrawFanOut.report()`, for an agent driving the page with
+Playwright or a browser extension.
 */

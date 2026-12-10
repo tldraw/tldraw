@@ -10,11 +10,25 @@ export interface EffectCount {
 	ran: number
 }
 
+// The effects of one kind that a flush reached, with shape ids in their names replaced by
+// `shape:*`, so that one effect per shape counts as one group.
+export interface EffectGroup {
+	name: string
+	visited: number
+	ran: number
+	// How many shapes these effects belong to.
+	shapes: number
+	// Signal names from a changed atom down to one of these effects.
+	path: string[]
+}
+
 export interface FlushRecord {
 	index: number
 	time: number
 	// Names of the atoms whose change started the flush.
 	atoms: string[]
+	// What the user was doing, such as the active tool state.
+	context: string
 	visited: number
 	ran: number
 	// Strongest outcome per shape, for effects that belong to one to three shapes.
@@ -25,6 +39,8 @@ export interface FlushRecord {
 	other: EffectCount
 	// The effects that re-ran, by name, most frequent first.
 	ranNames: [name: string, count: number][]
+	// Every effect reached, grouped by name, most visited first.
+	groups: EffectGroup[]
 }
 
 type Target = { kind: 'shapes'; ids: TLShapeId[] } | { kind: 'board' } | { kind: 'other' }
@@ -37,6 +53,34 @@ const MAX_DEPTH = 4
 const MAX_NODES = 400
 
 const RANK: Record<Outcome, number> = { checked: 0, ran: 1, rendered: 2 }
+const MAX_PATH_DEPTH = 8
+
+export function groupName(name: string) {
+	return name.replace(SHAPE_ID, 'shape:*')
+}
+
+// The shortest chain of dependencies from one of the changed atoms down to the effect.
+function pathFrom(changed: ReadonlySet<object>, effect: EffectScheduler<unknown>): string[] {
+	const via = new Map<object, object | null>([[effect, null]])
+	let level: any[] = [effect]
+	for (let depth = 0; depth < MAX_PATH_DEPTH && level.length; depth++) {
+		const next: any[] = []
+		for (const node of level) {
+			for (const parent of node.parents ?? []) {
+				if (via.has(parent)) continue
+				via.set(parent, node)
+				if (changed.has(parent)) {
+					const path: string[] = []
+					for (let n: any = parent; n; n = via.get(n)) path.push(groupName(String(n.name)))
+					return path
+				}
+				if (via.size < MAX_NODES) next.push(parent)
+			}
+		}
+		level = next
+	}
+	return []
+}
 
 // An effect belongs to the shapes named by the nearest signals it depends on. Store records and
 // per-shape caches carry the shape id in their names (`store:shape:abc`,
@@ -78,6 +122,7 @@ function attribute(effect: EffectScheduler<unknown>): Target {
 
 interface Pending {
 	record: FlushRecord
+	atoms: ReadonlySet<object>
 	effects: EffectScheduler<unknown>[]
 	before: number[]
 }
@@ -100,6 +145,7 @@ export class FlushRecorder {
 
 	constructor(
 		private readonly scanOwners: () => WeakMap<object, TLShapeId>,
+		private readonly describeContext: () => string = () => '',
 		readonly capacity = 600
 	) {}
 
@@ -126,17 +172,24 @@ export class FlushRecorder {
 				index: this.nextIndex++,
 				time: performance.now(),
 				atoms: atoms.map((a) => a.name),
+				context: '',
 				visited: effects.length,
 				ran: 0,
 				shapes: new Map(),
 				boardWide: { visited: 0, ran: 0 },
 				other: { visited: 0, ran: 0 },
 				ranNames: [],
+				groups: [],
 			}
 			// Effects run after observers, so whether each one ran is only known once the flush is
 			// over. Flushes are synchronous, so a microtask is after it.
 			if (this.pending.length === 0) queueMicrotask(() => this.settle())
-			this.pending.push({ record, effects, before: effects.map((e) => e.scheduleCount) })
+			this.pending.push({
+				record,
+				atoms: new Set(atoms),
+				effects,
+				before: effects.map((e) => e.scheduleCount),
+			})
 		})
 		this.emit()
 	}
@@ -169,8 +222,12 @@ export class FlushRecorder {
 			this.owners = this.scanOwners()
 			this.ownersScannedAt = performance.now()
 		}
-		for (const { record, effects, before } of pending) {
+		// Read outside the flush: reading editor state from an observer could start computations.
+		const context = pending.length ? this.describeContext() : ''
+		for (const { record, atoms, effects, before } of pending) {
+			record.context = context
 			const ranNames = new Map<string, number>()
+			const groups = new Map<string, EffectGroup & { owners: Set<TLShapeId> }>()
 			for (let i = 0; i < effects.length; i++) {
 				const effect = effects[i]
 				const ran = effect.scheduleCount > before[i]
@@ -181,6 +238,17 @@ export class FlushRecorder {
 				}
 				const owner = this.ownerOf(effect)
 				const target: Target = owner ? { kind: 'shapes', ids: [owner] } : attribute(effect)
+				const key = groupName(effect.name)
+				let group = groups.get(key)
+				if (!group) {
+					group = { name: key, visited: 0, ran: 0, shapes: 0, path: [], owners: new Set() }
+					groups.set(key, group)
+					// One effect's path stands for the group: they're the same code per shape.
+					group.path = pathFrom(atoms, effect)
+				}
+				group.visited++
+				if (ran) group.ran++
+				if (target.kind === 'shapes') for (const id of target.ids) group.owners.add(id)
 				if (target.kind === 'shapes') {
 					for (const id of target.ids) {
 						const prev = record.shapes.get(id)
@@ -193,6 +261,9 @@ export class FlushRecorder {
 				}
 			}
 			record.ranNames = [...ranNames].sort((a, b) => b[1] - a[1])
+			record.groups = [...groups.values()]
+				.map(({ owners, ...group }) => ({ ...group, shapes: owners.size }))
+				.sort((a, b) => b.visited - a.visited)
 			this.records.push(record)
 		}
 		if (this.records.length > this.capacity) {
