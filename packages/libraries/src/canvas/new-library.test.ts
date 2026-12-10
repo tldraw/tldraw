@@ -1,6 +1,12 @@
+import type { Editor } from 'tldraw'
 import { expect, it } from 'vitest'
 import { InMemoryLibrarySource } from '../lib/InMemoryLibrarySource'
+import type { LibrarySource } from '../lib/LibrarySource'
 import { canCreateNewLibrary, createNewLibrary, getNewLibraryOwners } from './new-library'
+
+// What the editor answers once the libraries UI has registered the source with it.
+const editorFor = (source: LibrarySource) =>
+	({ can: (permission: any, data: any) => source.can(permission, data) }) as unknown as Editor
 
 const owners = [
 	{ id: 'pack', name: 'Pack' },
@@ -15,13 +21,19 @@ const sourceDefaultingTo = (defaultOwnerId: string) =>
 	})
 
 it('asks about the default owner when the source has one', () => {
-	expect(canCreateNewLibrary(sourceDefaultingTo('me'))).toBe(true)
-	expect(canCreateNewLibrary(sourceDefaultingTo('pack'))).toBe(false)
+	expect(canCreateNewLibrary(editorFor(sourceDefaultingTo('me')), sourceDefaultingTo('me'))).toBe(
+		true
+	)
+	expect(
+		canCreateNewLibrary(editorFor(sourceDefaultingTo('pack')), sourceDefaultingTo('pack'))
+	).toBe(false)
 })
 
 it('asks about the source as a whole when it has no default owner', () => {
-	expect(canCreateNewLibrary(new InMemoryLibrarySource())).toBe(true)
-	expect(canCreateNewLibrary(new InMemoryLibrarySource({ can: () => false }))).toBe(false)
+	const open = new InMemoryLibrarySource()
+	const closed = new InMemoryLibrarySource({ can: () => false })
+	expect(canCreateNewLibrary(editorFor(open), open)).toBe(true)
+	expect(canCreateNewLibrary(editorFor(closed), closed)).toBe(false)
 })
 
 it('creates for the owner it is given rather than the default owner', async () => {
@@ -36,8 +48,9 @@ it('offers the owners the user may create in, or only those the source offers', 
 		owners: [...owners, team],
 		can: (_, target) => typeof target !== 'object' || target.ownerId !== 'pack',
 	})
-	expect(getNewLibraryOwners(source).map((o) => o.id)).toEqual(['me', 'team'])
+	expect(getNewLibraryOwners(editorFor(source), source).map((o) => o.id)).toEqual(['me', 'team'])
 	const offering = Object.assign(source, { getNewLibraryOwnerIds: () => ['team', 'pack', 'gone'] })
-	expect(getNewLibraryOwners(offering).map((o) => o.id)).toEqual(['team'])
-	expect(getNewLibraryOwners(new InMemoryLibrarySource())).toEqual([])
+	expect(getNewLibraryOwners(editorFor(offering), offering).map((o) => o.id)).toEqual(['team'])
+	const empty = new InMemoryLibrarySource()
+	expect(getNewLibraryOwners(editorFor(empty), empty)).toEqual([])
 })

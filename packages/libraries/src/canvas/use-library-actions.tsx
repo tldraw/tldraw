@@ -1,6 +1,5 @@
 import {
 	useDialogs,
-	useEditor,
 	useToasts,
 	useTranslation,
 	useValue,
@@ -15,6 +14,7 @@ import { ConfirmDeleteDialog } from './confirm-delete-dialog'
 import { getContentTooNewToast } from './content-too-new-toast'
 import { getCopyOwners } from './copy-owners'
 import { activeLibraryId, renamingLibraryId } from './state'
+import { useLibrarySource } from './use-library-can'
 
 const messages = defineMessages({
 	copyName: { id: 'libraries.copy-name', defaultMessage: '{name} (Copy)' },
@@ -84,7 +84,7 @@ export interface LibraryActions {
  * @public
  */
 export function useLibraryActions(source: LibrarySource, library: TLLibrary): LibraryActions {
-	const editor = useEditor()
+	const editor = useLibrarySource(source)
 	const msg = useTranslation()
 	const { addToast } = useToasts()
 	const { addDialog } = useDialogs()
@@ -104,7 +104,7 @@ export function useLibraryActions(source: LibrarySource, library: TLLibrary): Li
 				? source.getLibraryPlacement(libraryId)
 				: undefined
 			const libraries = [library]
-			const updatesDocument = source.can('update-document-libraries', { libraries })
+			const updatesDocument = editor.can('update-document-libraries', { libraries })
 			const canMove = (direction: 'up' | 'down') =>
 				!!source.moveLibraryInDocument &&
 				updatesDocument &&
@@ -112,9 +112,9 @@ export function useLibraryActions(source: LibrarySource, library: TLLibrary): Li
 					? source.canMoveLibraryInDocument(libraryId, direction)
 					: true)
 			return {
-				rename: source.can('update-libraries', { libraries }),
+				rename: editor.can('update-libraries', { libraries }),
 				delete:
-					source.can('delete-libraries', { libraries }) &&
+					editor.can('delete-libraries', { libraries }) &&
 					(isNested || (placement !== 'added' && placement !== 'default')),
 				removeFromDocument:
 					!!source.removeLibraryFromDocument && placement === 'added' && updatesDocument,
@@ -123,12 +123,13 @@ export function useLibraryActions(source: LibrarySource, library: TLLibrary): Li
 				moveDown: canMove('down'),
 			}
 		},
-		[source, library, libraryId, isNested]
+		[editor, source, library, libraryId, isNested]
 	)
-	const copyOwners = useValue('library copy owners', () => getCopyOwners(source, library.ownerId), [
-		source,
-		library.ownerId,
-	])
+	const copyOwners = useValue(
+		'library copy owners',
+		() => getCopyOwners(editor, source, library.ownerId),
+		[editor, source, library.ownerId]
+	)
 
 	const showError = () =>
 		addToast({

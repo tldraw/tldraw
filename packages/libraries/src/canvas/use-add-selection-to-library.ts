@@ -1,9 +1,10 @@
-import { useEditor, useValue } from 'tldraw'
+import { useValue } from 'tldraw'
 import type { LibrarySource } from '../lib/LibrarySource'
 import type { LibraryMenuTarget } from '../ui/menu-items'
 import { getLibraryMenuTargets } from './menu-targets'
 import { canCreateNewLibrary } from './new-library'
 import type { PrepareItemContent } from './save-shapes'
+import { useLibrarySource } from './use-library-can'
 import {
 	useSaveSelectionToLibrary,
 	type SaveSelectionToLibrary,
@@ -23,7 +24,7 @@ export function useAddSelectionToLibrary(
 	source: LibrarySource,
 	prepareItemContent?: PrepareItemContent
 ): AddSelectionToLibrary {
-	const editor = useEditor()
+	const editor = useLibrarySource(source)
 	const hasSelection = useValue('has selection', () => editor.getSelectedShapeIds().length > 0, [
 		editor,
 	])
@@ -35,12 +36,15 @@ export function useAddSelectionToLibrary(
 				source
 					.getLibraries()
 					.filter((library) =>
-						source.can('create-library-items', { items: [{ libraryId: library.id }] })
+						editor.can('create-library-items', { items: [{ libraryId: library.id }] })
 					)
 			),
-		[source]
+		[editor, source]
 	)
-	const canCreate = useValue('can create library', () => canCreateNewLibrary(source), [source])
+	const canCreate = useValue('can create library', () => canCreateNewLibrary(editor, source), [
+		editor,
+		source,
+	])
 	const save = useSaveSelectionToLibrary(source, prepareItemContent)
 	return { ...save, canAdd: hasSelection && (targets.length > 0 || canCreate), targets, canCreate }
 }

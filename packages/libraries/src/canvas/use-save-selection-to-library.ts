@@ -2,7 +2,6 @@ import { useCallback } from 'react'
 import {
 	defineMessages,
 	getIncrementedName,
-	useEditor,
 	useToasts,
 	useTranslation,
 	type Editor,
@@ -21,6 +20,7 @@ import {
 	librariesSearchQuery,
 	renamingLibraryId,
 } from './state'
+import { useLibrarySource } from './use-library-can'
 
 const messages = defineMessages({
 	savedTitle: { id: 'libraries.saved.title', defaultMessage: 'Added to library' },
@@ -66,7 +66,7 @@ export function useSaveSelectionToLibrary(
 	source: LibrarySource,
 	prepareItemContent?: PrepareItemContent
 ): SaveSelectionToLibrary {
-	const editor = useEditor()
+	const editor = useLibrarySource(source)
 	const msg = useTranslation()
 	const { addToast } = useToasts()
 
@@ -129,7 +129,7 @@ export function useSaveSelectionToLibrary(
 						showError(msg(saveErrorMessages.saveErrorTitle))
 						// Otherwise each failed try would leave another empty "New library" behind.
 						const isEmpty = source.getItems(library.id).length === 0
-						if (isEmpty && source.can('delete-libraries', { libraries: [library] })) {
+						if (isEmpty && editor.can('delete-libraries', { libraries: [library] })) {
 							source.deleteLibrary(library.id).catch(() => {})
 						}
 					}

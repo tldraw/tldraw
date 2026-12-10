@@ -33,7 +33,7 @@ import { useLongPress, withHandlers } from './long-press'
 import { useHasBeenNearView } from './near-view'
 import type { PrepareItemContent } from './save-shapes'
 import { activeLibraryItemId } from './state'
-import { useLibraryCan } from './use-library-can'
+import { useLibraryCan, useLibrarySource } from './use-library-can'
 import { useLibraryItemActions } from './use-library-item-actions'
 import { useLibraryItems } from './use-library-items'
 import { useThumbnailUrls } from './use-library-thumbnail-urls'
@@ -69,7 +69,7 @@ export function LibraryItems({
 	itemFilter,
 	prepareItemContent,
 }: LibraryItemsProps) {
-	const editor = useEditor()
+	const editor = useLibrarySource(source)
 	const msg = useTranslation()
 	const { addDialog } = useDialogs()
 	const overrides = useLibrariesComponentOverrides()
@@ -99,10 +99,10 @@ export function LibraryItems({
 		() =>
 			new Set(
 				items
-					.filter((item) => source.can('delete-library-items', { items: [item] }))
+					.filter((item) => editor.can('delete-library-items', { items: [item] }))
 					.map((item) => item.id)
 			),
-		[source, items]
+		[editor, items]
 	)
 	const { move, copy, requestDelete, moveTargets, copyTargets } = useLibraryItemActions(
 		source,

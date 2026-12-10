@@ -1,7 +1,16 @@
+import type { Editor } from 'tldraw'
 import { expect, it } from 'vitest'
 import { CompositeLibrarySource } from '../lib/CompositeLibrarySource'
 import { InMemoryLibrarySource } from '../lib/InMemoryLibrarySource'
+import type { LibrarySource } from '../lib/LibrarySource'
 import { getCopyOwners } from './copy-owners'
+
+// What the editor answers once the libraries UI has registered the source with it.
+const editorFor = (source: LibrarySource) =>
+	({ can: (permission: any, data: any) => source.can(permission, data) }) as unknown as Editor
+
+const copyOwners = (source: LibrarySource, ownerId: string | undefined) =>
+	getCopyOwners(editorFor(source), source, ownerId)
 
 const me = { id: 'me', name: 'Personal' }
 const team = { id: 'team', name: 'Team' }
@@ -14,13 +23,13 @@ const sourceAllowing = (...ownerIds: string[]) =>
 	})
 
 it('offers the other owners that allow creating a library', () => {
-	expect(getCopyOwners(sourceAllowing('me', 'team'), 'me')).toEqual([team])
-	expect(getCopyOwners(sourceAllowing('me', 'team'), 'pack')).toEqual([me, team])
+	expect(copyOwners(sourceAllowing('me', 'team'), 'me')).toEqual([team])
+	expect(copyOwners(sourceAllowing('me', 'team'), 'pack')).toEqual([me, team])
 })
 
 it('offers nothing when no other owner allows creating a library', () => {
-	expect(getCopyOwners(sourceAllowing('me'), 'me')).toEqual([])
-	expect(getCopyOwners(new InMemoryLibrarySource(), undefined)).toEqual([])
+	expect(copyOwners(sourceAllowing('me'), 'me')).toEqual([])
+	expect(copyOwners(new InMemoryLibrarySource(), undefined)).toEqual([])
 })
 
 it('offers an owner two parts of a composite name once, as its writable first part allows', () => {
@@ -36,5 +45,5 @@ it('offers an owner two parts of a composite name once, as its writable first pa
 			{ source: generated },
 		],
 	})
-	expect(getCopyOwners(source, 'me')).toEqual([{ id: 'team', name: 'Team' }])
+	expect(copyOwners(source, 'me')).toEqual([{ id: 'team', name: 'Team' }])
 })

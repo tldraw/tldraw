@@ -57,6 +57,7 @@ import { CreateLibraryItem, type LibrariesPanelHeaderCreate } from './libraries-
 import { useLongPress, withHandlers } from './long-press'
 import { activeLibraryId, librariesPanelOpen } from './state'
 import { useLibraryActions } from './use-library-actions'
+import { useLibrarySource } from './use-library-can'
 import { useLibraryItemActions } from './use-library-item-actions'
 import { useLibraryThumbnailUrls } from './use-library-thumbnail-urls'
 
@@ -564,6 +565,7 @@ interface LibraryPlacement {
 
 /** Adding the source's library to the file and removing it, as Browse offers them. */
 function useSourcePlacement(source: LibrarySource, library: TLLibrary): LibraryPlacement {
+	const editor = useLibrarySource(source)
 	const libraryId = library.id
 	const added = useValue('library added', () => isAddedToDocument(source, libraryId), [
 		source,
@@ -572,7 +574,7 @@ function useSourcePlacement(source: LibrarySource, library: TLLibrary): LibraryP
 	const can = useValue(
 		'library placement permissions',
 		() => {
-			const mayUpdate = source.can('update-document-libraries', { libraries: [library] })
+			const mayUpdate = editor.can('update-document-libraries', { libraries: [library] })
 			const available =
 				!!source.getAvailableLibraries &&
 				source.getAvailableLibraries().some((l) => l.id === libraryId)
@@ -582,7 +584,7 @@ function useSourcePlacement(source: LibrarySource, library: TLLibrary): LibraryP
 					!!source.removeLibraryFromDocument && isAddedToDocument(source, libraryId) && mayUpdate,
 			}
 		},
-		[source, library]
+		[editor, source, library]
 	)
 	const add = useAdd(async () => {
 		if (!source.addLibraryToDocument) throw new Error(`Source ${source.id} can't add libraries`)
@@ -1068,6 +1070,7 @@ function SourceLibraryView({
 	library: TLLibrary
 	onBack(): void
 }) {
+	const editor = useLibrarySource(source)
 	const libraryId = library.id
 	const items = useValue('library items', () => source.getItems(libraryId), [source, libraryId])
 	useEffect(() => {
@@ -1087,10 +1090,10 @@ function SourceLibraryView({
 		() =>
 			new Set(
 				items
-					.filter((item) => source.can('delete-library-items', { items: [item] }))
+					.filter((item) => editor.can('delete-library-items', { items: [item] }))
 					.map((item) => item.id)
 			),
-		[source, items]
+		[editor, items]
 	)
 	const { move, copy, requestDelete, moveTargets, copyTargets } = useLibraryItemActions(
 		source,

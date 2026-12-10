@@ -19,7 +19,7 @@ import { LibraryItemRecordType, type TLLibraryItem, type TLLibraryItemContent } 
 import { getItemPreviewUrl } from './item-previews'
 import { collapsedLibraryIds } from './state'
 import { useLibraries } from './use-libraries'
-import { useLibraryCan } from './use-library-can'
+import { registerLibrarySource, useLibraryCan } from './use-library-can'
 import { useLibraryCollapsed } from './use-library-collapsed'
 import { useLibraryItemOrder } from './use-library-item-order'
 import { useLibraryItems } from './use-library-items'
@@ -374,6 +374,71 @@ describe('useLibraryCan', () => {
 			})
 		)
 		expect(missing()).toBe(false)
+	})
+
+	it('refuses what a host permission handler refuses, and follows it', () => {
+		const mine = makeItem('Mine', 1, { meta: { owner: 'me' } })
+		const theirs = makeItem('Theirs', 2, { meta: { owner: 'them' } })
+		const source = makeSource([mine, theirs])
+		const can = renderHook(() => ({
+			mine: useLibraryCan(source, 'delete-library-items', { items: [mine] }),
+			theirs: useLibraryCan(source, 'delete-library-items', { items: [theirs] }),
+			rename: useLibraryCan(source, 'update-library-items', { items: [theirs] }),
+		}))
+		expect(can()).toEqual({ mine: true, theirs: true, rename: true })
+		let remove = () => {}
+		act(() => {
+			remove = editor.registerPermissionHandler(
+				'delete-library-items',
+				(data) => !data || data.items.every((item) => item.meta.owner === 'me')
+			)
+		})
+		expect(can()).toEqual({ mine: true, theirs: false, rename: true })
+		act(() => remove())
+		expect(can()).toEqual({ mine: true, theirs: true, rename: true })
+	})
+
+	it('still refuses what the source refuses when a host handler allows it', () => {
+		const source = makeSource([], { can: () => false })
+		act(() => void editor.registerPermissionHandler('create-library-items', () => true))
+		const can = renderHook(() =>
+			useLibraryCan(source, 'create-library-items', { items: [{ libraryId: library.id }] })
+		)
+		expect(can()).toBe(false)
+	})
+})
+
+describe('registerLibrarySource', () => {
+	const data = { items: [{ libraryId: library.id }] }
+
+	it('has the editor answer for the source until every registration is removed', () => {
+		const source = makeSource([], { can: () => false })
+		expect(editor.can('create-library-items', data)).toBe(true)
+		const first = registerLibrarySource(editor, source)
+		const second = registerLibrarySource(editor, source)
+		expect(editor.can('create-library-items', data)).toBe(false)
+		first()
+		first()
+		expect(editor.can('create-library-items', data)).toBe(false)
+		second()
+		expect(editor.can('create-library-items', data)).toBe(true)
+	})
+
+	it('asks a source registered twice once', () => {
+		const can = vi.fn(() => true)
+		const source = makeSource([], { can })
+		registerLibrarySource(editor, source)
+		registerLibrarySource(editor, source)
+		editor.can('create-library-items', data)
+		expect(can).toHaveBeenCalledTimes(1)
+	})
+
+	it('stops the UI offering what the source refuses once the hook unmounts', () => {
+		const source = makeSource([], { can: () => false })
+		renderHook(() => useLibraryCan(source, 'create-library-items', data))
+		expect(editor.can('create-library-items', data)).toBe(false)
+		act(() => root.render(null))
+		expect(editor.can('create-library-items', data)).toBe(true)
 	})
 })
 

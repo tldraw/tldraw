@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, type PointerEvent } from 'react'
 import {
 	useAtom,
-	useEditor,
 	useValue,
 	Vec,
 	type TLLibraryId,
@@ -19,6 +18,7 @@ import { findListedItem } from './place-item'
 import { activeLibraryId, activeLibraryItemId } from './state'
 import { useIsPhone } from './use-is-phone'
 import { useItemTransfer } from './use-item-transfer'
+import { useLibrarySource } from './use-library-can'
 
 interface Press {
 	pointerId: number
@@ -39,7 +39,7 @@ interface Press {
  * vertical swipe scrolls the list.
  */
 export function useItemMoveDrop(source: LibrarySource, panel: HTMLElement | null) {
-	const editor = useEditor()
+	const editor = useLibrarySource(source)
 	const isPhone = useIsPhone()
 	const { move, copy } = useItemTransfer(source)
 	const target = useAtom<TLLibraryId | undefined>('item drop target', undefined)
@@ -63,13 +63,13 @@ export function useItemMoveDrop(source: LibrarySource, panel: HTMLElement | null
 						rect: element.getBoundingClientRect(),
 						accepts:
 							libraryId !== fromLibraryId &&
-							source.can('create-library-items', { items: [{ libraryId }] }),
+							editor.can('create-library-items', { items: [{ libraryId }] }),
 					}
 				}
 			)
 			return getLibraryDropTarget(point, list.getBoundingClientRect(), sections)
 		},
-		[getList, source]
+		[editor, getList]
 	)
 
 	const end = useCallback(() => {
@@ -104,7 +104,7 @@ export function useItemMoveDrop(source: LibrarySource, panel: HTMLElement | null
 			const item = findListedItem(source, itemId)
 			if (!item) return
 			const toName = source.getLibraries().find((library) => library.id === toLibraryId)?.name
-			const canMove = !!source.moveItem && source.can('delete-library-items', { items: [item] })
+			const canMove = !!source.moveItem && editor.can('delete-library-items', { items: [item] })
 			const done =
 				canMove && !asCopy ? move(itemId, toLibraryId, toName) : copy(item, toLibraryId, toName)
 			void done.then((id) => {

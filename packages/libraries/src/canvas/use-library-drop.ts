@@ -1,7 +1,6 @@
 import { useCallback, useEffect } from 'react'
 import {
 	useAtom,
-	useEditor,
 	useValue,
 	type Editor,
 	type StateNode,
@@ -18,6 +17,7 @@ import {
 	type LibraryDropSection,
 } from './library-drop-target'
 import type { PrepareItemContent } from './save-shapes'
+import { useLibrarySource } from './use-library-can'
 import { useSaveSelectionToLibrary } from './use-save-selection-to-library'
 
 const isRelease = (info: TLEventInfo): info is TLPointerEventInfo =>
@@ -54,7 +54,7 @@ export function useLibraryDrop(
 	panel: HTMLElement | null,
 	prepareItemContent?: PrepareItemContent
 ) {
-	const editor = useEditor()
+	const editor = useLibrarySource(source)
 	const { saveSelection } = useSaveSelectionToLibrary(source, prepareItemContent)
 	const target = useAtom<TLLibraryId | undefined>('library drop target', undefined)
 
@@ -78,13 +78,13 @@ export function useLibraryDrop(
 					return {
 						libraryId,
 						rect: element.getBoundingClientRect(),
-						accepts: source.can('create-library-items', { items: [{ libraryId }] }),
+						accepts: editor.can('create-library-items', { items: [{ libraryId }] }),
 					}
 				}
 			)
 			return getLibraryDropTarget(point, list.getBoundingClientRect(), sections)
 		},
-		[source]
+		[editor]
 	)
 
 	// Checked every frame rather than on pointer moves: sections move under a still pointer when
