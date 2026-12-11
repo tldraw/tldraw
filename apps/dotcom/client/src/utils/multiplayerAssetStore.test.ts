@@ -369,6 +369,12 @@ describe('multiplayerAssetStore.upload', () => {
 		expect(uploads()).toHaveLength(1)
 	})
 
+	it("uploads the video when the flags don't name video_first_frame yet", async () => {
+		vi.mocked(getCurrentFlags).mockReturnValue({} as ReturnType<typeof getCurrentFlags>)
+		await expect(store.upload(asset, video)).resolves.toMatchObject({ meta: { fileId: 'file-1' } })
+		expect(uploads()).toHaveLength(1)
+	})
+
 	it('saves no frame for an image', async () => {
 		await store.upload(asset, new File(['image'], 'photo.png', { type: 'image/png' }))
 		expect(getVideoFirstFrame).not.toHaveBeenCalled()

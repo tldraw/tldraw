@@ -62,7 +62,7 @@ export function multiplayerAssetStore(opts?: {
 			const objectName = getObjectName(file)
 			const result = await uploadObject(objectName, file, abortSignal)
 			// Not awaited: the video is ready to use without it.
-			if (file.type.startsWith('video/') && getCurrentFlags().video_first_frame.enabled)
+			if (file.type.startsWith('video/') && getCurrentFlags().video_first_frame?.enabled)
 				void uploadVideoFrame(objectName, file, abortSignal)
 			return result
 		},
