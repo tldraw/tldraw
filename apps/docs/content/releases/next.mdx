@@ -8,7 +8,7 @@ status: published
 last_version: v5.7.0
 ---
 
-This release replaces the `mermaid` library with pele in `@tldraw/mermaid` for faster diagram layout and smaller bundle sizes, adds `editor.getSvgJsx()` to export shapes as SVG elements without mounting React in the DOM, adds `isAvailable` and `isEnabled` predicates to tool items to hide or disable tools dynamically, and queries polyline vertices directly for faster hit testing and lower memory on drawings. It also includes wide-ranging performance and rendering optimizations across the editor and canvas, alongside bug fixes for embed URLs, arrow labels, CSS URL exports, frame names, mono font exports, frame snapping, and rolled-back transactions.
+This release replaces the `mermaid` library with pele in `@tldraw/mermaid` for faster diagram layout and smaller bundle sizes, adds `editor.getSvgJsx()` to export shapes as SVG elements without mounting React in the DOM, introduces action gating with `editor.registerPermissionHandler()` and `editor.can()`, adds `isAvailable` and `isEnabled` predicates to tool items to hide or disable tools dynamically, and queries polyline vertices directly for faster hit testing and lower memory on drawings. It also includes wide-ranging performance and rendering optimizations across the editor and canvas, alongside bug fixes for sync flushes on close, tool shortcuts during drag, geo shape drawing, SVG paste, embed URLs, and rolled-back transactions.
 
 ## What's new
 
@@ -103,18 +103,46 @@ const overrides: TLUiOverrides = {
 
 Custom toolbars and menus can use the new `TldrawUiMenuToolItem` component (e.g. `<TldrawUiMenuToolItem toolId="draw" />`), which handles hiding and disabling automatically based on these predicates.
 
+### Action gating with permissions ([#11844](https://github.com/tldraw/tldraw/pull/11844))
+
+You can now gate UI actions dynamically by registering advisory permission handlers on the editor:
+
+- **`editor.registerPermissionHandler(permission, handler)`**: Register an advisory handler for a permission. Built-in permissions include `'create-shapes'`, `'update-shapes'`, `'delete-shapes'`, `'create-pages'`, `'update-pages'`, and `'delete-pages'`. Handlers return `false` or a `TLRejection` to reject, or `true`/`null`/`void` to allow.
+- **`editor.can(permission, data?)`**: Reactively check whether an action is permitted. In a readonly editor, all permissions return `false`. When no handler is registered for a permission, it is allowed by default.
+
+When an action is rejected, the default UI automatically hides or disables the corresponding tools, menu items, context menu entries, command palette prompts, style panel controls, and keyboard shortcuts.
+
+```tsx
+editor.registerPermissionHandler('delete-shapes', ({ shapes }) => {
+	if (shapes.some((s) => s.isLocked)) {
+		return { reason: 'Cannot delete locked shapes' }
+	}
+})
+
+// Check permissions reactively
+const canDelete = editor.can('delete-shapes', { shapes: selectedShapes })
+```
+
 ## API changes
 
 - 💥 `@tldraw/mermaid` now lays out diagrams with pele instead of the `mermaid` library, so `MermaidDiagramOptions.mermaidConfig` only controls layout. Spacing settings keyed by diagram type, such as `flowchart.nodeSpacing` or `state.rankSpacing`, still apply. Rendering settings such as `theme`, `themeVariables`, `fontFamily` and `securityLevel` are now ignored without a warning, including for unsupported diagrams passed to `onUnsupportedDiagram`. ([#11162](https://github.com/tldraw/tldraw/pull/11162))
 - 💥 Add a `{ variant: 'text' }` member to `MermaidBlueprintNodeRenderSpec`, used by default for mindmap nodes written without brackets. Code that switches over every variant, such as a custom `mapNodeToRenderSpec` or node creator, needs to handle it. ([#11162](https://github.com/tldraw/tldraw/pull/11162))
 - 💥 The protected `Polyline2d.segments` getter has been removed. Queries now iterate adjacent pairs of vertices directly instead of allocating edge segments. If a subclass reads `segments`, iterate adjacent pairs of `this.vertices` (including the closing pair for closed paths), move custom outlines to `getVertices()`, or override geometry queries directly. ([#11829](https://github.com/tldraw/tldraw/pull/11829))
 - Add `Editor.getSvgJsx(shapes, opts?)` to export shapes as an SVG React element without mounting React in the DOM. Also adds `TLSvgJsxOptions`, `TLShapeSvgParts`, `SvgExportContextProviderProps`, and exports `SvgExportContextProvider`. ([#11760](https://github.com/tldraw/tldraw/pull/11760))
+- Add `Editor.registerPermissionHandler(permission, handler)` to register advisory permission handlers, and `Editor.can(permission, data?)` to check permissions reactively. ([#11844](https://github.com/tldraw/tldraw/pull/11844))
+- Add `TLPermissions`, `TLPermission`, `TLRejection`, `shapePermissions`, `pagePermissions`, and `allPermissions` to `@tldraw/tlschema`. ([#11844](https://github.com/tldraw/tldraw/pull/11844))
 - Add `isAvailable` and `isEnabled` predicates to `TLUiToolItem` to conditionally hide or disable tools, and export `TldrawUiMenuToolItem` and `TLUiMenuToolItemProps`. ([#11824](https://github.com/tldraw/tldraw/pull/11824))
+- Add a `disabled` prop to `TLUiCommandPalettePromptItemProps`. ([#11844](https://github.com/tldraw/tldraw/pull/11844))
 - `CubicBezier2d.nearestPoint()` now returns a fresh vector even at a sampled endpoint. ([#11829](https://github.com/tldraw/tldraw/pull/11829))
 
 ## Improvements
 
 - Lay out Mermaid diagrams with pele instead of the `mermaid` library: pasting is faster and downloads much less code, layouts are more compact, and mindmap nodes without brackets become text. ([#11162](https://github.com/tldraw/tldraw/pull/11162))
+- Add zooming by dragging with the middle mouse button while holding Ctrl or Cmd. ([#11744](https://github.com/tldraw/tldraw/pull/11744))
+- Speed up page-bounds updates on pages with many shapes by caching masked bounds incrementally. ([#11534](https://github.com/tldraw/tldraw/pull/11534))
+- Reduce repeated label layout work when adjusting arrows. ([#11789](https://github.com/tldraw/tldraw/pull/11789))
+- Upgrade the agent, chat, and branching-chat starter templates to AI SDK 7 with support for model reasoning options and provider-neutral model references. ([#11319](https://github.com/tldraw/tldraw/pull/11319))
+- Add examples for custom shape styles, showing separate fill and outline hex colors and custom geo stroke widths. ([#11904](https://github.com/tldraw/tldraw/pull/11904), [#11907](https://github.com/tldraw/tldraw/pull/11907))
 - Speed up shape bounds calculations and line hit tests on complex paths. ([#11884](https://github.com/tldraw/tldraw/pull/11884))
 - Speed up equal-spacing guides and fix duplicate or overextended guides. ([#11841](https://github.com/tldraw/tldraw/pull/11841))
 - Speed up the first hit tests on drawings with many strokes and reduce retained memory by querying polyline vertices directly. ([#11829](https://github.com/tldraw/tldraw/pull/11829))
@@ -146,6 +174,11 @@ Custom toolbars and menus can use the new `TldrawUiMenuToolItem` component (e.g.
 
 ## Bug fixes
 
+- Fix unsent sync changes being lost when closing a tab, navigating away, or disconnecting. ([#11914](https://github.com/tldraw/tldraw/pull/11914))
+- Fix shapes disappearing mid-drag when holding down a tool shortcut. ([#11903](https://github.com/tldraw/tldraw/pull/11903))
+- Fix geo shapes flipping when drawn to the left or upward. ([#11901](https://github.com/tldraw/tldraw/pull/11901))
+- Fix SVG paste so exported markup with an XML header or leading whitespace creates an image and pasted styles stay isolated from the page. ([#11882](https://github.com/tldraw/tldraw/pull/11882))
+- Fix incorrect positions in Mermaid diagrams that use relative SVG path commands. ([#11882](https://github.com/tldraw/tldraw/pull/11882))
 - Fix shapes being left behind, invisible, when undo or redo removes their page or frame. ([#11669](https://github.com/tldraw/tldraw/pull/11669))
 - Fix undo and redo replaying changes from a transaction that threw or rolled back. ([#11595](https://github.com/tldraw/tldraw/pull/11595))
 - Fix store listeners being told about changes from a transaction that then rolled back. ([#11595](https://github.com/tldraw/tldraw/pull/11595))
