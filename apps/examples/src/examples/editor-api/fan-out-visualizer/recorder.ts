@@ -18,8 +18,13 @@ export interface EffectGroup {
 	ran: number
 	// How many shapes these effects belong to.
 	shapes: number
-	// Signal names from a changed atom down to one of these effects.
+	// Signal names from a changed atom down to one of these effects, through signals that changed
+	// in the flush where possible.
 	path: string[]
+	// For effects that were visited but didn't re-run: the first signal after the change that
+	// recomputed to the same value, so the change stopped there. Null if they all re-ran or it's
+	// unknown.
+	stoppedAt: string | null
 }
 
 export interface FlushRecord {
@@ -41,6 +46,9 @@ export interface FlushRecord {
 	ranNames: [name: string, count: number][]
 	// Every effect reached, grouped by name, most visited first.
 	groups: EffectGroup[]
+	// Where the change stopped for effects that didn't re-run, with how many effects stopped
+	// there, most first.
+	stops: [name: string, count: number][]
 }
 
 type Target = { kind: 'shapes'; ids: TLShapeId[] } | { kind: 'board' } | { kind: 'other' }
@@ -80,6 +88,74 @@ function pathFrom(changed: ReadonlySet<object>, effect: EffectScheduler<unknown>
 		level = next
 	}
 	return []
+}
+
+function changedSince(signal: any, epoch: number) {
+	return typeof signal.lastChangedEpoch === 'number' && signal.lastChangedEpoch >= epoch
+}
+
+// The shortest chain from one of the changed atoms up to `from`, through signals that all changed
+// in the flush.
+function climbChanged(from: any, changed: ReadonlySet<object>, epoch: number): any[] | null {
+	const via = new Map<object, object | null>([[from, null]])
+	let level: any[] = [from]
+	for (let depth = 0; depth <= MAX_PATH_DEPTH && level.length; depth++) {
+		const next: any[] = []
+		for (const node of level) {
+			if (changed.has(node)) {
+				const chain: any[] = []
+				for (let n: any = node; n; n = via.get(n)) chain.push(n)
+				return chain
+			}
+			for (const parent of node.parents ?? []) {
+				if (via.has(parent) || !changedSince(parent, epoch)) continue
+				via.set(parent, node)
+				if (via.size < MAX_NODES) next.push(parent)
+			}
+		}
+		level = next
+	}
+	return null
+}
+
+/**
+ * Follows the change to an effect the way `whyAmIRunning` does, by comparing epochs. Walking up
+ * from the effect, the first signal that changed in the flush is where the change came from; the
+ * signal just below it, if that isn't the effect, recomputed and found the same value, so the
+ * change stopped there.
+ *
+ * Flushes are settled after a microtask, so a later flush in the same task can make a signal look
+ * changed here. Reaching a changed atom of this flush through changed signals guards against most
+ * of that.
+ */
+function trace(
+	changed: ReadonlySet<object>,
+	epoch: number,
+	effect: EffectScheduler<unknown>
+): Pick<EffectGroup, 'path' | 'stoppedAt'> {
+	const via = new Map<object, object | null>([[effect, null]])
+	let level: any[] = [effect]
+	for (let depth = 0; depth < MAX_PATH_DEPTH && level.length; depth++) {
+		const next: any[] = []
+		for (const node of level) {
+			for (const parent of node.parents ?? []) {
+				if (via.has(parent)) continue
+				via.set(parent, node)
+				const above = changedSince(parent, epoch) ? climbChanged(parent, changed, epoch) : null
+				if (above) {
+					const below: any[] = []
+					for (let n: any = node; n; n = via.get(n)) below.push(n)
+					return {
+						path: [...above, ...below].map((n) => groupName(String(n.name))),
+						stoppedAt: node === effect ? null : groupName(String(node.name)),
+					}
+				}
+				if (via.size < MAX_NODES) next.push(parent)
+			}
+		}
+		level = next
+	}
+	return { path: pathFrom(changed, effect), stoppedAt: null }
 }
 
 // An effect belongs to the shapes named by the nearest signals it depends on. Store records and
@@ -123,6 +199,9 @@ function attribute(effect: EffectScheduler<unknown>): Target {
 interface Pending {
 	record: FlushRecord
 	atoms: ReadonlySet<object>
+	// The earliest epoch among the changed atoms: signals that changed at or after it changed in
+	// this flush.
+	epoch: number
 	effects: EffectScheduler<unknown>[]
 	before: number[]
 }
@@ -180,6 +259,7 @@ export class FlushRecorder {
 				other: { visited: 0, ran: 0 },
 				ranNames: [],
 				groups: [],
+				stops: [],
 			}
 			// Effects run after observers, so whether each one ran is only known once the flush is
 			// over. Flushes are synchronous, so a microtask is after it.
@@ -187,6 +267,7 @@ export class FlushRecorder {
 			this.pending.push({
 				record,
 				atoms: new Set(atoms),
+				epoch: Math.min(...atoms.map((a) => a.lastChangedEpoch)),
 				effects,
 				before: effects.map((e) => e.scheduleCount),
 			})
@@ -224,10 +305,13 @@ export class FlushRecorder {
 		}
 		// Read outside the flush: reading editor state from an observer could start computations.
 		const context = pending.length ? this.describeContext() : ''
-		for (const { record, atoms, effects, before } of pending) {
+		for (const { record, atoms, epoch, effects, before } of pending) {
 			record.context = context
 			const ranNames = new Map<string, number>()
-			const groups = new Map<string, EffectGroup & { owners: Set<TLShapeId> }>()
+			const groups = new Map<
+				string,
+				EffectGroup & { owners: Set<TLShapeId>; checked: number; tracedChecked: boolean }
+			>()
 			for (let i = 0; i < effects.length; i++) {
 				const effect = effects[i]
 				const ran = effect.scheduleCount > before[i]
@@ -241,13 +325,29 @@ export class FlushRecorder {
 				const key = groupName(effect.name)
 				let group = groups.get(key)
 				if (!group) {
-					group = { name: key, visited: 0, ran: 0, shapes: 0, path: [], owners: new Set() }
+					// One effect's trace stands for the group: they're the same code per shape.
+					const { path, stoppedAt } = trace(atoms, epoch, effect)
+					group = {
+						name: key,
+						visited: 0,
+						ran: 0,
+						shapes: 0,
+						path,
+						stoppedAt: ran ? null : stoppedAt,
+						owners: new Set(),
+						checked: 0,
+						tracedChecked: !ran,
+					}
 					groups.set(key, group)
-					// One effect's path stands for the group: they're the same code per shape.
-					group.path = pathFrom(atoms, effect)
+				} else if (!ran && !group.tracedChecked) {
+					group.tracedChecked = true
+					const traced = trace(atoms, epoch, effect)
+					group.path = traced.path
+					group.stoppedAt = traced.stoppedAt
 				}
 				group.visited++
 				if (ran) group.ran++
+				else group.checked++
 				if (target.kind === 'shapes') for (const id of target.ids) group.owners.add(id)
 				if (target.kind === 'shapes') {
 					for (const id of target.ids) {
@@ -261,8 +361,17 @@ export class FlushRecorder {
 				}
 			}
 			record.ranNames = [...ranNames].sort((a, b) => b[1] - a[1])
+			const stops = new Map<string, number>()
+			for (const group of groups.values()) {
+				if (group.stoppedAt)
+					stops.set(group.stoppedAt, (stops.get(group.stoppedAt) ?? 0) + group.checked)
+			}
+			record.stops = [...stops].sort((a, b) => b[1] - a[1])
 			record.groups = [...groups.values()]
-				.map(({ owners, ...group }) => ({ ...group, shapes: owners.size }))
+				.map(({ owners, checked: _checked, tracedChecked: _traced, ...group }) => ({
+					...group,
+					shapes: owners.size,
+				}))
 				.sort((a, b) => b.visited - a.visited)
 			this.records.push(record)
 		}

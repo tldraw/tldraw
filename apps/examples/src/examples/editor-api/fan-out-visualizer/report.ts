@@ -5,6 +5,7 @@ const MAX_GROUPS = 6
 // Below this, a change is cheap whatever reads it.
 const MIN_VISITED = 20
 const MAX_TRIGGER_ATOMS = 5
+const MAX_STOPS = 3
 
 interface Finding {
 	trigger: string
@@ -13,6 +14,8 @@ interface Finding {
 	peakVisited: number
 	peakRan: number
 	peakShapes: number
+	// Effects that didn't re-run, by the signal where the change stopped, most seen in one flush.
+	stops: Map<string, number>
 	groups: Map<string, EffectGroup & { flushes: number }>
 }
 
@@ -28,8 +31,15 @@ function shortTrigger(trigger: string[]) {
 		: shown
 }
 
-function formatPath(path: string[]) {
-	return path.map((n) => `\`${n}\``).join(' → ')
+function formatPath(path: string[], stoppedAt: string | null) {
+	return path.map((n) => (n === stoppedAt ? `**\`${n}\` (unchanged)**` : `\`${n}\``)).join(' → ')
+}
+
+function describeGroup(lines: string[], group: EffectGroup) {
+	if (group.stoppedAt && group.ran < group.visited) {
+		lines.push(`  - Stopped at: \`${group.stoppedAt}\``)
+	}
+	if (group.path.length > 1) lines.push(`  - Read path: ${formatPath(group.path, group.stoppedAt)}`)
 }
 
 /**
@@ -51,6 +61,7 @@ export function buildFanOutReport(records: readonly FlushRecord[], shapesOnPage:
 				peakVisited: 0,
 				peakRan: 0,
 				peakShapes: 0,
+				stops: new Map(),
 				groups: new Map(),
 			}
 			findings.set(trigger, finding)
@@ -60,6 +71,9 @@ export function buildFanOutReport(records: readonly FlushRecord[], shapesOnPage:
 		finding.peakVisited = Math.max(finding.peakVisited, record.visited)
 		finding.peakRan = Math.max(finding.peakRan, record.ran)
 		finding.peakShapes = Math.max(finding.peakShapes, record.shapes.size)
+		for (const [name, count] of record.stops) {
+			finding.stops.set(name, Math.max(finding.stops.get(name) ?? 0, count))
+		}
 		for (const group of record.groups) {
 			const offender = offenders.get(group.name)
 			if (!offender) {
@@ -75,6 +89,10 @@ export function buildFanOutReport(records: readonly FlushRecord[], shapesOnPage:
 				offender.ran = Math.max(offender.ran, group.ran)
 				offender.shapes = Math.max(offender.shapes, group.shapes)
 				if (!offender.path.length) offender.path = group.path
+				if (!offender.stoppedAt && group.stoppedAt) {
+					offender.stoppedAt = group.stoppedAt
+					offender.path = group.path
+				}
 			}
 			const peak = finding.groups.get(group.name)
 			if (!peak) {
@@ -86,6 +104,10 @@ export function buildFanOutReport(records: readonly FlushRecord[], shapesOnPage:
 			peak.ran = Math.max(peak.ran, group.ran)
 			peak.shapes = Math.max(peak.shapes, group.shapes)
 			if (!peak.path.length) peak.path = group.path
+			if (!peak.stoppedAt && group.stoppedAt) {
+				peak.stoppedAt = group.stoppedAt
+				peak.path = group.path
+			}
 		}
 	}
 
@@ -103,8 +125,14 @@ export function buildFanOutReport(records: readonly FlushRecord[], shapesOnPage:
 		`checks whether it must re-run. "Visited" effects cost a check even when they don't re-run;`,
 		`"re-ran" effects did work, and those named useValue, track or InnerShape re-rendered React.`,
 		`Counts are the most seen in a single flush. "Read path" is the chain of signals from the`,
-		`changed atom to the effect: the first broad read in it is usually what to narrow. Effect and`,
-		`signal names are literal strings in the source, so search for them to find the code.`,
+		`changed atom to the effect, through signals that changed where possible.`,
+		``,
+		`"Stopped at" names the first signal after the change that recomputed and found the same`,
+		`value: the change stopped there, so the effects below it were visited for nothing. That signal's`,
+		`dependency on the change is usually what to remove or narrow, for example by having one`,
+		`effect follow it and write a flag that readers depend on instead. In a read path it is shown`,
+		`in bold. Effect and signal names are literal strings in the source, so search for them to`,
+		`find the code.`,
 		``,
 		`## Effects that grow with the number of shapes`,
 		``,
@@ -118,7 +146,7 @@ export function buildFanOutReport(records: readonly FlushRecord[], shapesOnPage:
 		lines.push(
 			`- \`${o.name}\`: up to ${o.visited} visited and ${o.ran} re-ran per change, on ${o.shapes} shapes, in ${o.flushes} of ${records.length} flushes${during}`
 		)
-		if (o.path.length > 1) lines.push(`  - Read path: ${formatPath(o.path)}`)
+		describeGroup(lines, o)
 	}
 	lines.push(``, `## Changes that visited the most effects`, ``)
 	if (!shown.length) lines.push(`No change visited ${MIN_VISITED} or more effects.`)
@@ -133,12 +161,18 @@ export function buildFanOutReport(records: readonly FlushRecord[], shapesOnPage:
 			`- Up to ${f.peakVisited} effects visited, ${f.peakRan} re-ran, on ${f.peakShapes} of ${shapesOnPage} shapes`
 		)
 		lines.push(`- Grows with the number of shapes: ${grows ? 'yes' : 'no'}`)
+		const stops = [...f.stops].sort((a, b) => b[1] - a[1]).slice(0, MAX_STOPS)
+		if (stops.length) {
+			lines.push(
+				`- Most visits that didn't re-run stopped at: ${stops.map(([name, n]) => `\`${name}\` (${n})`).join(', ')}`
+			)
+		}
 		lines.push(``)
 		const groups = [...f.groups.values()].sort((a, b) => b.visited - a.visited)
 		for (const g of groups.slice(0, MAX_GROUPS)) {
 			const owners = g.shapes ? ` on ${g.shapes} shapes` : ''
 			lines.push(`- ${g.visited} × \`${g.name}\`${owners}, ${g.ran} re-ran`)
-			if (g.path.length > 1) lines.push(`  - Read path: ${formatPath(g.path)}`)
+			describeGroup(lines, g)
 		}
 		if (groups.length > MAX_GROUPS) {
 			lines.push(`- …and ${groups.length - MAX_GROUPS} smaller groups`)

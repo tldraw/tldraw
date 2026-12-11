@@ -222,6 +222,11 @@ function FlushSummary({ record }: { record: FlushRecord }) {
 			<div>
 				Other effects: {record.other.visited} ({record.other.ran} re-ran)
 			</div>
+			{record.stops.length > 0 && (
+				<div>
+					Stopped at: <code>{record.stops[0][0]}</code> ({record.stops[0][1]} effects)
+				</div>
+			)}
 			{record.ranNames.length > 0 && (
 				<ul>
 					{record.ranNames.slice(0, 5).map(([name, n]) => (
@@ -260,7 +265,9 @@ Effects that reach more than three shapes count as board-wide.
 
 Copy report puts a text summary of the recorded flushes on the clipboard, written to hand to an
 LLM: each kind of change, the effects it visits, which re-ran, and the chain of reads from the
-change to each effect.
+change to each effect. For effects that didn't re-run, it names where the change stopped: the
+first signal after the change that recomputed to the same value, found by comparing epochs the way
+`whyAmIRunning` does.
 
 Limitation: "re-ran" means scheduled to re-run in that flush.
 
