@@ -1,19 +1,25 @@
-import { StateNode, TLPointerEventInfo, TLShapeId } from '@tldraw/editor'
+import { Box, StateNode, TLPointerEventInfo, TLShapeId } from '@tldraw/editor'
 
 export class Pointing extends StateNode {
 	static override id = 'pointing'
 
 	override onEnter(info: TLPointerEventInfo) {
 		const onlyEraseTopShape = info.accelKey
-		const currentPageShapesSorted = this.editor.getCurrentPageRenderingShapesSorted()
 		const currentPagePoint = this.editor.inputs.getCurrentPagePoint()
+		const margin = this.editor.getHitTestMargin()
+		// Labels (like frame headings) can lie outside the indexed bounds, but
+		// isPointInShape ignores labels, so a shape outside this box can't be hit
+		const candidates = this.editor.getSortedShapesInBounds(
+			new Box(currentPagePoint.x - margin, currentPagePoint.y - margin, margin * 2, margin * 2),
+			{ renderingOnly: true }
+		)
 
 		const erasing = new Set<TLShapeId>()
 
 		const initialSize = erasing.size
 
-		for (let n = currentPageShapesSorted.length, i = n - 1; i >= 0; i--) {
-			const shape = currentPageShapesSorted[i]
+		for (let i = candidates.length - 1; i >= 0; i--) {
+			const shape = candidates[i]
 			if (this.editor.isShapeOrAncestorLocked(shape) || this.editor.isShapeOfType(shape, 'group')) {
 				continue
 			}
@@ -21,7 +27,7 @@ export class Pointing extends StateNode {
 			if (
 				this.editor.isPointInShape(shape, currentPagePoint, {
 					hitInside: false,
-					margin: this.editor.getHitTestMargin(),
+					margin,
 				})
 			) {
 				const hitShape = this.editor.getOutermostSelectableShape(shape)
