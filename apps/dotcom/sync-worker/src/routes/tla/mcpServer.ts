@@ -1,6 +1,7 @@
 import { McpAgentClient } from '@tldraw/dotcom-shared'
 import { IRequest } from 'itty-router'
 import {
+	MCP_BOARD_INFO_PER_USER_RATE_LIMIT,
 	MCP_COMMENTS_PER_USER_RATE_LIMIT,
 	MCP_RATE_LIMIT_WINDOW_MS,
 	MCP_CREATE_PER_USER_RATE_LIMIT,
@@ -9,6 +10,7 @@ import {
 	MCP_TAB_PER_USER_RATE_LIMIT,
 	MCP_SEARCH_PER_USER_RATE_LIMIT,
 } from '../../config'
+import { McpCallBudget } from '../../mcpCallCounter'
 import { PageEdit } from '../../mcpPages'
 import { Environment, envFlagWord } from '../../types'
 import { writeDataPoint } from '../../utils/analytics'
@@ -122,11 +124,11 @@ import {
 	writeScreenshotTelemetry,
 } from './thumbnailRender'
 import {
-	ThumbnailErrorSurface,
+	SwallowedErrorSurface,
 	classifyScreenshotFailure,
 	describeThumbnailFailure,
 	RateLimiterUnavailableError,
-	reportThumbnailError,
+	reportSwallowedError,
 } from './thumbnailShared'
 
 // What it takes to run the board tools on Cloudflare: board resolution against Postgres and R2, the
@@ -208,6 +210,10 @@ function feedbackRateLimitKey(userId: string) {
 
 function commentsRateLimitKey(userId: string) {
 	return `comments:${userId}`
+}
+
+function boardInfoRateLimitKey(userId: string) {
+	return `board-info:${userId}`
 }
 
 // Clerk's getUser has no timeout of its own, and the report waits on this lookup.
@@ -865,7 +871,7 @@ async function callSearchBoardsTool(
 		const refusal = await checkSearchRateLimit(env, userId, mcpTelemetryWriter(env))
 		if (refusal) return refusal
 
-		return getBoardSearchResults(await searchAccessibleBoards(env, userId, input), input.terms)
+		return getBoardSearchResults(await searchAccessibleBoards(env, userId, input), input)
 	} catch (error) {
 		// No `telemetry`: like get_board_info, this isn't on the screenshot ledger.
 		return toolFailure(error, {
@@ -1006,7 +1012,11 @@ async function callReadPageCommentsTool(
 
 		// The room names the page and the shapes threads are pinned to; the threads themselves
 		// live in Postgres, under the file's id, which for a file is its board id.
-		const loaded = await loadBoardForTool(env, input.boardId, userId, input.page)
+		const loaded = await loadBoardForTool(env, input.boardId, userId, input.page, {
+			name: 'comments',
+			limit: MCP_COMMENTS_PER_USER_RATE_LIMIT,
+			windowMs: MCP_RATE_LIMIT_WINDOW_MS,
+		})
 		if (!loaded.ok) return loaded.result
 		// A published board has no comments, and its slug names no file to read them under.
 		if (!loaded.isFile) {
@@ -1268,21 +1278,24 @@ async function callBoardInfoTool(
 	if (!parsed.ok) return parsed.result
 	const input = parsed.input
 
-	// The people a comment can @mention, with the ids write_comment takes, read alongside the board
-	// rather than after it. Safe to start before the access check: the query applies the caller's own
-	// roster rules, and its answer is used only once the board has let them in. The roster is extra
-	// to the board's info, so a failed read lists nobody rather than failing the tool.
-	const peopleRead = readMentionableUsers(env, input.boardId, userId).catch((error) => {
-		reportThumbnailError(error, {
-			ctx,
-			env,
-			request,
-			surface: 'mcp_board_info',
-			extras: { boardId: input.boardId, operation: 'read_mentionable_users' },
-		})
-		return null
-	})
 	try {
+		const refusal = await checkBoardInfoRateLimit(env, userId, mcpTelemetryWriter(env))
+		if (refusal) return refusal
+
+		// The people a comment can @mention, with the ids write_comment takes, read alongside the board
+		// rather than after it. Safe to start before the access check: the query applies the caller's own
+		// roster rules, and its answer is used only once the board has let them in. The roster is extra
+		// to the board's info, so a failed read lists nobody rather than failing the tool.
+		const peopleRead = readMentionableUsers(env, input.boardId, userId).catch((error) => {
+			reportSwallowedError(error, {
+				ctx,
+				env,
+				request,
+				surface: 'mcp_board_info',
+				extras: { boardId: input.boardId, operation: 'read_mentionable_users' },
+			})
+			return null
+		})
 		const loaded = await loadBoardForTool(env, input.boardId, userId, null)
 		if (!loaded.ok) return loaded.result
 		// A published copy has no comments, so it lists none.
@@ -1368,7 +1381,8 @@ async function loadBoardForTool(
 	env: Environment,
 	boardId: string,
 	userId: string,
-	page: PageSelector | null
+	page: PageSelector | null,
+	budget?: McpCallBudget
 ): Promise<LoadedBoard> {
 	const readAccess = await hasReadAccessToFile(env, userId, boardId)
 	if (readAccess.ok) {
@@ -1376,9 +1390,16 @@ async function loadBoardForTool(
 			fileId: boardId,
 			userId,
 			page,
+			...(budget && { budget }),
 		})
 		if (read.ok) {
 			return { ok: true, fileName: readAccess.file.name, outline: read.outline, isFile: true }
+		}
+		if (read.reason === 'rate_limited') {
+			return {
+				ok: false,
+				result: await refuseCommentsRead(userId, mcpTelemetryWriter(env)),
+			}
 		}
 		// An empty file is still the caller's board, so it does not fall through to the published
 		// lookup and get misreported as not found.
@@ -1597,6 +1618,9 @@ async function checkCommentsRateLimit(
 	userId: string,
 	telemetry: McpTelemetryWriter
 ): Promise<ToolCallResult | undefined> {
+	// The binding goes first: it answers from the caller's own location without a round trip. It
+	// counts each location separately, though, and only approximately, so the count that holds is the
+	// one the board's durable object keeps: see the budget passed to loadBoardForTool.
 	if (
 		!(await isRateLimited(env.MCP_SERVER_COMMENTS_RATE_LIMITER, commentsRateLimitKey(userId), {
 			fallbackLimit: MCP_COMMENTS_PER_USER_RATE_LIMIT,
@@ -1604,6 +1628,13 @@ async function checkCommentsRateLimit(
 	) {
 		return undefined
 	}
+	return refuseCommentsRead(userId, telemetry)
+}
+
+async function refuseCommentsRead(
+	userId: string,
+	telemetry: McpTelemetryWriter
+): Promise<ToolCallResult> {
 	telemetry({
 		rateLimitAllowed: false,
 		failureReason: 'rate_limited_comments',
@@ -1612,6 +1643,33 @@ async function checkCommentsRateLimit(
 	return toolError(
 		'Reading board comments rate limited. In order to increase your limits, email hello@tldraw.com with your use case.',
 		'rate_limited_comments'
+	)
+}
+
+/**
+ * The per-caller ceiling on `get_board_info`, which reads Postgres and the board's snapshot and had
+ * no limit of its own.
+ */
+async function checkBoardInfoRateLimit(
+	env: Environment,
+	userId: string,
+	telemetry: McpTelemetryWriter
+): Promise<ToolCallResult | undefined> {
+	if (
+		!(await isRateLimited(env.MCP_SERVER_BOARD_INFO_RATE_LIMITER, boardInfoRateLimitKey(userId), {
+			fallbackLimit: MCP_BOARD_INFO_PER_USER_RATE_LIMIT,
+		}))
+	) {
+		return undefined
+	}
+	telemetry({
+		rateLimitAllowed: false,
+		failureReason: 'rate_limited_board_info',
+		callerHash: await sha256(userId),
+	})
+	return toolError(
+		`Rate limited. Reading board info is limited to about ${MCP_BOARD_INFO_PER_USER_RATE_LIMIT} calls per minute per account.`,
+		'rate_limited_board_info'
 	)
 }
 
@@ -1975,7 +2033,7 @@ function toolFailure(
 		request: Request
 		ctx: ExecutionContext | undefined
 		/** Which tool family this came from, for the Sentry event. */
-		surface: ThumbnailErrorSurface
+		surface: SwallowedErrorSurface
 		/** Sentry-only context identifying the call. Unbounded, and never reaches a datapoint. */
 		extras: Record<string, unknown>
 		/** Prefixes the caller's message: `${summary}: ${failure class}.` */
@@ -1993,7 +2051,7 @@ function toolFailure(
 		recordAs?(failureReason: string): string
 	}
 ): ToolCallResult {
-	reportThumbnailError(error, { ctx, env, request, surface, extras })
+	reportSwallowedError(error, { ctx, env, request, surface, extras })
 	const failureReason = classifyScreenshotFailure(error)
 	// `recordAs` exists to correct the classifier's reading of a tool's *own* failures, and a limiter
 	// binding outage is nobody's own: left to it, every tool would file one as the thing it usually

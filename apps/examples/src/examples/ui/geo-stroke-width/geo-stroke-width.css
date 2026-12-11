@@ -1,0 +1,20 @@
+.stroke-width-input {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 4px 8px 8px;
+	font-size: 12px;
+	color: var(--tl-color-text-1);
+	white-space: nowrap;
+}
+
+.stroke-width-input input {
+	width: 48px;
+	margin-left: auto;
+	padding: 4px 6px;
+	border: 1px solid var(--tl-color-muted-2);
+	border-radius: var(--tl-radius-2);
+	background: var(--tl-color-panel);
+	color: var(--tl-color-text-1);
+	font: inherit;
+}

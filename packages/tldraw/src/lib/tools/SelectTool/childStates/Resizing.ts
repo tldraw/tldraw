@@ -448,7 +448,15 @@ export class Resizing extends StateNode {
 					skipStartAndEndCallbacks: true,
 				})
 
-				if (change) changes.push(change)
+				if (!change) continue
+
+				// During creation, negative scales position the geo relative to the pointer origin
+				// but shouldn't mirror its geometry.
+				if (info.isCreating && change.type === 'geo') {
+					changes.push({ ...change, props: { ...change.props, flipX: false, flipY: false } })
+				} else {
+					changes.push(change)
+				}
 			}
 
 			if (changes.length > 0) {

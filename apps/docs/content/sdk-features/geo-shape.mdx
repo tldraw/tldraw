@@ -159,7 +159,7 @@ Click anywhere on the canvas to create a shape at the default size. The tool cen
 
 ### Click and drag to create
 
-Click and drag to create a shape at a custom size. The shape's corner follows your pointer as you drag. Release to complete the shape.
+Click and drag in any direction to create a shape at a custom size. The shape's corner follows your pointer, and the shape keeps its original orientation. Release to complete the shape.
 
 ### Editing labels
 
@@ -259,11 +259,12 @@ When the label text exceeds the shape's height, the shape automatically grows by
 
 ## Resizing behavior
 
-Geo shapes resize from any corner or edge handle. When resizing a shape with a label:
+Resize a geo shape by dragging any corner or edge handle. Dragging a handle past the opposite edge flips the shape by toggling `flipX` or `flipY`.
+
+When resizing a shape with a label:
 
 - The shape won't shrink smaller than the label's measured dimensions
 - `growY` resets to 0 when you resize, and the shape recalculates the needed height
-- Dragging a handle past the opposite edge flips the shape by toggling `flipX` or `flipY`
 
 When you first add a label to a shape smaller than 51 × 51 unscaled pixels, the shape grows to at least that size and becomes square.
 

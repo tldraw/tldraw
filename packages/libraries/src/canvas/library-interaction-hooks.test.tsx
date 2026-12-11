@@ -17,6 +17,8 @@ import {
 	useDialogs,
 	useToasts,
 	type TLLibraryItemId,
+	type TLPointerEventInfo,
+	type TLShape,
 	type TLUiDialog,
 } from 'tldraw'
 import { vi } from 'vitest'
@@ -27,8 +29,16 @@ import {
 	type LibraryItemPlacer,
 	type TLLibraryItemPlacement,
 } from './place-item'
+import {
+	activeLibraryId,
+	activeLibraryItemId,
+	librariesPanelOpen,
+	librariesSearchQuery,
+} from './state'
 import { useLibraryItemDrag, type LibraryItemDragOptions } from './use-item-drag'
+import { useItemMoveDrop } from './use-item-move-drop'
 import { useLibraryActions } from './use-library-actions'
+import { useLibraryDrop } from './use-library-drop'
 import { useLibraryItemActions } from './use-library-item-actions'
 import { useSaveSelectionToLibrary } from './use-save-selection-to-library'
 
@@ -420,6 +430,43 @@ describe('useSaveSelectionToLibrary', () => {
 		])
 	})
 
+	function saveBoxToIcons(source: InMemoryLibrarySource) {
+		const id = createShapeId()
+		editor.createShapes([{ id, type: 'geo', x: 0, y: 0, props: { w: 10, h: 10 } }])
+		editor.select(id)
+		const save = renderHook(() => ({
+			toasts: useToasts().toasts,
+			...useSaveSelectionToLibrary(source),
+		}))
+		act(() => save().saveSelection(icons.id))
+		return save
+	}
+
+	it('brings the library and its new item into view with the panel open', async () => {
+		const { source } = await makeSource()
+		librariesPanelOpen.set(editor, true)
+		const save = saveBoxToIcons(source)
+		await flush()
+		expect(save().toasts.get()).toEqual([])
+		expect(activeLibraryId.get(editor)).toBe(icons.id)
+		expect(activeLibraryItemId.get(editor)).toBe(source.getItems(icons.id)[0].id)
+	})
+
+	it('confirms with a toast while the panel is searching, whose Open clears the search and shows the new item', async () => {
+		const { source } = await makeSource()
+		librariesPanelOpen.set(editor, true)
+		librariesSearchQuery.set(editor, 'circle')
+		const save = saveBoxToIcons(source)
+		await flush()
+		const [toast] = save().toasts.get()
+		expect(toast).toMatchObject({ description: 'Added to Icons.' })
+		expect(activeLibraryId.get(editor)).toBeNull()
+		act(() => toast.actions![0].onClick())
+		expect(librariesSearchQuery.get(editor)).toBe('')
+		expect(activeLibraryId.get(editor)).toBe(icons.id)
+		expect(activeLibraryItemId.get(editor)).toBe(source.getItems(icons.id)[0].id)
+	})
+
 	it('does nothing without a selection', async () => {
 		const { source } = await makeSource()
 		const before = source.getLibraries()
@@ -617,5 +664,331 @@ describe('useLibraryActions', () => {
 		const copied = source.getLibraries().find((l) => l.id !== library.id)!
 		expect(copied).toMatchObject({ name: 'Shapes (Copy)', ownerId: 'acme' })
 		expect(source.getItems(copied.id).map((i) => i.name)).toEqual(['Box'])
+	})
+})
+
+describe('useLibraryDrop', () => {
+	beforeEach(() => {
+		editor.toImage = async () => ({ blob: new Blob(), width: 1, height: 1 })
+	})
+
+	function canvasPointer(
+		name: 'pointer_down' | 'pointer_move' | 'pointer_up',
+		x: number,
+		y: number,
+		shape: TLShape
+	): TLPointerEventInfo {
+		return {
+			type: 'pointer',
+			name,
+			target: 'shape',
+			shape,
+			point: { x, y, z: 0.5 },
+			pointerId: 1,
+			button: 0,
+			isPen: false,
+			shiftKey: false,
+			altKey: false,
+			ctrlKey: false,
+			metaKey: false,
+			accelKey: false,
+		}
+	}
+
+	/** A panel listing Icons in a section that covers 0,0 to 200,200 on screen. */
+	function renderPanel(source: InMemoryLibrarySource) {
+		const rect = () => new DOMRect(0, 0, 200, 200)
+		const panel = document.createElement('div')
+		panel.getBoundingClientRect = rect
+		const list = document.createElement('div')
+		list.className = 'tlui-libraries-sections'
+		list.getBoundingClientRect = rect
+		const section = document.createElement('section')
+		section.className = 'tlui-libraries-section'
+		section.dataset.libraryId = icons.id
+		section.getBoundingClientRect = rect
+		list.append(section)
+		panel.append(list)
+		container.append(panel)
+		const getTarget = renderHook(() => useLibraryDrop(source, panel))
+		return { getTarget, list, section }
+	}
+
+	function addBox() {
+		const id = createShapeId()
+		editor.createShapes([{ id, type: 'geo', x: 500, y: 500, props: { w: 100, h: 100 } }])
+		editor.select(id)
+		return editor.getShape(id)!
+	}
+
+	function dragTo(shape: TLShape, to: { x: number; y: number }) {
+		act(() => {
+			editor.dispatch(canvasPointer('pointer_down', 550, 550, shape))
+			editor.dispatch(canvasPointer('pointer_move', 400, 400, shape))
+			editor.dispatch(canvasPointer('pointer_move', to.x, to.y, shape))
+		})
+	}
+
+	function drag(shape: TLShape, to: { x: number; y: number }) {
+		dragTo(shape, to)
+		act(() => {
+			editor.dispatch(canvasPointer('pointer_up', to.x, to.y, shape))
+		})
+	}
+
+	function tick() {
+		act(() => {
+			editor.emit('tick', 16)
+		})
+	}
+
+	it('saves shapes released over a library, and puts them back with nothing to redo', async () => {
+		const { source } = await makeSource()
+		renderPanel(source)
+		const box = addBox()
+		drag(box, { x: 100, y: 100 })
+		await flush()
+		expect(source.getItems(icons.id)).toHaveLength(1)
+		expect(editor.getShape(box.id)).toMatchObject({ x: 500, y: 500 })
+		expect(editor.isIn('select.idle')).toBe(true)
+		expect(editor.getCanRedo()).toBe(false)
+	})
+
+	it('moves shapes released outside the library as usual', async () => {
+		const { source } = await makeSource()
+		renderPanel(source)
+		const box = addBox()
+		drag(box, { x: 300, y: 300 })
+		await flush()
+		expect(source.getItems(icons.id)).toHaveLength(0)
+		expect(editor.getShape(box.id)).toMatchObject({ x: 250, y: 250 })
+	})
+
+	it("doesn't save shapes the drag created", async () => {
+		const { source } = await makeSource()
+		renderPanel(source)
+		const box = addBox()
+		act(() => {
+			editor.setCurrentTool('select.translating', {
+				...canvasPointer('pointer_move', 550, 550, box),
+				isCreating: true,
+			})
+			editor.dispatch(canvasPointer('pointer_move', 100, 100, box))
+			editor.dispatch(canvasPointer('pointer_up', 100, 100, box))
+		})
+		await flush()
+		expect(source.getItems(icons.id)).toHaveLength(0)
+		expect(editor.getShape(box.id)).toBeDefined()
+	})
+
+	it('highlights the library under a still pointer, and follows the sections when they move', async () => {
+		const { source } = await makeSource()
+		const { getTarget, section } = renderPanel(source)
+		const box = addBox()
+		dragTo(box, { x: 100, y: 100 })
+		tick()
+		expect(getTarget()).toBe(icons.id)
+		section.getBoundingClientRect = () => new DOMRect(0, 150, 200, 50)
+		tick()
+		expect(getTarget()).toBeUndefined()
+	})
+
+	it('scrolls the list while the drag is held near its edge', async () => {
+		const { source } = await makeSource()
+		const { list } = renderPanel(source)
+		let scrollTop = 100
+		Object.defineProperty(list, 'scrollTop', {
+			get: () => scrollTop,
+			set: (value: number) => {
+				scrollTop = value
+			},
+		})
+		const box = addBox()
+		dragTo(box, { x: 100, y: 100 })
+		tick()
+		expect(scrollTop).toBe(100)
+		act(() => {
+			editor.dispatch(canvasPointer('pointer_move', 100, 195, box))
+		})
+		tick()
+		expect(scrollTop).toBeGreaterThan(100)
+		act(() => {
+			editor.dispatch(canvasPointer('pointer_move', 100, 5, box))
+		})
+		tick()
+		tick()
+		expect(scrollTop).toBeLessThan(100)
+	})
+
+	it('ignores a palm lifted over a library while a pen moves shapes', async () => {
+		const { source } = await makeSource()
+		renderPanel(source)
+		const box = addBox()
+		editor.updateInstanceState({ isPenMode: true })
+		const pen = (name: 'pointer_down' | 'pointer_move' | 'pointer_up', x: number, y: number) => ({
+			...canvasPointer(name, x, y, box),
+			isPen: true,
+		})
+		act(() => {
+			editor.dispatch(pen('pointer_down', 550, 550))
+			editor.dispatch(pen('pointer_move', 400, 400))
+			editor.dispatch(pen('pointer_move', 100, 100))
+			editor.dispatch(canvasPointer('pointer_up', 100, 100, box))
+		})
+		await flush()
+		expect(source.getItems(icons.id)).toHaveLength(0)
+		expect(editor.isIn('select.translating')).toBe(true)
+		act(() => {
+			editor.dispatch(pen('pointer_up', 100, 100))
+		})
+		await flush()
+		expect(source.getItems(icons.id)).toHaveLength(1)
+	})
+})
+
+describe('useItemMoveDrop', () => {
+	/**
+	 * A panel covering 0,0 to 200,300 on screen, its sections stacked 100 tall: Shapes, Icons and
+	 * Pack, which takes no new items. The item's tile is rendered with the hook's props.
+	 */
+	function renderPanel(source: InMemoryLibrarySource, itemId: TLLibraryItemId) {
+		const panel = document.createElement('div')
+		panel.getBoundingClientRect = () => new DOMRect(0, 0, 200, 300)
+		const list = document.createElement('div')
+		list.className = 'tlui-libraries-sections'
+		list.getBoundingClientRect = () => new DOMRect(0, 0, 200, 300)
+		;[shapes, icons, pack].forEach((library, i) => {
+			const section = document.createElement('section')
+			section.className = 'tlui-libraries-section'
+			section.dataset.libraryId = library.id
+			section.getBoundingClientRect = () => new DOMRect(0, i * 100, 200, 100)
+			list.append(section)
+		})
+		panel.append(list)
+		container.append(panel)
+		const getResult = renderHook(
+			() => useItemMoveDrop(source, panel),
+			({ getMoveProps }) => (
+				<button
+					className="tile"
+					{...(getMoveProps(itemId) as ButtonHTMLAttributes<HTMLButtonElement>)}
+				/>
+			)
+		)
+		const tile = container.querySelector<HTMLButtonElement>('.tile')!
+		return { getTarget: () => getResult().target, tile }
+	}
+
+	function tick() {
+		act(() => {
+			editor.emit('tick', 16)
+		})
+	}
+
+	async function dragTile(tile: HTMLButtonElement, to: { x: number; y: number }) {
+		await act(async () => {
+			tile.dispatchEvent(pointer('pointerdown', 50, 50))
+			tile.dispatchEvent(pointer('pointermove', to.x, to.y))
+		})
+		tick()
+	}
+
+	async function release(tile: HTMLButtonElement, at: { x: number; y: number }, altKey = false) {
+		await act(async () => {
+			tile.dispatchEvent(
+				new MouseEvent('pointerup', {
+					bubbles: true,
+					clientX: at.x,
+					clientY: at.y,
+					button: 0,
+					altKey,
+				})
+			)
+		})
+		await flush()
+	}
+
+	it("moves an item dropped on another library's section there, and brings it into view", async () => {
+		const { source, box } = await makeSource()
+		const { getTarget, tile } = renderPanel(source, box.id)
+		await dragTile(tile, { x: 50, y: 150 })
+		expect(getTarget()).toBe(icons.id)
+		await release(tile, { x: 50, y: 150 })
+		expect(source.getItems(shapes.id)).toEqual([])
+		expect(source.getItems(icons.id).map((item) => item.id)).toEqual([box.id])
+		expect(activeLibraryId.get(editor)).toBe(icons.id)
+		expect(activeLibraryItemId.get(editor)).toBe(box.id)
+		expect(getTarget()).toBeUndefined()
+	})
+
+	it('copies it instead while Alt is held', async () => {
+		const { source, box } = await makeSource()
+		const { tile } = renderPanel(source, box.id)
+		await dragTile(tile, { x: 50, y: 150 })
+		await release(tile, { x: 50, y: 150 }, true)
+		expect(source.getItems(shapes.id).map((item) => item.id)).toEqual([box.id])
+		const [copy] = source.getItems(icons.id)
+		expect(copy.name).toBe('Box (Copy)')
+		expect(activeLibraryItemId.get(editor)).toBe(copy.id)
+	})
+
+	it("copies it from a library it can't leave", async () => {
+		const source = new InMemoryLibrarySource({
+			id: 'test',
+			can: (action, target) => !(target === shapes.id && action === 'deleteItem'),
+			initial: { libraries: [shapes, icons, pack], items: [], contents: {} },
+		})
+		const box = await source.addItem(shapes.id, { name: 'Box', content: makeContent() })
+		const { tile } = renderPanel(source, box.id)
+		await dragTile(tile, { x: 50, y: 150 })
+		await release(tile, { x: 50, y: 150 })
+		expect(source.getItems(shapes.id).map((item) => item.id)).toEqual([box.id])
+		expect(source.getItems(icons.id)).toHaveLength(1)
+	})
+
+	it("offers no target over the item's own library or one that takes no items", async () => {
+		const { source, box } = await makeSource()
+		const { getTarget, tile } = renderPanel(source, box.id)
+		await dragTile(tile, { x: 50, y: 60 })
+		expect(getTarget()).toBeUndefined()
+		await act(async () => tile.dispatchEvent(pointer('pointermove', 50, 250)))
+		tick()
+		expect(getTarget()).toBeUndefined()
+		await release(tile, { x: 50, y: 250 })
+		expect(source.getItems(shapes.id).map((item) => item.id)).toEqual([box.id])
+		expect(source.getItems(pack.id)).toEqual([])
+	})
+
+	it('lets the press go once the pointer leaves the panel, as it becomes a drag onto the canvas', async () => {
+		const { source, box } = await makeSource()
+		const { getTarget, tile } = renderPanel(source, box.id)
+		await dragTile(tile, { x: 50, y: 150 })
+		await act(async () => tile.dispatchEvent(pointer('pointermove', 400, 150)))
+		await act(async () => tile.dispatchEvent(pointer('pointermove', 50, 150)))
+		tick()
+		expect(getTarget()).toBeUndefined()
+		await release(tile, { x: 50, y: 150 })
+		expect(source.getItems(icons.id)).toEqual([])
+	})
+
+	it('drops nothing for a press that moved less than the drag distance, though across a border', async () => {
+		const { source, box } = await makeSource()
+		const { tile } = renderPanel(source, box.id)
+		await act(async () => tile.dispatchEvent(pointer('pointerdown', 50, 98)))
+		await act(async () => tile.dispatchEvent(pointer('pointermove', 50, 102)))
+		await release(tile, { x: 50, y: 102 })
+		expect(source.getItems(shapes.id).map((item) => item.id)).toEqual([box.id])
+	})
+
+	it('cancels the drop on Escape', async () => {
+		const { source, box } = await makeSource()
+		const { getTarget, tile } = renderPanel(source, box.id)
+		await dragTile(tile, { x: 50, y: 150 })
+		await act(async () => {
+			tile.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }))
+		})
+		expect(getTarget()).toBeUndefined()
+		await release(tile, { x: 50, y: 150 })
+		expect(source.getItems(icons.id)).toEqual([])
 	})
 })

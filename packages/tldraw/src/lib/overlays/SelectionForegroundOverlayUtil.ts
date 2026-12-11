@@ -482,10 +482,13 @@ export class SelectionForegroundOverlayUtil extends OverlayUtil<TLSelectionForeg
 		const instanceState = editor.getInstanceState()
 		const isCoarsePointer = instanceState.isCoarsePointer
 		const isChangingStyle = instanceState.isChangingStyle
+		// Check the descendants too, because resizing a group resizes them.
 		const canUpdate =
 			!editor.getIsReadonly() &&
 			editor.can('update-shapes', {
-				shapes: editor.getSelectedShapes(),
+				shapes: [...editor.getShapeAndDescendantIds(editor.getSelectedShapeIds())].map(
+					(id) => editor.getShape(id)!
+				),
 			})
 		const zoom = editor.getZoomLevel()
 		const rotation = editor.getSelectionRotation()

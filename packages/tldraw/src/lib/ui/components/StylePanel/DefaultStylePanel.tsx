@@ -8,7 +8,7 @@ import classNames from 'classnames'
 import { ReactNode, memo, useEffect, useRef } from 'react'
 import { useRelevantStyles } from '../../hooks/useRelevantStyles'
 import { DefaultStylePanelContent } from './DefaultStylePanelContent'
-import { StylePanelContextProvider } from './StylePanelContext'
+import { StylePanelContextProvider, canUpdateSelectedShapes } from './StylePanelContext'
 
 /** @public */
 export interface TLUiStylePanelProps {
@@ -31,13 +31,9 @@ export const DefaultStylePanel = memo(function DefaultStylePanel({
 	const ref = useRef<HTMLDivElement>(null)
 	usePassThroughWheelEvents(ref)
 
-	// Styles for the next shape stay enabled: only the selection needs `update-shapes`.
 	const canUpdateSelection = useValue(
 		'can update selection',
-		() => {
-			const shapes = editor.getSelectedShapes()
-			return shapes.length === 0 || editor.can('update-shapes', { shapes })
-		},
+		() => canUpdateSelectedShapes(editor),
 		[editor]
 	)
 

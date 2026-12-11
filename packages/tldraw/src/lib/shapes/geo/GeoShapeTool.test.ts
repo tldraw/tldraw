@@ -1,3 +1,4 @@
+import { GeoShapeGeoStyle } from '@tldraw/editor'
 import { TestEditor } from '../../../test/TestEditor'
 import { GeoShapeTool } from './GeoShapeTool'
 
@@ -222,6 +223,21 @@ describe('When in the pointing state', () => {
 })
 
 describe('When in the resizing state while creating a geo shape', () => {
+	it.each([
+		[50, 50],
+		[50, 150],
+		[150, 50],
+		[150, 150],
+	])('keeps the shape unflipped when dragging from (100, 100) to (%i, %i)', (x, y) => {
+		editor.setStyleForNextShapes(GeoShapeGeoStyle, 'heart')
+		editor.setCurrentTool('geo').pointerDown(100, 100).pointerMove(x, y)
+
+		const expected = { geo: 'heart', flipX: false, flipY: false }
+		expect(editor.getLastCreatedShape().props).toMatchObject(expected)
+		editor.pointerUp()
+		expect(editor.getLastCreatedShape().props).toMatchObject(expected)
+	})
+
 	it('Returns to geo on cancel', () => {
 		editor.setCurrentTool('geo')
 		editor.pointerDown(50, 50)

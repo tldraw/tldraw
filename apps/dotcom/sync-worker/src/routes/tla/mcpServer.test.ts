@@ -10,7 +10,12 @@ import {
 import { RoomSnapshot } from '@tldraw/sync-core'
 import { isPage } from '@tldraw/tlschema'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { MCP_SEARCH_PER_USER_RATE_LIMIT } from '../../config'
+import {
+	MCP_BOARD_INFO_PER_USER_RATE_LIMIT,
+	MCP_COMMENTS_PER_USER_RATE_LIMIT,
+	MCP_RATE_LIMIT_WINDOW_MS,
+	MCP_SEARCH_PER_USER_RATE_LIMIT,
+} from '../../config'
 import { TabRenderOutcome } from '../../tabRenderBroker'
 import { Environment } from '../../types'
 import { getAdminEmail, hasReadAccessToFile } from '../../utils/tla/getAuth'
@@ -732,6 +737,7 @@ describe('search_boards', () => {
 		name: 'Roadmap',
 		// A board the caller made: arrival and creation are the same moment.
 		matched: 0,
+		sortedAt: 1_700_000_000_000,
 		arrivedAt: 1_700_000_000_000,
 		createdAt: 1_700_000_000_000,
 		updatedAt: 1_700_000_500_000,
@@ -744,6 +750,7 @@ describe('search_boards', () => {
 		const result = await callTool('search_boards', { query: 'road' }, makeEnv(), 'user_abc')
 		expect(searchAccessibleBoards).toHaveBeenCalledWith(expect.anything(), 'user_abc', {
 			terms: ['road'],
+			sort: 'updatedAt',
 			cursor: null,
 		})
 		expect(JSON.parse(result.content[0].text)).toMatchObject({
@@ -762,10 +769,33 @@ describe('search_boards', () => {
 	// The cursor a caller hands back must reach the query, or every page is page one.
 	it('passes a decoded cursor through to the query', async () => {
 		vi.mocked(searchAccessibleBoards).mockResolvedValue([])
-		await callTool('search_boards', { cursor: btoa('0:1700000000000:board-9:') })
+		await callTool('search_boards', { cursor: btoa('0:1700000000000:board-9::updatedAt') })
 		expect(searchAccessibleBoards).toHaveBeenCalledWith(expect.anything(), expect.any(String), {
 			terms: [],
-			cursor: { matched: 0, arrivedAt: 1_700_000_000_000, id: 'board-9' },
+			sort: 'updatedAt',
+			cursor: { matched: 0, sortedAt: 1_700_000_000_000, id: 'board-9' },
+		})
+	})
+
+	it('passes the sort through to the query and into the next cursor', async () => {
+		const rows = Array.from({ length: 21 }, (_, i) => ({
+			...ROW,
+			id: `board-${i}`,
+			sortedAt: ROW.arrivedAt - i,
+		}))
+		vi.mocked(searchAccessibleBoards).mockResolvedValue(rows)
+		const first = await callTool('search_boards', { sort: 'addedAt' })
+		expect(searchAccessibleBoards).toHaveBeenLastCalledWith(expect.anything(), expect.any(String), {
+			terms: [],
+			sort: 'addedAt',
+			cursor: null,
+		})
+		const { nextCursor } = JSON.parse(first.content[0].text)
+		await callTool('search_boards', { sort: 'addedAt', cursor: nextCursor })
+		expect(searchAccessibleBoards).toHaveBeenLastCalledWith(expect.anything(), expect.any(String), {
+			terms: [],
+			sort: 'addedAt',
+			cursor: { matched: 0, sortedAt: ROW.arrivedAt - 19, id: 'board-19' },
 		})
 	})
 
@@ -830,12 +860,12 @@ describe('search_boards', () => {
 			)
 		)
 		const search = off.tools.find((tool: any) => tool.name === 'search_boards')
-		expect(Object.keys(search.inputSchema.properties)).toEqual(['cursor'])
+		expect(Object.keys(search.inputSchema.properties)).toEqual(['sort', 'cursor'])
 		expect(search.description).toContain('not available on this deployment')
 
 		const on = await rpcResult(await mcpServer(makeRpcRequest('tools/list'), makeEnv()))
 		const searchOn = on.tools.find((tool: any) => tool.name === 'search_boards')
-		expect(Object.keys(searchOn.inputSchema.properties)).toEqual(['query', 'cursor'])
+		expect(Object.keys(searchOn.inputSchema.properties)).toEqual(['query', 'sort', 'cursor'])
 	})
 
 	// Matching nothing is a normal answer. Flagged as an error, a model retries it.
@@ -858,6 +888,7 @@ describe('search_boards', () => {
 		expect(result.isError).toBeUndefined()
 		expect(searchAccessibleBoards).toHaveBeenCalledWith(expect.anything(), 'user_abc', {
 			terms: [],
+			sort: 'updatedAt',
 			cursor: null,
 		})
 	})
@@ -1158,6 +1189,36 @@ describe('read_page_comments', () => {
 		expect(result.content[0].text).toBe(
 			'Could not read comments: the board database could not be reached.'
 		)
+	})
+
+	// The binding counts each Cloudflare location on its own, so the board's count is the only one
+	// that sees an account spread across them.
+	it('has the board count the call, and refuses a caller the board says is over the limit', async () => {
+		grantSharedFile()
+		const readMcpBoardOutline = vi.fn(async () => ({ ok: false, reason: 'rate_limited' }))
+		const env = makeEnv({
+			TLDR_DOC: makeFakeFileDurableObjectNamespace(openTab(), { readMcpBoardOutline }),
+		})
+
+		const result = await callTool('read_page_comments', { boardId: 'f1' }, env, 'user_spread')
+
+		expect(result.isError).toBe(true)
+		expect(result.content[0].text).toContain('Reading board comments rate limited.')
+		expect(readMcpBoardOutline).toHaveBeenCalledWith({
+			fileId: 'f1',
+			userId: 'user_spread',
+			page: { kind: 'ordinal', ordinal: 0 },
+			budget: {
+				name: 'comments',
+				limit: MCP_COMMENTS_PER_USER_RATE_LIMIT,
+				windowMs: MCP_RATE_LIMIT_WINDOW_MS,
+			},
+		})
+		expect(readPageCommentRows).not.toHaveBeenCalled()
+		expect(blobValuesOf(env, 'mcp_server_tool_call', 'reason')).toEqual(['rate_limited_comments'])
+		expect(blobValuesOf(env, 'mcp_shared_board_screenshot', 'failure')).toEqual([
+			'rate_limited_comments',
+		])
 	})
 })
 
@@ -1758,6 +1819,28 @@ describe('send_feedback', () => {
 })
 
 describe('get_board_info', () => {
+	it('gives each account its own budget, and reads nothing for a refused call', async () => {
+		mockPublishedBoard()
+		const env = makeEnv()
+		for (let i = 0; i < MCP_BOARD_INFO_PER_USER_RATE_LIMIT; i++) {
+			expect(
+				(await callTool('get_board_info', { boardId: 'abc' }, env, 'user_info_noisy')).isError
+			).toBeUndefined()
+		}
+		vi.mocked(readMentionableUsers).mockClear()
+		vi.mocked(getPublishedFileInfo).mockClear()
+
+		const noisy = await callTool('get_board_info', { boardId: 'abc' }, env, 'user_info_noisy')
+
+		expect(noisy.isError).toBe(true)
+		expect(noisy.content[0].text).toContain('Rate limited. Reading board info is limited')
+		expect(readMentionableUsers).not.toHaveBeenCalled()
+		expect(getPublishedFileInfo).not.toHaveBeenCalled()
+		expect(
+			(await callTool('get_board_info', { boardId: 'abc' }, env, 'user_info_quiet')).isError
+		).toBeUndefined()
+	})
+
 	it('returns the board name, page count, and stable page ids as well as indexes', async () => {
 		mockPublishedBoard()
 		const result = await callTool('get_board_info', { boardId: 'abc' }, undefined, 'user_1')

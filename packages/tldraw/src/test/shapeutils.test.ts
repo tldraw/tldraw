@@ -1,9 +1,11 @@
 import {
 	createShapeId,
+	TLArrowShape,
 	TLFrameShape,
 	TLGeoShape,
 	TLGroupShape,
 	TLLineShape,
+	toRichText,
 	Vec,
 } from '@tldraw/editor'
 import { vi } from 'vitest'
@@ -153,6 +155,33 @@ describe('When interacting with a shape...', () => {
 
 		// Should have called cancel instead of end
 		expect(calls).toEqual(['start', 'change', 'change', 'cancel'])
+	})
+
+	it('clips arrow indicators behind arrowheads and labels', () => {
+		const id = createShapeId('arrow-indicator')
+		editor.createShape({ id, type: 'arrow', props: { end: { x: 300, y: 0 } } })
+		const util = editor.getShapeUtil<TLArrowShape>('arrow')
+		const indicator = () => util.getIndicatorPath(editor.getShape<TLArrowShape>(id)!)
+		expect(indicator()).toBeInstanceOf(Path2D)
+
+		editor.updateShape({
+			id,
+			type: 'arrow',
+			props: { arrowheadStart: 'dot', arrowheadEnd: 'triangle' },
+		})
+		expect(indicator()).toMatchObject({
+			clipPath: expect.any(Path2D),
+			additionalPaths: [expect.any(Path2D), expect.any(Path2D)],
+		})
+
+		editor.updateShape({ id, type: 'arrow', props: { richText: toRichText('Label') } })
+		expect(indicator()).toMatchObject({
+			clipPath: expect.any(Path2D),
+			additionalPaths: [expect.any(Path2D), expect.any(Path2D), expect.any(Path2D)],
+		})
+
+		editor.setEditingShape(id)
+		expect(indicator()).toBeInstanceOf(Path2D)
 	})
 
 	it('returns a dashed indicator path for groups', () => {

@@ -117,6 +117,8 @@ export interface Environment {
 	MCP_SERVER_FEEDBACK_RATE_LIMITER: RateLimit | undefined
 	/** Per-account `read_page_comments` calls. Bounds clients polling a board for comments. */
 	MCP_SERVER_COMMENTS_RATE_LIMITER: RateLimit | undefined
+	/** Per-account `get_board_info` calls. Bounds Postgres and snapshot reads. */
+	MCP_SERVER_BOARD_INFO_RATE_LIMITER: RateLimit | undefined
 
 	QUEUE: Queue<QueueMessage>
 

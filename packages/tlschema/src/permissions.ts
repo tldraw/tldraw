@@ -2,9 +2,16 @@ import { TLPage } from './records/TLPage'
 import { TLCreateShapePartial, TLShape } from './records/TLShape'
 
 /**
- * The permissions that the UI asks about before it offers an action, with the data each one can
- * carry. The data is the minimum a handler needs, and a caller can leave it out, so a handler must
- * work without it. Add your own with `declare module '@tldraw/tlschema'`.
+ * The permissions that the default UI checks, and the data that each one gets.
+ *
+ * The data holds the shapes or pages that the action writes. If deleting a group also deletes its
+ * children, the children are in the data too.
+ *
+ * If a caller leaves the data out, it asks whether the user can do the action at all. For example,
+ * the toolbar asks `delete-shapes` with no data to decide whether to show the eraser. Handlers must
+ * allow or reject this case too.
+ *
+ * To add your own permissions, extend this interface with `declare module '@tldraw/tlschema'`.
  *
  * @public
  */

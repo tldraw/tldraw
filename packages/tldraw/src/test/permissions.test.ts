@@ -1,4 +1,6 @@
-import { createShapeId, toRichText } from '@tldraw/editor'
+import { TLNoteShape, Vec, createShapeId, toRichText } from '@tldraw/editor'
+import { defaultOverlayUtils } from '../lib/defaultOverlayUtils'
+import { getNoteShapeForAdjacentPosition } from '../lib/shapes/note/noteHelpers'
 import {
 	canDeletePage,
 	canDuplicatePage,
@@ -269,6 +271,77 @@ describe('permission checks that match what the operation changes', () => {
 			.pointerMove(400, 200)
 			.pointerUp()
 		expect(editor.getShape(id)!.props).toMatchObject({ w: 100, h: 100 })
+	})
+
+	it("hides the resize handles of a group whose child can't be updated", () => {
+		const editor = new TestEditor({ overlayUtils: defaultOverlayUtils })
+		editor.createShapes([{ id, type: 'geo', x: 0, y: 0, props: { w: 100, h: 100 } }])
+		const other = createShapeId('b')
+		editor.createShapes([{ id: other, type: 'geo', x: 200, y: 0, props: { w: 100, h: 100 } }])
+		editor.groupShapes([id, other])
+		const util = editor.overlays.getOverlayUtil('selection_foreground')
+		expect(util.getOverlays().length).toBeGreaterThan(0)
+		editor.registerPermissionHandler('update-shapes', (data) =>
+			data?.shapes.every((s) => s.id !== id)
+		)
+		expect(util.getOverlays()).toEqual([])
+	})
+
+	it("keeps editing a note on Tab if the next note can't be created", () => {
+		const editor = new TestEditor()
+		editor.createShape({ type: 'note', x: 0, y: 0 })
+		const note = editor.getLastCreatedShape<TLNoteShape>()!
+		editor.select(note.id)
+		editor.setEditingShape(note.id)
+		editor.setCurrentTool('select.editing_shape', { target: 'shape', shape: note })
+		editor.registerPermissionHandler('create-shapes', () => false)
+		const newNote = getNoteShapeForAdjacentPosition(editor, {
+			shape: note,
+			center: new Vec(400, 100),
+			pageRotation: 0,
+			noteWidth: 200,
+			noteHeight: 200,
+		})
+		expect(newNote).toBeUndefined()
+		expect(editor.getCurrentPageShapes()).toHaveLength(1)
+		expect(editor.getEditingShapeId()).toBe(note.id)
+	})
+
+	it("stops erasing at a frame that can't be erased, the same as one that can", () => {
+		const editor = new TestEditor()
+		const frameId = createShapeId('frame')
+		const behind = createShapeId('behind')
+		const above = createShapeId('above')
+		editor.createShapes([
+			{ id: behind, type: 'geo', x: 0, y: 0, props: { w: 100, h: 100 } },
+			{ id: frameId, type: 'frame', x: 0, y: 0, props: { w: 100, h: 100 } },
+			{ id: above, type: 'geo', x: 0, y: 0, props: { w: 100, h: 100 } },
+		])
+		editor.reparentShapes([above], editor.getCurrentPageId())
+		editor.bringToFront([above])
+		editor.registerPermissionHandler(
+			'delete-shapes',
+			(data) => !data?.shapes.some((s) => s.id === frameId)
+		)
+		editor.setCurrentTool('eraser')
+		editor.pointerDown(0, 50).pointerUp()
+		expect([
+			!!editor.getShape(above),
+			!!editor.getShape(frameId),
+			!!editor.getShape(behind),
+		]).toEqual([false, true, true])
+	})
+
+	it.each([
+		['the text tool', (editor: TestEditor) => editor.setCurrentTool('text').click(300, 300)],
+		['a double click on the canvas', (editor: TestEditor) => editor.doubleClick(300, 300)],
+	])("doesn't leave an empty text shape after %s without update-shapes", (_, act) => {
+		const editor = setupEditor()
+		editor.registerPermissionHandler('update-shapes', (data) =>
+			data?.shapes.every((s) => s.type !== 'text')
+		)
+		act(editor)
+		expect(editor.getCurrentPageShapes().map((s) => s.type)).toEqual(['geo'])
 	})
 
 	it('does not crop without update-shapes', () => {
