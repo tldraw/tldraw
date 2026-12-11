@@ -148,6 +148,7 @@ export function createAppRouter({
 						path="/dev/components/breakpoints"
 						lazy={() => import('./pages/dev-breakpoints')}
 					/>
+					<Route path="/dev/components/toolbars" lazy={() => import('./pages/dev-toolbars')} />
 				</>
 			)}
 			<Route path={ROUTES.perf} lazy={() => import('./perf/PerformancePage')} />

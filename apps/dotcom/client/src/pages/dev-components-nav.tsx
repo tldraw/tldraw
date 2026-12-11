@@ -102,6 +102,9 @@ export function DevComponentsNav(): ReactNode {
 			<a href="/dev/components/breakpoints" style={link}>
 				breakpoints
 			</a>
+			<a href="/dev/components/toolbars" style={link}>
+				toolbars
+			</a>
 		</nav>
 	)
 }
