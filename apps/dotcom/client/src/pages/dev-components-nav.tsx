@@ -105,6 +105,9 @@ export function DevComponentsNav(): ReactNode {
 			<a href="/dev/components/toolbars" style={link}>
 				toolbars
 			</a>
+			<a href="/dev/components/style-panel" style={link}>
+				style panel
+			</a>
 		</nav>
 	)
 }
