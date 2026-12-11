@@ -89,19 +89,42 @@ export function collectAssetAssociationChanges(
 	return { assetsToReplace, assetsToMigrate }
 }
 
+/** The file each named object's `asset` row says it belongs to. A name with no row is left out. */
+export type GetObjectFileIds = (objectNames: string[]) => Promise<Map<string, string>>
+
+/**
+ * The name of a video's first frame, if one is saved and can be trusted, or null. Every reader of
+ * frames goes through this.
+ *
+ * A frame counts only if its `asset` row names the same file as the video's. The upload route takes
+ * any name not yet taken, without sign-in when no file is given, so anyone who has seen a video's src
+ * could otherwise put a picture of their choosing at its frame's name.
+ */
+export async function findTrustedVideoFrame(
+	videoObjectName: string,
+	getObjectFileIds: GetObjectFileIds
+): Promise<string | null> {
+	const frameName = videoFrameObjectName(videoObjectName)
+	// A video's own name can be as long as R2 allows, if it's from before names left room for this.
+	if (!isValidR2ObjectName(frameName)) return null
+	const fileIds = await getObjectFileIds([videoObjectName, frameName])
+	const videoFileId = fileIds.get(videoObjectName)
+	return videoFileId && fileIds.get(frameName) === videoFileId ? frameName : null
+}
+
 /**
  * Copies a video's first frame to go with the video's copy: it's found by the video's name, which is
- * new. Returns the copy's name, or null for an asset that isn't a video or has no frame saved, which
+ * new. Returns the copy's name, or null for an asset that isn't a video or has no trusted frame, which
  * includes every video uploaded before frames were.
  */
 export async function copyVideoFrame(
 	uploads: Pick<R2Bucket, 'get' | 'put'>,
+	getObjectFileIds: GetObjectFileIds,
 	{ isVideo, objectName, newObjectName }: AssetToReplace
 ): Promise<string | null> {
 	if (!isVideo) return null
-	const frameName = videoFrameObjectName(objectName)
-	// A video's own name can be as long as R2 allows, if it's from before names left room for this.
-	if (!isValidR2ObjectName(frameName)) return null
+	const frameName = await findTrustedVideoFrame(objectName, getObjectFileIds)
+	if (!frameName) return null
 	const frame = await uploads.get(frameName)
 	if (!frame) return null
 	const newFrameName = videoFrameObjectName(newObjectName)

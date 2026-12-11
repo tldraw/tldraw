@@ -135,8 +135,16 @@ describe('copyVideoFrame', () => {
 			put: vi.fn(),
 		}
 	}
+	/** `asset` rows: object name → the file it belongs to. The video's own row is on 'other-file'. */
+	let assetRows: Record<string, string>
+	beforeEach(() => {
+		assetRows = { 'abc123-holiday-mp4': 'other-file', 'abc123-holiday-mp4-frame': 'other-file' }
+	})
+	const getObjectFileIds = vi.fn(async (names: string[]) => {
+		return new Map(names.filter((n) => n in assetRows).map((n) => [n, assetRows[n]]))
+	})
 	const copy = (uploads: ReturnType<typeof makeUploads>, asset: AssetToReplace) =>
-		copyVideoFrame(uploads as unknown as R2Bucket, asset)
+		copyVideoFrame(uploads as unknown as R2Bucket, getObjectFileIds, asset)
 
 	it("copies a video's frame under the name of the video's copy", async () => {
 		const uploads = makeUploads('abc123-holiday-mp4-frame')
@@ -154,6 +162,26 @@ describe('copyVideoFrame', () => {
 		const uploads = makeUploads()
 		expect(await copy(uploads, video)).toBe(null)
 		expect(uploads.put).not.toHaveBeenCalled()
+	})
+
+	it("doesn't copy a frame that belongs to another file than its video", async () => {
+		assetRows['abc123-holiday-mp4-frame'] = 'someone-elses-file'
+		const uploads = makeUploads('abc123-holiday-mp4-frame')
+		expect(await copy(uploads, video)).toBe(null)
+		expect(uploads.get).not.toHaveBeenCalled()
+	})
+
+	it("doesn't copy a frame that has no asset row, as one uploaded without a file has none", async () => {
+		delete assetRows['abc123-holiday-mp4-frame']
+		const uploads = makeUploads('abc123-holiday-mp4-frame')
+		expect(await copy(uploads, video)).toBe(null)
+		expect(uploads.get).not.toHaveBeenCalled()
+	})
+
+	it("doesn't copy a frame when the video itself has no asset row", async () => {
+		assetRows = { 'abc123-holiday-mp4-frame': 'other-file' }
+		const uploads = makeUploads('abc123-holiday-mp4-frame')
+		expect(await copy(uploads, video)).toBe(null)
 	})
 
 	it("doesn't look for an image's frame", async () => {

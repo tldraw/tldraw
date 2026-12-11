@@ -2170,7 +2170,11 @@ export class TLFileDurableObject extends DurableObject {
 						// Before the asset points at the copy, so a thumbnail of the new src finds its frame. A
 						// video without one is fine, so failing to copy it doesn't fail the video.
 						const frameName = copyFrames
-							? await copyVideoFrame(this.env.UPLOADS, asset).catch((e) => {
+							? await copyVideoFrame(
+									this.env.UPLOADS,
+									(names) => this.getObjectFileIds(names),
+									asset
+								).catch((e) => {
 									this.reportError(e)
 									return null
 								})
@@ -2209,6 +2213,15 @@ export class TLFileDurableObject extends DurableObject {
 			.execute()
 
 		return rows.length
+	}
+
+	private async getObjectFileIds(objectNames: string[]) {
+		const rows = await this.db
+			.selectFrom('asset')
+			.where('objectName', 'in', objectNames)
+			.select(['objectName', 'fileId'])
+			.execute()
+		return new Map(rows.map((row) => [row.objectName, row.fileId]))
 	}
 
 	protected async setRoomStorageUsedPercentage(roomSizeMB: number) {
