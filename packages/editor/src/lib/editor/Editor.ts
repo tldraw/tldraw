@@ -3423,8 +3423,21 @@ export class Editor extends EventEmitter<TLEventMap> {
 		return this.getZoomLevel()
 	}
 
-	@computed private _getAboveDebouncedZoomThreshold() {
-		return this.getCurrentPageShapeIds().size > this.options.debouncedZoomThreshold
+	// Read through the page's shape ids, every shape write would visit every reader of the efficient
+	// zoom level (an effect per geo, note and arrow), so one effect follows the count and readers
+	// depend on its flag. Created on first read, like the shape flags: geometry can read the zoom
+	// while the constructor is still running.
+	private _aboveDebouncedZoomThreshold: Atom<boolean> | null = null
+	private _getAboveDebouncedZoomThreshold() {
+		const isAbove = () => this.getCurrentPageShapeIds().size > this.options.debouncedZoomThreshold
+		if (!this._aboveDebouncedZoomThreshold) {
+			// An effect created now would never be disposed.
+			if (this.isDisposed) return isAbove()
+			const flag = atom('isAboveDebouncedZoomThreshold', unsafe__withoutCapture(isAbove))
+			this.disposables.add(react('update debounced zoom threshold', () => flag.set(isAbove())))
+			this._aboveDebouncedZoomThreshold = flag
+		}
+		return this._aboveDebouncedZoomThreshold.get()
 	}
 
 	/**
