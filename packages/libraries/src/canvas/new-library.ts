@@ -1,3 +1,4 @@
+import type { Editor } from 'tldraw'
 import type { LibrarySource, TLLibraryOwner } from '../lib/LibrarySource'
 
 export function getDefaultOwnerId(source: LibrarySource) {
@@ -11,20 +12,22 @@ export function createNewLibrary(source: LibrarySource, name: string, ownerId?: 
 }
 
 /** Whether {@link createNewLibrary}, left without an `ownerId`, is allowed. */
-export function canCreateNewLibrary(source: LibrarySource) {
+export function canCreateNewLibrary(editor: Editor, source: LibrarySource) {
 	const ownerId = getDefaultOwnerId(source)
-	if (ownerId === undefined) return source.can('createLibrary')
-	return source.can('createLibrary', { ownerId })
+	if (ownerId === undefined) return editor.can('create-libraries')
+	return editor.can('create-libraries', { libraries: [{ ownerId }] })
 }
 
 /**
  * The owners to offer creating a library for: those the source offers for new libraries, or all
  * its owners, that the user may create a library for. Empty for a source without owners.
  */
-export function getNewLibraryOwners(source: LibrarySource): TLLibraryOwner[] {
+export function getNewLibraryOwners(editor: Editor, source: LibrarySource): TLLibraryOwner[] {
 	const owners = source.getLibraryOwners ? source.getLibraryOwners() : []
 	const offered = source.getNewLibraryOwnerIds
 		? source.getNewLibraryOwnerIds().flatMap((id) => owners.filter((owner) => owner.id === id))
 		: owners
-	return offered.filter((owner) => source.can('createLibrary', { ownerId: owner.id }))
+	return offered.filter((owner) =>
+		editor.can('create-libraries', { libraries: [{ ownerId: owner.id }] })
+	)
 }

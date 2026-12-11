@@ -17,6 +17,7 @@ import {
 import { vi } from 'vitest'
 import { InMemoryLibrarySource } from '../lib/InMemoryLibrarySource'
 import type { LibrarySource } from '../lib/LibrarySource'
+import { libraryPermissions } from '../lib/LibrarySource'
 import { LibraryItemContentTooNewError, LibraryItemRecordType } from '../lib/schema'
 import { getItemMenuId, ItemMenu } from '../ui/item-menu'
 import { MenuItem } from '../ui/menu-items'
@@ -36,7 +37,6 @@ function makeReadOnlySource() {
 	})
 	return new InMemoryLibrarySource({
 		id: 'read-only',
-		can: () => false,
 		initial: {
 			libraries: [library],
 			items: [item],
@@ -121,6 +121,13 @@ afterEach(() => {
 	container.remove()
 })
 
+// A host whose user may change nothing in the libraries.
+function refuseLibraryChanges(editor: Editor) {
+	for (const permission of libraryPermissions) {
+		editor.registerPermissionHandler(permission, () => false)
+	}
+}
+
 async function renderPanel(
 	components?: LibrariesComponents,
 	outer?: LibrariesComponents,
@@ -128,6 +135,7 @@ async function renderPanel(
 	menuItems?: ReactNode
 ) {
 	source ??= await makeSource()
+	if (source.id === 'read-only') refuseLibraryChanges(editor)
 	const panel = <LibrariesPanel source={source} components={components} menuItems={menuItems} />
 	await act(async () => {
 		root.render(

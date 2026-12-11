@@ -61,13 +61,15 @@ export function useItemMoveDrop(source: LibrarySource, panel: HTMLElement | null
 					return {
 						libraryId,
 						rect: element.getBoundingClientRect(),
-						accepts: libraryId !== fromLibraryId && source.can('addItem', libraryId),
+						accepts:
+							libraryId !== fromLibraryId &&
+							editor.can('create-library-items', { items: [{ libraryId }] }),
 					}
 				}
 			)
 			return getLibraryDropTarget(point, list.getBoundingClientRect(), sections)
 		},
-		[getList, source]
+		[editor, getList]
 	)
 
 	const end = useCallback(() => {
@@ -102,7 +104,7 @@ export function useItemMoveDrop(source: LibrarySource, panel: HTMLElement | null
 			const item = findListedItem(source, itemId)
 			if (!item) return
 			const toName = source.getLibraries().find((library) => library.id === toLibraryId)?.name
-			const canMove = !!source.moveItem && source.can('deleteItem', fromLibraryId)
+			const canMove = !!source.moveItem && editor.can('delete-library-items', { items: [item] })
 			const done =
 				canMove && !asCopy ? move(itemId, toLibraryId, toName) : copy(item, toLibraryId, toName)
 			void done.then((id) => {

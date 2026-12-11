@@ -57,7 +57,6 @@ import { CreateLibraryItem, type LibrariesPanelHeaderCreate } from './libraries-
 import { useLongPress, withHandlers } from './long-press'
 import { activeLibraryId, librariesPanelOpen } from './state'
 import { useLibraryActions } from './use-library-actions'
-import { useLibraryCan } from './use-library-can'
 import { useLibraryItemActions } from './use-library-item-actions'
 import { useLibraryThumbnailUrls } from './use-library-thumbnail-urls'
 
@@ -564,19 +563,27 @@ interface LibraryPlacement {
 }
 
 /** Adding the source's library to the file and removing it, as Browse offers them. */
-function useSourcePlacement(source: LibrarySource, libraryId: TLLibraryId): LibraryPlacement {
+function useSourcePlacement(source: LibrarySource, library: TLLibrary): LibraryPlacement {
+	const editor = useEditor()
+	const libraryId = library.id
 	const added = useValue('library added', () => isAddedToDocument(source, libraryId), [
 		source,
 		libraryId,
 	])
 	const can = useValue(
 		'library placement permissions',
-		() => ({
-			add: !!source.addLibraryToDocument && source.can('addLibraryToDocument', libraryId),
-			remove:
-				!!source.removeLibraryFromDocument && source.can('removeLibraryFromDocument', libraryId),
-		}),
-		[source, libraryId]
+		() => {
+			const mayUpdate = editor.can('update-document-libraries', { libraries: [library] })
+			const available =
+				!!source.getAvailableLibraries &&
+				source.getAvailableLibraries().some((l) => l.id === libraryId)
+			return {
+				add: !!source.addLibraryToDocument && available && mayUpdate,
+				remove:
+					!!source.removeLibraryFromDocument && isAddedToDocument(source, libraryId) && mayUpdate,
+			}
+		},
+		[editor, source, library]
 	)
 	const add = useAdd(async () => {
 		if (!source.addLibraryToDocument) throw new Error(`Source ${source.id} can't add libraries`)
@@ -664,7 +671,7 @@ function SourceLibraryRow({
 	)
 	const [element, setElement] = useState<HTMLElement | null>(null)
 	const urls = useLibraryThumbnailUrls(source, previews, { container: element })
-	const placement = useSourcePlacement(source, libraryId)
+	const placement = useSourcePlacement(source, library)
 	const { menuProps, rename } = useSourceLibraryMenu(source, library, placement)
 	return (
 		<BrowseRow
@@ -1062,6 +1069,7 @@ function SourceLibraryView({
 	library: TLLibrary
 	onBack(): void
 }) {
+	const editor = useEditor()
 	const libraryId = library.id
 	const items = useValue('library items', () => source.getItems(libraryId), [source, libraryId])
 	useEffect(() => {
@@ -1074,9 +1082,18 @@ function SourceLibraryView({
 	)
 	const [element, setElement] = useState<HTMLElement | null>(null)
 	const urls = useLibraryThumbnailUrls(source, items, { container: element })
-	const placement = useSourcePlacement(source, libraryId)
+	const placement = useSourcePlacement(source, library)
 	const { menuProps, rename, startRename } = useSourceLibraryMenu(source, library, placement)
-	const canDelete = useLibraryCan(source, 'deleteItem', libraryId)
+	const deletableIds = useValue(
+		'deletable library items',
+		() =>
+			new Set(
+				items
+					.filter((item) => editor.can('delete-library-items', { items: [item] }))
+					.map((item) => item.id)
+			),
+		[editor, items]
+	)
 	const { move, copy, requestDelete, moveTargets, copyTargets } = useLibraryItemActions(
 		source,
 		libraryId
@@ -1105,7 +1122,7 @@ function SourceLibraryView({
 				onMove: (toLibraryId) => move(item.id, toLibraryId as TLLibraryId),
 				copyTargets,
 				onCopy: (toLibraryId) => copy(item.id, toLibraryId as TLLibraryId),
-				onDelete: canDelete ? () => requestDelete(item.id) : undefined,
+				onDelete: deletableIds.has(item.id) ? () => requestDelete(item.id) : undefined,
 			}
 		},
 	}

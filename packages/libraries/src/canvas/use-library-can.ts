@@ -1,16 +1,22 @@
-import { useValue } from 'tldraw'
-import type { LibrarySource, TLLibraryAction, TLLibraryTarget } from '../lib/LibrarySource'
+import { type TLPermissions, useEditor, useValue } from 'tldraw'
+import type { TLLibraryPermission, TLLibraryPermissions } from '../lib/LibrarySource'
 
 /**
- * Whether the current user may do `action`, as {@link LibrarySource.can} answers. Updates when
- * the source's answer changes.
+ * Whether the current user may make a change to libraries, as `editor.can` answers from the
+ * host's permission handlers. Updates when the answer changes.
  * @public
  */
-export function useLibraryCan(
-	source: LibrarySource,
-	action: TLLibraryAction,
-	target?: TLLibraryTarget
+export function useLibraryCan<P extends TLLibraryPermission>(
+	permission: P,
+	data?: TLLibraryPermissions[P]
 ): boolean {
-	const targetKey = typeof target === 'object' ? `owner:${target.ownerId}` : target
-	return useValue('library can', () => source.can(action, target), [source, action, targetKey])
+	const editor = useEditor()
+	// The data is usually built during render, so it is compared by value.
+	const dataKey = data === undefined ? undefined : JSON.stringify(data)
+	// The same type: `TLPermissions` extends `TLLibraryPermissions`, which a generic key hides.
+	return useValue('library can', () => editor.can(permission, data as TLPermissions[P]), [
+		editor,
+		permission,
+		dataKey,
+	])
 }

@@ -92,8 +92,17 @@ export function LibraryItems({
 		[]
 	)
 	const thumbnailUrls = useThumbnailUrls(source, items, { container }, nearItemIds)
-	const canAdd = useLibraryCan(source, 'addItem', libraryId) && !itemFilter
-	const canDelete = useLibraryCan(source, 'deleteItem', libraryId)
+	const canAdd = useLibraryCan('create-library-items', { items: [{ libraryId }] }) && !itemFilter
+	const deletableIds = useValue(
+		'deletable library items',
+		() =>
+			new Set(
+				items
+					.filter((item) => editor.can('delete-library-items', { items: [item] }))
+					.map((item) => item.id)
+			),
+		[editor, items]
+	)
 	const { move, copy, requestDelete, moveTargets, copyTargets } = useLibraryItemActions(
 		source,
 		libraryId
@@ -175,7 +184,9 @@ export function LibraryItems({
 											onMove={(toLibraryId) => move(item.id, toLibraryId as TLLibraryId)}
 											copyTargets={copyTargets}
 											onCopy={(toLibraryId) => copy(item.id, toLibraryId as TLLibraryId)}
-											onDelete={canDelete ? () => requestDelete(item.id) : undefined}
+											onDelete={
+												deletableIds.has(item.id) ? () => requestDelete(item.id) : undefined
+											}
 										/>
 									)
 								}

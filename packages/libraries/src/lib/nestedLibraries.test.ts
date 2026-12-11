@@ -96,20 +96,6 @@ describe('InMemoryLibrarySource nesting', () => {
 		await expect(source.getItemContent(fn.id)).rejects.toThrow(LibraryNotFoundError)
 	})
 
-	it('answers for a nested library as for its root, whose permissions it has', async () => {
-		const pack = LibraryRecordType.create({ name: 'pack' })
-		const inside = LibraryRecordType.create({ name: 'inside', parentId: pack.id })
-		const source = new InMemoryLibrarySource({
-			can: (_, target) => target !== pack.id,
-			initial: { libraries: [pack, inside], items: [], contents: {} },
-		})
-		expect(source.can('addItem', inside.id)).toBe(false)
-		expect(source.can('createLibrary', inside.id)).toBe(false)
-		await expect(source.createLibrary('deeper', { parentId: inside.id })).rejects.toThrow(
-			LibraryPermissionError
-		)
-	})
-
 	it('refuses starting data with a missing parent, mixed owners or a loop', () => {
 		const a = LibraryRecordType.createId('a')
 		const b = LibraryRecordType.createId('b')
@@ -158,8 +144,6 @@ describe('InMemoryLibrarySource nesting in a document', () => {
 
 	it('adds and removes only top-level libraries, the rest coming with them', async () => {
 		const source = setUp()
-		expect(source.can('addLibraryToDocument', inOther.id)).toBe(false)
-		expect(source.can('removeLibraryFromDocument', icons.id)).toBe(false)
 		await expect(source.addLibraryToDocument!(inOther.id)).rejects.toThrow(LibraryPermissionError)
 		await source.addLibraryToDocument!(other.id)
 		expect(source.getLibraries().map((c) => c.name)).toEqual(['kit', 'icons', 'other', 'in other'])

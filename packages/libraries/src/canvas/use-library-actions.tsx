@@ -103,24 +103,39 @@ export function useLibraryActions(source: LibrarySource, library: TLLibrary): Li
 			const placement = source.getLibraryPlacement
 				? source.getLibraryPlacement(libraryId)
 				: undefined
+			const libraries = [library]
+			// Only a library at the top level is in the document by itself.
+			const updatesDocument = !isNested && editor.can('update-document-libraries', { libraries })
+			const canMove = (direction: 'up' | 'down') =>
+				!!source.moveLibraryInDocument &&
+				updatesDocument &&
+				(source.canMoveLibraryInDocument
+					? source.canMoveLibraryInDocument(libraryId, direction)
+					: true)
 			return {
-				rename: source.can('renameLibrary', libraryId),
+				// The user's default and the document's own library keep their names.
+				rename:
+					editor.can('update-libraries', { libraries }) &&
+					placement !== 'default' &&
+					placement !== 'document',
 				delete:
-					source.can('deleteLibrary', libraryId) &&
-					(isNested || (placement !== 'added' && placement !== 'default')),
+					editor.can('delete-libraries', { libraries }) &&
+					(isNested ||
+						(placement !== 'added' && placement !== 'default' && placement !== 'document')),
 				removeFromDocument:
-					!!source.removeLibraryFromDocument && source.can('removeLibraryFromDocument', libraryId),
+					!!source.removeLibraryFromDocument && placement === 'added' && updatesDocument,
 				removeDeletes: !!source.removeDeletesLibrary && source.removeDeletesLibrary(libraryId),
-				moveUp: !!source.moveLibraryInDocument && source.can('moveLibraryUp', libraryId),
-				moveDown: !!source.moveLibraryInDocument && source.can('moveLibraryDown', libraryId),
+				moveUp: canMove('up'),
+				moveDown: canMove('down'),
 			}
 		},
-		[source, libraryId, isNested]
+		[editor, source, library, libraryId, isNested]
 	)
-	const copyOwners = useValue('library copy owners', () => getCopyOwners(source, library.ownerId), [
-		source,
-		library.ownerId,
-	])
+	const copyOwners = useValue(
+		'library copy owners',
+		() => getCopyOwners(editor, source, library.ownerId),
+		[editor, source, library.ownerId]
+	)
 
 	const showError = () =>
 		addToast({

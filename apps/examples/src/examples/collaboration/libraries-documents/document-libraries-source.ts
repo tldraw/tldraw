@@ -1,12 +1,12 @@
 import {
 	type InMemoryLibrarySource,
+	LibraryNotFoundError,
 	LibraryPermissionError,
 	type LibrarySource,
-	type TLLibraryAction,
 	type TLLibraryId,
 	type TLLibraryItemId,
 	type TLLibraryItemPartial,
-	type TLLibraryTarget,
+	type TLLibraryPermission,
 	type TLNewLibraryItem,
 	type TLNewLibraryOptions,
 } from '@tldraw/libraries'
@@ -52,12 +52,16 @@ export class DocumentLibrariesSource implements LibrarySource {
 
 	async addLibraryToDocument(libraryId: TLLibraryId) {
 		if (this.getLibraryPlacement(libraryId)) return
-		this.assertCan('addLibraryToDocument', libraryId)
+		const library = this.getAvailableLibraries().find((l) => l.id === libraryId)
+		if (!library) throw new LibraryPermissionError('update-document-libraries', libraryId)
 		this.added.update((added) => new Set(added).add(libraryId))
 	}
 
 	async removeLibraryFromDocument(libraryId: TLLibraryId) {
-		this.assertCan('removeLibraryFromDocument', libraryId)
+		// The default library is shown in every document.
+		if (this.getLibraryPlacement(libraryId) !== 'added') {
+			throw new LibraryPermissionError('update-document-libraries', libraryId)
+		}
 		this.added.update((added) => {
 			const rest = new Set(added)
 			rest.delete(libraryId)
@@ -65,8 +69,15 @@ export class DocumentLibrariesSource implements LibrarySource {
 		})
 	}
 
+	canMoveLibraryInDocument(libraryId: TLLibraryId, direction: 'up' | 'down') {
+		const added = this.getAddedIds()
+		const index = added.indexOf(libraryId)
+		if (index === -1) return false
+		return direction === 'up' ? index > 0 : index < added.length - 1
+	}
+
 	async moveLibraryInDocument(libraryId: TLLibraryId, direction: 'up' | 'down') {
-		this.assertCan(direction === 'up' ? 'moveLibraryUp' : 'moveLibraryDown', libraryId)
+		if (!this.canMoveLibraryInDocument(libraryId, direction)) return
 		this.added.update((added) => {
 			const order = this.getAddedIds()
 			const from = order.indexOf(libraryId)
@@ -75,28 +86,6 @@ export class DocumentLibrariesSource implements LibrarySource {
 			order[to] = libraryId
 			return new Set(added.has(this.defaultLibraryId) ? [this.defaultLibraryId, ...order] : order)
 		})
-	}
-
-	can(action: TLLibraryAction, target?: TLLibraryTarget) {
-		const libraryId = typeof target === 'string' ? target : undefined
-		switch (action) {
-			case 'addLibraryToDocument':
-				return this.getAvailableLibraries().some((library) => library.id === libraryId)
-			case 'removeLibraryFromDocument':
-				return libraryId !== undefined && this.getLibraryPlacement(libraryId) === 'added'
-			case 'moveLibraryUp':
-			case 'moveLibraryDown': {
-				const added = this.getAddedIds()
-				const index = libraryId === undefined ? -1 : added.indexOf(libraryId)
-				if (index === -1) return false
-				return action === 'moveLibraryUp' ? index > 0 : index < added.length - 1
-			}
-			case 'deleteLibrary':
-			case 'renameLibrary':
-				return libraryId !== this.defaultLibraryId && this.libraries.can(action, target)
-			default:
-				return this.libraries.can(action, target)
-		}
 	}
 
 	async createLibrary(name: string, options?: TLNewLibraryOptions) {
@@ -122,12 +111,12 @@ export class DocumentLibrariesSource implements LibrarySource {
 	}
 
 	async renameLibrary(libraryId: TLLibraryId, name: string) {
-		this.assertCan('renameLibrary', libraryId)
+		this.assertNotDefault('update-libraries', libraryId)
 		return this.libraries.renameLibrary(libraryId, name)
 	}
 
 	async deleteLibrary(libraryId: TLLibraryId) {
-		this.assertCan('deleteLibrary', libraryId)
+		this.assertNotDefault('delete-libraries', libraryId)
 		await this.libraries.deleteLibrary(libraryId)
 		this.added.update((added) => {
 			const rest = new Set(added)
@@ -162,7 +151,14 @@ export class DocumentLibrariesSource implements LibrarySource {
 		return [...this.added.get()].filter((id) => id !== this.defaultLibraryId && existing.has(id))
 	}
 
-	private assertCan(action: TLLibraryAction, libraryId: TLLibraryId) {
-		if (!this.can(action, libraryId)) throw new LibraryPermissionError(action, libraryId)
+	private findLibraries(libraryId: TLLibraryId) {
+		const library = this.libraries.getLibraries().find((l) => l.id === libraryId)
+		if (!library) throw new LibraryNotFoundError(libraryId)
+		return [library]
+	}
+
+	// The default library is always there, under the same name.
+	private assertNotDefault(permission: TLLibraryPermission, libraryId: TLLibraryId) {
+		if (libraryId === this.defaultLibraryId) throw new LibraryPermissionError(permission, libraryId)
 	}
 }

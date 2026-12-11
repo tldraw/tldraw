@@ -1,5 +1,5 @@
 import { react } from '@tldraw/state'
-import { MediaHelpers, getIndexAbove, getIndexBetween, type IndexKey } from '@tldraw/utils'
+import { MediaHelpers, type IndexKey } from '@tldraw/utils'
 import {
 	AssetRecordType,
 	librarySchemaRecords,
@@ -180,8 +180,6 @@ describe('BoardLibrarySource', () => {
 		const library = await source.createLibrary('Kit')
 		expect(source.getLibraryPlacement(library.id)).toBe('housed')
 		expect(source.getLibraryPlacement(LibraryRecordType.createId('nope'))).toBeUndefined()
-		expect(source.can('addLibraryToDocument', library.id)).toBe(false)
-		expect(source.can('removeLibraryFromDocument', library.id)).toBe(false)
 	})
 
 	it('stores the meta a new library is given', async () => {
@@ -228,13 +226,6 @@ describe('BoardLibrarySource', () => {
 			LibraryNotFoundError
 		)
 		expect(source.getLibraries()).toEqual([])
-	})
-
-	it('allows addItem only for a library on the board', async () => {
-		const source = new BoardLibrarySource(makeEditor())
-		const library = await source.createLibrary('Kit')
-		expect(source.can('addItem', library.id)).toBe(true)
-		expect(source.can('addItem', 'library:missing' as typeof library.id)).toBe(false)
 	})
 
 	it('stores content apart from the item, naming the assets the board already has', async () => {
@@ -881,28 +872,6 @@ describe('BoardLibrarySource', () => {
 		expect(source.getItems(b.id).map((item) => item.name)).toEqual(['there', 'also there', 'moved'])
 	})
 
-	it('reorders an item within its library, and refuses while the editor is read-only', async () => {
-		const editor = makeEditor()
-		const source = new BoardLibrarySource(editor)
-		const a = await source.createLibrary('A')
-		const content = contentOf(editor, [addImage(editor)])
-		const [first, second, third] = await added(
-			source.addItems(a.id, [
-				{ name: 'first', content },
-				{ name: 'second', content },
-				{ name: 'third', content },
-			])
-		)
-		await source.reorderItem(third.id, getIndexBetween(first.index, second.index))
-		expect(source.getItems(a.id).map((item) => item.name)).toEqual(['first', 'third', 'second'])
-
-		editor.updateInstanceState({ isReadonly: true })
-		await expect(source.reorderItem(first.id, getIndexAbove(second.index))).rejects.toThrow(
-			LibraryPermissionError
-		)
-		expect(source.getItems(a.id).map((item) => item.name)).toEqual(['first', 'third', 'second'])
-	})
-
 	it('moves items between its libraries', async () => {
 		const editor = makeEditor()
 		const source = new BoardLibrarySource(editor)
@@ -930,31 +899,6 @@ describe('BoardLibrarySource', () => {
 		expect(source.getItems(library.id)).toEqual([item])
 	})
 
-	it('disables create and add and rejects renaming in a read-only editor', async () => {
-		const editor = makeEditor()
-		const source = new BoardLibrarySource(editor)
-		const library = await source.createLibrary('Photos')
-		editor.updateInstanceState({ isReadonly: true })
-		expect(source.can('createLibrary')).toBe(false)
-		expect(source.can('addItem', library.id)).toBe(false)
-		await expect(source.renameLibrary(library.id, 'No')).rejects.toThrow(LibraryPermissionError)
-	})
-
-	it('refuses to update an item while the editor is read-only', async () => {
-		const editor = makeEditor()
-		const source = new BoardLibrarySource(editor)
-		const library = await source.createLibrary('Photos')
-		const item = await added(
-			source.addItem(library.id, { content: contentOf(editor, [addImage(editor)]) })
-		)
-		editor.updateInstanceState({ isReadonly: true })
-		expect(source.can('updateItem', library.id)).toBe(false)
-		await expect(source.updateItem(item.id, { meta: { starred: true } })).rejects.toThrow(
-			LibraryPermissionError
-		)
-		expect(source.getItems(library.id)).toEqual([item])
-	})
-
 	describe("the document's own library", () => {
 		const documentLibrary = { name: 'This file' }
 
@@ -970,7 +914,6 @@ describe('BoardLibrarySource', () => {
 			expect(source.getLibraries()).toEqual([own])
 			expect(own.name).toBe('This file')
 			expect(source.getLibraryPlacement(own.id)).toBe('document')
-			expect(source.can('addItem', own.id)).toBe(true)
 			expect(source.getItems(own.id)).toEqual([])
 			expect(allOfType(editor, 'library')).toEqual([])
 		})
@@ -1006,9 +949,6 @@ describe('BoardLibrarySource', () => {
 
 		it("can't be renamed or deleted, and no other library can be created", async () => {
 			const { source, own } = setUp()
-			expect(source.can('renameLibrary', own.id)).toBe(false)
-			expect(source.can('deleteLibrary', own.id)).toBe(false)
-			expect(source.can('createLibrary')).toBe(false)
 			await expect(source.renameLibrary(own.id, 'Renamed')).rejects.toThrow(LibraryPermissionError)
 			expect(source.getLibraries()).toMatchObject([{ id: own.id, name: documentLibrary.name }])
 			await expect(source.deleteLibrary(own.id)).rejects.toThrow(LibraryPermissionError)
@@ -1023,7 +963,6 @@ describe('BoardLibrarySource', () => {
 			expect(housed).toEqual(kit)
 			expect(source.getLibraryPlacement(own.id)).toBe('document')
 			expect(source.getLibraryPlacement(kit.id)).toBe('housed')
-			expect(source.can('deleteLibrary', kit.id)).toBe(true)
 		})
 
 		it('takes items moved into it, keeping it from then on', async () => {
@@ -1037,21 +976,6 @@ describe('BoardLibrarySource', () => {
 			await source.moveItem(item.id, own.id)
 			expect(source.getItems(own.id)).toEqual([{ ...item, libraryId: own.id }])
 			expect(allOfType(editor, 'library').map((library) => library.id)).toContain(own.id)
-		})
-
-		it('is listed while read-only only once it has been saved to, and takes nothing', async () => {
-			const { editor, source, own } = setUp()
-			editor.updateInstanceState({ isReadonly: true })
-			expect(source.getLibraries()).toEqual([])
-			editor.updateInstanceState({ isReadonly: false })
-			const content = contentOf(editor, [addImage(editor)])
-			const item = await added(source.addItem(own.id, { content }))
-			editor.updateInstanceState({ isReadonly: true })
-			expect(source.getLibraries()).toEqual([own])
-			expect(source.getItems(own.id)).toEqual([item])
-			expect(source.can('addItem', own.id)).toBe(false)
-			await expect(source.addItem(own.id, { content })).rejects.toThrow(LibraryPermissionError)
-			expect(source.getItems(own.id)).toEqual([item])
 		})
 	})
 })
@@ -1086,7 +1010,6 @@ describe("the document's own library stays flat", () => {
 		const editor = makeEditor()
 		const source = new BoardLibrarySource(editor, { documentLibrary: { name: 'This file' } })
 		const [own] = source.getLibraries()
-		expect(source.can('createLibrary', own.id)).toBe(false)
 		await expect(source.createLibrary('Inside', { parentId: own.id })).rejects.toThrow(
 			LibraryPermissionError
 		)

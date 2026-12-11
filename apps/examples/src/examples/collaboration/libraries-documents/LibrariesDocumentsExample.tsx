@@ -152,11 +152,12 @@ function makeComponents(file: DocumentFile): TLComponents {
 	return {
 		TopPanel: FileSwitcher,
 		InFrontOfTheCanvas: function FileLibrariesPanel() {
+			const editor = useEditor()
 			const source = useFileLibraries()
 			return (
 				<LibrariesPanel
 					source={source}
-					getBrowseGroups={() => getPackBrowseGroups(source, 'my-workspace')}
+					getBrowseGroups={() => getPackBrowseGroups(editor, source, 'my-workspace')}
 				/>
 			)
 		},

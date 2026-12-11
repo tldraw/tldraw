@@ -8,11 +8,9 @@ import {
 	LibraryPermissionError,
 	type LibrarySource,
 	type TLCopyLibraryOptions,
-	type TLLibraryAction,
 	type TLLibraryItemDetails,
 	type TLLibraryOwner,
 	type TLLibraryPlacement,
-	type TLLibraryTarget,
 	type TLLibraryItemPartial,
 	type TLLibraryThumbnailContext,
 	type TLNewLibraryItem,
@@ -113,6 +111,11 @@ export class CompositeLibrarySource implements LibrarySource {
 		libraryId: TLLibraryId,
 		direction: 'up' | 'down'
 	) => Promise<void>
+	/**
+	 * Present with {@link CompositeLibrarySource.moveLibraryInDocument}. A part that moves
+	 * libraries without it may move any of its own.
+	 */
+	readonly canMoveLibraryInDocument?: (libraryId: TLLibraryId, direction: 'up' | 'down') => boolean
 	private readonly parts: Part[]
 	private readonly defaultOwnerId: string | undefined
 
@@ -171,7 +174,9 @@ export class CompositeLibrarySource implements LibrarySource {
 		if (this.parts.some((part) => part.source.reorderItem)) {
 			this.reorderItem = async (itemId, index) => {
 				const { part, item } = this.getItemPart(itemId)
-				if (!part.source.reorderItem) throw new LibraryPermissionError('updateItem', item.libraryId)
+				if (!part.source.reorderItem) {
+					throw new LibraryPermissionError('update-library-items', item.libraryId)
+				}
 				return part.source.reorderItem(itemId, index)
 			}
 		}
@@ -194,7 +199,7 @@ export class CompositeLibrarySource implements LibrarySource {
 			this.addLibraryToDocument = async (libraryId) => {
 				const { source } = this.getLibraryPart(libraryId)
 				if (!source.addLibraryToDocument) {
-					throw new LibraryPermissionError('addLibraryToDocument', libraryId)
+					throw new LibraryPermissionError('update-document-libraries', libraryId)
 				}
 				return source.addLibraryToDocument(libraryId)
 			}
@@ -241,7 +246,7 @@ export class CompositeLibrarySource implements LibrarySource {
 			this.removeLibraryFromDocument = async (libraryId) => {
 				const { source } = this.getLibraryPart(libraryId)
 				if (!source.removeLibraryFromDocument) {
-					throw new LibraryPermissionError('removeLibraryFromDocument', libraryId)
+					throw new LibraryPermissionError('update-document-libraries', libraryId)
 				}
 				return source.removeLibraryFromDocument(libraryId)
 			}
@@ -256,12 +261,16 @@ export class CompositeLibrarySource implements LibrarySource {
 			this.moveLibraryInDocument = async (libraryId, direction) => {
 				const { source } = this.getLibraryPart(libraryId)
 				if (!source.moveLibraryInDocument) {
-					throw new LibraryPermissionError(
-						direction === 'up' ? 'moveLibraryUp' : 'moveLibraryDown',
-						libraryId
-					)
+					throw new LibraryPermissionError('update-document-libraries', libraryId)
 				}
 				return source.moveLibraryInDocument(libraryId, direction)
+			}
+			this.canMoveLibraryInDocument = (libraryId, direction) => {
+				const source = this.partByLibrary$.get().get(libraryId)?.source
+				if (!source?.moveLibraryInDocument) return false
+				return source.canMoveLibraryInDocument
+					? source.canMoveLibraryInDocument(libraryId, direction)
+					: true
 			}
 		}
 	}
@@ -289,28 +298,6 @@ export class CompositeLibrarySource implements LibrarySource {
 		return item.thumbnail ? getThumbnailForColorMode(item.thumbnail, context.colorMode) : null
 	}
 
-	can(action: TLLibraryAction, target?: TLLibraryTarget) {
-		if (target === undefined) return this.getDefaultPart()?.source.can(action) ?? false
-		if (typeof target === 'string') {
-			const source = this.partByLibrary$.get().get(target)?.source
-			if (!source) return false
-			// A part may say yes to a change it has no way to make.
-			if (
-				(action === 'moveLibraryUp' || action === 'moveLibraryDown') &&
-				!source.moveLibraryInDocument
-			) {
-				return false
-			}
-			if (action === 'addLibraryToDocument' && !source.addLibraryToDocument) return false
-			if (action === 'removeLibraryFromDocument' && !source.removeLibraryFromDocument) return false
-			return source.can(action, target)
-		}
-		const part = this.findOwnerPart(target.ownerId)
-		if (!part) return false
-		if (part.owner) return part.source.can(action)
-		return part.source.can(action, target)
-	}
-
 	getLibraryOwners() {
 		return this.owners$.get()
 	}
@@ -336,7 +323,7 @@ export class CompositeLibrarySource implements LibrarySource {
 			return part.owner ? { ...library, ownerId: part.owner.id } : library
 		}
 		const ownerId = options.ownerId ?? this.getDefaultOwnerId()
-		if (ownerId === undefined) throw new LibraryPermissionError('createLibrary')
+		if (ownerId === undefined) throw new LibraryPermissionError('create-libraries')
 		const part = this.getOwnerPart(ownerId)
 		if (!part.owner) return part.source.createLibrary(name, { ...options, ownerId })
 		const library = await part.source.createLibrary(name, meta === undefined ? {} : { meta })
@@ -394,7 +381,7 @@ export class CompositeLibrarySource implements LibrarySource {
 			return { part: this.getLibraryPart(parentId), ownerId: parent.ownerId }
 		}
 		const toOwnerId = ownerId ?? this.getDefaultOwnerId()
-		if (toOwnerId === undefined) throw new LibraryPermissionError('createLibrary')
+		if (toOwnerId === undefined) throw new LibraryPermissionError('create-libraries')
 		return { part: this.getOwnerPart(toOwnerId), ownerId: toOwnerId }
 	}
 
@@ -402,11 +389,10 @@ export class CompositeLibrarySource implements LibrarySource {
 		const { part: from, item } = this.getItemPart(itemId)
 		const to = this.getLibraryPart(toLibraryId)
 		if (from === to) {
-			if (!from.source.moveItem) throw new LibraryPermissionError('updateItem', item.libraryId)
+			if (!from.source.moveItem) {
+				throw new LibraryPermissionError('update-library-items', item.libraryId)
+			}
 			return from.source.moveItem(itemId, toLibraryId)
-		}
-		if (!from.source.can('deleteItem', item.libraryId)) {
-			throw new LibraryPermissionError('deleteItem', item.libraryId)
 		}
 		const { copied, stored } = await copyItem(from.source, item, to.source, toLibraryId)
 		deleteOnceStored(stored, () => from.source.deleteItem(itemId))
@@ -415,7 +401,7 @@ export class CompositeLibrarySource implements LibrarySource {
 
 	private getDefaultPart() {
 		if (this.defaultOwnerId !== undefined) return this.findOwnerPart(this.defaultOwnerId)
-		return this.parts.find((part) => part.source.can('createLibrary')) ?? this.parts[0]
+		return this.parts[0]
 	}
 
 	private findOwnerPart(ownerId: string) {

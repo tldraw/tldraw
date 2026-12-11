@@ -2,7 +2,6 @@ import { getIndexAbove, promiseWithResolve, ZERO_INDEX_KEY } from '@tldraw/utils
 import { act, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import {
-	atom,
 	createTLStore,
 	defaultBindingUtils,
 	defaultShapeUtils,
@@ -11,7 +10,6 @@ import {
 	EditorContext,
 	LibraryRecordType,
 	setInLocalStorage,
-	type TLLibraryId,
 } from 'tldraw'
 import { InMemoryLibrarySource } from '../lib/InMemoryLibrarySource'
 import type { LibrarySource } from '../lib/LibrarySource'
@@ -50,10 +48,9 @@ function makeItem(name: string, createdAt: number, partial: Partial<TLLibraryIte
 	return LibraryItemRecordType.create({ libraryId: library.id, index, name, createdAt, ...partial })
 }
 
-function makeSource(items: TLLibraryItem[], options: { can?(): boolean; id?: string } = {}) {
+function makeSource(items: TLLibraryItem[], options: { id?: string } = {}) {
 	return new InMemoryLibrarySource({
 		id: options.id ?? 'test',
-		can: options.can,
 		initial: {
 			libraries: [library],
 			items,
@@ -359,17 +356,25 @@ describe('useLibraryThumbnailUrls', () => {
 })
 
 describe('useLibraryCan', () => {
-	it('answers as the source does and follows its answer', () => {
-		const allowed = atom('allowed', false)
-		const source = makeSource([], { can: () => allowed.get() })
-		const can = renderHook(() => useLibraryCan(source, 'addItem', library.id))
-		expect(can()).toBe(false)
-		act(() => allowed.set(true))
-		expect(can()).toBe(true)
-		const missing = renderHook(() =>
-			useLibraryCan(source, 'addItem', 'library:missing' as TLLibraryId)
-		)
-		expect(missing()).toBe(false)
+	it("answers as the host's permission handlers do, and follows them", () => {
+		const mine = makeItem('Mine', 1, { meta: { owner: 'me' } })
+		const theirs = makeItem('Theirs', 2, { meta: { owner: 'them' } })
+		const can = renderHook(() => ({
+			mine: useLibraryCan('delete-library-items', { items: [mine] }),
+			theirs: useLibraryCan('delete-library-items', { items: [theirs] }),
+			rename: useLibraryCan('update-library-items', { items: [theirs] }),
+		}))
+		expect(can()).toEqual({ mine: true, theirs: true, rename: true })
+		let remove = () => {}
+		act(() => {
+			remove = editor.registerPermissionHandler(
+				'delete-library-items',
+				(data) => !data || data.items.every((item) => item.meta.owner === 'me')
+			)
+		})
+		expect(can()).toEqual({ mine: true, theirs: false, rename: true })
+		act(() => remove())
+		expect(can()).toEqual({ mine: true, theirs: true, rename: true })
 	})
 })
 

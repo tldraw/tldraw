@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import {
 	defineMessages,
 	useDialogs,
+	useEditor,
 	useToasts,
 	useTranslation,
 	useValue,
@@ -62,14 +63,15 @@ export interface LibraryItemActions {
 /**
  * Rename, move, copy and delete for a library's items, as the panel's item menu offers them.
  * Failures show a toast, a move or copy shows one that can open the library it went to, and
- * deleting asks first in a dialog. Check {@link useLibraryCan} with `'updateItem'` and
- * `'deleteItem'` before offering a rename or a delete.
+ * deleting asks first in a dialog. Check {@link useLibraryCan} with `'update-library-items'` and
+ * `'delete-library-items'` before offering a rename or a delete.
  * @public
  */
 export function useLibraryItemActions(
 	source: LibrarySource,
 	libraryId: TLLibraryId
 ): LibraryItemActions {
+	const editor = useEditor()
 	const msg = useTranslation()
 	const { addToast } = useToasts()
 	const { addDialog } = useDialogs()
@@ -78,15 +80,26 @@ export function useLibraryItemActions(
 		() =>
 			getLibraryMenuTargets(
 				source,
-				source.getLibraries().filter((c) => c.id !== libraryId && source.can('addItem', c.id))
+				source
+					.getLibraries()
+					.filter(
+						(c) =>
+							c.id !== libraryId &&
+							editor.can('create-library-items', { items: [{ libraryId: c.id }] })
+					)
 			),
-		[source, libraryId]
+		[editor, source, libraryId]
 	)
 	// Items may move only where they may be copied, and only when they may leave this library.
+	// Asked for the library's listed items, the ones its menus are for.
 	const moveTargets = useValue(
 		'move targets',
-		() => (source.moveItem && source.can('deleteItem', libraryId) ? copyTargets : []),
-		[source, libraryId, copyTargets]
+		() => {
+			const items = source.getItems(libraryId)
+			const canLeave = items.length > 0 && editor.can('delete-library-items', { items })
+			return source.moveItem && canLeave ? copyTargets : []
+		},
+		[editor, source, libraryId, copyTargets]
 	)
 	const getItem = useCallback(
 		(itemId: TLLibraryItemId) => source.getItems(libraryId).find((i) => i.id === itemId),

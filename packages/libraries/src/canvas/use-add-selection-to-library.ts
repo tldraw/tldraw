@@ -32,11 +32,18 @@ export function useAddSelectionToLibrary(
 		() =>
 			getLibraryMenuTargets(
 				source,
-				source.getLibraries().filter((library) => source.can('addItem', library.id))
+				source
+					.getLibraries()
+					.filter((library) =>
+						editor.can('create-library-items', { items: [{ libraryId: library.id }] })
+					)
 			),
-		[source]
+		[editor, source]
 	)
-	const canCreate = useValue('can create library', () => canCreateNewLibrary(source), [source])
+	const canCreate = useValue('can create library', () => canCreateNewLibrary(editor, source), [
+		editor,
+		source,
+	])
 	const save = useSaveSelectionToLibrary(source, prepareItemContent)
 	return { ...save, canAdd: hasSelection && (targets.length > 0 || canCreate), targets, canCreate }
 }
