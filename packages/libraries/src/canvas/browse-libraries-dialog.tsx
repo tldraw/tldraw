@@ -11,6 +11,7 @@ import {
 	useState,
 } from 'react'
 import {
+	DefaultSpinner,
 	defineMessages,
 	TldrawUiButton,
 	TldrawUiButtonIcon,
@@ -23,7 +24,6 @@ import {
 	TldrawUiIcon,
 	useDirection,
 	useEditor,
-	useEditorComponents,
 	useShowTooltips,
 	useToasts,
 	useTranslation,
@@ -878,15 +878,9 @@ function BrowseAction({
 	)
 }
 
-// Hidden so a custom Spinner's label can't join the button's name; aria-busy says it's working.
+// Not the editor's Spinner component: dotcom renders Browse outside EditorComponentsProvider.
 function BrowseActionSpinner() {
-	const { Spinner } = useEditorComponents()
-	if (!Spinner) return null
-	return (
-		<span className="tlui-libraries-browse__spinner" aria-hidden>
-			<Spinner />
-		</span>
-	)
+	return <DefaultSpinner aria-hidden />
 }
 
 interface ViewedItem {
