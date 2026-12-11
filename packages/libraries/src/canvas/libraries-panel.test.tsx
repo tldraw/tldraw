@@ -5,7 +5,6 @@ import { act, useMemo } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import {
 	atom,
-	Box,
 	createLibraryItemContentId,
 	createTLSchema,
 	createTLStore,
@@ -112,8 +111,14 @@ async function renderPanel(
 		)
 	})
 	await vi.waitFor(() => expect(mounted).toBeDefined())
-	// jsdom lays nothing out, so the editor would measure a 1px viewport and show the phone sheet.
-	act(() => mounted!.updateViewportScreenBounds(new Box(0, 0, 1280, 800)))
+	// jsdom lays nothing out, so the editor, measuring its canvas each second, would see 1px and show the phone sheet.
+	const canvas = await vi.waitFor(() => {
+		const el = container!.querySelector<HTMLElement>('.tl-canvas')
+		expect(el).not.toBeNull()
+		return el!
+	})
+	canvas.getBoundingClientRect = () => new DOMRect(0, 0, 1280, 800)
+	act(() => mounted!.updateViewportScreenBounds(canvas))
 	panelEditor = mounted
 	act(() => collapsedLibraryIds.set(mounted!, collapsed))
 	act(() => librariesPanelOpen.set(mounted!, true))
@@ -197,7 +202,7 @@ it.each([
 			return el!
 		})
 		// Give the closing menu its chance to hand focus back to its trigger.
-		await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+		await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
 		expect(container.querySelector('input.tlui-libraries-panel__rename')).toBe(input)
 		expect(document.activeElement).toBe(input)
 	}
@@ -830,8 +835,8 @@ const findInput = (within: Element) =>
 		expect(el).not.toBeNull()
 		return el!
 	})
-// Long enough for a closing menu to hand focus back to its trigger.
-const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+// A closing menu hands focus back to its trigger on a 0 ms timer, which this one queues behind.
+const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)))
 const press = (input: HTMLInputElement, key: string) =>
 	act(() => {
 		input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))

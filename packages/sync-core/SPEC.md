@@ -192,6 +192,8 @@ These rules hold for both `InMemorySyncStorage` and `SQLiteSyncStorage`. The sha
 - **CP5** Presence pushes: the first send is `['put', record]`, subsequent sends are `['patch', diff]` against the last pushed state; an unchanged presence sends nothing; document and presence changes ride in the same push request when both are pending. After a reconnect, presence is re-put in full.
 - **CP6** In `'solo'` presence mode the presence signal is not pushed at all (document changes still are); the network throttle drops from 30fps to 1fps.
 - **CP7** When the store reports possible corruption, pushes stop.
+- **CP8** Unsent changes, including store changes not yet handed to the client, are sent at once, without waiting for the network throttle, on `pagehide` and when the document becomes hidden. Closing the client removes these listeners.
+- **CP9** `close()` sends unsent changes before it tears down, instead of cancelling them. It sends nothing when the socket is not online, and it always tears down, even if sending fails. It still sends when `didCancel` already returns true, and a second call does nothing.
 
 ## 21. `TLSyncClient` — receiving and rebasing (CR)
 
