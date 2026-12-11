@@ -1,5 +1,6 @@
 import Cookies from 'js-cookie'
 import { CommonRoomTracker } from '../../../../internal/shared/common-room-tracker'
+import { getExternalReferrerHostname } from '../utils/attribution'
 import { copyEventMetadata, isProspectId, type CopyCodeEvent } from '../utils/copy-event'
 import { AnalyticsService } from './analytics-service'
 import { posthogService } from './posthog'
@@ -18,6 +19,11 @@ interface Outgoing {
 class CommonRoomAnalyticsService extends AnalyticsService {
 	private configured = false
 	private copyVisitorId: string | undefined
+	/**
+	 * Hostname of the external referrer this page load arrived from, until one page view reports
+	 * it. document.referrer keeps naming it after client-side navigation, so later views must not.
+	 */
+	private landingReferrer: string | undefined
 	private generation = 0
 	private tracker = new CommonRoomTracker()
 	/** Unsent receipts and revocations wait here for the next event, never for a timer. */
@@ -28,6 +34,7 @@ class CommonRoomAnalyticsService extends AnalyticsService {
 	override initialize() {
 		this.configured = COMMON_ROOM_ENABLED_HOSTNAMES.includes(window.location.hostname)
 		if (!this.configured) return
+		this.landingReferrer = getExternalReferrerHostname(document.referrer, window.location.hostname)
 		// A revocation that couldn't be sent before the last page closed is due on this load.
 		this.outbox = this.loadRevocations().map((body) => ({
 			body,
@@ -51,8 +58,15 @@ class CommonRoomAnalyticsService extends AnalyticsService {
 			watchPageChanges: true,
 			decoratePageUrl: (url) => {
 				const page = new URL(url)
+				// Both are visitor-controlled on the way in; only values set here are reported.
 				page.searchParams.delete('tl_copy_visitor')
+				page.searchParams.delete('tl_ref')
 				if (this.copyVisitorId) page.searchParams.set('tl_copy_visitor', this.copyVisitorId)
+				// Cleared on first use: the tracker calls this once for each page view it reports.
+				if (this.landingReferrer) {
+					page.searchParams.set('tl_ref', this.landingReferrer)
+					this.landingReferrer = undefined
+				}
 				return page.href
 			},
 		})

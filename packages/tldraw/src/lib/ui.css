@@ -1137,6 +1137,10 @@
 
 .tlui-style-panel__fieldset:disabled > * {
 	opacity: 0.5;
+}
+
+/* Buttons and icons set their own pointer-events, so the parent's none isn't enough */
+.tlui-style-panel__fieldset:disabled * {
 	pointer-events: none;
 }
 

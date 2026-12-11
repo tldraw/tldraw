@@ -31,6 +31,7 @@ import { styleMessageId, stylePanelMessages } from '../../styleMessages'
 import { TldrawUiMenuCheckboxItem } from '../primitives/menus/TldrawUiMenuCheckboxItem'
 import { TldrawUiMenuGroup } from '../primitives/menus/TldrawUiMenuGroup'
 import { TldrawUiMenuSubmenu } from '../primitives/menus/TldrawUiMenuSubmenu'
+import { canUpdateSelectedShapes } from '../StylePanel/StylePanelContext'
 
 const OPACITIES = [0.1, 0.25, 0.5, 0.75, 1] as const
 
@@ -59,13 +60,9 @@ export function CommandPaletteStylesGroup() {
 	const editor = useEditor()
 	const isReadonly = useReadonly()
 	const pickers = useCommandPaletteStylePickers()
-	// Same check as the style panel. Styles for the next shape need no permission.
 	const canUpdateSelection = useValue(
 		'can update selection',
-		() => {
-			const shapes = editor.getSelectedShapes()
-			return shapes.length === 0 || editor.can('update-shapes', { shapes })
-		},
+		() => canUpdateSelectedShapes(editor),
 		[editor]
 	)
 	if (isReadonly || !canUpdateSelection || !pickers) return null

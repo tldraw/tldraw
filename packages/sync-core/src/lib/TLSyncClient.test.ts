@@ -1065,6 +1065,8 @@ describe('TLSyncClient', () => {
 			})
 
 			afterEach(() => {
+				// A frame left queued keeps the store's shared scheduler waiting forever.
+				flushThrottle()
 				// @ts-expect-error - testing flag
 				delete globalThis.__FORCE_RAF_IN_TESTS__
 				vi.unstubAllGlobals()
@@ -1422,6 +1424,170 @@ describe('TLSyncClient', () => {
 					t.flush()
 					expectInitialPresence()
 				}
+			})
+		})
+
+		describe('flushing when the page is hidden or closed', () => {
+			// Under NODE_ENV=test every throttle runs synchronously, which would hide the bug. Force
+			// the real frame-based schedulers and queue frames by hand: leaving the queue alone is a
+			// tab the browser has stopped giving frames to.
+			let frames: Array<() => void>
+			let visibility: DocumentVisibilityState
+
+			beforeEach(() => {
+				frames = []
+				visibility = 'visible'
+				;(globalThis as any).__FORCE_RAF_IN_TESTS__ = true
+				vi.stubGlobal('requestAnimationFrame', (cb: () => void) => frames.push(cb))
+				vi.stubGlobal('cancelAnimationFrame', () => {})
+				vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility)
+			})
+
+			afterEach(() => {
+				// The store's scheduler is shared across the module: a frame left queued keeps it
+				// waiting forever and breaks every later test.
+				runFrames()
+				delete (globalThis as any).__FORCE_RAF_IN_TESTS__
+				vi.unstubAllGlobals()
+				vi.restoreAllMocks()
+			})
+
+			function runFrames() {
+				while (frames.length) {
+					vi.advanceTimersByTime(50)
+					frames.shift()!()
+				}
+			}
+
+			function connectWithFrames() {
+				connectClient()
+				runFrames()
+				socket.clearSentMessages()
+			}
+
+			function setVisibility(next: DocumentVisibilityState) {
+				visibility = next
+				document.dispatchEvent(new Event('visibilitychange'))
+			}
+
+			it('[CP8] holds changes while no frames arrive', () => {
+				connectWithFrames()
+
+				store.put([makePage()])
+				vi.advanceTimersByTime(10_000)
+
+				expect(getSentPushes()).toHaveLength(0)
+			})
+
+			it('[CP8] sends unsent changes on pagehide', () => {
+				connectWithFrames()
+
+				const page = makePage()
+				store.put([page])
+				window.dispatchEvent(new Event('pagehide'))
+
+				expect(getSentPushes().map((p) => p.diff)).toEqual([
+					{ [page.id]: [RecordOpType.Put, page] },
+				])
+			})
+
+			it('[CP8] sends unsent changes in solo mode without waiting a second', () => {
+				presenceMode.set('solo')
+				connectWithFrames()
+				store.put([makePage('One', 'a1')])
+				runFrames()
+				socket.clearSentMessages()
+
+				const page = makePage('Two', 'a2')
+				store.put([page])
+				window.dispatchEvent(new Event('pagehide'))
+
+				expect(getSentPushes().map((p) => p.diff)).toEqual([
+					{ [page.id]: [RecordOpType.Put, page] },
+				])
+			})
+
+			it('[CP8] sends unsent changes when the document becomes hidden', () => {
+				connectWithFrames()
+
+				const page = makePage()
+				store.put([page])
+				setVisibility('hidden')
+
+				expect(getSentPushes().map((p) => p.diff)).toEqual([
+					{ [page.id]: [RecordOpType.Put, page] },
+				])
+			})
+
+			it('[CP8] stops listening once closed', () => {
+				connectWithFrames()
+				client.close()
+				// Watch the flush itself: after close the store listener is gone, so a leaked
+				// listener would still send nothing and a push count couldn't catch it.
+				const flushHistory = vi.spyOn(store, '_flushHistory')
+
+				window.dispatchEvent(new Event('pagehide'))
+				setVisibility('hidden')
+
+				expect(flushHistory).not.toHaveBeenCalled()
+			})
+
+			it('[CP9] sends unsent changes when closed', () => {
+				connectWithFrames()
+
+				const page = makePage()
+				store.put([page])
+				client.close()
+
+				expect(getSentPushes().map((p) => p.diff)).toEqual([
+					{ [page.id]: [RecordOpType.Put, page] },
+				])
+			})
+
+			it('[CP9] sends unsent changes when didCancel is already true at close', () => {
+				// useSync sets didCancel before it calls close()
+				let cancelled = false
+				client = createClient({ didCancel: () => cancelled })
+				socket.mockServerMessage(createConnectMessage())
+				runFrames()
+				socket.clearSentMessages()
+
+				const page = makePage()
+				store.put([page])
+				cancelled = true
+				client.close()
+
+				expect(getSentPushes().map((p) => p.diff)).toEqual([
+					{ [page.id]: [RecordOpType.Put, page] },
+				])
+			})
+
+			it('[CP9] sends nothing when the socket was closed first', () => {
+				connectWithFrames()
+				store.put([makePage()])
+				// ClientWebSocketAdapter.close() goes offline without a status event, so the client
+				// still believes it's connected.
+				socket.connectionStatus = 'offline'
+				const send = vi.spyOn(socket, 'sendMessage')
+
+				expect(() => client.close()).not.toThrow()
+				expect(send).not.toHaveBeenCalled()
+				expect((window as any).tlsync).toBeUndefined()
+			})
+
+			it('[CP9] still tears down when sending fails', () => {
+				connectWithFrames()
+				store.put([makePage()])
+				vi.spyOn(socket, 'sendMessage').mockImplementation(() => {
+					throw new Error('send failed')
+				})
+				const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+				const removeListener = vi.spyOn(window, 'removeEventListener')
+
+				expect(() => client.close()).not.toThrow()
+				expect(warn).toHaveBeenCalled()
+				expect(removeListener).toHaveBeenCalledWith('pagehide', expect.any(Function))
+				expect((window as any).tlsync).toBeUndefined()
 			})
 		})
 	})
