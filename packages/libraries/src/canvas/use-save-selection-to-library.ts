@@ -129,7 +129,7 @@ export function useSaveSelectionToLibrary(
 						showError(msg(saveErrorMessages.saveErrorTitle))
 						// Otherwise each failed try would leave another empty "New library" behind.
 						const isEmpty = source.getItems(library.id).length === 0
-						if (isEmpty && source.can('delete-libraries', { libraries: [library] })) {
+						if (isEmpty && editor.can('delete-libraries', { libraries: [library] })) {
 							source.deleteLibrary(library.id).catch(() => {})
 						}
 					}

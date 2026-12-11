@@ -98,6 +98,7 @@ export {
 	LibraryNestingError,
 	LibraryNotFoundError,
 	LibraryPermissionError,
+	libraryPermissions,
 	type LibrarySource,
 	type TLLibraryCheck,
 	type TLLibraryItemDetails,

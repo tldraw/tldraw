@@ -21,6 +21,7 @@ import { BoardLibrarySource } from '../lib/BoardLibrarySource'
 import { CompositeLibrarySource } from '../lib/CompositeLibrarySource'
 import { InMemoryLibrarySource } from '../lib/InMemoryLibrarySource'
 import type { LibrarySource } from '../lib/LibrarySource'
+import { libraryPermissions } from '../lib/LibrarySource'
 import { LibraryItemRecordType, type TLLibraryItemContent } from '../lib/schema'
 import type { LibraryBrowseGroup } from './browse-libraries-dialog'
 import { LibrariesPanel, type LibrariesPanelProps } from './libraries-panel'
@@ -70,6 +71,15 @@ afterEach(() => {
 	container = null
 })
 
+const readOnlySources = new WeakSet<LibrarySource>()
+
+// A host whose user may change nothing in the libraries.
+function refuseLibraryChanges(editor: Editor) {
+	for (const permission of libraryPermissions) {
+		editor.registerPermissionHandler(permission, () => false)
+	}
+}
+
 async function renderPanel(
 	source: LibrarySource | ((editor: Editor) => LibrarySource) = new InMemoryLibrarySource(),
 	getBrowseGroups?: () => LibraryBrowseGroup[],
@@ -82,10 +92,11 @@ async function renderPanel(
 	const store = createTLStore({ schema: createTLSchema({ records: librarySchemaRecords }) })
 	const Panel = () => {
 		const editor = useEditor()
-		const panelSource = useMemo(
-			() => (typeof source === 'function' ? source(editor) : source),
-			[editor]
-		)
+		const panelSource = useMemo(() => {
+			const panelSource = typeof source === 'function' ? source(editor) : source
+			if (readOnlySources.has(panelSource)) refuseLibraryChanges(editor)
+			return panelSource
+		}, [editor])
 		return <LibrariesPanel source={panelSource} getBrowseGroups={getBrowseGroups} {...panelProps} />
 	}
 	root = createRoot(container)
@@ -223,8 +234,10 @@ it('pins Browse libraries below the list, which opens Browse', async () => {
 	await vi.waitFor(() => expect(document.querySelector('.tlui-libraries-browse')).not.toBeNull())
 })
 
-it("leaves only Close in the header's menu, and no Browse libraries, for a source that allows neither", async () => {
-	const container = await renderPanel(new InMemoryLibrarySource({ can: () => false }))
+it("leaves only Close in the header's menu, and no Browse libraries, for a user who may change nothing", async () => {
+	const source = new InMemoryLibrarySource()
+	readOnlySources.add(source)
+	const container = await renderPanel(source)
 	const items = await headerMenuItems(container)
 	expect(items!.map((item) => item.textContent)).toEqual(['Close'])
 	expect(container.querySelector('.tlui-libraries-panel__browse-more')).toBeNull()
@@ -255,10 +268,14 @@ it('removes an added library from the file in Browse, where the user may, so it 
 		defaultOwnerId: 'home',
 		initial: { libraries: [icons, pinned], items: [], contents: {} },
 		shownInDocument: [{ libraryId: pinned.id, placement: 'added' }],
-		can: (permission, target) =>
-			!(permission === 'update-document-libraries' && target === pinned.id),
 	})
-	const container = await renderPanel(source)
+	const container = await renderPanel((editor) => {
+		editor.registerPermissionHandler(
+			'update-document-libraries',
+			(data) => !data || data.libraries.every((library) => library.id !== pinned.id)
+		)
+		return source
+	})
 	await openBrowseFromMenu(container)
 	expect(actionOf(browseRow('Pinned'))).toBe('Added to file')
 	expect(actionOf(browseRow('Icons'))).toBe('Add to file')
@@ -409,17 +426,18 @@ class LazySource extends InMemoryLibrarySource {
 function makeSource<S extends InMemoryLibrarySource>(
 	Source: new (options: ConstructorParameters<typeof InMemoryLibrarySource>[0]) => S,
 	libraries: ReturnType<typeof makeLibrary>[],
-	can?: () => boolean
+	readOnly = false
 ) {
 	const items = libraries.flatMap((l) => l.items)
-	return new Source({
-		can,
+	const source = new Source({
 		initial: {
 			libraries: libraries.map((l) => l.library),
 			items,
 			contents: Object.fromEntries(items.map((item) => [item.id, emptyContent])),
 		},
 	})
+	if (readOnly) readOnlySources.add(source)
+	return source
 }
 
 const tileLabels = (container: Element) =>
@@ -562,7 +580,7 @@ it('searches a folded library, and leaves it folded once the search is cleared',
 it('asks a source to load the items of unfolded libraries only, and shows none while they load', async () => {
 	const open = makeLibrary('Open', ['Box'])
 	const folded = makeLibrary('Folded', ['Star'])
-	const source = makeSource(LazySource, [open, folded], () => false)
+	const source = makeSource(LazySource, [open, folded], true)
 	const container = await renderPanel(source, undefined, [folded.library.id])
 
 	await vi.waitFor(() => expect(source.requested).toEqual([open.library.id]))
@@ -601,7 +619,7 @@ it("loads an unfolded library once it scrolls near the panel's view, with one ob
 	try {
 		const near = makeLibrary('Near', ['Box'])
 		const far = makeLibrary('Far', ['Star'])
-		const source = makeSource(LazySource, [near, far], () => false)
+		const source = makeSource(LazySource, [near, far], true)
 		const container = await renderPanel(source)
 		await vi.waitFor(() => expect(observed.size).toBe(2))
 		expect(roots).toEqual([container.querySelector('.tlui-libraries-sections')])
@@ -668,7 +686,7 @@ it("requests preview content only when a tile comes near the panel's view", asyn
 it('loads every library for a search, and says it is still searching until a match arrives', async () => {
 	const open = makeLibrary('Open', ['Box'])
 	const folded = makeLibrary('Folded', ['Star'])
-	const source = makeSource(LazySource, [open, folded], () => false)
+	const source = makeSource(LazySource, [open, folded], true)
 	const container = await renderPanel(source, undefined, [folded.library.id])
 	act(() => source.finish(open.library.id))
 
@@ -698,7 +716,7 @@ class IndexedLazySource extends LazySource {
 it('searches only the libraries the source says may match, and says at once when none do', async () => {
 	const shapes = makeLibrary('Shapes', ['Box'])
 	const stars = makeLibrary('Stars', ['Star'])
-	const source = makeSource(IndexedLazySource, [shapes, stars], () => false)
+	const source = makeSource(IndexedLazySource, [shapes, stars], true)
 	source.names.set(shapes.library.id, ['Box'])
 	source.names.set(stars.library.id, ['Star'])
 	const container = await renderPanel(source, undefined, [shapes.library.id, stars.library.id])
@@ -759,8 +777,11 @@ describe('a board with a library of its own', () => {
 		vi.restoreAllMocks()
 	})
 
-	it('shows its items without the + tile while the board is read-only', async () => {
+	it('shows its items without the + tile where the host refuses changes while read-only', async () => {
 		const container = await renderPanel((editor) => {
+			for (const permission of libraryPermissions) {
+				editor.registerPermissionHandler(permission, () => !editor.getIsReadonly())
+			}
 			const source = boardSource(editor)
 			const [own] = source.getLibraries()
 			const item = LibraryItemRecordType.create({

@@ -74,7 +74,7 @@ function Shelf({
 	const [collapsed, setCollapsed] = useLibraryCollapsed(library.id)
 	const items = useLibraryItems(source, library.id, { ordering: 'name' })
 	const thumbnails = useLibraryThumbnailUrls(source, items, { width: 56 })
-	const canAdd = useLibraryCan(source, 'create-library-items', {
+	const canAdd = useLibraryCan('create-library-items', {
 		items: [{ libraryId: library.id }],
 	})
 	const { saveSelection } = useSaveSelectionToLibrary(source)

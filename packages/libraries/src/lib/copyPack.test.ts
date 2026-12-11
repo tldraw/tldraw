@@ -43,8 +43,6 @@ describe('copyPack', () => {
 		const items = source.getItems(copy.id)
 		expect(items.map((item) => item.name)).toEqual(['Button', undefined])
 		expect(await source.getItemContent(items[0].id)).toEqual(content('button'))
-		expect(source.can('update-libraries', { libraries: [copy] })).toBe(true)
-		expect(source.can('create-library-items', { items: [{ libraryId: copy.id }] })).toBe(true)
 	})
 
 	it("adds the pack's items together, in the pack's order", async () => {

@@ -1,10 +1,5 @@
 import { react } from '@tldraw/state'
-import {
-	LibraryRecordType,
-	createShapeId,
-	createTLSchema,
-	type TLLibraryId,
-} from '@tldraw/tlschema'
+import { LibraryRecordType, createShapeId, createTLSchema } from '@tldraw/tlschema'
 import { getIndexBelow, type IndexKey } from '@tldraw/utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { InMemoryLibrarySource } from './InMemoryLibrarySource'
@@ -34,12 +29,6 @@ const cardItem = () =>
 	LibraryItemRecordType.create({ id: card, libraryId: pack, index: 'a1' as IndexKey, name: 'Card' })
 
 const png = () => new Blob(['png'], { type: 'image/png' })
-
-// Sources answer for a library by its id, so the rest of the record doesn't matter here.
-const libraries = (...ids: TLLibraryId[]) => ({
-	libraries: ids.map((id) => LibraryRecordType.create({ id, name: 'Library' })),
-})
-const newItemsIn = (libraryId: TLLibraryId) => ({ items: [{ libraryId }] })
 
 function content(): TLLibraryItemContent {
 	return {
@@ -167,7 +156,7 @@ describe('InMemoryLibrarySource', () => {
 	})
 
 	it('reports a missing item as not found, not as forbidden', async () => {
-		const source = new InMemoryLibrarySource({ can: () => false })
+		const source = new InMemoryLibrarySource({})
 		await expect(source.updateItem(missingItem, { name: 'Name' })).rejects.toThrow(
 			LibraryNotFoundError
 		)
@@ -237,15 +226,6 @@ describe('InMemoryLibrarySource', () => {
 		await expect(source.reorderItem(missingItem, 'a1' as IndexKey)).rejects.toThrow(
 			LibraryNotFoundError
 		)
-	})
-
-	it("refuses to reorder an item in a library the user can't change", async () => {
-		const source = new InMemoryLibrarySource({
-			initial: { libraries: [prefabs()], items: [cardItem()], contents: { [card]: content() } },
-			can: (permission) => permission !== 'update-library-items',
-		})
-		await expect(source.reorderItem(card, 'a5' as IndexKey)).rejects.toThrow(LibraryPermissionError)
-		expect(source.getItems(pack)[0].index).toBe('a1')
 	})
 
 	it('adds none of the items when one is refused', async () => {
@@ -323,17 +303,6 @@ describe('InMemoryLibrarySource', () => {
 		expect(source.getItems(to.id).map((i) => i.id)).toEqual([there.id, item.id])
 		expect(source.getItems(to.id)[1].index > there.index).toBe(true)
 		expect(await source.getItemContent(item.id)).toEqual(content())
-	})
-
-	it('refuses to move an item out of or into a read-only library', async () => {
-		const source = new InMemoryLibrarySource({
-			initial: { libraries: [prefabs()], items: [], contents: {} },
-			can: (_, libraryId) => libraryId !== pack,
-		})
-		const writable = await source.createLibrary('Mine')
-		const item = await added(source.addItem(writable.id, { content: content() }))
-		await expect(source.moveItem(item.id, pack)).rejects.toThrow(LibraryPermissionError)
-		await expect(source.moveItem(item.id, missingLibrary)).rejects.toThrow(LibraryNotFoundError)
 	})
 
 	describe('owners', () => {
@@ -427,90 +396,10 @@ describe('InMemoryLibrarySource', () => {
 	})
 
 	it('reports a missing library as not found, not as forbidden', async () => {
-		const source = new InMemoryLibrarySource({ can: () => false })
+		const source = new InMemoryLibrarySource({})
 		await expect(source.renameLibrary(missingLibrary, 'Name')).rejects.toThrow(LibraryNotFoundError)
 		await expect(source.addItem(missingLibrary, { name: 'A', content: content() })).rejects.toThrow(
 			LibraryNotFoundError
-		)
-	})
-
-	it('allows creating and deleting libraries and adding items by default', () => {
-		const source = new InMemoryLibrarySource({
-			initial: { libraries: [prefabs()], items: [], contents: {} },
-		})
-		expect(source.can('create-libraries')).toBe(true)
-		expect(source.can('create-library-items', newItemsIn(pack))).toBe(true)
-		expect(source.can('delete-libraries', libraries(pack))).toBe(true)
-	})
-
-	it('answers no for a library that does not exist, without asking the rule', () => {
-		const can = vi.fn(() => true)
-		const source = new InMemoryLibrarySource({ can })
-		expect(source.can('create-library-items', newItemsIn(missingLibrary))).toBe(false)
-		expect(can).not.toHaveBeenCalled()
-	})
-
-	it('answers no for an owner it does not list, without asking the rule', () => {
-		const can = vi.fn(() => true)
-		const source = new InMemoryLibrarySource({ owners: [{ id: 'home', name: 'Home' }], can })
-		expect(source.can('create-libraries', { libraries: [{ ownerId: 'nobody' }] })).toBe(false)
-		expect(can).not.toHaveBeenCalled()
-	})
-
-	it('asks the rule about new libraries for an owner', async () => {
-		const can = vi.fn(
-			(_: TLLibraryPermission, target?: TLLibraryId | { ownerId: string }) =>
-				typeof target !== 'object' || target.ownerId !== 'acme'
-		)
-		const source = new InMemoryLibrarySource({
-			owners: [
-				{ id: 'home', name: 'Home' },
-				{ id: 'acme', name: 'Acme' },
-			],
-			can,
-		})
-		expect(source.can('create-libraries', { libraries: [{ ownerId: 'home' }] })).toBe(true)
-		expect(source.can('create-libraries', { libraries: [{ ownerId: 'acme' }] })).toBe(false)
-		expect(can).toHaveBeenCalledWith('create-libraries', { ownerId: 'acme' })
-		expect((await source.createLibrary('Mine')).ownerId).toBe('home')
-		await expect(source.createLibrary('Theirs', { ownerId: 'acme' })).rejects.toThrow(
-			LibraryPermissionError
-		)
-	})
-
-	it('refuses creation, updates and deletion while keeping read-only content accessible', async () => {
-		const source = new InMemoryLibrarySource({
-			can: () => false,
-			initial: {
-				libraries: [prefabs()],
-				items: [cardItem()],
-				contents: { [card]: content() },
-			},
-		})
-		expect(source.can('create-libraries')).toBe(false)
-		expect(source.can('create-library-items', newItemsIn(pack))).toBe(false)
-		await expect(source.createLibrary('New')).rejects.toThrow(LibraryPermissionError)
-		await expect(source.deleteItem(card)).rejects.toThrow(LibraryPermissionError)
-		await expect(source.updateItem(card, { meta: { x: 1 } })).rejects.toThrow(
-			LibraryPermissionError
-		)
-		await expect(source.deleteLibrary(pack)).rejects.toThrow(LibraryPermissionError)
-		expect(await source.getItemContent(card)).toEqual(content())
-	})
-
-	it('refuses writes to a read-only library in a writable source', async () => {
-		const source = new InMemoryLibrarySource({
-			initial: {
-				libraries: [prefabs()],
-				items: [],
-				contents: {},
-			},
-			can: (_, libraryId) => libraryId !== pack,
-		})
-		expect(source.can('create-libraries')).toBe(true)
-		expect(source.can('create-library-items', newItemsIn(pack))).toBe(false)
-		await expect(source.addItem(pack, { name: 'A', content: content() })).rejects.toThrow(
-			LibraryPermissionError
 		)
 	})
 
@@ -618,27 +507,6 @@ describe('InMemoryLibrarySource', () => {
 		expect(await source.getItemContent(item.id)).toEqual(content())
 	})
 
-	it('answers for every record it is asked about, asking the rule about each', async () => {
-		const can = vi.fn((_: TLLibraryPermission, target?: TLLibraryId | { ownerId: string }) => {
-			return target !== pack
-		})
-		const source = new InMemoryLibrarySource({
-			initial: { libraries: [prefabs()], items: [cardItem()], contents: { [card]: content() } },
-			can,
-		})
-		const mine = await source.createLibrary('Mine')
-		can.mockClear()
-		expect(source.can('update-libraries', libraries(mine.id))).toBe(true)
-		expect(source.can('update-libraries', libraries(mine.id, pack))).toBe(false)
-		expect(can).toHaveBeenCalledWith('update-libraries', mine.id)
-		expect(can).toHaveBeenCalledWith('update-libraries', pack)
-		expect(source.can('delete-library-items', { items: source.getItems(pack) })).toBe(false)
-		expect(
-			source.can('create-libraries', { libraries: [{ parentId: mine.id }, { parentId: pack }] })
-		).toBe(false)
-		expect(source.can('create-libraries', { libraries: [{ parentId: mine.id }, {}] })).toBe(true)
-	})
-
 	it('releases every thumbnail url on dispose', async () => {
 		const revoke = vi.spyOn(URL, 'revokeObjectURL')
 		const source = new InMemoryLibrarySource()
@@ -696,7 +564,6 @@ describe('InMemoryLibrarySource shown in a document', () => {
 
 	it('adds an available library, and removes it again', async () => {
 		const source = setUp()
-		expect(source.can('update-document-libraries', libraries(pack))).toBe(true)
 		await source.addLibraryToDocument!(pack)
 		expect(names(source.getLibraries())).toEqual(['My stash', 'Prefabs', 'Board'])
 		expect(names(source.getAvailableLibraries!())).toEqual(['Kit'])
@@ -752,10 +619,6 @@ describe('InMemoryLibrarySource shown in a document', () => {
 
 	it("never renames or deletes the user's default library", async () => {
 		const source = setUp()
-		expect(source.can('update-libraries', libraries(mine))).toBe(false)
-		expect(source.can('delete-libraries', libraries(mine))).toBe(false)
-		expect(source.can('update-libraries', libraries(board))).toBe(true)
-		expect(source.can('delete-libraries', libraries(board))).toBe(true)
 		await expect(source.renameLibrary(mine, 'Everything')).rejects.toThrow(LibraryPermissionError)
 		await expect(source.deleteLibrary(mine)).rejects.toThrow(LibraryPermissionError)
 		expect(names(source.getLibraries())).toContain('My stash')
@@ -771,9 +634,6 @@ describe('InMemoryLibrarySource shown in a document', () => {
 			},
 			shownInDocument: [{ libraryId: own, placement: 'document' }],
 		})
-		expect(source.can('update-libraries', libraries(own))).toBe(false)
-		expect(source.can('delete-libraries', libraries(own))).toBe(false)
-		expect(source.can('create-library-items', newItemsIn(own))).toBe(true)
 		await expect(source.renameLibrary(own, 'That file')).rejects.toThrow(LibraryPermissionError)
 		await expect(source.deleteLibrary(own)).rejects.toThrow(LibraryPermissionError)
 		expect(names(source.getLibraries())).toEqual(['This file'])
@@ -788,25 +648,6 @@ describe('InMemoryLibrarySource shown in a document', () => {
 		await source.removeLibraryFromDocument!(pack)
 		await source.addLibraryToDocument!(pack)
 		expect(names(source.getLibraries())).toEqual(['My stash', 'Board', 'Kit', 'Prefabs'])
-	})
-
-	it('asks can before adding or removing', async () => {
-		const source = setUp((permission) => permission !== 'update-document-libraries')
-		expect(source.can('update-document-libraries', libraries(pack))).toBe(false)
-		await expect(source.addLibraryToDocument!(pack)).rejects.toThrow(LibraryPermissionError)
-		expect(source.getLibraryPlacement!(pack)).toBeUndefined()
-
-		let locked = false
-		const pinned = setUp((permission) => !locked || permission !== 'update-document-libraries')
-		await pinned.addLibraryToDocument!(pack)
-		expect(pinned.getLibraryPlacement!(pack)).toBe('added')
-		locked = true
-		expect(pinned.can('update-document-libraries', libraries(pack))).toBe(false)
-		await expect(pinned.removeLibraryFromDocument!(pack)).rejects.toThrow(LibraryPermissionError)
-		await expect(pinned.moveLibraryInDocument!(pack, 'down')).rejects.toThrow(
-			LibraryPermissionError
-		)
-		expect(pinned.getLibraryPlacement!(pack)).toBe('added')
 	})
 
 	it('adds new libraries to the document, and forgets deleted ones', async () => {
@@ -848,6 +689,5 @@ describe('InMemoryLibrarySource shown in a document', () => {
 		expect(source.removeLibraryFromDocument).toBeUndefined()
 		expect(source.moveLibraryInDocument).toBeUndefined()
 		expect(source.canMoveLibraryInDocument).toBeUndefined()
-		expect(source.can('update-document-libraries', libraries(pack))).toBe(false)
 	})
 })

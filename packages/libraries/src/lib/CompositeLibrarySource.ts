@@ -8,11 +8,8 @@ import {
 	LibraryPermissionError,
 	type LibrarySource,
 	type TLCopyLibraryOptions,
-	type TLLibraryCheck,
 	type TLLibraryItemDetails,
 	type TLLibraryOwner,
-	type TLLibraryPermission,
-	type TLLibraryPermissions,
 	type TLLibraryPlacement,
 	type TLLibraryItemPartial,
 	type TLLibraryThumbnailContext,
@@ -301,66 +298,6 @@ export class CompositeLibrarySource implements LibrarySource {
 		return item.thumbnail ? getThumbnailForColorMode(item.thumbnail, context.colorMode) : null
 	}
 
-	/**
-	 * Asks the part holding each record, with the records it holds: a library's, an item's
-	 * library's, a new library's parent's, or a new library's owner's. Without records, it asks
-	 * the default part. False if any record has no part.
-	 */
-	can<P extends TLLibraryPermission>(permission: P, data?: TLLibraryPermissions[P]) {
-		const check = { permission, data } as TLLibraryCheck
-		if (!check.data) return this.getDefaultPart()?.source.can(permission) ?? false
-		const asks = new Map<Part, unknown[]>()
-		const ask = (part: Part | undefined, record: unknown) => {
-			if (!part) return false
-			asks.set(part, [...(asks.get(part) ?? []), record])
-			return true
-		}
-		const libraryPart = (libraryId: TLLibraryId) => this.partByLibrary$.get().get(libraryId)
-		let routed: boolean
-		let key: 'libraries' | 'items' = 'libraries'
-		switch (check.permission) {
-			case 'create-libraries':
-				routed = check.data.libraries.every(({ ownerId, parentId }) => {
-					if (parentId !== undefined) return ask(libraryPart(parentId), { parentId })
-					if (ownerId === undefined) return ask(this.getDefaultPart(), {})
-					const part = this.findOwnerPart(ownerId)
-					// A part with an owner of its own answers for its source's default owner.
-					return ask(part, part?.owner ? {} : { ownerId })
-				})
-				break
-			case 'update-libraries':
-			case 'delete-libraries':
-				routed = check.data.libraries.every((library) => ask(libraryPart(library.id), library))
-				break
-			case 'update-document-libraries':
-				routed = check.data.libraries.every((library) => {
-					const part = libraryPart(library.id)
-					const source = part?.source
-					// A part may say yes to a change it has no way to make.
-					const changesDocument =
-						!!source &&
-						!!(
-							source.addLibraryToDocument ||
-							source.removeLibraryFromDocument ||
-							source.moveLibraryInDocument
-						)
-					return changesDocument && ask(part, library)
-				})
-				break
-			case 'create-library-items':
-			case 'update-library-items':
-			case 'delete-library-items':
-				key = 'items'
-				routed = check.data.items.every((item) => ask(libraryPart(item.libraryId), item))
-				break
-		}
-		if (!routed) return false
-		for (const [part, records] of asks) {
-			if (!part.source.can(permission, { [key]: records } as TLLibraryPermissions[P])) return false
-		}
-		return true
-	}
-
 	getLibraryOwners() {
 		return this.owners$.get()
 	}
@@ -457,9 +394,6 @@ export class CompositeLibrarySource implements LibrarySource {
 			}
 			return from.source.moveItem(itemId, toLibraryId)
 		}
-		if (!from.source.can('delete-library-items', { items: [item] })) {
-			throw new LibraryPermissionError('delete-library-items', item.libraryId)
-		}
 		const { copied, stored } = await copyItem(from.source, item, to.source, toLibraryId)
 		deleteOnceStored(stored, () => from.source.deleteItem(itemId))
 		return copied.id
@@ -467,7 +401,7 @@ export class CompositeLibrarySource implements LibrarySource {
 
 	private getDefaultPart() {
 		if (this.defaultOwnerId !== undefined) return this.findOwnerPart(this.defaultOwnerId)
-		return this.parts.find((part) => part.source.can('create-libraries')) ?? this.parts[0]
+		return this.parts[0]
 	}
 
 	private findOwnerPart(ownerId: string) {

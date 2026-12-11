@@ -2,7 +2,6 @@ import {
 	addPackToDocument,
 	findPackCopy,
 	InMemoryLibrarySource,
-	type InMemoryLibrarySourceOptions,
 	type LibraryBrowseGroup,
 	LibraryItemRecordType,
 	type LibraryPack,
@@ -13,7 +12,7 @@ import {
 	type TLLibraryItemContent,
 	type TLLibraryItemId,
 } from '@tldraw/libraries'
-import { getIndices } from 'tldraw'
+import { type Editor, getIndices } from 'tldraw'
 import diagramming from './packs/diagramming.json'
 import doodles from './packs/doodles.json'
 import tldrawCharacters from './packs/tldraw-characters.json'
@@ -27,7 +26,6 @@ export const PACKS = {
 }
 
 export interface PackSourceOptions {
-	can?: InMemoryLibrarySourceOptions['can']
 	/** Extra fields for each item's record, e.g. its `meta`. */
 	itemFields?(
 		item: LibraryPackItem,
@@ -56,7 +54,6 @@ export function packSource(id: string, packs: LibraryPack[], options: PackSource
 	)
 	return new InMemoryLibrarySource({
 		id,
-		can: options.can,
 		initial: { libraries, items: entries.map(({ record }) => record), contents },
 	})
 }
@@ -64,9 +61,13 @@ export function packSource(id: string, packs: LibraryPack[], options: PackSource
 // The shipped packs, as a "Public libraries" group to browse: adding one copies it to the owner
 // given, such as the user's own workspace, or adds the copy they already have. Removing one removes
 // that copy from the document, and keeps it.
-export function getPackBrowseGroups(source: LibrarySource, ownerId: string): LibraryBrowseGroup[] {
+export function getPackBrowseGroups(
+	editor: Editor,
+	source: LibrarySource,
+	ownerId: string
+): LibraryBrowseGroup[] {
 	const libraries = source.getLibraries()
-	const canAdd = source.can('create-libraries', { libraries: [{ ownerId }] })
+	const canAdd = editor.can('create-libraries', { libraries: [{ ownerId }] })
 	return [
 		{
 			id: 'public',
@@ -87,7 +88,7 @@ export function getPackBrowseGroups(source: LibrarySource, ownerId: string): Lib
 						shown &&
 						remove &&
 						source.getLibraryPlacement?.(shown.id) === 'added' &&
-						source.can('update-document-libraries', { libraries: [shown] })
+						editor.can('update-document-libraries', { libraries: [shown] })
 							? () => remove.call(source, shown.id)
 							: undefined,
 					getItems: async () => pack.items,

@@ -104,7 +104,8 @@ export function useLibraryActions(source: LibrarySource, library: TLLibrary): Li
 				? source.getLibraryPlacement(libraryId)
 				: undefined
 			const libraries = [library]
-			const updatesDocument = source.can('update-document-libraries', { libraries })
+			// Only a library at the top level is in the document by itself.
+			const updatesDocument = !isNested && editor.can('update-document-libraries', { libraries })
 			const canMove = (direction: 'up' | 'down') =>
 				!!source.moveLibraryInDocument &&
 				updatesDocument &&
@@ -112,10 +113,15 @@ export function useLibraryActions(source: LibrarySource, library: TLLibrary): Li
 					? source.canMoveLibraryInDocument(libraryId, direction)
 					: true)
 			return {
-				rename: source.can('update-libraries', { libraries }),
+				// The user's default and the document's own library keep their names.
+				rename:
+					editor.can('update-libraries', { libraries }) &&
+					placement !== 'default' &&
+					placement !== 'document',
 				delete:
-					source.can('delete-libraries', { libraries }) &&
-					(isNested || (placement !== 'added' && placement !== 'default')),
+					editor.can('delete-libraries', { libraries }) &&
+					(isNested ||
+						(placement !== 'added' && placement !== 'default' && placement !== 'document')),
 				removeFromDocument:
 					!!source.removeLibraryFromDocument && placement === 'added' && updatesDocument,
 				removeDeletes: !!source.removeDeletesLibrary && source.removeDeletesLibrary(libraryId),
@@ -123,12 +129,13 @@ export function useLibraryActions(source: LibrarySource, library: TLLibrary): Li
 				moveDown: canMove('down'),
 			}
 		},
-		[source, library, libraryId, isNested]
+		[editor, source, library, libraryId, isNested]
 	)
-	const copyOwners = useValue('library copy owners', () => getCopyOwners(source, library.ownerId), [
-		source,
-		library.ownerId,
-	])
+	const copyOwners = useValue(
+		'library copy owners',
+		() => getCopyOwners(editor, source, library.ownerId),
+		[editor, source, library.ownerId]
+	)
 
 	const showError = () =>
 		addToast({

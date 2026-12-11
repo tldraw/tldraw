@@ -197,11 +197,9 @@ describe('copyLibrary', () => {
 		})
 		const source = new InMemoryLibrarySource({
 			owners,
-			can: (_, libraryId) => libraryId !== pack.id,
 			initial: { libraries: [pack], items: [item], contents: { [item.id]: content() } },
 		})
 		const copy = await copyLibrary(source, pack.id, 'acme')
-		expect(source.can('create-library-items', { items: [{ libraryId: copy.id }] })).toBe(true)
 		expect(source.getItems(copy.id).map((i) => i.name)).toEqual(['Card'])
 	})
 

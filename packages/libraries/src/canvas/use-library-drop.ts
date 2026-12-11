@@ -78,13 +78,13 @@ export function useLibraryDrop(
 					return {
 						libraryId,
 						rect: element.getBoundingClientRect(),
-						accepts: source.can('create-library-items', { items: [{ libraryId }] }),
+						accepts: editor.can('create-library-items', { items: [{ libraryId }] }),
 					}
 				}
 			)
 			return getLibraryDropTarget(point, list.getBoundingClientRect(), sections)
 		},
-		[source]
+		[editor]
 	)
 
 	// Checked every frame rather than on pointer moves: sections move under a still pointer when

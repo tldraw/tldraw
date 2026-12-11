@@ -55,15 +55,16 @@ export function useCreateLibrary(source: LibrarySource) {
  * item or button. Undefined when the source allows creating none.
  */
 export function useLibraryCreate(source: LibrarySource): LibrariesPanelHeaderCreate | undefined {
+	const editor = useEditor()
 	const createLibrary = useCreateLibrary(source)
 	const owners = useValue(
 		'new library owners',
 		() => {
-			const owners = getNewLibraryOwners(source)
+			const owners = getNewLibraryOwners(editor, source)
 			if (owners.length > 0) return owners
-			return canCreateNewLibrary(source) ? [] : undefined
+			return canCreateNewLibrary(editor, source) ? [] : undefined
 		},
-		[source]
+		[editor, source]
 	)
 	return useMemo(() => owners && { owners, onCreate: createLibrary }, [owners, createLibrary])
 }

@@ -17,6 +17,7 @@ import {
 } from 'tldraw'
 import { vi } from 'vitest'
 import { InMemoryLibrarySource } from '../lib/InMemoryLibrarySource'
+import { libraryPermissions } from '../lib/LibrarySource'
 import { CommandPaletteLibrariesGroup } from './command-palette-libraries-group'
 import { librariesPanelOpen } from './state'
 
@@ -34,10 +35,8 @@ async function makeSource({ readOnly = false } = {}) {
 	editor.createShape({ id: starId, type: 'geo', props: { geo: 'star' } })
 	const star = editor.getContentFromCurrentPage([starId])!
 	editor.deleteShapes([shapeId, starId])
-	let seeding = true
 	const source = new InMemoryLibrarySource({
 		id: 'test',
-		can: () => seeding || !readOnly,
 		initial: { libraries: [shapes, icons], items: [], contents: {} },
 	})
 	const add = (libraryId: typeof shapes.id, name: string) =>
@@ -47,8 +46,14 @@ async function makeSource({ readOnly = false } = {}) {
 	await add(shapes.id, 'Circle')
 	await source.addItem(icons.id, { name: 'Star', content: { formatVersion: 1, content: star } })
 	await add(icons.id, 'Heart')
-	seeding = false
+	if (readOnly) refuseLibraryChanges(editor)
 	return source
+}
+// A host whose user may change nothing in the libraries.
+function refuseLibraryChanges(editor: Editor) {
+	for (const permission of libraryPermissions) {
+		editor.registerPermissionHandler(permission, () => false)
+	}
 }
 
 let container: HTMLDivElement

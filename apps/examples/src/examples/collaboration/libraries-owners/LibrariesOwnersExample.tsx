@@ -5,6 +5,7 @@ import {
 	LibrariesPanel,
 	librariesPanelOpen,
 	LibrariesQuickActions,
+	type TLLibraryId,
 } from '@tldraw/libraries'
 import { DefaultContextMenu, DefaultContextMenuContent, TLComponents, Tldraw } from 'tldraw'
 import '@tldraw/libraries/libraries.css'
@@ -34,8 +35,7 @@ const source = new CompositeLibrarySource({
 		},
 		{
 			owner: { id: 'packs', name: 'Packs' },
-			// [2]
-			source: packSource('libraries-owners-packs', [PACKS.tldrawCharacters], { can: () => false }),
+			source: packSource('libraries-owners-packs', [PACKS.tldrawCharacters]),
 		},
 	],
 })
@@ -58,6 +58,29 @@ export default function LibrariesOwnersExample() {
 				components={components}
 				onMount={(editor) => {
 					librariesPanelOpen.set(editor, true)
+					// [2]
+					const isPack = (libraryId: TLLibraryId) =>
+						source.getLibraries().find((library) => library.id === libraryId)?.ownerId === 'packs'
+					editor.registerPermissionHandler(
+						'create-libraries',
+						(data) => !data || data.libraries.every((library) => library.ownerId !== 'packs')
+					)
+					for (const permission of ['update-libraries', 'delete-libraries'] as const) {
+						editor.registerPermissionHandler(
+							permission,
+							(data) => !data || data.libraries.every((library) => !isPack(library.id))
+						)
+					}
+					for (const permission of [
+						'create-library-items',
+						'update-library-items',
+						'delete-library-items',
+					] as const) {
+						editor.registerPermissionHandler(
+							permission,
+							(data) => !data || data.items.every((item) => !isPack(item.libraryId))
+						)
+					}
 				}}
 			/>
 		</div>
@@ -73,6 +96,6 @@ goes to `defaultOwnerId`. In a real app each part would be backed by a different
 the user's account, a team.
 
 [2]
-`can` decides what the user may do with a source. Refusing everything makes it read-only: its
-items can be placed, but nothing in it can be changed.
+Permission handlers decide what the user may do. Refusing every change to the packs makes them
+read-only: their items can be placed, but nothing in them can be changed.
 */

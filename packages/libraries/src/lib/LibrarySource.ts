@@ -3,9 +3,10 @@ import type { IndexKey, JsonObject } from '@tldraw/utils'
 import type { TLLibraryItem, TLLibraryItemContent } from './schema'
 
 /**
- * The changes a user can try to make, each with the records it would make or change. Sources
- * answer {@link LibrarySource.can}. The keys and their data take the shape of the SDK's
- * `TLPermissions`: one key per change to a kind of record, with the records as data.
+ * The changes a user can try to make, each with the records it would make or change. These are
+ * keys of the SDK's `TLPermissions`: the libraries UI asks `editor.can` before it offers one, and
+ * a host decides what its users may do with `editor.registerPermissionHandler`. A source doesn't
+ * answer for permissions.
  *
  * Using items has no permission: anything a source lists can be used. A library someone may not
  * use is simply not listed to them.
@@ -37,23 +38,27 @@ export interface TLLibraryPermissions {
 	'update-document-libraries': { libraries: TLLibrary[] }
 }
 
+// Otherwise `editor.can` and `editor.registerPermissionHandler` do not accept the library keys.
+declare module '@tldraw/tlschema' {
+	// oxlint-disable-next-line typescript/no-empty-object-type -- adds the library keys, no members of its own
+	interface TLPermissions extends TLLibraryPermissions {}
+}
+
 /** A change a user can try to make: a key of {@link TLLibraryPermissions}. */
 export type TLLibraryPermission = keyof TLLibraryPermissions
 
-/**
- * A permission with its data, as one union, so that a `switch` on `permission` narrows `data`:
- *
- * ```ts
- * can<P extends TLLibraryPermission>(permission: P, data?: TLLibraryPermissions[P]) {
- * 	const check = { permission, data } as TLLibraryCheck
- * 	switch (check.permission) {
- * 		case 'create-library-items':
- * 			return !check.data || check.data.items.every(({ libraryId }) => this.owns(libraryId))
- * 		// ...
- * 	}
- * }
- * ```
- */
+/** Every library permission, to register one handler for all of them. */
+export const libraryPermissions = [
+	'create-libraries',
+	'update-libraries',
+	'delete-libraries',
+	'create-library-items',
+	'update-library-items',
+	'delete-library-items',
+	'update-document-libraries',
+] as const satisfies readonly TLLibraryPermission[]
+
+/** A permission with its data, as one union, so that a `switch` on `permission` narrows `data`. */
 export type TLLibraryCheck = {
 	[P in TLLibraryPermission]: { permission: P; data?: TLLibraryPermissions[P] }
 }[TLLibraryPermission]
@@ -236,13 +241,6 @@ export interface LibrarySource {
 	getItemDetails?(item: TLLibraryItem): TLLibraryItemDetails
 
 	/**
-	 * Whether the current user may make a change. With `data`, answers for every record in it:
-	 * false if any of them is refused. Without it, answers whether they may make the change at
-	 * all, e.g. create libraries for the source's default owner.
-	 */
-	can<P extends TLLibraryPermission>(permission: P, data?: TLLibraryPermissions[P]): boolean
-
-	/**
 	 * Creates a library, listed in {@link LibrarySource.getLibraries} once it resolves: a source
 	 * where libraries are added to a document adds the new one to it. So does
 	 * {@link LibrarySource.copyLibrary} for the copy.
@@ -380,7 +378,7 @@ export interface LibrarySource {
 	canMoveLibraryInDocument?(libraryId: TLLibraryId, direction: 'up' | 'down'): boolean
 }
 
-/** Thrown by a source when the current user isn't allowed to do something. */
+/** Thrown by a source when it can't make a change, e.g. renaming the document's own library. */
 export class LibraryPermissionError extends Error {
 	override name = 'LibraryPermissionError'
 	constructor(

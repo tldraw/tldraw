@@ -3,12 +3,10 @@ import {
 	LibraryNotFoundError,
 	LibraryPermissionError,
 	type LibrarySource,
-	type TLLibraryCheck,
 	type TLLibraryId,
 	type TLLibraryItemId,
 	type TLLibraryItemPartial,
 	type TLLibraryPermission,
-	type TLLibraryPermissions,
 	type TLNewLibraryItem,
 	type TLNewLibraryOptions,
 } from '@tldraw/libraries'
@@ -56,7 +54,6 @@ export class DocumentLibrariesSource implements LibrarySource {
 		if (this.getLibraryPlacement(libraryId)) return
 		const library = this.getAvailableLibraries().find((l) => l.id === libraryId)
 		if (!library) throw new LibraryPermissionError('update-document-libraries', libraryId)
-		this.assertCan('update-document-libraries', { libraries: [library] }, libraryId)
 		this.added.update((added) => new Set(added).add(libraryId))
 	}
 
@@ -65,11 +62,6 @@ export class DocumentLibrariesSource implements LibrarySource {
 		if (this.getLibraryPlacement(libraryId) !== 'added') {
 			throw new LibraryPermissionError('update-document-libraries', libraryId)
 		}
-		this.assertCan(
-			'update-document-libraries',
-			{ libraries: this.findLibraries(libraryId) },
-			libraryId
-		)
 		this.added.update((added) => {
 			const rest = new Set(added)
 			rest.delete(libraryId)
@@ -85,11 +77,6 @@ export class DocumentLibrariesSource implements LibrarySource {
 	}
 
 	async moveLibraryInDocument(libraryId: TLLibraryId, direction: 'up' | 'down') {
-		this.assertCan(
-			'update-document-libraries',
-			{ libraries: this.findLibraries(libraryId) },
-			libraryId
-		)
 		if (!this.canMoveLibraryInDocument(libraryId, direction)) return
 		this.added.update((added) => {
 			const order = this.getAddedIds()
@@ -99,24 +86,6 @@ export class DocumentLibrariesSource implements LibrarySource {
 			order[to] = libraryId
 			return new Set(added.has(this.defaultLibraryId) ? [this.defaultLibraryId, ...order] : order)
 		})
-	}
-
-	can<P extends TLLibraryPermission>(permission: P, data?: TLLibraryPermissions[P]) {
-		const check = { permission, data } as TLLibraryCheck
-		switch (check.permission) {
-			// Anyone who opens the document may choose its libraries. Whether one is there to add,
-			// added or has room to move is the document's state, read from its placement.
-			case 'update-document-libraries':
-				return true
-			case 'update-libraries':
-			case 'delete-libraries':
-				return (
-					!check.data?.libraries.some((library) => library.id === this.defaultLibraryId) &&
-					this.libraries.can(permission, data)
-				)
-			default:
-				return this.libraries.can(permission, data)
-		}
 	}
 
 	async createLibrary(name: string, options?: TLNewLibraryOptions) {
@@ -142,12 +111,12 @@ export class DocumentLibrariesSource implements LibrarySource {
 	}
 
 	async renameLibrary(libraryId: TLLibraryId, name: string) {
-		this.assertCan('update-libraries', { libraries: this.findLibraries(libraryId) }, libraryId)
+		this.assertNotDefault('update-libraries', libraryId)
 		return this.libraries.renameLibrary(libraryId, name)
 	}
 
 	async deleteLibrary(libraryId: TLLibraryId) {
-		this.assertCan('delete-libraries', { libraries: this.findLibraries(libraryId) }, libraryId)
+		this.assertNotDefault('delete-libraries', libraryId)
 		await this.libraries.deleteLibrary(libraryId)
 		this.added.update((added) => {
 			const rest = new Set(added)
@@ -188,11 +157,8 @@ export class DocumentLibrariesSource implements LibrarySource {
 		return [library]
 	}
 
-	private assertCan<P extends TLLibraryPermission>(
-		permission: P,
-		data: TLLibraryPermissions[P],
-		libraryId: TLLibraryId
-	) {
-		if (!this.can(permission, data)) throw new LibraryPermissionError(permission, libraryId)
+	// The default library is always there, under the same name.
+	private assertNotDefault(permission: TLLibraryPermission, libraryId: TLLibraryId) {
+		if (libraryId === this.defaultLibraryId) throw new LibraryPermissionError(permission, libraryId)
 	}
 }
