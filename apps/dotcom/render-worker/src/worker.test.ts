@@ -1,7 +1,7 @@
 import { createSentry } from '@tldraw/worker-shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ScreenshotRequest } from './api'
-import { runRenderSession } from './render'
+import { runRenderSession, writeDataPoint } from './render'
 import { Environment } from './types'
 import { RenderWorker } from './worker'
 
@@ -14,7 +14,7 @@ vi.mock('cloudflare:workers', () => ({
 		) {}
 	},
 }))
-vi.mock('./render', () => ({ runRenderSession: vi.fn() }))
+vi.mock('./render', () => ({ runRenderSession: vi.fn(), writeDataPoint: vi.fn() }))
 vi.mock('@tldraw/worker-shared', () => ({ createSentry: vi.fn() }))
 
 const request = {
@@ -58,5 +58,96 @@ describe('RenderWorker.screenshot failure reporting', () => {
 			reason: 'empty_render',
 		})
 		expect(captureException).not.toHaveBeenCalled()
+	})
+})
+
+describe('RenderWorker.screenshot from headless', () => {
+	const png = new Uint8Array([1, 2, 3])
+	const browserPng = new Uint8Array([4, 5, 6])
+
+	function setupHeadless(screenshot: () => Promise<unknown>) {
+		const headless = {
+			screenshot: vi.fn(screenshot),
+			compare: vi.fn(async () => ({ ok: false, reason: 'render_error' })),
+		}
+		const waitUntil = vi.fn()
+		vi.mocked(runRenderSession).mockResolvedValue({
+			buffer: browserPng.buffer,
+			durationMs: 900,
+		} as any)
+		const env = { HEADLESS_WORKER: headless } as unknown as Environment
+		const worker = new (RenderWorker as any)({ waitUntil }, env) as RenderWorker
+		const rows = () =>
+			vi.mocked(writeDataPoint).mock.calls.map(([, , name, row]) => ({ name, ...row }))
+		return { worker, headless, waitUntil, rows }
+	}
+
+	it("serves headless's PNG without asking Browser Run", async () => {
+		const { worker, headless, rows } = setupHeadless(async () => ({ ok: true, png }))
+		expect(await worker.screenshot({ ...request, headless: true })).toEqual({
+			ok: true,
+			png,
+			renderer: 'headless',
+		})
+		expect(headless.screenshot).toHaveBeenCalledWith({ payload: request.payload })
+		expect(runRenderSession).not.toHaveBeenCalled()
+		expect(rows()).toMatchObject([
+			{ name: 'render_headless_serve', blobs: ['outcome:served', 'headless:ok', 'browser:none'] },
+		])
+	})
+
+	it('falls back to Browser Run when headless fails, and compares nothing in shadow', async () => {
+		const { worker, waitUntil, rows } = setupHeadless(async () => ({
+			ok: false,
+			reason: 'newer_schema',
+		}))
+		expect(await worker.screenshot({ ...request, headless: true, shadow: true })).toEqual({
+			ok: true,
+			png: browserPng,
+			renderer: 'browser_run',
+		})
+		expect(waitUntil).not.toHaveBeenCalled()
+		expect(rows()).toMatchObject([
+			{
+				name: 'render_headless_serve',
+				blobs: ['outcome:fell_back', 'headless:newer_schema', 'browser:ok'],
+			},
+		])
+	})
+
+	it('falls back to Browser Run when headless throws', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {})
+		const { worker, rows } = setupHeadless(async () => {
+			throw new Error('the RPC dropped')
+		})
+		expect(await worker.screenshot({ ...request, headless: true })).toMatchObject({
+			ok: true,
+			renderer: 'browser_run',
+		})
+		expect(rows()[0].blobs).toEqual(['outcome:fell_back', 'headless:rpc_error', 'browser:ok'])
+	})
+
+	it('falls back to Browser Run when headless takes over 10s', async () => {
+		vi.useFakeTimers()
+		try {
+			const { worker, rows } = setupHeadless(() => new Promise(() => {}))
+			const result = worker.screenshot({ ...request, headless: true })
+			await vi.advanceTimersByTimeAsync(10_000)
+			expect(await result).toMatchObject({ ok: true, renderer: 'browser_run' })
+			expect(rows()[0].blobs).toEqual(['outcome:fell_back', 'headless:timeout', 'browser:ok'])
+		} finally {
+			vi.useRealTimers()
+		}
+	})
+
+	it('leaves headless out of a render it was not asked for', async () => {
+		const { worker, headless, waitUntil } = setupHeadless(async () => ({ ok: true, png }))
+		expect(await worker.screenshot({ ...request, shadow: true })).toMatchObject({
+			ok: true,
+			renderer: 'browser_run',
+		})
+		expect(headless.screenshot).not.toHaveBeenCalled()
+		// The shadow still runs for boards headless doesn't serve.
+		expect(waitUntil).toHaveBeenCalledTimes(1)
 	})
 })

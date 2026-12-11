@@ -1,3 +1,4 @@
+import type { ThumbnailRenderer } from '@tldraw/dotcom-render-worker'
 import {
 	DEFAULT_THUMBNAIL_HEIGHT,
 	DEFAULT_THUMBNAIL_WIDTH,
@@ -238,6 +239,14 @@ async function isHeadlessScreenshotShadowFor(env: Environment, job: ThumbnailRen
 	return evaluateFlagForUser(flag, 'headless_shadow', `${job.kind}/${job.slug}`)
 }
 
+// OG and thumbnail renders only, like the shadow, and per board, so a board's thumbnail doesn't change
+// look with each edit.
+async function isHeadlessServingFor(env: Environment, job: ThumbnailRenderJob) {
+	if (!env.HEADLESS_WORKER || job.surface === 'mcp') return false
+	const flag = await getFeatureFlagValue(env, 'headless_thumbnails')
+	return evaluateFlagForUser(flag, 'headless_thumbnails', `${job.kind}/${job.slug}`)
+}
+
 export function buildThumbnailRenderUrl(renderOrigin: string, token: string) {
 	const url = new URL(THUMBNAIL_RENDER_PATH, renderOrigin)
 	url.searchParams.set('token', token)
@@ -308,7 +317,7 @@ export async function captureThumbnailScreenshot(
 		/** False when the caller will retry a failure; see ScreenshotRequest in the render worker. */
 		lastAttempt?: boolean
 	}
-): Promise<{ base64: string; durationMs: number }> {
+): Promise<{ base64: string; durationMs: number; renderer: ThumbnailRenderer }> {
 	const job: ThumbnailRenderJob = {
 		v: 1,
 		kind: board.kind,
@@ -358,11 +367,16 @@ export async function captureThumbnailScreenshot(
 				content: content ?? EMPTY_CONTENT_SUMMARY,
 			},
 			shadow: await isHeadlessScreenshotShadowFor(env, job),
+			headless: await isHeadlessServingFor(env, job),
 			lastAttempt,
 		})
 		if (!result.ok) throw new RenderWorkerError(result.reason, { reportedByWorker: true })
-		// Callers read only `base64`; render time now lives on the worker's ledger, not here.
-		return { base64: arrayBufferToBase64(result.png.buffer as ArrayBuffer), durationMs: 0 }
+		// Render time now lives on the worker's ledger, not here.
+		return {
+			base64: arrayBufferToBase64(result.png.buffer as ArrayBuffer),
+			durationMs: 0,
+			renderer: result.renderer,
+		}
 	}
 
 	// Minted even for a push: the page still beacons with it.
@@ -385,7 +399,7 @@ export async function captureThumbnailScreenshot(
 				pageReached: (since) => wasRenderTokenServedSince(env, job, token, since),
 			}
 		)
-		return { base64: arrayBufferToBase64(buffer), durationMs }
+		return { base64: arrayBufferToBase64(buffer), durationMs, renderer: 'browser_run' }
 	} finally {
 		// The MCP surface keys its records by token, so nothing later overwrites this one and it has to
 		// be dropped here — the same cleanup a measure gets, for the same reason. In `finally` because a

@@ -59,6 +59,14 @@ function getFlagDefaults(): Record<FeatureFlagKey, FeatureFlagValue> {
 			description:
 				'Runs the headless editor in shadow mode, off the critical path: over MCP page reads, recording how its clustering compares with the open tab, and over OG and thumbnail renders, recording how its image and timing compare with Browser Run. Does nothing unless the HEADLESS_WORKER binding is present. MCP reads are bucketed per user, renders per BOARD (kind and slug). A change lands within about a minute',
 		},
+		headless_thumbnails: {
+			type: 'percentage',
+			// 0% by default: Browser Run keeps drawing every thumbnail until this is raised.
+			percentage: 0,
+			enabled: true,
+			description:
+				'Board thumbnail and OG renders are drawn by the headless editor instead of Browser Run, which still draws any board headless fails on or takes over 10s for. Only boards the render worker draws (thumbnail_render_worker). Bucketed per BOARD (kind and slug). A change lands within about a minute',
+		},
 		ui_v3: {
 			type: 'allowlist',
 			users: [],
@@ -377,6 +385,8 @@ export async function getAllFeatureFlagValues(
 			if (key === 'headless_shadow' && !env.HEADLESS_WORKER) return
 			// The same for the render worker rollout, which previews do not bind.
 			if (key === 'thumbnail_render_worker' && !env.RENDER_WORKER) return
+			// Serving from headless goes through both workers.
+			if (key === 'headless_thumbnails' && !(env.RENDER_WORKER && env.HEADLESS_WORKER)) return
 			flags[key] = await readFeatureFlag(env, key)
 		})
 	)

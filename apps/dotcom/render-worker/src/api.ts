@@ -80,6 +80,9 @@ export type RenderFailureReason =
 	| 'not_configured'
 	| 'render_error'
 
+/** What drew a thumbnail, written to its R2 metadata so a rollback can find headless's. */
+export type ThumbnailRenderer = 'headless' | 'browser_run'
+
 export interface ScreenshotRequest {
 	payload: RenderPayload
 	telemetry: RenderTelemetry
@@ -89,6 +92,12 @@ export interface ScreenshotRequest {
 	 * the flags live there.
 	 */
 	shadow?: boolean
+	/**
+	 * Draw this payload with the headless editor, falling back to Browser Run when it fails or is slow
+	 * (see headlessServe.ts). sync-worker decides, from the `headless_thumbnails` flag. A render
+	 * headless was asked for is never also compared in shadow.
+	 */
+	headless?: boolean
 	/**
 	 * False when the caller will retry a failure. The worker then leaves it out of Sentry, so a job
 	 * that fails every attempt files one event rather than one per attempt. Omitted means report.
@@ -112,7 +121,7 @@ export interface ScreenshotRequest {
  * structured clone.
  */
 export type ScreenshotResult =
-	| { ok: true; png: Uint8Array }
+	| { ok: true; png: Uint8Array; renderer: ThumbnailRenderer }
 	| { ok: false; reason: RenderFailureReason }
 
 export interface MeasureRequest {

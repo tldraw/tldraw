@@ -16,6 +16,7 @@ function makeFlags(overrides: Partial<FeatureFlags> = {}): FeatureFlags {
 		thumbnail_render_worker: { enabled: false },
 		libraries_anonymous: { enabled: false },
 		headless_shadow: { enabled: false },
+		headless_thumbnails: { enabled: false },
 		ui_v3: { enabled: false },
 		mcp_hidden_tab: { enabled: false },
 		...overrides,

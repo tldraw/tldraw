@@ -13,6 +13,8 @@ export const DEFAULT_FLAGS: FeatureFlags = {
 	// Server-side only: the sync worker reads this to sample MCP reads and OG and thumbnail renders for
 	// the headless shadow compare.
 	headless_shadow: { enabled: false },
+	// Server-side only: the sync worker reads this to have the headless editor draw a board's thumbnail.
+	headless_thumbnails: { enabled: false },
 	ui_v3: { enabled: false },
 	mcp_hidden_tab: { enabled: false },
 }

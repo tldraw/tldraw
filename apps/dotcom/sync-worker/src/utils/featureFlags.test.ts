@@ -639,7 +639,7 @@ describe('getAllFeatureFlagValues', () => {
 		const env = makeEnv()
 		const flags = await getAllFeatureFlagValues(env as any)
 
-		// headless_shadow and thumbnail_render_worker are absent here: makeEnv binds neither worker, and
+		// headless_shadow, headless_thumbnails and thumbnail_render_worker are absent here: makeEnv binds neither worker, and
 		// each flag is hidden until its worker is bound in the environment (see the tests below).
 		expect(Object.keys(flags).sort()).toEqual([
 			'libraries',
@@ -657,6 +657,18 @@ describe('getAllFeatureFlagValues', () => {
 
 		const bound = await getAllFeatureFlagValues({ ...makeEnv(), HEADLESS_WORKER: {} } as any)
 		expect(bound).toHaveProperty('headless_shadow')
+	})
+
+	it('lists headless_thumbnails only where both RENDER_WORKER and HEADLESS_WORKER are bound', async () => {
+		const renderOnly = await getAllFeatureFlagValues({ ...makeEnv(), RENDER_WORKER: {} } as any)
+		expect(renderOnly).not.toHaveProperty('headless_thumbnails')
+
+		const both = await getAllFeatureFlagValues({
+			...makeEnv(),
+			RENDER_WORKER: {},
+			HEADLESS_WORKER: {},
+		} as any)
+		expect(both).toHaveProperty('headless_thumbnails')
 	})
 
 	it('lists thumbnail_render_worker only where RENDER_WORKER is bound', async () => {

@@ -450,6 +450,7 @@ export const FEATURE_FLAG_KEYS = [
 	'thumbnail_render_worker',
 	'libraries_anonymous',
 	'headless_shadow',
+	'headless_thumbnails',
 	'ui_v3',
 	'mcp_hidden_tab',
 ] as const

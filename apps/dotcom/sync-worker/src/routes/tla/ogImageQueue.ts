@@ -406,6 +406,8 @@ export async function handleOgImageRenderMessage(
 		})
 		await putThumbnailPng(env.THUMBNAILS, cacheKey, render.base64, board.version, {
 			contentVersion,
+			// So headless's thumbnails can be found and drawn again if its rollout is undone.
+			renderer: render.renderer,
 		})
 		await clearOgImagePendingMarker(env, boardRef)
 		await enqueueFollowUpIfBoardMoved(env, message, board, reason, ctx)

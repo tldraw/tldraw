@@ -10,6 +10,7 @@ import {
 	ScreenshotResult,
 } from './api'
 import { BrowserRenderError, browserRenderContextOf, classifyScreenshotFailure } from './errors'
+import { screenshotWithHeadless, writeHeadlessServeTelemetry } from './headlessServe'
 import { BrowserRender, compareScreenshotInShadow } from './headlessShadow'
 import { readMeasureResult, runRenderSession } from './render'
 import { Environment } from './types'
@@ -22,7 +23,17 @@ import { Environment } from './types'
  */
 export class RenderWorker extends WorkerEntrypoint<Environment> implements RenderWorkerRpc {
 	async screenshot(request: ScreenshotRequest): Promise<ScreenshotResult> {
-		const { payload, telemetry, shadow, lastAttempt } = request
+		const { payload, telemetry, shadow, headless, lastAttempt } = request
+		const served =
+			headless && this.env.HEADLESS_WORKER ? await screenshotWithHeadless(this.env, payload) : null
+		if (served?.ok) {
+			writeHeadlessServeTelemetry(this.env, {
+				headless: served,
+				browser: null,
+				content: telemetry.content,
+			})
+			return { ok: true, png: served.png, renderer: 'headless' }
+		}
 		let browser: BrowserRender
 		try {
 			const { buffer, durationMs } = await runRenderSession(this.env, {
@@ -47,13 +58,23 @@ export class RenderWorker extends WorkerEntrypoint<Environment> implements Rende
 				browserMs: error instanceof BrowserRenderError ? error.durationMs : 0,
 			}
 		}
-		// After the answer, never in its way: see headlessShadow.ts.
-		if (shadow && this.env.HEADLESS_WORKER) {
+		if (served) {
+			writeHeadlessServeTelemetry(this.env, {
+				headless: served,
+				browser,
+				content: telemetry.content,
+			})
+		}
+		// After the answer, never in its way: see headlessShadow.ts. Not after a fall-back: headless
+		// just failed this board, and that is recorded above.
+		if (shadow && !served && this.env.HEADLESS_WORKER) {
 			this.ctx.waitUntil(
 				compareScreenshotInShadow(this.env, { payload, content: telemetry.content }, browser)
 			)
 		}
-		return browser.ok ? { ok: true, png: browser.png } : { ok: false, reason: browser.reason }
+		return browser.ok
+			? { ok: true, png: browser.png, renderer: 'browser_run' }
+			: { ok: false, reason: browser.reason }
 	}
 
 	async measure(request: MeasureRequest): Promise<MeasureResult> {

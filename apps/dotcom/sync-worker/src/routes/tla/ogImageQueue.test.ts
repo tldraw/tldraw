@@ -493,6 +493,7 @@ describe('handleOgImageRenderMessage', () => {
 			version: '1751234567890',
 			createdAt: expect.any(String),
 			contentVersion: expect.stringMatching(/^page:/),
+			renderer: 'browser_run',
 		})
 	})
 
@@ -611,6 +612,59 @@ describe('handleOgImageRenderMessage', () => {
 
 				expect(screenshot).not.toHaveBeenCalled()
 				expect(screenshotOf(env)).toHaveBeenCalledTimes(1)
+			})
+		})
+
+		describe('the headless_thumbnails rollout', () => {
+			const bucket = hashToPercentage('published/board', 'headless_thumbnails')
+
+			beforeEach(() => resetFeatureFlagCacheForTests())
+
+			function arrangeHeadless(percentage: number) {
+				const screenshot = vi.fn(async () => ({
+					ok: true,
+					png: new Uint8Array([1, 2, 3]),
+					renderer: 'headless',
+				}))
+				const flags: Record<string, object> = {
+					thumbnail_render_worker: { enabled: true, percentage: 100 },
+					headless_thumbnails: { enabled: true, percentage },
+				}
+				const env = arrange({
+					RENDER_WORKER: { screenshot },
+					HEADLESS_WORKER: {},
+					FEATURE_FLAGS: {
+						get: async (key: string) => (flags[key] ? JSON.stringify(flags[key]) : null),
+					},
+				})
+				return { env, screenshot }
+			}
+
+			it('asks the render worker to draw a board inside the percentage with headless', async () => {
+				const { env, screenshot } = arrangeHeadless(bucket + 1)
+
+				await handleOgImageRenderMessage(env, makeMessage(board))
+
+				expect(screenshot).toHaveBeenCalledWith(expect.objectContaining({ headless: true }))
+			})
+
+			it('leaves a board outside the percentage to Browser Run', async () => {
+				const { env, screenshot } = arrangeHeadless(bucket)
+
+				await handleOgImageRenderMessage(env, makeMessage(board))
+
+				expect(screenshot).toHaveBeenCalledWith(expect.objectContaining({ headless: false }))
+			})
+
+			it('stamps the cached image with what drew it', async () => {
+				const { env } = arrangeHeadless(100)
+
+				await handleOgImageRenderMessage(env, makeMessage(board))
+
+				const key = getOgImageCacheKey(board)
+				expect((env.THUMBNAILS as any).store.get(key)?.customMetadata).toMatchObject({
+					renderer: 'headless',
+				})
 			})
 		})
 

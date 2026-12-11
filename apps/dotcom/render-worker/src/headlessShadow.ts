@@ -1,4 +1,5 @@
 import { RenderContentSummary, RenderFailureReason, RenderPayload } from './api'
+import { HeadlessScreenshotRequest, HeadlessScreenshotResult } from './headlessServe'
 import { writeDataPoint } from './render'
 import { Environment } from './types'
 
@@ -77,6 +78,7 @@ export type HeadlessCompareResult =
 
 export interface HeadlessWorkerRpc {
 	compare(request: HeadlessCompareRequest): Promise<HeadlessCompareResult>
+	screenshot(request: HeadlessScreenshotRequest): Promise<HeadlessScreenshotResult>
 }
 
 /** What Browser Run did with the render the shadow is compared against. */
