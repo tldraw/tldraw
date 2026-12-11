@@ -7,6 +7,10 @@ function request(headers: Record<string, string>, url = 'https://www.tldraw.com/
 	return new Request(url, { headers })
 }
 
+// Computed the way VS Code's `parentOriginHash` does, for a desktop parent origin and a random salt.
+const VSCODE_WEBVIEW_HOST = '18nq3ded2p9pck9cdokmqdmd88m58228qvd7tf0o46ur2f9es9hb'
+const VSCODE_WEBVIEW_ORIGIN = `vscode-webview://${VSCODE_WEBVIEW_HOST}`
+
 describe('isAllowedOrigin', () => {
 	it.each([
 		'https://tldraw.com',
@@ -18,6 +22,7 @@ describe('isAllowedOrigin', () => {
 		'https://abc123.web-sandbox.oaiusercontent.com',
 		'codex-sandbox://mcp-server-tldraw-abc123.web-sandbox.oaiusercontent.com',
 		'https://abc123.claudemcpcontent.com',
+		VSCODE_WEBVIEW_ORIGIN,
 	])('allows %s', (origin) => {
 		expect(isAllowedOrigin(origin)).toBe(origin)
 	})
@@ -30,6 +35,15 @@ describe('isAllowedOrigin', () => {
 		'https://claudemcpcontent.com',
 		'https://abc123.claudemcpcontent.com.evil.com',
 		'http://abc123.claudemcpcontent.com',
+		'vscode-webview://',
+		`vscode-webview://${VSCODE_WEBVIEW_HOST.slice(1)}`,
+		`vscode-webview://${VSCODE_WEBVIEW_HOST}0`,
+		`vscode-webview://${VSCODE_WEBVIEW_HOST.toUpperCase()}`,
+		`vscode-webview://${VSCODE_WEBVIEW_HOST.slice(1)}w`,
+		`${VSCODE_WEBVIEW_ORIGIN}/index.html`,
+		`${VSCODE_WEBVIEW_ORIGIN}.evil.com`,
+		`https://${VSCODE_WEBVIEW_HOST}`,
+		`vscode-file://${VSCODE_WEBVIEW_HOST}`,
 		'',
 	])('rejects %s', (origin) => {
 		expect(isAllowedOrigin(origin)).toBeUndefined()
@@ -66,6 +80,18 @@ describe('blockUnknownOrigins', () => {
 				request(
 					{ origin: 'https://abc123.claudemcpcontent.com' },
 					'https://www.tldraw.com/api/app/zero/query'
+				),
+				env
+			)
+		).toBeUndefined()
+	})
+
+	it('allows a file sync socket from a VS Code MCP app view', async () => {
+		expect(
+			await blockUnknownOrigins(
+				request(
+					{ origin: VSCODE_WEBVIEW_ORIGIN, upgrade: 'websocket' },
+					'https://www.tldraw.com/api/app/file/abc'
 				),
 				env
 			)
