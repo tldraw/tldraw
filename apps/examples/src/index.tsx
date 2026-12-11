@@ -53,6 +53,22 @@ const router = createBrowserRouter([
 		path: 'end-to-end',
 		lazy: async () => ({ element: <EndToEnd /> }),
 	},
+	{
+		path: 'fan-out-visualizer',
+		lazy: async () => {
+			const { default: FanOutVisualizerPage } =
+				await import('./misc/fan-out-visualizer/FanOutVisualizerPage')
+			return { element: <FanOutVisualizerPage /> }
+		},
+	},
+	{
+		path: 'fan-out-visualizer',
+		lazy: async () => {
+			const { default: FanOutVisualizerPage } =
+				await import('./misc/fan-out-visualizer/FanOutVisualizerPage')
+			return { element: <FanOutVisualizerPage /> }
+		},
+	},
 	...examples.flatMap((exampleArray) =>
 		exampleArray.value.flatMap((example) => [
 			{

@@ -7,9 +7,42 @@ import { FlushRecord, FlushRecorder } from './recorder'
 import { buildFanOutReport } from './report'
 import './fan-out-visualizer.css'
 
-// There's a guide at the bottom of this file!
+/*
+Every change to tldraw's state is followed by a flush: the change walks everything that depends on
+it, and each effect it reaches checks whether it needs to re-run. Effects that are reached but
+don't re-run still cost a check, and they're invisible to tools that only highlight re-renders.
+This page records each flush and draws it over the board.
 
-export default function FanOutVisualizerExample() {
+- Live: shapes flash as flushes reach them.
+- Replay: pauses recording and plays the buffer back in slow motion, one flush at a time. Each
+  change travels from its source to every shape it reached.
+- Heatmap: shades shapes by how many recorded flushes reached them.
+
+Try hovering, selecting, brushing and dragging, then switch to replay.
+
+The recorder uses `addFlushObserver`, an internal debugging hook in `@tldraw/state`. It records
+names and counts only, and the overlay draws on a plain canvas outside tldraw's state, so neither
+causes flushes of its own.
+
+An effect is attributed to the shape whose React components hold it, found by walking React's
+internal fiber tree (see `owners.ts`). Effects held by no shape's components are attributed by what
+they depend on instead: store records and per-shape caches have the shape's id in their names, so
+the recorder walks the effect's dependencies and stops at the first level that names a shape.
+Effects that reach more than three shapes count as board-wide.
+
+Copy report puts a text summary of the recorded flushes on the clipboard, written to hand to an
+LLM: each kind of change, the effects it visits, which re-ran, and the chain of reads from the
+change to each effect. For effects that didn't re-run, it names where the change stopped: the
+first signal after the change that recomputed to the same value, found by comparing epochs the way
+`whyAmIRunning` does.
+
+Limitation: "re-ran" means scheduled to re-run in that flush.
+
+The dev server serves this page at /fan-out-visualizer. It isn't an SDK example: it relies on an
+internal hook and on React internals that can change with any release.
+*/
+
+export default function FanOutVisualizerPage() {
 	const [editor, setEditor] = useState<Editor | null>(null)
 	return (
 		<div className="tldraw__editor">
@@ -24,7 +57,7 @@ export default function FanOutVisualizerExample() {
 	)
 }
 
-// [1]
+// A grid of 300 shapes, a quarter of them labelled, so fan-out across shapes is easy to see.
 function seedBoard(editor: Editor) {
 	if (editor.getCurrentPageShapeIds().size > 0) return
 	const columns = 20
@@ -41,7 +74,8 @@ function seedBoard(editor: Editor) {
 	editor.zoomToFit({ animation: { duration: 0 } })
 }
 
-// [2]
+// The panel's state lives outside tldraw: it's React state, and the overlay draws with
+// `requestAnimationFrame`.
 function FanOutVisualizer({ editor }: { editor: Editor }) {
 	const canvasRef = useRef<HTMLCanvasElement>(null)
 	const [recorder] = useState(
@@ -60,7 +94,8 @@ function FanOutVisualizer({ editor }: { editor: Editor }) {
 		overlay.onReplayAdvance = rerender
 		setOverlay(overlay)
 		recorder.start()
-		// [3]
+		// The same report is on `window.__tldrawFanOut.report()`, for an agent driving the page with
+		// Playwright or a browser extension.
 		const report = () => buildFanOutReport(recorder.records, editor.getCurrentPageShapeIds().size)
 		;(window as any).__tldrawFanOut = { report, recorder }
 		// The panel re-renders at most ten times a second, however often the board flushes.
@@ -239,46 +274,3 @@ function FlushSummary({ record }: { record: FlushRecord }) {
 		</div>
 	)
 }
-
-/*
-Every change to tldraw's state is followed by a flush: the change walks everything that depends on
-it, and each effect it reaches checks whether it needs to re-run. Effects that are reached but
-don't re-run still cost a check, and they're invisible to tools that only highlight re-renders.
-This example records each flush and draws it over the board.
-
-- Live: shapes flash as flushes reach them.
-- Replay: pauses recording and plays the buffer back in slow motion, one flush at a time. Each
-  change travels from its source to every shape it reached.
-- Heatmap: shades shapes by how many recorded flushes reached them.
-
-Try hovering, selecting, brushing and dragging, then switch to replay.
-
-The recorder uses `addFlushObserver`, an internal debugging hook in `@tldraw/state`. It records
-names and counts only, and the overlay draws on a plain canvas outside tldraw's state, so neither
-causes flushes of its own.
-
-An effect is attributed to the shape whose React components hold it, found by walking React's
-internal fiber tree (see `owners.ts`). Effects held by no shape's components are attributed by what
-they depend on instead: store records and per-shape caches have the shape's id in their names, so
-the recorder walks the effect's dependencies and stops at the first level that names a shape.
-Effects that reach more than three shapes count as board-wide.
-
-Copy report puts a text summary of the recorded flushes on the clipboard, written to hand to an
-LLM: each kind of change, the effects it visits, which re-ran, and the chain of reads from the
-change to each effect. For effects that didn't re-run, it names where the change stopped: the
-first signal after the change that recomputed to the same value, found by comparing epochs the way
-`whyAmIRunning` does.
-
-Limitation: "re-ran" means scheduled to re-run in that flush.
-
-[1]
-A grid of 300 shapes, a quarter of them labelled, so fan-out across shapes is easy to see.
-
-[2]
-The panel's state lives outside tldraw: it's React state, and the overlay draws with
-`requestAnimationFrame`.
-
-[3]
-The same report is on `window.__tldrawFanOut.report()`, for an agent driving the page with
-Playwright or a browser extension.
-*/
