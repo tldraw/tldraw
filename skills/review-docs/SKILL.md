@@ -257,7 +257,7 @@ Instructions:
 
 5. Apply style fixes
 
-6. Run prettier: pnpm exec prettier --write $ARGUMENTS
+6. Run oxfmt: pnpm exec oxfmt --write --no-error-on-unmatched-pattern $ARGUMENTS
 
 DO NOT:
 - Add new sections
