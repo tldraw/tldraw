@@ -130,6 +130,37 @@ test.describe('Style selection behaviour', () => {
 	})
 })
 
+test.describe('style panel without update-shapes permission', () => {
+	test.beforeEach(setupOrReset)
+	test("doesn't change the selected shapes", async ({ isMobile, page, stylePanel, toolbar }) => {
+		await page.evaluate(() => {
+			editor.createShapes([{ type: 'geo', x: 100, y: 300, props: { w: 100, h: 100 } }])
+			editor.selectAll()
+			;(window as any).removeHandler = editor.registerPermissionHandler(
+				'update-shapes',
+				() => false
+			)
+		})
+		const getShape = () => page.evaluate(() => editor.getSelectedShapes()[0])
+		try {
+			if (isMobile) await toolbar.mobileStylesButton.click()
+			const before = await getShape()
+			await expect(stylePanel.colors.blue).toBeDisabled()
+
+			// The buttons' children take pointer events, so the click must not reach the pickers
+			await stylePanel.colors.blue.click({ force: true })
+			await stylePanel.fill.solid.click({ force: true })
+			// A disabled fieldset doesn't disable the slider, which isn't a form control
+			await page.getByTestId('style.opacity').getByRole('slider').focus()
+			await page.keyboard.press('Home')
+
+			expect(await getShape()).toEqual(before)
+		} finally {
+			await page.evaluate(() => (window as any).removeHandler())
+		}
+	})
+})
+
 test.describe('mobile style panel', () => {
 	test.beforeEach(setupOrReset)
 	test('opens and closes as expected', async ({ isMobile, page, toolbar, stylePanel }) => {
