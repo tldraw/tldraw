@@ -3,6 +3,7 @@ import {
 	collapsedLibraryIds,
 	CompositeLibrarySource,
 	type LibrarySource,
+	libraryPermissions,
 } from '@tldraw/libraries'
 import { defineMessages, type Editor, type TLI18nMessage, type TLRecord } from 'tldraw'
 import { ReadOnlyLibraryView } from './readOnlyLibrarySource'
@@ -67,6 +68,12 @@ export function getAnonEditorLibraries(
 				],
 			})
 		: starterPacks
+	// A signed-out visitor changes nothing: the board's library and the packs are both read-only.
+	if (!existing) {
+		for (const permission of libraryPermissions) {
+			editor.registerPermissionHandler(permission, () => false)
+		}
+	}
 	const libraries = { source, starterPacks, thisFile, publicLibraries }
 	sources.set(editor, libraries)
 	return libraries

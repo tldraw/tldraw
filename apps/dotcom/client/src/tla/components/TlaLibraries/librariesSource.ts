@@ -25,7 +25,6 @@ import {
 	type LibrarySource,
 	type TLCopyLibraryOptions,
 	type TLLibrary,
-	type TLLibraryCheck,
 	type TLLibraryId,
 	type TLLibraryItem,
 	type TLLibraryItemContent,
@@ -33,7 +32,6 @@ import {
 	type TLLibraryItemId,
 	type TLLibraryOwner,
 	type TLLibraryPermission,
-	type TLLibraryPermissions,
 	type TLLibraryThumbnail,
 	type TLLibraryItemPartial,
 	type TLLibraryThumbnailContext,
@@ -423,33 +421,6 @@ export class TldrawAppLibrariesSource implements LibrarySource {
 		})
 	}
 
-	/**
-	 * Every member of a workspace who may manage its libraries may make any change to them, except
-	 * renaming or deleting the default library. Libraries here don't nest.
-	 */
-	can<P extends TLLibraryPermission>(permission: P, data?: TLLibraryPermissions[P]) {
-		const check = { permission, data } as TLLibraryCheck
-		if (!check.data) return this.canManageIn(this.getDefaultOwnerId())
-		switch (check.permission) {
-			case 'create-libraries':
-				return check.data.libraries.every(
-					({ ownerId, parentId }) =>
-						parentId === undefined && this.canManageIn(ownerId ?? this.getDefaultOwnerId())
-				)
-			case 'update-libraries':
-			case 'delete-libraries':
-				return check.data.libraries.every(
-					({ id }) => !this.isDefaultLibrary(id) && this.canManageLibrary(id)
-				)
-			case 'update-document-libraries':
-				return check.data.libraries.every(({ id }) => this.canManageLibrary(id))
-			case 'create-library-items':
-			case 'update-library-items':
-			case 'delete-library-items':
-				return check.data.items.every(({ libraryId }) => this.canManageLibrary(libraryId))
-		}
-	}
-
 	getLibraryOwners() {
 		return this.owners$.get()
 	}
@@ -634,7 +605,7 @@ export class TldrawAppLibrariesSource implements LibrarySource {
 	}
 
 	async addItems(libraryId: TLLibraryId, newItems: TLNewLibraryItem[]) {
-		if (!this.can('create-library-items', { items: [{ libraryId }] })) {
+		if (!this.canManageLibrary(libraryId)) {
 			throw new LibraryPermissionError('create-library-items', libraryId)
 		}
 		this.loadItems(libraryId)
@@ -1033,16 +1004,21 @@ export class TldrawAppLibrariesSource implements LibrarySource {
 		if (confirmed === false) throw new LibraryNotFoundError(libraryId)
 	}
 
-	private canManageLibrary(libraryId: TLLibraryId) {
+	canManageLibrary(libraryId: TLLibraryId) {
 		return this.canManageIn(this.getLibraries().find((c) => c.id === libraryId)?.ownerId)
 	}
 
-	private isDefaultLibrary(libraryId: TLLibraryId) {
+	isDefaultLibrary(libraryId: TLLibraryId) {
 		const id = rowId(libraryId)
 		return this.app.getLibraryRows().some((row) => row.id === id && row.isDefault)
 	}
 
-	private canManageIn(workspaceId: string | undefined) {
+	/**
+	 * tldraw.com's rule for a workspace's libraries: every member who may manage them may make any
+	 * change to them. The editor's permission handlers ask it (see `editorLibraries`), as does the
+	 * workspace's settings, and the server checks the same.
+	 */
+	canManageIn(workspaceId: string | undefined) {
 		if (workspaceId === undefined) return false
 		return can(this.app.getWorkspaceMembership(workspaceId)?.role, 'manageLibraries')
 	}

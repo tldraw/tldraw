@@ -7,13 +7,10 @@ import {
 	type LibrarySource,
 	type TLCopyLibraryOptions,
 	type TLLibrary,
-	type TLLibraryCheck,
 	type TLLibraryId,
 	type TLLibraryItem,
 	type TLLibraryItemId,
 	type TLLibraryItemPartial,
-	type TLLibraryPermission,
-	type TLLibraryPermissions,
 	type TLLibraryPlacement,
 	type TLNewLibraryItem,
 	type TLNewLibraryOptions,
@@ -202,26 +199,21 @@ export class TldrawAppFileLibrariesSource implements LibrarySource {
 		return this.libraries.getItemDetails(item)
 	}
 
-	can<P extends TLLibraryPermission>(permission: P, data?: TLLibraryPermissions[P]) {
-		const check = { permission, data } as TLLibraryCheck
-		switch (check.permission) {
-			// Adding, removing and reordering all change the file's own rows. Whether a library is
-			// available, added or has room to move is read from the file's state, not asked here.
-			case 'update-document-libraries':
-				return this.app.canUpdateFile(this.fileId)
-			case 'create-libraries': {
-				const defaultLibrary = { ownerId: this.getDefaultOwnerId() }
-				// A guest who can't create in the file's workspace gets no new libraries from it, not
-				// even in their own workspaces, e.g. by copying one.
-				return (
-					this.app.canUpdateFile(this.fileId) &&
-					this.libraries.can('create-libraries', { libraries: [defaultLibrary] }) &&
-					this.libraries.can('create-libraries', check.data ?? { libraries: [defaultLibrary] })
-				)
-			}
-			default:
-				return this.libraries.can(permission, data)
-		}
+	/** Adding, removing and reordering a file's libraries changes the file. */
+	canUpdateDocumentLibraries() {
+		return this.app.canUpdateFile(this.fileId)
+	}
+
+	/**
+	 * A guest who can't create in the file's workspace gets no new libraries from it, not even in
+	 * their own workspaces, e.g. by copying one.
+	 */
+	canCreateLibraryFor(ownerId = this.getDefaultOwnerId()) {
+		return (
+			this.app.canUpdateFile(this.fileId) &&
+			this.libraries.canManageIn(this.getDefaultOwnerId()) &&
+			this.libraries.canManageIn(ownerId)
+		)
 	}
 
 	canMoveLibraryInDocument(libraryId: TLLibraryId, direction: 'up' | 'down') {
@@ -239,7 +231,7 @@ export class TldrawAppFileLibrariesSource implements LibrarySource {
 	async addLibraryToDocument(libraryId: TLLibraryId) {
 		if (this.shown$.get().has(libraryId)) return
 		const library = this.getAvailableLibraries().find((l) => l.id === libraryId)
-		if (!library || !this.can('update-document-libraries', { libraries: [library] })) {
+		if (!library || !this.canUpdateDocumentLibraries()) {
 			throw new LibraryPermissionError('update-document-libraries', libraryId)
 		}
 		await this.add(libraryId)
@@ -256,7 +248,8 @@ export class TldrawAppFileLibrariesSource implements LibrarySource {
 		if (!this.app.areLibrariesLoaded()) return false
 		// Only a library of the user's workspaces can be deleted by them.
 		const library = this.workspaceLibraries$.get().get(libraryId)
-		if (!library || !this.can('delete-libraries', { libraries: [library] })) return false
+		if (!library || this.libraries.isDefaultLibrary(libraryId)) return false
+		if (!this.libraries.canManageIn(library.ownerId)) return false
 		if (this.getItemCount(libraryId) === 0) return true
 		const row = this.watch.rows.get().find((r) => r.id === rowId(libraryId))
 		return !!row && row.meta.packId !== undefined && row.fileCount <= 1
@@ -264,10 +257,7 @@ export class TldrawAppFileLibrariesSource implements LibrarySource {
 
 	async removeLibraryFromDocument(libraryId: TLLibraryId) {
 		const shown = this.shown$.get().get(libraryId)
-		if (
-			shown?.placement !== 'added' ||
-			!this.can('update-document-libraries', { libraries: [shown.library] })
-		) {
+		if (shown?.placement !== 'added' || !this.canUpdateDocumentLibraries()) {
 			throw new LibraryPermissionError('update-document-libraries', libraryId)
 		}
 		const deleteIfDisposable = this.deletesOnRemove(libraryId)
@@ -288,7 +278,7 @@ export class TldrawAppFileLibrariesSource implements LibrarySource {
 
 	async moveLibraryInDocument(libraryId: TLLibraryId, direction: 'up' | 'down') {
 		const library = this.shown$.get().get(libraryId)?.library
-		if (!library || !this.can('update-document-libraries', { libraries: [library] })) {
+		if (!library || !this.canUpdateDocumentLibraries()) {
 			throw new LibraryPermissionError('update-document-libraries', libraryId)
 		}
 		// Nowhere to go is nothing to do.
@@ -325,7 +315,7 @@ export class TldrawAppFileLibrariesSource implements LibrarySource {
 		// Without the default owner the user's source would put it in their home workspace, where the
 		// file's other members couldn't change it.
 		const ownerId = options.ownerId ?? this.getDefaultOwnerId()
-		if (!this.can('create-libraries', { libraries: [{ ownerId }] })) {
+		if (!this.canCreateLibraryFor(ownerId)) {
 			throw new LibraryPermissionError('create-libraries')
 		}
 		const library = await this.libraries.createLibrary(name, { ...options, ownerId })
@@ -334,7 +324,7 @@ export class TldrawAppFileLibrariesSource implements LibrarySource {
 	}
 
 	async copyLibrary(libraryId: TLLibraryId, ownerId: string, options?: TLCopyLibraryOptions) {
-		if (!this.can('create-libraries', { libraries: [{ ownerId }] })) {
+		if (!this.canCreateLibraryFor(ownerId)) {
 			throw new LibraryPermissionError('create-libraries')
 		}
 		const copy = await this.libraries.copyLibrary(libraryId, ownerId, options)

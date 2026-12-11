@@ -2,9 +2,6 @@ import {
 	InMemoryLibrarySource,
 	LibraryPermissionError,
 	type LibrarySource,
-	type TLLibrary,
-	type TLLibraryCheck,
-	type TLLibraryItem,
 } from '@tldraw/libraries'
 import { describe, expect, it, vi } from 'vitest'
 import { ReadOnlyLibraryView } from './readOnlyLibrarySource'
@@ -17,17 +14,6 @@ import {
 } from './starterPacks'
 import { getStarterPackLibraryId, StarterPacksLibrarySource } from './starterPacksLibrarySource'
 
-// Every permission, asked about a library and an item of the source.
-const checks = (library: TLLibrary, item: TLLibraryItem): TLLibraryCheck[] => [
-	{ permission: 'create-libraries', data: { libraries: [{ parentId: library.id }] } },
-	{ permission: 'update-libraries', data: { libraries: [library] } },
-	{ permission: 'delete-libraries', data: { libraries: [library] } },
-	{ permission: 'create-library-items', data: { items: [{ libraryId: library.id }] } },
-	{ permission: 'update-library-items', data: { items: [item] } },
-	{ permission: 'delete-library-items', data: { items: [item] } },
-	{ permission: 'update-document-libraries', data: { libraries: [library] } },
-]
-
 async function loaded(source: StarterPacksLibrarySource) {
 	await source.load()
 	await Promise.all(source.getLibraries().map((library) => source.loadItems(library.id)))
@@ -37,10 +23,6 @@ async function loaded(source: StarterPacksLibrarySource) {
 async function expectReadOnly(source: LibrarySource) {
 	const library = source.getLibraries()[0]
 	const item = source.getItems(library.id)[0]
-	for (const { permission, data } of checks(library, item)) {
-		expect(source.can(permission)).toBe(false)
-		expect(source.can(permission, data)).toBe(false)
-	}
 	await expect(source.createLibrary('New')).rejects.toBeInstanceOf(LibraryPermissionError)
 	await expect(source.renameLibrary(library.id, 'Renamed')).rejects.toBeInstanceOf(
 		LibraryPermissionError

@@ -1,3 +1,4 @@
+import { can } from '@tldraw/dotcom-shared'
 import {
 	getLibraryItemCount,
 	getLibraryPreviewItems,
@@ -92,6 +93,7 @@ export function WorkspaceLibrariesList({
 		'workspace libraries',
 		() => {
 			const libraryRows = new Map(app.getLibraryRows().map((row) => [row.id, row]))
+			const canManage = can(app.getWorkspaceMembership(workspaceId)?.role, 'manageLibraries')
 			return source
 				.getLibraries()
 				.filter(
@@ -106,8 +108,9 @@ export function WorkspaceLibrariesList({
 						thumbnailUrls: getLibraryPreviewItems(userLibraries, library.id, PREVIEW_COUNT).map(
 							(item) => getThumbnailUrl(userLibraries, item, colorMode)
 						),
-						canRename: source.can('update-libraries', { libraries: [library] }),
-						canDelete: source.can('delete-libraries', { libraries: [library] }),
+						// The default library is left out above, so the workspace's rule is all there is.
+						canRename: canManage,
+						canDelete: canManage,
 					}
 				})
 		},

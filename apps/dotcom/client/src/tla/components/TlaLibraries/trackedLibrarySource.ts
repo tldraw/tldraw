@@ -8,8 +8,6 @@ import {
 	type TLLibraryItem,
 	type TLLibraryItemId,
 	type TLLibraryItemPartial,
-	type TLLibraryPermission,
-	type TLLibraryPermissions,
 	type TLNewLibraryItem,
 	type TLNewLibraryOptions,
 } from '@tldraw/libraries'
@@ -189,10 +187,6 @@ export class TrackedLibrarySource implements LibrarySource {
 			}
 			throw error
 		}
-	}
-
-	can<P extends TLLibraryPermission>(permission: P, data?: TLLibraryPermissions[P]) {
-		return this.untracked.can(permission, data)
 	}
 
 	async createLibrary(name: string, options?: TLNewLibraryOptions) {

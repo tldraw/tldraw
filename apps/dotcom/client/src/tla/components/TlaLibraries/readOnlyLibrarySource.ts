@@ -25,10 +25,6 @@ export abstract class ReadOnlyLibrarySource implements LibrarySource {
 	abstract getItems(libraryId: TLLibraryId): TLLibraryItem[]
 	abstract getItemContent(itemId: TLLibraryItemId): Promise<TLLibraryItemContent>
 
-	can(_permission: TLLibraryPermission, _data?: unknown) {
-		return false
-	}
-
 	createLibrary(): Promise<never> {
 		return refuse('create-libraries')
 	}

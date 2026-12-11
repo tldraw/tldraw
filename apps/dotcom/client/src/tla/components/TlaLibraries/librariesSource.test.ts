@@ -15,12 +15,17 @@ import {
 	type TLLibraryItem,
 	type TLLibraryItemContent,
 	type TLLibraryThumbnailContext,
+	type TLLibraryId,
 } from '@tldraw/libraries'
 import { getIndexBelow, type IndexKey } from '@tldraw/utils'
 import { computed, react } from 'tldraw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createFakeLibrariesBackend } from './fakeLibrariesBackend'
 import { getCopyName, TldrawAppLibrariesSource } from './librariesSource'
+
+// The workspace's rule for renaming or deleting libraries: its members may, but for the default.
+const mayChange = (source: TldrawAppLibrariesSource, ...libraries: { id: TLLibraryId }[]) =>
+	libraries.every(({ id }) => source.canManageLibrary(id) && !source.isDefaultLibrary(id))
 
 // An add, once its items are stored as well as listed.
 async function added<T extends TLLibraryItem | TLLibraryItem[]>(adding: Promise<T>) {
@@ -118,11 +123,11 @@ describe('TldrawAppLibrariesSource', () => {
 		source.ensureDefaultLibrary()
 		const [mine] = source.getLibraries()
 		const kit = await source.createLibrary('Kit')
-		expect(source.can('delete-libraries', { libraries: [mine] })).toBe(false)
-		expect(source.can('update-libraries', { libraries: [mine] })).toBe(false)
-		expect(source.can('delete-libraries', { libraries: [kit] })).toBe(true)
-		expect(source.can('update-libraries', { libraries: [kit] })).toBe(true)
-		expect(source.can('delete-libraries', { libraries: [kit, mine] })).toBe(false)
+		expect(mayChange(source, mine)).toBe(false)
+		expect(mayChange(source, mine)).toBe(false)
+		expect(mayChange(source, kit)).toBe(true)
+		expect(mayChange(source, kit)).toBe(true)
+		expect(mayChange(source, kit, mine)).toBe(false)
 		await expect(source.deleteLibrary(mine.id)).rejects.toThrow(LibraryPermissionError)
 		await expect(source.renameLibrary(mine.id, 'Everything')).rejects.toThrow(
 			LibraryPermissionError
@@ -147,7 +152,7 @@ describe('TldrawAppLibrariesSource', () => {
 		expect(names.get()).toEqual(['Ma réserve', 'Kit'])
 		expect(backend.rows.get().find((row) => row.isDefault)?.name).toBe('My stash')
 		const [mine] = source.getLibraries()
-		expect(source.can('update-libraries', { libraries: [mine] })).toBe(false)
+		expect(mayChange(source, mine)).toBe(false)
 		await expect(source.renameLibrary(mine.id, 'Stuff')).rejects.toThrow(LibraryPermissionError)
 	})
 
@@ -163,12 +168,9 @@ describe('TldrawAppLibrariesSource', () => {
 
 	it("refuses to create in a workspace the user isn't in", async () => {
 		const { source } = setUp()
-		expect(source.can('create-libraries')).toBe(true)
-		expect(source.can('create-libraries', { libraries: [{ ownerId: 'acme' }] })).toBe(true)
-		expect(source.can('create-libraries', { libraries: [{ ownerId: 'elsewhere' }] })).toBe(false)
-		expect(
-			source.can('create-libraries', { libraries: [{ ownerId: 'acme' }, { ownerId: 'elsewhere' }] })
-		).toBe(false)
+		expect(source.canManageIn(source.getDefaultOwnerId())).toBe(true)
+		expect(source.canManageIn('acme')).toBe(true)
+		expect(source.canManageIn('elsewhere')).toBe(false)
 		await expect(source.createLibrary('Kit', { ownerId: 'elsewhere' })).rejects.toThrow()
 	})
 
@@ -329,7 +331,6 @@ describe('TldrawAppLibrariesSource', () => {
 	it('creates and copies a library at the top level when asked to put it inside another', async () => {
 		const { source } = setUp()
 		const kit = await source.createLibrary('Kit')
-		expect(source.can('create-libraries', { libraries: [{ parentId: kit.id }] })).toBe(false)
 		const icons = await source.createLibrary('Icons', { parentId: kit.id })
 		const copy = await source.copyLibrary(kit.id, 'acme', { parentId: kit.id })
 		expect(icons.parentId).toBeUndefined()
@@ -855,7 +856,7 @@ describe('TldrawAppLibrariesSource', () => {
 				{ name: 'Star', thumbnail: star.thumbnail, libraryId: copy.id },
 				{ name: 'Moon', libraryId: copy.id },
 			])
-			expect(source.can('update-libraries', { libraries: [copy] })).toBe(true)
+			expect(mayChange(source, copy)).toBe(true)
 		})
 
 		it('names the copy with getName, listed at once and sent to the server', async () => {

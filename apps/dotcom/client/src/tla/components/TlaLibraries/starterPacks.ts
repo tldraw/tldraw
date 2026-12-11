@@ -12,7 +12,7 @@ import {
 	type TLLibraryThumbnail,
 } from '@tldraw/libraries'
 import type { JsonObject } from '@tldraw/utils'
-import { atom, T } from 'tldraw'
+import { atom, T, type Editor } from 'tldraw'
 import type { TLAppUiHandler } from '../../utils/app-ui-events'
 import { getUntrackedSource } from './trackedLibrarySource'
 
@@ -194,10 +194,10 @@ export async function loadStarterPack(id: string): Promise<LibraryPack> {
  * Where adding a starter pack copies it: the first owner the source offers for new libraries that
  * the user may create in, which for a file is its workspace, else the source's default owner.
  */
-export function getStarterPackOwnerId(source: LibrarySource): string | undefined {
+export function getStarterPackOwnerId(editor: Editor, source: LibrarySource): string | undefined {
 	const offered = source.getNewLibraryOwnerIds ? source.getNewLibraryOwnerIds() : []
 	const ownerId = offered.find((id) =>
-		source.can('create-libraries', { libraries: [{ ownerId: id }] })
+		editor.can('create-libraries', { libraries: [{ ownerId: id }] })
 	)
 	if (ownerId !== undefined) return ownerId
 	return source.getDefaultOwnerId ? source.getDefaultOwnerId() : undefined
@@ -229,6 +229,7 @@ export function addStarterPack(
  * and no other file shows it.
  */
 export function getStarterPackBrowseGroup(
+	editor: Editor,
 	source: LibrarySource,
 	packs: StarterPackSummary[],
 	label: string,
@@ -236,8 +237,8 @@ export function getStarterPackBrowseGroup(
 ): LibraryBrowseGroup {
 	const shown = source.getLibraries()
 	const available = source.getAvailableLibraries ? source.getAvailableLibraries() : []
-	const ownerId = getStarterPackOwnerId(source)
-	const canCopy = source.can(
+	const ownerId = getStarterPackOwnerId(editor, source)
+	const canCopy = editor.can(
 		'create-libraries',
 		ownerId === undefined ? undefined : { libraries: [{ ownerId }] }
 	)
@@ -257,7 +258,7 @@ export function getStarterPackBrowseGroup(
 				libraryId: shownCopy?.id,
 				canAdd: copy
 					? !!source.addLibraryToDocument &&
-						source.can('update-document-libraries', { libraries: [copy] })
+						editor.can('update-document-libraries', { libraries: [copy] })
 					: canCopy,
 				add: async () => {
 					try {
@@ -282,7 +283,7 @@ export function getStarterPackBrowseGroup(
 					shownCopy &&
 					remove &&
 					source.getLibraryPlacement?.(shownCopy.id) === 'added' &&
-					source.can('update-document-libraries', { libraries: [shownCopy] })
+					editor.can('update-document-libraries', { libraries: [shownCopy] })
 						? () => remove.call(source, shownCopy.id)
 						: undefined,
 				getItems: async () =>

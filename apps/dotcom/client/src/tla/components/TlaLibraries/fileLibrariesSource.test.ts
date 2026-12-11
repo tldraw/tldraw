@@ -9,8 +9,6 @@ const rowId = (library: TLLibrary) => library.id.slice('library:'.length)
 
 const names = (libraries: TLLibrary[]) => libraries.map((library) => library.name)
 
-const asked = (...libraries: TLLibrary[]) => ({ libraries })
-
 function addStoredItem(backend: ReturnType<typeof createFakeLibrariesBackend>, library: TLLibrary) {
 	backend.rows.update((all) =>
 		all.map((row) =>
@@ -78,7 +76,7 @@ describe('TldrawAppFileLibrariesSource', () => {
 		for (const library of [kit, icons, notes]) await source.addLibraryToDocument(library.id)
 		const added = () => names(source.getLibraries()).filter((name) => name !== 'My stash')
 		expect(added()).toEqual(['Kit', 'Icons', 'Notes'])
-		expect(source.can('update-document-libraries', asked(kit, notes))).toBe(true)
+		expect(source.canUpdateDocumentLibraries()).toBe(true)
 		expect(source.canMoveLibraryInDocument(kit.id, 'up')).toBe(false)
 		expect(source.canMoveLibraryInDocument(kit.id, 'down')).toBe(true)
 		expect(source.canMoveLibraryInDocument(notes.id, 'down')).toBe(false)
@@ -100,7 +98,7 @@ describe('TldrawAppFileLibrariesSource', () => {
 		expect(added()).toEqual(['Notes', 'Kit', 'Late', 'Icons'])
 
 		backend.readOnlyFiles.add('file-a')
-		expect(source.can('update-document-libraries', asked(kit))).toBe(false)
+		expect(source.canUpdateDocumentLibraries()).toBe(false)
 		await expect(source.moveLibraryInDocument(kit.id, 'down')).rejects.toThrow(
 			LibraryPermissionError
 		)
@@ -155,7 +153,7 @@ describe('TldrawAppFileLibrariesSource', () => {
 		backend.fileWorkspaces.set(new Map([['file-a', 'user_me']]))
 		expect(source.getNewLibraryOwnerIds()).toEqual(['user_me'])
 		expect(names(source.getAvailableLibraries())).toEqual(['Mine'])
-		expect(source.can('update-document-libraries', asked(mine))).toBe(true)
+		expect(source.canUpdateDocumentLibraries()).toBe(true)
 		await expect(source.addLibraryToDocument(kit.id)).rejects.toThrow(LibraryPermissionError)
 	})
 
@@ -163,7 +161,7 @@ describe('TldrawAppFileLibrariesSource', () => {
 		const { backend, libraries, source } = setUp()
 		const kit = await libraries.createLibrary('Kit', { ownerId: 'acme' })
 		addStoredItem(backend, kit)
-		expect(source.can('update-document-libraries', asked(kit))).toBe(true)
+		expect(source.canUpdateDocumentLibraries()).toBe(true)
 		expect(source.getLibraryPlacement(kit.id)).toBeUndefined()
 		await source.addLibraryToDocument(kit.id)
 		expect(names(source.getLibraries())).toEqual(['Kit'])
@@ -289,16 +287,16 @@ describe('TldrawAppFileLibrariesSource', () => {
 		const other = await libraries.createLibrary('Other', { ownerId: 'acme' })
 		await source.addLibraryToDocument(kit.id)
 		backend.readOnlyFiles.add('file-a')
-		expect(source.can('create-library-items', { items: [{ libraryId: kit.id }] })).toBe(true)
-		expect(source.can('update-document-libraries', asked(kit, other))).toBe(false)
-		expect(source.can('create-libraries')).toBe(false)
+		expect(libraries.canManageLibrary(kit.id)).toBe(true)
+		expect(source.canUpdateDocumentLibraries()).toBe(false)
+		expect(source.canCreateLibraryFor()).toBe(false)
 		await expect(source.removeLibraryFromDocument(kit.id)).rejects.toThrow(LibraryPermissionError)
 		await expect(source.addLibraryToDocument(other.id)).rejects.toThrow(LibraryPermissionError)
 		await expect(source.createLibrary('New')).rejects.toThrow(LibraryPermissionError)
 	})
 
 	it("shows a library from a workspace the user isn't in, with its items, read-only", () => {
-		const { backend, source } = setUp()
+		const { backend, libraries, source } = setUp()
 		backend.otherRows.set([
 			{
 				id: 'theirs',
@@ -339,9 +337,7 @@ describe('TldrawAppFileLibrariesSource', () => {
 			{ name: 'Star', thumbnail: 'https://content.test/star.png' },
 		])
 		const [library] = source.getLibraries()
-		expect(source.can('create-library-items', { items: [{ libraryId: theirs }] })).toBe(false)
-		expect(source.can('update-libraries', asked(library))).toBe(false)
-		expect(source.can('delete-libraries', asked(library))).toBe(false)
-		expect(source.can('update-document-libraries', asked(library))).toBe(true)
+		expect(libraries.canManageIn(library.ownerId)).toBe(false)
+		expect(source.canUpdateDocumentLibraries()).toBe(true)
 	})
 })
