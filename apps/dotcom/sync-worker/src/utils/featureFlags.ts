@@ -73,6 +73,12 @@ function getFlagDefaults(): Record<FeatureFlagKey, FeatureFlagValue> {
 			description:
 				'MCP tools work through a board tab the user has in the background. Turning it off is the kill switch: a hidden tab declines every job, and agents ask the user to bring the board into view. A change lands within about a minute',
 		},
+		video_first_frame: {
+			type: 'boolean',
+			enabled: false,
+			description:
+				"Saves a video's first frame beside it in R2 when it's uploaded. Off stops new frames, and frames already saved stay. Read once per page load, so a change reaches a user on their next reload",
+		},
 	}
 }
 

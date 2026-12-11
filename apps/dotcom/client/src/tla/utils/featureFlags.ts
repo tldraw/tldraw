@@ -15,6 +15,8 @@ export const DEFAULT_FLAGS: FeatureFlags = {
 	headless_shadow: { enabled: false },
 	ui_v3: { enabled: false },
 	mcp_hidden_tab: { enabled: false },
+	// Read when a video is uploaded, to save its first frame beside it.
+	video_first_frame: { enabled: false },
 }
 
 let currentFlags: FeatureFlags = { ...DEFAULT_FLAGS }

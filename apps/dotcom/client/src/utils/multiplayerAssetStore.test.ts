@@ -1,8 +1,16 @@
 import { TLAsset } from 'tldraw'
+import { getCurrentFlags } from '../tla/utils/featureFlags'
 import { multiplayerAssetStore } from './multiplayerAssetStore'
 import { getVideoFirstFrame } from './videoFirstFrame'
 
 vi.mock('./videoFirstFrame', () => ({ getVideoFirstFrame: vi.fn() }))
+vi.mock('../tla/utils/featureFlags', () => ({ getCurrentFlags: vi.fn() }))
+
+function setVideoFirstFrameFlag(enabled: boolean) {
+	vi.mocked(getCurrentFlags).mockReturnValue({
+		video_first_frame: { enabled },
+	} as ReturnType<typeof getCurrentFlags>)
+}
 
 const resolver = multiplayerAssetStore().resolve
 const FILE_SIZE = 1024 * 1024 * 2
@@ -337,6 +345,7 @@ describe('multiplayerAssetStore.upload', () => {
 		respond = () => new Response('{}')
 		fetchSpy.mockReset().mockImplementation(async (url) => respond(String(url)))
 		vi.mocked(getVideoFirstFrame).mockReset().mockResolvedValue(frame)
+		setVideoFirstFrameFlag(true)
 		vi.spyOn(console, 'warn').mockImplementation(() => {})
 	})
 
@@ -351,6 +360,13 @@ describe('multiplayerAssetStore.upload', () => {
 			{ url: `${src}?fileId=file-1`, body: video, authorization: 'Bearer token' },
 			{ url: `${src}-frame?fileId=file-1`, body: frame, authorization: 'Bearer token' },
 		])
+	})
+
+	it('saves no frame while the video_first_frame flag is off', async () => {
+		setVideoFirstFrameFlag(false)
+		await store.upload(asset, video)
+		expect(getVideoFirstFrame).not.toHaveBeenCalled()
+		expect(uploads()).toHaveLength(1)
 	})
 
 	it('saves no frame for an image', async () => {

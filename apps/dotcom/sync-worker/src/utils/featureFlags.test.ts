@@ -648,6 +648,7 @@ describe('getAllFeatureFlagValues', () => {
 			'mcp_hidden_tab',
 			'rum_enabled',
 			'ui_v3',
+			'video_first_frame',
 		])
 	})
 

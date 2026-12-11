@@ -1,5 +1,6 @@
 import { VIDEO_FRAME_SUFFIX, videoFrameObjectName } from '@tldraw/dotcom-shared'
 import { TLAssetStore, fetch, uniqueId } from 'tldraw'
+import { getCurrentFlags } from '../tla/utils/featureFlags'
 import { loadLocalFile } from '../tla/utils/slurping'
 import { USER_CONTENT_URL } from './config'
 import { resolveUserContentImageUrl } from './resolveUserContentImageUrl'
@@ -61,7 +62,8 @@ export function multiplayerAssetStore(opts?: {
 			const objectName = getObjectName(file)
 			const result = await uploadObject(objectName, file, abortSignal)
 			// Not awaited: the video is ready to use without it.
-			if (file.type.startsWith('video/')) void uploadVideoFrame(objectName, file, abortSignal)
+			if (file.type.startsWith('video/') && getCurrentFlags().video_first_frame.enabled)
+				void uploadVideoFrame(objectName, file, abortSignal)
 			return result
 		},
 
