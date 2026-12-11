@@ -60,6 +60,26 @@ describe('copyPack', () => {
 		])
 	})
 
+	it("lists the copy only once its items' thumbnails have been fetched", async () => {
+		const source = new InMemoryLibrarySource({ owners })
+		let respond = (_response: Response) => {}
+		const fetch = vi.fn(() => new Promise<Response>((resolve) => (respond = resolve)))
+		vi.stubGlobal('fetch', fetch)
+		try {
+			const copying = copyPack(source, {
+				...pack,
+				items: [{ id: 'button', content: content('button'), thumbnail: 'button.png' }],
+			})
+			await vi.waitFor(() => expect(fetch).toHaveBeenCalled())
+			expect(source.getLibraries()).toEqual([])
+			respond(new Response(new Blob(['png'])))
+			const copy = await copying
+			expect(source.getItems(copy.id)).toHaveLength(1)
+		} finally {
+			vi.unstubAllGlobals()
+		}
+	})
+
 	it('deletes the copy when its items cannot be added', async () => {
 		const source = new InMemoryLibrarySource({ owners })
 		vi.spyOn(source, 'addItems').mockRejectedValue(new Error('offline'))
