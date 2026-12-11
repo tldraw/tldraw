@@ -15,6 +15,7 @@ code_update_strategy = { mode = "immediate" }
 bindings = [
 	{ class_name = "TldrawMCP", name = "MCP_OBJECT" },
 	{ class_name = "CanvasStore", name = "CANVAS_STORE" },
+	{ class_name = "CanvasIndex", name = "CANVAS_INDEX" },
 ]
 
 [[migrations]]
@@ -24,6 +25,10 @@ new_sqlite_classes = ["TldrawMCP"]
 [[migrations]]
 tag = "v2"
 new_sqlite_classes = ["CanvasStore"]
+
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["CanvasIndex"]
 
 [vars]
 # Set this to the public URL of the worker. Used for constructing absolute image URLs.

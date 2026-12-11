@@ -132,6 +132,14 @@ Reconnecting the server after changes is the most reliable way to pick up new co
 
 Each MCP session is a `TldrawMCP` Durable Object. It keeps up to `MAX_CHECKPOINTS` (50) canvas snapshots and destroys itself after `IDLE_TTL_MS` (7 days) without a checkpoint save — a schedule armed in `init()` and re-armed on every check.
 
+### Canvas index and export
+
+A session's canvases can only be found through the session's object, and a host's chat history keeps the canvasId, not the session. The `CanvasIndex` Durable Object (one per canvasId) records which session objects saved each canvas. A session adds itself the first time it saves a canvas, beside the save rather than in it.
+
+`LegacyCanvasExport` is a named entrypoint with `getCanvas(canvasId)`, which returns every saved copy of the canvas, newest first. It is not routed from `fetch`, so only a worker with a service binding to it can call it. The authed MCP app uses it to import old canvases into tldraw.com boards.
+
+Sessions that saved before the index existed are indexed with `pnpm backfill-canvas-index`. It lists the session objects through the Cloudflare API and posts them to `/admin/canvas-index/backfill`, which needs the `MCP_ADMIN_TOKEN` secret. See the script for the environment variables it reads. It is safe to run again.
+
 ## Contact
 
 Find us on Twitter/X at [@tldraw](https://twitter.com/tldraw).

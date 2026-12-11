@@ -9,7 +9,14 @@
 
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { McpAgent } from 'agents/mcp'
+import { CanvasIndex, canvasIndexStub, isIndexableCanvasId } from './canvas-index'
 import { CanvasStore } from './canvas-store'
+import {
+	backfillCanvasIndex,
+	findLegacyCanvas,
+	LegacyCanvasExport,
+	type LegacyCanvasCheckpoint,
+} from './legacy-canvas-export'
 import { Logger } from './logger'
 import { registerTools } from './register-tools'
 import { loadEditorApiSpecFromAssets, loadMethodMapFromAssets } from './shared/generated-data'
@@ -26,19 +33,22 @@ import {
 	nextExpiryTime,
 } from './shared/types'
 import type { MCP_APP_HOST_NAMES, PendingBootstrap, ServerDeps } from './shared/types'
-import { resolveMcpAppHostNameFromServerInfo } from './shared/utils'
+import { parseTlShapes, resolveMcpAppHostNameFromServerInfo } from './shared/utils'
 
 // --- Types ---
 
-export { CanvasStore }
+export { CanvasIndex, CanvasStore, LegacyCanvasExport }
 
 interface Env {
 	MCP_OBJECT: DurableObjectNamespace<TldrawMCP>
 	CANVAS_STORE: DurableObjectNamespace<CanvasStore>
+	CANVAS_INDEX: DurableObjectNamespace<CanvasIndex>
 	ASSETS: Fetcher
 	LOADER: WorkerLoader
 	RATE_LIMITER: RateLimit
 	MCP_AUTH_TOKEN: string
+	/** Bearer token for /admin/canvas-index/backfill. Unset disables the route. */
+	MCP_ADMIN_TOKEN?: string
 	MCP_IS_DEV: string
 	WORKER_ORIGIN: string
 	MCP_ANALYTICS?: AnalyticsEngineDataset
@@ -149,6 +159,7 @@ export class TldrawMCP extends McpAgent<Env> {
 		void this.sql`CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)`
 		void this
 			.sql`CREATE TABLE IF NOT EXISTS canvas_checkpoints (canvas_id TEXT PRIMARY KEY, checkpoint_id TEXT)`
+		void this.sql`CREATE TABLE IF NOT EXISTS canvas_index_written (canvas_id TEXT PRIMARY KEY)`
 
 		// Restore active checkpoint on reconnect
 		const rows = [...this.sql`SELECT value FROM meta WHERE key = 'activeCheckpointId'`]
@@ -208,6 +219,7 @@ export class TldrawMCP extends McpAgent<Env> {
 			setCanvasCheckpointId: (canvasId, checkpointId) => {
 				void this
 					.sql`INSERT OR REPLACE INTO canvas_checkpoints (canvas_id, checkpoint_id) VALUES (${canvasId}, ${checkpointId})`
+				this.indexCanvasOnce(canvasId)
 			},
 			setPendingBootstrap: (bootstrap) => {
 				this.pendingBootstrap = bootstrap
@@ -307,6 +319,113 @@ export class TldrawMCP extends McpAgent<Env> {
 			assets: parsed.assets ?? [],
 			bindings: parsed.bindings ?? [],
 		}
+	}
+
+	// --- Canvas index (see canvas-index.ts) ---
+
+	private indexingCanvasIds = new Set<string>()
+
+	/**
+	 * Records this session in the canvas index the first time it saves a canvas. Runs
+	 * beside the save, never in it: an index failure only logs, and the next save of the
+	 * canvas tries again because nothing was written to canvas_index_written.
+	 */
+	indexCanvasOnce(canvasId: string) {
+		if (!isIndexableCanvasId(canvasId) || this.indexingCanvasIds.has(canvasId)) return
+		try {
+			const written = [
+				...this.sql`SELECT 1 FROM canvas_index_written WHERE canvas_id = ${canvasId}`,
+			]
+			if (written.length > 0) return
+			this.indexingCanvasIds.add(canvasId)
+			const work = canvasIndexStub(this.env.CANVAS_INDEX, canvasId)
+				.add(this.ctx.id.toString())
+				.then(() => {
+					void this.sql`INSERT OR IGNORE INTO canvas_index_written (canvas_id) VALUES (${canvasId})`
+				})
+				.catch((err) => {
+					console.error('[TldrawMCP] failed to index canvas', canvasId, err)
+				})
+				.finally(() => {
+					this.indexingCanvasIds.delete(canvasId)
+				})
+			this.ctx.waitUntil(work)
+		} catch (err) {
+			// Called inside save_checkpoint, which must not fail because of the index.
+			this.indexingCanvasIds.delete(canvasId)
+			console.error('[TldrawMCP] failed to index canvas', canvasId, err)
+		}
+	}
+
+	/**
+	 * Whether init() ever ran here. RPC calls below reach the object without running
+	 * init(), and this.sql is avoided for the same reason (#_name is not hydrated on that
+	 * path). Any one table counts: older sessions predate canvas_checkpoints.
+	 */
+	private hasSessionTables(): boolean {
+		return ['meta', 'checkpoints', 'canvas_checkpoints'].some((name) => this.hasTable(name))
+	}
+
+	private hasTable(name: string): boolean {
+		return (
+			this.ctx.storage.sql
+				.exec(`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?`, name)
+				.toArray().length > 0
+		)
+	}
+
+	/**
+	 * RPC for LegacyCanvasExport: the canvas's latest checkpoint, or null if this session
+	 * does not hold it.
+	 *
+	 * Only called for object ids the canvas index recorded, so an object without session
+	 * tables is one that expired and was destroyed. Reaching it recreated it (the Agent
+	 * constructor writes its own tables), and nothing would ever expire it again, so it
+	 * is wiped here.
+	 */
+	async exportCanvas(canvasId: string): Promise<LegacyCanvasCheckpoint | null> {
+		if (!this.hasSessionTables()) {
+			await this.ctx.storage.deleteAll()
+			return null
+		}
+		const sql = this.ctx.storage.sql
+		if (!this.hasTable('canvas_checkpoints')) return null
+		const pointer = sql
+			.exec(`SELECT checkpoint_id FROM canvas_checkpoints WHERE canvas_id = ?`, canvasId)
+			.toArray()
+		if (pointer.length === 0) return null
+		const checkpointId = pointer[0].checkpoint_id as string
+		const rows = sql
+			.exec(`SELECT data, created_at FROM checkpoints WHERE id = ?`, checkpointId)
+			.toArray()
+		if (rows.length === 0) return null
+		const parsed = JSON.parse(rows[0].data as string)
+		const data = Array.isArray(parsed) ? { shapes: parsed } : parsed
+		return {
+			checkpointId,
+			savedAt: rows[0].created_at as number,
+			shapes: parseTlShapes(data.shapes ?? []),
+			assets: data.assets ?? [],
+			bindings: data.bindings ?? [],
+		}
+	}
+
+	/** RPC for the backfill: indexes every canvas this session holds, and returns how many. */
+	async indexCanvases(): Promise<number> {
+		if (!this.hasSessionTables()) return 0
+		const sql = this.ctx.storage.sql
+		if (!this.hasTable('canvas_checkpoints')) return 0
+		const canvasIds = sql
+			.exec(`SELECT canvas_id FROM canvas_checkpoints`)
+			.toArray()
+			.map((row) => row.canvas_id as string)
+			.filter(isIndexableCanvasId)
+		const objectId = this.ctx.id.toString()
+		// Sequential: a session can hold many canvases, and each add is a subrequest.
+		for (const canvasId of canvasIds) {
+			await canvasIndexStub(this.env.CANVAS_INDEX, canvasId).add(objectId)
+		}
+		return canvasIds.length
 	}
 
 	/**
@@ -479,6 +598,45 @@ export class TldrawMCP extends McpAgent<Env> {
 	}
 }
 
+// --- Canvas index backfill ---
+
+const MAX_BACKFILL_BATCH = 100
+
+/** Compares digests rather than the strings, so the comparison time says nothing about the token. */
+async function bearerMatches(request: Request, token: string): Promise<boolean> {
+	const digest = async (value: string) =>
+		new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))).join()
+	const [actual, expected] = await Promise.all([
+		digest(request.headers.get('Authorization') ?? ''),
+		digest(`Bearer ${token}`),
+	])
+	return actual === expected
+}
+
+async function handleBackfill(request: Request, env: Env): Promise<Response> {
+	if (!env.MCP_ADMIN_TOKEN) return new Response('Not found', { status: 404 })
+	if (!(await bearerMatches(request, env.MCP_ADMIN_TOKEN))) {
+		return new Response('Unauthorized', { status: 401 })
+	}
+	if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 })
+	let objectIds: unknown
+	try {
+		objectIds = ((await request.json()) as { objectIds?: unknown }).objectIds
+	} catch {
+		return new Response('Invalid JSON', { status: 400 })
+	}
+	if (
+		!Array.isArray(objectIds) ||
+		objectIds.length > MAX_BACKFILL_BATCH ||
+		!objectIds.every((id) => typeof id === 'string')
+	) {
+		return new Response(`Expected { objectIds: string[] } with at most ${MAX_BACKFILL_BATCH} ids`, {
+			status: 400,
+		})
+	}
+	return Response.json({ results: await backfillCanvasIndex(env, objectIds) })
+}
+
 // --- Fetch handler ---
 // McpAgent.serve() handles CORS, session management, and transport internally.
 // Expose both transports: Streamable HTTP at /mcp, SSE at /sse.
@@ -507,6 +665,15 @@ export default {
 				return new Response('SG4iyi_lKvsvOJA-QN3UOJZeISqeAf4tnnxqgRMTU0k', {
 					headers: { 'Content-Type': 'text/plain' },
 				})
+			}
+
+			if (url.pathname === '/admin/canvas-index/backfill') {
+				return handleBackfill(request, env)
+			}
+
+			// Dev helper for canvas-index.test.ts: LegacyCanvasExport.getCanvas over HTTP.
+			if (url.pathname === '/admin/legacy-canvas' && env.MCP_IS_DEV === 'true') {
+				return Response.json(await findLegacyCanvas(env, url.searchParams.get('canvasId') ?? ''))
 			}
 
 			// Dev-only: map an MCP session id to its TldrawMCP DO id, for poking at a

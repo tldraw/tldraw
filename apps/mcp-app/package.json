@@ -5,6 +5,7 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
+		"backfill-canvas-index": "tsx scripts/backfill-canvas-index.ts",
 		"extract-api": "tsx scripts/extract-editor-api.ts",
 		"generate-agent-sdk-docs": "pnpm exec tsc --build ../../packages/editor/tsconfig.json ../../packages/store/tsconfig.json ../../packages/tlschema/tsconfig.json && pnpm extract-api",
 		"build:widget": "pnpm generate-agent-sdk-docs && vite build && mv dist/index.html dist/mcp-app.html",
