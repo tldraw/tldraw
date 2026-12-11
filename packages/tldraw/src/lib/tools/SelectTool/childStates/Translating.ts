@@ -167,6 +167,14 @@ export class Translating extends StateNode {
 
 		// If we can't create the shapes, don't even start cloning
 		if (!this.editor.canCreateShapes(shapeIds)) return
+		const copiedIds = this.editor.getShapeAndDescendantIds(shapeIds)
+		if (
+			!this.editor.can('create-shapes', {
+				shapes: [...copiedIds].map((id) => this.editor.getShape(id)!),
+			})
+		) {
+			return
+		}
 
 		this.isCloning = true
 		this.reset()

@@ -1,4 +1,11 @@
-import { defineMessages, PageRecordType, TLPageId, track, useEditor } from '@tldraw/editor'
+import {
+	defineMessages,
+	PageRecordType,
+	TLPageId,
+	track,
+	useEditor,
+	useValue,
+} from '@tldraw/editor'
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import { useUiEvents } from '../../context/events'
 import { useTranslation } from '../../hooks/useTranslation/useTranslation'
@@ -12,7 +19,13 @@ import {
 	TldrawUiDropdownMenuRoot,
 	TldrawUiDropdownMenuTrigger,
 } from '../primitives/TldrawUiDropdownMenu'
-import { onMovePage, pageItemContextMenuPoint } from './edit-pages-shared'
+import {
+	canDeletePage,
+	canDuplicatePage,
+	canUpdatePage,
+	onMovePage,
+	pageItemContextMenuPoint,
+} from './edit-pages-shared'
 
 const messages = defineMessages({
 	pageMenuSubmenuDelete: { id: 'page-menu.submenu.delete', defaultMessage: 'Delete' },
@@ -25,6 +38,7 @@ const messages = defineMessages({
 	pageMenuSubmenuRename: { id: 'page-menu.submenu.rename', defaultMessage: 'Rename' },
 	pageMenuSubmenuTitle: { id: 'page-menu.submenu.title', defaultMessage: 'Menu' },
 })
+
 /** @public */
 export interface PageItemSubmenuProps {
 	index: number
@@ -42,6 +56,24 @@ export const PageItemSubmenu = track(function PageItemSubmenu({
 	const editor = useEditor()
 	const msg = useTranslation()
 	const trackEvent = useUiEvents()
+	const pageId = item.id as TLPageId
+	const menuId = `page item submenu ${index}`
+	// These checks walk every shape on the page, so only run them while the menu is open.
+	const canDuplicate = useValue(
+		'can duplicate page',
+		() => editor.menus.isMenuOpen(menuId) && canDuplicatePage(editor, pageId),
+		[editor, menuId, pageId]
+	)
+	const canUpdate = useValue(
+		'can update page',
+		() => editor.menus.isMenuOpen(menuId) && canUpdatePage(editor, pageId),
+		[editor, menuId, pageId]
+	)
+	const canDelete = useValue(
+		'can delete page',
+		() => editor.menus.isMenuOpen(menuId) && canDeletePage(editor, pageId),
+		[editor, menuId, pageId]
+	)
 
 	const onDuplicate = useCallback(() => {
 		editor.markHistoryStoppingPoint('creating page')
@@ -65,7 +97,7 @@ export const PageItemSubmenu = track(function PageItemSubmenu({
 	}, [editor, item, trackEvent])
 
 	const contextMenuPoint = pageItemContextMenuPoint.get()
-	const isOpen = editor.menus.isMenuOpen(`page item submenu ${index}`)
+	const isOpen = editor.menus.isMenuOpen(menuId)
 	const point =
 		isOpen &&
 		contextMenuPoint &&
@@ -106,7 +138,7 @@ export const PageItemSubmenu = track(function PageItemSubmenu({
 	)
 
 	return (
-		<TldrawUiDropdownMenuRoot id={`page item submenu ${index}`}>
+		<TldrawUiDropdownMenuRoot id={menuId}>
 			{point ? (
 				<>
 					{button}
@@ -129,19 +161,21 @@ export const PageItemSubmenu = track(function PageItemSubmenu({
 								id="rename"
 								label={messages.pageMenuSubmenuRename.id}
 								onSelect={onRename}
+								disabled={!canUpdate}
 							/>
 						)}
 						<TldrawUiMenuItem
 							id="duplicate"
 							label={messages.pageMenuSubmenuDuplicatePage.id}
 							onSelect={onDuplicate}
-							disabled={listSize >= editor.options.maxPages}
+							disabled={!canDuplicate}
 						/>
 						{index > 0 && (
 							<TldrawUiMenuItem
 								id="move-up"
 								onSelect={onMoveUp}
 								label={messages.pageMenuSubmenuMoveUp.id}
+								disabled={!canUpdate}
 							/>
 						)}
 						{index < listSize - 1 && (
@@ -149,6 +183,7 @@ export const PageItemSubmenu = track(function PageItemSubmenu({
 								id="move-down"
 								label={messages.pageMenuSubmenuMoveDown.id}
 								onSelect={onMoveDown}
+								disabled={!canUpdate}
 							/>
 						)}
 					</TldrawUiMenuGroup>
@@ -158,6 +193,7 @@ export const PageItemSubmenu = track(function PageItemSubmenu({
 								id="delete"
 								onSelect={onDelete}
 								label={messages.pageMenuSubmenuDelete.id}
+								disabled={!canDelete}
 							/>
 						</TldrawUiMenuGroup>
 					)}

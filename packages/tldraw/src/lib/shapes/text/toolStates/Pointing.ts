@@ -116,7 +116,7 @@ export class Pointing extends StateNode {
 	}
 
 	private complete() {
-		this.editor.markHistoryStoppingPoint('creating text shape')
+		this.markId = this.editor.markHistoryStoppingPoint('creating text shape')
 		const id = createShapeId()
 		const originPagePoint = this.editor.inputs.getOriginPagePoint()
 		const shape = this.createTextShape(id, originPagePoint, true, 20)
@@ -146,7 +146,8 @@ export class Pointing extends StateNode {
 		})
 
 		const shape = this.editor.getShape<TLTextShape>(id)
-		if (!shape) {
+		// If the user can't edit the new shape, remove it. Otherwise it stays empty.
+		if (!shape || !this.editor.canEditShape(shape)) {
 			this.cancel()
 			return
 		}

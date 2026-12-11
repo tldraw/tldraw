@@ -337,9 +337,18 @@ export function MoveToPageMenu() {
 	const trackEvent = useUiEvents()
 	const isReadonlyMode = useReadonly()
 	const oneSelected = useUnlockedSelectedShapesCount(1)
+	// Same check as the move-to-new-page action
+	const canMoveSelection = useValue(
+		'can move selection',
+		() => editor.can('update-shapes', { shapes: editor.getSelectedShapes() }),
+		[editor]
+	)
+	const canMoveToNewPage = useSomeActionsEnabled(['move-to-new-page'])
 
 	if (!oneSelected) return null
 	if (isReadonlyMode) return null
+	// The context menu hides disabled items, which would leave an empty submenu
+	if (!canMoveToNewPage && !(canMoveSelection && pages.length > 1)) return null
 
 	return (
 		<TldrawUiMenuSubmenu id="move-to-page" label={messages.contextMenuMoveToPage.id} size="small">
@@ -348,7 +357,7 @@ export function MoveToPageMenu() {
 					<TldrawUiMenuItem
 						id={page.id}
 						key={page.id}
-						disabled={currentPageId === page.id}
+						disabled={currentPageId === page.id || !canMoveSelection}
 						label={page.name.length > 30 ? `${page.name.slice(0, 30)}…` : page.name}
 						onSelect={(source) => {
 							editor.markHistoryStoppingPoint('move_shapes_to_page')

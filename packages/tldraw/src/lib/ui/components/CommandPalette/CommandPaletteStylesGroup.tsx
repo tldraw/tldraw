@@ -56,9 +56,19 @@ export interface StylePicker<T extends string | number = string | number> {
  * @public @react
  */
 export function CommandPaletteStylesGroup() {
+	const editor = useEditor()
 	const isReadonly = useReadonly()
 	const pickers = useCommandPaletteStylePickers()
-	if (isReadonly || !pickers) return null
+	// Same check as the style panel. Styles for the next shape need no permission.
+	const canUpdateSelection = useValue(
+		'can update selection',
+		() => {
+			const shapes = editor.getSelectedShapes()
+			return shapes.length === 0 || editor.can('update-shapes', { shapes })
+		},
+		[editor]
+	)
+	if (isReadonly || !canUpdateSelection || !pickers) return null
 	return (
 		<TldrawUiMenuGroup id="command-palette-styles" label={stylePanelMessages.title.id}>
 			{pickers.map((picker) => (

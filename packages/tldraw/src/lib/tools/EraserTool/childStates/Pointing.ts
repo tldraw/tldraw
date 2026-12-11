@@ -1,4 +1,5 @@
 import { StateNode, TLPointerEventInfo, TLShapeId } from '@tldraw/editor'
+import { canEraseShape } from '../canEraseShape'
 
 export class Pointing extends StateNode {
 	static override id = 'pointing'
@@ -29,6 +30,7 @@ export class Pointing extends StateNode {
 				if (this.editor.isShapeFrameLike(hitShape) && erasing.size > initialSize) {
 					break
 				}
+				if (!canEraseShape(this.editor, hitShape)) continue
 
 				erasing.add(hitShape.id)
 
