@@ -147,9 +147,12 @@ function getIncrementedName(name: string, others: string[]) {
 	let result = name
 	const set = new Set(others)
 	while (set.has(result)) {
-		result = /\d+$/.test(result)
-			? result.replace(/(\d+)$/, (m) => (+m + 1).toString())
-			: `${result} 1`
+		const digits = /\d+$/.exec(result)?.[0]
+		// Past 15 digits Number can't add 1, and a number that long is an id, not a counter.
+		result =
+			digits && digits.length <= 15
+				? result.slice(0, -digits.length) + (+digits + 1)
+				: `${result} 1`
 	}
 	return result
 }
