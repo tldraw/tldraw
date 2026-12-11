@@ -1,4 +1,4 @@
-import { RenderContentSummary, RenderPayload } from './api'
+import { HEADLESS_SERVE_TIMEOUT_MS, RenderContentSummary, RenderPayload } from './api'
 import { writeDataPoint } from './render'
 import { Environment } from './types'
 
@@ -18,11 +18,6 @@ export interface HeadlessScreenshotRequest {
  * only recorded, never returned to sync-worker.
  */
 export type HeadlessScreenshotResult = { ok: true; png: Uint8Array } | { ok: false; reason: string }
-
-// Successful headless renders in the shadow comparison took 378 ms at the median, 6.1 s at p99 and
-// 11.4 s at p99.9 (Dec 4–11 2026), and those times include the diff, which serving doesn't do. A
-// board slower than this is one Browser Run draws faster (its p50 is 2.6 s), so it falls back.
-const HEADLESS_SERVE_TIMEOUT_MS = 10_000
 
 /** What the headless worker did with a render it was asked to serve, timed by this worker. */
 export type HeadlessServe =
@@ -58,9 +53,26 @@ export async function screenshotWithHeadless(
 	// The call's wall time; the headless worker can't time itself, since a Worker's clock stands still
 	// between I/O.
 	const headlessMs = Date.now() - startedAt
-	return result.ok
-		? { ok: true, png: result.png, headlessMs }
-		: { ok: false, reason: result.reason, headlessMs }
+	if (!result.ok) return { ok: false, reason: result.reason, headlessMs }
+	// Browser Run's screenshot is the viewport, so its PNG is always the size asked for. Headless's is
+	// sized from its framing, and the shadow has seen the two differ (`size_mismatch`). A picture of the
+	// wrong size, or not a PNG at all, would be cached until the board changes, so it falls back.
+	const size = pngSize(result.png)
+	if (!size) return { ok: false, reason: 'not_png', headlessMs }
+	const { width, height } = payload.renderParams
+	if (size.width !== width || size.height !== height) {
+		return { ok: false, reason: 'size_mismatch', headlessMs }
+	}
+	return { ok: true, png: result.png, headlessMs }
+}
+
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
+
+/** A PNG's width and height, from its IHDR chunk, or null for bytes that aren't a PNG. */
+export function pngSize(png: Uint8Array): { width: number; height: number } | null {
+	if (png.byteLength < 24 || PNG_SIGNATURE.some((byte, i) => png[i] !== byte)) return null
+	const view = new DataView(png.buffer, png.byteOffset, png.byteLength)
+	return { width: view.getUint32(16), height: view.getUint32(20) }
 }
 
 /**

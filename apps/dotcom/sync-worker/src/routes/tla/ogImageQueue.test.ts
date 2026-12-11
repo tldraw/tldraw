@@ -1,3 +1,4 @@
+import { HEADLESS_SERVE_TIMEOUT_MS } from '@tldraw/dotcom-render-worker'
 import { THUMBNAIL_RENDER_TIMEOUT_MS } from '@tldraw/dotcom-shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -156,13 +157,15 @@ describe('enqueueOgImageRender', () => {
 	//
 	// Pricing a capture at one THUMBNAIL_RENDER_TIMEOUT_MS is sound only because the worker abandons
 	// the call at that budget ("abandons a capture at the render timeout" below); without that
-	// ceiling the real chain runs past this TTL.
+	// ceiling the real chain runs past this TTL. A board headless draws can wait HEADLESS_SERVE_TIMEOUT_MS
+	// for it before Browser Run starts, so a capture is priced at both.
 	it('has a marker TTL longer than the worst-case retry chain', () => {
 		const backoffMs = Array.from(
 			{ length: OG_MAX_RENDER_ATTEMPTS - 1 },
 			(_, i) => OG_RETRY_DELAY_SECONDS * (i + 1) * 1000
 		).reduce((a, b) => a + b, 0)
-		const worstCaseChainMs = OG_MAX_RENDER_ATTEMPTS * THUMBNAIL_RENDER_TIMEOUT_MS + backoffMs
+		const worstCaseChainMs =
+			OG_MAX_RENDER_ATTEMPTS * (HEADLESS_SERVE_TIMEOUT_MS + THUMBNAIL_RENDER_TIMEOUT_MS) + backoffMs
 
 		expect(OG_PENDING_MARKER_TTL_MS).toBeGreaterThan(worstCaseChainMs)
 	})
@@ -656,6 +659,18 @@ describe('handleOgImageRenderMessage', () => {
 				expect(screenshot).toHaveBeenCalledWith(expect.objectContaining({ headless: false }))
 			})
 
+			it('stamps browser_run when a render worker older than `renderer` answers', async () => {
+				const { env, screenshot } = arrangeHeadless(100)
+				screenshot.mockResolvedValue({ ok: true, png: new Uint8Array([1, 2, 3]) } as any)
+
+				await handleOgImageRenderMessage(env, makeMessage(board))
+
+				const key = getOgImageCacheKey(board)
+				expect((env.THUMBNAILS as any).store.get(key)?.customMetadata).toMatchObject({
+					renderer: 'browser_run',
+				})
+			})
+
 			it('stamps the cached image with what drew it', async () => {
 				const { env } = arrangeHeadless(100)
 
@@ -1108,6 +1123,7 @@ describe('handleOgImageRenderMessage', () => {
 					version: 'etag-old',
 					createdAt: '1',
 					contentVersion: cachedContentVersion,
+					renderer: 'headless',
 				},
 			})
 			const env = makeEnv({ ROOMS: makeFakeRoomsBucket('etag-new'), THUMBNAILS: bucket })
@@ -1123,7 +1139,12 @@ describe('handleOgImageRenderMessage', () => {
 			expect(screenshotOf(env)).not.toHaveBeenCalled()
 			const cached = bucket.store.get(getOgImageCacheKey(board))
 			expect(new Uint8Array(cached!.body)).toEqual(new Uint8Array([9]))
-			expect(cached?.customMetadata).toMatchObject({ version: 'etag-new', createdAt: '1' })
+			// `renderer` too: it says what drew the image, which this keeps.
+			expect(cached?.customMetadata).toMatchObject({
+				version: 'etag-new',
+				createdAt: '1',
+				renderer: 'headless',
+			})
 			expect(blobsWithPrefix(env, 'cache:')).toEqual(['cache:unchanged'])
 			expect(message.ack).toHaveBeenCalledTimes(1)
 		})

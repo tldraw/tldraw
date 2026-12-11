@@ -375,7 +375,8 @@ export async function captureThumbnailScreenshot(
 		return {
 			base64: arrayBufferToBase64(result.png.buffer as ArrayBuffer),
 			durationMs: 0,
-			renderer: result.renderer,
+			// Absent from a render worker older than this field, which only drew with Browser Run.
+			renderer: result.renderer ?? 'browser_run',
 		}
 	}
 

@@ -61,8 +61,20 @@ describe('RenderWorker.screenshot failure reporting', () => {
 	})
 })
 
+/** The bytes a PNG starts with, signature and IHDR, enough for its size to be read. */
+function pngOf(width: number, height: number) {
+	const png = new Uint8Array(33)
+	png.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0)
+	const view = new DataView(png.buffer)
+	view.setUint32(8, 13)
+	png.set([0x49, 0x48, 0x44, 0x52], 12)
+	view.setUint32(16, width)
+	view.setUint32(20, height)
+	return png
+}
+
 describe('RenderWorker.screenshot from headless', () => {
-	const png = new Uint8Array([1, 2, 3])
+	const png = pngOf(1200, 630)
 	const browserPng = new Uint8Array([4, 5, 6])
 
 	function setupHeadless(screenshot: () => Promise<unknown>) {
@@ -138,6 +150,51 @@ describe('RenderWorker.screenshot from headless', () => {
 		} finally {
 			vi.useRealTimers()
 		}
+	})
+
+	it.each([
+		['an empty buffer', new Uint8Array(), 'not_png'],
+		['bytes that are not a PNG', new Uint8Array(40).fill(7), 'not_png'],
+		['a PNG of another size', pngOf(1200, 700), 'size_mismatch'],
+	])('falls back to Browser Run when headless returns %s', async (_, bad, reason) => {
+		const { worker, rows } = setupHeadless(async () => ({ ok: true, png: bad }))
+		expect(await worker.screenshot({ ...request, headless: true })).toEqual({
+			ok: true,
+			png: browserPng,
+			renderer: 'browser_run',
+		})
+		expect(rows()[0].blobs).toEqual(['outcome:fell_back', `headless:${reason}`, 'browser:ok'])
+	})
+
+	describe('when Browser Run fails after headless did', () => {
+		function setupBothFail() {
+			const sentry = setup()
+			const both = setupHeadless(async () => ({ ok: false, reason: 'render_error' }))
+			vi.mocked(runRenderSession).mockRejectedValue(
+				new Error('Render produced an empty screenshot')
+			)
+			return { ...both, captureException: sentry.captureException }
+		}
+
+		it("returns Browser Run's reason and records both", async () => {
+			const { worker, rows, captureException } = setupBothFail()
+			expect(await worker.screenshot({ ...request, headless: true })).toEqual({
+				ok: false,
+				reason: 'empty_render',
+			})
+			expect(rows()[0].blobs).toEqual([
+				'outcome:fell_back',
+				'headless:render_error',
+				'browser:empty_render',
+			])
+			expect(captureException).toHaveBeenCalledTimes(1)
+		})
+
+		it('leaves an attempt the caller will retry out of Sentry, as without headless', async () => {
+			const { worker, captureException } = setupBothFail()
+			await worker.screenshot({ ...request, headless: true, lastAttempt: false })
+			expect(captureException).not.toHaveBeenCalled()
+		})
 	})
 
 	it('leaves headless out of a render it was not asked for', async () => {

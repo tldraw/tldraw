@@ -80,6 +80,15 @@ export type RenderFailureReason =
 	| 'not_configured'
 	| 'render_error'
 
+/**
+ * How long the render worker waits for the headless worker before falling back to Browser Run (see
+ * headlessServe.ts). Successful headless renders in the shadow comparison took 378 ms at the median,
+ * 6.1 s at p99 and 11.4 s at p99.9 (Dec 4–11 2026), times that include the diff, which serving
+ * doesn't do. A board slower than this is one Browser Run draws faster (its p50 is 2.6 s), so it falls
+ * back. It adds to the OG queue's worst-case retry chain, which the pending marker must outlive.
+ */
+export const HEADLESS_SERVE_TIMEOUT_MS = 10_000
+
 /** What drew a thumbnail, written to its R2 metadata so a rollback can find headless's. */
 export type ThumbnailRenderer = 'headless' | 'browser_run'
 
