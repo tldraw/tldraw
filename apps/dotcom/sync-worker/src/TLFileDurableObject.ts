@@ -2143,6 +2143,15 @@ export class TLFileDurableObject extends DurableObject {
 
 		if (assetsToReplace.length === 0) return 0
 
+		// Read once per pass, and only when there's a video, so a board of images costs no flag read.
+		const copyFrames =
+			assetsToReplace.some((asset) => asset.isVideo) &&
+			evaluateFlagForUser(
+				await getFeatureFlagValue(this.env, 'video_first_frame'),
+				'video_first_frame',
+				null
+			)
+
 		const rows: { objectName: string; fileId: string }[] = []
 		await Promise.allSettled(
 			assetsToReplace.map((asset) =>
@@ -2160,10 +2169,12 @@ export class TLFileDurableObject extends DurableObject {
 						})
 						// Before the asset points at the copy, so a thumbnail of the new src finds its frame. A
 						// video without one is fine, so failing to copy it doesn't fail the video.
-						const frameName = await copyVideoFrame(this.env.UPLOADS, asset).catch((e) => {
-							this.reportError(e)
-							return null
-						})
+						const frameName = copyFrames
+							? await copyVideoFrame(this.env.UPLOADS, asset).catch((e) => {
+									this.reportError(e)
+									return null
+								})
+							: null
 
 						storage.transaction((txn) => {
 							const assetRecord = txn.get(asset.assetId) as TLAsset | undefined

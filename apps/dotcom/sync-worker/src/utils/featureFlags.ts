@@ -77,7 +77,7 @@ function getFlagDefaults(): Record<FeatureFlagKey, FeatureFlagValue> {
 			type: 'boolean',
 			enabled: false,
 			description:
-				"Saves a video's first frame beside it in R2 when it's uploaded. Off stops new frames, and frames already saved stay. Read once per page load, so a change reaches a user on their next reload",
+				"Saves a video's first frame beside it in R2 when it's uploaded, and copies the frame when the video is copied (a duplicated board, a paste into another board). Off stops new frames and copies, and frames already saved stay. Uploads read it once per page load, copies within about a minute",
 		},
 	}
 }
