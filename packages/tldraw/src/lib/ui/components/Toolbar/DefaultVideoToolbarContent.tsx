@@ -47,7 +47,8 @@ export const DefaultVideoToolbarContent = memo<DefaultVideoToolbarContentProps>(
 			() => !!video && !editor.getIsReadonly() && editor.can('update-shapes', { shapes: [video] }),
 			[editor, video]
 		)
-		const altText = video?.props.altText
+		if (!video) return null
+		const altText = video.props.altText
 
 		return (
 			<>
