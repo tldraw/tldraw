@@ -38,6 +38,11 @@ export function isAllowedOrigin(origin: string) {
 	if (origin.endsWith('.web-sandbox.oaiusercontent.com')) return origin
 	// Claude's MCP app sandbox; Zero forwards this origin to the query and mutate endpoints.
 	if (/^https:\/\/[a-z0-9-]+\.claudemcpcontent\.com$/.test(origin)) return origin
+	// VS Code desktop renders an MCP app's view in a standard webview. Its host is a SHA-256 hash in
+	// base 32 (`parentOriginHash` in VS Code's src/vs/base/browser/iframe.ts), always 52 chars of
+	// [0-9a-v]. Unlike the sandboxes above, this origin isn't tied to one app: any extension's
+	// webview passes it, so it leans on the MCP access token the view presents, not on the origin.
+	if (/^vscode-webview:\/\/[0-9a-v]{52}$/.test(origin)) return origin
 	return undefined
 }
 
