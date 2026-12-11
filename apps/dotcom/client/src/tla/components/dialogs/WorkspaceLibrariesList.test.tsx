@@ -21,6 +21,7 @@ vi.mock('../../hooks/useAppState', () => ({
 	useApp: () => ({
 		getLibraryRows: () => mocks.libraryRows,
 		getWorkspaceMemberships: () => [],
+		getWorkspaceMembership: () => undefined,
 		trackEvent: () => {},
 		getHomeWorkspaceId: () => 'home',
 	}),
@@ -80,7 +81,6 @@ function render(
 			items,
 			contents: Object.fromEntries(items.map((item) => [item.id, content])),
 		},
-		can: () => false,
 	})
 	if (resolveThumbnail) Object.assign(source, { resolveThumbnail })
 	container = document.createElement('div')

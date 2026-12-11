@@ -38,13 +38,16 @@ function useEditorLibraries(fileId: string | undefined) {
 }
 
 function useBrowseGroups(source: LibrarySource | null) {
+	const editor = useEditor()
 	const msg = useTranslation()
 	const trackEvent = useTldrawAppUiEvents()
 	return useCallback(() => {
 		const packs = getStarterPackSummaries()
 		if (!source || !packs) return []
-		return [getStarterPackBrowseGroup(source, packs, msg(messages.publicLibraries), trackEvent)]
-	}, [source, msg, trackEvent])
+		return [
+			getStarterPackBrowseGroup(editor, source, packs, msg(messages.publicLibraries), trackEvent),
+		]
+	}, [editor, source, msg, trackEvent])
 }
 
 // Every owner here is a workspace.

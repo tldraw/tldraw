@@ -2,7 +2,6 @@ import {
 	InMemoryLibrarySource,
 	LibraryPermissionError,
 	type LibrarySource,
-	type TLLibraryAction,
 } from '@tldraw/libraries'
 import { describe, expect, it, vi } from 'vitest'
 import { ReadOnlyLibraryView } from './readOnlyLibrarySource'
@@ -15,17 +14,6 @@ import {
 } from './starterPacks'
 import { getStarterPackLibraryId, StarterPacksLibrarySource } from './starterPacksLibrarySource'
 
-const actions: TLLibraryAction[] = [
-	'createLibrary',
-	'renameLibrary',
-	'deleteLibrary',
-	'addItem',
-	'updateItem',
-	'deleteItem',
-	'addLibraryToDocument',
-	'removeLibraryFromDocument',
-]
-
 async function loaded(source: StarterPacksLibrarySource) {
 	await source.load()
 	await Promise.all(source.getLibraries().map((library) => source.loadItems(library.id)))
@@ -35,10 +23,6 @@ async function loaded(source: StarterPacksLibrarySource) {
 async function expectReadOnly(source: LibrarySource) {
 	const library = source.getLibraries()[0]
 	const item = source.getItems(library.id)[0]
-	for (const action of actions) {
-		expect(source.can(action)).toBe(false)
-		expect(source.can(action, library.id)).toBe(false)
-	}
 	await expect(source.createLibrary('New')).rejects.toBeInstanceOf(LibraryPermissionError)
 	await expect(source.renameLibrary(library.id, 'Renamed')).rejects.toBeInstanceOf(
 		LibraryPermissionError

@@ -5,7 +5,6 @@ import {
 	InMemoryLibrarySource,
 	LibraryRecordType,
 	placeLibraryItem,
-	type InMemoryLibrarySourceOptions,
 	whenItemsStored,
 	type LibraryPackItem,
 	type LibrarySource,
@@ -287,12 +286,14 @@ const doodles: StarterPackSummary = {
 }
 
 // A file in Acme: it shows the user's default, and offers Acme and home for new libraries.
+// An editor whose host decides with `can`, or allows everything.
+const host = (can: (permission: string, data?: any) => boolean = () => true) =>
+	({ can }) as unknown as Editor
+
 function setUpFile({
 	libraries = [],
-	can,
 }: {
 	libraries?: ReturnType<typeof LibraryRecordType.create>[]
-	can?: InMemoryLibrarySourceOptions['can']
 } = {}) {
 	const mine = LibraryRecordType.create({ name: 'My stash', ownerId: 'home' })
 	const source: LibrarySource = Object.assign(
@@ -301,7 +302,6 @@ function setUpFile({
 			defaultOwnerId: 'home',
 			initial: { libraries: [mine, ...libraries], items: [], contents: {} },
 			shownInDocument: [{ libraryId: mine.id, placement: 'default' }],
-			can,
 		}),
 		{ getNewLibraryOwnerIds: () => ['acme', 'home'] }
 	)
@@ -317,35 +317,36 @@ const doodlesCopy = (ownerId: string) =>
 
 describe('starter packs to browse', () => {
 	it("copies a pack to the file's workspace, or home where the user can't create there", () => {
-		expect(getStarterPackOwnerId(setUpFile())).toBe('acme')
-		const notInAcme = setUpFile({
-			can: (_, target) => typeof target !== 'object' || target.ownerId !== 'acme',
-		})
-		expect(getStarterPackOwnerId(notInAcme)).toBe('home')
+		expect(getStarterPackOwnerId(host(), setUpFile())).toBe('acme')
+		const notInAcme = host(
+			(_, data) =>
+				!data?.libraries.some((library: { ownerId?: string }) => library.ownerId === 'acme')
+		)
+		expect(getStarterPackOwnerId(notInAcme, setUpFile())).toBe('home')
 		expect(
-			getStarterPackOwnerId(new InMemoryLibrarySource({ owners, defaultOwnerId: 'home' }))
+			getStarterPackOwnerId(host(), new InMemoryLibrarySource({ owners, defaultOwnerId: 'home' }))
 		).toBe('home')
 	})
 
 	it('adds a copy the user already has rather than copying the pack again', async () => {
 		const copy = doodlesCopy('home')
 		const source = setUpFile({ libraries: [copy] })
-		const [entry] = getStarterPackBrowseGroup(source, [doodles], 'Public', () => {}).entries
+		const [entry] = getStarterPackBrowseGroup(host(), source, [doodles], 'Public', () => {}).entries
 		expect(entry).toMatchObject({ id: 'doodles', added: false, canAdd: true, itemCount: 3 })
 
 		expect(await entry.add()).toBe(copy.id)
 		expect(source.getLibraryPlacement!(copy.id)).toBe('added')
 		expect(source.getLibraries()).toHaveLength(2)
-		expect(getStarterPackBrowseGroup(source, [doodles], 'Public', () => {}).entries[0].added).toBe(
-			true
-		)
+		expect(
+			getStarterPackBrowseGroup(host(), source, [doodles], 'Public', () => {}).entries[0].added
+		).toBe(true)
 	})
 
 	it('removes the copy the file shows from the file, and keeps the copy to add again', async () => {
 		const copy = doodlesCopy('home')
 		const source = setUpFile({ libraries: [copy] })
 		const entryOf = () =>
-			getStarterPackBrowseGroup(source, [doodles], 'Public', () => {}).entries[0]
+			getStarterPackBrowseGroup(host(), source, [doodles], 'Public', () => {}).entries[0]
 		expect(entryOf().remove).toBeUndefined()
 
 		await entryOf().add()
@@ -360,18 +361,22 @@ describe('starter packs to browse', () => {
 
 	it("can't remove a pack's copy the user may not remove from the file", async () => {
 		const copy = doodlesCopy('home')
-		const source = setUpFile({
-			libraries: [copy],
-			can: (action) => action !== 'removeLibraryFromDocument',
-		})
-		await getStarterPackBrowseGroup(source, [doodles], 'Public', () => {}).entries[0].add()
-		const [entry] = getStarterPackBrowseGroup(source, [doodles], 'Public', () => {}).entries
+		const source = setUpFile({ libraries: [copy] })
+		await getStarterPackBrowseGroup(host(), source, [doodles], 'Public', () => {}).entries[0].add()
+		const locked = host((permission) => permission !== 'update-document-libraries')
+		const [entry] = getStarterPackBrowseGroup(locked, source, [doodles], 'Public', () => {}).entries
 		expect(entry.added).toBe(true)
 		expect(entry.remove).toBeUndefined()
 	})
 
 	it("loads a pack's items for viewing before it's added, without their content", async () => {
-		const [entry] = getStarterPackBrowseGroup(setUpFile(), [doodles], 'Public', () => {}).entries
+		const [entry] = getStarterPackBrowseGroup(
+			host(),
+			setUpFile(),
+			[doodles],
+			'Public',
+			() => {}
+		).entries
 		const pack = await loadStarterPackIndex('doodles')
 		expect(await entry.getItems!()).toEqual(
 			pack.items.map(({ id, name, thumbnail }) => ({ id, name, thumbnail }))
@@ -379,16 +384,10 @@ describe('starter packs to browse', () => {
 	})
 
 	it("can't add a pack the user can neither copy nor has a copy of", () => {
-		const source = setUpFile({ can: (action) => action !== 'createLibrary' })
-		expect(getStarterPackBrowseGroup(source, [doodles], 'Public', () => {}).entries[0].canAdd).toBe(
-			false
-		)
-		const withCopy = setUpFile({
-			libraries: [doodlesCopy('acme')],
-			can: (action) => action !== 'createLibrary',
-		})
-		expect(
-			getStarterPackBrowseGroup(withCopy, [doodles], 'Public', () => {}).entries[0].canAdd
-		).toBe(true)
+		const noNewLibraries = host((permission) => permission !== 'create-libraries')
+		const group = (source: LibrarySource) =>
+			getStarterPackBrowseGroup(noNewLibraries, source, [doodles], 'Public', () => {})
+		expect(group(setUpFile()).entries[0].canAdd).toBe(false)
+		expect(group(setUpFile({ libraries: [doodlesCopy('acme')] })).entries[0].canAdd).toBe(true)
 	})
 })

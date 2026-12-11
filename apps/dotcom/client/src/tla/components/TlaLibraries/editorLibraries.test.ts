@@ -91,7 +91,7 @@ describe('getEditorLibraries', () => {
 		])
 		const [own] = source.getLibraries()
 		expect(own).toMatchObject({ name: 'This file', ownerId: 'file-a' })
-		expect(source.can('addItem', own.id)).toBe(true)
+		expect(editor.can('create-library-items', { items: [{ libraryId: own.id }] })).toBe(true)
 		expect(ofType(editor, 'library')).toEqual([])
 		const { id } = addImage(editor)
 		await added(
@@ -119,20 +119,20 @@ describe('getEditorLibraries', () => {
 
 	it('creates no other libraries on the board, and lists ones it already houses', async () => {
 		const { editor, source } = setUp()
-		expect(source.can('createLibrary', { ownerId: 'file-a' })).toBe(false)
+		expect(editor.can('create-libraries', { libraries: [{ ownerId: 'file-a' }] })).toBe(false)
 		await expect(source.createLibrary('Board kit', { ownerId: 'file-a' })).rejects.toThrow()
 		const kit = await new BoardLibrarySource(editor).createLibrary('Board kit')
 		expect(source.getLibraries().map(({ name, ownerId }) => ({ name, ownerId }))).toEqual([
 			{ name: 'This file', ownerId: 'file-a' },
 			{ name: 'Board kit', ownerId: 'file-a' },
 		])
-		expect(source.can('deleteLibrary', kit.id)).toBe(true)
+		expect(editor.can('delete-libraries', { libraries: [kit] })).toBe(true)
 	})
 
 	it("creates new libraries in the file's workspace by default, and adds them to the file", async () => {
 		const { editor, backend, source } = setUp()
 		expect(source.getDefaultOwnerId?.()).toBe('acme')
-		expect(source.can('createLibrary')).toBe(true)
+		expect(editor.can('create-libraries')).toBe(true)
 		const library = await source.createLibrary('Team kit')
 		expect(library.ownerId).toBe('acme')
 		expect(ofType(editor, 'library')).toEqual([])
@@ -167,7 +167,7 @@ describe('getEditorLibraries', () => {
 		)
 		editor.updateInstanceState({ isReadonly: true })
 		expect(source.getLibraries().map((library) => library.id)).toEqual([own.id])
-		expect(source.can('addItem', own.id)).toBe(false)
+		expect(editor.can('create-library-items', { items: [{ libraryId: own.id }] })).toBe(false)
 	})
 
 	it("stops the file's libraries query when the editor is disposed", () => {
@@ -191,15 +191,18 @@ describe('getEditorLibraries', () => {
 	})
 
 	it("offers no new library, nor a copy into their own workspace, to a guest editing a file in a workspace they aren't in, but saves to their own", async () => {
-		const { backend, libraries, source } = setUp()
+		const { editor, backend, libraries, source } = setUp()
 		libraries.ensureDefaultLibrary()
 		backend.fileWorkspaces.set(new Map([['file-a', 'elsewhere']]))
 		const offered = source.getNewLibraryOwnerIds?.() ?? []
 		expect(offered).toEqual(['elsewhere'])
-		expect(offered.filter((ownerId) => source.can('createLibrary', { ownerId }))).toEqual([])
-		expect(source.can('createLibrary')).toBe(false)
-		expect(source.can('createLibrary', { ownerId: source.getDefaultOwnerId!()! })).toBe(false)
-		expect(source.can('createLibrary', { ownerId: 'home' })).toBe(false)
+		const forOwner = (ownerId: string) => ({ libraries: [{ ownerId }] })
+		expect(offered.filter((ownerId) => editor.can('create-libraries', forOwner(ownerId)))).toEqual(
+			[]
+		)
+		expect(editor.can('create-libraries')).toBe(false)
+		expect(editor.can('create-libraries', forOwner(source.getDefaultOwnerId!()!))).toBe(false)
+		expect(editor.can('create-libraries', forOwner('home'))).toBe(false)
 		await expect(source.createLibrary('Kit')).rejects.toThrow()
 		await expect(source.createLibrary('Kit', { ownerId: 'home' })).rejects.toThrow()
 		const [library] = source.getLibraries()
@@ -212,12 +215,14 @@ describe('getEditorLibraries', () => {
 			itemNames: [],
 			previews: [],
 		}
-		const group = getStarterPackBrowseGroup(source, [summary], 'Public', () => {})
+		const group = getStarterPackBrowseGroup(editor, source, [summary], 'Public', () => {})
 		expect(group.entries[0].canAdd).toBe(false)
 		expect(
 			source
 				.getLibraries()
-				.filter((library) => source.can('addItem', library.id))
+				.filter((library) =>
+					editor.can('create-library-items', { items: [{ libraryId: library.id }] })
+				)
 				.map(({ name }) => name)
 		).toEqual(['My stash', 'This file'])
 	})
@@ -312,10 +317,10 @@ describe('getEditorLibraries', () => {
 				previews: [],
 			}
 			const entry = () =>
-				getStarterPackBrowseGroup(source, [summary], 'Public', () => {}).entries[0]
+				getStarterPackBrowseGroup(editor, source, [summary], 'Public', () => {}).entries[0]
 			const add = () =>
 				addPackToDocument(source, 'doodles', async () => pack, {
-					ownerId: getStarterPackOwnerId(source),
+					ownerId: getStarterPackOwnerId(editor, source),
 				})
 			return { ...setup, content, entry, add }
 		}
@@ -323,7 +328,7 @@ describe('getEditorLibraries', () => {
 		it("is copied to the file's workspace, not the board, and keeps its packId while filled", async () => {
 			const { editor, source, entry, add } = setUpPack()
 			expect(entry().added).toBe(false)
-			expect(getStarterPackOwnerId(source)).toBe('acme')
+			expect(getStarterPackOwnerId(editor, source)).toBe('acme')
 			const id = await add()
 			await vi.waitFor(() => expect(source.getItems(id)).toHaveLength(1))
 			const copy = source.getLibraries().find((library) => library.id === id)
