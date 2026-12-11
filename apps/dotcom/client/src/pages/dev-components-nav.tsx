@@ -111,6 +111,9 @@ export function DevComponentsNav(): ReactNode {
 			<a href="/dev/components/kbd" style={link}>
 				kbd
 			</a>
+			<a href="/dev/components/dividers" style={link}>
+				dividers
+			</a>
 		</nav>
 	)
 }

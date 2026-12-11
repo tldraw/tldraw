@@ -51,6 +51,10 @@ exports[`the_routes 1`] = `
     "vercelRouterPattern": "^/dev/components/dialogs/?$",
   },
   {
+    "reactRouterPattern": "/dev/components/dividers",
+    "vercelRouterPattern": "^/dev/components/dividers/?$",
+  },
+  {
     "reactRouterPattern": "/dev/components/editor",
     "vercelRouterPattern": "^/dev/components/editor/?$",
   },

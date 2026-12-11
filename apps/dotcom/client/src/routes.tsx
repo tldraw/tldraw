@@ -154,6 +154,7 @@ export function createAppRouter({
 						lazy={() => import('./pages/dev-style-panel')}
 					/>
 					<Route path="/dev/components/kbd" lazy={() => import('./pages/dev-kbd')} />
+					<Route path="/dev/components/dividers" lazy={() => import('./pages/dev-dividers')} />
 				</>
 			)}
 			<Route path={ROUTES.perf} lazy={() => import('./perf/PerformancePage')} />
