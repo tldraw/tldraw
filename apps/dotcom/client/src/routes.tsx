@@ -144,6 +144,10 @@ export function createAppRouter({
 					<Route path="/dev/components/colors" lazy={() => import('./pages/dev-colors')} />
 					<Route path="/dev/components/spacing" lazy={() => import('./pages/dev-spacing')} />
 					<Route path="/dev/components/motion" lazy={() => import('./pages/dev-motion')} />
+					<Route
+						path="/dev/components/breakpoints"
+						lazy={() => import('./pages/dev-breakpoints')}
+					/>
 				</>
 			)}
 			<Route path={ROUTES.perf} lazy={() => import('./perf/PerformancePage')} />
