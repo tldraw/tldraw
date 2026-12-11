@@ -173,6 +173,7 @@ export class Idle extends StateNode {
 			}
 			case 'handle': {
 				if (this.editor.getIsReadonly()) break
+				if (!this.editor.can('update-shapes', { shapes: [info.shape] })) break
 				if (this.editor.inputs.getAltKey()) {
 					this.parent.transition('pointing_shape', info)
 				} else {
@@ -339,7 +340,10 @@ export class Idle extends StateNode {
 						info.handle === 'bottom_right' ||
 						info.handle === 'bottom_left'
 
-					if (this.editor.getIsReadonly()) {
+					if (
+						this.editor.getIsReadonly() ||
+						!this.editor.can('update-shapes', { shapes: [onlySelectedShape] })
+					) {
 						// includes readonly check
 						if (
 							this.editor.canEditShape(onlySelectedShape, {
@@ -417,7 +421,11 @@ export class Idle extends StateNode {
 				const util = this.editor.getShapeUtil(shape)
 
 				// Shapes that opt into read-only editing (embeds, custom utils) still get their double click
-				if (this.editor.getIsReadonly() && !util.canEditInReadonly(shape)) break
+				if (
+					(this.editor.getIsReadonly() || !this.editor.can('update-shapes', { shapes: [shape] })) &&
+					!util.canEditInReadonly(shape)
+				)
+					break
 
 				if (util.onDoubleClick) {
 					// Call the shape's double click handler
@@ -451,6 +459,7 @@ export class Idle extends StateNode {
 			case 'handle': {
 				if (this.editor.getIsReadonly()) break
 				const { shape, handle } = info
+				if (!this.editor.can('update-shapes', { shapes: [shape] })) break
 
 				const util = this.editor.getShapeUtil(shape)
 				const changes = util.onDoubleClickHandle?.(shape, handle)
@@ -705,10 +714,13 @@ export class Idle extends StateNode {
 	handleDoubleClickOnCanvas(info: TLClickEventInfo) {
 		// Create text shape and transition to editing_shape
 		if (this.editor.getIsReadonly()) return
+		if (!this.editor.can('create-shapes', { shapes: [{ type: 'text' }] })) {
+			return
+		}
 
 		if (!this.editor.options.createTextOnCanvasDoubleClick) return
 
-		this.editor.markHistoryStoppingPoint('creating text shape')
+		const markId = this.editor.markHistoryStoppingPoint('creating text shape')
 
 		const id = createShapeId()
 
@@ -731,7 +743,11 @@ export class Idle extends StateNode {
 		const shape = this.editor.getShape(id)
 		if (!shape) return
 
-		if (!this.editor.canEditShape(shape)) return
+		// If the user can't edit the new shape, remove it. Otherwise it stays empty.
+		if (!this.editor.canEditShape(shape)) {
+			this.editor.bailToMark(markId)
+			return
+		}
 
 		startEditingShapeWithRichText(this.editor, id, { info })
 	}
@@ -747,6 +763,7 @@ export class Idle extends StateNode {
 		// events still reach this state, so without this guard the selection also
 		// moves one unit (#10397)
 		if (info.altKey || this.editor.inputs.getIsSpacebarPanning()) return
+		if (!this.editor.can('update-shapes', { shapes: this.editor.getSelectedShapes() })) return
 
 		// We want to use the "actual" shift key state,
 		// not the one that's in the editor.inputs.shiftKey,

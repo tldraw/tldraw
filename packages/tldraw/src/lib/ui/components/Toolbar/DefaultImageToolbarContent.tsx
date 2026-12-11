@@ -84,7 +84,9 @@ export const DefaultImageToolbarContent = track(function DefaultImageToolbarCont
 	const msg = useTranslation()
 	const source = 'image-toolbar'
 	const sliderRef = useRef<HTMLDivElement>(null)
-	const isReadonly = editor.getIsReadonly()
+	const shape = editor.getShape(imageShapeId)
+	const canUpdate =
+		!editor.getIsReadonly() && editor.can('update-shapes', shape ? { shapes: [shape] } : undefined)
 
 	const crop = useValue('crop', () => editor.getShape<TLImageShape>(imageShapeId)!.props.crop, [
 		editor,
@@ -256,7 +258,7 @@ export const DefaultImageToolbarContent = track(function DefaultImageToolbarCont
 
 	return (
 		<>
-			{!isReadonly && (
+			{canUpdate && (
 				<>
 					<TldrawUiToolbarButton
 						type="icon"
@@ -284,7 +286,7 @@ export const DefaultImageToolbarContent = track(function DefaultImageToolbarCont
 			>
 				<TldrawUiButtonIcon small icon="download" />
 			</TldrawUiToolbarButton>
-			{(altText || !isReadonly) && (
+			{(altText || canUpdate) && (
 				<TldrawUiToolbarButton
 					type="icon"
 					title={msg(messages.toolMediaAltText)}

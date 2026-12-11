@@ -597,6 +597,13 @@ async function copyOrCutSelection(
 	operation: 'copy' | 'cut',
 	source: TLClipboardWriteInfo['source']
 ) {
+	// The native Cmd+X doesn't go through the cut action and its permission checks
+	if (operation === 'cut') {
+		const ids = editor.getShapeAndDescendantIds(editor.getSelectedShapeIds())
+		if (!editor.can('delete-shapes', { shapes: [...ids].map((id) => editor.getShape(id)!) })) {
+			return false
+		}
+	}
 	const didCopy = await handleNativeOrMenuCopy(editor, { operation, source })
 	if (didCopy && operation === 'cut') {
 		editor.markHistoryStoppingPoint('cut')
@@ -755,12 +762,14 @@ export function useNativeClipboardEvents() {
 			if (nativeShiftKey) {
 				const text = e.clipboardData?.getData('text/plain')
 				if (text?.trim()) {
+					preventDefault(e)
+					// Skips putExternalContent, which checks readonly and create-shapes
+					if (editor.getIsReadonly() || !editor.can('create-shapes')) return
 					const point = editor.user.getIsPasteAtCursorMode()
 						? editor.inputs.getCurrentPagePoint()
 						: editor.getViewportPageBounds().center
 					editor.markHistoryStoppingPoint('paste')
 					defaultHandleExternalTextContent(editor, { text, point })
-					preventDefault(e)
 					trackEvent('paste', { source: 'kbd' })
 					return
 				}

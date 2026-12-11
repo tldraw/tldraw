@@ -400,3 +400,51 @@ describe('conversions submenus gate on their actions', () => {
 		expect(screen.queryByTestId('context-menu-sub.copy-as-button')).not.toBeNull()
 	})
 })
+
+describe('move to page submenu', () => {
+	async function openContextMenu(onMount: (editor: Editor) => void) {
+		await renderTldrawComponent(
+			<Tldraw
+				onMount={(editor) => {
+					editor.createShape({ id: createShapeId(), type: 'geo' })
+					editor.selectAll()
+					onMount(editor)
+				}}
+			/>,
+			{ waitForPatterns: false }
+		)
+		const canvas = await screen.findByTestId('canvas')
+		fireEvent.contextMenu(canvas)
+		await screen.findByTestId('context-menu')
+		await screen.findByTestId('context-menu.select-all')
+	}
+	const submenu = () => screen.queryByTestId('context-menu-sub.move-to-page-button')
+
+	it('shows by default', async () => {
+		await openContextMenu(() => {})
+		expect(submenu()).not.toBeNull()
+	})
+
+	it('hides when update-shapes rejects the selection', async () => {
+		await openContextMenu((editor) => {
+			editor.createPage({ name: 'Other' })
+			editor.registerPermissionHandler('update-shapes', () => false)
+		})
+		expect(submenu()).toBeNull()
+	})
+
+	it('hides with one page when create-page is rejected', async () => {
+		await openContextMenu((editor) => {
+			editor.registerPermissionHandler('create-pages', () => false)
+		})
+		expect(submenu()).toBeNull()
+	})
+
+	it('shows with another page when create-page is rejected', async () => {
+		await openContextMenu((editor) => {
+			editor.createPage({ name: 'Other' })
+			editor.registerPermissionHandler('create-pages', () => false)
+		})
+		expect(submenu()).not.toBeNull()
+	})
+})

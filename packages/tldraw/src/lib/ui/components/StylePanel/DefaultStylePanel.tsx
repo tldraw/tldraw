@@ -8,7 +8,7 @@ import classNames from 'classnames'
 import { ReactNode, memo, useEffect, useRef } from 'react'
 import { useRelevantStyles } from '../../hooks/useRelevantStyles'
 import { DefaultStylePanelContent } from './DefaultStylePanelContent'
-import { StylePanelContextProvider } from './StylePanelContext'
+import { StylePanelContextProvider, canUpdateSelectedShapes } from './StylePanelContext'
 
 /** @public */
 export interface TLUiStylePanelProps {
@@ -30,6 +30,12 @@ export const DefaultStylePanel = memo(function DefaultStylePanel({
 
 	const ref = useRef<HTMLDivElement>(null)
 	usePassThroughWheelEvents(ref)
+
+	const canUpdateSelection = useValue(
+		'can update selection',
+		() => canUpdateSelectedShapes(editor),
+		[editor]
+	)
 
 	const defaultStyles = useRelevantStyles()
 	if (styles === undefined) {
@@ -75,9 +81,11 @@ export const DefaultStylePanel = memo(function DefaultStylePanel({
 				data-ismobile={isMobile}
 				data-enhanced-a11y-mode={enhancedA11yMode}
 			>
-				<StylePanelContextProvider styles={styles}>
-					{children ?? <DefaultStylePanelContent />}
-				</StylePanelContextProvider>
+				<fieldset className="tlui-style-panel__fieldset" disabled={!canUpdateSelection}>
+					<StylePanelContextProvider styles={styles}>
+						{children ?? <DefaultStylePanelContent />}
+					</StylePanelContextProvider>
+				</fieldset>
 			</div>
 		)
 	)

@@ -1,4 +1,5 @@
 import {
+	Editor,
 	ReadonlySharedStyleMap,
 	StyleProp,
 	unsafe__withoutCapture,
@@ -18,6 +19,15 @@ export interface StylePanelContext {
 }
 const StylePanelContext = createContext<null | StylePanelContext>(null)
 
+// A style change on a group also writes its descendants. Styles for the next shape need no
+// permission, so an empty selection passes.
+export function canUpdateSelectedShapes(editor: Editor) {
+	const ids = editor.getSelectedShapeIds()
+	if (ids.length === 0) return true
+	const shapes = [...editor.getShapeAndDescendantIds(ids)].map((id) => editor.getShape(id)!)
+	return editor.can('update-shapes', { shapes })
+}
+
 /** @public */
 export interface StylePanelContextProviderProps {
 	children: React.ReactNode
@@ -35,6 +45,8 @@ export function StylePanelContextProvider({ children, styles }: StylePanelContex
 	])
 	const onValueChange = useCallback(
 		function <T>(style: StyleProp<T>, value: T) {
+			// The disabled fieldset doesn't stop the pickers' pointerdown or the slider's keys
+			if (!unsafe__withoutCapture(() => canUpdateSelectedShapes(editor))) return
 			// If the user is holding down the accelerator key (Ctrl on Windows/Linux, Cmd on Mac)
 			// while shapes are selected, interpret that as a wish to change the style for their
 			// current selected shapes but not for the next shapes.
@@ -58,6 +70,7 @@ export function StylePanelContextProvider({ children, styles }: StylePanelContex
 
 	const onOpacityChange = useCallback(
 		function (opacity: number) {
+			if (!unsafe__withoutCapture(() => canUpdateSelectedShapes(editor))) return
 			const skipNextShapeStyle = unsafe__withoutCapture(
 				() => editor.getSelectedShapeIds().length > 0 && editor.inputs.getAccelKey()
 			)

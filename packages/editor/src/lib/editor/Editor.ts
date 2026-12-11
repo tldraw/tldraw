@@ -8,6 +8,7 @@ import {
 	unsafe__withoutCapture,
 } from '@tldraw/state'
 import {
+	AtomMap,
 	ComputedCache,
 	RecordType,
 	StoreSideEffects,
@@ -44,7 +45,10 @@ import {
 	TLPage,
 	TLPageId,
 	TLParentId,
+	TLPermission,
+	TLPermissions,
 	TLRecord,
+	TLRejection,
 	TLShape,
 	TLShapeId,
 	TLShapePartial,
@@ -60,6 +64,7 @@ import {
 	createBindingId,
 	createShapeId,
 	createUserId,
+	getRejection,
 	getShapePropKeysByStyle,
 	isPageId,
 	isShapeId,
@@ -1023,6 +1028,101 @@ export class Editor extends EventEmitter<TLEventMap> {
 				}
 			})
 		)
+	}
+
+	private readonly _permissionHandlers = new AtomMap<
+		TLPermission,
+		{ handler(data?: any): void | null | boolean | TLRejection }[]
+	>('permission handlers')
+
+	/**
+	 * Register a handler for a permission. The default UI asks it, through {@link Editor.can}, before
+	 * it offers an action. It is advisory and never stops a write: enforce rules on the server. If
+	 * more than one handler is registered for a permission, all of them must allow it.
+	 *
+	 * @example
+	 * ```ts
+	 * editor.registerPermissionHandler('delete-shapes', (data) => {
+	 *   // Without data, the UI asks whether the user can delete shapes at all, for example to
+	 *   // show the eraser. This user can delete their own shapes, so allow it.
+	 *   if (!data) return true
+	 *   return data.shapes.every((shape) => shape.meta.owner === myUserId)
+	 * })
+	 * ```
+	 *
+	 * @param permission - The permission to handle.
+	 * @param handler - Gets the data the caller passed, if any. Returns nothing, `null` or `true` to
+	 * allow, and `false` or a rejection to reject.
+	 * @returns A function that removes only this registration.
+	 *
+	 * @public
+	 */
+	registerPermissionHandler<P extends TLPermission>(
+		permission: P,
+		handler: (data?: TLPermissions[P]) => void | null | boolean | TLRejection
+	): () => void {
+		const handlers = this._permissionHandlers
+		const registration = { handler }
+		handlers.set(permission, [...(handlers.get(permission) ?? []), registration])
+		return () => {
+			const current = handlers.get(permission)
+			if (!current?.includes(registration)) return
+
+			if (current.length === 1) {
+				handlers.delete(permission)
+			} else {
+				handlers.set(
+					permission,
+					current.filter((entry) => entry !== registration)
+				)
+			}
+		}
+	}
+
+	/**
+	 * Ask the handlers registered for a permission whether the user can do it. A permission with no
+	 * registered handler is allowed. Reactive.
+	 *
+	 * This doesn't check readonly mode. Check {@link Editor.getIsReadonly} too, where the action
+	 * changes the document.
+	 *
+	 * @example
+	 * ```ts
+	 * const canDrawRectangles = editor.can('create-shapes', {
+	 *   shapes: [{ type: 'geo', props: { geo: 'rectangle' } }],
+	 * })
+	 * ```
+	 *
+	 * @param permission - The permission to ask about.
+	 * @param data - What the action works on. Leave it out when it isn't known yet.
+	 *
+	 * @public
+	 */
+	can<P extends TLPermission>(permission: P, data?: TLPermissions[P]): boolean {
+		for (const { handler } of this._permissionHandlers.get(permission) ?? EMPTY_ARRAY) {
+			if (
+				getRejection(
+					() => handler(data),
+					(error) => this._reportThrowingPermissionHandler(permission, handler, error)
+				)
+			) {
+				return false
+			}
+		}
+		return true
+	}
+
+	// can() runs in reactive and per-shape paths, so a throwing handler would flood the console.
+	private _reportedPermissionHandlers = new WeakSet<(...args: any[]) => unknown>()
+
+	private _reportThrowingPermissionHandler(
+		permission: TLPermission,
+		handler: (...args: any[]) => unknown,
+		error: unknown
+	) {
+		if (this._reportedPermissionHandlers.has(handler)) return
+		this._reportedPermissionHandlers.add(handler)
+		console.error(`A "${permission}" permission handler threw`, error)
 	}
 
 	private readonly _getShapeVisibility?: TLEditorOptions['getShapeVisibility']
@@ -2888,7 +2988,11 @@ export class Editor extends EventEmitter<TLEventMap> {
 		const util = this.getShapeUtil(_shape)
 		const _info: TLEditStartInfo = info ?? { type: 'unknown' }
 		if (!util.canEdit(_shape, _info)) return false // shape is not editable
-		if (this.getIsReadonly() && !util.canEditInReadonly(_shape)) return false // readonly and no exception
+		if (
+			(this.getIsReadonly() || !this.can('update-shapes', { shapes: [_shape] })) &&
+			!util.canEditInReadonly(_shape)
+		)
+			return false
 		if (this.isShapeOrAncestorLocked(_shape) && !util.canEditWhileLocked(_shape)) return false // locked and no exception. Note here: we're not distinguishing between a locked shape and a shape that is the descendant of a locked shape.
 		return true // shape is editable
 	}
@@ -3131,7 +3235,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 	}
 
 	/**
-	 * Whether the shape can be cropped.
+	 * Whether the shape can be cropped. A shape the `update-shapes` permission rejects can't be.
 	 *
 	 * @param shape - The shape (or shape id) to check if it can be cropped.
 	 *
@@ -3148,6 +3252,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 		if (!util.canCrop(_shape)) return false
 		if (this.getIsReadonly()) return false
 		if (this.isShapeOrAncestorLocked(_shape)) return false
+		if (!this.can('update-shapes', { shapes: [_shape] })) return false
 		return true
 	}
 
@@ -9727,7 +9832,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 		info: TLExternalContent<E>,
 		opts = {} as { force?: boolean }
 	): Promise<void> {
-		if (!opts.force && this.getIsReadonly()) return
+		if (!opts.force && (this.getIsReadonly() || !this.can('create-shapes'))) return
 
 		return this.externalContentHandlers[info.type]?.(info as any)
 	}
@@ -9742,7 +9847,13 @@ export class Editor extends EventEmitter<TLEventMap> {
 		info: TLExternalContent<E>,
 		opts = {} as { force?: boolean }
 	): Promise<void> {
-		if (!opts.force && this.getIsReadonly()) return
+		const shape = 'shapeId' in info && info.shapeId ? this.getShape(info.shapeId) : undefined
+		if (
+			!opts.force &&
+			(this.getIsReadonly() || !this.can('update-shapes', shape ? { shapes: [shape] } : undefined))
+		) {
+			return
+		}
 		return this.externalContentHandlers[info.type]?.(info as any)
 	}
 

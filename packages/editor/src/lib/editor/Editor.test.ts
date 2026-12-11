@@ -1,3 +1,4 @@
+import { computed } from '@tldraw/state'
 import { vi } from 'vitest'
 import {
 	Box,
@@ -1373,5 +1374,96 @@ describe('removeTool', () => {
 			toolEditor.setCurrentTool('custom-tool-b')
 		}).not.toThrow()
 		expect(toolEditor.getCurrentToolId()).toBe('custom-tool-b')
+	})
+})
+
+describe('Editor.can', () => {
+	const shape = () => editor.getShape(createShapeId('a'))!
+	beforeEach(() => {
+		editor.createShapes([{ id: createShapeId('a'), type: MY_CUSTOM_SHAPE_TYPE }])
+	})
+
+	it('allows a permission with no handler', () => {
+		expect(editor.can('update-shapes', { shapes: [shape()] })).toBe(true)
+		expect(editor.can('create-pages')).toBe(true)
+	})
+
+	it('ignores readonly mode', () => {
+		editor.updateInstanceState({ isReadonly: true })
+		expect(editor.can('update-shapes')).toBe(true)
+		editor.registerPermissionHandler('create-pages', () => false)
+		expect(editor.can('create-pages')).toBe(false)
+	})
+
+	it.each([
+		[undefined, true],
+		[null, true],
+		[true, true],
+		[false, false],
+		[{ reason: 'locked' }, false],
+	])('maps a handler that returns %j to %j', (result, expected) => {
+		editor.registerPermissionHandler('update-shapes', () => result as any)
+		expect(editor.can('update-shapes')).toBe(expected)
+	})
+
+	it('passes the data to the handler, and asks only handlers for that permission', () => {
+		const update = vi.fn(() => true)
+		const remove = vi.fn(() => false)
+		editor.registerPermissionHandler('update-shapes', update)
+		editor.registerPermissionHandler('delete-shapes', remove)
+		expect(editor.can('update-shapes', { shapes: [shape()] })).toBe(true)
+		expect(update).toHaveBeenCalledWith({ shapes: [shape()] })
+		expect(remove).not.toHaveBeenCalled()
+	})
+
+	it('rejects when any of several handlers rejects', () => {
+		editor.registerPermissionHandler('update-shapes', () => true)
+		const remove = editor.registerPermissionHandler('update-shapes', () => false)
+		expect(editor.can('update-shapes')).toBe(false)
+		remove()
+		expect(editor.can('update-shapes')).toBe(true)
+	})
+
+	it('disposes each registration of the same permission handler independently', () => {
+		const handler = vi.fn(() => true)
+		const removeFirst = editor.registerPermissionHandler('update-shapes', handler)
+		const removeSecond = editor.registerPermissionHandler('update-shapes', handler)
+
+		editor.can('update-shapes')
+		expect(handler).toHaveBeenCalledTimes(2)
+
+		removeSecond()
+		removeSecond()
+		handler.mockClear()
+		editor.can('update-shapes')
+		expect(handler).toHaveBeenCalledTimes(1)
+
+		removeFirst()
+		handler.mockClear()
+		editor.can('update-shapes')
+		expect(handler).not.toHaveBeenCalled()
+	})
+
+	it('rejects when a handler throws', () => {
+		const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+		editor.registerPermissionHandler('update-shapes', () => {
+			throw new Error('boom')
+		})
+		expect(editor.can('update-shapes')).toBe(false)
+		error.mockRestore()
+	})
+
+	it('is reactive to handlers and to what they read', () => {
+		const result = computed('can update', () => editor.can('update-shapes', { shapes: [shape()] }))
+		expect(result.get()).toBe(true)
+		const remove = editor.registerPermissionHandler(
+			'update-shapes',
+			(data) => !data?.shapes.some((s) => editor.getShape(s.id)?.isLocked)
+		)
+		expect(result.get()).toBe(true)
+		editor.updateShape({ id: shape().id, type: MY_CUSTOM_SHAPE_TYPE, isLocked: true })
+		expect(result.get()).toBe(false)
+		remove()
+		expect(result.get()).toBe(true)
 	})
 })

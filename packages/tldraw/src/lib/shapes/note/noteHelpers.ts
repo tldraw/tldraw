@@ -220,10 +220,14 @@ export function getNoteShapeForAdjacentPosition(
 		}
 	}
 
+	const shouldCreate = !nextNote || forceNew
+	// Check before complete(), so that the user keeps editing this note if they can't create one.
+	if (shouldCreate && !editor.can('create-shapes', { shapes: [{ type: 'note' }] })) return
+
 	editor.complete()
 
 	// If we didn't find any in that position, then create a new one
-	if (!nextNote || forceNew) {
+	if (shouldCreate) {
 		editor.markHistoryStoppingPoint('creating note shape')
 		const id = createShapeId()
 

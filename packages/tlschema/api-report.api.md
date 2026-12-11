@@ -27,6 +27,9 @@ import { T } from '@tldraw/validate';
 import { UnknownRecord } from '@tldraw/store';
 
 // @public
+export const allPermissions: readonly ["create-shapes", "update-shapes", "delete-shapes", "create-pages", "update-pages", "delete-pages"];
+
+// @public
 export const arrowBindingMigrations: TLPropsMigrations;
 
 // @public
@@ -532,6 +535,9 @@ export function getDefaultUserPresence(store: TLStore, user: TLUser): {
 } | null;
 
 // @internal
+export function getRejection(check: () => boolean | null | TLRejection | void, onError: (error: unknown) => void): null | TLRejection;
+
+// @internal
 export function getShapePropKeysByStyle(props: Record<string, T.Validatable<any>>): Map<StyleProp<unknown>, string>;
 
 // @public
@@ -836,6 +842,9 @@ export const opacityValidator: T.Validator<number>;
 // @public
 export const pageIdValidator: T.Validator<TLPageId>;
 
+// @public (undocumented)
+export const pagePermissions: readonly ["create-pages", "update-pages", "delete-pages"];
+
 // @public
 export const PageRecordType: RecordType<TLPage, "index" | "name">;
 
@@ -894,6 +903,9 @@ export type SetValue<T extends Set<any>> = T extends Set<infer U> ? U : never;
 
 // @public
 export const shapeIdValidator: T.Validator<TLShapeId>;
+
+// @public (undocumented)
+export const shapePermissions: readonly ["create-shapes", "update-shapes", "delete-shapes"];
 
 // @public
 export type ShapeWithCrop = ExtractShapeByProps<{
@@ -1809,6 +1821,34 @@ export type TLPageId = RecordId<TLPage>;
 // @public
 export type TLParentId = TLPageId | TLShapeId;
 
+// @public (undocumented)
+export type TLPermission = keyof TLPermissions;
+
+// @public
+export interface TLPermissions {
+    // (undocumented)
+    'create-pages': null;
+    'create-shapes': {
+        shapes: TLCreateShapePartial[];
+    };
+    // (undocumented)
+    'delete-pages': {
+        pages: TLPage[];
+    };
+    // (undocumented)
+    'delete-shapes': {
+        shapes: TLShape[];
+    };
+    // (undocumented)
+    'update-pages': {
+        pages: TLPage[];
+    };
+    // (undocumented)
+    'update-shapes': {
+        shapes: TLShape[];
+    };
+}
+
 // @public
 export interface TLPointer extends BaseRecord<'pointer', TLPointerId> {
     // (undocumented)
@@ -1849,6 +1889,12 @@ export interface TLPropsMigrations {
 
 // @public
 export type TLRecord = TLCustomRecord | TLDefaultRecord;
+
+// @public
+export interface TLRejection {
+    // (undocumented)
+    reason: string;
+}
 
 // @public
 export interface TLRemovedDefaultThemeColors {

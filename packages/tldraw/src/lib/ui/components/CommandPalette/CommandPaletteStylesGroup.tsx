@@ -31,6 +31,7 @@ import { styleMessageId, stylePanelMessages } from '../../styleMessages'
 import { TldrawUiMenuCheckboxItem } from '../primitives/menus/TldrawUiMenuCheckboxItem'
 import { TldrawUiMenuGroup } from '../primitives/menus/TldrawUiMenuGroup'
 import { TldrawUiMenuSubmenu } from '../primitives/menus/TldrawUiMenuSubmenu'
+import { canUpdateSelectedShapes } from '../StylePanel/StylePanelContext'
 
 const OPACITIES = [0.1, 0.25, 0.5, 0.75, 1] as const
 
@@ -56,9 +57,15 @@ export interface StylePicker<T extends string | number = string | number> {
  * @public @react
  */
 export function CommandPaletteStylesGroup() {
+	const editor = useEditor()
 	const isReadonly = useReadonly()
 	const pickers = useCommandPaletteStylePickers()
-	if (isReadonly || !pickers) return null
+	const canUpdateSelection = useValue(
+		'can update selection',
+		() => canUpdateSelectedShapes(editor),
+		[editor]
+	)
+	if (isReadonly || !canUpdateSelection || !pickers) return null
 	return (
 		<TldrawUiMenuGroup id="command-palette-styles" label={stylePanelMessages.title.id}>
 			{pickers.map((picker) => (
