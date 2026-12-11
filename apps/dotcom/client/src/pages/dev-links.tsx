@@ -6,6 +6,7 @@ import { ExternalLink } from '../tla/components/ExternalLink/ExternalLink'
 import '../tla/styles/tla.css'
 import { Specimen, SPECIMEN_CSS } from './dev-components-kit'
 import { DevComponentsNav } from './dev-components-nav'
+import { GalleryRoot } from './dev-gallery-theme'
 
 /**
  * Dev-only inventory of the dotcom app's links. The cleanest adoption story in
@@ -26,10 +27,7 @@ const Stat = ({ n, label, good }: { n: string; label: string; good?: boolean }):
 
 export function Component() {
 	return (
-		<div
-			className="tla tl-container tla-theme-container tla-theme__light tl-theme__light"
-			style={{ position: 'absolute', inset: 0, display: 'block', overflow: 'auto' }}
-		>
+		<GalleryRoot>
 			<Helmet>
 				<title>Link inventory — dev</title>
 			</Helmet>
@@ -116,7 +114,7 @@ export function Component() {
 					</div>
 				</section>
 			</div>
-		</div>
+		</GalleryRoot>
 	)
 }
 

@@ -14,6 +14,7 @@ import '../tla/styles/tla.css'
 import { Specimen, SPECIMEN_CSS } from './dev-components-kit'
 import { DevComponentsNav } from './dev-components-nav'
 import { HostedEditor, IsolationProviders } from './dev-editor-harness'
+import { GalleryRoot } from './dev-gallery-theme'
 
 /**
  * Dev-only inventory of keyboard shortcuts as the UI renders them: TldrawUiKbd's notation, its
@@ -46,10 +47,7 @@ export function Component() {
 	}, [detected])
 
 	return (
-		<div
-			className="tla tl-container tla-theme-container tla-theme__light tl-theme__light"
-			style={{ position: 'absolute', inset: 0, display: 'block', overflow: 'auto' }}
-		>
+		<GalleryRoot>
 			<Helmet>
 				<title>Kbd — dev</title>
 			</Helmet>
@@ -142,7 +140,7 @@ export function Component() {
 					<ShortcutRegistry key={String(isDarwin)} />
 				</HostedEditor>
 			</div>
-		</div>
+		</GalleryRoot>
 	)
 }
 

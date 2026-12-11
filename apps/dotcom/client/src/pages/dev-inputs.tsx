@@ -3,7 +3,7 @@ import { CommentComposer } from '@tldraw/commenting'
 import { LibrariesSearch, RenameInput } from '@tldraw/libraries'
 import { ReactNode } from 'react'
 import { Helmet } from 'react-helmet-async'
-import { TLComponents, Tldraw, TldrawUiButton, TldrawUiInput, useActions } from 'tldraw'
+import { TLComponents, TldrawUiButton, TldrawUiInput, useActions } from 'tldraw'
 import 'tldraw/tldraw.css'
 import { TlaMenuSwitch } from '../tla/components/tla-menu/tla-menu'
 import '../tla/styles/tla.css'
@@ -13,6 +13,7 @@ import { AdminScope, Specimen, SPECIMEN_CSS } from './dev-components-kit'
 import { DevComponentsNav } from './dev-components-nav'
 import { IsolationProviders, MinimalEditorHarness } from './dev-editor-harness'
 import { EDITOR_WITHOUT_UI } from './dev-editor-without-ui'
+import { GalleryRoot, GalleryTldraw } from './dev-gallery-theme'
 import adminStyles from './admin/admin.module.css'
 
 /**
@@ -106,17 +107,14 @@ const PALETTE_COMPONENTS: TLComponents = {
 function CommandPaletteEditor() {
 	return (
 		<div className="editorStage">
-			<Tldraw assetUrls={assetUrls} components={PALETTE_COMPONENTS} />
+			<GalleryTldraw assetUrls={assetUrls} components={PALETTE_COMPONENTS} />
 		</div>
 	)
 }
 
 export function Component() {
 	return (
-		<div
-			className="tla tl-container tla-theme-container tla-theme__light tl-theme__light"
-			style={{ position: 'absolute', inset: 0, display: 'block', overflow: 'auto' }}
-		>
+		<GalleryRoot>
 			<Helmet>
 				<title>Input inventory — dev</title>
 			</Helmet>
@@ -249,7 +247,7 @@ export function Component() {
 					))}
 				</Section>
 			</div>
-		</div>
+		</GalleryRoot>
 	)
 }
 

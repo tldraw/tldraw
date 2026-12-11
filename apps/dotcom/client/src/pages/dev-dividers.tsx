@@ -6,6 +6,7 @@ import '../tla/styles/tla.css'
 import { SPECIMEN_CSS } from './dev-components-kit'
 import { DevComponentsNav } from './dev-components-nav'
 import { CssDeclaration, scanDeclarations } from './dev-css-scan'
+import { GalleryRoot } from './dev-gallery-theme'
 
 /**
  * Dev-only inventory of dividers: the elements whose class names a divider or separator, and the
@@ -88,10 +89,7 @@ export function Component() {
 	const elementClasses = classes
 
 	return (
-		<div
-			className="tla tl-container tla-theme-container tla-theme__light tl-theme__light"
-			style={{ position: 'absolute', inset: 0, display: 'block', overflow: 'auto' }}
-		>
+		<GalleryRoot>
 			<Helmet>
 				<title>Dividers — dev</title>
 			</Helmet>
@@ -167,7 +165,7 @@ export function Component() {
 					))}
 				</section>
 			</div>
-		</div>
+		</GalleryRoot>
 	)
 }
 

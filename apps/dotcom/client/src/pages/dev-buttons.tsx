@@ -23,14 +23,15 @@ import { AdminButton } from './admin/AdminButton'
 import { AdminScope } from './dev-components-kit'
 import { DevComponentsNav } from './dev-components-nav'
 import { IsolationProviders, MinimalEditorHarness } from './dev-editor-harness'
+import { GalleryRoot } from './dev-gallery-theme'
 import authStyles from '../tla/components/dialogs/auth.module.css'
 import dialogStyles from '../tla/components/dialogs/dialogs.module.css'
 import inviteStyles from '../tla/components/dialogs/TlaInviteDialog.module.css'
 import menuStyles from '../tla/components/tla-menu/menu.module.css'
 import topStyles from '../tla/components/TlaEditor/top.module.css'
 import notificationStyles from '../tla/components/TlaSidebar/components/notifications.module.css'
-import sidebarStyles from '../tla/components/TlaSidebar/sidebar.module.css'
 import '../tla/styles/tla.css'
+import sidebarStyles from '../tla/components/TlaSidebar/sidebar.module.css'
 
 /**
  * Dev-only inventory of every button in the dotcom app, rendered together so
@@ -140,12 +141,7 @@ function LibraryMenuStage() {
 
 export function Component() {
 	return (
-		<div
-			className="tla tl-container tla-theme-container tla-theme__light tl-theme__light"
-			// .tl-container is the editor's flex, full-height, overflow-hidden layout root.
-			// Override it so this dev page is a normal scrollable block.
-			style={{ position: 'absolute', inset: 0, display: 'block', overflow: 'auto' }}
-		>
+		<GalleryRoot>
 			<Helmet>
 				<title>Button inventory — dev</title>
 			</Helmet>
@@ -601,7 +597,7 @@ export function Component() {
 					</Section>
 				</div>
 			</IsolationProviders>
-		</div>
+		</GalleryRoot>
 	)
 }
 

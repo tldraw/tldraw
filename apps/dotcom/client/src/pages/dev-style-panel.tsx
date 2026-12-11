@@ -31,7 +31,6 @@ import {
 	StylePanelSizePicker,
 	StylePanelSplinePicker,
 	StylePanelTextAlignPicker,
-	Tldraw,
 	TldrawUiSlider,
 	useEditor,
 	useValue,
@@ -42,6 +41,7 @@ import { assetUrls } from '../utils/assetUrls'
 import { Specimen, SPECIMEN_CSS } from './dev-components-kit'
 import { DevComponentsNav } from './dev-components-nav'
 import { HostedEditor, IsolationProviders } from './dev-editor-harness'
+import { GalleryRoot, GalleryTldraw } from './dev-gallery-theme'
 
 /**
  * Dev-only inventory of the style panel: the panel as the app shows it, the panel with every
@@ -120,10 +120,7 @@ function useEveryStyle(mixed: boolean) {
 
 export function Component() {
 	return (
-		<div
-			className="tla tl-container tla-theme-container tla-theme__light tl-theme__light"
-			style={{ position: 'absolute', inset: 0, display: 'block', overflow: 'auto' }}
-		>
+		<GalleryRoot>
 			<Helmet>
 				<title>Style panel — dev</title>
 			</Helmet>
@@ -169,7 +166,7 @@ export function Component() {
 					<SliderSection />
 				</IsolationProviders>
 			</div>
-		</div>
+		</GalleryRoot>
 	)
 }
 
@@ -343,7 +340,7 @@ const SELECTED_ID = createShapeId('selected')
 function SelectedShapeEditor({ kind }: { kind: 'geo' | 'arrow' }) {
 	return (
 		<div className="editorStage">
-			<Tldraw
+			<GalleryTldraw
 				assetUrls={assetUrls}
 				onMount={(editor) => {
 					const center = editor.getViewportPageBounds().center

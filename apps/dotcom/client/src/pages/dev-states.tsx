@@ -12,6 +12,7 @@ import '../tla/styles/tla.css'
 import { Specimen, SPECIMEN_CSS } from './dev-components-kit'
 import { DevComponentsNav } from './dev-components-nav'
 import { IsolationProviders } from './dev-editor-harness'
+import { GalleryRoot } from './dev-gallery-theme'
 import { NotFound } from './not-found'
 
 /**
@@ -25,10 +26,7 @@ import { NotFound } from './not-found'
 
 export function Component() {
 	return (
-		<div
-			className="tla tl-container tla-theme-container tla-theme__light tl-theme__light"
-			style={{ position: 'absolute', inset: 0, display: 'block', overflow: 'auto' }}
-		>
+		<GalleryRoot>
 			<Helmet>
 				<title>Error & loading states — dev</title>
 			</Helmet>
@@ -211,7 +209,7 @@ export function Component() {
 					</div>
 				</section>
 			</div>
-		</div>
+		</GalleryRoot>
 	)
 }
 

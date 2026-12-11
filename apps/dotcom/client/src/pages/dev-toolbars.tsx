@@ -6,7 +6,6 @@ import {
 	Box,
 	createShapeId,
 	Editor,
-	Tldraw,
 	TldrawUiButtonIcon,
 	TldrawUiContextualToolbar,
 	TldrawUiToolbar,
@@ -22,6 +21,7 @@ import { assetUrls } from '../utils/assetUrls'
 import { Specimen, SPECIMEN_CSS } from './dev-components-kit'
 import { DevComponentsNav } from './dev-components-nav'
 import { IsolationProviders, MinimalEditorHarness } from './dev-editor-harness'
+import { GalleryRoot, GalleryTldraw } from './dev-gallery-theme'
 
 /**
  * Dev-only inventory of toolbars: the SDK's toolbar primitive in each orientation, its buttons and
@@ -48,10 +48,7 @@ const MORE_TOOLS = [
 
 export function Component() {
 	return (
-		<div
-			className="tla tl-container tla-theme-container tla-theme__light tl-theme__light"
-			style={{ position: 'absolute', inset: 0, display: 'block', overflow: 'auto' }}
-		>
+		<GalleryRoot>
 			<Helmet>
 				<title>Toolbars — dev</title>
 			</Helmet>
@@ -197,7 +194,7 @@ export function Component() {
 					</div>
 				</section>
 			</div>
-		</div>
+		</GalleryRoot>
 	)
 }
 
@@ -418,7 +415,7 @@ function ShapeEditor({ kind }: { kind: 'image' | 'video' | 'text' }) {
 					Edit and select the text
 				</button>
 			)}
-			<Tldraw
+			<GalleryTldraw
 				assetUrls={assetUrls}
 				onMount={(mounted) => {
 					placeShape(mounted, kind)

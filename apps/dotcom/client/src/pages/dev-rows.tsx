@@ -7,7 +7,6 @@ import { Helmet } from 'react-helmet-async'
 import { Link } from 'react-router-dom'
 import {
 	TLComponents,
-	Tldraw,
 	TldrawUiButton,
 	TldrawUiButtonLabel,
 	TldrawUiIcon,
@@ -24,6 +23,7 @@ import { ADA, GRACE, LIST_ITEMS, noop } from './dev-comment-fixtures'
 import { Specimen, SPECIMEN_CSS } from './dev-components-kit'
 import { DevComponentsNav } from './dev-components-nav'
 import { IsolationProviders } from './dev-editor-harness'
+import { GalleryRoot, GalleryTldraw } from './dev-gallery-theme'
 import dialogStyles from '../tla/components/dialogs/dialogs.module.css'
 import sidebarStyles from '../tla/components/TlaSidebar/sidebar.module.css'
 
@@ -42,10 +42,7 @@ const MEMBERS: MentionMember[] = [
 
 export function Component() {
 	return (
-		<div
-			className="tla tl-container tla-theme-container tla-theme__light tl-theme__light"
-			style={{ position: 'absolute', inset: 0, display: 'block', overflow: 'auto' }}
-		>
+		<GalleryRoot>
 			<Helmet>
 				<title>List rows inventory — dev</title>
 			</Helmet>
@@ -254,7 +251,7 @@ export function Component() {
 					</section>
 				</div>
 			</IsolationProviders>
-		</div>
+		</GalleryRoot>
 	)
 }
 
@@ -276,7 +273,7 @@ const PAGE_MENU_COMPONENTS: TLComponents = {
 
 const PageMenuEditor = (): ReactNode => (
 	<div className="editorStage">
-		<Tldraw
+		<GalleryTldraw
 			assetUrls={assetUrls}
 			components={PAGE_MENU_COMPONENTS}
 			onMount={(editor) => {

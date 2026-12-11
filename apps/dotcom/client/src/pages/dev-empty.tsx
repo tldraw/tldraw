@@ -15,6 +15,7 @@ import { Specimen, SPECIMEN_CSS } from './dev-components-kit'
 import '../tla/styles/tla.css'
 import { DevComponentsNav } from './dev-components-nav'
 import { IsolationProviders } from './dev-editor-harness'
+import { GalleryRoot } from './dev-gallery-theme'
 import sidebarStyles from '../tla/components/TlaSidebar/sidebar.module.css'
 
 /**
@@ -30,10 +31,7 @@ const noop = () => {}
 
 export function Component() {
 	return (
-		<div
-			className="tla tl-container tla-theme-container tla-theme__light tl-theme__light"
-			style={{ position: 'absolute', inset: 0, display: 'block', overflow: 'auto' }}
-		>
+		<GalleryRoot>
 			<Helmet>
 				<title>Empty states — dev</title>
 			</Helmet>
@@ -274,7 +272,7 @@ export function Component() {
 					</section>
 				</div>
 			</IsolationProviders>
-		</div>
+		</GalleryRoot>
 	)
 }
 

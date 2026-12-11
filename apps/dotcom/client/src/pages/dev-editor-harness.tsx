@@ -2,9 +2,10 @@
 import { ReactNode, useState } from 'react'
 import { IntlProvider } from 'react-intl'
 import 'tldraw/tldraw.css'
-import { ContainerProvider, Editor, EditorProvider, Tldraw, TldrawUiContextProvider } from 'tldraw'
+import { ContainerProvider, Editor, EditorProvider, TldrawUiContextProvider } from 'tldraw'
 import translationsEnJson from '../../public/tla/locales-compiled/en.json'
 import { assetUrls } from '../utils/assetUrls'
+import { GalleryTldraw } from './dev-gallery-theme'
 
 /**
  * Shared harnesses for rendering otherwise-mocked dotcom components live in the
@@ -82,9 +83,9 @@ export function MinimalEditorHarness({
 				overflow: 'hidden',
 			}}
 		>
-			<Tldraw hideUi assetUrls={assetUrls}>
+			<GalleryTldraw hideUi assetUrls={assetUrls}>
 				<Providers>{children}</Providers>
-			</Tldraw>
+			</GalleryTldraw>
 		</div>
 	)
 }
@@ -108,7 +109,7 @@ export function HostedEditor({ children }: { children: ReactNode }) {
 	return (
 		<>
 			<div aria-hidden style={HIDDEN_HOST}>
-				<Tldraw hideUi assetUrls={assetUrls} onMount={setEditor} />
+				<GalleryTldraw hideUi assetUrls={assetUrls} onMount={setEditor} />
 			</div>
 			{editor ? (
 				<EditorProvider editor={editor}>

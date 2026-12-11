@@ -4,6 +4,7 @@ import 'tldraw/tldraw.css'
 import '../tla/styles/tla.css'
 import { SPECIMEN_CSS } from './dev-components-kit'
 import { DevComponentsNav } from './dev-components-nav'
+import { GalleryRoot } from './dev-gallery-theme'
 
 /**
  * Dev-only audit of z-index / stacking order. Unlike the dates and identity
@@ -52,10 +53,7 @@ const isCollision = (r: Rung) => !!r.dotcom && !!r.sdk
 
 export function Component() {
 	return (
-		<div
-			className="tla tl-container tla-theme-container tla-theme__light tl-theme__light"
-			style={{ position: 'absolute', inset: 0, display: 'block', overflow: 'auto' }}
-		>
+		<GalleryRoot>
 			<Helmet>
 				<title>Z-index audit — dev</title>
 			</Helmet>
@@ -208,7 +206,7 @@ export function Component() {
 					</div>
 				</section>
 			</div>
-		</div>
+		</GalleryRoot>
 	)
 }
 

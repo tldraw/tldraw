@@ -1,13 +1,14 @@
 /* eslint-disable tldraw/jsx-no-literals */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Helmet } from 'react-helmet-async'
-import { Editor, PORTRAIT_BREAKPOINT, Tldraw } from 'tldraw'
+import { Editor, PORTRAIT_BREAKPOINT } from 'tldraw'
 import 'tldraw/tldraw.css'
 import '../tla/styles/tla.css'
 import { assetUrls } from '../utils/assetUrls'
 import { SPECIMEN_CSS } from './dev-components-kit'
 import { DevComponentsNav } from './dev-components-nav'
 import { scanMediaRules } from './dev-css-scan'
+import { GalleryRoot, GalleryTldraw } from './dev-gallery-theme'
 
 /**
  * Dev-only inventory of breakpoints: the SDK's steps, measured by resizing a real editor, and the
@@ -110,10 +111,7 @@ export function Component() {
 	)
 
 	return (
-		<div
-			className="tla tl-container tla-theme-container tla-theme__light tl-theme__light"
-			style={{ position: 'absolute', inset: 0, display: 'block', overflow: 'auto' }}
-		>
+		<GalleryRoot>
 			<Helmet>
 				<title>Breakpoints — dev</title>
 			</Helmet>
@@ -187,7 +185,7 @@ export function Component() {
 						</span>
 					</label>
 					<div ref={frameRef} className="frame" style={{ width: MAX_WIDTH }}>
-						<Tldraw assetUrls={assetUrls} onMount={onMount} />
+						<GalleryTldraw assetUrls={assetUrls} onMount={onMount} />
 					</div>
 				</section>
 
@@ -213,7 +211,7 @@ export function Component() {
 					</table>
 				</section>
 			</div>
-		</div>
+		</GalleryRoot>
 	)
 }
 

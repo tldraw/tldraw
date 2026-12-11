@@ -14,6 +14,7 @@ import '../tla/styles/tla.css'
 import { Specimen, SPECIMEN_CSS } from './dev-components-kit'
 import { DevComponentsNav } from './dev-components-nav'
 import { MinimalEditorHarness } from './dev-editor-harness'
+import { GalleryRoot } from './dev-gallery-theme'
 
 /**
  * Dev-only inventory of the dotcom collaboration / presence UI: cursors, avatars,
@@ -93,10 +94,7 @@ const PresenceCard = ({
 
 export function Component() {
 	return (
-		<div
-			className="tla tl-container tla-theme-container tla-theme__light tl-theme__light"
-			style={{ position: 'absolute', inset: 0, display: 'block', overflow: 'auto' }}
-		>
+		<GalleryRoot>
 			<Helmet>
 				<title>Presence inventory — dev</title>
 			</Helmet>
@@ -200,7 +198,7 @@ export function Component() {
 					</table>
 				</section>
 			</div>
-		</div>
+		</GalleryRoot>
 	)
 }
 

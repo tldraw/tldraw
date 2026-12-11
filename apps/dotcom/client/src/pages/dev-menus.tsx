@@ -33,6 +33,7 @@ import { TlaCommandPalette } from '../tla/components/TlaCommandPalette/TlaComman
 import { Specimen, SPECIMEN_CSS } from './dev-components-kit'
 import { DevComponentsNav } from './dev-components-nav'
 import { IsolationProviders, MinimalEditorHarness } from './dev-editor-harness'
+import { GalleryRoot } from './dev-gallery-theme'
 
 /**
  * Dev-only inventory of the dotcom app's two menu systems. This family shows a
@@ -159,10 +160,7 @@ const RealActionMenu = (): ReactNode => (
 
 export function Component() {
 	return (
-		<div
-			className="tla tl-container tla-theme-container tla-theme__light tl-theme__light"
-			style={{ position: 'absolute', inset: 0, display: 'block', overflow: 'auto' }}
-		>
+		<GalleryRoot>
 			<Helmet>
 				<title>Menu inventory — dev</title>
 			</Helmet>
@@ -325,7 +323,7 @@ export function Component() {
 					</section>
 				</div>
 			</IsolationProviders>
-		</div>
+		</GalleryRoot>
 	)
 }
 

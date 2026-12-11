@@ -18,7 +18,6 @@ import {
 	createTLStore,
 	Editor,
 	TLComponents,
-	Tldraw,
 	TldrawUiPopover,
 	TldrawUiPopoverContent,
 	TldrawUiPopoverTrigger,
@@ -35,6 +34,7 @@ import '../tla/styles/tla.css'
 import { Specimen, SPECIMEN_CSS } from './dev-components-kit'
 import { DevComponentsNav } from './dev-components-nav'
 import { IsolationProviders, MinimalEditorHarness } from './dev-editor-harness'
+import { GalleryRoot, GalleryTldraw } from './dev-gallery-theme'
 import { useStarterPackSource } from './dev-starter-pack-source'
 
 /**
@@ -89,7 +89,7 @@ function CommentsSidebarEditor() {
 	)
 	return (
 		<div className="editorStage">
-			<Tldraw
+			<GalleryTldraw
 				hideUi
 				assetUrls={assetUrls}
 				store={store}
@@ -205,10 +205,7 @@ export function Component() {
 	const source = useStarterPackSource('dev-panels')
 
 	return (
-		<div
-			className="tla tl-container tla-theme-container tla-theme__light tl-theme__light"
-			style={{ position: 'absolute', inset: 0, display: 'block', overflow: 'auto' }}
-		>
+		<GalleryRoot>
 			<Helmet>
 				<title>Panels inventory — dev</title>
 			</Helmet>
@@ -346,7 +343,7 @@ export function Component() {
 					</section>
 				</div>
 			</IsolationProviders>
-		</div>
+		</GalleryRoot>
 	)
 }
 

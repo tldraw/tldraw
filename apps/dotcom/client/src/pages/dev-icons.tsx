@@ -12,6 +12,7 @@ import '../tla/styles/tla.css'
 import { Specimen, SPECIMEN_CSS } from './dev-components-kit'
 import { DevComponentsNav } from './dev-components-nav'
 import { IsolationProviders, MinimalEditorHarness } from './dev-editor-harness'
+import { GalleryRoot } from './dev-gallery-theme'
 
 /**
  * Dev-only inventory of the dotcom app's icon mechanisms. Three ways to render
@@ -32,10 +33,7 @@ const Stat = ({ n, label }: { n: string; label: string }): ReactNode => (
 
 export function Component() {
 	return (
-		<div
-			className="tla tl-container tla-theme-container tla-theme__light tl-theme__light"
-			style={{ position: 'absolute', inset: 0, display: 'block', overflow: 'auto' }}
-		>
+		<GalleryRoot>
 			<Helmet>
 				<title>Icon inventory — dev</title>
 			</Helmet>
@@ -314,7 +312,7 @@ export function Component() {
 					</section>
 				</div>
 			</IsolationProviders>
-		</div>
+		</GalleryRoot>
 	)
 }
 

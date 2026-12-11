@@ -17,6 +17,7 @@ import 'tldraw/tldraw.css'
 import '../tla/styles/tla.css'
 import { DevComponentsNav } from './dev-components-nav'
 import { IsolationProviders } from './dev-editor-harness'
+import { GalleryRoot } from './dev-gallery-theme'
 
 /**
  * Dev-only inventory of the dotcom app's transient feedback & overlay UI:
@@ -101,10 +102,7 @@ const LiveTooltip = ({ label, content }: { label: string; content: string }): Re
 
 export function Component() {
 	return (
-		<div
-			className="tla tl-container tla-theme-container tla-theme__light tl-theme__light"
-			style={{ position: 'absolute', inset: 0, display: 'block', overflow: 'auto' }}
-		>
+		<GalleryRoot>
 			<Helmet>
 				<title>Feedback & overlays — dev</title>
 			</Helmet>
@@ -212,7 +210,7 @@ export function Component() {
 					</section>
 				</IsolationProviders>
 			</div>
-		</div>
+		</GalleryRoot>
 	)
 }
 

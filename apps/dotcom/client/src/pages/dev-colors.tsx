@@ -6,6 +6,7 @@ import 'tldraw/tldraw.css'
 import '../tla/styles/tla.css'
 import { SPECIMEN_CSS } from './dev-components-kit'
 import { DevComponentsNav } from './dev-components-nav'
+import { GalleryRoot } from './dev-gallery-theme'
 
 /**
  * Dev-only inventory of colour: the CSS tokens the SDK and dotcom declare per theme, read from the
@@ -146,11 +147,7 @@ export function Component() {
 	const missing = tokens.filter((t) => THEMES.some((theme) => !t.values[theme]))
 
 	return (
-		<div
-			ref={setRoot}
-			className="tla tl-container tla-theme-container tla-theme__light tl-theme__light"
-			style={{ position: 'absolute', inset: 0, display: 'block', overflow: 'auto' }}
-		>
+		<GalleryRoot ref={setRoot}>
 			<Helmet>
 				<title>Colour — dev</title>
 			</Helmet>
@@ -325,7 +322,7 @@ export function Component() {
 					</div>
 				</section>
 			</div>
-		</div>
+		</GalleryRoot>
 	)
 }
 

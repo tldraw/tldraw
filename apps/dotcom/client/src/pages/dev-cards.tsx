@@ -24,7 +24,6 @@ import {
 	createTLStore,
 	Editor,
 	TLComponents,
-	Tldraw,
 	TldrawUiButton,
 	toRichText,
 } from 'tldraw'
@@ -47,6 +46,7 @@ import { Specimen, SPECIMEN_CSS } from './dev-components-kit'
 import { DevComponentsNav } from './dev-components-nav'
 import { IsolationProviders } from './dev-editor-harness'
 import { EDITOR_WITHOUT_UI } from './dev-editor-without-ui'
+import { GalleryRoot, GalleryTldraw } from './dev-gallery-theme'
 import dialogStyles from '../tla/components/dialogs/dialogs.module.css'
 
 /**
@@ -67,10 +67,7 @@ const CARD = {
 
 export function Component() {
 	return (
-		<div
-			className="tla tl-container tla-theme-container tla-theme__light tl-theme__light"
-			style={{ position: 'absolute', inset: 0, display: 'block', overflow: 'auto' }}
-		>
+		<GalleryRoot>
 			<Helmet>
 				<title>Cards inventory — dev</title>
 			</Helmet>
@@ -354,7 +351,7 @@ export function Component() {
 					</section>
 				</div>
 			</IsolationProviders>
-		</div>
+		</GalleryRoot>
 	)
 }
 
@@ -415,7 +412,7 @@ const CommentStackEditor = (): ReactNode => {
 	)
 	return (
 		<div className="editorStage">
-			<Tldraw
+			<GalleryTldraw
 				hideUi
 				assetUrls={assetUrls}
 				store={store}
@@ -449,7 +446,7 @@ const LIBRARY_COMPONENTS: TLComponents = {
  */
 const LibrariesBrowseEditor = (): ReactNode => (
 	<div className="editorStage editorStage--wide">
-		<Tldraw
+		<GalleryTldraw
 			assetUrls={assetUrls}
 			components={LIBRARY_COMPONENTS}
 			onMount={(editor) => {

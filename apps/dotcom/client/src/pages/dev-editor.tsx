@@ -4,6 +4,7 @@ import { Helmet } from 'react-helmet-async'
 import 'tldraw/tldraw.css'
 import '../tla/styles/tla.css'
 import { DevComponentsNav } from './dev-components-nav'
+import { GalleryRoot } from './dev-gallery-theme'
 
 /**
  * Dev-only CONSUMPTION MAP for the dotcom editor — companion to the sidebar map,
@@ -23,10 +24,7 @@ const Stat = ({ n, label, accent }: { n: string; label: string; accent?: boolean
 
 export function Component() {
 	return (
-		<div
-			className="tla tl-container tla-theme-container tla-theme__light tl-theme__light"
-			style={{ position: 'absolute', inset: 0, display: 'block', overflow: 'auto' }}
-		>
+		<GalleryRoot>
 			<Helmet>
 				<title>Editor consumption map — dev</title>
 			</Helmet>
@@ -206,7 +204,7 @@ export function Component() {
 					</div>
 				</section>
 			</div>
-		</div>
+		</GalleryRoot>
 	)
 }
 

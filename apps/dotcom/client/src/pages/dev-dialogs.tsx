@@ -5,7 +5,6 @@ import { ReactNode, useMemo } from 'react'
 import { Helmet } from 'react-helmet-async'
 import {
 	TLComponents,
-	Tldraw,
 	TldrawUiButton,
 	TldrawUiButtonLabel,
 	TldrawUiDialogBody,
@@ -22,6 +21,7 @@ import { Specimen, SPECIMEN_CSS } from './dev-components-kit'
 import { DevComponentsNav } from './dev-components-nav'
 import { IsolationProviders } from './dev-editor-harness'
 import { EDITOR_WITHOUT_UI } from './dev-editor-without-ui'
+import { GalleryRoot, GalleryTldraw } from './dev-gallery-theme'
 import { useStarterPackSource } from './dev-starter-pack-source'
 
 const preventDefault = (e: Event) => e.preventDefault()
@@ -130,7 +130,7 @@ function LibrariesDialogsEditor() {
 	if (!source) return <span className="note">loading starter packs…</span>
 	return (
 		<div className="editorStage editorStage--wide">
-			<Tldraw
+			<GalleryTldraw
 				assetUrls={assetUrls}
 				components={components}
 				onMount={(editor) => {
@@ -163,17 +163,14 @@ const OPEN_LINK_COMPONENTS: TLComponents = {
 function OpenLinkEditor() {
 	return (
 		<div className="editorStage">
-			<Tldraw assetUrls={assetUrls} components={OPEN_LINK_COMPONENTS} />
+			<GalleryTldraw assetUrls={assetUrls} components={OPEN_LINK_COMPONENTS} />
 		</div>
 	)
 }
 
 export function Component() {
 	return (
-		<div
-			className="tla tl-container tla-theme-container tla-theme__light tl-theme__light"
-			style={{ position: 'absolute', inset: 0, display: 'block', overflow: 'auto' }}
-		>
+		<GalleryRoot>
 			<Helmet>
 				<title>Dialog inventory — dev</title>
 			</Helmet>
@@ -352,7 +349,7 @@ export function Component() {
 					</section>
 				</IsolationProviders>
 			</div>
-		</div>
+		</GalleryRoot>
 	)
 }
 

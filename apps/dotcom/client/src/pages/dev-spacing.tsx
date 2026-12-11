@@ -6,6 +6,7 @@ import '../tla/styles/tla.css'
 import { SPECIMEN_CSS } from './dev-components-kit'
 import { DevComponentsNav } from './dev-components-nav'
 import { CssDeclaration, scanDeclarations } from './dev-css-scan'
+import { GalleryRoot } from './dev-gallery-theme'
 
 /**
  * Dev-only inventory of spacing and corner radius: the SDK's two scales, and how the loaded
@@ -99,11 +100,7 @@ function useParts(family: Family) {
 export function Component() {
 	const [root, setRoot] = useState<HTMLDivElement | null>(null)
 	return (
-		<div
-			ref={setRoot}
-			className="tla tl-container tla-theme-container tla-theme__light tl-theme__light"
-			style={{ position: 'absolute', inset: 0, display: 'block', overflow: 'auto' }}
-		>
+		<GalleryRoot ref={setRoot}>
 			<Helmet>
 				<title>Spacing and radius — dev</title>
 			</Helmet>
@@ -125,7 +122,7 @@ export function Component() {
 					<FamilySection key={family.key} family={family} root={root} />
 				))}
 			</div>
-		</div>
+		</GalleryRoot>
 	)
 }
 

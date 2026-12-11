@@ -4,6 +4,7 @@ import 'tldraw/tldraw.css'
 import '../tla/styles/tla.css'
 import { AdminScope, Specimen, SPECIMEN_CSS } from './dev-components-kit'
 import { DevComponentsNav } from './dev-components-nav'
+import { GalleryRoot } from './dev-gallery-theme'
 
 /**
  * Dev-only audit of box-shadow / elevation. A fourth divergence flavour: the
@@ -20,10 +21,7 @@ const LEVELS = [1, 2, 3, 4] as const
 
 export function Component() {
 	return (
-		<div
-			className="tla tl-container tla-theme-container tla-theme__light tl-theme__light"
-			style={{ position: 'absolute', inset: 0, display: 'block', overflow: 'auto' }}
-		>
+		<GalleryRoot>
 			<Helmet>
 				<title>Box-shadow audit — dev</title>
 			</Helmet>
@@ -225,7 +223,7 @@ export function Component() {
 					</div>
 				</section>
 			</div>
-		</div>
+		</GalleryRoot>
 	)
 }
 

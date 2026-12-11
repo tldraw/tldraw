@@ -20,6 +20,7 @@ import { Specimen, SPECIMEN_CSS } from './dev-components-kit'
 import '../tla/styles/tla.css'
 import { DevComponentsNav } from './dev-components-nav'
 import { IsolationProviders } from './dev-editor-harness'
+import { GalleryRoot } from './dev-gallery-theme'
 import dialogStyles from '../tla/components/dialogs/dialogs.module.css'
 
 /**
@@ -70,10 +71,7 @@ export function Component() {
 	const first = items[0]
 
 	return (
-		<div
-			className="tla tl-container tla-theme-container tla-theme__light tl-theme__light"
-			style={{ position: 'absolute', inset: 0, display: 'block', overflow: 'auto' }}
-		>
+		<GalleryRoot>
 			<Helmet>
 				<title>Tiles and grids inventory — dev</title>
 			</Helmet>
@@ -287,7 +285,7 @@ export function Component() {
 					</section>
 				</div>
 			</IsolationProviders>
-		</div>
+		</GalleryRoot>
 	)
 }
 
