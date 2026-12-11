@@ -108,6 +108,9 @@ export function DevComponentsNav(): ReactNode {
 			<a href="/dev/components/style-panel" style={link}>
 				style panel
 			</a>
+			<a href="/dev/components/kbd" style={link}>
+				kbd
+			</a>
 		</nav>
 	)
 }

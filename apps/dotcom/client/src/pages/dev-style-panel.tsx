@@ -15,8 +15,6 @@ import {
 	DefaultStylePanel,
 	DefaultTextAlignStyle,
 	DefaultVerticalAlignStyle,
-	Editor,
-	EditorProvider,
 	GeoShapeGeoStyle,
 	LineShapeSplineStyle,
 	SharedStyleMap,
@@ -43,7 +41,7 @@ import '../tla/styles/tla.css'
 import { assetUrls } from '../utils/assetUrls'
 import { Specimen, SPECIMEN_CSS } from './dev-components-kit'
 import { DevComponentsNav } from './dev-components-nav'
-import { IsolationProviders } from './dev-editor-harness'
+import { HostedEditor, IsolationProviders } from './dev-editor-harness'
 
 /**
  * Dev-only inventory of the style panel: the panel as the app shows it, the panel with every
@@ -172,29 +170,6 @@ export function Component() {
 				</IsolationProviders>
 			</div>
 		</div>
-	)
-}
-
-/**
- * Provides a hidden editor to UI rendered outside it. A popover's open state is keyed by its id and
- * the editor, so two copies of a picker on one editor open and close together; each panel that
- * repeats a picker gets its own.
- */
-function HostedEditor({ children }: { children: ReactNode }) {
-	const [editor, setEditor] = useState<Editor>()
-	return (
-		<>
-			<div className="hostEditor" aria-hidden>
-				<Tldraw hideUi assetUrls={assetUrls} onMount={setEditor} />
-			</div>
-			{editor ? (
-				<EditorProvider editor={editor}>
-					<IsolationProviders>{children}</IsolationProviders>
-				</EditorProvider>
-			) : (
-				<span className="section__note">Starting an editor…</span>
-			)}
-		</>
 	)
 }
 
@@ -416,7 +391,6 @@ const PAGE_CSS = `
 .grid--full { grid-template-columns: 1fr; }
 .editorStage { position: relative; width: 100%; height: 460px; border-radius: 4px; overflow: hidden; }
 .panelStage { display: flex; justify-content: center; }
-.hostEditor { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
 .sliderStage { width: 160px; }
 .readout { display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .readout__lines { margin: 0; font-size: 11px; line-height: 1.5; color: var(--tl-color-text-1); text-align: left; }

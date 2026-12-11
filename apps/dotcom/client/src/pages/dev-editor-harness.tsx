@@ -2,7 +2,7 @@
 import { ReactNode, useState } from 'react'
 import { IntlProvider } from 'react-intl'
 import 'tldraw/tldraw.css'
-import { ContainerProvider, Tldraw, TldrawUiContextProvider } from 'tldraw'
+import { ContainerProvider, Editor, EditorProvider, Tldraw, TldrawUiContextProvider } from 'tldraw'
 import translationsEnJson from '../../public/tla/locales-compiled/en.json'
 import { assetUrls } from '../utils/assetUrls'
 
@@ -86,5 +86,37 @@ export function MinimalEditorHarness({
 				<Providers>{children}</Providers>
 			</Tldraw>
 		</div>
+	)
+}
+
+const HIDDEN_HOST = {
+	position: 'absolute',
+	width: 1,
+	height: 1,
+	overflow: 'hidden',
+	opacity: 0,
+	pointerEvents: 'none',
+} as const
+
+/**
+ * Provides a hidden editor to UI rendered outside it. A popover's open state is keyed by its id and
+ * the editor, so two copies of a picker on one editor open and close together; each panel that
+ * repeats a picker gets its own.
+ */
+export function HostedEditor({ children }: { children: ReactNode }) {
+	const [editor, setEditor] = useState<Editor>()
+	return (
+		<>
+			<div aria-hidden style={HIDDEN_HOST}>
+				<Tldraw hideUi assetUrls={assetUrls} onMount={setEditor} />
+			</div>
+			{editor ? (
+				<EditorProvider editor={editor}>
+					<IsolationProviders>{children}</IsolationProviders>
+				</EditorProvider>
+			) : (
+				<span>Starting an editor…</span>
+			)}
+		</>
 	)
 }
