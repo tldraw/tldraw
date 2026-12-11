@@ -476,6 +476,8 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 
 	private didCancel?: () => boolean
 
+	private isClosing = false
+
 	/**
 	 * Creates a new TLSyncClient instance to manage synchronization with a remote server.
 	 *
@@ -593,7 +595,9 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 			// or stash them locally in offline mode
 			this.store.listen(
 				({ changes }) => {
-					if (this.didCancel?.()) return this.close()
+					// close() flushes the store through this listener to collect the last edits, and
+					// useSync sets didCancel before calling close(), so closing must not drop them.
+					if (this.didCancel?.() && !this.isClosing) return this.close()
 					this.debug('received store changes', { changes })
 					this.push(changes)
 				},
@@ -906,6 +910,8 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 	 * ```
 	 */
 	close() {
+		if (this.isClosing) return
+		this.isClosing = true
 		this.debug('closing')
 		try {
 			// Must run before the disposables: it relies on the store listener to hand over changes

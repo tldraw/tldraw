@@ -1544,6 +1544,24 @@ describe('TLSyncClient', () => {
 				])
 			})
 
+			it('[CP9] sends unsent changes when didCancel is already true at close', () => {
+				// useSync sets didCancel before it calls close()
+				let cancelled = false
+				client = createClient({ didCancel: () => cancelled })
+				socket.mockServerMessage(createConnectMessage())
+				runFrames()
+				socket.clearSentMessages()
+
+				const page = makePage()
+				store.put([page])
+				cancelled = true
+				client.close()
+
+				expect(getSentPushes().map((p) => p.diff)).toEqual([
+					{ [page.id]: [RecordOpType.Put, page] },
+				])
+			})
+
 			it('[CP9] sends nothing when the socket was closed first', () => {
 				connectWithFrames()
 				store.put([makePage()])
