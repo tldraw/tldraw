@@ -100,7 +100,6 @@ export const RichTextLabel = React.memo(function RichTextLabel({
 	useReactor(
 		'isDragging',
 		() => {
-			editor.getInstanceState()
 			isDragging.current = editor.inputs.getIsDragging()
 		},
 		[editor]
