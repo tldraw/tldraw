@@ -18,7 +18,8 @@ const problemId = (entry) => `${entry.project}:${entry.locale}:${entry.key}`
 function checkEntry(entry) {
 	const id = idOf(entry)
 	if (!projects[entry.project]) throw new Error(`Unknown project: ${id}`)
-	if (!DECISIONS.includes(entry.decision)) throw new Error(`Invalid decision "${entry.decision}": ${id}`)
+	if (!DECISIONS.includes(entry.decision))
+		throw new Error(`Invalid decision "${entry.decision}": ${id}`)
 	if (entry.confidence !== 'high' && entry.confidence !== 'low') {
 		throw new Error(`Confidence must be "high" or "low": ${id}`)
 	}
@@ -108,7 +109,11 @@ function mergeGlossaries(root, glossary) {
  *
  * `validate` defaults to the repo's `pnpm i18n-validate --entries`.
  */
-export function apply(root, dispositions, { validate = validateWithRepo, acceptLow = 'none' } = {}) {
+export function apply(
+	root,
+	dispositions,
+	{ validate = validateWithRepo, acceptLow = 'none' } = {}
+) {
 	if (!['none', 'outdated', 'all'].includes(acceptLow)) {
 		throw new Error(`acceptLow must be none, outdated or all: ${acceptLow}`)
 	}
@@ -138,17 +143,16 @@ export function apply(root, dispositions, { validate = validateWithRepo, acceptL
 		e.confidence === 'low' &&
 		e.text !== undefined &&
 		(acceptLow === 'all' ||
-			(acceptLow === 'outdated' && ['missing', 'sourceChanged'].includes(current.get(idOf(e)).reason)))
+			(acceptLow === 'outdated' &&
+				['missing', 'sourceChanged'].includes(current.get(idOf(e)).reason)))
 	const usable = (e) => e.decision !== 'unresolved' && (e.confidence === 'high' || writesLow(e))
 	// Retained text is checked too: a reviewer can keep a translation that is already broken.
-	const proposed = entries
-		.filter(usable)
-		.map(({ project, locale, key, text }) => ({
-			project,
-			locale,
-			key,
-			text: text ?? current.get(idOf({ project, locale, key })).translation,
-		}))
+	const proposed = entries.filter(usable).map(({ project, locale, key, text }) => ({
+		project,
+		locale,
+		key,
+		text: text ?? current.get(idOf({ project, locale, key })).translation,
+	}))
 	const invalid = proposed.length ? validate(root, proposed) : {}
 
 	const unresolved = []
@@ -223,7 +227,9 @@ export function apply(root, dispositions, { validate = validateWithRepo, acceptL
 	const recorded = new Set(accepted.map(idOf))
 	const withdrawn = entries
 		.filter((e) => !recorded.has(idOf(e)))
-		.filter((e) => ['current', 'sourceChanged', 'translationChanged'].includes(current.get(idOf(e)).reason))
+		.filter((e) =>
+			['current', 'sourceChanged', 'translationChanged'].includes(current.get(idOf(e)).reason)
+		)
 		.map(hashes)
 	if (withdrawn.length) invalidate(root, withdrawn)
 	if (accepted.length) record(root, accepted.map(hashes))

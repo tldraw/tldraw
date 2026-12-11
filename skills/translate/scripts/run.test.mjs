@@ -58,7 +58,11 @@ function fixture(t) {
 		mkdirSync(dirname(join(root, path)), { recursive: true })
 		writeFileSync(join(root, path), typeof value === 'string' ? value : JSON.stringify(value))
 	}
-	write('assets/translations/languages.json', [{ locale: 'en' }, { locale: 'es' }, { locale: 'pl' }])
+	write('assets/translations/languages.json', [
+		{ locale: 'en' },
+		{ locale: 'es' },
+		{ locale: 'pl' },
+	])
 	write('assets/translations/main.json', { copy: 'Copy', cut: 'Cut', paste: 'Paste' })
 	write('assets/translations/en.json', {})
 	write('assets/translations/es.json', { copy: 'Copiar', cut: 'Cortar' })
@@ -215,10 +219,14 @@ test('incremental runs skip unverified entries and take only missing and changed
 	})
 	assert.equal(summary.pending, 6)
 	const { entries } = JSON.parse(readFileSync(join(out, 'dispositions.json'), 'utf8'))
-	assert.deepEqual(
-		entries.map((e) => `${e.project}:${e.locale}:${e.key}`).sort(),
-		['dotcom:pl:abc', 'sdk:es:copy', 'sdk:es:cut', 'sdk:es:paste', 'sdk:pl:cut', 'sdk:pl:paste']
-	)
+	assert.deepEqual(entries.map((e) => `${e.project}:${e.locale}:${e.key}`).sort(), [
+		'dotcom:pl:abc',
+		'sdk:es:copy',
+		'sdk:es:cut',
+		'sdk:es:paste',
+		'sdk:pl:cut',
+		'sdk:pl:paste',
+	])
 	assert.deepEqual(JSON.parse(readFileSync(join(root, 'assets/translations/es.json'), 'utf8')), {
 		copy: 'Copiar',
 		cut: 'Recortar',
@@ -240,15 +248,27 @@ test('score mode back-translates and scores unverified entries without changing 
 	mkdirSync(join(root, 'internal/i18n/context'), { recursive: true })
 	writeFileSync(
 		join(root, 'internal/i18n/context/sdk.json'),
-		JSON.stringify({ copy: { role: 'action', meaning: 'Copies the selection', callSites: ['src/actions.ts'] } })
+		JSON.stringify({
+			copy: { role: 'action', meaning: 'Copies the selection', callSites: ['src/actions.ts'] },
+		})
 	)
 
-	const summary = await run(root, { mode: 'score', locales: ['es', 'pl'], budget: 1, out, log: () => {} })
-
-	const status = execFileSync('git', ['status', '--porcelain', '--', 'assets', 'apps', 'internal/i18n/translation-state.json'], {
-		cwd: root,
-		encoding: 'utf8',
+	const summary = await run(root, {
+		mode: 'score',
+		locales: ['es', 'pl'],
+		budget: 1,
+		out,
+		log: () => {},
 	})
+
+	const status = execFileSync(
+		'git',
+		['status', '--porcelain', '--', 'assets', 'apps', 'internal/i18n/translation-state.json'],
+		{
+			cwd: root,
+			encoding: 'utf8',
+		}
+	)
 	assert.equal(status, '')
 	const scores = JSON.parse(readFileSync(join(out, 'scores.json'), 'utf8'))
 	assert.deepEqual(scores[0], {
@@ -262,7 +282,13 @@ test('score mode back-translates and scores unverified entries without changing 
 		backTranslation: 'back:Kopiuj',
 	})
 	assert.deepEqual(
-		{ pending: summary.pending, scored: summary.scored, unscored: summary.unscored, spent: summary.budget.spent, byLocale: summary.byLocale },
+		{
+			pending: summary.pending,
+			scored: summary.scored,
+			unscored: summary.unscored,
+			spent: summary.budget.spent,
+			byLocale: summary.byLocale,
+		},
 		{
 			// es copy/cut, pl copy and dotcom es abc; missing entries have nothing to score.
 			pending: 4,
@@ -321,7 +347,10 @@ test('accepting scores records unchanged high scorers and skips stale and lower 
 	])
 	assert.deepEqual(result, { accepted: 1, stale: 1 })
 	const reasons = Object.fromEntries(
-		plan(root, ['es', 'pl'], { includeCurrent: true }).entries.map((e) => [`${e.locale}:${e.key}`, e.reason])
+		plan(root, ['es', 'pl'], { includeCurrent: true }).entries.map((e) => [
+			`${e.locale}:${e.key}`,
+			e.reason,
+		])
 	)
 	assert.deepEqual(
 		{ esCopy: reasons['es:copy'], esCut: reasons['es:cut'], plCopy: reasons['pl:copy'] },
@@ -351,14 +380,22 @@ test('regenerating scores replaces low scorers without triage, even at low confi
 	// The reviewer was unsure of the new text, but the old was judged wrong, so it's written.
 	assert.deepEqual(read('assets/translations/pl.json'), { copy: 'Copy-pl' })
 	const reasons = Object.fromEntries(
-		plan(root, ['es', 'pl'], { includeCurrent: true }).entries.map((e) => [`${e.locale}:${e.key}`, e.reason])
+		plan(root, ['es', 'pl'], { includeCurrent: true }).entries.map((e) => [
+			`${e.locale}:${e.key}`,
+			e.reason,
+		])
 	)
 	assert.deepEqual(
 		{ esCut: reasons['es:cut'], plCopy: reasons['pl:copy'], esCopy: reasons['es:copy'] },
 		{ esCut: 'current', plCopy: 'unverified', esCopy: 'unverified' }
 	)
 	assert.deepEqual(
-		{ pending: summary.pending, applied: summary.applied, writtenUnverified: summary.writtenUnverified, stale: summary.stale },
+		{
+			pending: summary.pending,
+			applied: summary.applied,
+			writtenUnverified: summary.writtenUnverified,
+			stale: summary.stale,
+		},
 		{ pending: 2, applied: 2, writtenUnverified: 1, stale: 0 }
 	)
 	assert.equal(summary.budget.byPhase.triage, undefined)

@@ -22,8 +22,21 @@ Candidates are proposals only; nothing reads them except the reviewer.
 ```json
 {
 	"entries": [
-		{ "project": "sdk", "locale": "es", "key": "action.copy", "decision": "retain", "confidence": "high" },
-		{ "project": "sdk", "locale": "es", "key": "action.paste", "decision": "accept", "text": "Pegar", "confidence": "high" },
+		{
+			"project": "sdk",
+			"locale": "es",
+			"key": "action.copy",
+			"decision": "retain",
+			"confidence": "high"
+		},
+		{
+			"project": "sdk",
+			"locale": "es",
+			"key": "action.paste",
+			"decision": "accept",
+			"text": "Pegar",
+			"confidence": "high"
+		},
 		{
 			"project": "sdk",
 			"locale": "de",
@@ -42,7 +55,14 @@ Candidates are proposals only; nothing reads them except the reviewer.
 			"confidence": "low",
 			"reason": "Can't verify Somali UI conventions"
 		},
-		{ "project": "dotcom", "locale": "ja", "key": "887479cb61", "decision": "unresolved", "confidence": "high", "reason": "English is ambiguous; see note" }
+		{
+			"project": "dotcom",
+			"locale": "ja",
+			"key": "887479cb61",
+			"decision": "unresolved",
+			"confidence": "high",
+			"reason": "English is ambiguous; see note"
+		}
 	],
 	"glossary": {
 		"es": {
@@ -53,12 +73,12 @@ Candidates are proposals only; nothing reads them except the reviewer.
 }
 ```
 
-| `decision`   | Meaning                                              | `text`   |
-| ------------ | ---------------------------------------------------- | -------- |
-| `retain`     | The existing translation is correct; keep it.        | omit     |
-| `accept`     | Use the candidate as is.                             | required |
-| `revise`     | Use the reviewer's corrected text.                   | required |
-| `unresolved` | Needs another pass or a human; change nothing.       | omit     |
+| `decision`   | Meaning                                        | `text`   |
+| ------------ | ---------------------------------------------- | -------- |
+| `retain`     | The existing translation is correct; keep it.  | omit     |
+| `accept`     | Use the candidate as is.                       | required |
+| `revise`     | Use the reviewer's corrected text.             | required |
+| `unresolved` | Needs another pass or a human; change nothing. | omit     |
 
 `confidence` is required on every entry. `low` means the reviewer can't vouch for the result, usually because it doesn't know the language's software conventions well enough. `apply.mjs` treats `low` exactly like `unresolved`: nothing is written or recorded, an earlier approval is withdrawn, and the entry comes back on the next run. Give a `reason` for every `revise`, `unresolved` and `low` entry.
 

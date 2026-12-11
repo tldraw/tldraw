@@ -10,7 +10,6 @@ export const contextDirectory = 'internal/i18n/context'
 const sources = Object.fromEntries(Object.entries(projects).map(([p, c]) => [p, c.source]))
 const ROLES = ['action', 'label', 'state', 'heading', 'tooltip', 'announcement', 'error', 'body']
 
-
 function loadNotes(root, project) {
 	const path = resolve(root, contextDirectory, `${project}.json`)
 	return existsSync(path) ? read(path) : {}
@@ -83,7 +82,10 @@ export function record(root, notes) {
 	if (!Array.isArray(notes) || !notes.length) throw new Error('Expected a nonempty array of notes')
 	const byProject = {}
 	for (const project of Object.keys(sources)) {
-		byProject[project] = { source: read(resolve(root, sources[project])), notes: loadNotes(root, project) }
+		byProject[project] = {
+			source: read(resolve(root, sources[project])),
+			notes: loadNotes(root, project),
+		}
 	}
 	const seen = new Set()
 	for (const note of notes) {

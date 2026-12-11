@@ -28,11 +28,24 @@ const DEFAULT_SECTIONS = ['summary', 'longtasks', 'events', 'frequent', 'functio
 const ALL_SECTIONS = Object.keys(SECTIONS)
 
 function parseList(s) {
-	return s.split(',').map((x) => x.trim()).filter(Boolean)
+	return s
+		.split(',')
+		.map((x) => x.trim())
+		.filter(Boolean)
 }
 
 function parseArgs(argv) {
-	const opts = { top: 25, longTaskMs: 50, out: null, file: null, window: null, only: null, except: null, match: null, list: false }
+	const opts = {
+		top: 25,
+		longTaskMs: 50,
+		out: null,
+		file: null,
+		window: null,
+		only: null,
+		except: null,
+		match: null,
+		list: false,
+	}
 	for (let i = 0; i < argv.length; i++) {
 		const a = argv[i]
 		if (a === '--top') opts.top = Number(argv[++i])
@@ -159,7 +172,8 @@ for (const [, list] of byThread) {
 		if (stack.length) stack[stack.length - 1]._childDur += e.dur
 		// attribute artifact time (e.g. profiler start) to the enclosing
 		// top-level task at any depth, so it can be discounted later
-		if (stack.length && ARTIFACT_NAMES.has(e.name)) stack[0]._artifactDur = (stack[0]._artifactDur || 0) + e.dur
+		if (stack.length && ARTIFACT_NAMES.has(e.name))
+			stack[0]._artifactDur = (stack[0]._artifactDur || 0) + e.dur
 		e._childDur = 0
 		stack.push(e)
 		if (depth === 0) topLevelTasks.push(e)
@@ -287,8 +301,12 @@ const builders = {
 		out.push(`# Trace summary: ${opts.file.split('/').pop()}`)
 		out.push('')
 		if (opts.window) {
-			out.push(`- **Window: ${opts.window.start}–${opts.window.end} ms** (of ${ms(traceDur)} ms total)`)
-			out.push(`- Events in window: **${scopedCount.toLocaleString()}** / ${events.length.toLocaleString()}`)
+			out.push(
+				`- **Window: ${opts.window.start}–${opts.window.end} ms** (of ${ms(traceDur)} ms total)`
+			)
+			out.push(
+				`- Events in window: **${scopedCount.toLocaleString()}** / ${events.length.toLocaleString()}`
+			)
 		} else {
 			out.push(`- Events: **${events.length.toLocaleString()}**`)
 			out.push(`- Wall-clock span: **${ms(traceDur)} ms**`)
@@ -325,7 +343,12 @@ const builders = {
 		const longMs = opts.longTaskMs
 		const tasks = topLevelTasks
 			// drop tasks that are themselves an artifact or are >50% artifact time
-			.filter((e) => e.dur >= longMs * 1000 && !ARTIFACT_NAMES.has(e.name) && (e._artifactDur || 0) < e.dur * 0.5)
+			.filter(
+				(e) =>
+					e.dur >= longMs * 1000 &&
+					!ARTIFACT_NAMES.has(e.name) &&
+					(e._artifactDur || 0) < e.dur * 0.5
+			)
 			.sort((a, b) => b.dur - a.dur)
 			.slice(0, N)
 		out.push(`## Long tasks (top-level ≥ ${longMs} ms)`)
@@ -337,7 +360,9 @@ const builders = {
 			out.push(`|---|---|---|${wallEnabled ? '---|' : ''}---|---|`)
 			tasks.forEach((e, i) => {
 				const tn = threadNames.get(`${e.pid}:${e.tid}`) || `tid ${e.tid}`
-				out.push(`| ${i + 1} | ${ms(e.dur)} | ${offset(e.ts)} |${utcCell(e.ts)} ${e.name} | ${tn} |`)
+				out.push(
+					`| ${i + 1} | ${ms(e.dur)} | ${offset(e.ts)} |${utcCell(e.ts)} ${e.name} | ${tn} |`
+				)
 			})
 		}
 		out.push('')
@@ -372,7 +397,9 @@ const builders = {
 		out.push('| name | count | total (ms) | self (ms) | avg (ms) |')
 		out.push('|---|---|---|---|---|')
 		for (const a of rows) {
-			out.push(`| ${a.name} | ${a.count.toLocaleString()} | ${ms(a.total)} | ${ms(a.self)} | ${ms(a.total / a.count)} |`)
+			out.push(
+				`| ${a.name} | ${a.count.toLocaleString()} | ${ms(a.total)} | ${ms(a.self)} | ${ms(a.total / a.count)} |`
+			)
 		}
 		out.push('')
 	},
@@ -389,7 +416,10 @@ const builders = {
 		out.push('')
 		out.push('| function | self (ms) | self % | total (ms) | location |')
 		out.push('|---|---|---|---|---|')
-		for (const f of rows) out.push(`| ${f.fn} | ${ms(f.self)} | ${pct(f.self, cpuTotal)}% | ${ms(f.total)} | ${f.loc} |`)
+		for (const f of rows)
+			out.push(
+				`| ${f.fn} | ${ms(f.self)} | ${pct(f.self, cpuTotal)}% | ${ms(f.total)} | ${f.loc} |`
+			)
 		out.push('')
 	},
 
@@ -443,7 +473,9 @@ const builders = {
 			const dur = r.finish ? ms(r.finish - r.send) : '-'
 			const kb = r.size ? Math.round(r.size / 102.4) / 10 : '-'
 			const url = (r.url || '').replace(/^https?:\/\//, '').slice(0, 90)
-			out.push(`| ${offset(r.send)} |${utcCell(r.send)} ${ttfb} | ${dur} | ${kb} | ${r.status || ''} | ${url} |`)
+			out.push(
+				`| ${offset(r.send)} |${utcCell(r.send)} ${ttfb} | ${dur} | ${kb} | ${r.status || ''} | ${url} |`
+			)
 		}
 		if (list.length > N) out.push(`\n_…${list.length - N} more (raise --top)._`)
 		out.push('')
@@ -476,7 +508,9 @@ for (const key of ALL_SECTIONS) if (selected.has(key)) builders[key]()
 const report = out.join('\n').replace(/\n{3,}/g, '\n\n')
 if (opts.out) {
 	fs.writeFileSync(opts.out, report)
-	console.error(`Wrote ${opts.out} (${report.length} bytes) from ${(fs.statSync(opts.file).size / 1e6).toFixed(1)} MB trace`)
+	console.error(
+		`Wrote ${opts.out} (${report.length} bytes) from ${(fs.statSync(opts.file).size / 1e6).toFixed(1)} MB trace`
+	)
 } else {
 	process.stdout.write(report)
 }

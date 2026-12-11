@@ -17,7 +17,11 @@ function fixture(t) {
 		writeFileSync(join(root, path), typeof value === 'string' ? value : JSON.stringify(value))
 	}
 	const readJson = (path) => JSON.parse(readFileSync(join(root, path), 'utf8'))
-	write('assets/translations/languages.json', [{ locale: 'en' }, { locale: 'es' }, { locale: 'pl' }])
+	write('assets/translations/languages.json', [
+		{ locale: 'en' },
+		{ locale: 'es' },
+		{ locale: 'pl' },
+	])
 	write('assets/translations/main.json', { copy: 'Copy', cut: 'Cut', paste: 'Paste' })
 	write('assets/translations/en.json', {})
 	write('assets/translations/es.json', { copy: 'Copiar', cut: 'Cortar', legacy: 'Conservar' })
@@ -38,18 +42,25 @@ const valid = { validate: () => ({}) }
 
 test('apply writes accepted text, records it, and leaves out-of-scope keys alone', (t) => {
 	const { root, readJson } = fixture(t)
-	const result = apply(root, {
-		entries: [
-			disposition({ key: 'paste', decision: 'accept', text: 'Pegar' }),
-			disposition({ key: 'copy', decision: 'retain' }),
-		],
-	}, valid)
-	assert.deepEqual({ ...result, unresolved: result.unresolved.length }, {
-		applied: 1,
-		retained: 1,
-		writtenUnverified: 0,
-		unresolved: 0,
-	})
+	const result = apply(
+		root,
+		{
+			entries: [
+				disposition({ key: 'paste', decision: 'accept', text: 'Pegar' }),
+				disposition({ key: 'copy', decision: 'retain' }),
+			],
+		},
+		valid
+	)
+	assert.deepEqual(
+		{ ...result, unresolved: result.unresolved.length },
+		{
+			applied: 1,
+			retained: 1,
+			writtenUnverified: 0,
+			unresolved: 0,
+		}
+	)
 	assert.deepEqual(readJson('assets/translations/es.json'), {
 		copy: 'Copiar',
 		cut: 'Cortar',
@@ -73,12 +84,16 @@ test('apply writes accepted text, records it, and leaves out-of-scope keys alone
 
 test('apply holds back unresolved and low-confidence entries', (t) => {
 	const { root, readJson } = fixture(t)
-	const result = apply(root, {
-		entries: [
-			disposition({ key: 'paste', decision: 'accept', text: 'Pegar', confidence: 'low' }),
-			disposition({ key: 'cut', decision: 'unresolved', reason: 'Clipboard sense unclear' }),
-		],
-	}, valid)
+	const result = apply(
+		root,
+		{
+			entries: [
+				disposition({ key: 'paste', decision: 'accept', text: 'Pegar', confidence: 'low' }),
+				disposition({ key: 'cut', decision: 'unresolved', reason: 'Clipboard sense unclear' }),
+			],
+		},
+		valid
+	)
 	assert.equal(result.applied, 0)
 	assert.deepEqual(
 		result.unresolved.map(({ key, translation }) => ({ key, translation })),
@@ -136,12 +151,16 @@ test("apply with acceptLow 'outdated' fills missing text but won't replace curre
 
 test('apply keeps the dotcom shape and carries English metadata to new entries', (t) => {
 	const { root, readJson } = fixture(t)
-	apply(root, {
-		entries: [
-			disposition({ project: 'dotcom', key: 'def', decision: 'accept', text: 'Publicado' }),
-			disposition({ project: 'dotcom', key: 'abc', decision: 'revise', text: 'Abrir archivo' }),
-		],
-	}, valid)
+	apply(
+		root,
+		{
+			entries: [
+				disposition({ project: 'dotcom', key: 'def', decision: 'accept', text: 'Publicado' }),
+				disposition({ project: 'dotcom', key: 'abc', decision: 'revise', text: 'Abrir archivo' }),
+			],
+		},
+		valid
+	)
 	assert.deepEqual(readJson('apps/dotcom/client/public/tla/locales/es.json'), {
 		abc: { translation: 'Abrir archivo' },
 		def: { notes: 'Shown after publishing', translation: 'Publicado' },
@@ -164,7 +183,8 @@ test('apply rejects bad input before writing anything', (t) => {
 	]
 	for (const [entry, error] of bad) {
 		assert.throws(
-			() => apply(root, { entries: [disposition({ key: 'cut', decision: 'retain' }), entry] }, valid),
+			() =>
+				apply(root, { entries: [disposition({ key: 'cut', decision: 'retain' }), entry] }, valid),
 			error
 		)
 	}
@@ -178,12 +198,18 @@ test('apply merges glossary updates into existing terms', (t) => {
 		register: 'Usted, imperative for actions',
 		terms: [{ term: 'Copy', translation: 'Copiar' }],
 	})
-	apply(root, {
-		entries: [],
-		glossary: {
-			es: { terms: [{ term: 'Paste', translation: 'Pegar', note: 'Clipboard command, not glue' }] },
+	apply(
+		root,
+		{
+			entries: [],
+			glossary: {
+				es: {
+					terms: [{ term: 'Paste', translation: 'Pegar', note: 'Clipboard command, not glue' }],
+				},
+			},
 		},
-	}, valid)
+		valid
+	)
 	assert.deepEqual(readJson('internal/i18n/glossary/es.json'), {
 		register: 'Usted, imperative for actions',
 		terms: [
@@ -208,8 +234,14 @@ test('context notes go stale when the English changes or a call site disappears'
 		},
 	])
 	assert.equal(readJson('internal/i18n/context/sdk.json').copy.role, 'action')
-	assert.equal(contextPlan(root).pending.some((p) => p.key === 'copy'), false)
-	assert.equal(contextPlan(root, { all: true }).pending.find((p) => p.key === 'copy').reason, 'refresh')
+	assert.equal(
+		contextPlan(root).pending.some((p) => p.key === 'copy'),
+		false
+	)
+	assert.equal(
+		contextPlan(root, { all: true }).pending.find((p) => p.key === 'copy').reason,
+		'refresh'
+	)
 
 	rmSync(join(root, 'packages/tldraw/src/actions.ts'))
 	assert.equal(contextPlan(root).pending.find((p) => p.key === 'copy').reason, 'callSiteMoved')
@@ -230,13 +262,19 @@ test('context record refuses notes that do not match the current English', (t) =
 	}
 	assert.throws(() => recordContext(root, [note]), /English changed/)
 	const sourceHash = contextPlan(root).pending.find((p) => p.key === 'copy').sourceHash
-	assert.throws(() => recordContext(root, [{ ...note, sourceHash, role: 'button' }]), /Invalid role/)
+	assert.throws(
+		() => recordContext(root, [{ ...note, sourceHash, role: 'button' }]),
+		/Invalid role/
+	)
 	assert.throws(
 		() => recordContext(root, [{ ...note, sourceHash, callSites: ['nope.ts'] }]),
 		/Missing call site/
 	)
 	for (const callSite of ['/etc/passwd', '../outside.ts']) {
-		assert.throws(() => recordContext(root, [{ ...note, sourceHash, callSites: [callSite] }]), /repo-relative/)
+		assert.throws(
+			() => recordContext(root, [{ ...note, sourceHash, callSites: [callSite] }]),
+			/repo-relative/
+		)
 	}
 	assert.equal(existsSync(join(root, 'internal/i18n/context/sdk.json')), false)
 })
@@ -340,7 +378,11 @@ test('apply withdraws the approval of a current entry it holds back', (t) => {
 	const { root } = fixture(t)
 	apply(root, { entries: [disposition({ key: 'copy', decision: 'retain' })] }, valid)
 	assert.equal(plan(root, ['es']).counts.current, 1)
-	apply(root, { entries: [disposition({ key: 'copy', decision: 'retain', confidence: 'low' })] }, valid)
+	apply(
+		root,
+		{ entries: [disposition({ key: 'copy', decision: 'retain', confidence: 'low' })] },
+		valid
+	)
 	assert.equal(plan(root, ['es']).counts.current, 0)
 })
 
@@ -353,7 +395,11 @@ test("apply with acceptLow 'outdated' replaces text whose English changed, leavi
 	assert.equal(plan(root, ['es']).entries.find((e) => e.key === 'cut').reason, 'sourceChanged')
 	const result = apply(
 		root,
-		{ entries: [disposition({ key: 'cut', decision: 'revise', text: 'Cortar formas', confidence: 'low' })] },
+		{
+			entries: [
+				disposition({ key: 'cut', decision: 'revise', text: 'Cortar formas', confidence: 'low' }),
+			],
+		},
 		{ ...valid, acceptLow: 'outdated' }
 	)
 	assert.deepEqual(
@@ -400,12 +446,17 @@ test("apply keeps a catalog's existing key order", (t) => {
 	})
 	apply(
 		root,
-		{ entries: [disposition({ project: 'dotcom', key: 'def', decision: 'accept', text: 'Publicado' })] },
+		{
+			entries: [
+				disposition({ project: 'dotcom', key: 'def', decision: 'accept', text: 'Publicado' }),
+			],
+		},
 		valid
 	)
 	assert.deepEqual(
-		Object.keys(JSON.parse(readFileSync(join(root, 'apps/dotcom/client/public/tla/locales/es.json'), 'utf8'))),
+		Object.keys(
+			JSON.parse(readFileSync(join(root, 'apps/dotcom/client/public/tla/locales/es.json'), 'utf8'))
+		),
 		['def', 'zzz', 'abc']
 	)
 })
-

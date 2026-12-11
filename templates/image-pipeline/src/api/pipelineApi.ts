@@ -178,4 +178,3 @@ export async function apiGenerateText(params: GenerateTextParams): Promise<Gener
 		throw new Error(`Backend unavailable: ${e instanceof Error ? e.message : e}`)
 	}
 }
-

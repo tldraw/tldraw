@@ -27,11 +27,11 @@ The three blocks below are written for Claude Code's `!`-prefix auto-execute syn
 
 - **[Filtered changelog](references/tldraw-releases.txt)** — release notes for stable versions between the previous version and now, pulled directly from `apps/docs/content/releases/` on `tldraw/tldraw` main (GitHub is the source of truth, not tldraw.dev). Each breaking change (marked `💥`) carries a `<details><summary>Migration guide</summary>` block with a before/after recipe. **These migration blocks are the primary source for version-specific fixes** — this skill intentionally does not duplicate them. When you hit a TS error, grep for the relevant API name in this file and read its migration block.
 - **[Full docs](references/tldraw-full-docs.txt)** — complete tldraw SDK docs (~1.5MB). Do NOT read this upfront. Use Grep or Read with line ranges to search for specific topics as needed (e.g., custom shapes, TLTextOptions).
-- **[Next-release notes](references/tldraw-next.mdx)** — *only present when the target is a pre-release.* The in-progress release notes (raw MDX from `main`) for the upcoming version. Same `<details><summary>Migration guide</summary>` structure. The stable changelog won't cover canary/next deltas; this file is where you'll find them.
+- **[Next-release notes](references/tldraw-next.mdx)** — _only present when the target is a pre-release._ The in-progress release notes (raw MDX from `main`) for the upcoming version. Same `<details><summary>Migration guide</summary>` structure. The stable changelog won't cover canary/next deltas; this file is where you'll find them.
 
 **Searching for migration recipes:**
 
-Always grep *both* the stable changelog and `next.mdx` (the latter only exists for pre-release targets — `2>/dev/null` swallows the missing-file warning). Migration blocks routinely run 40–80 lines, so use `-A60` as the default after-context.
+Always grep _both_ the stable changelog and `next.mdx` (the latter only exists for pre-release targets — `2>/dev/null` swallows the missing-file warning). Migration blocks routinely run 40–80 lines, so use `-A60` as the default after-context.
 
 ```sh
 # List every breaking change with a migration block
@@ -69,8 +69,7 @@ Run the project's typecheck command (from Step 1) and categorize the errors:
 
 1. **Count errors by TS code** (e.g., TS2344, TS2786) to understand the distribution.
 2. **List unique files with errors** to understand the scope.
-3. **Identify error patterns.** The categories below are version-agnostic — they describe the *shape* of common errors. The *specific* fix for each rename, removal, or signature change lives in the release-notes migration blocks (see "Searching for migration recipes" above), not in this skill.
-
+3. **Identify error patterns.** The categories below are version-agnostic — they describe the _shape_ of common errors. The _specific_ fix for each rename, removal, or signature change lives in the release-notes migration blocks (see "Searching for migration recipes" above), not in this skill.
    - **TS2786** "cannot be used as JSX component" / "bigint not assignable to ReactNode": React types skew. `@types/react` (and usually `@types/react-dom`) don't match the version tldraw bundles. To find the bundled version: with npm or yarn classic, check `node_modules/@tldraw/editor/node_modules/@types/react/package.json`; with pnpm or yarn berry, run the package manager's "why" command (e.g. `pnpm why @types/react`).
    - **TS2344** "does not satisfy constraint TLShape/TLBaseBoxShape" / **TS2416** `shapeType` mismatch: custom shape or binding type isn't registered for the new global props maps. Fix pattern in 4b.
    - **TS2305** / **TS2724** "has no exported member" / "is not exported": API removed or renamed. Find the replacement in the matching `Migration guide` block in `tldraw-releases.txt` / `tldraw-next.mdx`.
@@ -81,15 +80,15 @@ Run the project's typecheck command (from Step 1) and categorize the errors:
 
 ## Step 4: Fix errors in order of impact
 
-Fix in this order — each fix eliminates many downstream errors. After each sub-step, re-run typecheck and confirm the error codes targeted by *that* sub-step are resolved or decreasing. Ignore unrelated codes; they belong to later sub-steps.
+Fix in this order — each fix eliminates many downstream errors. After each sub-step, re-run typecheck and confirm the error codes targeted by _that_ sub-step are resolved or decreasing. Ignore unrelated codes; they belong to later sub-steps.
 
-| Sub-step | Symptom |
-| --- | --- |
-| 4a. React types | TS2786 "bigint not assignable to ReactNode" |
-| 4b. Custom shapes and bindings | TS2344 constraint errors, TS2416 `shapeType` mismatch |
-| 4c. API renames, removals, abstract methods | TS2305, TS2724, TS2339, TS2515 |
-| 4d. TipTap imports | Only if the project depends on `@tiptap/*` — skip otherwise |
-| 4e. Remaining type errors | `createShapes`/`updateShapes` with `.map()`, leftover casts |
+| Sub-step                                    | Symptom                                                     |
+| ------------------------------------------- | ----------------------------------------------------------- |
+| 4a. React types                             | TS2786 "bigint not assignable to ReactNode"                 |
+| 4b. Custom shapes and bindings              | TS2344 constraint errors, TS2416 `shapeType` mismatch       |
+| 4c. API renames, removals, abstract methods | TS2305, TS2724, TS2339, TS2515                              |
+| 4d. TipTap imports                          | Only if the project depends on `@tiptap/*` — skip otherwise |
+| 4e. Remaining type errors                   | `createShapes`/`updateShapes` with `.map()`, leftover casts |
 
 Read `type-errors.md` for the recipe for whichever codes the project actually has. Do not read it end to end — jump to the matching sub-step.
 
@@ -142,6 +141,7 @@ After all errors are resolved, do a quick audit:
    ```
 
    **The migration should add no more than a small handful of new typed casts** (ideally zero, with `as TLShapePartial[]` / `as TLCreateShapePartial[]` for heterogeneous `createShapes`/`updateShapes` arrays as the main legitimate exception). If you added more than ~5 across the whole migration, go back and fix them — you are almost certainly using the new API incorrectly.
+
 2. **Review every typed cast you added**: For each, verify it's truly necessary by checking whether `as const`, `satisfies`, generic type parameters, or module augmentation could replace it. Remove or replace any that have a cleaner alternative.
 3. **Audit module augmentations.** Module augmentation is correct for `TLGlobalShapePropsMap` / `TLGlobalBindingPropsMap` registration and for adding genuinely-missing public types. It is **not** correct for re-exposing symbols that the SDK demoted to `@internal` — that's a workaround, not a fix. Find the public replacement instead (the migration block usually names it).
 4. **Verify no stubs or dead code**: If you stubbed out removed APIs (e.g., replaced a removed function with a no-op), make sure the calling code doesn't depend on the return value. If it does, find the proper replacement in the migration blocks or docs.

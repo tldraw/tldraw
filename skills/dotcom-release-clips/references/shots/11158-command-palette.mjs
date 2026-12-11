@@ -4,9 +4,27 @@
 // middle of the screen, above the toolbar.
 export function setup(e, label, h) {
 	e.createShapes([
-		{ id: 'shape:a', type: 'geo', x: 110, y: 150, props: { w: 120, h: 70, color: 'blue', fill: 'semi' } },
-		{ id: 'shape:b', type: 'geo', x: 190, y: 240, props: { w: 120, h: 70, color: 'orange', fill: 'semi' } },
-		{ id: 'shape:c', type: 'geo', x: 140, y: 330, props: { w: 120, h: 70, color: 'green', fill: 'semi', geo: 'ellipse' } },
+		{
+			id: 'shape:a',
+			type: 'geo',
+			x: 110,
+			y: 150,
+			props: { w: 120, h: 70, color: 'blue', fill: 'semi' },
+		},
+		{
+			id: 'shape:b',
+			type: 'geo',
+			x: 190,
+			y: 240,
+			props: { w: 120, h: 70, color: 'orange', fill: 'semi' },
+		},
+		{
+			id: 'shape:c',
+			type: 'geo',
+			x: 140,
+			y: 330,
+			props: { w: 120, h: 70, color: 'green', fill: 'semi', geo: 'ellipse' },
+		},
 	])
 	h.label(205, 60)
 	e.select('shape:a', 'shape:b', 'shape:c')

@@ -40,7 +40,7 @@ What to take from them:
 - Their restraint: short entries, no fluff, nothing that can't be verified.
 - **No decorative emoji.** The SDK notes use none apart from 💥 and 🔜 as markers, and this summary uses none at all.
 
-What to leave behind: anything under `## API changes`, PR links and numbers, anything in backticks, package names, the `Add`/`Fix` verb-first form, and explanations of *how* something was fixed.
+What to leave behind: anything under `## API changes`, PR links and numbers, anything in backticks, package names, the `Add`/`Fix` verb-first form, and explanations of _how_ something was fixed.
 
 ## Workflow
 

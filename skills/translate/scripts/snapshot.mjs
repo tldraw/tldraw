@@ -117,7 +117,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
 	const args = process.argv.slice(2)
 	const positional = args.filter((arg) => !arg.startsWith('--'))
 	try {
-		if (positional.length !== 1 || args.some((a) => a.startsWith('--') && a !== '--with-glossaries')) {
+		if (
+			positional.length !== 1 ||
+			args.some((a) => a.startsWith('--') && a !== '--with-glossaries')
+		) {
 			throw new Error(
 				'Usage: node skills/translate/scripts/snapshot.mjs <out-dir> [--with-glossaries]'
 			)

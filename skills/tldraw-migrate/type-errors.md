@@ -2,7 +2,7 @@
 
 Fix recipes for the TypeScript errors a tldraw upgrade produces, in the order that eliminates the most downstream errors first. Referenced from `SKILL.md` step 4.
 
-Fix in this order (each fix eliminates many downstream errors). After each sub-step, re-run the project's typecheck and confirm that the error codes targeted by *that* sub-step are resolved (or at least decreasing). Ignore unrelated error codes — they belong to later sub-steps. This catches regressions early without blocking on errors you haven't gotten to yet.
+Fix in this order (each fix eliminates many downstream errors). After each sub-step, re-run the project's typecheck and confirm that the error codes targeted by _that_ sub-step are resolved (or at least decreasing). Ignore unrelated error codes — they belong to later sub-steps. This catches regressions early without blocking on errors you haven't gotten to yet.
 
 ### 4a. Fix React types
 
@@ -26,7 +26,7 @@ Apply that recipe across the project. Use the import style detected in Step 1 as
 
 ### 4c. Fix API renames, removals, and abstract-method additions
 
-This is where the version-specific work happens, and it's driven entirely by the release-notes migration blocks. The skill does *not* enumerate which APIs changed — that's the changelog's job, and it would go stale on every release.
+This is where the version-specific work happens, and it's driven entirely by the release-notes migration blocks. The skill does _not_ enumerate which APIs changed — that's the changelog's job, and it would go stale on every release.
 
 For each TS2305 / TS2724 / TS2339 / TS2515 error:
 
@@ -36,7 +36,7 @@ For each TS2305 / TS2724 / TS2339 / TS2515 error:
 
 If the symbol isn't in any migration block:
 
-- **Demoted to `@internal`** (still exported at runtime, but missing from `.d.ts`): check whether a `<details><summary>Migration guide</summary>` mentions it as part of a larger API. The right fix is almost always to switch to the public replacement, *not* to use module augmentation to re-expose the symbol. If you reach for `declare module 'tldraw' { export function X(): ... }`, stop — find the public replacement instead.
+- **Demoted to `@internal`** (still exported at runtime, but missing from `.d.ts`): check whether a `<details><summary>Migration guide</summary>` mentions it as part of a larger API. The right fix is almost always to switch to the public replacement, _not_ to use module augmentation to re-expose the symbol. If you reach for `declare module 'tldraw' { export function X(): ... }`, stop — find the public replacement instead.
 - **Truly unmentioned**: check the type defs in `node_modules/tldraw/dist-cjs/index.d.ts`, `node_modules/@tldraw/editor/dist-cjs/index.d.ts`, or `node_modules/@tldraw/tlschema/dist-cjs/index.d.ts` (the layout varies by version and package manager). If the symbol is genuinely gone with no listed replacement, treat the gap as a documentation bug worth flagging in your final report.
 
 For TS2515 (newly-required abstract method): if your implementation only throws, declare the return type explicitly so TypeScript doesn't infer `never` and the abstract-mismatch error doesn't linger.
@@ -63,7 +63,7 @@ Apply that recipe. The tldraw skill only adds two version-agnostic notes on top:
 
 ### 4e. Fix remaining type errors
 
-- `createShapes`/`updateShapes` with `.map()`: see the v4.3 migration block for the full recipe (`as const` on the `type` field for homogeneous arrays; `as TLShapePartial[]` / `as TLCreateShapePartial[]` for heterogeneous ones; *not* `satisfies TLShapePartial`).
+- `createShapes`/`updateShapes` with `.map()`: see the v4.3 migration block for the full recipe (`as const` on the `type` field for homogeneous arrays; `as TLShapePartial[]` / `as TLCreateShapePartial[]` for heterogeneous ones; _not_ `satisfies TLShapePartial`).
 - TipTap extension commands not on `ChainedCommands`: use `declare module '@tiptap/core'` augmentation to register custom commands.
 - **General rule**: every `as` cast you add is tech debt. Before adding one, exhaust these alternatives in order:
   1. `as const` on object literals to narrow string literal types

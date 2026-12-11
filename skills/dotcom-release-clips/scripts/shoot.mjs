@@ -1,4 +1,8 @@
 #!/usr/bin/env node
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { parseArgs } from 'node:util'
 // Record one take of a before/after clip, frame by frame on a frozen clock.
 //
 //   node shoot.mjs --shot <shot.mjs> --url <url> [--label <Before|After>] --out <dir>
@@ -10,10 +14,6 @@
 // 2240x1260 PNGs (1120x630 at 2x), with meta.json and cursors.json beside them. Recording in real
 // time drops frames whenever the machine is busy; on a frozen clock every frame is rendered.
 import { chromium } from '@playwright/test'
-import fs from 'node:fs'
-import path from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { parseArgs } from 'node:util'
 
 const SKILL_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const OUT_ROOT = path.join(SKILL_DIR, 'tmp')
@@ -35,7 +35,15 @@ const outDir = path.resolve(args.out)
 if (!outDir.startsWith(OUT_ROOT + path.sep)) fail(`--out must be inside ${OUT_ROOT}`)
 
 const ACTIONS = ['idle', 'move', 'down', 'up', 'click', 'key', 'type']
-const OPTIONS = { move: ['ms', 'arc'], down: ['ms'], up: ['ms'], click: ['ms'], key: ['show', 'showMs', 'ms'], type: ['perChar'], idle: [] }
+const OPTIONS = {
+	move: ['ms', 'arc'],
+	down: ['ms'],
+	up: ['ms'],
+	click: ['ms'],
+	key: ['show', 'showMs', 'ms'],
+	type: ['perChar'],
+	idle: [],
+}
 
 const W = 1120 // 16:9, the size the team's before/afters use
 const H = 630
@@ -148,7 +156,13 @@ const points = await page.evaluate(
 			},
 			label: (cx, y) => {
 				if (!label) return
-				e.createShape({ id: 'shape:ba-label', type: 'text', x: 0, y, props: { richText: h.rt(label), size: 'l' } })
+				e.createShape({
+					id: 'shape:ba-label',
+					type: 'text',
+					x: 0,
+					y,
+					props: { richText: h.rt(label), size: 'l' },
+				})
 				const b = e.getShapePageBounds('shape:ba-label')
 				e.updateShape({ id: 'shape:ba-label', type: 'text', x: cx - b.w / 2 })
 			},
@@ -252,7 +266,12 @@ async function frameOut() {
 		},
 		[cursor, t - ripple, { text: keycast.text, visible: t < keycast.until }]
 	)
-	cursorLog.push([frame, Math.round(cursor.x), Math.round(cursor.y), await page.evaluate(() => window.__ba.current)])
+	cursorLog.push([
+		frame,
+		Math.round(cursor.x),
+		Math.round(cursor.y),
+		await page.evaluate(() => window.__ba.current),
+	])
 	await page.screenshot({
 		path: path.join(outDir, 'frames', `${String(frame++).padStart(5, '0')}.png`),
 		scale: 'device',
@@ -314,14 +333,22 @@ for (const s of shot.steps) {
 
 const unmapped = await page.evaluate(() => [...window.__ba.unmapped])
 if (unmapped.length) {
-	console.warn(`[warn] cursors drawn as tldraw's arrow because no image is mapped: ${unmapped.join(', ')}`)
+	console.warn(
+		`[warn] cursors drawn as tldraw's arrow because no image is mapped: ${unmapped.join(', ')}`
+	)
 }
 fs.writeFileSync(path.join(outDir, 'cursors.json'), JSON.stringify(cursorLog))
-const meta = { label: args.label, url: args.url, frames: frame, fps: OUT_FPS, speed: SPEED, pageMs: Math.round(t) }
+const meta = {
+	label: args.label,
+	url: args.url,
+	frames: frame,
+	fps: OUT_FPS,
+	speed: SPEED,
+	pageMs: Math.round(t),
+}
 fs.writeFileSync(path.join(outDir, 'meta.json'), JSON.stringify(meta, null, '\t'))
 console.log(JSON.stringify(meta))
 await browser.close()
-
 
 function fail(message) {
 	console.error(`shoot.mjs: ${message}`)
@@ -333,10 +360,12 @@ function validateSteps(steps) {
 	if (!Array.isArray(steps) || !steps.length) fail('the shot must export a non-empty `steps` array')
 	steps.forEach((s, i) => {
 		const actions = Object.keys(s).filter((k) => ACTIONS.includes(k))
-		if (actions.length !== 1) fail(`step ${i}: needs exactly one of ${ACTIONS.join(', ')} (got ${JSON.stringify(s)})`)
+		if (actions.length !== 1)
+			fail(`step ${i}: needs exactly one of ${ACTIONS.join(', ')} (got ${JSON.stringify(s)})`)
 		const [action] = actions
 		for (const k of Object.keys(s)) {
-			if (k !== action && !OPTIONS[action].includes(k)) fail(`step ${i}: unknown option "${k}" for ${action}`)
+			if (k !== action && !OPTIONS[action].includes(k))
+				fail(`step ${i}: unknown option "${k}" for ${action}`)
 		}
 		if (action === 'idle' && !(s.idle > 0)) fail(`step ${i}: idle needs a duration in ms`)
 		if (action === 'type' && typeof s.type !== 'string') fail(`step ${i}: type needs a string`)
@@ -349,7 +378,9 @@ function validatePoints(steps, pts) {
 		if (p === undefined) continue
 		const r = resolve(p, pts)
 		if (!r || !Number.isFinite(r.x) || !Number.isFinite(r.y)) {
-			fail(`point ${JSON.stringify(p)} doesn't resolve; setup returned: ${Object.keys(pts).join(', ') || 'nothing'}`)
+			fail(
+				`point ${JSON.stringify(p)} doesn't resolve; setup returned: ${Object.keys(pts).join(', ') || 'nothing'}`
+			)
 		}
 	}
 }
@@ -367,7 +398,14 @@ function loadSystemCursors() {
 	const add = (keyword, file, hx, hy, w, h, shadow) => {
 		const f = path.join(dir, file)
 		if (!fs.existsSync(f)) return
-		out[keyword] = { src: 'data:image/png;base64,' + fs.readFileSync(f).toString('base64'), hx, hy, w, h, shadow }
+		out[keyword] = {
+			src: 'data:image/png;base64,' + fs.readFileSync(f).toString('base64'),
+			hx,
+			hy,
+			w,
+			h,
+			shadow,
+		}
 	}
 	// Hotspots and sizes from each cursor's info.plist in HIServices
 	add('pointer', 'pointinghand.png', 13, 8, 32, 32, 'drop-shadow(0 1px 1px rgba(0,0,0,.45))')

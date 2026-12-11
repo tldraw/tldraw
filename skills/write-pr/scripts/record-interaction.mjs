@@ -95,7 +95,12 @@ try {
 
 	const helpers = {
 		/** Run `fn(editor)` inside the page. The examples app exposes `window.editor`. */
-		editor: (fn, arg) => page.evaluate(([src, arg]) => new Function('editor', 'arg', `return (${src})(editor, arg)`)(window.editor, arg), [fn.toString(), arg]),
+		editor: (fn, arg) =>
+			page.evaluate(
+				([src, arg]) =>
+					new Function('editor', 'arg', `return (${src})(editor, arg)`)(window.editor, arg),
+				[fn.toString(), arg]
+			),
 		/** Move the mouse from one point to another in small steps so the recording shows motion. */
 		drag: async (from, to, { steps = 40, dwellMs = 12 } = {}) => {
 			for (let i = 1; i <= steps; i++) {
@@ -128,11 +133,24 @@ fs.mkdirSync(path.dirname(path.resolve(outPath)), { recursive: true })
 const ffmpeg = spawnSync(
 	'ffmpeg',
 	[
-		'-v', 'error', '-y',
-		'-ss', trimSeconds,
-		'-i', rawPath,
-		'-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '22', '-preset', 'slow',
-		'-movflags', '+faststart', '-an',
+		'-v',
+		'error',
+		'-y',
+		'-ss',
+		trimSeconds,
+		'-i',
+		rawPath,
+		'-c:v',
+		'libx264',
+		'-pix_fmt',
+		'yuv420p',
+		'-crf',
+		'22',
+		'-preset',
+		'slow',
+		'-movflags',
+		'+faststart',
+		'-an',
 		path.resolve(outPath),
 	],
 	{ stdio: 'inherit' }

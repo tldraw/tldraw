@@ -87,7 +87,16 @@ const SCHEMAS = {
 						key: entryId.key,
 						role: {
 							type: 'string',
-							enum: ['action', 'label', 'state', 'heading', 'tooltip', 'announcement', 'error', 'body'],
+							enum: [
+								'action',
+								'label',
+								'state',
+								'heading',
+								'tooltip',
+								'announcement',
+								'error',
+								'body',
+							],
 						},
 						meaning: { type: 'string' },
 						callSites: { type: 'array', items: { type: 'string' } },
@@ -414,7 +423,12 @@ async function writeContextNotes(root, keys, budget, concurrency, log) {
 			english,
 			...(description ? { description } : {}),
 		}))
-		const output = await callClaude({ phase: 'context', prompt: promptFor('context', payload), cwd: root, budget })
+		const output = await callClaude({
+			phase: 'context',
+			prompt: promptFor('context', payload),
+			cwd: root,
+			budget,
+		})
 		if (!output) return null
 		const hashes = new Map(batch.map((p) => [messageId(p), p.sourceHash]))
 		const notes = output.notes
@@ -476,7 +490,9 @@ export async function run(
 				? state.entries.filter((e) => regenerating.has(idOf(e)))
 				: state.entries
 	// --limit keeps the first n messages, for a cheap trial run.
-	const keep = maxMessages ? new Set([...new Set(pending.map(messageId))].slice(0, maxMessages)) : null
+	const keep = maxMessages
+		? new Set([...new Set(pending.map(messageId))].slice(0, maxMessages))
+		: null
 	const work = keep ? pending.filter((e) => keep.has(messageId(e))) : pending
 	const summary = { mode, locales: locales ?? 'all', pending: work.length, counts: state.counts }
 	const spentSoFar = () => `$${budget.spent.toFixed(2)} spent so far`
@@ -499,7 +515,9 @@ export async function run(
 	const group = (entries, perLocale) => groupByMessage(entries, messageFor, perLocale)
 	const glossariesFor = (entries) =>
 		Object.fromEntries(
-			[...new Set(entries.map((e) => e.locale))].filter((l) => glossaries[l]).map((l) => [l, glossaries[l]])
+			[...new Set(entries.map((e) => e.locale))]
+				.filter((l) => glossaries[l])
+				.map((l) => [l, glossaries[l]])
 		)
 
 	const dispositions = []
@@ -514,13 +532,25 @@ export async function run(
 			messages: group(batch, (e) => ({ reason: e.reason, existing: e.translation })),
 			glossaries: glossariesFor(batch),
 		}
-		const output = await callClaude({ phase: 'triage', prompt: promptFor('triage', payload), cwd: root, budget })
+		const output = await callClaude({
+			phase: 'triage',
+			prompt: promptFor('triage', payload),
+			cwd: root,
+			budget,
+		})
 		if (!output) return null
 		for (const entry of onlyRequested(output.entries, batch)) {
 			if (entry.decision === 'regenerate') rejected.set(idOf(entry), entry.reason ?? '')
 			else {
 				const { project, locale, key, decision, confidence, reason } = entry
-				dispositions.push({ project, locale, key, decision, confidence, ...(reason ? { reason } : {}) })
+				dispositions.push({
+					project,
+					locale,
+					key,
+					decision,
+					confidence,
+					...(reason ? { reason } : {}),
+				})
 			}
 		}
 		mergeGlossaryUpdates(glossaryUpdates, output.glossary, batch)
@@ -534,22 +564,28 @@ export async function run(
 		log(`generate: ${toGenerate.length} entries (${spentSoFar()})`)
 		const snapshotDir = snapshot(root, join(out, 'snapshot'), { withGlossaries: true })
 		// Notes written this run aren't committed yet, so HEAD's snapshot lacks them.
-		cpSync(resolve(root, contextDirectory), join(snapshotDir, contextDirectory), { recursive: true })
-		await pool(batchByMessage(toGenerate, ENTRIES_PER_CALL.generate), concurrency, async (batch) => {
-			const payload = {
-				messages: group(batch, () => ({})),
-				glossaries: glossariesFor(batch),
-			}
-			const output = await callClaude({
-				phase: 'generate',
-				prompt: promptFor('generate', payload),
-				cwd: snapshotDir,
-				budget,
-			})
-			if (!output) return null
-			for (const c of onlyRequested(output.candidates, batch)) candidates.set(idOf(c), c)
-			return true
+		cpSync(resolve(root, contextDirectory), join(snapshotDir, contextDirectory), {
+			recursive: true,
 		})
+		await pool(
+			batchByMessage(toGenerate, ENTRIES_PER_CALL.generate),
+			concurrency,
+			async (batch) => {
+				const payload = {
+					messages: group(batch, () => ({})),
+					glossaries: glossariesFor(batch),
+				}
+				const output = await callClaude({
+					phase: 'generate',
+					prompt: promptFor('generate', payload),
+					cwd: snapshotDir,
+					budget,
+				})
+				if (!output) return null
+				for (const c of onlyRequested(output.candidates, batch)) candidates.set(idOf(c), c)
+				return true
+			}
+		)
 	}
 
 	// Review the candidates against the code, the existing text and why it was rejected.
@@ -568,7 +604,12 @@ export async function run(
 			}),
 			glossaries: glossariesFor(batch),
 		}
-		const output = await callClaude({ phase: 'review', prompt: promptFor('review', payload), cwd: root, budget })
+		const output = await callClaude({
+			phase: 'review',
+			prompt: promptFor('review', payload),
+			cwd: root,
+			budget,
+		})
 		if (!output) return null
 		for (const entry of onlyRequested(output.entries, batch)) {
 			const { project, locale, key, decision, confidence, reason } = entry
@@ -589,9 +630,16 @@ export async function run(
 	})
 
 	log(`translated (${spentSoFar()})`)
-	const costs = () => ({ limit: budgetUsd, spent: Number(budget.spent.toFixed(2)), byPhase: budget.byPhase })
+	const costs = () => ({
+		limit: budgetUsd,
+		spent: Number(budget.spent.toFixed(2)),
+		byPhase: budget.byPhase,
+	})
 	// Written before apply as well, so a run that fails there still records what it cost.
-	writeFileSync(join(out, 'summary.json'), JSON.stringify({ ...summary, budget: costs() }, null, 2) + '\n')
+	writeFileSync(
+		join(out, 'summary.json'),
+		JSON.stringify({ ...summary, budget: costs() }, null, 2) + '\n'
+	)
 	const result = { entries: dispositions, glossary: glossaryUpdates }
 	writeFileSync(join(out, 'dispositions.json'), JSON.stringify(result, null, 2) + '\n')
 	// Unsure text beats a missing translation (shown in English) and one of English the app no
@@ -628,7 +676,9 @@ export async function run(
 async function score(root, { locales, budget, out, concurrency, maxMessages, log }) {
 	const state = statePlan(root, locales)
 	const pending = state.entries.filter((e) => e.reason === 'unverified' && e.translation !== null)
-	const keep = maxMessages ? new Set([...new Set(pending.map(messageId))].slice(0, maxMessages)) : null
+	const keep = maxMessages
+		? new Set([...new Set(pending.map(messageId))].slice(0, maxMessages))
+		: null
 	const work = keep ? pending.filter((e) => keep.has(messageId(e))) : pending
 	const summary = { mode: 'score', locales: locales ?? 'all', pending: work.length }
 	if (!work.length) {
@@ -656,7 +706,8 @@ async function score(root, { locales, budget, out, concurrency, maxMessages, log
 			budget,
 		})
 		if (!output) return null
-		for (const b of onlyRequested(output.backTranslations, batch)) backTranslations.set(idOf(b), b.english)
+		for (const b of onlyRequested(output.backTranslations, batch))
+			backTranslations.set(idOf(b), b.english)
 		return true
 	})
 
@@ -667,11 +718,21 @@ async function score(root, { locales, budget, out, concurrency, maxMessages, log
 		const payload = {
 			messages: groupByMessage(
 				batch,
-				(e) => ({ project: e.project, key: e.key, english: e.english, context: notes[e.project][e.key] ?? null }),
+				(e) => ({
+					project: e.project,
+					key: e.key,
+					english: e.english,
+					context: notes[e.project][e.key] ?? null,
+				}),
 				(e) => ({ translation: e.translation, backTranslation: backTranslations.get(idOf(e)) })
 			),
 		}
-		const output = await callClaude({ phase: 'score', prompt: promptFor('score', payload), cwd: root, budget })
+		const output = await callClaude({
+			phase: 'score',
+			prompt: promptFor('score', payload),
+			cwd: root,
+			budget,
+		})
 		if (!output) return null
 		for (const s of onlyRequested(output.scores, batch)) {
 			if (Number.isInteger(s.score) && s.score >= 1 && s.score <= 10) scores.set(idOf(s), s)
@@ -694,12 +755,18 @@ async function score(root, { locales, budget, out, concurrency, maxMessages, log
 				backTranslation: backTranslations.get(idOf(e)),
 			}
 		})
-		.sort((a, b) => a.score - b.score || a.locale.localeCompare(b.locale) || a.key.localeCompare(b.key))
+		.sort(
+			(a, b) => a.score - b.score || a.locale.localeCompare(b.locale) || a.key.localeCompare(b.key)
+		)
 	Object.assign(summary, {
 		scored: rows.length,
 		// A failed call or the budget ran out; scoring again picks them up.
 		unscored: work.length - rows.length,
-		budget: { limit: budget.limit, spent: Number(budget.spent.toFixed(2)), byPhase: budget.byPhase },
+		budget: {
+			limit: budget.limit,
+			spent: Number(budget.spent.toFixed(2)),
+			byPhase: budget.byPhase,
+		},
 		byLocale: scoresByLocale(rows),
 	})
 	writeFileSync(join(out, 'scores.json'), JSON.stringify(rows, null, 2) + '\n')
@@ -716,7 +783,8 @@ function scoresByLocale(rows) {
 		Object.entries(byLocale).map(([locale, values]) => {
 			const sorted = values.sort((a, b) => a - b)
 			const middle = sorted.length / 2
-			const median = sorted.length % 2 ? sorted[Math.floor(middle)] : (sorted[middle - 1] + sorted[middle]) / 2
+			const median =
+				sorted.length % 2 ? sorted[Math.floor(middle)] : (sorted[middle - 1] + sorted[middle]) / 2
 			return [
 				locale,
 				{
@@ -743,7 +811,10 @@ function scoreMarkdown(summary, rows) {
 		'| --- | --- | --- | --- | --- | --- |',
 		...Object.entries(summary.byLocale)
 			.sort(([a, x], [b, y]) => x.median - y.median || a.localeCompare(b))
-			.map(([locale, c]) => `| ${locale} | ${c.scored} | ${c.median} | ${c.low} | ${c.middle} | ${c.high} |`),
+			.map(
+				([locale, c]) =>
+					`| ${locale} | ${c.scored} | ${c.median} | ${c.low} | ${c.middle} | ${c.high} |`
+			),
 	]
 	if (worst.length) {
 		lines.push('', `<details><summary>Scored 1–4 (${worst.length})</summary>`, '')
@@ -752,7 +823,8 @@ function scoreMarkdown(summary, rows) {
 				`- \`${r.project}:${r.locale}:${r.key}\` ${r.score}: "${r.english}" → "${r.translation}" (reads as "${r.backTranslation}"). ${r.problem ?? ''}`
 			)
 		}
-		if (worst.length > MAX_LISTED) lines.push('', `${worst.length - MAX_LISTED} more in scores.json.`)
+		if (worst.length > MAX_LISTED)
+			lines.push('', `${worst.length - MAX_LISTED} more in scores.json.`)
 		lines.push('', '</details>')
 	}
 	return lines.join('\n') + '\n'
@@ -761,7 +833,8 @@ function scoreMarkdown(summary, rows) {
 function countByLocale(dispositions) {
 	const counts = {}
 	for (const d of dispositions) {
-		const key = d.confidence === 'low' && d.decision !== 'unresolved' ? 'low confidence' : d.decision
+		const key =
+			d.confidence === 'low' && d.decision !== 'unresolved' ? 'low confidence' : d.decision
 		counts[d.locale] ??= {}
 		counts[d.locale][key] = (counts[d.locale][key] ?? 0) + 1
 	}
@@ -775,7 +848,9 @@ function summaryMarkdown(summary, unresolved) {
 		'',
 		`${summary.pending} entries: ${summary.applied} written (${summary.writtenUnverified} of them missing translations filled at low confidence, left unverified), ${summary.retained} kept as they were, ${summary.unresolved} held back, ${summary.undecided} not reached.`,
 		'',
-		`Cost: $${summary.budget.spent} of a $${summary.budget.limit} budget (${Object.entries(summary.budget.byPhase)
+		`Cost: $${summary.budget.spent} of a $${summary.budget.limit} budget (${Object.entries(
+			summary.budget.byPhase
+		)
 			.map(([phase, usd]) => `${phase} $${usd.toFixed(2)}`)
 			.join(', ')}).`,
 		'',
@@ -788,7 +863,9 @@ function summaryMarkdown(summary, unresolved) {
 	if (unresolved.length) {
 		lines.push('', '<details><summary>Held back</summary>', '')
 		for (const u of unresolved) {
-			lines.push(`- \`${u.project}:${u.locale}:${u.key}\` (${u.decision}, ${u.confidence}): ${u.reason ?? ''}`)
+			lines.push(
+				`- \`${u.project}:${u.locale}:${u.key}\` (${u.decision}, ${u.confidence}): ${u.reason ?? ''}`
+			)
 		}
 		lines.push('', '</details>')
 	}
@@ -801,7 +878,8 @@ function parseArgs(argv) {
 		const [flag, value] = [argv[i], argv[i + 1]]
 		if (flag === '--mode') options.mode = value
 		else if (flag === '--limit') options.limit = Number(value)
-		else if (flag === '--locales') options.locales = value ? value.split(',').filter(Boolean) : undefined
+		else if (flag === '--locales')
+			options.locales = value ? value.split(',').filter(Boolean) : undefined
 		else if (flag === '--budget') options.budget = Number(value)
 		else if (flag === '--concurrency') options.concurrency = Number(value)
 		else if (flag === '--out') options.out = value

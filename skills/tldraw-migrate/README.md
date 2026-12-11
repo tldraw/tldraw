@@ -14,13 +14,13 @@ The canonical source of truth is `skills/tldraw-migrate/` on `main` in the [tldr
 
 Copy `skills/tldraw-migrate/` into one of the following paths in the target project. The skill probes them in this order and uses the first one it finds:
 
-| Path | Harness |
-| --- | --- |
-| `.claude/skills/tldraw-migrate/` | Claude Code |
-| `.agents/skills/tldraw-migrate/` | Generic / open agent-skills spec |
-| `.codex/skills/tldraw-migrate/` | OpenAI Codex |
-| `.cursor/skills/tldraw-migrate/` | Cursor |
-| `skills/tldraw-migrate/` | Fallback / vendored alongside source |
+| Path                             | Harness                              |
+| -------------------------------- | ------------------------------------ |
+| `.claude/skills/tldraw-migrate/` | Claude Code                          |
+| `.agents/skills/tldraw-migrate/` | Generic / open agent-skills spec     |
+| `.codex/skills/tldraw-migrate/`  | OpenAI Codex                         |
+| `.cursor/skills/tldraw-migrate/` | Cursor                               |
+| `skills/tldraw-migrate/`         | Fallback / vendored alongside source |
 
 If multiple harnesses share a project, install once and symlink the others to the same folder (this is what the tldraw monorepo itself does — see `AGENTS.md`).
 
@@ -35,7 +35,7 @@ curl -fsSL https://github.com/tldraw/tldraw/archive/refs/heads/main.tar.gz \
 
 ### Updating an installed copy
 
-The skill changes whenever migration patterns shift in the SDK (new error categories, new helpers, edge-case fixes). Re-run the one-shot install command above to overwrite `SKILL.md` and the helper scripts, or pull the latest from `tldraw/tldraw` main. The skill's *content* — release notes and docs — is auto-refreshed on every invocation, so updating `SKILL.md` itself is only needed when the workflow changes.
+The skill changes whenever migration patterns shift in the SDK (new error categories, new helpers, edge-case fixes). Re-run the one-shot install command above to overwrite `SKILL.md` and the helper scripts, or pull the latest from `tldraw/tldraw` main. The skill's _content_ — release notes and docs — is auto-refreshed on every invocation, so updating `SKILL.md` itself is only needed when the workflow changes.
 
 ### Skill-location override
 
@@ -58,11 +58,11 @@ The auto-fetch blocks and all internal grep examples honor this variable.
 
 The skill writes three files into `references/` at run time. None of them is committed to the skill's source — they are recreated on demand.
 
-| File | Source | When fetched |
-| --- | --- | --- |
-| `tldraw-releases.txt` | `github.com/tldraw/tldraw` → `apps/docs/content/releases/v*.mdx`, filtered to versions strictly greater than the detected from-version | Always |
-| `tldraw-full-docs.txt` | `tldraw.dev/llms-full.txt` | Cached locally, 30-day TTL — delete the file or wait 30 days to refresh |
-| `tldraw-next.mdx` | `github.com/tldraw/tldraw` → `apps/docs/content/releases/next.mdx` | Pre-release targets only (`canary`, `next`, `beta`, or pre-release semver) |
+| File                   | Source                                                                                                                                 | When fetched                                                               |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `tldraw-releases.txt`  | `github.com/tldraw/tldraw` → `apps/docs/content/releases/v*.mdx`, filtered to versions strictly greater than the detected from-version | Always                                                                     |
+| `tldraw-full-docs.txt` | `tldraw.dev/llms-full.txt`                                                                                                             | Cached locally, 30-day TTL — delete the file or wait 30 days to refresh    |
+| `tldraw-next.mdx`      | `github.com/tldraw/tldraw` → `apps/docs/content/releases/next.mdx`                                                                     | Pre-release targets only (`canary`, `next`, `beta`, or pre-release semver) |
 
 GitHub is the source of truth, deliberately. `next.mdx` does not exist on npm, and tldraw.dev can lag behind main. This means migration recipes for unreleased versions are available to the skill the moment they land in `main`.
 

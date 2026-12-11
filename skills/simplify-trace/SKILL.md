@@ -37,7 +37,7 @@ node …/simplify-trace.mjs trace.json --only timeline
 node …/simplify-trace.mjs trace.json --only network,websocket --window 62000-69000 --match tldraw
 ```
 
-The trace's `metadata.startTime` (ISO/UTC) anchors offset 0 to wall-clock, so trace offsets can be lined up against server logs (zero-cache, sync-worker) by timestamp. For an idle, network-quiet gap, the trace shows *when* but not *why* — add `performance.mark()`/`console.timeStamp()` in the client path and they appear on the trace timeline.
+The trace's `metadata.startTime` (ISO/UTC) anchors offset 0 to wall-clock, so trace offsets can be lined up against server logs (zero-cache, sync-worker) by timestamp. For an idle, network-quiet gap, the trace shows _when_ but not _why_ — add `performance.mark()`/`console.timeStamp()` in the client path and they appear on the trace timeline.
 
 ## "What happens when I do X" traces
 
@@ -61,7 +61,7 @@ The recording artifact `CpuProfiler::StartProfiling` (the profiler turning on, ~
 
 - A function high in **self time** is the actual cost; high **total** but low self means the cost is in its callees — follow the call tree.
 - High **count** with low avg = death by a thousand cuts (often a reactive/render loop firing too often); investigate why it fires, not its per-call cost.
-- Long tasks point at *when* jank happened; cross-reference the offset against what the user was doing.
+- Long tasks point at _when_ jank happened; cross-reference the offset against what the user was doing.
 - Minified names (`r`, `Tg`) come with a `file:line` — use it to locate the source.
 
 The script only summarizes; it does not modify the trace.

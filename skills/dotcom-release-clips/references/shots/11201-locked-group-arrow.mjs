@@ -3,8 +3,20 @@
 // shape in a locked group out to empty canvas. Before, the arrow's end stays stuck in the shape.
 export function setup(e, label, h) {
 	e.createShapes([
-		{ id: 'shape:a', type: 'geo', x: 340, y: 230, props: { w: 160, h: 110, color: 'blue', fill: 'semi' } },
-		{ id: 'shape:b', type: 'geo', x: 560, y: 230, props: { w: 160, h: 110, color: 'blue', fill: 'semi' } },
+		{
+			id: 'shape:a',
+			type: 'geo',
+			x: 340,
+			y: 230,
+			props: { w: 160, h: 110, color: 'blue', fill: 'semi' },
+		},
+		{
+			id: 'shape:b',
+			type: 'geo',
+			x: 560,
+			y: 230,
+			props: { w: 160, h: 110, color: 'blue', fill: 'semi' },
+		},
 	])
 	h.label(530, 110)
 	e.groupShapes(['shape:a', 'shape:b'])

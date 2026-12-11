@@ -37,14 +37,14 @@ Return the named screen points the steps move to.
 
 Each step has exactly one action. Unknown actions or options stop the take with an error.
 
-| Step | Does | Options |
-| --- | --- | --- |
-| `{ idle: ms }` | Holds still | |
-| `{ move: point }` | Moves the cursor along a curved, eased path | `ms` (default 700), `arc` in px (bend, either sign) |
-| `{ down: true }` / `{ up: true }` | Presses or releases the mouse button | `ms` to hold afterwards (default 120) |
-| `{ click: true }` | Clicks where the cursor is | `ms` to hold afterwards (default 200) |
-| `{ key: 'a' }` | Presses a key and shows it in the keycast | `show` (keycast text), `showMs` (default 700), `ms` (default 200) |
-| `{ type: 'text' }` | Types one character at a time | `perChar` (default 70) |
+| Step                              | Does                                        | Options                                                           |
+| --------------------------------- | ------------------------------------------- | ----------------------------------------------------------------- |
+| `{ idle: ms }`                    | Holds still                                 |                                                                   |
+| `{ move: point }`                 | Moves the cursor along a curved, eased path | `ms` (default 700), `arc` in px (bend, either sign)               |
+| `{ down: true }` / `{ up: true }` | Presses or releases the mouse button        | `ms` to hold afterwards (default 120)                             |
+| `{ click: true }`                 | Clicks where the cursor is                  | `ms` to hold afterwards (default 200)                             |
+| `{ key: 'a' }`                    | Presses a key and shows it in the keycast   | `show` (keycast text), `showMs` (default 700), `ms` (default 200) |
+| `{ type: 'text' }`                | Types one character at a time               | `perChar` (default 70)                                            |
 
 A point is a name returned by `setup`, `{ at: 'name', dx, dy }`, or `{ x, y }` in screen pixels.
 

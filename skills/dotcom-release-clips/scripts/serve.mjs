@@ -31,10 +31,16 @@ http
 	.createServer((req, res) => {
 		let file = path.join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname))
 		// path.join resolves `..`, so anything outside root falls back to the app
-		if (!file.startsWith(root + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+		if (
+			!file.startsWith(root + path.sep) ||
+			!fs.existsSync(file) ||
+			fs.statSync(file).isDirectory()
+		) {
 			file = path.join(root, 'index.html')
 		}
 		res.writeHead(200, { 'content-type': types[path.extname(file)] ?? 'application/octet-stream' })
 		fs.createReadStream(file).pipe(res)
 	})
-	.listen(Number(port), '127.0.0.1', () => console.log(`Serving ${root} at http://127.0.0.1:${port}`))
+	.listen(Number(port), '127.0.0.1', () =>
+		console.log(`Serving ${root} at http://127.0.0.1:${port}`)
+	)

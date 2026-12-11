@@ -21,7 +21,7 @@ Create a branch. Run `pnpm test run` in the package and record the file and test
 
 Read all of it before writing anything. The spec is derived from the source, not from the existing tests or the docs.
 
-**Key principle:** You're documenting *observed* behavior, not prescribing ideal behavior. If the code does something unexpected, unintuitive, or even wrong-looking but deliberate, spec it as-is. Flag quirks as "internal" or call them out in the PR body for human judgment—don't silently "fix" the spec to match how you think the code should work. Let the spec-writing process surface latent inconsistencies; then decide whether to fix the implementation or document the behavior.
+**Key principle:** You're documenting _observed_ behavior, not prescribing ideal behavior. If the code does something unexpected, unintuitive, or even wrong-looking but deliberate, spec it as-is. Flag quirks as "internal" or call them out in the PR body for human judgment—don't silently "fix" the spec to match how you think the code should work. Let the spec-writing process surface latent inconsistencies; then decide whether to fix the implementation or document the behavior.
 
 ### 3. Write SPEC.md
 
@@ -68,6 +68,7 @@ Every rule needs a citing test, or an explicit "deliberately untested because X"
 Spec-driven testing surfaces latent inconsistencies: contradictions between code paths, edge cases the implementation didn't anticipate, or silent failures. When you find one, decide: fix the code or document the behavior?
 
 **Workflow:** Write the test first (fail it intentionally to confirm it catches the issue). Then decide:
+
 - **Fix the code** if: intent is clear (comments, symmetric implementations, git blame), the current behavior is obviously wrong, and callers plausibly don't rely on the broken behavior.
 - **Document the behavior** if: intent is unclear, the fix's blast radius is unknown, or fixing might silently break existing uses. Flag it in the PR body as a "known inconsistency" or "behavior to revisit."
 

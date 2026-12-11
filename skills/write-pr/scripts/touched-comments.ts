@@ -33,7 +33,10 @@ const CONTROL_KEYWORDS = new Set(['if', 'for', 'while', 'switch', 'catch', 'retu
 const DIFF_FLAGS = ['--no-ext-diff', '--no-color', '--src-prefix=a/', '--dst-prefix=b/']
 
 function git(...args: string[]): string {
-	return execFileSync('git', ['-c', 'core.quotePath=false', ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+	return execFileSync('git', ['-c', 'core.quotePath=false', ...args], {
+		encoding: 'utf8',
+		maxBuffer: 64 * 1024 * 1024,
+	})
 }
 
 /**
@@ -109,13 +112,19 @@ function declarationName(line: string): string | undefined {
 function docsNaming(names: string[]): string[] {
 	if (names.length === 0) return []
 	const patterns = names.flatMap((name) => ['-e', name])
-	const excluded = [
-		':!**/CHANGELOG.md',
-		':!**/*.api.md',
-		':!apps/docs/content/releases/**',
-	]
+	const excluded = [':!**/CHANGELOG.md', ':!**/*.api.md', ':!apps/docs/content/releases/**']
 	try {
-		const out = git('grep', '--no-color', '-n', '-w', ...patterns, '--', '*.md', '*.mdx', ...excluded)
+		const out = git(
+			'grep',
+			'--no-color',
+			'-n',
+			'-w',
+			...patterns,
+			'--',
+			'*.md',
+			'*.mdx',
+			...excluded
+		)
 		return out.trim().split('\n')
 	} catch (error) {
 		// git grep exits 1 when nothing matches; anything else is a real failure

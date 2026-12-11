@@ -30,18 +30,18 @@ Diagrams are arranged more compactly, text is measured directly in tldraw's font
 ```ts
 // Before
 const options = {
-  mermaidConfig: {
-    theme: 'dark',
-    flowchart: { nodeSpacing: 50 },
-  },
+	mermaidConfig: {
+		theme: 'dark',
+		flowchart: { nodeSpacing: 50 },
+	},
 }
 
 // After
 // Layout settings continue to work; style diagram shapes using tldraw's theme and styles instead.
 const options = {
-  mermaidConfig: {
-    flowchart: { nodeSpacing: 50 },
-  },
+	mermaidConfig: {
+		flowchart: { nodeSpacing: 50 },
+	},
 }
 ```
 
@@ -49,12 +49,12 @@ If your code provides custom blueprint node renderers by switching over `Mermaid
 
 ```ts
 switch (spec.variant) {
-  case 'geo':
-    return renderGeoNode(spec)
-  case 'icon':
-    return renderIconNode(spec)
-  case 'text':
-    return renderTextNode(spec)
+	case 'geo':
+		return renderGeoNode(spec)
+	case 'icon':
+		return renderIconNode(spec)
+	case 'text':
+		return renderTextNode(spec)
 }
 ```
 
@@ -71,7 +71,7 @@ Existing export methods (`getSvgElement` and `getSvgString`) mount shapes into a
 ```tsx
 const result = await editor.getSvgJsx(shapes, opts)
 if (result) {
-  const svg = renderToStaticMarkup(result.jsx)
+	const svg = renderToStaticMarkup(result.jsx)
 }
 ```
 
