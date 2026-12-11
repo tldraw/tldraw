@@ -23,6 +23,7 @@ import {
 	TldrawUiIcon,
 	useDirection,
 	useEditor,
+	useEditorComponents,
 	useShowTooltips,
 	useToasts,
 	useTranslation,
@@ -847,6 +848,7 @@ function BrowseAction({
 				data-reveal={reveal}
 				data-disabled={!onRemove || undefined}
 				aria-disabled={!onRemove}
+				aria-busy={busy}
 				onClick={onRemove}
 			>
 				{revealOnHover && (
@@ -856,6 +858,7 @@ function BrowseAction({
 					</span>
 				)}
 				<TldrawUiButtonLabel>{msg(messages.remove)}</TldrawUiButtonLabel>
+				{busy && <BrowseActionSpinner />}
 			</TldrawUiButton>
 		)
 	}
@@ -866,11 +869,23 @@ function BrowseAction({
 			data-reveal={reveal}
 			data-disabled={!onAdd || undefined}
 			aria-disabled={!onAdd}
+			aria-busy={busy}
 			onClick={onAdd}
 		>
 			<TldrawUiButtonLabel>{msg(messages.add)}</TldrawUiButtonLabel>
-			<TldrawUiButtonIcon icon="plus" small />
+			{busy ? <BrowseActionSpinner /> : <TldrawUiButtonIcon icon="plus" small />}
 		</TldrawUiButton>
+	)
+}
+
+// Hidden so a custom Spinner's label can't join the button's name; aria-busy says it's working.
+function BrowseActionSpinner() {
+	const { Spinner } = useEditorComponents()
+	if (!Spinner) return null
+	return (
+		<span className="tlui-libraries-browse__spinner" aria-hidden>
+			<Spinner />
+		</span>
 	)
 }
 

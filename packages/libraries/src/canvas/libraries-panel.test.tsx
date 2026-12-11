@@ -301,6 +301,45 @@ it("offers Remove from file for a host's added entry only where it gives a way t
 	expect(remove).toHaveBeenCalledOnce()
 })
 
+it('shows a spinner on the action while an add is under way, keeping the button named for it', async () => {
+	let finish = () => {}
+	const groups = [
+		{
+			id: 'packs',
+			label: 'Packs',
+			entries: [
+				{
+					id: 'Doodles',
+					name: 'Doodles',
+					itemCount: 0,
+					previews: [],
+					added: false,
+					canAdd: true,
+					add: () =>
+						new Promise<TLLibraryId>((resolve) => {
+							finish = () => resolve(LibraryRecordType.createId('Doodles'))
+						}),
+				},
+			],
+		},
+	]
+	const container = await renderPanel(new InMemoryLibrarySource(), () => groups)
+	await openBrowseFromMenu(container)
+	const action = () => browseRow('Doodles').querySelector('.tlui-libraries-browse__action')!
+	expect(action().getAttribute('aria-busy')).toBe('false')
+	expect(action().querySelector('.tl-spinner')).toBeNull()
+
+	clickAction(browseRow('Doodles'))
+	await vi.waitFor(() => expect(action().getAttribute('aria-busy')).toBe('true'))
+	expect(action().querySelector('.tl-spinner')).not.toBeNull()
+	expect(action().querySelector('.tl-spinner')!.closest('[aria-hidden="true"]')).not.toBeNull()
+	expect(actionOf(browseRow('Doodles'))).toBe('Add to file (disabled)')
+
+	await act(async () => finish())
+	await vi.waitFor(() => expect(action().getAttribute('aria-busy')).toBe('false'))
+	expect(action().querySelector('.tl-spinner')).toBeNull()
+})
+
 it("lists the host's groups under their labels, each row with up to ten tiles or a note that it's empty", async () => {
 	const entry = (name: string, itemCount: number) => ({
 		id: name,

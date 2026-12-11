@@ -921,6 +921,10 @@
 	color: var(--tl-color-text-disabled);
 }
 
+.tlui-libraries-browse__spinner {
+	display: flex;
+}
+
 .tlui-libraries-browse__action-rest,
 .tlui-libraries-browse__added {
 	display: none;
