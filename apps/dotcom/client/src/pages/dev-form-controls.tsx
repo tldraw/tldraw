@@ -1,5 +1,13 @@
 /* eslint-disable tldraw/jsx-no-literals, react/no-unescaped-entities */
+import { ReactNode, useEffect, useRef, useState } from 'react'
 import { Helmet } from 'react-helmet-async'
+import {
+	TldrawUiSelect,
+	TldrawUiSelectContent,
+	TldrawUiSelectItem,
+	TldrawUiSelectTrigger,
+	TldrawUiSelectValue,
+} from 'tldraw'
 import 'tldraw/tldraw.css'
 import {
 	TlaMenuControl,
@@ -134,6 +142,62 @@ export function Component() {
 					</section>
 
 					<section className="section">
+						<h2 className="section__title">Two selects — TldrawUiSelect and TlaMenuSelect</h2>
+						<p className="section__note">
+							Both wrap Radix Select. <code>TldrawUiSelect</code> is the SDK&rsquo;s, built from
+							parts (root, trigger, value, content, item); no SDK or tldraw.com UI renders it, only
+							the ui-primitives example. <code>TlaMenuSelect</code> is tldraw.com&rsquo;s, built
+							from an <code>options</code> array; the share menu and workspace settings render it.
+							Below, each sits in the same labelled control row with the same options. Under each,
+							the attributes that name its trigger, read from the DOM.
+						</p>
+						<div className="grid">
+							<Specimen
+								label="TldrawUiSelect"
+								code={`<TldrawUiSelect id aria-label><TldrawUiSelectTrigger>…`}
+								meta="SDK · compound parts"
+								source="primitives/TldrawUiSelect.tsx"
+							>
+								<SdkSelectRow />
+							</Specimen>
+							<Specimen
+								label="TlaMenuSelect"
+								code={`<TlaMenuSelect id label={currentLabel} options />`}
+								meta="tldraw.com · options array"
+								source="tla-menu.tsx:121"
+							>
+								<DotcomSelectRow />
+							</Specimen>
+						</div>
+						<div className="grid">
+							<Specimen
+								label="with icons"
+								code={`<TldrawUiSelectItem icon value label />`}
+								meta="SDK"
+								source="primitives/TldrawUiSelect.tsx"
+							>
+								<SdkSizeSelect id="fc-sdk-icons" icons />
+							</Specimen>
+							<Specimen
+								label="disabled item"
+								code={`<TldrawUiSelectItem disabled />`}
+								meta="SDK · large disabled"
+								source="primitives/TldrawUiSelect.tsx"
+							>
+								<SdkSizeSelect id="fc-sdk-disabled-item" disableLarge />
+							</Specimen>
+							<Specimen
+								label="disabled"
+								code={`<TldrawUiSelect disabled>`}
+								meta="SDK · non-interactive"
+								source="primitives/TldrawUiSelect.tsx"
+							>
+								<SdkSizeSelect id="fc-sdk-disabled" disabled />
+							</Specimen>
+						</div>
+					</section>
+
+					<section className="section">
 						<h2 className="section__title">TlaMenuTabs — Root / Tabs / Tab / Page (live)</h2>
 						<p className="section__note">
 							ARIA tabs (<code>role=tablist / tab / tabpanel</code>). The share menu&rsquo;s Invite
@@ -211,6 +275,142 @@ export function Component() {
 	)
 }
 
+const ACCESS_LABELS = { editor: 'Can edit', viewer: 'Can view' } as const
+type Access = keyof typeof ACCESS_LABELS
+
+function SdkSelectRow() {
+	const [value, setValue] = useState<Access>('editor')
+	return (
+		<NameReadout>
+			<TlaMenuControl className="fcWide">
+				<TlaMenuControlLabel htmlFor="fc-sdk-access">Link access</TlaMenuControlLabel>
+				<TldrawUiSelect
+					id="fc-sdk-access"
+					aria-label="Link access"
+					value={value}
+					onValueChange={(next) => setValue(next as Access)}
+				>
+					<TldrawUiSelectTrigger>
+						<TldrawUiSelectValue>{ACCESS_LABELS[value]}</TldrawUiSelectValue>
+					</TldrawUiSelectTrigger>
+					<TldrawUiSelectContent align="end">
+						<TldrawUiSelectItem value="editor" label={ACCESS_LABELS.editor} />
+						<TldrawUiSelectItem value="viewer" label={ACCESS_LABELS.viewer} />
+					</TldrawUiSelectContent>
+				</TldrawUiSelect>
+			</TlaMenuControl>
+		</NameReadout>
+	)
+}
+
+function DotcomSelectRow() {
+	const [value, setValue] = useState<Access>('editor')
+	return (
+		<NameReadout>
+			<TlaMenuControl className="fcWide">
+				<TlaMenuControlLabel htmlFor="fc-tla-access">Link access</TlaMenuControlLabel>
+				<TlaMenuSelect<Access>
+					id="fc-tla-access"
+					label={ACCESS_LABELS[value]}
+					value={value}
+					onChange={setValue}
+					options={[
+						{ value: 'editor', label: ACCESS_LABELS.editor },
+						{ value: 'viewer', label: ACCESS_LABELS.viewer },
+					]}
+				/>
+			</TlaMenuControl>
+		</NameReadout>
+	)
+}
+
+function SdkSizeSelect({
+	id,
+	icons,
+	disableLarge,
+	disabled,
+}: {
+	id: string
+	icons?: boolean
+	disableLarge?: boolean
+	disabled?: boolean
+}) {
+	const [value, setValue] = useState('medium')
+	return (
+		<TldrawUiSelect id={id} value={value} onValueChange={setValue} disabled={disabled}>
+			<TldrawUiSelectTrigger>
+				<TldrawUiSelectValue icon={icons ? `size-${value}` : undefined}>
+					{value}
+				</TldrawUiSelectValue>
+			</TldrawUiSelectTrigger>
+			<TldrawUiSelectContent>
+				<TldrawUiSelectItem value="small" label="Small" icon={icons ? 'size-small' : undefined} />
+				<TldrawUiSelectItem
+					value="medium"
+					label="Medium"
+					icon={icons ? 'size-medium' : undefined}
+				/>
+				<TldrawUiSelectItem
+					value="large"
+					label="Large"
+					icon={icons ? 'size-large' : undefined}
+					disabled={disableLarge}
+				/>
+			</TldrawUiSelectContent>
+		</TldrawUiSelect>
+	)
+}
+
+/** The attributes that name a select's trigger, and any aria-label on a wrapper, as rendered. */
+function NameReadout({ children }: { children: ReactNode }) {
+	const ref = useRef<HTMLDivElement>(null)
+	const [lines, setLines] = useState<string[]>([])
+	useEffect(() => {
+		const root = ref.current
+		if (!root) return
+		const read = () => {
+			const trigger = root.querySelector('[role="combobox"]')
+			if (!trigger) return
+			const forLabel = trigger.id
+				? root.querySelector(`label[for="${CSS.escape(trigger.id)}"]`)
+				: null
+			const labelTargets = Array.from(root.querySelectorAll('label[for]')).map((label) => {
+				const target = document.getElementById(label.getAttribute('for') ?? '')
+				return `<label for="${label.getAttribute('for')}"> points at ${target ? `<${target.tagName.toLowerCase()}${target.getAttribute('role') ? ` role="${target.getAttribute('role')}"` : ''}>` : 'nothing'}`
+			})
+			const wrappers = Array.from(root.querySelectorAll('[aria-label]'))
+				.filter((element) => element !== trigger && element.contains(trigger))
+				.map(
+					(element) =>
+						`aria-label="${element.getAttribute('aria-label')}" also on <${element.tagName.toLowerCase()}> (role: ${element.getAttribute('role') ?? 'none'})`
+				)
+			setLines([
+				`trigger: <${trigger.tagName.toLowerCase()} role="combobox"> id=${trigger.id ? `"${trigger.id}"` : '(none)'}`,
+				`trigger aria-label: ${trigger.hasAttribute('aria-label') ? `"${trigger.getAttribute('aria-label')}"` : '(none)'}`,
+				`<label> for the trigger: ${forLabel ? `"${forLabel.textContent}"` : '(none)'}`,
+				`trigger text: "${trigger.textContent}"`,
+				...labelTargets,
+				...wrappers,
+			])
+		}
+		read()
+		const observer = new MutationObserver(read)
+		observer.observe(root, {
+			attributes: true,
+			characterData: true,
+			childList: true,
+			subtree: true,
+		})
+		return () => observer.disconnect()
+	}, [])
+	return (
+		<div ref={ref} className="nameReadout">
+			{children}
+			<pre className="nameReadout__lines">{lines.join('\n')}</pre>
+		</div>
+	)
+}
+
 const PAGE_CSS = `
 .page {
 	min-height: 100vh;
@@ -229,6 +429,9 @@ const PAGE_CSS = `
 .section__title { font-size: 18px; font-weight: 600; margin: 0 0 6px; }
 .section__note { font-size: 13px; line-height: 1.6; color: var(--tl-color-text-1); margin: 0 0 16px; max-width: 760px; }
 .fcWide { width: 100%; }
+.grid + .grid { margin-top: 16px; }
+.nameReadout { display: flex; flex-direction: column; gap: 12px; width: 100%; }
+.nameReadout__lines { margin: 0; font-family: ui-monospace, monospace; font-size: 11px; line-height: 1.6; color: var(--tl-color-text-1); white-space: pre-wrap; overflow-wrap: anywhere; }
 .ctrlMock { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--tla-color-secondary-border, var(--tl-color-divider)); border-radius: var(--tl-radius-2); background: var(--tl-color-panel); font-size: 12px; }
 .tabMock { display: inline-flex; gap: 4px; }
 .tabMock span { padding: 4px 10px; border-radius: var(--tl-radius-2); font-size: 12px; color: var(--tl-color-text-3); }
