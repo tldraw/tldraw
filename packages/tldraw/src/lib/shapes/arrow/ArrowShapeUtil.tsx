@@ -39,7 +39,6 @@ import {
 	maybeSnapToGrid,
 	toDomPrecision,
 	toRichText,
-	track,
 	useEditor,
 	useSharedSafeId,
 	useValue,
@@ -863,7 +862,7 @@ export class ArrowShapeUtil extends ShapeUtil<TLArrowShape> {
 	}
 }
 
-const ArrowSvg = track(function ArrowSvg({
+const ArrowSvg = React.memo(function ArrowSvg({
 	shape,
 	displayValues: dv,
 }: {
@@ -871,10 +870,13 @@ const ArrowSvg = track(function ArrowSvg({
 	displayValues: ArrowShapeUtilDisplayValues
 }) {
 	const editor = useEditor()
-	const info = getArrowInfo(editor, shape)
+	const info = useValue('info', () => getArrowInfo(editor, shape), [editor, shape])
 	const isForceSolid = useEfficientZoomThreshold(0.25 / shape.props.scale)
 	const clipPathId = useSharedSafeId(shape.id + '_clip')
-	const geometry = editor.getShapeGeometry<Group2d>(shape)
+	const geometry = useValue('geometry', () => editor.getShapeGeometry<Group2d>(shape), [
+		editor,
+		shape,
+	])
 	if (!geometry) return null
 	const bounds = Box.ZeroFix(geometry.bounds)
 

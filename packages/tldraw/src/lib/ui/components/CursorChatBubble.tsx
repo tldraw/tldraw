@@ -1,8 +1,9 @@
-import { defineMessages, preventDefault, track, useEditor } from '@tldraw/editor'
+import { defineMessages, preventDefault, useEditor, useValue } from '@tldraw/editor'
 import {
 	ChangeEvent,
 	ClipboardEvent,
 	KeyboardEvent,
+	memo,
 	RefObject,
 	useCallback,
 	useEffect,
@@ -21,9 +22,10 @@ const messages = defineMessages({
 const CHAT_MESSAGE_TIMEOUT_CLOSING = 2000
 const CHAT_MESSAGE_TIMEOUT_CHATTING = 5000
 
-export const CursorChatBubble = track(function CursorChatBubble() {
+export const CursorChatBubble = memo(function CursorChatBubble() {
 	const editor = useEditor()
-	const { isChatting, chatMessage } = editor.getInstanceState()
+	const isChatting = useValue('isChatting', () => editor.getInstanceState().isChatting, [editor])
+	const chatMessage = useValue('chatMessage', () => editor.getInstanceState().chatMessage, [editor])
 
 	const rTimeout = useRef<any>(-1)
 	const [value, setValue] = useState('')
@@ -82,19 +84,20 @@ const NotEditingChatMessage = ({ chatMessage }: { chatMessage: string }) => {
 	const ref = useRef<HTMLInputElement>(null)
 
 	usePositionBubble(ref)
+	const color = useValue('color', () => editor.user.getColor(), [editor])
 
 	return (
 		<div
 			ref={ref}
 			className="tl-cursor-chat tl-cursor-chat__bubble"
-			style={{ backgroundColor: editor.user.getColor() }}
+			style={{ backgroundColor: color }}
 		>
 			{chatMessage}
 		</div>
 	)
 }
 
-const CursorChatInput = track(function CursorChatInput({
+const CursorChatInput = memo(function CursorChatInput({
 	chatMessage,
 	value,
 	setValue,
@@ -110,6 +113,7 @@ const CursorChatInput = track(function CursorChatInput({
 	const placeholder = chatMessage || msg(messages.cursorChatTypeToChat)
 
 	usePositionBubble(ref)
+	const color = useValue('color', () => editor.user.getColor(), [editor])
 
 	useLayoutEffect(() => {
 		const elm = ref.current
@@ -197,7 +201,7 @@ const CursorChatInput = track(function CursorChatInput({
 		<input
 			ref={ref}
 			className="tl-cursor-chat"
-			style={{ backgroundColor: editor.user.getColor() }}
+			style={{ backgroundColor: color }}
 			onBlur={stopChatting}
 			onChange={handleChange}
 			onKeyDown={handleKeyDown}

@@ -1,12 +1,5 @@
-import {
-	defineMessages,
-	PageRecordType,
-	TLPageId,
-	track,
-	useEditor,
-	useValue,
-} from '@tldraw/editor'
-import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
+import { defineMessages, PageRecordType, TLPageId, useEditor, useValue } from '@tldraw/editor'
+import { memo, useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import { useUiEvents } from '../../context/events'
 import { useTranslation } from '../../hooks/useTranslation/useTranslation'
 import { TldrawUiButton } from '../primitives/Button/TldrawUiButton'
@@ -46,13 +39,13 @@ export interface PageItemSubmenuProps {
 	listSize: number
 	onRename?(): void
 }
-/** @public */
-export const PageItemSubmenu = track(function PageItemSubmenu({
+/** @public @react */
+export const PageItemSubmenu = memo<PageItemSubmenuProps>(function PageItemSubmenu({
 	index,
 	listSize,
 	item,
 	onRename,
-}: PageItemSubmenuProps) {
+}) {
 	const editor = useEditor()
 	const msg = useTranslation()
 	const trackEvent = useUiEvents()
@@ -96,8 +89,8 @@ export const PageItemSubmenu = track(function PageItemSubmenu({
 		trackEvent('delete-page', { source: 'page-menu' })
 	}, [editor, item, trackEvent])
 
-	const contextMenuPoint = pageItemContextMenuPoint.get()
-	const isOpen = editor.menus.isMenuOpen(menuId)
+	const contextMenuPoint = useValue(pageItemContextMenuPoint)
+	const isOpen = useValue('isOpen', () => editor.menus.isMenuOpen(menuId), [editor, menuId])
 	const point =
 		isOpen &&
 		contextMenuPoint &&

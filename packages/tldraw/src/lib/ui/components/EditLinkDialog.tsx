@@ -1,5 +1,5 @@
-import { defineMessages, TLShape, track, useEditor } from '@tldraw/editor'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { defineMessages, TLShape, useEditor, useValue } from '@tldraw/editor'
+import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { normalizeLinkUrl } from '../../utils/linkUrl'
 import { isShapeWithLink, TLShapeWithLink } from '../../utils/shapes/shapes'
 import { TLUiDialogProps } from '../context/dialogs'
@@ -31,10 +31,10 @@ const messages = defineMessages({
 	url: { id: 'edit-link-dialog.url', defaultMessage: 'URL' },
 })
 
-export const EditLinkDialog = track(function EditLinkDialog({ onClose }: TLUiDialogProps) {
+export const EditLinkDialog = memo(function EditLinkDialog({ onClose }: TLUiDialogProps) {
 	const editor = useEditor()
 
-	const selectedShape = editor.getOnlySelectedShape()
+	const selectedShape = useValue('selectedShape', () => editor.getOnlySelectedShape(), [editor])
 	const hasShapeWithLink = isShapeWithLink(selectedShape)
 
 	// The shape can be deleted or deselected from under the open dialog (a collaborator, or a
@@ -50,7 +50,7 @@ export const EditLinkDialog = track(function EditLinkDialog({ onClose }: TLUiDia
 	return <EditLinkDialogInner onClose={onClose} selectedShape={selectedShape} />
 })
 
-export const EditLinkDialogInner = track(function EditLinkDialogInner({
+export const EditLinkDialogInner = memo(function EditLinkDialogInner({
 	onClose,
 	selectedShape,
 }: TLUiDialogProps & { selectedShape: TLShapeWithLink }) {

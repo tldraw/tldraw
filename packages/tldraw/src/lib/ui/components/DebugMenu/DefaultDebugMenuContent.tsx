@@ -7,9 +7,9 @@ import {
 	featureFlags,
 	hardResetEditor,
 	noop,
-	track,
 	uniqueId,
 	useEditor,
+	useValue,
 } from '@tldraw/editor'
 import React from 'react'
 import { useDialogs } from '../../context/dialogs'
@@ -244,14 +244,14 @@ export function ExampleDialog({
 	)
 }
 
-const DebugFlagToggle = track(function DebugFlagToggle({
+const DebugFlagToggle = React.memo(function DebugFlagToggle({
 	flag,
 	onChange,
 }: {
 	flag: DebugFlag<boolean>
 	onChange?(newValue: boolean): void
 }) {
-	const value = flag.get()
+	const value = useValue(flag)
 	return (
 		<TldrawUiMenuCheckboxItem
 			id={flag.name}

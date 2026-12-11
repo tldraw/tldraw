@@ -1,5 +1,5 @@
-import { defineMessages, TLUserId, track, useEditor } from '@tldraw/editor'
-import { useCallback } from 'react'
+import { defineMessages, TLUserId, useEditor, useValue } from '@tldraw/editor'
+import { memo, useCallback } from 'react'
 import { useUiEvents } from '../../context/events'
 import { usePeerDetails } from '../../hooks/usePeerDetails'
 import { useTranslation } from '../../hooks/useTranslation/useTranslation'
@@ -21,9 +21,9 @@ export interface TLUiPeopleMenuItemProps {
 }
 
 /** @public @react */
-export const DefaultPeopleMenuItem = track(function DefaultPeopleMenuItem({
+export const DefaultPeopleMenuItem = memo<TLUiPeopleMenuItemProps>(function DefaultPeopleMenuItem({
 	userId,
-}: TLUiPeopleMenuItemProps) {
+}) {
 	const editor = useEditor()
 	const msg = useTranslation()
 	const trackEvent = useUiEvents()
@@ -40,8 +40,13 @@ export const DefaultPeopleMenuItem = track(function DefaultPeopleMenuItem({
 		}
 	}, [editor, userId, trackEvent])
 
-	const theyAreFollowingYou = presence?.followingUserId === editor.user.getRecordId()
-	const youAreFollowingThem = editor.getInstanceState().followingUserId === userId
+	const currentUserId = useValue('currentUserId', () => editor.user.getRecordId(), [editor])
+	const theyAreFollowingYou = presence?.followingUserId === currentUserId
+	const youAreFollowingThem = useValue(
+		'youAreFollowingThem',
+		() => editor.getInstanceState().followingUserId === userId,
+		[editor, userId]
+	)
 
 	if (!presence) return null
 

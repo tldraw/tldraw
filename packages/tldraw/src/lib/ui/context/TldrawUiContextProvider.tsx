@@ -2,10 +2,10 @@ import {
 	EditorI18nFallbackContext,
 	RecursivePartial,
 	defaultUserPreferences,
-	track,
 	useMaybeEditor,
+	useValue,
 } from '@tldraw/editor'
-import { ReactNode, useContext, useLayoutEffect } from 'react'
+import { memo, ReactNode, useContext, useLayoutEffect } from 'react'
 import { TLUiAssetUrls, useDefaultUiAssetUrlsWithOverrides } from '../assetUrls'
 import { TldrawUiTooltipProvider } from '../components/primitives/TldrawUiTooltip'
 import { ToolsProvider } from '../hooks/useTools'
@@ -72,48 +72,55 @@ export interface TLUiContextProviderProps {
 }
 
 /** @public @react */
-export const TldrawUiContextProvider = track(function TldrawUiContextProvider({
-	overrides,
-	components,
-	assetUrls,
-	onUiEvent,
-	forceMobile,
-	mediaMimeTypes,
-	locale,
-	children,
-}: TLUiContextProviderProps) {
-	// To allow mounting the sidebar without an editor running, we use a 'maybe' editor here
-	// The sidebar makes use of toasts and dialogs etc, which typically require an editor to be present
-	// but we are overriding the providers to allow them to be used without an editor.
-	const editor = useMaybeEditor()
-	return (
-		<MimeTypeContext.Provider value={mediaMimeTypes}>
-			<AssetUrlsProvider assetUrls={useDefaultUiAssetUrlsWithOverrides(assetUrls)}>
-				<TldrawUiTranslationProvider
-					overrides={useMergedTranslationOverrides(overrides)}
-					locale={locale ?? editor?.user.getLocale() ?? defaultUserPreferences.locale}
-				>
-					<SupplyEditorI18n />
-					<TldrawUiTooltipProvider>
-						<TldrawUiEventsProvider onEvent={onUiEvent}>
-							<TldrawUiToastsProvider>
-								<TldrawUiDialogsProvider context={'tla'}>
-									<TldrawUiA11yProvider>
-										<BreakPointProvider forceMobile={forceMobile}>
-											<TldrawUiComponentsProvider overrides={components}>
-												<InternalProviders overrides={overrides}>{children}</InternalProviders>
-											</TldrawUiComponentsProvider>
-										</BreakPointProvider>
-									</TldrawUiA11yProvider>
-								</TldrawUiDialogsProvider>
-							</TldrawUiToastsProvider>
-						</TldrawUiEventsProvider>
-					</TldrawUiTooltipProvider>
-				</TldrawUiTranslationProvider>
-			</AssetUrlsProvider>
-		</MimeTypeContext.Provider>
-	)
-})
+export const TldrawUiContextProvider = memo<TLUiContextProviderProps>(
+	function TldrawUiContextProvider({
+		overrides,
+		components,
+		assetUrls,
+		onUiEvent,
+		forceMobile,
+		mediaMimeTypes,
+		locale,
+		children,
+	}) {
+		// To allow mounting the sidebar without an editor running, we use a 'maybe' editor here
+		// The sidebar makes use of toasts and dialogs etc, which typically require an editor to be present
+		// but we are overriding the providers to allow them to be used without an editor.
+		const editor = useMaybeEditor()
+		const resolvedLocale = useValue(
+			'locale',
+			() => locale ?? editor?.user.getLocale() ?? defaultUserPreferences.locale,
+			[editor, locale]
+		)
+		return (
+			<MimeTypeContext.Provider value={mediaMimeTypes}>
+				<AssetUrlsProvider assetUrls={useDefaultUiAssetUrlsWithOverrides(assetUrls)}>
+					<TldrawUiTranslationProvider
+						overrides={useMergedTranslationOverrides(overrides)}
+						locale={resolvedLocale}
+					>
+						<SupplyEditorI18n />
+						<TldrawUiTooltipProvider>
+							<TldrawUiEventsProvider onEvent={onUiEvent}>
+								<TldrawUiToastsProvider>
+									<TldrawUiDialogsProvider context={'tla'}>
+										<TldrawUiA11yProvider>
+											<BreakPointProvider forceMobile={forceMobile}>
+												<TldrawUiComponentsProvider overrides={components}>
+													<InternalProviders overrides={overrides}>{children}</InternalProviders>
+												</TldrawUiComponentsProvider>
+											</BreakPointProvider>
+										</TldrawUiA11yProvider>
+									</TldrawUiDialogsProvider>
+								</TldrawUiToastsProvider>
+							</TldrawUiEventsProvider>
+						</TldrawUiTooltipProvider>
+					</TldrawUiTranslationProvider>
+				</AssetUrlsProvider>
+			</MimeTypeContext.Provider>
+		)
+	}
+)
 
 function InternalProviders({
 	overrides,

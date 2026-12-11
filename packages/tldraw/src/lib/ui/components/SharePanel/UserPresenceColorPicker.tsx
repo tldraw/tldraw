@@ -1,10 +1,10 @@
 import {
 	defineMessages,
 	getOwnerWindow,
-	track,
 	useContainer,
 	useEditor,
 	USER_COLORS,
+	useValue,
 } from '@tldraw/editor'
 import { Popover as _Popover } from 'radix-ui'
 import React, { useCallback, useRef, useState } from 'react'
@@ -19,7 +19,7 @@ const messages = defineMessages({
 })
 
 /** @public @react */
-export const UserPresenceColorPicker = track(function UserPresenceColorPicker() {
+export const UserPresenceColorPicker = React.memo(function UserPresenceColorPicker() {
 	const editor = useEditor()
 	const container = useContainer()
 	const msg = useTranslation()
@@ -30,7 +30,7 @@ export const UserPresenceColorPicker = track(function UserPresenceColorPicker() 
 
 	const [isOpen, setIsOpen] = useState(false)
 
-	const value = editor.user.getColor()
+	const value = useValue('color', () => editor.user.getColor(), [editor])
 
 	const onValueChange = useCallback(
 		(item: string) => {

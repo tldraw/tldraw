@@ -1,5 +1,5 @@
-import { defineMessages, track, useEditor } from '@tldraw/editor'
-import { useRef, useState } from 'react'
+import { defineMessages, useEditor } from '@tldraw/editor'
+import { memo, useRef, useState } from 'react'
 import {
 	TLEmbedDefinition,
 	isCustomEmbedDefinition,
@@ -39,7 +39,7 @@ const messages = defineMessages({
 	embedDialogUrl: { id: 'embed-dialog.url', defaultMessage: 'URL' },
 })
 
-export const EmbedDialog = track(function EmbedDialog({ onClose }: TLUiDialogProps) {
+export const EmbedDialog = memo(function EmbedDialog({ onClose }: TLUiDialogProps) {
 	const editor = useEditor()
 	const msg = useTranslation()
 	const assetUrls = useAssetUrls()

@@ -1,5 +1,5 @@
-import { defineMessages, TLVideoShape, track, useEditor, useValue } from '@tldraw/editor'
-import { useCallback } from 'react'
+import { defineMessages, TLVideoShape, useEditor, useValue } from '@tldraw/editor'
+import { memo, useCallback } from 'react'
 import { useActions } from '../../context/actions'
 import { useUiEvents } from '../../context/events'
 import { useTranslation } from '../../hooks/useTranslation/useTranslation'
@@ -19,70 +19,71 @@ export interface DefaultVideoToolbarContentProps {
 }
 
 /** @public @react */
-export const DefaultVideoToolbarContent = track(function DefaultVideoToolbarContent({
-	videoShapeId,
-	onEditAltTextStart,
-}: DefaultVideoToolbarContentProps) {
-	const editor = useEditor()
-	const trackEvent = useUiEvents()
-	const msg = useTranslation()
-	const source = 'video-toolbar'
-	const shape = editor.getShape(videoShapeId)
-	const canUpdate =
-		!editor.getIsReadonly() && editor.can('update-shapes', shape ? { shapes: [shape] } : undefined)
+export const DefaultVideoToolbarContent = memo<DefaultVideoToolbarContentProps>(
+	function DefaultVideoToolbarContent({ videoShapeId, onEditAltTextStart }) {
+		const editor = useEditor()
+		const trackEvent = useUiEvents()
+		const msg = useTranslation()
+		const source = 'video-toolbar'
 
-	const actions = useActions()
+		const actions = useActions()
 
-	const handleVideoReplace = useCallback(
-		() => actions['video-replace'].onSelect('video-toolbar'),
-		[actions]
-	)
+		const handleVideoReplace = useCallback(
+			() => actions['video-replace'].onSelect('video-toolbar'),
+			[actions]
+		)
 
-	const handleVideoDownload = useCallback(
-		() => actions['download-original'].onSelect('video-toolbar'),
-		[actions]
-	)
+		const handleVideoDownload = useCallback(
+			() => actions['download-original'].onSelect('video-toolbar'),
+			[actions]
+		)
 
-	const altText = useValue(
-		'altText',
-		() => editor.getShape<TLVideoShape>(videoShapeId)!.props.altText,
-		[editor, videoShapeId]
-	)
+		const video = useValue('video', () => editor.getShape<TLVideoShape>(videoShapeId), [
+			editor,
+			videoShapeId,
+		])
+		const canUpdate = useValue(
+			'canUpdate',
+			() => !!video && !editor.getIsReadonly() && editor.can('update-shapes', { shapes: [video] }),
+			[editor, video]
+		)
+		const altText = video?.props.altText
 
-	return (
-		<>
-			{canUpdate && (
+		return (
+			<>
+				{canUpdate && (
+					<TldrawUiToolbarButton
+						type="icon"
+						title={msg(messages.toolReplaceMedia)}
+						onClick={handleVideoReplace}
+						data-testid="tool.video-replace"
+					>
+						<TldrawUiButtonIcon small icon="tool-media" />
+					</TldrawUiToolbarButton>
+				)}
 				<TldrawUiToolbarButton
 					type="icon"
-					title={msg(messages.toolReplaceMedia)}
-					onClick={handleVideoReplace}
-					data-testid="tool.video-replace"
+					title={msg(messages.actionDownloadOriginal)}
+					onClick={handleVideoDownload}
+					data-testid="tool.video-download"
 				>
-					<TldrawUiButtonIcon small icon="tool-media" />
+					<TldrawUiButtonIcon small icon="download" />
 				</TldrawUiToolbarButton>
-			)}
-			<TldrawUiToolbarButton
-				type="icon"
-				title={msg(messages.actionDownloadOriginal)}
-				onClick={handleVideoDownload}
-				data-testid="tool.video-download"
-			>
-				<TldrawUiButtonIcon small icon="download" />
-			</TldrawUiToolbarButton>
-			{(altText || canUpdate) && (
-				<TldrawUiToolbarButton
-					type="icon"
-					isActive={!!altText}
-					title={msg(messages.toolMediaAltText)}
-					data-testid="tool.video-alt-text"
-					onClick={() => {
-						trackEvent('alt-text-start', { source })
-						onEditAltTextStart()
-					}}
-				>
-					<TldrawUiButtonIcon small icon="alt" />
-				</TldrawUiToolbarButton>
-			)}
-		</>
-	)
-})
+				{(altText || canUpdate) && (
+					<TldrawUiToolbarButton
+						type="icon"
+						isActive={!!altText}
+						title={msg(messages.toolMediaAltText)}
+						data-testid="tool.video-alt-text"
+						onClick={() => {
+							trackEvent('alt-text-start', { source })
+							onEditAltTextStart()
+						}}
+					>
+						<TldrawUiButtonIcon small icon="alt" />
+					</TldrawUiToolbarButton>
+				)}
+			</>
+		)
+	}
+)

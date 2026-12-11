@@ -1,5 +1,5 @@
-import { Box, defineMessages, TLVideoShape, track, useEditor, useValue } from '@tldraw/editor'
-import { useCallback, useState } from 'react'
+import { Box, defineMessages, TLVideoShape, useEditor, useValue } from '@tldraw/editor'
+import { memo, useCallback, useState } from 'react'
 import { useTranslation } from '../../hooks/useTranslation/useTranslation'
 import { TldrawUiContextualToolbar } from '../primitives/TldrawUiContextualToolbar'
 import { AltTextEditor } from './AltTextEditor'
@@ -15,9 +15,9 @@ export interface TLUiVideoToolbarProps {
 }
 
 /** @public @react */
-export const DefaultVideoToolbar = track(function DefaultVideoToolbar({
+export const DefaultVideoToolbar = memo<TLUiVideoToolbarProps>(function DefaultVideoToolbar({
 	children,
-}: TLUiVideoToolbarProps) {
+}) {
 	const editor = useEditor()
 	const videoShapeId = useValue(
 		'videoShape',
@@ -28,7 +28,11 @@ export const DefaultVideoToolbar = track(function DefaultVideoToolbar({
 		},
 		[editor]
 	)
-	const showToolbar = editor.isInAny('select.idle', 'select.pointing_shape')
+	const showToolbar = useValue(
+		'showToolbar',
+		() => editor.isInAny('select.idle', 'select.pointing_shape'),
+		[editor]
+	)
 	const isLocked = useValue(
 		'locked',
 		() => (videoShapeId ? editor.getShape<TLVideoShape>(videoShapeId)?.isLocked : false),

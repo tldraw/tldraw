@@ -1,14 +1,6 @@
 import { getMarkRange, Range, EditorEvents as TextEditorEvents } from '@tiptap/core'
 import { MarkType } from '@tiptap/pm/model'
-import {
-	Box,
-	debounce,
-	defineMessages,
-	TiptapEditor,
-	track,
-	useEditor,
-	useValue,
-} from '@tldraw/editor'
+import { Box, debounce, defineMessages, TiptapEditor, useEditor, useValue } from '@tldraw/editor'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from '../../hooks/useTranslation/useTranslation'
 import { rectToBox, TldrawUiContextualToolbar } from '../primitives/TldrawUiContextualToolbar'
@@ -32,17 +24,22 @@ export interface TLUiRichTextToolbarProps {
  *
  * @public @react
  */
-export const DefaultRichTextToolbar = track(function DefaultRichTextToolbar({
-	children,
-}: TLUiRichTextToolbarProps) {
-	const editor = useEditor()
+export const DefaultRichTextToolbar = React.memo<TLUiRichTextToolbarProps>(
+	function DefaultRichTextToolbar({ children }) {
+		const editor = useEditor()
 
-	const textEditor = useValue('textEditor', () => editor.getRichTextEditor(), [editor])
+		const textEditor = useValue('textEditor', () => editor.getRichTextEditor(), [editor])
 
-	if (editor.getInstanceState().isCoarsePointer || !textEditor) return null
+		const isCoarsePointer = useValue(
+			'isCoarsePointer',
+			() => editor.getInstanceState().isCoarsePointer,
+			[editor]
+		)
+		if (isCoarsePointer || !textEditor) return null
 
-	return <ContextualToolbarInner textEditor={textEditor}>{children}</ContextualToolbarInner>
-})
+		return <ContextualToolbarInner textEditor={textEditor}>{children}</ContextualToolbarInner>
+	}
+)
 
 function ContextualToolbarInner({
 	textEditor,

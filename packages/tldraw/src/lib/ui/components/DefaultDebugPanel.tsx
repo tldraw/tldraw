@@ -1,4 +1,4 @@
-import { debugFlags, track, useEditor, usePassThroughWheelEvents, useValue } from '@tldraw/editor'
+import { debugFlags, useEditor, usePassThroughWheelEvents, useValue } from '@tldraw/editor'
 import { memo, useEffect, useRef } from 'react'
 import { useTldrawUiComponents } from '../context/components'
 
@@ -18,9 +18,9 @@ export const DefaultDebugPanel = memo(function DefaultDebugPanel() {
 	)
 })
 
-const CurrentState = track(function CurrentState() {
+const CurrentState = memo(function CurrentState() {
 	const editor = useEditor()
-	const path = editor.getPath()
+	const path = useValue('path', () => editor.getPath(), [editor])
 	return <div className="tlui-debug-panel__current-state">{`${path}`}</div>
 })
 
