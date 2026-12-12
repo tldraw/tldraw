@@ -16,6 +16,8 @@ export interface Section {
 
 // Both sections share the sidebar. Keys are 'canvas:<interaction>' or 'sdk:<group>'.
 export interface Nav {
+	params: URLSearchParams
+	update(next: URLSearchParams): void
 	sections: Section[]
 	go(key: string): void
 }

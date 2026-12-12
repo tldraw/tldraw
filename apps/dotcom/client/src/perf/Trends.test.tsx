@@ -1,8 +1,16 @@
+import { deleteFromLocalStorage } from '@tldraw/utils'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { caseKey, type MicroRun, type Run, type Values } from '../../../../../internal/shared/perf'
-import { comparisonRuns, selectRuns, sparkScale } from './data'
+import {
+	comparisonRuns,
+	loadFilters,
+	restoreFilters,
+	saveFilters,
+	selectRuns,
+	sparkScale,
+} from './data'
 import { microCharts, microGroups } from './micro-data'
 import { MicroTrends } from './MicroTrends'
 import { Charts } from './results'
@@ -40,6 +48,60 @@ function run(day: number, value = 20): Run {
 		},
 	}
 }
+
+it('defaults to the last 30 days of measurements and keeps older linked runs visible', () => {
+	const runs = [run(40), run(10), run(9)]
+	expect(selectRuns(runs, new URLSearchParams())?.timeline).toEqual(runs.slice(0, 2))
+	expect(selectRuns(runs, new URLSearchParams('range=all'))?.timeline).toEqual(runs)
+	expect(selectRuns(runs, new URLSearchParams('run=9'))).toMatchObject({
+		period: 'all',
+		range: '30',
+	})
+})
+
+it('remembers local filters across suites without pinning runs or overriding links', () => {
+	try {
+		const runs = [run(10)]
+		saveFilters(
+			'sdk',
+			new URLSearchParams('range=7&measure=heap&size=10&machine=a&run=8&compare=7')
+		)
+		saveFilters(
+			'canvas',
+			new URLSearchParams('interaction=resize&size=3500&selected=100&view=sizes&machine=')
+		)
+		const saved = loadFilters()
+		expect(saved.get('suite')).toBe('canvas')
+		expect(
+			Object.fromEntries(restoreFilters('canvas', new URLSearchParams(), saved, runs))
+		).toEqual({
+			range: '7',
+			interaction: 'resize',
+			machine: '',
+			size: '3500',
+			selected: '100',
+			view: 'sizes',
+		})
+		expect(Object.fromEntries(restoreFilters('sdk', new URLSearchParams(), saved, runs))).toEqual({
+			range: '7',
+			measure: 'heap',
+			size: '10',
+			machine: 'a',
+		})
+		const query = new URLSearchParams('range=all&measure=time')
+		expect(Object.fromEntries(restoreFilters('sdk', query, saved, []))).toEqual({
+			range: 'all',
+			measure: 'time',
+			size: '10',
+		})
+		const link = new URLSearchParams('run=10')
+		expect(restoreFilters('sdk', link, saved, runs).toString()).toBe('run=10')
+		saveFilters('sdk', new URLSearchParams('compare='))
+		expect(restoreFilters('sdk', query, loadFilters(), runs).get('compare')).toBe('')
+	} finally {
+		deleteFromLocalStorage('tldraw-perf-filters')
+	}
+})
 
 it('looks back from the selected commit date, skipping missing cases and different environments', () => {
 	const active = { ...run(50), historicalCommitDate: run(31).date }
@@ -107,14 +169,19 @@ it('keeps dialog scrubbing local and uses the same reference and revision links 
 	)
 	const rows = container.querySelectorAll('.history-group .history-row')
 	expect(rows).toHaveLength(22)
+	expect(rows[0].querySelector('.ref-value')?.textContent).toBe('20 ms')
+	expect(rows[6].querySelector('strong')?.textContent).toBe('55 fps')
+	expect(rows[8].querySelector('strong')?.textContent).toBe('3%')
+	expect(rows[10].querySelector('strong')?.textContent).toBe('0 frames')
+	expect(rows[20].querySelector('strong')?.textContent).toBe('80 updates')
 	expect(rows[0].lastElementChild?.textContent).toBe('+50%')
 	const chart = rows[0].querySelector('svg')!
 	act(() => {
 		chart.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
 	})
 	expect([rows[0], rows[1]].map((row) => row.querySelector('strong')?.textContent)).toEqual([
-		'25',
-		'35',
+		'25 ms',
+		'35 ms',
 	])
 	act(() => {
 		chart.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
@@ -136,20 +203,20 @@ it('keeps dialog scrubbing local and uses the same reference and revision links 
 		'Open',
 		'Selected idle interval',
 	])
-	expect(values()).toEqual(['30', '40', '16.7 ms'])
+	expect(values()).toEqual(['30 ms', '40 ms', '16.7 ms'])
 	const overview = container.querySelector('.history')!.innerHTML
 	act(() => {
 		plot.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
 	})
 	expect(point.querySelector('time')?.textContent).toBe('2026-01-30 00:00 UTC')
 	expect(point.querySelector('code')?.textContent).toBe(runs[1].revision.slice(0, 8))
-	expect(values()).toEqual(['25', '35', '16.7 ms'])
+	expect(values()).toEqual(['25 ms', '35 ms', '16.7 ms'])
 	expect(container.querySelector('.history')!.innerHTML).toBe(overview)
 	vi.spyOn(plot, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 448, 178))
 	act(() => {
 		plot.dispatchEvent(new MouseEvent('pointermove', { clientX: 64, bubbles: true }))
 	})
-	expect(values()).toEqual(['20', '30', '16.7 ms'])
+	expect(values()).toEqual(['20 ms', '30 ms', '16.7 ms'])
 	expect(container.querySelector('.history')!.innerHTML).toBe(overview)
 	act(() => {
 		plot.dispatchEvent(new MouseEvent('click', { clientX: 64, bubbles: true }))
@@ -211,6 +278,10 @@ it('shows the spread and only navigates measured SDK cases, keeping differently 
 	)
 	const chart = container.querySelector('svg[role="slider"]')!
 	expect(chart.getAttribute('aria-valuemax')).toBe('3')
+	expect(chart.getAttribute('aria-valuetext')).toBe('4, 10 shapes 120 ns')
+	expect(
+		Array.from(container.querySelectorAll('.history-row strong'), (cell) => cell.textContent)
+	).toEqual(['120 ns', '500 µs'])
 	expect(chart.querySelector('polygon')).toBeTruthy()
 	expect(chart.querySelector('polyline')!.getAttribute('points')!.split(' ')).toHaveLength(2)
 	act(() => {
@@ -223,6 +294,10 @@ it('shows the spread and only navigates measured SDK cases, keeping differently 
 	expect(document.querySelector('[role="dialog"]')).toBeNull()
 	act(() => container.querySelector<HTMLButtonElement>('.series-name')!.click())
 	expect(document.querySelector('[role="dialog"] h3')?.textContent).toContain('Log scale')
+	expect(document.querySelector('.revision-summary strong')?.textContent).toBe('120 ns ± 5 ns')
+	expect(document.querySelector('.trend-detail tbody tr td:last-child')?.textContent).toBe(
+		'≈ +10 ns (+9.09%)'
+	)
 })
 
 it('uses elapsed time for scrubbing and keeps a single measurement visible without a baseline', () => {
@@ -252,7 +327,7 @@ it('uses elapsed time for scrubbing and keeps a single measurement visible witho
 		chart.dispatchEvent(new MouseEvent('pointermove', { clientX: 170, bubbles: true }))
 	})
 	expect(container.querySelector('.current-run time')?.getAttribute('datetime')).toBe(runs[2].date)
-	expect(container.querySelector('.history-row strong')?.textContent).toBe('10')
+	expect(container.querySelector('.history-row strong')?.textContent).toBe('10 ms')
 	act(() => {
 		chart.dispatchEvent(new MouseEvent('click', { clientX: 170, bubbles: true }))
 	})

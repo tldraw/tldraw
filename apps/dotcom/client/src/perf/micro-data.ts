@@ -85,36 +85,34 @@ export function microGroups(runs: MicroRun[]) {
 	return groups
 }
 
+function microUnit(value: number, measure: MicroMetric) {
+	const magnitude = Math.abs(value)
+	if (measure === 'time') {
+		if (magnitude >= 1e6) return { unit: 'ms', scale: 1e6 }
+		if (magnitude >= 1e3) return { unit: 'µs', scale: 1e3 }
+		return { unit: 'ns', scale: 1 }
+	}
+	if (magnitude >= 2 ** 20) return { unit: 'MiB', scale: 2 ** 20 }
+	if (magnitude >= 2 ** 10) return { unit: 'KiB', scale: 2 ** 10 }
+	return { unit: 'B', scale: 1 }
+}
+
 export function microCharts(
 	group: Map<string, Line[]>,
 	runs: MicroRun[],
-	measure: MicroMetric
+	measure: MicroMetric,
+	size?: number
 ): Chart[] {
-	return Array.from(group, ([name, lines]) => {
+	return Array.from(group, ([name, inputs]) => {
+		const lines = [...inputs]
+			.sort((a, b) => (a.size ?? 0) - (b.size ?? 0))
+			.map((line, i) => ({ ...line, color: i % 4 }))
+			.filter((line) => !size || line.size === size)
 		const peak = Math.max(
 			0,
 			...lines.flatMap(({ key }) => runs.map((r) => Math.abs(reading(r, key, measure) ?? 0)))
 		)
-		const [unit, scale]: [string, number] =
-			measure === 'time'
-				? peak >= 1e6
-					? ['ms', 1e6]
-					: peak >= 1e3
-						? ['µs', 1e3]
-						: ['ns', 1]
-				: peak >= 1048576
-					? ['MiB', 1048576]
-					: peak >= 1024
-						? ['KiB', 1024]
-						: ['B', 1]
-		return {
-			name,
-			unit,
-			scale,
-			lines: [...lines]
-				.sort((a, b) => (a.size ?? 0) - (b.size ?? 0))
-				.map((line, i) => ({ ...line, color: i % 4 })),
-		}
+		return { name, lines, ...microUnit(peak, measure) }
 	})
 }
 
@@ -153,23 +151,23 @@ export function summary(run: MicroRun, key: string, measure: MicroMetric) {
 export function reading(run: MicroRun, key: string, measure: MicroMetric) {
 	return summary(run, key, measure)?.value
 }
-export function formatValue(n: number | undefined, chart: Chart) {
-	if (n === undefined) return '—'
-	return (n / chart.scale).toLocaleString('en-US', { maximumSignificantDigits: 4 })
+// Sizes on the same chart can span nanoseconds to milliseconds.
+export function formatValue(n: number, measure: MicroMetric) {
+	const { unit, scale } = microUnit(n, measure)
+	return fmt(n / scale) + ' ' + unit
 }
 export function microChange(
 	current: MicroRun,
 	reference: MicroRun,
 	key: string,
-	measure: MicroMetric,
-	chart: Chart
+	measure: MicroMetric
 ) {
 	const prev = reading(reference, key, measure)
 	const next = reading(current, key, measure)
 	if (prev === undefined || next === undefined) return { short: '—', full: '—' }
 	const delta = next - prev
 	const sign = delta > 0 ? '+' : ''
-	const absolute = sign + formatValue(delta, chart)
+	const absolute = sign + formatValue(delta, measure)
 	const relative =
 		measure !== 'heap' && prev && !(measure === 'allocated' && !next)
 			? sign + fmt((delta / prev) * 100) + '%'

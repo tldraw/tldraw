@@ -249,11 +249,7 @@ export function TrendDetail<T extends BenchmarkRun>({
 								return (
 									<div key={series.key}>
 										<dt data-series={series.color}>{series.label || group.name}</dt>
-										<dd>
-											{value === undefined
-												? '—'
-												: [group.format(value), group.unit].filter(Boolean).join(' ')}
-										</dd>
+										<dd>{value === undefined ? '—' : group.format(value)}</dd>
 									</div>
 								)
 							})}
@@ -269,10 +265,8 @@ export function TrendDetail<T extends BenchmarkRun>({
 			)}
 			<div className="revision-summary">
 				<span>
-					{['Selected', line.label, group.unit, timestamp(chartDate(active))]
-						.filter(Boolean)
-						.join(' · ')}{' '}
-					· <Revision run={active} /> · <strong>{reading(active)}</strong>
+					{['Selected', line.label, timestamp(chartDate(active))].filter(Boolean).join(' · ')} ·{' '}
+					<Revision run={active} /> · <strong>{reading(active)}</strong>
 				</span>
 				{other &&
 					(other.revision === active.revision ? (

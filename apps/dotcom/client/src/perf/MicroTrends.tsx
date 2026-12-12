@@ -1,4 +1,5 @@
 import type { MicroMetric, MicroRun } from '../../../../../internal/shared/perf'
+import { fmt } from './data'
 import {
 	formatValue,
 	microAxis,
@@ -22,10 +23,10 @@ export function MicroTrends({
 		(chart): TrendGroup<MicroRun> => ({
 			name: chart.name,
 			unit: chart.unit,
-			format: (value) => formatValue(value, chart),
+			format: (value) => formatValue(value, measure),
 			formatTick: (value) => {
 				const n = value / chart.scale
-				return n > 0 && n < 0.001 ? n.toExponential(0) : formatValue(value, chart)
+				return n !== 0 && Math.abs(n) < 0.01 ? Number(n.toPrecision(3)).toExponential() : fmt(n)
 			},
 			axis: (values) => microAxis(values, measure, chart.scale),
 			lines: chart.lines.map(({ key, size, noun, color }) => ({
@@ -34,7 +35,7 @@ export function MicroTrends({
 				color,
 				value: (run) => reading(run, key, measure),
 				mad: (run) => summary(run, key, measure)?.mad,
-				change: (run, reference) => microChange(run, reference, key, measure, chart),
+				change: (run, reference) => microChange(run, reference, key, measure),
 			})),
 		})
 	)

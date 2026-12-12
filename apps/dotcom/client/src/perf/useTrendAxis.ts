@@ -78,9 +78,7 @@ export function useTrendAxis<T extends BenchmarkRun>(
 		return {
 			role: 'slider',
 			tabIndex: 0,
-			'aria-label': detail
-				? group.name
-				: [group.name, row.line.label, group.unit].filter(Boolean).join(' · '),
+			'aria-label': detail ? group.name : [group.name, row.line.label].filter(Boolean).join(' · '),
 			'aria-valuemin': 1,
 			'aria-valuemax': samples.length,
 			'aria-valuenow': index + 1,
@@ -88,7 +86,7 @@ export function useTrendAxis<T extends BenchmarkRun>(
 				label(run),
 				...lines.map((line) => {
 					const v = line.value(run)
-					return [line.label, v === undefined ? 'Unmeasured' : group.format(v), group.unit]
+					return [line.label, v === undefined ? 'Unmeasured' : group.format(v)]
 						.filter(Boolean)
 						.join(' ')
 				}),

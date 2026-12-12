@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import {
+	formatValue,
 	groupTitle,
 	microAxis,
 	microCharts,
@@ -8,11 +9,20 @@ import {
 	sizeLabel,
 } from './micro-data'
 
+it('rounds readings to hundredths after choosing a unit for each value', () => {
+	expect(formatValue(2.666666, 'time')).toBe('2.67 ns')
+	expect(formatValue(123456.789, 'time')).toBe('123.46 µs')
+	expect(formatValue(2674123, 'time')).toBe('2.67 ms')
+	expect(formatValue(0, 'allocated')).toBe('0 B')
+	expect(formatValue(2730, 'allocated')).toBe('2.67 KiB')
+	expect(formatValue(-2800000, 'heap')).toBe('-2.67 MiB')
+})
+
 it('groups arrow counts by operation and gives each size a distinct color within its chart', () => {
 	const operations = Object.fromEntries(
 		[10, 40, 100, 400, 500, 2000].map((size, i) => [
 			`arrows / ${i % 2 ? 'rings' : 'star'} / ${size} arrows`,
-			{ operationsPerSample: 2, time: { value: 1, mad: 0 } },
+			{ operationsPerSample: 2, time: { value: size === 500 ? 2e6 : 19188, mad: 0 } },
 		])
 	)
 	const runs = [
@@ -29,7 +39,8 @@ it('groups arrow counts by operation and gives each size a distinct color within
 			localChanges: false,
 		},
 	]
-	const charts = microCharts(microGroups(runs).get('arrows')!, runs, 'time')
+	const arrows = microGroups(runs).get('arrows')!
+	const charts = microCharts(arrows, runs, 'time')
 	expect(
 		charts.map((chart) => chart.lines.map((line) => sizeLabel(line.size!, line.noun)))
 	).toEqual([
@@ -37,6 +48,11 @@ it('groups arrow counts by operation and gives each size a distinct color within
 		['40 arrows', '400 arrows', '2,000 arrows'],
 	])
 	for (const chart of charts) expect(new Set(chart.lines.map((line) => line.color)).size).toBe(3)
+	expect(charts[0].unit).toBe('ms')
+	expect(microCharts(arrows, runs, 'time', 100)[0]).toMatchObject({
+		unit: 'µs',
+		lines: [charts[0].lines[1]],
+	})
 })
 
 it('keeps Node and Chrome series separate and honors existing links to Chrome runs', () => {

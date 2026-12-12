@@ -1,4 +1,3 @@
-import { useSearchParams } from 'react-router-dom'
 import { microMetrics, type MicroMetric, type MicroRun } from '../../../../../internal/shared/perf'
 import { Menu } from './controls'
 import {
@@ -36,7 +35,7 @@ export function SdkDashboard({
 	runtime: string
 	canSwitch: boolean
 }) {
-	const [params, setParams] = useSearchParams()
+	const { params } = nav
 	const machine = params.get('machine') ?? ''
 	const onMachine = feed.filter((r) => !machine || machineKey(r) === machine)
 	const catalog = microGroups(feed)
@@ -60,20 +59,18 @@ export function SdkDashboard({
 	if (!selected) return <Unavailable href="/perf?suite=sdk" />
 	const { all, runs, active, other, available, timeline, period, rangeFilters } = selected
 	const displayed = other ? [...timeline, other] : timeline
-	const charts = microCharts(catalog.get(group) ?? new Map(), displayed, measure)
+	const charts = microCharts(catalog.get(group) ?? new Map(), timeline, measure, size)
 		.map((chart) => ({
 			...chart,
-			lines: chart.lines.filter(
-				(line) =>
-					(!size || line.size === size) &&
-					displayed.some((r) => reading(r, line.key, measure) !== undefined)
+			lines: chart.lines.filter((line) =>
+				displayed.some((r) => reading(r, line.key, measure) !== undefined)
 			),
 		}))
 		.filter((c) => c.lines.length)
 	const selection = {
 		runtime,
 		machine,
-		range: period,
+		range: selected.range,
 		run: active.id,
 		compare: other?.id ?? '',
 		group,
@@ -81,7 +78,8 @@ export function SdkDashboard({
 		size: size ? String(size) : 'all',
 	}
 	function change(patch: Partial<typeof selection>) {
-		setParams(updateFilters(params, selection, patch), { replace: true, preventScrollReset: true })
+		// Keep the requested size when a group doesn't offer it.
+		nav.update(updateFilters(params, selection, { size: params.get('size') ?? 'all', ...patch }))
 	}
 	function selectRun(run: string) {
 		change({ run })
@@ -110,7 +108,7 @@ export function SdkDashboard({
 			onSelect={(key) => {
 				const [kind, k] = key.split(':')
 				if (kind !== 'sdk') nav.go(key)
-				else change({ group: k, ...(k !== group && { size: 'all' }) })
+				else change({ group: k })
 			}}
 			active={active}
 			choices={choices}
@@ -130,7 +128,12 @@ export function SdkDashboard({
 								['chrome', 'Chrome'],
 							]}
 							onChange={(runtime) =>
-								change({ runtime, run: undefined, compare: undefined, machine: '', size: 'all' })
+								change({
+									runtime,
+									run: undefined,
+									compare: params.get('compare') === '' ? '' : undefined,
+									machine: '',
+								})
 							}
 						/>
 					)}
