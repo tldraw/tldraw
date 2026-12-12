@@ -23,6 +23,9 @@ import {
 	chartDate,
 	fmt,
 	fetchJson,
+	loadFilters,
+	restoreFilters,
+	saveFilters,
 	machineKey,
 	machineLabel,
 	timestamp,
@@ -62,7 +65,7 @@ function parseInteraction(params: URLSearchParams): [Interaction, boolean] {
 }
 
 function CanvasDashboard({ feed, mode, nav }: { feed: Run[]; mode: Mode; nav: Nav }) {
-	const [params, setParams] = useSearchParams()
+	const { params } = nav
 	const [interaction, requestedMany] = parseInteraction(params)
 	const pair = transforms[interaction]
 	const many = !!pair && requestedMany
@@ -75,11 +78,11 @@ function CanvasDashboard({ feed, mode, nav }: { feed: Run[]; mode: Mode; nav: Na
 	const historyView = params.get('view') !== 'sizes'
 	const selection = {
 		machine,
-		range: period,
+		range: selected.range,
 		run: active.id,
 		compare: other?.id ?? '',
 		interaction,
-		...(pair && { selected: many ? '100' : '1' }),
+		...((pair || requestedMany) && { selected: requestedMany ? '100' : '1' }),
 		view: historyView ? 'history' : 'sizes',
 		size: String(size),
 	}
@@ -93,8 +96,8 @@ function CanvasDashboard({ feed, mode, nav }: { feed: Run[]; mode: Mode; nav: Na
 		((other && !sameEnvironment(active, other)) ||
 			timeline.some((r) => r !== active && !sameEnvironment(active, r)))
 
-	function change(patch: Partial<Record<keyof typeof selection | 'selected', string>>) {
-		setParams(updateFilters(params, selection, patch), { replace: true, preventScrollReset: true })
+	function change(patch: Partial<typeof selection>) {
+		nav.update(updateFilters(params, selection, patch))
 	}
 	function selectRun(run: string) {
 		change({ run })
@@ -110,11 +113,7 @@ function CanvasDashboard({ feed, mode, nav }: { feed: Run[]; mode: Mode; nav: Na
 			onSelect={(key) => {
 				const [kind, next] = key.split(':')
 				if (kind !== 'canvas') nav.go(key)
-				else
-					change({
-						interaction: next,
-						selected: transforms[next as Interaction] && selection.selected,
-					})
+				else change({ interaction: next as Interaction })
 			}}
 			active={active}
 			choices={choices}
@@ -231,7 +230,8 @@ function useFeed<T extends BenchmarkRun>(file: 'history.json' | 'sdk.json') {
 }
 
 function PerformancePage({ mode }: { mode: Mode }) {
-	const [params, setParams] = useSearchParams()
+	const [query, setParams] = useSearchParams()
+	const [saved, setSaved] = useState(loadFilters)
 	const canvas = useFeed<Run>('history.json')
 	const sdkRuns = useFeed<MicroRun>('sdk.json')
 	if (canvas === undefined || sdkRuns === undefined)
@@ -247,7 +247,19 @@ function PerformancePage({ mode }: { mode: Mode }) {
 				retry
 			/>
 		)
-	const { feed: sdk, runtime, canSwitch } = sdkHistory(sdkRuns ?? [], params)
+	const runtimeParams = new URLSearchParams(query)
+	if (!query.has('runtime')) runtimeParams.set('runtime', saved.get('sdk.runtime') ?? 'node')
+	const { feed: sdk, runtime, canSwitch } = sdkHistory(sdkRuns ?? [], runtimeParams)
+	const canvasLink =
+		query.has('interaction') ||
+		query.has('view') ||
+		query.get('suite') === 'canvas' ||
+		canvas?.some((run) => run.id === query.get('run')) ||
+		(!query.size && saved.get('suite') === 'canvas')
+	const showSdk = !!sdk.length && (!canvas?.length || !canvasLink)
+	const suite = showSdk ? 'sdk' : 'canvas'
+	const params = restoreFilters(suite, query, saved, showSdk ? sdk : canvas!)
+
 	const sections: Section[] = []
 	if (sdk.length)
 		sections.push({
@@ -261,25 +273,28 @@ function PerformancePage({ mode }: { mode: Mode }) {
 		})
 	const nav: Nav = {
 		sections,
+		params,
+		update(next) {
+			setSaved(saveFilters(suite, next))
+			setParams(next, { replace: true, preventScrollReset: true })
+		},
 		go(key) {
 			const [kind, id] = key.split(':')
-			const feed: BenchmarkRun[] = (kind === 'sdk' ? sdk : canvas) ?? []
-			const next = new URLSearchParams()
+			const target = kind === 'sdk' ? 'sdk' : 'canvas'
+			const feed = target === 'sdk' ? sdk : canvas!
+			const next = restoreFilters(target, new URLSearchParams(), saved, feed)
 			const machine = params.get('machine')
-			if (machine && feed.some((r) => machineKey(r) === machine)) next.set('machine', machine)
+			if (!next.has('machine') && machine && feed.some((r) => machineKey(r) === machine)) {
+				next.set('machine', machine)
+			}
 			const range = params.get('range')
 			if (range) next.set('range', range)
 			if (kind === 'sdk') next.set('runtime', runtime)
 			next.set(kind === 'sdk' ? 'group' : 'interaction', id)
+			setSaved(saveFilters(target, next))
 			setParams(next)
 		},
 	}
-	const canvasLink =
-		params.has('interaction') ||
-		params.has('view') ||
-		params.get('suite') === 'canvas' ||
-		canvas?.some((run) => run.id === params.get('run'))
-	const showSdk = !!sdk.length && (!canvas?.length || !canvasLink)
 	return showSdk ? (
 		<SdkDashboard feed={sdk} mode={mode} nav={nav} runtime={runtime} canSwitch={canSwitch} />
 	) : (

@@ -1,4 +1,4 @@
-import { fetch } from '@tldraw/utils'
+import { fetch, getFromLocalStorage, setInLocalStorage } from '@tldraw/utils'
 import { type BenchmarkRun, type Metric } from '../../../../../internal/shared/perf'
 
 export function chartDate(r: BenchmarkRun) {
@@ -9,8 +9,26 @@ export function machineKey(r: BenchmarkRun) {
 	return r.machineId ?? 'legacy-' + r.machine
 }
 
+const numberFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
+
 export function fmt(n: number) {
-	return n.toLocaleString('en-US', { maximumFractionDigits: 2 })
+	return numberFormat.format(n)
+}
+
+export function canvasValue(n: number, metric: Metric) {
+	const value = fmt(n)
+	switch (metric) {
+		case 'missedPct':
+			return value + '%'
+		case 'fps':
+			return value + ' fps'
+		case 'updates':
+			return value + (Math.abs(n) === 1 ? ' update' : ' updates')
+		case 'longFrames':
+			return value + (Math.abs(n) === 1 ? ' frame' : ' frames')
+		default:
+			return value + ' ms'
+	}
 }
 
 export async function fetchJson(key: string) {
@@ -27,8 +45,9 @@ export function change(v: number, prev: number, m: Metric) {
 	const delta = v - prev
 	return (
 		(delta > 0 ? '+' : '') +
-		fmt(delta) +
-		(m === 'missedPct' ? ' pp' : prev ? ' (' + fmt((delta / prev) * 100) + '%)' : '')
+		(m === 'missedPct'
+			? fmt(delta) + ' pp'
+			: canvasValue(delta, m) + (prev ? ' (' + fmt((delta / prev) * 100) + '%)' : ''))
 	)
 }
 
@@ -102,7 +121,7 @@ export function selectRuns<T extends BenchmarkRun>(
 			? runs.find((r) => chartDate(r) < chartDate(active) && sameEnvironment(active, r))
 			: runs.find((r) => r.id === comparison && r !== active)
 
-	const range = ranges.find(([id]) => id === params.get('range'))?.[0] ?? 'all'
+	const range = ranges.find(([id]) => id === params.get('range'))?.[0] ?? '30'
 	const since = (days: string) => Date.parse(chartDate(runs[0])) - Number(days) * 86400000
 	const visible =
 		range === 'all' ? runs : runs.filter((r) => Date.parse(chartDate(r)) >= since(range))
@@ -122,6 +141,7 @@ export function selectRuns<T extends BenchmarkRun>(
 					? 'Reference run unavailable.'
 					: undefined,
 		timeline,
+		range,
 		period,
 		rangeFilters(range: string) {
 			return range !== 'all' && Date.parse(chartDate(active)) < since(range)
@@ -129,6 +149,53 @@ export function selectRuns<T extends BenchmarkRun>(
 				: { range }
 		},
 	}
+}
+
+const storageKey = 'tldraw-perf-filters'
+const filterKeys = {
+	sdk: ['runtime', 'group', 'measure', 'size', 'machine'],
+	canvas: ['interaction', 'view', 'selected', 'size', 'machine'],
+}
+type Suite = keyof typeof filterKeys
+
+export function loadFilters() {
+	return new URLSearchParams(getFromLocalStorage(storageKey) ?? '')
+}
+
+// Run IDs belong to a link. Returning to /perf should still show new results.
+export function saveFilters(suite: Suite, params: URLSearchParams) {
+	const saved = loadFilters()
+	saved.set('suite', suite)
+	const range = params.get('range')
+	if (range) saved.set('range', range)
+	if (params.get('compare') === '') saved.set('compare', '')
+	else saved.delete('compare')
+	for (const key of filterKeys[suite]) {
+		const value = params.get(key)
+		if (value !== null) saved.set(suite + '.' + key, value)
+	}
+	setInLocalStorage(storageKey, saved.toString())
+	return saved
+}
+
+export function restoreFilters(
+	suite: Suite,
+	query: URLSearchParams,
+	saved: URLSearchParams,
+	feed: BenchmarkRun[]
+) {
+	const params = new URLSearchParams(query)
+	if (params.has('run')) return params
+	const range = saved.get('range')
+	if (!params.has('range') && range) params.set('range', range)
+	if (!params.has('compare') && saved.get('compare') === '') params.set('compare', '')
+	for (const key of filterKeys[suite]) {
+		const value = saved.get(suite + '.' + key)
+		if (value === null || params.has(key)) continue
+		if (key === 'machine' && value && !feed.some((r) => machineKey(r) === value)) continue
+		params.set(key, value)
+	}
+	return params
 }
 
 export function updateFilters(

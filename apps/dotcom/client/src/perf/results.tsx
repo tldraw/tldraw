@@ -3,10 +3,11 @@ import {
 	caseKey,
 	metrics,
 	sizes,
+	type Metric,
 	type Run,
 	type Workload,
 } from '../../../../../internal/shared/perf'
-import { canvasMetrics, fmt, change } from './data'
+import { canvasMetrics, canvasValue, fmt, change } from './data'
 import { Trends, type HistoryProps, type TrendGroup } from './Trends'
 
 export function Charts(
@@ -26,7 +27,8 @@ export function Charts(
 				unit: '',
 				budget,
 				sharedScale: frameTime ? 'frame' : metric,
-				format: fmt,
+				format: (value) => canvasValue(value, metric),
+				formatTick: fmt,
 				axis(values) {
 					const peak = Math.max(1, budget ?? 0, ...values)
 					const step = 10 ** Math.floor(Math.log10(peak / 4))
@@ -82,7 +84,7 @@ export function Charts(
 					return (
 						<article key={metric}>
 							<h3>{metrics[metric]}</h3>
-							<BoardSizes max={max} budget={budget} value={value} />
+							<BoardSizes metric={metric} max={max} budget={budget} value={value} />
 						</article>
 					)
 				})}
@@ -92,10 +94,12 @@ export function Charts(
 }
 
 function BoardSizes({
+	metric,
 	max,
 	budget,
 	value,
 }: {
+	metric: Metric
 	max: number
 	budget: number
 	value(size: number, open: boolean): number
@@ -120,7 +124,7 @@ function BoardSizes({
 								/>
 								<span>
 									<span className="sr-only">{open ? 'Open' : 'Closed'} </span>
-									{fmt(value(n, open))}
+									{canvasValue(value(n, open), metric)}
 								</span>
 							</div>
 						))}

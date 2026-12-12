@@ -156,7 +156,7 @@ export function Trends<T extends BenchmarkRun>(
 					<div className="history-group" key={group.name}>
 						{lines.map((row, i) => {
 							const { line, samples, y } = row
-							const name = [group.name, line.label, group.unit].filter(Boolean).join(' · ')
+							const name = [group.name, line.label].filter(Boolean).join(' · ')
 							const format = (r: T) => {
 								const v = line.value(r)
 								return v === undefined ? '—' : group.format(v)
@@ -170,7 +170,7 @@ export function Trends<T extends BenchmarkRun>(
 										onClick={(e) => setDetailRow({ key: line.key, trigger: e.currentTarget })}
 									>
 										<span>{i === 0 && group.name}</span>
-										<span>{[line.label, group.unit].filter(Boolean).join(' · ')}</span>
+										<span>{line.label}</span>
 									</button>
 									{samples.length ? (
 										<svg height="32" {...axis.interaction(group, row, onCompare)}>

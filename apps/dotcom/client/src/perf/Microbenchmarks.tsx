@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useLocalStorageState } from 'tldraw'
 import { Menu } from './controls'
 import { fetchJson, fmt } from './data'
 import { Table } from './results'
@@ -31,7 +32,7 @@ export function Microbenchmarks({ machine }: { machine: string }) {
 
 function ValidationHistory({ machine }: { machine: string }) {
 	const [feed, setFeed] = useState<MicroHistory | null>()
-	const [selected, setSelected] = useState('')
+	const [selected, setSelected] = useLocalStorageState('tldraw-perf-microbenchmark', '')
 	useEffect(() => {
 		let current = true
 		fetchJson('micro.json')
@@ -80,7 +81,8 @@ function ValidationHistory({ machine }: { machine: string }) {
 			</p>
 		)
 	const names = Object.keys(feed.runs[0].results)
-	const name = selected || names[0]
+	const name = names.includes(selected) ? selected : names[0]
+	const rate = (value: number) => fmt(value) + ' ops/s'
 	const rows = feed.runs
 		.map((run) => {
 			const trials = run.results[name]
@@ -104,7 +106,7 @@ function ValidationHistory({ machine }: { machine: string }) {
 				{feed.total} revisions checked{feed.failed > 0 && ' · ' + feed.failed + ' failed'}
 			</p>
 			<Table
-				headers={['Commit', 'Median ops/s', 'Trial 1', 'Trial 2', 'Trial 3']}
+				headers={['Commit', 'Median', 'Trial 1', 'Trial 2', 'Trial 3']}
 				rows={rows.map((r) => ({
 					key: r.revision,
 					cells: [
@@ -114,9 +116,9 @@ function ValidationHistory({ machine }: { machine: string }) {
 						</a>,
 						<div key="rate" className="track" style={{ minWidth: 190 }}>
 							<b style={{ width: (r.median / peak) * 60 + '%', background: 'var(--closed)' }} />
-							{fmt(r.median)}
+							{rate(r.median)}
 						</div>,
-						...r.trials.map(fmt),
+						...r.trials.map(rate),
 					],
 				}))}
 			/>
