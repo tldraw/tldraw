@@ -1,5 +1,7 @@
 import {
 	DefaultFontStyle,
+	EditorAtom,
+	SafeId,
 	SvgExportDef,
 	TLDefaultFillStyle,
 	TLShapeUtilCanvasSvgDef,
@@ -14,7 +16,7 @@ import {
 	useUniqueSafeId,
 	useValue,
 } from '@tldraw/editor'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 /** @public */
 export function getFillDefForExport(fill: TLDefaultFillStyle): SvgExportDef {
@@ -29,7 +31,7 @@ export function getFillDefForExport(fill: TLDefaultFillStyle): SvgExportDef {
 }
 
 function HashPatternForExport() {
-	const getHashPatternZoomName = useGetHashPatternZoomName()
+	const patternId = useSharedSafeId('hash_pattern')
 	const maskId = useUniqueSafeId()
 	const editor = useEditor()
 	const colorMode = useColorMode()
@@ -46,7 +48,7 @@ function HashPatternForExport() {
 				</g>
 			</mask>
 			<pattern
-				id={getHashPatternZoomName(1, colorMode)}
+				id={suffixSafeId(patternId, `${colorMode}_0`)}
 				width="8"
 				height="8"
 				patternUnits="userSpaceOnUse"
@@ -131,164 +133,96 @@ function getPatternImageBlob(dpr: number, zoom: number, solid: string): Promise<
 	return blob
 }
 
-const canvasBlob = (size: [number, number], fn: (ctx: CanvasRenderingContext2D) => void) => {
-	const canvas = getGlobalDocument().createElement('canvas')
-	canvas.width = size[0]
-	canvas.height = size[1]
-	const ctx = canvas.getContext('2d')
-	if (!ctx) return ''
-	fn(ctx)
-	return canvas.toDataURL()
-}
-interface PatternDef {
-	zoom: number
-	url: string
-	theme: string
-}
-
-let defaultPixels: { white: string; black: string } | null = null
-function getDefaultPixels() {
-	if (!defaultPixels) {
-		defaultPixels = {
-			white: canvasBlob([1, 1], (ctx) => {
-				ctx.fillStyle = '#f8f9fa'
-				ctx.fillRect(0, 0, 1, 1)
-			}),
-			black: canvasBlob([1, 1], (ctx) => {
-				ctx.fillStyle = '#212529'
-				ctx.fillRect(0, 0, 1, 1)
-			}),
-		}
-	}
-	return defaultPixels
-}
-
 function getPatternLodForZoomLevel(zoom: number) {
 	return Math.ceil(Math.log2(Math.max(1, zoom)))
 }
 
-export function useGetHashPatternZoomName() {
-	const id = useSharedSafeId('hash_pattern')
-	return useCallback(
-		(zoom: number, theme: string) => {
-			const lod = getPatternLodForZoomLevel(zoom)
-			return suffixSafeId(id, `${theme}_${lod}`)
-		},
-		[id]
-	)
+interface PatternRequest {
+	id: SafeId
+	zoom: number
+	mode: 'light' | 'dark'
 }
 
-function getPatternLodsToGenerate(maxZoom: number) {
-	const levels = []
-	const minLod = 0
-	const maxLod = getPatternLodForZoomLevel(maxZoom)
-	for (let i = minLod; i <= maxLod; i++) {
-		levels.push(Math.pow(2, i))
-	}
-	return levels
-}
+// Keep previously used levels mounted so zooming back doesn't reload their images.
+const requestedPatterns = new EditorAtom<PatternRequest[]>('requested patterns', () => [])
 
-function getDefaultPatterns(maxZoom: number): PatternDef[] {
-	const defaultPixels = getDefaultPixels()
-	return getPatternLodsToGenerate(maxZoom).flatMap((zoom) => [
-		{ zoom, url: defaultPixels.white, theme: 'light' },
-		{ zoom, url: defaultPixels.black, theme: 'dark' },
-	])
-}
-
-function usePattern() {
+export function usePatternId(scale: number, isExport: boolean) {
 	const editor = useEditor()
-	const dpr = useValue('devicePixelRatio', () => editor.getInstanceState().devicePixelRatio, [
-		editor,
-	])
-	// In dynamic size mode, new shapes are created with scale = 1 / zoomLevel.
-	// For pattern LOD generation, we use the worst-case effective zoom:
-	// a shape created at min zoom and later viewed at max zoom (maxZoom / minZoom)
-	const maxEffectiveZoom = useValue(
-		'maxEffectiveZoom',
+	const mode = useColorMode()
+	const patternId = useSharedSafeId('hash_pattern')
+	const lod = useValue(
+		'fill pattern',
 		() => {
+			if (isExport) return 0
+			const effectiveZoom = editor.getEfficientZoomLevel() * scale
+			if (effectiveZoom <= 0.18) return null
+			// Imported shapes can have arbitrarily large scales. Bound the raster size by
+			// the largest scale achievable with dynamic sizing and this camera.
 			const steps = editor.getCameraOptions().zoomSteps
-			return last(steps)! / steps[0]
+			return getPatternLodForZoomLevel(Math.min(effectiveZoom, last(steps)! / steps[0]))
 		},
-		[editor]
+		[editor, isExport, scale]
 	)
-	const [isReady, setIsReady] = useState(false)
-	const [backgroundUrls, setBackgroundUrls] = useState<PatternDef[]>(() =>
-		getDefaultPatterns(maxEffectiveZoom)
-	)
-	const getHashPatternZoomName = useGetHashPatternZoomName()
+	const id = lod === null ? null : suffixSafeId(patternId, `${mode}_${lod}`)
 
 	useEffect(() => {
-		if (process.env.NODE_ENV === 'test') {
-			setIsReady(true)
-			return
-		}
-
-		const definition = editor.getCurrentTheme()
-		const lightSolid = definition.colors.light.solid
-		const darkSolid = definition.colors.dark.solid
-
-		const promise = Promise.all(
-			getPatternLodsToGenerate(maxEffectiveZoom).flatMap<Promise<PatternDef>>((zoom) => [
-				getPatternImageBlob(dpr, zoom, lightSolid).then((blob) => ({
-					zoom,
-					theme: 'light',
-					url: URL.createObjectURL(blob),
-				})),
-				getPatternImageBlob(dpr, zoom, darkSolid).then((blob) => ({
-					zoom,
-					theme: 'dark',
-					url: URL.createObjectURL(blob),
-				})),
-			])
+		if (isExport || !id || lod === null) return
+		requestedPatterns.update(editor, (patterns) =>
+			patterns.some((pattern) => pattern.id === id)
+				? patterns
+				: [...patterns, { id, zoom: 2 ** lod, mode }]
 		)
+	}, [editor, isExport, id, lod, mode])
 
-		let isCancelled = false
-		promise.then((urls) => {
-			if (isCancelled) return
-			setBackgroundUrls(urls)
-			setIsReady(true)
-		})
-		return () => {
-			isCancelled = true
-			setIsReady(false)
-			promise.then((patterns) => {
-				for (const { url } of patterns) {
-					URL.revokeObjectURL(url)
-				}
-			})
-		}
-	}, [dpr, maxEffectiveZoom, editor])
-
-	const defs = (
-		<>
-			{backgroundUrls.map((item) => {
-				const id = getHashPatternZoomName(item.zoom, item.theme)
-				return (
-					<pattern
-						key={id}
-						id={id}
-						width={TILE_PATTERN_SIZE}
-						height={TILE_PATTERN_SIZE}
-						patternUnits="userSpaceOnUse"
-					>
-						<image href={item.url} width={TILE_PATTERN_SIZE} height={TILE_PATTERN_SIZE} />
-					</pattern>
-				)
-			})}
-		</>
-	)
-
-	return { defs, isReady }
+	return id
 }
 
 function PatternFillDefForCanvas() {
 	const editor = useEditor()
-	const containerRef = useRef<SVGGElement>(null)
-	const { defs, isReady } = usePattern()
+	const patterns = useValue(requestedPatterns.getAtom(editor))
+	return (
+		<g data-testid="ready-pattern-fill-defs">
+			{patterns.map((pattern) => (
+				<PatternTile key={pattern.id} {...pattern} />
+			))}
+		</g>
+	)
+}
+
+function PatternTile({ id, zoom, mode }: PatternRequest) {
+	const editor = useEditor()
+	const dpr = useValue('devicePixelRatio', () => editor.getInstanceState().devicePixelRatio, [
+		editor,
+	])
+	const solid = useValue('pattern color', () => editor.getCurrentTheme().colors[mode].solid, [
+		editor,
+		mode,
+	])
+	const [url, setUrl] = useState<string>()
+	const containerRef = useRef<SVGPatternElement>(null)
 
 	useEffect(() => {
-		if (isReady && tlenv.isSafari) {
+		if (process.env.NODE_ENV === 'test') return
+		let cancelled = false
+		let objectUrl: string | undefined
+		getPatternImageBlob(dpr, zoom, solid).then(
+			(blob) => {
+				if (cancelled) return
+				objectUrl = URL.createObjectURL(blob)
+				setUrl(objectUrl)
+			},
+			() => {
+				if (!cancelled) setUrl(undefined)
+			}
+		)
+		return () => {
+			cancelled = true
+			if (objectUrl) URL.revokeObjectURL(objectUrl)
+		}
+	}, [dpr, zoom, solid])
+
+	useEffect(() => {
+		if (url && tlenv.isSafari) {
 			const htmlLayer = findHtmlLayerParent(containerRef.current!)
 			if (htmlLayer) {
 				// Wait for `patternContext` to be picked up
@@ -302,12 +236,22 @@ function PatternFillDefForCanvas() {
 				})
 			}
 		}
-	}, [editor, isReady])
+	}, [editor, url])
 
 	return (
-		<g ref={containerRef} data-testid={isReady ? 'ready-pattern-fill-defs' : undefined}>
-			{defs}
-		</g>
+		<pattern
+			ref={containerRef}
+			id={id}
+			width={TILE_PATTERN_SIZE}
+			height={TILE_PATTERN_SIZE}
+			patternUnits="userSpaceOnUse"
+		>
+			{url ? (
+				<image href={url} width={TILE_PATTERN_SIZE} height={TILE_PATTERN_SIZE} />
+			) : (
+				<rect fill={solid} width={TILE_PATTERN_SIZE} height={TILE_PATTERN_SIZE} />
+			)}
+		</pattern>
 	)
 }
 

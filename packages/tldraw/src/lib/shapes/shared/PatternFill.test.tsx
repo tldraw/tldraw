@@ -39,3 +39,30 @@ it('updates a scaled fill only when its pattern changes', async () => {
 	expect(fill.querySelector('pattern')).toBeNull()
 	expect(fill.lastElementChild?.getAttribute('fill')).toBe('gray')
 })
+
+it('only mounts tiles for requested zoom levels and shares them between shapes', async () => {
+	const { editor, rendered } = await renderTldrawComponentWithEditor(
+		(onMount) => <Tldraw hideUi onMount={onMount} />,
+		{ waitForPatterns: true }
+	)
+	const defs = rendered.getByTestId('ready-pattern-fill-defs')
+	expect(defs.children).toHaveLength(0)
+
+	act(() => {
+		editor.createShapes([
+			{ type: 'geo', props: { fill: 'pattern' } },
+			{ type: 'geo', x: 120, props: { fill: 'pattern' } },
+		])
+	})
+	expect(defs.children).toHaveLength(1)
+	const initial = defs.firstElementChild
+	act(() => {
+		editor.setCamera({ x: 0, y: 0, z: 2 })
+	})
+	expect(defs.children).toHaveLength(2)
+	act(() => {
+		editor.setCamera({ x: 0, y: 0, z: 1 })
+	})
+	expect(defs.children).toHaveLength(2)
+	expect(defs.firstElementChild).toBe(initial)
+})

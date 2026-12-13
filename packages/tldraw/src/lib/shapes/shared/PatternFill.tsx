@@ -1,11 +1,5 @@
-import {
-	useColorMode,
-	useEditor,
-	useSvgExportContext,
-	useUniqueSafeId,
-	useValue,
-} from '@tldraw/editor'
-import { useGetHashPatternZoomName } from './defaultStyleDefs'
+import { useSvgExportContext, useUniqueSafeId } from '@tldraw/editor'
+import { usePatternId } from './defaultStyleDefs'
 
 export function PatternFill({
 	d,
@@ -18,21 +12,9 @@ export function PatternFill({
 	patternFillFallbackColor: string
 	scale?: number
 }) {
-	const editor = useEditor()
 	const svgExport = useSvgExportContext()
-	const colorMode = useColorMode()
-	const getHashPatternZoomName = useGetHashPatternZoomName()
+	const sharedPatternId = usePatternId(scale, !!svgExport)
 	const scaledPatternId = useUniqueSafeId()
-
-	const sharedPatternId = useValue(
-		'fill pattern',
-		() => {
-			if (svgExport) return getHashPatternZoomName(1, colorMode)
-			const zoom = editor.getEfficientZoomLevel() * scale
-			return zoom <= 0.18 ? null : getHashPatternZoomName(zoom, colorMode)
-		},
-		[editor, svgExport, scale, colorMode, getHashPatternZoomName]
-	)
 	const needsScaledPattern = sharedPatternId && !svgExport && scale !== 1
 	const patternId = needsScaledPattern ? scaledPatternId : sharedPatternId
 
