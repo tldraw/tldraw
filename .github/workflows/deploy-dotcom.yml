@@ -3,9 +3,10 @@ name: Deploy .com
 on:
   pull_request:
     types: [opened, synchronize, labeled, unlabeled]
+  # Staging deploys from tldraw/tldraw-internal's main (tldraw-internal#3435). A push to main here
+  # must not deploy staging too, or the two repos overwrite each other's staging.
   push:
     branches:
-      - main
       - production
 
 permissions:
