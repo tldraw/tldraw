@@ -353,7 +353,7 @@
 	"libraries.browse-more": "ਹੋਰ ਲਾਇਬ੍ਰੇਰੀਆਂ ਬ੍ਰਾਊਜ਼ ਕਰੋ",
 	"libraries.browse.add": "ਫਾਈਲ ਵਿੱਚ ਸ਼ਾਮਲ ਕਰੋ",
 	"libraries.browse.add-error.title": "ਲਾਇਬ੍ਰੇਰੀ ਸ਼ਾਮਲ ਨਹੀਂ ਕੀਤੀ ਜਾ ਸਕੀ",
-	"libraries.browse.added": "ਸ਼ਾਮਲ ਕੀਤੀ ਗਈ",
+	"libraries.browse.added": "ਫਾਈਲ ਵਿੱਚ ਸ਼ਾਮਲ ਕੀਤੀ ਗਈ",
 	"libraries.browse.empty": "ਸ਼ਾਮਲ ਕਰਨ ਲਈ ਕੋਈ ਲਾਇਬ੍ਰੇਰੀ ਨਹੀਂ ਹੈ।",
 	"libraries.browse.empty-library": "ਇਹ ਲਾਇਬ੍ਰੇਰੀ ਖਾਲੀ ਹੈ।",
 	"libraries.browse.item-count": "{count, plural, one {# ਆਈਟਮ} other {# ਆਈਟਮਾਂ}}",

@@ -32,6 +32,11 @@
 			"translation": "കയറ്റുമതി"
 		},
 		{
+			"term": "file (tldraw document)",
+			"translation": "ഫയൽ",
+			"note": "As used in libraries.browse.add 'ഫയലിലേക്ക് ചേർക്കുക'"
+		},
+		{
 			"term": "item (library item)",
 			"translation": "ഇനം"
 		},

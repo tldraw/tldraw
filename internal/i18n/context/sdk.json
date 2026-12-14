@@ -4286,14 +4286,16 @@
 		]
 	},
 	"libraries.browse.added": {
-		"sourceHash": "b4c035ed83b25b808f72912506ef8c3bfb91948796d63c28c9fd8526da471959",
+		"sourceHash": "31363864f93e7f74b252995b40202f5765cca4a165f9e173db5db153553e8173",
 		"role": "state",
-		"meaning": "Status shown with a check icon on a library row in the browse dialog when that library is already added to the current file.",
+		"meaning": "Status shown with a check icon on a library row in the browse dialog when that library is already added to the current file. It is a status label, not a button, and the counterpart of the 'Add to file' action.",
 		"callSites": [
 			"packages/libraries/src/canvas/browse-libraries-dialog.tsx"
 		],
 		"constraints": [
-			"Refers to the library (masculine/feminine agreement may matter); status, not a button"
+			"'File' means the current tldraw document/board",
+			"Refers to the library (gender agreement may matter); past-participle status, not an action",
+			"Keep short; sits in a library row"
 		]
 	},
 	"libraries.browse.empty": {
