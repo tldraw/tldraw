@@ -22,7 +22,7 @@ import {
 import { BRAND_KITS, DEFAULT_BRAND_ID, getBrandKit } from './brand/brand-kits'
 import { brandToTheme, syncBrandTheme } from './brand/brand-theme'
 import { DEFAULT_LOCALE, getBrandCampaign } from './campaign/campaigns'
-import { createCollateral, createLocaleVariants } from './collateral/collateral'
+import { createCollateral, createLocaleVariants, registerButtonFit } from './collateral/collateral'
 import { FORMATS } from './collateral/formats'
 import { arrangeIntoBoard } from './layout/arrange'
 import { getBrandPhotos, getPhoto } from './library/photos'
@@ -125,7 +125,17 @@ function seedCampaignPage(editor: Editor, brandId: string, showcase: boolean) {
 	}
 }
 
+/** Collateral text is measured when it's created, so every brand font has to load before seeding. */
+async function loadBrandFonts(editor: Editor) {
+	const faces = BRAND_KITS.flatMap((kit) => [
+		...(kit.fonts.heading.faces ?? []),
+		...(kit.fonts.body.faces ?? []),
+	])
+	await Promise.allSettled(faces.map((face) => editor.fonts.ensureFontIsLoaded(face)))
+}
+
 function seed(editor: Editor) {
+	if (editor.isDisposed) return
 	// Checked synchronously, so a second mount (React strict mode) sees the first seed and stops.
 	if (editor.getPages().some((page) => page.meta.campaignId)) return
 	const firstPage = editor.getCurrentPage()
@@ -196,9 +206,13 @@ export default function App() {
 						components={components}
 						onMount={(editor) => {
 							setEditor(editor)
-							editor.user.updateUserPreferences({ colorScheme: 'light' })
-							const disposers = [syncBrandTheme(editor), registerClientGuard(editor)]
-							seed(editor)
+							editor.user.updateUserPreferences({ colorScheme: 'dark' })
+							const disposers = [
+								syncBrandTheme(editor),
+								registerClientGuard(editor),
+								registerButtonFit(editor),
+							]
+							void loadBrandFonts(editor).then(() => seed(editor))
 							return () => disposers.forEach((dispose) => dispose())
 						}}
 					/>

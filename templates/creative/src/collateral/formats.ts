@@ -20,6 +20,8 @@ export interface TextSlot {
 	scale: number
 	font: 'serif' | 'sans'
 	color: BrandRole | 'white'
+	/** Draws the copy on a block of this colour that resizes to fit it, like a button. */
+	button?: { color: BrandRole; padX: number; padY: number }
 }
 
 export interface Format {
@@ -32,7 +34,14 @@ export interface Format {
 	photo: Box
 	panel?: Box & { color: BrandRole }
 	text: Record<CopyKey, TextSlot>
-	logo: { x: number; y: number; size: number; color: BrandRole | 'white' }
+	logo: {
+		x: number
+		y: number
+		size: number
+		color: BrandRole | 'white'
+		/** A block behind the mark, so it reads over any photo. */
+		tile?: { color: BrandRole; pad: number }
+	}
 }
 
 /** Sizes are in pixels at export size. */
@@ -43,41 +52,42 @@ export const FORMATS: Format[] = [
 		channel: 'Social',
 		w: 1080,
 		h: 1080,
-		photo: { x: 0, y: 0, w: 1080, h: 640 },
-		panel: { x: 0, y: 640, w: 1080, h: 440, color: 'primary' },
+		photo: { x: 0, y: 0, w: 1080, h: 580 },
+		panel: { x: 0, y: 580, w: 1080, h: 500, color: 'primary' },
 		text: {
 			headline: {
 				x: 72,
-				y: 684,
+				y: 636,
 				w: 936,
-				maxH: 220,
+				maxH: 190,
 				size: 'xl',
-				scale: 1.6,
+				scale: 1.5,
 				font: 'serif',
 				color: 'white',
 			},
 			body: {
 				x: 72,
-				y: 900,
+				y: 836,
 				w: 820,
-				maxH: 96,
+				maxH: 90,
 				size: 'm',
-				scale: 1.35,
+				scale: 1.3,
 				font: 'sans',
 				color: 'white',
 			},
 			cta: {
 				x: 72,
-				y: 1000,
+				y: 948,
 				w: 700,
-				maxH: 50,
+				maxH: 80,
 				size: 'm',
-				scale: 1.3,
+				scale: 1.25,
 				font: 'sans',
-				color: 'accent',
+				color: 'primary',
+				button: { color: 'accent', padX: 32, padY: 16 },
 			},
 		},
-		logo: { x: 64, y: 64, size: 88, color: 'white' },
+		logo: { x: 0, y: 0, size: 80, color: 'white', tile: { color: 'primary', pad: 40 } },
 	},
 	{
 		id: 'social-story',
@@ -86,11 +96,11 @@ export const FORMATS: Format[] = [
 		w: 1080,
 		h: 1920,
 		photo: { x: 0, y: 0, w: 1080, h: 1920 },
-		panel: { x: 0, y: 1220, w: 1080, h: 700, color: 'primary' },
+		panel: { x: 0, y: 1180, w: 1080, h: 740, color: 'primary' },
 		text: {
 			headline: {
 				x: 80,
-				y: 1290,
+				y: 1260,
 				w: 920,
 				maxH: 330,
 				size: 'xl',
@@ -100,26 +110,27 @@ export const FORMATS: Format[] = [
 			},
 			body: {
 				x: 80,
-				y: 1640,
-				w: 880,
-				maxH: 120,
+				y: 1580,
+				w: 900,
+				maxH: 140,
 				size: 'm',
-				scale: 1.35,
+				scale: 1.6,
 				font: 'sans',
 				color: 'white',
 			},
 			cta: {
 				x: 80,
-				y: 1800,
-				w: 700,
-				maxH: 60,
+				y: 1740,
+				w: 800,
+				maxH: 100,
 				size: 'm',
-				scale: 1.3,
+				scale: 1.6,
 				font: 'sans',
-				color: 'accent',
+				color: 'primary',
+				button: { color: 'accent', padX: 40, padY: 22 },
 			},
 		},
-		logo: { x: 80, y: 96, size: 112, color: 'white' },
+		logo: { x: 0, y: 0, size: 104, color: 'white', tile: { color: 'primary', pad: 52 } },
 	},
 	{
 		id: 'web-banner',
@@ -132,33 +143,34 @@ export const FORMATS: Format[] = [
 		text: {
 			headline: {
 				x: 48,
-				y: 132,
+				y: 128,
 				w: 464,
-				maxH: 230,
+				maxH: 240,
 				size: 'xl',
-				scale: 1.05,
+				scale: 1.15,
 				font: 'serif',
 				color: 'white',
 			},
 			body: {
 				x: 48,
-				y: 380,
-				w: 440,
+				y: 384,
+				w: 460,
 				maxH: 96,
-				size: 's',
-				scale: 1.05,
+				size: 'm',
+				scale: 0.95,
 				font: 'sans',
 				color: 'white',
 			},
 			cta: {
 				x: 48,
-				y: 532,
-				w: 440,
-				maxH: 40,
-				size: 's',
-				scale: 1.15,
+				y: 500,
+				w: 460,
+				maxH: 64,
+				size: 'm',
+				scale: 0.9,
 				font: 'sans',
-				color: 'accent',
+				color: 'primary',
+				button: { color: 'accent', padX: 26, padY: 14 },
 			},
 		},
 		logo: { x: 48, y: 48, size: 56, color: 'white' },
@@ -174,7 +186,7 @@ export const FORMATS: Format[] = [
 		text: {
 			headline: {
 				x: 80,
-				y: 1220,
+				y: 1216,
 				w: 1080,
 				maxH: 270,
 				size: 'xl',
@@ -184,9 +196,9 @@ export const FORMATS: Format[] = [
 			},
 			body: {
 				x: 80,
-				y: 1510,
+				y: 1500,
 				w: 820,
-				maxH: 110,
+				maxH: 100,
 				size: 'm',
 				scale: 1.25,
 				font: 'sans',
@@ -194,16 +206,17 @@ export const FORMATS: Format[] = [
 			},
 			cta: {
 				x: 80,
-				y: 1650,
-				w: 700,
-				maxH: 50,
+				y: 1610,
+				w: 800,
+				maxH: 80,
 				size: 'm',
 				scale: 1.2,
 				font: 'sans',
-				color: 'accent',
+				color: 'paper',
+				button: { color: 'primary', padX: 32, padY: 18 },
 			},
 		},
-		logo: { x: 1060, y: 1574, size: 100, color: 'primary' },
+		logo: { x: 1060, y: 1594, size: 100, color: 'primary' },
 	},
 ]
 

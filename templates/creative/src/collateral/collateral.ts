@@ -144,32 +144,60 @@ export function createCollateral(
 
 		for (const key of Object.keys(format.text) as CopyKey[]) {
 			const slot = format.text[key]
+			const { button } = slot
+			if (button) {
+				// Sized by fitButtons once its text exists.
+				editor.createShape({
+					type: 'geo',
+					parentId: frameId,
+					x: slot.x,
+					y: slot.y,
+					props: {
+						geo: 'rectangle',
+						w: 1,
+						h: 1,
+						color: slotColor(button.color),
+						fill: 'fill',
+						dash: 'solid',
+					},
+					meta: { buttonFor: key, padX: button.padX, padY: button.padY },
+				})
+			}
 			editor.createShape({
 				type: 'text',
 				parentId: frameId,
-				x: slot.x,
-				y: slot.y,
+				x: slot.x + (button?.padX ?? 0),
+				y: slot.y + (button?.padY ?? 0),
 				props: {
 					richText: toRichText(key === 'cta' ? `${copy.cta} →` : copy[key]),
 					// A text shape's width is measured before its scale is applied.
 					w: slot.w / slot.scale,
-					autoSize: false,
+					// Button copy is one line, sized to its text, so a long label overflows sideways.
+					autoSize: Boolean(button),
 					size: slot.size,
 					scale: slot.scale,
 					font: slot.font,
 					color: slotColor(slot.color),
 					textAlign: 'start',
 				},
-				meta: { copyKey: key, maxH: slot.maxH },
+				meta: button
+					? { copyKey: key, maxW: slot.w - button.padX * 2 }
+					: { copyKey: key, maxH: slot.maxH },
 			})
 		}
+		fitButtons(editor, frameId)
 
 		const { logo } = format
+		const pad = logo.tile?.pad ?? 0
+		if (logo.tile) {
+			const side = logo.size + pad * 2
+			block({ x: logo.x, y: logo.y, w: side, h: side }, slotColor(logo.tile.color))
+		}
 		editor.createShape({
 			type: 'image',
 			parentId: frameId,
-			x: logo.x,
-			y: logo.y,
+			x: logo.x + pad,
+			y: logo.y + pad,
 			props: {
 				assetId: ensureMarkAsset(editor, kit, roleHex(kit, logo.color)),
 				w: logo.size,
@@ -226,6 +254,7 @@ export function createLocaleVariants(editor: Editor, sourceId: TLShapeId, locale
 					props: { richText: toRichText(copyText(campaign, locale, key)) },
 				})
 			}
+			fitButtons(editor, frame.id)
 			created.push(frame.id)
 		})
 	})
@@ -238,10 +267,12 @@ export function getOverflows(editor: Editor, frame: TLFrameShape): CopyKey[] {
 	for (const childId of editor.getSortedChildIdsForParent(frame.id)) {
 		const child = editor.getShape(childId)
 		const key = child?.meta.copyKey as CopyKey | undefined
-		const maxH = child?.meta.maxH
-		if (!child || !key || typeof maxH !== 'number') continue
-		const bounds = editor.getShapePageBounds(child)
-		if (bounds && bounds.h > maxH) overflows.push(key)
+		const bounds = child && editor.getShapePageBounds(child)
+		if (!key || !bounds) continue
+		const { maxH, maxW } = child.meta
+		const tooTall = typeof maxH === 'number' && bounds.h > maxH
+		const tooWide = typeof maxW === 'number' && bounds.w > maxW
+		if (tooTall || tooWide) overflows.push(key)
 	}
 	return overflows
 }
@@ -254,8 +285,39 @@ export function setCopy(editor: Editor, frame: TLFrameShape, key: CopyKey, text:
 			editor.updateShape({ id: child.id, type: 'text', props: { richText: toRichText(text) } })
 		}
 	}
+	fitButtons(editor, frame.id)
+}
+
+/** Resizes each button block in a piece of collateral to the text on it. */
+export function fitButtons(editor: Editor, frameId: TLShapeId) {
+	const children = editor.getSortedChildIdsForParent(frameId).map((id) => editor.getShape(id))
+	for (const button of children) {
+		if (button?.type !== 'geo' || typeof button.meta.buttonFor !== 'string') continue
+		const { padX, padY } = button.meta as { padX: number; padY: number }
+		const label = children.find(
+			(child) => child?.type === 'text' && child.meta.copyKey === button.meta.buttonFor
+		)
+		const bounds = label && editor.getShapePageBounds(label)
+		if (!label || !bounds) continue
+		editor.updateShape({
+			id: button.id,
+			type: 'geo',
+			x: label.x - padX,
+			y: label.y - padY,
+			props: { w: bounds.w + padX * 2, h: bounds.h + padY * 2 },
+		})
+	}
 }
 
 export function getCollateralPhoto(frame: TLFrameShape) {
 	return getPhoto(getCollateralMeta(frame).photoId)
+}
+
+/** Keeps button blocks fitted when their text is edited directly on the canvas. */
+export function registerButtonFit(editor: Editor) {
+	return editor.sideEffects.registerAfterChangeHandler('shape', (prev, next) => {
+		if (next.type !== 'text' || !next.meta.copyKey || prev === next) return
+		const parent = editor.getShape(next.parentId as TLShapeId)
+		if (isCollateral(parent)) fitButtons(editor, parent.id)
+	})
 }

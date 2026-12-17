@@ -82,8 +82,8 @@ export function brandToTheme(kit: BrandKit): TLTheme {
 			)
 		}
 	}
-	// The canvas is a neutral studio surface, so each piece of collateral's own paper reads against it.
-	theme.colors.light.background = '#e7e5e0'
+	// A neutral studio surface, a step lighter than the panels around it.
+	theme.colors.dark.background = '#1c1c1e'
 	theme.fonts = { ...theme.fonts, serif: kit.fonts.heading, sans: kit.fonts.body }
 	return theme
 }
