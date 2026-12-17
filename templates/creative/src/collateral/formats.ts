@@ -100,11 +100,11 @@ export const FORMATS: Format[] = [
 		text: {
 			headline: {
 				x: 80,
-				y: 1260,
+				y: 1250,
 				w: 920,
-				maxH: 330,
+				maxH: 300,
 				size: 'xl',
-				scale: 2.1,
+				scale: 1.8,
 				font: 'serif',
 				color: 'white',
 			},

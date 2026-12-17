@@ -1,5 +1,13 @@
 @import url('tldraw/tldraw.css');
 
+@font-face {
+	font-family: 'Schibsted Grotesk';
+	src: url('https://fonts.gstatic.com/s/schibstedgrotesk/v7/Jqz55SSPQuCQF3t8uOwiUL-taUTtap9GayojdSFO.woff2')
+		format('woff2');
+	font-weight: 400 900;
+	font-display: swap;
+}
+
 html,
 body,
 #root {
@@ -30,7 +38,7 @@ body {
 	background: var(--studio-bg);
 	color: var(--studio-text);
 	font-family:
-		'Inter',
+		'Schibsted Grotesk',
 		system-ui,
 		-apple-system,
 		sans-serif;

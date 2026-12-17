@@ -23,10 +23,11 @@ export interface BrandKit {
 	look: BrandLook
 }
 
-function googleFont(family: string, url: string, fallback: string): TLThemeFont {
+/** `weight` is the range a variable font covers, or the single weight of a static one. */
+function googleFont(family: string, url: string, weight: string, fallback: string): TLThemeFont {
 	return {
 		fontFamily: `'${family}', ${fallback}`,
-		faces: [{ family, src: { url, format: 'woff2' }, weight: '100 900', style: 'normal' }],
+		faces: [{ family, src: { url, format: 'woff2' }, weight, style: 'normal' }],
 	}
 }
 
@@ -46,13 +47,15 @@ export const BRAND_KITS: BrandKit[] = [
 		},
 		fonts: {
 			heading: googleFont(
-				'Fraunces',
-				`${GSTATIC}/fraunces/v40/6NUh8FyLNQOQZAnv9bYEvDiIdE9Ea92uemAk_WBq8U_9v0c2Wa0K7iN7hzFUPJH58nib1603gg7S2nfgRYIcaRyTCf7Tp05GNyXk.woff2`,
+				'Young Serif',
+				`${GSTATIC}/youngserif/v2/3qTpojO2nS2VtkB3KtkQZ1t93kY6ah7E.woff2`,
+				'400',
 				'Georgia, serif'
 			),
 			body: googleFont(
-				'DM Sans',
-				`${GSTATIC}/dmsans/v17/rP2Yp2ywxg089UriI5-g4vlH9VoD8Cmcqbu0-K6z9mXg.woff2`,
+				'Familjen Grotesk',
+				`${GSTATIC}/familjengrotesk/v11/Qw3GZR9ZHiDnImG6-NEMQ41wby8WbHoEj7E49PA.woff2`,
+				'400 700',
 				'system-ui, sans-serif'
 			),
 		},
@@ -78,13 +81,15 @@ export const BRAND_KITS: BrandKit[] = [
 		},
 		fonts: {
 			heading: googleFont(
-				'Manrope',
-				`${GSTATIC}/manrope/v23/xn7gYHE41ni1AdIRggexSvfedN4.woff2`,
+				'Funnel Display',
+				`${GSTATIC}/funneldisplay/v3/B50WF7FGv37QNVWgE0ga--4Pbb6dDYs0gnHA.woff2`,
+				'300 800',
 				'system-ui, sans-serif'
 			),
 			body: googleFont(
-				'Manrope',
-				`${GSTATIC}/manrope/v23/xn7gYHE41ni1AdIRggexSvfedN4.woff2`,
+				'Funnel Sans',
+				`${GSTATIC}/funnelsans/v3/OpNIno8Dg9bX6Bsp3Wq69TpyfhjoyU7d.woff2`,
+				'300 800',
 				'system-ui, sans-serif'
 			),
 		},
@@ -111,14 +116,16 @@ export const BRAND_KITS: BrandKit[] = [
 		},
 		fonts: {
 			heading: googleFont(
-				'Playfair Display',
-				`${GSTATIC}/playfairdisplay/v40/nuFvD-vYSZviVYUb_rj3ij__anPXJzDwcbmjWBN2PKd3vXDXbtPK-F2qC0s.woff2`,
-				'Georgia, serif'
+				'Bodoni Moda',
+				`${GSTATIC}/bodonimoda/v28/aFTH7PxzY382XsXX63LUYL6GYFcan6NJrKp-VPj1KOxQVAS1Eg.woff2`,
+				'400 900',
+				'Didot, serif'
 			),
 			body: googleFont(
-				'Inter',
-				`${GSTATIC}/inter/v21/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7W0Q5nw.woff2`,
-				'system-ui, sans-serif'
+				'Jost',
+				`${GSTATIC}/jost/v20/92zatBhPNqw73oTd4jQmfxI.woff2`,
+				'100 900',
+				'Futura, system-ui, sans-serif'
 			),
 		},
 		mark: 'M8 40V8h5l22 24V8h5v32h-5L13 16v24H8z',
@@ -144,13 +151,15 @@ export const BRAND_KITS: BrandKit[] = [
 		},
 		fonts: {
 			heading: googleFont(
-				'Cormorant Garamond',
-				`${GSTATIC}/cormorantgaramond/v21/co3umX5slCNuHLi8bLeY9MK7whWMhyjypVO7abI26QOD_iE9KnTOitk9IfqxUQ.woff2`,
+				'Libre Caslon Display',
+				`${GSTATIC}/librecaslondisplay/v18/TuGOUUFxWphYQ6YI6q9Xp61FQzxDRKmzr1lWfxlPCz4c.woff2`,
+				'400',
 				'Georgia, serif'
 			),
 			body: googleFont(
-				'Work Sans',
-				`${GSTATIC}/worksans/v24/QGYsz_wNahGAdqQ43Rh_fKDptfpA4Q.woff2`,
+				'Hanken Grotesk',
+				`${GSTATIC}/hankengrotesk/v12/ieVn2YZDLWuGJpnzaiwFXS9tYtpd59CxCis4.woff2`,
+				'100 900',
 				'system-ui, sans-serif'
 			),
 		},
