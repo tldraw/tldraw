@@ -25,8 +25,9 @@ export function AssetUrlsProvider({ assetUrls, children }: AssetUrlsProviderProp
 		// `#fragment` identifier (e.g. `0_merged.svg#tool-arrow`). The fragment
 		// doesn't change the underlying resource, so preload each unique resource
 		// once rather than creating hundreds of redundant Image decodes.
+		// Embed icons are only shown in EmbedDialog (via CSS background-image), so load them on demand.
 		const preloaded = new Set<string>()
-		for (const src of [...Object.values(assetUrls.icons), ...Object.values(assetUrls.embedIcons)]) {
+		for (const src of Object.values(assetUrls.icons)) {
 			if (!src) continue
 
 			const resource = src.split('#')[0]
