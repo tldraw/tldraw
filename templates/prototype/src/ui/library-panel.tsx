@@ -2,6 +2,7 @@ import { Editor, useEditor } from 'tldraw'
 import { createScreen } from '../canvas/screen-shape'
 import { DEVICES, Device } from '../devices'
 import { SCREENS } from '../screens/registry'
+import { DeviceGlyph } from './device-glyph'
 
 const GAP = 160
 
@@ -20,16 +21,16 @@ export function LibraryPanel() {
 	const groups = Array.from(new Set(SCREENS.map((screen) => screen.group)))
 
 	return (
-		<aside className="panel panel--left">
-			<h2 className="panel__title">Library</h2>
-			<p className="panel__hint">Click to place, or drag onto the canvas.</p>
+		<aside className="panel panel--left tl-theme__light">
+			<h2 className="panel__header">Screens</h2>
 			{groups.map((group) => (
-				<section key={group} className="panel__section">
-					<h3>{group}</h3>
+				<section key={group} className="panel__group">
+					<h3 className="panel__subheader">{group}</h3>
 					{SCREENS.filter((screen) => screen.group === group).map((screen) => (
 						<button
 							key={screen.id}
-							className="library-item"
+							className="row-item"
+							title="Click to place, or drag onto the canvas"
 							draggable
 							onDragStart={(event) => event.dataTransfer.setData(SCREEN_DRAG_TYPE, screen.id)}
 							onClick={() => {
@@ -38,12 +39,14 @@ export function LibraryPanel() {
 								editor.zoomToSelection({ animation: { duration: 200 } })
 							}}
 						>
-							<span>{screen.name}</span>
-							<span className="muted">{DEVICES[screen.device].label}</span>
+							<DeviceGlyph device={screen.device} />
+							<span className="row-item__label">{screen.name}</span>
+							<span className="row-item__meta">{DEVICES[screen.device].label}</span>
 						</button>
 					))}
 				</section>
 			))}
+			<p className="panel__footnote">Click to place, or drag onto the canvas.</p>
 		</aside>
 	)
 }
