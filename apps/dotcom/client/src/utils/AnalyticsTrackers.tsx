@@ -15,7 +15,6 @@ export function SignedOutAnalytics() {
 
 	useEffect(() => {
 		configureAnalytics(storedConsent === true, undefined)
-		document.getElementById('reo-iframe-loader')?.remove()
 	}, [storedConsent])
 
 	useTrackPageViews()

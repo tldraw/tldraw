@@ -10,11 +10,6 @@ export const CONSENT_CHANGED_EVENT = 'tl-analytics-consent-changed'
 export const HUBSPOT_SCRIPT_ID = 'hs-script-loader'
 export const HUBSPOT_SCRIPT_URL = 'https://js-eu1.hs-scripts.com/145620695.js'
 
-// All analytics are fed into the same Reo project.
-export const REO_SCRIPT_ID = 'reo-script-loader'
-export const REO_CLIENT_ID = '47839e47a5ed202'
-export const REO_SCRIPT_URL = `https://static.reo.dev/${REO_CLIENT_ID}/reo.js`
-
 // All analytics are fed into the same PostHog project.
 export const POSTHOG_TOKEN = 'phc_i8oKgMzgV38sn3GfjswW9mevQ3gFlo7bJXekZFeDN6'
 export const POSTHOG_API_HOST = 'https://analytics.tldraw.com/i'

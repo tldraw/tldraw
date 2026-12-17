@@ -4,7 +4,6 @@ import { ga4Gtag, ga4Service } from './analytics-services/ga4'
 import { gtmService } from './analytics-services/gtm'
 import { hubspotService } from './analytics-services/hubspot'
 import { posthogService } from './analytics-services/posthog'
-import { reoService } from './analytics-services/reo'
 import { mountCookieConsentBanner } from './components/CookieConsentBanner'
 import { mountPrivacySettingsDialog } from './components/PrivacySettingsDialog'
 import {
@@ -42,7 +41,6 @@ class Analytics {
 		ga4Service,
 		gtmService,
 		hubspotService,
-		reoService,
 		commonRoomService,
 		attributionService,
 	]

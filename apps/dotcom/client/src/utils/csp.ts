@@ -34,7 +34,6 @@ export const cspDirectives: { [key: string]: string[] } = {
 		'https://consent.tldraw.xyz',
 		'https://stats.g.doubleclick.net',
 		'https://*.google-analytics.com',
-		'https://api.reo.dev',
 		'https://api.cr-relay.com',
 		'https://fonts.googleapis.com',
 		// asset uploads/serving
@@ -59,7 +58,6 @@ export const cspDirectives: { [key: string]: string[] } = {
 		'https://www.google-analytics.com',
 		'https://*.google-analytics.com',
 		'https://analytics.tldraw.com',
-		'https://static.reo.dev',
 		'https://cdn.cr-relay.com',
 	],
 	'worker-src': [`'self'`, `blob:`],
