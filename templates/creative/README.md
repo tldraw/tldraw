@@ -5,7 +5,7 @@
 	</picture>
 </div>
 
-This starter kit builds a creative production board on top of [tldraw](https://github.com/tldraw/tldraw). A team generates and collects assets on a canvas in a client's brand, shortlists them, and shares a page with the client, who approves or requests changes. Every generated asset records where it came from.
+This starter kit builds a campaign studio on top of [tldraw](https://github.com/tldraw/tldraw). A team lays out collateral for a client's brand on a canvas: social posts, stories, web banners and print, using the brand's logo, colours, type and approved photography. Each piece can be localised into other languages, and the client reviews and approves it on a shared page.
 
 ## Local development
 
@@ -15,53 +15,40 @@ Run the development server with `npm run dev`.
 
 Open `http://localhost:5173/` in your browser to see the app.
 
-The kit generates placeholder images locally, so it runs with no API key. To use a real model, set `VITE_IMAGE_ENDPOINT` to an endpoint you host (see [Image generation](#image-generation)).
-
 ## How it works
 
-- **Brand kits.** Each page belongs to a client brand. A brand kit's colours replace slots in tldraw's palette and its fonts replace the sans and serif fonts, so switching a page's brand recolours the style panel and every shape that uses those colours.
-- **Generation with provenance.** Generated images are image shapes whose `meta.provenance` records the prompt, model, provider, seed, brand, who generated it and when, and the image it is a variation of. Variations are placed in a row stepping right and down from their source, so repeated rounds read as a trail.
-- **Review.** Each asset has a `meta.review` status. The team marks assets as candidate, picked or rejected; the client marks them approved or changes requested. Statuses show as badges on the canvas and as counts in the inspector. Comments use `@tldraw/commenting`, so anyone can pin a thread to an asset.
-- **Client view.** A page marked "Shared with client" is the only kind of page a client reviewer sees. As a client, the toolbar and menus offer no editing, shape changes other than review status are rejected, and shapes can't be deleted. Use "Viewing as" in the header to switch between people.
-- **Boards and export.** "Arrange into board" lays the selected assets out in a grid inside a frame. "Export deck" renders each top-level frame on the page to an image and opens a print view with one frame per landscape page; save it as a PDF from the print dialog.
+- **Brand kits.** Each page is one brand's campaign. A brand kit's colours fill slots in tldraw's palette and its fonts replace the serif and sans fonts, so every shape on the page renders in the brand. The library's Brand tab shows the logo, colours and type, and applies them to the selection.
+- **Collateral.** A piece of collateral is a frame of ordinary tldraw shapes: a cropped photo, colour blocks, text and the logo, laid out from a format in `src/collateral/formats.ts`. Everything in it stays editable on the canvas.
+- **Copy and localisation.** Each campaign has a copy deck with a headline, body and call to action per locale. Text shapes record which copy they hold, so "Create variants" duplicates a piece, keeping any edits, and swaps in another locale's copy. The inspector edits copy in place and warns when it overflows the space the layout gives it, which longer languages often do.
+- **Review.** Collateral moves from Draft to Ready for review. The client marks it Approved or Changes requested. Statuses show on the canvas and as counts in the inspector, and comments use `@tldraw/commenting`.
+- **Client view.** A client sees only pages marked "Shared with client". They can review and comment but not edit. Use "Viewing as" in the top bar to switch between people.
+- **Export.** "Download PNG" renders a piece at its channel size. "Export deck" opens a print view of every frame on the page.
 
-## Image generation
+## Photography
 
-`src/generate/image-provider.ts` defines an `ImageProvider`. The kit picks one at startup:
+The photo library in `src/library/photos.json` comes from [Pexels](https://www.pexels.com), and photos load from Pexels's CDN, so the kit needs no API key to run. Each photo keeps its photographer credit, which the inspector shows.
 
-- With no configuration it uses `placeholderProvider`, which draws an SVG in the page's brand colours.
-- With `VITE_IMAGE_ENDPOINT` set, it uses `httpProvider`, which sends this request to your endpoint:
-
-```json
-{
-	"prompt": "…with the brand's prompt guidance appended",
-	"count": 4,
-	"reference": "optional source image URL"
-}
-```
-
-and expects this response:
-
-```json
-{ "images": [{ "src": "https://…", "w": 1024, "h": 1024, "model": "your-model", "seed": 123 }] }
-```
-
-Keep your model API keys on that server, never in the browser.
+To change the library, edit the searches in `scripts/curate-photos.mjs`, put a [Pexels API key](https://www.pexels.com/api/) in `.env` as `PEXELS_API_KEY` (see `.env.example`), and run `npm run curate-photos`. It needs Node 22.9 or later.
 
 ## Adding a brand
 
-Brand kits live in `src/brand/brand-kits.ts`. Add an entry with the client's colours, fonts and prompt guidance. System font stacks need no `faces`; for a licensed font, add `faces` with the font file URLs, as in tldraw's [custom theme example](https://tldraw.dev/examples/custom-theme).
+Brand kits live in `src/brand/brand-kits.ts`: colours, fonts, a tagline and a logo mark as SVG path data. Campaigns and their copy decks live in `src/campaign/campaigns.ts`. Fonts need `faces` with the font file URLs, so tldraw can load them before measuring text; see tldraw's [custom theme example](https://tldraw.dev/examples/custom-theme).
+
+## Adding a format
+
+Add an entry to `FORMATS` in `src/collateral/formats.ts`. A format gives its pixel size, where the photo and colour panel go, a slot for each piece of copy, and where the logo goes. Each copy slot has a maximum height, which is what the overflow warning checks.
 
 ## File structure
 
-- **`src/App.tsx`:** Creates the store, including comment records, and renders the header, canvas and inspector.
+- **`src/App.tsx`:** Creates the store, seeds a page per campaign, and lays out the top bar, library, canvas and inspector.
 - **`src/brand/`:** Brand kits and the mapping from a kit to a tldraw theme.
-- **`src/generate/`:** The image provider and the code that places generated images with their provenance.
-- **`src/review/asset-meta.ts`:** Provenance and review types, and helpers to read and update them.
-- **`src/review/client-view.ts`:** Shared pages and the client reviewer's permissions.
-- **`src/layout/arrange.ts`:** Arranging assets into a board.
-- **`src/export/export-deck.ts`:** Exporting frames as a deck.
-- **`src/ui/`:** The header, inspector and on-canvas review badges.
+- **`src/campaign/campaigns.ts`:** Campaigns, locales and copy decks.
+- **`src/collateral/`:** Formats, and creating, localising and checking collateral.
+- **`src/library/`:** The photo library and placing photos.
+- **`src/review/`:** Review statuses, shared pages and the client's permissions.
+- **`src/layout/arrange.ts`:** Arranging shapes into a board.
+- **`src/export/`:** PNG and deck export.
+- **`src/ui/`:** The top bar, library, inspector, toolbar and on-canvas badges.
 - **`src/people.ts`:** A stand-in directory of people and roles.
 
 ## Going to production
@@ -69,7 +56,8 @@ Brand kits live in `src/brand/brand-kits.ts`. Add an entry with the client's col
 - **Identity.** Replace `src/people.ts` with your sign-in and roles.
 - **Multiplayer.** Use [tldraw sync](https://tldraw.dev/docs/sync) so the team and the client see the same board. Comment records sync with the rest of the document.
 - **Server rules.** The client view's rules run in the browser. Apply the same rules where you store the document.
-- **Assets.** Generated images are stored inline. Upload them to your storage with a [`TLAssetStore`](https://tldraw.dev/docs/assets) instead.
+- **Brand data.** Load brand kits, campaigns and copy decks from your DAM or CMS rather than from source files.
+- **Licences.** Check the licence of every image and font you ship. Pexels photos are free to use; your clients' own assets will have their own terms.
 
 ## License
 

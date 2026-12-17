@@ -1,9 +1,10 @@
 import { useEditor, useValue } from 'tldraw'
-import { REVIEW_LABELS, getReview, isImage } from '../review/asset-meta'
+import { getOverflows, isCollateral } from '../collateral/collateral'
+import { REVIEW_LABELS, getStatus } from '../review/review'
 
 /**
- * A status label on every reviewed asset in view, drawn in front of the canvas at each image's
- * top-left corner. Candidates get no badge, to keep large boards readable.
+ * Each piece of collateral's review status, and a warning when its copy overflows, drawn in front of
+ * the canvas at the frame's top-right corner.
  */
 export function ReviewBadges() {
 	const editor = useEditor()
@@ -14,13 +15,20 @@ export function ReviewBadges() {
 				.getRenderingShapes()
 				.filter(({ id }) => !editor.isShapeHidden(id))
 				.map(({ shape }) => shape)
-				.filter(isImage)
-				.flatMap((shape) => {
-					const status = getReview(shape)?.status
-					const bounds = editor.getShapePageBounds(shape)
-					if (!status || status === 'candidate' || !bounds) return []
-					const { x, y } = editor.pageToViewport(bounds.point)
-					return [{ id: shape.id, status, x, y }]
+				.filter(isCollateral)
+				.flatMap((frame) => {
+					const bounds = editor.getShapePageBounds(frame)
+					if (!bounds) return []
+					const { x, y } = editor.pageToViewport({ x: bounds.maxX, y: bounds.minY })
+					return [
+						{
+							id: frame.id,
+							status: getStatus(frame),
+							overflowing: getOverflows(editor, frame).length > 0,
+							x,
+							y,
+						},
+					]
 				}),
 		[editor]
 	)
@@ -29,11 +37,16 @@ export function ReviewBadges() {
 			{badges.map((badge) => (
 				<div
 					key={badge.id}
-					className="review-badge"
-					style={{ transform: `translate(${badge.x + 8}px, ${badge.y + 8}px)` }}
+					className="review-badges"
+					style={{ transform: `translate(calc(${badge.x}px - 100%), ${badge.y - 32}px)` }}
 				>
-					<span className={`dot status--${badge.status}`} aria-hidden />
-					{REVIEW_LABELS[badge.status]}
+					{badge.overflowing && (
+						<span className="review-badge review-badge--warning">Copy overflows</span>
+					)}
+					<span className="review-badge">
+						<span className={`dot status--${badge.status}`} aria-hidden />
+						{REVIEW_LABELS[badge.status]}
+					</span>
 				</div>
 			))}
 		</>

@@ -50,6 +50,15 @@ function brandColor(solid: string, background: string): TLDefaultColor {
 	}
 }
 
+/** Palette slots that hold each brand colour, so shapes recolour when a page switches brand. */
+export const BRAND_SLOTS = {
+	primary: 'blue',
+	secondary: 'violet',
+	accent: 'orange',
+	ink: 'black',
+	paper: 'light-blue',
+} as const
+
 /**
  * A brand kit as a tldraw theme. The kit's colours replace palette slots rather than adding new
  * colours, so shapes keep their colour names and recolour when a page switches brand.
@@ -58,19 +67,23 @@ export function brandToTheme(kit: BrandKit): TLTheme {
 	const theme = structuredClone(DEFAULT_THEME)
 	theme.id = 'brand'
 	const slots = {
-		blue: kit.colors.primary,
-		violet: kit.colors.secondary,
-		orange: kit.colors.accent,
-		black: kit.colors.ink,
-		grey: kit.colors.muted,
-	} as const
+		[BRAND_SLOTS.primary]: kit.colors.primary.hex,
+		[BRAND_SLOTS.secondary]: kit.colors.secondary.hex,
+		[BRAND_SLOTS.accent]: kit.colors.accent.hex,
+		[BRAND_SLOTS.ink]: kit.colors.ink.hex,
+		[BRAND_SLOTS.paper]: kit.colors.paper.hex,
+	}
 	for (const mode of ['light', 'dark'] as const) {
 		const background = mode === 'light' ? '#ffffff' : '#101011'
 		for (const [slot, hex] of Object.entries(slots)) {
-			theme.colors[mode][slot as keyof typeof slots] = brandColor(hex, background)
+			theme.colors[mode][slot as (typeof BRAND_SLOTS)[keyof typeof BRAND_SLOTS]] = brandColor(
+				hex,
+				background
+			)
 		}
 	}
-	theme.colors.light.background = kit.colors.paper
+	// The canvas is a neutral studio surface, so each piece of collateral's own paper reads against it.
+	theme.colors.light.background = '#e7e5e0'
 	theme.fonts = { ...theme.fonts, serif: kit.fonts.heading, sans: kit.fonts.body }
 	return theme
 }

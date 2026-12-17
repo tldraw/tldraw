@@ -4,33 +4,36 @@ import {
 	CommentingContext,
 	commentToolOverrides,
 	commentTools,
-	toggleCommentsSidebar,
-	useCommentsSidebarOpen,
 } from '@tldraw/commenting'
 import '@tldraw/commenting/commenting.css'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
 	Editor,
 	EditorProvider,
+	PageRecordType,
 	TLComponents,
 	Tldraw,
-	TldrawUiButton,
-	TldrawUiButtonLabel,
 	commentSchemaRecords,
 	defaultBindingUtils,
 	defaultShapeUtils,
-	useEditor,
 	useLocalStore,
 	useValue,
 } from 'tldraw'
-import { DEFAULT_BRAND_ID, getBrandKit } from './brand/brand-kits'
+import { BRAND_KITS, DEFAULT_BRAND_ID, getBrandKit } from './brand/brand-kits'
 import { brandToTheme, syncBrandTheme } from './brand/brand-theme'
-import { generateFromPrompt } from './generate/generate'
+import { DEFAULT_LOCALE, getBrandCampaign } from './campaign/campaigns'
+import { createCollateral, createLocaleVariants } from './collateral/collateral'
+import { FORMATS } from './collateral/formats'
+import { arrangeIntoBoard } from './layout/arrange'
+import { getBrandPhotos, getPhoto } from './library/photos'
+import { PHOTO_DRAG_TYPE, placePhoto } from './library/place-photo'
 import { PEOPLE, currentUserId, resolveAuthor } from './people'
 import { registerClientGuard, setPageShared } from './review/client-view'
-import { Header } from './ui/header'
 import { Inspector } from './ui/inspector'
+import { LibraryPanel } from './ui/library-panel'
 import { ReviewBadges } from './ui/review-badges'
+import { ToolBar } from './ui/tool-bar'
+import { TopBar } from './ui/top-bar'
 
 function useCommentingContext(): CommentingContext {
 	const userId = useValue('user', () => currentUserId.get(), [])
@@ -47,85 +50,144 @@ function useCommentingContext(): CommentingContext {
 	)
 }
 
-function Comments() {
+function InFrontOfTheCanvas() {
 	const commenting = useCommentingContext()
 	return (
 		<>
+			<ReviewBadges />
 			<CanvasComments {...commenting} />
 			<CanvasCommentsSidebar {...commenting} />
 		</>
 	)
 }
 
-function CommentsToggle() {
-	const editor = useEditor()
-	const open = useCommentsSidebarOpen()
-	return (
-		<div className="comments-toggle">
-			<TldrawUiButton type="normal" onClick={() => toggleCommentsSidebar(editor)}>
-				<TldrawUiButtonLabel>{open ? 'Hide comments' : 'Comments'}</TldrawUiButtonLabel>
-			</TldrawUiButton>
-		</div>
-	)
-}
-
-function InFrontOfTheCanvas() {
-	return (
-		<>
-			<ReviewBadges />
-			<Comments />
-		</>
-	)
-}
-
+/** tldraw's own menus and panels are replaced by the studio's top bar, library and inspector. */
 const components: TLComponents = {
 	InFrontOfTheCanvas,
-	SharePanel: CommentsToggle,
+	Toolbar: ToolBar,
+	MenuPanel: null,
+	MainMenu: null,
+	PageMenu: null,
+	ActionsMenu: null,
+	QuickActions: null,
+	StylePanel: null,
+	HelpMenu: null,
+	ZoomMenu: null,
+	NavigationPanel: null,
+	Minimap: null,
+	DebugPanel: null,
+	DebugMenu: null,
+	SharePanel: null,
+	HelperButtons: null,
 }
 
 const themes = { brand: brandToTheme(getBrandKit(DEFAULT_BRAND_ID)) }
 
-async function seed(editor: Editor) {
-	const page = editor.getCurrentPage()
-	// The page's brand is set synchronously, so a second mount (React strict mode) sees it and stops.
-	if (page.meta.brandId || editor.getCurrentPageShapeIds().size > 0) return
-	editor.updatePage({ id: page.id, name: 'Spring campaign', meta: { brandId: DEFAULT_BRAND_ID } })
-	setPageShared(editor, page.id, true)
-	await generateFromPrompt(
-		editor,
-		'Hero shot of a family meal, overhead, warm evening light',
-		4,
-		'maya'
-	)
+// useLocalStore reloads whenever its options object changes, so it must be a stable reference.
+const storeOptions = {
+	persistenceKey: 'tldraw-creative',
+	shapeUtils: defaultShapeUtils,
+	bindingUtils: defaultBindingUtils,
+	records: commentSchemaRecords,
+	themes,
+}
+
+const SEED_FORMATS = ['social-square', 'social-story', 'web-banner']
+const ROW_GAP = 160
+
+function seedCampaignPage(editor: Editor, brandId: string, showcase: boolean) {
+	const campaign = getBrandCampaign(brandId)
+	const photos = getBrandPhotos(brandId)
+	const formats = showcase ? FORMATS : FORMATS.filter((f) => SEED_FORMATS.includes(f.id))
+
+	let x = 0
+	const frames = formats.map((format, i) => {
+		const id = createCollateral(editor, {
+			campaign,
+			format,
+			locale: DEFAULT_LOCALE,
+			photo: photos[i % photos.length],
+			at: { x, y: 0 },
+		})
+		x += format.w + ROW_GAP
+		return id
+	})
+
+	if (showcase) createLocaleVariants(editor, frames[0], ['de-DE', 'fr-FR'])
+
+	const selects = photos.slice(formats.length, formats.length + 6)
+	const placed = selects.map((photo, i) => placePhoto(editor, photo, { x: -1200 + i * 10, y: 400 }))
+	const boardId = arrangeIntoBoard(editor, placed, 'Selects')
+	const board = boardId && editor.getShape(boardId)
+	const boardBounds = board && editor.getShapePageBounds(board)
+	if (board && boardBounds) {
+		editor.updateShape({ id: board.id, type: board.type, x: -boardBounds.w - ROW_GAP, y: 0 })
+	}
+}
+
+function seed(editor: Editor) {
+	// Checked synchronously, so a second mount (React strict mode) sees the first seed and stops.
+	if (editor.getPages().some((page) => page.meta.campaignId)) return
+	const firstPage = editor.getCurrentPage()
+	const ordered = [
+		getBrandKit(DEFAULT_BRAND_ID),
+		...BRAND_KITS.filter((kit) => kit.id !== DEFAULT_BRAND_ID),
+	]
+
+	editor.run(() => {
+		ordered.forEach((kit, i) => {
+			const campaign = getBrandCampaign(kit.id)
+			const meta = { brandId: kit.id, campaignId: campaign.id, sharedWithClient: i === 0 }
+			if (i === 0) {
+				editor.updatePage({ id: firstPage.id, name: campaign.name, meta })
+			} else {
+				editor.createPage({ id: PageRecordType.createId(campaign.id), name: campaign.name, meta })
+				editor.setCurrentPage(PageRecordType.createId(campaign.id))
+			}
+			seedCampaignPage(editor, kit.id, i === 0)
+			editor.zoomToFit()
+		})
+		editor.setCurrentPage(firstPage.id)
+		setPageShared(editor, firstPage.id, true)
+		editor.selectNone()
+	})
+	editor.zoomToFit()
 }
 
 export default function App() {
 	const [editor, setEditor] = useState<Editor | null>(null)
-	const userId = useValue('user', () => currentUserId.get(), [])
-	const isClient = PEOPLE[userId]?.role === 'client'
-
-	const store = useLocalStore({
-		persistenceKey: 'tldraw-creative',
-		shapeUtils: defaultShapeUtils,
-		bindingUtils: defaultBindingUtils,
-		records: commentSchemaRecords,
-		themes,
-	})
-
-	useEffect(() => {
-		if (!editor) return
-		editor.setCurrentTool('select')
-	}, [editor, isClient])
+	const store = useLocalStore(storeOptions)
 
 	return (
 		<div className="app">
 			{editor && (
 				<EditorProvider editor={editor}>
-					<Header />
+					<TopBar />
 				</EditorProvider>
 			)}
 			<div className="app__body">
-				<div className="app__canvas">
+				{editor && (
+					<EditorProvider editor={editor}>
+						<LibraryPanel />
+					</EditorProvider>
+				)}
+				<div
+					className="app__canvas"
+					onDragOver={(event) => {
+						if (event.dataTransfer.types.includes(PHOTO_DRAG_TYPE)) event.preventDefault()
+					}}
+					onDrop={(event) => {
+						const photo = getPhoto(event.dataTransfer.getData(PHOTO_DRAG_TYPE))
+						if (!editor || !photo) return
+						event.preventDefault()
+						const id = placePhoto(
+							editor,
+							photo,
+							editor.screenToPage({ x: event.clientX, y: event.clientY })
+						)
+						editor.select(id)
+					}}
+				>
 					<Tldraw
 						store={store}
 						themes={themes}
@@ -134,6 +196,7 @@ export default function App() {
 						components={components}
 						onMount={(editor) => {
 							setEditor(editor)
+							editor.user.updateUserPreferences({ colorScheme: 'light' })
 							const disposers = [syncBrandTheme(editor), registerClientGuard(editor)]
 							seed(editor)
 							return () => disposers.forEach((dispose) => dispose())

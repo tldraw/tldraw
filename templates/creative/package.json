@@ -27,7 +27,8 @@
 		"build": "tsc && vite build",
 		"lint": "pnpm exec tsx ../../internal/scripts/lint.ts",
 		"preview": "vite preview",
-		"build-types": "tsc"
+		"build-types": "tsc",
+		"curate-photos": "node --env-file-if-exists=.env scripts/curate-photos.mjs"
 	},
 	"dependencies": {
 		"@tldraw/commenting": "workspace:*",
