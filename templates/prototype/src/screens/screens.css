@@ -1,0 +1,243 @@
+* {
+	box-sizing: border-box;
+}
+html,
+body,
+#root {
+	margin: 0;
+	height: 100%;
+}
+body {
+	font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+	color: #1d1d1f;
+	background: #f6f7f9;
+	font-size: 14px;
+}
+h1 {
+	font-size: 24px;
+	margin: 0 0 8px;
+}
+h2 {
+	font-size: 15px;
+	margin: 0 0 12px;
+}
+.muted {
+	color: #6b7280;
+}
+.up {
+	color: #0e9f6e;
+}
+.down {
+	color: #e02424;
+}
+.logo {
+	font-weight: 700;
+	font-size: 18px;
+	letter-spacing: -0.02em;
+}
+.card {
+	background: white;
+	border: 1px solid #e5e7eb;
+	border-radius: 12px;
+	padding: 20px;
+}
+.metric {
+	font-size: 28px;
+	font-weight: 600;
+	margin: 4px 0;
+}
+.button {
+	display: block;
+	width: 100%;
+	padding: 10px 14px;
+	border-radius: 8px;
+	border: 1px solid #d1d5db;
+	background: white;
+	font: inherit;
+	cursor: pointer;
+}
+.button--primary {
+	background: #2f5bea;
+	border-color: #2f5bea;
+	color: white;
+}
+label {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	color: #374151;
+}
+input {
+	padding: 9px 12px;
+	border: 1px solid #d1d5db;
+	border-radius: 8px;
+	font: inherit;
+}
+.list {
+	list-style: none;
+	padding: 0;
+	margin: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+.avatar {
+	width: 32px;
+	height: 32px;
+	border-radius: 50%;
+	color: white;
+	display: grid;
+	place-items: center;
+	font-weight: 600;
+}
+.screen-missing {
+	padding: 24px;
+}
+
+.sign-in {
+	height: 100%;
+	display: grid;
+	place-items: center;
+}
+.sign-in__card {
+	width: 380px;
+	background: white;
+	border-radius: 16px;
+	padding: 32px;
+	box-shadow: 0 8px 32px rgb(0 0 0 / 0.08);
+}
+.sign-in__card form {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	margin-top: 16px;
+}
+
+.app {
+	display: grid;
+	grid-template-columns: 220px 1fr;
+	height: 100%;
+}
+.app__nav {
+	background: white;
+	border-right: 1px solid #e5e7eb;
+	padding: 20px;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+.app__nav .logo {
+	margin-bottom: 20px;
+}
+.app__nav a {
+	padding: 8px 10px;
+	border-radius: 6px;
+	color: #4b5563;
+	cursor: pointer;
+}
+.app__nav a.active {
+	background: #eef2ff;
+	color: #2f5bea;
+	font-weight: 500;
+}
+.app__main {
+	padding: 28px 32px;
+	display: flex;
+	flex-direction: column;
+	gap: 20px;
+	overflow: auto;
+}
+.app__header {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+}
+.metrics {
+	display: grid;
+	grid-template-columns: repeat(4, 1fr);
+	gap: 16px;
+}
+.split {
+	display: grid;
+	grid-template-columns: 2fr 1fr;
+	gap: 16px;
+}
+.bars {
+	display: flex;
+	align-items: flex-end;
+	gap: 8px;
+	height: 220px;
+}
+.bar {
+	flex: 1;
+	background: #2f5bea;
+	border-radius: 4px 4px 0 0;
+	opacity: 0.85;
+}
+.form {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	max-width: 520px;
+}
+.toggle {
+	flex-direction: row;
+	align-items: center;
+}
+.form .button {
+	width: auto;
+	align-self: flex-start;
+}
+
+.pricing {
+	padding: 48px;
+	text-align: center;
+}
+.pricing__plans {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 20px;
+	margin-top: 32px;
+	text-align: left;
+}
+.plan {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+.plan .list {
+	flex: 1;
+}
+.plan--featured {
+	border-color: #2f5bea;
+	box-shadow: 0 0 0 2px #2f5bea33;
+}
+
+.onboarding {
+	height: 100%;
+	padding: 32px 24px;
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	background: white;
+}
+.onboarding__dots {
+	display: flex;
+	gap: 6px;
+}
+.dot {
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: #d1d5db;
+}
+.dot--active {
+	background: #2f5bea;
+	width: 24px;
+	border-radius: 4px;
+}
+.onboarding__art {
+	flex: 1;
+	border-radius: 20px;
+	background: linear-gradient(135deg, #eef2ff, #c7d2fe);
+}

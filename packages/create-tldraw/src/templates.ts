@@ -65,4 +65,12 @@ export const TEMPLATES: Template[] = [
 		order: 8,
 		repo: 'tldraw/shader-starter-kit',
 	},
+	{
+		name: 'Prototype',
+		description:
+			'Build a prototyping canvas: live coded screens, a component library, an inspector, and comments an agent can resolve.',
+		shortDescription: 'Prototyping canvas with live coded screens.',
+		order: 10,
+		repo: 'tldraw/prototype-template',
+	},
 ]
