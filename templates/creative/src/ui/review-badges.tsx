@@ -29,9 +29,10 @@ export function ReviewBadges() {
 			{badges.map((badge) => (
 				<div
 					key={badge.id}
-					className={`review-badge status--${badge.status}`}
+					className="review-badge"
 					style={{ transform: `translate(${badge.x + 8}px, ${badge.y + 8}px)` }}
 				>
+					<span className={`dot status--${badge.status}`} aria-hidden />
 					{REVIEW_LABELS[badge.status]}
 				</div>
 			))}

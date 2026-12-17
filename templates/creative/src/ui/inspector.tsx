@@ -1,7 +1,8 @@
-import { useState } from 'react'
-import { TLShape, useEditor, useValue } from 'tldraw'
+import { ReactNode, useState } from 'react'
+import { Editor, TLImageShape, TLShape, useEditor, useValue } from 'tldraw'
 import { getBrandKit } from '../brand/brand-kits'
 import { generateVariations } from '../generate/generate'
+import { arrangeIntoBoard } from '../layout/arrange'
 import { PEOPLE, currentUserId, resolveAuthor } from '../people'
 import {
 	REVIEW_LABELS,
@@ -14,15 +15,34 @@ import {
 	setReviewStatus,
 } from '../review/asset-meta'
 
-function StatusButtons({ shapes, role }: { shapes: TLShape[]; role: 'team' | 'client' }) {
+function getImageSrc(editor: Editor, shape: TLImageShape) {
+	const asset = shape.props.assetId ? editor.getAsset(shape.props.assetId) : undefined
+	return asset?.type === 'image' ? (asset.props.src ?? undefined) : undefined
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+	return (
+		<section className="inspector__section">
+			<h3 className="inspector__heading">{title}</h3>
+			<div className="inspector__body">{children}</div>
+		</section>
+	)
+}
+
+function StatusDot({ status }: { status: ReviewStatus }) {
+	return <span className={`dot status--${status}`} aria-hidden />
+}
+
+function StatusControl({ shapes, role }: { shapes: TLShape[]; role: 'team' | 'client' }) {
 	const editor = useEditor()
 	const userId = useValue('user', () => currentUserId.get(), [])
 	const current = shapes.length === 1 ? getReview(shapes[0])?.status : undefined
 	return (
-		<div className="inspector__buttons">
+		<div className="segmented segmented--full" role="group" aria-label="Review status">
 			{STATUSES_BY_ROLE[role].map((status: ReviewStatus) => (
 				<button
 					key={status}
+					className="segmented__option"
 					aria-pressed={current === status}
 					onClick={() =>
 						setReviewStatus(
@@ -33,6 +53,7 @@ function StatusButtons({ shapes, role }: { shapes: TLShape[]; role: 'team' | 'cl
 						)
 					}
 				>
+					<StatusDot status={status} />
 					{REVIEW_LABELS[status]}
 				</button>
 			))}
@@ -55,18 +76,31 @@ function PageSummary() {
 		[editor]
 	)
 	return (
-		<section className="inspector__section">
-			<h3>This page</h3>
-			<dl className="inspector__facts">
+		<Section title="This page">
+			<ul className="legend">
 				{(Object.keys(REVIEW_LABELS) as ReviewStatus[]).map((status) => (
-					<div key={status}>
-						<dt>{REVIEW_LABELS[status]}</dt>
-						<dd>{counts[status] ?? 0}</dd>
-					</div>
+					<li key={status} className="legend__row">
+						<StatusDot status={status} />
+						<span>{REVIEW_LABELS[status]}</span>
+						<span className="legend__count">{counts[status] ?? 0}</span>
+					</li>
 				))}
-			</dl>
-			<p className="inspector__hint">Select an asset to see where it came from and review it.</p>
-		</section>
+			</ul>
+			<p className="inspector__hint">Select an asset to review it and see where it came from.</p>
+		</Section>
+	)
+}
+
+function Facts({ rows }: { rows: [string, ReactNode][] }) {
+	return (
+		<dl className="facts">
+			{rows.map(([label, value]) => (
+				<div key={label} className="facts__row">
+					<dt>{label}</dt>
+					<dd>{value}</dd>
+				</div>
+			))}
+		</dl>
 	)
 }
 
@@ -83,7 +117,7 @@ export function Inspector() {
 
 	if (images.length === 0) {
 		return (
-			<aside className="inspector">
+			<aside className="inspector tl-theme__light">
 				<PageSummary />
 			</aside>
 		)
@@ -91,89 +125,100 @@ export function Inspector() {
 
 	if (!only) {
 		return (
-			<aside className="inspector">
-				<section className="inspector__section">
-					<h3>{images.length} assets</h3>
-					<StatusButtons shapes={images} role={role} />
-				</section>
+			<aside className="inspector tl-theme__light">
+				<Section title={`${images.length} assets`}>
+					<StatusControl shapes={images} role={role} />
+				</Section>
+				{role === 'team' && (
+					<Section title="Layout">
+						<button
+							className="button button--full"
+							onClick={() =>
+								arrangeIntoBoard(
+									editor,
+									images.map((s) => s.id),
+									`Board ${new Date().toLocaleDateString()}`
+								)
+							}
+						>
+							Arrange into board
+						</button>
+					</Section>
+				)}
 			</aside>
 		)
 	}
 
 	const provenance = getProvenance(only)
 	const review = getReview(only)
+	const src = getImageSrc(editor, only)
 
 	return (
-		<aside className="inspector">
-			<section className="inspector__section">
-				<h3>Review</h3>
-				{review && (
-					<p className={`status status--${review.status}`}>
-						{REVIEW_LABELS[review.status]} · {resolveAuthor(review.by).name} ·{' '}
+		<aside className="inspector tl-theme__light">
+			{src && (
+				<div className="inspector__preview">
+					<img src={src} alt={provenance?.prompt ?? ''} />
+				</div>
+			)}
+
+			<Section title="Review">
+				<StatusControl shapes={[only]} role={role} />
+				{review && review.status !== 'candidate' && (
+					<p className="inspector__hint">
+						{REVIEW_LABELS[review.status]} by {resolveAuthor(review.by).name},{' '}
 						{new Date(review.at).toLocaleString()}
 					</p>
 				)}
-				<StatusButtons shapes={[only]} role={role} />
-			</section>
+			</Section>
 
-			{provenance ? (
-				<section className="inspector__section">
-					<h3>Provenance</h3>
-					<dl className="inspector__facts">
-						<div>
-							<dt>Prompt</dt>
-							<dd>{provenance.prompt}</dd>
-						</div>
-						<div>
-							<dt>Model</dt>
-							<dd>{provenance.model}</dd>
-						</div>
-						<div>
-							<dt>Seed</dt>
-							<dd>{provenance.seed}</dd>
-						</div>
-						<div>
-							<dt>Brand</dt>
-							<dd>{getBrandKit(provenance.brandId).name}</dd>
-						</div>
-						<div>
-							<dt>Generated</dt>
-							<dd>
-								{resolveAuthor(provenance.generatedBy).name},{' '}
-								{new Date(provenance.generatedAt).toLocaleString()}
-							</dd>
-						</div>
-					</dl>
-					{lineage.length > 0 && (
-						<>
-							<h4>Variation of</h4>
-							<ol className="inspector__lineage">
-								{lineage.map((ancestor, i) => (
-									<li key={ancestor.id}>
-										<button
-											onClick={() => {
-												editor.select(ancestor.id)
-												editor.zoomToSelection({ animation: { duration: 200 } })
-											}}
-										>
-											Round {i + 1}: seed {getProvenance(ancestor)?.seed ?? '—'}
-										</button>
-									</li>
-								))}
-							</ol>
-						</>
-					)}
-				</section>
-			) : (
-				<section className="inspector__section">
-					<h3>Provenance</h3>
+			<Section title="Provenance">
+				{provenance ? (
+					<>
+						<blockquote className="inspector__prompt">{provenance.prompt}</blockquote>
+						<Facts
+							rows={[
+								['Brand', getBrandKit(provenance.brandId).name],
+								['Model', provenance.model],
+								['Seed', String(provenance.seed)],
+								['By', resolveAuthor(provenance.generatedBy).name],
+								['When', new Date(provenance.generatedAt).toLocaleString()],
+							]}
+						/>
+					</>
+				) : (
 					<p className="inspector__hint">Uploaded, not generated.</p>
-				</section>
+				)}
+			</Section>
+
+			{lineage.length > 0 && (
+				<Section title="Variation of">
+					<ol className="lineage">
+						{lineage.map((ancestor, i) => {
+							const ancestorSrc = isImage(ancestor) ? getImageSrc(editor, ancestor) : undefined
+							return (
+								<li key={ancestor.id}>
+									<button
+										className="lineage__item"
+										onClick={() => {
+											editor.select(ancestor.id)
+											editor.zoomToSelection({ animation: { duration: 200 } })
+										}}
+									>
+										{ancestorSrc && <img src={ancestorSrc} alt="" />}
+										<span>Round {lineage.length - i}</span>
+										<span className="mono">seed {getProvenance(ancestor)?.seed ?? '—'}</span>
+									</button>
+								</li>
+							)
+						})}
+					</ol>
+				</Section>
 			)}
 
 			{role === 'team' && (
-				<section className="inspector__section">
+				<div className="inspector__actions">
 					<button
+						className="button button--primary button--full"
 						disabled={busy}
 						onClick={async () => {
 							setBusy(true)
@@ -186,7 +231,7 @@ export function Inspector() {
 					>
 						{busy ? 'Generating…' : 'Generate 4 variations'}
 					</button>
-				</section>
+				</div>
 			)}
 		</aside>
 	)

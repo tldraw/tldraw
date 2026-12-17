@@ -1,13 +1,14 @@
 import { FormEvent, useState } from 'react'
 import { useEditor, useValue } from 'tldraw'
-import { BRAND_KITS } from '../brand/brand-kits'
+import { BRAND_KITS, getBrandKit } from '../brand/brand-kits'
 import { getPageBrandId, setPageBrand } from '../brand/brand-theme'
 import { exportDeck } from '../export/export-deck'
 import { generateFromPrompt } from '../generate/generate'
 import { imageProvider } from '../generate/image-provider'
-import { arrangeIntoBoard } from '../layout/arrange'
 import { PEOPLE, currentUserId } from '../people'
 import { getSharedPages, isPageShared, setPageShared } from '../review/client-view'
+
+const COUNTS = [1, 4, 8, 16]
 
 export function Header() {
 	const editor = useEditor()
@@ -22,11 +23,11 @@ export function Header() {
 		() => editor.getCurrentPageShapes().filter((s) => s.type === 'image').length,
 		[editor]
 	)
-	const selectionCount = useValue('selection', () => editor.getSelectedShapeIds().length, [editor])
 	const [prompt, setPrompt] = useState('')
 	const [count, setCount] = useState(4)
 	const [busy, setBusy] = useState(false)
 	const [error, setError] = useState<string | null>(null)
+	const brand = getBrandKit(brandId)
 
 	const run = async (task: () => Promise<unknown>) => {
 		setBusy(true)
@@ -47,26 +48,21 @@ export function Header() {
 	}
 
 	return (
-		<header className="header">
-			<strong className="header__title">{page.name}</strong>
-
-			{isClient ? (
-				<nav className="header__pages">
-					{sharedPages.map((p) => (
-						<button
-							key={p.id}
-							aria-pressed={p.id === page.id}
-							onClick={() => editor.setCurrentPage(p.id)}
+		<header className="topbar tl-theme__light">
+			<div className="topbar__start">
+				<span className="topbar__title">{page.name}</span>
+				{!isClient && (
+					<label className="picker">
+						<span className="picker__swatches" aria-hidden>
+							{[brand.colors.primary, brand.colors.secondary, brand.colors.accent].map((c) => (
+								<span key={c} style={{ background: c }} />
+							))}
+						</span>
+						<select
+							aria-label="Brand"
+							value={brandId}
+							onChange={(e) => setPageBrand(editor, e.target.value)}
 						>
-							{p.name}
-						</button>
-					))}
-				</nav>
-			) : (
-				<>
-					<label className="header__field">
-						Brand
-						<select value={brandId} onChange={(e) => setPageBrand(editor, e.target.value)}>
 							{BRAND_KITS.map((kit) => (
 								<option key={kit.id} value={kit.id}>
 									{kit.name}
@@ -74,70 +70,94 @@ export function Header() {
 							))}
 						</select>
 					</label>
+				)}
+			</div>
 
-					<form className="header__prompt" onSubmit={onGenerate}>
+			<div className="topbar__center">
+				{isClient ? (
+					<nav className="tabs" aria-label="Shared pages">
+						{sharedPages.map((p) => (
+							<button
+								key={p.id}
+								className="tabs__tab"
+								aria-pressed={p.id === page.id}
+								onClick={() => editor.setCurrentPage(p.id)}
+							>
+								{p.name}
+							</button>
+						))}
+					</nav>
+				) : (
+					<form className="prompt" onSubmit={onGenerate}>
 						<input
+							className="prompt__input"
 							value={prompt}
 							onChange={(e) => setPrompt(e.target.value)}
-							placeholder="Describe what to generate…"
+							placeholder={`Describe an image for ${brand.name}…`}
 							aria-label="Prompt"
 						/>
-						<select
-							value={count}
-							onChange={(e) => setCount(Number(e.target.value))}
-							aria-label="How many"
-						>
-							{[1, 4, 8, 16].map((n) => (
-								<option key={n} value={n}>
-									×{n}
-								</option>
+						<div className="segmented" role="group" aria-label="How many">
+							{COUNTS.map((n) => (
+								<button
+									key={n}
+									type="button"
+									className="segmented__option"
+									aria-pressed={count === n}
+									onClick={() => setCount(n)}
+								>
+									{n}
+								</button>
 							))}
-						</select>
-						<button type="submit" disabled={busy || !prompt.trim()} title={imageProvider.label}>
-							Generate
+						</div>
+						<button
+							type="submit"
+							className="button button--primary"
+							disabled={busy || !prompt.trim()}
+							title={imageProvider.label}
+						>
+							{busy ? 'Generating…' : 'Generate'}
 						</button>
 					</form>
+				)}
+			</div>
 
-					<button
-						disabled={selectionCount < 2}
-						onClick={() =>
-							arrangeIntoBoard(
-								editor,
-								editor.getSelectedShapeIds(),
-								`Board ${new Date().toLocaleDateString()}`
-							)
-						}
-					>
-						Arrange into board
-					</button>
-
-					<label className="header__field">
+			<div className="topbar__end">
+				{error && <span className="topbar__error">{error}</span>}
+				<span className="topbar__muted">
+					{imageCount} {imageCount === 1 ? 'asset' : 'assets'}
+				</span>
+				{!isClient && (
+					<label className="switch">
 						<input
 							type="checkbox"
+							role="switch"
 							checked={shared}
 							onChange={(e) => setPageShared(editor, page.id, e.target.checked)}
 						/>
+						<span className="switch__track" aria-hidden />
 						Shared with client
 					</label>
-				</>
-			)}
-
-			<span className="header__spacer" />
-			{error && <span className="header__error">{error}</span>}
-			<span className="header__muted">{imageCount} assets</span>
-			<button disabled={busy} onClick={() => run(() => exportDeck(editor))}>
-				Export deck
-			</button>
-			<label className="header__field">
-				Viewing as
-				<select value={userId} onChange={(e) => currentUserId.set(e.target.value)}>
-					{Object.entries(PEOPLE).map(([id, person]) => (
-						<option key={id} value={id}>
-							{person.name}
-						</option>
-					))}
-				</select>
-			</label>
+				)}
+				<button className="button" disabled={busy} onClick={() => run(() => exportDeck(editor))}>
+					Export deck
+				</button>
+				<label className="picker">
+					<span className="avatar" style={{ background: PEOPLE[userId]?.color }} aria-hidden>
+						{PEOPLE[userId]?.name.charAt(0)}
+					</span>
+					<select
+						aria-label="Viewing as"
+						value={userId}
+						onChange={(e) => currentUserId.set(e.target.value)}
+					>
+						{Object.entries(PEOPLE).map(([id, person]) => (
+							<option key={id} value={id}>
+								{person.name}
+							</option>
+						))}
+					</select>
+				</label>
+			</div>
 		</header>
 	)
 }
