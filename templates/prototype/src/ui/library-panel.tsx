@@ -1,7 +1,17 @@
-import { useEditor } from 'tldraw'
+import { Editor, useEditor } from 'tldraw'
 import { createScreen } from '../canvas/screen-shape'
-import { DEVICES } from '../devices'
+import { DEVICES, Device } from '../devices'
 import { SCREENS } from '../screens/registry'
+
+const GAP = 160
+
+/** The centre of a spot to the right of everything on the page, top-aligned with it. */
+function nextFreeSpot(editor: Editor, device: Device) {
+	const { w, h } = DEVICES[device]
+	const bounds = editor.getCurrentPageBounds()
+	if (!bounds) return editor.getViewportPageBounds().center
+	return { x: bounds.maxX + GAP + w / 2, y: bounds.minY + h / 2 }
+}
 
 export const SCREEN_DRAG_TYPE = 'application/x-tldraw-screen'
 
@@ -23,7 +33,8 @@ export function LibraryPanel() {
 							draggable
 							onDragStart={(event) => event.dataTransfer.setData(SCREEN_DRAG_TYPE, screen.id)}
 							onClick={() => {
-								createScreen(editor, screen.id, editor.getViewportPageBounds().center)
+								const id = createScreen(editor, screen.id, nextFreeSpot(editor, screen.device))
+								editor.select(id)
 								editor.zoomToSelection({ animation: { duration: 200 } })
 							}}
 						>

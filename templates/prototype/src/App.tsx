@@ -29,6 +29,14 @@ import { LibraryPanel, SCREEN_DRAG_TYPE } from './ui/library-panel'
 
 const shapeUtils = [ScreenShapeUtil]
 
+// useLocalStore reloads whenever its options object changes, so it must be a stable reference.
+const storeOptions = {
+	persistenceKey: 'tldraw-prototype',
+	shapeUtils: [...defaultShapeUtils, ...shapeUtils],
+	bindingUtils: defaultBindingUtils,
+	records: commentSchemaRecords,
+}
+
 function TopRight() {
 	const editor = useEditor()
 	const sidebarOpen = useCommentsSidebarOpen()
@@ -81,12 +89,7 @@ function seed(editor: Editor) {
 
 export default function App() {
 	const [editor, setEditor] = useState<Editor | null>(null)
-	const store = useLocalStore({
-		persistenceKey: 'tldraw-prototype',
-		shapeUtils: [...defaultShapeUtils, ...shapeUtils],
-		bindingUtils: defaultBindingUtils,
-		records: commentSchemaRecords,
-	})
+	const store = useLocalStore(storeOptions)
 
 	useEffect(() => {
 		if (!editor) return

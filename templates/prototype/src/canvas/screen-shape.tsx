@@ -1,4 +1,5 @@
 import {
+	createShapeId,
 	BaseBoxShapeUtil,
 	Computed,
 	Editor,
@@ -218,10 +219,13 @@ export function createScreen(
 	device: Device = getScreen(screenId)?.device ?? 'desktop'
 ) {
 	const { w, h } = DEVICES[device]
+	const id = createShapeId()
 	editor.createShape<ScreenShape>({
+		id,
 		type: SCREEN_TYPE,
 		x: center.x - w / 2,
 		y: center.y - h / 2,
 		props: { w, h, screenId, device, frozenAt: null },
 	})
+	return id
 }
