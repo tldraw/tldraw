@@ -18,6 +18,7 @@ Open `http://localhost:5173/` in your browser to see the app.
 ## How it works
 
 - **Brand kits.** Each page is one brand's campaign. A brand kit's colours fill slots in tldraw's palette and its fonts replace the serif and sans fonts, so every shape on the page renders in the brand. The library's Brand tab shows the logo, colours and type, and applies them to the selection.
+- **Brand look.** Each brand kit defines a photography treatment: warmth, contrast, saturation and an optional tint of a brand colour in the shadows. It's applied to photos in collateral as an SVG colour matrix, on the canvas and in exports, and the inspector can switch a piece back to the original photo.
 - **Collateral.** A piece of collateral is a frame of ordinary tldraw shapes: a cropped photo, colour blocks, text and the logo, laid out from a format in `src/collateral/formats.ts`. Everything in it stays editable on the canvas.
 - **Copy and localisation.** Each campaign has a copy deck with a headline, body and call to action per locale. Text shapes record which copy they hold, so "Create variants" duplicates a piece, keeping any edits, and swaps in another locale's copy. The inspector edits copy in place and warns when it overflows the space the layout gives it, which longer languages often do.
 - **Review.** Collateral moves from Draft to Ready for review. The client marks it Approved or Changes requested. Statuses show on the canvas and as counts in the inspector, and comments use `@tldraw/commenting`.

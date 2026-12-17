@@ -211,6 +211,38 @@ function LocaleVariants({ frame }: { frame: TLFrameShape }) {
 	)
 }
 
+function PhotoLook({ frame, lookName }: { frame: TLFrameShape; lookName: string }) {
+	const editor = useEditor()
+	const { role } = useRole()
+	const original = frame.meta.look === 'original'
+	const setOriginal = (value: boolean) =>
+		editor.updateShape<TLFrameShape>({
+			id: frame.id,
+			type: 'frame',
+			meta: { ...frame.meta, look: value ? 'original' : 'brand' },
+		})
+	return (
+		<div className="segmented segmented--full" role="group" aria-label="Photo look">
+			<button
+				className="segmented__option"
+				aria-pressed={!original}
+				disabled={role !== 'team'}
+				onClick={() => setOriginal(false)}
+			>
+				{lookName}
+			</button>
+			<button
+				className="segmented__option"
+				aria-pressed={original}
+				disabled={role !== 'team'}
+				onClick={() => setOriginal(true)}
+			>
+				Original
+			</button>
+		</div>
+	)
+}
+
 function CollateralInspector({ frame }: { frame: TLFrameShape }) {
 	const editor = useEditor()
 	const { role } = useRole()
@@ -259,6 +291,7 @@ function CollateralInspector({ frame }: { frame: TLFrameShape }) {
 			{role === 'team' && <LocaleVariants frame={frame} />}
 
 			<Section title="Photo">
+				{campaign && <PhotoLook frame={frame} lookName={getBrandKit(campaign.brandId).look.name} />}
 				{photo ? <PhotoCredit photo={photo} /> : <p className="inspector__hint">No photo</p>}
 			</Section>
 

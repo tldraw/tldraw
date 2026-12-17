@@ -20,8 +20,10 @@ import {
 	useValue,
 } from 'tldraw'
 import { BRAND_KITS, DEFAULT_BRAND_ID, getBrandKit } from './brand/brand-kits'
+import { LookFilters } from './brand/brand-look'
 import { brandToTheme, syncBrandTheme } from './brand/brand-theme'
 import { DEFAULT_LOCALE, getBrandCampaign } from './campaign/campaigns'
+import { BrandImageShapeUtil } from './canvas/brand-image-shape'
 import { createCollateral, createLocaleVariants, registerButtonFit } from './collateral/collateral'
 import { FORMATS } from './collateral/formats'
 import { arrangeIntoBoard } from './layout/arrange'
@@ -81,12 +83,18 @@ const components: TLComponents = {
 	HelperButtons: null,
 }
 
+const shapeUtils = [BrandImageShapeUtil]
+const allShapeUtils = [
+	...defaultShapeUtils.filter((util) => util.type !== 'image'),
+	BrandImageShapeUtil,
+]
+
 const themes = { brand: brandToTheme(getBrandKit(DEFAULT_BRAND_ID)) }
 
 // useLocalStore reloads whenever its options object changes, so it must be a stable reference.
 const storeOptions = {
 	persistenceKey: 'tldraw-creative',
-	shapeUtils: defaultShapeUtils,
+	shapeUtils: allShapeUtils,
 	bindingUtils: defaultBindingUtils,
 	records: commentSchemaRecords,
 	themes,
@@ -170,6 +178,7 @@ export default function App() {
 
 	return (
 		<div className="app">
+			<LookFilters kits={BRAND_KITS} />
 			{editor && (
 				<EditorProvider editor={editor}>
 					<TopBar />
@@ -199,6 +208,7 @@ export default function App() {
 					}}
 				>
 					<Tldraw
+						shapeUtils={shapeUtils}
 						store={store}
 						themes={themes}
 						tools={commentTools}

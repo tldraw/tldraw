@@ -1,4 +1,5 @@
 import { TLThemeFont } from 'tldraw'
+import type { BrandLook } from './brand-look'
 
 export interface BrandColor {
 	name: string
@@ -19,6 +20,7 @@ export interface BrandKit {
 	fonts: { heading: TLThemeFont; body: TLThemeFont }
 	/** SVG path data for the logo mark, drawn in a 48×48 box. */
 	mark: string
+	look: BrandLook
 }
 
 function googleFont(family: string, url: string, fallback: string): TLThemeFont {
@@ -55,6 +57,13 @@ export const BRAND_KITS: BrandKit[] = [
 			),
 		},
 		mark: 'M24 4C13 4 6 13 6 24c0 9 6 16 14 19-3-8-2-18 4-26 1 9 6 17 14 21 3-3 4-8 4-14C42 13 35 4 24 4z',
+		look: {
+			name: 'Golden hour',
+			description: 'Warm, rich and appetising.',
+			warmth: 0.9,
+			contrast: 1.08,
+			saturation: 1.15,
+		},
 	},
 	{
 		id: 'lumen',
@@ -80,6 +89,14 @@ export const BRAND_KITS: BrandKit[] = [
 			),
 		},
 		mark: 'M24 6a18 18 0 1 0 0 36 18 18 0 0 0 0-36zm0 7a11 11 0 1 1 0 22 11 11 0 0 1 0-22zm0 6a5 5 0 1 0 0 10 5 5 0 0 0 0-10z',
+		look: {
+			name: 'Clear day',
+			description: 'Cool, crisp and calm, with midnight in the shadows.',
+			warmth: -0.6,
+			contrast: 1.1,
+			saturation: 0.75,
+			tint: { role: 'primary', amount: 0.18 },
+		},
 	},
 	{
 		id: 'atelier',
@@ -105,6 +122,14 @@ export const BRAND_KITS: BrandKit[] = [
 			),
 		},
 		mark: 'M8 40V8h5l22 24V8h5v32h-5L13 16v24H8z',
+		look: {
+			name: 'Faded film',
+			description: 'Soft, warm and low in colour, with lifted shadows.',
+			warmth: 0.45,
+			contrast: 0.85,
+			saturation: 0.55,
+			tint: { role: 'ink', amount: 0.2 },
+		},
 	},
 	{
 		id: 'harbour',
@@ -130,6 +155,14 @@ export const BRAND_KITS: BrandKit[] = [
 			),
 		},
 		mark: 'M24 5 4 21h5v20h12V29h6v12h12V21h5L24 5z',
+		look: {
+			name: 'Coastal light',
+			description: 'Fresh and slightly cool, with harbour blue in the shadows.',
+			warmth: -0.4,
+			contrast: 1.06,
+			saturation: 0.8,
+			tint: { role: 'primary', amount: 0.18 },
+		},
 	},
 ]
 

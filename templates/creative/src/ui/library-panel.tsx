@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { DefaultColorStyle, DefaultFontStyle, toRichText, useEditor, useValue } from 'tldraw'
 import { BrandKit, getBrandKit, getMarkUrl } from '../brand/brand-kits'
+import { lookFilterId } from '../brand/brand-look'
 import { BRAND_SLOTS, getPageBrandId } from '../brand/brand-theme'
 import { DEFAULT_LOCALE, getBrandCampaign } from '../campaign/campaigns'
 import { createCollateral, isCollateral, nextFreeSpot } from '../collateral/collateral'
@@ -66,6 +67,31 @@ function PhotosTab({ kit }: { kit: BrandKit }) {
 	)
 }
 
+function PhotographySection({ kit }: { kit: BrandKit }) {
+	const photo = getBrandPhotos(kit.id)[0]
+	return (
+		<section className="brand__section">
+			<h3 className="library__heading">Photography</h3>
+			<div className="look">
+				{photo && (
+					<div className="look__compare">
+						<figure>
+							<img src={photo.thumb} alt={photo.alt} />
+							<figcaption>Original</figcaption>
+						</figure>
+						<figure>
+							<img src={photo.thumb} alt="" style={{ filter: `url(#${lookFilterId(kit)})` }} />
+							<figcaption>{kit.look.name}</figcaption>
+						</figure>
+					</div>
+				)}
+				<span className="look__name">{kit.look.name}</span>
+				<p className="look__description">{kit.look.description} Applied to photos in collateral.</p>
+			</div>
+		</section>
+	)
+}
+
 function BrandTab({ kit }: { kit: BrandKit }) {
 	const editor = useEditor()
 	const hasSelection = useValue('has selection', () => editor.getSelectedShapeIds().length > 0, [
@@ -128,6 +154,8 @@ function BrandTab({ kit }: { kit: BrandKit }) {
 					})}
 				</div>
 			</section>
+
+			<PhotographySection kit={kit} />
 
 			<section className="brand__section">
 				<h3 className="library__heading">Type</h3>
