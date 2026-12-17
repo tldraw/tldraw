@@ -1,4 +1,5 @@
-import { TLShape, useEditor, useValue } from 'tldraw'
+import { KeyboardEvent, useRef, useState } from 'react'
+import { Editor, TLShape, useEditor, useValue } from 'tldraw'
 import {
 	SCREEN_TYPE,
 	ScreenShape,
@@ -6,16 +7,79 @@ import {
 	screenUrl,
 	toggleFrozen,
 } from '../canvas/screen-shape'
-import { DEVICES, Device } from '../devices'
+import { DEVICES, Device, isPresetSize } from '../devices'
 import { getScreen } from '../screens/registry'
 import { DeviceGlyph } from './device-glyph'
 
-function shapeName(shape: TLShape) {
+const TYPE_NAMES: Record<string, string> = {
+	arrow: 'Arrow',
+	frame: 'Frame',
+	geo: 'Shape',
+	note: 'Sticky note',
+	text: 'Text',
+}
+
+function shapeName(editor: Editor, shape: TLShape) {
 	if (shape.type === SCREEN_TYPE) {
 		const screenId = (shape as ScreenShape).props.screenId
 		return getScreen(screenId)?.name ?? screenId
 	}
-	return shape.type
+	const text = editor.getShapeUtil(shape).getText(shape)?.trim()
+	if (text) return text
+	return TYPE_NAMES[shape.type] ?? shape.type
+}
+
+/** Shapes sized by `w` and `h` props, which the inspector can set directly. */
+function hasEditableSize(shape: TLShape): shape is TLShape & { props: { w: number; h: number } } {
+	const props = shape.props as { w?: unknown; h?: unknown }
+	return typeof props.w === 'number' && typeof props.h === 'number'
+}
+
+/** A number input that applies its value on Enter or blur, and reverts on Escape. */
+function NumberField({
+	label,
+	value,
+	onCommit,
+}: {
+	label: string
+	value: number
+	onCommit?: (value: number) => void
+}) {
+	const [draft, setDraft] = useState<string | undefined>(undefined)
+	const cancelled = useRef(false)
+
+	const commit = () => {
+		const next = draft
+		setDraft(undefined)
+		if (cancelled.current || next === undefined || next.trim() === '' || !onCommit) {
+			cancelled.current = false
+			return
+		}
+		const number = Number(next)
+		if (Number.isFinite(number)) onCommit(number)
+	}
+
+	const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+		if (event.key === 'Enter') event.currentTarget.blur()
+		if (event.key === 'Escape') {
+			cancelled.current = true
+			event.currentTarget.blur()
+		}
+	}
+
+	return (
+		<label className="field">
+			<span className="field__label">{label}</span>
+			<input
+				type="number"
+				value={draft ?? Math.round(value)}
+				readOnly={!onCommit}
+				onChange={(event) => setDraft(event.target.value)}
+				onBlur={commit}
+				onKeyDown={onKeyDown}
+			/>
+		</label>
+	)
 }
 
 function ScreenInspector({ shape }: { shape: ScreenShape }) {
@@ -29,16 +93,17 @@ function ScreenInspector({ shape }: { shape: ScreenShape }) {
 			props: { device, w: DEVICES[device].w, h: DEVICES[device].h },
 		})
 
+	const isPreset = isPresetSize(shape.props.device, shape.props.w, shape.props.h)
+
 	return (
 		<section className="panel__group">
-			<h3 className="panel__header">{entry?.name ?? shape.props.screenId}</h3>
 			<div className="panel__body">
 				<div className="segmented" role="group" aria-label="Device">
 					{(Object.keys(DEVICES) as Device[]).map((device) => (
 						<button
 							key={device}
 							className="segmented__option"
-							aria-pressed={shape.props.device === device}
+							aria-pressed={isPreset && shape.props.device === device}
 							onClick={() => setDevice(device)}
 						>
 							<DeviceGlyph device={device} />
@@ -83,73 +148,29 @@ function GeometryInspector({ shape }: { shape: TLShape }) {
 	const editor = useEditor()
 	const bounds = editor.getShapePageBounds(shape)
 	if (!bounds) return null
-	const set = (key: 'x' | 'y', value: number) =>
+	const setPosition = (key: 'x' | 'y', value: number) =>
 		editor.updateShape({ id: shape.id, type: shape.type, [key]: value })
+	const sized = hasEditableSize(shape) ? shape : undefined
+	const setSize = (key: 'w' | 'h', value: number) =>
+		editor.updateShape({ id: shape.id, type: shape.type, props: { [key]: Math.max(1, value) } })
 
 	return (
 		<section className="panel__group">
 			<h3 className="panel__subheader">Position and size</h3>
 			<div className="panel__body fields">
-				<label className="field">
-					<span className="field__label">X</span>
-					<input
-						type="number"
-						value={Math.round(shape.x)}
-						onChange={(e) => set('x', Number(e.target.value))}
-					/>
-				</label>
-				<label className="field">
-					<span className="field__label">Y</span>
-					<input
-						type="number"
-						value={Math.round(shape.y)}
-						onChange={(e) => set('y', Number(e.target.value))}
-					/>
-				</label>
-				<label className="field">
-					<span className="field__label">W</span>
-					<input type="number" value={Math.round(bounds.w)} readOnly />
-				</label>
-				<label className="field">
-					<span className="field__label">H</span>
-					<input type="number" value={Math.round(bounds.h)} readOnly />
-				</label>
+				<NumberField label="X" value={shape.x} onCommit={(v) => setPosition('x', v)} />
+				<NumberField label="Y" value={shape.y} onCommit={(v) => setPosition('y', v)} />
+				<NumberField
+					label="W"
+					value={sized?.props.w ?? bounds.w}
+					onCommit={sized && ((v) => setSize('w', v))}
+				/>
+				<NumberField
+					label="H"
+					value={sized?.props.h ?? bounds.h}
+					onCommit={sized && ((v) => setSize('h', v))}
+				/>
 			</div>
-		</section>
-	)
-}
-
-function LayersList() {
-	const editor = useEditor()
-	const shapes = useValue('layers', () => editor.getCurrentPageShapesSorted().slice().reverse(), [
-		editor,
-	])
-	const selected = useValue('selected ids', () => new Set(editor.getSelectedShapeIds()), [editor])
-
-	return (
-		<section className="panel__group panel__group--grow">
-			<h3 className="panel__subheader">Layers</h3>
-			{shapes.length === 0 && <p className="panel__footnote">Nothing on this page yet.</p>}
-			<ul className="layers">
-				{shapes.map((shape) => (
-					<li key={shape.id}>
-						<button
-							className="row-item"
-							aria-pressed={selected.has(shape.id)}
-							style={{ paddingLeft: 12 + 12 * editor.getShapeAncestors(shape).length }}
-							onClick={() => editor.select(shape.id)}
-							onDoubleClick={() => editor.zoomToSelection({ animation: { duration: 200 } })}
-						>
-							{shape.type === SCREEN_TYPE ? (
-								<DeviceGlyph device={(shape as ScreenShape).props.device} />
-							) : (
-								<span className="device-glyph" aria-hidden />
-							)}
-							<span className="row-item__label">{shapeName(shape)}</span>
-						</button>
-					</li>
-				))}
-			</ul>
 		</section>
 	)
 }
@@ -161,15 +182,14 @@ export function InspectorPanel() {
 
 	return (
 		<aside className="panel panel--right">
-			{!shape && (
-				<>
-					<h2 className="panel__header">{count > 1 ? `${count} selected` : 'Inspector'}</h2>
-					{count < 2 && <p className="panel__footnote">Select a screen to inspect it.</p>}
-				</>
-			)}
+			<h2 className="panel__header">
+				{shape && <span className="panel__title">{shapeName(editor, shape)}</span>}
+				{!shape && count > 1 && `${count} selected`}
+				{!shape && count < 2 && 'Inspector'}
+			</h2>
+			{!shape && count < 2 && <p className="panel__footnote">Select a screen to inspect it.</p>}
 			{shape?.type === SCREEN_TYPE && <ScreenInspector shape={shape as ScreenShape} />}
-			{shape && <GeometryInspector shape={shape} />}
-			<LayersList />
+			{shape && <GeometryInspector key={shape.id} shape={shape} />}
 		</aside>
 	)
 }

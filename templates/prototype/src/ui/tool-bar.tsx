@@ -1,5 +1,5 @@
 import { ComponentType } from 'react'
-import { useEditor, useValue } from 'tldraw'
+import { TLUiOverrides, useEditor, useValue } from 'tldraw'
 import {
 	ArrowIcon,
 	CommentIcon,
@@ -19,6 +19,23 @@ const TOOLS: { id: string; label: string; shortcut: string; Icon: ComponentType 
 	{ id: 'note', label: 'Sticky note', shortcut: 'N', Icon: NoteIcon },
 	{ id: 'comment', label: 'Comment', shortcut: 'C', Icon: CommentIcon },
 ]
+
+const TOOL_IDS = new Set(TOOLS.map((tool) => tool.id))
+
+/**
+ * Drops tldraw's other tools, and the G action that picks the geo tool, so their shortcuts (D for
+ * draw, R for rectangle...) can't switch to a tool the toolbar doesn't show. Must come after the
+ * overrides that add the comment tool.
+ */
+export const toolBarOverrides: TLUiOverrides = {
+	tools(_editor, tools) {
+		return Object.fromEntries(Object.entries(tools).filter(([id]) => TOOL_IDS.has(id)))
+	},
+	actions(_editor, actions) {
+		const { 'select-geo-tool': _geo, ...rest } = actions
+		return rest
+	},
+}
 
 /** The kit's own toolbar, limited to the tools a prototyping board needs. */
 export function ToolBar() {

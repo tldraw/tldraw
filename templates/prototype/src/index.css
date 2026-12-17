@@ -85,6 +85,11 @@ body,
 
 .dot-background {
 	background-color: var(--ui-canvas);
+}
+
+.dot-background__level {
+	position: absolute;
+	inset: 0;
 	background-image: radial-gradient(circle, var(--ui-dot) 1px, transparent 1.2px);
 }
 
@@ -228,6 +233,24 @@ body,
 	}
 }
 
+.text-button__count {
+	display: inline-grid;
+	place-items: center;
+	min-width: 16px;
+	height: 16px;
+	margin-left: 6px;
+	padding: 0 4px;
+	border-radius: 8px;
+	background: var(--ui-accent);
+	color: var(--ui-accent-text);
+	font-size: 10px;
+	font-variant-numeric: tabular-nums;
+}
+
+.save-button {
+	min-width: 96px;
+}
+
 .text-button--primary {
 	background: var(--ui-accent);
 	color: var(--ui-accent-text);
@@ -321,6 +344,12 @@ body,
 	font-weight: 600;
 }
 
+.panel__title {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
 .panel__subheader {
 	display: flex;
 	align-items: center;
@@ -335,11 +364,6 @@ body,
 .panel__group {
 	padding: 4px 0 8px;
 	border-bottom: 1px solid var(--ui-border);
-}
-
-.panel__group--grow {
-	flex: 1;
-	border-bottom: none;
 }
 
 .panel__body {
@@ -407,12 +431,6 @@ body,
 .row-item__meta {
 	color: var(--ui-text-3);
 	font-size: 11px;
-}
-
-.layers {
-	margin: 0;
-	padding: 0;
-	list-style: none;
 }
 
 .device-glyph {
@@ -567,15 +585,19 @@ body,
 .screen-shape {
 	pointer-events: all;
 }
+/* Sized against the zoom so the label stays readable at any zoom, like tldraw's frame headings. */
 .screen-shape__label {
 	position: absolute;
 	bottom: 100%;
 	left: 0;
-	padding-bottom: 8px;
-	font-size: 18px;
+	max-width: 100%;
+	padding-bottom: calc(6px / var(--tl-zoom));
+	font-size: calc(11px / var(--tl-zoom));
 	font-weight: 500;
 	font-family: var(--ui-font);
-	color: var(--ui-text-3);
+	color: var(--ui-text-2);
+	overflow: hidden;
+	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 .screen-shape__hint {
@@ -594,6 +616,8 @@ body,
 .screen-shape__frame {
 	position: absolute;
 	inset: 0;
+	/* Browsers give iframes a 2px inset border, which reads as a dark top and left edge. */
+	border: none;
 }
 .screen-shape__placeholder {
 	position: absolute;

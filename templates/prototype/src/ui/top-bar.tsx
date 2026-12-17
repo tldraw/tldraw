@@ -1,11 +1,89 @@
-import { toggleCommentsSidebar, useCommentsSidebarOpen } from '@tldraw/commenting'
-import { useState } from 'react'
-import { TLPageId, useEditor, useValue } from 'tldraw'
+import {
+	toggleCommentsSidebar,
+	useCommentThreads,
+	useCommentsSidebarOpen,
+} from '@tldraw/commenting'
+import { useEffect, useRef, useState } from 'react'
+import { PageRecordType, TLPageId, useEditor, useEvent, useValue } from 'tldraw'
 import { saveBoardToRepo } from '../bridge/board-file'
 import { CURRENT_USER_ID, PEOPLE } from '../people'
 import { FitIcon, LogoMark, MinusIcon, PlusIcon } from './icons'
 
 const BOARD_NAME = 'Acme app'
+const NEW_PAGE = 'new-page'
+
+type SaveStatus = 'saving' | 'saved' | 'failed'
+
+const SAVE_LABELS: Record<SaveStatus, string> = {
+	saving: 'Saving…',
+	saved: 'Saved',
+	failed: 'Save failed',
+}
+
+/** Saves the board to the repo from a button or Cmd/Ctrl+S, which designers press by habit. */
+function SaveButton() {
+	const editor = useEditor()
+	const [status, setStatus] = useState<SaveStatus | undefined>(undefined)
+	const [error, setError] = useState<string | undefined>(undefined)
+	const resetTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+
+	const save = useEvent(async () => {
+		clearTimeout(resetTimer.current)
+		setStatus('saving')
+		try {
+			await saveBoardToRepo(editor)
+			setStatus('saved')
+			setError(undefined)
+		} catch (caught) {
+			setStatus('failed')
+			setError(String(caught))
+		}
+		resetTimer.current = setTimeout(() => setStatus(undefined), 2500)
+	})
+
+	useEffect(() => {
+		const onKeyDown = (event: KeyboardEvent) => {
+			if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+				event.preventDefault()
+				save()
+			}
+		}
+		window.addEventListener('keydown', onKeyDown)
+		return () => {
+			window.removeEventListener('keydown', onKeyDown)
+			clearTimeout(resetTimer.current)
+		}
+	}, [save])
+
+	return (
+		<button
+			className="text-button text-button--primary save-button"
+			title={error ?? 'Write the board to boards/main.tldr (Cmd+S)'}
+			onClick={save}
+		>
+			{status ? SAVE_LABELS[status] : 'Save to repo'}
+		</button>
+	)
+}
+
+function CommentsButton() {
+	const editor = useEditor()
+	const open = useCommentsSidebarOpen()
+	const pageId = useValue('page id', () => editor.getCurrentPageId(), [editor])
+	const openThreads = useCommentThreads(editor).filter(
+		(thread) => thread.pageId === pageId && !thread.resolved
+	).length
+	return (
+		<button
+			className="text-button"
+			aria-pressed={open}
+			onClick={() => toggleCommentsSidebar(editor)}
+		>
+			Comments
+			{openThreads > 0 && <span className="text-button__count">{openThreads}</span>}
+		</button>
+	)
+}
 
 function ZoomControls() {
 	const editor = useEditor()
@@ -67,18 +145,16 @@ export function TopBar() {
 	const editor = useEditor()
 	const pages = useValue('pages', () => editor.getPages(), [editor])
 	const pageId = useValue('page id', () => editor.getCurrentPageId(), [editor])
-	const commentsOpen = useCommentsSidebarOpen()
-	const [saveStatus, setSaveStatus] = useState<string | null>(null)
 
-	const save = async () => {
-		setSaveStatus('Saving…')
-		try {
-			await saveBoardToRepo(editor)
-			setSaveStatus('Saved')
-		} catch (error) {
-			setSaveStatus(String(error))
+	const selectPage = (value: string) => {
+		if (value !== NEW_PAGE) {
+			editor.setCurrentPage(value as TLPageId)
+			return
 		}
-		setTimeout(() => setSaveStatus(null), 2500)
+		const id = PageRecordType.createId()
+		editor.markHistoryStoppingPoint('new page')
+		editor.createPage({ id, name: `Page ${pages.length + 1}` })
+		editor.setCurrentPage(id)
 	}
 
 	return (
@@ -88,34 +164,21 @@ export function TopBar() {
 				<span className="top-bar__name">{BOARD_NAME}</span>
 				<span className="top-bar__slash">/</span>
 				<label className="select">
-					<select
-						aria-label="Page"
-						value={pageId}
-						onChange={(e) => editor.setCurrentPage(e.target.value as TLPageId)}
-					>
+					<select aria-label="Page" value={pageId} onChange={(e) => selectPage(e.target.value)}>
 						{pages.map((page) => (
 							<option key={page.id} value={page.id}>
 								{page.name}
 							</option>
 						))}
+						<option value={NEW_PAGE}>New page</option>
 					</select>
 				</label>
 			</div>
 			<div className="top-bar__end">
 				<Avatars />
 				<ZoomControls />
-				<button
-					className="text-button"
-					aria-pressed={commentsOpen}
-					onClick={() => toggleCommentsSidebar(editor)}
-				>
-					Comments
-				</button>
-				{import.meta.env.DEV && (
-					<button className="text-button text-button--primary" onClick={save}>
-						{saveStatus ?? 'Save to repo'}
-					</button>
-				)}
+				<CommentsButton />
+				{import.meta.env.DEV && <SaveButton />}
 			</div>
 		</header>
 	)

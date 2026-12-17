@@ -16,7 +16,7 @@ import {
 	useIsEditing,
 	useValue,
 } from 'tldraw'
-import { DEVICES, Device } from '../devices'
+import { DEVICES, Device, screenSizeLabel } from '../devices'
 import { getScreen } from '../screens/registry'
 
 export const SCREEN_TYPE = 'screen'
@@ -137,12 +137,12 @@ function ScreenFrame({ shape }: { shape: ScreenShape }) {
 	const reloads = useValue('reloads', () => reloadCounts.get()[shape.id] ?? 0, [shape.id])
 	const entry = getScreen(shape.props.screenId)
 	const name = entry?.name ?? shape.props.screenId
-	const { frozenAt } = shape.props
+	const { frozenAt, device, w, h } = shape.props
 
 	return (
 		<HTMLContainer className="screen-shape">
 			<div className="screen-shape__label">
-				{name} · {DEVICES[shape.props.device].label}
+				{name} · {screenSizeLabel(device, w, h)}
 				{frozenAt && <span> · frozen {new Date(frozenAt).toLocaleString()}</span>}
 				{isEditing && !frozenAt && (
 					<span className="screen-shape__hint"> · interacting (Esc to stop)</span>

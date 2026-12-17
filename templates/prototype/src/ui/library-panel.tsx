@@ -7,7 +7,7 @@ import { DeviceGlyph } from './device-glyph'
 const GAP = 160
 
 /** The centre of a spot to the right of everything on the page, top-aligned with it. */
-function nextFreeSpot(editor: Editor, device: Device) {
+export function nextFreeSpot(editor: Editor, device: Device) {
 	const { w, h } = DEVICES[device]
 	const bounds = editor.getCurrentPageBounds()
 	if (!bounds) return editor.getViewportPageBounds().center
@@ -36,7 +36,14 @@ export function LibraryPanel() {
 							onClick={() => {
 								const id = createScreen(editor, screen.id, nextFreeSpot(editor, screen.device))
 								editor.select(id)
-								editor.zoomToSelection({ animation: { duration: 200 } })
+								// Pan to the new screen at the current zoom, zooming out only if it doesn't fit.
+								const bounds = editor.getSelectionPageBounds()
+								if (bounds) {
+									editor.zoomToBounds(bounds, {
+										targetZoom: editor.getZoomLevel(),
+										animation: { duration: 200 },
+									})
+								}
 							}}
 						>
 							<DeviceGlyph device={screen.device} />

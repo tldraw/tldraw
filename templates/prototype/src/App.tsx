@@ -21,9 +21,10 @@ import { startCommentBridge } from './bridge/comment-bridge'
 import { DotBackground } from './canvas/dot-background'
 import { ScreenShapeUtil, createScreen } from './canvas/screen-shape'
 import { commenting } from './people'
+import { getScreen } from './screens/registry'
 import { InspectorPanel } from './ui/inspector-panel'
-import { LibraryPanel, SCREEN_DRAG_TYPE } from './ui/library-panel'
-import { ToolBar } from './ui/tool-bar'
+import { LibraryPanel, SCREEN_DRAG_TYPE, nextFreeSpot } from './ui/library-panel'
+import { ToolBar, toolBarOverrides } from './ui/tool-bar'
 import { TopBar } from './ui/top-bar'
 
 const shapeUtils = [ScreenShapeUtil]
@@ -64,8 +65,10 @@ const components: TLComponents = {
 function seed(editor: Editor) {
 	if (editor.getCurrentPageShapeIds().size > 0) return
 	createScreen(editor, 'sign-in', { x: 0, y: 0 })
-	createScreen(editor, 'dashboard', { x: 1600, y: 0 })
-	createScreen(editor, 'onboarding', { x: 2700, y: 0 })
+	for (const screenId of ['dashboard', 'onboarding']) {
+		const device = getScreen(screenId)?.device ?? 'desktop'
+		createScreen(editor, screenId, nextFreeSpot(editor, device), device)
+	}
 	editor.selectNone()
 	editor.zoomToFit()
 }
@@ -116,7 +119,7 @@ export default function App() {
 					store={store}
 					shapeUtils={shapeUtils}
 					tools={commentTools}
-					overrides={[commentToolOverrides]}
+					overrides={[commentToolOverrides, toolBarOverrides]}
 					components={components}
 					onMount={setEditor}
 				/>
