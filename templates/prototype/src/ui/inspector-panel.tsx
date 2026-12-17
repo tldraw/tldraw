@@ -160,7 +160,7 @@ export function InspectorPanel() {
 	const count = useValue('selection count', () => editor.getSelectedShapeIds().length, [editor])
 
 	return (
-		<aside className="panel panel--right tl-theme__light">
+		<aside className="panel panel--right">
 			{!shape && (
 				<>
 					<h2 className="panel__header">{count > 1 ? `${count} selected` : 'Inspector'}</h2>

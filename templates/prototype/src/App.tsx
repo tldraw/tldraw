@@ -3,29 +3,28 @@ import {
 	CanvasCommentsSidebar,
 	commentToolOverrides,
 	commentTools,
-	toggleCommentsSidebar,
-	useCommentsSidebarOpen,
 } from '@tldraw/commenting'
 import { useEffect, useState } from 'react'
 import {
 	Editor,
 	EditorProvider,
 	TLComponents,
+	DefaultFontStyle,
 	Tldraw,
-	TldrawUiButton,
-	TldrawUiButtonLabel,
 	commentSchemaRecords,
 	defaultBindingUtils,
 	defaultShapeUtils,
-	useEditor,
 	useLocalStore,
 } from 'tldraw'
-import { loadBoardFromRepo, saveBoardToRepo } from './bridge/board-file'
+import { loadBoardFromRepo } from './bridge/board-file'
 import { startCommentBridge } from './bridge/comment-bridge'
+import { DotBackground } from './canvas/dot-background'
 import { ScreenShapeUtil, createScreen } from './canvas/screen-shape'
 import { commenting } from './people'
 import { InspectorPanel } from './ui/inspector-panel'
 import { LibraryPanel, SCREEN_DRAG_TYPE } from './ui/library-panel'
+import { ToolBar } from './ui/tool-bar'
+import { TopBar } from './ui/top-bar'
 
 const shapeUtils = [ScreenShapeUtil]
 
@@ -37,37 +36,6 @@ const storeOptions = {
 	records: commentSchemaRecords,
 }
 
-function TopRight() {
-	const editor = useEditor()
-	const sidebarOpen = useCommentsSidebarOpen()
-	const [status, setStatus] = useState<string | null>(null)
-
-	return (
-		<div className="top-right">
-			{import.meta.env.DEV && (
-				<TldrawUiButton
-					type="normal"
-					onClick={async () => {
-						setStatus('Saving…')
-						try {
-							await saveBoardToRepo(editor)
-							setStatus('Saved to boards/main.tldr')
-						} catch (error) {
-							setStatus(String(error))
-						}
-						setTimeout(() => setStatus(null), 2500)
-					}}
-				>
-					<TldrawUiButtonLabel>{status ?? 'Save to repo'}</TldrawUiButtonLabel>
-				</TldrawUiButton>
-			)}
-			<TldrawUiButton type="normal" onClick={() => toggleCommentsSidebar(editor)}>
-				<TldrawUiButtonLabel>{sidebarOpen ? 'Hide comments' : 'Comments'}</TldrawUiButtonLabel>
-			</TldrawUiButton>
-		</div>
-	)
-}
-
 const components: TLComponents = {
 	InFrontOfTheCanvas: () => (
 		<>
@@ -75,7 +43,22 @@ const components: TLComponents = {
 			<CanvasCommentsSidebar {...commenting} />
 		</>
 	),
-	SharePanel: TopRight,
+	Background: DotBackground,
+	Toolbar: ToolBar,
+	MenuPanel: null,
+	MainMenu: null,
+	PageMenu: null,
+	ActionsMenu: null,
+	QuickActions: null,
+	StylePanel: null,
+	HelpMenu: null,
+	ZoomMenu: null,
+	NavigationPanel: null,
+	Minimap: null,
+	DebugPanel: null,
+	DebugMenu: null,
+	SharePanel: null,
+	HelperButtons: null,
 }
 
 function seed(editor: Editor) {
@@ -93,6 +76,7 @@ export default function App() {
 
 	useEffect(() => {
 		if (!editor) return
+		editor.setStyleForNextShapes(DefaultFontStyle, 'sans')
 		let cancelled = false
 		loadBoardFromRepo(editor).then((loaded) => {
 			if (!loaded && !cancelled) seed(editor)
@@ -108,6 +92,7 @@ export default function App() {
 		<div className="layout">
 			{editor && (
 				<EditorProvider editor={editor}>
+					<TopBar />
 					<LibraryPanel />
 				</EditorProvider>
 			)}

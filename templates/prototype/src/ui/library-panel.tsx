@@ -21,7 +21,7 @@ export function LibraryPanel() {
 	const groups = Array.from(new Set(SCREENS.map((screen) => screen.group)))
 
 	return (
-		<aside className="panel panel--left tl-theme__light">
+		<aside className="panel panel--left">
 			<h2 className="panel__header">Screens</h2>
 			{groups.map((group) => (
 				<section key={group} className="panel__group">
