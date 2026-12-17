@@ -65,4 +65,12 @@ export const TEMPLATES: Template[] = [
 		order: 8,
 		repo: 'tldraw/shader-starter-kit',
 	},
+	{
+		name: 'Creative',
+		description:
+			'Build a creative production board: brand kits, generated assets with provenance, review and client sign-off.',
+		shortDescription: 'Creative production board with brand kits and review.',
+		order: 9,
+		repo: 'tldraw/creative-template',
+	},
 ]

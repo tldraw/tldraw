@@ -1,0 +1,218 @@
+@import url('tldraw/tldraw.css');
+
+html,
+body,
+#root {
+	height: 100%;
+	margin: 0;
+}
+
+body {
+	font-family: system-ui, sans-serif;
+	font-size: 13px;
+	overscroll-behavior: none;
+	color: #1d1d1d;
+}
+
+button,
+select,
+input {
+	font: inherit;
+}
+
+button {
+	padding: 4px 10px;
+	border: 1px solid #d4d4d4;
+	border-radius: 6px;
+	background: #fff;
+	cursor: pointer;
+}
+
+button[aria-pressed='true'] {
+	background: #1d1d1d;
+	color: #fff;
+	border-color: #1d1d1d;
+}
+
+button:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+
+.app {
+	position: fixed;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+.app__body {
+	flex: 1;
+	display: flex;
+	min-height: 0;
+}
+
+.app__canvas {
+	flex: 1;
+	position: relative;
+}
+
+.header {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 8px 12px;
+	border-bottom: 1px solid #e5e5e5;
+	background: #fafafa;
+	flex-wrap: wrap;
+}
+
+.header__title {
+	font-size: 14px;
+}
+
+.header__field {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	color: #555;
+}
+
+.header__prompt {
+	display: flex;
+	gap: 6px;
+	flex: 1;
+	max-width: 560px;
+}
+
+.header__prompt input {
+	flex: 1;
+	padding: 4px 8px;
+	border: 1px solid #d4d4d4;
+	border-radius: 6px;
+}
+
+.header__pages {
+	display: flex;
+	gap: 6px;
+}
+
+.header__spacer {
+	flex: 1;
+}
+
+.header__muted {
+	color: #888;
+}
+
+.header__error {
+	color: #c0392b;
+}
+
+.inspector {
+	width: 280px;
+	border-left: 1px solid #e5e5e5;
+	background: #fafafa;
+	overflow-y: auto;
+}
+
+.inspector__section {
+	padding: 12px;
+	border-bottom: 1px solid #e5e5e5;
+}
+
+.inspector__section h3 {
+	margin: 0 0 8px;
+	font-size: 12px;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	color: #666;
+}
+
+.inspector__section h4 {
+	margin: 12px 0 4px;
+	font-size: 12px;
+	color: #666;
+}
+
+.inspector__buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.inspector__facts {
+	margin: 0;
+	display: grid;
+	gap: 6px;
+}
+
+.inspector__facts div {
+	display: grid;
+	grid-template-columns: 80px 1fr;
+	gap: 8px;
+}
+
+.inspector__facts dt {
+	color: #888;
+}
+
+.inspector__facts dd {
+	margin: 0;
+	word-break: break-word;
+}
+
+.inspector__lineage {
+	margin: 0;
+	padding-left: 18px;
+}
+
+.inspector__hint {
+	color: #888;
+	margin: 8px 0 0;
+}
+
+.comments-toggle {
+	pointer-events: all;
+	display: flex;
+	padding: 4px;
+}
+
+.status {
+	margin: 0 0 8px;
+}
+
+.review-badge {
+	position: absolute;
+	top: 0;
+	left: 0;
+	padding: 2px 8px;
+	border-radius: 999px;
+	font-size: 12px;
+	font-weight: 600;
+	color: #fff;
+	pointer-events: none;
+	white-space: nowrap;
+}
+
+.status--candidate {
+	background: #888;
+}
+.status--picked {
+	background: #4465e9;
+}
+.status--approved {
+	background: #0e9f6e;
+}
+.status--changes {
+	background: #e8a33d;
+}
+.status--rejected {
+	background: #c0392b;
+}
+
+p.status {
+	background: none;
+	color: inherit;
+	font-weight: 600;
+}
