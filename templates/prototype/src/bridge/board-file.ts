@@ -4,6 +4,7 @@ import { Editor, getSnapshot, loadSnapshot } from 'tldraw'
 export async function saveBoardToRepo(editor: Editor) {
 	const response = await fetch('/__design/board', {
 		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify(getSnapshot(editor.store)),
 	})
 	if (!response.ok) throw new Error(`Save failed: HTTP ${response.status}`)

@@ -8,6 +8,8 @@ import {
 } from '@tldraw/commenting'
 import { Editor, createComment, toRichText } from 'tldraw'
 import { SCREEN_TYPE, ScreenShape } from '../canvas/screen-shape'
+
+const JSON_HEADERS = { 'Content-Type': 'application/json' }
 import { getScreen } from '../screens/registry'
 
 const PUSH_DELAY_MS = 500
@@ -54,7 +56,7 @@ export function startCommentBridge(editor: Editor) {
 		const body = JSON.stringify({ threads: openThreads(editor) })
 		if (body === lastPushed) return
 		lastPushed = body
-		fetch('/__design/comments', { method: 'POST', body }).catch(() => {})
+		fetch('/__design/comments', { method: 'POST', headers: JSON_HEADERS, body }).catch(() => {})
 	}
 
 	const stopListening = editor.store.listen(

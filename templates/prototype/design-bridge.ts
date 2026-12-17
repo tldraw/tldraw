@@ -11,7 +11,28 @@ import { Plugin } from 'vite'
  * - "Save to repo" writes the board to `boards/main.tldr`, so committing publishes it.
  *
  * Only runs under `vite dev`. Production builds have no bridge; the canvas skips these calls.
+ *
+ * An agent acts on what these endpoints write, so only this machine's own canvas and tools may call
+ * them: requests must come over loopback to a localhost host, browsers must mark them same-origin,
+ * and writes must be JSON, which makes a cross-site write need a CORS preflight this server never
+ * grants.
  */
+const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1'])
+const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1', '[::1]'])
+
+function isLocalRequest(req: IncomingMessage) {
+	if (!LOOPBACK.has(req.socket.remoteAddress ?? '')) return false
+	// A Host other than localhost means a rebound DNS name pointed at this server.
+	const host = req.headers.host ?? ''
+	if (!LOCAL_HOSTNAMES.has(new URL(`http://${host}`).hostname)) return false
+	// Browsers send these; tools like curl don't, and pass.
+	const site = req.headers['sec-fetch-site']
+	if (site && site !== 'same-origin' && site !== 'none') return false
+	const origin = req.headers.origin
+	if (origin && new URL(origin).host !== host) return false
+	return true
+}
+
 export function designBridge(): Plugin {
 	const resolutions: { threadId: string; note: string }[] = []
 
@@ -43,6 +64,10 @@ export function designBridge(): Plugin {
 			}
 
 			server.middlewares.use('/__design', async (req, res, next) => {
+				if (!isLocalRequest(req)) return send(res, 403, { error: 'forbidden' })
+				if (req.method === 'POST' && !req.headers['content-type']?.startsWith('application/json')) {
+					return send(res, 415, { error: 'expected application/json' })
+				}
 				try {
 					const url = new URL(req.url ?? '/', 'http://localhost')
 					const path = url.pathname
