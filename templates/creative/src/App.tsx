@@ -31,6 +31,7 @@ import { getBrandPhotos, getPhoto } from './library/photos'
 import { PHOTO_DRAG_TYPE, placePhoto } from './library/place-photo'
 import { PEOPLE, currentUserId, resolveAuthor } from './people'
 import { registerClientGuard, setPageShared } from './review/client-view'
+import { FormatGuides, guidesOverrides } from './ui/format-guides'
 import { Inspector } from './ui/inspector'
 import { LibraryPanel } from './ui/library-panel'
 import { ReviewBadges } from './ui/review-badges'
@@ -56,6 +57,7 @@ function InFrontOfTheCanvas() {
 	const commenting = useCommentingContext()
 	return (
 		<>
+			<FormatGuides />
 			<ReviewBadges />
 			<CanvasComments {...commenting} />
 			<CanvasCommentsSidebar {...commenting} />
@@ -212,7 +214,7 @@ export default function App() {
 						store={store}
 						themes={themes}
 						tools={commentTools}
-						overrides={[commentToolOverrides]}
+						overrides={[commentToolOverrides, guidesOverrides]}
 						components={components}
 						onMount={(editor) => {
 							setEditor(editor)

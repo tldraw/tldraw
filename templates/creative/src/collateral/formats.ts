@@ -24,6 +24,18 @@ export interface TextSlot {
 	button?: { color: BrandRole; padX: number; padY: number }
 }
 
+/** What the guides overlay draws over a frame, in pixels at export size. */
+export interface FormatGuides {
+	/** The inset that copy and the logo keep to. */
+	margin: number
+	/** Bands that the platform's own interface covers, measured in from each edge. */
+	covered?: { top?: number; bottom?: number }
+	/** The aspect ratio (width / height) of the centred crop the platform shows as a thumbnail. */
+	thumbnail?: number
+	/** Print bleed outside the trim, and the inset inside it that a guillotine won't reach. */
+	print?: { bleed: number; safe: number }
+}
+
 export interface Format {
 	id: string
 	label: string
@@ -42,6 +54,7 @@ export interface Format {
 		/** A block behind the mark, so it reads over any photo. */
 		tile?: { color: BrandRole; pad: number }
 	}
+	guides: FormatGuides
 }
 
 /** Sizes are in pixels at export size. */
@@ -88,6 +101,7 @@ export const FORMATS: Format[] = [
 			},
 		},
 		logo: { x: 0, y: 0, size: 80, color: 'white', tile: { color: 'primary', pad: 40 } },
+		guides: { margin: 72, thumbnail: 3 / 4 },
 	},
 	{
 		id: 'social-story',
@@ -131,6 +145,8 @@ export const FORMATS: Format[] = [
 			},
 		},
 		logo: { x: 0, y: 0, size: 104, color: 'white', tile: { color: 'primary', pad: 52 } },
+		// Meta asks for roughly the top and bottom 14% to stay clear of text.
+		guides: { margin: 80, covered: { top: 250, bottom: 250 } },
 	},
 	{
 		id: 'web-banner',
@@ -174,6 +190,7 @@ export const FORMATS: Format[] = [
 			},
 		},
 		logo: { x: 48, y: 48, size: 56, color: 'white' },
+		guides: { margin: 48 },
 	},
 	{
 		id: 'poster-a4',
@@ -217,6 +234,8 @@ export const FORMATS: Format[] = [
 			},
 		},
 		logo: { x: 1060, y: 1594, size: 100, color: 'primary' },
+		// 1240px across A4's 210mm is 5.9px/mm: 3mm bleed, 5mm safe.
+		guides: { margin: 80, print: { bleed: 18, safe: 30 } },
 	},
 ]
 

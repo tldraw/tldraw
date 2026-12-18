@@ -6,6 +6,7 @@ import { getPageBrandId } from '../brand/brand-theme'
 import { exportDeck } from '../export/export-deck'
 import { PEOPLE, currentUserId } from '../people'
 import { getSharedPages, isPageShared, setPageShared } from '../review/client-view'
+import { guidesVisible, toggleGuides } from './format-guides'
 import { StudioMark } from './icons'
 
 export function TopBar() {
@@ -20,6 +21,7 @@ export function TopBar() {
 	const brandId = useValue('brand', () => getPageBrandId(editor), [editor])
 	const shared = useValue('shared', () => isPageShared(editor, page.id), [editor, page.id])
 	const commentsOpen = useCommentsSidebarOpen()
+	const showGuides = useValue('guides', () => guidesVisible.get(), [])
 	const [busy, setBusy] = useState(false)
 	const [error, setError] = useState<string | null>(null)
 	const kit = getBrandKit(brandId)
@@ -69,6 +71,16 @@ export function TopBar() {
 						<span className="switch__track" aria-hidden />
 						Shared with client
 					</label>
+				)}
+				{!isClient && (
+					<button
+						className="button"
+						aria-pressed={showGuides}
+						title="Guides (Shift+G)"
+						onClick={toggleGuides}
+					>
+						Guides
+					</button>
 				)}
 				<button
 					className="button"

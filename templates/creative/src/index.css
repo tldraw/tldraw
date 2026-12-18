@@ -852,6 +852,39 @@ body {
 	color: #1d1300;
 }
 
+.format-guides {
+	position: absolute;
+	top: 0;
+	left: 0;
+	overflow: visible;
+	pointer-events: none;
+}
+
+.format-guides__covered {
+	fill: rgb(230 0 122 / 0.16);
+}
+
+.format-guides__margin,
+.format-guides__centre,
+.format-guides__print {
+	fill: none;
+	stroke-width: 1;
+	vector-effect: non-scaling-stroke;
+}
+
+.format-guides__margin {
+	stroke: rgb(0 153 255 / 0.8);
+}
+
+.format-guides__centre {
+	stroke: rgb(0 153 255 / 0.35);
+}
+
+.format-guides__print {
+	stroke: rgb(230 0 122 / 0.85);
+	stroke-dasharray: 4 3;
+}
+
 /* ---- Toolbar ---- */
 
 .tool-bar {
