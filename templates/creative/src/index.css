@@ -85,8 +85,20 @@ body {
 
 /* Wraps an image shape so a brand look's filter applies to it. */
 .brand-image {
+	position: relative;
 	width: 100%;
 	height: 100%;
+}
+
+.brand-image__photo {
+	width: 100%;
+	height: 100%;
+}
+
+.brand-image__scrim {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
 }
 
 /* ---- Controls ---- */

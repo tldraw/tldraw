@@ -1,0 +1,301 @@
+import type { BrandKit } from '../brand/brand-kits'
+import { CopyKey } from '../campaign/campaigns'
+import { Format } from './formats'
+
+export type BrandRole = 'primary' | 'secondary' | 'accent' | 'ink' | 'paper'
+
+export interface Box {
+	x: number
+	y: number
+	w: number
+	h: number
+}
+
+export interface TextBlock {
+	key: CopyKey
+	font: 'serif' | 'sans'
+	/** Font size in pixels at export size. */
+	px: number
+	lineHeight: number
+	color: BrandRole
+	/** Space above this block, when it isn't first in its stack. */
+	gapBefore: number
+	/** Narrower than the stack, for copy that shares its row with another stack. */
+	w?: number
+}
+
+/**
+ * Copy blocks laid out one under another, measured once their text exists. The stack sits at the
+ * top, middle or bottom of its region, so longer copy grows away from the anchor.
+ */
+export interface Stack {
+	x: number
+	w: number
+	top: number
+	bottom: number
+	anchor: 'top' | 'center' | 'bottom'
+	align: 'start' | 'middle' | 'end'
+	blocks: TextBlock[]
+}
+
+export type CtaStyle =
+	| { kind: 'button'; fill: BrandRole; padX: number; padY: number }
+	| { kind: 'link'; rule: BrandRole; thickness: number }
+
+export interface LayoutPlan {
+	background: BrandRole
+	photo: Box & {
+		mask: BrandKit['style']['mask']
+		/** Darkens the top of the photo so a logo over it stays legible. */
+		scrim?: boolean
+	}
+	logo: { x: number; y: number; size: number; color: BrandRole; align: 'start' | 'middle' }
+	stacks: Stack[]
+	cta: CtaStyle
+}
+
+export type LayoutId = 'panel' | 'inset'
+
+export interface Layout {
+	id: LayoutId
+	label: string
+	description: string
+	plan: (format: Format, kit: BrandKit) => LayoutPlan
+}
+
+function safeArea(format: Format) {
+	const { margin, covered } = format.guides
+	return {
+		margin,
+		left: margin,
+		right: format.w - margin,
+		top: Math.max(margin, covered?.top ?? 0),
+		bottom: format.h - Math.max(margin, covered?.bottom ?? 0),
+	}
+}
+
+function shape(format: Format) {
+	const ratio = format.h / format.w
+	if (ratio > 1.3) return 'tall'
+	if (ratio < 0.7) return 'wide'
+	return 'square'
+}
+
+function ctaStyle(kit: BrandKit, format: Format, fill: BrandRole, rule: BrandRole): CtaStyle {
+	const { text } = format.type
+	if (kit.style.cta === 'link') {
+		return { kind: 'link', rule, thickness: Math.max(2, Math.round(text * 0.065)) }
+	}
+	return { kind: 'button', fill, padX: Math.round(text * 0.9), padY: Math.round(text * 0.45) }
+}
+
+function typeBlocks(format: Format, displayScale: number, color: BrandRole, ctaColor: BrandRole) {
+	const { display, text } = format.type
+	return {
+		headline: {
+			key: 'headline',
+			font: 'serif',
+			px: Math.round(display * displayScale),
+			lineHeight: 1.02,
+			color,
+			gapBefore: 0,
+		},
+		body: { key: 'body', font: 'sans', px: text, lineHeight: 1.2, color, gapBefore: text * 1.3 },
+		cta: {
+			key: 'cta',
+			font: 'sans',
+			px: text,
+			lineHeight: 1.2,
+			color: ctaColor,
+			gapBefore: text * 2,
+		},
+	} satisfies Record<CopyKey, TextBlock>
+}
+
+/** A photo over a block of brand colour, with the copy reversed out of it. */
+const panel: Layout = {
+	id: 'panel',
+	label: 'Panel',
+	description: 'Full-bleed photo over a block of brand colour',
+	plan(format, kit) {
+		const { w, h } = format
+		const { text } = format.type
+		const safe = safeArea(format)
+		const logoSize = Math.round(text * 1.4)
+		const cta = ctaStyle(kit, format, 'accent', 'accent')
+		const type = typeBlocks(format, 1, 'paper', kit.style.cta === 'button' ? 'primary' : 'paper')
+		const logo = {
+			x: safe.left,
+			y: safe.top,
+			size: logoSize,
+			color: 'paper',
+			align: 'start',
+		} as const
+
+		if (shape(format) === 'wide') {
+			const split = Math.round(w * 0.5)
+			return {
+				background: 'primary',
+				photo: { x: split, y: 0, w: w - split, h, mask: { kind: 'rect' } },
+				logo,
+				stacks: [
+					{
+						x: safe.left,
+						w: split - safe.left - safe.margin,
+						top: safe.top + logoSize + text,
+						bottom: safe.bottom - text * 3,
+						anchor: 'center',
+						align: 'start',
+						blocks: [type.headline, type.body],
+					},
+					{
+						x: safe.left,
+						w: split - safe.left - safe.margin,
+						top: safe.top,
+						bottom: safe.bottom,
+						anchor: 'bottom',
+						align: 'start',
+						blocks: [type.cta],
+					},
+				],
+				cta,
+			}
+		}
+
+		if (shape(format) === 'tall') {
+			const photoH = Math.round(h * 0.47)
+			return {
+				background: 'primary',
+				photo: { x: 0, y: 0, w, h: photoH, mask: { kind: 'rect' }, scrim: true },
+				logo,
+				stacks: [
+					{
+						x: safe.left,
+						w: safe.right - safe.left,
+						top: photoH + format.type.display * 0.5,
+						bottom: safe.bottom,
+						anchor: 'center',
+						align: 'start',
+						blocks: [type.headline, type.body, type.cta],
+					},
+				],
+				cta,
+			}
+		}
+
+		const photoH = Math.round(h * 0.58)
+		const columns = safe.right - safe.left
+		return {
+			background: 'primary',
+			photo: { x: 0, y: 0, w, h: photoH, mask: { kind: 'rect' }, scrim: true },
+			logo,
+			stacks: [
+				{
+					x: safe.left,
+					w: columns,
+					top: photoH + text * 0.5,
+					bottom: safe.bottom,
+					anchor: 'bottom',
+					align: 'start',
+					blocks: [type.headline, { ...type.body, w: Math.round(columns * 0.58) }],
+				},
+				{
+					x: safe.left,
+					w: columns,
+					top: photoH + text * 0.5,
+					bottom: safe.bottom,
+					anchor: 'bottom',
+					align: 'end',
+					blocks: [type.cta],
+				},
+			],
+			cta,
+		}
+	},
+}
+
+/** The photo set into a plain ground, cut to the brand's mask, beside or below the copy. */
+const inset: Layout = {
+	id: 'inset',
+	label: 'Inset',
+	description: 'Photo set into the brand ground, cut to its shape',
+	plan(format, kit) {
+		const { w, h } = format
+		const { text } = format.type
+		const safe = safeArea(format)
+		const logoSize = Math.round(text * 1.4)
+		const cta = ctaStyle(kit, format, 'primary', 'primary')
+		const type = typeBlocks(
+			format,
+			0.78,
+			'primary',
+			kit.style.cta === 'button' ? 'paper' : 'primary'
+		)
+		const { mask } = kit.style
+
+		if (shape(format) === 'tall') {
+			const photoY = Math.round(h * 0.57)
+			return {
+				background: 'paper',
+				// Runs off the bottom edge, where a story's own interface and a print bleed sit anyway.
+				photo: { x: safe.left, y: photoY, w: safe.right - safe.left, h: h - photoY, mask },
+				logo: { x: w / 2, y: safe.top, size: logoSize, color: 'primary', align: 'middle' },
+				stacks: [
+					{
+						x: safe.left,
+						w: safe.right - safe.left,
+						top: safe.top + logoSize + text,
+						bottom: photoY - text,
+						anchor: 'center',
+						align: 'middle',
+						blocks: [type.headline, type.body, { ...type.cta, gapBefore: text * 1.6 }],
+					},
+				],
+				cta,
+			}
+		}
+
+		const wide = shape(format) === 'wide'
+		const photoX = Math.round(w * (wide ? 0.55 : 0.51))
+		const photoY = wide ? Math.round(safe.margin * 0.6) : safe.top
+		const columnW = photoX - safe.left - Math.round(safe.margin * 0.6)
+		return {
+			background: 'paper',
+			photo: {
+				x: photoX,
+				y: photoY,
+				w: safe.right - photoX,
+				h: (wide ? h : safe.bottom) - photoY,
+				mask,
+			},
+			logo: { x: safe.left, y: safe.top, size: logoSize, color: 'primary', align: 'start' },
+			stacks: [
+				{
+					x: safe.left,
+					w: columnW,
+					top: safe.top + logoSize + text,
+					bottom: safe.bottom - text * 3,
+					anchor: 'center',
+					align: 'start',
+					blocks: [type.headline, { ...type.body, gapBefore: text * 1.8 }],
+				},
+				{
+					x: safe.left,
+					w: columnW,
+					top: safe.top,
+					bottom: safe.bottom,
+					anchor: 'bottom',
+					align: 'start',
+					blocks: [type.cta],
+				},
+			],
+			cta,
+		}
+	},
+}
+
+export const LAYOUTS: Layout[] = [panel, inset]
+
+export function getLayout(id: unknown) {
+	return LAYOUTS.find((layout) => layout.id === id)
+}

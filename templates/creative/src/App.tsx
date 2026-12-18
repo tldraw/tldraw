@@ -24,7 +24,8 @@ import { LookFilters } from './brand/brand-look'
 import { brandToTheme, syncBrandTheme } from './brand/brand-theme'
 import { DEFAULT_LOCALE, getBrandCampaign } from './campaign/campaigns'
 import { BrandImageShapeUtil } from './canvas/brand-image-shape'
-import { createCollateral, createLocaleVariants, registerButtonFit } from './collateral/collateral'
+import { CollateralTextShapeUtil } from './canvas/collateral-text-shape'
+import { createCollateral, createLocaleVariants, registerArrange } from './collateral/collateral'
 import { FORMATS } from './collateral/formats'
 import { arrangeIntoBoard } from './layout/arrange'
 import { getBrandPhotos, getPhoto } from './library/photos'
@@ -85,17 +86,17 @@ const components: TLComponents = {
 	HelperButtons: null,
 }
 
-const shapeUtils = [BrandImageShapeUtil]
+const shapeUtils = [BrandImageShapeUtil, CollateralTextShapeUtil]
 const allShapeUtils = [
-	...defaultShapeUtils.filter((util) => util.type !== 'image'),
-	BrandImageShapeUtil,
+	...defaultShapeUtils.filter((util) => util.type !== 'image' && util.type !== 'text'),
+	...shapeUtils,
 ]
 
 const themes = { brand: brandToTheme(getBrandKit(DEFAULT_BRAND_ID)) }
 
 // useLocalStore reloads whenever its options object changes, so it must be a stable reference.
 const storeOptions = {
-	persistenceKey: 'tldraw-creative',
+	persistenceKey: 'tldraw-creative-layouts',
 	shapeUtils: allShapeUtils,
 	bindingUtils: defaultBindingUtils,
 	records: commentSchemaRecords,
@@ -222,7 +223,7 @@ export default function App() {
 							const disposers = [
 								syncBrandTheme(editor),
 								registerClientGuard(editor),
-								registerButtonFit(editor),
+								registerArrange(editor),
 							]
 							void loadBrandFonts(editor).then(() => seed(editor))
 							return () => disposers.forEach((dispose) => dispose())

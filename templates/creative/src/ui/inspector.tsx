@@ -17,8 +17,10 @@ import {
 	getOverflows,
 	isCollateral,
 	setCopy,
+	setLayout,
 } from '../collateral/collateral'
 import { getFormat } from '../collateral/formats'
+import { LAYOUTS } from '../collateral/layouts'
 import { exportFramePng } from '../export/export-png'
 import { Photo, getPhoto } from '../library/photos'
 import { PEOPLE, currentUserId, resolveAuthor } from '../people'
@@ -243,6 +245,32 @@ function PhotoLook({ frame, lookName }: { frame: TLFrameShape; lookName: string 
 	)
 }
 
+function LayoutPicker({ frame }: { frame: TLFrameShape }) {
+	const editor = useEditor()
+	const { role } = useRole()
+	const meta = getCollateralMeta(frame)
+	const campaign = getCampaign(meta.campaignId)
+	const current = meta.layoutId ?? (campaign && getBrandKit(campaign.brandId).style.layout)
+	return (
+		<Section title="Layout">
+			<div className="segmented segmented--full" role="group" aria-label="Layout">
+				{LAYOUTS.map((layout) => (
+					<button
+						key={layout.id}
+						className="segmented__option"
+						aria-pressed={layout.id === current}
+						disabled={role !== 'team'}
+						title={layout.description}
+						onClick={() => setLayout(editor, frame.id, layout.id)}
+					>
+						{layout.label}
+					</button>
+				))}
+			</div>
+		</Section>
+	)
+}
+
 function CollateralInspector({ frame }: { frame: TLFrameShape }) {
 	const editor = useEditor()
 	const { role } = useRole()
@@ -272,6 +300,8 @@ function CollateralInspector({ frame }: { frame: TLFrameShape }) {
 						: 'Draft. Mark it ready when it’s ready for the client.'}
 				</p>
 			</Section>
+
+			<LayoutPicker frame={frame} />
 
 			<Section
 				title="Copy"

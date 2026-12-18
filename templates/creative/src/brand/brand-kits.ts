@@ -1,4 +1,5 @@
 import { TLThemeFont } from 'tldraw'
+import type { LayoutId } from '../collateral/layouts'
 import type { BrandLook } from './brand-look'
 
 export interface BrandColor {
@@ -21,6 +22,17 @@ export interface BrandKit {
 	/** SVG path data for the logo mark, drawn in a 48×48 box. */
 	mark: string
 	look: BrandLook
+	style: BrandStyle
+}
+
+/** How the brand's collateral is put together, beyond its colours and fonts. */
+export interface BrandStyle {
+	/** The layout new collateral starts with. */
+	layout: LayoutId
+	/** A filled button, or text underlined in a rule. */
+	cta: 'button' | 'link'
+	/** The shape inset photos are cut to. A gable's pitch is its rise over its half-width. */
+	mask: { kind: 'rect' } | { kind: 'gable'; pitch: number }
 }
 
 /** `weight` is the range a variable font covers, or the single weight of a static one. */
@@ -67,6 +79,7 @@ export const BRAND_KITS: BrandKit[] = [
 			contrast: 1.08,
 			saturation: 1.15,
 		},
+		style: { layout: 'panel', cta: 'button', mask: { kind: 'rect' } },
 	},
 	{
 		id: 'lumen',
@@ -102,6 +115,7 @@ export const BRAND_KITS: BrandKit[] = [
 			saturation: 0.75,
 			tint: { role: 'primary', amount: 0.18 },
 		},
+		style: { layout: 'panel', cta: 'button', mask: { kind: 'rect' } },
 	},
 	{
 		id: 'atelier',
@@ -137,6 +151,7 @@ export const BRAND_KITS: BrandKit[] = [
 			saturation: 0.55,
 			tint: { role: 'ink', amount: 0.2 },
 		},
+		style: { layout: 'inset', cta: 'link', mask: { kind: 'rect' } },
 	},
 	{
 		id: 'harbour',
@@ -172,6 +187,7 @@ export const BRAND_KITS: BrandKit[] = [
 			saturation: 0.8,
 			tint: { role: 'primary', amount: 0.18 },
 		},
+		style: { layout: 'inset', cta: 'link', mask: { kind: 'gable', pitch: 0.8 } },
 	},
 ]
 

@@ -3,8 +3,10 @@ import {
 	Editor,
 	TLDefaultColorStyle,
 	TLFrameShape,
+	TLRichText,
 	TLShape,
 	TLShapeId,
+	TLTextShape,
 	createShapeId,
 	toRichText,
 } from 'tldraw'
@@ -13,11 +15,13 @@ import { BRAND_SLOTS } from '../brand/brand-theme'
 import { Campaign, CopyKey, LOCALES, Locale, getCampaign } from '../campaign/campaigns'
 import { Photo, coverCrop, ensurePhotoAsset, getPhoto } from '../library/photos'
 import { Format, getFormat } from './formats'
+import { Box, BrandRole, LayoutId, LayoutPlan, getLayout } from './layouts'
 
 export interface CollateralMeta {
 	kind: 'collateral'
 	campaignId: string
 	formatId: string
+	layoutId: LayoutId
 	locale: Locale
 	photoId: string
 }
@@ -32,12 +36,8 @@ export function getCollateralMeta(shape: TLFrameShape) {
 	return shape.meta as unknown as CollateralMeta
 }
 
-function slotColor(role: keyof typeof BRAND_SLOTS | 'white'): TLDefaultColorStyle {
-	return role === 'white' ? 'white' : BRAND_SLOTS[role]
-}
-
-function roleHex(kit: BrandKit, role: keyof typeof BRAND_SLOTS | 'white') {
-	return role === 'white' ? '#ffffff' : kit.colors[role].hex
+function slotColor(role: BrandRole): TLDefaultColorStyle {
+	return BRAND_SLOTS[role]
 }
 
 function ensureMarkAsset(editor: Editor, kit: BrandKit, hex: string) {
@@ -74,7 +74,7 @@ export function nextFreeSpot(editor: Editor) {
 	return { x: bounds.maxX + GAP, y: bounds.minY }
 }
 
-/** Builds a piece of collateral from a format's layout, as ordinary shapes inside a frame. */
+/** Builds a piece of collateral from a layout, as ordinary shapes inside a frame. */
 export function createCollateral(
 	editor: Editor,
 	opts: {
@@ -82,6 +82,7 @@ export function createCollateral(
 		format: Format
 		locale: Locale
 		photo: Photo
+		layoutId?: LayoutId
 		at?: { x: number; y: number }
 	}
 ) {
@@ -89,14 +90,17 @@ export function createCollateral(
 	const kit = getBrandKit(campaign.brandId)
 	const at = opts.at ?? nextFreeSpot(editor)
 	const frameId = createShapeId()
-	const copy = campaign.copy[locale]
 	const meta: CollateralMeta = {
 		kind: 'collateral',
 		campaignId: campaign.id,
 		formatId: format.id,
+		layoutId: opts.layoutId ?? kit.style.layout,
 		locale,
 		photoId: photo.id,
 	}
+	const copy = Object.fromEntries(
+		COPY_KEYS.map((key) => [key, toRichText(copyText(campaign, locale, key))])
+	) as Record<CopyKey, TLRichText>
 
 	editor.run(() => {
 		editor.createShape<TLFrameShape>({
@@ -109,110 +113,349 @@ export function createCollateral(
 			props: { w: format.w, h: format.h, name: collateralName(campaign, format, locale) },
 			meta: { ...meta },
 		})
-
-		const block = (
-			box: { x: number; y: number; w: number; h: number },
-			color: TLDefaultColorStyle
-		) =>
-			editor.createShape({
-				type: 'geo',
-				parentId: frameId,
-				x: box.x,
-				y: box.y,
-				props: { geo: 'rectangle', w: box.w, h: box.h, color, fill: 'fill', dash: 'solid' },
-			})
-
-		if (format.background) {
-			block({ x: 0, y: 0, w: format.w, h: format.h }, slotColor(format.background))
-		}
-
-		editor.createShape({
-			type: 'image',
-			parentId: frameId,
-			x: format.photo.x,
-			y: format.photo.y,
-			props: {
-				assetId: ensurePhotoAsset(editor, photo),
-				w: format.photo.w,
-				h: format.photo.h,
-				crop: coverCrop(photo, format.photo.w, format.photo.h),
-			},
-			meta: { role: 'photo', photoId: photo.id },
-		})
-
-		if (format.panel) block(format.panel, slotColor(format.panel.color))
-
-		for (const key of Object.keys(format.text) as CopyKey[]) {
-			const slot = format.text[key]
-			const { button } = slot
-			if (button) {
-				// Sized by fitButtons once its text exists.
-				editor.createShape({
-					type: 'geo',
-					parentId: frameId,
-					x: slot.x,
-					y: slot.y,
-					props: {
-						geo: 'rectangle',
-						w: 1,
-						h: 1,
-						color: slotColor(button.color),
-						fill: 'fill',
-						dash: 'solid',
-					},
-					meta: { buttonFor: key, padX: button.padX, padY: button.padY },
-				})
-			}
-			editor.createShape({
-				type: 'text',
-				parentId: frameId,
-				x: slot.x + (button?.padX ?? 0),
-				y: slot.y + (button?.padY ?? 0),
-				props: {
-					richText: toRichText(key === 'cta' ? `${copy.cta} →` : copy[key]),
-					// A text shape's width is measured before its scale is applied.
-					w: slot.w / slot.scale,
-					// Button copy is one line, sized to its text, so a long label overflows sideways.
-					autoSize: Boolean(button),
-					size: slot.size,
-					scale: slot.scale,
-					font: slot.font,
-					color: slotColor(slot.color),
-					textAlign: 'start',
-				},
-				meta: button
-					? { copyKey: key, maxW: slot.w - button.padX * 2 }
-					: { copyKey: key, maxH: slot.maxH },
-			})
-		}
-		fitButtons(editor, frameId)
-
-		const { logo } = format
-		const pad = logo.tile?.pad ?? 0
-		if (logo.tile) {
-			const side = logo.size + pad * 2
-			block({ x: logo.x, y: logo.y, w: side, h: side }, slotColor(logo.tile.color))
-		}
-		editor.createShape({
-			type: 'image',
-			parentId: frameId,
-			x: logo.x + pad,
-			y: logo.y + pad,
-			props: {
-				assetId: ensureMarkAsset(editor, kit, roleHex(kit, logo.color)),
-				w: logo.size,
-				h: logo.size,
-			},
-			meta: { role: 'logo' },
-		})
+		buildContents(editor, frameId, copy)
 	})
 
 	return frameId
 }
 
+const COPY_KEYS: CopyKey[] = ['headline', 'body', 'cta']
+
+/** Text size 'm' is 1.5 times the theme's 16px, so a text shape's scale sets its size from there. */
+const M_SIZE_PX = 24
+
+const TEXT_ALIGN = { start: 'start', middle: 'middle', end: 'end' } as const
+
+function getPlan(frame: TLFrameShape) {
+	const meta = getCollateralMeta(frame)
+	const campaign = getCampaign(meta.campaignId)
+	const format = getFormat(meta.formatId)
+	if (!campaign || !format) return undefined
+	const kit = getBrandKit(campaign.brandId)
+	const layout = getLayout(meta.layoutId) ?? getLayout(kit.style.layout)
+	return layout && { kit, format, plan: layout.plan(format, kit) }
+}
+
+function buildContents(editor: Editor, frameId: TLShapeId, copy: Record<CopyKey, TLRichText>) {
+	const frame = editor.getShape(frameId)
+	if (!isCollateral(frame)) return
+	const resolved = getPlan(frame)
+	const photo = getCollateralPhoto(frame)
+	if (!resolved || !photo) return
+	const { kit, format, plan } = resolved
+
+	const block = (box: Box, color: TLDefaultColorStyle, meta: Record<string, string> = {}) =>
+		editor.createShape({
+			type: 'geo',
+			parentId: frameId,
+			x: box.x,
+			y: box.y,
+			props: {
+				geo: 'rectangle',
+				w: box.w,
+				h: box.h,
+				color,
+				fill: 'fill',
+				dash: 'solid',
+				size: 's',
+			},
+			meta,
+		})
+
+	block({ x: 0, y: 0, w: format.w, h: format.h }, slotColor(plan.background))
+
+	const { mask, scrim, ...photoBox } = plan.photo
+	editor.createShape({
+		type: 'image',
+		parentId: frameId,
+		x: photoBox.x,
+		y: photoBox.y,
+		props: {
+			assetId: ensurePhotoAsset(editor, photo),
+			w: photoBox.w,
+			h: photoBox.h,
+			crop: coverCrop(photo, photoBox.w, photoBox.h),
+		},
+		meta: { role: 'photo', photoId: photo.id, mask: mask.kind, scrim: Boolean(scrim) },
+	})
+
+	const { cta } = plan
+	// Created before the copy, so a button sits behind its label. Sized by arrange.
+	block({ x: 0, y: 0, w: 1, h: 1 }, slotColor(cta.kind === 'button' ? cta.fill : cta.rule), {
+		ctaDecoration: cta.kind,
+	})
+
+	for (const stack of plan.stacks) {
+		for (const text of stack.blocks) {
+			const scale = text.px / M_SIZE_PX
+			editor.createShape({
+				type: 'text',
+				parentId: frameId,
+				props: {
+					richText: copy[text.key],
+					w: (text.w ?? stack.w) / scale,
+					// A call to action is one line, sized to its text, so a long one overflows sideways.
+					autoSize: text.key === 'cta',
+					size: 'm',
+					scale,
+					font: text.font,
+					color: slotColor(text.color),
+					textAlign: TEXT_ALIGN[stack.align],
+				},
+				meta: { copyKey: text.key, lineHeight: text.lineHeight },
+			})
+		}
+	}
+
+	createLockup(editor, frameId, kit, plan.logo)
+	arrange(editor, frameId)
+}
+/** The brand mark with the brand's name set beside it in the heading font. */
+function createLockup(editor: Editor, frameId: TLShapeId, kit: BrandKit, logo: LayoutPlan['logo']) {
+	const size = logo.size
+	const wordmarkId = createShapeId()
+	const scale = size / M_SIZE_PX
+	editor.createShape({
+		id: wordmarkId,
+		type: 'text',
+		parentId: frameId,
+		props: {
+			richText: toRichText(kit.name),
+			autoSize: true,
+			size: 'm',
+			scale,
+			font: 'serif',
+			color: slotColor(logo.color),
+		},
+		meta: { role: 'wordmark', lineHeight: 1 },
+	})
+	const wordmark = editor.getShapePageBounds(wordmarkId)
+	if (!wordmark) return
+	const gap = Math.round(size * 0.3)
+	const width = size + gap + wordmark.w
+	const x = logo.align === 'middle' ? logo.x - width / 2 : logo.x
+	editor.updateShape({
+		id: wordmarkId,
+		type: 'text',
+		x: x + size + gap,
+		y: logo.y + (size - wordmark.h) / 2,
+	})
+	editor.createShape({
+		type: 'image',
+		parentId: frameId,
+		x,
+		y: logo.y,
+		props: {
+			assetId: ensureMarkAsset(editor, kit, kit.colors[logo.color].hex),
+			w: size,
+			h: size,
+		},
+		meta: { role: 'logo' },
+	})
+}
+
 function copyText(campaign: Campaign, locale: Locale, key: CopyKey) {
 	const text = campaign.copy[locale][key]
 	return key === 'cta' ? `${text} →` : text
+}
+
+function childShapes(editor: Editor, frameId: TLShapeId) {
+	return editor
+		.getSortedChildIdsForParent(frameId)
+		.map((id) => editor.getShape(id))
+		.filter((shape): shape is TLShape => Boolean(shape))
+}
+
+function findCopyShape(editor: Editor, frameId: TLShapeId, key: CopyKey) {
+	return childShapes(editor, frameId).find(
+		(child) => child.type === 'text' && child.meta.copyKey === key
+	)
+}
+
+/** Space a call to action's decoration adds around its label. Other copy has none. */
+function ctaPadding(cta: LayoutPlan['cta'], px: number | undefined) {
+	if (px === undefined) return { x: 0, top: 0, bottom: 0, ruleGap: 0 }
+	if (cta.kind === 'button') return { x: cta.padX, top: cta.padY, bottom: cta.padY, ruleGap: 0 }
+	const ruleGap = Math.round(px * 0.12)
+	return { x: 0, top: 0, bottom: ruleGap + cta.thickness, ruleGap }
+}
+
+interface Arrangement {
+	moves: { id: TLShapeId; x: number; y: number }[]
+	decoration?: { id: TLShapeId } & Box
+	overflows: CopyKey[]
+}
+
+/**
+ * Where each piece of copy goes once measured: every stack in the plan is laid out from its
+ * anchor, and any block that ends up outside its stack's region overflows.
+ */
+function computeArrangement(editor: Editor, frame: TLFrameShape): Arrangement | undefined {
+	const resolved = getPlan(frame)
+	if (!resolved) return undefined
+	const { plan } = resolved
+	const children = childShapes(editor, frame.id)
+	const decorationShape = children.find((child) => child.meta.ctaDecoration)
+	const result: Arrangement = { moves: [], overflows: [] }
+
+	for (const stack of plan.stacks) {
+		const items = stack.blocks.flatMap((block) => {
+			const shape = children.find(
+				(child) => child.type === 'text' && child.meta.copyKey === block.key
+			)
+			const bounds = shape && editor.getShapePageBounds(shape)
+			if (!shape || !bounds) return []
+			const pad = ctaPadding(plan.cta, block.key === 'cta' ? block.px : undefined)
+			const oneLine = shape.type === 'text' && (shape as TLTextShape).props.autoSize
+			return [
+				{
+					block,
+					shape,
+					oneLine,
+					label: bounds,
+					pad,
+					w: bounds.w + pad.x * 2,
+					h: bounds.h + pad.top + pad.bottom,
+				},
+			]
+		})
+		const total = items.reduce(
+			(sum, item, i) => sum + item.h + (i > 0 ? item.block.gapBefore : 0),
+			0
+		)
+		const offsets = {
+			top: stack.top,
+			center: (stack.top + stack.bottom - total) / 2,
+			bottom: stack.bottom - total,
+		}
+		let y = offsets[stack.anchor]
+
+		items.forEach((item, i) => {
+			if (i > 0) y += item.block.gapBefore
+			const slack = stack.w - item.w
+			const x = stack.x + { start: 0, middle: slack / 2, end: slack }[stack.align]
+			// Wrapping copy fills the stack's width and aligns its own lines, so only one-line copy moves.
+			const labelX = item.oneLine ? x + item.pad.x : stack.x
+			result.moves.push({ id: item.shape.id, x: labelX, y: y + item.pad.top })
+			if (item.block.key === 'cta' && decorationShape) {
+				const { cta } = plan
+				const button = { x, y, w: item.w, h: item.h }
+				const rule = {
+					x: labelX,
+					y: y + item.label.h + item.pad.ruleGap,
+					w: item.label.w,
+					h: item.pad.bottom - item.pad.ruleGap,
+				}
+				result.decoration = { id: decorationShape.id, ...(cta.kind === 'button' ? button : rule) }
+			}
+			const outside =
+				y < stack.top - 0.5 || y + item.h > stack.bottom + 0.5 || item.w > stack.w + 0.5
+			if (outside) result.overflows.push(item.block.key)
+			y += item.h
+		})
+	}
+	return result
+}
+
+/** Headline sizes tried, as fractions of the layout's, until its stack fits. */
+const FIT_STEPS = [1, 0.92, 0.85, 0.78, 0.72, 0.66, 0.6]
+
+/** Frames being arranged, so the shape changes arrange makes don't arrange them again. */
+const arranging = new Set<TLShapeId>()
+
+/** Shrinks the headline, in steps, until the stack it sits in no longer overflows. */
+function fitHeadline(editor: Editor, frame: TLFrameShape, plan: LayoutPlan) {
+	const stack = plan.stacks.find((s) => s.blocks.some((block) => block.key === 'headline'))
+	const block = stack?.blocks.find((b) => b.key === 'headline')
+	const shape = findCopyShape(editor, frame.id, 'headline') as TLTextShape | undefined
+	if (!stack || !block || !shape) return
+	const keys = stack.blocks.map((b) => b.key)
+	for (const step of FIT_STEPS) {
+		const scale = (block.px * step) / M_SIZE_PX
+		editor.updateShape({
+			id: shape.id,
+			type: 'text',
+			props: { scale, w: (block.w ?? stack.w) / scale },
+		})
+		const overflows = computeArrangement(editor, frame)?.overflows ?? []
+		if (!overflows.some((key) => keys.includes(key))) return
+	}
+}
+
+/** Moves each piece of copy to its measured place, and fits the call to action's decoration. */
+export function arrange(editor: Editor, frameId: TLShapeId) {
+	const frame = editor.getShape(frameId)
+	if (!isCollateral(frame) || arranging.has(frameId)) return
+	const resolved = getPlan(frame)
+	if (!resolved) return
+	arranging.add(frameId)
+	try {
+		fitHeadline(editor, frame, resolved.plan)
+		placeCopy(editor, frame)
+	} finally {
+		arranging.delete(frameId)
+	}
+}
+
+function placeCopy(editor: Editor, frame: TLFrameShape) {
+	const arrangement = computeArrangement(editor, frame)
+	if (!arrangement) return
+	const moved = arrangement.moves.filter(({ id, x, y }) => {
+		const shape = editor.getShape(id)
+		return shape && (Math.abs(shape.x - x) > 0.01 || Math.abs(shape.y - y) > 0.01)
+	})
+	if (moved.length > 0) {
+		editor.updateShapes(moved.map(({ id, x, y }) => ({ id, type: 'text', x, y })))
+	}
+	const { decoration } = arrangement
+	if (decoration) {
+		editor.updateShape({
+			id: decoration.id,
+			type: 'geo',
+			x: decoration.x,
+			y: decoration.y,
+			props: { w: Math.max(1, decoration.w), h: Math.max(1, decoration.h) },
+		})
+	}
+}
+
+/** Copy keys whose text runs outside the space its layout gives it, such as longer German copy. */
+export function getOverflows(editor: Editor, frame: TLFrameShape): CopyKey[] {
+	return computeArrangement(editor, frame)?.overflows ?? []
+}
+
+function readCopy(editor: Editor, frameId: TLShapeId) {
+	const copy: Partial<Record<CopyKey, TLRichText>> = {}
+	for (const key of COPY_KEYS) {
+		const shape = findCopyShape(editor, frameId, key) as TLTextShape | undefined
+		if (shape) copy[key] = shape.props.richText
+	}
+	return copy
+}
+
+/**
+ * Rebuilds a piece of collateral in another layout. The copy and photo carry over; anything moved
+ * or restyled by hand inside the frame is rebuilt from the layout.
+ */
+export function setLayout(editor: Editor, frameId: TLShapeId, layoutId: LayoutId) {
+	const frame = editor.getShape(frameId)
+	if (!isCollateral(frame)) return
+	const meta = getCollateralMeta(frame)
+	const campaign = getCampaign(meta.campaignId)
+	if (!campaign) return
+	const existing = readCopy(editor, frameId)
+	const copy = Object.fromEntries(
+		COPY_KEYS.map((key) => [key, existing[key] ?? toRichText(copyText(campaign, meta.locale, key))])
+	) as Record<CopyKey, TLRichText>
+	editor.run(() => {
+		editor.deleteShapes(editor.getSortedChildIdsForParent(frameId))
+		editor.updateShape<TLFrameShape>({
+			id: frameId,
+			type: 'frame',
+			meta: { ...frame.meta, layoutId },
+		})
+		buildContents(editor, frameId, copy)
+	})
 }
 
 /**
@@ -244,80 +487,39 @@ export function createLocaleVariants(editor: Editor, sourceId: TLShapeId, locale
 				props: { name: collateralName(campaign, format, locale) },
 				meta: { ...frameMeta, locale },
 			})
-			for (const childId of editor.getSortedChildIdsForParent(frame.id)) {
-				const child = editor.getShape(childId)
-				const key = child?.meta.copyKey as CopyKey | undefined
-				if (child?.type !== 'text' || !key) continue
+			for (const key of COPY_KEYS) {
+				const shape = findCopyShape(editor, frame.id, key)
+				if (!shape) continue
 				editor.updateShape({
-					id: child.id,
+					id: shape.id,
 					type: 'text',
 					props: { richText: toRichText(copyText(campaign, locale, key)) },
 				})
 			}
-			fitButtons(editor, frame.id)
+			arrange(editor, frame.id)
 			created.push(frame.id)
 		})
 	})
 	return created
 }
 
-/** Copy keys whose text wraps taller than its slot allows, such as longer German headlines. */
-export function getOverflows(editor: Editor, frame: TLFrameShape): CopyKey[] {
-	const overflows: CopyKey[] = []
-	for (const childId of editor.getSortedChildIdsForParent(frame.id)) {
-		const child = editor.getShape(childId)
-		const key = child?.meta.copyKey as CopyKey | undefined
-		const bounds = child && editor.getShapePageBounds(child)
-		if (!key || !bounds) continue
-		const { maxH, maxW } = child.meta
-		const tooTall = typeof maxH === 'number' && bounds.h > maxH
-		const tooWide = typeof maxW === 'number' && bounds.w > maxW
-		if (tooTall || tooWide) overflows.push(key)
-	}
-	return overflows
-}
-
 /** Sets one copy field's text on a piece of collateral. */
 export function setCopy(editor: Editor, frame: TLFrameShape, key: CopyKey, text: string) {
-	for (const childId of editor.getSortedChildIdsForParent(frame.id)) {
-		const child = editor.getShape(childId)
-		if (child?.type === 'text' && child.meta.copyKey === key) {
-			editor.updateShape({ id: child.id, type: 'text', props: { richText: toRichText(text) } })
-		}
-	}
-	fitButtons(editor, frame.id)
-}
-
-/** Resizes each button block in a piece of collateral to the text on it. */
-export function fitButtons(editor: Editor, frameId: TLShapeId) {
-	const children = editor.getSortedChildIdsForParent(frameId).map((id) => editor.getShape(id))
-	for (const button of children) {
-		if (button?.type !== 'geo' || typeof button.meta.buttonFor !== 'string') continue
-		const { padX, padY } = button.meta as { padX: number; padY: number }
-		const label = children.find(
-			(child) => child?.type === 'text' && child.meta.copyKey === button.meta.buttonFor
-		)
-		const bounds = label && editor.getShapePageBounds(label)
-		if (!label || !bounds) continue
-		editor.updateShape({
-			id: button.id,
-			type: 'geo',
-			x: label.x - padX,
-			y: label.y - padY,
-			props: { w: bounds.w + padX * 2, h: bounds.h + padY * 2 },
-		})
-	}
+	const shape = findCopyShape(editor, frame.id, key)
+	if (!shape) return
+	editor.updateShape({ id: shape.id, type: 'text', props: { richText: toRichText(text) } })
+	arrange(editor, frame.id)
 }
 
 export function getCollateralPhoto(frame: TLFrameShape) {
 	return getPhoto(getCollateralMeta(frame).photoId)
 }
 
-/** Keeps button blocks fitted when their text is edited directly on the canvas. */
-export function registerButtonFit(editor: Editor) {
+/** Re-stacks a piece of collateral when its copy is edited directly on the canvas. */
+export function registerArrange(editor: Editor) {
 	return editor.sideEffects.registerAfterChangeHandler('shape', (prev, next) => {
-		if (next.type !== 'text' || !next.meta.copyKey || prev === next) return
+		if (next.type !== 'text' || !next.meta.copyKey || prev.props === next.props) return
 		const parent = editor.getShape(next.parentId as TLShapeId)
-		if (isCollateral(parent)) fitButtons(editor, parent.id)
+		if (isCollateral(parent)) arrange(editor, parent.id)
 	})
 }
