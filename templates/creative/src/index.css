@@ -163,6 +163,11 @@ body {
 	}
 }
 
+.segmented--grid {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+}
+
 .segmented__option {
 	display: flex;
 	align-items: center;

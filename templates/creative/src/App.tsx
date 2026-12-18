@@ -22,7 +22,7 @@ import {
 import { BRAND_KITS, DEFAULT_BRAND_ID, getBrandKit } from './brand/brand-kits'
 import { LookFilters } from './brand/brand-look'
 import { brandToTheme, syncBrandTheme } from './brand/brand-theme'
-import { DEFAULT_LOCALE, getBrandCampaign } from './campaign/campaigns'
+import { Campaign, DEFAULT_LOCALE, getBrandCampaigns, hasListing } from './campaign/campaigns'
 import { BrandImageShapeUtil } from './canvas/brand-image-shape'
 import { CollateralTextShapeUtil } from './canvas/collateral-text-shape'
 import { createCollateral, createLocaleVariants, registerArrange } from './collateral/collateral'
@@ -106,9 +106,8 @@ const storeOptions = {
 const SEED_FORMATS = ['social-square', 'social-story', 'web-banner']
 const ROW_GAP = 160
 
-function seedCampaignPage(editor: Editor, brandId: string, showcase: boolean) {
-	const campaign = getBrandCampaign(brandId)
-	const photos = getBrandPhotos(brandId)
+function seedCampaignPage(editor: Editor, campaign: Campaign, showcase: boolean) {
+	const photos = getBrandPhotos(campaign.brandId)
 	const formats = showcase ? FORMATS : FORMATS.filter((f) => SEED_FORMATS.includes(f.id))
 
 	let x = 0
@@ -118,6 +117,7 @@ function seedCampaignPage(editor: Editor, brandId: string, showcase: boolean) {
 			format,
 			locale: DEFAULT_LOCALE,
 			photo: photos[i % photos.length],
+			layoutId: hasListing(campaign) ? 'listing' : undefined,
 			at: { x, y: 0 },
 		})
 		x += format.w + ROW_GAP
@@ -136,31 +136,43 @@ function seedCampaignPage(editor: Editor, brandId: string, showcase: boolean) {
 	}
 }
 
+/**
+ * Gives every campaign a page of collateral. Campaigns that already have a page are left alone, so a
+ * campaign added to the kit later is seeded into an existing board.
+ */
 function seed(editor: Editor) {
 	if (editor.isDisposed) return
 	// Checked synchronously, so a second mount (React strict mode) sees the first seed and stops.
-	if (editor.getPages().some((page) => page.meta.campaignId)) return
+	const seeded = new Set(editor.getPages().map((page) => page.meta.campaignId))
 	const firstPage = editor.getCurrentPage()
-	const ordered = [
+	const isNewBoard = !firstPage.meta.campaignId && seeded.size === 1
+	const campaigns = [
 		getBrandKit(DEFAULT_BRAND_ID),
 		...BRAND_KITS.filter((kit) => kit.id !== DEFAULT_BRAND_ID),
 	]
+		.flatMap((kit) => getBrandCampaigns(kit.id))
+		.filter((campaign) => !seeded.has(campaign.id))
+	if (campaigns.length === 0) return
 
 	editor.run(() => {
-		ordered.forEach((kit, i) => {
-			const campaign = getBrandCampaign(kit.id)
-			const meta = { brandId: kit.id, campaignId: campaign.id, sharedWithClient: i === 0 }
-			if (i === 0) {
+		campaigns.forEach((campaign, i) => {
+			const isShowcase = isNewBoard && i === 0
+			const meta = {
+				brandId: campaign.brandId,
+				campaignId: campaign.id,
+				sharedWithClient: isShowcase,
+			}
+			if (isShowcase) {
 				editor.updatePage({ id: firstPage.id, name: campaign.name, meta })
 			} else {
 				editor.createPage({ id: PageRecordType.createId(campaign.id), name: campaign.name, meta })
 				editor.setCurrentPage(PageRecordType.createId(campaign.id))
 			}
-			seedCampaignPage(editor, kit.id, i === 0)
+			seedCampaignPage(editor, campaign, isShowcase)
 			editor.zoomToFit()
 		})
 		editor.setCurrentPage(firstPage.id)
-		setPageShared(editor, firstPage.id, true)
+		if (isNewBoard) setPageShared(editor, firstPage.id, true)
 		editor.selectNone()
 	})
 	editor.zoomToFit()

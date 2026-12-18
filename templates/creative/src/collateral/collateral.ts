@@ -119,7 +119,7 @@ export function createCollateral(
 	return frameId
 }
 
-const COPY_KEYS: CopyKey[] = ['headline', 'body', 'cta']
+export const COPY_KEYS: CopyKey[] = ['headline', 'body', 'price', 'address', 'facts', 'cta']
 
 /** Text size 'm' is 1.5 times the theme's 16px, so a text shape's scale sets its size from there. */
 const M_SIZE_PX = 24
@@ -257,7 +257,7 @@ function createLockup(editor: Editor, frameId: TLShapeId, kit: BrandKit, logo: L
 }
 
 function copyText(campaign: Campaign, locale: Locale, key: CopyKey) {
-	const text = campaign.copy[locale][key]
+	const text = campaign.copy[locale][key] ?? ''
 	return key === 'cta' ? `${text} →` : text
 }
 
@@ -272,6 +272,11 @@ function findCopyShape(editor: Editor, frameId: TLShapeId, key: CopyKey) {
 	return childShapes(editor, frameId).find(
 		(child) => child.type === 'text' && child.meta.copyKey === key
 	)
+}
+
+/** The copy fields a piece of collateral shows, which depends on its layout. */
+export function getCopyKeys(editor: Editor, frameId: TLShapeId) {
+	return COPY_KEYS.filter((key) => findCopyShape(editor, frameId, key))
 }
 
 /** Space a call to action's decoration adds around its label. Other copy has none. */

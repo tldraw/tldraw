@@ -3,7 +3,8 @@ import { DefaultColorStyle, DefaultFontStyle, toRichText, useEditor, useValue } 
 import { BrandKit, getBrandKit, getMarkUrl } from '../brand/brand-kits'
 import { lookFilterId } from '../brand/brand-look'
 import { BRAND_SLOTS, getPageBrandId } from '../brand/brand-theme'
-import { DEFAULT_LOCALE, getBrandCampaign } from '../campaign/campaigns'
+import { DEFAULT_LOCALE } from '../campaign/campaigns'
+import { getPageCampaign } from '../campaign/page-campaign'
 import { createCollateral, isCollateral, nextFreeSpot } from '../collateral/collateral'
 import { FORMATS, Format } from '../collateral/formats'
 import { PHOTOS, getBrandPhotos } from '../library/photos'
@@ -189,7 +190,7 @@ function BrandTab({ kit }: { kit: BrandKit }) {
 
 function FormatsTab({ kit }: { kit: BrandKit }) {
 	const editor = useEditor()
-	const campaign = getBrandCampaign(kit.id)
+	const campaign = useValue('campaign', () => getPageCampaign(editor), [editor])
 
 	const create = (format: Format) => {
 		const used = new Set(

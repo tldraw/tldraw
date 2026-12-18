@@ -10,9 +10,14 @@ export type Locale = keyof typeof LOCALES
 
 export const DEFAULT_LOCALE: Locale = 'en-GB'
 
-export type CopyKey = 'headline' | 'body' | 'cta'
+export type MessageKey = 'headline' | 'body' | 'cta'
 
-export type Copy = Record<CopyKey, string>
+/** A property's details, for campaigns that advertise one listing. */
+export type ListingKey = 'price' | 'address' | 'facts'
+
+export type CopyKey = MessageKey | ListingKey
+
+export type Copy = Record<MessageKey, string> & Partial<Record<ListingKey, string>>
 
 export interface Campaign {
 	id: string
@@ -55,6 +60,53 @@ export const CAMPAIGNS: Campaign[] = [
 				headline: '次の章にふさわしい住まいを',
 				body: 'この春、地域を知り尽くした担当者が無料で査定します。',
 				cta: '査定を予約する',
+			},
+		},
+	},
+	{
+		id: 'harbour-row',
+		brandId: 'harbour',
+		name: '14 Harbour Row',
+		copy: {
+			'en-GB': {
+				headline: 'A harbour-side house with room to grow',
+				body: 'Four bedrooms, a walled garden and the water at the end of the road.',
+				cta: 'Book a viewing',
+				price: '£1,250,000',
+				address: '14 Harbour Row, Old Town',
+				facts: '4 bedrooms · 2 bathrooms · 1,850 sq ft',
+			},
+			'de-DE': {
+				headline: 'Ein Haus am Hafen mit Raum zum Wachsen',
+				body: 'Vier Schlafzimmer, ein ummauerter Garten und das Wasser am Ende der Straße.',
+				cta: 'Besichtigung buchen',
+				price: '1.250.000 £',
+				address: '14 Harbour Row, Old Town',
+				facts: '4 Schlafzimmer · 2 Bäder · 172 m²',
+			},
+			'fr-FR': {
+				headline: 'Une maison sur le port, avec de la place pour grandir',
+				body: 'Quatre chambres, un jardin clos et la mer au bout de la rue.',
+				cta: 'Réserver une visite',
+				price: '1 250 000 £',
+				address: '14 Harbour Row, Old Town',
+				facts: '4 chambres · 2 salles de bain · 172 m²',
+			},
+			'es-ES': {
+				headline: 'Una casa junto al puerto con espacio para crecer',
+				body: 'Cuatro dormitorios, un jardín amurallado y el mar al final de la calle.',
+				cta: 'Reservar una visita',
+				price: '1.250.000 £',
+				address: '14 Harbour Row, Old Town',
+				facts: '4 dormitorios · 2 baños · 172 m²',
+			},
+			'ja-JP': {
+				headline: '港のそばの、ゆとりある家',
+				body: '寝室4室、塀に囲まれた庭、通りの先には海。',
+				cta: '内覧を予約する',
+				price: '£1,250,000',
+				address: '14 Harbour Row, Old Town',
+				facts: '寝室4 · 浴室2 · 172 m²',
 			},
 		},
 	},
@@ -156,8 +208,16 @@ export const CAMPAIGNS: Campaign[] = [
 	},
 ]
 
+export function hasListing(campaign: Campaign) {
+	return Boolean(campaign.copy[DEFAULT_LOCALE].price)
+}
+
 export function getCampaign(id: string | undefined) {
 	return CAMPAIGNS.find((campaign) => campaign.id === id)
+}
+
+export function getBrandCampaigns(brandId: string) {
+	return CAMPAIGNS.filter((campaign) => campaign.brandId === brandId)
 }
 
 export function getBrandCampaign(brandId: string) {

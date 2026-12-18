@@ -1,5 +1,5 @@
 import type { BrandKit } from '../brand/brand-kits'
-import { CopyKey } from '../campaign/campaigns'
+import { CopyKey, MessageKey } from '../campaign/campaigns'
 import { Format } from './formats'
 
 export type BrandRole = 'primary' | 'secondary' | 'accent' | 'ink' | 'paper'
@@ -56,13 +56,15 @@ export interface LayoutPlan {
 	cta: CtaStyle
 }
 
-export type LayoutId = 'panel' | 'split' | 'inset' | 'full-bleed' | 'card'
+export type LayoutId = 'panel' | 'split' | 'inset' | 'full-bleed' | 'card' | 'listing'
 
 export interface Layout {
 	id: LayoutId
 	label: string
 	description: string
 	plan: (format: Format, kit: BrandKit) => LayoutPlan
+	/** Offered only for campaigns that advertise a listing. */
+	needsListing?: boolean
 }
 
 function safeArea(format: Format) {
@@ -111,7 +113,7 @@ function typeBlocks(format: Format, displayScale: number, color: BrandRole, ctaC
 			color: ctaColor,
 			gapBefore: text * 2,
 		},
-	} satisfies Record<CopyKey, TextBlock>
+	} satisfies Record<MessageKey, TextBlock>
 }
 
 /** A photo over a block of brand colour, with the copy reversed out of it. */
@@ -463,7 +465,98 @@ function cardFor(format: Format, safe: ReturnType<typeof safeArea>): Box {
 	}
 }
 
-export const LAYOUTS: Layout[] = [panel, split, inset, fullBleed, card]
+/** A property listing: the photo over the price, address and facts, with a viewing CTA. */
+const listing: Layout = {
+	id: 'listing',
+	label: 'Listing',
+	description: 'Photo over the price, address and key facts',
+	needsListing: true,
+	plan(format, kit) {
+		const { w, h } = format
+		const { display, text } = format.type
+		const safe = safeArea(format)
+		const logoSize = Math.round(text * 1.4)
+		const cta = ctaStyle(kit, format, 'primary', 'primary')
+		const ctaBlock: TextBlock = {
+			key: 'cta',
+			font: 'sans',
+			px: text,
+			lineHeight: 1.2,
+			color: kit.style.cta === 'button' ? 'paper' : 'primary',
+			gapBefore: text * 1.6,
+		}
+		const blocks: TextBlock[] = [
+			{
+				key: 'price',
+				font: 'serif',
+				px: Math.round(display * 0.62),
+				lineHeight: 1,
+				color: 'primary',
+				gapBefore: 0,
+			},
+			{
+				key: 'address',
+				font: 'sans',
+				px: text,
+				lineHeight: 1.2,
+				color: 'primary',
+				gapBefore: text * 0.5,
+			},
+			{
+				key: 'facts',
+				font: 'sans',
+				px: Math.round(text * 0.85),
+				lineHeight: 1.2,
+				color: 'primary',
+				gapBefore: text * 0.35,
+			},
+			ctaBlock,
+		]
+
+		if (shape(format) === 'wide') {
+			const photoW = Math.round(w * 0.55)
+			const x = photoW + safe.margin
+			return {
+				background: 'paper',
+				photo: { x: 0, y: 0, w: photoW, h, mask: { kind: 'rect' } },
+				logo: { x, y: safe.top, size: logoSize, color: 'primary', align: 'start' },
+				stacks: [
+					{
+						x,
+						w: safe.right - x,
+						top: safe.top + logoSize + text,
+						bottom: safe.bottom,
+						anchor: 'center',
+						align: 'start',
+						blocks,
+					},
+				],
+				cta,
+			}
+		}
+
+		const photoH = Math.round(h * (shape(format) === 'tall' ? 0.55 : 0.48))
+		return {
+			background: 'paper',
+			photo: { x: 0, y: 0, w, h: photoH, mask: { kind: 'rect' } },
+			logo: { x: safe.left, y: photoH + text, size: logoSize, color: 'primary', align: 'start' },
+			stacks: [
+				{
+					x: safe.left,
+					w: safe.right - safe.left,
+					top: photoH + text * 2 + logoSize,
+					bottom: safe.bottom,
+					anchor: 'center',
+					align: 'start',
+					blocks,
+				},
+			],
+			cta,
+		}
+	},
+}
+
+export const LAYOUTS: Layout[] = [panel, split, inset, fullBleed, card, listing]
 
 export function getLayout(id: unknown) {
 	return LAYOUTS.find((layout) => layout.id === id)

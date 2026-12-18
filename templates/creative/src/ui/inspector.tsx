@@ -9,9 +9,11 @@ import {
 } from 'tldraw'
 import { getBrandKit } from '../brand/brand-kits'
 import { getPageBrandId } from '../brand/brand-theme'
-import { CopyKey, LOCALES, Locale, getBrandCampaign, getCampaign } from '../campaign/campaigns'
+import { CopyKey, LOCALES, Locale, getCampaign, hasListing } from '../campaign/campaigns'
+import { getPageCampaign } from '../campaign/page-campaign'
 import {
 	createLocaleVariants,
+	getCopyKeys,
 	getCollateralMeta,
 	getCollateralPhoto,
 	getOverflows,
@@ -33,12 +35,22 @@ import {
 	setReviewStatus,
 } from '../review/review'
 
-const COPY_ROWS: Record<CopyKey, number> = { headline: 2, body: 3, cta: 1 }
+const COPY_ROWS: Record<CopyKey, number> = {
+	headline: 2,
+	body: 3,
+	cta: 1,
+	price: 1,
+	address: 1,
+	facts: 1,
+}
 
 const COPY_LABELS: Record<CopyKey, string> = {
 	headline: 'Headline',
 	body: 'Body',
 	cta: 'Call to action',
+	price: 'Price',
+	address: 'Address',
+	facts: 'Key facts',
 }
 
 function Section({
@@ -251,10 +263,13 @@ function LayoutPicker({ frame }: { frame: TLFrameShape }) {
 	const meta = getCollateralMeta(frame)
 	const campaign = getCampaign(meta.campaignId)
 	const current = meta.layoutId ?? (campaign && getBrandKit(campaign.brandId).style.layout)
+	const layouts = LAYOUTS.filter(
+		(layout) => !layout.needsListing || (campaign && hasListing(campaign))
+	)
 	return (
 		<Section title="Layout">
-			<div className="segmented segmented--full" role="group" aria-label="Layout">
-				{LAYOUTS.map((layout) => (
+			<div className="segmented segmented--grid" role="group" aria-label="Layout">
+				{layouts.map((layout) => (
 					<button
 						key={layout.id}
 						className="segmented__option"
@@ -280,6 +295,7 @@ function CollateralInspector({ frame }: { frame: TLFrameShape }) {
 	const photo = getCollateralPhoto(frame)
 	const review = getReview(frame)
 	const overflows = useValue('overflows', () => getOverflows(editor, frame), [editor, frame])
+	const copyKeys = useValue('copy keys', () => getCopyKeys(editor, frame.id), [editor, frame.id])
 
 	return (
 		<>
@@ -313,7 +329,7 @@ function CollateralInspector({ frame }: { frame: TLFrameShape }) {
 					)
 				}
 			>
-				{(['headline', 'body', 'cta'] as CopyKey[]).map((key) => (
+				{copyKeys.map((key) => (
 					<CopyField key={key} frame={frame} copyKey={key} overflowing={overflows.includes(key)} />
 				))}
 			</Section>
@@ -358,7 +374,7 @@ function CampaignOverview() {
 	const editor = useEditor()
 	const brandId = useValue('brand', () => getPageBrandId(editor), [editor])
 	const kit = getBrandKit(brandId)
-	const campaign = getBrandCampaign(brandId)
+	const campaign = useValue('campaign', () => getPageCampaign(editor), [editor])
 	const frames = useValue('collateral', () => editor.getCurrentPageShapes().filter(isCollateral), [
 		editor,
 	])
