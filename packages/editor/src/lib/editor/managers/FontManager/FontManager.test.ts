@@ -381,6 +381,20 @@ describe('FontManager', () => {
 				convert.mockRestore()
 			}
 		})
+
+		it('embeds size-adjust, so a scaled face exports at the size it renders', async () => {
+			const convert = vi
+				.spyOn(FileHelpers, 'urlToDataUrl')
+				.mockResolvedValue('data:font/woff2;base64,AA==')
+			try {
+				const css = await fontManager.toEmbeddedCssDeclaration(
+					createMockFont({ style: 'italic', sizeAdjust: '80.5%' })
+				)
+				expect(css).toContain('  size-adjust: 80.5%;')
+			} finally {
+				convert.mockRestore()
+			}
+		})
 	})
 
 	describe('error handling and edge cases', () => {
@@ -429,6 +443,17 @@ describe('FontManager', () => {
 			await fontManager.ensureFontIsLoaded(createMockFont({ weight: 'normal' }))
 			await fontManager.ensureFontIsLoaded(createMockFont({ weight: 'bold' }))
 			expect(global.FontFace).toHaveBeenCalledTimes(2)
+		})
+
+		it('loads a face with its size-adjust, apart from the same face unadjusted', async () => {
+			await fontManager.ensureFontIsLoaded(createMockFont())
+			await fontManager.ensureFontIsLoaded(createMockFont({ sizeAdjust: '80.5%' }))
+			expect(global.FontFace).toHaveBeenCalledTimes(2)
+			expect(global.FontFace).toHaveBeenLastCalledWith(
+				'Test Font',
+				expect.any(String),
+				expect.objectContaining({ sizeAdjust: '80.5%' })
+			)
 		})
 	})
 })

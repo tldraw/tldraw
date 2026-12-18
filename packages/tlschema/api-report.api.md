@@ -1382,6 +1382,7 @@ export interface TLFontFace {
     readonly family: string;
     readonly featureSettings?: string;
     readonly lineGapOverride?: string;
+    readonly sizeAdjust?: string;
     readonly src: TLFontFaceSource;
     readonly stretch?: string;
     readonly style?: string;

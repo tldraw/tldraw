@@ -206,7 +206,9 @@ export class FontManager {
 		const fonts = containerDocument.fonts
 		// On a cache miss we still scan once, so font faces added outside this manager
 		// (e.g. preloaded fonts) are reused rather than duplicated.
-		for (const existing of fonts) {
+		for (const face of fonts) {
+			// lib.dom doesn't declare FontFace.sizeAdjust, though the Font Loading spec and browsers do.
+			const existing = face as FontFace & { sizeAdjust?: string }
 			if (
 				existing.family === font.family &&
 				objectMapEntries(defaultFontFaceDescriptors).every(
@@ -249,6 +251,7 @@ export class FontManager {
 			font.weight ? `  font-weight: ${font.weight};` : null,
 			font.featureSettings ? `  font-feature-settings: ${font.featureSettings};` : null,
 			font.lineGapOverride ? `  line-gap-override: ${font.lineGapOverride};` : null,
+			font.sizeAdjust ? `  size-adjust: ${font.sizeAdjust};` : null,
 			font.unicodeRange ? `  unicode-range: ${font.unicodeRange};` : null,
 			`  src: ${src};`,
 			`}`,
@@ -266,6 +269,7 @@ const defaultFontFaceDescriptors = {
 	ascentOverride: 'normal',
 	descentOverride: 'normal',
 	lineGapOverride: 'normal',
+	sizeAdjust: '100%',
 }
 
 // A FontFace is fully determined by its family and descriptors, so resolved faces can be

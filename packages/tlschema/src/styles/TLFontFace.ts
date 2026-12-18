@@ -59,6 +59,10 @@ export interface TLFontFace {
 	 */
 	readonly lineGapOverride?: string
 	/**
+	 * See {@link https://developer.mozilla.org/en-US/docs/Web/CSS/@font-face/size-adjust | `size-adjust`}.
+	 */
+	readonly sizeAdjust?: string
+	/**
 	 * See {@link https://developer.mozilla.org/en-US/docs/Web/CSS/@font-face/unicode-range | `unicode-range`}.
 	 */
 	readonly unicodeRange?: string
