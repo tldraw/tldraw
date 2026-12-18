@@ -136,15 +136,6 @@ function seedCampaignPage(editor: Editor, brandId: string, showcase: boolean) {
 	}
 }
 
-/** Collateral text is measured when it's created, so every brand font has to load before seeding. */
-async function loadBrandFonts(editor: Editor) {
-	const faces = BRAND_KITS.flatMap((kit) => [
-		...(kit.fonts.heading.faces ?? []),
-		...(kit.fonts.body.faces ?? []),
-	])
-	await Promise.allSettled(faces.map((face) => editor.fonts.ensureFontIsLoaded(face)))
-}
-
 function seed(editor: Editor) {
 	if (editor.isDisposed) return
 	// Checked synchronously, so a second mount (React strict mode) sees the first seed and stops.
@@ -225,7 +216,7 @@ export default function App() {
 								registerClientGuard(editor),
 								registerArrange(editor),
 							]
-							void loadBrandFonts(editor).then(() => seed(editor))
+							seed(editor)
 							return () => disposers.forEach((dispose) => dispose())
 						}}
 					/>
