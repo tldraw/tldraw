@@ -176,8 +176,10 @@ function buildContents(editor: Editor, frameId: TLShapeId, copy: Record<CopyKey,
 			h: photoBox.h,
 			crop: coverCrop(photo, photoBox.w, photoBox.h),
 		},
-		meta: { role: 'photo', photoId: photo.id, mask: mask.kind, scrim: Boolean(scrim) },
+		meta: { role: 'photo', photoId: photo.id, mask: mask.kind, scrim: scrim ?? 'none' },
 	})
+
+	for (const { color, ...box } of plan.blocks ?? []) block(box, slotColor(color))
 
 	const { cta } = plan
 	// Created before the copy, so a button sits behind its label. Sized by arrange.

@@ -26,8 +26,12 @@ function getPhotoTreatment(editor: Editor, shape: TLImageShape) {
 		kit,
 		look: frame.meta.look !== 'original',
 		gablePitch: shape.meta.mask === 'gable' && mask.kind === 'gable' ? mask.pitch : undefined,
-		scrim: shape.meta.scrim === true,
+		scrim: scrimEdge(shape.meta.scrim),
 	}
+}
+
+function scrimEdge(value: unknown): ScrimEdge | undefined {
+	return typeof value === 'string' && value in SCRIM ? (value as ScrimEdge) : undefined
 }
 
 type PhotoTreatment = NonNullable<ReturnType<typeof getPhotoTreatment>>
@@ -38,11 +42,28 @@ function gablePath(w: number, h: number, pitch: number) {
 	return `M0 ${h}V${shoulder}L${w / 2} 0L${w} ${shoulder}V${h}Z`
 }
 
-const scrimId = (kit: BrandKit) => `brand-scrim-${kit.id}` as SafeId
+const scrimId = (kit: BrandKit, edge: ScrimEdge) => `brand-scrim-${kit.id}-${edge}` as SafeId
+
+type ScrimEdge = keyof typeof SCRIM
+
+/**
+ * How far into the photo each scrim reaches, how dark it is at its edge, and the direction it
+ * fades in, as a CSS direction and an SVG gradient vector.
+ */
+const SCRIM = {
+	top: { reach: 0.4, opacity: 0.6, css: 'to bottom', vector: [0, 0, 0, 1] },
+	bottom: { reach: 0.6, opacity: 0.85, css: 'to top', vector: [0, 1, 0, 0] },
+	left: { reach: 0.75, opacity: 0.85, css: 'to right', vector: [0, 0, 1, 0] },
+} as const
 const clipId = (shape: TLImageShape) => `brand-mask-${shape.id.replace(/\W/g, '')}` as SafeId
 
-function scrimGradient(kit: BrandKit) {
-	return `linear-gradient(to bottom, ${kit.colors.primary.hex}99, ${kit.colors.primary.hex}00 40%)`
+function scrimGradient(kit: BrandKit, edge: ScrimEdge) {
+	const { reach, opacity, css } = SCRIM[edge]
+	const hex = kit.colors.primary.hex
+	const alpha = Math.round(opacity * 255)
+		.toString(16)
+		.padStart(2, '0')
+	return `linear-gradient(${css}, ${hex}${alpha}, ${hex}00 ${reach * 100}%)`
 }
 
 function BrandImage({ shape, children }: { shape: TLImageShape; children: ReactNode }) {
@@ -65,16 +86,20 @@ function BrandImage({ shape, children }: { shape: TLImageShape; children: ReactN
 			>
 				{children}
 			</div>
-			{scrim && <div className="brand-image__scrim" style={{ background: scrimGradient(kit) }} />}
+			{scrim && (
+				<div className="brand-image__scrim" style={{ background: scrimGradient(kit, scrim) }} />
+			)}
 		</div>
 	)
 }
 
-function ScrimGradient({ kit }: { kit: BrandKit }) {
+function ScrimGradient({ kit, edge }: { kit: BrandKit; edge: ScrimEdge }) {
+	const { reach, opacity, vector } = SCRIM[edge]
+	const [x1, y1, x2, y2] = vector
 	return (
-		<linearGradient id={scrimId(kit)} x1="0" y1="0" x2="0" y2="1">
-			<stop offset="0" stopColor={kit.colors.primary.hex} stopOpacity={0.6} />
-			<stop offset="0.4" stopColor={kit.colors.primary.hex} stopOpacity={0} />
+		<linearGradient id={scrimId(kit, edge)} x1={x1} y1={y1} x2={x2} y2={y2}>
+			<stop offset="0" stopColor={kit.colors.primary.hex} stopOpacity={opacity} />
+			<stop offset={reach} stopColor={kit.colors.primary.hex} stopOpacity={0} />
 		</linearGradient>
 	)
 }
@@ -87,7 +112,12 @@ function exportTreatment(
 ) {
 	const { w, h } = shape.props
 	if (look) ctx.addExportDef({ key: lookFilterId(kit), getElement: () => <LookFilter kit={kit} /> })
-	if (scrim) ctx.addExportDef({ key: scrimId(kit), getElement: () => <ScrimGradient kit={kit} /> })
+	if (scrim) {
+		ctx.addExportDef({
+			key: scrimId(kit, scrim),
+			getElement: () => <ScrimGradient kit={kit} edge={scrim} />,
+		})
+	}
 	if (gablePitch !== undefined) {
 		ctx.addExportDef({
 			key: clipId(shape),
@@ -101,7 +131,7 @@ function exportTreatment(
 	return (
 		<g clipPath={gablePitch === undefined ? undefined : `url(#${clipId(shape)})`}>
 			<g filter={look ? `url(#${lookFilterId(kit)})` : undefined}>{image}</g>
-			{scrim && <rect width={w} height={h} fill={`url(#${scrimId(kit)})`} />}
+			{scrim && <rect width={w} height={h} fill={`url(#${scrimId(kit, scrim)})`} />}
 		</g>
 	)
 }

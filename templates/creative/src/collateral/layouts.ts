@@ -46,15 +46,17 @@ export interface LayoutPlan {
 	background: BrandRole
 	photo: Box & {
 		mask: BrandKit['style']['mask']
-		/** Darkens the top of the photo so a logo over it stays legible. */
-		scrim?: boolean
+		/** Darkens one end of the photo so a logo or copy over it stays legible. */
+		scrim?: 'top' | 'bottom' | 'left'
 	}
+	/** Blocks of colour drawn over the photo, such as a card behind the copy. */
+	blocks?: (Box & { color: BrandRole })[]
 	logo: { x: number; y: number; size: number; color: BrandRole; align: 'start' | 'middle' }
 	stacks: Stack[]
 	cta: CtaStyle
 }
 
-export type LayoutId = 'panel' | 'split' | 'inset'
+export type LayoutId = 'panel' | 'split' | 'inset' | 'full-bleed' | 'card'
 
 export interface Layout {
 	id: LayoutId
@@ -166,7 +168,7 @@ const panel: Layout = {
 			const photoH = Math.round(h * 0.47)
 			return {
 				background: 'primary',
-				photo: { x: 0, y: 0, w, h: photoH, mask: { kind: 'rect' }, scrim: true },
+				photo: { x: 0, y: 0, w, h: photoH, mask: { kind: 'rect' }, scrim: 'top' },
 				logo,
 				stacks: [
 					{
@@ -187,7 +189,7 @@ const panel: Layout = {
 		const columns = safe.right - safe.left
 		return {
 			background: 'primary',
-			photo: { x: 0, y: 0, w, h: photoH, mask: { kind: 'rect' }, scrim: true },
+			photo: { x: 0, y: 0, w, h: photoH, mask: { kind: 'rect' }, scrim: 'top' },
 			logo,
 			stacks: [
 				{
@@ -366,7 +368,102 @@ const inset: Layout = {
 	},
 }
 
-export const LAYOUTS: Layout[] = [panel, split, inset]
+/** The photo fills the frame, and the copy is reversed out of a scrim along its foot. */
+const fullBleed: Layout = {
+	id: 'full-bleed',
+	label: 'Full bleed',
+	description: 'Photo across the whole frame, copy over its foot',
+	plan(format, kit) {
+		const { w, h } = format
+		const { text } = format.type
+		const safe = safeArea(format)
+		const logoSize = Math.round(text * 1.4)
+		const cta = ctaStyle(kit, format, 'accent', 'accent')
+		const type = typeBlocks(format, 0.9, 'paper', kit.style.cta === 'button' ? 'primary' : 'paper')
+		const wide = shape(format) === 'wide'
+		return {
+			background: 'primary',
+			photo: { x: 0, y: 0, w, h, mask: { kind: 'rect' }, scrim: wide ? 'left' : 'bottom' },
+			logo: { x: safe.left, y: safe.top, size: logoSize, color: 'paper', align: 'start' },
+			stacks: [
+				{
+					x: safe.left,
+					w: wide ? Math.round((safe.right - safe.left) * 0.6) : safe.right - safe.left,
+					top: safe.top + logoSize + text,
+					bottom: safe.bottom,
+					anchor: 'bottom',
+					align: 'start',
+					blocks: [type.headline, type.body, { ...type.cta, gapBefore: text * 1.4 }],
+				},
+			],
+			cta,
+		}
+	},
+}
+
+/** The photo fills the frame, and the copy sits centred on a card of the brand's paper colour. */
+const card: Layout = {
+	id: 'card',
+	label: 'Card',
+	description: 'Photo across the whole frame, copy centred on a card',
+	plan(format, kit) {
+		const { w, h } = format
+		const { text } = format.type
+		const safe = safeArea(format)
+		const logoSize = Math.round(text * 1.4)
+		const cta = ctaStyle(kit, format, 'primary', 'primary')
+		const type = typeBlocks(
+			format,
+			0.7,
+			'primary',
+			kit.style.cta === 'button' ? 'paper' : 'primary'
+		)
+		const cardBox = cardFor(format, safe)
+		const pad = Math.round(text * 1.6)
+		return {
+			background: 'primary',
+			photo: { x: 0, y: 0, w, h, mask: { kind: 'rect' } },
+			blocks: [{ ...cardBox, color: 'paper' }],
+			logo: {
+				x: cardBox.x + cardBox.w / 2,
+				y: cardBox.y + pad,
+				size: logoSize,
+				color: 'primary',
+				align: 'middle',
+			},
+			stacks: [
+				{
+					x: cardBox.x + pad,
+					w: cardBox.w - pad * 2,
+					top: cardBox.y + pad + logoSize + text,
+					bottom: cardBox.y + cardBox.h - pad,
+					anchor: 'center',
+					align: 'middle',
+					blocks: [type.headline, type.body, { ...type.cta, gapBefore: text * 1.4 }],
+				},
+			],
+			cta,
+		}
+	},
+}
+
+function cardFor(format: Format, safe: ReturnType<typeof safeArea>): Box {
+	const { w, h } = format
+	const kind = shape(format)
+	if (kind === 'wide') {
+		return { x: safe.left, y: safe.top, w: Math.round(w * 0.5), h: safe.bottom - safe.top }
+	}
+	const cardW = Math.round(w * (kind === 'tall' ? 0.8 : 0.72))
+	const cardH = Math.round(Math.min(safe.bottom - safe.top, h * (kind === 'tall' ? 0.46 : 0.66)))
+	return {
+		x: Math.round((w - cardW) / 2),
+		y: Math.round((safe.top + safe.bottom - cardH) / 2),
+		w: cardW,
+		h: cardH,
+	}
+}
+
+export const LAYOUTS: Layout[] = [panel, split, inset, fullBleed, card]
 
 export function getLayout(id: unknown) {
 	return LAYOUTS.find((layout) => layout.id === id)
