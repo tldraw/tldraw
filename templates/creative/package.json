@@ -1,0 +1,46 @@
+{
+	"name": "tldraw-creative",
+	"private": true,
+	"version": "0.0.0",
+	"author": {
+		"name": "tldraw GB Ltd.",
+		"email": "hello@tldraw.com"
+	},
+	"homepage": "https://tldraw.dev",
+	"license": "MIT",
+	"type": "module",
+	"tldraw_template": {
+		"repo": "tldraw/creative-template",
+		"cli": {
+			"name": "Creative",
+			"description": "Build a creative production board: brand kits, generated assets with provenance, review and client sign-off.",
+			"shortDescription": "Creative production board with brand kits and review.",
+			"order": 9
+		},
+		"scripts": {
+			"lint": null,
+			"build-types": null
+		}
+	},
+	"scripts": {
+		"dev": "vite --host",
+		"build": "tsc && vite build",
+		"lint": "pnpm exec tsx ../../internal/scripts/lint.ts",
+		"preview": "vite preview",
+		"build-types": "tsc",
+		"curate-photos": "node --env-file-if-exists=.env scripts/curate-photos.mjs"
+	},
+	"dependencies": {
+		"@tldraw/commenting": "workspace:*",
+		"react": "^19.2.1",
+		"react-dom": "^19.2.1",
+		"tldraw": "workspace:*"
+	},
+	"devDependencies": {
+		"@types/react": "^19.2.7",
+		"@types/react-dom": "^19.2.3",
+		"@vitejs/plugin-react": "^6.0.1",
+		"typescript": "^5.8.3",
+		"vite": "^8.0.16"
+	}
+}
