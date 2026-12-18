@@ -54,7 +54,7 @@ export interface LayoutPlan {
 	cta: CtaStyle
 }
 
-export type LayoutId = 'panel' | 'inset'
+export type LayoutId = 'panel' | 'split' | 'inset'
 
 export interface Layout {
 	id: LayoutId
@@ -214,6 +214,78 @@ const panel: Layout = {
 	},
 }
 
+/** The frame halved: the photo bleeds down one half, the copy sits on the brand's secondary colour. */
+const split: Layout = {
+	id: 'split',
+	label: 'Split',
+	description: 'Photo on one half, copy on a block of secondary colour',
+	plan(format, kit) {
+		const { w, h } = format
+		const { text } = format.type
+		const safe = safeArea(format)
+		const logoSize = Math.round(text * 1.4)
+		const cta = ctaStyle(kit, format, 'primary', 'primary')
+		const type = typeBlocks(
+			format,
+			0.72,
+			'primary',
+			kit.style.cta === 'button' ? 'paper' : 'primary'
+		)
+
+		if (shape(format) === 'tall') {
+			const photoH = Math.round(h * 0.5)
+			const logoY = photoH + safe.margin
+			return {
+				background: 'secondary',
+				photo: { x: 0, y: 0, w, h: photoH, mask: { kind: 'rect' } },
+				logo: { x: safe.left, y: logoY, size: logoSize, color: 'primary', align: 'start' },
+				stacks: [
+					{
+						x: safe.left,
+						w: safe.right - safe.left,
+						top: logoY + logoSize + text,
+						bottom: safe.bottom,
+						anchor: 'center',
+						align: 'start',
+						blocks: [type.headline, type.body, type.cta],
+					},
+				],
+				cta,
+			}
+		}
+
+		const half = Math.round(w / 2)
+		const columnX = half + safe.margin
+		const columnW = safe.right - columnX
+		return {
+			background: 'secondary',
+			photo: { x: 0, y: 0, w: half, h, mask: { kind: 'rect' } },
+			logo: { x: columnX, y: safe.top, size: logoSize, color: 'primary', align: 'start' },
+			stacks: [
+				{
+					x: columnX,
+					w: columnW,
+					top: safe.top + logoSize + text,
+					bottom: safe.bottom - text * 3,
+					anchor: 'center',
+					align: 'start',
+					blocks: [type.headline, type.body],
+				},
+				{
+					x: columnX,
+					w: columnW,
+					top: safe.top,
+					bottom: safe.bottom,
+					anchor: 'bottom',
+					align: 'start',
+					blocks: [type.cta],
+				},
+			],
+			cta,
+		}
+	},
+}
+
 /** The photo set into a plain ground, cut to the brand's mask, beside or below the copy. */
 const inset: Layout = {
 	id: 'inset',
@@ -294,7 +366,7 @@ const inset: Layout = {
 	},
 }
 
-export const LAYOUTS: Layout[] = [panel, inset]
+export const LAYOUTS: Layout[] = [panel, split, inset]
 
 export function getLayout(id: unknown) {
 	return LAYOUTS.find((layout) => layout.id === id)
