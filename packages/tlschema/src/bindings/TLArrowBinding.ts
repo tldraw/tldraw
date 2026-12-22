@@ -4,9 +4,9 @@ import {
 	createBindingPropsMigrationIds,
 	createBindingPropsMigrationSequence,
 } from '../records/TLBinding'
-import { RecordProps } from '../recordsWithProps'
+import type { RecordProps } from '../recordsWithProps'
 import { arrowShapeVersions } from '../shapes/TLArrowShape'
-import { TLBaseBinding } from './TLBaseBinding'
+import type { TLBaseBinding } from './TLBaseBinding'
 
 /**
  * Defines the snapping behavior for elbow-style arrows when binding to shapes.

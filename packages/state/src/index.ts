@@ -4,7 +4,7 @@ import { singleton } from './lib/helpers'
 export { ArraySet } from './lib/ArraySet'
 export { atom, isAtom } from './lib/Atom'
 export type { Atom, AtomOptions } from './lib/Atom'
-export { unsafe__withoutCapture, whyAmIRunning } from './lib/capture'
+export { isCapturing, unsafe__withoutCapture, whyAmIRunning } from './lib/capture'
 export {
 	computed,
 	getComputedInstance,

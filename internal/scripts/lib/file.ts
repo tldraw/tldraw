@@ -1,23 +1,23 @@
-import { existsSync, readFileSync } from 'fs'
-import { readFile, writeFile as writeFileUnchecked } from 'fs/promises'
-import { dirname, join, relative } from 'path'
-import { fileURLToPath } from 'url'
+import { existsSync, readFileSync } from 'node:fs'
+import { readFile, writeFile as writeFileUnchecked } from 'node:fs/promises'
+import { join, relative } from 'node:path'
 import json5 from 'json5'
-import { format } from 'oxfmt'
+import { type FormatConfig, format } from 'oxfmt'
 import { nicelog } from './nicelog'
 
-const __filename = fileURLToPath(import.meta.url)
-const __dirname = dirname(__filename)
-export const REPO_ROOT = join(__dirname, '../../..')
+/** The root of the SDK repo. Paths in these scripts start here, never above it. */
+export const PUBLIC_DIR = join(import.meta.dirname, '../../..')
 
-const _rootPackageJsonPath = join(REPO_ROOT, 'package.json')
-if (!existsSync(_rootPackageJsonPath)) {
-	throw new Error('expected to find package.json in REPO_ROOT')
+function expectPackageName(dir: string, name: string) {
+	const packageJsonPath = join(dir, 'package.json')
+	if (!existsSync(packageJsonPath)) {
+		throw new Error(`expected to find package.json in ${dir}`)
+	}
+	if (JSON.parse(readFileSync(packageJsonPath, 'utf8'))['name'] !== name) {
+		throw new Error(`expected to find ${name} in ${packageJsonPath}`)
+	}
 }
-const _rootPackageJson = JSON.parse(readFileSync(_rootPackageJsonPath, 'utf8'))
-if (_rootPackageJson['name'] !== '@tldraw/monorepo') {
-	throw new Error('expected to find @tldraw/monorepo in REPO_ROOT package.json')
-}
+expectPackageName(PUBLIC_DIR, '@tldraw/public')
 
 export async function readJsonIfExists(file: string) {
 	const fileContents = await readFileIfExists(file)
@@ -35,7 +35,16 @@ export async function readFileIfExists(file: string) {
 	}
 }
 
-const oxfmtConfig = json5.parse(readFileSync(join(REPO_ROOT, '.oxfmtrc.json'), 'utf8'))
+// Generated files are not covered by a formatter check, so nothing else reads these options.
+const GENERATED_CODE_STYLE: FormatConfig = {
+	trailingComma: 'es5',
+	singleQuote: true,
+	semi: false,
+	printWidth: 100,
+	tabWidth: 2,
+	useTabs: true,
+	sortImports: { newlinesBetween: false },
+}
 export async function writeCodeFile(
 	generator: string | null,
 	language: 'typescript' | 'javascript',
@@ -51,7 +60,7 @@ export async function writeCodeFile(
 			`
 		: code
 	const ext = language === 'typescript' ? 'ts' : 'js'
-	const result = await format(`file.${ext}`, source, oxfmtConfig)
+	const result = await format(`file.${ext}`, source, GENERATED_CODE_STYLE)
 	await writeStringFile(filePath, result.code)
 }
 
@@ -70,7 +79,7 @@ export async function writeFile(filePath: string, contents: Buffer) {
 		if (existingContents && !existingContents.equals(contents)) {
 			nicelog(
 				`Asset file ${relative(
-					REPO_ROOT,
+					PUBLIC_DIR,
 					filePath
 				)} has changed. Please run this script again and commit the changes.`
 			)

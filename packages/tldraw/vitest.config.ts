@@ -13,7 +13,7 @@ export default mergeConfig(baseConfig, {
 		setupFiles: ['../../internal/config/vitest/setup.ts', './setupVitest.js'],
 		// Global fake timers like Jest configuration
 		fakeTimers: {
-			toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
+			toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date', 'performance'],
 		},
 		// CSS module mocking (equivalent to identity-obj-proxy)
 		css: {

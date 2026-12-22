@@ -20,10 +20,11 @@ import { TldrawUiA11yProvider } from './a11y'
 import { ActionsProvider } from './actions'
 import { AssetUrlsProvider } from './asset-urls'
 import { BreakPointProvider } from './breakpoints'
-import { TLUiComponents, TldrawUiComponentsProvider } from './components'
+import { TLUiComponents } from './components'
 import { TldrawUiDialogsProvider } from './dialogs'
 import { TLUiEventHandler, TldrawUiEventsProvider } from './events'
 import { useTldrawI18n } from './i18n'
+import { TldrawUiComponentsProvider } from './TldrawUiComponentsProvider'
 import { TldrawUiToastsProvider } from './toasts'
 
 /** @public */

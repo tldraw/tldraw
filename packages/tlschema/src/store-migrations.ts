@@ -1,8 +1,8 @@
 import { createMigrationIds, createMigrationSequence } from '@tldraw/store'
 import { IndexKey, objectMapEntries } from '@tldraw/utils'
 import { TLPage } from './records/TLPage'
-import { TLShape } from './records/TLShape'
-import { TLLineShape } from './shapes/TLLineShape'
+import type { TLShape } from './records/TLShape'
+import type { TLLineShape } from './shapes/TLLineShape'
 
 /**
  * Migration version constants for store-level schema changes.

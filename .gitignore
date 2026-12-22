@@ -17,8 +17,6 @@ dist-cjs
 dist-esm
 .tsbuild*
 .turbo
-# cache from prior tooling (lazyrepo)
-.lazy
 dist-ssr
 *.local
 
@@ -85,13 +83,9 @@ apps/examples/build.esbuild.json
 test-results
 apps/examples/e2e/test-results
 apps/examples/playwright-report
-apps/dotcom/client/test-results
-apps/dotcom/client/playwright-report
-apps/dotcom/client/e2e/.auth
-apps/dotcom/zero-cache/.schema.js
 
-apps/docs/content/gen
-apps/docs/api
+docs/gen
+docs/reference
 
 .dev.vars
 .env.local
@@ -116,15 +110,8 @@ license-report*.pdf
 .eslintcache
 opencode.json
 
-# PR walkthrough intermediate files
 .claude/worktrees
 .claude/settings.local.json
-skills/pr-walkthrough/tmp
-skills/pr-walkthrough/out
-skills/pr-walkthrough/video/node_modules
-skills/pr-walkthrough/video/dist
-skills/pr-walkthrough/video/public/audio-*
-skills/pr-walkthrough/video/public/manifest.json
 todo.md
 
 # Yarn leftovers from before the pnpm switch

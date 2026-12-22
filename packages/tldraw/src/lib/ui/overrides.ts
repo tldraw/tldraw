@@ -1,7 +1,7 @@
 import { Editor, objectMapEntries, useMaybeEditor, useShallowArrayIdentity } from '@tldraw/editor'
 import { createContext, useCallback, useContext, useMemo } from 'react'
 import { PORTRAIT_BREAKPOINT } from './constants'
-import { ActionsProviderProps, TLUiActionsContextType } from './context/actions'
+import type { ActionsProviderProps, TLUiActionsContextType } from './context/actions'
 import { useBreakpoint } from './context/breakpoints'
 import { useDialogs } from './context/dialogs'
 import { useToasts } from './context/toasts'
@@ -11,7 +11,7 @@ import { useCopyAs } from './hooks/useCopyAs'
 import { useExportAs } from './hooks/useExportAs'
 import { useGetEmbedDefinition } from './hooks/useGetEmbedDefinition'
 import { usePrint } from './hooks/usePrint'
-import { TLUiToolsContextType, TLUiToolsProviderProps } from './hooks/useTools'
+import type { TLUiToolsContextType, TLUiToolsProviderProps } from './hooks/useTools'
 import { TLUiTranslationProviderProps, useTranslation } from './hooks/useTranslation/useTranslation'
 
 export const MimeTypeContext = createContext<string[] | undefined>([])
@@ -72,6 +72,7 @@ export function useDefaultHelpers() {
 				type: 'file-replace',
 				file,
 				shapeId: shape.id,
+				// oxlint-disable-next-line typescript/no-deprecated -- the field is still required
 				isImage,
 			})
 		},

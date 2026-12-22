@@ -1,10 +1,8 @@
-import { Editor, EditorAtom, useEditor, useQuickReactor } from '@tldraw/editor'
+import { useEditor, useQuickReactor } from '@tldraw/editor'
 import { useEffect, useRef, useState } from 'react'
 import { useActions } from '../../context/actions'
 import { TldrawUiMenuActionItem } from '../primitives/menus/TldrawUiMenuActionItem'
-
-const backToContentSuppressed = new EditorAtom('backToContentSuppressed', () => false)
-const suppressTimeout = new EditorAtom<number | null>('backToContentSuppressTimeout', () => null)
+import { backToContentSuppressed } from './suppressBackToContent'
 
 /**
  * How long all content must stay off-screen before the "back to content" button
@@ -13,29 +11,6 @@ const suppressTimeout = new EditorAtom<number | null>('backToContentSuppressTime
  * @internal
  */
 export const BACK_TO_CONTENT_APPEAR_DELAY_MS = 1000
-
-/**
- * Hide the "back to content" helper button right away, regardless of where the
- * camera currently is. This is used when the user has explicitly chosen to
- * navigate back to the content (e.g. via the "move focus to canvas" button): the
- * button should disappear on intent rather than waiting for the camera animation
- * to physically bring a shape back into the viewport. The button falls back to
- * its normal reactive logic after `durationMs`, by which point the camera has
- * arrived and the content is visible.
- * @internal
- */
-export function suppressBackToContent(editor: Editor, durationMs: number) {
-	backToContentSuppressed.set(editor, true)
-	// Cancel any pending timeout so an earlier (shorter) timer can't clear the
-	// suppression while a newer camera animation is still running.
-	const pending = suppressTimeout.get(editor)
-	if (pending !== null) clearTimeout(pending)
-	const id = editor.timers.setTimeout(() => {
-		backToContentSuppressed.set(editor, false)
-		suppressTimeout.set(editor, null)
-	}, durationMs)
-	suppressTimeout.set(editor, id)
-}
 
 export function BackToContent() {
 	const editor = useEditor()

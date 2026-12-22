@@ -607,7 +607,7 @@ export class PerformanceTestSuite {
 
 // Helper function to set up page for performance testing
 export async function setupPerformanceTest(
-	{ page }: PlaywrightTestArgs,
+	{ page }: Pick<PlaywrightTestArgs, 'page' | 'context' | 'request'>,
 	browserName: string
 ): Promise<PerformanceTestSuite> {
 	const perfSuite = new PerformanceTestSuite(page, browserName)

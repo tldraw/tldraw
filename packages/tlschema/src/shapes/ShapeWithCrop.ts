@@ -1,5 +1,5 @@
 import { VecModel } from '../misc/geometry-types'
-import { ExtractShapeByProps } from '../records/TLShape'
+import type { ExtractShapeByProps } from '../records/TLShape'
 
 /**
  * Defines cropping parameters for shapes that support cropping.

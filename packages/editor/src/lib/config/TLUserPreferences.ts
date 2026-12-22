@@ -262,6 +262,9 @@ channel?.addEventListener('message', (e) => {
 		globalUserPreferences.set(migrateUserPreferences(data.data))
 	}
 })
+// In Node, an open channel keeps the process running, so a script that imports tldraw never ends.
+// Browsers have no `unref`.
+;(channel as { unref?(): void } | null)?.unref?.()
 
 let _broadcastOrigin = null as null | string
 function getBroadcastOrigin() {

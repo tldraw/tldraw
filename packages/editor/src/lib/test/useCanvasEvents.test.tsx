@@ -72,3 +72,38 @@ describe('useCanvasEvents drop handling', () => {
 		expect(pageNames()).toEqual(['Page 1', 'before drop'])
 	})
 })
+
+describe('useCanvasEvents pointer capture', () => {
+	it('handles a press whose pointer is not active', async () => {
+		let editor!: Editor
+		await act(async () => {
+			render(
+				<TldrawEditor
+					shapeUtils={[]}
+					bindingUtils={[]}
+					onMount={(e) => {
+						editor = e
+					}}
+				/>
+			)
+		})
+		const canvas = document.querySelector('[data-testid="canvas"]') as HTMLElement
+		canvas.setPointerCapture = () => {
+			throw new DOMException('No active pointer with the given id is found.', 'NotFoundError')
+		}
+		const swallowError = (e: ErrorEvent) => e.preventDefault()
+		window.addEventListener('error', swallowError)
+
+		try {
+			await act(async () => {
+				canvas.dispatchEvent(
+					new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 1 })
+				)
+			})
+			expect(editor.inputs.getIsPointing()).toBe(true)
+		} finally {
+			window.removeEventListener('error', swallowError)
+			editor.dispose()
+		}
+	})
+})

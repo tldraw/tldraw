@@ -2,7 +2,7 @@ import { T } from '@tldraw/validate'
 import { isPreAppLinkUrl } from '../misc/linkUrl'
 import { TLRichText, richTextValidator, toRichText } from '../misc/TLRichText'
 import { createShapePropsMigrationIds, createShapePropsMigrationSequence } from '../records/TLShape'
-import { RecordProps } from '../recordsWithProps'
+import type { RecordProps } from '../recordsWithProps'
 import { StyleProp } from '../styles/StyleProp'
 import {
 	DefaultColorStyle,
@@ -21,7 +21,7 @@ import {
 	DefaultVerticalAlignStyle,
 	TLDefaultVerticalAlignStyle,
 } from '../styles/TLVerticalAlignStyle'
-import { TLBaseShape } from './TLBaseShape'
+import type { TLBaseShape } from './TLBaseShape'
 
 /**
  * Style property defining the geometric shape type for geo shapes.

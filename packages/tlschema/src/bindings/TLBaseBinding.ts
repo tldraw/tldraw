@@ -1,8 +1,8 @@
 import { JsonObject } from '@tldraw/utils'
 import { T } from '@tldraw/validate'
 import { idValidator } from '../misc/id-validator'
-import { TLBindingId } from '../records/TLBinding'
-import { TLShapeId } from '../records/TLShape'
+import type { TLBindingId } from '../records/TLBinding'
+import type { TLShapeId } from '../records/TLShape'
 import { shapeIdValidator } from '../shapes/TLBaseShape'
 
 /**

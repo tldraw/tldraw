@@ -10,11 +10,12 @@ import {
 import { areArraysShallowEqual, isEqual } from '@tldraw/utils'
 import { AtomMap } from './AtomMap'
 import { IdOf, UnknownRecord } from './BaseRecord'
-import { executeQuery, objectMatchesQuery, QueryExpression } from './executeQuery'
+import type { QueryExpression } from './executeQuery'
+import { executeQuery, objectMatchesQuery } from './executeQuery'
 import { IncrementalSetConstructor } from './IncrementalSetConstructor'
 import { hasAnyKey, RecordsDiff, squashRecordDiffsMutableByType } from './RecordsDiff'
 import { diffSets } from './setUtils'
-import { CollectionDiff } from './Store'
+import type { CollectionDiff } from './Store'
 
 /**
  * A type representing the diff of changes to a reactive store index.

@@ -35,8 +35,8 @@ export abstract class StateNode implements Partial<TLEventHandlers> {
 		public editor: Editor,
 		parent?: StateNode
 	) {
-		const { id, children, initial, isLockable, useCoalescedEvents } = this
-			.constructor as TLStateNodeConstructor
+		const { id, children, initial, isLockable, useCoalescedEvents } =
+			this.constructor as TLStateNodeConstructor
 
 		this.id = id
 		this._isActive = atom<boolean>('toolIsActive' + this.id, false)

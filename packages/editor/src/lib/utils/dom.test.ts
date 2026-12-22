@@ -1,4 +1,25 @@
 import { TestEditor } from '../test/TestEditor'
+import { setPointerCapture } from './dom'
+
+describe('setPointerCapture', () => {
+	const event = new PointerEvent('pointerdown', { pointerId: 1 })
+
+	function elementThatThrows(name: string) {
+		const element = document.createElement('div')
+		element.setPointerCapture = () => {
+			throw new DOMException('', name)
+		}
+		return element
+	}
+
+	it('ignores a pointer that is not active', () => {
+		expect(() => setPointerCapture(elementThatThrows('NotFoundError'), event)).not.toThrow()
+	})
+
+	it('still throws other errors', () => {
+		expect(() => setPointerCapture(elementThatThrows('InvalidStateError'), event)).toThrow()
+	})
+})
 
 describe('Event handling utilities', () => {
 	let editor: TestEditor

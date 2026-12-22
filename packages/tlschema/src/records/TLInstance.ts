@@ -14,7 +14,7 @@ import { opacityValidator, TLOpacityType } from '../misc/TLOpacity'
 import { scribbleValidator, TLScribble } from '../misc/TLScribble'
 import { StyleProp } from '../styles/StyleProp'
 import { pageIdValidator, TLPageId } from './TLPage'
-import { TLShapeId } from './TLShape'
+import type { TLShapeId } from './TLShape'
 import { TLUserId, userIdValidator } from './TLUser'
 
 /**
@@ -284,41 +284,39 @@ export function createInstanceRecordType(stylesById: Map<string, StyleProp<unkno
 			duplicateProps: true,
 			cameraState: true,
 		},
-	}).withDefaultProperties(
-		(): Omit<TLInstance, 'typeName' | 'id' | 'currentPageId'> => ({
-			followingUserId: null,
-			opacityForNextShape: 1,
-			stylesForNextShape: {},
-			brush: null,
-			scribbles: [],
-			cursor: {
-				type: 'default',
-				rotation: 0,
-			},
-			isFocusMode: false,
-			exportBackground: true,
-			isDebugMode: false,
-			isToolLocked: false,
-			screenBounds: { x: 0, y: 0, w: 1080, h: 720 },
-			insets: [false, false, false, false],
-			zoomBrush: null,
-			isGridMode: false,
-			isPenMode: false,
-			chatMessage: '',
-			isChatting: false,
-			highlightedUserIds: [],
-			isFocused: false,
-			devicePixelRatio: typeof window === 'undefined' ? 1 : window.devicePixelRatio,
-			isCoarsePointer: false,
-			isHoveringCanvas: null,
-			openMenus: [] as string[],
-			isChangingStyle: false,
-			isReadonly: false,
-			meta: {},
-			duplicateProps: null,
-			cameraState: 'idle',
-		})
-	)
+	}).withDefaultProperties((): Omit<TLInstance, 'typeName' | 'id' | 'currentPageId'> => ({
+		followingUserId: null,
+		opacityForNextShape: 1,
+		stylesForNextShape: {},
+		brush: null,
+		scribbles: [],
+		cursor: {
+			type: 'default',
+			rotation: 0,
+		},
+		isFocusMode: false,
+		exportBackground: true,
+		isDebugMode: false,
+		isToolLocked: false,
+		screenBounds: { x: 0, y: 0, w: 1080, h: 720 },
+		insets: [false, false, false, false],
+		zoomBrush: null,
+		isGridMode: false,
+		isPenMode: false,
+		chatMessage: '',
+		isChatting: false,
+		highlightedUserIds: [],
+		isFocused: false,
+		devicePixelRatio: typeof window === 'undefined' ? 1 : window.devicePixelRatio,
+		isCoarsePointer: false,
+		isHoveringCanvas: null,
+		openMenus: [] as string[],
+		isChangingStyle: false,
+		isReadonly: false,
+		meta: {},
+		duplicateProps: null,
+		cameraState: 'idle',
+	}))
 }
 
 /**

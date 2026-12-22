@@ -55,6 +55,21 @@ const getFloat16 =
 		? nativeGetFloat16
 		: fallbackGetFloat16
 
+// Largest finite Float16. A delta beyond it encodes as Infinity, and a stroke that jumps out and
+// back then decodes as Infinity + -Infinity = NaN for every later point, which leaves the shape's
+// bounds, the page bounds and any camera move that fits them NaN.
+const FLOAT16_MAX = 65504
+
+/**
+ * Read one Float16 delta, treating a non-finite one as no movement. Paths written before
+ * {@link writeDelta} clamped can hold Infinity or NaN deltas; zeroing them keeps the rest of the
+ * stroke finite, and for the usual out-and-back pointer glitch it drops the spike entirely.
+ */
+function readDelta(dataView: DataView, offset: number): number {
+	const delta = getFloat16(dataView, offset)
+	return Number.isFinite(delta) ? delta : 0
+}
+
 function nativeSetFloat16(dataView: DataView, offset: number, value: number): void {
 	;(dataView as any).setFloat16(offset, value, true)
 }
@@ -66,6 +81,22 @@ const setFloat16 =
 	typeof (DataView.prototype as any).setFloat16 === 'function'
 		? nativeSetFloat16
 		: fallbackSetFloat16
+
+/**
+ * Write the Float16 delta from `decoded` (where the decoder will have accumulated to) towards
+ * `target`, and return the decoder's new position. Measuring from the decoded position rather
+ * than the previous input point stops Float16 rounding from drifting along the stroke, and lets
+ * a delta clamped to the Float16 range be made up by the next ones.
+ */
+function writeDelta(dataView: DataView, offset: number, target: number, decoded: number): number {
+	const delta = target - decoded
+	setFloat16(
+		dataView,
+		offset,
+		Number.isFinite(delta) ? Math.max(-FLOAT16_MAX, Math.min(FLOAT16_MAX, delta)) : 0
+	)
+	return decoded + getFloat16(dataView, offset)
+}
 
 function nativeBase64ToUint8Array(base64: string): Uint8Array {
 	return Uint8Array.fromBase64(base64)
@@ -384,23 +415,20 @@ export class b64Vecs {
 		dataView.setFloat32(4, first.y, true)
 		dataView.setFloat32(8, first.z ?? 0.5, true)
 
-		// Subsequent points are Float16 deltas from the previous point
-		let prevX = first.x
-		let prevY = first.y
-		let prevZ = first.z ?? 0.5
+		// Subsequent points are Float16 deltas from the previous decoded point, starting at the
+		// Float32-rounded first point the decoder reads back
+		let prevX = Math.fround(first.x)
+		let prevY = Math.fround(first.y)
+		let prevZ = Math.fround(first.z ?? 0.5)
 
 		for (let i = 1; i < points.length; i++) {
 			const p = points[i]
 			const z = p.z ?? 0.5
 
 			const offset = firstPointBytes + (i - 1) * 6
-			setFloat16(dataView, offset, p.x - prevX)
-			setFloat16(dataView, offset + 2, p.y - prevY)
-			setFloat16(dataView, offset + 4, z - prevZ)
-
-			prevX = p.x
-			prevY = p.y
-			prevZ = z
+			prevX = writeDelta(dataView, offset, p.x, prevX)
+			prevY = writeDelta(dataView, offset + 2, p.y, prevY)
+			prevZ = writeDelta(dataView, offset + 4, z, prevZ)
 		}
 
 		return uint8ArrayToBase64(buffer)
@@ -433,9 +461,9 @@ export class b64Vecs {
 		// Subsequent points are Float16 deltas - accumulate to get absolute positions
 		const firstPointBytes = 12
 		for (let offset = firstPointBytes; offset < bytes.length; offset += 6) {
-			x += getFloat16(dataView, offset)
-			y += getFloat16(dataView, offset + 2)
-			z += getFloat16(dataView, offset + 4)
+			x += readDelta(dataView, offset)
+			y += readDelta(dataView, offset + 2)
+			z += readDelta(dataView, offset + 4)
 			result.push({ x, y, z })
 		}
 
@@ -490,9 +518,9 @@ export class b64Vecs {
 		// Accumulate all Float16 deltas to get the last point
 		const firstPointBytes = 12
 		for (let offset = firstPointBytes; offset < bytes.length; offset += 6) {
-			x += getFloat16(dataView, offset)
-			y += getFloat16(dataView, offset + 2)
-			z += getFloat16(dataView, offset + 4)
+			x += readDelta(dataView, offset)
+			y += readDelta(dataView, offset + 2)
+			z += readDelta(dataView, offset + 4)
 		}
 
 		return { x, y, z }
@@ -523,16 +551,14 @@ export class b64Vecs {
 		dataView.setFloat32(0, first.x, true)
 		dataView.setFloat32(4, first.y, true)
 
-		let prevX = first.x
-		let prevY = first.y
+		let prevX = Math.fround(first.x)
+		let prevY = Math.fround(first.y)
 
 		for (let i = 1; i < points.length; i++) {
 			const p = points[i]
 			const offset = firstPointBytes + (i - 1) * 4
-			setFloat16(dataView, offset, p.x - prevX)
-			setFloat16(dataView, offset + 2, p.y - prevY)
-			prevX = p.x
-			prevY = p.y
+			prevX = writeDelta(dataView, offset, p.x, prevX)
+			prevY = writeDelta(dataView, offset + 2, p.y, prevY)
 		}
 
 		return uint8ArrayToBase64(buffer)
@@ -560,8 +586,8 @@ export class b64Vecs {
 
 		const firstPointBytes = 8
 		for (let offset = firstPointBytes; offset < bytes.length; offset += 4) {
-			x += getFloat16(dataView, offset)
-			y += getFloat16(dataView, offset + 2)
+			x += readDelta(dataView, offset)
+			y += readDelta(dataView, offset + 2)
 			result.push({ x, y, z: DEFAULT_PRESSURE })
 		}
 
@@ -607,8 +633,8 @@ export class b64Vecs {
 
 		const firstPointBytes = 8
 		for (let offset = firstPointBytes; offset < bytes.length; offset += 4) {
-			x += getFloat16(dataView, offset)
-			y += getFloat16(dataView, offset + 2)
+			x += readDelta(dataView, offset)
+			y += readDelta(dataView, offset + 2)
 		}
 
 		return { x, y, z: DEFAULT_PRESSURE }

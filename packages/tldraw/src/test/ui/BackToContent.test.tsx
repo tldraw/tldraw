@@ -2,10 +2,8 @@ import { act, screen, waitFor } from '@testing-library/react'
 import { Box, Editor, Vec } from '@tldraw/editor'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Tldraw } from '../../lib/Tldraw'
-import {
-	BACK_TO_CONTENT_APPEAR_DELAY_MS,
-	suppressBackToContent,
-} from '../../lib/ui/components/HelperButtons/BackToContent'
+import { BACK_TO_CONTENT_APPEAR_DELAY_MS } from '../../lib/ui/components/HelperButtons/BackToContent'
+import { suppressBackToContent } from '../../lib/ui/components/HelperButtons/suppressBackToContent'
 import { renderTldrawComponentWithEditor } from '../testutils/renderTldrawComponent'
 
 let editor: Editor

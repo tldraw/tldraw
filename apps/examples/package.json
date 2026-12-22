@@ -30,7 +30,7 @@
 		"dev": "vite --host",
 		"preview": "vite preview --host",
 		"build": "vite build",
-		"lint": "pnpm exec tsx ../../internal/scripts/lint.ts",
+		"lint": "oxlint",
 		"e2e": "NODE_OPTIONS='--no-strip-types' playwright test -c ./e2e/playwright.config.ts ./e2e/tests/",
 		"e2e-ui": "NODE_OPTIONS='--no-strip-types' playwright test --ui -c ./e2e/playwright.config.ts ./e2e/tests/",
 		"e2e-perf": "NODE_OPTIONS='--no-strip-types' playwright test -c ./e2e/playwright.config.ts ./e2e/perf/",
@@ -45,7 +45,7 @@
 	},
 	"dependencies": {
 		"@dimforge/rapier2d-compat": "^0.19.3",
-		"@playwright/test": "^1.61.0",
+		"@playwright/test": "^1.64.1",
 		"@tiptap/core": "^3.12.1",
 		"@tiptap/extension-font-family": "^3.12.1",
 		"@tiptap/extension-text-style": "^3.12.1",
@@ -66,9 +66,9 @@
 		"d3-geo": "^3.1.1",
 		"katex": "^0.18.1",
 		"lodash": "^4.17.21",
-		"pele": "1.13.0",
 		"pdf-lib": "^1.17.1",
 		"pdfjs-dist": "^4.10.38",
+		"pele": "1.13.0",
 		"radix-ui": "^1.4.2",
 		"react": "^19.2.1",
 		"react-dom": "^19.2.1",
@@ -77,7 +77,7 @@
 		"tldraw": "workspace:*",
 		"topojson-client": "^3.1.0",
 		"us-atlas": "^3.0.1",
-		"vite": "^8.0.16"
+		"vite": "^8.4.2"
 	},
 	"devDependencies": {
 		"@types/d3-geo": "^3.1.0",

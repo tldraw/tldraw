@@ -1,8 +1,8 @@
 import { T } from '@tldraw/validate'
 import { createShapePropsMigrationIds, createShapePropsMigrationSequence } from '../records/TLShape'
-import { RecordProps } from '../recordsWithProps'
+import type { RecordProps } from '../recordsWithProps'
 import { DefaultColorStyle, TLDefaultColorStyle } from '../styles/TLColorStyle'
-import { TLBaseShape } from './TLBaseShape'
+import type { TLBaseShape } from './TLBaseShape'
 
 /**
  * Properties for the frame shape, which provides a container for organizing other shapes.

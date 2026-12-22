@@ -274,7 +274,7 @@ export class CompositeLibrarySource implements LibrarySource {
 		return this.partByLibrary$.get().get(libraryId)?.source.getItems(libraryId) ?? []
 	}
 
-	getItemContent(itemId: TLLibraryItemId) {
+	async getItemContent(itemId: TLLibraryItemId) {
 		return this.getItemPart(itemId).part.source.getItemContent(itemId)
 	}
 
@@ -343,28 +343,28 @@ export class CompositeLibrarySource implements LibrarySource {
 		return { ...library, ownerId: part.owner.id }
 	}
 
-	renameLibrary(libraryId: TLLibraryId, name: string) {
+	async renameLibrary(libraryId: TLLibraryId, name: string) {
 		return this.getLibraryPart(libraryId).source.renameLibrary(libraryId, name)
 	}
 
-	deleteLibrary(libraryId: TLLibraryId) {
+	async deleteLibrary(libraryId: TLLibraryId) {
 		return this.getLibraryPart(libraryId).source.deleteLibrary(libraryId)
 	}
 
-	addItem(libraryId: TLLibraryId, item: TLNewLibraryItem) {
+	async addItem(libraryId: TLLibraryId, item: TLNewLibraryItem) {
 		return this.getLibraryPart(libraryId).source.addItem(libraryId, item)
 	}
 
 	/** Added together by a part that can; by a part that can't, one at a time. */
-	addItems(libraryId: TLLibraryId, items: TLNewLibraryItem[]) {
+	async addItems(libraryId: TLLibraryId, items: TLNewLibraryItem[]) {
 		return addItemsToLibrary(this.getLibraryPart(libraryId).source, libraryId, items)
 	}
 
-	updateItem(itemId: TLLibraryItemId, partial: TLLibraryItemPartial) {
+	async updateItem(itemId: TLLibraryItemId, partial: TLLibraryItemPartial) {
 		return this.getItemPart(itemId).part.source.updateItem(itemId, partial)
 	}
 
-	deleteItem(itemId: TLLibraryItemId) {
+	async deleteItem(itemId: TLLibraryItemId) {
 		return this.getItemPart(itemId).part.source.deleteItem(itemId)
 	}
 

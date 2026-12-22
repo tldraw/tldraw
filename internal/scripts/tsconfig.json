@@ -1,21 +1,10 @@
 {
 	"extends": "../config/tsconfig.base.json",
+	"include": ["**/*", "../../packages/editor/src/version.ts"],
+	"exclude": ["node_modules", ".tsbuild*"],
 	"compilerOptions": {
-		"composite": false,
-		"esModuleInterop": true,
-		"emitDeclarationOnly": false,
-		"noEmit": true
-	},
-	"include": ["**/*"],
-	"references": [
-		{
-			"path": "../../packages/dotcom-shared"
-		},
-		{
-			"path": "../../packages/utils"
-		},
-		{
-			"path": "../../packages/validate"
-		}
-	]
+		"outDir": "./.tsbuild",
+		"rootDir": "../..",
+		"types": ["node"]
+	}
 }

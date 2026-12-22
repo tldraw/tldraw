@@ -1,10 +1,10 @@
 import { T } from '@tldraw/validate'
 import { assetIdValidator } from '../assets/TLBaseAsset'
 import { isPreAppLinkUrl } from '../misc/linkUrl'
-import { TLAssetId } from '../records/TLAsset'
+import type { TLAssetId } from '../records/TLAsset'
 import { createShapePropsMigrationIds, createShapePropsMigrationSequence } from '../records/TLShape'
-import { RecordProps } from '../recordsWithProps'
-import { TLBaseShape } from './TLBaseShape'
+import type { RecordProps } from '../recordsWithProps'
+import type { TLBaseShape } from './TLBaseShape'
 
 /**
  * Properties for the bookmark shape, which displays website bookmarks as interactive cards.

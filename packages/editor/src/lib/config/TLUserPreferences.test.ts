@@ -78,3 +78,36 @@ describe('loading stored preferences', () => {
 		expect(getUserPreferences()).toEqual(user)
 	})
 })
+
+describe('the channel that syncs preferences between tabs', () => {
+	afterEach(() => {
+		vi.unstubAllGlobals()
+		vi.unstubAllEnvs()
+		vi.resetModules()
+	})
+
+	const load = async (channel: object) => {
+		vi.stubEnv('NODE_ENV', 'production')
+		vi.stubGlobal(
+			'BroadcastChannel',
+			vi.fn(function () {
+				return channel
+			})
+		)
+		vi.resetModules()
+		await import('./TLUserPreferences')
+	}
+
+	it("doesn't keep a Node process running", async () => {
+		const channel = { addEventListener: vi.fn(), postMessage: vi.fn(), unref: vi.fn() }
+		await load(channel)
+		expect(channel.addEventListener).toHaveBeenCalledWith('message', expect.any(Function))
+		expect(channel.unref).toHaveBeenCalledOnce()
+	})
+
+	it('works in a browser, where it has no unref', async () => {
+		const channel = { addEventListener: vi.fn(), postMessage: vi.fn() }
+		await load(channel)
+		expect(channel.addEventListener).toHaveBeenCalledOnce()
+	})
+})

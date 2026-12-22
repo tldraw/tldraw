@@ -3,6 +3,7 @@ import {
 	EMPTY_ARRAY,
 	atom,
 	computed,
+	isCapturing,
 	react,
 	transact,
 	unsafe__withoutCapture,
@@ -624,7 +625,14 @@ export class Editor extends EventEmitter<TLEventMap> {
 			shapeAfter: TLShape,
 			reason: BindingOnShapeChangeOptions['reason']
 		) => {
-			for (const binding of this.getBindingsInvolvingShape(shapeAfter)) {
+			// A reaction writing a shape must only subscribe to that shape's bindings.
+			// Earlier callbacks may have retargeted bindings since the last notification.
+			const bindings = isCapturing()
+				? this.getBindingsInvolvingShape(shapeAfter)
+				: this._getBindingsIndex().get().get(shapeAfter.id)
+			if (!bindings) return
+
+			for (const binding of bindings) {
 				invalidBindingTypes.add(binding.type)
 				const util = this.getBindingUtil(binding)
 				// A self-binding receives both callbacks.
@@ -7022,8 +7030,13 @@ export class Editor extends EventEmitter<TLEventMap> {
 	/* -------------------- Bindings -------------------- */
 
 	@computed
+	private _getBindingsIndex() {
+		return bindingsIndex(this)
+	}
+
+	@computed
 	private _getBindingsIndexCache() {
-		const index = bindingsIndex(this)
+		const index = this._getBindingsIndex()
 		return this.store.createComputedCache<TLBinding[], TLShape>(
 			'bindingsIndex',
 			(shape) => {
@@ -7238,7 +7251,9 @@ export class Editor extends EventEmitter<TLEventMap> {
 			fromShape: typeof fromShape === 'string' ? { type: fromShape } : fromShape,
 			toShape: typeof toShape === 'string' ? { type: toShape } : toShape,
 			bindingType,
+			// oxlint-disable-next-line typescript/no-deprecated -- still set for ShapeUtils that read it
 			fromShapeType,
+			// oxlint-disable-next-line typescript/no-deprecated -- still set for ShapeUtils that read it
 			toShapeType,
 		}
 
@@ -11219,13 +11234,11 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 */
 	dispatch(info: TLEventInfo) {
 		this._pendingEventsForNextTick.push(info)
-		if (
-			!(
-				(info.type === 'pointer' && info.name === 'pointer_move') ||
-				info.type === 'wheel' ||
-				info.type === 'pinch'
-			)
-		) {
+		if (!(
+			(info.type === 'pointer' && info.name === 'pointer_move') ||
+			info.type === 'wheel' ||
+			info.type === 'pinch'
+		)) {
 			this._flushEventsForTick(0)
 		}
 		return this

@@ -334,6 +334,12 @@ export async function putExcalidrawContent(
 		index = getIndexAbove(index)
 	}
 
+	// Some elements never become shapes (frames, embeds, images without a file, bound labels). The
+	// editor throws on a binding whose target isn't in the content, and a group can't be found
+	// through a child that doesn't exist.
+	const createdShapeIds = new Set(tldrawContent.shapes.map((shape) => shape.id))
+	tldrawContent.bindings = tldrawContent.bindings!.filter((b) => createdShapeIds.has(b.toId))
+
 	const p = point ?? (editor.inputs.getShiftKey() ? editor.inputs.getCurrentPagePoint() : undefined)
 
 	editor.putContentOntoCurrentPage(tldrawContent, {
@@ -341,13 +347,16 @@ export async function putExcalidrawContent(
 		select: false,
 		preserveIds: true,
 	})
-	for (const groupedShapeIds of groupShapeIdToChildren.values()) {
+	for (const groupedElementIds of groupShapeIdToChildren.values()) {
+		const groupedShapeIds = groupedElementIds.filter((id) => createdShapeIds.has(id))
 		if (groupedShapeIds.length > 1) {
 			editor.groupShapes(groupedShapeIds)
 			const groupShape = editor.getShape(groupedShapeIds[0])
 			if (groupShape?.parentId && isShapeId(groupShape.parentId)) {
 				rootShapeIds.push(groupShape.parentId)
 			}
+		} else {
+			rootShapeIds.push(...groupedShapeIds)
 		}
 	}
 
@@ -374,7 +383,7 @@ export async function putExcalidrawContent(
 			}
 		})
 	)
-	editor.setSelectedShapes(rootShapeIds)
+	editor.setSelectedShapes(rootShapes)
 }
 
 /* --------------- Translating Helpers --------_------ */

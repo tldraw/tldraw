@@ -9,7 +9,7 @@ import {
 } from '@tldraw/store'
 import { MakeUndefinedOptional, assert } from '@tldraw/utils'
 import { T } from '@tldraw/validate'
-import { SchemaPropsInfo } from './createTLSchema'
+import type { SchemaPropsInfo } from './createTLSchema'
 
 /**
  * Maps a record's property types to their corresponding validators.
@@ -196,25 +196,23 @@ export function processPropsMigrations<R extends UnknownRecord & { type: string;
 					sequence: Object.keys(migrations.migrators)
 						.map((k) => Number(k))
 						.sort((a: number, b: number) => a - b)
-						.map(
-							(version): Migration => ({
-								id: `${sequenceId}/${version}`,
-								scope: 'record',
-								filter: (r) => r.typeName === typeName && (r as R).type === subType,
-								up: (record: any) => {
-									const result = migrations.migrators[version].up(record)
-									if (result) {
-										return result
-									}
-								},
-								down: (record: any) => {
-									const result = migrations.migrators[version].down(record)
-									if (result) {
-										return result
-									}
-								},
-							})
-						),
+						.map((version): Migration => ({
+							id: `${sequenceId}/${version}`,
+							scope: 'record',
+							filter: (r) => r.typeName === typeName && (r as R).type === subType,
+							up: (record: any) => {
+								const result = migrations.migrators[version].up(record)
+								if (result) {
+									return result
+								}
+							},
+							down: (record: any) => {
+								const result = migrations.migrators[version].down(record)
+								if (result) {
+									return result
+								}
+							},
+						})),
 				})
 			)
 		}

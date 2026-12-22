@@ -353,7 +353,7 @@
 	"libraries.browse-more": "കൂടുതൽ ലൈബ്രറികൾ ബ്രൗസ് ചെയ്യുക",
 	"libraries.browse.add": "ഫയലിലേക്ക് ചേർക്കുക",
 	"libraries.browse.add-error.title": "ലൈബ്രറി ചേർക്കാനായില്ല",
-	"libraries.browse.added": "ചേർത്തു",
+	"libraries.browse.added": "ഫയലിലേക്ക് ചേർത്തു",
 	"libraries.browse.empty": "ചേർക്കാൻ ലൈബ്രറികളൊന്നുമില്ല.",
 	"libraries.browse.empty-library": "ഈ ലൈബ്രറി ശൂന്യമാണ്.",
 	"libraries.browse.item-count": "{count, plural, one {# ഇനം} other {# ഇനങ്ങൾ}}",

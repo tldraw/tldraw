@@ -794,12 +794,11 @@ export {
 	useBreakpoint,
 	type BreakPointProviderProps,
 } from './lib/ui/context/breakpoints'
+export { useTldrawUiComponents, type TLUiComponents } from './lib/ui/context/components'
 export {
 	TldrawUiComponentsProvider,
-	useTldrawUiComponents,
-	type TLUiComponents,
 	type TLUiComponentsProviderProps,
-} from './lib/ui/context/components'
+} from './lib/ui/context/TldrawUiComponentsProvider'
 export {
 	TldrawUiDialogsProvider,
 	useDialogs,

@@ -15,7 +15,7 @@ import {
 import { memo, MouseEvent, useCallback, useEffect, useRef } from 'react'
 import { useA11y } from '../context/a11y'
 import { useTranslation } from '../hooks/useTranslation/useTranslation'
-import { suppressBackToContent } from './HelperButtons/BackToContent'
+import { suppressBackToContent } from './HelperButtons/suppressBackToContent'
 import { TldrawUiButton } from './primitives/Button/TldrawUiButton'
 
 const messages = defineMessages({

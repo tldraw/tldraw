@@ -6,16 +6,17 @@ import { optimize } from 'svgo'
 import { publishDates, version } from '../../packages/editor/src/version'
 import {
 	readJsonIfExists,
-	REPO_ROOT,
+	PUBLIC_DIR,
 	writeCodeFile,
 	writeFile,
 	writeJsonFile,
 	writeStringFile,
 } from './lib/file'
 import { nicelog } from './lib/nicelog'
+import { optimizeAndMergeSvgs } from './lib/svg'
 
 // We'll need to copy the assets into these folders
-const PUBLIC_FOLDER_PATHS = [join(REPO_ROOT, 'packages', 'assets')]
+const PUBLIC_FOLDER_PATHS = [join(PUBLIC_DIR, 'packages', 'assets')]
 
 const FONT_MAPPING: Record<string, string> = {
 	'IBMPlexMono-Medium': 'tldraw_mono',
@@ -36,8 +37,7 @@ const FONT_MAPPING: Record<string, string> = {
 	'Shantell_Sans-Informal_Bold_Italic': 'tldraw_draw_italic_bold',
 }
 
-const ASSETS_FOLDER_PATH = join(REPO_ROOT, 'assets')
-const DOTCOM_FOLDER_PATH = join(REPO_ROOT, 'apps', 'dotcom')
+const ASSETS_FOLDER_PATH = join(PUBLIC_DIR, 'assets')
 
 const collectedAssetUrls: Record<
 	'fonts' | 'icons' | 'translations' | 'embedIcons',
@@ -48,8 +48,6 @@ const collectedAssetUrls: Record<
 	translations: {},
 	embedIcons: {},
 }
-
-const mergedIconFooter = '</svg>'
 
 function shouldSkipRefreshAssets(): boolean {
 	const onlyIfNecessary =
@@ -68,57 +66,15 @@ function shouldSkipRefreshAssets(): boolean {
 				'package.json',
 				'internal/scripts/refresh-assets.ts',
 				'assets',
-				'apps/dotcom/client/assets',
 				':(glob)packages/*/package.json',
 			],
-			{ cwd: REPO_ROOT, encoding: 'utf8' }
+			{ cwd: PUBLIC_DIR, encoding: 'utf8' }
 		).trim()
 		return changedFiles.length === 0
 	} catch {
 		// If git inspection fails, fall back to running the full refresh.
 		return false
 	}
-}
-
-function optimizeAndMergeSvgs(
-	icons: string[],
-	sourceFolderPath: string,
-	mergedIconName: string,
-	mergedIconHeader: string
-) {
-	// Create the optimized SVGs
-	const optimizedSvgs = icons.map((icon) => {
-		const iconPath = join(sourceFolderPath, icon)
-		const content = readFileSync(iconPath, 'utf8')
-		const svg = optimize(content, { path: iconPath })
-		return { fileName: icon, data: svg.data }
-	})
-
-	// Merge svgs into a single file
-	const mergedSvgParts = [
-		mergedIconHeader,
-		'<style>',
-		// in order to target individual icons with the URL hash, we need to hide all of them by
-		// default...
-		'svg > [id] { display: none; }',
-		// ...then show the one that's targeted
-		'svg > [id]:target { display: inline; }',
-		'</style>',
-	]
-	for (const { fileName, data } of optimizedSvgs) {
-		if (!data.startsWith(mergedIconHeader) || !data.endsWith(mergedIconFooter)) {
-			nicelog('SVG does not match expected format for merging:', fileName)
-			process.exit(1)
-		}
-
-		const id = fileName.replace('.svg', '')
-		const svgContent = data.slice(mergedIconHeader.length, -mergedIconFooter.length)
-		mergedSvgParts.push(`<g id="${id}">${svgContent}</g>`)
-	}
-	mergedSvgParts.push(mergedIconFooter)
-	const mergedSvg = optimize(mergedSvgParts.join('\n')).data
-	optimizedSvgs.push({ fileName: mergedIconName, data: mergedSvg })
-	return optimizedSvgs
 }
 
 // 1. ICONS
@@ -179,7 +135,7 @@ async function copyIcons() {
 	await writeCodeFile(
 		'internal/scripts/refresh-assets.ts',
 		'typescript',
-		join(REPO_ROOT, 'packages', 'tldraw', 'src', 'lib', 'ui', 'icon-types.ts'),
+		join(PUBLIC_DIR, 'packages', 'tldraw', 'src', 'lib', 'ui', 'icon-types.ts'),
 		iconTypeFile
 	)
 
@@ -189,36 +145,6 @@ async function copyIcons() {
 		collectedAssetUrls.icons[name] = {
 			file: `icons/icon/${mergedIconName}`,
 			hash: name,
-		}
-	}
-}
-
-async function optimizeAndMergeDotcomIcons() {
-	const sourceFolderPath = join(DOTCOM_FOLDER_PATH, 'client', 'assets', 'icons', 'icon')
-	const mergedIconName = '0_merged_tla.svg'
-
-	// this is how `svgo` starts each one of our optimized icon SVGs. if they don't all start with this,
-	// we can't merge them as it means they're of different size and are using different fill rules.
-	const mergedIconHeader =
-		'<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="none">'
-
-	// Get a list of all icons
-	const icons = readdirSync(sourceFolderPath).filter((icon) => /icon-.*\.svg$/.test(icon))
-
-	const optimizedSvgs = optimizeAndMergeSvgs(
-		icons,
-		sourceFolderPath,
-		mergedIconName,
-		mergedIconHeader
-	)
-
-	const mergedIconPath = join(DOTCOM_FOLDER_PATH, 'client', 'src', 'assets')
-
-	for (const { fileName, data } of optimizedSvgs) {
-		if (fileName.includes(mergedIconName)) {
-			await writeStringFile(join(mergedIconPath, fileName), data)
-		} else {
-			await writeStringFile(join(sourceFolderPath, fileName), data)
 		}
 	}
 }
@@ -319,7 +245,7 @@ async function copyTranslations() {
 
 	// Create hardcoded files
 	const uiPath = join(
-		REPO_ROOT,
+		PUBLIC_DIR,
 		'packages',
 		'tldraw',
 		'src',
@@ -342,7 +268,7 @@ async function copyTranslations() {
 			languagesSource.sort((a: Language, b: Language) => a.label.localeCompare(b.label, 'en'))
 		)} as const
 	`
-	const schemaPath = join(REPO_ROOT, 'packages', 'tlschema', 'src', 'translations')
+	const schemaPath = join(PUBLIC_DIR, 'packages', 'tlschema', 'src', 'translations')
 	const schemaLanguagesFilePath = join(schemaPath, 'languages.ts')
 	await writeCodeFile(
 		'internal/scripts/refresh-assets.ts',
@@ -392,7 +318,7 @@ async function copyWatermarks() {
 		return { fileName: watermark, data: svg.data }
 	})
 
-	const assetsDestinationPath = join(REPO_ROOT, 'packages', 'assets', folderName)
+	const assetsDestinationPath = join(PUBLIC_DIR, 'packages', 'assets', folderName)
 	if (existsSync(assetsDestinationPath)) {
 		rmSync(assetsDestinationPath, { recursive: true })
 	}
@@ -405,7 +331,7 @@ async function copyWatermarks() {
 		await writeStringFile(join(assetsDestinationPath, fileName), data)
 	}
 
-	const codeDestinationPath = join(REPO_ROOT, 'packages', 'editor', 'src', 'lib', 'watermarks.ts')
+	const codeDestinationPath = join(PUBLIC_DIR, 'packages', 'editor', 'src', 'lib', 'watermarks.ts')
 	await writeCodeFile(
 		'internal/scripts/refresh-assets.ts',
 		'typescript',
@@ -416,7 +342,7 @@ async function copyWatermarks() {
 
 // 6. ASSET DECLARATION FILES
 async function writeUrlBasedAssetDeclarationFile() {
-	const codeFilePath = join(REPO_ROOT, 'packages', 'assets', 'urls.js')
+	const codeFilePath = join(PUBLIC_DIR, 'packages', 'assets', 'urls.js')
 	const codeFile = new CodeFile(`
 		// eslint-disable-next-line @typescript-eslint/triple-slash-reference
 		/// <reference path="./modules.d.ts" />
@@ -483,7 +409,7 @@ async function writeImportBasedAssetDeclarationFile(
 	}
 	fn.append('}')
 
-	const codeFilePath = join(REPO_ROOT, 'packages', 'assets', fileName)
+	const codeFilePath = join(PUBLIC_DIR, 'packages', 'assets', fileName)
 	await writeCodeFile(
 		'internal/scripts/refresh-assets.ts',
 		'javascript',
@@ -493,7 +419,7 @@ async function writeImportBasedAssetDeclarationFile(
 }
 
 async function writeSelfHostedAssetDeclarationFile(): Promise<void> {
-	const codeFilePath = join(REPO_ROOT, 'packages', 'assets', 'selfHosted.js')
+	const codeFilePath = join(PUBLIC_DIR, 'packages', 'assets', 'selfHosted.js')
 	const codeFile = new CodeFile(`
 		// eslint-disable-next-line @typescript-eslint/triple-slash-reference
 		/// <reference path="./modules.d.ts" />
@@ -548,7 +474,7 @@ async function writeAssetDeclarationDTSFile() {
 		}
 	`
 
-	const assetDeclarationFilePath = join(REPO_ROOT, 'packages', 'assets', 'types.d.ts')
+	const assetDeclarationFilePath = join(PUBLIC_DIR, 'packages', 'assets', 'types.d.ts')
 	await writeCodeFile(
 		'internal/scripts/refresh-assets.ts',
 		'typescript',
@@ -584,7 +510,7 @@ function getNewPublishDates(packageVersion: string) {
 }
 
 async function createVersionFiles() {
-	const packageJson = await readJsonIfExists(join(REPO_ROOT, 'packages', 'tldraw', 'package.json'))
+	const packageJson = await readJsonIfExists(join(PUBLIC_DIR, 'packages', 'tldraw', 'package.json'))
 	const packageVersion = packageJson.version
 	const publishDates = getNewPublishDates(packageVersion)
 	const file = `export const version = '${packageVersion}'
@@ -597,25 +523,13 @@ async function createVersionFiles() {
 	await writeCodeFile(
 		'internal/scripts/refresh-assets.ts',
 		'typescript',
-		join(REPO_ROOT, 'apps', 'docs', 'version.ts'),
+		join(PUBLIC_DIR, 'packages', 'editor', 'src', 'version.ts'),
 		file
 	)
 	await writeCodeFile(
 		'internal/scripts/refresh-assets.ts',
 		'typescript',
-		join(REPO_ROOT, 'apps', 'dotcom', 'client', 'version.ts'),
-		file
-	)
-	await writeCodeFile(
-		'internal/scripts/refresh-assets.ts',
-		'typescript',
-		join(REPO_ROOT, 'packages', 'editor', 'src', 'version.ts'),
-		file
-	)
-	await writeCodeFile(
-		'internal/scripts/refresh-assets.ts',
-		'typescript',
-		join(REPO_ROOT, 'packages', 'tldraw', 'src', 'lib', 'ui', 'version.ts'),
+		join(PUBLIC_DIR, 'packages', 'tldraw', 'src', 'lib', 'ui', 'version.ts'),
 		file
 	)
 }
@@ -736,8 +650,6 @@ async function main() {
 
 	nicelog('Copying icons...')
 	await copyIcons()
-	nicelog('Copying dotcom icons...')
-	await optimizeAndMergeDotcomIcons()
 	nicelog('Copying embed icons...')
 	await copyEmbedIcons()
 	nicelog('Copying fonts...')

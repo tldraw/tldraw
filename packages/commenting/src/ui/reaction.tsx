@@ -1,6 +1,6 @@
 import { ComponentType, ReactNode } from 'react'
 import { defineMessages, TldrawUiTooltip, useTranslation } from 'tldraw'
-import { ReactionReactor } from './reactions'
+import type { ReactionReactor } from './reactions'
 
 const messages = defineMessages({
 	commentsMentionYou: { id: 'comments.mention-you', defaultMessage: 'You' },

@@ -2,8 +2,6 @@
 
 set -eux
 
-pnpm exec tsx ../../internal/scripts/refresh-create-templates.ts
-
 esbuild src/main.ts \
     --bundle \
     --outfile=dist-cjs/main.cjs \

@@ -1,3 +1,3 @@
-export function nicelog(...args: any[]) {
+export function nicelog(...args: unknown[]) {
 	console.log(...args)
 }

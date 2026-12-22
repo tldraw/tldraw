@@ -77,7 +77,7 @@ class __Atom__<Value, Diff = unknown> implements Atom<Value, Diff> {
 		options?: AtomOptions<Value, Diff>
 	) {
 		this.isEqual = options?.isEqual ?? equals
-		if (options?.historyLength) {
+		if (options?.historyLength && options.historyLength > 0) {
 			this.historyBuffer = new HistoryBuffer(options.historyLength)
 		}
 		this.computeDiff = options?.computeDiff

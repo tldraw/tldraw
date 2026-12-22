@@ -5,9 +5,8 @@ import { TickManager } from './TickManager'
 // Mock the Editor class
 vi.mock('../../Editor')
 
-// Mock Date.now to control time
-const mockDateNow = vi.fn()
-Date.now = mockDateNow
+const mockNow = vi.fn()
+vi.spyOn(performance, 'now').mockImplementation(mockNow)
 
 // Mock requestAnimationFrame and cancelAnimationFrame
 const mockRequestAnimationFrame = vi.fn()
@@ -24,7 +23,7 @@ describe('TickManager', () => {
 		vi.clearAllMocks()
 
 		// Reset time
-		mockDateNow.mockReturnValue(1000)
+		mockNow.mockReturnValue(1000)
 
 		// Mock RAF to execute callback immediately in tests
 		mockRequestAnimationFrame.mockImplementation((callback) => {
@@ -70,7 +69,7 @@ describe('TickManager', () => {
 		})
 
 		it('should update the now timestamp', () => {
-			mockDateNow.mockReturnValue(2000)
+			mockNow.mockReturnValue(2000)
 			tickManager.start()
 			expect(tickManager.now).toBe(2000)
 		})
@@ -108,7 +107,7 @@ describe('TickManager', () => {
 
 		it('should calculate elapsed time correctly', () => {
 			tickManager.now = 1000
-			mockDateNow.mockReturnValue(1050)
+			mockNow.mockReturnValue(1050)
 
 			tickManager.tick()
 
@@ -119,7 +118,7 @@ describe('TickManager', () => {
 
 		it('should emit frame and tick events with elapsed time', () => {
 			tickManager.now = 1000
-			mockDateNow.mockReturnValue(1100)
+			mockNow.mockReturnValue(1100)
 
 			tickManager.tick()
 
@@ -135,7 +134,7 @@ describe('TickManager', () => {
 
 		it('should handle zero elapsed time', () => {
 			tickManager.now = 1000
-			mockDateNow.mockReturnValue(1000)
+			mockNow.mockReturnValue(1000)
 
 			tickManager.tick()
 

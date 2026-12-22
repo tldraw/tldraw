@@ -1,8 +1,8 @@
 import { safeParseUrl } from '@tldraw/utils'
 import { T } from '@tldraw/validate'
 import { createShapePropsMigrationIds, createShapePropsMigrationSequence } from '../records/TLShape'
-import { RecordProps } from '../recordsWithProps'
-import { TLBaseShape } from './TLBaseShape'
+import type { RecordProps } from '../recordsWithProps'
+import type { TLBaseShape } from './TLBaseShape'
 
 // Only allow multiplayer embeds. If we add additional routes later for example '/help' this won't match
 const TLDRAW_APP_RE = /(^\/r\/[^/]+\/?$)/

@@ -1,5 +1,6 @@
 import { ComponentType } from 'react'
-import { Reaction, ReactionTooltipProps, RenderReaction } from './reaction'
+import type { ReactionTooltipProps, RenderReaction } from './reaction'
+import { Reaction } from './reaction'
 
 /** One person who reacted with a given emoji, for the hover list. @public */
 export interface ReactionReactor {

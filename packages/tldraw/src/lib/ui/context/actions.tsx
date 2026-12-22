@@ -43,7 +43,8 @@ import { flattenShapesToImages } from '../hooks/useFlatten'
 import { TLUiTranslationKey } from '../hooks/useTranslation/TLUiTranslationKey'
 import { useTranslation } from '../hooks/useTranslation/useTranslation'
 import { TLUiIconType } from '../icon-types'
-import { TLUiOverrideHelpers, useDefaultHelpers } from '../overrides'
+import type { TLUiOverrideHelpers } from '../overrides'
+import { useDefaultHelpers } from '../overrides'
 import { useA11y } from './a11y'
 import {
 	areAllSelectedFrameLike,
@@ -415,8 +416,8 @@ function canCreateShapesOfType(...types: TLShape['type'][]) {
 
 // Duplicating or deleting a shape also duplicates or deletes its descendants
 function getSelectionAndDescendants(editor: Editor) {
-	return [...editor.getShapeAndDescendantIds(editor.getSelectedShapeIds())].map(
-		(id) => editor.getShape(id)!
+	return [...editor.getShapeAndDescendantIds(editor.getSelectedShapeIds())].map((id) =>
+		editor.getShape(id)!
 	)
 }
 

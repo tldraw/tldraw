@@ -160,6 +160,22 @@ describe('Store: reading and writing (S)', () => {
 		expect(Object.keys(diff.added)).toEqual([other.id])
 	})
 
+	it('[S3] repeated updates in one put only record changes that survive', () => {
+		const author = Author.create({ name: 'Original' })
+		const other = Author.create({ name: 'Other' })
+		store.put([author, other])
+		const intercept = vi.fn()
+		const dispose = store.addHistoryInterceptor(intercept)
+		const edits = [{ ...author, name: 'First' }, { ...author, name: 'Second' }, author]
+
+		store.put(edits)
+		expect(intercept).not.toHaveBeenCalled()
+
+		store.put([{ ...other, name: 'Changed' }, ...edits])
+		expect(intercept).toHaveBeenCalledTimes(1)
+		dispose()
+	})
+
 	it('[S4] update applies an updater function to the current record', () => {
 		const author = Author.create({ name: 'J.R.R Tolkein' })
 		store.put([author])

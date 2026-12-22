@@ -1,6 +1,6 @@
 import { createShapePropsMigrationSequence } from '../records/TLShape'
-import { RecordProps } from '../recordsWithProps'
-import { TLBaseShape } from './TLBaseShape'
+import type { RecordProps } from '../recordsWithProps'
+import type { TLBaseShape } from './TLBaseShape'
 
 /**
  * Properties for a group shape. Group shapes are used to organize and manage collections of shapes as a single unit.

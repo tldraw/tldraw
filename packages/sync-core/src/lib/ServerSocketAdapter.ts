@@ -1,6 +1,6 @@
 import { UnknownRecord } from '@tldraw/store'
 import { TLSocketServerSentEvent } from './protocol'
-import { TLRoomSocket } from './TLSyncRoom'
+import type { TLRoomSocket } from './TLSyncRoom'
 
 /**
  * Minimal server-side WebSocket interface that is compatible with various WebSocket implementations.

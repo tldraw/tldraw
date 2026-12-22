@@ -46,13 +46,16 @@
 		"prepack": "pnpm exec tsx ../../internal/scripts/prepack.ts",
 		"postpack": "../../internal/scripts/postpack.sh",
 		"pack-tarball": "pnpm pack",
-		"lint": "pnpm exec tsx ../../internal/scripts/lint.ts",
+		"lint": "oxlint",
 		"build-types": "tsc --build"
 	},
 	"dependencies": {
 		"@tldraw/utils": "workspace:*"
 	},
-	"devDependencies": {},
+	"devDependencies": {
+		"jsdom": "^29.1.1",
+		"vitest": "^5.0.0"
+	},
 	"engines": {
 		"node": ">=22.12.0"
 	}

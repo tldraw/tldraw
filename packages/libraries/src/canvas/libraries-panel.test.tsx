@@ -443,11 +443,11 @@ it("scrolls to an item brought into view after its library's section", async () 
 	const container = await renderPanel(makeSource(InMemoryLibrarySource, [shapes]))
 	await vi.waitFor(() => expect(tileLabels(container)).toEqual(['Box', 'Circle']))
 	const scrolled: Element[] = []
-	const scrollIntoView = vi
-		.spyOn(Element.prototype, 'scrollIntoView')
-		.mockImplementation(function (this: Element) {
-			scrolled.push(this)
-		})
+	const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (
+		this: Element
+	) {
+		scrolled.push(this)
+	})
 	try {
 		act(() => {
 			activeLibraryId.set(panelEditor!, shapes.library.id)
@@ -487,13 +487,13 @@ it('scrolls to an item in a library that loads its items once scrolled near the 
 	)
 	const scrolled: Element[] = []
 	// Scrolling an element into view brings it near the view, as a real scroll would.
-	const scrollIntoView = vi
-		.spyOn(Element.prototype, 'scrollIntoView')
-		.mockImplementation(function (this: Element) {
-			scrolled.push(this)
-			const onNear = observed.get(this)
-			if (onNear) onNear([{ isIntersecting: true, target: this }])
-		})
+	const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (
+		this: Element
+	) {
+		scrolled.push(this)
+		const onNear = observed.get(this)
+		if (onNear) onNear([{ isIntersecting: true, target: this }])
+	})
 	try {
 		const far = makeLibrary('Far', ['Box', 'Star'])
 		const source = makeSource(LazySource, [far])

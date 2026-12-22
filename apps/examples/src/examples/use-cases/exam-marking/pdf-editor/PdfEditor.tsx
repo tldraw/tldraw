@@ -89,20 +89,18 @@ export function PdfEditor({ pdf }: { pdf: Pdf }) {
 					}))
 				)
 				editor.createShapes(
-					pdf.pages.map(
-						(page): TLShapePartial<TLImageShape> => ({
-							id: page.shapeId,
-							type: 'image',
-							x: page.bounds.x,
-							y: page.bounds.y,
-							isLocked: true,
-							props: {
-								assetId: page.assetId,
-								w: page.bounds.w,
-								h: page.bounds.h,
-							},
-						})
-					)
+					pdf.pages.map((page): TLShapePartial<TLImageShape> => ({
+						id: page.shapeId,
+						type: 'image',
+						x: page.bounds.x,
+						y: page.bounds.y,
+						isLocked: true,
+						props: {
+							assetId: page.assetId,
+							w: page.bounds.w,
+							h: page.bounds.h,
+						},
+					}))
 				)
 
 				const shapeIds = pdf.pages.map((page) => page.shapeId)

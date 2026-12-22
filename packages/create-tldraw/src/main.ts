@@ -83,13 +83,11 @@ async function templatePicker(args: CliArgs) {
 		template = await handleCancel(
 			groupSelect({
 				message: 'Select a tldraw starter kit:',
-				options: TEMPLATES.map(
-					(template): GroupSelectOption<Template> => ({
-						label: template.name,
-						hint: template.description,
-						value: template,
-					})
-				),
+				options: TEMPLATES.map((template): GroupSelectOption<Template> => ({
+					label: template.name,
+					hint: template.description,
+					value: template,
+				})),
 			})
 		)
 	}

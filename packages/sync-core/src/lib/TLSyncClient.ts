@@ -339,7 +339,7 @@ function getPresenceOp<R extends UnknownRecord>(
  * const syncClient = new TLSyncClient({
  *   store,
  *   socket,
- *   presence: atom(null),
+ *   presence: atom('presence', null),
  *   onLoad: () => console.log('Connected and loaded'),
  *   onSyncError: (reason) => console.error('Sync failed:', reason)
  * })
@@ -354,8 +354,8 @@ function getPresenceOp<R extends UnknownRecord>(
  * const syncClient = new TLSyncClient({
  *   store,
  *   socket,
- *   presence: atom({ cursor: { x: 0, y: 0 }, userName: 'Alice' }),
- *   presenceMode: atom('full'),
+ *   presence: atom('presence', { cursor: { x: 0, y: 0 }, userName: 'Alice' }),
+ *   presenceMode: atom('presenceMode', 'full'),
  *   onCustomMessageReceived: (data) => {
  *     if (data.type === 'chat') {
  *       showChatMessage(data.message, data.from)
@@ -692,7 +692,7 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 			this.disposables.push(
 				react('pushPresence', () => {
 					if (this.didCancel?.()) return this.close()
-					const mode = this.presenceMode?.get()
+					const mode = this.presenceMode?.get() ?? 'full'
 					this.fpsScheduler.updateTargetFps(this.getSyncFps())
 					if (mode !== 'full') return
 					this.pushPresence(this.presenceState!.get())

@@ -1,4 +1,4 @@
-import { CollectionDiff } from './Store'
+import type { CollectionDiff } from './Store'
 
 /**
  * Combine multiple sets into a single set containing only the common elements of all sets.

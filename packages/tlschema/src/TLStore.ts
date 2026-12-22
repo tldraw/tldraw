@@ -7,14 +7,15 @@ import {
 	StoreValidationFailure,
 } from '@tldraw/store'
 import { IndexKey, JsonObject, annotateError, sortByIndex, structuredClone } from '@tldraw/utils'
-import { TLAsset, TLAssetId } from './records/TLAsset'
+import type { TLAsset, TLAssetId } from './records/TLAsset'
 import { CameraRecordType, TLCameraId } from './records/TLCamera'
 import { DocumentRecordType, TLDOCUMENT_ID } from './records/TLDocument'
 import { TLINSTANCE_ID } from './records/TLInstance'
 import { PageRecordType, TLPageId } from './records/TLPage'
-import { InstancePageStateRecordType, TLInstancePageStateId } from './records/TLPageState'
+import type { TLInstancePageStateId } from './records/TLPageState'
+import { InstancePageStateRecordType } from './records/TLPageState'
 import { PointerRecordType, TLPOINTER_ID } from './records/TLPointer'
-import { TLRecord } from './records/TLRecord'
+import type { TLRecord } from './records/TLRecord'
 import { TLUser } from './records/TLUser'
 
 /**

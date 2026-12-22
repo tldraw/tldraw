@@ -16,7 +16,7 @@ import {
 	VecModel,
 } from '@tldraw/editor'
 import { STROKE_SIZES } from '../../shared/default-shape-constants'
-import { ArrowShapeUtil } from '../ArrowShapeUtil'
+import type { ArrowShapeUtil } from '../ArrowShapeUtil'
 import { BOUND_ARROW_OFFSET, TLArrowBindings } from '../shared'
 import {
 	ElbowArrowAxes,

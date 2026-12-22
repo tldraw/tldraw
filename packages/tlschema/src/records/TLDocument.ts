@@ -190,13 +190,11 @@ export const documentMigrations = createRecordMigrationSequence({
 export const DocumentRecordType = createRecordType<TLDocument>('document', {
 	validator: documentValidator,
 	scope: 'document',
-}).withDefaultProperties(
-	(): Omit<TLDocument, 'id' | 'typeName'> => ({
-		gridSize: 10,
-		name: '',
-		meta: {},
-	})
-)
+}).withDefaultProperties((): Omit<TLDocument, 'id' | 'typeName'> => ({
+	gridSize: 10,
+	name: '',
+	meta: {},
+}))
 
 /**
  * The fixed ID for the singleton document record in every tldraw store.

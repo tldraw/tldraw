@@ -298,13 +298,13 @@ function mockIosWindow(layoutHeight: number) {
 		vi
 			.spyOn(document.documentElement, 'clientHeight', 'get')
 			.mockImplementation(() => layoutHeight),
-		vi
-			.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
-			.mockImplementation(function (this: HTMLElement) {
-				const top = this.classList.contains('tl-container') ? -scrollY : 0
-				const height = this.classList.contains('tl-container') ? layoutHeight : 0
-				return new DOMRect(0, top, 390, height)
-			}),
+		vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+			this: HTMLElement
+		) {
+			const top = this.classList.contains('tl-container') ? -scrollY : 0
+			const height = this.classList.contains('tl-container') ? layoutHeight : 0
+			return new DOMRect(0, top, 390, height)
+		}),
 	]
 	const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(((x: number, y: number) => {
 		scrollY = y

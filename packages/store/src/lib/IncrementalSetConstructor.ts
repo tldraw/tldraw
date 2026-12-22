@@ -1,4 +1,4 @@
-import { CollectionDiff } from './Store'
+import type { CollectionDiff } from './Store'
 
 /**
  * A utility class for incrementally building a set while tracking changes. This class allows

@@ -608,6 +608,7 @@ function TldrawEditorWithReadyStore({
 				initialState,
 				// we should check for some kind of query parameter that turns off autofocus
 				autoFocus,
+				// oxlint-disable-next-line typescript/no-deprecated -- forwards the deprecated prop
 				cameraOptions,
 				options,
 				licenseKey,

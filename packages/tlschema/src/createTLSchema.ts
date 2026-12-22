@@ -1,42 +1,36 @@
 import { LegacyMigrations, MigrationSequence, StoreSchema, StoreValidator } from '@tldraw/store'
 import { objectMapValues } from '@tldraw/utils'
 import { T } from '@tldraw/validate'
-import { TLBaseAsset } from './assets/TLBaseAsset'
+import type { TLBaseAsset } from './assets/TLBaseAsset'
 import { bookmarkAssetMigrations, bookmarkAssetProps } from './assets/TLBookmarkAsset'
 import { imageAssetMigrations, imageAssetProps } from './assets/TLImageAsset'
 import { videoAssetMigrations, videoAssetProps } from './assets/TLVideoAsset'
 import { arrowBindingMigrations, arrowBindingProps } from './bindings/TLArrowBinding'
-import {
-	TLDefaultAsset,
-	TLUnknownAsset,
-	assetMigrations,
-	createAssetRecordType,
-} from './records/TLAsset'
-import { TLBinding, TLDefaultBinding, createBindingRecordType } from './records/TLBinding'
+import type { TLDefaultAsset, TLUnknownAsset } from './records/TLAsset'
+import { assetMigrations, createAssetRecordType } from './records/TLAsset'
+import type { TLBinding, TLDefaultBinding } from './records/TLBinding'
+import { createBindingRecordType } from './records/TLBinding'
 import { CameraRecordType, cameraMigrations } from './records/TLCamera'
-import {
-	CustomRecordInfo,
-	createCustomRecordType,
-	processCustomRecordMigrations,
-} from './records/TLCustomRecord'
+import type { CustomRecordInfo } from './records/TLCustomRecord'
+import { createCustomRecordType, processCustomRecordMigrations } from './records/TLCustomRecord'
 import { DocumentRecordType, documentMigrations } from './records/TLDocument'
 import { createInstanceRecordType, instanceMigrations } from './records/TLInstance'
 import { PageRecordType, pageMigrations } from './records/TLPage'
 import { InstancePageStateRecordType, instancePageStateMigrations } from './records/TLPageState'
 import { PointerRecordType, pointerMigrations } from './records/TLPointer'
 import { InstancePresenceRecordType, instancePresenceMigrations } from './records/TLPresence'
-import { TLRecord } from './records/TLRecord'
+import type { TLRecord } from './records/TLRecord'
+import type { TLDefaultShape, TLShape } from './records/TLShape'
 import {
-	TLDefaultShape,
-	TLShape,
 	createShapeRecordType,
 	getShapePropKeysByStyle,
 	rootShapeMigrations,
 } from './records/TLShape'
 import { UserRecordType, createUserRecordType, userMigrations } from './records/TLUser'
-import { RecordProps, TLPropsMigrations, processPropsMigrations } from './recordsWithProps'
+import type { RecordProps, TLPropsMigrations } from './recordsWithProps'
+import { processPropsMigrations } from './recordsWithProps'
 import { arrowShapeMigrations, arrowShapeProps } from './shapes/TLArrowShape'
-import { TLBaseShape } from './shapes/TLBaseShape'
+import type { TLBaseShape } from './shapes/TLBaseShape'
 import { bookmarkShapeMigrations, bookmarkShapeProps } from './shapes/TLBookmarkShape'
 import { drawShapeMigrations, drawShapeProps } from './shapes/TLDrawShape'
 import { embedShapeMigrations, embedShapeProps } from './shapes/TLEmbedShape'
@@ -51,7 +45,8 @@ import { textShapeMigrations, textShapeProps } from './shapes/TLTextShape'
 import { videoShapeMigrations, videoShapeProps } from './shapes/TLVideoShape'
 import { storeMigrations } from './store-migrations'
 import { StyleProp } from './styles/StyleProp'
-import { TLStoreProps, createIntegrityChecker, onValidationFailure } from './TLStore'
+import type { TLStoreProps } from './TLStore'
+import { createIntegrityChecker, onValidationFailure } from './TLStore'
 
 /**
  * Configuration information for a schema type (shape, binding, or asset), including its properties,

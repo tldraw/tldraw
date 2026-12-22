@@ -2,12 +2,12 @@ import { T } from '@tldraw/validate'
 import { DIM_2D, DIM_3D, b64Vecs } from '../misc/b64Vecs'
 import { VecModel } from '../misc/geometry-types'
 import { createShapePropsMigrationIds, createShapePropsMigrationSequence } from '../records/TLShape'
-import { RecordProps } from '../recordsWithProps'
+import type { RecordProps } from '../recordsWithProps'
 import { DefaultColorStyle, TLDefaultColorStyle } from '../styles/TLColorStyle'
 import { DefaultDashStyle, TLDefaultDashStyle } from '../styles/TLDashStyle'
 import { DefaultFillStyle, TLDefaultFillStyle } from '../styles/TLFillStyle'
 import { DefaultSizeStyle, TLDefaultSizeStyle } from '../styles/TLSizeStyle'
-import { TLBaseShape } from './TLBaseShape'
+import type { TLBaseShape } from './TLBaseShape'
 
 /**
  * A segment of a draw shape representing either freehand drawing or straight line segments.

@@ -258,7 +258,7 @@ class __UNSAFE__Computed<Value, Diff = unknown> implements Computed<Value, Diff>
 		) => Value | WithDiff<Value, Diff>,
 		options?: ComputedOptions<Value, Diff>
 	) {
-		if (options?.historyLength) {
+		if (options?.historyLength && options.historyLength > 0) {
 			this.historyBuffer = new HistoryBuffer(options.historyLength)
 		}
 		this.computeDiff = options?.computeDiff

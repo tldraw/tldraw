@@ -132,6 +132,9 @@ export function getValueBeforeTransaction<T>(atom: Atom<T>): T;
 // @public
 export function isAtom(value: unknown): value is Atom<unknown>;
 
+// @internal (undocumented)
+export function isCapturing(): boolean;
+
 // @public
 export function isSignal(value: any): value is Signal<any>;
 

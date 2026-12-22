@@ -113,7 +113,7 @@ export class LineShapeUtil extends ShapeUtil<TLLineShape> {
 				// computing the create-handle positions below.
 				id: point.id,
 				type: 'vertex',
-				canSnap: true,
+				snapType: 'point',
 			}))
 
 			for (let i = 0; i < points.length - 1; i++) {
@@ -126,7 +126,7 @@ export class LineShapeUtil extends ShapeUtil<TLLineShape> {
 					index,
 					x: point.x,
 					y: point.y,
-					canSnap: true,
+					snapType: 'point',
 				})
 			}
 

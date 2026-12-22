@@ -1,3 +1,4 @@
+import { b64Vecs } from '@tldraw/editor'
 import { describe, expect, it } from 'vitest'
 import { getStrokePoints } from '../../lib/shapes/shared/freehand/getStrokePoints'
 import { getSvgPathFromStrokePoints } from '../../lib/shapes/shared/freehand/svg'
@@ -37,4 +38,23 @@ describe('svg path data is well formed', () => {
 		}
 		expect(svg).toMatch(/^[MLQTACZmlqtacz0-9 ,.-]+$/)
 	})
+})
+
+// The browser rejects path data with NUL bytes in it, so a stroke with non-finite points vanishes.
+describe('a stroke spanning hundreds of thousands of units', () => {
+	it.each(CORPUS.filter((c) => c.kind === 'draw').map((c) => [c.id, c] as const))(
+		'%s scaled up and roundtripped through b64Vecs renders well-formed path data',
+		(_id, c) => {
+			const scaled = c.points.map((p) => ({ x: p.x * 1500, y: p.y * 1250, z: p.z }))
+			const decoded = b64Vecs.decodePoints(b64Vecs.encodePoints(scaled))
+			for (const p of decoded) {
+				expect(Number.isFinite(p.x)).toBe(true)
+				expect(Number.isFinite(p.y)).toBe(true)
+			}
+			const svg = svgInk(decoded, c.options)
+			expect(svg.startsWith('M')).toBe(true)
+			expect(svg).not.toContain('\0')
+			expect(svg).toMatch(/^[MLQTACZmlqtacz0-9 ,.-]+$/)
+		}
+	)
 })

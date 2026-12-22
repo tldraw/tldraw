@@ -4,8 +4,10 @@ import { T } from '@tldraw/validate'
 import { VecModel, vecModelValidator } from '../misc/geometry-types'
 import { TLRichText, richTextValidator, toRichText } from '../misc/TLRichText'
 import { createBindingId } from '../records/TLBinding'
-import { TLShape, TLShapeId, createShapePropsMigrationIds } from '../records/TLShape'
-import { RecordProps, TLPropsMigration, createPropsMigration } from '../recordsWithProps'
+import type { TLShape, TLShapeId } from '../records/TLShape'
+import { createShapePropsMigrationIds } from '../records/TLShape'
+import type { RecordProps, TLPropsMigration } from '../recordsWithProps'
+import { createPropsMigration } from '../recordsWithProps'
 import { StyleProp } from '../styles/StyleProp'
 import {
 	DefaultColorStyle,
@@ -16,7 +18,7 @@ import { DefaultDashStyle, TLDefaultDashStyle } from '../styles/TLDashStyle'
 import { DefaultFillStyle, TLDefaultFillStyle } from '../styles/TLFillStyle'
 import { DefaultFontStyle, TLDefaultFontStyle } from '../styles/TLFontStyle'
 import { DefaultSizeStyle, TLDefaultSizeStyle } from '../styles/TLSizeStyle'
-import { TLBaseShape } from './TLBaseShape'
+import type { TLBaseShape } from './TLBaseShape'
 
 const arrowKinds = ['arc', 'elbow'] as const
 /**

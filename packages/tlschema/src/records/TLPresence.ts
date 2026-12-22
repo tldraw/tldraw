@@ -12,7 +12,7 @@ import { idValidator } from '../misc/id-validator'
 import { cursorTypeValidator, TLCursor } from '../misc/TLCursor'
 import { scribbleValidator, TLScribble } from '../misc/TLScribble'
 import { TLPageId } from './TLPage'
-import { TLShapeId } from './TLShape'
+import type { TLShapeId } from './TLShape'
 import { TLUserId, userIdValidator } from './TLUser'
 
 /**

@@ -22,5 +22,16 @@ const CDN_BASE_URL = 'https://cdn.tldraw.com'
  * @returns The default CDN base URL.
  * @public */
 export function getDefaultCdnBaseUrl() {
-	return `${CDN_BASE_URL}/${version}`
+	return getCdnBaseUrlOverride() ?? `${CDN_BASE_URL}/${version}`
+}
+
+// Builds that aren't on npm, such as canary.tldraw.xyz builds, host their assets elsewhere.
+// build-package.ts replaces process.env.TLDRAW_CDN_BASE_URL at build time when it is set; otherwise
+// `process` may not exist in the browser, and the published CDN is used.
+function getCdnBaseUrlOverride(): string | undefined {
+	try {
+		return process.env.TLDRAW_CDN_BASE_URL || undefined
+	} catch {
+		return undefined
+	}
 }

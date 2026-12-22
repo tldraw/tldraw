@@ -52,7 +52,7 @@ export class HistoryBuffer<Diff> {
 	 * ```
 	 */
 	constructor(private readonly capacity: number) {
-		this.buffer = new Array(capacity)
+		this.buffer = new Array(Math.max(0, capacity))
 	}
 
 	/**
@@ -74,7 +74,7 @@ export class HistoryBuffer<Diff> {
 	 * ```
 	 */
 	pushEntry(lastComputedEpoch: number, currentEpoch: number, diff: Diff | RESET_VALUE | undefined) {
-		if (diff === RESET_VALUE || diff === undefined) {
+		if (this.capacity <= 0 || diff === RESET_VALUE || diff === undefined) {
 			this.clear()
 			return
 		}

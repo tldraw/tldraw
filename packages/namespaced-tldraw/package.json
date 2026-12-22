@@ -44,7 +44,7 @@
 		"prepack": "pnpm exec tsx ../../internal/scripts/prepack.ts",
 		"postpack": "../../internal/scripts/postpack.sh",
 		"pack-tarball": "pnpm pack",
-		"lint": "pnpm exec tsx ../../internal/scripts/lint.ts",
+		"lint": "oxlint",
 		"build-types": "tsc --build"
 	},
 	"files": [
@@ -60,8 +60,10 @@
 	"devDependencies": {
 		"@types/react": "^19.2.7",
 		"@types/react-dom": "^19.2.3",
+		"jsdom": "^29.1.1",
 		"react": "^19.2.1",
-		"react-dom": "^19.2.1"
+		"react-dom": "^19.2.1",
+		"vitest": "^5.0.0"
 	},
 	"engines": {
 		"node": ">=22.12.0"

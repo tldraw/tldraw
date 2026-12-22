@@ -42,13 +42,11 @@ test.describe('Focus', () => {
 
 			await page.evaluate(
 				({ id }) => {
-					if (
-						!(
-							EDITOR_A.getInstanceState().isFocused === (id === 'A') &&
-							EDITOR_B.getInstanceState().isFocused === (id === 'B') &&
-							EDITOR_C.getInstanceState().isFocused === (id === 'C')
-						)
-					) {
+					if (!(
+						EDITOR_A.getInstanceState().isFocused === (id === 'A') &&
+						EDITOR_B.getInstanceState().isFocused === (id === 'B') &&
+						EDITOR_C.getInstanceState().isFocused === (id === 'C')
+					)) {
 						throw Error('isFocused is not correct')
 					}
 				},

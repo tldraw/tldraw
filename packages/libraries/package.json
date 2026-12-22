@@ -30,7 +30,7 @@
 	"scripts": {
 		"test-ci": "pnpm exec vitest run --passWithNoTests",
 		"test": "pnpm exec vitest --passWithNoTests",
-		"lint": "pnpm exec tsx ../../internal/scripts/lint.ts",
+		"lint": "oxlint",
 		"test-coverage": "pnpm exec vitest run --coverage --passWithNoTests",
 		"build-types": "tsc --build"
 	},

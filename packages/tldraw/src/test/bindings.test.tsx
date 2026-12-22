@@ -10,6 +10,7 @@ import {
 	TLShapeId,
 	createBindingId,
 	createShapeId,
+	react,
 } from '@tldraw/editor'
 import { vi } from 'vitest'
 import { TestEditor } from './TestEditor'
@@ -526,6 +527,40 @@ test('reparenting notifies the moved shape before its descendants', () => {
 	expect(mockOnOperationComplete).toHaveBeenCalledTimes(1)
 })
 
+test('later shapes in a batch see bindings retargeted by earlier callbacks', () => {
+	const id = bindShapes(ids.box1, ids.box2)
+	mockOnAfterChangeFromShape.mockImplementationOnce(() => {
+		editor.updateBinding({ id, type: TEST_TYPE, toId: ids.box3 })
+	})
+
+	editor.updateShapes([
+		{ id: ids.box1, type: 'geo', x: 10 },
+		{ id: ids.box2, type: 'geo', x: 10 },
+		{ id: ids.box3, type: 'geo', x: 10 },
+	])
+
+	expect(mockOnAfterChangeToShape).toHaveBeenCalledTimes(1)
+	expect(mockOnAfterChangeToShape).toHaveBeenCalledWith(
+		expect.objectContaining({ shapeAfter: editor.getShape(ids.box3) })
+	)
+})
+
+test('reactive binding lookups only rerun when the observed bindings change', () => {
+	const counts: number[] = []
+	const stop = react('observe box1 bindings', () => {
+		counts.push(editor.getBindingsInvolvingShape(ids.box1).length)
+	})
+
+	editor.updateShape({ id: ids.box1, type: 'geo', x: 10 })
+	bindShapes(ids.box3, ids.box4)
+	const id = bindShapes(ids.box1, ids.box2)
+	editor.updateShape({ id: ids.box1, type: 'geo', x: 20 })
+	editor.deleteBinding(id)
+	stop()
+
+	expect(counts).toEqual([0, 1, 0])
+})
+
 test('retargeting a self-binding preserves previous lookups and unrelated binding arrays', () => {
 	const id = bindShapes(ids.box1, ids.box1)
 	bindShapes(ids.box3, ids.box4)
@@ -569,4 +604,36 @@ test('bindings cannot be created, updated, or deleted in readonly mode', () => {
 
 	editor.deleteBinding(bindingId)
 	expect(editor.getBinding(bindingId)).toBeDefined()
+})
+
+test('a reaction writing a shape leaves later edits intact when an unrelated binding changes', () => {
+	const id = bindShapes(ids.box2, ids.box3)
+	const moved = { ...editor.getShape(ids.box1)!, x: 10 }
+	const stop = react('write position', () => editor.store.put([moved]))
+	try {
+		expect(editor.getShape(ids.box1)!.x).toBe(10)
+		editor.updateShape({ id: ids.box1, type: 'geo', x: 50 })
+		expect(editor.getShape(ids.box1)!.x).toBe(50)
+		editor.updateBinding({ id, type: TEST_TYPE, meta: { foo: 1 } })
+		expect(editor.getShape(ids.box1)!.x).toBe(50)
+	} finally {
+		stop()
+	}
+})
+
+test('a reaction writing a shape still observes binding changes for that shape', () => {
+	const id = bindShapes(ids.box1, ids.box2)
+	const moved = { ...editor.getShape(ids.box1)!, x: 10 }
+	let runs = 0
+	const stop = react('write position', () => {
+		runs++
+		editor.store.put([moved])
+	})
+	try {
+		expect(runs).toBe(1)
+		editor.updateBinding({ id, type: TEST_TYPE, meta: { foo: 1 } })
+		expect(runs).toBe(2)
+	} finally {
+		stop()
+	}
 })

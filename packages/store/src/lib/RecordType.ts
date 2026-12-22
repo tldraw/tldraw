@@ -1,6 +1,6 @@
 import { Expand, objectMapEntries, structuredClone, uniqueId } from '@tldraw/utils'
 import { IdOf, UnknownRecord } from './BaseRecord'
-import { StoreValidator } from './Store'
+import type { StoreValidator } from './Store'
 
 /**
  * Utility type that extracts the record type from a RecordType instance.

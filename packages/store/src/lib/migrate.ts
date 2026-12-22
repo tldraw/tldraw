@@ -1,7 +1,7 @@
 import { assert, objectMapEntries } from '@tldraw/utils'
 import { UnknownRecord } from './BaseRecord'
-import { SerializedStore } from './Store'
-import { SerializedSchema } from './StoreSchema'
+import type { SerializedStore } from './Store'
+import type { SerializedSchema } from './StoreSchema'
 
 function squashDependsOn(sequence: Array<Migration | StandaloneDependsOn>): Migration[] {
 	const result: Migration[] = []

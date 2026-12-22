@@ -1,7 +1,7 @@
 import { Editor, useValue } from '@tldraw/editor'
 import { RefObject, useCallback, useLayoutEffect, useState } from 'react'
 import { CommandPaletteRow } from './commandPaletteRows'
-import { TLUiCommandPalettePosition } from './CommandPaletteShell'
+import type { TLUiCommandPalettePosition } from './CommandPaletteShell'
 
 /** @internal */
 export interface CommandPaletteAnchor {

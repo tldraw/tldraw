@@ -158,6 +158,36 @@ describe('dragging a tool out of the toolbar', () => {
 	})
 })
 
+// Screen readers and scripts can press a button with pointer events that no active pointer backs,
+// and browsers refuse to capture or release those.
+describe('pressing a tool with a pointer that is not active', () => {
+	beforeEach(() => mount())
+	afterEach(() => vi.restoreAllMocks())
+
+	it('selects the tool without throwing', async () => {
+		const throwNotFound = () => {
+			throw new DOMException('No active pointer with the given id is found.', 'NotFoundError')
+		}
+		vi.spyOn(Element.prototype, 'setPointerCapture').mockImplementation(throwNotFound)
+		vi.spyOn(Element.prototype, 'releasePointerCapture').mockImplementation(throwNotFound)
+		const errors: string[] = []
+		const onError = (e: ErrorEvent) => {
+			e.preventDefault()
+			errors.push(e.error.name)
+		}
+		window.addEventListener('error', onError)
+
+		try {
+			await press(300, 924, 'mouse')
+			await release(300, 924, 'mouse')
+		} finally {
+			window.removeEventListener('error', onError)
+		}
+
+		expect({ errors, tool: editor.getCurrentToolId() }).toEqual({ errors: [], tool: 'arrow' })
+	})
+})
+
 describe('dragging a disabled tool out of the toolbar', () => {
 	beforeEach(() =>
 		mount({

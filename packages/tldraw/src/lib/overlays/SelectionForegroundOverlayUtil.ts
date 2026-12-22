@@ -486,8 +486,8 @@ export class SelectionForegroundOverlayUtil extends OverlayUtil<TLSelectionForeg
 		const canUpdate =
 			!editor.getIsReadonly() &&
 			editor.can('update-shapes', {
-				shapes: [...editor.getShapeAndDescendantIds(editor.getSelectedShapeIds())].map(
-					(id) => editor.getShape(id)!
+				shapes: [...editor.getShapeAndDescendantIds(editor.getSelectedShapeIds())].map((id) =>
+					editor.getShape(id)!
 				),
 			})
 		const zoom = editor.getZoomLevel()

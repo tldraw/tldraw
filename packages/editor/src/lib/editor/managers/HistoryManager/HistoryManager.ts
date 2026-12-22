@@ -379,19 +379,19 @@ class PendingDiff<R extends UnknownRecord> {
 	}
 
 	apply(diff: RecordsDiff<R>) {
-		const hasAdded = hasAnyKey(diff.added)
-		undoSquashOnAbort(this.diff, diff, this.mayHaveAdded)
-		if (hasAdded) this.mayHaveAdded = true
+		const change = undoSquashOnAbort(this.diff, diff, this.mayHaveAdded)
+		if (!change) return
+		if (change === 'hasAdditions') this.mayHaveAdded = true
 		squashRecordDiffsMutable(this.diff, [diff])
 		// Recomputing emptiness from the accumulated diff is O(N) (for-in over a
 		// dictionary-mode object pays an O(N) key-collection prologue), and this runs on
 		// every history interceptor call — e.g. every input tick while resizing many
 		// shapes. Updates can never cancel out existing entries during a squash, so the
 		// full recompute is only needed when the incoming diff adds or removes records.
-		if (hasAdded || hasAnyKey(diff.removed)) {
+		if (change !== 'updatesOnly') {
 			this.isEmptyAtom.set(isRecordsDiffEmpty(this.diff))
 		} else if (this.isEmptyAtom.__unsafe__getWithoutCapture()) {
-			this.isEmptyAtom.set(!hasAnyKey(diff.updated))
+			this.isEmptyAtom.set(false)
 		}
 	}
 
@@ -416,6 +416,7 @@ function undoSquashOnAbort<R extends UnknownRecord>(
 		moved.push(id, target.added[id], target.updated[id], target.removed[id])
 	}
 	for (const id in incoming.added) keep(id as R['id'])
+	const hasAdditions = moved.length > 0
 	for (const id in incoming.updated) {
 		const tuple = target.updated[id as R['id']]
 		if (tuple && !(targetMayHaveAdded && target.added[id as R['id']])) {
@@ -424,6 +425,7 @@ function undoSquashOnAbort<R extends UnknownRecord>(
 			keep(id as R['id'])
 		}
 	}
+	const beforeRemovals = moved.length
 	for (const id in incoming.removed) keep(id as R['id'])
 	if (overwritten.length === 0 && moved.length === 0) return
 
@@ -438,16 +440,14 @@ function undoSquashOnAbort<R extends UnknownRecord>(
 			;(overwritten[i] as [R, R])[1] = overwritten[i + 1] as R
 		}
 	})
+	if (hasAdditions) return 'hasAdditions'
+	if (moved.length > beforeRemovals) return 'hasRemovals'
+	return 'updatesOnly'
 }
 
 function setOrDelete<K extends string, V>(map: Record<K, V>, key: K, value: V | undefined) {
 	if (value === undefined) delete map[key]
 	else map[key] = value
-}
-
-function hasAnyKey(obj: object) {
-	for (const _ in obj) return true
-	return false
 }
 
 type Stack<T> = StackItem<T> | EmptyStackItem<T>

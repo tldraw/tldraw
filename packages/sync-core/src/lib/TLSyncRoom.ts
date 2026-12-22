@@ -38,21 +38,17 @@ import {
 	TLSocketServerSentEvent,
 } from './protocol'
 import { applyAndDiffRecord, diffAndValidateRecord, validateRecord } from './recordDiff'
+import type { RoomSession } from './RoomSession'
 import {
-	RoomSession,
 	RoomSessionState,
 	SESSION_IDLE_TIMEOUT,
 	SESSION_REMOVAL_WAIT_TIME,
 	SESSION_START_WAIT_TIME,
 } from './RoomSession'
-import { TLSyncLog } from './TLSocketRoom'
+import type { TLSyncLog } from './TLSocketRoom'
 import { TLSyncError, TLSyncErrorCloseEventCode, TLSyncErrorCloseEventReason } from './TLSyncClient'
-import {
-	TLSyncForwardDiff,
-	TLSyncStorage,
-	TLSyncStorageTransaction,
-	toNetworkDiff,
-} from './TLSyncStorage'
+import type { TLSyncForwardDiff, TLSyncStorage, TLSyncStorageTransaction } from './TLSyncStorage'
+import { toNetworkDiff } from './TLSyncStorage'
 
 /**
  * WebSocket interface for server-side room connections. This defines the contract

@@ -1,11 +1,12 @@
 import { T } from '@tldraw/validate'
 import { DIM_2D, b64Vecs } from '../misc/b64Vecs'
 import { createShapePropsMigrationIds, createShapePropsMigrationSequence } from '../records/TLShape'
-import { RecordProps } from '../recordsWithProps'
+import type { RecordProps } from '../recordsWithProps'
 import { DefaultColorStyle, TLDefaultColorStyle } from '../styles/TLColorStyle'
 import { DefaultSizeStyle, TLDefaultSizeStyle } from '../styles/TLSizeStyle'
-import { TLBaseShape } from './TLBaseShape'
-import { DrawShapeSegment, TLDrawShapeSegment } from './TLDrawShape'
+import type { TLBaseShape } from './TLBaseShape'
+import type { TLDrawShapeSegment } from './TLDrawShape'
+import { DrawShapeSegment } from './TLDrawShape'
 
 /**
  * Properties for a highlight shape. Highlight shapes represent highlighting strokes made with

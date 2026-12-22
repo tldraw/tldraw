@@ -7,10 +7,11 @@ import {
 } from '@tldraw/store'
 import { mapObjectMapValues, uniqueId } from '@tldraw/utils'
 import { T } from '@tldraw/validate'
-import { TLArrowBinding } from '../bindings/TLArrowBinding'
-import { TLBaseBinding, createBindingValidator } from '../bindings/TLBaseBinding'
-import { SchemaPropsInfo } from '../createTLSchema'
-import { TLPropsMigrations } from '../recordsWithProps'
+import type { TLArrowBinding } from '../bindings/TLArrowBinding'
+import type { TLBaseBinding } from '../bindings/TLBaseBinding'
+import { createBindingValidator } from '../bindings/TLBaseBinding'
+import type { SchemaPropsInfo } from '../createTLSchema'
+import type { TLPropsMigrations } from '../recordsWithProps'
 
 /**
  * The default set of bindings that are available in the editor.

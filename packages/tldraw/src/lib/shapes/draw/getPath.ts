@@ -138,11 +138,14 @@ export function getPointsFromDrawSegment(
 	if (segment.type === 'free' || _points.length < 2) {
 		points.push(..._points.map(Vec.From))
 	} else {
-		// A B <interpolated points> D
+		// A B <interpolated points> D. Points between the first and last only carry a long line
+		// past the Float16 delta range (see getStraightSegmentPoints in Drawing.ts).
 		const A = Vec.From(_points[0])
-		const D = Vec.From(_points[1])
+		const D = Vec.From(_points[_points.length - 1])
 		const dist = Vec.Dist(D, A)
-		if (dist === 0) {
+		// Older clients stored lines past that range with an Infinity endpoint, and the
+		// interpolation below would loop forever on an infinite distance
+		if (dist === 0 || !Number.isFinite(dist)) {
 			points.push(A)
 		} else {
 			const uni = Vec.Tan(D, A)

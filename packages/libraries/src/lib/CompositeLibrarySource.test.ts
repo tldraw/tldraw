@@ -185,6 +185,28 @@ describe('CompositeLibrarySource', () => {
 		expect(await source.getItemContent(button.id)).toEqual(content('button'))
 	})
 
+	it('rejects, rather than throws, for a library or item no part holds', async () => {
+		const { source } = setUp()
+		const library = LibraryRecordType.createId('gone')
+		const item = LibraryItemRecordType.createId('gone')
+		const calls = [
+			() => source.getItemContent(item),
+			() => source.renameLibrary(library, 'Gone'),
+			() => source.deleteLibrary(library),
+			() => source.addItem(library, { content: content('star') }),
+			() => source.addItems(library, [{ content: content('star') }]),
+			() => source.updateItem(item, { name: 'Gone' }),
+			() => source.deleteItem(item),
+		]
+		for (const call of calls) {
+			let result: Promise<unknown> | undefined
+			expect(() => {
+				result = call()
+			}).not.toThrow()
+			await expect(result).rejects.toThrow(LibraryNotFoundError)
+		}
+	})
+
 	it('adds several items through the part holding the library, together where it can', async () => {
 		const { source, team } = setUp()
 		const kit = await source.createLibrary('Kit', { ownerId: 'acme' })

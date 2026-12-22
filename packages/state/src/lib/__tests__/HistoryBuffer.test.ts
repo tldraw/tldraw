@@ -73,4 +73,13 @@ describe('HistoryBuffer', () => {
 		expect(buf.getChangesSince(4)).toEqual(RESET_VALUE)
 		expect(buf.getChangesSince(5)).toEqual(RESET_VALUE)
 	})
+
+	it('[HB3] handles zero and negative capacities without throwing or corrupting the buffer', () => {
+		for (const capacity of [0, -1]) {
+			const buf = new HistoryBuffer<string>(capacity)
+			buf.pushEntry(0, 1, 'a')
+			expect(buf.getChangesSince(0)).toBe(RESET_VALUE)
+			expect(buf.buffer.length).toBe(0)
+		}
+	})
 })

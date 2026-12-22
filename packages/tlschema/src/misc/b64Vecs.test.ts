@@ -549,3 +549,36 @@ describe('isSinglePoint', () => {
 		expect(b64Vecs.isSinglePoint(mk(2), undefined)).toBe(false)
 	})
 })
+
+describe('b64Vecs deltas outside the Float16 range', () => {
+	const jump = [
+		{ x: 0, y: 0, z: 0.5 },
+		{ x: 100000, y: 5, z: 0.5 },
+		{ x: 10, y: 10, z: 0.5 },
+		{ x: 20, y: 20, z: 0.5 },
+	]
+
+	it.each([3, 2] as const)('keeps a stroke that jumps past the range finite (%dD)', (dim) => {
+		const points = b64Vecs.decodePoints(b64Vecs.encodePoints(jump, dim), dim)
+		for (const p of points) {
+			expect(Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z)).toBe(true)
+		}
+		// The clamped jump is made up once the stroke comes back in range
+		expect(points[3]).toMatchObject({ x: 20, y: 20 })
+	})
+
+	it.each([3, 2] as const)('reads Infinity deltas in stored paths as no movement (%dD)', (dim) => {
+		const stride = dim === 3 ? 6 : 4
+		const head = dim === 3 ? 12 : 8
+		const bytes = new Uint8Array(head + stride * 3)
+		const view = new DataView(bytes.buffer)
+		// Out past the range and back, as an unclamped encoder wrote it, then a normal step
+		view.setUint16(head, 0x7c00, true)
+		view.setUint16(head + stride, 0xfc00, true)
+		view.setUint16(head + stride * 2, 0x4000, true) // 2
+		const path = btoa(String.fromCharCode(...bytes))
+
+		expect(b64Vecs.decodePoints(path, dim).map((p) => p.x)).toEqual([0, 0, 0, 2])
+		expect(b64Vecs.decodeLastPoint(path, dim)?.x).toBe(2)
+	})
+})

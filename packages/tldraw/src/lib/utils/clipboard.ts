@@ -1,5 +1,5 @@
 import { getOwnProperty, objectMapFromEntries } from '@tldraw/editor'
-import { TLCopyType } from './export/copyAs'
+import type { TLCopyType } from './export/copyAs'
 
 // Browsers sanitize image formats to prevent security issues when pasting between applications. For
 // paste within an application though, some browsers (only chromium-based browsers as of Nov 2024)

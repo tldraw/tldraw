@@ -28,7 +28,7 @@ export class TickManager extends EditorManager {
 		this.isPaused = false
 		this.cancelRaf?.()
 		this.cancelRaf = throttleToNextFrame(this.tick)
-		this.now = Date.now()
+		this.now = performance.now()
 	}
 
 	@bind
@@ -37,7 +37,7 @@ export class TickManager extends EditorManager {
 			return
 		}
 
-		const now = Date.now()
+		const now = performance.now()
 		const elapsed = now - this.now
 		this.now = now
 

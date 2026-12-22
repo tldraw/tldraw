@@ -47,7 +47,14 @@ export function setPointerCapture(
 	element: Element,
 	event: React.PointerEvent<Element> | PointerEvent
 ) {
-	element.setPointerCapture(event.pointerId)
+	try {
+		element.setPointerCapture(event.pointerId)
+	} catch (error) {
+		// Browsers can send pointer events with no active pointer behind them when a screen reader
+		// presses an element. There is nothing to capture, and throwing would make the caller drop the press.
+		if ((error as DOMException).name === 'NotFoundError') return
+		throw error
+	}
 	if (debugFlags.logPointerCaptures.get()) {
 		const trackingObj = pointerCaptureTrackingObject.get()
 		trackingObj.set(element, (trackingObj.get(element) ?? 0) + 1)

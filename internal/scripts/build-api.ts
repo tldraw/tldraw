@@ -4,13 +4,14 @@ import path from 'path'
 import { glob } from 'glob'
 import isCI from 'is-ci'
 import { exec } from './lib/exec'
+import { PUBLIC_DIR } from './lib/file'
 import { restoreModuleAugmentations } from './lib/module-augmentations'
 import { sortUnions } from './lib/sort-unions'
 
 async function buildApi(sourcePackageDir: string) {
-	// turbo runs `build-types` before this.
+	// `build-types` has to run before this.
 
-	const relativeSourcePackageDir = path.relative(path.resolve(__dirname, '../..'), sourcePackageDir)
+	const relativeSourcePackageDir = path.relative(PUBLIC_DIR, sourcePackageDir)
 
 	// we need to copy the .tsbuild dir to another location so we can edit it without busting the cache
 	await rm(path.join(sourcePackageDir, '.tsbuild-api'), { recursive: true, force: true })
@@ -24,7 +25,10 @@ async function buildApi(sourcePackageDir: string) {
 	}
 	// extract public api
 	try {
-		await exec('pnpm', ['exec', 'api-extractor', 'run', isCI ? null : '--local'], {
+		// @microsoft/api-extractor is declared only by public/'s root package, and `pnpm exec` in a
+		// package dir searches only that package's and the workspace root's bins.
+		const apiExtractor = path.join(PUBLIC_DIR, 'node_modules/.bin/api-extractor')
+		await exec(apiExtractor, ['run', isCI ? null : '--local'], {
 			pwd: sourcePackageDir,
 			processStderrLine: (line) => {
 				process.stderr.write(`${line}\n`)

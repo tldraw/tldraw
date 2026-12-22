@@ -9,8 +9,8 @@ import {
 } from '@tldraw/tlschema'
 import { assert, IndexKey, objectMapEntries, throttle, type ThrottledFunction } from '@tldraw/utils'
 import { MicrotaskNotifier } from './MicrotaskNotifier'
-import { RoomSnapshot } from './TLSyncRoom'
-import {
+import type { RoomSnapshot } from './TLSyncRoom'
+import type {
 	TLSyncForwardDiff,
 	TLSyncStorage,
 	TLSyncStorageGetChangesSinceResult,

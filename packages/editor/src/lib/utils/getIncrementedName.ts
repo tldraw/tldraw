@@ -11,11 +11,13 @@ export function getIncrementedName(name: string, others: string[]) {
 	const set = new Set(others)
 
 	while (set.has(result)) {
-		result = /^.*(\d+)$/.exec(result)?.[1]
-			? result.replace(/(\d+)$/, (m) => {
-					return (+m + 1).toString()
-				})
-			: `${result} 1`
+		const digits = /\d+$/.exec(result)?.[0]
+		// Past 15 digits, Number can't add 1 reliably (and the loop would spin forever), and a number
+		// that long is an id rather than a counter anyway.
+		result =
+			digits && digits.length <= 15
+				? result.slice(0, -digits.length) + (+digits + 1)
+				: `${result} 1`
 	}
 
 	return result

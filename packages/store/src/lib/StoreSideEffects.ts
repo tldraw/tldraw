@@ -1,5 +1,5 @@
 import { UnknownRecord } from './BaseRecord'
-import { Store } from './Store'
+import type { Store } from './Store'
 
 /**
  * Handler function called before a record is created in the store.

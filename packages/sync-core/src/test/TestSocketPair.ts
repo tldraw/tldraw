@@ -8,7 +8,7 @@ import {
 	TLSyncErrorCloseEventReason,
 } from '../lib/TLSyncClient'
 import { TLRoomSocket } from '../lib/TLSyncRoom'
-import { TestServer } from './TestServer'
+import type { TestServer } from './TestServer'
 
 export class TestSocketPair<R extends UnknownRecord> {
 	clientSentEventQueue: TLSocketClientSentEvent<R>[] = []

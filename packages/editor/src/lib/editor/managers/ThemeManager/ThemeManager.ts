@@ -42,7 +42,8 @@ export class ThemeManager {
 		}
 	) {
 		this._themes = atom('ThemeManager._definitions', options.themes)
-		this._currentThemeId = atom('ThemeManager._currentThemeName', options.initial)
+		this._currentThemeId = atom('ThemeManager._currentThemeName', 'default')
+		this.setCurrentTheme(options.initial)
 	}
 
 	/** Get the current color mode based on the user's dark mode preference. */

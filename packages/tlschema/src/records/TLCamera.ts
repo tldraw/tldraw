@@ -174,11 +174,9 @@ export const cameraMigrations = createRecordMigrationSequence({
 export const CameraRecordType = createRecordType<TLCamera>('camera', {
 	validator: cameraValidator,
 	scope: 'session',
-}).withDefaultProperties(
-	(): Omit<TLCamera, 'id' | 'typeName'> => ({
-		x: 0,
-		y: 0,
-		z: 1,
-		meta: {},
-	})
-)
+}).withDefaultProperties((): Omit<TLCamera, 'id' | 'typeName'> => ({
+	x: 0,
+	y: 0,
+	z: 1,
+	meta: {},
+}))

@@ -38,7 +38,7 @@ export function generateTldrawPackageDocs({
 
 	const manifest = JSON.parse(readFileSync(packageJsonPath, 'utf8'))
 	const packageVersion = manifest.version
-	const contentDir = path.join(repoRoot, 'apps/docs/content')
+	const contentDir = path.join(repoRoot, 'docs')
 	const sections = readSections(contentDir)
 
 	writeFileSync(

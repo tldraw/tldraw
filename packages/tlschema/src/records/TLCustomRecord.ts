@@ -8,7 +8,7 @@ import {
 } from '@tldraw/store'
 import { assert, mapObjectMapValues, uniqueId } from '@tldraw/utils'
 import { T } from '@tldraw/validate'
-import { TLPropsMigrations } from '../recordsWithProps'
+import type { TLPropsMigrations } from '../recordsWithProps'
 
 /**
  * Configuration for a custom record type in the schema.

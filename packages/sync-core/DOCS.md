@@ -80,8 +80,8 @@ To enable synchronization in your tldraw application, you need three components:
 
 ```ts
 import { createTLStore } from '@tldraw/store'
-import { createTLSchema } from '@tldraw/tlschema'
 import { TLSyncClient, ClientWebSocketAdapter } from '@tldraw/sync-core'
+import { createTLSchema } from '@tldraw/tlschema'
 
 // Create your tldraw store
 const store = createTLStore({
@@ -299,9 +299,7 @@ Monitor the detailed connection lifecycle:
 ```ts
 import { TLSyncClient } from '@tldraw/sync-core'
 
-const syncClient = new TLSyncClient({
-	/* ... */
-})
+const syncClient = new TLSyncClient({/* ... */})
 
 // Enable detailed logging
 syncClient.onReceiveMessage((message) => {
@@ -397,9 +395,7 @@ class DebuggableRoom extends TLSyncRoom {
 }
 
 // Use during development
-const room = new DebuggableRoom({
-	/* ... */
-})
+const room = new DebuggableRoom({/* ... */})
 setInterval(() => room.debugSessions(), 5000)
 ```
 

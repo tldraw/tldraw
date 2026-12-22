@@ -1,93 +1,167 @@
 packages:
   - packages/*
   - apps/*
-  - apps/vscode/*
-  - apps/dotcom/*
   - internal/*
   - templates/*
-
-# Yarn didn't install missing peers; keep the dependency graph identical across the migration.
 autoInstallPeers: false
-
-# Deduplicate on every install that writes the lockfile, so adding or changing a dependency
-# doesn't need a manual `pnpm dedupe`. When the duplicate is also a peer of another dependency,
-# it takes a second `pnpm install`.
 autoDedupe: true
-
-# Don't run third-party dependency build/install scripts by default. Packages that genuinely
-# need to build are listed under allowBuilds. This closes the postinstall code-execution vector;
-# see the note in AGENTS.md.
-allowBuilds:
-  '@clerk/shared': false
-  '@modelcontextprotocol/ext-apps': false
-  '@rocicorp/zero-sqlite3': true
-  '@sentry/cli': true
-  '@swc/core': true
-  '@vscode/vsce-sign': true
-  core-js: false
-  core-js-pure: false
-  edgedriver: true
-  esbuild: true
-  geckodriver: true
-  keytar: true
-  postinstall-postinstall: false
-  protobufjs: false
-  sharp: true
-  sqlite3: true
-  # workerd's postinstall runs the native binary to self-check it, which fails on CI images
-  # without GLIBC 2.35+ (e.g. Vercel, which builds the docs site). Skipping it doesn't affect
-  # wrangler at dev time.
-  workerd: false
-
-# Newly published versions must be at least 7 days old before pnpm will pick them (minutes).
+lockfile:
+  includeResolutionSettings: true
+linkWorkspacePackages: false
+verifyDepsBeforeRun: warn
 minimumReleaseAge: 10080
-
-overrides:
-  '@types/node': ^22.15.31
-  ws: 8.21.0
-  js-cookie: 3.0.7
-  postcss: 8.5.23
-  react-router: 6.30.4
-  '@remix-run/router': 1.23.2
-  '@octokit/plugin-paginate-rest@11.3.1': 11.4.1
-  'undici@7.24.4': 7.28.0
-  'ip-address@10.1.0': 10.2.0
-  # `ai` pins 1.9.0 and Zero needs ^1.9.1. Two copies split vitest (an optional peer) into two
-  # instances, and tests that import the other copy fail inside expect().
-  '@opentelemetry/api': 1.9.1
-
-patchedDependencies:
-  '@microsoft/tsdoc@0.15.1': patches/@microsoft__tsdoc@0.15.1.patch
-
-# node_modules links into pnpm's shared store instead of cloning ~140k files per checkout, so a
-# worktree installs and deletes in seconds. The store has no hidden hoist, so an undeclared import
-# only resolves if packageExtensions declares it.
-enableGlobalVirtualStore: true
-
-# Link the @types package of a peer dependency next to each package that peer-depends on it, so
-# TypeScript finds types such as @types/react from inside the global virtual store.
 addMissingPeerTypes: true
-
+overrides:
+  engine.io>ws: ^8.21.3
+  engine.io-client>ws: ^8.21.3
+  socket.io-adapter>ws: ^8.21.3
+  socket.io>socket.io-parser: ^4.2.7
+  socket.io-client>socket.io-parser: ^4.2.7
+  react: 19.2.6
+  react-dom: 19.2.6
+  "@remix-run/router": 1.23.2
+  undici@7.24.4: 7.28.0
+  react-router-dom@6.30.1>react-router: 6.30.4
+  "@fastify/websocket@11.3.7>ws": 8.21.0
+  "@google/genai@1.17.0>ws": 8.21.0
+  webdriver@9.27.2>ws: 8.21.0
+  "@vue/compiler-sfc@3.5.17>postcss": 8.5.23
+  next@16.3.1>postcss: 8.5.23
+  "@tldraw/commenting>@tiptap/core": 3.13.0
+  "@tldraw/commenting>@tiptap/pm": 3.13.0
+  "@tldraw/commenting>@tiptap/react": 3.13.0
+  "@tldraw/editor>@tiptap/core": 3.13.0
+  "@tldraw/editor>@tiptap/pm": 3.13.0
+  "@tldraw/editor>@tiptap/react": 3.13.0
+  "@tldraw/editor>classnames": 2.5.1
+  "@tldraw/editor>eventemitter3": 4.0.7
+  "@tldraw/editor>idb": 7.1.1
+  "@tldraw/editor>is-plain-object": 5.0.0
+  "@tldraw/editor>rbush": 3.0.1
+  "@tldraw/mentions>@tiptap/core": 3.13.0
+  "@tldraw/mentions>@tiptap/extension-mention": 3.13.0
+  "@tldraw/mentions>@tiptap/pm": 3.13.0
+  "@tldraw/mentions>@tiptap/react": 3.13.0
+  "@tldraw/mentions>@tiptap/suggestion": 3.13.0
+  "@tldraw/mermaid>pele": 1.13.0
+  "@tldraw/sync>nanoevents": 7.0.1
+  "@tldraw/sync-core>nanoevents": 7.0.1
+  tldraw>@tiptap/core: 3.13.0
+  tldraw>@tiptap/extension-code: 3.13.0
+  tldraw>@tiptap/extension-highlight: 3.13.0
+  tldraw>@tiptap/extension-list: 3.13.0
+  tldraw>@tiptap/extension-typography: 3.13.0
+  tldraw>@tiptap/pm: 3.13.0
+  tldraw>@tiptap/react: 3.13.0
+  tldraw>@tiptap/starter-kit: 3.13.0
+  tldraw>classnames: 2.5.1
+  tldraw>idb: 7.1.1
+  tldraw>lz-string: 1.5.0
+  tldraw>radix-ui: 1.4.2
+  tldraw>react-intl: 12.1.4
+  "@tldraw/utils>lodash.isequal": 4.5.0
+  "@tldraw/utils>lodash.isequalwith": 4.4.0
+  "@tldraw/utils>lodash.throttle": 4.1.1
+  "@tldraw/utils>lodash.uniq": 4.5.0
+  "@tldraw/libraries>radix-ui": 1.4.2
+  "@tldraw/simple-server-example>itty-router": 5.0.18
+  "@tldraw/socketio-server-example>socket.io": 4.8.1
+  "@tldraw/socketio-server-example>socket.io-client": 4.8.1
+  examples.tldraw.com>@tiptap/core: 3.13.0
+  examples.tldraw.com>@tiptap/pm: 3.13.0
+  examples.tldraw.com>@tiptap/starter-kit: 3.13.0
+  examples.tldraw.com>axe-core: 4.10.3
+  examples.tldraw.com>classnames: 2.5.1
+  examples.tldraw.com>pele: 1.13.0
+  examples.tldraw.com>radix-ui: 1.4.2
+  tldraw-agent>@ai-sdk/anthropic: 4.0.92
+  tldraw-agent>@ai-sdk/google: 4.0.108
+  tldraw-agent>@ai-sdk/openai: 4.0.105
+  tldraw-agent>ai: 7.0.157
+  tldraw-agent>itty-router: 5.0.18
+  tldraw-agent>zod: 4.3.6
+  tldraw-branching-chat>@ai-sdk/google: 4.0.108
+  tldraw-branching-chat>ai: 7.0.157
+  tldraw-branching-chat>classnames: 2.5.1
+  tldraw-branching-chat>itty-router: 5.0.18
+  tldraw-branching-chat>radix-ui: 1.4.2
+  tldraw-branching-chat>zod: 4.3.6
+  tldraw-chat-app-example>@ai-sdk/google: 4.0.108
+  tldraw-chat-app-example>ai: 7.0.157
+  tldraw-chat-app-example>next: 16.3.1
+  tldraw-chat-app-example>zod: 4.3.6
+  tldraw-image-pipeline>classnames: 2.5.1
+  tldraw-image-pipeline>itty-router: 5.0.18
+  tldraw-image-pipeline>radix-ui: 1.4.2
+  tldraw-nextjs-app-example>next: 16.3.1
+  tldraw-sync-cloudflare>itty-router: 5.0.18
+  tldraw-vue-example>vue: 3.5.17
+  tldraw-workflow>classnames: 2.5.1
+  tldraw-workflow>radix-ui: 1.4.2
+  "@tldraw/collaboration>@types/react": 19.2.7
+  "@tldraw/collaboration>@types/react-dom": 19.2.3
+  "@tldraw/commenting>@types/react": 19.2.7
+  "@tldraw/commenting>@types/react-dom": 19.2.3
+  "@tldraw/editor>@types/react": 19.2.7
+  "@tldraw/editor>@types/react-dom": 19.2.3
+  "@tldraw/libraries>@types/react": 19.2.7
+  "@tldraw/libraries>@types/react-dom": 19.2.3
+  "@tldraw/mentions>@types/react": 19.2.7
+  "@tldraw/mentions>@types/react-dom": 19.2.3
+  "@tldraw/mermaid>@types/react": 19.2.7
+  "@tldraw/public>@types/react": 19.2.7
+  "@tldraw/public>@types/react-dom": 19.2.3
+  "@tldraw/simple-server-example>@types/react": 19.2.7
+  "@tldraw/simple-server-example>@types/react-dom": 19.2.3
+  "@tldraw/socketio-server-example>@types/react": 19.2.7
+  "@tldraw/socketio-server-example>@types/react-dom": 19.2.3
+  "@tldraw/state-react>@types/react": 19.2.7
+  "@tldraw/state-react>@types/react-dom": 19.2.3
+  "@tldraw/sync-core>@types/react": 19.2.7
+  "@tldraw/sync-core>@types/react-dom": 19.2.3
+  "@tldraw/sync>@types/react": 19.2.7
+  "@tldraw/sync>@types/react-dom": 19.2.3
+  "@tldraw/tldraw>@types/react": 19.2.7
+  "@tldraw/tldraw>@types/react-dom": 19.2.3
+  examples.tldraw.com>@types/react: 19.2.7
+  examples.tldraw.com>@types/react-dom: 19.2.3
+  tldraw-agent>@types/react: 19.2.7
+  tldraw-agent>@types/react-dom: 19.2.3
+  tldraw-branching-chat>@types/react: 19.2.7
+  tldraw-branching-chat>@types/react-dom: 19.2.3
+  tldraw-chat-app-example>@types/react: 19.2.7
+  tldraw-chat-app-example>@types/react-dom: 19.2.3
+  tldraw-image-pipeline>@types/react: 19.2.7
+  tldraw-image-pipeline>@types/react-dom: 19.2.3
+  tldraw-nextjs-app-example>@types/react: 19.2.7
+  tldraw-nextjs-app-example>@types/react-dom: 19.2.3
+  tldraw-shader-starter-kit>@types/react: 19.2.7
+  tldraw-shader-starter-kit>@types/react-dom: 19.2.3
+  tldraw-sync-cloudflare>@types/react: 19.2.7
+  tldraw-sync-cloudflare>@types/react-dom: 19.2.3
+  tldraw-vite-example>@types/react: 19.2.7
+  tldraw-vite-example>@types/react-dom: 19.2.3
+  tldraw-vue-example>@types/react: 19.2.7
+  tldraw-vue-example>@types/react-dom: 19.2.3
+  tldraw-workflow>@types/react: 19.2.7
+  tldraw-workflow>@types/react-dom: 19.2.3
+  tldraw>@types/react: 19.2.7
+  tldraw>@types/react-dom: 19.2.3
+allowBuilds:
+  "@google/genai": false
+  esbuild: false
+  sharp: false
+  workerd: false
+  edgedriver: true
+  geckodriver: true
 packageExtensions:
-  # These packages import modules they don't declare.
-  '@rocicorp/zero':
+  "@fastify/websocket":
     peerDependencies:
-      kysely: '*'
-    peerDependenciesMeta:
-      kysely:
-        optional: true
-  '@fastify/websocket':
-    peerDependencies:
-      fastify: '*'
+      fastify: "*"
     peerDependenciesMeta:
       fastify:
         optional: true
-  algoliasearch-helper:
-    peerDependencies:
-      '@algolia/client-search': '*'
-      '@algolia/recommend': '*'
-    peerDependenciesMeta:
-      '@algolia/client-search':
-        optional: true
-      '@algolia/recommend':
-        optional: true
+minimumReleaseAgeExclude:
+  - miniflare
+  - workerd
+  - "@cloudflare/workerd-*"

@@ -2,6 +2,7 @@ import { existsSync, readFileSync, statSync, writeFileSync } from 'fs'
 import path from 'path'
 import { glob } from 'glob'
 import { parse, print, visit } from 'recast'
+import * as typescriptParser from 'recast/parsers/typescript'
 
 const extensions = ['.js', '.mjs', '.cjs']
 function resolveRelativePath(importingFile: string, relativePath: string) {
@@ -44,7 +45,7 @@ function resolveRelativePath(importingFile: string, relativePath: string) {
 
 export function addJsExtensions(distDir: string) {
 	for (const file of glob.sync(path.join(distDir, '**/*.{mjs,cjs,js}'))) {
-		const code = parse(readFileSync(file, 'utf8'), { parser: require('recast/parsers/typescript') })
+		const code = parse(readFileSync(file, 'utf8'), { parser: typescriptParser })
 
 		visit(code, {
 			visitImportDeclaration(path) {

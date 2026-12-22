@@ -10,7 +10,7 @@ import { T } from '@tldraw/validate'
 import { idValidator } from '../misc/id-validator'
 import { shapeIdValidator } from '../shapes/TLBaseShape'
 import { pageIdValidator, TLPage } from './TLPage'
-import { TLShapeId } from './TLShape'
+import type { TLShapeId } from './TLShape'
 
 /**
  * State that is unique to a particular page within a particular browser tab.
@@ -226,18 +226,16 @@ export const InstancePageStateRecordType = createRecordType<TLInstancePageState>
 			focusedGroupId: true,
 		},
 	}
-).withDefaultProperties(
-	(): Omit<TLInstancePageState, 'id' | 'typeName' | 'pageId'> => ({
-		editingShapeId: null,
-		croppingShapeId: null,
-		selectedShapeIds: [],
-		hoveredShapeId: null,
-		erasingShapeIds: [],
-		hintingShapeIds: [],
-		focusedGroupId: null,
-		meta: {},
-	})
-)
+).withDefaultProperties((): Omit<TLInstancePageState, 'id' | 'typeName' | 'pageId'> => ({
+	editingShapeId: null,
+	croppingShapeId: null,
+	selectedShapeIds: [],
+	hoveredShapeId: null,
+	erasingShapeIds: [],
+	hintingShapeIds: [],
+	focusedGroupId: null,
+	meta: {},
+}))
 
 /**
  * A unique identifier for TLInstancePageState records.

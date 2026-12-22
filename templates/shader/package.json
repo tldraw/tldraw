@@ -25,7 +25,7 @@
 	"scripts": {
 		"dev": "vite --host",
 		"build": "tsc && vite build",
-		"lint": "pnpm exec tsx ../../internal/scripts/lint.ts",
+		"lint": "oxlint",
 		"preview": "vite preview",
 		"build-types": "tsc"
 	},
@@ -38,7 +38,7 @@
 		"@types/react": "^19.2.7",
 		"@types/react-dom": "^19.2.3",
 		"@vitejs/plugin-react": "^6.0.1",
-		"typescript": "^5.8.3",
-		"vite": "^8.0.16"
+		"typescript": "^7.0.2",
+		"vite": "^8.4.2"
 	}
 }

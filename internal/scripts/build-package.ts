@@ -15,7 +15,7 @@ interface LibraryInfo {
 
 /** Prepares the package for publishing. the tarball in case it will be written to disk. */
 async function buildPackage({ sourcePackageDir }: { sourcePackageDir: string }) {
-	// turbo runs `build-types` before this.
+	// `build-types` and `build-api` have to run before this.
 
 	if (!existsSync(path.join(sourcePackageDir, 'src/index.ts'))) {
 		throw new Error(`No src/index.ts file found in '${sourcePackageDir}'!`)
@@ -92,6 +92,9 @@ async function buildLibrary({
 	const define: Record<string, string> = {}
 	if (process.env.TLDRAW_BEMO_URL) {
 		define['process.env.TLDRAW_BEMO_URL'] = JSON.stringify(process.env.TLDRAW_BEMO_URL)
+	}
+	if (process.env.TLDRAW_CDN_BASE_URL) {
+		define['process.env.TLDRAW_CDN_BASE_URL'] = JSON.stringify(process.env.TLDRAW_CDN_BASE_URL)
 	}
 
 	// we use `globalThis` instead of `process.env` because although it'll get compiled away in

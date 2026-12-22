@@ -2,7 +2,7 @@ import { IndexKey, JsonObject } from '@tldraw/utils'
 import { T } from '@tldraw/validate'
 import { idValidator } from '../misc/id-validator'
 import { TLOpacityType, opacityValidator } from '../misc/TLOpacity'
-import { TLParentId, TLShapeId } from '../records/TLShape'
+import type { TLParentId, TLShapeId } from '../records/TLShape'
 
 /**
  * Base interface for all shapes in tldraw.

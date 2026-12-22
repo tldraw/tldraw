@@ -200,7 +200,10 @@ export class Drawing extends StateNode {
 	 * serialize byte-identically to pre-#8879 data.
 	 */
 	private makeSegment(type: TLDrawShapeSegment['type'], points: VecModel[]): TLDrawShapeSegment {
-		const path = b64Vecs.encodePoints(points, this.segmentDim)
+		const path = b64Vecs.encodePoints(
+			type === 'straight' ? getStraightSegmentPoints(points[0], last(points)!) : points,
+			this.segmentDim
+		)
 		return this.segmentDim === DIM_2D ? { type, path, dim: DIM_2D } : { type, path }
 	}
 
@@ -622,7 +625,10 @@ export class Drawing extends StateNode {
 				newSegments[newSegments.length - 1] = {
 					...newSegment,
 					type: 'straight',
-					path: b64Vecs.encodePoints([firstPoint, Vec.From(newPoint)], newSegment.dim),
+					path: b64Vecs.encodePoints(
+						getStraightSegmentPoints(firstPoint, Vec.From(newPoint)),
+						newSegment.dim
+					),
 				}
 
 				const shapePartial: TLShapePartial<DrawableShape> = {
@@ -789,4 +795,22 @@ export class Drawing extends StateNode {
 	cancel() {
 		this.parent.transition('idle', this.info)
 	}
+}
+
+// Paths store each point as a Float16 delta from the previous one, and Float16 overflows to
+// Infinity past 65,504. A straight segment renders only its first and last points, so a longer
+// line gets intermediate points stepped by 32,768 (exact in Float16) on each axis. Without them a
+// shift-click far enough away writes an infinite endpoint, and rendering the line then never ends.
+const MAX_STRAIGHT_STEP = 32768
+
+function getStraightSegmentPoints(first: VecModel, end: VecModel): VecModel[] {
+	const points: VecModel[] = [first]
+	let { x, y } = first
+	while (Math.abs(end.x - x) > MAX_STRAIGHT_STEP || Math.abs(end.y - y) > MAX_STRAIGHT_STEP) {
+		x += Math.sign(end.x - x) * Math.min(MAX_STRAIGHT_STEP, Math.abs(end.x - x))
+		y += Math.sign(end.y - y) * Math.min(MAX_STRAIGHT_STEP, Math.abs(end.y - y))
+		points.push({ x, y, z: end.z })
+	}
+	points.push(end)
+	return points
 }

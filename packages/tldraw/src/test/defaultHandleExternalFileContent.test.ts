@@ -186,6 +186,7 @@ describe('defaultHandleExternalFileReplaceContent', () => {
 				type: 'file-replace',
 				file: new File(['audio'], 'audio-only.webm', { type: 'video/webm' }),
 				shapeId,
+				// oxlint-disable-next-line typescript/no-deprecated -- the field is still required
 				isImage: false,
 			},
 			makeOptions()
@@ -215,6 +216,7 @@ describe('defaultHandleExternalFileReplaceContent', () => {
 				type: 'file-replace',
 				file: new File(['video'], 'video.mp4', { type: 'video/mp4' }),
 				shapeId,
+				// oxlint-disable-next-line typescript/no-deprecated -- the field is still required
 				isImage: false,
 			},
 			makeOptions()
@@ -255,6 +257,7 @@ describe('defaultHandleExternalFileReplaceContent', () => {
 				type: 'file-replace',
 				file: new File(['image'], 'image.png', { type: 'image/png' }),
 				shapeId,
+				// oxlint-disable-next-line typescript/no-deprecated -- the field is still required
 				isImage: true,
 			},
 			makeOptions()

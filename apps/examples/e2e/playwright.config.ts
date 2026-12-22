@@ -108,13 +108,6 @@ const config: PlaywrightTestConfig = {
 			cwd: process.env.CI ? path.join(__dirname, '..') : path.join(__dirname, '../../..'),
 			timeout: process.env.CI ? 30_000 : 300_000,
 		},
-		{
-			command: 'pnpm dev',
-			port: 8989,
-			reuseExistingServer: !process.env.CI,
-			cwd: path.join(__dirname, '../../../apps/bemo-worker'),
-			timeout: 60_000,
-		},
 	],
 }
 

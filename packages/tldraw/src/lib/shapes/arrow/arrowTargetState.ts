@@ -19,7 +19,7 @@ import {
 	VecLike,
 	WeakCache,
 } from '@tldraw/editor'
-import { ArrowShapeUtil } from './ArrowShapeUtil'
+import type { ArrowShapeUtil } from './ArrowShapeUtil'
 import {
 	ElbowArrowAxes,
 	ElbowArrowSide,

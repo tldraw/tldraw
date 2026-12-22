@@ -3,6 +3,7 @@ import path from 'path'
 import { namedTypes } from 'ast-types'
 import { glob } from 'glob'
 import { parse, print } from 'recast'
+import * as typescriptParser from 'recast/parsers/typescript'
 
 /**
  * api-extractor drops `declare module '…'` blocks from its rollups, so a package registering a shape
@@ -25,7 +26,7 @@ export function restoreModuleAugmentations(tsbuildDir: string, rollupFiles: stri
 	}
 	for (const file of files.filter(hasSource).sort()) {
 		const code = parse(readFileSync(file, 'utf8'), {
-			parser: require('recast/parsers/typescript'),
+			parser: typescriptParser,
 		})
 		for (const statement of code.program.body) {
 			if (namedTypes.TSModuleDeclaration.check(statement) && isAugmentation(statement)) {

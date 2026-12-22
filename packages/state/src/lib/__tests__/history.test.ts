@@ -23,6 +23,21 @@ describe('atom history (H)', () => {
 		expect(a.getDiffSince(startEpoch)).toBe(RESET_VALUE)
 	})
 
+	it('[H1] ignores non-positive historyLength on atoms and computeds without throwing', () => {
+		const computeDiff = vi.fn((a: number, b: number) => b - a)
+		const a = atom<number, number>('a', 1, { historyLength: -1, computeDiff })
+		const c = computed<number, number>('c', () => a.get() * 2, { historyLength: -1, computeDiff })
+		c.get()
+		const startEpoch = getGlobalEpoch()
+
+		a.set(2)
+		c.get()
+
+		expect(computeDiff).not.toHaveBeenCalled()
+		expect(a.getDiffSince(startEpoch)).toBe(RESET_VALUE)
+		expect(c.getDiffSince(startEpoch)).toBe(RESET_VALUE)
+	})
+
 	it('[H2][H5] records computeDiff diffs and returns RESET_VALUE when the buffer is exceeded', () => {
 		const a = atom('', 1, { historyLength: 3, computeDiff: (a, b) => b - a })
 

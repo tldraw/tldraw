@@ -39,7 +39,9 @@ export type NodeType = T.TypeOf<typeof NodeType>
 export const NodeType = T.union(
 	'type',
 	Object.fromEntries(Object.values(NodeDefinitions).map((type) => [type.type, type.validator])) as {
-		[K in keyof typeof NodeDefinitions as (typeof NodeDefinitions)[K]['type']]: (typeof NodeDefinitions)[K]['validator']
+		[
+			K in keyof typeof NodeDefinitions as (typeof NodeDefinitions)[K]['type']
+		]: (typeof NodeDefinitions)[K]['validator']
 	}
 )
 

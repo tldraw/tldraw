@@ -353,7 +353,7 @@
 	"libraries.browse-more": "ಇನ್ನಷ್ಟು ಲೈಬ್ರರಿಗಳನ್ನು ಬ್ರೌಸ್ ಮಾಡಿ",
 	"libraries.browse.add": "ಫೈಲ್‌ಗೆ ಸೇರಿಸಿ",
 	"libraries.browse.add-error.title": "ಲೈಬ್ರರಿಯನ್ನು ಸೇರಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ",
-	"libraries.browse.added": "ಸೇರಿಸಲಾಗಿದೆ",
+	"libraries.browse.added": "ಫೈಲ್‌ಗೆ ಸೇರಿಸಲಾಗಿದೆ",
 	"libraries.browse.empty": "ಸೇರಿಸಲು ಯಾವುದೇ ಲೈಬ್ರರಿಗಳಿಲ್ಲ.",
 	"libraries.browse.empty-library": "ಈ ಲೈಬ್ರರಿ ಖಾಲಿಯಾಗಿದೆ.",
 	"libraries.browse.item-count": "{count, plural, one {# ಐಟಂ} other {# ಐಟಂಗಳು}}",

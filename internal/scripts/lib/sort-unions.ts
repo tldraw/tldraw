@@ -3,12 +3,13 @@ import path from 'path'
 import { namedTypes } from 'ast-types'
 import { glob } from 'glob'
 import { parse, print, visit } from 'recast'
+import * as typescriptParser from 'recast/parsers/typescript'
 
 export function sortUnions(tsbuildDir: string) {
 	for (const file of glob.sync(path.join(tsbuildDir, '**/*.d.ts'))) {
 		try {
 			const code = parse(readFileSync(file, 'utf8'), {
-				parser: require('recast/parsers/typescript'),
+				parser: typescriptParser,
 			})
 
 			visit(code, {

@@ -17,7 +17,6 @@ pnpm-lock.yaml
 apps/example/www/index.css
 **/dist/*
 *.cjs
-apps/docs/.next
 
 packages/tldraw/tldraw.css
 
@@ -25,9 +24,8 @@ packages/tldraw/tldraw.css
 **/dist-esm/**/*
 **/*.js.map
 **/*.api.json
-apps/docs/utils/vector-db
-apps/docs/content/releases/**/*
-apps/docs/content/reference/**/*
+docs/releases/**/*
+docs/reference/**/*
 packages/**/api
 
 **/.clasp.json

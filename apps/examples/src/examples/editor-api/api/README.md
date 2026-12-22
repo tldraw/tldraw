@@ -2,7 +2,19 @@
 title: Controlling the canvas
 component: ./APIExample.tsx
 priority: 0
-keywords: [editor api, createshapes, updateshape, rotateshapesby, zoomtofit, select, useeditor, onmount, setstyle, context]
+keywords:
+  [
+    editor api,
+    createshapes,
+    updateshape,
+    rotateshapesby,
+    zoomtofit,
+    select,
+    useeditor,
+    onmount,
+    setstyle,
+    context,
+  ]
 ---
 
 Create, update, rotate, and select shapes and move the camera with the editor API.

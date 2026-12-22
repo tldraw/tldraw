@@ -64,7 +64,7 @@ export function splitKbd(key: string) {
 	const keys = key.split(',')
 	let index = keys.lastIndexOf('')
 
-	for (; index >= 0; ) {
+	for (; index >= 0;) {
 		keys[index - 1] += ','
 		keys.splice(index, 1)
 		index = keys.lastIndexOf('')

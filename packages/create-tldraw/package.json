@@ -45,7 +45,7 @@
 		"build": "./scripts/build.sh",
 		"prepack": "pnpm build",
 		"pack-tarball": "pnpm pack",
-		"lint": "pnpm exec tsx ../../internal/scripts/lint.ts",
+		"lint": "oxlint",
 		"build-types": "tsc --build"
 	},
 	"devDependencies": {
@@ -56,8 +56,10 @@
 		"ansi-regex": "^6.1.0",
 		"ansi-styles": "^6.2.1",
 		"esbuild": "^0.28.0",
+		"jsdom": "^29.1.1",
 		"string-width": "^7.2.0",
-		"tar": "^7.5.11"
+		"tar": "^7.5.11",
+		"vitest": "^5.0.0"
 	},
 	"// because this is bundled, all dependencies should be dev dependencies.": null,
 	"engines": {

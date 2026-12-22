@@ -353,7 +353,7 @@
 	"libraries.browse-more": "រកមើលបណ្ណាល័យបន្ថែម",
 	"libraries.browse.add": "បន្ថែមទៅឯកសារ",
 	"libraries.browse.add-error.title": "មិនអាចបន្ថែមបណ្ណាល័យបានទេ",
-	"libraries.browse.added": "បានបន្ថែម",
+	"libraries.browse.added": "បានបន្ថែមទៅឯកសារ",
 	"libraries.browse.empty": "គ្មានបណ្ណាល័យត្រូវបន្ថែមទេ។",
 	"libraries.browse.empty-library": "បណ្ណាល័យនេះទទេ។",
 	"libraries.browse.item-count": "{count, plural, other {# ធាតុ}}",

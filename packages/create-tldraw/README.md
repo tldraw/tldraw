@@ -41,7 +41,7 @@ You can also run `alias create-tldraw=~/<path to this repo>/packages/create-tldr
 
 ## Adding more templates
 
-Templates are automatically pulled into this tool by `/internal/scripts/refresh-create-templates.ts`.
+`src/templates.ts` lists the templates. `pnpm check-packages` updates it in tldraw's internal repo.
 This will add a template entry for any workspace in the repo which has a `package.json` with a `tldraw_template` key that looks like this:
 
 ```jsonc

@@ -9,19 +9,21 @@ import {
 } from '@tldraw/utils'
 import { UnknownRecord } from './BaseRecord'
 import { devFreeze } from './devFreeze'
-import {
+import type {
 	Migration,
-	MigrationFailureReason,
 	MigrationId,
 	MigrationResult,
 	MigrationSequence,
+	SynchronousStorage,
+} from './migrate'
+import {
+	MigrationFailureReason,
 	parseMigrationId,
 	sortMigrations,
-	SynchronousStorage,
 	validateMigrations,
 } from './migrate'
-import { RecordType } from './RecordType'
-import { SerializedStore, Store, StoreSnapshot } from './Store'
+import type { RecordType } from './RecordType'
+import type { SerializedStore, Store, StoreSnapshot } from './Store'
 
 /**
  * Version 1 format for serialized store schema information.

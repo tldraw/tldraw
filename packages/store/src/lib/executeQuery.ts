@@ -1,7 +1,7 @@
 import { objectMapFromEntries, objectMapValues } from '@tldraw/utils'
 import { IdOf, UnknownRecord } from './BaseRecord'
 import { intersectSets } from './setUtils'
-import { StoreQueries } from './StoreQueries'
+import type { StoreQueries } from './StoreQueries'
 
 /**
  * Defines matching criteria for query values. Supports equality, inequality, and greater-than comparisons.

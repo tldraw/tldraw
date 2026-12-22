@@ -143,14 +143,12 @@ export const pointerMigrations = createRecordMigrationSequence({
 export const PointerRecordType = createRecordType<TLPointer>('pointer', {
 	validator: pointerValidator,
 	scope: 'session',
-}).withDefaultProperties(
-	(): Omit<TLPointer, 'id' | 'typeName'> => ({
-		x: 0,
-		y: 0,
-		lastActivityTimestamp: 0,
-		meta: {},
-	})
-)
+}).withDefaultProperties((): Omit<TLPointer, 'id' | 'typeName'> => ({
+	x: 0,
+	y: 0,
+	lastActivityTimestamp: 0,
+	meta: {},
+}))
 
 /**
  * The constant ID used for the singleton TLPointer record.

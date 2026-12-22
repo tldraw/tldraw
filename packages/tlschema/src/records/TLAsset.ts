@@ -6,13 +6,14 @@ import {
 } from '@tldraw/store'
 import { mapObjectMapValues } from '@tldraw/utils'
 import { T } from '@tldraw/validate'
-import { createAssetValidator, TLBaseAsset } from '../assets/TLBaseAsset'
-import { TLBookmarkAsset } from '../assets/TLBookmarkAsset'
-import { TLImageAsset } from '../assets/TLImageAsset'
-import { TLVideoAsset } from '../assets/TLVideoAsset'
-import { SchemaPropsInfo } from '../createTLSchema'
-import { TLPropsMigrations } from '../recordsWithProps'
-import { ExtractShapeByProps } from './TLShape'
+import type { TLBaseAsset } from '../assets/TLBaseAsset'
+import { createAssetValidator } from '../assets/TLBaseAsset'
+import type { TLBookmarkAsset } from '../assets/TLBookmarkAsset'
+import type { TLImageAsset } from '../assets/TLImageAsset'
+import type { TLVideoAsset } from '../assets/TLVideoAsset'
+import type { SchemaPropsInfo } from '../createTLSchema'
+import type { TLPropsMigrations } from '../recordsWithProps'
+import type { ExtractShapeByProps } from './TLShape'
 
 /**
  * The default set of asset types that are available in the editor.

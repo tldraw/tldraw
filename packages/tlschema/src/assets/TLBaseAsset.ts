@@ -2,7 +2,7 @@ import { BaseRecord } from '@tldraw/store'
 import { JsonObject } from '@tldraw/utils'
 import { T } from '@tldraw/validate'
 import { idValidator } from '../misc/id-validator'
-import { TLAssetId } from '../records/TLAsset'
+import type { TLAssetId } from '../records/TLAsset'
 
 /**
  * Base interface for all asset records in tldraw. Assets represent external resources

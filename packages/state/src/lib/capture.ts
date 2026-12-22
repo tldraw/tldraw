@@ -16,6 +16,11 @@ class CaptureStackFrame {
 
 const inst = singleton('capture', () => ({ stack: null as null | CaptureStackFrame }))
 
+/** @internal */
+export function isCapturing() {
+	return inst.stack !== null
+}
+
 /**
  * Executes the given function without capturing any parents in the current capture context.
  *

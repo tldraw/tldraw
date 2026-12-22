@@ -19,7 +19,7 @@
 		"dev": "next dev -H 0.0.0.0",
 		"build": "next build",
 		"start": "next start",
-		"lint": "pnpm exec tsx ../../internal/scripts/lint.ts",
+		"lint": "oxlint",
 		"build-types": "tsc"
 	},
 	"dependencies": {
@@ -30,6 +30,6 @@
 		"react": "^19.2.1",
 		"react-dom": "^19.2.1",
 		"tldraw": "workspace:*",
-		"typescript": "^5.8.3"
+		"typescript": "^7.0.2"
 	}
 }

@@ -2,11 +2,11 @@ import { T } from '@tldraw/validate'
 import { assetIdValidator } from '../assets/TLBaseAsset'
 import { vecModelValidator } from '../misc/geometry-types'
 import { isPreAppLinkUrl } from '../misc/linkUrl'
-import { TLAssetId } from '../records/TLAsset'
+import type { TLAssetId } from '../records/TLAsset'
 import { createShapePropsMigrationIds, createShapePropsMigrationSequence } from '../records/TLShape'
-import { RecordProps } from '../recordsWithProps'
-import { TLShapeCrop } from './ShapeWithCrop'
-import { TLBaseShape } from './TLBaseShape'
+import type { RecordProps } from '../recordsWithProps'
+import type { TLShapeCrop } from './ShapeWithCrop'
+import type { TLBaseShape } from './TLBaseShape'
 
 /**
  * Validator for image shape crop data. Defines the structure for cropping an image,

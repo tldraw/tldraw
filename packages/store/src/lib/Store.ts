@@ -26,10 +26,10 @@ import {
 import { AtomMap } from './AtomMap'
 import { IdOf, RecordId, UnknownRecord } from './BaseRecord'
 import { devFreeze } from './devFreeze'
-import { hasAnyKey, isRecordsDiffEmpty, RecordsDiff, squashRecordDiffs } from './RecordsDiff'
-import { RecordScope } from './RecordType'
+import { isRecordsDiffEmpty, RecordsDiff, squashRecordDiffs } from './RecordsDiff'
+import type { RecordScope } from './RecordType'
 import { StoreQueries } from './StoreQueries'
-import { SerializedSchema, StoreSchema } from './StoreSchema'
+import type { SerializedSchema, StoreSchema } from './StoreSchema'
 import { StoreSideEffects } from './StoreSideEffects'
 
 // The value of a cached computed whose record has been deleted (see `createComputedCache`). It never
@@ -752,6 +752,7 @@ export class Store<R extends UnknownRecord = UnknownRecord, Props = unknown> {
 		this.atomic(() => {
 			const updates: Record<IdOf<UnknownRecord>, [from: R, to: R]> = {}
 			const additions: Record<IdOf<UnknownRecord>, R> = {}
+			let changeCount = 0
 
 			// Iterate through all records, creating, updating or removing as needed
 			let record: R
@@ -785,11 +786,14 @@ export class Store<R extends UnknownRecord = UnknownRecord, Props = unknown> {
 						additions[record.id] = record
 					} else {
 						// an earlier update to the same record in this call owns the `from`
-						const from = updates[record.id]?.[0] ?? initialValue
+						const previous = updates[record.id]
+						const from = previous?.[0] ?? initialValue
 						if (from === record) {
 							// back to where it started within this call: nothing to record
 							delete updates[record.id]
+							changeCount--
 						} else {
+							if (!previous) changeCount++
 							updates[record.id] = [from, record]
 						}
 					}
@@ -812,6 +816,7 @@ export class Store<R extends UnknownRecord = UnknownRecord, Props = unknown> {
 
 					// Mark the change as a new addition.
 					additions[record.id] = record
+					changeCount++
 					this.addDiffForAfterEvent(null, record)
 
 					this.records.set(record.id, record)
@@ -820,7 +825,7 @@ export class Store<R extends UnknownRecord = UnknownRecord, Props = unknown> {
 
 			// Validation may have left every record identical to before, in which case there is no
 			// change-set to record.
-			if (!hasAnyKey(additions) && !hasAnyKey(updates)) return
+			if (changeCount === 0) return
 			this.updateHistory({
 				added: additions,
 				updated: updates,

@@ -137,7 +137,7 @@ flowchart LR
 
 ## Example: paste handler
 
-A common integration is converting Mermaid text on paste. Here's a React component that registers itself as a text content handler — based on the pattern used on [tldraw.com](https://github.com/tldraw/tldraw/blob/main/apps/dotcom/client/src/components/SneakyMermaidHandler/SneakyMermaidHandler.tsx):
+A common integration is converting Mermaid text on paste. Here's a React component that registers itself as a text content handler — based on the pattern used on tldraw.com:
 
 ```tsx
 import { useEffect } from 'react'
@@ -175,7 +175,7 @@ export function MermaidPasteHandler() {
 
 Drop `<MermaidPasteHandler />` inside your `<Tldraw>` component and users can paste Mermaid text directly onto the canvas.
 
-The regex above is a simplified check. On tldraw.com the detection is handled by [`simpleMermaidStringTest`](https://github.com/tldraw/tldraw/blob/main/apps/dotcom/client/src/components/SneakyMermaidHandler/simpleMermaidStringTest.ts), which also strips YAML frontmatter (`---...---`), `%%{...}%%` directives, and `%%` comments before testing for the diagram keyword — making it more robust for real-world pasted content.
+The regex above is a simplified check. On tldraw.com the detection is handled by `simpleMermaidStringTest`, which also strips YAML frontmatter (`---...---`), `%%{...}%%` directives, and `%%` comments before testing for the diagram keyword — making it more robust for real-world pasted content.
 
 ## Lazy loading
 

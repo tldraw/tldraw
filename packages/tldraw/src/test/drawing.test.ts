@@ -1,4 +1,4 @@
-import { PageRecordType, TLDrawShape, TLHighlightShape, last } from '@tldraw/editor'
+import { PageRecordType, TLDrawShape, TLHighlightShape, b64Vecs, last } from '@tldraw/editor'
 import { vi } from 'vitest'
 import { base64ToPoints } from '../lib/utils/test-helpers'
 import { TEST_DRAW_SHAPE_SCREEN_POINTS } from './drawing.data'
@@ -395,4 +395,28 @@ it('serializes a freehand stroke from recorded screen points at 1×', () => {
 	const shape = { ...editor.getLastCreatedShape() }
 	delete (shape as any).id
 	expect(shape).toMatchSnapshot('draw shape')
+})
+
+// Paths store Float16 deltas, which overflow to Infinity past 65,504; rendering an infinite line
+// never finished
+it.each([
+	[70_000, 0],
+	[-150_000, 90_000],
+])('Shift-clicks a straight line %d, %d units away', (dx, dy) => {
+	editor.setCamera({ x: 0, y: 0, z: 0.05 })
+	editor.setCurrentTool('draw').pointerDown(10, 10).pointerUp()
+	editor
+		.keyDown('Shift')
+		.pointerDown(10 + dx * 0.05, 10 + dy * 0.05)
+		.pointerUp()
+		.keyUp('Shift')
+
+	const shape = editor.getCurrentPageShapes()[0] as TLDrawShape
+	const [first] = shape.props.segments
+	const start = b64Vecs.decodeFirstPoint(first.path, first.dim)!
+	const segment = last(shape.props.segments)!
+	const points = b64Vecs.decodePoints(segment.path, segment.dim)
+	expect(segment.type).toBe('straight')
+	expect(last(points)).toMatchObject({ x: start.x + dx, y: start.y + dy })
+	expect(editor.getShapePageBounds(shape)).toMatchObject({ w: Math.abs(dx), h: Math.abs(dy) })
 })

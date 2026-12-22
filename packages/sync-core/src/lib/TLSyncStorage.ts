@@ -2,7 +2,7 @@ import { StoreSchema, SynchronousStorage, UnknownRecord } from '@tldraw/store'
 import { TLStoreSnapshot } from '@tldraw/tlschema'
 import { assert, isEqual, objectMapEntriesIterable, objectMapValues } from '@tldraw/utils'
 import { diffRecord, NetworkDiff, RecordOpType } from './diff'
-import { RoomSnapshot } from './TLSyncRoom'
+import type { RoomSnapshot } from './TLSyncRoom'
 
 /**
  * Transaction interface for storage operations. Provides methods to read and modify

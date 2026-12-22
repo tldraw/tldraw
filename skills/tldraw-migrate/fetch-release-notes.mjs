@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Fetches tldraw stable release notes directly from GitHub
- * (apps/docs/content/releases/vX.Y.Z.mdx on `tldraw/tldraw` main) and
+ * (docs/releases/vX.Y.Z.mdx on `tldraw/tldraw` main) and
  * concatenates them into a single text file filtered by version range.
  * GitHub is the source of truth, so the output reflects whatever is on
  * main — not whatever tldraw.dev has deployed.
@@ -17,7 +17,7 @@
  */
 
 const REPO = process.env.TLDRAW_RELEASES_REPO || 'tldraw/tldraw'
-const RELEASES_PATH = 'apps/docs/content/releases'
+const RELEASES_PATH = 'docs/releases'
 const BRANCH = process.env.TLDRAW_RELEASES_BRANCH || 'main'
 
 const [, , fromArg, toArg] = process.argv

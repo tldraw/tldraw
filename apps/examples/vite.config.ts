@@ -48,29 +48,24 @@ const env = getEnv()
 // eslint-disable-next-line no-console
 console.log('build env:', env)
 
-function urlOrLocalFallback(mode: string, url: string | undefined, localFallbackPort: number) {
-	if (url) {
-		return JSON.stringify(url)
+function serverUrl(mode: string, url: string) {
+	// In dev, use the hostname of the page, so that other devices on the network can reach a server
+	// on this machine.
+	if (mode === 'development' && url.startsWith('http://localhost:')) {
+		return '`' + url.replace('localhost', '${location.hostname}') + '`'
 	}
-
-	if (mode === 'development') {
-		// in dev, vite lets us inline javascript expressions - so we return a template string that
-		// will be evaluated on the client
-		return '`http://${location.hostname}:' + localFallbackPort + '`'
-	} else {
-		// in production, we have to fall back to a hardcoded value
-		return JSON.stringify(`http://localhost:${localFallbackPort}`)
-	}
+	return JSON.stringify(url)
 }
 
-const TLDRAW_BEMO_URL_STRING =
-	env === 'production'
-		? 'https://demo.tldraw.xyz'
-		: env === 'canary'
-			? 'https://canary-demo.tldraw.xyz'
-			: PR_NUMBER
-				? `https://pr-${PR_NUMBER}-demo.tldraw.xyz`
-				: undefined
+const DEFAULT_BEMO_URL =
+	env === 'canary'
+		? 'https://canary-demo.tldraw.xyz'
+		: env === 'preview'
+			? `https://pr-${PR_NUMBER}-demo.tldraw.xyz`
+			: 'https://demo.tldraw.xyz'
+
+const BEMO_URL = process.env.TLDRAW_BEMO_URL || DEFAULT_BEMO_URL
+const IMAGE_URL = process.env.TLDRAW_IMAGE_URL || 'https://images.tldraw.xyz'
 
 export default defineConfig(({ mode }) => ({
 	plugins: [spaFallbackPlugin(), react(), exampleReadmePlugin()],
@@ -101,12 +96,8 @@ export default defineConfig(({ mode }) => ({
 		'process.env.TLDRAW_DEPLOY_ID': JSON.stringify(
 			process.env.VERCEL_GIT_COMMIT_SHA ?? `local-${Date.now()}`
 		),
-		'process.env.TLDRAW_BEMO_URL': urlOrLocalFallback(mode, TLDRAW_BEMO_URL_STRING, 8989),
-		'process.env.TLDRAW_IMAGE_URL': urlOrLocalFallback(
-			mode,
-			env === 'development' ? undefined : 'https://images.tldraw.xyz',
-			8786
-		),
+		'process.env.TLDRAW_BEMO_URL': serverUrl(mode, BEMO_URL),
+		'process.env.TLDRAW_IMAGE_URL': serverUrl(mode, IMAGE_URL),
 	},
 }))
 

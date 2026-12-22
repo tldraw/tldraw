@@ -1,7 +1,8 @@
 import { createMigrationIds, createRecordMigrationSequence } from '@tldraw/store'
 import { T } from '@tldraw/validate'
-import { RecordProps } from '../recordsWithProps'
-import { TLBaseAsset, createAssetValidator } from './TLBaseAsset'
+import type { RecordProps } from '../recordsWithProps'
+import type { TLBaseAsset } from './TLBaseAsset'
+import { createAssetValidator } from './TLBaseAsset'
 
 /**
  * An asset for images such as PNGs and JPEGs, used by the TLImageShape.

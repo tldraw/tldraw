@@ -1,4 +1,4 @@
-import { _Atom, Atom } from './Atom'
+import type { _Atom, Atom } from './Atom'
 import { GLOBAL_START_EPOCH } from './constants'
 import { singleton } from './helpers'
 import { Child, Signal } from './types'

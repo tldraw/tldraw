@@ -1,7 +1,7 @@
 import { TLCursorType } from '@tldraw/tlschema'
 import { Geometry2d } from '../../primitives/geometry/Geometry2d'
 import type { Editor } from '../Editor'
-import { TLPointerEventInfo } from '../types/event-types'
+import type { TLPointerEventInfo } from '../types/event-types'
 
 /** @public */
 export interface TLOverlay<Props = Record<string, unknown>> {

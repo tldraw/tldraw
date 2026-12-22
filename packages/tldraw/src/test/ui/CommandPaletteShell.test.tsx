@@ -262,14 +262,14 @@ describe('CommandPaletteShell', () => {
 				orientation === 'horizontal'
 					? { top: 940, bottom: 988, left: 250, right: 750, width: 500, height: 48 }
 					: { top: 8, bottom: 400, left: 8, right: 56, width: 48, height: 392 }
-			vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
-				function (this: Element) {
-					const box = this.classList.contains('tlui-main-toolbar__inner')
-						? toolbarBox
-						: { top: 0, bottom: 1000, left: 0, right: 1000, width: 1000, height: 1000 }
-					return { ...box, x: box.left, y: box.top, toJSON: () => box } as DOMRect
-				}
-			)
+			vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+				this: Element
+			) {
+				const box = this.classList.contains('tlui-main-toolbar__inner')
+					? toolbarBox
+					: { top: 0, bottom: 1000, left: 0, right: 1000, width: 1000, height: 1000 }
+				return { ...box, x: box.left, y: box.top, toJSON: () => box } as DOMRect
+			})
 			const { editor, rendered } = await renderTldrawComponentWithEditor(
 				(onMount) => (
 					<Tldraw
@@ -341,11 +341,11 @@ describe('CommandPaletteShell', () => {
 		})
 
 		it('caps a submenu at the browsing height so it stays above the toolbar', async () => {
-			vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(
-				function (this: HTMLElement) {
-					return this.classList.contains('tlui-command-palette') ? 300 : 0
-				}
-			)
+			vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+				this: HTMLElement
+			) {
+				return this.classList.contains('tlui-command-palette') ? 300 : 0
+			})
 			const { palette } = await renderWithToolbar(
 				'horizontal',
 				<>
@@ -814,6 +814,7 @@ describe('CommandPaletteShell', () => {
 		type(input, 'alp')
 		press(input, 'Enter', { isComposing: true })
 		expect(onSelect).not.toHaveBeenCalled()
+		// oxlint-disable-next-line typescript/no-deprecated -- covers the keyCode 229 IME path
 		press(input, 'Enter', { keyCode: 229 })
 		expect(onSelect).not.toHaveBeenCalled()
 	})

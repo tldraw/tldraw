@@ -366,8 +366,8 @@ const geoShape: TLGeoShape = {
 All records are validated at runtime to ensure data integrity:
 
 ```ts
-import { T } from '@tldraw/validate'
 import { createShapeValidator } from '@tldraw/tlschema'
+import { T } from '@tldraw/validate'
 
 // Validation happens automatically when records enter the store
 const validator = createShapeValidator('myshape', {

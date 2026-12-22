@@ -5,15 +5,13 @@ import { JsonChunkAssembler, MessageTooLargeError } from './chunk'
 import { DEFAULT_INITIAL_SNAPSHOT, InMemorySyncStorage } from './InMemorySyncStorage'
 import { TLObjectStoreAccess, TLSocketServerSentEvent } from './protocol'
 import { RoomSessionState } from './RoomSession'
-import { ServerSocketAdapter, WebSocketMinimal } from './ServerSocketAdapter'
+import type { WebSocketMinimal } from './ServerSocketAdapter'
+import { ServerSocketAdapter } from './ServerSocketAdapter'
 import { TLSyncErrorCloseEventReason } from './TLSyncClient'
-import { RoomSnapshot, TLRecordAuthorizers, TLSyncRoom } from './TLSyncRoom'
-import {
-	convertStoreSnapshotToRoomSnapshot,
-	loadSnapshotIntoStorage,
-	TLSyncForwardDiff,
-	TLSyncStorage,
-} from './TLSyncStorage'
+import type { RoomSnapshot, TLRecordAuthorizers } from './TLSyncRoom'
+import { TLSyncRoom } from './TLSyncRoom'
+import type { TLSyncForwardDiff, TLSyncStorage } from './TLSyncStorage'
+import { convertStoreSnapshotToRoomSnapshot, loadSnapshotIntoStorage } from './TLSyncStorage'
 
 /**
  * Strip potentially large fields from a tldraw instance_presence record so the

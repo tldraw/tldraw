@@ -3,6 +3,8 @@ import {
 	exhaustiveSwitchError,
 	getPointerInfo,
 	preventDefault,
+	releasePointerCapture,
+	setPointerCapture,
 	TLPointerEventInfo,
 	useEditor,
 	Vec,
@@ -365,7 +367,7 @@ function useDraggableEvents(
 				).getBoundingClientRect(),
 			}
 
-			e.currentTarget.setPointerCapture(e.pointerId)
+			setPointerCapture(e.currentTarget, e)
 		}
 
 		function handlePointerMove(e: React.PointerEvent<HTMLButtonElement>) {
@@ -423,7 +425,7 @@ function useDraggableEvents(
 		function handlePointerUp(e: React.PointerEvent<HTMLButtonElement>) {
 			if ((e as any).isSpecialRedispatchedEvent) return
 
-			e.currentTarget.releasePointerCapture(e.pointerId)
+			releasePointerCapture(e.currentTarget, e)
 
 			editor.dispatch({
 				type: 'pointer',

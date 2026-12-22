@@ -1,5 +1,5 @@
 import { StateNode } from '@tldraw/editor'
-import { LaserTool } from '../LaserTool'
+import type { LaserTool } from '../LaserTool'
 
 export class Idle extends StateNode {
 	static override id = 'idle'

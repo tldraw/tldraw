@@ -2,7 +2,7 @@ import { StoreSchema, UnknownRecord } from '@tldraw/store'
 import { InMemorySyncStorage } from '../lib/InMemorySyncStorage'
 import { TLObjectStoreAccess } from '../lib/protocol'
 import { RoomSnapshot, TLSyncRoom } from '../lib/TLSyncRoom'
-import { TestSocketPair } from './TestSocketPair'
+import type { TestSocketPair } from './TestSocketPair'
 
 type TestRoomOptions<R extends UnknownRecord> = Omit<
 	ConstructorParameters<typeof TLSyncRoom<R, undefined>>[0],
