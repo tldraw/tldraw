@@ -198,7 +198,7 @@ These rules hold for both `InMemorySyncStorage` and `SQLiteSyncStorage`. The sha
 ## 21. `TLSyncClient` — receiving and rebasing (CR)
 
 - **CR1** `data`, `patch`, and `push_result` events are buffered and processed on the throttle; they are dropped entirely when the client is not connected to the room.
-- **CR2** Rebase processes the buffer atomically inside a remote-change batch: speculative changes are reverted (without running store side effects), buffered server events are applied, then any still-pending and unsent local changes are re-applied on top and become the new speculative diff. Changes applied during a rebase do not generate new push requests.
+- **CR2** The client processes buffered events atomically in one remote-change batch. If the batch contains only `commit` results in push order and peer presence updates, the client can leave optimistic document records in place when it can reconstruct the remaining speculative diff. The client still applies the presence updates in order. Otherwise it reverts speculative changes without running store side effects, applies the server events, then reapplies pending and unsent local changes to build the new speculative diff. Changes applied during a rebase do not generate new push requests.
 - **CR3** A `push_result` must match the oldest pending push's `clientClock`: `commit` applies that push's diff as confirmed; `discard` drops it; `rebaseWithDiff` applies the server's modified diff instead.
 - **CR4** A `push_result` with no pending pushes, or with a mismatched `clientClock`, is an error: the store is checked for usability and the connection resets.
 - **CR5** `lastServerClock` advances to the last buffered event's `serverClock` and is used for the next reconnect.

@@ -1,9 +1,11 @@
 import { Signal, react, transact } from '@tldraw/state'
 import {
+	IdOf,
 	RecordId,
 	RecordsDiff,
 	Store,
 	UnknownRecord,
+	createEmptyRecordsDiff,
 	reverseRecordsDiff,
 	squashRecordDiffsMutable,
 } from '@tldraw/store'
@@ -383,6 +385,9 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 
 	/** The queue of in-flight push requests that have not yet been acknowledged by the server */
 	private pendingPushRequests: TLPushRequest<R>[] = []
+	// A local diff has both sides of an edit. A network patch only has the new
+	// values. After a rebase the local "before" values may be stale.
+	private pendingLocalDiffs: (RecordsDiff<R> | undefined)[] | null = []
 	private unsentChanges: {
 		nextDiff?: RecordsDiff<R>
 		nextPresence?: R | null
@@ -473,6 +478,7 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 	}
 
 	private readonly presenceType: R['typeName'] | null
+	private readonly presenceIds: Signal<Set<IdOf<R>>> | null
 
 	private didCancel?: () => boolean
 
@@ -511,6 +517,7 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 		this.didCancel = config.didCancel
 
 		this.presenceType = config.store.scopedTypes.presence.values().next().value ?? null
+		this.presenceIds = this.presenceType ? config.store.query.ids(this.presenceType) : null
 
 		// Create a separate throttle instance for network sync operations
 		// This ensures sync operations have their own queue separate from UI operations
@@ -552,6 +559,12 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 				this.lastPushedPresenceState = this.unsentChanges.nextPresence
 			}
 			this.clientClock++
+			// Bound retained records if acknowledgements stall. The oldest push
+			// never needs a local diff because it is always confirmed first.
+			if (this.pendingPushRequests.length >= 8) this.pendingLocalDiffs = null
+			this.pendingLocalDiffs?.push(
+				this.pendingPushRequests.length ? this.unsentChanges.nextDiff : undefined
+			)
 			this.pendingPushRequests.push(pushRequest)
 			this.unsentChanges.nextDiff = undefined
 			this.unsentChanges.nextPresence = undefined
@@ -737,16 +750,17 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 			this.lastServerClock = 0
 		}
 		// kill all presence state
-		const keys = Object.keys(this.store.serialize('presence')) as any
-		if (keys.length > 0) {
+		const keys = this.presenceIds?.get()
+		if (keys?.size) {
 			this.store.mergeRemoteChanges(() => {
-				this.store.remove(keys)
+				this.store.remove([...keys])
 			})
 		}
 		this.lastPushedPresenceState = null
 		this.isConnectedToRoom = false
 		this.firstUnansweredPingAt = null
 		this.pendingPushRequests = []
+		this.pendingLocalDiffs = []
 		this.incomingDiffBuffer = []
 		this.unsentChanges.nextDiff = undefined
 		this.unsentChanges.nextPresence = undefined
@@ -801,17 +815,18 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 				// gather records to delete in a NetworkDiff
 				const wipeDiff: NetworkDiff<R> = {}
 				const wipeAll = event.hydrationType === 'wipe_all'
-				if (!wipeAll) {
-					// if we're only wiping presence data, undo the speculative changes first
+				if (wipeAll) {
+					for (const record of this.store.allRecords()) {
+						if (
+							this.store.scopedTypes.document.has(record.typeName) ||
+							record.typeName === this.presenceType
+						) {
+							wipeDiff[record.id] = [RecordOpType.Remove]
+						}
+					}
+				} else {
 					this.store.applyDiff(reverseRecordsDiff(stashedChanges), { runCallbacks: false })
-				}
-
-				// now wipe all presence data and, if needed, all document data
-				for (const [id, record] of objectMapEntries(this.store.serialize('all'))) {
-					if (
-						(wipeAll && this.store.scopedTypes.document.has(record.typeName)) ||
-						record.typeName === this.presenceType
-					) {
+					for (const id of this.presenceIds?.get() ?? []) {
 						wipeDiff[id] = [RecordOpType.Remove]
 					}
 				}
@@ -1017,6 +1032,61 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 		}
 	}
 
+	private tryRebaseWithoutReplay(events: TLSocketServerSentDataEvent<R>[]) {
+		const pending = this.pendingPushRequests
+		const unsent = this.unsentChanges.nextDiff
+		if (!pending.length && !unsent) return false
+
+		let commits = 0
+		for (const event of events) {
+			if (event.type === 'patch') {
+				// Only document edits go into local diffs. Peer presence can arrive
+				// in the same batch without changing the base of any of those edits.
+				if (!this.presenceType || !this.pendingLocalDiffs) return false
+				const presence = this.store.schema.getType(this.presenceType)
+				for (const id in event.diff) {
+					if (!presence.isId(id)) return false
+					const op = event.diff[id]
+					if (op[0] === RecordOpType.Put && op[1].typeName !== this.presenceType) return false
+				}
+			} else {
+				const request = pending[commits]
+				if (!request || event.action !== 'commit' || event.clientClock !== request.clientClock) {
+					return false
+				}
+				commits++
+			}
+		}
+
+		if (commits < events.length) {
+			for (const event of events) {
+				if (event.type === 'patch') this.applyNetworkDiff(event.diff, true)
+			}
+			if (!commits) return true
+		}
+
+		// The optimistic records are already correct. Only pending and unsent
+		// changes belong in the speculative diff.
+		if (commits === pending.length && !unsent) {
+			this.speculativeChanges = createEmptyRecordsDiff()
+			this.pendingLocalDiffs = []
+		} else {
+			if (!this.pendingLocalDiffs) return false
+			const rest = this.pendingLocalDiffs
+			rest.splice(0, commits)
+			// Take ownership of the oldest remaining diff. The others and the
+			// unsent diff still need their original tuples for later confirmations.
+			this.speculativeChanges = rest[0] ?? createEmptyRecordsDiff()
+			if (rest.length) rest[0] = undefined
+			for (const changes of rest) {
+				if (changes) squashRecordDiffsMutable(this.speculativeChanges, [changes])
+			}
+			if (unsent) squashRecordDiffsMutable(this.speculativeChanges, [unsent])
+		}
+		pending.splice(0, commits)
+		return true
+	}
+
 	// eslint-disable-next-line tldraw/prefer-class-methods
 	private rebase = () => {
 		// need to make sure that our speculative changes are in sync with the actual store instance before
@@ -1029,6 +1099,8 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 
 		try {
 			this.store.mergeRemoteChanges(() => {
+				if (this.tryRebaseWithoutReplay(diffs)) return
+
 				// first undo speculative changes
 				this.store.applyDiff(reverseRecordsDiff(this.speculativeChanges), { runCallbacks: false })
 
@@ -1059,6 +1131,8 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 						this.pendingPushRequests.shift()
 					}
 				}
+				this.pendingLocalDiffs =
+					this.pendingPushRequests.length || this.unsentChanges.nextDiff ? null : []
 				// update the speculative diff while re-applying pending changes
 				try {
 					this.speculativeChanges = this.store.extractingChanges(() => {

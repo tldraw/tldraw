@@ -1016,6 +1016,7 @@ describe('TLSyncClient', () => {
 
 			let rafCallbacks: Array<FrameRequestCallback>
 			let rafId: number
+			let startTime = 0
 
 			function flushOneRaf() {
 				if (rafCallbacks.length > 0) {
@@ -1037,8 +1038,8 @@ describe('TLSyncClient', () => {
 			}
 
 			beforeEach(() => {
-				// Reset timer to a known state to avoid pollution from previous tests
-				vi.setSystemTime(0)
+				// The store's shared frame scheduler remembers the previous flush time.
+				vi.setSystemTime(startTime)
 
 				// Force RAF behavior so throttle actually delays
 				// @ts-expect-error - testing flag
@@ -1070,6 +1071,33 @@ describe('TLSyncClient', () => {
 				// @ts-expect-error - testing flag
 				delete globalThis.__FORCE_RAF_IN_TESTS__
 				vi.unstubAllGlobals()
+				startTime = Date.now()
+			})
+
+			it('[CR2] keeps a queued edit when the previous push commits before it is sent', () => {
+				const page = makePage('confirmed')
+				store.put([page])
+				flushThrottle()
+				socket.mockServerMessage({
+					type: 'push_result',
+					action: 'commit',
+					serverClock: 2,
+					clientClock: getSentPushes()[0].clientClock,
+				})
+				store.put([{ ...page, name: 'queued' }])
+				const queued = store.get(page.id)
+				flushThrottle()
+				expect(store.get(page.id)).toBe(queued)
+				const pushes = getSentPushes()
+				expect(pushes).toHaveLength(2)
+				socket.mockServerMessage({
+					type: 'push_result',
+					action: 'discard',
+					serverClock: 2,
+					clientClock: pushes[1].clientClock,
+				})
+				flushThrottle()
+				expect(store.get(page.id)?.name).toBe('confirmed')
 			})
 
 			it('[CP6] delays successive pushes in solo mode and restores fast delivery in full mode', () => {
@@ -1710,6 +1738,158 @@ describe('TLSyncClient', () => {
 
 			expect(store.get(page.id)?.name).toBe('Local Page')
 			expect(getSentPushes()).toHaveLength(0)
+		})
+
+		it('[CR2][CR3] staggered commits preserve record identity and advance the base for a discard', () => {
+			connectClient()
+			const page = makePage('first')
+			const edit = (name: string) => {
+				store.put([{ ...page, name }])
+				vi.advanceTimersByTime(100)
+				return getSentPushes().at(-1)!.clientClock
+			}
+			const confirm = (clientClock: number, action: 'commit' | 'discard') => {
+				socket.mockServerMessage({
+					type: 'push_result',
+					clientClock,
+					serverClock: clientClock + 2,
+					action,
+				})
+				vi.advanceTimersByTime(100)
+			}
+			const first = edit('first')
+			const second = edit('second')
+			const third = edit('third')
+			const optimistic = store.get(page.id)
+			const pages = store.query.filterHistory('page')
+			const version = pages.get()
+			confirm(first, 'commit')
+			confirm(second, 'commit')
+			expect(store.get(page.id)).toBe(optimistic)
+			expect(pages.get()).toBe(version)
+			confirm(third, 'discard')
+			expect(store.get(page.id)?.name).toBe('second')
+			const last = edit('last')
+			const final = store.get(page.id)
+			confirm(last, 'commit')
+			expect(store.get(page.id)).toBe(final)
+		})
+
+		it('[CR2] accepts peer presence between commits without replaying pending document edits', () => {
+			connectClient()
+			const peer = makePeerPresence()
+			const page = makePage('first')
+			store.put([page])
+			vi.advanceTimersByTime(100)
+			store.put([{ ...page, name: 'second' }])
+			vi.advanceTimersByTime(100)
+			const [first, second] = getSentPushes()
+			const optimistic = store.get(page.id)
+			socket.mockServerMessage({
+				type: 'patch',
+				serverClock: 2,
+				diff: { [peer.id]: [RecordOpType.Put, peer] },
+			})
+			vi.advanceTimersByTime(100)
+			expect(store.get(page.id)).toBe(optimistic)
+			expect(store.get(peer.id)).toEqual(peer)
+
+			socket.mockServerMessage({
+				type: 'data',
+				data: [
+					{ type: 'push_result', clientClock: first.clientClock, serverClock: 3, action: 'commit' },
+					{
+						type: 'patch',
+						serverClock: 3,
+						diff: { [peer.id]: [RecordOpType.Patch, { userName: [ValueOpType.Put, 'Renamed'] }] },
+					},
+				],
+			})
+			vi.advanceTimersByTime(100)
+			expect(store.get(page.id)).toBe(optimistic)
+			expect(store.get(peer.id)?.userName).toBe('Renamed')
+			socket.mockServerMessage({
+				type: 'push_result',
+				clientClock: second.clientClock,
+				serverClock: 3,
+				action: 'discard',
+			})
+			vi.advanceTimersByTime(100)
+			expect(store.get(page.id)?.name).toBe('first')
+			expect(store.get(peer.id)?.userName).toBe('Renamed')
+			expect(getSentPushes()).toHaveLength(2)
+		})
+
+		it('[CR2] rebases a backlog that exceeds the retained local history', () => {
+			connectClient()
+			const page = makePage()
+			for (let i = 0; i < 10; i++) {
+				store.put([{ ...page, name: String(i) }])
+				vi.advanceTimersByTime(100)
+			}
+			const pushes = getSentPushes()
+			expect(pushes).toHaveLength(10)
+			socket.mockServerMessage({
+				type: 'data',
+				data: pushes.slice(0, 9).map(({ clientClock }) => ({
+					type: 'push_result',
+					action: 'commit',
+					serverClock: clientClock + 2,
+					clientClock,
+				})),
+			})
+			vi.advanceTimersByTime(100)
+			expect(store.get(page.id)?.name).toBe('9')
+			socket.mockServerMessage({
+				type: 'push_result',
+				action: 'discard',
+				serverClock: 10,
+				clientClock: pushes[9].clientClock,
+			})
+			vi.advanceTimersByTime(100)
+			expect(store.get(page.id)?.name).toBe('8')
+		})
+
+		it('[CR2][CR3] a peer patch invalidates local snapshots for later partial commits', () => {
+			connectClient()
+			const peer = makePeerPresence()
+			const page = store.get(PageRecordType.createId('page'))!
+			for (const name of ['one', 'two', 'three']) {
+				store.put([{ ...page, name }])
+				vi.advanceTimersByTime(100)
+			}
+			const [first, second, third] = getSentPushes()
+			socket.mockServerMessage({
+				type: 'data',
+				data: [
+					{ type: 'push_result', clientClock: first.clientClock, serverClock: 2, action: 'commit' },
+					{
+						type: 'patch',
+						serverClock: 3,
+						diff: {
+							[peer.id]: [RecordOpType.Put, peer],
+							[page.id]: [RecordOpType.Patch, { meta: [ValueOpType.Put, { peer: true }] }],
+						},
+					},
+				],
+			})
+			vi.advanceTimersByTime(100)
+			socket.mockServerMessage({
+				type: 'push_result',
+				clientClock: second.clientClock,
+				serverClock: 4,
+				action: 'commit',
+			})
+			vi.advanceTimersByTime(100)
+			socket.mockServerMessage({
+				type: 'push_result',
+				clientClock: third.clientClock,
+				serverClock: 4,
+				action: 'discard',
+			})
+			vi.advanceTimersByTime(100)
+			expect(store.get(page.id)).toMatchObject({ name: 'two', meta: { peer: true } })
+			expect(store.get(peer.id)).toEqual(peer)
 		})
 
 		it('[CR3] a discard push_result drops the pending push and reverts the local change', () => {
