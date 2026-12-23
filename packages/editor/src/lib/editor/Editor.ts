@@ -4597,7 +4597,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 
 	/**
 	 * Get the current user's ID for attribution purposes.
-	 * Also ensures a `user:` record exists in the store for the current user.
+	 * Also ensures a `user:` record exists unless the room is read-only.
 	 * Returns `null` when the user store has no current user.
 	 *
 	 * @public
@@ -4616,6 +4616,8 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 * @internal
 	 */
 	_ensureUserRecord(user: TLUser): void {
+		// A rejected write removes the record and triggers this reaction again.
+		if (this.store.props.collaboration?.mode?.get() === 'readonly') return
 		const existing = this.store.get(user.id)
 		if (
 			existing &&

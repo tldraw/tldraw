@@ -206,6 +206,33 @@ describe('note shape textLastEditedBy', () => {
 })
 
 describe('TLUserStore', () => {
+	it('only writes the current user record while the room allows document edits', () => {
+		const mode = atom<'readonly' | 'readwrite'>('mode', 'readonly')
+		const alice = UserRecordType.create({ id: createUserId('alice'), name: 'Alice' })
+		const currentUser = atom('currentUser', alice)
+		const customEditor = new TestEditor(
+			{},
+			{ users: { currentUser }, collaboration: { mode, status: null } }
+		)
+		const { store } = customEditor
+
+		expect(customEditor.getAttributionUserId()).toBe('alice')
+		expect(store.get(alice.id)).toBeUndefined()
+
+		mode.set('readwrite')
+		expect(store.get(alice.id)).toEqual(alice)
+
+		mode.set('readonly')
+		currentUser.set({ ...alice, name: 'Al' })
+		expect(store.get(alice.id)).toEqual(alice)
+		store.mergeRemoteChanges(() => store.remove([alice.id]))
+		expect(store.get(alice.id)).toBeUndefined()
+
+		mode.set('readwrite')
+		expect(store.get(alice.id)).toEqual(currentUser.get())
+		customEditor.dispose()
+	})
+
 	it('uses custom user store for display name resolution', () => {
 		const alice = UserRecordType.create({ id: createUserId('user-1'), name: 'Alice' })
 		const bob = UserRecordType.create({ id: createUserId('user-2'), name: 'Bob' })
