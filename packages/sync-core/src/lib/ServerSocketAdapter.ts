@@ -1,14 +1,19 @@
 import { UnknownRecord } from '@tldraw/store'
-import { areArraysShallowEqual } from '@tldraw/utils'
+import { JsonArray, JsonObject, areArraysShallowEqual } from '@tldraw/utils'
 import { NetworkDiff } from './diff'
 import { TLSocketServerSentDataEvent, TLSocketServerSentEvent } from './protocol'
 import type { TLRoomSocket } from './TLSyncRoom'
+
+interface EncodedPatch {
+	json: string
+	copy?(): JsonObject
+}
 
 // Peers can receive the same patch in different batches. Only a batch of
 // shared patches can be reused as a whole. Private replies stay with their peer.
 const sharedPatches = new WeakMap<
 	object,
-	{ event?: string; batch?: { data: object[]; json: string } }
+	{ event?: EncodedPatch; batch?: { data: object[]; json: string } }
 >()
 
 /** @internal */
@@ -39,8 +44,8 @@ function serialize<R extends UnknownRecord>(msg: TLSocketServerSentEvent<R>) {
 		const event = data[i]
 		const cache = sharedPatches.get(event)
 		if (cache) {
-			cache.event ??= JSON.stringify(event)
-			json += cache.event
+			cache.event ??= { json: JSON.stringify(event) }
+			json += cache.event.json
 		} else {
 			shared = false
 			json += JSON.stringify(event)
@@ -51,8 +56,65 @@ function serialize<R extends UnknownRecord>(msg: TLSocketServerSentEvent<R>) {
 	return json
 }
 
-// Hooks may edit the array, the event or nested records. Keep each private, but
-// don't decode a large patch just to count events or inspect their clocks.
+function defineLazy(target: object, key: string, read: (() => unknown) | undefined) {
+	let value: unknown
+	Object.defineProperty(target, key, {
+		configurable: true,
+		enumerable: true,
+		get() {
+			if (read) {
+				value = read()
+				read = undefined
+			}
+			return value
+		},
+		set(next) {
+			value = next
+			read = undefined
+		},
+	})
+}
+
+// JSON has no cycles or shared references. List parents before their children
+// once so each hook can copy the patch without checking every field again
+// for nested objects or arrays.
+function preparePatchCopy(diff: JsonObject) {
+	const nodes: { value: JsonObject | JsonArray; parent: number; key: string; leaf: boolean }[] = [
+		{ value: diff, parent: -1, key: '', leaf: true },
+	]
+	for (let i = 0; i < nodes.length; i++) {
+		const node = nodes[i]
+		for (const key of Object.keys(node.value)) {
+			const value = (node.value as JsonObject)[key]
+			if (value && typeof value === 'object') {
+				node.leaf = false
+				nodes.push({ value, parent: i, key, leaf: true })
+			}
+		}
+	}
+	return () => {
+		const copies: (JsonObject | JsonArray)[] = new Array(nodes.length)
+		// Every diff entry is an operation array. Fill the dictionary before
+		// attaching its prototype so even '__proto__' is an ordinary key.
+		const copy: JsonObject = Object.create(null)
+		copies[0] = copy
+		for (let i = 1; i < nodes.length; i++) {
+			const { value, parent, key, leaf } = nodes[i]
+			const target = copies[parent] as JsonObject
+			if (Array.isArray(value)) {
+				target[key] = copies[i] = value.slice()
+			} else if (leaf) {
+				target[key] = { ...value }
+			} else {
+				target[key] = copies[i] = { ...value }
+			}
+		}
+		Object.setPrototypeOf(copy, Object.prototype)
+		return copy
+	}
+}
+
+// Hooks can keep or edit both the events and their record data after the send.
 function copyForHook<R extends UnknownRecord>(
 	events: TLSocketServerSentDataEvent<R>[],
 	json: string
@@ -61,24 +123,17 @@ function copyForHook<R extends UnknownRecord>(
 	return events.map((event, index) => {
 		const copy = { ...event }
 		if (event.type === 'push_result' && typeof event.action === 'string') return copy
-
-		const key = event.type === 'patch' ? 'diff' : 'action'
 		const encoded = sharedPatches.get(event)?.event
-		let payload: unknown
-		Object.defineProperty(copy, key, {
-			get() {
-				if (payload === undefined) {
-					const source: TLSocketServerSentDataEvent<R> = encoded
-						? JSON.parse(encoded)
-						: (decoded ??= JSON.parse(json).data)[index]
-					payload = source.type === 'patch' ? source.diff : source.action
-				}
-				return payload
-			},
-			set(value) {
-				payload = value
-			},
-		})
+		if (encoded) {
+			defineLazy(copy, 'diff', () =>
+				(encoded.copy ??= preparePatchCopy(JSON.parse(encoded.json).diff))()
+			)
+		} else {
+			defineLazy(copy, event.type === 'patch' ? 'diff' : 'action', () => {
+				const source: TLSocketServerSentDataEvent<R> = (decoded ??= JSON.parse(json).data)[index]
+				return source.type === 'patch' ? source.diff : source.action
+			})
+		}
 		return copy
 	})
 }

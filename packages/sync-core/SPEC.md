@@ -142,7 +142,7 @@ These rules hold for both `InMemorySyncStorage` and `SQLiteSyncStorage`. The sha
 ## 16. `ServerSocketAdapter` (SA)
 
 - **SA1** `isOpen` is true exactly when the wrapped socket's `readyState` is 1.
-- **SA2** `sendMessage(msg)` JSON-stringifies the message and sends it; when configured, `onBeforeSendMessage(msg, stringified)` is invoked before the send.
+- **SA2** `sendMessage(msg)` encodes the message as JSON, calls `onBeforeSendMessage(msg, stringified)` if configured, then sends the encoded message. When a batch contains a shared patch, the hook receives its own copy of the events. The first read of a shared patch's `diff` caches the decoded patch for subsequent copies. Each reader gets a private copy of the decoded data. Edits to that copy cannot affect another peer or the message on the wire.
 - **SA3** `close(code?, reason?)` passes through to the wrapped socket.
 
 ## 17. `ClientWebSocketAdapter` (CW)

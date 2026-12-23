@@ -128,6 +128,53 @@ describe('ServerSocketAdapter', () => {
 		expect(received).toEqual([JSON.stringify(batch), JSON.stringify(batch)])
 	})
 
+	it('[SA2] decodes a shared patch once and keeps retained copies private', () => {
+		const payload = { ['__proto__']: { values: [[1], null] }, hidden: undefined }
+		const patch = createSharedPatch(
+			{
+				'book:1': ['patch', { meta: ['put', payload] }],
+				['__proto__']: ['remove'],
+			},
+			3
+		)
+		const batch = { type: 'data' as const, data: [patch] }
+		const expected = JSON.stringify(batch)
+		const retained: (typeof patch)[] = []
+		const ws = new MockWebSocket()
+		const socket = new ServerSocketAdapter({
+			ws,
+			onBeforeSendMessage(msg) {
+				if (msg.type !== 'data' || msg.data[0].type !== 'patch') throw new Error('Expected a patch')
+				retained.push(msg.data[0])
+			},
+		})
+		socket.sendMessage(batch)
+		socket.sendMessage(batch)
+		socket.sendMessage(batch)
+		const [first, second, third] = retained
+		const parse = vi.spyOn(JSON, 'parse')
+		try {
+			Object.assign(third, { diff: undefined })
+			expect(third.diff).toBeUndefined()
+			expect(parse).not.toHaveBeenCalled()
+			const op = first.diff['book:1']
+			if (op[0] !== 'patch') throw new Error('Expected a record patch')
+			const meta = op[1].meta[1] as typeof payload
+			meta.__proto__.values[0]!.push(2)
+			first.diff.__proto__.pop()
+			expect(Object.getPrototypeOf(second.diff)).toBe(Object.prototype)
+			expect(Object.getPrototypeOf(meta)).toBe(Object.prototype)
+			expect(Object.hasOwn(meta, 'hidden')).toBe(false)
+			expect(JSON.stringify({ type: 'data', data: [second] })).toBe(expected)
+			expect(parse).toHaveBeenCalledTimes(1)
+		} finally {
+			parse.mockRestore()
+		}
+		expect(structuredClone(second)).toEqual(JSON.parse(expected).data[0])
+		expect(JSON.stringify(batch)).toBe(expected)
+		expect(ws.send.mock.calls).toEqual([[expected], [expected], [expected]])
+	})
+
 	it('[SA2] matches JSON.stringify for mixed batches with escaped text', () => {
 		const id = 'book:test'
 		const patch = createSharedPatch({ [id]: ['patch', { name: ['put', '"]},\n\u0000\\📘'] }] }, 42)
