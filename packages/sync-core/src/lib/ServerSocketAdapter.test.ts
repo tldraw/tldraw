@@ -12,6 +12,62 @@ class MockWebSocket implements WebSocketMinimal {
 const pongMessage: TLSocketServerSentEvent<UnknownRecord> = { type: 'pong' }
 
 describe('ServerSocketAdapter', () => {
+	it('[SA2] lets hooks count events and read clocks without decoding record data', () => {
+		const patch = createSharedPatch({ 'book:1': ['patch', { name: ['put', 'shared'] }] }, 2)
+		const ack = { type: 'push_result', action: 'commit', clientClock: 0, serverClock: 1 } as const
+		const socket = new ServerSocketAdapter({
+			ws: new MockWebSocket(),
+			onBeforeSendMessage(msg) {
+				if (msg.type !== 'data') throw new Error('Expected a data batch')
+				const parse = vi.spyOn(JSON, 'parse')
+				try {
+					const event = msg.data[1]
+					expect(msg.data.length).toBe(2)
+					expect(event.serverClock).toBe(2)
+					expect(parse).not.toHaveBeenCalled()
+					if (event.type !== 'patch') throw new Error('Expected a patch')
+					expect(event.diff).toEqual(patch.diff)
+					expect(event.diff).not.toBe(patch.diff)
+				} finally {
+					parse.mockRestore()
+				}
+			},
+		})
+		socket.sendMessage({ type: 'data', data: [ack, patch] })
+	})
+
+	it('[SA2] keeps a modified reply and a shared patch private to the hook', () => {
+		const patch = createSharedPatch({ 'book:1': ['patch', { name: ['put', 'shared'] }] }, 2)
+		const reply = {
+			type: 'push_result',
+			action: { rebaseWithDiff: patch.diff },
+			clientClock: 0,
+			serverClock: 1,
+		} as const
+		const ws = new MockWebSocket()
+		const socket = new ServerSocketAdapter({
+			ws,
+			onBeforeSendMessage(msg, json) {
+				if (msg.type !== 'data') throw new Error('Expected a data batch')
+				expect(JSON.stringify(msg)).toBe(json)
+				const [result, event] = msg.data
+				if (result.type !== 'push_result' || typeof result.action === 'string') {
+					throw new Error('Expected a modified reply')
+				}
+				delete result.action.rebaseWithDiff['book:1']
+				if (event.type !== 'patch') throw new Error('Expected a patch')
+				expect(event.diff).toEqual(patch.diff)
+				event.diff = {}
+				expect(event.diff).toEqual({})
+			},
+		})
+		const batch = { type: 'data' as const, data: [reply, patch] }
+		const expected = JSON.stringify(batch)
+		socket.sendMessage(batch)
+		expect(ws.send).toHaveBeenCalledWith(expected)
+		expect(patch.diff).toHaveProperty('book:1')
+	})
+
 	it('[SA2] shares identical broadcasts but keeps private results, ordering and hooks per peer', () => {
 		const serialized = vi.fn(() => ({}))
 		const diff = Object.defineProperty({}, 'toJSON', { value: serialized })

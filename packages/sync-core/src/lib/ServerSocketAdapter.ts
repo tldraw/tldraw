@@ -1,7 +1,7 @@
 import { UnknownRecord } from '@tldraw/store'
 import { areArraysShallowEqual } from '@tldraw/utils'
 import { NetworkDiff } from './diff'
-import { TLSocketServerSentEvent } from './protocol'
+import { TLSocketServerSentDataEvent, TLSocketServerSentEvent } from './protocol'
 import type { TLRoomSocket } from './TLSyncRoom'
 
 // Peers can receive the same patch in different batches. Only a batch of
@@ -49,6 +49,38 @@ function serialize<R extends UnknownRecord>(msg: TLSocketServerSentEvent<R>) {
 	json += ']}'
 	if (first && shared) first.batch = { data: data.slice(), json }
 	return json
+}
+
+// Hooks may edit the array, the event or nested records. Keep each private, but
+// don't decode a large patch just to count events or inspect their clocks.
+function copyForHook<R extends UnknownRecord>(
+	events: TLSocketServerSentDataEvent<R>[],
+	json: string
+) {
+	let decoded: TLSocketServerSentDataEvent<R>[] | undefined
+	return events.map((event, index) => {
+		const copy = { ...event }
+		if (event.type === 'push_result' && typeof event.action === 'string') return copy
+
+		const key = event.type === 'patch' ? 'diff' : 'action'
+		const encoded = sharedPatches.get(event)?.event
+		let payload: unknown
+		Object.defineProperty(copy, key, {
+			get() {
+				if (payload === undefined) {
+					const source: TLSocketServerSentDataEvent<R> = encoded
+						? JSON.parse(encoded)
+						: (decoded ??= JSON.parse(json).data)[index]
+					payload = source.type === 'patch' ? source.diff : source.action
+				}
+				return payload
+			},
+			set(value) {
+				payload = value
+			},
+		})
+		return copy
+	})
 }
 
 /**
@@ -205,19 +237,8 @@ export class ServerSocketAdapter<R extends UnknownRecord> implements TLRoomSocke
 	sendMessage(msg: TLSocketServerSentEvent<R>) {
 		const message = serialize(msg)
 		if (this.opts.onBeforeSendMessage) {
-			// Hooks can edit nested records. Decode a private copy only if the
-			// hook reads the data. Logging the type and size needs no copy.
 			if (msg.type === 'data' && msg.data.some((event) => sharedPatches.has(event))) {
-				let data: typeof msg.data | undefined
-				msg = {
-					...msg,
-					get data() {
-						return (data ??= JSON.parse(message).data)
-					},
-					set data(value) {
-						data = value
-					},
-				}
+				msg = { ...msg, data: copyForHook(msg.data, message) }
 			}
 			this.opts.onBeforeSendMessage(msg, message)
 		}
