@@ -140,17 +140,82 @@ register('state', 'signal', [1000, 10000, 100000], (size) => ({
 	},
 }))
 
+register('state', 'listener', [32, 1000, 10000], (size) => ({
+	'change hover while the editing target stays the same'(cleanup) {
+		const page = atom('page', { hovered: 0, editing: 0 })
+		const editing = computed('editing', () => page.get().editing)
+		let runs = 0
+		for (let i = 0; i < size; i++) {
+			const isEditing = computed('isEditing', () => editing.get() === i)
+			cleanup.push(
+				react('observe shape', () => {
+					isEditing.get()
+					runs++
+				})
+			)
+		}
+		const states = [0, 1].map((hovered) => ({ hovered, editing: -1 }))
+		page.set(states[1])
+		return createBatch([size + 1, size + 1], (i) => {
+			page.set(states[i])
+			return runs
+		})
+	},
+}))
+
 const recordCounts = [1, 100, 1000, 10000]
 register('store', 'shape', recordCounts, (size) => ({
 	'put new shapes': storeWrite(size, 'insert'),
 	'put changed shapes': storeWrite(size, 'update'),
 	'remove shapes': storeWrite(size, 'remove'),
+	'edit the last result of a live query': onBoard(size, (editor, ids) => {
+		const store = createTLStore(utils)
+		editor.disposables.add(() => store.dispose())
+		store.put(ids.map((id) => editor.getShape(id)!))
+		const query = store.query.records('shape')
+		let shapes = query.get()
+		editor.disposables.add(
+			react('observe results', () => {
+				shapes = query.get()
+			})
+		)
+		const last = shapes[size - 1]
+		const inputs = [{ ...last, x: last.x + 1 }, last]
+		return createBatch([1, 1], (i) => {
+			store.put([inputs[i]])
+			return Number(shapes.length === size && shapes[size - 1] === inputs[i])
+		})
+	}),
 	snapshot: onBoard(size, (editor, ids) => {
 		const targets = [ids[0], ids[size - 1]]
 		return createBatch(
 			[0, ((size - 1) % 10) * 120],
 			(i) => (editor.store.getStoreSnapshot().store[targets[i]] as TLShape).x
 		)
+	}),
+}))
+
+register('store', 'shape', [100, 1000, 4000], (size) => ({
+	'import individual writes in one undo step': onBoard(size, (editor, ids) => {
+		const shapes = ids.map((id) => editor.getShape(id)!)
+		editor.store.remove(ids)
+		return {
+			operationsPerSample: 1,
+			setup() {
+				editor.clearHistory()
+				editor.store._flushHistory()
+			},
+			run() {
+				editor.run(() => {
+					for (const shape of shapes) editor.store.put([shape])
+				})
+			},
+			check() {
+				if (editor.getCurrentPageShapeIds().size !== size) throw Error('Incomplete import')
+				editor.undo()
+				if (editor.getCurrentPageShapeIds().size !== 0) throw Error('Incomplete undo')
+			},
+		}
 	}),
 }))
 
@@ -210,6 +275,23 @@ register('store', 'shape', recordCounts, (size) => {
 })
 
 register('sync', 'shape', recordCounts, (size) => ({
+	'write one shape and read recent changes': onBoard(size, (editor, ids) => {
+		const storage = new InMemorySyncStorage<TLRecord>({
+			snapshot: {
+				clock: 0,
+				schema: editor.store.schema.serialize(),
+				documents: ids.map((id) => ({ state: editor.getShape(id)!, lastChangedClock: 0 })),
+			},
+		})
+		const original = editor.getShape(ids[0])!
+		const inputs = [{ ...original, x: original.x + 1 }, original]
+		return createBatch([1, 1], (i) => {
+			const { changes } = storage.transaction((tx) => tx.set(original.id, inputs[i]), {
+				emitChanges: 'always',
+			})
+			return Number(changes?.puts[original.id] === inputs[i])
+		})
+	}),
 	'diff changed shapes': onBoard(size, (editor, ids) => {
 		const original = ids.map((id) => editor.getShape(id)!)
 		const diffs = [10, 20].map((dx) => ({
