@@ -29,11 +29,46 @@ export const MAX_TOMBSTONES = 5000
 // Bound both the age and size of the index. A gap or a large transaction falls
 // back to scanning storage, without shortening the room's actual history.
 const RECENT_CLOCKS = 32
-const MAX_IDS_PER_CLOCK = 64
+const MAX_RECENT_WRITES = 2048
 
-interface RecentChanges {
-	clock: number
-	ids: string[]
+class RecentChanges {
+	private readonly idsByClock = new Map<number, string[]>()
+	private size = 0
+
+	add(clock: number, id: string, first: boolean) {
+		let ids = this.idsByClock.get(clock)
+		if (first) {
+			// Rollback can reuse a clock. Replace all its earlier candidates.
+			if (ids) this.remove(clock)
+			ids = []
+			this.idsByClock.set(clock, ids)
+		}
+		// Once we've dropped the start of a transaction, its remaining IDs
+		// can't give a complete diff for that clock.
+		if (!ids) return
+
+		ids.push(id)
+		this.size++
+		if (this.size > MAX_RECENT_WRITES || this.idsByClock.size > RECENT_CLOCKS) {
+			this.remove(this.idsByClock.keys().next().value!)
+		}
+	}
+
+	private remove(clock: number) {
+		this.size -= this.idsByClock.get(clock)!.length
+		this.idsByClock.delete(clock)
+	}
+
+	since(sinceClock: number, clock: number) {
+		if (!Number.isSafeInteger(clock) || clock - sinceClock > RECENT_CLOCKS) return
+		const ids = new Set<string>()
+		for (let c = clock; c > sinceClock; c--) {
+			const writes = this.idsByClock.get(c)
+			if (!writes) return
+			for (const id of writes) ids.add(id)
+		}
+		return ids
+	}
 }
 
 /**
@@ -144,7 +179,7 @@ export class InMemorySyncStorage<R extends UnknownRecord> implements TLSyncStora
 	/** @internal */
 	tombstoneHistoryStartsAtClock: Atom<number>
 
-	private readonly recentChanges: (RecentChanges | undefined)[] = []
+	private readonly recentChanges = new RecentChanges()
 	private notifier = new MicrotaskNotifier<[TLSyncStorageOnChangeCallbackProps]>()
 	onChange(callback: (arg: TLSyncStorageOnChangeCallbackProps) => unknown): () => void {
 		return this.notifier.register(callback)
@@ -324,7 +359,7 @@ class InMemorySyncStorageTransaction<
 
 	constructor(
 		private storage: InMemorySyncStorage<R>,
-		private recentChanges: (RecentChanges | undefined)[]
+		private recentChanges: RecentChanges
 	) {
 		this._clock = this.storage.documentClock.get()
 	}
@@ -344,19 +379,12 @@ class InMemorySyncStorageTransaction<
 
 	private didIncrementClock: boolean = false
 	private getNextClock(id: string): number {
-		if (!this.didIncrementClock) {
+		const first = !this.didIncrementClock
+		if (first) {
 			this.didIncrementClock = true
 			this._clock = this.storage.documentClock.set(this.storage.documentClock.get() + 1)
-			// Rollback can reuse a clock. Always replace the previous list on the first write.
-			this.recentChanges[this._clock % RECENT_CLOCKS] = { clock: this._clock, ids: [id] }
-		} else {
-			const slot = this._clock % RECENT_CLOCKS
-			const recent = this.recentChanges[slot]
-			if (recent?.clock === this._clock) {
-				if (recent.ids.length === MAX_IDS_PER_CLOCK) this.recentChanges[slot] = undefined
-				else recent.ids.push(id)
-			}
 		}
+		this.recentChanges.add(this._clock, id, first)
 		return this._clock
 	}
 
@@ -443,17 +471,6 @@ class InMemorySyncStorageTransaction<
 		this.storage.schema.set(schema)
 	}
 
-	private getRecentIds(sinceClock: number, clock: number) {
-		if (!Number.isSafeInteger(clock) || clock - sinceClock > RECENT_CLOCKS) return
-		const ids = new Set<string>()
-		for (let c = clock; c > sinceClock; c--) {
-			const changes = this.recentChanges[c % RECENT_CLOCKS]
-			if (changes?.clock !== c) return
-			for (const id of changes.ids) ids.add(id)
-		}
-		return ids
-	}
-
 	getChangesSince(sinceClock: number): TLSyncStorageGetChangesSinceResult<R> | undefined {
 		this.assertNotClosed()
 		const clock = this.storage.documentClock.get()
@@ -464,7 +481,7 @@ class InMemorySyncStorageTransaction<
 		}
 		const diff: TLSyncForwardDiff<R> = { puts: {}, deletes: [] }
 		const wipeAll = sinceClock < this.storage.tombstoneHistoryStartsAtClock.get()
-		const ids = !wipeAll && this.getRecentIds(sinceClock, clock)
+		const ids = !wipeAll && this.recentChanges.since(sinceClock, clock)
 		if (ids) {
 			// The index holds candidates only. A later write, rollback or tombstone
 			// prune can replace or remove any of them.
@@ -480,20 +497,14 @@ class InMemorySyncStorageTransaction<
 		}
 		// both partitions share the clock and tombstones, so the change feed spans both
 		for (const map of [this.storage.documents, this.storage.objects]) {
-			for (const doc of map.values()) {
-				if (wipeAll || doc.lastChangedClock > sinceClock) {
-					// For historical changes, we don't have "from" state, so use added
-					diff.puts[doc.state.id] = doc.state as R
-				}
-			}
+			map.forEach((doc) => {
+				if (wipeAll || doc.lastChangedClock > sinceClock) diff.puts[doc.state.id] = doc.state
+			})
 		}
 		if (!wipeAll) {
-			for (const [id, clock] of this.storage.tombstones.entries()) {
-				if (clock > sinceClock) {
-					// For tombstones, we don't have the removed record, use placeholder
-					diff.deletes.push(id)
-				}
-			}
+			this.storage.tombstones.forEach((clock, id) => {
+				if (clock > sinceClock) diff.deletes.push(id)
+			})
 		}
 		return { diff, wipeAll }
 	}

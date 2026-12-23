@@ -31,8 +31,8 @@ describe('InMemorySyncStorage', () => {
 		it('[SS15] reads final values and tombstones in both partitions without a room scan', () => {
 			const storage = new InMemorySyncStorage<TLRecord>({ objectTypes: ['page'] })
 			const since = storage.getClock()
-			const docs = vi.spyOn(storage.documents, 'values')
-			const objects = vi.spyOn(storage.objects, 'values')
+			const docs = vi.spyOn(storage.documents, 'forEach')
+			const objects = vi.spyOn(storage.objects, 'forEach')
 			const page = makePage('new')
 			storage.transaction((tx) => {
 				tx.delete(TLDOCUMENT_ID)
@@ -47,6 +47,31 @@ describe('InMemorySyncStorage', () => {
 			})
 			expect(docs).not.toHaveBeenCalled()
 			expect(objects).not.toHaveBeenCalled()
+		})
+
+		it('[SS15] evicts whole transactions when the recent writes exceed capacity', () => {
+			const storage = new InMemorySyncStorage<TLRecord>()
+			const scan = vi.spyOn(storage.documents, 'forEach')
+			const since = storage.getClock()
+			const pages = Array.from({ length: 200 }, (_, i) => makePage(String(i)))
+			storage.transaction((tx) => {
+				for (const page of pages) tx.set(page.id, page)
+			})
+			const read = (clock: number) =>
+				storage.transaction((tx) => tx.getChangesSince(clock)).result!.diff
+			expect(Object.keys(read(since).puts)).toHaveLength(200)
+			expect(scan).not.toHaveBeenCalled()
+			const next = storage.getClock()
+			storage.transaction((tx) => {
+				tx.delete(pages[0].id)
+				for (let i = 0; i < 2100; i++) tx.set(pages[1].id, pages[1])
+				tx.delete(pages[2].id)
+			})
+			const changes = read(next)
+			expect(scan).toHaveBeenCalledOnce()
+			expect(changes.puts).toEqual({ [pages[1].id]: pages[1] })
+			expect(new Set(changes.deletes)).toEqual(new Set([pages[0].id, pages[2].id]))
+			expect(Object.keys(read(since).puts)).toHaveLength(198)
 		})
 
 		it('[SS15] handles a reused clock, a large write and gaps in the recent history', () => {
