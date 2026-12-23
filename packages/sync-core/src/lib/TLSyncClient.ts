@@ -558,6 +558,9 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 			// Bound retained records if acknowledgements stall. The oldest push
 			// never needs a local diff because it is always confirmed first.
 			if (this.pendingPushRequests.length >= MAX_TRACKED_PUSHES) this.pendingLocalDiffs = null
+			if (this.pendingLocalDiffs && this.hasOmittedUpdates(diff)) {
+				this.pendingLocalDiffs = null
+			}
 			this.pendingLocalDiffs?.push(
 				this.pendingPushRequests.length ? this.unsentChanges.nextDiff : undefined
 			)
@@ -970,6 +973,15 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 	/** Push a change to the server, or stash it locally if we're offline */
 	private push(change: RecordsDiff<any>) {
 		this.debug('push', change)
+		// Removing and recreating a record can change where it falls in
+		// the order of updates when the client squashes pushes for replay.
+		for (const id in change.added) {
+			const key = id as IdOf<R>
+			if (this.speculativeChanges.removed[key] || this.unsentChanges.nextDiff?.removed[key]) {
+				this.pendingLocalDiffs = null
+				break
+			}
+		}
 		squashRecordDiffsMutable(this.speculativeChanges, [change])
 		// in offline mode, we only accumulate in speculativeChanges
 		if (!this.isConnectedToRoom) return
@@ -987,11 +999,45 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 		return this.presenceMode?.get() === 'solo' ? SOLO_MODE_FPS : COLLABORATIVE_MODE_FPS
 	}
 
+	private mayRunBeforeHandler(typeName: R['typeName'], op: RecordOpType): boolean {
+		const effects = this.store.sideEffects
+		if (op === RecordOpType.Remove) return effects.hasBeforeHandler(typeName, 'delete')
+		return (
+			effects.hasBeforeHandler(typeName, 'change') ||
+			(op === RecordOpType.Put && effects.hasBeforeHandler(typeName, 'create'))
+		)
+	}
+
+	// A squashed update can be absent from the wire diff. Keeping it in the
+	// optimistic diff would change the order of after-handlers during a later rebase.
+	private hasOmittedUpdates(diff: NetworkDiff<R> | null | undefined) {
+		for (const id in this.unsentChanges.nextDiff?.updated) {
+			if (!diff?.[id]) return true
+		}
+		return false
+	}
+
+	private needsFullReplay(diff: NetworkDiff<R>) {
+		for (const id in diff) {
+			const op = diff[id]
+			const key = id as IdOf<R>
+			const record =
+				op[0] === RecordOpType.Put
+					? op[1]
+					: (this.speculativeChanges.updated[key]?.[0] ??
+						this.speculativeChanges.removed[key] ??
+						this.store.unsafeGetWithoutCapture(key))
+			if (!record || this.mayRunBeforeHandler(record.typeName, op[0])) return true
+		}
+		return false
+	}
+
 	private applyNetworkDiff(diff: NetworkDiff<R>) {
 		this.debug('applyNetworkDiff', diff)
 		const added: R[] = []
 		const updated: R[] = []
 		const removed: IdOf<R>[] = []
+		let canReuseEqualPuts = true
 		for (const id of Object.keys(diff)) {
 			const op = diff[id]
 			if (op[0] === RecordOpType.Put) {
@@ -999,8 +1045,9 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 				if (existing && !isEqual(existing, op[1])) {
 					updated.push(op[1])
 				} else {
-					// For an equal put, handlers still run but validation can reuse the known record.
-					added.push(existing ?? op[1])
+					// An earlier handler in the batch can install another handler or replace this record.
+					canReuseEqualPuts &&= !this.mayRunBeforeHandler(op[1].typeName, RecordOpType.Put)
+					added.push(existing && canReuseEqualPuts ? existing : op[1])
 				}
 			} else if (op[0] === RecordOpType.Patch) {
 				const record = this.store.get(id as RecordId<any>)
@@ -1021,27 +1068,38 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 		const unsent = this.unsentChanges.nextDiff
 		if (!this.pendingLocalDiffs || (!pending.length && !unsent)) return false
 
+		// A before-handler can read or write other records. It needs the confirmed
+		// store at its turn in the replay, even if its own record is uncontested.
+		for (const { diff } of pending) {
+			if (diff && this.needsFullReplay(diff)) return false
+		}
+		const unsentDiff = unsent && getNetworkDiff(unsent)
+		if (unsent && this.hasOmittedUpdates(unsentDiff)) return false
+		if (unsentDiff && this.needsFullReplay(unsentDiff)) return false
 		let commits = 0
 		let conflicts: Set<IdOf<R>> | undefined
 		for (const event of events) {
 			if (event.type === 'patch') {
+				if (this.needsFullReplay(event.diff)) return false
 				for (const id in event.diff) {
+					if (unsentDiff?.[id]) return false
 					const key = id as IdOf<R>
-					if (unsent && (unsent.added[key] || unsent.updated[key] || unsent.removed[key])) {
-						return false
-					}
-					// Two unconfirmed edits can cancel in the speculative diff. Check the
-					// individual pushes that are still outstanding at this point in the batch.
-					for (let i = commits; i < pending.length; i++) {
-						// An update can survive in the local diff even if its values compare
-						// equal and the network diff omits it.
+					// Edits can cancel in the speculative diff. Include pushes confirmed
+					// earlier in this batch to preserve the order of after-handlers.
+					for (let i = 0; i < pending.length; i++) {
 						const local = i === 0 ? this.speculativeChanges : this.pendingLocalDiffs[i]
-						if (!pending[i].diff?.[id] && !local?.updated[key]) continue
+						const op = pending[i].diff?.[id]
+						if (!op) continue
+						const peer = event.diff[id]
+						// A create, delete or write to the same field can turn a later
+						// edit into a no-op and change its position in the speculative diff.
+						if (op[0] !== RecordOpType.Patch || peer[0] !== RecordOpType.Patch) return false
+						if (!local?.updated[key] || !this.speculativeChanges.updated[key]) return false
+						for (const field in op[1]) if (Object.hasOwn(peer[1], field)) return false
 						conflicts ??= new Set()
 						conflicts.add(key)
 						// Bound the work of rebuilding each push's partial diff.
 						if (conflicts.size > 64) return false
-						break
 					}
 				}
 			} else {
@@ -1055,11 +1113,11 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 
 		if (conflicts) {
 			const changed = createEmptyRecordsDiff<R>()
-			const { added, updated, removed } = this.speculativeChanges
-			for (const id of conflicts) {
-				if (added[id]) changed.added[id] = added[id]
-				if (updated[id]) changed.updated[id] = updated[id]
-				if (removed[id]) changed.removed[id] = removed[id]
+			const { updated } = this.speculativeChanges
+			// The first write to each ID determines when its after-handler runs.
+			const ids = conflicts.size === 1 ? conflicts : (Object.keys(updated) as IdOf<R>[])
+			for (const id of ids) {
+				if (conflicts.has(id)) changed.updated[id] = updated[id]
 			}
 			this.store.applyDiff(reverseRecordsDiff(changed), { runCallbacks: false })
 		}
@@ -1085,35 +1143,33 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 			if (unsent) squashRecordDiffsMutable(this.speculativeChanges, [unsent])
 		}
 		if (conflicts) {
-			// Later commits and discards must use the peer's edits as their base.
-			// Save what each push actually changed, including patches that became no-ops.
-			this.forgetConflicts(this.speculativeChanges, conflicts)
+			// Replace tuples in place. Deleting and reinserting an ID would reorder
+			// the after-handlers on a later discard.
+			const changes = createEmptyRecordsDiff<R>()
 			for (let i = 0; i < pending.length; i++) {
 				const replayed = this.store.extractingChanges(() =>
 					this.replayConflicts(pending[i], conflicts)
 				)
-				squashRecordDiffsMutable(this.speculativeChanges, [replayed])
+				squashRecordDiffsMutable(changes, [replayed])
 				const local = this.pendingLocalDiffs[i]
-				if (!local) continue
-				this.forgetConflicts(local, conflicts)
-				squashRecordDiffsMutable(local, [replayed])
+				if (local) this.replaceUpdates(local, replayed, conflicts)
 			}
+			this.replaceUpdates(this.speculativeChanges, changes, conflicts)
 		}
 		return true
 	}
 
-	private forgetConflicts(diff: RecordsDiff<R>, conflicts: Set<IdOf<R>>) {
+	private replaceUpdates(diff: RecordsDiff<R>, changes: RecordsDiff<R>, conflicts: Set<IdOf<R>>) {
 		for (const id of conflicts) {
-			delete diff.added[id]
-			delete diff.updated[id]
-			delete diff.removed[id]
+			const tuple = changes.updated[id]
+			if (tuple) diff.updated[id] = [tuple[0], tuple[1]]
+			else delete diff.updated[id]
 		}
 	}
 
 	private replayConflicts(request: TLPushRequest<R>, conflicts: Set<IdOf<R>>) {
 		if (!request.diff) return
 		const replay: NetworkDiff<R> = {}
-		// Before-change handlers see records in the original push order.
 		const ids = conflicts.size === 1 ? conflicts : Object.keys(request.diff)
 		for (const id of ids)
 			if (conflicts.has(id as IdOf<R>) && request.diff[id]) replay[id] = request.diff[id]
@@ -1177,6 +1233,11 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 						for (let i = 0; i < pending.length; i++) {
 							const diff = pending[i].diff
 							if (!diff) continue
+							// Replaying with a handler can change records outside the push.
+							// Its result may be stale even if the handler is later removed.
+							if (this.pendingLocalDiffs && this.needsFullReplay(diff)) {
+								this.pendingLocalDiffs = null
+							}
 							if (i > 0 && this.pendingLocalDiffs) {
 								this.pendingLocalDiffs[i] = this.store.extractingChanges(() =>
 									this.applyNetworkDiff(diff)

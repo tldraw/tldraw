@@ -237,6 +237,22 @@ export class StoreSideEffects<R extends UnknownRecord> {
 	isEnabled() {
 		return this._isEnabled
 	}
+
+	/**
+	 * Includes registered handlers while side effects are temporarily disabled.
+	 * @internal
+	 */
+	hasBeforeHandler(typeName: R['typeName'], operation: 'create' | 'change' | 'delete'): boolean {
+		switch (operation) {
+			case 'create':
+				return !!this._beforeCreateHandlers[typeName]?.length
+			case 'change':
+				return !!this._beforeChangeHandlers[typeName]?.length
+			case 'delete':
+				return !!this._beforeDeleteHandlers[typeName]?.length
+		}
+	}
+
 	/**
 	 * Enables or disables side effects processing.
 	 * When disabled, no side effect handlers will be called.

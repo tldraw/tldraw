@@ -611,6 +611,8 @@ export class StoreSideEffects<R extends UnknownRecord> {
     // @internal
     handleOperationComplete(source: 'remote' | 'user'): void;
     // @internal
+    hasBeforeHandler(typeName: R['typeName'], operation: 'change' | 'create' | 'delete'): boolean;
+    // @internal
     isEnabled(): boolean;
     // @internal
     register(handlersByType: {

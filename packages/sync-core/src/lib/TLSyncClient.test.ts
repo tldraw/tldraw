@@ -1100,6 +1100,29 @@ describe('TLSyncClient', () => {
 				expect(store.get(page.id)?.name).toBe('confirmed')
 			})
 
+			it('[CR2] preserves delete order if a queued edit removes and recreates a pending page', () => {
+				const a = makePage('a', 'a2')
+				const b = makePage('b', 'a3')
+				store.put([a, b])
+				flushThrottle()
+				store.remove([a.id])
+				store._flushHistory()
+				store.put([{ ...a, name: 'new a' }])
+				store._flushHistory()
+				socket.mockServerMessage({ type: 'patch', serverClock: 2, diff: {} })
+				flushThrottle()
+				const removed: string[] = []
+				store.sideEffects.registerAfterDeleteHandler('page', (page) => removed.push(page.id))
+				socket.mockServerMessage({
+					type: 'push_result',
+					action: 'discard',
+					clientClock: getSentPushes()[0].clientClock,
+					serverClock: 2,
+				})
+				flushThrottle()
+				expect(removed).toEqual([a.id, b.id])
+			})
+
 			it('[CR2] confirms what was sent after a peer edit changed the base of an unsent diff', () => {
 				const page = store.get(PageRecordType.createId('page'))!
 				socket.mockServerMessage({
@@ -2136,19 +2159,101 @@ describe('TLSyncClient', () => {
 			unsubscribe()
 		})
 
-		it('[CR6] lets a before-change handler replace an equal remote put', () => {
+		it('[CR2] lets a before-change handler for a peer edit read the confirmed value of another record', () => {
+			connectClient()
+			const pageId = PageRecordType.createId('page')
+			const document = store.get(TLDOCUMENT_ID)!
+			store.put([{ ...document, gridSize: 20 }])
+			vi.advanceTimersByTime(100)
+			store.sideEffects.registerBeforeChangeHandler('page', (_, next) => ({
+				...next,
+				meta: { gridSize: store.get(TLDOCUMENT_ID)!.gridSize },
+			}))
+			socket.mockServerMessage({
+				type: 'patch',
+				serverClock: 2,
+				diff: { [pageId]: [RecordOpType.Patch, { name: [ValueOpType.Put, 'peer'] }] },
+			})
+			vi.advanceTimersByTime(100)
+			expect(store.get(pageId)?.meta.gridSize).toBe(document.gridSize)
+			expect(store.get(TLDOCUMENT_ID)?.gridSize).toBe(20)
+		})
+
+		it('[CR2] replays a pending edit when a handler is added and again after it is removed', () => {
+			connectClient()
+			const page = store.get(PageRecordType.createId('page'))!
+			store.put([{ ...page, name: 'optimistic' }])
+			vi.advanceTimersByTime(100)
+			const [push] = getSentPushes()
+			const stop = store.sideEffects.registerBeforeChangeHandler('page', (_, next) => ({
+				...next,
+				name: 'temporary',
+			}))
+			socket.mockServerMessage({ type: 'patch', serverClock: 2, diff: {} })
+			vi.advanceTimersByTime(100)
+			expect(store.get(page.id)?.name).toBe('temporary')
+			stop()
+			socket.mockServerMessage({
+				type: 'push_result',
+				action: 'commit',
+				serverClock: 3,
+				clientClock: push.clientClock,
+			})
+			vi.advanceTimersByTime(100)
+			expect(store.get(page.id)?.name).toBe('optimistic')
+		})
+
+		it('[CR2] preserves after-change order when a peer patches records in the opposite order', () => {
+			connectClient()
+			const a = makePage('a', 'a2')
+			const b = makePage('b', 'a3')
+			store.mergeRemoteChanges(() => store.put([a, b]))
+			store.put([
+				{ ...a, name: 'A' },
+				{ ...b, name: 'B' },
+			])
+			vi.advanceTimersByTime(100)
+			const seen: string[] = []
+			store.sideEffects.registerAfterChangeHandler('page', (_, next) => seen.push(next.name))
+			socket.mockServerMessage({
+				type: 'patch',
+				serverClock: 2,
+				diff: {
+					[b.id]: [RecordOpType.Patch, { meta: [ValueOpType.Put, { peer: true }] }],
+					[a.id]: [RecordOpType.Patch, { meta: [ValueOpType.Put, { peer: true }] }],
+				},
+			})
+			vi.advanceTimersByTime(100)
+			expect(seen).toEqual(['A', 'B'])
+			socket.mockServerMessage({
+				type: 'patch',
+				serverClock: 3,
+				diff: { [a.id]: [RecordOpType.Patch, { meta: [ValueOpType.Put, {}] }] },
+			})
+			vi.advanceTimersByTime(100)
+			socket.mockServerMessage({
+				type: 'push_result',
+				action: 'discard',
+				serverClock: 3,
+				clientClock: getSentPushes()[0].clientClock,
+			})
+			vi.advanceTimersByTime(100)
+			expect(seen).toEqual(['A', 'B', 'A', 'a', 'b'])
+		})
+
+		it('[CR6] gives a before-change handler the incoming record for an equal remote put', () => {
 			connectClient()
 			const page = makePage('Stored')
+			const incoming = JSON.parse(JSON.stringify(page))
 			store.mergeRemoteChanges(() => store.put([page]))
 			const seen: string[] = []
 			store.sideEffects.registerBeforeChangeHandler('page', (prev, next, source) => {
 				seen.push(source)
-				expect(next).toBe(prev)
-				return { ...next, name: 'Replacement' }
+				return prev === page && next === incoming ? { ...next, name: 'Replacement' } : prev
 			})
 			socket.mockServerMessage({
 				type: 'patch',
-				diff: { [page.id]: [RecordOpType.Put, JSON.parse(JSON.stringify(page))] },
+				diff: { [page.id]: [RecordOpType.Put, incoming] },
 				serverClock: 2,
 			})
 			vi.advanceTimersByTime(100)
