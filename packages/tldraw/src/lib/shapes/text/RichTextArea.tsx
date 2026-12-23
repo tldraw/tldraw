@@ -211,10 +211,14 @@ export const RichTextArea = React.forwardRef<HTMLDivElement, TextAreaProps>(func
 			content: rInitialRichText.current as JSONContent,
 		})
 
-		// XXX: When creating a brand new shape and double-clicking into it quickly to edit it,
-		// there's some kind of race condition happening where the editor doesn't focus properly.
+		// A quick double-click on a new shape can miss the initial focus. The user may
+		// already have selected text by the time we retry.
 		const timeout = editor.timers.setTimeout(() => {
-			if (rCreateInfo.current.caretPosition || rCreateInfo.current.selectAll) {
+			if (
+				rCreateInfo.current.caretPosition ||
+				rCreateInfo.current.selectAll ||
+				!textEditorInstance.state.selection.empty
+			) {
 				textEditorInstance.commands.focus()
 			} else {
 				textEditorInstance.commands.focus('end')
