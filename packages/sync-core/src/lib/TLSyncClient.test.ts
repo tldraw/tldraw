@@ -1,5 +1,12 @@
 import { Atom, Signal, atom, computed } from '@tldraw/state'
-import { BaseRecord, RecordId, Store, StoreSchema, createRecordType } from '@tldraw/store'
+import {
+	BaseRecord,
+	RecordId,
+	Store,
+	StoreSchema,
+	StoreValidator,
+	createRecordType,
+} from '@tldraw/store'
 import {
 	CameraRecordType,
 	DocumentRecordType,
@@ -266,6 +273,30 @@ describe('TLSyncClient', () => {
 
 	function getSentPushes() {
 		return socket.getSentMessages().filter((m): m is TLPushRequest<TestRecord> => m.type === 'push')
+	}
+
+	function connectWithPageValidator(validator: StoreValidator<TLPage>) {
+		store = new Store<TestRecord, any>({
+			props: store.props,
+			schema: StoreSchema.create<TestRecord>({
+				...schema.types,
+				page: createRecordType<TLPage>('page', { scope: 'document', validator }),
+			}),
+		})
+		connectClient({ schema: store.schema.serialize() })
+	}
+
+	function discardPushes(pushes: TLPushRequest<TestRecord>[]) {
+		socket.mockServerMessage({
+			type: 'data',
+			data: pushes.map(({ clientClock }) => ({
+				type: 'push_result',
+				action: 'discard',
+				clientClock,
+				serverClock: 3,
+			})),
+		})
+		vi.advanceTimersByTime(100)
 	}
 
 	describe('19. connection lifecycle (CL)', () => {
@@ -2269,18 +2300,41 @@ describe('TLSyncClient', () => {
 			vi.advanceTimersByTime(100)
 			const seen: string[] = []
 			store.sideEffects.registerAfterChangeHandler('page', (_, next) => seen.push(next.name))
+			discardPushes(getSentPushes().slice(1))
+			expect(seen).toEqual(['b', 'a'])
+		})
+
+		it('[CR2] preserves callback order when validation cancels the first edit to a record', () => {
+			connectWithPageValidator({
+				validate: (record) => PageRecordType.validate(record),
+				validateUsingKnownGoodVersion: (prev, record) => {
+					const page = record as TLPage
+					return PageRecordType.validate(
+						page.meta.lockName ? { ...page, name: prev.name } : page,
+						prev
+					)
+				},
+			})
+			const a = makePage('a')
+			const b = makePage('b')
+			store.mergeRemoteChanges(() => store.put([a, b]))
+			store.put([
+				{ ...a, name: 'A' },
+				{ ...b, name: 'B' },
+			])
+			vi.advanceTimersByTime(100)
+			store.put([{ ...store.get(a.id)!, index: 'a2' as TLPage['index'] }])
+			vi.advanceTimersByTime(100)
 			socket.mockServerMessage({
-				type: 'data',
-				data: getSentPushes()
-					.slice(1)
-					.map(({ clientClock }) => ({
-						type: 'push_result',
-						action: 'discard',
-						clientClock,
-						serverClock: 3,
-					})),
+				type: 'patch',
+				diff: { [a.id]: [RecordOpType.Patch, { meta: [ValueOpType.Put, { lockName: true }] }] },
+				serverClock: 2,
 			})
 			vi.advanceTimersByTime(100)
+			expect(store.get(a.id)).toMatchObject({ name: 'a', index: 'a2' })
+			const seen: string[] = []
+			store.sideEffects.registerAfterChangeHandler('page', (_, next) => seen.push(next.name))
+			discardPushes(getSentPushes())
 			expect(seen).toEqual(['b', 'a'])
 		})
 
@@ -2307,18 +2361,8 @@ describe('TLSyncClient', () => {
 		it('[CR6] lets a custom validator keep an equal incoming record', () => {
 			const page = makePage('Stored')
 			const incoming = JSON.parse(JSON.stringify(page))
-			store = new Store<TestRecord, any>({
-				props: store.props,
-				schema: StoreSchema.create<TestRecord>({
-					...schema.types,
-					page: createRecordType<TLPage>('page', {
-						scope: 'document',
-						validator: { validate: (record) => record as TLPage },
-					}),
-				}),
-			})
-			store.put([page])
-			connectClient({ schema: store.schema.serialize() })
+			connectWithPageValidator({ validate: (record) => record as TLPage })
+			store.mergeRemoteChanges(() => store.put([page]))
 			socket.mockServerMessage({
 				type: 'patch',
 				diff: { [page.id]: [RecordOpType.Put, incoming] },

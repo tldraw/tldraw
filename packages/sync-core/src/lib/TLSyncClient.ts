@@ -380,9 +380,8 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 
 	/** The queue of in-flight push requests that have not yet been acknowledged by the server */
 	private pendingPushRequests: TLPushRequest<R>[] = []
-	// The oldest push uses speculativeChanges. Later pushes need their original
-	// records to advance the base on confirmation. Null means the local diffs
-	// are stale or the backlog exceeded eight pushes.
+	// Keep local changes in push order. Null means they may be stale or the
+	// backlog exceeded MAX_TRACKED_PUSHES.
 	private pendingLocalDiffs: (RecordsDiff<R> | undefined)[] | null = []
 	private unsentChanges: {
 		nextDiff?: RecordsDiff<R>
@@ -555,15 +554,11 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 				this.lastPushedPresenceState = this.unsentChanges.nextPresence
 			}
 			this.clientClock++
-			// Bound retained records if acknowledgements stall. The oldest push
-			// never needs a local diff because it is always confirmed first.
 			if (this.pendingPushRequests.length >= MAX_TRACKED_PUSHES) this.pendingLocalDiffs = null
 			if (this.pendingLocalDiffs && this.hasOmittedUpdates(diff)) {
 				this.pendingLocalDiffs = null
 			}
-			this.pendingLocalDiffs?.push(
-				this.pendingPushRequests.length ? this.unsentChanges.nextDiff : undefined
-			)
+			this.pendingLocalDiffs?.push(this.unsentChanges.nextDiff)
 			this.pendingPushRequests.push(pushRequest)
 			this.unsentChanges.nextDiff = undefined
 			this.unsentChanges.nextPresence = undefined
@@ -1087,7 +1082,7 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 					// Edits can cancel in the speculative diff. Include pushes confirmed
 					// earlier in this batch to preserve the order of after-handlers.
 					for (let i = 0; i < pending.length; i++) {
-						const local = i === 0 ? this.speculativeChanges : this.pendingLocalDiffs[i]
+						const local = this.pendingLocalDiffs[i]
 						const op = pending[i].diff?.[id]
 						if (!op) continue
 						const peer = event.diff[id]
@@ -1131,40 +1126,32 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 
 		if (commits) {
 			pending.splice(0, commits)
-			const rest = this.pendingLocalDiffs
-			rest.splice(0, commits)
-			// Take ownership of the oldest remaining diff. The others and the
-			// unsent diff still need their original tuples for later confirmations.
-			this.speculativeChanges = rest[0] ?? createEmptyRecordsDiff()
-			if (rest.length) rest[0] = undefined
-			for (const changes of rest) {
-				if (changes) squashRecordDiffsMutable(this.speculativeChanges, [changes])
-			}
-			if (unsent) squashRecordDiffsMutable(this.speculativeChanges, [unsent])
+			this.pendingLocalDiffs.splice(0, commits)
 		}
 		if (conflicts) {
-			// Replace tuples in place. Deleting and reinserting an ID would reorder
-			// the after-handlers on a later discard.
-			const changes = createEmptyRecordsDiff<R>()
 			for (let i = 0; i < pending.length; i++) {
+				const local = this.pendingLocalDiffs[i]
+				if (!local) continue
 				const replayed = this.store.extractingChanges(() =>
 					this.replayConflicts(pending[i], conflicts)
 				)
-				squashRecordDiffsMutable(changes, [replayed])
-				const local = this.pendingLocalDiffs[i]
-				if (local) this.replaceUpdates(local, replayed, conflicts)
+				for (const id of conflicts) {
+					const tuple = replayed.updated[id]
+					if (tuple) local.updated[id] = tuple
+					else delete local.updated[id]
+				}
 			}
-			this.replaceUpdates(this.speculativeChanges, changes, conflicts)
+		}
+		if (commits || conflicts) {
+			// Validation may cancel an edit during replay. The first surviving edit
+			// determines that record's callback order if a later push is discarded.
+			this.speculativeChanges = createEmptyRecordsDiff()
+			for (const local of this.pendingLocalDiffs) {
+				if (local) squashRecordDiffsMutable(this.speculativeChanges, [local])
+			}
+			if (unsent) squashRecordDiffsMutable(this.speculativeChanges, [unsent])
 		}
 		return true
-	}
-
-	private replaceUpdates(diff: RecordsDiff<R>, changes: RecordsDiff<R>, conflicts: Set<IdOf<R>>) {
-		for (const id of conflicts) {
-			const tuple = changes.updated[id]
-			if (tuple) diff.updated[id] = [tuple[0], tuple[1]]
-			else delete diff.updated[id]
-		}
 	}
 
 	private replayConflicts(request: TLPushRequest<R>, conflicts: Set<IdOf<R>>) {
@@ -1238,7 +1225,7 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 							if (this.pendingLocalDiffs && this.needsFullReplay(diff)) {
 								this.pendingLocalDiffs = null
 							}
-							if (i > 0 && this.pendingLocalDiffs) {
+							if (this.pendingLocalDiffs) {
 								this.pendingLocalDiffs[i] = this.store.extractingChanges(() =>
 									this.applyNetworkDiff(diff)
 								)
