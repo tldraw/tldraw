@@ -11,10 +11,31 @@ const get = <T>(set: ArraySet<T>) => {
 }
 
 describe(ArraySet, () => {
-	it('[AS2] returns the only item in both array and set mode', () => {
+	it('[AS1][AS3] uses Set equality across promotions and ignores cleared slots', () => {
+		const items = new ArraySet<number | undefined>()
+		items.add(NaN)
+		expect(items.add(NaN)).toBe(false)
+		items.add(-0)
+		expect(items.add(0)).toBe(false)
+		expect(items.remove(NaN)).toBe(true)
+		expect(items.remove(undefined)).toBe(false)
+		expect(items.add(undefined)).toBe(true)
+		expect(items.add(NaN)).toBe(true)
+		for (let i = 1; i < ARRAY_SIZE_THRESHOLD; i++) items.add(i)
+		expect(items.size()).toBe(ARRAY_SIZE_THRESHOLD + 2)
+		expect(items.remove(NaN)).toBe(true)
+		expect(items.remove(undefined)).toBe(true)
+		expect(items.has(0)).toBe(true)
+	})
+
+	it('[AS2] returns the only member before and after each promotion', () => {
 		const items = new ArraySet<number>()
 		expect(items.getOnly()).toBeUndefined()
 		items.add(0)
+		expect(items.getOnly()).toBe(0)
+		items.add(1)
+		expect(items.getOnly()).toBeUndefined()
+		items.remove(1)
 		expect(items.getOnly()).toBe(0)
 		for (let i = 1; i <= ARRAY_SIZE_THRESHOLD; i++) items.add(i)
 		expect(items.getOnly()).toBeUndefined()

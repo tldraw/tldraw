@@ -5,175 +5,133 @@
  */
 export const ARRAY_SIZE_THRESHOLD = 8
 
+function sameValueZero(a: unknown, b: unknown) {
+	return a === b || Object.is(a, b)
+}
+
 /**
- * An ArraySet operates as an array until it reaches a certain size, after which a Set is used
- * instead. In either case, the same methods are used to get, set, remove, and visit the items.
- *
- * `set` and `array` are never both non-null. `set` being null means array mode, but the array
- * itself is only allocated on the first `add` (most signals never get a child, and an empty
- * ArraySet is created for every atom and effect, and two for every computed), so array-mode code
- * must handle `array === null`; `arraySize` is 0 in that state. Once promoted to a set, an
- * ArraySet never goes back.
+ * A signal often has just one parent or child. Store the first member inline until
+ * a second distinct member arrives. Once allocated, the array or Set is reused
+ * across captures, even if the collection empties.
  * @internal
  */
 export class ArraySet<T> {
-	private set: Set<T> | null = null
+	private first?: T
+	private items?: (T | undefined)[] | Set<T>
+	private count = 0
 
-	// Slots [0, arraySize) hold the items; slots beyond are undefined. `add`/`has` scan the whole
-	// array with indexOf, which is why `clear` and `remove` must blank vacated slots.
-	private array: (T | undefined)[] | null = null
-
-	private arraySize = 0
-
-	/**
-	 * Get whether this ArraySet has any elements.
-	 */
+	/** An empty set can still have backing storage. */
 	// eslint-disable-next-line tldraw/no-setter-getter
 	get isEmpty() {
-		if (this.set) {
-			return this.set.size === 0
-		}
-
-		return this.arraySize === 0
+		return this.count === 0
 	}
 
-	/**
-	 * Add an element to the ArraySet if it is not already present.
-	 *
-	 * @returns `true` if the element was added, `false` if it was already present
-	 */
+	/** Returns false if this item is already present. */
 	add(elem: T) {
-		if (this.set) {
-			if (this.set.has(elem)) {
-				return false
+		const items = this.items
+		if (!items) {
+			if (!this.count) {
+				this.first = elem
+			} else {
+				if (sameValueZero(this.first, elem)) return false
+				const array = new Array<T | undefined>(ARRAY_SIZE_THRESHOLD)
+				array[0] = this.first
+				array[1] = elem
+				this.items = array
+				this.first = undefined
 			}
-
-			this.set.add(elem)
-			return true
+		} else if (Array.isArray(items)) {
+			if (this.indexOf(items, elem) !== -1) return false
+			if (this.count === ARRAY_SIZE_THRESHOLD) {
+				const set = new Set(items as T[])
+				set.add(elem)
+				this.items = set
+			} else {
+				items[this.count] = elem
+			}
+		} else {
+			items.add(elem)
+			if (items.size === this.count) return false
 		}
-
-		if (!this.array) {
-			this.array = Array(ARRAY_SIZE_THRESHOLD)
-		} else if (this.array.indexOf(elem) !== -1) {
-			return false
-		}
-
-		if (this.arraySize < ARRAY_SIZE_THRESHOLD) {
-			this.array[this.arraySize] = elem
-			this.arraySize++
-
-			return true
-		}
-
-		// The array is full: promote to a set.
-		this.set = new Set(this.array as T[])
-		this.set.add(elem)
-		this.array = null
-		this.arraySize = 0
-
+		this.count++
 		return true
 	}
 
-	/**
-	 * Remove an element from the ArraySet if it is present.
-	 *
-	 * @returns `true` if the element was removed, `false` if it was not present
-	 */
+	/** Returns false if this item was absent. */
 	remove(elem: T) {
-		if (this.set) {
-			return this.set.delete(elem)
-		}
-
-		if (!this.array) {
+		const items = this.items
+		if (!items) {
+			if (!this.count || !sameValueZero(this.first, elem)) return false
+			this.first = undefined
+		} else if (Array.isArray(items)) {
+			const idx = this.indexOf(items, elem)
+			if (idx === -1) return false
+			items[idx] = items[this.count - 1]
+			items[this.count - 1] = undefined
+		} else if (!items.delete(elem)) {
 			return false
 		}
-
-		const idx = this.array.indexOf(elem)
-
-		if (idx === -1) {
-			return false
-		}
-
-		this.arraySize--
-
-		// Move the last item into the vacated slot so the items stay dense.
-		this.array[idx] = this.array[this.arraySize]
-		this.array[this.arraySize] = undefined
-
+		this.count--
 		return true
 	}
 
-	/**
-	 * Execute a callback function for each element in the ArraySet.
-	 */
+	/** Visits the members without creating an iterator. */
 	visit(visitor: (item: T) => void) {
-		if (this.set) {
-			this.set.forEach(visitor)
-
-			return
-		}
-
-		if (!this.array) {
-			return
-		}
-
-		for (let i = 0; i < this.arraySize; i++) {
-			visitor(this.array[i]!)
+		const items = this.items
+		if (!items) {
+			if (this.count) visitor(this.first!)
+		} else if (Array.isArray(items)) {
+			for (let i = 0; i < this.count; i++) visitor(items[i]!)
+		} else {
+			items.forEach(visitor)
 		}
 	}
 
-	/**
-	 * Make the ArraySet iterable, allowing it to be used in for...of loops and with spread syntax.
-	 */
+	/** Iterates in the same order as visit. */
 	*[Symbol.iterator]() {
-		if (this.set) {
-			yield* this.set
-		} else if (this.array) {
-			for (let i = 0; i < this.arraySize; i++) {
-				yield this.array[i]!
-			}
+		const items = this.items
+		if (!items) {
+			if (this.count) yield this.first!
+		} else if (Array.isArray(items)) {
+			for (let i = 0; i < this.count; i++) yield items[i]!
+		} else {
+			yield* items
 		}
 	}
 
-	/**
-	 * Check whether an element is present in the ArraySet.
-	 */
+	private indexOf(items: (T | undefined)[], elem: T) {
+		for (let i = 0; i < this.count; i++) {
+			if (sameValueZero(items[i], elem)) return i
+		}
+		return -1
+	}
+
+	/** Uses native Set equality even before promotion. */
 	has(elem: T) {
-		if (this.set) {
-			return this.set.has(elem)
-		}
-
-		return this.array ? this.array.indexOf(elem) !== -1 : false
+		const items = this.items
+		if (!items) return this.count === 1 && sameValueZero(this.first, elem)
+		return Array.isArray(items) ? this.indexOf(items, elem) !== -1 : items.has(elem)
 	}
 
-	/**
-	 * Remove all elements from the ArraySet.
-	 */
+	/** Releases references to members and preserves the backing collection. */
 	clear() {
-		if (this.set) {
-			this.set.clear()
-		} else if (this.array) {
-			// Blank the used slots in place rather than allocating a new array: this runs on every
-			// computed derive and effect run.
-			this.array.fill(undefined, 0, this.arraySize)
-			this.arraySize = 0
-		}
+		const items = this.items
+		if (!items) this.first = undefined
+		else if (Array.isArray(items)) items.fill(undefined, 0, this.count)
+		else items.clear()
+		this.count = 0
 	}
 
 	/** Returns undefined when the set is empty or has more than one member. */
 	getOnly(): T | undefined {
-		if (this.set) return this.set.size === 1 ? this.set.values().next().value : undefined
-		return this.arraySize === 1 ? this.array![0] : undefined
+		if (this.count !== 1) return undefined
+		const items = this.items
+		if (!items) return this.first
+		return Array.isArray(items) ? items[0] : items.values().next().value
 	}
 
-	/**
-	 * Get the number of elements in the ArraySet.
-	 */
+	/** Includes the inline member before the array is allocated. */
 	size() {
-		if (this.set) {
-			return this.set.size
-		}
-
-		return this.arraySize
+		return this.count
 	}
 }
