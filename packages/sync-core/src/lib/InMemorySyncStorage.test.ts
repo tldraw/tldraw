@@ -28,6 +28,28 @@ describe('InMemorySyncStorage', () => {
 	})
 
 	describe('recent changes', () => {
+		it('[SS15] returns recent puts and deletes in the same order as a full scan', () => {
+			const storage = new InMemorySyncStorage<TLRecord>({ objectTypes: ['page'] })
+			const pages = Array.from({ length: 100 }, (_, i) => makePage(String(i)))
+			storage.transaction((tx) => {
+				for (const page of pages) tx.set(page.id, page)
+			})
+			const since = storage.getClock()
+			for (const page of pages.slice(0, 4)) {
+				storage.transaction((tx) => tx.delete(page.id))
+			}
+			storage.transaction((tx) => {
+				tx.set(TLDOCUMENT_ID, tx.get(TLDOCUMENT_ID)!)
+				for (const page of pages.slice(4, 12)) tx.set(page.id, page)
+			})
+			const { diff } = storage.transaction((tx) => tx.getChangesSince(since)).result!
+			const ordered = [...storage.documents.values(), ...storage.objects.values()]
+				.filter((doc) => doc.lastChangedClock > since)
+				.map((doc) => doc.state.id)
+			expect(Object.keys(diff.puts)).toEqual(ordered)
+			expect(diff.deletes).toEqual(Array.from(storage.tombstones.keys()))
+		})
+
 		it('[SS15] reads final values and tombstones in both partitions without a room scan', () => {
 			const storage = new InMemorySyncStorage<TLRecord>({ objectTypes: ['page'] })
 			const since = storage.getClock()

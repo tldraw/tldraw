@@ -522,6 +522,27 @@ describe('AtomMap', () => {
 	})
 
 	describe('forEach', () => {
+		it('[AM6] preserves map order for a subset of keys even after reinserting a key with a hash collision', () => {
+			const map = new AtomMap<string, number>('records')
+			const keys = new Set(['Aa', 'BB', 'later', 'missing'])
+			const check = () => {
+				const visited: [string, number][] = []
+				map.forEachSubset(keys, (value, key) => visited.push([key, value]))
+				expect(visited).toEqual([...map].filter(([key]) => keys.has(key)))
+			}
+
+			// "Aa" and "BB" have the same string hash.
+			map.set('BB', 1).set('Aa', 2)
+			check()
+			for (let i = 0; i < 100; i++) map.set(String(i), i)
+			map.set('later', 3)
+			check()
+			map.delete('BB')
+			check()
+			map.set('BB', 4)
+			check()
+		})
+
 		it('[AM6] visits the original keys in iterator order, skipping deletions and reading new values', () => {
 			const map = new AtomMap<string, number>('test')
 			for (let i = 0; i < 100; i++) map.set(String(i), i)

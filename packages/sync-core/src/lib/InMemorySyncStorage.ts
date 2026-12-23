@@ -488,27 +488,19 @@ class InMemorySyncStorageTransaction<
 		const diff: TLSyncForwardDiff<R> = { puts: {}, deletes: [] }
 		const wipeAll = sinceClock < this.storage.tombstoneHistoryStartsAtClock.get()
 		const ids = !wipeAll && this.recentChanges.since(sinceClock, clock)
-		if (ids) {
-			// The index holds candidates only. A later write, rollback or tombstone
-			// prune can replace or remove any of them.
-			for (const id of ids) {
-				const doc = this.storage.documents.get(id) ?? this.storage.objects.get(id)
-				if (doc && doc.lastChangedClock > sinceClock) {
-					diff.puts[id] = doc.state
-				} else if ((this.storage.tombstones.get(id) ?? -1) > sinceClock) {
-					diff.deletes.push(id)
-				}
-			}
-			return { diff, wipeAll }
+		function visit<V>(map: AtomMap<string, V>, fn: (value: V, key: string) => void) {
+			if (ids) map.forEachSubset(ids, fn)
+			else map.forEach(fn)
 		}
-		// both partitions share the clock and tombstones, so the change feed spans both
+		// The index holds candidates only. A later write, rollback or tombstone
+		// prune can replace or remove any of them.
 		for (const map of [this.storage.documents, this.storage.objects]) {
-			map.forEach((doc) => {
+			visit(map, (doc) => {
 				if (wipeAll || doc.lastChangedClock > sinceClock) diff.puts[doc.state.id] = doc.state
 			})
 		}
 		if (!wipeAll) {
-			this.storage.tombstones.forEach((clock, id) => {
+			visit(this.storage.tombstones, (clock, id) => {
 				if (clock > sinceClock) diff.deletes.push(id)
 			})
 		}

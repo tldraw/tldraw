@@ -26,6 +26,8 @@ export class AtomMap<K, V> implements Map<K, V> {
     deleteMany(keys: Iterable<K>): [K, V][];
     entries(): Generator<[K, V], undefined, unknown>;
     forEach(callbackfn: (value: V, key: K, map: AtomMap<K, V>) => void, thisArg?: any): void;
+    // @internal
+    forEachSubset(keys: ReadonlySet<K>, fn: (value: V, key: K) => void): void;
     get(key: K): undefined | V;
     // @internal
     getAtom(key: K): Atom<UNINITIALIZED | V> | undefined;

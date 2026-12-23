@@ -432,6 +432,17 @@ export class AtomMap<K, V> implements Map<K, V> {
 	}
 
 	/**
+	 * Visits matching keys in the same order as a full scan.
+	 * @internal
+	 */
+	forEachSubset(keys: ReadonlySet<K>, fn: (value: V, key: K) => void) {
+		this.atoms.get().forEachSubset(keys, (atom, key) => {
+			const value = atom.get()
+			if (value !== UNINITIALIZED) fn(value, key)
+		})
+	}
+
+	/**
 	 * Returns the default iterator for the map, which is the same as entries().
 	 * This allows the map to be used in for...of loops and other iterable contexts.
 	 *

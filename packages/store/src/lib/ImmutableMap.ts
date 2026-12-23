@@ -464,6 +464,37 @@ export class ImmutableMap<K, V> {
 	forEach(fn: (value: V, key: K) => void) {
 		if (this._root) visitNode(this._root, fn)
 	}
+
+	forEachSubset(keys: ReadonlySet<K>, fn: (value: V, key: K) => void) {
+		const root = this._root
+		if (!root || !keys.size) return
+		const scan = () =>
+			visitNode(root, (value, key) => {
+				if (keys.has(key)) fn(value, key)
+			})
+		// At around a fifth of the map, scanning is cheaper than sorting the matches.
+		if ('entries' in root || keys.size * 5 >= this.size) return scan()
+
+		const matches: { key: K; value: V; order: number }[] = []
+		for (const key of keys) {
+			const keyHash = hash(key)
+			const value = root.get(0, keyHash, key, NOT_SET as V)
+			if (value === NOT_SET) continue
+			// The trie visits children in ascending order, starting with the
+			// lowest hash bits. Reverse the groups of bits to get that sort order.
+			let order = 0
+			for (let shift = 0; shift < 32; shift += SHIFT) {
+				order = order * SIZE + ((keyHash >>> shift) & MASK)
+			}
+			matches.push({ key, value: value as V, order })
+		}
+		matches.sort((a, b) => a.order - b.order)
+		for (let i = 1; i < matches.length; i++) {
+			// A collision node keeps its own order. Check before invoking any callbacks.
+			if (matches[i - 1].order === matches[i].order) return scan()
+		}
+		for (const { key, value } of matches) fn(value, key)
+	}
 }
 
 type MapNode<K, V> =
