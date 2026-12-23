@@ -412,6 +412,7 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 	/** The queue of in-flight push requests that have not yet been acknowledged by the server */
 	private pendingPushRequests: TLPushRequest<R>[] = []
 	private connectedRequestId: string | null = null
+	private queuedBases?: WeakMap<[R, R], R | null>
 	private corrections?: WeakMap<RecordOp<R>, R>
 	private interrupted: {
 		connectRequestId: string
@@ -590,6 +591,7 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 			}
 			this.pendingLocalDiffs?.push(this.unsentChanges.nextDiff)
 			this.pendingPushRequests.push(pushRequest)
+			this.queuedBases = undefined
 			this.unsentChanges.nextDiff = undefined
 			this.unsentChanges.nextPresence = undefined
 		}
@@ -922,6 +924,7 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 			const networkDiff = this.getReconnectDiff(event.lastProcessedClientClock)
 			this.interrupted = null
 			this.corrections = undefined
+			this.queuedBases = undefined
 			this.connectedRequestId = event.connectRequestId
 			this.speculativeChanges = { added: {} as any, updated: {} as any, removed: {} as any }
 
@@ -1050,6 +1053,7 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 		this.disposables.forEach((dispose) => dispose())
 		this.interrupted = null
 		this.corrections = undefined
+		this.queuedBases = undefined
 		this.sendUnsentChanges.cancel?.()
 		this.scheduleRebase.cancel?.()
 		if (typeof window !== 'undefined' && (window as any).tlsync === this) {
@@ -1095,6 +1099,7 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 				break
 			}
 		}
+		if (this.queuedBases) this.refreshQueuedUpdates(change)
 		squashRecordDiffsMutable(this.speculativeChanges, [change])
 		if (!this.isConnectedToRoom) {
 			if (this.interrupted) squashRecordDiffsMutable(this.interrupted.unsent, [change])
@@ -1197,6 +1202,39 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 				this.corrections ??= new WeakMap()
 				this.corrections.set(op, stored)
 			} else this.corrections?.delete(op)
+		}
+	}
+
+	private replayUnsent() {
+		const unsent = this.unsentChanges.nextDiff
+		if (!unsent) return
+		this.queuedBases = undefined
+		for (const id in unsent.updated) {
+			const key = id as IdOf<R>
+			const tuple = unsent.updated[key]
+			const before = this.store.unsafeGetWithoutCapture(key) as R | undefined
+			if (before === tuple[0]) continue
+			this.queuedBases ??= new WeakMap()
+			this.queuedBases.set(tuple, before ?? null)
+		}
+		const diff = getNetworkDiff(unsent)
+		if (diff) this.applyNetworkDiff(diff)
+	}
+
+	// Keep the original wire operation until a later edit touches this record.
+	// Squashing that edit against the old base can erase it or copy peer changes.
+	private refreshQueuedUpdates(change: RecordsDiff<R>) {
+		const unsent = this.unsentChanges.nextDiff ?? this.interrupted?.unsent
+		if (!unsent) return
+		for (const entries of [change.added, change.updated, change.removed]) {
+			for (const id in entries) {
+				const key = id as IdOf<R>
+				const tuple = unsent.updated[key]
+				if (!tuple) continue
+				const before = this.queuedBases?.get(tuple)
+				if (before === null) delete unsent.updated[key]
+				else if (before) tuple[0] = before
+			}
 		}
 	}
 
@@ -1375,10 +1413,7 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 								this.applyNetworkDiff(diff, true)
 							}
 						}
-						if (!this.unsentChanges.nextDiff) return
-						const diff = getNetworkDiff(this.unsentChanges.nextDiff)
-						if (!diff) return
-						this.applyNetworkDiff(diff)
+						this.replayUnsent()
 					})
 				} catch (e) {
 					console.error(e)

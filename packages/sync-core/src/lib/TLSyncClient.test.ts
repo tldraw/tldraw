@@ -1363,36 +1363,90 @@ describe('TLSyncClient', () => {
 				expect(removed).toEqual([a.id, b.id])
 			})
 
-			it('[CR2] confirms what was sent after a peer edit changed the base of an unsent diff', () => {
+			it.each([
+				{ canceled: true, rename: true },
+				{ canceled: false, rename: true },
+				{ canceled: false, rename: false },
+			])(
+				"[CR8] bases a later page edit on the peer's rename (canceled=$canceled, rename=$rename)",
+				({ canceled, rename }) => {
+					const page = store.get(PageRecordType.createId('page'))!
+					socket.mockServerMessage({
+						type: 'patch',
+						serverClock: 2,
+						diff: { [page.id]: [RecordOpType.Patch, { name: [ValueOpType.Put, 'peer'] }] },
+					})
+					store.put([{ ...page, meta: { local: true } }])
+					if (canceled) store.put([{ ...page }])
+					for (let i = 0; i < 10 && store.get(page.id)?.name !== 'peer'; i++) {
+						vi.advanceTimersByTime(100)
+						flushOneRaf()
+					}
+					expect(store.get(page.id)?.name).toBe('peer')
+					expect(getSentPushes()).toHaveLength(0)
+					const next = { ...store.get(page.id)!, index: 'a2' as TLPage['index'] }
+					if (rename) next.name = page.name
+					store.put([next])
+					store._flushHistory()
+					flushThrottle()
+					const [push] = getSentPushes()
+					expect(push.diff![page.id]).toEqual([
+						RecordOpType.Patch,
+						{
+							...(canceled
+								? {}
+								: { meta: [ValueOpType.Patch, { local: [ValueOpType.Put, true] }] }),
+							...(rename ? { name: [ValueOpType.Put, page.name] } : {}),
+							index: [ValueOpType.Put, 'a2'],
+						},
+					])
+					socket.mockServerMessage({
+						type: 'push_result',
+						serverClock: 3,
+						clientClock: push.clientClock,
+						action: 'commit',
+					})
+					flushThrottle()
+					expect(store.get(page.id)).toEqual(next)
+				}
+			)
+
+			it('[CR8] keeps the queued append and its original offset without another local edit', () => {
 				const page = store.get(PageRecordType.createId('page'))!
 				socket.mockServerMessage({
 					type: 'patch',
 					serverClock: 2,
-					diff: { [page.id]: [RecordOpType.Patch, { name: [ValueOpType.Put, 'peer'] }] },
+					diff: { [page.id]: ['patch', { name: ['put', 'peer'] }] },
 				})
-				store.put([{ ...page, meta: { local: true } }])
-				for (let i = 0; i < 10 && store.get(page.id)?.name !== 'peer'; i++) {
+				store.put([{ ...page, name: page.name + '!' }])
+				flushThrottle()
+				expect(store.get(page.id)?.name).toBe('peer')
+				expect(getSentPushes()[0].diff?.[page.id]).toEqual([
+					'patch',
+					{ name: ['append', '!', page.name.length] },
+				])
+			})
+
+			it('[CR8] sends a put if the author recreates a page a peer deleted', () => {
+				const page = makePage('original', 'a2')
+				store.mergeRemoteChanges(() => store.put([page]))
+				flushThrottle()
+				socket.mockServerMessage({
+					type: 'patch',
+					serverClock: 2,
+					diff: { [page.id]: ['remove'] },
+				})
+				store.put([{ ...page, name: 'queued' }])
+				for (let i = 0; i < 10 && store.has(page.id); i++) {
 					vi.advanceTimersByTime(100)
 					flushOneRaf()
 				}
-				expect(store.get(page.id)?.name).toBe('peer')
+				expect(store.has(page.id)).toBe(false)
 				expect(getSentPushes()).toHaveLength(0)
-				store.put([{ ...store.get(page.id)!, name: page.name }])
+				store.put([page])
 				store._flushHistory()
 				flushThrottle()
-				const [push] = getSentPushes()
-				expect(push.diff![page.id]).toEqual([
-					RecordOpType.Patch,
-					{ meta: [ValueOpType.Patch, { local: [ValueOpType.Put, true] }] },
-				])
-				socket.mockServerMessage({
-					type: 'push_result',
-					serverClock: 3,
-					clientClock: push.clientClock,
-					action: 'commit',
-				})
-				flushThrottle()
-				expect(store.get(page.id)).toMatchObject({ name: 'peer', meta: { local: true } })
+				expect(getSentPushes()[0].diff?.[page.id]).toEqual(['put', page])
 			})
 
 			it('[CP6] delays successive pushes in solo mode and restores fast delivery in full mode', () => {

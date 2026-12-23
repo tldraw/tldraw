@@ -205,6 +205,7 @@ These rules hold for both `InMemorySyncStorage` and `SQLiteSyncStorage`. The sha
 - **CR5** `lastServerClock` advances to the last buffered event's `serverClock` and is used for the next reconnect.
 - **CR6** The client passes the incoming record to the store even when a remote `put` equals the stored record. Before-change handlers can replace it before validation. Listeners see no update if validation returns the stored record (store rule S3). A `patch` or `remove` for a missing record is skipped.
 - **CR7** `custom` events invoke `onCustomMessageReceived(data)` with `this` bound to null.
+- **CR8** A rebase preserves an unsent update's wire operation, including any append offset. If the author edits that record again before sending, the client combines the edits against the record as it stood just before replaying the unsent update. This also applies when the earlier update had no net effect. If a peer deleted the record and the author recreates it, the client sends a put.
 
 ## 22. `TLSyncRoom` — construction (RC)
 
