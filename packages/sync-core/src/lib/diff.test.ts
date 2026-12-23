@@ -22,6 +22,17 @@ describe('computing diffs (D)', () => {
 	})
 
 	describe('added and deleted keys (D2)', () => {
+		it('[D2] handles reordered and replaced keys even when the key count stays the same', () => {
+			const prev = { x: 1, y: 2, meta: { keep: true, old: 'x' } }
+			const next = { y: 2, x: 3, meta: { new: 'y', keep: true } }
+			const patch = diffRecord(prev, next)
+			expect(patch).toEqual({
+				x: [ValueOpType.Put, 3],
+				meta: [ValueOpType.Patch, { old: [ValueOpType.Delete], new: [ValueOpType.Put, 'y'] }],
+			})
+			expect(applyObjectDiff(prev, patch!)).toEqual(next)
+		})
+
 		it('[D2] produces a delete op for keys missing from next', () => {
 			const a = { a: 1, b: 2, c: 3 }
 			const b = { a: 1, b: 2 }

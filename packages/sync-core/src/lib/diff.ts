@@ -187,13 +187,13 @@ export function diffRecord(
 	next: object,
 	legacyAppendMode = false
 ): ObjectDiff | null {
-	return diffObject(prev, next, new Set(['props', 'meta']), legacyAppendMode)
+	return diffObject(prev, next, true, legacyAppendMode)
 }
 
 function diffObject(
 	prev: object,
 	next: object,
-	nestedKeys: Set<string> | undefined,
+	isRecord: boolean,
 	legacyAppendMode: boolean
 ): ObjectDiff | null {
 	if (prev === next) {
@@ -204,23 +204,34 @@ function diffObject(
 	// e.g. 'constructor' would never diff as an add or delete. And a key whose value is `undefined`
 	// is treated as absent: `undefined` doesn't survive JSON, so `['put', undefined]` would arrive
 	// as `['put', null]` and fail validators that accept only the missing key.
-	for (const key of Object.keys(prev)) {
+	const prevKeys = Object.keys(prev)
+	const nextKeys = Object.keys(next)
+	// Matching enumerable keys prove ownership. With identical key lists the
+	// only possible additions are keys whose old value was undefined.
+	let checkAdditions = prevKeys.length !== nextKeys.length
+	for (let i = 0; i < prevKeys.length; i++) {
+		const key = prevKeys[i]
+		const keyMatches = key === nextKeys[i]
+		if (!keyMatches) checkAdditions = true
 		// `result['__proto__'] = op` would set the diff's prototype, and applyObjectDiff drops the key (AD8)
 		if (key === '__proto__') continue
 		const prevValue = (prev as any)[key]
-		if (prevValue === undefined) continue
-		const nextValue = hasOwnProperty(next, key) ? (next as any)[key] : undefined
+		if (prevValue === undefined) {
+			checkAdditions = true
+			continue
+		}
+		const nextValue = keyMatches || hasOwnProperty(next, key) ? (next as any)[key] : undefined
+		if (Object.is(prevValue, nextValue)) continue
 		if (nextValue === undefined) {
 			if (!result) result = {}
 			result[key] = [ValueOpType.Delete]
 			continue
 		}
 		if (
-			nestedKeys?.has(key) ||
+			(isRecord && (key === 'props' || key === 'meta')) ||
 			(Array.isArray(prevValue) && Array.isArray(nextValue)) ||
 			(typeof prevValue === 'string' && typeof nextValue === 'string')
 		) {
-			// if key is in both places, then compare values
 			const diff = diffValue(prevValue, nextValue, legacyAppendMode)
 			if (diff) {
 				if (!result) result = {}
@@ -231,11 +242,11 @@ function diffObject(
 			result[key] = [ValueOpType.Put, nextValue]
 		}
 	}
-	for (const key of Object.keys(next)) {
+	if (!checkAdditions) return result
+	for (const key of nextKeys) {
 		if (key === '__proto__') continue
 		const nextValue = (next as any)[key]
 		if (nextValue === undefined) continue
-		// if key is in next but not in prev then it was added
 		if (!hasOwnProperty(prev, key) || (prev as any)[key] === undefined) {
 			if (!result) result = {}
 			result[key] = [ValueOpType.Put, nextValue]
@@ -265,7 +276,7 @@ function diffValue(valueA: unknown, valueB: unknown, legacyAppendMode: boolean):
 	) {
 		return isEqual(valueA, valueB) ? null : [ValueOpType.Put, valueB]
 	} else {
-		const diff = diffObject(valueA, valueB, undefined, legacyAppendMode)
+		const diff = diffObject(valueA, valueB, false, legacyAppendMode)
 		return diff ? [ValueOpType.Patch, diff] : null
 	}
 }
@@ -364,11 +375,12 @@ export function applyObjectDiff<T extends object>(object: T, objectDiff: ObjectD
 			newObject[k] = v
 		}
 	}
-	for (const [key, op] of Object.entries(objectDiff)) {
+	for (const key of Object.keys(objectDiff)) {
 		// Diffs come off the wire from untrusted peers. `newObject['__proto__'] = v` would set the
 		// record's prototype (JSON.parse creates '__proto__' as an own key), so a client could give
 		// server-held records attacker-controlled inherited fields; skip such keys outright.
 		if (key === '__proto__') continue
+		const op = objectDiff[key]
 		switch (op[0]) {
 			case ValueOpType.Put: {
 				const value = op[1]
