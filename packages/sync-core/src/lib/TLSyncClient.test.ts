@@ -2130,6 +2130,52 @@ describe('TLSyncClient', () => {
 			unsubscribe()
 		})
 
+		it('[CR6] lets a before-change handler replace an equal remote put', () => {
+			connectClient()
+			const page = makePage('Stored')
+			store.mergeRemoteChanges(() => store.put([page]))
+			const seen: string[] = []
+			store.sideEffects.registerBeforeChangeHandler('page', (prev, next, source) => {
+				seen.push(source)
+				expect(next).toBe(prev)
+				return { ...next, name: 'Replacement' }
+			})
+			socket.mockServerMessage({
+				type: 'patch',
+				diff: { [page.id]: [RecordOpType.Put, JSON.parse(JSON.stringify(page))] },
+				serverClock: 2,
+			})
+			vi.advanceTimersByTime(100)
+			expect(seen).toEqual(['remote'])
+			expect(store.get(page.id)?.name).toBe('Replacement')
+		})
+
+		it('[CR2] applies additions before updates and removes records last', () => {
+			connectClient()
+			const added = makePage('New')
+			const updated = makePage('Old')
+			const removed = makePage('Obsolete')
+			store.mergeRemoteChanges(() => store.put([updated, removed]))
+			const seen: string[] = []
+			store.sideEffects.registerBeforeChangeHandler('page', (_, next) => {
+				seen.push(store.get(added.id)!.name, store.get(removed.id)!.name)
+				return next
+			})
+			socket.mockServerMessage({
+				type: 'patch',
+				diff: {
+					[removed.id]: [RecordOpType.Remove],
+					[updated.id]: [RecordOpType.Patch, { name: [ValueOpType.Put, 'Updated'] }],
+					[added.id]: [RecordOpType.Put, added],
+				},
+				serverClock: 2,
+			})
+			vi.advanceTimersByTime(100)
+			expect(seen).toEqual(['New', 'Obsolete'])
+			expect(store.get(updated.id)?.name).toBe('Updated')
+			expect(store.has(removed.id)).toBe(false)
+		})
+
 		it('[CR6] patch and remove ops for missing records are skipped', () => {
 			connectClient()
 

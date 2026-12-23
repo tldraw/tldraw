@@ -9,13 +9,7 @@ import {
 	reverseRecordsDiff,
 	squashRecordDiffsMutable,
 } from '@tldraw/store'
-import {
-	FpsScheduler,
-	exhaustiveSwitchError,
-	isEqual,
-	objectMapEntries,
-	uniqueId,
-} from '@tldraw/utils'
+import { FpsScheduler, exhaustiveSwitchError, isEqual, uniqueId } from '@tldraw/utils'
 import {
 	NetworkDiff,
 	ObjectDiff,
@@ -833,7 +827,7 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 				}
 
 				// then apply the upstream changes
-				this.applyNetworkDiff({ ...wipeDiff, ...event.diff }, true)
+				this.applyNetworkDiff({ ...wipeDiff, ...event.diff })
 
 				this.isConnectedToRoom = true
 
@@ -843,7 +837,7 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 				if (!networkDiff) return
 				const speculativeChanges = this.store.filterChangesByScope(
 					this.store.extractingChanges(() => {
-						this.applyNetworkDiff(networkDiff, true)
+						this.applyNetworkDiff(networkDiff)
 					}),
 					'document'
 				)
@@ -992,45 +986,33 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 		return this.presenceMode?.get() === 'solo' ? SOLO_MODE_FPS : COLLABORATIVE_MODE_FPS
 	}
 
-	/**
-	 * Applies a 'network' diff to the store this does value-based equality checking so that if the
-	 * data is the same (as opposed to merely identical with ===), then no change is made and no
-	 * changes will be propagated back to store listeners
-	 */
-	private applyNetworkDiff(diff: NetworkDiff<R>, runCallbacks: boolean) {
+	private applyNetworkDiff(diff: NetworkDiff<R>) {
 		this.debug('applyNetworkDiff', diff)
-		const changes: RecordsDiff<R> = { added: {} as any, updated: {} as any, removed: {} as any }
-		type k = keyof typeof changes.updated
-		let hasChanges = false
-		for (const [id, op] of objectMapEntries(diff)) {
+		const added: R[] = []
+		const updated: R[] = []
+		const removed: IdOf<R>[] = []
+		for (const id of Object.keys(diff)) {
+			const op = diff[id]
 			if (op[0] === RecordOpType.Put) {
 				const existing = this.store.get(id as RecordId<any>)
 				if (existing && !isEqual(existing, op[1])) {
-					hasChanges = true
-					changes.updated[id as k] = [existing, op[1]]
+					updated.push(op[1])
 				} else {
-					hasChanges = true
-					changes.added[id as k] = op[1]
+					// For an equal put, handlers still run but validation can reuse the known record.
+					added.push(existing ?? op[1])
 				}
 			} else if (op[0] === RecordOpType.Patch) {
 				const record = this.store.get(id as RecordId<any>)
-				if (!record) {
-					// the record was removed upstream
-					continue
-				}
-				const patched = applyObjectDiff(record, op[1])
-				hasChanges = true
-				changes.updated[id as k] = [record, patched]
-			} else if (op[0] === RecordOpType.Remove) {
-				if (this.store.has(id as RecordId<any>)) {
-					hasChanges = true
-					changes.removed[id as k] = this.store.get(id as RecordId<any>)
-				}
+				if (record) updated.push(applyObjectDiff(record, op[1]))
+			} else if (op[0] === RecordOpType.Remove && this.store.has(id as RecordId<any>)) {
+				removed.push(id as IdOf<R>)
 			}
 		}
-		if (hasChanges) {
-			this.store.applyDiff(changes, { runCallbacks })
-		}
+		// The caller already holds a remote change batch. Preserve the order and
+		// single put that before-change handlers see in Store.applyDiff.
+		if (added.length) this.store.put(updated.length ? added.concat(updated) : added)
+		else if (updated.length) this.store.put(updated)
+		if (removed.length) this.store.remove(removed)
 	}
 
 	private tryRebaseConfirmed(events: TLSocketServerSentDataEvent<R>[]) {
@@ -1083,7 +1065,7 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 		if (commits < events.length) {
 			let index = 0
 			for (const event of events) {
-				if (event.type === 'patch') this.applyNetworkDiff(event.diff, true)
+				if (event.type === 'patch') this.applyNetworkDiff(event.diff)
 				else if (conflicts) this.replayConflicts(pending[index++], conflicts)
 			}
 		}
@@ -1134,7 +1116,7 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 		const ids = conflicts.size === 1 ? conflicts : Object.keys(request.diff)
 		for (const id of ids)
 			if (conflicts.has(id as IdOf<R>) && request.diff[id]) replay[id] = request.diff[id]
-		this.applyNetworkDiff(replay, true)
+		this.applyNetworkDiff(replay)
 	}
 
 	// eslint-disable-next-line tldraw/prefer-class-methods
@@ -1157,7 +1139,7 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 				// then apply network diffs on top of known-to-be-synced data
 				for (const diff of diffs) {
 					if (diff.type === 'patch') {
-						this.applyNetworkDiff(diff.diff, true)
+						this.applyNetworkDiff(diff.diff)
 						continue
 					}
 					// handling push_result
@@ -1174,10 +1156,10 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 					} else if (diff.action === 'commit') {
 						const request = this.pendingPushRequests.shift()!
 						if ('diff' in request && request.diff) {
-							this.applyNetworkDiff(request.diff, true)
+							this.applyNetworkDiff(request.diff)
 						}
 					} else {
-						this.applyNetworkDiff(diff.action.rebaseWithDiff, true)
+						this.applyNetworkDiff(diff.action.rebaseWithDiff)
 						this.pendingPushRequests.shift()
 					}
 				}
@@ -1188,12 +1170,12 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 					this.speculativeChanges = this.store.extractingChanges(() => {
 						for (const request of this.pendingPushRequests) {
 							if (!('diff' in request) || !request.diff) continue
-							this.applyNetworkDiff(request.diff, true)
+							this.applyNetworkDiff(request.diff)
 						}
 						if (!this.unsentChanges.nextDiff) return
 						const diff = getNetworkDiff(this.unsentChanges.nextDiff)
 						if (!diff) return
-						this.applyNetworkDiff(diff, true)
+						this.applyNetworkDiff(diff)
 					})
 				} catch (e) {
 					console.error(e)

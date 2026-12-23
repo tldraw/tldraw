@@ -202,7 +202,7 @@ These rules hold for both `InMemorySyncStorage` and `SQLiteSyncStorage`. The sha
 - **CR3** A `push_result` must match the oldest pending push's `clientClock`: `commit` applies that push's diff as confirmed; `discard` drops it; `rebaseWithDiff` applies the server's modified diff instead.
 - **CR4** A `push_result` with no pending pushes, or with a mismatched `clientClock`, is an error: the store is checked for usability and the connection resets.
 - **CR5** `lastServerClock` advances to the last buffered event's `serverClock` and is used for the next reconnect.
-- **CR6** Applying a network diff is value-aware: a `put` equal to the stored record is a no-op for listeners, a `patch` for a missing record is skipped, and a `remove` of a missing record is skipped.
+- **CR6** For a remote `put` equal to the stored record, the first before-change handler receives the stored record as both the previous and proposed value. Unless a handler changes it, listeners see no update. A `patch` or `remove` for a missing record is skipped.
 - **CR7** `custom` events invoke `onCustomMessageReceived(data)` with `this` bound to null.
 
 ## 22. `TLSyncRoom` — construction (RC)
