@@ -16,6 +16,102 @@ import { Child } from '../types'
 // Rule IDs like [CAP2] in test names refer to that document.
 
 describe('dependency capture (CAP)', () => {
+	it('[CAP2][CAP3][CAP7] reuses a stable prefix and releases the tail, even after a duplicate read', () => {
+		const inputs = Array.from({ length: 20 }, (_, i) => atom('input', i))
+		const order = atom('order', inputs)
+		const sum = computed('sum', () => order.get().reduce((total, input) => total + input.get(), 0))
+		let value = 0
+		const r = reactor('sum', () => {
+			value = sum.get()
+		})
+		r.start()
+		const add = vi.spyOn(sum.parentSet, 'add')
+		inputs[10].set(11)
+		expect(value).toBe(191)
+		expect(add).not.toHaveBeenCalled()
+		order.set([inputs[0], inputs[1], inputs[2], inputs[1], inputs[4], inputs[3]])
+		expect(value).toBe(11)
+		expect(sum.parents).toEqual([order, inputs[0], inputs[1], inputs[2], inputs[4], inputs[3]])
+		expect(inputs[5].children.isEmpty).toBe(true)
+		order.set([inputs[0], inputs[1]])
+		expect(sum.parentSet.has(inputs[2])).toBe(false)
+		expect(inputs[2].children.isEmpty).toBe(true)
+		r.stop()
+		order.set(inputs)
+		r.start()
+		inputs[10].set(10)
+		expect(value).toBe(190)
+		r.stop()
+	})
+
+	it('[CAP3] keeps the first epoch when a repeated read follows a write', () => {
+		const shared = atom('shared', 0)
+		const items = Array.from({ length: 16 }, (_, i) => atom('item', i))
+		const seen: number[] = []
+		const stop = react('read', () => {
+			seen.push(shared.get())
+			for (const item of items) {
+				item.get()
+				shared.get()
+			}
+			shared.set(1)
+			shared.get()
+		})
+		expect(seen).toEqual([0, 1])
+		stop()
+	})
+
+	it('[CAP7] restores matching edges when refreshing a parent runs the effect during attach', () => {
+		const a = atom('a', 0)
+		const dirty = atom('dirty', false)
+		const tail = atom('tail', 0)
+		const other = atom('other', 0)
+		const refresh = computed('refresh', () => {
+			if (dirty.get()) a.set(1)
+			return 0
+		})
+		const log: number[] = []
+		const r = reactor('reader', () => {
+			const active = a.get()
+			if (active) other.get()
+			else refresh.get()
+			log.push(tail.get())
+			if (active) tail.set(1)
+		})
+		r.start()
+		r.stop()
+		dirty.set(true)
+		r.scheduler.attach()
+		expect(log).toEqual([0, 0, 1])
+		r.stop()
+		expect(refresh.isActivelyListening).toBe(false)
+	})
+
+	it('[CAP7] releases a displaced parent when the effect detaches mid-capture', () => {
+		const x = atom('x', 0)
+		const a = computed('a', () => x.get())
+		const b = atom('b', 0)
+		let phase = 0
+		const scheduler = new EffectScheduler('reader', () => {
+			if (phase === 0) a.get()
+			if (phase < 2) b.get()
+			if (phase === 1) scheduler.detach()
+			a.get()
+		})
+		scheduler.attach()
+		scheduler.execute()
+		phase++
+		scheduler.execute()
+		phase++
+		scheduler.execute()
+		expect(a.isActivelyListening).toBe(false)
+		const seen: number[] = []
+		const stop = react('active', () => seen.push(a.get()))
+		x.set(1)
+		expect(seen).toEqual([0, 1])
+		stop()
+	})
+
 	it('[CAP1][CAP3] captures each dereferenced signal once, in first-dereference order', () => {
 		const a = atom('a', 1)
 		const b = atom('b', 2)

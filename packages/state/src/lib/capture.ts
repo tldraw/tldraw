@@ -10,7 +10,8 @@ class CaptureStackFrame {
 
 	constructor(
 		public readonly below: CaptureStackFrame | null,
-		public readonly child: Child
+		public readonly child: Child,
+		public reusingParents: boolean
 	) {}
 }
 
@@ -53,9 +54,7 @@ export function unsafe__withoutCapture<T>(fn: () => T): T {
  * Begins capturing parent signal dependencies for the given child signal.
  *
  * This function initiates a capture session where any signal accessed via `.get()`
- * will be automatically registered as a dependency of the child signal. It sets up
- * the capture stack frame and clears the existing parent set to prepare for fresh
- * dependency tracking.
+ * will be automatically registered as a dependency of the child signal.
  *
  * @param child - The child signal (computed or effect) that will capture dependencies
  *
@@ -68,8 +67,9 @@ export function unsafe__withoutCapture<T>(fn: () => T): T {
  *
  * @internal
  */
-export function startCapturingParents(child: Child) {
-	inst.stack = new CaptureStackFrame(inst.stack, child)
+export function startCapturingParents(child: Child, reuseParents = true) {
+	inst.stack = new CaptureStackFrame(inst.stack, child, reuseParents)
+	if (!reuseParents) child.parentSet.clear()
 	if (child.__debug_ancestor_epochs__) {
 		const previousAncestorEpochs = child.__debug_ancestor_epochs__
 		child.__debug_ancestor_epochs__ = null
@@ -78,7 +78,6 @@ export function startCapturingParents(child: Child) {
 		}
 		logChangedAncestors(child, previousAncestorEpochs)
 	}
-	child.parentSet.clear()
 }
 
 /**
@@ -106,7 +105,10 @@ export function stopCapturingParents() {
 	if (offset < child.parents.length) {
 		for (let i = offset; i < child.parents.length; i++) {
 			const maybeRemovedParent = child.parents[i]
-			if (!child.parentSet.has(maybeRemovedParent)) {
+			if (frame.reusingParents) {
+				child.parentSet.remove(maybeRemovedParent)
+				detach(maybeRemovedParent, child)
+			} else if (!child.parentSet.has(maybeRemovedParent)) {
 				detach(maybeRemovedParent, child)
 			}
 		}
@@ -117,9 +119,11 @@ export function stopCapturingParents() {
 	}
 
 	if (maybeRemoved) {
+		// A detach during capture can miss parents whose slots were already overwritten.
+		const active = child.isActivelyListening
 		for (let i = 0; i < maybeRemoved.length; i++) {
 			const maybeRemovedParent = maybeRemoved[i]
-			if (!child.parentSet.has(maybeRemovedParent)) {
+			if (!active || !child.parentSet.has(maybeRemovedParent)) {
 				detach(maybeRemovedParent, child)
 			}
 		}
@@ -154,6 +158,23 @@ export function maybeCaptureParent(p: Signal<any, any>) {
 	const stack = inst.stack
 	if (!stack) return
 	const { child } = stack
+
+	// A matching prefix is already deduplicated and attached. Only its epochs
+	// need refreshing. Rebuild the set from that prefix if the read order changes.
+	if (stack.reusingParents && stack.offset < child.parents.length) {
+		if (child.parents[stack.offset] === p) {
+			if (typeof child.parentEpochs === 'number') child.parentEpochs = p.lastChangedEpoch
+			else child.parentEpochs[stack.offset] = p.lastChangedEpoch
+			stack.offset++
+			return
+		}
+		if (stack.offset > 0 && (child.parents[0] === p || child.parents[stack.offset - 1] === p)) {
+			return
+		}
+		stack.reusingParents = false
+		child.parentSet.clear()
+		for (let i = 0; i < stack.offset; i++) child.parentSet.add(child.parents[i])
+	}
 
 	// `add` returns false when the parent was already captured this run. In array mode both
 	// `has` and `add` scan with indexOf, so going straight to `add` halves the scans per

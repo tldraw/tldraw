@@ -41,6 +41,7 @@ class __EffectScheduler__<Result> implements EffectScheduler<Result> {
 	readonly __isEffectScheduler = true as const
 	/** @internal */
 	private _isActivelyListening = false
+	private _isAttaching = false
 	/**
 	 * Whether this scheduler is attached and actively listening to its parents.
 	 * @public
@@ -144,11 +145,19 @@ class __EffectScheduler__<Result> implements EffectScheduler<Result> {
 	 */
 	attach() {
 		this._isActivelyListening = true
-		for (let i = 0, n = this.parents.length; i < n; i++) {
-			const parent = this.parents[i]
-			// a computed parent may have gone stale while nothing listened; see `attach` in helpers.ts
-			parent.__unsafe__getWithoutCapture(true)
-			attach(parent, this)
+		if (!this.parents.length) return
+		const wasAttaching = this._isAttaching
+		this._isAttaching = true
+		try {
+			for (let i = 0; this._isActivelyListening && i < this.parents.length; i++) {
+				const parent = this.parents[i]
+				// Refreshing a stale parent can run the effect before all of its
+				// subscriptions are restored, and can replace this very parent.
+				parent.__unsafe__getWithoutCapture(true)
+				if (this._isActivelyListening && this.parents[i] === parent) attach(parent, this)
+			}
+		} finally {
+			this._isAttaching = wasAttaching
 		}
 	}
 
@@ -197,7 +206,7 @@ class __EffectScheduler__<Result> implements EffectScheduler<Result> {
 		// A counter rather than a flag: a nested `execute()` must not mark the outer run as finished.
 		this._executeDepth++
 		try {
-			startCapturingParents(this)
+			startCapturingParents(this, !this._isAttaching)
 			// Important! We have to make a note of the current epoch before running the effect.
 			// We allow atoms to be updated during effects, which increments the global epoch,
 			// so if we were to wait until after the effect runs, the this.lastReactedEpoch value might get ahead of itself.
