@@ -3,9 +3,9 @@ import { assert } from '@tldraw/utils'
 import { ArraySet } from './ArraySet'
 import { maybeCaptureParent, startCapturingParents, stopCapturingParents } from './capture'
 import { GLOBAL_START_EPOCH } from './constants'
-import { EMPTY_ARRAY, equals, haveParentsChanged, singleton } from './helpers'
+import { EMPTY_ARRAY, equals, haveParentsChanged, ListenerGroups, singleton } from './helpers'
 import { HistoryBuffer } from './HistoryBuffer'
-import { getGlobalEpoch, getIsInTransaction } from './transactions'
+import { canTrustTraversal, getGlobalEpoch } from './transactions'
 import { Child, ComputeDiff, RESET_VALUE, Signal } from './types'
 import { logComputedGetterWarning } from './warnings'
 
@@ -220,13 +220,15 @@ class __UNSAFE__Computed<Value, Diff = unknown> implements Computed<Value, Diff>
 	 * The epoch when the reactor was last checked. Advances on every check, including ones that
 	 * find no change, unlike `lastChangedEpoch`.
 	 */
-	private lastCheckedEpoch = GLOBAL_START_EPOCH
+	lastCheckedEpoch = GLOBAL_START_EPOCH
 
 	parentSet = new ArraySet<Signal<any, any>>()
 	parents: Signal<any, any>[] = []
 	parentEpochs: number | number[] = GLOBAL_START_EPOCH
 
 	children = new ArraySet<Child>()
+	declare listenerGroups?: ListenerGroups | null | 'visited'
+	sharedCheck?: { epoch: number }
 
 	// eslint-disable-next-line tldraw/no-setter-getter
 	get isActivelyListening(): boolean {
@@ -273,13 +275,12 @@ class __UNSAFE__Computed<Value, Diff = unknown> implements Computed<Value, Diff>
 		if (
 			!isNew &&
 			(this.lastCheckedEpoch === globalEpoch ||
-				// Every ancestor change to an actively-listening computed traverses it (`flushChanges`),
-				// so if it hasn't been traversed since it was last checked the O(parents) scan can be
-				// skipped. Not valid while a transaction is open (changes traverse at commit), and only
-				// if it was up to date when attached (see `attach` in helpers.ts).
-				(this.isActivelyListening &&
-					!getIsInTransaction() &&
-					this.lastTraversedEpoch <= this.lastCheckedEpoch) ||
+				// A transaction or a deferred branch may have changed a parent without
+				// reaching us yet. Otherwise the traversal epoch suffices if we were
+				// up to date when attached (see `attach` in helpers.ts).
+				(this.lastTraversedEpoch <= this.lastCheckedEpoch &&
+					this.isActivelyListening &&
+					canTrustTraversal(this.lastCheckedEpoch)) ||
 				!haveParentsChanged(this))
 		) {
 			this.lastCheckedEpoch = globalEpoch
@@ -296,6 +297,9 @@ class __UNSAFE__Computed<Value, Diff = unknown> implements Computed<Value, Diff>
 
 		try {
 			startCapturingParents(this)
+			if (this.sharedCheck) {
+				this.lastCheckedEpoch = Math.max(this.lastCheckedEpoch, this.sharedCheck.epoch)
+			}
 			const result = this.derive(this.state, this.lastCheckedEpoch)
 			const newState = result instanceof WithDiff ? result.value : result
 			const isUninitialized = this.state === UNINITIALIZED

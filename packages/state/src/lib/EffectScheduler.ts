@@ -81,7 +81,7 @@ class __EffectScheduler__<Result> implements EffectScheduler<Result> {
 	/** @internal */
 	readonly parents: Signal<any, any>[] = []
 	/** @internal */
-	private readonly _scheduleEffect?: (execute: () => void) => void
+	readonly _scheduleEffect?: (execute: () => void) => void
 	constructor(
 		public readonly name: string,
 		private readonly runEffect: (lastReactedEpoch: number) => Result,
@@ -89,6 +89,8 @@ class __EffectScheduler__<Result> implements EffectScheduler<Result> {
 	) {
 		this._scheduleEffect = options?.scheduleEffect
 	}
+
+	sharedCheck?: { epoch: number }
 
 	/** @internal */
 	maybeScheduleEffect() {
@@ -211,6 +213,9 @@ class __EffectScheduler__<Result> implements EffectScheduler<Result> {
 			// We allow atoms to be updated during effects, which increments the global epoch,
 			// so if we were to wait until after the effect runs, the this.lastReactedEpoch value might get ahead of itself.
 			const currentEpoch = getGlobalEpoch()
+			if (this.sharedCheck) {
+				this.lastReactedEpoch = Math.max(this.lastReactedEpoch, this.sharedCheck.epoch)
+			}
 			const result = this.runEffect(this.lastReactedEpoch)
 			this.lastReactedEpoch = currentEpoch
 			return result
@@ -220,6 +225,9 @@ class __EffectScheduler__<Result> implements EffectScheduler<Result> {
 		}
 	}
 }
+
+/** @internal */
+export type _EffectScheduler = InstanceType<typeof __EffectScheduler__>
 
 /**
  * An EffectScheduler is responsible for executing side effects in response to changes in state.

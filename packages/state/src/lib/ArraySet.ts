@@ -160,6 +160,12 @@ export class ArraySet<T> {
 		}
 	}
 
+	/** Returns undefined when the set is empty or has more than one member. */
+	getOnly(): T | undefined {
+		if (this.set) return this.set.size === 1 ? this.set.values().next().value : undefined
+		return this.arraySize === 1 ? this.array![0] : undefined
+	}
+
 	/**
 	 * Get the number of elements in the ArraySet.
 	 */

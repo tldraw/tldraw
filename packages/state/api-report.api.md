@@ -9,6 +9,7 @@ export class ArraySet<T> {
     [Symbol.iterator](): Generator<T, void, unknown>;
     add(elem: T): boolean;
     clear(): void;
+    getOnly(): T | undefined;
     has(elem: T): boolean;
     get isEmpty(): boolean;
     remove(elem: T): boolean;

@@ -1,11 +1,11 @@
 import { _Atom, Atom } from './Atom'
+import type { _Computed } from './Computed'
 import { GLOBAL_START_EPOCH } from './constants'
-import { singleton } from './helpers'
-import { Child, Signal } from './types'
+import { groupListeners, ListenerGroup, singleton } from './helpers'
+import { Child } from './types'
 
 interface Reactor {
 	maybeScheduleEffect(): void
-	lastTraversedEpoch: number
 }
 
 class Transaction {
@@ -135,6 +135,8 @@ const inst = singleton('transactions', () => ({
 	globalEpoch: GLOBAL_START_EPOCH + 1,
 	// Whether any transaction is reacting.
 	globalIsReacting: false,
+	deferredBranches: 0,
+	lastInterruptedEpoch: GLOBAL_START_EPOCH,
 	currentTransaction: null as Transaction | null,
 
 	cleanupReactors: null as null | Set<Reactor>,
@@ -151,33 +153,67 @@ export function getGlobalEpoch() {
 	return inst.globalEpoch
 }
 
-/**
- * Whether a transaction (sync or async) is currently open. While one is, atom changes are
- * recorded but their children are not traversed until it commits.
- *
- * @internal
- */
-export function getIsInTransaction() {
-	return inst.currentTransaction !== null
+/** @internal */
+export function canTrustTraversal(lastCheckedEpoch: number) {
+	return (
+		inst.currentTransaction === null &&
+		inst.deferredBranches === 0 &&
+		lastCheckedEpoch >= inst.lastInterruptedEpoch
+	)
 }
 
-// The set `traverseChild` collects reactors into. Module-level rather than a closure so that a
-// flush over thousands of atoms doesn't allocate a visitor per atom; traversal never runs user
-// code, so nothing can re-enter and swap it mid-walk.
-let traverseReactors: Set<Reactor>
+// The first pass stays in one epoch, so lastTraversedEpoch already deduplicates
+// its reactors. The cleanup pass can span several writes and still needs a set.
+let firstPass: Reactor[] | null = null
+const MIN_CHILDREN = 32
 
 function traverseChild(child: Child) {
-	if (child.lastTraversedEpoch === inst.globalEpoch) {
-		return
-	}
-
+	const previousTraversal = child.lastTraversedEpoch
+	if (previousTraversal === inst.globalEpoch) return
 	child.lastTraversedEpoch = inst.globalEpoch
 
 	if ('__isEffectScheduler' in child) {
-		traverseReactors.add(child as unknown as Reactor)
-	} else {
-		;(child as any as Signal<any>).children.visit(traverseChild)
+		const reactor = child as unknown as Reactor
+		if (firstPass) firstPass.push(reactor)
+		else inst.cleanupReactors!.add(reactor)
+		return
 	}
+
+	const parent = child as _Computed
+	if (parent.children.size() > MIN_CHILDREN && firstPass) {
+		const groups = groupListeners(parent, previousTraversal > inst.lastInterruptedEpoch)
+		if (groups) {
+			for (const group of groups) {
+				if ('effects' in group) deferListeners(parent, previousTraversal, group)
+				else traverseChild(group)
+			}
+			return
+		}
+	}
+	parent.children.visit(traverseChild)
+}
+
+function deferListeners(parent: _Computed, previousTraversal: number, group: ListenerGroup) {
+	const groups = parent.listenerGroups
+	const listeners = group.effects
+	inst.deferredBranches++
+	firstPass!.push({
+		maybeScheduleEffect() {
+			// Let a listener read the value in the reaction phase. Deriving it
+			// during traversal could detach a parent and skip a sibling.
+			listeners[0].maybeScheduleEffect()
+			if (
+				parent.listenerGroups === groups &&
+				parent.lastCheckedEpoch === inst.globalEpoch &&
+				parent.lastChangedEpoch <= previousTraversal
+			) {
+				group.checked.epoch = inst.globalEpoch
+			} else {
+				for (let i = 1; i < listeners.length; i++) listeners[i].maybeScheduleEffect()
+			}
+			inst.deferredBranches--
+		},
+	})
 }
 
 /**
@@ -202,11 +238,13 @@ function flushChanges(atoms: Iterable<_Atom>) {
 		inst.currentTransaction = null
 		inst.globalIsReacting = true
 
-		const reactors = new Set<Reactor>()
-		traverseReactors = reactors
+		const reactors: Reactor[] = []
+		firstPass = reactors
 		for (const atom of atoms) {
 			atom.children.visit(traverseChild)
 		}
+
+		firstPass = null
 
 		// Run each reactor.
 		for (const r of reactors) {
@@ -224,11 +262,17 @@ function flushChanges(atoms: Iterable<_Atom>) {
 				r.maybeScheduleEffect()
 			}
 		}
+	} catch (error) {
+		// Some listeners never ran. Even descendants we didn't visit must
+		// check their parents on their next read.
+		inst.lastInterruptedEpoch = inst.globalEpoch
+		throw error
 	} finally {
+		inst.deferredBranches = 0
 		inst.cleanupReactors = null
 		inst.globalIsReacting = false
 		inst.currentTransaction = outerTxn
-		traverseReactors = undefined! // free memory
+		firstPass = null
 	}
 }
 
@@ -299,7 +343,7 @@ export function atomDidChange(atom: _Atom, previousValue: any) {
 }
 
 function traverseAtomForCleanup(atom: _Atom) {
-	traverseReactors = inst.cleanupReactors ??= new Set()
+	inst.cleanupReactors ??= new Set()
 	atom.children.visit(traverseChild)
 }
 

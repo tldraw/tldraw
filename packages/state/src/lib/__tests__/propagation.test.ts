@@ -1,5 +1,6 @@
 import { vi } from 'vitest'
 import { atom } from '../Atom'
+import { unsafe__withoutCapture } from '../capture'
 import { computed } from '../Computed'
 import { EffectScheduler, react, reactor } from '../EffectScheduler'
 import { transact, transaction } from '../transactions'
@@ -80,6 +81,229 @@ describe('change propagation (P)', () => {
 		a.set(2)
 
 		expect(effect).toHaveBeenCalledTimes(2)
+	})
+})
+
+describe('many listeners of the same computed', () => {
+	function setup() {
+		const source = atom('source', 0)
+		const shared = computed('parity', () => source.get() % 2)
+		const children = Array.from({ length: 64 }, (_, i) => computed('child', () => shared.get() + i))
+		const values: number[] = []
+		const listen = () =>
+			children.map((child, i) =>
+				react('listener', () => {
+					values[i] = child.get()
+				})
+			)
+		return { source, shared, children, values, listen }
+	}
+
+	it('[C5][P2] skips the other listeners on equality and reaches them all on a change', () => {
+		const { source, children, values, listen } = setup()
+		const stops = listen()
+		source.set(2)
+		const [last] = children[63].children
+		const visit = vi.spyOn(last as EffectScheduler<unknown>, 'maybeScheduleEffect')
+		source.set(4)
+		expect(visit).not.toHaveBeenCalled()
+		source.set(5)
+		expect(visit).toHaveBeenCalledOnce()
+		expect(values).toEqual(children.map((_, i) => i + 1))
+		for (const stop of stops) stop()
+		expect(source.children.isEmpty).toBe(true)
+	})
+
+	it('[P2] checks the other listeners if the first one drops the shared parent', () => {
+		const { source, shared, values, listen } = setup()
+		const include = atom('include', true)
+		react('first', () => include.get() && shared.get())
+		listen()
+		source.set(2)
+		transact(() => {
+			source.set(3)
+			include.set(false)
+		})
+		expect(values[63]).toBe(64)
+	})
+
+	it('[P3] still reaches a listener whose other parent changed in the same transaction', () => {
+		const { source, shared, listen } = setup()
+		const other = atom('other', 0)
+		listen()
+		const seen: number[] = []
+		react('two parents', () => seen.push(shared.get() + other.get()))
+		source.set(2)
+		transact(() => {
+			source.set(4)
+			other.set(1)
+		})
+		transact(() => {
+			source.set(5)
+			other.set(2)
+		})
+		expect(seen).toEqual([0, 1, 3])
+	})
+
+	it('[P3][CAP2] keeps the order of effects after a listener acquires a second parent', () => {
+		const { source, shared, children, listen } = setup()
+		const other = atom('other', 0)
+		const seen: string[] = []
+		react('other', () => {
+			other.get()
+			seen.push('other')
+		})
+		listen()
+		react('conditional', () => {
+			if (shared.get()) other.get()
+			seen.push('conditional')
+		})
+		source.set(2)
+		source.set(4)
+		source.set(5)
+		source.set(7)
+		const [last] = children[63].children
+		const check = vi.spyOn(last as EffectScheduler<unknown>, 'maybeScheduleEffect')
+		seen.length = 0
+		transact(() => {
+			source.set(9)
+			other.set(1)
+		})
+		expect(seen).toEqual(['conditional', 'other'])
+		expect(check).not.toHaveBeenCalled()
+	})
+
+	it('[C2][E5] preserves check epochs passed to effects and derivations', () => {
+		const { source, shared, listen } = setup()
+		listen()
+		const epochs: number[] = []
+		react('epoch reader', (epoch) => {
+			shared.get()
+			epochs.push(epoch)
+		})
+		const derived = computed('epoch reader', (_, epoch) => {
+			epochs.push(epoch)
+			return shared.get()
+		})
+		react('derived', () => derived.get())
+		source.set(2)
+		source.set(4)
+		const lastCheck = source.lastChangedEpoch
+		epochs.length = 0
+		source.set(5)
+		expect(epochs).toEqual([lastCheck, lastCheck])
+	})
+
+	it('[C2][E8] checks a listener reattached after missing a change', () => {
+		const { source, shared, listen } = setup()
+		listen()
+		const seen: number[] = []
+		const effect = new EffectScheduler('reattached', () => seen.push(shared.get()))
+		effect.attach()
+		effect.execute()
+		source.set(2)
+		source.set(4)
+		effect.detach()
+		source.set(5)
+		source.set(7)
+		effect.attach()
+		source.set(9)
+		expect(seen).toEqual([0, 1])
+	})
+
+	it('[E6] a scheduled listener sees the latest value even after several equal updates', () => {
+		const { source, shared, listen } = setup()
+		listen()
+		let pending: (() => void) | undefined
+		let schedules = 0
+		let value = -1
+		react(
+			'deferred',
+			() => {
+				value = shared.get()
+			},
+			{
+				scheduleEffect(execute) {
+					schedules++
+					pending = execute
+				},
+			}
+		)
+		pending!()
+		source.set(2)
+		source.set(3)
+		source.set(5)
+		source.set(7)
+		expect(schedules).toBe(4)
+		expect(value).toBe(0)
+		pending!()
+		expect(value).toBe(1)
+	})
+
+	it('[P7] an earlier effect reads a fresh value through a branch yet to be visited', () => {
+		const { source, children, values, listen } = setup()
+		const signal = atom('trigger', false)
+		let seen = 0
+		react('early', () => {
+			if (signal.get()) seen = unsafe__withoutCapture(() => children[63].get())
+		})
+		listen()
+		source.set(2)
+		transact(() => {
+			signal.set(true)
+			source.set(3)
+		})
+		expect(seen).toBe(64)
+		expect(values[63]).toBe(64)
+	})
+
+	it('[C2][P2] a throw before a shared branch is checked leaves its descendants readable', () => {
+		const { source, children, values, listen } = setup()
+		const stop = react('throws', () => {
+			if (source.get() === 3) throw Error('failed')
+		})
+		listen()
+		source.set(2)
+		expect(() => source.set(3)).toThrow('failed')
+		stop()
+		expect(children[63].get()).toBe(64)
+		source.set(5)
+		expect(values[63]).toBe(64)
+	})
+
+	it('[C2] values read inside a rolled-back transaction are not mistaken for unchanged values', () => {
+		const { source, children, values, listen } = setup()
+		listen()
+		source.set(2)
+		transaction((rollback) => {
+			source.set(3)
+			expect(children[63].get()).toBe(64)
+			rollback()
+		})
+		expect(children[63].get()).toBe(63)
+		expect(values[63]).toBe(63)
+	})
+
+	it('[P4] later writes by the first listener wait until this pass finishes', () => {
+		const { source, shared, listen } = setup()
+		const rerun = atom('rerun', 0)
+		const unrelated = atom('unrelated', 0)
+		const log: string[] = []
+		react('first', () => {
+			if (!shared.get()) return
+			log.push('first')
+			if (!rerun.get()) {
+				rerun.set(1)
+				unrelated.set(1)
+			}
+		})
+		listen()
+		react('last', () => {
+			if (shared.get()) log.push('last')
+		})
+		source.set(2)
+		source.set(3)
+		expect(log).toEqual(['first', 'last', 'first'])
 	})
 })
 

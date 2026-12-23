@@ -11,6 +11,19 @@ const get = <T>(set: ArraySet<T>) => {
 }
 
 describe(ArraySet, () => {
+	it('[AS2] returns the only item in both array and set mode', () => {
+		const items = new ArraySet<number>()
+		expect(items.getOnly()).toBeUndefined()
+		items.add(0)
+		expect(items.getOnly()).toBe(0)
+		for (let i = 1; i <= ARRAY_SIZE_THRESHOLD; i++) items.add(i)
+		expect(items.getOnly()).toBeUndefined()
+		for (let i = 0; i < ARRAY_SIZE_THRESHOLD; i++) items.remove(i)
+		expect(items.getOnly()).toBe(ARRAY_SIZE_THRESHOLD)
+		items.clear()
+		expect(items.getOnly()).toBeUndefined()
+	})
+
 	it('[AS1] add and remove report whether they changed the set', () => {
 		const as = new ArraySet<number>()
 
