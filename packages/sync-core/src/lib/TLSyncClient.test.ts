@@ -692,40 +692,49 @@ describe('TLSyncClient', () => {
 			}
 		})
 
-		it('[CL15] does not replay a validation correction as a local edit', () => {
-			connectWithPageValidator({
-				validate(record) {
-					const page = record as TLPage
-					return page.meta.limit && page.name === 'mine' ? { ...page, name: 'limited' } : page
-				},
-			})
-			const page = makePage('original')
-			store.mergeRemoteChanges(() => store.put([page]))
-			store.put([{ ...page, name: 'mine' }])
-			vi.advanceTimersByTime(100)
-			const { clientClock } = getSentPushes()[0]
-			socket.mockServerMessage({
-				type: 'patch',
-				serverClock: 2,
-				diff: { [page.id]: ['patch', { meta: ['put', { limit: true }] }] },
-			})
-			vi.advanceTimersByTime(100)
-			expect(store.get(page.id)?.name).toBe('limited')
-			store.put([{ ...store.get(page.id)!, index: 'a2' as TLPage['index'] }])
-			vi.advanceTimersByTime(100)
-			socket.mockConnectionStatus('offline')
-			socket.mockConnectionStatus('online')
-			socket.mockServerMessage(
-				createConnectMessage({
-					serverClock: 4,
-					hydrationType: 'wipe_presence',
-					lastProcessedClientClock: clientClock,
-					diff: { [page.id]: ['put', { ...page, name: 'peer', meta: { limit: true } }] },
+		it.each([
+			{ append: '', roomName: 'peer', expected: 'peer' },
+			{ append: '!', roomName: 'limited', expected: 'limited!' },
+			{ append: '!', roomName: 'peer', expected: 'peer' },
+		])(
+			'[CL15] rebases "$append" after a validated edit onto "$roomName"',
+			({ append, roomName, expected }) => {
+				connectWithPageValidator({
+					validate(record) {
+						const page = record as TLPage
+						return page.meta.limit && page.name === 'mine' ? { ...page, name: 'limited' } : page
+					},
 				})
-			)
-			vi.advanceTimersByTime(100)
-			expect(store.get(page.id)).toMatchObject({ name: 'peer', index: 'a2' })
-		})
+				const page = makePage('original')
+				store.mergeRemoteChanges(() => store.put([page]))
+				store.put([{ ...page, name: 'mine' }])
+				vi.advanceTimersByTime(100)
+				const { clientClock } = getSentPushes()[0]
+				socket.mockServerMessage({
+					type: 'patch',
+					serverClock: 2,
+					diff: { [page.id]: ['patch', { meta: ['put', { limit: true }] }] },
+				})
+				vi.advanceTimersByTime(100)
+				expect(store.get(page.id)?.name).toBe('limited')
+				store.put([
+					{ ...store.get(page.id)!, name: 'limited' + append, index: 'a2' as TLPage['index'] },
+				])
+				vi.advanceTimersByTime(100)
+				socket.mockConnectionStatus('offline')
+				socket.mockConnectionStatus('online')
+				socket.mockServerMessage(
+					createConnectMessage({
+						serverClock: 4,
+						hydrationType: 'wipe_presence',
+						lastProcessedClientClock: clientClock,
+						diff: { [page.id]: ['put', { ...page, name: roomName, meta: { limit: true } }] },
+					})
+				)
+				vi.advanceTimersByTime(100)
+				expect(store.get(page.id)).toMatchObject({ name: expected, index: 'a2' })
+			}
+		)
 
 		it.each([0, -1, 1])(
 			'[CL6][CL15] skips a missing create on a full reload only if its push was processed (clock %i)',
