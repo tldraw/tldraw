@@ -1106,34 +1106,49 @@ describe('TLSyncClient', () => {
 				startTime = Date.now()
 			})
 
-			it('[CL8][CR2] processes a buffered commit before reconnecting with a queued edit', () => {
-				const page = makePage('local')
-				store.put([page])
-				flushThrottle()
-				socket.mockServerMessage({
-					type: 'push_result',
-					action: 'commit',
-					clientClock: getSentPushes()[0].clientClock,
-					serverClock: 2,
-				})
-				store.put([{ ...page, meta: { queued: true } }])
-				socket.mockConnectionStatus('offline')
-				socket.mockConnectionStatus('online')
-				socket.mockServerMessage(
-					createConnectMessage({
-						serverClock: 3,
-						hydrationType: 'wipe_presence',
-						diff: { [page.id]: [RecordOpType.Put, { ...page, name: 'peer' }] },
+			it.each(['offline', 'failed ping', 'unanswered ping'])(
+				'[CL8][CR2] processes a buffered commit before reconnecting with a queued edit (%s)',
+				(reason) => {
+					const page = makePage('local')
+					store.put([page])
+					flushThrottle()
+					socket.mockServerMessage({
+						type: 'push_result',
+						action: 'commit',
+						clientClock: getSentPushes()[0].clientClock,
+						serverClock: 2,
 					})
-				)
-				flushThrottle()
-				expect(store.get(page.id)).toMatchObject({ name: 'peer', meta: { queued: true } })
-				expect(getSentPushes()).toHaveLength(2)
-				expect(getSentPushes()[1].diff?.[page.id]).toEqual([
-					RecordOpType.Patch,
-					{ meta: [ValueOpType.Patch, { queued: [ValueOpType.Put, true] }] },
-				])
-			})
+					store.put([{ ...page, meta: { queued: true } }])
+					if (reason === 'offline') {
+						socket.mockConnectionStatus('offline')
+						socket.mockConnectionStatus('online')
+					} else {
+						const warning = vi.spyOn(console, 'warn').mockImplementation(() => {})
+						if (reason === 'failed ping') {
+							vi.spyOn(socket, 'sendMessage').mockImplementationOnce(() => {
+								throw new Error('socket closed')
+							})
+						}
+						vi.advanceTimersByTime(reason === 'failed ping' ? 5001 : 20_001)
+						warning.mockRestore()
+					}
+					expect(socket.getLastSentMessage()).toMatchObject({ type: 'connect', lastServerClock: 2 })
+					socket.mockServerMessage(
+						createConnectMessage({
+							serverClock: 3,
+							hydrationType: 'wipe_presence',
+							diff: { [page.id]: [RecordOpType.Put, { ...page, name: 'peer' }] },
+						})
+					)
+					flushThrottle()
+					expect(store.get(page.id)).toMatchObject({ name: 'peer', meta: { queued: true } })
+					expect(getSentPushes()).toHaveLength(2)
+					expect(getSentPushes()[1].diff?.[page.id]).toEqual([
+						RecordOpType.Patch,
+						{ meta: [ValueOpType.Patch, { queued: [ValueOpType.Put, true] }] },
+					])
+				}
+			)
 
 			it('[CR2] keeps a queued edit when the previous push commits before it is sent', () => {
 				const page = makePage('confirmed')

@@ -629,16 +629,13 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 				this.debug('socket status changed', ev.status)
 				if (ev.status === 'online') {
 					this.sendConnectMessage()
-				} else {
-					// A hidden tab can receive a commit without getting another frame.
-					// Dropping it would replay the whole create over a peer's newer edit.
-					if (ev.status === 'offline' && this.incomingDiffBuffer.length) this.rebase()
+				} else if (ev.status === 'error') {
 					this.resetConnection()
-					if (ev.status === 'error') {
-						didLoad = true
-						config.onSyncError(ev.reason)
-						this.close()
-					}
+					didLoad = true
+					config.onSyncError(ev.reason)
+					this.close()
+				} else {
+					this.disconnect()
 				}
 			}),
 			// Send a ping every PING_INTERVAL ms while online
@@ -658,7 +655,7 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 					this.socket.sendMessage({ type: 'ping' })
 				} catch (error) {
 					console.warn('ping failed, resetting', error)
-					this.resetConnection()
+					this.disconnect()
 				}
 			}, PING_INTERVAL),
 			// Check the server connection health, reset the connection if needed
@@ -694,7 +691,7 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 					timeSinceLastServerInteraction,
 					pingOutstandingMs: Date.now() - firstUnansweredPingAt!,
 				})
-				this.resetConnection()
+				this.disconnect()
 			}, PING_INTERVAL * 2)
 		)
 
@@ -738,6 +735,13 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 			protocolVersion: getTlsyncProtocolVersion(),
 			lastServerClock: this.lastServerClock,
 		})
+	}
+
+	private disconnect() {
+		// A hidden tab can receive a commit without getting another frame.
+		// Dropping it would replay the whole create over a peer's newer edit.
+		if (this.incomingDiffBuffer.length) this.rebase()
+		this.resetConnection()
 	}
 
 	/** Switch to offline mode */
