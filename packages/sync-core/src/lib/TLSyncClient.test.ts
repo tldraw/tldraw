@@ -6,6 +6,7 @@ import {
 	InstancePresenceRecordType,
 	PageRecordType,
 	TLDOCUMENT_ID,
+	TLPage,
 	TLRecord,
 	createTLSchema,
 } from '@tldraw/tlschema'
@@ -2259,6 +2260,30 @@ describe('TLSyncClient', () => {
 			vi.advanceTimersByTime(100)
 			expect(seen).toEqual(['remote'])
 			expect(store.get(page.id)?.name).toBe('Replacement')
+		})
+
+		it('[CR6] lets a custom validator keep an equal incoming record', () => {
+			const page = makePage('Stored')
+			const incoming = JSON.parse(JSON.stringify(page))
+			store = new Store<TestRecord, any>({
+				props: store.props,
+				schema: StoreSchema.create<TestRecord>({
+					...schema.types,
+					page: createRecordType<TLPage>('page', {
+						scope: 'document',
+						validator: { validate: (record) => record as TLPage },
+					}),
+				}),
+			})
+			store.put([page])
+			connectClient({ schema: store.schema.serialize() })
+			socket.mockServerMessage({
+				type: 'patch',
+				diff: { [page.id]: [RecordOpType.Put, incoming] },
+				serverClock: 2,
+			})
+			vi.advanceTimersByTime(100)
+			expect(store.get(page.id)).toBe(incoming)
 		})
 
 		it('[CR2] applies additions before updates and removes records last', () => {

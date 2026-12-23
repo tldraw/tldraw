@@ -1037,7 +1037,6 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 		const added: R[] = []
 		const updated: R[] = []
 		const removed: IdOf<R>[] = []
-		let canReuseEqualPuts = true
 		for (const id of Object.keys(diff)) {
 			const op = diff[id]
 			if (op[0] === RecordOpType.Put) {
@@ -1045,9 +1044,7 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 				if (existing && !isEqual(existing, op[1])) {
 					updated.push(op[1])
 				} else {
-					// An earlier handler in the batch can install another handler or replace this record.
-					canReuseEqualPuts &&= !this.mayRunBeforeHandler(op[1].typeName, RecordOpType.Put)
-					added.push(existing && canReuseEqualPuts ? existing : op[1])
+					added.push(op[1])
 				}
 			} else if (op[0] === RecordOpType.Patch) {
 				const record = this.store.get(id as RecordId<any>)

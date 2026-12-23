@@ -202,7 +202,7 @@ These rules hold for both `InMemorySyncStorage` and `SQLiteSyncStorage`. The sha
 - **CR3** A `push_result` must match the oldest pending push's `clientClock`: `commit` applies that push's diff as confirmed; `discard` drops it; `rebaseWithDiff` applies the server's modified diff instead.
 - **CR4** A `push_result` with no pending pushes, or with a mismatched `clientClock`, is an error: the store is checked for usability and the connection resets.
 - **CR5** `lastServerClock` advances to the last buffered event's `serverClock` and is used for the next reconnect.
-- **CR6** For a remote `put` equal to the stored record, the first before-change handler receives the incoming record as the proposed value. Listeners see no update if validation returns the stored record (store rule S3). A `patch` or `remove` for a missing record is skipped.
+- **CR6** The client passes the incoming record to the store even when a remote `put` equals the stored record. Before-change handlers can replace it before validation. Listeners see no update if validation returns the stored record (store rule S3). A `patch` or `remove` for a missing record is skipped.
 - **CR7** `custom` events invoke `onCustomMessageReceived(data)` with `this` bound to null.
 
 ## 22. `TLSyncRoom` — construction (RC)
