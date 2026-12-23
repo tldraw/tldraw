@@ -51,9 +51,9 @@ Sections marked **internal** describe supporting machinery that has its own cont
 ## 6. Validation helpers (RV) — internal
 
 - **RV1** `diffAndValidateRecord(prev, next, type)` returns `undefined` when the records produce no diff — and in that case does not validate at all.
-- **RV2** When there is a diff, the _new_ state is validated; a validator throw is rethrown as `TLSyncError` with reason `INVALID_RECORD`.
-- **RV3** `applyAndDiffRecord(prev, patch, type)` applies the patch (AD rules); if the result is reference-identical to `prev` it returns `undefined`. Otherwise it returns `[actualDiff, newState]` where `actualDiff` is recomputed from `prev` to the patched state (it may differ from the input patch, e.g. ops that had no effect are dropped). Validation follows RV2.
-- **RV4** `validateRecord(state, type)` validates, wrapping throws as `TLSyncError`/`INVALID_RECORD`.
+- **RV2** If there is a diff, `diffAndValidateRecord` validates the proposed state. It returns `[actualDiff, validatedState]` or `undefined` if validation leaves no change. The diff describes the change from the previous state to the validated state. Validators must leave the input untouched and return a new record when correcting a value.
+- **RV3** `applyAndDiffRecord(prev, patch, type)` applies the patch (AD rules) and follows RV1–RV2 for the resulting state.
+- **RV4** `validateRecord(state, type)` returns the validated record. If the validator throws or returns a record with a different ID or type, validation fails with a `TLSyncError` whose reason is `INVALID_RECORD`.
 
 ## 7. Message chunking (CH)
 
@@ -229,9 +229,9 @@ These rules hold for both `InMemorySyncStorage` and `SQLiteSyncStorage`. The sha
 
 - **RP1** Pushes from sessions that are not `Connected` are ignored.
 - **RP2** A `put` whose record type is not a known document type rejects the session with `INVALID_RECORD`. A record that fails schema validation also rejects with `INVALID_RECORD` (delivered per SES4: code 4099 for modern sessions, the legacy message for protocol ≤ 6).
-- **RP3** A `put` of a new id stores the record and broadcasts a `put`; a `put` over an existing record stores the new state but broadcasts a `patch` containing only the computed difference; a `put` equal to the stored record changes nothing.
+- **RP3** A `put` stores the validated record. The room broadcasts a `put` for a new ID or a `patch` for a changed record. An equal record causes no change. If validation alters a value approved or stamped by a record authorizer, the room skips that `put`.
 - **RP4** A `patch` for a missing (e.g. concurrently deleted) record is silently ignored.
-- **RP5** A `patch` is applied to the stored record (AD rules) and the result validated; the broadcast patch is the recomputed effective diff, not the client's input.
+- **RP5** The room applies a `patch` to the stored record (AD rules) and validates the result. The authorizer, if present, sees the validated record. The room broadcasts the effective diff for the record it stores.
 - **RP6** A `remove` of an existing record deletes it (creating a tombstone) and broadcasts the removal; a `remove` of a missing record is ignored.
 - **RP7** The push result is `commit` when the applied network diff equals the requested document diff exactly (a presence-only push therefore commits), `discard` when a requested document diff produced no change, and `{ rebaseWithDiff }` carrying the actual (per-session-migrated) diff otherwise.
 - **RP8** Applied changes are broadcast as a `patch` to every other connected session, never echoed to the pusher (who gets the push result instead).

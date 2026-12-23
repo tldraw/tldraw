@@ -1358,26 +1358,30 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 			const doc =
 				prevDoc !== undefined ? (prevDoc ?? undefined) : (storage.get(id) as R | undefined)
 
-			// Authorize on the up-migrated record; on create the authorizer's return is stored as-is,
-			// so no later migration can clobber stamped fields.
+			// Authorize after migration so it cannot overwrite fields stamped on creation.
+			// Validation must preserve the approved values.
 			if (authorize) {
 				const result = authorize(doc ?? null, state)
-				if (!result) return null // vetoed: skip the op, the client self-corrects
-				if (!doc) state = result // create: store the authorizer's (stamped) record
+				if (!result) return null
+				if (!doc) state = result
 			}
 
 			if (doc) {
 				// If there's an existing document, replace it with the new state
 				// but propagate a diff rather than the entire value
 				const recordType = assertExists(getOwnProperty(this.schema.types, doc.typeName))
-				const diff = diffAndValidateRecord(doc, state, recordType, legacyAppendMode)
-				return diff ? { type: 'update', id, prev: doc, next: state, diff } : null
+				const update = diffAndValidateRecord(doc, state, recordType, legacyAppendMode)
+				if (!update) return null
+				const [diff, next] = update
+				if (authorize && !isEqual(next, state)) return null
+				return { type: 'update', id, prev: doc, next, diff }
 			}
 			// Otherwise, if we don't already have a document with this id
 			// create the document and propagate the put op
 			const recordType = assertExists(getOwnProperty(this.schema.types, state.typeName))
-			validateRecord(state, recordType)
-			return { type: 'create', id, prev: null, next: state }
+			const next = validateRecord(state, recordType)
+			if (authorize && !isEqual(next, state)) return null
+			return { type: 'create', id, prev: null, next }
 		}
 
 		const stagePatch = (
@@ -1422,12 +1426,11 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 			if (upgraded.type === 'error') {
 				throw new TLSyncError(upgraded.reason, TLSyncErrorCloseEventReason.CLIENT_TOO_OLD)
 			}
-			// replace the state with the upgraded version and propagate the patch op
-			const diff = diffAndValidateRecord(doc, upgraded.value, recordType, legacyAppendMode)
-			if (!diff) return null
-			// Authorize on the committed candidate — the upgraded record, not a raw preview.
-			if (authorize && !authorize(doc, upgraded.value)) return null
-			return { type: 'update', id, prev: doc, next: upgraded.value, diff }
+			const update = diffAndValidateRecord(doc, upgraded.value, recordType, legacyAppendMode)
+			if (!update) return null
+			const [diff, next] = update
+			if (authorize && !authorize(doc, next)) return null
+			return { type: 'update', id, prev: doc, next, diff }
 		}
 
 		const applyChange = (
