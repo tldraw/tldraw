@@ -71,6 +71,12 @@ class RecentChanges {
 	}
 }
 
+function collectValues<V>(map: AtomMap<string, V>): V[] {
+	const values: V[] = []
+	map.forEach((value) => values.push(value))
+	return values
+}
+
 /**
  * Result of computing which tombstones to prune.
  * @internal
@@ -322,14 +328,14 @@ export class InMemorySyncStorage<R extends UnknownRecord> implements TLSyncStora
 		return {
 			tombstoneHistoryStartsAtClock: this.tombstoneHistoryStartsAtClock.get(),
 			documentClock: this.documentClock.get(),
-			documents: Array.from(this.documents.values()),
+			documents: collectValues(this.documents),
 			tombstones: Object.fromEntries(this.tombstones.entries()),
 			schema: this.schema.get(),
 		}
 	}
 
 	getObjectsSnapshot(): RoomSnapshot['documents'] {
-		return Array.from(this.objects.values())
+		return collectValues(this.objects)
 	}
 
 	getObjectsByIds(ids: Iterable<string>): RoomSnapshot['documents'] {
