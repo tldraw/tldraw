@@ -1893,6 +1893,57 @@ describe('TLSyncClient', () => {
 			}
 		)
 
+		it.each([1, 2])(
+			'[CR2] preserves the original metadata key order when confirming a local edit (a = %i)',
+			(a) => {
+				connectWithPageValidator({ validate: (record) => PageRecordType.validate(record) })
+				const page = { ...makePage(), meta: { b: 0, a: 1 } }
+				store.mergeRemoteChanges(() => store.put([page]))
+				store.put([{ ...page, name: 'next', meta: { a, b: 0 } }])
+				vi.advanceTimersByTime(100)
+				socket.mockServerMessage({
+					type: 'push_result',
+					clientClock: getSentPushes()[0].clientClock,
+					action: 'commit',
+					serverClock: 2,
+				})
+				vi.advanceTimersByTime(100)
+				const saved = store.get(page.id)!
+				expect(Object.keys(saved.meta)).toEqual(['b', 'a'])
+				expect(saved).toMatchObject({ name: 'next', meta: { a, b: 0 } })
+			}
+		)
+
+		it('[CR2] reports a peer edit to remote listeners without reporting an unchanged commit', () => {
+			connectClient()
+			const id = PageRecordType.createId('page')
+			const listener = vi.fn()
+			const stop = store.listen(listener, { source: 'remote', scope: 'document' })
+			store.put([{ ...store.get(id)!, name: 'mine' }])
+			vi.advanceTimersByTime(100)
+			const before = store.get(id)!
+			socket.mockServerMessage({
+				type: 'push_result',
+				clientClock: getSentPushes()[0].clientClock,
+				action: 'commit',
+				serverClock: 2,
+			})
+			vi.advanceTimersByTime(100)
+			expect(listener).not.toHaveBeenCalled()
+			socket.mockServerMessage({
+				type: 'patch',
+				diff: { [id]: ['patch', { name: ['put', 'theirs'] }] },
+				serverClock: 3,
+			})
+			vi.advanceTimersByTime(100)
+			stop()
+			expect(listener).toHaveBeenCalledOnce()
+			expect(listener.mock.lastCall![0].changes.updated[id]).toEqual([
+				before,
+				{ ...before, name: 'theirs' },
+			])
+		})
+
 		it('[CR2][CR3] staggered commits preserve record identity and advance the base for a discard', () => {
 			connectClient()
 			const page = store.get(PageRecordType.createId('page'))!

@@ -14,6 +14,7 @@ import {
 	NetworkDiff,
 	ObjectDiff,
 	RecordOpType,
+	ValueOpType,
 	applyObjectDiff,
 	diffRecord,
 	getNetworkDiff,
@@ -292,6 +293,31 @@ const MAX_TIME_TO_WAIT_FOR_SERVER_INTERACTION_BEFORE_RESETTING_CONNECTION = PING
  */
 const PONG_TIMEOUT = PING_INTERVAL * 2
 
+// A patch preserves the old key order and can omit fields that compare equal.
+// Keeping the optimistic record in either case can give a different result
+// from applying the patch, even within a record that has other edits.
+function canKeepUpdate<T extends object>(before: T, after: T, patch: ObjectDiff): boolean {
+	const keys = Object.keys(before)
+	const nextKeys = Object.keys(after)
+	if (keys.length !== nextKeys.length) return false
+	for (let i = 0; i < keys.length; i++) {
+		const key = keys[i]
+		if (key !== nextKeys[i]) return false
+		const from = before[key as keyof T]
+		const to = after[key as keyof T]
+		if (Object.is(from, to)) continue
+		if (!Object.hasOwn(patch, key)) return false
+		const op = patch[key]
+		if (op[0] === ValueOpType.Put || (op[0] === ValueOpType.Append && typeof to === 'string')) {
+			continue
+		}
+		if (op[0] !== ValueOpType.Patch || !canKeepUpdate(from as object, to as object, op[1])) {
+			return false
+		}
+	}
+	return true
+}
+
 // Should connect support chunking the response to allow for large payloads?
 
 function getPresenceOp<R extends UnknownRecord>(
@@ -555,7 +581,7 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 			}
 			this.clientClock++
 			if (this.pendingPushRequests.length >= MAX_TRACKED_PUSHES) this.pendingLocalDiffs = null
-			if (this.pendingLocalDiffs && this.hasOmittedUpdates(diff)) {
+			if (this.pendingLocalDiffs && !this.canKeepUnsentUpdates(diff)) {
 				this.pendingLocalDiffs = null
 			}
 			this.pendingLocalDiffs?.push(this.unsentChanges.nextDiff)
@@ -1012,11 +1038,15 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 
 	// A squashed update can be absent from the wire diff. Keeping it in the
 	// optimistic diff would change the order of after-handlers during a later rebase.
-	private hasOmittedUpdates(diff: NetworkDiff<R> | null | undefined) {
-		for (const id in this.unsentChanges.nextDiff?.updated) {
-			if (!diff?.[id]) return true
+	private canKeepUnsentUpdates(diff: NetworkDiff<R> | null | undefined) {
+		const updated = this.unsentChanges.nextDiff?.updated
+		for (const id in updated) {
+			const op = diff?.[id]
+			if (!op || op[0] !== RecordOpType.Patch) return false
+			const [before, after] = updated[id as IdOf<R>]
+			if (!canKeepUpdate(before, after, op[1])) return false
 		}
-		return false
+		return true
 	}
 
 	private needsFullReplay(diff: NetworkDiff<R>, source: 'local' | 'remote') {
@@ -1076,7 +1106,7 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 			if (diff && this.needsFullReplay(diff, 'local')) return false
 		}
 		const unsentDiff = unsent && getNetworkDiff(unsent)
-		if (unsent && this.hasOmittedUpdates(unsentDiff)) return false
+		if (unsent && !this.canKeepUnsentUpdates(unsentDiff)) return false
 		if (unsentDiff && this.needsFullReplay(unsentDiff, 'local')) return false
 		let commits = 0
 		let conflicts: Set<IdOf<R>> | undefined
