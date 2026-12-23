@@ -15,6 +15,7 @@ import { commentSchemaRecords, createTLSchema } from '@tldraw/tlschema'
 import { vi, type Mock } from 'vitest'
 import { RecordOpType, ValueOpType } from '../lib/diff'
 import { TLSocketServerSentEvent, getTlsyncProtocolVersion } from '../lib/protocol'
+import { ServerSocketAdapter } from '../lib/ServerSocketAdapter'
 import { TLSyncClient, TLSyncErrorCloseEventReason } from '../lib/TLSyncClient'
 import { RoomSnapshot, TLRoomSocket } from '../lib/TLSyncRoom'
 import { TestServer } from './TestServer'
@@ -309,6 +310,62 @@ it('[MG1] downgrades a v2 user for the v1 client', () => {
 		age: 0,
 	})
 	expect(t.oldClient.store.get(user.id as any)).not.toHaveProperty('birthdate')
+})
+
+it('[RB4] reuses a migrated patch only for peers on the same schema within one broadcast', () => {
+	const { room } = new TestServer(schemaV2)
+	disposables.push(() => room.close())
+
+	function connect(sessionId: string, schema: SerializedSchema) {
+		const ws = { readyState: 1, send: vi.fn(), close: vi.fn() }
+		room.handleNewSession({
+			sessionId,
+			socket: new ServerSocketAdapter({ ws }),
+			meta: undefined,
+			isReadonly: false,
+		})
+		room.handleMessage(sessionId, {
+			type: 'connect',
+			connectRequestId: sessionId,
+			lastServerClock: 0,
+			protocolVersion: getTlsyncProtocolVersion(),
+			schema: structuredClone(schema),
+		})
+		return () => JSON.parse(ws.send.mock.lastCall![0]).data[0].diff
+	}
+	connect('sender', schemaV2.serialize())
+	const first = connect('first', schemaV1.serialize())
+	const current = connect('current', schemaV2.serialize())
+	const second = connect('second', schemaV1.serialize())
+	const migrate = vi.spyOn(schemaV2, 'migratePersistedRecord')
+	disposables.push(() => migrate.mockRestore())
+	const migrationsForPeers = () =>
+		migrate.mock.calls.filter(
+			([, schema, direction]) => direction === 'down' && schema !== room.serializedSchema
+		)
+
+	const user = UserV2.create({ name: 'bob', birthdate: '2022-01-09' })
+	room.handleMessage('sender', {
+		type: 'push',
+		clientClock: 1,
+		diff: { [user.id]: ['put', user] },
+	})
+	expect(migrationsForPeers()).toHaveLength(1)
+	expect(first()[user.id][1]).toMatchObject({ name: 'bob', age: 0 })
+	expect(second()).toEqual(first())
+	expect(current()[user.id][1]).toEqual(user)
+
+	migrate.mockClear()
+	room.handleMessage('sender', {
+		type: 'push',
+		clientClock: 2,
+		diff: { [user.id]: ['patch', { name: ['put', 'alice'], birthdate: ['put', null] }] },
+	})
+	for (const sessionId of room.sessions.keys()) room._flushDataMessages(sessionId)
+	expect(migrationsForPeers()).toHaveLength(2)
+	expect(first()[user.id]).toEqual(['patch', { name: ['put', 'alice'] }])
+	expect(second()).toEqual(first())
+	expect(current()[user.id][1]).toHaveProperty('birthdate')
 })
 
 it('[RC3] the server will run schema migrations on a snapshot', () => {

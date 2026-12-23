@@ -646,6 +646,26 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 
 	readonly internalTxnId = 'TLSyncRoom.txn'
 
+	// Reuse an older schema at connection time so broadcasts can look up migrated
+	// patches by identity without retaining schemas after their last session leaves.
+	private getSharedSchema(serializedSchema: SerializedSchema, requiresDownMigrations: boolean) {
+		if (!requiresDownMigrations) {
+			return isEqual(serializedSchema, this.serializedSchema)
+				? this.serializedSchema
+				: serializedSchema
+		}
+		for (const session of this.sessions.values()) {
+			if (
+				session.state === RoomSessionState.Connected &&
+				session.requiresDownMigrations &&
+				isEqual(session.serializedSchema, serializedSchema)
+			) {
+				return session.serializedSchema
+			}
+		}
+		return serializedSchema
+	}
+
 	/**
 	 * Broadcast a patch to all connected clients except the one with the sessionId provided.
 	 *
@@ -664,7 +684,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 		// it per session would both repeat the diffing work and lose that legacy handling.
 		const legacyAppendMode = !this.getCanEmitStringAppend()
 		const unmigrated = networkDiff ?? toNetworkDiff(diff, legacyAppendMode)
-		let sharedPatch: TLSocketServerSentDataEvent<R> | undefined
+		const patches = new Map<SerializedSchema, TLSocketServerSentDataEvent<R>>()
 
 		this.sessions.forEach((session) => {
 			if (session.state !== RoomSessionState.Connected) return
@@ -675,9 +695,13 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 			}
 
 			// Custom sockets can retain or modify their event objects.
-			if (!session.requiresDownMigrations && session.socket instanceof ServerSocketAdapter) {
-				sharedPatch ??= createSharedPatch(unmigrated, this.lastDocumentClock)
-				this._unsafe_sendMessage(session.sessionId, sharedPatch)
+			const share = session.socket instanceof ServerSocketAdapter
+			const schema = session.requiresDownMigrations
+				? session.serializedSchema
+				: this.serializedSchema
+			const patch = share && patches.get(schema)
+			if (patch) {
+				this._unsafe_sendMessage(session.sessionId, patch)
 				return
 			}
 			const diffResult = this.migrateDiffOrRejectSession(
@@ -690,11 +714,17 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 			)
 			if (!diffResult.ok) return
 
-			this._unsafe_sendMessage(session.sessionId, {
-				type: 'patch',
-				diff: diffResult.value,
-				serverClock: this.lastDocumentClock,
-			})
+			if (share) {
+				const next = createSharedPatch(diffResult.value, this.lastDocumentClock)
+				patches.set(schema, next)
+				this._unsafe_sendMessage(session.sessionId, next)
+			} else {
+				this._unsafe_sendMessage(session.sessionId, {
+					type: 'patch',
+					diff: diffResult.value,
+					serverClock: this.lastDocumentClock,
+				})
+			}
 		})
 		return this
 	}
@@ -823,7 +853,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 			sessionId,
 			socket,
 			presenceId: presenceId ?? this.presenceType?.createId() ?? null,
-			serializedSchema,
+			serializedSchema: this.getSharedSchema(serializedSchema, requiresDownMigrations),
 			requiresDownMigrations,
 			lastInteractionTime: Date.now(),
 			debounceTimer: null,
@@ -1149,11 +1179,8 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 			return
 		}
 
-		const sessionSchema = isEqual(message.schema, this.serializedSchema)
-			? this.serializedSchema
-			: message.schema
-
 		const requiresDownMigrations = migrations.value.length > 0
+		const sessionSchema = this.getSharedSchema(message.schema, requiresDownMigrations)
 
 		const connect = (msg: Extract<TLSocketServerSentEvent<R>, { type: 'connect' }>) => {
 			this.sessions.set(session.sessionId, {
