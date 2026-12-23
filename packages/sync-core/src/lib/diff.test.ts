@@ -855,6 +855,18 @@ describe('applying diffs (AD)', () => {
 	})
 
 	describe('arrays (AD7)', () => {
+		it('[AD7] ignores a property deletion when a peer has replaced the object with an array', () => {
+			const prev = { rows: [{ '0': 11, label: 'a' }], x: 0 }
+			const next = { rows: [{ label: 'a' }], x: 1 }
+			const diff = diffRecord(prev, next)!
+			expect(applyObjectDiff(prev, diff)).toEqual(next)
+
+			const peer = { rows: [[11, 22, 33]], x: 0 }
+			const result = applyObjectDiff(peer, diff)
+			expect(result.rows).toBe(peer.rows)
+			expect(result.x).toBe(1)
+		})
+
 		it('[AD7] ignores missing items after a peer truncates the array', () => {
 			const prev = { arr: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] }
 			const diff = diffRecord(prev, { arr: [8, 2, 3, 4, 5, 6, 7, 8, 9, 5] })!
