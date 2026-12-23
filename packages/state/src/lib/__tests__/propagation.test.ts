@@ -8,6 +8,26 @@ import { transact, transaction } from '../transactions'
 // Rule IDs like [P4] in test names refer to that document.
 
 describe('change propagation (P)', () => {
+	it('[CAP7] attaches shared upstream dependencies only for the first listener', () => {
+		const source = atom('source', 0)
+		const shared = computed('shared', () => source.get())
+		const attachSource = vi.spyOn(source.children, 'add')
+		const listeners = Array.from({ length: 12 }, () => reactor('listener', () => shared.get()))
+
+		for (const listener of listeners) listener.start()
+		expect(attachSource).toHaveBeenCalledTimes(1)
+		for (const listener of listeners.slice(1)) listener.stop()
+		expect([...source.children]).toEqual([shared])
+		listeners[0].stop()
+		expect(source.children.isEmpty).toBe(true)
+
+		source.set(1)
+		listeners[0].start()
+		expect(attachSource).toHaveBeenCalledTimes(2)
+		expect(shared.get()).toBe(1)
+		listeners[0].stop()
+	})
+
 	it('[P1] runs effects synchronously, before set returns', () => {
 		const a = atom('', 1)
 		let observed = 0
