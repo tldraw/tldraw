@@ -2,9 +2,6 @@ import { atom, isAtom } from '../Atom'
 import { computed, getComputedInstance, isComputed } from '../Computed'
 import { isSignal } from '../isSignal'
 
-// Tests for SPEC.md §14 (type guards and module duplication).
-// Rule G2 (singleton sharing across module copies) is covered at the unit level in helpers.test.ts.
-
 describe('type guards (G1)', () => {
 	const a = atom('a', 1)
 	const c = computed('c', () => a.get() * 2)
@@ -46,4 +43,15 @@ describe('type guards (G1)', () => {
 			expect(isSignal(value)).toBe(false)
 		}
 	})
+})
+
+it('[G2] rejects the import when @tldraw/state runtime version 1 is already registered', async () => {
+	vi.resetModules()
+	vi.stubGlobal(Symbol.for('com.tldraw.state/apiVersion'), 1)
+	try {
+		await expect(import('../../index')).rejects.toThrow('incompatible versions of @tldraw/state')
+	} finally {
+		vi.unstubAllGlobals()
+		vi.resetModules()
+	}
 })

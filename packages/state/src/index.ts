@@ -29,9 +29,9 @@ export {
 export { RESET_VALUE } from './lib/types'
 export type { Child, ComputeDiff, Signal } from './lib/types'
 
-// This should be incremented any time an API change is made. i.e. for additions or removals.
-// Bugfixes need not increment this.
-const currentApiVersion = 1
+// Bump this when shared classes or state change incompatibly. Version 1
+// lacks ArraySet.getOnly and always stores parent epochs in an array.
+const currentApiVersion = 2
 
 const actualApiVersion = singleton('apiVersion', () => currentApiVersion)
 

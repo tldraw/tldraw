@@ -145,7 +145,7 @@ Sections marked **internal** describe supporting machinery (`ArraySet`, `History
 ## 14. Type guards and module duplication (G)
 
 - **G1** `isAtom(v)` is true exactly for values created by `atom()`; `isComputed(v)` exactly for computed signals (including instances behind decorated methods); `isSignal(v)` is `isAtom(v) || isComputed(v)`. All three return false for `null`, `undefined`, plain objects, functions, and each other's instances.
-- **G2** The library's classes and global state (epoch counter, transaction state, capture stack, class identities) are registered as `globalThis` singletons. If two copies of the library are loaded in one realm, they share one reactive universe and the type guards in G1 work across copies.
+- **G2** Compatible copies of the library in one realm share the signal, effect scheduler and `WithDiff` classes, epoch counter, transaction state and capture stack through `globalThis`. The type guards in G1 work across copies. Importing a copy with an incompatible internal version throws.
 
 ## 15. localStorageAtom (LS)
 
