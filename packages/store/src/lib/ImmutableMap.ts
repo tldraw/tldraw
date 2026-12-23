@@ -72,12 +72,14 @@ function cachedHashString(string: string) {
 	let hashed = stringHashCache[string]
 	if (hashed === undefined) {
 		hashed = hashString(string)
-		if (stringHashCacheCount === STRING_HASH_CACHE_SIZE) {
-			stringHashCacheCount = 0
+		if (++stringHashMisses > STRING_HASH_CACHE_SIZE) {
+			// A repeated scan of one more key than fits would miss on every
+			// lookup if we cleared the cache as soon as it filled.
+			if (stringHashMisses <= 2 * STRING_HASH_CACHE_SIZE) return hashed
+			stringHashMisses = 1
 			stringHashCache = Object.create(null)
 		}
 		stringHashCache[string] = hashed
-		stringHashCacheCount++
 	}
 	return hashed
 }
@@ -147,7 +149,7 @@ let _objHashUID = 0
 // Null-prototype so that keys named after `Object.prototype` members ('constructor', 'toString',
 // '__proto__', ...) miss the cache instead of returning the inherited member as their "hash".
 let stringHashCache: Record<string, number> = Object.create(null)
-let stringHashCacheCount = 0
+let stringHashMisses = 0
 const STRING_HASH_CACHE_SIZE = 24_000
 
 // Constants describing the size of trie nodes.

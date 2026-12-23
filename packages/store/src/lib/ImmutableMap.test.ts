@@ -146,6 +146,14 @@ describe('emptyMap (IM)', () => {
 })
 
 describe('ImmutableMap: key hashing and equality (IM)', () => {
+	it('[IM3] finds every string key after the hash cache fills and resets', () => {
+		const keys = Array.from({ length: 50_000 }, (_, i) => 'shape:' + i)
+		const map = emptyMap<string, number>().withMutations((items) => {
+			keys.forEach((key, i) => items.set(key, i))
+		})
+		expect(keys.every((key, i) => map.get(key) === i)).toBe(true)
+	})
+
 	it('[IM3] string keys named after Object.prototype members are ordinary keys', () => {
 		const keys = [
 			'a',
