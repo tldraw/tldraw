@@ -2242,6 +2242,48 @@ describe('TLSyncClient', () => {
 			expect(seen).toEqual(['A', 'B', 'A', 'a', 'b'])
 		})
 
+		it('[CR2] preserves callback order after a pending page is deleted and recreated', () => {
+			connectClient()
+			const a = makePage('a')
+			const b = makePage('b')
+			store.mergeRemoteChanges(() => store.put([b]))
+			store.put([a])
+			vi.advanceTimersByTime(100)
+			store.remove([a.id])
+			vi.advanceTimersByTime(100)
+			store.put([{ ...a }])
+			vi.advanceTimersByTime(100)
+			socket.mockServerMessage({
+				type: 'push_result',
+				action: 'commit',
+				clientClock: getSentPushes()[0].clientClock,
+				serverClock: 2,
+			})
+			vi.advanceTimersByTime(100)
+			socket.mockServerMessage({ type: 'patch', diff: {}, serverClock: 3 })
+			vi.advanceTimersByTime(100)
+			store.put([
+				{ ...b, name: 'B' },
+				{ ...a, name: 'A' },
+			])
+			vi.advanceTimersByTime(100)
+			const seen: string[] = []
+			store.sideEffects.registerAfterChangeHandler('page', (_, next) => seen.push(next.name))
+			socket.mockServerMessage({
+				type: 'data',
+				data: getSentPushes()
+					.slice(1)
+					.map(({ clientClock }) => ({
+						type: 'push_result',
+						action: 'discard',
+						clientClock,
+						serverClock: 3,
+					})),
+			})
+			vi.advanceTimersByTime(100)
+			expect(seen).toEqual(['b', 'a'])
+		})
+
 		it('[CR6] gives a before-change handler the incoming record for an equal remote put', () => {
 			connectClient()
 			const page = makePage('Stored')

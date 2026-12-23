@@ -1021,6 +1021,9 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 		for (const id in diff) {
 			const op = diff[id]
 			const key = id as IdOf<R>
+			// Validation can turn a pending delete and an equal put into a no-op.
+			// Replay the pair to preserve the callback order of later edits.
+			if (op[0] === RecordOpType.Remove && this.speculativeChanges.updated[key]) return true
 			const record =
 				op[0] === RecordOpType.Put
 					? op[1]
