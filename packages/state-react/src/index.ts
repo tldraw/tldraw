@@ -1,4 +1,5 @@
 import { registerTldrawLibraryVersion } from '@tldraw/utils'
+export { createUseMembership } from './lib/createUseMembership'
 export { track } from './lib/track'
 export { useAtom } from './lib/useAtom'
 export { useComputed } from './lib/useComputed'

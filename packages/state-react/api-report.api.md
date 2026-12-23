@@ -12,6 +12,9 @@ import { FunctionComponent } from 'react';
 import { default as React_2 } from 'react';
 import { Signal } from '@tldraw/state';
 
+// @internal
+export function createUseMembership<Source extends object, Id extends string>(name: string, read: (source: Source) => readonly (Id | null)[]): (source: Source, id: Id) => boolean;
+
 // @public
 export function track<T extends FunctionComponent<any>>(baseComponent: T): React_2.NamedExoticComponent<React_2.ComponentProps<T>>;
 

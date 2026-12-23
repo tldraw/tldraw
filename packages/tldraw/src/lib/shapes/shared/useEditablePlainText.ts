@@ -6,7 +6,8 @@ import {
 	preventDefault,
 	tlenv,
 	useEditor,
-	useValue,
+	useIsEditing,
+	createUseMembership,
 } from '@tldraw/editor'
 import React, { useCallback, useEffect, useRef } from 'react'
 import { TextHelpers } from './TextHelpers'
@@ -97,25 +98,15 @@ export function useEditablePlainText(
 }
 
 /** @internal */
-export function useIsReadyForEditing(editor: Editor, shapeId: TLShapeId) {
-	return useValue(
-		'isReadyForEditing',
-		() => {
-			const editingShapeId = editor.getEditingShapeId()
-			return (
-				// something's being editing... and either it's this shape OR this shape is hovered
-				editingShapeId !== null &&
-				(editingShapeId === shapeId || editor.getHoveredShapeId() === shapeId)
-			)
-		},
-		[editor, shapeId]
-	)
-}
+export const useIsReadyForEditing = createUseMembership('isReadyForEditing', (editor: Editor) => {
+	const editing = editor.getEditingShapeId()
+	return editing === null ? [] : [editing, editor.getHoveredShapeId()]
+})
 
 /** @internal */
 export function useEditableTextCommon(shapeId: TLShapeId) {
 	const editor = useEditor()
-	const isEditing = useValue('isEditing', () => editor.getEditingShapeId() === shapeId, [editor])
+	const isEditing = useIsEditing(shapeId)
 	const isReadyForEditing = useIsReadyForEditing(editor, shapeId)
 
 	const handleInputPointerDown = useCallback(
