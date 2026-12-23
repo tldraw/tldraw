@@ -1233,6 +1233,15 @@ describe('TLSyncClient', () => {
 				}
 			}
 
+			function rebaseBeforeSend(rebased: () => boolean) {
+				for (let i = 0; i < 10 && !rebased(); i++) {
+					vi.advanceTimersByTime(100)
+					flushOneRaf()
+				}
+				expect(rebased()).toBe(true)
+				expect(getSentPushes()).toHaveLength(0)
+			}
+
 			beforeEach(() => {
 				// The store's shared frame scheduler remembers the previous flush time.
 				vi.setSystemTime(startTime)
@@ -1378,12 +1387,7 @@ describe('TLSyncClient', () => {
 					})
 					store.put([{ ...page, meta: { local: true } }])
 					if (canceled) store.put([{ ...page }])
-					for (let i = 0; i < 10 && store.get(page.id)?.name !== 'peer'; i++) {
-						vi.advanceTimersByTime(100)
-						flushOneRaf()
-					}
-					expect(store.get(page.id)?.name).toBe('peer')
-					expect(getSentPushes()).toHaveLength(0)
+					rebaseBeforeSend(() => store.get(page.id)?.name === 'peer')
 					const next = { ...store.get(page.id)!, index: 'a2' as TLPage['index'] }
 					if (rename) next.name = page.name
 					store.put([next])
@@ -1427,6 +1431,38 @@ describe('TLSyncClient', () => {
 				])
 			})
 
+			it('[CL15][CR8] keeps an append when a handler corrected an earlier queued edit', () => {
+				const page = store.get(PageRecordType.createId('page'))!
+				store.sideEffects.registerBeforeChangeHandler('page', (_, next) =>
+					next.meta.limit && next.name === 'mine' ? { ...next, name: 'limited' } : next
+				)
+				socket.mockServerMessage({
+					type: 'patch',
+					serverClock: 2,
+					diff: { [page.id]: ['patch', { meta: ['put', { limit: true }] }] },
+				})
+				store.put([{ ...page, name: 'mine' }])
+				rebaseBeforeSend(() => store.get(page.id)?.name === 'limited')
+				const limited = store.get(page.id)!
+				flushThrottle()
+				const [push] = getSentPushes()
+				expect(push.diff?.[page.id]).toEqual(['patch', { name: ['put', 'mine'] }])
+				store.put([{ ...limited, name: 'limited!' }])
+				flushThrottle()
+				socket.mockConnectionStatus('offline')
+				socket.mockConnectionStatus('online')
+				socket.mockServerMessage(
+					createConnectMessage({
+						serverClock: 3,
+						hydrationType: 'wipe_presence',
+						lastProcessedClientClock: push.clientClock,
+						diff: { [page.id]: ['put', limited] },
+					})
+				)
+				flushThrottle()
+				expect(store.get(page.id)?.name).toBe('limited!')
+			})
+
 			it('[CR8] sends a put if the author recreates a page a peer deleted', () => {
 				const page = makePage('original', 'a2')
 				store.mergeRemoteChanges(() => store.put([page]))
@@ -1437,16 +1473,57 @@ describe('TLSyncClient', () => {
 					diff: { [page.id]: ['remove'] },
 				})
 				store.put([{ ...page, name: 'queued' }])
-				for (let i = 0; i < 10 && store.has(page.id); i++) {
-					vi.advanceTimersByTime(100)
-					flushOneRaf()
-				}
-				expect(store.has(page.id)).toBe(false)
-				expect(getSentPushes()).toHaveLength(0)
+				rebaseBeforeSend(() => !store.has(page.id))
 				store.put([page])
 				store._flushHistory()
 				flushThrottle()
 				expect(getSentPushes()[0].diff?.[page.id]).toEqual(['put', page])
+			})
+
+			it('[CR8] compares a recreated page with the peer edit that preceded the queued delete', () => {
+				const page = makePage('original', 'a2')
+				store.mergeRemoteChanges(() => store.put([page]))
+				flushThrottle()
+				const seen: TLPage[] = []
+				store.sideEffects.registerBeforeDeleteHandler('page', (removed) => {
+					seen.push(removed)
+				})
+				socket.mockServerMessage({
+					type: 'patch',
+					serverClock: 2,
+					diff: { [page.id]: ['patch', { meta: ['put', { tags: [2] }] }] },
+				})
+				store.remove([page.id])
+				rebaseBeforeSend(() => seen.length === 2)
+				expect(seen.at(-1)?.meta).toEqual({ tags: [2] })
+				store.put([{ ...page, name: 'new' }])
+				store._flushHistory()
+				flushThrottle()
+				expect(getSentPushes()[0].diff?.[page.id]).toEqual([
+					'patch',
+					{ name: ['put', 'new'], meta: ['patch', { tags: ['delete'] }] },
+				])
+			})
+
+			it('[CR8] patches the existing page if both peers created it and the author edits it again', () => {
+				const page = makePage('mine', 'a2')
+				const peer = { ...page, name: 'peer' }
+				let sawPeer = false
+				store.sideEffects.registerBeforeCreateHandler('page', (next) => {
+					if (next.name === peer.name) sawPeer = true
+					return next
+				})
+				socket.mockServerMessage({
+					type: 'patch',
+					serverClock: 2,
+					diff: { [page.id]: ['put', peer] },
+				})
+				store.put([page])
+				rebaseBeforeSend(() => sawPeer)
+				store.put([{ ...page, name: 'new' }])
+				store._flushHistory()
+				flushThrottle()
+				expect(getSentPushes()[0].diff?.[page.id]).toEqual(['patch', { name: ['put', 'new'] }])
 			})
 
 			it('[CP6] delays successive pushes in solo mode and restores fast delivery in full mode', () => {

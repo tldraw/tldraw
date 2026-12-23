@@ -412,8 +412,8 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 	/** The queue of in-flight push requests that have not yet been acknowledged by the server */
 	private pendingPushRequests: TLPushRequest<R>[] = []
 	private connectedRequestId: string | null = null
-	private queuedBases?: WeakMap<[R, R], R | null>
-	private corrections?: WeakMap<RecordOp<R>, R>
+	private queuedBases?: Map<IdOf<R>, R | null>
+	private pendingCorrections?: WeakMap<RecordOp<R>, R>
 	private interrupted: {
 		connectRequestId: string
 		firstPendingClientClock: number
@@ -426,6 +426,7 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 	private unsentChanges: {
 		nextDiff?: RecordsDiff<R>
 		nextPresence?: R | null
+		corrections?: Map<string, R>
 	} = { nextDiff: undefined, nextPresence: undefined }
 
 	/**
@@ -571,6 +572,12 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 				return
 			}
 
+			if (diff && this.unsentChanges.corrections) {
+				this.pendingCorrections ??= new WeakMap()
+				for (const [id, record] of this.unsentChanges.corrections) {
+					if (diff[id]) this.pendingCorrections.set(diff[id], record)
+				}
+			}
 			const pushRequest: TLPushRequest<R> = {
 				type: 'push',
 				clientClock: this.clientClock,
@@ -592,6 +599,7 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 			this.pendingLocalDiffs?.push(this.unsentChanges.nextDiff)
 			this.pendingPushRequests.push(pushRequest)
 			this.queuedBases = undefined
+			this.unsentChanges.corrections = undefined
 			this.unsentChanges.nextDiff = undefined
 			this.unsentChanges.nextPresence = undefined
 		}
@@ -817,8 +825,10 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 		this.latestConnectRequestId = null
 		this.firstUnansweredPingAt = null
 		this.pendingPushRequests = []
+		if (!this.interrupted) this.queuedBases = undefined
 		this.pendingLocalDiffs = []
 		this.incomingDiffBuffer = []
+		this.unsentChanges.corrections = undefined
 		this.unsentChanges.nextDiff = undefined
 		this.unsentChanges.nextPresence = undefined
 		if (this.socket.connectionStatus === 'online') {
@@ -861,7 +871,7 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 					records.set(key, record)
 				}
 				const op = diff[id]
-				record.after = this.corrections?.get(op) ?? applyRecordOp(record.after, op)
+				record.after = this.pendingCorrections?.get(op) ?? applyRecordOp(record.after, op)
 				if (clientClock <= lastProcessed) record.before = record.after
 			}
 		}
@@ -923,7 +933,7 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 			const stashedChanges = this.speculativeChanges
 			const networkDiff = this.getReconnectDiff(event.lastProcessedClientClock)
 			this.interrupted = null
-			this.corrections = undefined
+			this.pendingCorrections = undefined
 			this.queuedBases = undefined
 			this.connectedRequestId = event.connectRequestId
 			this.speculativeChanges = { added: {} as any, updated: {} as any, removed: {} as any }
@@ -1052,8 +1062,9 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 		}
 		this.disposables.forEach((dispose) => dispose())
 		this.interrupted = null
-		this.corrections = undefined
+		this.pendingCorrections = undefined
 		this.queuedBases = undefined
+		this.unsentChanges.corrections = undefined
 		this.sendUnsentChanges.cancel?.()
 		this.scheduleRebase.cancel?.()
 		if (typeof window !== 'undefined' && (window as any).tlsync === this) {
@@ -1099,7 +1110,7 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 				break
 			}
 		}
-		if (this.queuedBases) this.refreshQueuedUpdates(change)
+		if (this.queuedBases || this.unsentChanges.corrections) this.refreshQueuedChanges(change)
 		squashRecordDiffsMutable(this.speculativeChanges, [change])
 		if (!this.isConnectedToRoom) {
 			if (this.interrupted) squashRecordDiffsMutable(this.interrupted.unsent, [change])
@@ -1159,7 +1170,7 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 		return false
 	}
 
-	private applyNetworkDiff(diff: NetworkDiff<R>, pending = false) {
+	private applyNetworkDiff(diff: NetworkDiff<R>, replay?: 'pending' | 'unsent') {
 		this.debug('applyNetworkDiff', diff)
 		const added: R[] = []
 		const updated: R[] = []
@@ -1176,7 +1187,7 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 			} else if (op[0] === RecordOpType.Patch) {
 				const record = this.store.get(id as RecordId<any>)
 				if (record) updated.push(applyObjectDiff(record, op[1]))
-				else if (pending) this.corrections?.delete(op)
+				else if (replay === 'pending') this.pendingCorrections?.delete(op)
 			} else if (op[0] === RecordOpType.Remove && this.store.has(id as RecordId<any>)) {
 				removed.push(id as IdOf<R>)
 			}
@@ -1185,23 +1196,28 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 		// single put that before-change handlers see in Store.applyDiff.
 		if (added.length) this.store.put(updated.length ? added.concat(updated) : added)
 		else if (updated.length) this.store.put(updated)
-		if (pending) {
-			this.rememberCorrections(diff, added)
-			this.rememberCorrections(diff, updated)
+		if (replay) {
+			this.rememberCorrections(diff, added, replay)
+			this.rememberCorrections(diff, updated, replay)
 		}
 		if (removed.length) this.store.remove(removed)
 	}
 
 	// Later appends use offsets into the corrected value. Rebuilding outstanding
 	// edits from the wire operations alone can drop those appends on reconnect.
-	private rememberCorrections(diff: NetworkDiff<R>, proposed: R[]) {
+	private rememberCorrections(diff: NetworkDiff<R>, proposed: R[], replay: 'pending' | 'unsent') {
 		for (const record of proposed) {
 			const stored = this.store.unsafeGetWithoutCapture(record.id as IdOf<R>) as R | undefined
 			const op = diff[record.id]
 			if (stored && stored !== record && !isEqual(stored, record)) {
-				this.corrections ??= new WeakMap()
-				this.corrections.set(op, stored)
-			} else this.corrections?.delete(op)
+				if (replay === 'unsent') {
+					this.unsentChanges.corrections ??= new Map()
+					this.unsentChanges.corrections.set(record.id, stored)
+				} else {
+					this.pendingCorrections ??= new WeakMap()
+					this.pendingCorrections.set(op, stored)
+				}
+			} else this.pendingCorrections?.delete(op)
 		}
 	}
 
@@ -1209,31 +1225,43 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 		const unsent = this.unsentChanges.nextDiff
 		if (!unsent) return
 		this.queuedBases = undefined
-		for (const id in unsent.updated) {
-			const key = id as IdOf<R>
-			const tuple = unsent.updated[key]
-			const before = this.store.unsafeGetWithoutCapture(key) as R | undefined
-			if (before === tuple[0]) continue
-			this.queuedBases ??= new WeakMap()
-			this.queuedBases.set(tuple, before ?? null)
+		this.unsentChanges.corrections = undefined
+		for (const entries of [unsent.added, unsent.updated, unsent.removed]) {
+			for (const id in entries) {
+				const key = id as IdOf<R>
+				const before = this.store.unsafeGetWithoutCapture(key) as R | undefined
+				if (before === (unsent.updated[key]?.[0] ?? unsent.removed[key])) continue
+				this.queuedBases ??= new Map()
+				this.queuedBases.set(key, before ?? null)
+			}
 		}
 		const diff = getNetworkDiff(unsent)
-		if (diff) this.applyNetworkDiff(diff)
+		if (diff) this.applyNetworkDiff(diff, 'unsent')
 	}
 
 	// Keep the original wire operation until a later edit touches this record.
 	// Squashing that edit against the old base can erase it or copy peer changes.
-	private refreshQueuedUpdates(change: RecordsDiff<R>) {
+	private refreshQueuedChanges(change: RecordsDiff<R>) {
 		const unsent = this.unsentChanges.nextDiff ?? this.interrupted?.unsent
 		if (!unsent) return
 		for (const entries of [change.added, change.updated, change.removed]) {
 			for (const id in entries) {
+				this.unsentChanges.corrections?.delete(id)
 				const key = id as IdOf<R>
-				const tuple = unsent.updated[key]
-				if (!tuple) continue
-				const before = this.queuedBases?.get(tuple)
-				if (before === null) delete unsent.updated[key]
-				else if (before) tuple[0] = before
+				const before = this.queuedBases?.get(key)
+				if (before === undefined) continue
+				this.queuedBases?.delete(key)
+				if (!before) {
+					delete unsent.updated[key]
+					delete unsent.removed[key]
+				} else if (unsent.removed[key]) {
+					unsent.removed[key] = before
+				} else if (unsent.added[key]) {
+					unsent.updated[key] = [before, unsent.added[key]]
+					delete unsent.added[key]
+				} else {
+					unsent.updated[key][0] = before
+				}
 			}
 		}
 	}
@@ -1313,7 +1341,7 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 				const local = this.pendingLocalDiffs[i]
 				if (!local) continue
 				const replayed = this.store.extractingChanges(() =>
-					this.replayConflicts(pending[i], conflicts, true)
+					this.replayConflicts(pending[i], conflicts, 'pending')
 				)
 				for (const id of conflicts) {
 					const tuple = replayed.updated[id]
@@ -1334,13 +1362,13 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 		return true
 	}
 
-	private replayConflicts(request: TLPushRequest<R>, conflicts: Set<IdOf<R>>, pending = false) {
+	private replayConflicts(request: TLPushRequest<R>, conflicts: Set<IdOf<R>>, mode?: 'pending') {
 		if (!request.diff) return
 		const replay: NetworkDiff<R> = {}
 		const ids = conflicts.size === 1 ? conflicts : Object.keys(request.diff)
 		for (const id of ids)
 			if (conflicts.has(id as IdOf<R>) && request.diff[id]) replay[id] = request.diff[id]
-		this.applyNetworkDiff(replay, pending)
+		this.applyNetworkDiff(replay, mode)
 	}
 
 	// eslint-disable-next-line tldraw/prefer-class-methods
@@ -1407,10 +1435,10 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 							}
 							if (this.pendingLocalDiffs) {
 								this.pendingLocalDiffs[i] = this.store.extractingChanges(() =>
-									this.applyNetworkDiff(diff, true)
+									this.applyNetworkDiff(diff, 'pending')
 								)
 							} else {
-								this.applyNetworkDiff(diff, true)
+								this.applyNetworkDiff(diff, 'pending')
 							}
 						}
 						this.replayUnsent()
