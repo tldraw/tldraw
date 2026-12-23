@@ -1100,6 +1100,38 @@ describe('TLSyncClient', () => {
 				expect(store.get(page.id)?.name).toBe('confirmed')
 			})
 
+			it('[CR2] confirms what was sent after a peer edit changed the base of an unsent diff', () => {
+				const page = store.get(PageRecordType.createId('page'))!
+				socket.mockServerMessage({
+					type: 'patch',
+					serverClock: 2,
+					diff: { [page.id]: [RecordOpType.Patch, { name: [ValueOpType.Put, 'peer'] }] },
+				})
+				store.put([{ ...page, meta: { local: true } }])
+				for (let i = 0; i < 10 && store.get(page.id)?.name !== 'peer'; i++) {
+					vi.advanceTimersByTime(100)
+					flushOneRaf()
+				}
+				expect(store.get(page.id)?.name).toBe('peer')
+				expect(getSentPushes()).toHaveLength(0)
+				store.put([{ ...store.get(page.id)!, name: page.name }])
+				store._flushHistory()
+				flushThrottle()
+				const [push] = getSentPushes()
+				expect(push.diff![page.id]).toEqual([
+					RecordOpType.Patch,
+					{ meta: [ValueOpType.Patch, { local: [ValueOpType.Put, true] }] },
+				])
+				socket.mockServerMessage({
+					type: 'push_result',
+					serverClock: 3,
+					clientClock: push.clientClock,
+					action: 'commit',
+				})
+				flushThrottle()
+				expect(store.get(page.id)).toMatchObject({ name: 'peer', meta: { local: true } })
+			})
+
 			it('[CP6] delays successive pushes in solo mode and restores fast delivery in full mode', () => {
 				for (const mode of ['full', 'solo', 'full'] as const) {
 					presenceMode.set(mode)
@@ -1850,14 +1882,20 @@ describe('TLSyncClient', () => {
 			expect(store.get(page.id)?.name).toBe('8')
 		})
 
-		it('[CR2][CR3] a peer patch invalidates local snapshots for later partial commits', () => {
+		it('[CR2][CR3] only replays the page a peer edited and advances its base for a later discard', () => {
+			const other = makePage('other', 'a2')
+			store.put([other])
 			connectClient()
 			const peer = makePeerPresence()
 			const page = store.get(PageRecordType.createId('page'))!
 			for (const name of ['one', 'two', 'three']) {
-				store.put([{ ...page, name }])
+				store.put([
+					{ ...page, name },
+					{ ...other, name },
+				])
 				vi.advanceTimersByTime(100)
 			}
+			const optimistic = store.get(other.id)
 			const [first, second, third] = getSentPushes()
 			socket.mockServerMessage({
 				type: 'data',
@@ -1874,6 +1912,7 @@ describe('TLSyncClient', () => {
 				],
 			})
 			vi.advanceTimersByTime(100)
+			expect(store.get(other.id)).toBe(optimistic)
 			socket.mockServerMessage({
 				type: 'push_result',
 				clientClock: second.clientClock,
@@ -1881,6 +1920,7 @@ describe('TLSyncClient', () => {
 				action: 'commit',
 			})
 			vi.advanceTimersByTime(100)
+			expect(store.get(other.id)).toBe(optimistic)
 			socket.mockServerMessage({
 				type: 'push_result',
 				clientClock: third.clientClock,
@@ -1889,7 +1929,69 @@ describe('TLSyncClient', () => {
 			})
 			vi.advanceTimersByTime(100)
 			expect(store.get(page.id)).toMatchObject({ name: 'two', meta: { peer: true } })
+			expect(store.get(other.id)?.name).toBe('two')
 			expect(store.get(peer.id)).toEqual(peer)
+		})
+
+		it('[CR2] keeps a peer edit when a local change to the same page was omitted from the push', () => {
+			connectClient()
+			const page = store.get(PageRecordType.createId('page'))!
+			const other = makePage('other', 'a2')
+			store.put([{ ...page, name: 'temporary' }, { ...page }, other])
+			vi.advanceTimersByTime(100)
+			const [push] = getSentPushes()
+			expect(Object.keys(push.diff!)).toEqual([other.id])
+			socket.mockServerMessage({
+				type: 'patch',
+				serverClock: 2,
+				diff: { [page.id]: [RecordOpType.Patch, { name: [ValueOpType.Put, 'peer'] }] },
+			})
+			vi.advanceTimersByTime(100)
+			socket.mockServerMessage({
+				type: 'push_result',
+				serverClock: 2,
+				clientClock: push.clientClock,
+				action: 'discard',
+			})
+			vi.advanceTimersByTime(100)
+			expect(store.get(page.id)?.name).toBe('peer')
+			expect(store.has(other.id)).toBe(false)
+		})
+
+		it('[CR2] keeps server order when two pending pushes cancel each other out', () => {
+			connectClient()
+			const page = makePage('local', 'a2')
+			store.put([page])
+			vi.advanceTimersByTime(100)
+			store.remove([page.id])
+			vi.advanceTimersByTime(100)
+			const [add, remove] = getSentPushes()
+			socket.mockServerMessage({
+				type: 'data',
+				data: [
+					{
+						type: 'patch',
+						serverClock: 2,
+						diff: { [page.id]: [RecordOpType.Put, { ...page, name: 'peer' }] },
+					},
+					{ type: 'push_result', serverClock: 3, clientClock: add.clientClock, action: 'commit' },
+					{
+						type: 'patch',
+						serverClock: 4,
+						diff: { [page.id]: [RecordOpType.Patch, { meta: [ValueOpType.Put, { peer: true }] }] },
+					},
+				],
+			})
+			vi.advanceTimersByTime(100)
+			expect(store.has(page.id)).toBe(false)
+			socket.mockServerMessage({
+				type: 'push_result',
+				serverClock: 4,
+				clientClock: remove.clientClock,
+				action: 'discard',
+			})
+			vi.advanceTimersByTime(100)
+			expect(store.get(page.id)).toMatchObject({ name: 'local', meta: { peer: true } })
 		})
 
 		it('[CR3] a discard push_result drops the pending push and reverts the local change', () => {
