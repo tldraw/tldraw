@@ -283,6 +283,7 @@ export interface TLPersistentClientSocket<
 }
 
 const PING_INTERVAL = 5000
+const MAX_TRACKED_PUSHES = 8
 const MAX_TIME_TO_WAIT_FOR_SERVER_INTERACTION_BEFORE_RESETTING_CONNECTION = PING_INTERVAL * 2
 /**
  * How long an unanswered ping may stay outstanding before the connection is considered dead.
@@ -556,7 +557,7 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 			this.clientClock++
 			// Bound retained records if acknowledgements stall. The oldest push
 			// never needs a local diff because it is always confirmed first.
-			if (this.pendingPushRequests.length >= 8) this.pendingLocalDiffs = null
+			if (this.pendingPushRequests.length >= MAX_TRACKED_PUSHES) this.pendingLocalDiffs = null
 			this.pendingLocalDiffs?.push(
 				this.pendingPushRequests.length ? this.unsentChanges.nextDiff : undefined
 			)
@@ -1163,14 +1164,26 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 						this.pendingPushRequests.shift()
 					}
 				}
+				// One full rebase needn't force every later drag step to rebase too.
+				// Save what each push actually changes on the new base. An unsent
+				// diff can still contain stale records, so wait until it is sent.
+				const pending = this.pendingPushRequests
 				this.pendingLocalDiffs =
-					this.pendingPushRequests.length || this.unsentChanges.nextDiff ? null : []
-				// update the speculative diff while re-applying pending changes
+					pending.length <= MAX_TRACKED_PUSHES && !this.unsentChanges.nextDiff
+						? new Array(pending.length)
+						: null
 				try {
 					this.speculativeChanges = this.store.extractingChanges(() => {
-						for (const request of this.pendingPushRequests) {
-							if (!('diff' in request) || !request.diff) continue
-							this.applyNetworkDiff(request.diff)
+						for (let i = 0; i < pending.length; i++) {
+							const diff = pending[i].diff
+							if (!diff) continue
+							if (i > 0 && this.pendingLocalDiffs) {
+								this.pendingLocalDiffs[i] = this.store.extractingChanges(() =>
+									this.applyNetworkDiff(diff)
+								)
+							} else {
+								this.applyNetworkDiff(diff)
+							}
 						}
 						if (!this.unsentChanges.nextDiff) return
 						const diff = getNetworkDiff(this.unsentChanges.nextDiff)

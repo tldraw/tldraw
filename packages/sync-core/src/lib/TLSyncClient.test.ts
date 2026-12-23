@@ -1852,7 +1852,7 @@ describe('TLSyncClient', () => {
 			expect(getSentPushes()).toHaveLength(2)
 		})
 
-		it('[CR2] rebases a backlog that exceeds the retained local history', () => {
+		it('[CR2] resumes selective replay when a backlog shrinks and preserves the base for discard', () => {
 			connectClient()
 			const page = makePage()
 			for (let i = 0; i < 10; i++) {
@@ -1861,17 +1861,23 @@ describe('TLSyncClient', () => {
 			}
 			const pushes = getSentPushes()
 			expect(pushes).toHaveLength(10)
-			socket.mockServerMessage({
-				type: 'data',
-				data: pushes.slice(0, 9).map(({ clientClock }) => ({
-					type: 'push_result',
-					action: 'commit',
-					serverClock: clientClock + 2,
-					clientClock,
-				})),
-			})
-			vi.advanceTimersByTime(100)
-			expect(store.get(page.id)?.name).toBe('9')
+			function confirm(from: number, to: number) {
+				socket.mockServerMessage({
+					type: 'data',
+					data: pushes.slice(from, to).map(({ clientClock }) => ({
+						type: 'push_result',
+						action: 'commit',
+						serverClock: clientClock + 2,
+						clientClock,
+					})),
+				})
+				vi.advanceTimersByTime(100)
+			}
+			confirm(0, 7)
+			const rebased = store.get(page.id)
+			expect(rebased?.name).toBe('9')
+			confirm(7, 9)
+			expect(store.get(page.id)).toBe(rebased)
 			socket.mockServerMessage({
 				type: 'push_result',
 				action: 'discard',
