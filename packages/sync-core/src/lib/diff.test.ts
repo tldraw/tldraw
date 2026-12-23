@@ -855,6 +855,15 @@ describe('applying diffs (AD)', () => {
 	})
 
 	describe('arrays (AD7)', () => {
+		it('[AD7] ignores missing items after a peer truncates the array', () => {
+			const prev = { arr: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] }
+			const diff = diffRecord(prev, { arr: [8, 2, 3, 4, 5, 6, 7, 8, 9, 5] })!
+			expect(applyObjectDiff({ arr: [1] }, diff)).toEqual({ arr: [8] })
+			const empty = { arr: [] }
+			expect(applyObjectDiff(empty, diff)).toBe(empty)
+			expect(applyObjectDiff(prev.arr, { length: ['put', 0] })).toBe(prev.arr)
+		})
+
 		it('[AD7] clones arrays as arrays and indexes ops by numeric string keys', () => {
 			const obj = { arr: [{ a: 1 }, { b: 2 }, { c: 3 }] }
 			const diff: ObjectDiff = {

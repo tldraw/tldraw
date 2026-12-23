@@ -380,6 +380,8 @@ export function applyObjectDiff<T extends object>(object: T, objectDiff: ObjectD
 		// record's prototype (JSON.parse creates '__proto__' as an own key), so a client could give
 		// server-held records attacker-controlled inherited fields; skip such keys outright.
 		if (key === '__proto__') continue
+		// Index patches edit existing items. A peer may have truncated the array.
+		if (isArray && (key === 'length' || !hasOwnProperty(object, key))) continue
 		const op = objectDiff[key]
 		switch (op[0]) {
 			case ValueOpType.Put: {

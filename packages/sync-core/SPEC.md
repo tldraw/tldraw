@@ -40,7 +40,7 @@ Sections marked **internal** describe supporting machinery that has its own cont
 - **AD4** A `patch` is applied only when the current value is a truthy object; it recurses with AD1 semantics. Patching a missing or primitive value is silently ignored.
 - **AD5** A `delete` removes the key when it is an own key of the object.
 - **AD6** Patching a non-object (`null`, primitives) returns the input unchanged.
-- **AD7** Arrays are cloned as arrays; ops keyed by numeric strings index into them.
+- **AD7** Arrays are cloned as arrays. Numeric string keys address existing items. Patches ignore `length` and missing indices, so a stale index cannot extend an array that a peer shortened.
 - **AD8** Ops keyed `__proto__` are ignored: diffs arrive from untrusted peers and assigning that key would change the target's prototype.
 
 ## 5. Converting diffs (ND)
