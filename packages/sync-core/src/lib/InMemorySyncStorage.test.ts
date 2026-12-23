@@ -1,5 +1,5 @@
 import { TLDOCUMENT_ID, TLRecord } from '@tldraw/tlschema'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
 	contractRecords,
 	contractSchema,
@@ -25,6 +25,52 @@ function makeTombstones(
 describe('InMemorySyncStorage', () => {
 	registerStorageContractTests({
 		create: (opts) => new InMemorySyncStorage<TLRecord>(opts),
+	})
+
+	describe('recent changes', () => {
+		it('[SS15] reads final values and tombstones in both partitions without a room scan', () => {
+			const storage = new InMemorySyncStorage<TLRecord>({ objectTypes: ['page'] })
+			const since = storage.getClock()
+			const docs = vi.spyOn(storage.documents, 'values')
+			const objects = vi.spyOn(storage.objects, 'values')
+			const page = makePage('new')
+			storage.transaction((tx) => {
+				tx.delete(TLDOCUMENT_ID)
+				tx.set(page.id, page)
+				tx.delete(page.id)
+			})
+			const restored = { ...page, name: 'restored' }
+			storage.transaction((tx) => tx.set(restored.id, restored))
+			expect(storage.transaction((tx) => tx.getChangesSince(since)).result).toEqual({
+				wipeAll: false,
+				diff: { puts: { [page.id]: restored }, deletes: [TLDOCUMENT_ID] },
+			})
+			expect(docs).not.toHaveBeenCalled()
+			expect(objects).not.toHaveBeenCalled()
+		})
+
+		it('[SS15] handles a reused clock, a large write and gaps in the recent history', () => {
+			const storage = new InMemorySyncStorage<TLRecord>()
+			const since = storage.getClock()
+			const pages = Array.from({ length: 100 }, (_, i) => makePage(String(i)))
+			expect(() =>
+				storage.transaction((tx) => {
+					tx.delete(TLDOCUMENT_ID)
+					throw new Error('abort')
+				})
+			).toThrow('abort')
+			storage.transaction((tx) => tx.set(pages[0].id, pages[0]))
+			const changes = () => storage.transaction((tx) => tx.getChangesSince(since)).result!.diff
+			expect(changes()).toEqual({ puts: { [pages[0].id]: pages[0] }, deletes: [] })
+
+			storage.transaction((tx) => {
+				for (const page of pages) tx.set(page.id, page)
+			})
+			expect(Object.keys(changes().puts)).toHaveLength(pages.length)
+			for (const page of pages) storage.transaction((tx) => tx.delete(page.id))
+			expect(new Set(changes().deletes)).toEqual(new Set(pages.map((page) => page.id)))
+			expect(changes().puts).toEqual({})
+		})
 	})
 
 	describe('constructor clock handling', () => {
