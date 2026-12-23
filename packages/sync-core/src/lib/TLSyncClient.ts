@@ -1019,13 +1019,13 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 		return false
 	}
 
-	private needsFullReplay(diff: NetworkDiff<R>) {
+	private needsFullReplay(diff: NetworkDiff<R>, source: 'local' | 'remote') {
 		for (const id in diff) {
 			const op = diff[id]
+			// Undoing a create or delete can change record iteration order and
+			// which record a new query returns first, even without a conflict.
+			if (source === 'local' && op[0] !== RecordOpType.Patch) return true
 			const key = id as IdOf<R>
-			// Validation can turn a pending delete and an equal put into a no-op.
-			// Replay the pair to preserve the callback order of later edits.
-			if (op[0] === RecordOpType.Remove && this.speculativeChanges.updated[key]) return true
 			const record =
 				op[0] === RecordOpType.Put
 					? op[1]
@@ -1073,16 +1073,16 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 		// A before-handler can read or write other records. It needs the confirmed
 		// store at its turn in the replay, even if its own record is uncontested.
 		for (const { diff } of pending) {
-			if (diff && this.needsFullReplay(diff)) return false
+			if (diff && this.needsFullReplay(diff, 'local')) return false
 		}
 		const unsentDiff = unsent && getNetworkDiff(unsent)
 		if (unsent && this.hasOmittedUpdates(unsentDiff)) return false
-		if (unsentDiff && this.needsFullReplay(unsentDiff)) return false
+		if (unsentDiff && this.needsFullReplay(unsentDiff, 'local')) return false
 		let commits = 0
 		let conflicts: Set<IdOf<R>> | undefined
 		for (const event of events) {
 			if (event.type === 'patch') {
-				if (this.needsFullReplay(event.diff)) return false
+				if (this.needsFullReplay(event.diff, 'remote')) return false
 				for (const id in event.diff) {
 					if (unsentDiff?.[id]) return false
 					const key = id as IdOf<R>
@@ -1229,7 +1229,7 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 							if (!diff) continue
 							// Replaying with a handler can change records outside the push.
 							// Its result may be stale even if the handler is later removed.
-							if (this.pendingLocalDiffs && this.needsFullReplay(diff)) {
+							if (this.pendingLocalDiffs && this.needsFullReplay(diff, 'local')) {
 								this.pendingLocalDiffs = null
 							}
 							if (this.pendingLocalDiffs) {

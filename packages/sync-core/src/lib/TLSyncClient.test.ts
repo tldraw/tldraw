@@ -1151,8 +1151,8 @@ describe('TLSyncClient', () => {
 			)
 
 			it('[CR2] keeps a queued edit when the previous push commits before it is sent', () => {
-				const page = makePage('confirmed')
-				store.put([page])
+				const page = store.get(PageRecordType.createId('page'))!
+				store.put([{ ...page, name: 'confirmed' }])
 				flushThrottle()
 				socket.mockServerMessage({
 					type: 'push_result',
@@ -1871,9 +1871,31 @@ describe('TLSyncClient', () => {
 			expect(getSentPushes()).toHaveLength(0)
 		})
 
+		it.each([0, 16])(
+			'[CR2] preserves the first query result after concurrent creates with %i existing pages',
+			(count) => {
+				connectWithPageValidator({ validate: (record) => PageRecordType.validate(record) })
+				store.mergeRemoteChanges(() => store.put(Array.from({ length: count }, () => makePage())))
+				// These IDs share a hash, so their insertion order matters even in a large store.
+				const local = { ...makePage('new'), id: PageRecordType.createId('Aa') }
+				const remote = { ...makePage('new'), id: PageRecordType.createId('BB') }
+				store.put([local])
+				vi.advanceTimersByTime(100)
+				socket.mockServerMessage({
+					type: 'patch',
+					diff: { [remote.id]: [RecordOpType.Put, remote] },
+					serverClock: 2,
+				})
+				vi.advanceTimersByTime(100)
+				const matches = () => ({ name: { eq: 'new' } })
+				expect(store.query.record('page', matches).get()).toEqual(remote)
+				expect(store.query.records('page', matches).get()).toEqual([remote, local])
+			}
+		)
+
 		it('[CR2][CR3] staggered commits preserve record identity and advance the base for a discard', () => {
 			connectClient()
-			const page = makePage('first')
+			const page = store.get(PageRecordType.createId('page'))!
 			const edit = (name: string) => {
 				store.put([{ ...page, name }])
 				vi.advanceTimersByTime(100)
@@ -1909,8 +1931,8 @@ describe('TLSyncClient', () => {
 		it('[CR2] accepts peer presence between commits without replaying pending document edits', () => {
 			connectClient()
 			const peer = makePeerPresence()
-			const page = makePage('first')
-			store.put([page])
+			const page = store.get(PageRecordType.createId('page'))!
+			store.put([{ ...page, name: 'first' }])
 			vi.advanceTimersByTime(100)
 			store.put([{ ...page, name: 'second' }])
 			vi.advanceTimersByTime(100)
