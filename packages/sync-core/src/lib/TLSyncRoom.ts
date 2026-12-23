@@ -45,6 +45,7 @@ import {
 	SESSION_REMOVAL_WAIT_TIME,
 	SESSION_START_WAIT_TIME,
 } from './RoomSession'
+import { createSharedPatch, ServerSocketAdapter } from './ServerSocketAdapter'
 import { TLSyncLog } from './TLSocketRoom'
 import { TLSyncError, TLSyncErrorCloseEventCode, TLSyncErrorCloseEventReason } from './TLSyncClient'
 import {
@@ -663,6 +664,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 		// it per session would both repeat the diffing work and lose that legacy handling.
 		const legacyAppendMode = !this.getCanEmitStringAppend()
 		const unmigrated = networkDiff ?? toNetworkDiff(diff, legacyAppendMode)
+		let sharedPatch: TLSocketServerSentDataEvent<R> | undefined
 
 		this.sessions.forEach((session) => {
 			if (session.state !== RoomSessionState.Connected) return
@@ -672,6 +674,12 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 				return
 			}
 
+			// Custom sockets can retain or modify their event objects.
+			if (!session.requiresDownMigrations && session.socket instanceof ServerSocketAdapter) {
+				sharedPatch ??= createSharedPatch(unmigrated, this.lastDocumentClock)
+				this._unsafe_sendMessage(session.sessionId, sharedPatch)
+				return
+			}
 			const diffResult = this.migrateDiffOrRejectSession(
 				session.sessionId,
 				session.serializedSchema,

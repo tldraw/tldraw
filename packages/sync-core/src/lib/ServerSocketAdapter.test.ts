@@ -1,7 +1,7 @@
 import { UnknownRecord } from '@tldraw/store'
 import { describe, expect, it, vi } from 'vitest'
 import { TLSocketServerSentEvent } from './protocol'
-import { ServerSocketAdapter, WebSocketMinimal } from './ServerSocketAdapter'
+import { createSharedPatch, ServerSocketAdapter, WebSocketMinimal } from './ServerSocketAdapter'
 
 class MockWebSocket implements WebSocketMinimal {
 	readyState = 1 // OPEN
@@ -12,6 +12,35 @@ class MockWebSocket implements WebSocketMinimal {
 const pongMessage: TLSocketServerSentEvent<UnknownRecord> = { type: 'pong' }
 
 describe('ServerSocketAdapter', () => {
+	it('[SA2] shares identical broadcasts but keeps private results, ordering and hooks per peer', () => {
+		const serialized = vi.fn(() => ({}))
+		const diff = Object.defineProperty({}, 'toJSON', { value: serialized })
+		const first = createSharedPatch(diff, 1)
+		const second = createSharedPatch(diff, 2)
+		const ack = { type: 'push_result', action: 'commit', clientClock: 10, serverClock: 2 } as const
+		const ws = new MockWebSocket()
+		const hook = vi.fn((msg: TLSocketServerSentEvent<UnknownRecord>) => {
+			if (msg.type !== 'data') throw new Error('Expected a data batch')
+			msg.data[0].serverClock = -1
+			msg.data.pop()
+		})
+		const reader = new ServerSocketAdapter({ ws, onBeforeSendMessage: hook })
+		const writer = new ServerSocketAdapter({ ws })
+		reader.sendMessage({ type: 'data', data: [first, second] })
+		writer.sendMessage({ type: 'data', data: [first, ack] })
+		reader.sendMessage({ type: 'data', data: [first, second] })
+		expect(serialized).toHaveBeenCalledTimes(3)
+		expect(hook).toHaveBeenCalledTimes(2)
+		expect(first.serverClock).toBe(1)
+		expect(ws.send.mock.calls[0]).toEqual(ws.send.mock.calls[2])
+		expect(JSON.parse(ws.send.mock.calls[1][0]).data[1]).toEqual(ack)
+
+		writer.sendMessage({ type: 'data', data: [first] })
+		writer.sendMessage({ type: 'data', data: [second, first] })
+		expect(JSON.parse(ws.send.mock.calls[3][0]).data).toHaveLength(1)
+		expect(JSON.parse(ws.send.mock.calls[4][0]).data[0].serverClock).toBe(2)
+	})
+
 	it('[SA1] isOpen is true exactly when the wrapped socket readyState is 1', () => {
 		const ws = new MockWebSocket()
 		const adapter = new ServerSocketAdapter({ ws })

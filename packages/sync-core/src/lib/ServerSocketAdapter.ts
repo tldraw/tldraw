@@ -1,6 +1,39 @@
 import { UnknownRecord } from '@tldraw/store'
+import { areArraysShallowEqual } from '@tldraw/utils'
+import { NetworkDiff } from './diff'
 import { TLSocketServerSentEvent } from './protocol'
-import { TLRoomSocket } from './TLSyncRoom'
+import type { TLRoomSocket } from './TLSyncRoom'
+
+// Peers can flush the same broadcast at different times and in different batches.
+// Retain at most one serialization, only as long as the patch itself is reachable.
+const sharedPatches = new WeakMap<object, { data: object[]; json: string } | null>()
+
+/** @internal */
+export function createSharedPatch<R extends UnknownRecord>(
+	diff: NetworkDiff<R>,
+	serverClock: number
+) {
+	const patch = { type: 'patch' as const, diff, serverClock }
+	sharedPatches.set(patch, null)
+	return patch
+}
+
+function serialize<R extends UnknownRecord>(msg: TLSocketServerSentEvent<R>) {
+	if (msg.type !== 'data') return JSON.stringify(msg)
+	const first = msg.data[0]
+	const cached = sharedPatches.get(first)
+	if (cached === undefined) return JSON.stringify(msg)
+
+	if (cached && areArraysShallowEqual(cached.data, msg.data)) {
+		return cached.json
+	}
+	const json = JSON.stringify(msg)
+	// A sender's private push result must not evict the other peers' batch.
+	if (msg.data.every((event) => sharedPatches.has(event))) {
+		sharedPatches.set(first, { data: msg.data, json })
+	}
+	return json
+}
 
 /**
  * Minimal server-side WebSocket interface that is compatible with various WebSocket implementations.
@@ -154,8 +187,15 @@ export class ServerSocketAdapter<R extends UnknownRecord> implements TLRoomSocke
 	 */
 	// see TLRoomSocket for details on why this accepts a union and not just arrays
 	sendMessage(msg: TLSocketServerSentEvent<R>) {
-		const message = JSON.stringify(msg)
-		this.opts.onBeforeSendMessage?.(msg, message)
+		const message = serialize(msg)
+		if (this.opts.onBeforeSendMessage) {
+			// Give each hook its own batch and event envelopes. Network diffs, as
+			// elsewhere in the room, are immutable and shared between sessions.
+			if (msg.type === 'data' && msg.data.some((event) => sharedPatches.has(event))) {
+				msg = { ...msg, data: msg.data.map((event) => ({ ...event })) }
+			}
+			this.opts.onBeforeSendMessage(msg, message)
+		}
 		this.opts.ws.send(message)
 	}
 
