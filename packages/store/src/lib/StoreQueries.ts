@@ -121,11 +121,11 @@ export class StoreQueries<R extends UnknownRecord> {
 	): Set<IdOf<Extract<R, { typeName: TypeName }>>> {
 		type S = Extract<R, { typeName: TypeName }>
 		const ids = new Set<IdOf<S>>()
-		for (const record of this.recordMap.values()) {
+		this.recordMap.forEach((record) => {
 			if (record.typeName === typeName) {
 				ids.add(record.id as IdOf<S>)
 			}
-		}
+		})
 		return ids
 	}
 
@@ -292,8 +292,8 @@ export class StoreQueries<R extends UnknownRecord> {
 			typeHistory.get()
 			const res = new Map<any, Set<IdOf<S>>>()
 			unsafe__withoutCapture(() => {
-				for (const record of this.recordMap.values()) {
-					if (record.typeName !== typeName) continue
+				this.recordMap.forEach((record) => {
+					if (record.typeName !== typeName) return
 					const value = getPropertyValue(record as S)
 					if (value !== undefined) {
 						if (!res.has(value)) {
@@ -301,7 +301,7 @@ export class StoreQueries<R extends UnknownRecord> {
 						}
 						res.get(value)!.add(record.id)
 					}
-				}
+				})
 			})
 
 			return res

@@ -509,6 +509,27 @@ describe('AtomMap', () => {
 	})
 
 	describe('forEach', () => {
+		it('[AM6] visits the original keys in iterator order, skipping deletions and reading new values', () => {
+			const map = new AtomMap<string, number>('test')
+			for (let i = 0; i < 100; i++) map.set(String(i), i)
+			map.set('Aa', 101).set('BB', 102)
+			const expected = Array.from(map)
+			const [, [remove], [update]] = expected
+			const seen: [string, number][] = []
+			map.forEach((value, key) => {
+				if (!seen.length) {
+					map.delete(remove)
+					map.set(remove, -1)
+					map.set(update, -2)
+					map.set('new', -3)
+				}
+				seen.push([key, value])
+			})
+			expected[2][1] = -2
+			expected.splice(1, 1)
+			expect(seen).toEqual(expected)
+		})
+
 		it('[AM6] iterates over live entries', () => {
 			const map = new AtomMap('test', [
 				['a', 1],
@@ -546,6 +567,10 @@ describe('AtomMap', () => {
 			map.delete('a')
 			expect(reactor).toHaveBeenCalledTimes(3)
 			expect(reactor).toHaveLastReturnedWith([['b', 2]])
+
+			map.set('b', 3)
+			expect(reactor).toHaveBeenCalledTimes(4)
+			expect(reactor).toHaveLastReturnedWith([['b', 3]])
 		})
 
 		it('[AM6] calls forEach with the provided receiver', () => {

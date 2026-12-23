@@ -423,9 +423,10 @@ export class AtomMap<K, V> implements Map<K, V> {
 	 * ```
 	 */
 	forEach(callbackfn: (value: V, key: K, map: AtomMap<K, V>) => void, thisArg?: any): void {
-		for (const [key, value] of this.entries()) {
-			callbackfn.call(thisArg, value, key, this)
-		}
+		this.atoms.get().forEach((atom, key) => {
+			const value = atom.get()
+			if (value !== UNINITIALIZED) callbackfn.call(thisArg, value, key, this)
+		})
 	}
 
 	/**

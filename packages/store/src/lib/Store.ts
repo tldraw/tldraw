@@ -930,11 +930,11 @@ export class Store<R extends UnknownRecord = UnknownRecord, Props = unknown> {
 	 */
 	serialize(scope: RecordScope | 'all' = 'document'): SerializedStore<R> {
 		const result = {} as SerializedStore<R>
-		for (const [id, record] of this.records) {
+		this.records.forEach((record, id) => {
 			if (scope === 'all' || this.scopedTypes[scope].has(record.typeName)) {
 				result[id as IdOf<R>] = record
 			}
-		}
+		})
 		return result
 	}
 
@@ -1038,7 +1038,9 @@ export class Store<R extends UnknownRecord = UnknownRecord, Props = unknown> {
 	 * @public
 	 */
 	allRecords(): R[] {
-		return Array.from(this.records.values())
+		const records: R[] = []
+		this.records.forEach((record) => records.push(record))
+		return records
 	}
 
 	/**

@@ -458,6 +458,10 @@ export class ImmutableMap<K, V> {
 	values(): Iterable<V> {
 		return new MapIterator(this, ITERATE_VALUES, false)
 	}
+
+	forEach(fn: (value: V, key: K) => void) {
+		if (this._root) visitNode(this._root, fn)
+	}
 }
 
 type MapNode<K, V> =
@@ -466,6 +470,18 @@ type MapNode<K, V> =
 	| HashArrayMapNode<K, V>
 	| HashCollisionNode<K, V>
 	| ValueNode<K, V>
+
+function visitNode<K, V>(node: MapNode<K, V>, fn: (value: V, key: K) => void) {
+	if ('entry' in node) {
+		fn(node.entry[1], node.entry[0])
+	} else if ('entries' in node) {
+		for (const [key, value] of node.entries) fn(value, key)
+	} else {
+		for (const child of node.nodes) {
+			if (child) visitNode(child, fn)
+		}
+	}
+}
 
 // #pragma Trie Nodes
 
