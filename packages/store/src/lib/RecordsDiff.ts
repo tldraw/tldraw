@@ -181,7 +181,7 @@ export function squashRecordDiffs<T extends UnknownRecord>(
 	}
 
 	const result = { added: {}, removed: {}, updated: {} } as RecordsDiff<T>
-	squashRecordDiffsMutable(result, diffs)
+	squashRecordDiffsMutableImpl(result, diffs, 0, true)
 	return result
 }
 
@@ -201,6 +201,7 @@ export function squashRecordDiffs<T extends UnknownRecord>(
  *
  * @param target - The diff to modify in-place (will be mutated)
  * @param diffs - Array of diffs to apply to the target
+ * @returns The net change in the number of records in the target diff.
  * @example
  * ```ts
  * const targetDiff: RecordsDiff<Book> = {
@@ -229,119 +230,114 @@ export function squashRecordDiffsMutable<T extends UnknownRecord>(
 	target: RecordsDiff<T>,
 	diffs: RecordsDiff<T>[],
 	fromIndex = 0
-): void {
-	squashRecordDiffsMutableImpl(target, diffs, fromIndex)
+): number {
+	return squashRecordDiffsMutableImpl(target, diffs, fromIndex, false)
 }
 
 /**
- * Applies only records of a given type from an array of diffs to a target diff. Returns the net
- * change in the number of entries in the target.
+ * Combines the records of a given type, returning null when their changes cancel out.
  *
  * @internal
  */
-export function squashRecordDiffsMutableByType<
-	T extends UnknownRecord,
-	TypeName extends T['typeName'],
->(
-	target: RecordsDiff<Extract<T, { typeName: TypeName }>>,
+export function squashRecordDiffsByType<T extends UnknownRecord, TypeName extends T['typeName']>(
 	diffs: RecordsDiff<T>[],
 	typeName: TypeName
-): number {
-	return squashRecordDiffsMutableImpl(target, diffs, 0, typeName)
+) {
+	const target = createEmptyRecordsDiff<Extract<T, { typeName: TypeName }>>()
+	return squashRecordDiffsMutableImpl(target, diffs, 0, true, typeName) ? target : null
 }
 
 function squashRecordDiffsMutableImpl<T extends UnknownRecord>(
 	target: RecordsDiff<T>,
 	diffs: RecordsDiff<T>[],
 	fromIndex: number,
+	targetIsEmpty: boolean,
 	typeName?: T['typeName']
 ): number {
+	if (fromIndex >= diffs.length) return 0
 	let sizeChange = 0
-	const trackSize = typeName !== undefined
+	let mayHaveAdded = !targetIsEmpty && mayHaveEntries(target.added)
+	let mayHaveRemoved = !targetIsEmpty && mayHaveEntries(target.removed)
 
-	// This runs on every history interceptor call — e.g. once per input tick while
-	// resizing N shapes, with N entries in diff.updated — so the updated loop must not
-	// allocate per entry. We use for-in instead of Object.entries, mutate the target's
-	// existing [from, to] tuples in place, and skip delete calls against collections we
-	// know are empty. In-place tuple mutation is safe because the target exclusively
-	// owns its updated tuples: they are always created here (never shared with a source
-	// diff), and sources are never mutated.
 	for (let i = fromIndex; i < diffs.length; i++) {
 		const diff = diffs[i]
-		// target.removed can only lose entries before the removed loop below, so a
-		// stale `true` is harmless (extra no-op deletes).
-		const targetHasRemoved = hasAnyKey(target.removed)
 
 		for (const _id in diff.added) {
 			const id = _id as IdOf<T>
 			const value = diff.added[id]
 			if (typeName !== undefined && value.typeName !== typeName) continue
-			if (targetHasRemoved && target.removed[id]) {
-				const original = target.removed[id]
+			const original = mayHaveRemoved && target.removed[id]
+			if (original) {
 				delete target.removed[id]
-				if (trackSize) sizeChange--
 				if (original !== value) {
 					target.updated[id] = [original, value]
-					if (trackSize) sizeChange++
+				} else {
+					sizeChange--
 				}
 			} else {
-				if (trackSize && !target.added[id]) sizeChange++
+				if (!target.added[id]) sizeChange++
 				target.added[id] = value
+				mayHaveAdded = true
 			}
 		}
-
-		// the added loop above may have inserted into target.added
-		const targetHasAdded = hasAnyKey(target.added)
 
 		for (const _id in diff.updated) {
 			const id = _id as IdOf<T>
 			const to = diff.updated[id][1]
 			if (typeName !== undefined && to.typeName !== typeName) continue
-			if (targetHasAdded && target.added[id]) {
+			if (mayHaveRemoved && Object.hasOwn(target.removed, id)) {
+				sizeChange--
+				delete target.removed[id]
+			}
+			if (mayHaveAdded && Object.hasOwn(target.added, id)) {
 				target.added[id] = to
-				if (trackSize && target.updated[id]) sizeChange--
-				delete target.updated[id]
-				if (targetHasRemoved) {
-					if (trackSize && target.removed[id]) sizeChange--
-					delete target.removed[id]
+				if (target.updated[id]) {
+					sizeChange--
+					delete target.updated[id]
 				}
 				continue
 			}
 			const existing = target.updated[id]
 			if (existing) {
 				existing[1] = to
-				if (targetHasRemoved) {
-					if (trackSize && target.removed[id]) sizeChange--
-					delete target.removed[id]
-				}
 				continue
 			}
 
 			// copy the tuple so the target owns it and can mutate it in place later
 			target.updated[id] = [diff.updated[id][0], to]
-			if (trackSize) sizeChange++
-			if (targetHasRemoved) {
-				if (trackSize && target.removed[id]) sizeChange--
-				delete target.removed[id]
-			}
+			sizeChange++
 		}
 
 		for (const _id in diff.removed) {
 			const id = _id as IdOf<T>
 			if (typeName !== undefined && diff.removed[id].typeName !== typeName) continue
 			// the same record was added in this diff sequence, just drop it
-			if (target.added[id]) {
+			if (mayHaveAdded && target.added[id]) {
 				delete target.added[id]
-				if (trackSize) sizeChange--
+				sizeChange--
 			} else if (target.updated[id]) {
 				target.removed[id] = target.updated[id][0]
+				mayHaveRemoved = true
 				delete target.updated[id]
 			} else {
-				if (trackSize && !target.removed[id]) sizeChange++
+				if (!target.removed[id]) sizeChange++
 				target.removed[id] = diff.removed[id]
+				mayHaveRemoved = true
 			}
 		}
 	}
 
 	return sizeChange
+}
+
+// Even an early return from for-in can collect every key of a growing diff.
+// Check populated dictionaries at most once. Never cache a negative because
+// callers and transaction rollbacks can add records between squashes.
+const populated = new WeakSet<object>()
+
+function mayHaveEntries(records: object) {
+	if (populated.has(records)) return true
+	if (!hasAnyKey(records)) return false
+	populated.add(records)
+	return true
 }

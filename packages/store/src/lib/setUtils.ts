@@ -26,6 +26,14 @@ import { CollectionDiff } from './Store'
  */
 export function intersectSets<T>(sets: Set<T>[]) {
 	if (sets.length === 0) return new Set<T>()
+	if (sets.length === 1) return new Set(sets[0])
+	// The first set defines iteration order. A singleton can be probed in any order.
+	for (const set of sets) {
+		if (set.size === 1) {
+			const value = set.values().next().value!
+			return sets.every((other) => other.has(value)) ? new Set(set) : new Set<T>()
+		}
+	}
 	const first = sets[0]
 	const rest = sets.slice(1)
 	const result = new Set<T>()

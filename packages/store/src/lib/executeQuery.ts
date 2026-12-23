@@ -1,4 +1,3 @@
-import { objectMapFromEntries, objectMapValues } from '@tldraw/utils'
 import { IdOf, UnknownRecord } from './BaseRecord'
 import { intersectSets } from './setUtils'
 import { StoreQueries } from './StoreQueries'
@@ -147,46 +146,27 @@ export function executeQuery<R extends UnknownRecord, TypeName extends R['typeNa
 	// Extract all paths with matchers (flattens nested queries)
 	const matcherPaths = extractMatcherPaths(query)
 
-	// Build a set of matching IDs for each path
-	const matchIds = objectMapFromEntries(
-		matcherPaths.map(({ path }) => [path, new Set<IdOf<S>>()] as const)
-	)
-
-	// For each path, use the index to find matching IDs
+	const matches: Set<IdOf<S>>[] = []
 	for (const { path, matcher } of matcherPaths) {
-		const index = store.index(typeName, path as any)
-
+		const index = store.index(typeName, path).get()
 		if ('eq' in matcher) {
-			const ids = index.get().get(matcher.eq)
-			if (ids) {
-				for (const id of ids) {
-					matchIds[path].add(id)
-				}
-			}
-		} else if ('neq' in matcher) {
-			for (const [value, ids] of index.get()) {
-				if (value !== matcher.neq) {
-					for (const id of ids) {
-						matchIds[path].add(id)
-					}
-				}
-			}
-		} else if ('gt' in matcher) {
-			for (const [value, ids] of index.get()) {
-				if (typeof value === 'number' && value > matcher.gt) {
-					for (const id of ids) {
-						matchIds[path].add(id)
-					}
-				}
-			}
+			// Borrow the bucket for membership tests. The result must own its set.
+			const ids = index.get(matcher.eq)
+			if (!ids?.size) return new Set()
+			matches.push(ids)
+			continue
 		}
 
-		// Short-circuit if this set is empty - intersection will be empty
-		if (matchIds[path].size === 0) {
-			return new Set()
+		const matchingIds = new Set<IdOf<S>>()
+		for (const [value, ids] of index) {
+			const matchesValue =
+				'neq' in matcher ? value !== matcher.neq : typeof value === 'number' && value > matcher.gt
+			if (!matchesValue) continue
+			for (const id of ids) matchingIds.add(id)
 		}
+		if (!matchingIds.size) return matchingIds
+		matches.push(matchingIds)
 	}
 
-	// Intersect all the match sets
-	return intersectSets(objectMapValues(matchIds)) as Set<IdOf<S>>
+	return intersectSets(matches)
 }

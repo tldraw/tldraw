@@ -1,4 +1,4 @@
-import { atom, EMPTY_ARRAY, onTransactionAbort, transact } from '@tldraw/state'
+import { atom, computed, EMPTY_ARRAY, onTransactionAbort, transact } from '@tldraw/state'
 import {
 	createEmptyRecordsDiff,
 	isRecordsDiffEmpty,
@@ -349,18 +349,23 @@ class PendingDiff<R extends UnknownRecord> {
 	private diff = createEmptyRecordsDiff<R>()
 	// False only while `diff.added` is certainly empty, which saves `apply` a lookup per record.
 	private mayHaveAdded = false
-	private isEmptyAtom = atom('PendingDiff.isEmpty', true)
+	private readonly size = atom('PendingDiff.size', 0)
+	private readonly empty = computed('PendingDiff.isEmpty', () => this.size.get() === 0)
 
 	clear() {
 		const diff = this.diff
 		this.replace(createEmptyRecordsDiff<R>(), false)
-		this.isEmptyAtom.set(true)
+		this.size.set(0)
 		return diff
 	}
 
 	restore(diff: RecordsDiff<R>) {
 		this.replace(diff, true)
-		this.isEmptyAtom.set(isRecordsDiffEmpty(diff))
+		this.size.set(
+			Object.keys(diff.added).length +
+				Object.keys(diff.updated).length +
+				Object.keys(diff.removed).length
+		)
 	}
 
 	private replace(diff: RecordsDiff<R>, mayHaveAdded: boolean) {
@@ -375,24 +380,16 @@ class PendingDiff<R extends UnknownRecord> {
 	}
 
 	isEmpty() {
-		return this.isEmptyAtom.get()
+		return this.empty.get()
 	}
 
 	apply(diff: RecordsDiff<R>) {
-		const hasAdded = hasAnyKey(diff.added)
 		undoSquashOnAbort(this.diff, diff, this.mayHaveAdded)
-		if (hasAdded) this.mayHaveAdded = true
-		squashRecordDiffsMutable(this.diff, [diff])
-		// Recomputing emptiness from the accumulated diff is O(N) (for-in over a
-		// dictionary-mode object pays an O(N) key-collection prologue), and this runs on
-		// every history interceptor call — e.g. every input tick while resizing many
-		// shapes. Updates can never cancel out existing entries during a squash, so the
-		// full recompute is only needed when the incoming diff adds or removes records.
-		if (hasAdded || hasAnyKey(diff.removed)) {
-			this.isEmptyAtom.set(isRecordsDiffEmpty(this.diff))
-		} else if (this.isEmptyAtom.__unsafe__getWithoutCapture()) {
-			this.isEmptyAtom.set(!hasAnyKey(diff.updated))
-		}
+		this.mayHaveAdded ||= hasAnyKey(diff.added)
+		// Rechecking emptiness by enumerating the pending records makes a sequence
+		// of individual creates or deletes quadratic.
+		const delta = squashRecordDiffsMutable(this.diff, [diff])
+		if (delta) this.size.update((size) => size + delta)
 	}
 
 	debug() {

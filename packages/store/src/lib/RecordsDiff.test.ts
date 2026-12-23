@@ -62,6 +62,45 @@ describe('reversing diffs (D)', () => {
 })
 
 describe('squashing diffs (D)', () => {
+	it('combines edits without repeatedly enumerating the accumulated records', () => {
+		const target = diff()
+		const scanned = new Set<object>()
+		const trap: ProxyHandler<typeof target.added> = {
+			ownKeys(records) {
+				const keys = Reflect.ownKeys(records)
+				if (keys.length) {
+					expect(scanned.has(records)).toBe(false)
+					scanned.add(records)
+				}
+				return keys
+			},
+		}
+		target.added = new Proxy(target.added, trap)
+		target.removed = new Proxy(target.removed, trap)
+		const a = book('book:a', 'A')
+		const b = book('book:b', 'B')
+		const revised = { ...a, title: 'Revised' }
+		const delta = squashRecordDiffsMutable(target, [
+			diff({ [a.id]: a }),
+			diff({}, {}, { [b.id]: b }),
+			diff({}, { [a.id]: [a, revised] }),
+			diff({ [b.id]: b }),
+		])
+		expect(target.added[a.id]).toBe(revised)
+		expect(target.removed[b.id]).toBeUndefined()
+		expect(target.updated).toEqual({})
+		expect(delta).toBe(1)
+		expect(squashRecordDiffsMutable(target, [diff({}, {}, { [a.id]: revised })])).toBe(-1)
+		expect(squashRecordDiffsMutable(target, [diff({}, { [a.id]: [a, revised] })])).toBe(1)
+		expect(squashRecordDiffsMutable(target, [diff({}, {}, { [a.id]: revised })])).toBe(0)
+		expect(squashRecordDiffsMutable(target, [diff({ [a.id]: revised })])).toBe(0)
+		expect(target.updated[a.id]).toEqual([a, revised])
+		for (let i = 0; i < 20; i++) {
+			const added = book('book:' + i, 'new')
+			expect(squashRecordDiffsMutable(target, [diff({ [added.id]: added })])).toBe(1)
+		}
+	})
+
 	it('[D3] add then update becomes an add with the final value', () => {
 		const v1 = book('book:1', 'v1')
 		const v2 = book('book:1', 'v2')

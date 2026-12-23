@@ -5,6 +5,7 @@ import {
 	EMPTY_ARRAY,
 	isUninitialized,
 	RESET_VALUE,
+	unsafe__withoutCapture,
 	withDiff,
 } from '@tldraw/state'
 import { areArraysShallowEqual, isEqual } from '@tldraw/utils'
@@ -12,7 +13,7 @@ import { AtomMap } from './AtomMap'
 import { IdOf, UnknownRecord } from './BaseRecord'
 import { executeQuery, objectMatchesQuery, QueryExpression } from './executeQuery'
 import { IncrementalSetConstructor } from './IncrementalSetConstructor'
-import { hasAnyKey, RecordsDiff, squashRecordDiffsMutableByType } from './RecordsDiff'
+import { hasAnyKey, RecordsDiff, squashRecordDiffsByType } from './RecordsDiff'
 import { diffSets } from './setUtils'
 import { CollectionDiff } from './Store'
 
@@ -204,14 +205,8 @@ export class StoreQueries<R extends UnknownRecord> {
 				const diff = this.history.getDiffSince(lastComputedEpoch)
 				if (diff === RESET_VALUE) return next
 
-				const res = { added: {}, removed: {}, updated: {} } as RecordsDiff<S>
-				const size = squashRecordDiffsMutableByType(res, diff, typeName)
-
-				if (size) {
-					return withDiff(next, res)
-				} else {
-					return lastValue
-				}
+				const changes = squashRecordDiffsByType(diff, typeName)
+				return changes ? withDiff(next, changes) : lastValue
 			},
 			{ historyLength: 100 }
 		)
@@ -293,12 +288,12 @@ export class StoreQueries<R extends UnknownRecord> {
 				: (obj: S) => obj[path as keyof S]
 
 		const fromScratch = () => {
-			// deref typeHistory early so that the first time the incremental version runs
-			// it gets a diff to work with instead of having to bail to this from-scratch version
+			// Type history covers every record read by the scan, including resets on rollback.
 			typeHistory.get()
 			const res = new Map<any, Set<IdOf<S>>>()
-			for (const record of this.recordMap.values()) {
-				if (record.typeName === typeName) {
+			unsafe__withoutCapture(() => {
+				for (const record of this.recordMap.values()) {
+					if (record.typeName !== typeName) continue
 					const value = getPropertyValue(record as S)
 					if (value !== undefined) {
 						if (!res.has(value)) {
@@ -307,7 +302,7 @@ export class StoreQueries<R extends UnknownRecord> {
 						res.get(value)!.add(record.id)
 					}
 				}
-			}
+			})
 
 			return res
 		}
@@ -470,11 +465,35 @@ export class StoreQueries<R extends UnknownRecord> {
 	): Computed<Array<Extract<R, { typeName: TypeName }>>> {
 		type S = Extract<R, { typeName: TypeName }>
 		const ids = this.ids(typeName, queryCreator, 'ids:' + name)
+		const groupSize = 64
+		let lastIds: Set<IdOf<S>> | undefined
+		const groups: { ids: IdOf<S>[]; records: Computed<S[]> }[] = []
+		const getRecord = (id: IdOf<S>) => this.recordMap.get(id) as S
 
 		return computed<S[]>(
 			name,
 			() => {
-				return Array.from(ids.get(), (id) => this.recordMap.get(id) as S)
+				const matches = ids.get()
+				if (matches.size <= groupSize) {
+					groups.length = 0
+					lastIds = undefined
+					return Array.from(matches, getRecord)
+				}
+				// Before-change handlers can read earlier edits in a put before they reach
+				// type history. Keep direct subscriptions, grouped so a single edit only
+				// recaptures a small part of the result.
+				if (matches !== lastIds) {
+					groups.length = Math.ceil(matches.size / groupSize)
+					const allIds = Array.from(matches)
+					for (let i = 0; i < allIds.length; i += groupSize) {
+						const group = allIds.slice(i, i + groupSize)
+						const index = i / groupSize
+						if (groups[index] && areArraysShallowEqual(groups[index].ids, group)) continue
+						groups[index] = { ids: group, records: computed(name, () => group.map(getRecord)) }
+					}
+					lastIds = matches
+				}
+				return ([] as S[]).concat(...groups.map((group) => group.records.get()))
 			},
 			{
 				isEqual: areArraysShallowEqual,
@@ -519,19 +538,17 @@ export class StoreQueries<R extends UnknownRecord> {
 
 		const typeHistory = this.filterHistory(typeName)
 
-		const fromScratch = () => {
-			// deref type history early to allow first incremental update to use diffs
+		const fromScratch = (query: QueryExpression<S>) => {
 			typeHistory.get()
-			const query: QueryExpression<S> = queryCreator()
-			if (!hasAnyKey(query)) {
-				return this.getAllIdsForType(typeName)
-			}
-
-			return executeQuery(this, typeName, query)
+			// Subsequent updates come from the query and type history. Capturing the scan
+			// would subscribe even a page query to every shape in the document.
+			return unsafe__withoutCapture(() =>
+				hasAnyKey(query) ? executeQuery(this, typeName, query) : this.getAllIdsForType(typeName)
+			)
 		}
 
-		const fromScratchWithDiff = (prevValue: Set<IdOf<S>>) => {
-			const nextValue = fromScratch()
+		const fromScratchWithDiff = (prevValue: Set<IdOf<S>>, query: QueryExpression<S>) => {
+			const nextValue = fromScratch(query)
 			const diff = diffSets(prevValue, nextValue)
 			if (diff) {
 				return withDiff(nextValue, diff)
@@ -551,33 +568,34 @@ export class StoreQueries<R extends UnknownRecord> {
 			(prevValue, lastComputedEpoch) => {
 				const query = cachedQuery.get()
 				if (isUninitialized(prevValue)) {
-					return fromScratch()
+					return fromScratch(query)
 				}
 
 				// if the query changed since last time this ran then we need to start again
 				if (lastComputedEpoch < cachedQuery.lastChangedEpoch) {
-					return fromScratchWithDiff(prevValue)
+					return fromScratchWithDiff(prevValue, query)
 				}
 
 				// otherwise iterate over the changes from the store and apply them to the previous value if needed
 				const history = typeHistory.getDiffSince(lastComputedEpoch)
 				if (history === RESET_VALUE) {
-					return fromScratchWithDiff(prevValue)
+					return fromScratchWithDiff(prevValue, query)
 				}
 
 				const setConstructor = new IncrementalSetConstructor<IdOf<S>>(prevValue)
+				const hasFilters = hasAnyKey(query)
 
 				// for-in rather than objectMapValues: see the index derive above
 				for (const changes of history) {
 					for (const id in changes.added) {
 						const added = changes.added[id as IdOf<R>]
-						if (added.typeName === typeName && objectMatchesQuery(query, added)) {
+						if (added.typeName === typeName && (!hasFilters || objectMatchesQuery(query, added))) {
 							setConstructor.add(added.id)
 						}
 					}
-					for (const id in changes.updated) {
-						const updated = changes.updated[id as IdOf<R>][1]
-						if (updated.typeName === typeName) {
+					if (hasFilters) {
+						for (const id in changes.updated) {
+							const updated = changes.updated[id as IdOf<R>][1]
 							if (objectMatchesQuery(query, updated)) {
 								setConstructor.add(updated.id)
 							} else {

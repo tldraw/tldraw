@@ -375,7 +375,7 @@ export function squashRecordDiffs<T extends UnknownRecord>(diffs: RecordsDiff<T>
 }): RecordsDiff<T>;
 
 // @internal
-export function squashRecordDiffsMutable<T extends UnknownRecord>(target: RecordsDiff<T>, diffs: RecordsDiff<T>[], fromIndex?: number): void;
+export function squashRecordDiffsMutable<T extends UnknownRecord>(target: RecordsDiff<T>, diffs: RecordsDiff<T>[], fromIndex?: number): number;
 
 // @public
 export interface StandaloneDependsOn {

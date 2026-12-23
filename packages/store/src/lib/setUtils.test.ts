@@ -5,6 +5,17 @@ import { diffSets, intersectSets } from './setUtils'
 // Rule IDs like [SU1] in test names refer to that document.
 
 describe('intersectSets (SU)', () => {
+	it('[SU1] returns a fresh set in the first bucket’s order even when the next bucket is smaller', () => {
+		const first = new Set([3, 2, 1])
+		const singleton = new Set([2])
+		expect([...intersectSets([first, new Set([1, 3])])]).toEqual([3, 1])
+		const result = intersectSets([first, singleton])
+		expect(result).toEqual(singleton)
+		result.clear()
+		expect(singleton.size).toBe(1)
+		expect(intersectSets([first, singleton, new Set([1, 3])]).size).toBe(0)
+	})
+
 	it('[SU1] returns the elements present in every set', () => {
 		expect(
 			intersectSets([new Set([1, 2, 3, 4]), new Set([2, 3, 4, 5]), new Set([3, 4, 5, 6])])

@@ -1,4 +1,4 @@
-import { atom, computed, EMPTY_ARRAY, RESET_VALUE } from '@tldraw/state'
+import { atom, computed, EMPTY_ARRAY, react, RESET_VALUE } from '@tldraw/state'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { BaseRecord, RecordId } from './BaseRecord'
 import { createRecordType } from './RecordType'
@@ -472,6 +472,17 @@ describe('indexes (QI)', () => {
 })
 
 describe('id queries (QQ)', () => {
+	it('[QQ1] the initial scan subscribes to type history without capturing each record', () => {
+		const index = store.query.index('book', 'authorId')
+		const ids = store.query.ids('book')
+		const history = store.query.filterHistory('book')
+		index.get()
+		ids.get()
+		expect(index.parents).toEqual([history])
+		expect(ids.parents).toHaveLength(2)
+		expect(ids.parents).toContain(history)
+	})
+
 	it('[QQ1] with no query, contains all ids of the type', () => {
 		const bookQuery = store.query.ids('book')
 
@@ -704,6 +715,45 @@ describe('id queries (QQ)', () => {
 const bookComparator = (a: Book, b: Book) => a.title.localeCompare(b.title)
 
 describe('record queries (QQ)', () => {
+	it('[QQ4] large results stay ordered and current across edits, membership changes and rollback', () => {
+		const authorId = authors.tolkein.id
+		const extra = Array.from({ length: 150 }, (_, i) => Book.create({ title: String(i), authorId }))
+		store.put(extra)
+		const author = atom('author', authorId)
+		const query = () => ({ authorId: { eq: author.get() } })
+		const records = store.query.records('book', query)
+		const ids = store.query.ids('book', query)
+		const stop = react('read books', () => records.get())
+		const initial = records.get()
+		const [first, second] = initial
+		const revised = { ...first, title: 'revised' }
+		const unregister = store.sideEffects.registerBeforeChangeHandler('book', (_, next) => {
+			if (next.id === second.id) expect(records.get()[0]).toBe(revised)
+			return next
+		})
+		store.put([revised, { ...second, title: 'new' }])
+		unregister()
+		expect(records.get()[0]).toBe(revised)
+		expect(initial[0]).toBe(first)
+		const edited = records.get()
+		store.put([{ ...books.farenheit, title: 'unrelated' }])
+		expect(records.get()).toBe(edited)
+
+		expect(() =>
+			store.atomic(() => {
+				store.remove(extra.map((b) => b.id))
+				expect(records.get()).toHaveLength(1)
+				throw new Error('abort')
+			})
+		).toThrow('abort')
+		expect(records.get()).toEqual(Array.from(ids.get(), (id) => store.get(id)))
+		author.set(authors.bradbury.id)
+		expect(records.get()).toEqual([store.get(books.farenheit.id)])
+		author.set(authorId)
+		expect(records.get()).toEqual(Array.from(ids.get(), (id) => store.get(id)))
+		stop()
+	})
+
 	it('[QQ4] records() returns all matching records', () => {
 		const allBooks = store.query.records('book')
 
@@ -816,8 +866,7 @@ describe('queries across rolled-back transactions (QH, QQ)', () => {
 		ids.get()
 		store.put([Book.create({ title: 'Another', authorId: authors.bradbury.id })])
 		ids.get()
-		expect(args.length).toBeGreaterThan(0)
-		for (const call of args) expect(call).toEqual([])
+		expect(args).toEqual([[]])
 	})
 
 	// `read` stands in for a side effect that queries the store mid-operation.
