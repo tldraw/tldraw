@@ -1432,6 +1432,79 @@ describe('28. TLSocketRoom (SR)', () => {
 			expect(snapshot!.supportsStringAppend).toBe(true)
 		})
 
+		it('[HS8][SR13] restores the processed clock range across hibernation without mutating the snapshot', () => {
+			const room = new TLSocketRoom({})
+			const request = connectSession(room, 'author', createMockSocket())
+			// A missing record makes this remove a discard.
+			const push = { type: 'push', clientClock: 7, diff: { 'page:missing': ['remove'] } }
+			room.handleSocketMessage('author', JSON.stringify(push))
+			const snapshot = room.getSessionSnapshot('author')!
+			room.close()
+
+			const resumed = new TLSocketRoom({})
+			resumed.handleSocketResume({ sessionId: 'author', socket: createMockSocket(), snapshot })
+			resumed.handleSocketMessage('author', JSON.stringify({ ...push, clientClock: 8 }))
+			expect(snapshot.pushHistory?.lastClientClock).toBe(7)
+			const socket = createMockSocket()
+			resumed.handleSocketConnect({ sessionId: 'author', socket })
+			resumed.handleSocketMessage(
+				'author',
+				JSON.stringify({
+					...request,
+					connectRequestId: 'new',
+					previousConnection: {
+						connectRequestId: request.connectRequestId,
+						firstPendingClientClock: 7,
+					},
+				})
+			)
+			expect(JSON.parse(vi.mocked(socket.send).mock.lastCall![0])).toMatchObject({
+				connectRequestId: 'new',
+				lastProcessedClientClock: 8,
+			})
+			resumed.close()
+		})
+
+		it.each(['session', 'connection', 'gap', 'legacy'])(
+			'[HS8] omits a push clock the reconnect cannot verify (%s)',
+			(reason) => {
+				const room = new TLSocketRoom({})
+				const request = connectSession(room, 'author', createMockSocket())
+				for (const clientClock of [0, reason === 'gap' ? 2 : 1]) {
+					room.handleSocketMessage(
+						'author',
+						JSON.stringify({
+							type: 'push',
+							clientClock,
+							diff: { 'page:missing': ['remove'] },
+						})
+					)
+				}
+				room.handleSocketClose('author')
+				const socket = createMockSocket()
+				const sessionId = reason === 'session' ? 'other' : 'author'
+				room.handleSocketConnect({ sessionId, socket })
+				room.handleSocketMessage(
+					sessionId,
+					JSON.stringify({
+						...request,
+						connectRequestId: 'new',
+						previousConnection:
+							reason === 'legacy'
+								? undefined
+								: {
+										connectRequestId: reason === 'connection' ? 'other' : request.connectRequestId,
+										firstPendingClientClock: 0,
+									},
+					})
+				)
+				const reply = JSON.parse(vi.mocked(socket.send).mock.lastCall![0])
+				expect(reply.type).toBe('connect')
+				expect(reply).not.toHaveProperty('lastProcessedClientClock')
+				room.close()
+			}
+		)
+
 		it('[SR13] round-trips objectAccess through snapshot and resume', () => {
 			const room = new TLSocketRoom({})
 			const socket = createMockSocket()

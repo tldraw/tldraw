@@ -13,6 +13,7 @@ import { FpsScheduler, exhaustiveSwitchError, isEqual, uniqueId } from '@tldraw/
 import {
 	NetworkDiff,
 	ObjectDiff,
+	RecordOp,
 	RecordOpType,
 	ValueOpType,
 	applyObjectDiff,
@@ -318,7 +319,11 @@ function canKeepUpdate<T extends object>(before: T, after: T, patch: ObjectDiff)
 	return true
 }
 
-// Should connect support chunking the response to allow for large payloads?
+function applyRecordOp<R extends UnknownRecord>(record: R | undefined, op: RecordOp<R>) {
+	if (op[0] === RecordOpType.Put) return op[1]
+	if (op[0] === RecordOpType.Patch && record) return applyObjectDiff(record, op[1])
+	return undefined
+}
 
 function getPresenceOp<R extends UnknownRecord>(
 	lastPushedPresenceState: R | null,
@@ -406,6 +411,13 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 
 	/** The queue of in-flight push requests that have not yet been acknowledged by the server */
 	private pendingPushRequests: TLPushRequest<R>[] = []
+	private connectedRequestId: string | null = null
+	private interrupted: {
+		connectRequestId: string
+		firstPendingClientClock: number
+		pushes: Array<{ clientClock: number; diff: NetworkDiff<R> }> | null
+		unsent: RecordsDiff<R>
+	} | null = null
 	// Keep local changes in push order. Null means they may be stale or the
 	// backlog exceeded MAX_TRACKED_PUSHES.
 	private pendingLocalDiffs: (RecordsDiff<R> | undefined)[] | null = []
@@ -460,16 +472,7 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 	/** @internal */
 	isConnectedToRoom = false
 
-	/**
-	 * The client clock is essentially a counter for push requests Each time a push request is created
-	 * the clock is incremented. This clock is sent with the push request to the server, and the
-	 * server returns it with the response so that we can match up the response with the request.
-	 *
-	 * The clock may also be used at one point in the future to allow the client to re-send push
-	 * requests idempotently (i.e. the server will keep track of each client's clock and not execute
-	 * requests it has already handled), but at the time of writing this is neither needed nor
-	 * implemented.
-	 */
+	/** Pushes get consecutive clocks, including across reconnects. */
 	private clientClock = 0
 
 	/**
@@ -757,6 +760,12 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 		this.socket.sendMessage({
 			type: 'connect',
 			connectRequestId: this.latestConnectRequestId,
+			...(this.interrupted && {
+				previousConnection: {
+					connectRequestId: this.interrupted.connectRequestId,
+					firstPendingClientClock: this.interrupted.firstPendingClientClock,
+				},
+			}),
 			schema: this.store.schema.serialize(),
 			protocolVersion: getTlsyncProtocolVersion(),
 			lastServerClock: this.lastServerClock,
@@ -767,6 +776,22 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 		// A hidden tab can receive a commit without getting another frame.
 		// Dropping it would replay the whole create over a peer's newer edit.
 		if (this.incomingDiffBuffer.length) this.rebase()
+		if (this.connectedRequestId) {
+			const pushes = []
+			for (const { diff, clientClock } of this.pendingPushRequests) {
+				if (diff) pushes.push({ diff, clientClock })
+			}
+			this.interrupted = pushes.length
+				? {
+						connectRequestId: this.connectedRequestId,
+						firstPendingClientClock: pushes[0].clientClock,
+						// A single push can't be partially acknowledged. Only keep
+						// the payloads when a reply might split the queue.
+						pushes: pushes.length > 1 ? pushes : null,
+						unsent: this.unsentChanges.nextDiff ?? createEmptyRecordsDiff<R>(),
+					}
+				: null
+		}
 		this.resetConnection()
 	}
 
@@ -785,6 +810,8 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 		}
 		this.lastPushedPresenceState = null
 		this.isConnectedToRoom = false
+		this.connectedRequestId = null
+		this.latestConnectRequestId = null
 		this.firstUnansweredPingAt = null
 		this.pendingPushRequests = []
 		this.pendingLocalDiffs = []
@@ -794,6 +821,61 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 		if (this.socket.connectionStatus === 'online') {
 			this.socket.restart()
 		}
+	}
+
+	private getReconnectDiff(lastProcessed: number | undefined): NetworkDiff<R> | null {
+		const stash = this.speculativeChanges
+		const previous = this.interrupted
+		if (
+			!previous ||
+			lastProcessed === undefined ||
+			!Number.isSafeInteger(lastProcessed) ||
+			lastProcessed < previous.firstPendingClientClock ||
+			lastProcessed >= this.clientClock
+		) {
+			return getNetworkDiff(stash)
+		}
+
+		// An offline delete can cancel a pending create in the stash. If the room
+		// already processed the create, we still need to send the delete.
+		const unsent = getNetworkDiff(previous.unsent)
+		if (!previous.pushes || lastProcessed >= previous.pushes.at(-1)!.clientClock) return unsent
+
+		// Some pushes never arrived. Compose their operations with the offline
+		// edits so that changes that cancel out don't overwrite a peer's work.
+		// The live store may include validation corrections the author never sent.
+		const records = new Map<IdOf<R>, { before: R | undefined; after: R | undefined }>()
+		for (const { clientClock, diff } of previous.pushes) {
+			for (const id in diff) {
+				const key = id as IdOf<R>
+				let record = records.get(key)
+				if (!record) {
+					const base = stash.added[key]
+						? undefined
+						: (stash.updated[key]?.[0] ??
+							stash.removed[key] ??
+							(this.store.unsafeGetWithoutCapture(key) as R | undefined))
+					record = { before: base, after: base }
+					records.set(key, record)
+				}
+				record.after = applyRecordOp(record.after, diff[id])
+				if (clientClock <= lastProcessed) record.before = record.after
+			}
+		}
+
+		const replay = unsent ?? {}
+		for (const [id, { before, after }] of records) {
+			if (before === after) continue
+			const next = replay[id] ? applyRecordOp(after, replay[id]) : after
+			if (before && next) {
+				const patch = diffRecord(before, next)
+				if (patch) replay[id] = [RecordOpType.Patch, patch]
+				else delete replay[id]
+			} else if (next) replay[id] = [RecordOpType.Put, next]
+			else if (before) replay[id] = [RecordOpType.Remove]
+			else delete replay[id]
+		}
+		return replay
 	}
 
 	/**
@@ -836,6 +918,9 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 			// If the server does not have enough history to give us a partial document state hydration we will
 			// also need to wipe away all of our document state before hydrating with the server's state from scratch.
 			const stashedChanges = this.speculativeChanges
+			const networkDiff = this.getReconnectDiff(event.lastProcessedClientClock)
+			this.interrupted = null
+			this.connectedRequestId = event.connectRequestId
 			this.speculativeChanges = { added: {} as any, updated: {} as any, removed: {} as any }
 
 			this.store.mergeRemoteChanges(() => {
@@ -865,7 +950,6 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 
 				// now re-apply the speculative changes creating a new push request with the
 				// appropriate diff
-				const networkDiff = getNetworkDiff(stashedChanges)
 				if (!networkDiff) return
 				const speculativeChanges = this.store.filterChangesByScope(
 					this.store.extractingChanges(() => {
@@ -875,9 +959,6 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 				)
 				if (speculativeChanges) this.push(speculativeChanges)
 			})
-
-			// this.isConnectedToRoom = true
-			// this.store.applyDiff(stashedChanges, false)
 
 			this.onAfterConnect?.(this, {
 				isReadonly: event.isReadonly,
@@ -965,6 +1046,7 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 			console.warn('failed to send unsent changes while closing', error)
 		}
 		this.disposables.forEach((dispose) => dispose())
+		this.interrupted = null
 		this.sendUnsentChanges.cancel?.()
 		this.scheduleRebase.cancel?.()
 		if (typeof window !== 'undefined' && (window as any).tlsync === this) {
@@ -1011,8 +1093,10 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 			}
 		}
 		squashRecordDiffsMutable(this.speculativeChanges, [change])
-		// in offline mode, we only accumulate in speculativeChanges
-		if (!this.isConnectedToRoom) return
+		if (!this.isConnectedToRoom) {
+			if (this.interrupted) squashRecordDiffsMutable(this.interrupted.unsent, [change])
+			return
+		}
 		if (!this.unsentChanges.nextDiff) {
 			this.unsentChanges.nextDiff = { added: {} as any, updated: {} as any, removed: {} as any }
 		}

@@ -236,7 +236,10 @@ describe('TLSyncClient', () => {
 	function createClient(
 		overrides: Partial<{
 			store: Store<TestRecord, any>
-			socket: TLPersistentClientSocket<TestRecord>
+			socket: TLPersistentClientSocket<
+				TLSocketClientSentEvent<TestRecord>,
+				TLSocketServerSentEvent<TestRecord>
+			>
 			presence: Atom<TestRecord | null>
 			presenceMode?: Atom<TLPresenceMode>
 			onLoad(self: TLSyncClient<TestRecord, Store<TestRecord, any>>): void
@@ -687,6 +690,158 @@ describe('TLSyncClient', () => {
 			} finally {
 				errorSpy.mockRestore()
 			}
+		})
+
+		it('[CL15] does not replay a validation correction as a local edit', () => {
+			connectWithPageValidator({
+				validate(record) {
+					const page = record as TLPage
+					return page.meta.limit && page.name === 'mine' ? { ...page, name: 'limited' } : page
+				},
+			})
+			const page = makePage('original')
+			store.mergeRemoteChanges(() => store.put([page]))
+			store.put([{ ...page, name: 'mine' }])
+			vi.advanceTimersByTime(100)
+			const { clientClock } = getSentPushes()[0]
+			socket.mockServerMessage({
+				type: 'patch',
+				serverClock: 2,
+				diff: { [page.id]: ['patch', { meta: ['put', { limit: true }] }] },
+			})
+			vi.advanceTimersByTime(100)
+			expect(store.get(page.id)?.name).toBe('limited')
+			store.put([{ ...store.get(page.id)!, index: 'a2' as TLPage['index'] }])
+			vi.advanceTimersByTime(100)
+			socket.mockConnectionStatus('offline')
+			socket.mockConnectionStatus('online')
+			socket.mockServerMessage(
+				createConnectMessage({
+					serverClock: 4,
+					hydrationType: 'wipe_presence',
+					lastProcessedClientClock: clientClock,
+					diff: { [page.id]: ['put', { ...page, name: 'peer', meta: { limit: true } }] },
+				})
+			)
+			vi.advanceTimersByTime(100)
+			expect(store.get(page.id)).toMatchObject({ name: 'peer', index: 'a2' })
+		})
+
+		it.each([0, -1, 1])(
+			'[CL6][CL15] skips a missing create on a full reload only if its push was processed (clock %i)',
+			(lastProcessedClientClock) => {
+				connectClient()
+				const confirmed = documentScopeDiff()
+				const page = makePage()
+				store.put([page])
+				vi.advanceTimersByTime(100)
+				expect(getSentPushes()[0].clientClock).toBe(0)
+				socket.mockConnectionStatus('offline')
+				socket.mockConnectionStatus('online')
+				socket.clearSentMessages()
+				socket.mockServerMessage(
+					createConnectMessage({
+						diff: confirmed,
+						hydrationType: 'wipe_all',
+						lastProcessedClientClock,
+					})
+				)
+				vi.advanceTimersByTime(100)
+				expect(store.has(page.id)).toBe(lastProcessedClientClock !== 0)
+				expect(getSentPushes()).toHaveLength(lastProcessedClientClock === 0 ? 0 : 1)
+			}
+		)
+
+		describe('lost push replies', () => {
+			let server: TestServer<TLRecord>
+			let pair: TestSocketPair<TLRecord>
+
+			beforeEach(() => {
+				server = new TestServer<TLRecord>(schema, {
+					documentClock: 0,
+					schema: schema.serialize(),
+					documents: Object.values(store.serialize('document')).map((state) => ({
+						state,
+						lastChangedClock: 0,
+					})),
+				})
+				pair = new TestSocketPair('author', server)
+				client = createClient({ socket: pair.clientSocket })
+				pair.connect()
+				pair.flushClientSentEvents()
+				pair.flushServerSentEvents()
+			})
+
+			afterEach(() => server.room.close())
+
+			function send(page: TLPage) {
+				store.put([page])
+				vi.advanceTimersByTime(100)
+				pair.flushClientSentEvents()
+			}
+
+			function reconnect() {
+				pair.connect()
+				pair.flushClientSentEvents()
+				pair.flushServerSentEvents()
+				vi.advanceTimersByTime(100)
+			}
+
+			it('[CL15][HS8] keeps the peer edit, outstanding push and offline edit after two lost replies', () => {
+				const page = makePage('initial')
+				send(page)
+				send({ ...page, name: 'sent' })
+				store.put([{ ...page, name: 'sent', meta: { pending: true } }])
+				vi.advanceTimersByTime(100)
+				expect(pair.clientSentEventQueue[0]).toMatchObject({ type: 'push', clientClock: 2 })
+				pair.disconnect()
+				server.storage.transaction((txn) => txn.set(page.id, { ...page, name: 'peer' }))
+				store.put([{ ...store.get(page.id)!, meta: { pending: true, offline: true } }])
+
+				// The room handles the first reconnect, but that reply is lost too.
+				pair.connect()
+				pair.flushClientSentEvents()
+				pair.disconnect()
+				vi.advanceTimersByTime(60_000)
+				expect(server.room.sessions.size).toBe(0)
+				reconnect()
+
+				const expected = { ...page, name: 'peer', meta: { pending: true, offline: true } }
+				expect(store.get(page.id)).toEqual(expected)
+				pair.flushClientSentEvents()
+				expect(server.storage.transaction((txn) => txn.get(page.id)).result).toEqual(expected)
+			})
+
+			it('[CL15] keeps a peer deletion after a lost create reply', () => {
+				const page = makePage()
+				send(page)
+				pair.disconnect()
+				server.storage.transaction((txn) => txn.delete(page.id))
+				reconnect()
+				expect(store.has(page.id)).toBe(false)
+				expect(pair.clientSentEventQueue).toEqual([])
+			})
+
+			it('[CL15] sends an offline delete even when it canceled a pending create locally', () => {
+				const page = makePage()
+				send(page)
+				pair.disconnect()
+				store.remove([page.id])
+				reconnect()
+				expect(store.has(page.id)).toBe(false)
+				expect(pair.clientSentEventQueue[0]).toMatchObject({ diff: { [page.id]: ['remove'] } })
+			})
+
+			it('[CL15] sends an offline undo of a processed edit', () => {
+				const page = store.get(PageRecordType.createId('page'))!
+				send({ ...page, name: 'renamed' })
+				pair.disconnect()
+				store.put([page])
+				reconnect()
+				expect(store.get(page.id)).toEqual(page)
+				pair.flushClientSentEvents()
+				expect(server.storage.transaction((txn) => txn.get(page.id)).result).toEqual(page)
+			})
 		})
 
 		it('[CL8] fires onSyncError and closes permanently when the socket reports an error', () => {

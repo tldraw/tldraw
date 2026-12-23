@@ -114,6 +114,8 @@ export type TLSocketServerSentEvent<R extends UnknownRecord> =
 			type: 'connect'
 			hydrationType: 'wipe_all' | 'wipe_presence'
 			connectRequestId: string
+			/** Last push processed on the previous connection, if the room can verify the prefix. */
+			lastProcessedClientClock?: number
 			protocolVersion: number
 			schema: SerializedSchema
 			diff: NetworkDiff<R>
@@ -231,6 +233,8 @@ export interface TLPushRequest<R extends UnknownRecord> {
 export interface TLConnectRequest {
 	type: 'connect'
 	connectRequestId: string
+	/** Present only if a document push was still awaiting a reply at disconnect. */
+	previousConnection?: { connectRequestId: string; firstPendingClientClock: number }
 	lastServerClock: number
 	protocolVersion: number
 	schema: SerializedSchema

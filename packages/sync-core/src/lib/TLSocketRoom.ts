@@ -73,6 +73,12 @@ export interface SessionStateSnapshot {
 	serializedSchema: SerializedSchema
 	isReadonly: boolean
 	/**
+	 * The connection and consecutive push clocks the room processed before hibernation.
+	 * The range is inclusive. `lastClientClock` is `-1` until the first document push.
+	 * Older snapshots omit this field.
+	 */
+	pushHistory?: { connectRequestId: string; firstClientClock: number; lastClientClock: number }
+	/**
 	 * Write access for the record types listed in `objectTypes`. Optional so snapshots persisted
 	 * before this field existed resume cleanly (they fail closed to 'read').
 	 */
@@ -674,6 +680,7 @@ export class TLSocketRoom<R extends UnknownRecord = UnknownRecord, SessionMeta =
 
 		this.room.handleResumedSession({
 			sessionId,
+			pushHistory: snapshot.pushHistory && { ...snapshot.pushHistory },
 			isReadonly: snapshot.isReadonly,
 			// snapshots persisted before this field existed fail closed — those sessions predate
 			// the record types gated by objectAccess, so they have nothing to write anyway
@@ -732,6 +739,7 @@ export class TLSocketRoom<R extends UnknownRecord = UnknownRecord, SessionMeta =
 
 		return {
 			serializedSchema: session.serializedSchema,
+			pushHistory: session.pushHistory && { ...session.pushHistory },
 			isReadonly: session.isReadonly,
 			objectAccess: session.objectAccess,
 			presenceId: session.presenceId,

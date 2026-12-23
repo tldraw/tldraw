@@ -268,6 +268,7 @@ export type RoomSession<R extends UnknownRecord, Meta> = (RoomSessionBase<R, Met
     debounceTimer: null | ReturnType<typeof setTimeout>;
     lastInteractionTime: number;
     requiresDownMigrations: boolean;
+    pushHistory?: SessionStateSnapshot['pushHistory'];
 });
 
 // @internal
@@ -322,6 +323,11 @@ export interface SessionStateSnapshot {
     presenceId: null | string;
     // (undocumented)
     presenceRecord: null | UnknownRecord;
+    pushHistory?: {
+        connectRequestId: string;
+        firstClientClock: number;
+        lastClientClock: number;
+    };
     // (undocumented)
     requiresLegacyRejection: boolean;
     // (undocumented)
@@ -383,6 +389,10 @@ export interface TLConnectRequest {
     connectRequestId: string;
     // (undocumented)
     lastServerClock: number;
+    previousConnection?: {
+        connectRequestId: string;
+        firstPendingClientClock: number;
+    };
     // (undocumented)
     protocolVersion: number;
     // (undocumented)
@@ -611,6 +621,7 @@ export type TLSocketServerSentDataEvent<R extends UnknownRecord> = {
 // @internal
 export type TLSocketServerSentEvent<R extends UnknownRecord> = {
     objectAccess?: TLObjectStoreAccess;
+    lastProcessedClientClock?: number;
     connectRequestId: string;
     diff: NetworkDiff<R>;
     hydrationType: 'wipe_all' | 'wipe_presence';
@@ -765,6 +776,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
         objectAccess?: TLObjectStoreAccess;
         presenceId: null | string;
         presenceRecord: null | UnknownRecord;
+        pushHistory?: SessionStateSnapshot['pushHistory'];
         requiresLegacyRejection: boolean;
         serializedSchema: SerializedSchema;
         sessionId: string;

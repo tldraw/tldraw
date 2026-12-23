@@ -48,7 +48,7 @@ import {
 	SESSION_START_WAIT_TIME,
 } from './RoomSession'
 import { createSharedPatch, ServerSocketAdapter } from './ServerSocketAdapter'
-import { TLSyncLog } from './TLSocketRoom'
+import { SessionStateSnapshot, TLSyncLog } from './TLSocketRoom'
 import { TLSyncError, TLSyncErrorCloseEventCode, TLSyncErrorCloseEventReason } from './TLSyncClient'
 import {
 	TLSyncForwardDiff,
@@ -56,6 +56,9 @@ import {
 	TLSyncStorageTransaction,
 	toNetworkDiff,
 } from './TLSyncStorage'
+
+const MAX_RECENT_PUSH_HISTORIES = 256
+const MAX_TRACKED_ID_LENGTH = 256
 
 /**
  * WebSocket interface for server-side room connections. This defines the contract
@@ -239,6 +242,10 @@ export type TLRecordAuthorizers<R extends UnknownRecord, SessionMeta> = {
 export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 	// A table of connected clients
 	readonly sessions = new Map<string, RoomSession<R, SessionMeta>>()
+	private readonly recentPushes = new Map<
+		string,
+		NonNullable<SessionStateSnapshot['pushHistory']>
+	>()
 
 	private lastDocumentClock = 0
 
@@ -304,7 +311,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 		this._isClosed = true
 		this.disposables.forEach((d) => d())
 		this.sessions.forEach((session) => {
-			this.clearDebounceTimer(session)
+			this.retireSession(session)
 			try {
 				session.socket.close()
 			} catch {
@@ -314,13 +321,24 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 		// forgetting the sessions is what makes late socket close/error events no-ops, so
 		// nothing can emit session_removed / room_became_empty on a closed room
 		this.sessions.clear()
+		this.recentPushes.clear()
 	}
 
-	private clearDebounceTimer(session: RoomSession<R, SessionMeta>) {
-		if (session.state === RoomSessionState.Connected && session.debounceTimer !== null) {
+	private retireSession(session: RoomSession<R, SessionMeta>) {
+		if (session.state !== RoomSessionState.Connected) return
+		if (session.debounceTimer !== null) {
 			clearTimeout(session.debounceTimer)
 			session.debounceTimer = null
 			session.outstandingDataMessages = []
+		}
+		// A session can be pruned before its author reconnects. Keep the clock
+		// range without retaining its socket, records or metadata.
+		const { sessionId, pushHistory } = session
+		if (this._isClosed || !pushHistory || pushHistory.lastClientClock < 0) return
+		this.recentPushes.delete(sessionId)
+		this.recentPushes.set(sessionId, pushHistory)
+		if (this.recentPushes.size > MAX_RECENT_PUSH_HISTORIES) {
+			this.recentPushes.delete(this.recentPushes.keys().next().value!)
 		}
 	}
 
@@ -583,7 +601,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 		}
 
 		this.sessions.delete(sessionId)
-		this.clearDebounceTimer(session)
+		this.retireSession(session)
 
 		try {
 			if (fatalReason) {
@@ -623,7 +641,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 			return
 		}
 
-		this.clearDebounceTimer(session)
+		this.retireSession(session)
 		this.sessions.set(sessionId, {
 			state: RoomSessionState.AwaitingRemoval,
 			sessionId,
@@ -800,7 +818,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 			return this
 		}
 		const existing = this.sessions.get(sessionId)
-		if (existing) this.clearDebounceTimer(existing)
+		if (existing) this.retireSession(existing)
 		this.sessions.set(sessionId, {
 			state: RoomSessionState.AwaitingConnectMessage,
 			sessionId,
@@ -826,6 +844,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 	 */
 	handleResumedSession(opts: {
 		sessionId: string
+		pushHistory?: SessionStateSnapshot['pushHistory']
 		socket: TLRoomSocket<R>
 		meta: SessionMeta
 		isReadonly: boolean
@@ -860,6 +879,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 		this.sessions.set(sessionId, {
 			state: RoomSessionState.Connected,
 			sessionId,
+			pushHistory: opts.pushHistory,
 			socket,
 			presenceId: presenceId ?? this.presenceType?.createId() ?? null,
 			serializedSchema: this.getSharedSchema(
@@ -1198,6 +1218,16 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 			this.sessions.set(session.sessionId, {
 				state: RoomSessionState.Connected,
 				sessionId: session.sessionId,
+				pushHistory:
+					typeof message.connectRequestId === 'string' &&
+					message.connectRequestId.length <= MAX_TRACKED_ID_LENGTH &&
+					session.sessionId.length <= MAX_TRACKED_ID_LENGTH
+						? {
+								connectRequestId: message.connectRequestId,
+								firstClientClock: 0,
+								lastClientClock: -1,
+							}
+						: undefined,
 				presenceId: session.presenceId,
 				socket: session.socket,
 				serializedSchema: sessionSchema,
@@ -1279,6 +1309,18 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 		this.lastDocumentClock = documentClock
 
 		if (result) {
+			const previous = message.previousConnection
+			const history = this.recentPushes.get(session.sessionId)
+			if (
+				previous &&
+				history &&
+				previous.connectRequestId === history.connectRequestId &&
+				Number.isSafeInteger(previous.firstPendingClientClock) &&
+				history.firstClientClock <= previous.firstPendingClientClock &&
+				previous.firstPendingClientClock <= history.lastClientClock
+			) {
+				return connect({ ...result, lastProcessedClientClock: history.lastClientClock })
+			}
 			connect(result)
 		}
 	}
@@ -1658,6 +1700,21 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 		)
 
 		this.lastDocumentClock = documentClock
+
+		// Record a push only after the storage transaction succeeds, even if the
+		// result is a discard or the socket closes before the reply reaches it.
+		const history = session?.pushHistory
+		if (
+			history &&
+			(message.diff || history.lastClientClock >= 0) &&
+			Number.isSafeInteger(message.clientClock) &&
+			message.clientClock >= 0
+		) {
+			if (message.clientClock !== history.lastClientClock + 1) {
+				history.firstClientClock = message.clientClock
+			}
+			history.lastClientClock = message.clientClock
+		}
 
 		let pushResult: TLSocketServerSentEvent<R> | undefined
 		if (changes && session) {
