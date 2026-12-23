@@ -639,6 +639,12 @@
       "value": "Privacy policy"
     }
   ],
+  "57809fb168": [
+    {
+      "type": 0,
+      "value": "Download comments separately (.json)"
+    }
+  ],
   "5a95a425f7": [
     {
       "type": 0,
@@ -944,6 +950,12 @@
     {
       "type": 0,
       "value": "Please reload"
+    }
+  ],
+  "76a038722a": [
+    {
+      "type": 0,
+      "value": "Open the download separately and copy any missing edits into the shared file. Linked images and videos still require access to the original files."
     }
   ],
   "76ec4e4ed9": [
@@ -1698,6 +1710,12 @@
       "value": "Copy link"
     }
   ],
+  "b988f9573e": [
+    {
+      "type": 0,
+      "value": "Sync paused in this tab"
+    }
+  ],
   "ba0318cb81": [
     {
       "type": 0,
@@ -1824,6 +1842,12 @@
     {
       "type": 0,
       "value": "Unable to publish the file."
+    }
+  ],
+  "c42945b2a4": [
+    {
+      "type": 0,
+      "value": "Download local drawing (.tldr)"
     }
   ],
   "c4b39a1cc3": [
@@ -2014,6 +2038,12 @@
     {
       "type": 0,
       "value": "Terms of service"
+    }
+  ],
+  "e6f2e255ee": [
+    {
+      "type": 0,
+      "value": "We can’t tell which edits were saved. Download your local drawing and any comments before you reload or close this tab."
     }
   ],
   "e81c4e4f2b": [

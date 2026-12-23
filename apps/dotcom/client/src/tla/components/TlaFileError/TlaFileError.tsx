@@ -1,6 +1,7 @@
 import { TLRemoteSyncError, TLSyncErrorCloseEventReason } from '@tldraw/sync-core'
 import { ReactElement, useEffect } from 'react'
-import { F, TldrawUiButton, useDialogs } from 'tldraw'
+import { downloadFile, F, TLStoreSnapshot, TldrawUiButton, useDialogs } from 'tldraw'
+import { isCommentRecord, recoveryFile } from '../../../utils/recoveryFile'
 import { useSetIsReady } from '../../hooks/useIsReady'
 import { SubmitFeedbackDialog } from '../dialogs/SubmitFeedbackDialog'
 import { TlaSignInDialog } from '../dialogs/TlaSignInDialog'
@@ -39,6 +40,9 @@ export function TlaFileError({ error }: { error: unknown }) {
 	}, [setIsReady])
 
 	if (!(error instanceof TLRemoteSyncError)) return <DefaultError />
+
+	const snapshot = error.getRecoverySnapshot()
+	if (snapshot) return <SyncRecoveryScreen snapshot={snapshot} />
 
 	switch (error.reason) {
 		case TLSyncErrorCloseEventReason.NOT_FOUND: {
@@ -92,6 +96,45 @@ export function TlaFileError({ error }: { error: unknown }) {
 		default:
 			return <DefaultError />
 	}
+}
+
+export function SyncRecoveryScreen({ snapshot }: { snapshot: TLStoreSnapshot }) {
+	useEffect(() => {
+		const warn = (e: BeforeUnloadEvent) => e.preventDefault()
+		window.addEventListener('beforeunload', warn)
+		return () => window.removeEventListener('beforeunload', warn)
+	}, [])
+	return (
+		<TlaFileErrorContent
+			header={<F defaultMessage="Sync paused in this tab" />}
+			para1={
+				<F defaultMessage="We can’t tell which edits were saved. Download your local drawing and any comments before you reload or close this tab." />
+			}
+			para2={
+				<F defaultMessage="Open the download separately and copy any missing edits into the shared file. Linked images and videos still require access to the original files." />
+			}
+			cta={
+				<>
+					<button
+						type="button"
+						className={styles.link}
+						onClick={() => downloadFile(recoveryFile(snapshot, 'drawing'))}
+					>
+						<F defaultMessage="Download local drawing (.tldr)" />
+					</button>
+					{Object.values(snapshot.store).some(isCommentRecord) && (
+						<button
+							type="button"
+							className={styles.link}
+							onClick={() => downloadFile(recoveryFile(snapshot, 'comments'))}
+						>
+							<F defaultMessage="Download comments separately (.json)" />
+						</button>
+					)}
+				</>
+			}
+		/>
+	)
 }
 
 function NotAuthenticatedError() {

@@ -9,6 +9,7 @@ import {
 } from '@tldraw/tlschema'
 import { assert, IndexKey, objectMapEntries, throttle, type ThrottledFunction } from '@tldraw/utils'
 import { MicrotaskNotifier } from './MicrotaskNotifier'
+import { MemoryPushReceipts } from './pushReceipts'
 import { RoomSnapshot } from './TLSyncRoom'
 import {
 	TLSyncForwardDiff,
@@ -134,6 +135,7 @@ export class InMemorySyncStorage<R extends UnknownRecord> implements TLSyncStora
 	/** @internal */
 	tombstoneHistoryStartsAtClock: Atom<number>
 
+	private readonly receipts: MemoryPushReceipts
 	private notifier = new MicrotaskNotifier<[TLSyncStorageOnChangeCallbackProps]>()
 	onChange(callback: (arg: TLSyncStorageOnChangeCallbackProps) => unknown): () => void {
 		return this.notifier.register(callback)
@@ -152,6 +154,7 @@ export class InMemorySyncStorage<R extends UnknownRecord> implements TLSyncStora
 		objectTypes?: readonly string[]
 		onChange?(arg: TLSyncStorageOnChangeCallbackProps): unknown
 	} = {}) {
+		this.receipts = new MemoryPushReceipts(snapshot)
 		this.objectTypes = new Set(objectTypes ?? [])
 		// a loop rather than `Math.max(0, ...clocks)`: spreading a large room's clocks as call
 		// arguments overflows the stack at roughly 100k+ records/tombstones
@@ -205,7 +208,7 @@ export class InMemorySyncStorage<R extends UnknownRecord> implements TLSyncStora
 	): TLSyncStorageTransactionResult<T, R> {
 		const clockBefore = this.documentClock.get()
 		const trackChanges = opts?.emitChanges === 'always'
-		const txn = new InMemorySyncStorageTransaction<R>(this)
+		const txn = new InMemorySyncStorageTransaction<R>(this, this.receipts)
 		let result: T
 		let changes: TLSyncForwardDiff<R> | undefined
 		try {
@@ -270,10 +273,11 @@ export class InMemorySyncStorage<R extends UnknownRecord> implements TLSyncStora
 		{ leading: false }
 	)
 
-	getSnapshot(): RoomSnapshot {
+	getSnapshot(options?: { includePushReceipts?: boolean }): RoomSnapshot {
 		// object-lane records live in their own partition, so the document snapshot is
 		// pure-document by construction
 		return {
+			...(options?.includePushReceipts && { pushReceipts: this.receipts.getSnapshot() }),
 			tombstoneHistoryStartsAtClock: this.tombstoneHistoryStartsAtClock.get(),
 			documentClock: this.documentClock.get(),
 			documents: Array.from(this.documents.values()),
@@ -311,7 +315,10 @@ class InMemorySyncStorageTransaction<
 	private _clock
 	private _closed = false
 
-	constructor(private storage: InMemorySyncStorage<R>) {
+	constructor(
+		private storage: InMemorySyncStorage<R>,
+		private receipts: MemoryPushReceipts
+	) {
 		this._clock = this.storage.documentClock.get()
 	}
 
@@ -326,6 +333,16 @@ class InMemorySyncStorageTransaction<
 
 	getClock(): number {
 		return this._clock
+	}
+
+	getPushReceipt(id?: string) {
+		this.assertNotClosed()
+		return this.receipts.get(id)
+	}
+
+	setPushReceipt(id: string, clock: number | null) {
+		this.assertNotClosed()
+		this.receipts.set(id, clock)
 	}
 
 	private didIncrementClock: boolean = false

@@ -1194,6 +1194,64 @@ describe('24. Push handling (RP)', () => {
 			presence: presenceType,
 		})
 
+		const trimmedBook = createRecordType<Book>('book', {
+			scope: 'document',
+			validator: {
+				validate(raw) {
+					const book = Book.validate(raw)
+					return { ...book, title: book.title.trim() }
+				},
+			},
+		})
+
+		it('[RP3][RP5][RP7] stores and broadcasts the record returned by a validator', () => {
+			const server = new TestServer(StoreSchema.create<Book>({ book: trimmedBook }))
+			disposables.push(() => server.room.close())
+			const author = connectSession(server.room, 'author')
+			const peer = connectSession(server.room, 'peer')
+			const id = trimmedBook.createId()
+			function put(title: string): Book {
+				return { typeName: 'book', id, title }
+			}
+			const diffs: TLPushRequest<Book>['diff'][] = [
+				{ [id]: ['put', put(' A ')] },
+				{ [id]: ['put', put(' B ')] },
+				{ [id]: ['patch', { title: ['put', ' C '] }] },
+				{ [id]: ['patch', { title: ['put', 'C '] }] },
+			]
+			for (const [clientClock, diff] of diffs.entries()) {
+				server.room.handleMessage('author', { type: 'push', clientClock, diff })
+			}
+			server.flushDebouncingMessages()
+			const actual = [
+				{ [id]: ['put', put('A')] },
+				{ [id]: ['patch', { title: ['put', 'B'] }] },
+				{ [id]: ['patch', { title: ['put', 'C'] }] },
+			]
+			expect(sentDataMessages(peer).map((msg) => msg.diff)).toEqual(actual)
+			expect(sentDataMessages(author).map((msg) => msg.action)).toEqual([
+				...actual.map((rebaseWithDiff) => ({ rebaseWithDiff })),
+				'discard',
+			])
+			expect(server.storage.transaction((txn) => txn.get(id)).result).toEqual(put('C'))
+		})
+
+		it('[RP3] discards a put if validation would change an authorized value', () => {
+			const server = new TestServer(StoreSchema.create<Book>({ book: trimmedBook }), undefined, {
+				authorizeRecord: { book: ({ next }) => next },
+			})
+			disposables.push(() => server.room.close())
+			const author = connectSession(server.room, 'author')
+			const id = trimmedBook.createId()
+			server.room.handleMessage('author', {
+				type: 'push',
+				clientClock: 0,
+				diff: { [id]: ['put', { typeName: 'book', id, title: ' Approved ' }] },
+			})
+			expect(sentDataMessages(author)[0].action).toBe('discard')
+			expect(server.storage.transaction((txn) => txn.get(id)).result).toBeUndefined()
+		})
+
 		let consoleSpy: ReturnType<typeof vi.spyOn>
 		beforeEach(() => {
 			consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})

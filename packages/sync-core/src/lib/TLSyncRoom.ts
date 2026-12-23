@@ -37,6 +37,7 @@ import {
 	TLSocketServerSentDataEvent,
 	TLSocketServerSentEvent,
 } from './protocol'
+import { connectWithReceipts, releasePushReceipt, resumePushHistory } from './pushReceipts'
 import { applyAndDiffRecord, diffAndValidateRecord, validateRecord } from './recordDiff'
 import {
 	RoomSession,
@@ -45,7 +46,7 @@ import {
 	SESSION_REMOVAL_WAIT_TIME,
 	SESSION_START_WAIT_TIME,
 } from './RoomSession'
-import { TLSyncLog } from './TLSocketRoom'
+import { SessionStateSnapshot, TLSyncLog } from './TLSocketRoom'
 import { TLSyncError, TLSyncErrorCloseEventCode, TLSyncErrorCloseEventReason } from './TLSyncClient'
 import {
 	TLSyncForwardDiff,
@@ -119,6 +120,11 @@ function truncateCloseReason(reason: string) {
  * @public
  */
 export interface RoomSnapshot {
+	/**
+	 * Private reconnect data for restoring the same room. Omitted from drawing
+	 * snapshots unless the host explicitly requests it.
+	 */
+	pushReceipts?: { epoch: string; entries: [id: string, clientClock: number][] }
 	/**
 	 * The current logical clock value for the room
 	 */
@@ -779,6 +785,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 	 */
 	handleResumedSession(opts: {
 		sessionId: string
+		pushHistory?: SessionStateSnapshot['pushHistory']
 		socket: TLRoomSocket<R>
 		meta: SessionMeta
 		isReadonly: boolean
@@ -813,6 +820,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 		this.sessions.set(sessionId, {
 			state: RoomSessionState.Connected,
 			sessionId,
+			pushHistory: resumePushHistory(this.storage, opts.pushHistory),
 			socket,
 			presenceId: presenceId ?? this.presenceType?.createId() ?? null,
 			serializedSchema,
@@ -964,6 +972,13 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 				case 'ping': {
 					if (session.state === RoomSessionState.Connected) {
 						session.lastInteractionTime = Date.now()
+						if (session.pushHistory && message.confirmedClientClock !== undefined) {
+							releasePushReceipt(
+								this.storage,
+								session.pushHistory.receiptId,
+								message.confirmedClientClock
+							)
+						}
 					}
 					return this._unsafe_sendMessage(session.sessionId, { type: 'pong' })
 				}
@@ -1151,6 +1166,9 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 			this.sessions.set(session.sessionId, {
 				state: RoomSessionState.Connected,
 				sessionId: session.sessionId,
+				pushHistory: msg.pushReceiptId
+					? { receiptId: msg.pushReceiptId, nextClientClock: message.nextClientClock! }
+					: undefined,
 				presenceId: session.presenceId,
 				socket: session.socket,
 				serializedSchema: sessionSchema,
@@ -1219,6 +1237,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 			return {
 				type: 'connect',
 				connectRequestId: message.connectRequestId,
+				...connectWithReceipts(txn, message),
 				hydrationType: docChanges?.wipeAll ? 'wipe_all' : 'wipe_presence',
 				protocolVersion: getTlsyncProtocolVersion(),
 				schema: this.schema.serialize(),
@@ -1244,10 +1263,14 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 		if (session && session.state !== RoomSessionState.Connected) {
 			return
 		}
-		// update the last interaction time
-		if (session) {
-			session.lastInteractionTime = Date.now()
+		const history = session?.pushHistory
+		if (session && history && message.clientClock !== history.nextClientClock) {
+			// A gap (including lost presence clocks during hibernation) would make the
+			// last processed clock unsafe to use as a prefix. Reconnect before writing.
+			this.cancelSession(session.sessionId)
+			return
 		}
+		if (session) session.lastInteractionTime = Date.now()
 
 		const legacyAppendMode = !this.getCanEmitStringAppend()
 
@@ -1311,26 +1334,30 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 			const doc =
 				prevDoc !== undefined ? (prevDoc ?? undefined) : (storage.get(id) as R | undefined)
 
-			// Authorize on the up-migrated record; on create the authorizer's return is stored as-is,
-			// so no later migration can clobber stamped fields.
+			// Migration must finish before the authorizer stamps fields on creation.
+			// Validation must preserve the approved values.
 			if (authorize) {
 				const result = authorize(doc ?? null, state)
-				if (!result) return null // vetoed: skip the op, the client self-corrects
-				if (!doc) state = result // create: store the authorizer's (stamped) record
+				if (!result) return null
+				if (!doc) state = result
 			}
 
 			if (doc) {
 				// If there's an existing document, replace it with the new state
 				// but propagate a diff rather than the entire value
 				const recordType = assertExists(getOwnProperty(this.schema.types, doc.typeName))
-				const diff = diffAndValidateRecord(doc, state, recordType, legacyAppendMode)
-				return diff ? { type: 'update', id, prev: doc, next: state, diff } : null
+				const update = diffAndValidateRecord(doc, state, recordType, legacyAppendMode)
+				if (!update) return null
+				const [diff, next] = update
+				if (authorize && !isEqual(next, state)) return null
+				return { type: 'update', id, prev: doc, next, diff }
 			}
 			// Otherwise, if we don't already have a document with this id
 			// create the document and propagate the put op
 			const recordType = assertExists(getOwnProperty(this.schema.types, state.typeName))
-			validateRecord(state, recordType)
-			return { type: 'create', id, prev: null, next: state }
+			const next = validateRecord(state, recordType)
+			if (authorize && !isEqual(next, state)) return null
+			return { type: 'create', id, prev: null, next }
 		}
 
 		const stagePatch = (
@@ -1375,12 +1402,11 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 			if (upgraded.type === 'error') {
 				throw new TLSyncError(upgraded.reason, TLSyncErrorCloseEventReason.CLIENT_TOO_OLD)
 			}
-			// replace the state with the upgraded version and propagate the patch op
-			const diff = diffAndValidateRecord(doc, upgraded.value, recordType, legacyAppendMode)
-			if (!diff) return null
-			// Authorize on the committed candidate — the upgraded record, not a raw preview.
-			if (authorize && !authorize(doc, upgraded.value)) return null
-			return { type: 'update', id, prev: doc, next: upgraded.value, diff }
+			const update = diffAndValidateRecord(doc, upgraded.value, recordType, legacyAppendMode)
+			if (!update) return null
+			const [diff, next] = update
+			if (authorize && !authorize(doc, next)) return null
+			return { type: 'update', id, prev: doc, next, diff }
 		}
 
 		const applyChange = (
@@ -1600,6 +1626,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 					}
 					// the whole push is staged and nothing has been written
 					for (let i = 0; i < staged.length; i++) applyChange(txn, docChanges, staged[i])
+					if (history) txn.setPushReceipt!(history.receiptId, message.clientClock)
 				}
 
 				return { docChanges, presenceChanges }
@@ -1608,6 +1635,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 		)
 
 		this.lastDocumentClock = documentClock
+		if (history) history.nextClientClock++
 
 		let pushResult: TLSocketServerSentEvent<R> | undefined
 		if (changes && session) {

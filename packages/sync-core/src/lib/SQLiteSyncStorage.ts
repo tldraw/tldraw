@@ -7,6 +7,7 @@ import {
 	MAX_TOMBSTONES,
 } from './InMemorySyncStorage'
 import { MicrotaskNotifier } from './MicrotaskNotifier'
+import { MAX_PUSH_RECEIPTS, readReceipts } from './pushReceipts'
 import { RoomSnapshot } from './TLSyncRoom'
 import {
 	convertStoreSnapshotToRoomSnapshot,
@@ -89,11 +90,13 @@ export function migrateSqliteSyncStorage(
 		objectsTable = 'objects',
 		tombstonesTable = 'tombstones',
 		metadataTable = 'metadata',
+		receiptsTable = 'push_receipts',
 	}: {
 		documentsTable?: string
 		objectsTable?: string
 		tombstonesTable?: string
 		metadataTable?: string
+		receiptsTable?: string
 	} = {}
 ): void {
 	let migrationVersion = 0
@@ -108,6 +111,7 @@ export function migrateSqliteSyncStorage(
 		// noop
 	}
 
+	if (migrationVersion >= 4) return
 	if (migrationVersion === 0) {
 		migrationVersion++
 		storage.exec(`
@@ -178,7 +182,41 @@ export function migrateSqliteSyncStorage(
 		`)
 	}
 
-	// add more migrations here if and when needed
+	if (migrationVersion === 3) {
+		// COUNT(*) bills every receipt as a row read in a Durable Object.
+		// An insert or release updates the count once, even during a long stroke.
+		storage.exec(`
+			ALTER TABLE ${metadataTable} ADD COLUMN receiptEpoch TEXT NOT NULL DEFAULT '';
+			ALTER TABLE ${metadataTable} ADD COLUMN receiptCount INTEGER NOT NULL DEFAULT 0;
+			UPDATE ${metadataTable} SET receiptEpoch = hex(randomblob(16));
+
+			CREATE TABLE ${receiptsTable} (
+				id TEXT PRIMARY KEY,
+				clientClock INTEGER NOT NULL
+			);
+			CREATE TRIGGER prune_${receiptsTable}
+			AFTER INSERT ON ${receiptsTable}
+			BEGIN
+				UPDATE ${metadataTable} SET receiptCount = receiptCount + 1;
+				DELETE FROM ${receiptsTable} WHERE rowid = CASE
+					WHEN (SELECT receiptCount FROM ${metadataTable}) > ${MAX_PUSH_RECEIPTS}
+					THEN (SELECT MIN(rowid) FROM ${receiptsTable})
+				END;
+			END;
+			CREATE TRIGGER release_${receiptsTable}
+			AFTER DELETE ON ${receiptsTable}
+			BEGIN
+				UPDATE ${metadataTable} SET
+					receiptCount = receiptCount - 1,
+					receiptEpoch = CASE
+						WHEN receiptCount > ${MAX_PUSH_RECEIPTS} AND instr(OLD.id, receiptEpoch || '.') = 1
+						THEN hex(randomblob(16))
+						ELSE receiptEpoch
+					END;
+			END;
+		`)
+		migrationVersion++
+	}
 
 	storage.exec(`UPDATE ${metadataTable} SET migrationVersion = ${migrationVersion}`)
 }
@@ -298,13 +336,17 @@ export class SQLiteSyncStorage<R extends UnknownRecord> implements TLSyncStorage
 		const objectsTable = `${prefix}objects`
 		const tombstonesTable = `${prefix}tombstones`
 		const metadataTable = `${prefix}metadata`
+		const receiptsTable = `${prefix}push_receipts`
 
-		migrateSqliteSyncStorage(this.sql, {
-			documentsTable,
-			objectsTable,
-			tombstonesTable,
-			metadataTable,
-		})
+		this.sql.transaction(() =>
+			migrateSqliteSyncStorage(this.sql, {
+				documentsTable,
+				objectsTable,
+				tombstonesTable,
+				metadataTable,
+				receiptsTable,
+			})
+		)
 
 		// Both record tables have identical shape; prepare the same statements for each.
 		const makeRecordTableStmts = (table: string) => ({
@@ -352,6 +394,24 @@ export class SQLiteSyncStorage<R extends UnknownRecord> implements TLSyncStorage
 				`UPDATE ${metadataTable} SET documentClock = documentClock + 1`
 			),
 
+			getPushReceipt: this.sql.prepare<
+				{ epoch: string; clientClock: number | null },
+				[string | null]
+			>(
+				`SELECT receiptEpoch AS epoch, (SELECT clientClock FROM ${receiptsTable} WHERE id = ?) AS clientClock
+				 FROM ${metadataTable} LIMIT 1`
+			),
+			getPushReceipts: this.sql.prepare<{ id: string; clientClock: number }>(
+				`SELECT id, clientClock FROM ${receiptsTable} ORDER BY rowid`
+			),
+			setPushReceipt: this.sql.prepare<void, [string, number]>(
+				`INSERT INTO ${receiptsTable} (id, clientClock) VALUES (?, ?)
+				ON CONFLICT (id) DO UPDATE SET clientClock = excluded.clientClock`
+			),
+			deletePushReceipt: this.sql.prepare<void, [string]>(
+				`DELETE FROM ${receiptsTable} WHERE id = ?`
+			),
+
 			// Record tables (document lane + object-store lane)
 			documents: makeRecordTableStmts(documentsTable),
 			objects: makeRecordTableStmts(objectsTable),
@@ -379,9 +439,14 @@ export class SQLiteSyncStorage<R extends UnknownRecord> implements TLSyncStorage
 			// Initial setup (only used when loading a snapshot)
 			updateMetadata: this.sql.prepare<
 				void,
-				[documentClock: number, tombstoneHistoryStartsAtClock: number, schema: string]
+				[
+					documentClock: number,
+					tombstoneHistoryStartsAtClock: number,
+					schema: string,
+					epoch: string,
+				]
 			>(
-				`UPDATE ${metadataTable} SET documentClock = ?, tombstoneHistoryStartsAtClock = ?, schema = ?`
+				`UPDATE ${metadataTable} SET documentClock = ?, tombstoneHistoryStartsAtClock = ?, schema = ?, receiptEpoch = ?`
 			),
 		}
 
@@ -389,37 +454,44 @@ export class SQLiteSyncStorage<R extends UnknownRecord> implements TLSyncStorage
 		const hasData = SQLiteSyncStorage.hasBeenInitialized(sql)
 
 		if (snapshot || !hasData) {
-			snapshot = convertStoreSnapshotToRoomSnapshot(snapshot ?? DEFAULT_INITIAL_SNAPSHOT)
+			const initial = snapshot ?? DEFAULT_INITIAL_SNAPSHOT
+			this.sql.transaction(() => {
+				const snapshot = convertStoreSnapshotToRoomSnapshot(initial)
+				const documentClock = snapshot.documentClock ?? snapshot.clock ?? 0
+				const tombstoneHistoryStartsAtClock =
+					snapshot.tombstoneHistoryStartsAtClock ?? documentClock
 
-			const documentClock = snapshot.documentClock ?? snapshot.clock ?? 0
-			const tombstoneHistoryStartsAtClock = snapshot.tombstoneHistoryStartsAtClock ?? documentClock
+				this.sql.exec(`
+					DELETE FROM ${documentsTable};
+					DELETE FROM ${objectsTable};
+					DELETE FROM ${receiptsTable};
+					DELETE FROM ${tombstonesTable};
+				`)
 
-			this.sql.exec(`
-				DELETE FROM ${documentsTable};
-				DELETE FROM ${objectsTable};
-				DELETE FROM ${tombstonesTable};
-			`)
-
-			// Insert records, routing object-lane types into their partition (a seed snapshot may
-			// carry object-lane records merged in, e.g. loaded from a separate persistence lane)
-			for (const doc of snapshot.documents) {
-				const table = this.objectTypes.has(doc.state.typeName)
-					? this.stmts.objects
-					: this.stmts.documents
-				table.insert.run(doc.state.id, encodeState(doc.state), doc.lastChangedClock)
-			}
-
-			if (snapshot.tombstones) {
-				for (const [id, clock] of objectMapEntries(snapshot.tombstones)) {
-					this.stmts.insertTombstone.run(id, clock)
+				// A seed snapshot may also contain records from the object lane.
+				for (const doc of snapshot.documents) {
+					const table = this.objectTypes.has(doc.state.typeName)
+						? this.stmts.objects
+						: this.stmts.documents
+					table.insert.run(doc.state.id, encodeState(doc.state), doc.lastChangedClock)
 				}
-			}
 
-			this.stmts.updateMetadata.run(
-				documentClock,
-				tombstoneHistoryStartsAtClock,
-				JSON.stringify(snapshot.schema)
-			)
+				if (snapshot.tombstones) {
+					for (const [id, clock] of objectMapEntries(snapshot.tombstones)) {
+						this.stmts.insertTombstone.run(id, clock)
+					}
+				}
+
+				const history = readReceipts(snapshot)
+				for (const [id, clock] of history.entries) this.stmts.setPushReceipt.run(id, clock)
+
+				this.stmts.updateMetadata.run(
+					documentClock,
+					tombstoneHistoryStartsAtClock,
+					JSON.stringify(snapshot.schema),
+					history.epoch
+				)
+			})
 		} else {
 			// One-time sweep: rooms written before the objects table existed may have object-lane
 			// records sitting in the documents table. Record ids are typeName-prefixed, so a PK
@@ -450,10 +522,11 @@ export class SQLiteSyncStorage<R extends UnknownRecord> implements TLSyncStorage
 		callback: TLSyncStorageTransactionCallback<R, T>,
 		opts?: TLSyncStorageTransactionOptions
 	): TLSyncStorageTransactionResult<T, R> {
-		const clockBefore = this.getClock()
 		const trackChanges = opts?.emitChanges === 'always'
 		return this.sql.transaction(() => {
 			const txn = new SQLiteSyncStorageTransaction<R>(this, this.stmts)
+			const clockBefore = txn.getClock()
+			let clockAfter: number
 			let result: T
 			let changes: TLSyncForwardDiff<R> | undefined
 			try {
@@ -463,6 +536,7 @@ export class SQLiteSyncStorage<R extends UnknownRecord> implements TLSyncStorage
 				if (trackChanges) {
 					changes = txn.getChangesSince(clockBefore)?.diff
 				}
+				clockAfter = txn.getClock()
 			} finally {
 				txn.close()
 			}
@@ -475,12 +549,11 @@ export class SQLiteSyncStorage<R extends UnknownRecord> implements TLSyncStorage
 				throw new Error('Transaction must return a value, not a promise')
 			}
 
-			const clockAfter = this.getClock()
 			const didChange = clockAfter > clockBefore
 			if (didChange) {
 				this.notifier.notify({ id: opts?.id, documentClock: clockAfter })
 			}
-			return { documentClock: clockAfter, didChange: clockAfter > clockBefore, result, changes }
+			return { documentClock: clockAfter, didChange, result, changes }
 		})
 	}
 
@@ -540,10 +613,18 @@ export class SQLiteSyncStorage<R extends UnknownRecord> implements TLSyncStorage
 		{ leading: false }
 	)
 
-	getSnapshot(): RoomSnapshot {
+	getSnapshot(options?: { includePushReceipts?: boolean }): RoomSnapshot {
 		// object-lane records live in their own table, so the document snapshot is
 		// pure-document by construction
 		return {
+			...(options?.includePushReceipts && {
+				pushReceipts: {
+					epoch: this.stmts.getPushReceipt.all(null)[0].epoch,
+					entries: this.stmts.getPushReceipts
+						.all()
+						.map(({ id, clientClock }): [string, number] => [id, clientClock]),
+				},
+			}),
 			tombstoneHistoryStartsAtClock: this._getTombstoneHistoryStartsAtClock(),
 			documentClock: this.getClock(),
 			documents: Array.from(this._iterateRecords(this.stmts.documents)),
@@ -591,6 +672,10 @@ export class SQLiteSyncStorage<R extends UnknownRecord> implements TLSyncStorage
  * @internal
  */
 class SQLiteSyncStorageTransaction<R extends UnknownRecord> implements TLSyncStorageTransaction<R> {
+	// A nested transaction can advance the clock, even through another wrapper
+	// around the same database. Otherwise the synchronous transaction owns it.
+	private static serial = 0
+	private readonly serial = ++SQLiteSyncStorageTransaction.serial
 	private _clock: number
 	private _closed = false
 	private _didIncrementClock: boolean = false
@@ -612,16 +697,31 @@ class SQLiteSyncStorageTransaction<R extends UnknownRecord> implements TLSyncSto
 	}
 
 	getClock(): number {
+		if (!this._closed && this.serial !== SQLiteSyncStorageTransaction.serial) {
+			this._clock = this.storage.getClock()
+		}
 		return this._clock
+	}
+
+	getPushReceipt(id?: string) {
+		this.assertNotClosed()
+		const { epoch, clientClock } = this.stmts.getPushReceipt.all(id ?? null)[0]
+		return { epoch, clientClock: clientClock ?? undefined }
+	}
+
+	setPushReceipt(id: string, clientClock: number | null) {
+		this.assertNotClosed()
+		if (clientClock !== null) this.stmts.setPushReceipt.run(id, clientClock)
+		else this.stmts.deletePushReceipt.run(id)
 	}
 
 	private getNextClock(): number {
 		if (!this._didIncrementClock) {
 			this._didIncrementClock = true
 			this.stmts.incrementDocumentClock.run()
-			this._clock = this.storage.getClock()
+			this._clock++
 		}
-		return this._clock
+		return this.getClock()
 	}
 
 	/**
@@ -712,7 +812,7 @@ class SQLiteSyncStorageTransaction<R extends UnknownRecord> implements TLSyncSto
 
 	getChangesSince(sinceClock: number): TLSyncStorageGetChangesSinceResult<R> | undefined {
 		this.assertNotClosed()
-		const clock = this.storage.getClock()
+		const clock = this.getClock()
 		if (sinceClock === clock) return undefined
 		if (sinceClock > clock) {
 			// something went wrong, wipe the slate clean

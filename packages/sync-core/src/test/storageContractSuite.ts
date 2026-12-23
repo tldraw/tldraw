@@ -3,6 +3,7 @@ import { createTLSchema } from '@tldraw/tlschema'
 import { IndexKey, ZERO_INDEX_KEY } from '@tldraw/utils'
 import { vi } from 'vitest'
 import { MAX_TOMBSTONES, TOMBSTONE_PRUNE_BUFFER_SIZE } from '../lib/InMemorySyncStorage'
+import { MAX_PUSH_RECEIPTS } from '../lib/pushReceipts'
 import { RoomSnapshot } from '../lib/TLSyncRoom'
 import { TLSyncStorage, TLSyncStorageOnChangeCallbackProps } from '../lib/TLSyncStorage'
 
@@ -660,6 +661,59 @@ export function registerStorageContractTests(factory: StorageContractFactory) {
 				const storage = create(makeContractSnapshot(contractRecords, { documentClock: 20 }))
 				expect(storage.getSnapshot!().tombstoneHistoryStartsAtClock).toBe(20)
 			})
+		})
+
+		it('[SS19] rolls back a push and its receipt together', async () => {
+			const storage = create()
+			const onChange = vi.fn()
+			storage.onChange(onChange)
+			const id = `${storage.transaction((txn) => txn.getPushReceipt!()).result.epoch}.author`
+			storage.transaction((txn) => txn.setPushReceipt!(id, 5))
+			const page = makePage('missing')
+			expect(() =>
+				storage.transaction((txn) => {
+					txn.set(page.id, page)
+					txn.setPushReceipt!(id, 6)
+					throw new Error('abort')
+				})
+			).toThrow('abort')
+			expect(storage.getClock()).toBe(0)
+			expect(storage.transaction((txn) => txn.get(page.id)).result).toBeUndefined()
+			expect(storage.getSnapshot!()).not.toHaveProperty('pushReceipts')
+			expect(storage.getSnapshot!({ includePushReceipts: true }).pushReceipts?.entries).toEqual([
+				[id, 5],
+			])
+			await Promise.resolve()
+			expect(onChange).not.toHaveBeenCalled()
+		})
+
+		it('[SS19] rolls back eviction and invalidates missing history only after commit', () => {
+			const storage = create()
+			const epoch = storage.transaction((txn) => txn.getPushReceipt!()).result.epoch
+			storage.transaction((txn) => {
+				for (let i = 0; i < MAX_PUSH_RECEIPTS; i++) txn.setPushReceipt!(`${epoch}.${i}`, i)
+			})
+			expect(() =>
+				storage.transaction((txn) => {
+					txn.setPushReceipt!('overflow', 0)
+					throw new Error('abort')
+				})
+			).toThrow('abort')
+			const receipt = (id: string) => storage.transaction((txn) => txn.getPushReceipt!(id)).result
+			expect(receipt(`${epoch}.0`)).toEqual({ epoch, clientClock: 0 })
+			expect(receipt('overflow').clientClock).toBeUndefined()
+			expect(() =>
+				storage.transaction((txn) => {
+					txn.setPushReceipt!(`${epoch}.0`, null)
+					throw new Error('abort')
+				})
+			).toThrow('abort')
+			storage.transaction((txn) => txn.setPushReceipt!('overflow', 0))
+			const evicted = receipt(`${epoch}.0`)
+			expect(evicted.epoch).not.toBe(epoch)
+			expect(evicted.clientClock).toBeUndefined()
+			expect(receipt(`${epoch}.1`).clientClock).toBe(1)
+			expect(storage.getClock()).toBe(0)
 		})
 
 		describe('tombstone pruning', () => {

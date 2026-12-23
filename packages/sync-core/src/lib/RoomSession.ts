@@ -1,5 +1,6 @@
 import { SerializedSchema, UnknownRecord } from '@tldraw/store'
 import { TLObjectStoreAccess, TLSocketServerSentDataEvent } from './protocol'
+import type { SessionStateSnapshot } from './TLSocketRoom'
 import { TLRoomSocket } from './TLSyncRoom'
 
 /**
@@ -135,6 +136,7 @@ export type RoomSession<R extends UnknownRecord, Meta> =
 	| (RoomSessionBase<R, Meta> & {
 			/** Current state of the session */
 			state: typeof RoomSessionState.Connected
+			pushHistory?: SessionStateSnapshot['pushHistory']
 			/** Serialized schema information for this connected session */
 			serializedSchema: SerializedSchema
 			/** Whether this session requires down migrations */

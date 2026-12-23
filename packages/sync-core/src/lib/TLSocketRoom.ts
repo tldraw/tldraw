@@ -70,6 +70,8 @@ export interface TLSyncLog {
  * @public
  */
 export interface SessionStateSnapshot {
+	/** A surviving socket resumes this sequence after hibernation. */
+	pushHistory?: { receiptId: string; nextClientClock: number }
 	serializedSchema: SerializedSchema
 	isReadonly: boolean
 	/**
@@ -674,6 +676,7 @@ export class TLSocketRoom<R extends UnknownRecord = UnknownRecord, SessionMeta =
 
 		this.room.handleResumedSession({
 			sessionId,
+			pushHistory: snapshot.pushHistory,
 			isReadonly: snapshot.isReadonly,
 			// snapshots persisted before this field existed fail closed — those sessions predate
 			// the record types gated by objectAccess, so they have nothing to write anyway
@@ -733,6 +736,7 @@ export class TLSocketRoom<R extends UnknownRecord = UnknownRecord, SessionMeta =
 		return {
 			serializedSchema: session.serializedSchema,
 			isReadonly: session.isReadonly,
+			...(session.pushHistory && { pushHistory: { ...session.pushHistory } }),
 			objectAccess: session.objectAccess,
 			presenceId: session.presenceId,
 			presenceRecord,

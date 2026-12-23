@@ -1,58 +1,31 @@
+import type { TLStoreSnapshot } from '@tldraw/tlschema'
 import { TLSyncErrorCloseEventReason } from './TLSyncClient'
 
 /**
- * Specialized error class for synchronization-related failures in tldraw collaboration.
- *
- * This error is thrown when the sync client encounters fatal errors that prevent
- * successful synchronization with the server. It captures both the error message
- * and the specific reason code that triggered the failure.
- *
- * Common scenarios include schema version mismatches, authentication failures,
- * network connectivity issues, and server-side validation errors.
- *
- * @example
- * ```ts
- * import { TLRemoteSyncError, TLSyncErrorCloseEventReason } from '@tldraw/sync-core'
- *
- * // Handle sync errors in your application
- * syncClient.onSyncError((error) => {
- *   if (error instanceof TLRemoteSyncError) {
- *     switch (error.reason) {
- *       case TLSyncErrorCloseEventReason.NOT_AUTHENTICATED:
- *         // Redirect user to login
- *         break
- *       case TLSyncErrorCloseEventReason.CLIENT_TOO_OLD:
- *         // Show update required message
- *         break
- *       default:
- *         console.error('Sync error:', error.message)
- *     }
- *   }
- * })
- * ```
- *
- * @example
- * ```ts
- * // Server-side: throwing a sync error
- * if (!hasPermission(userId, roomId)) {
- *   throw new TLRemoteSyncError(TLSyncErrorCloseEventReason.FORBIDDEN)
- * }
- * ```
+ * An error that prevents the client from syncing with the room.
  *
  * @public
  */
 export class TLRemoteSyncError extends Error {
 	override name = 'RemoteSyncError'
 
-	/**
-	 * Creates a new TLRemoteSyncError with the specified reason.
-	 *
-	 * reason - The specific reason code or custom string describing why the sync failed.
-	 *                 When using predefined reasons from TLSyncErrorCloseEventReason, the client
-	 *                 can handle specific error types appropriately. Custom strings allow for
-	 *                 application-specific error details.
-	 */
-	constructor(public readonly reason: TLSyncErrorCloseEventReason | string) {
+	// Error reporters must not serialize the drawing.
+	#recoverySnapshot?: TLStoreSnapshot
+
+	constructor(
+		public readonly reason: TLSyncErrorCloseEventReason | string,
+		recoverySnapshot?: TLStoreSnapshot
+	) {
 		super(`sync error: ${reason}`)
+		this.#recoverySnapshot = recoverySnapshot
+	}
+
+	/**
+	 * When useSync stops with PUSH_HISTORY_LOST, this is the local document before
+	 * reconnect. Offer to save it before the user leaves the page. Asset URLs
+	 * remain links. Session and presence records are excluded.
+	 */
+	getRecoverySnapshot(): TLStoreSnapshot | undefined {
+		return this.#recoverySnapshot
 	}
 }

@@ -53,12 +53,13 @@ function connectSession(
 	room: TLSocketRoom<any, any>,
 	sessionId: string,
 	socket: WebSocketMinimal,
-	opts: { objectAccess?: 'read' | 'write' } = {}
+	opts: { objectAccess?: 'read' | 'write'; nextClientClock?: number } = {}
 ) {
 	room.handleSocketConnect({ sessionId, socket, ...opts })
 	const connectRequest = {
 		type: 'connect' as const,
 		connectRequestId: `connect-${sessionId}`,
+		nextClientClock: opts.nextClientClock,
 		lastServerClock: 0,
 		protocolVersion: getTlsyncProtocolVersion(),
 		schema: createTLSchema().serialize(),
@@ -1430,6 +1431,52 @@ describe('28. TLSocketRoom (SR)', () => {
 			expect(snapshot!.presenceId).toBeDefined()
 			expect(snapshot!.requiresLegacyRejection).toBe(false)
 			expect(snapshot!.supportsStringAppend).toBe(true)
+		})
+
+		it('[HS8][SR13] recovers a document push newer than the socket attachment', () => {
+			const storage = new InMemorySyncStorage<TLRecord>()
+			const room = new TLSocketRoom({ storage })
+			connectSession(room, 'author', createMockSocket(), { nextClientClock: 5 })
+			const snapshot = room.getSessionSnapshot('author')!
+			const id = snapshot.pushHistory!.receiptId
+			room.handleSocketMessage('author', JSON.stringify({ type: 'push', clientClock: 5, diff: {} }))
+			expect(snapshot.pushHistory!.nextClientClock).toBe(5)
+			room.close()
+			const resumed = new TLSocketRoom({ storage })
+			resumed.handleSocketResume({ sessionId: 'author', socket: createMockSocket(), snapshot })
+			expect(resumed.getSessionSnapshot('author')!.pushHistory).toEqual({
+				receiptId: id,
+				nextClientClock: 6,
+			})
+			resumed.handleSocketMessage(
+				'author',
+				JSON.stringify({ type: 'push', clientClock: 6, diff: {} })
+			)
+			expect(storage.transaction((txn) => txn.getPushReceipt!(id)).result.clientClock).toBe(6)
+			resumed.close()
+		})
+
+		it('[HS8] closes the socket on a clock gap without recording a receipt', () => {
+			const storage = new InMemorySyncStorage<TLRecord>()
+			const room = new TLSocketRoom({ storage })
+			const socket = createMockSocket()
+			connectSession(room, 'author', socket, { nextClientClock: 0 })
+			room.handleSocketMessage('author', JSON.stringify({ type: 'push', clientClock: 1, diff: {} }))
+			expect(socket.close).toHaveBeenCalled()
+			expect(storage.getSnapshot({ includePushReceipts: true }).pushReceipts!.entries).toEqual([])
+			room.close()
+		})
+
+		it('[HS8] accepts nonconsecutive clocks when receipts were not negotiated', () => {
+			const storage = new InMemorySyncStorage<TLRecord>()
+			const room = new TLSocketRoom({ storage })
+			const socket = createMockSocket()
+			connectSession(room, 'legacy', socket)
+			room.handleSocketMessage('legacy', JSON.stringify({ type: 'push', clientClock: 7, diff: {} }))
+			expect(room.getSessionSnapshot('legacy')).not.toHaveProperty('pushHistory')
+			expect(socket.close).not.toHaveBeenCalled()
+			expect(storage.getSnapshot({ includePushReceipts: true }).pushReceipts!.entries).toEqual([])
+			room.close()
 		})
 
 		it('[SR13] round-trips objectAccess through snapshot and resume', () => {

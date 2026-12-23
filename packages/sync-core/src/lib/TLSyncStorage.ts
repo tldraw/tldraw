@@ -28,6 +28,21 @@ export interface TLSyncStorageTransaction<R extends UnknownRecord> extends Synch
 	 * @returns Changes since the specified clock time
 	 */
 	getChangesSince(sinceClock: number): TLSyncStorageGetChangesSinceResult<R> | undefined
+
+	/**
+	 * Always return the current epoch. If there’s a receipt for this ID, include
+	 * the client clock of the last processed document push, even if it was modified
+	 * or discarded. Use a fresh random epoch if unconfirmed receipts are lost,
+	 * including on storage reset. Use 1–128 UTF-16 code units without periods.
+	 * Keep retained entries readable even after the epoch changes.
+	 */
+	getPushReceipt?(id?: string): { epoch: string; clientClock?: number }
+
+	/**
+	 * Commit or roll back the receipt with the records. Receipt writes must leave
+	 * the document clock and change feed untouched. Null releases a confirmed receipt.
+	 */
+	setPushReceipt?(id: string, clientClock: number | null): void
 }
 
 /**
@@ -83,8 +98,12 @@ export interface TLSyncStorage<R extends UnknownRecord> {
 
 	onChange(callback: (arg: TLSyncStorageOnChangeCallbackProps) => unknown): () => void
 
-	/** A snapshot of the document lane only — never contains object-store lane records. */
-	getSnapshot?(): RoomSnapshot
+	/**
+	 * Snapshot the document lane. For a private backup of this room, pass
+	 * `{ includePushReceipts: true }` and save the object lane separately.
+	 * Omit receipts when sharing drawings or restoring a past version.
+	 */
+	getSnapshot?(options?: { includePushReceipts?: boolean }): RoomSnapshot
 
 	/**
 	 * A snapshot of the object-store lane (see `objectTypes` on the storage), for hosts that

@@ -369,6 +369,8 @@ export function applyObjectDiff<T extends object>(object: T, objectDiff: ObjectD
 		// record's prototype (JSON.parse creates '__proto__' as an own key), so a client could give
 		// server-held records attacker-controlled inherited fields; skip such keys outright.
 		if (key === '__proto__') continue
+		// Index patches edit existing items. A peer may have truncated the array.
+		if (isArray && (key === 'length' || !hasOwnProperty(object, key))) continue
 		switch (op[0]) {
 			case ValueOpType.Put: {
 				const value = op[1]
@@ -404,17 +406,12 @@ export function applyObjectDiff<T extends object>(object: T, objectDiff: ObjectD
 				break
 			}
 			case ValueOpType.Delete: {
-				if (hasOwnProperty(object, key)) {
-					if (!newObject) {
-						if (isArray) {
-							console.error("Can't delete array item yet (this should never happen)")
-							newObject = [...object]
-						} else {
-							newObject = { ...object }
-						}
-					}
-					delete newObject[key]
-				}
+				// A peer may have replaced the object with an array. Deleting a
+				// numeric property would leave a hole that serializes as null.
+				if (isArray || !hasOwnProperty(object, key)) break
+				newObject ??= { ...object }
+				delete newObject[key]
+				break
 			}
 		}
 	}

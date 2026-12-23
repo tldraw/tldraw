@@ -114,6 +114,10 @@ export type TLSocketServerSentEvent<R extends UnknownRecord> =
 			type: 'connect'
 			hydrationType: 'wipe_all' | 'wipe_presence'
 			connectRequestId: string
+			/** Room-issued key for this connection's receipt. */
+			pushReceiptId?: string
+			/** Last document push processed, or -1 when no outstanding push arrived. */
+			lastProcessedClientClock?: number
 			protocolVersion: number
 			schema: SerializedSchema
 			diff: NetworkDiff<R>
@@ -231,6 +235,10 @@ export interface TLPushRequest<R extends UnknownRecord> {
 export interface TLConnectRequest {
 	type: 'connect'
 	connectRequestId: string
+	/** Opt in to receipts and tell the room where this connection's push sequence starts. */
+	nextClientClock?: number
+	/** Only needed if the last connection ended with outstanding document pushes. */
+	previousReceiptId?: string
 	lastServerClock: number
 	protocolVersion: number
 	schema: SerializedSchema
@@ -254,6 +262,8 @@ export interface TLConnectRequest {
  */
 export interface TLPingRequest {
 	type: 'ping'
+	/** Releases this connection's receipt if the room has processed no later document push. */
+	confirmedClientClock?: number
 }
 
 /**

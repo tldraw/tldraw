@@ -40,7 +40,7 @@ Sections marked **internal** describe supporting machinery that has its own cont
 - **AD4** A `patch` is applied only when the current value is a truthy object; it recurses with AD1 semantics. Patching a missing or primitive value is silently ignored.
 - **AD5** A `delete` removes the key when it is an own key of the object.
 - **AD6** Patching a non-object (`null`, primitives) returns the input unchanged.
-- **AD7** Arrays are cloned as arrays; ops keyed by numeric strings index into them.
+- **AD7** Arrays are cloned as arrays. Numeric string keys address existing items. Patches ignore `length` and missing indices, so a stale index cannot extend an array that a peer shortened. As an exception to AD5, patches ignore every `delete` operation on an array’s own keys.
 - **AD8** Ops keyed `__proto__` are ignored: diffs arrive from untrusted peers and assigning that key would change the target's prototype.
 
 ## 5. Converting diffs (ND)
@@ -51,9 +51,9 @@ Sections marked **internal** describe supporting machinery that has its own cont
 ## 6. Validation helpers (RV) — internal
 
 - **RV1** `diffAndValidateRecord(prev, next, type)` returns `undefined` when the records produce no diff — and in that case does not validate at all.
-- **RV2** When there is a diff, the _new_ state is validated; a validator throw is rethrown as `TLSyncError` with reason `INVALID_RECORD`.
-- **RV3** `applyAndDiffRecord(prev, patch, type)` applies the patch (AD rules); if the result is reference-identical to `prev` it returns `undefined`. Otherwise it returns `[actualDiff, newState]` where `actualDiff` is recomputed from `prev` to the patched state (it may differ from the input patch, e.g. ops that had no effect are dropped). Validation follows RV2.
-- **RV4** `validateRecord(state, type)` validates, wrapping throws as `TLSyncError`/`INVALID_RECORD`.
+- **RV2** If there is a diff, `diffAndValidateRecord` validates the proposed state. It returns `[actualDiff, validatedState]` or `undefined` if validation leaves no change. The diff describes the change from the previous state to the validated state. Validators must leave the input untouched and return a new record when correcting a value.
+- **RV3** `applyAndDiffRecord(prev, patch, type)` applies the patch (AD rules) and follows RV1–RV2 for the resulting state.
+- **RV4** `validateRecord(state, type)` returns the validated record. If the validator throws or returns a record with a different ID or type, validation fails with a `TLSyncError` whose reason is `INVALID_RECORD`.
 
 ## 7. Message chunking (CH)
 
@@ -101,6 +101,7 @@ These rules hold for both `InMemorySyncStorage` and `SQLiteSyncStorage`. The sha
 - **SS16** `getSnapshot()` returns `{ documentClock, tombstoneHistoryStartsAtClock, documents, tombstones, schema }` reflecting all committed transactions.
 - **SS17** Snapshot fallbacks at construction: `documentClock ?? clock ?? 0`; `tombstoneHistoryStartsAtClock ?? documentClock`.
 - **SS18** Deleting a record schedules a throttled (1s, trailing-only) tombstone prune; nothing else schedules one, so a storage constructed with an oversized tombstone set stays unpruned until the next delete. When the prune runs and the tombstone count exceeds `MAX_TOMBSTONES` (5000), it deletes the oldest tombstones — the overflow plus `TOMBSTONE_PRUNE_BUFFER_SIZE` (1000) more, never splitting a clock value — and advances `tombstoneHistoryStartsAtClock` to the oldest surviving tombstone's clock.
+- **SS19** Receipts commit or roll back with the records. A receipt alone does not advance the document clock or notify change listeners. SQLite keeps receipts on disk. To restart an in-memory room, persist `storage.getSnapshot({ includePushReceipts: true })` privately and restore it with the same room’s records. Ordinary drawing snapshots omit receipts. Both backends keep at most 4,096 unreleased receipts, evicting the oldest by insertion order. The epoch identifies a period of complete receipt history. After eviction, a missing receipt from that epoch can no longer establish that a push never arrived.
 
 ## 11. `InMemorySyncStorage` specifics (IM)
 
@@ -118,7 +119,7 @@ These rules hold for both `InMemorySyncStorage` and `SQLiteSyncStorage`. The sha
 - **SQ3** Unlike IM1–IM3, the snapshot's `documentClock` and `tombstoneHistoryStartsAtClock` are taken verbatim (no clamping against document/tombstone clocks), and tombstones are loaded even when the history window is empty.
 - **SQ4** `SQLiteSyncStorage.hasBeenInitialized(wrapper)` is true exactly when the metadata table exists and holds a non-empty schema string; it respects the table prefix and returns false (rather than throwing) on a missing table.
 - **SQ5** `SQLiteSyncStorage.getDocumentClock(wrapper)` returns the persisted clock, or `null` when storage is uninitialized.
-- **SQ6** Document state is stored as JSON-encoded BLOBs. Databases created by the v1 schema (TEXT column) are migrated to BLOB preserving data; fresh databases start at migration version 2.
+- **SQ6** SQLite migrations preserve records and run in one transaction. Migration 2 converts text to BLOBs, migration 3 adds the object lane and migration 4 adds the receipt table and its metadata.
 
 ## 13. `computeTombstonePruning` (TP) — internal
 
@@ -169,25 +170,27 @@ These rules hold for both `InMemorySyncStorage` and `SQLiteSyncStorage`. The sha
 ## 19. `TLSyncClient` — connection lifecycle (CL)
 
 - **CL1** If the socket is already online at construction, a connect message is sent immediately; otherwise it is sent when the socket first reports `'online'`.
-- **CL2** The connect message carries a fresh unique `connectRequestId`, the store's serialized schema, protocol version 8, and `lastServerClock` (−1 before any server contact, afterwards the last seen server clock).
+- **CL2** The connect message carries a fresh `connectRequestId`, the store schema, protocol version 8, `lastServerClock` (initially −1) and `nextClientClock`. It includes `previousReceiptId` if a document push on a connection with receipts still needs confirmation.
 - **CL3** `onLoad` fires on the first message received from the server, of any type.
 - **CL4** A `connect` response whose `connectRequestId` does not match the latest request is ignored.
-- **CL5** On a `connect` response with `hydrationType: 'wipe_presence'`, the client reverts its speculative changes, removes all presence records, applies the server's diff, then re-applies the speculative changes on top and pushes them as a new push request. Pending store history is flushed first, so a local change still queued behind the store's frame throttle is part of the speculative changes being rebased.
-- **CL6** With `hydrationType: 'wipe_all'`, all document records are additionally wiped before the server's diff is applied; speculative changes still re-apply on top afterwards.
+- **CL5** On a `connect` response with `hydrationType: 'wipe_presence'`, the client reverts its speculative changes, removes all presence records, applies the server's diff, then replays the remaining local changes (CL15) and sends them in a new push. Pending store history is flushed first, so a local change still queued behind the store's frame throttle is part of the speculative changes being rebased.
+- **CL6** With `hydrationType: 'wipe_all'`, the client clears document and presence records, applies the full server state, then replays the remaining local changes (CL15).
 - **CL7** After connecting, `onAfterConnect` is called with `{ isReadonly }` from the connect message, and the current presence state (if any) is pushed.
-- **CL8** When the socket goes `'offline'`, the client resets: presence records are removed from the store, pending and unsent pushes are dropped, and the client waits to reconnect. When the socket reports `'error'`, `onSyncError(reason)` fires and the client closes permanently.
+- **CL8** If the socket goes `'offline'`, the client cannot send a ping, or an unanswered ping times out, the client processes buffered server events before resetting the connection. It removes presence records, clears the active push queues and keeps the information needed to replay local edits on reconnect (CL15). When the socket reports `'error'`, `onSyncError(reason)` fires and the client closes permanently.
 - **CL9** While connected, a ping is sent every 5 seconds; the client warns and restarts the socket only when nothing has been heard from the server for 10 seconds AND a ping has been outstanding and unanswered for at least 10 seconds (`PONG_TIMEOUT`). Staleness without an unanswered ping (e.g. a throttled hidden tab whose own ping loop stopped) never resets. In a throttled hidden tab a genuinely dead socket is therefore detected within about two 1-minute wakes rather than one.
 - **CL10** A `pong` (or any server message) refreshes the server-interaction timestamp.
 - **CL11** When `didCancel` is provided and returns true, the next event causes the client to close instead of processing.
 - **CL12** `close()` disposes all listeners and timers and removes the `window.tlsync` debugging reference (which construction installs).
 - **CL13** An `incompatibility_error` server message is legacy: it is logged as an error and otherwise ignored.
 - **CL14** The unanswered-ping marker advances only when the previous ping was answered — any server message received at or after its send time counts, per CL10 (oldest-outstanding semantics), so a half-open socket that still accepts sends cannot defer detection indefinitely. The marker clears on connection reset.
+- **CL15** On reconnect, the client skips document pushes that the room processed (HS8). It replays the net change since the last processed push, including later unsent changes and offline undos. If the room processed none, it replays the full speculative diff. A lost connect reply leaves the interrupted pushes available for another attempt.
+- **CL16** If the previous connection issued a receipt ID but the new room cannot account for an outstanding push, the client stops before hydration and reports `PUSH_HISTORY_LOST`. The local store stays intact. `useSync` exposes a document snapshot through `TLRemoteSyncError.getRecoverySnapshot()`. If the previous connection never negotiated receipts, the client replays the speculative diff as before.
 
 ## 20. `TLSyncClient` — pushing changes (CP)
 
 - **CP1** Store changes with source `'user'` and scope `'document'` are folded into the speculative diff immediately. Remote and non-document changes are not pushed.
 - **CP2** While connected, those changes also accumulate into an unsent diff which is sent as a push request on the network throttle; multiple changes coalesce into a single push containing the squashed diff. Changes that cancel out (create then delete) result in no push at all.
-- **CP3** While not connected, changes accumulate only in the speculative diff; nothing is sent, and the accumulated changes are pushed after the next successful connect (CL5).
+- **CP3** While disconnected, the client accumulates local changes without sending them. When a document push awaits confirmation, the client also keeps subsequent edits separately for replay under CL15.
 - **CP4** Each sent push increments the client clock by exactly one and carries it as `clientClock`.
 - **CP5** Presence pushes: the first send is `['put', record]`, subsequent sends are `['patch', diff]` against the last pushed state; an unchanged presence sends nothing; document and presence changes ride in the same push request when both are pending. After a reconnect, presence is re-put in full.
 - **CP6** In `'solo'` presence mode the presence signal is not pushed at all (document changes still are); the network throttle drops from 30fps to 1fps.
@@ -200,10 +203,11 @@ These rules hold for both `InMemorySyncStorage` and `SQLiteSyncStorage`. The sha
 - **CR1** `data`, `patch`, and `push_result` events are buffered and processed on the throttle; they are dropped entirely when the client is not connected to the room.
 - **CR2** Rebase processes the buffer atomically inside a remote-change batch: speculative changes are reverted (without running store side effects), buffered server events are applied, then any still-pending and unsent local changes are re-applied on top and become the new speculative diff. Changes applied during a rebase do not generate new push requests.
 - **CR3** A `push_result` must match the oldest pending push's `clientClock`: `commit` applies that push's diff as confirmed; `discard` drops it; `rebaseWithDiff` applies the server's modified diff instead.
-- **CR4** A `push_result` with no pending pushes, or with a mismatched `clientClock`, is an error: the store is checked for usability and the connection resets.
+- **CR4** If a push result arrives out of order or without a request, the client reconnects with its original outstanding pushes before applying any part of that batch.
 - **CR5** `lastServerClock` advances to the last buffered event's `serverClock` and is used for the next reconnect.
 - **CR6** Applying a network diff is value-aware: a `put` equal to the stored record is a no-op for listeners, a `patch` for a missing record is skipped, and a `remove` of a missing record is skipped.
 - **CR7** `custom` events invoke `onCustomMessageReceived(data)` with `this` bound to null.
+- **CR8** A rebase preserves each unsent wire operation, including any append offset. If the author edits the same record again before sending, the client combines the edits against the record as it stood just before replaying the unsent change. This also applies to deletes, creates and updates with no net effect. If the author recreates a deleted record, the client sends a `put` if the record was absent before replay. Otherwise, it sends a `patch` for any differences and omits the record if nothing changed.
 
 ## 22. `TLSyncRoom` — construction (RC)
 
@@ -224,14 +228,16 @@ These rules hold for both `InMemorySyncStorage` and `SQLiteSyncStorage`. The sha
 - **HS5** The connect response diff contains every _other_ session's presence record — the connecting session's own presence is excluded — plus the document changes since the client's `lastServerClock` (the full document set in the `wipe_all` case), all down-migrated when the client's schema is older.
 - **HS6** A successful handshake moves the session to `Connected`.
 - **HS7** After sending the connect reply, a successful handshake emits `session_connected` with the session id and meta, once per connect request. It is not emitted for a rejected connect request, nor when the reply could not be sent because the socket had already closed (the session is cancelled instead). An error thrown by a `session_connected` listener is logged and does not reject the session.
+- **HS8** When the client sends `nextClientClock` and storage supports both receipt methods, the room issues a new `pushReceiptId`. Pushes must arrive in sequence, including presence. A gap or duplicate closes the socket before the room applies the push. Every processed document push records its clock, including a discard or correction. Presence-only pushes need no receipt.
+- **HS9** Given a previous receipt ID, the room returns `lastProcessedClientClock` if it kept the receipt. For a missing ID it reports −1 only if the ID belongs to the current epoch. Otherwise it omits the clock (CL16). Reading a receipt does not consume it. Once all document pushes are settled, the client sends `confirmedClientClock` on its next ping. The room releases only the receipt matching this connection and clock.
 
 ## 24. `TLSyncRoom` — push handling (RP)
 
 - **RP1** Pushes from sessions that are not `Connected` are ignored.
 - **RP2** A `put` whose record type is not a known document type rejects the session with `INVALID_RECORD`. A record that fails schema validation also rejects with `INVALID_RECORD` (delivered per SES4: code 4099 for modern sessions, the legacy message for protocol ≤ 6).
-- **RP3** A `put` of a new id stores the record and broadcasts a `put`; a `put` over an existing record stores the new state but broadcasts a `patch` containing only the computed difference; a `put` equal to the stored record changes nothing.
+- **RP3** A `put` stores the validated record. The room broadcasts a `put` for a new ID or a `patch` for a changed record. An equal record causes no change. If validation alters a value approved or stamped by a record authorizer, the room skips that `put`.
 - **RP4** A `patch` for a missing (e.g. concurrently deleted) record is silently ignored.
-- **RP5** A `patch` is applied to the stored record (AD rules) and the result validated; the broadcast patch is the recomputed effective diff, not the client's input.
+- **RP5** The room applies a `patch` to the stored record (AD rules) and validates the result. The authorizer, if present, sees the validated record. The room broadcasts the effective diff for the record it stores.
 - **RP6** A `remove` of an existing record deletes it (creating a tombstone) and broadcasts the removal; a `remove` of a missing record is ignored.
 - **RP7** The push result is `commit` when the applied network diff equals the requested document diff exactly (a presence-only push therefore commits), `discard` when a requested document diff produced no change, and `{ rebaseWithDiff }` carrying the actual (per-session-migrated) diff otherwise.
 - **RP8** Applied changes are broadcast as a `patch` to every other connected session, never echoed to the pusher (who gets the push result instead).
@@ -279,7 +285,7 @@ These rules hold for both `InMemorySyncStorage` and `SQLiteSyncStorage`. The sha
 - **SR10** `loadSnapshot` replaces the room contents per SL2–SL4 inside one transaction; connected clients receive the resulting changes (or are force-reconnected on a wipe per RC5).
 - **SR11** `close()` closes the room, clears session-snapshot timers, and disposes subscriptions; `closeSession(sessionId, fatalReason?)` behaves as SES4.
 - **SR12** With `onSessionSnapshot` configured, a session snapshot is delivered 5 seconds after that session's last message; further messages reset the timer; socket close/error cancels it.
-- **SR13** `getSessionSnapshot` returns null unless the session is `Connected`; the snapshot carries the serialized schema, readonly flag, legacy/append flags, presence id, and the presence record with large fields stripped (`scribbles: []`, `chatMessage: ''`, `selectedShapeIds: []`, `brush: null`).
+- **SR13** Only a connected session has a snapshot. It includes the schema, permissions, compatibility flags and presence ID. The presence record clears `scribbles`, `chatMessage`, `selectedShapeIds` and `brush`. For a connection with receipts, the snapshot includes the room-issued ID and next expected push clock. On resume, a newer receipt in storage takes precedence over a stale socket attachment.
 - **SR14** `handleSocketResume` restores a session from a snapshot directly into `Connected` state without attaching socket listeners (hibernation environments deliver events via methods); the resumed session handles pings and pushes normally.
 - **SR15** `getPresenceRecords()` returns a map of presence id to presence record for every presence currently in the room.
 - **SR16** `onSessionConnected(room, { sessionId, meta })` fires on each HS7 `session_connected`, so a `sendCustomMessage` call made inside it is delivered after the connect reply. Every reconnect sends a new connect request and fires it again; rejected connects and `handleSocketResume` do not fire it. The callback may return a promise. An error it throws, or a rejection of the promise it returns, is logged to `log.error` (or `console.error` when the logger has no `error`, including an explicit `log: undefined`) and leaves the session connected.

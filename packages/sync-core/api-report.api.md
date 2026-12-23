@@ -122,7 +122,9 @@ export class InMemorySyncStorage<R extends UnknownRecord> implements TLSyncStora
     // (undocumented)
     getObjectsSnapshot(): RoomSnapshot['documents'];
     // (undocumented)
-    getSnapshot(): RoomSnapshot;
+    getSnapshot(options?: {
+        includePushReceipts?: boolean;
+    }): RoomSnapshot;
     // @internal
     objects: AtomMap<string, {
         lastChangedClock: number;
@@ -268,6 +270,7 @@ export type RoomSession<R extends UnknownRecord, Meta> = (RoomSessionBase<R, Met
     debounceTimer: null | ReturnType<typeof setTimeout>;
     lastInteractionTime: number;
     requiresDownMigrations: boolean;
+    pushHistory?: SessionStateSnapshot['pushHistory'];
 });
 
 // @internal
@@ -300,6 +303,10 @@ export interface RoomSnapshot {
         lastChangedClock: number;
         state: UnknownRecord;
     }>;
+    pushReceipts?: {
+        entries: [id: string, clientClock: number][];
+        epoch: string;
+    };
     schema?: SerializedSchema;
     tombstoneHistoryStartsAtClock?: number;
     tombstones?: Record<string, number>;
@@ -322,6 +329,10 @@ export interface SessionStateSnapshot {
     presenceId: null | string;
     // (undocumented)
     presenceRecord: null | UnknownRecord;
+    pushHistory?: {
+        nextClientClock: number;
+        receiptId: string;
+    };
     // (undocumented)
     requiresLegacyRejection: boolean;
     // (undocumented)
@@ -348,7 +359,9 @@ export class SQLiteSyncStorage<R extends UnknownRecord> implements TLSyncStorage
     // @internal (undocumented)
     _getSchema(): SerializedSchema;
     // (undocumented)
-    getSnapshot(): RoomSnapshot;
+    getSnapshot(options?: {
+        includePushReceipts?: boolean;
+    }): RoomSnapshot;
     // @internal (undocumented)
     _getTombstoneHistoryStartsAtClock(): number;
     static hasBeenInitialized(storage: TLSyncSqliteWrapper): boolean;
@@ -383,6 +396,8 @@ export interface TLConnectRequest {
     connectRequestId: string;
     // (undocumented)
     lastServerClock: number;
+    nextClientClock?: number;
+    previousReceiptId?: string;
     // (undocumented)
     protocolVersion: number;
     // (undocumented)
@@ -423,6 +438,7 @@ export type TLPersistentClientSocketStatus = 'error' | 'offline' | 'online';
 
 // @internal
 export interface TLPingRequest {
+    confirmedClientClock?: number;
     // (undocumented)
     type: 'ping';
 }
@@ -476,7 +492,8 @@ export type TLRecordAuthorizers<R extends UnknownRecord, SessionMeta> = {
 
 // @public
 export class TLRemoteSyncError extends Error {
-    constructor(reason: string | TLSyncErrorCloseEventReason);
+    constructor(reason: string | TLSyncErrorCloseEventReason, recoverySnapshot?: TLStoreSnapshot);
+    getRecoverySnapshot(): TLStoreSnapshot | undefined;
     // (undocumented)
     name: string;
     // (undocumented)
@@ -611,6 +628,8 @@ export type TLSocketServerSentDataEvent<R extends UnknownRecord> = {
 // @internal
 export type TLSocketServerSentEvent<R extends UnknownRecord> = {
     objectAccess?: TLObjectStoreAccess;
+    lastProcessedClientClock?: number;
+    pushReceiptId?: string;
     connectRequestId: string;
     diff: NetworkDiff<R>;
     hydrationType: 'wipe_all' | 'wipe_presence';
@@ -695,6 +714,7 @@ export const TLSyncErrorCloseEventReason: {
     readonly ROOM_FULL: 'ROOM_FULL';
     readonly NOT_FOUND: 'NOT_FOUND';
     readonly SERVER_TOO_OLD: 'SERVER_TOO_OLD';
+    readonly PUSH_HISTORY_LOST: 'PUSH_HISTORY_LOST';
     readonly UNKNOWN_ERROR: 'UNKNOWN_ERROR';
     readonly NOT_AUTHENTICATED: 'NOT_AUTHENTICATED';
     readonly FORBIDDEN: 'FORBIDDEN';
@@ -765,6 +785,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
         objectAccess?: TLObjectStoreAccess;
         presenceId: null | string;
         presenceRecord: null | UnknownRecord;
+        pushHistory?: SessionStateSnapshot['pushHistory'];
         requiresLegacyRejection: boolean;
         serializedSchema: SerializedSchema;
         sessionId: string;
@@ -817,7 +838,9 @@ export interface TLSyncStorage<R extends UnknownRecord> {
     getClock(): number;
     getObjectsByIds?(ids: Iterable<string>): RoomSnapshot['documents'];
     getObjectsSnapshot?(): RoomSnapshot['documents'];
-    getSnapshot?(): RoomSnapshot;
+    getSnapshot?(options?: {
+        includePushReceipts?: boolean;
+    }): RoomSnapshot;
     // (undocumented)
     onChange(callback: (arg: TLSyncStorageOnChangeCallbackProps) => unknown): () => void;
     // (undocumented)
@@ -841,6 +864,11 @@ export interface TLSyncStorageOnChangeCallbackProps {
 export interface TLSyncStorageTransaction<R extends UnknownRecord> extends SynchronousStorage<R> {
     getChangesSince(sinceClock: number): TLSyncStorageGetChangesSinceResult<R> | undefined;
     getClock(): number;
+    getPushReceipt?(id?: string): {
+        clientClock?: number;
+        epoch: string;
+    };
+    setPushReceipt?(id: string, clientClock: null | number): void;
 }
 
 // @public

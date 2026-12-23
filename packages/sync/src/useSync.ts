@@ -355,7 +355,11 @@ export function useSync(opts: UseSyncOptions & TLStoreSchemaOptions): RemoteTLSt
 					name: SYNC_ERROR_EVENT_NAMES.get(reason) ?? 'sync-error:' + reason,
 					roomId,
 				})
-				setState({ error: new TLRemoteSyncError(reason) })
+				const local =
+					reason === TLSyncErrorCloseEventReason.PUSH_HISTORY_LOST
+						? store.getStoreSnapshot('document')
+						: undefined
+				setState({ error: new TLRemoteSyncError(reason, local) })
 				socket.close()
 			},
 			onAfterConnect(_, { isReadonly, objectAccess }) {

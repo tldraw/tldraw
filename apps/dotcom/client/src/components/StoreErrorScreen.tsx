@@ -1,4 +1,5 @@
 import { TLRemoteSyncError, TLSyncErrorCloseEventReason } from '@tldraw/sync-core'
+import { SyncRecoveryScreen } from '../tla/components/TlaFileError/TlaFileError'
 import { ErrorPage } from './ErrorPage/ErrorPage'
 import LoginRedirectPage from './LoginRedirectPage/LoginRedirectPage'
 
@@ -7,6 +8,9 @@ export function StoreErrorScreen({ error }: { error: Error }) {
 	let message = ''
 
 	if (error instanceof TLRemoteSyncError) {
+		const snapshot = error.getRecoverySnapshot()
+		if (snapshot) return <SyncRecoveryScreen snapshot={snapshot} />
+
 		switch (error.reason) {
 			case TLSyncErrorCloseEventReason.CLIENT_TOO_OLD: {
 				return (

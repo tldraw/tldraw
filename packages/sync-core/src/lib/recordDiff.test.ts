@@ -52,7 +52,7 @@ describe('diffAndValidateRecord (RV1, RV2)', () => {
 
 		const diff = diffAndValidateRecord(record(1), next, recordType)
 
-		expect(diff).toEqual({ value: [ValueOpType.Put, 2] })
+		expect(diff).toEqual([{ value: [ValueOpType.Put, 2] }, next])
 		expect(validate).toHaveBeenCalledTimes(1)
 		expect(validate).toHaveBeenCalledWith(next)
 	})
@@ -134,6 +134,12 @@ describe('applyAndDiffRecord (RV3)', () => {
 })
 
 describe('validateRecord (RV4)', () => {
+	it('[RV4] rejects a validator that changes the record ID', () => {
+		const { validate, recordType, record } = setup()
+		validate.mockReturnValue({ ...record(1), id: recordType.createId() })
+		expect(() => validateRecord(record(1), recordType)).toThrow(TLSyncError)
+	})
+
 	it('[RV4] returns normally for a valid record', () => {
 		const { validate, recordType, record } = setup()
 		const state = record(1)

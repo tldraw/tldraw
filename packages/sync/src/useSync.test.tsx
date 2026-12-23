@@ -1,4 +1,4 @@
-import { TLSyncClient } from '@tldraw/sync-core'
+import { TLRemoteSyncError, TLSyncClient } from '@tldraw/sync-core'
 import { act, createElement } from 'react'
 import { createRoot, Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -63,6 +63,29 @@ describe('useSync', () => {
 		act(() => root.unmount())
 		container.remove()
 		vi.restoreAllMocks()
+	})
+
+	it('keeps the drawing available after sync loses delivery history and excludes it from the serialized error', () => {
+		const socket = makeSocket()
+		render({ connect: () => socket as any, roomId: 'a', assets })
+		const { opts, store } = Mock.instances[0]
+		act(() => {
+			opts.onAfterConnect(Mock.instances[0], { isReadonly: false, objectAccess: 'write' })
+			opts.onLoad(Mock.instances[0])
+			const page = store.get('page:page')
+			store.put([{ ...page, name: 'Private local title' }])
+			opts.onSyncError('PUSH_HISTORY_LOST')
+		})
+		if (latest.status !== 'error' || !(latest.error instanceof TLRemoteSyncError)) {
+			throw new Error('Expected a sync error')
+		}
+		const snapshot = latest.error.getRecoverySnapshot()!
+		expect(Object.values(snapshot.store)).toContainEqual(
+			expect.objectContaining({ name: 'Private local title' })
+		)
+		expect(snapshot.store).not.toHaveProperty('instance:instance')
+		expect(JSON.stringify(latest.error)).not.toContain('Private local title')
+		expect(socket.close).toHaveBeenCalled()
 	})
 
 	it("clears a previous client's error once a new room loads", () => {

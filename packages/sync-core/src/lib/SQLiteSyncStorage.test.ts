@@ -262,13 +262,82 @@ describe('SQLiteSyncStorage', () => {
 			})
 		})
 
-		it('[SQ6] fresh databases start at migration version 3', () => {
+		it('reads the document clock once for a push', () => {
+			const storage = new SQLiteSyncStorage<TLRecord>({ sql: createWrapper() })
+			const readClock = vi.spyOn(storage, 'getClock')
+			const result = storage.transaction((txn) => {
+				const page = makePage('moved')
+				txn.set(page.id, page)
+				txn.setPushReceipt!('author', 0)
+				expect(txn.getClock()).toBe(1)
+			})
+			expect(result.documentClock).toBe(1)
+			expect(readClock).toHaveBeenCalledTimes(1)
+		})
+
+		it('reads the clock again if a nested transaction moves it or rolls back', () => {
+			const db = new DatabaseSync(':memory:')
+			const sql = new NodeSqliteWrapper(db)
+			// Like a Durable Object, this wrapper supports nested transactions.
+			sql.transaction = (run) => {
+				db.exec('SAVEPOINT txn')
+				try {
+					return run()
+				} catch (error) {
+					db.exec('ROLLBACK TO txn')
+					throw error
+				} finally {
+					db.exec('RELEASE txn')
+				}
+			}
+			const storage = new SQLiteSyncStorage<TLRecord>({ sql })
+			const page = makePage('nested')
+			const result = storage.transaction((outer) => {
+				expect(() =>
+					storage.transaction((inner) => {
+						inner.set(page.id, page)
+						expect(outer.getClock()).toBe(1)
+						throw new Error('abort')
+					})
+				).toThrow('abort')
+				expect(outer.getClock()).toBe(0)
+				storage.transaction((inner) => inner.set(page.id, page))
+				outer.set(page.id, { ...page, name: 'edited' })
+				expect(outer.getClock()).toBe(2)
+			})
+			expect(result.documentClock).toBe(storage.getClock())
+			expect(result.documentClock).toBe(2)
+			db.close()
+		})
+
+		it('[SQ6] rolls back an interrupted v3 upgrade and can resume it', () => {
+			const db = new DatabaseSync(':memory:')
+			const sql = new NodeSqliteWrapper(db)
+			const before = new SQLiteSyncStorage<TLRecord>({ sql })
+			const drawing = before.getSnapshot()
+			db.exec(`
+				DROP TABLE push_receipts;
+				ALTER TABLE metadata DROP COLUMN receiptEpoch;
+				ALTER TABLE metadata DROP COLUMN receiptCount;
+				UPDATE metadata SET migrationVersion = 3;
+				CREATE TABLE push_receipts (blocked);
+			`)
+			expect(() => new SQLiteSyncStorage({ sql })).toThrow()
+			expect(db.prepare('SELECT migrationVersion FROM metadata').get()?.migrationVersion).toBe(3)
+			db.exec('DROP TABLE push_receipts')
+			const after = new SQLiteSyncStorage<TLRecord>({ sql })
+			expect(after.getSnapshot()).toEqual(drawing)
+			expect(after.getSnapshot({ includePushReceipts: true }).pushReceipts!.entries).toEqual([])
+			db.close()
+		})
+
+		it('[SQ6] fresh databases start at migration version 4', () => {
 			const sql = createWrapper()
 			new SQLiteSyncStorage<TLRecord>({ sql, snapshot: makeContractSnapshot(contractRecords) })
 			const row = sql
 				.prepare<{ migrationVersion: number }>('SELECT migrationVersion FROM metadata')
 				.all()[0]
-			expect(row?.migrationVersion).toBe(3)
+			expect(row?.migrationVersion).toBe(4)
 		})
 	})
 
