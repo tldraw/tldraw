@@ -157,9 +157,11 @@ export class AtomMap<K, V> implements Map<K, V> {
 		if (existingAtom) {
 			existingAtom.set(value)
 		} else {
-			this.atoms.update((atoms) => {
-				return atoms.set(key, atom(`${this.name}:${String(key)}`, value))
-			})
+			// A reader can subscribe to this atom before the transaction commits.
+			// Rollback must invalidate it even if the previous key set is restored.
+			const next = atom<V | UNINITIALIZED>(`${this.name}:${String(key)}`, UNINITIALIZED)
+			next.set(value)
+			this.atoms.update((atoms) => atoms.set(key, next))
 		}
 		return this
 	}

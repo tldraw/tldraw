@@ -1,4 +1,4 @@
-import { atom, computed, EMPTY_ARRAY, react, RESET_VALUE } from '@tldraw/state'
+import { atom, computed, EMPTY_ARRAY, react, RESET_VALUE, transaction } from '@tldraw/state'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { BaseRecord, RecordId } from './BaseRecord'
 import { createRecordType } from './RecordType'
@@ -715,6 +715,25 @@ describe('id queries (QQ)', () => {
 const bookComparator = (a: Book, b: Book) => a.title.localeCompare(b.title)
 
 describe('record queries (QQ)', () => {
+	it('[QQ4] rolls back a replacement read while the query has the same IDs', () => {
+		const authorId = authors.tolkein.id
+		store.put(Array.from({ length: 100 }, (_, i) => Book.create({ title: String(i), authorId })))
+		const list = store.query.records('book')
+		const stop = react('books', () => list.get())
+		const [original] = list.get()
+		const replacement = { ...original, title: 'replacement' }
+		transaction((abort) => {
+			store.remove([original.id])
+			store.put([replacement])
+			expect(list.get()[0]).toBe(replacement)
+			abort()
+		})
+		expect(list.get()[0]).toBe(original)
+		store.put([replacement])
+		expect(list.get()[0]).toBe(replacement)
+		stop()
+	})
+
 	it('[QQ4] keeps subscriptions for records that shift together when an earlier result leaves', () => {
 		const authorId = authors.tolkein.id
 		store.put(Array.from({ length: 256 }, (_, i) => Book.create({ title: String(i), authorId })))

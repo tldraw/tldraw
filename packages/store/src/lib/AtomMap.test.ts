@@ -1,4 +1,4 @@
-import { react, transaction } from '@tldraw/state'
+import { computed, react, transaction } from '@tldraw/state'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AtomMap } from './AtomMap'
 
@@ -22,6 +22,19 @@ describe('AtomMap', () => {
 	}
 
 	describe('get', () => {
+		it('[AM1] invalidates a value first read inside a transaction that rolls back', () => {
+			const map = new AtomMap<string, number>('test')
+			const value = computed('value', () => map.get('a'))
+			transaction((abort) => {
+				map.set('a', 1)
+				expect(value.get()).toBe(1)
+				abort()
+			})
+			expect(value.get()).toBeUndefined()
+			map.set('a', 2)
+			expect(value.get()).toBe(2)
+		})
+
 		it('[AM3] returns the value or undefined', () => {
 			const map = new AtomMap('test')
 			expect(map.get('a')).toBe(undefined)
