@@ -29,7 +29,7 @@ describe('ServerSocketAdapter', () => {
 		reader.sendMessage({ type: 'data', data: [first, second] })
 		writer.sendMessage({ type: 'data', data: [first, ack] })
 		reader.sendMessage({ type: 'data', data: [first, second] })
-		expect(serialized).toHaveBeenCalledTimes(3)
+		expect(serialized).toHaveBeenCalledTimes(2)
 		expect(hook).toHaveBeenCalledTimes(2)
 		expect(first.serverClock).toBe(1)
 		expect(ws.send.mock.calls[0]).toEqual(ws.send.mock.calls[2])
@@ -37,8 +37,34 @@ describe('ServerSocketAdapter', () => {
 
 		writer.sendMessage({ type: 'data', data: [first] })
 		writer.sendMessage({ type: 'data', data: [second, first] })
+		writer.sendMessage({ type: 'data', data: [ack, second, first] })
+		expect(serialized).toHaveBeenCalledTimes(2)
 		expect(JSON.parse(ws.send.mock.calls[3][0]).data).toHaveLength(1)
 		expect(JSON.parse(ws.send.mock.calls[4][0]).data[0].serverClock).toBe(2)
+		expect(ws.send.mock.calls[5][0]).toBe(
+			JSON.stringify({ type: 'data', data: [ack, second, first] })
+		)
+	})
+
+	it('[SA2] matches JSON.stringify for mixed batches with escaped text', () => {
+		const id = 'book:test'
+		const patch = createSharedPatch({ [id]: ['patch', { name: ['put', '"]},\n\u0000\\📘'] }] }, 42)
+		const reply = {
+			type: 'push_result',
+			clientClock: 7,
+			serverClock: 42,
+			action: { rebaseWithDiff: { [id]: ['remove'] } },
+		} satisfies TLSocketServerSentEvent<UnknownRecord>
+		const ws = new MockWebSocket()
+		const socket = new ServerSocketAdapter({ ws })
+		for (const data of [[patch], [reply, patch], [patch, reply], [patch]]) {
+			const msg = { type: 'data' as const, data }
+			socket.sendMessage(msg)
+			expect(ws.send).toHaveBeenLastCalledWith(JSON.stringify(msg))
+		}
+		const extended = { type: 'data' as const, data: [patch], extra: true }
+		socket.sendMessage(extended)
+		expect(ws.send).toHaveBeenLastCalledWith(JSON.stringify(extended))
 	})
 
 	it('[SA1] isOpen is true exactly when the wrapped socket readyState is 1', () => {

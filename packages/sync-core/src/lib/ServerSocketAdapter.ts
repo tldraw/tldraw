@@ -4,9 +4,12 @@ import { NetworkDiff } from './diff'
 import { TLSocketServerSentEvent } from './protocol'
 import type { TLRoomSocket } from './TLSyncRoom'
 
-// Peers can flush the same broadcast at different times and in different batches.
-// Retain at most one serialization, only as long as the patch itself is reachable.
-const sharedPatches = new WeakMap<object, { data: object[]; json: string } | null>()
+// Peers can receive the same patch in different batches. Only a batch of
+// shared patches can be reused as a whole. Private replies stay with their peer.
+const sharedPatches = new WeakMap<
+	object,
+	{ event?: string; batch?: { data: object[]; json: string } }
+>()
 
 /** @internal */
 export function createSharedPatch<R extends UnknownRecord>(
@@ -14,24 +17,37 @@ export function createSharedPatch<R extends UnknownRecord>(
 	serverClock: number
 ) {
 	const patch = { type: 'patch' as const, diff, serverClock }
-	sharedPatches.set(patch, null)
+	sharedPatches.set(patch, {})
 	return patch
 }
 
 function serialize<R extends UnknownRecord>(msg: TLSocketServerSentEvent<R>) {
 	if (msg.type !== 'data') return JSON.stringify(msg)
-	const first = msg.data[0]
-	const cached = sharedPatches.get(first)
-	if (cached === undefined) return JSON.stringify(msg)
+	const { data } = msg
+	const first = sharedPatches.get(data[0])
+	if (!first && !data.some((event) => sharedPatches.has(event))) return JSON.stringify(msg)
+	const keys = Object.keys(msg)
+	if (keys.length !== 2 || keys[0] !== 'type' || keys[1] !== 'data') return JSON.stringify(msg)
+	if (first?.batch && areArraysShallowEqual(first.batch.data, data)) return first.batch.json
 
-	if (cached && areArraysShallowEqual(cached.data, msg.data)) {
-		return cached.json
+	// Only the data envelope is fixed. Encode each event with JSON.stringify
+	// even when another peer will receive it in a different position.
+	let shared = true
+	let json = '{"type":"data","data":['
+	for (let i = 0; i < data.length; i++) {
+		if (i) json += ','
+		const event = data[i]
+		const cache = sharedPatches.get(event)
+		if (cache) {
+			cache.event ??= JSON.stringify(event)
+			json += cache.event
+		} else {
+			shared = false
+			json += JSON.stringify(event)
+		}
 	}
-	const json = JSON.stringify(msg)
-	// A sender's private push result must not evict the other peers' batch.
-	if (msg.data.every((event) => sharedPatches.has(event))) {
-		sharedPatches.set(first, { data: msg.data, json })
-	}
+	json += ']}'
+	if (first && shared) first.batch = { data, json }
 	return json
 }
 
