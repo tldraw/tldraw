@@ -506,6 +506,8 @@ export class StoreQueries<R extends UnknownRecord> {
     __uncached_createIndex<TypeName extends R['typeName']>(typeName: TypeName, path: string): RSIndex<Extract<R, {
         typeName: TypeName;
     }>>;
+    // @internal
+    createRecordsGetter<S extends R>(name: string): (ids: ReadonlySet<IdOf<S>>) => S[];
     exec<TypeName extends R['typeName']>(typeName: TypeName, query: QueryExpression<Extract<R, {
         typeName: TypeName;
     }>>): Array<Extract<R, {

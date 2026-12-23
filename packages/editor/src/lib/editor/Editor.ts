@@ -952,6 +952,8 @@ export class Editor extends EventEmitter<TLEventMap> {
 		)
 
 		this._currentPageShapeIds = deriveShapeIdsInCurrentPage(this)
+		this._readCurrentPageShapes =
+			this.store.query.createRecordsGetter<TLShape>('current page shapes')
 		this._parentIdsToChildIds = parentsToChildren(this.store)
 
 		this.disposables.add(
@@ -5112,6 +5114,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 
 	/* @internal */
 	private readonly _currentPageShapeIds: ReturnType<typeof deriveShapeIdsInCurrentPage>
+	private readonly _readCurrentPageShapes: (ids: Set<TLShapeId>) => TLShape[]
 
 	/**
 	 * An array of all of the shapes on the current page.
@@ -6563,7 +6566,7 @@ export class Editor extends EventEmitter<TLEventMap> {
 	 * @public
 	 */
 	@computed getCurrentPageShapes(): TLShape[] {
-		return Array.from(this.getCurrentPageShapeIds(), (id) => this.store.get(id)! as TLShape)
+		return this._readCurrentPageShapes(this.getCurrentPageShapeIds())
 	}
 
 	/**

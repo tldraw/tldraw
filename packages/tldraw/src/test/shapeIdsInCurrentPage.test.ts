@@ -1,4 +1,4 @@
-import { createShapeId, PageRecordType } from '@tldraw/editor'
+import { createShapeId, PageRecordType, react } from '@tldraw/editor'
 import { TestEditor } from './TestEditor'
 
 let editor = {} as TestEditor
@@ -18,6 +18,28 @@ const ids = {
 }
 
 describe('shapeIdsInCurrentPage', () => {
+	it('preserves getCurrentPageShapeIds() order across edits and page switches', () => {
+		const page = editor.getCurrentPageId()
+		const other = PageRecordType.createId('other')
+		editor.createPage({ id: other, name: 'Other' })
+		editor.createShapes(Array.from({ length: 150 }, (_, x) => ({ type: 'geo', x })))
+		const stop = react('page shapes', () => editor.getCurrentPageShapes())
+		const initial = editor.getCurrentPageShapes()
+		const id = initial[71].id
+		editor.updateShape({ id, type: 'geo', x: -1 })
+		expect(editor.getCurrentPageShapes()[71]).toBe(editor.getShape(id))
+		expect(initial[71].x).not.toBe(-1)
+		editor.reparentShapes([id], other)
+		expect(editor.getCurrentPageShapes()).toHaveLength(149)
+		editor.setCurrentPage(other)
+		expect(editor.getCurrentPageShapes()).toEqual([editor.getShape(id)])
+		editor.setCurrentPage(page)
+		expect(editor.getCurrentPageShapes()).toEqual(
+			Array.from(editor.getCurrentPageShapeIds(), (id) => editor.getShape(id))
+		)
+		stop()
+	})
+
 	it('keeps the shape ids in the current page', () => {
 		expect(new Set(editor.getCurrentPageShapeIds())).toEqual(new Set([]))
 		editor.createShapes([{ type: 'geo', id: ids.box1 }])

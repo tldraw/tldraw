@@ -465,14 +465,30 @@ export class StoreQueries<R extends UnknownRecord> {
 	): Computed<Array<Extract<R, { typeName: TypeName }>>> {
 		type S = Extract<R, { typeName: TypeName }>
 		const ids = this.ids(typeName, queryCreator, 'ids:' + name)
+		const read = this.createRecordsGetter<S>(name)
+		return computed(name, () => read(ids.get()), { isEqual: areArraysShallowEqual })
+	}
+
+	/**
+	 * Keep one reader per query. Its IDs must refer to existing records of type S.
+	 * Pass a new set whenever membership or order changes.
+	 *
+	 * @internal
+	 */
+	createRecordsGetter<S extends R>(name: string): (ids: ReadonlySet<IdOf<S>>) => S[] {
 		const groupSize = 64
-		let lastIds: Set<IdOf<S>> | undefined
+		let lastIds: ReadonlySet<IdOf<S>> | undefined
 		const groups: { ids: IdOf<S>[]; records: Computed<S[]> }[] = []
 		const getRecord = (id: IdOf<S>) => this.recordMap.get(id) as S
 
-		function regroup(matches: Set<IdOf<S>>) {
+		function regroup(matches: ReadonlySet<IdOf<S>>) {
 			const order = Array.from(matches)
-			const previous = new Map(groups.map((group) => [group.ids[0], group]))
+			const previous = new Map<IdOf<S>, (typeof groups)[number]>()
+			for (const group of groups) {
+				if (group.ids.length === groupSize && matches.has(group.ids[0])) {
+					previous.set(group.ids[0], group)
+				}
+			}
 			groups.length = 0
 
 			function append(from: number, end: number) {
@@ -488,7 +504,7 @@ export class StoreQueries<R extends UnknownRecord> {
 			if (previous.size) {
 				for (let i = 0; i + groupSize <= order.length; i++) {
 					const group = previous.get(order[i])
-					if (!group || group.ids.length !== groupSize) continue
+					if (!group) continue
 					let j = 1
 					while (j < groupSize && group.ids[j] === order[i + j]) j++
 					if (j !== groupSize) continue
@@ -502,27 +518,20 @@ export class StoreQueries<R extends UnknownRecord> {
 			lastIds = matches
 		}
 
-		return computed<S[]>(
-			name,
-			() => {
-				const matches = ids.get()
-				if (matches.size <= groupSize) {
-					groups.length = 0
-					lastIds = undefined
-					return Array.from(matches, getRecord)
-				}
-				// Before-change handlers can read earlier edits in a put before they reach
-				// type history. Keep direct subscriptions, grouped so a single edit only
-				// recaptures a small part of the result.
-				if (matches !== lastIds) regroup(matches)
-				const chunks = groups.map((group) => group.records.get())
-				// concat copies dense arrays quickly but engines limit the number of arguments.
-				return chunks.length < 16_384 ? ([] as S[]).concat(...chunks) : chunks.flat()
-			},
-			{
-				isEqual: areArraysShallowEqual,
+		return (matches) => {
+			if (matches.size <= groupSize) {
+				groups.length = 0
+				lastIds = undefined
+				return Array.from(matches, getRecord)
 			}
-		)
+			// Before-change handlers can read earlier edits in a put before they reach
+			// type history. Keep direct subscriptions, grouped so a single edit only
+			// recaptures a small part of the result.
+			if (matches !== lastIds) regroup(matches)
+			const chunks = groups.map((group) => group.records.get())
+			// concat copies dense arrays quickly but engines limit the number of arguments.
+			return chunks.length < 16_384 ? ([] as S[]).concat(...chunks) : chunks.flat()
+		}
 	}
 
 	/**
