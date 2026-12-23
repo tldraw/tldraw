@@ -470,6 +470,38 @@ export class StoreQueries<R extends UnknownRecord> {
 		const groups: { ids: IdOf<S>[]; records: Computed<S[]> }[] = []
 		const getRecord = (id: IdOf<S>) => this.recordMap.get(id) as S
 
+		function regroup(matches: Set<IdOf<S>>) {
+			const order = Array.from(matches)
+			const previous = new Map(groups.map((group) => [group.ids[0], group]))
+			groups.length = 0
+
+			function append(from: number, end: number) {
+				for (let i = from; i < end; i += groupSize) {
+					const ids = order.slice(i, Math.min(i + groupSize, end))
+					groups.push({ ids, records: computed(name, () => ids.map(getRecord)) })
+				}
+			}
+
+			// Deleting one record can shift every group. Reuse a full group if its
+			// IDs stay together in the same order. Repack the gaps to bound fragmentation.
+			let from = 0
+			if (previous.size) {
+				for (let i = 0; i + groupSize <= order.length; i++) {
+					const group = previous.get(order[i])
+					if (!group || group.ids.length !== groupSize) continue
+					let j = 1
+					while (j < groupSize && group.ids[j] === order[i + j]) j++
+					if (j !== groupSize) continue
+					append(from, i)
+					groups.push(group)
+					from = i + groupSize
+					i = from - 1
+				}
+			}
+			append(from, order.length)
+			lastIds = matches
+		}
+
 		return computed<S[]>(
 			name,
 			() => {
@@ -482,18 +514,10 @@ export class StoreQueries<R extends UnknownRecord> {
 				// Before-change handlers can read earlier edits in a put before they reach
 				// type history. Keep direct subscriptions, grouped so a single edit only
 				// recaptures a small part of the result.
-				if (matches !== lastIds) {
-					groups.length = Math.ceil(matches.size / groupSize)
-					const allIds = Array.from(matches)
-					for (let i = 0; i < allIds.length; i += groupSize) {
-						const group = allIds.slice(i, i + groupSize)
-						const index = i / groupSize
-						if (groups[index] && areArraysShallowEqual(groups[index].ids, group)) continue
-						groups[index] = { ids: group, records: computed(name, () => group.map(getRecord)) }
-					}
-					lastIds = matches
-				}
-				return ([] as S[]).concat(...groups.map((group) => group.records.get()))
+				if (matches !== lastIds) regroup(matches)
+				const chunks = groups.map((group) => group.records.get())
+				// concat copies dense arrays quickly but engines limit the number of arguments.
+				return chunks.length < 16_384 ? ([] as S[]).concat(...chunks) : chunks.flat()
 			},
 			{
 				isEqual: areArraysShallowEqual,

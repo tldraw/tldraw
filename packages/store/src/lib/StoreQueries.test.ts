@@ -715,6 +715,27 @@ describe('id queries (QQ)', () => {
 const bookComparator = (a: Book, b: Book) => a.title.localeCompare(b.title)
 
 describe('record queries (QQ)', () => {
+	it('[QQ4] keeps subscriptions for records that shift together when an earlier result leaves', () => {
+		const authorId = authors.tolkein.id
+		store.put(Array.from({ length: 256 }, (_, i) => Book.create({ title: String(i), authorId })))
+		const list = store.query.records('book')
+		const stop = react('books', () => list.get())
+		const initial = list.get()
+		const [first] = initial
+		const middle = list.parents[2]
+		store.remove([first.id])
+		expect(list.get()).toEqual(initial.slice(1))
+		expect(list.parents).toContain(middle)
+		store.put([first])
+		expect(list.get()).toEqual([...initial.slice(1), first])
+		expect(list.parents).toContain(middle)
+		const edited = { ...initial[100], title: 'updated' }
+		store.put([edited])
+		expect(list.get()[99]).toBe(edited)
+		expect(initial[100]).not.toBe(edited)
+		stop()
+	})
+
 	it('[QQ4] large results stay ordered and current across edits, membership changes and rollback', () => {
 		const authorId = authors.tolkein.id
 		const extra = Array.from({ length: 150 }, (_, i) => Book.create({ title: String(i), authorId }))
