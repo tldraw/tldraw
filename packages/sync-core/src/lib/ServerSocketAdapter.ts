@@ -47,7 +47,7 @@ function serialize<R extends UnknownRecord>(msg: TLSocketServerSentEvent<R>) {
 		}
 	}
 	json += ']}'
-	if (first && shared) first.batch = { data, json }
+	if (first && shared) first.batch = { data: data.slice(), json }
 	return json
 }
 
@@ -205,10 +205,19 @@ export class ServerSocketAdapter<R extends UnknownRecord> implements TLRoomSocke
 	sendMessage(msg: TLSocketServerSentEvent<R>) {
 		const message = serialize(msg)
 		if (this.opts.onBeforeSendMessage) {
-			// Give each hook its own batch and event envelopes. Network diffs, as
-			// elsewhere in the room, are immutable and shared between sessions.
+			// Hooks can edit nested records. Decode a private copy only if the
+			// hook reads the data. Logging the type and size needs no copy.
 			if (msg.type === 'data' && msg.data.some((event) => sharedPatches.has(event))) {
-				msg = { ...msg, data: msg.data.map((event) => ({ ...event })) }
+				let data: typeof msg.data | undefined
+				msg = {
+					...msg,
+					get data() {
+						return (data ??= JSON.parse(message).data)
+					},
+					set data(value) {
+						data = value
+					},
+				}
 			}
 			this.opts.onBeforeSendMessage(msg, message)
 		}

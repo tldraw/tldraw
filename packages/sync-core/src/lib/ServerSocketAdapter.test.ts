@@ -44,6 +44,32 @@ describe('ServerSocketAdapter', () => {
 		expect(ws.send.mock.calls[5][0]).toBe(
 			JSON.stringify({ type: 'data', data: [ack, second, first] })
 		)
+
+		const batch = { type: 'data' as const, data: [first, second] }
+		writer.sendMessage(batch)
+		batch.data.pop()
+		writer.sendMessage(batch)
+		expect(JSON.parse(ws.send.mock.lastCall![0]).data).toHaveLength(1)
+	})
+
+	it('[SA2] isolates nested edits by a send hook from the next peer', () => {
+		const patch = createSharedPatch({ 'book:1': ['patch', { name: ['put', 'shared'] }] }, 1)
+		const batch = { type: 'data' as const, data: [patch] }
+		const ws = new MockWebSocket()
+		const received: string[] = []
+		const socket = new ServerSocketAdapter({
+			ws,
+			onBeforeSendMessage(message, json) {
+				if (message.type !== 'data') return
+				received.push(JSON.stringify(message))
+				expect(received.at(-1)).toBe(json)
+				const event = message.data[0]
+				if (event.type === 'patch') delete event.diff['book:1']
+			},
+		})
+		socket.sendMessage(batch)
+		socket.sendMessage(batch)
+		expect(received).toEqual([JSON.stringify(batch), JSON.stringify(batch)])
 	})
 
 	it('[SA2] matches JSON.stringify for mixed batches with escaped text', () => {

@@ -246,7 +246,7 @@ These rules hold for both `InMemorySyncStorage` and `SQLiteSyncStorage`. The sha
 - **RB1** Data messages (`patch`, `push_result`) to a session are debounced: the first is sent immediately wrapped as `{ type: 'data', data: [msg] }`; messages within the following `DATA_MESSAGE_DEBOUNCE_INTERVAL` (1000/60 ms) are buffered and flushed together as one `data` message. The array handed to the socket is not mutated afterwards, so sockets may serialize lazily.
 - **RB2** Non-data messages flush any buffered data messages first, preserving order — except `pong`, which skips the flush.
 - **RB3** Sending to a session whose socket is closed cancels that session — on the debounced flush path as well as the immediate one.
-- **RB4** Sessions on the same schema using the standard socket adapter can share a successfully migrated patch within a broadcast (MG1). A migration failure rejects only the affected session. The broadcast proceeds for the others.
+- **RB4** Within a broadcast, sessions on the same schema using the standard socket adapter can share a successful down-migration if every migration is built in (MG1). Custom migrations run separately for each session. A migration failure rejects only the affected session. The broadcast proceeds for the others.
 - **RB5** `sendCustomMessage` delivers `{ type: 'custom', data }` to a connected session; sending to an unknown or not-yet-connected session logs a warning and does nothing.
 
 ## 26. `TLSyncRoom` — session lifecycle (SES)

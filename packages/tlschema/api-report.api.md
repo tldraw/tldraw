@@ -10,6 +10,7 @@ import { IndexKey } from '@tldraw/utils';
 import { JsonObject } from '@tldraw/utils';
 import { LegacyMigrations } from '@tldraw/store';
 import { MakeUndefinedOptional } from '@tldraw/utils';
+import { Migration } from '@tldraw/store';
 import { MigrationId } from '@tldraw/store';
 import { MigrationSequence } from '@tldraw/store';
 import { RecordId } from '@tldraw/store';
@@ -590,6 +591,9 @@ export function isBinding(record?: UnknownRecord): record is TLBinding;
 
 // @public
 export function isBindingId(id?: string): id is TLBindingId;
+
+// @internal
+export function isBuiltInMigration(migration: Migration): boolean;
 
 // @public
 export function isCommentId(id: string): id is TLCommentId;

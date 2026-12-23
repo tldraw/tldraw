@@ -1,11 +1,13 @@
 import {
 	AtomMap,
+	Migration,
 	MigrationFailureReason,
 	RecordType,
 	SerializedSchema,
 	StoreSchema,
 	UnknownRecord,
 } from '@tldraw/store'
+import { isBuiltInMigration } from '@tldraw/tlschema'
 import {
 	assert,
 	assertExists,
@@ -646,23 +648,27 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 
 	readonly internalTxnId = 'TLSyncRoom.txn'
 
+	private readonly sharedOlderSchemas = new WeakSet<SerializedSchema>()
+
 	// Reuse an older schema at connection time so broadcasts can look up migrated
 	// patches by identity without retaining schemas after their last session leaves.
-	private getSharedSchema(serializedSchema: SerializedSchema, requiresDownMigrations: boolean) {
-		if (!requiresDownMigrations) {
+	private getSharedSchema(serializedSchema: SerializedSchema, migrations: Migration[]) {
+		if (!migrations.length) {
 			return isEqual(serializedSchema, this.serializedSchema)
 				? this.serializedSchema
 				: serializedSchema
 		}
+		if (!migrations.every(isBuiltInMigration)) return serializedSchema
 		for (const session of this.sessions.values()) {
 			if (
 				session.state === RoomSessionState.Connected &&
-				session.requiresDownMigrations &&
+				this.sharedOlderSchemas.has(session.serializedSchema) &&
 				isEqual(session.serializedSchema, serializedSchema)
 			) {
 				return session.serializedSchema
 			}
 		}
+		this.sharedOlderSchemas.add(serializedSchema)
 		return serializedSchema
 	}
 
@@ -695,7 +701,10 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 			}
 
 			// Custom sockets can retain or modify their event objects.
-			const share = session.socket instanceof ServerSocketAdapter
+			const share =
+				session.socket instanceof ServerSocketAdapter &&
+				session.socket.sendMessage === ServerSocketAdapter.prototype.sendMessage &&
+				(!session.requiresDownMigrations || this.sharedOlderSchemas.has(session.serializedSchema))
 			const schema = session.requiresDownMigrations
 				? session.serializedSchema
 				: this.serializedSchema
@@ -853,7 +862,10 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 			sessionId,
 			socket,
 			presenceId: presenceId ?? this.presenceType?.createId() ?? null,
-			serializedSchema: this.getSharedSchema(serializedSchema, requiresDownMigrations),
+			serializedSchema: this.getSharedSchema(
+				serializedSchema,
+				migrations.ok ? migrations.value : []
+			),
 			requiresDownMigrations,
 			lastInteractionTime: Date.now(),
 			debounceTimer: null,
@@ -1180,7 +1192,7 @@ export class TLSyncRoom<R extends UnknownRecord, SessionMeta> {
 		}
 
 		const requiresDownMigrations = migrations.value.length > 0
-		const sessionSchema = this.getSharedSchema(message.schema, requiresDownMigrations)
+		const sessionSchema = this.getSharedSchema(message.schema, migrations.value)
 
 		const connect = (msg: Extract<TLSocketServerSentEvent<R>, { type: 'connect' }>) => {
 			this.sessions.set(session.sessionId, {

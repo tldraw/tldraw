@@ -1,4 +1,10 @@
-import { LegacyMigrations, MigrationSequence, StoreSchema, StoreValidator } from '@tldraw/store'
+import {
+	LegacyMigrations,
+	Migration,
+	MigrationSequence,
+	StoreSchema,
+	StoreValidator,
+} from '@tldraw/store'
 import { objectMapValues } from '@tldraw/utils'
 import { T } from '@tldraw/validate'
 import { TLBaseAsset } from './assets/TLBaseAsset'
@@ -108,6 +114,17 @@ export interface SchemaPropsInfo {
  * ```
  */
 export type TLSchema = StoreSchema<TLRecord, TLStoreProps>
+
+const builtInMigrations = new WeakSet<Migration>()
+
+/**
+ * Custom schemas can use the same migration IDs as tldraw. Match by identity
+ * before sharing a down-migration result between peers.
+ * @internal
+ */
+export function isBuiltInMigration(migration: Migration): boolean {
+	return builtInMigrations.has(migration)
+}
 
 /**
  * Default shape schema configurations for all built-in tldraw shape types.
@@ -392,6 +409,32 @@ export function createTLSchema({
 		customRecordTypes[typeName] = createCustomRecordType(typeName, config)
 	}
 
+	const baseMigrations = [
+		storeMigrations,
+		assetMigrations,
+		cameraMigrations,
+		documentMigrations,
+		instanceMigrations,
+		instancePageStateMigrations,
+		pageMigrations,
+		instancePresenceMigrations,
+		pointerMigrations,
+		rootShapeMigrations,
+		userMigrations,
+		...processPropsMigrations<TLUnknownAsset>('asset', assets),
+		...processPropsMigrations<TLShape>('shape', shapes),
+		...processPropsMigrations<TLBinding>('binding', bindings),
+	]
+	if (
+		assets === defaultAssetSchemas &&
+		shapes === defaultShapeSchemas &&
+		bindings === defaultBindingSchemas
+	) {
+		for (const { sequence } of baseMigrations) {
+			for (const migration of sequence) builtInMigrations.add(migration)
+		}
+	}
+
 	return StoreSchema.create(
 		{
 			asset: _AssetRecordType,
@@ -409,24 +452,8 @@ export function createTLSchema({
 		},
 		{
 			migrations: [
-				storeMigrations,
-				assetMigrations,
-				cameraMigrations,
-				documentMigrations,
-				instanceMigrations,
-				instancePageStateMigrations,
-				pageMigrations,
-				instancePresenceMigrations,
-				pointerMigrations,
-				rootShapeMigrations,
-
-				userMigrations,
-
-				...processPropsMigrations<TLUnknownAsset>('asset', assets),
-				...processPropsMigrations<TLShape>('shape', shapes),
-				...processPropsMigrations<TLBinding>('binding', bindings),
+				...baseMigrations,
 				...processCustomRecordMigrations(records),
-
 				...(user?.migrations ?? []),
 				...(migrations ?? []),
 			],

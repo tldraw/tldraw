@@ -63,6 +63,7 @@ export {
 	defaultAssetSchemas,
 	defaultBindingSchemas,
 	defaultShapeSchemas,
+	isBuiltInMigration,
 	type SchemaPropsInfo,
 	type TLSchema,
 	type UserSchemaInfo,

@@ -17,7 +17,7 @@ import { RecordOpType, ValueOpType } from '../lib/diff'
 import { TLSocketServerSentEvent, getTlsyncProtocolVersion } from '../lib/protocol'
 import { ServerSocketAdapter } from '../lib/ServerSocketAdapter'
 import { TLSyncClient, TLSyncErrorCloseEventReason } from '../lib/TLSyncClient'
-import { RoomSnapshot, TLRoomSocket } from '../lib/TLSyncRoom'
+import { RoomSnapshot, TLRoomSocket, TLSyncRoom } from '../lib/TLSyncRoom'
 import { TestServer } from './TestServer'
 import { TestSocketPair } from './TestSocketPair'
 
@@ -312,31 +312,69 @@ it('[MG1] downgrades a v2 user for the v1 client', () => {
 	expect(t.oldClient.store.get(user.id as any)).not.toHaveProperty('birthdate')
 })
 
-it('[RB4] reuses a migrated patch only for peers on the same schema within one broadcast', () => {
+function connectPeer<R extends UnknownRecord>(
+	room: TLSyncRoom<R, undefined>,
+	sessionId: string,
+	schema: SerializedSchema
+) {
+	const ws = { readyState: 1, send: vi.fn(), close: vi.fn() }
+	room.handleNewSession({
+		sessionId,
+		socket: new ServerSocketAdapter({ ws }),
+		meta: undefined,
+		isReadonly: false,
+	})
+	room.handleMessage(sessionId, {
+		type: 'connect',
+		connectRequestId: sessionId,
+		lastServerClock: 0,
+		protocolVersion: getTlsyncProtocolVersion(),
+		schema: structuredClone(schema),
+	})
+	return () => JSON.parse(ws.send.mock.lastCall![0]).data[0].diff
+}
+
+it('[RB4] shares a built-in down-migration only within a broadcast to peers on the same schema', () => {
+	const schema = createTLSchema()
+	const server = new TestServer(schema)
+	const { room } = server
+	disposables.push(() => room.close())
+	const older = structuredClone(schema.serialize())
+	older.sequences['com.tldraw.asset.bookmark'] = 1
+	connectPeer(room, 'sender', schema.serialize())
+	const first = connectPeer(room, 'first', older)
+	const current = connectPeer(room, 'current', schema.serialize())
+	const second = connectPeer(room, 'second', older)
+	const migrate = vi.spyOn(schema, 'migratePersistedRecord')
+	disposables.push(() => migrate.mockRestore())
+
+	for (const clientClock of [1, 2]) {
+		const asset = schema.types.asset.create({
+			type: 'bookmark',
+			props: { title: 'Link', description: '', image: '', src: null, favicon: 'icon' },
+		})
+		room.handleMessage('sender', {
+			type: 'push',
+			clientClock,
+			diff: { [asset.id]: ['put', asset] },
+		})
+		server.flushDebouncingMessages()
+		expect(migrate.mock.calls.filter(([, , direction]) => direction === 'down')).toHaveLength(
+			clientClock
+		)
+		expect(first()[asset.id][1].props).not.toHaveProperty('favicon')
+		expect(second()).toEqual(first())
+		expect(current()[asset.id][1]).toEqual(asset)
+	}
+})
+
+it('[RB4] runs custom migrations separately for each peer on the same schema', () => {
 	const { room } = new TestServer(schemaV2)
 	disposables.push(() => room.close())
-
-	function connect(sessionId: string, schema: SerializedSchema) {
-		const ws = { readyState: 1, send: vi.fn(), close: vi.fn() }
-		room.handleNewSession({
-			sessionId,
-			socket: new ServerSocketAdapter({ ws }),
-			meta: undefined,
-			isReadonly: false,
-		})
-		room.handleMessage(sessionId, {
-			type: 'connect',
-			connectRequestId: sessionId,
-			lastServerClock: 0,
-			protocolVersion: getTlsyncProtocolVersion(),
-			schema: structuredClone(schema),
-		})
-		return () => JSON.parse(ws.send.mock.lastCall![0]).data[0].diff
-	}
-	connect('sender', schemaV2.serialize())
-	const first = connect('first', schemaV1.serialize())
-	const current = connect('current', schemaV2.serialize())
-	const second = connect('second', schemaV1.serialize())
+	connectPeer(room, 'sender', schemaV2.serialize())
+	const first = connectPeer(room, 'first', schemaV1.serialize())
+	const current = connectPeer(room, 'current', schemaV2.serialize())
+	const second = connectPeer(room, 'second', schemaV1.serialize())
 	const migrate = vi.spyOn(schemaV2, 'migratePersistedRecord')
 	disposables.push(() => migrate.mockRestore())
 	const migrationsForPeers = () =>
@@ -350,7 +388,7 @@ it('[RB4] reuses a migrated patch only for peers on the same schema within one b
 		clientClock: 1,
 		diff: { [user.id]: ['put', user] },
 	})
-	expect(migrationsForPeers()).toHaveLength(1)
+	expect(migrationsForPeers()).toHaveLength(2)
 	expect(first()[user.id][1]).toMatchObject({ name: 'bob', age: 0 })
 	expect(second()).toEqual(first())
 	expect(current()[user.id][1]).toEqual(user)
@@ -362,7 +400,7 @@ it('[RB4] reuses a migrated patch only for peers on the same schema within one b
 		diff: { [user.id]: ['patch', { name: ['put', 'alice'], birthdate: ['put', null] }] },
 	})
 	for (const sessionId of room.sessions.keys()) room._flushDataMessages(sessionId)
-	expect(migrationsForPeers()).toHaveLength(2)
+	expect(migrationsForPeers()).toHaveLength(4)
 	expect(first()[user.id]).toEqual(['patch', { name: ['put', 'alice'] }])
 	expect(second()).toEqual(first())
 	expect(current()[user.id][1]).toHaveProperty('birthdate')
