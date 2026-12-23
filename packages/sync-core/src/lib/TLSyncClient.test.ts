@@ -1106,6 +1106,35 @@ describe('TLSyncClient', () => {
 				startTime = Date.now()
 			})
 
+			it('[CL8][CR2] processes a buffered commit before reconnecting with a queued edit', () => {
+				const page = makePage('local')
+				store.put([page])
+				flushThrottle()
+				socket.mockServerMessage({
+					type: 'push_result',
+					action: 'commit',
+					clientClock: getSentPushes()[0].clientClock,
+					serverClock: 2,
+				})
+				store.put([{ ...page, meta: { queued: true } }])
+				socket.mockConnectionStatus('offline')
+				socket.mockConnectionStatus('online')
+				socket.mockServerMessage(
+					createConnectMessage({
+						serverClock: 3,
+						hydrationType: 'wipe_presence',
+						diff: { [page.id]: [RecordOpType.Put, { ...page, name: 'peer' }] },
+					})
+				)
+				flushThrottle()
+				expect(store.get(page.id)).toMatchObject({ name: 'peer', meta: { queued: true } })
+				expect(getSentPushes()).toHaveLength(2)
+				expect(getSentPushes()[1].diff?.[page.id]).toEqual([
+					RecordOpType.Patch,
+					{ meta: [ValueOpType.Patch, { queued: [ValueOpType.Put, true] }] },
+				])
+			})
+
 			it('[CR2] keeps a queued edit when the previous push commits before it is sent', () => {
 				const page = makePage('confirmed')
 				store.put([page])

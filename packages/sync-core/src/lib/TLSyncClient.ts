@@ -630,6 +630,9 @@ export class TLSyncClient<R extends UnknownRecord, S extends Store<R> = Store<R>
 				if (ev.status === 'online') {
 					this.sendConnectMessage()
 				} else {
+					// A hidden tab can receive a commit without getting another frame.
+					// Dropping it would replay the whole create over a peer's newer edit.
+					if (ev.status === 'offline' && this.incomingDiffBuffer.length) this.rebase()
 					this.resetConnection()
 					if (ev.status === 'error') {
 						didLoad = true
